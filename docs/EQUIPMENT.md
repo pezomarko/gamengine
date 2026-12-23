@@ -554,7 +554,7 @@ Steps 1 to 3 of section 6, in that order, one commit:
    under 1,500 triangles), every one of them on the striker and seen together in the
    fitting room (`--worn cuirass,hood,bracers,trousers,boots,pauldrons`). The bundle's
    cap counts the manifest, the atlases and the props (1.37 MB); the avatars and the
-   overlays (1.34 MB) are counted apart under `max_wear_bytes` (8 MiB), fetched a file
+   overlays (1.34 MB) are counted apart under `max_wear_bytes` (8 MiB, 16 since 2026-12-23), fetched a file
    at a time as they are first seen (8.1 finding 9, the first way); the 4x atlas grew
    with 32 icons and its cap is 640 KiB. The numbers moved as 5.5 says: a cuirass alone
    is 88 of taken where it was 110 (the zone's items test now expects a sword against a
