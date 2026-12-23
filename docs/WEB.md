@@ -508,9 +508,9 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 |---|---|---|
 | `gm-client-webgpu_bg.wasm` | 1 MiB; **2 MiB from Phase 14** (below) | 905,937 bytes |
 | the same, brotli -q 11 | 384 KiB; **768 KiB from Phase 14** | 298,756 bytes |
-| `gm-client-webgl_bg.wasm` | 3.25 MiB | 2,899,339 bytes |
-| the same, brotli -q 11 | 1 MiB | 871,977 bytes |
-| JavaScript: glue + loader + page | 176 KiB | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
+| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below) | 2,899,339 bytes |
+| the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23** | 871,977 bytes |
+| JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
 | navigation to the first frame, loopback | 3 s | 142–192 ms (WebGPU), 258–292 ms (WebGL2) |
 | wasm linear memory, 8v8 arena | 64 MiB | 3.3 MiB (WebGPU), 4.5 MiB (WebGL2) |
 | wasm linear memory, the town with 48 avatars | 64 MiB | 8.6–9.3 MiB |
@@ -546,6 +546,14 @@ packed)** and 3,103,848 (948,678); with the fight's effects and protocol v9 (LOO
 canvas's device pixels (3.5, 2026-10-08) **1,249,355 (421,092 packed)**, +12,000 over the
 1,237,363 before it, and 3,240,891 (991,920). The page's JavaScript (glue, loader, page)
 is 184,786 bytes with the phone's keyboard (3.6), 170,358 before it; `max_js_bytes` 192 KiB.
+
+**The WebGL2 build and the page, raised (2026-12-23).** Main measured 3,464,316 bytes for
+WebGL2 (cap then 3,538,944), 1,062,541 packed (1,114,112) and 185,123 of JavaScript
+(196,608), and the start phase's screens do not fit in that. The director raised the three
+once, to **4 MiB**, **1.25 MiB** and **256 KiB**, with the native client's cap (PLAN.md 2.6);
+the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every client pull
+request reports what it adds to both builds. The art a browser streams is not in these
+numbers: `budgets.toml [art]`, CONTENT.md 4.
 
 ## 10. Deliberately absent
 
