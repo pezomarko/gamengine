@@ -14,6 +14,7 @@ mod model;
 mod replay;
 mod town;
 mod wad;
+mod words;
 
 use std::path::PathBuf;
 
@@ -67,6 +68,12 @@ enum Cmd {
     Replay {
         #[command(subcommand)]
         cmd: replay::ReplayCmd,
+    },
+    /// Words (docs/WORDS.md 6): check the words table against its lint and the content,
+    /// write the browser's blob.
+    Words {
+        #[command(subcommand)]
+        cmd: words::WordsCmd,
     },
     /// Content (docs/CONTENT.md 5): check the tables and their looks, build the bundle, report.
     Content {
@@ -216,6 +223,7 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.cmd {
         Cmd::Content { cmd } => content::run(cmd),
+        Cmd::Words { cmd } => words::run(cmd),
         Cmd::Wad {
             cmd: WadCmd::Make { out, palette },
         } => wad::make(&out, &palette),

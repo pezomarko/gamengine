@@ -1,0 +1,245 @@
+//! `gm-tools words` (docs/WORDS.md 6): the words table held to its lint and to the content.
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, anyhow, bail};
+use clap::Subcommand;
+use gm_core::tick::TickRate;
+use gm_core::vocab::{Mode, Status};
+use gm_words::lint::{self, Rows};
+use gm_words::source;
+
+#[derive(Subcommand)]
+pub enum WordsCmd {
+    /// Every string against the lint's lists; every content row a player can see against
+    /// its words, both ways; exit 1 with the list of what is wrong.
+    Check {
+        #[arg(long, default_value = "assets/words/en.toml")]
+        words: PathBuf,
+        #[arg(long, default_value = "assets/words/lint.toml")]
+        lint: PathBuf,
+        #[arg(long, default_value = "assets/content")]
+        content: PathBuf,
+    },
+    /// Write the blob a browser fetches beside the wasm (docs/WORDS.md 5.3).
+    Build {
+        #[arg(long, default_value = "assets/words/en.toml")]
+        words: PathBuf,
+        /// The file to write, `words.en.gmw` by custom.
+        #[arg(long)]
+        out: PathBuf,
+    },
+}
+
+pub fn run(cmd: WordsCmd) -> Result<()> {
+    match cmd {
+        WordsCmd::Check {
+            words,
+            lint,
+            content,
+        } => check(&words, &lint, &content),
+        WordsCmd::Build { words, out } => {
+            let blob = source::blob(&entries(&words)?, "en");
+            std::fs::write(&out, &blob).with_context(|| format!("writing {}", out.display()))?;
+            println!("words: {} bytes in {}", blob.len(), out.display());
+            Ok(())
+        }
+    }
+}
+
+fn entries(path: &Path) -> Result<Vec<(String, String)>> {
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    source::flatten(&text).map_err(|e| anyhow!("{}: {e}", path.display()))
+}
+
+/// The rows of the content a player can see, by the family their words are filed under.
+pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
+    let pack = gm_content::load_dir(content, TickRate::COMBAT).map_err(|e| anyhow!("{e}"))?;
+    let items = gm_content::items::load_items(content).map_err(|e| anyhow!("{e}"))?;
+    let family = |family: &'static str, keys: Vec<String>, fields: &'static [&'static str]| Rows {
+        family,
+        keys,
+        fields,
+        unique_names: true,
+        closed: true,
+    };
+    let fixed = |keys: &[&str]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>();
+    let creatures = pack.creatures.iter().filter(|c| !c.npc);
+    // A step of the journey is named as its stage; the other trials are named as trials.
+    let (stages, trials): (Vec<_>, Vec<_>) = pack
+        .trials
+        .iter()
+        .map(|t| t.key.clone())
+        .partition(|key| gm_words::find("stage", key, "name").is_some());
+    Ok(vec![
+        family(
+            "ability",
+            pack.abilities.iter().map(|a| a.key.clone()).collect(),
+            &["name", "line"],
+        ),
+        family(
+            "item",
+            items.templates.iter().map(|t| t.id.clone()).collect(),
+            &["name", "line"],
+        ),
+        family(
+            "material",
+            items.materials.iter().map(|m| m.id.clone()).collect(),
+            &["name", "line"],
+        ),
+        family(
+            "body",
+            pack.bodies.iter().map(|b| b.key.clone()).collect(),
+            &["name", "who", "blurb", "play"],
+        ),
+        family(
+            "creature",
+            creatures.map(|c| c.key.clone()).collect(),
+            &["name", "a", "line", "tip"],
+        ),
+        family(
+            "companion",
+            pack.builds.iter().map(|b| b.name.clone()).collect(),
+            &["name", "line"],
+        ),
+        family("trial", trials, &["name", "line"]),
+        Rows {
+            family: "stage",
+            keys: stages,
+            fields: &["name", "do", "done"],
+            unique_names: true,
+            // The table has stages no trial stands behind (the arrival, what comes after).
+            closed: false,
+        },
+        family(
+            "status",
+            Status::ALL.iter().map(|s| s.name().to_string()).collect(),
+            &["name", "line"],
+        ),
+        family(
+            "style",
+            Mode::ALL.iter().map(|m| m.name().to_string()).collect(),
+            &["name", "line"],
+        ),
+        family(
+            "element",
+            fixed(&["fire", "water", "grass", "electric", "ground", "air"]),
+            &["name", "line", "beats"],
+        ),
+        family(
+            "attribute",
+            fixed(&["str", "agi", "con", "int", "spr"]),
+            &["short", "name", "line", "each"],
+        ),
+    ])
+}
+
+fn check(words: &Path, lint_path: &Path, content: &Path) -> Result<()> {
+    let entries = entries(words)?;
+    let lint_text = std::fs::read_to_string(lint_path)
+        .with_context(|| format!("reading {}", lint_path.display()))?;
+    let lists = source::lists(&lint_text).map_err(|e| anyhow!("{}: {e}", lint_path.display()))?;
+    let rows = rows(content)?;
+    let covered: usize = rows.iter().map(|r| r.keys.len()).sum();
+    let found = lint::table(&entries, &lists, &rows);
+    let blob = source::blob(&entries, "en");
+    if blob != gm_words::ENGLISH {
+        bail!(
+            "{} is not the table this program was built from: build again",
+            words.display()
+        );
+    }
+    let text: usize = entries.iter().map(|(_, t)| t.len()).sum();
+    println!(
+        "words: {} strings, {text} bytes of text, {} bytes as a blob; {covered} content rows have their words",
+        entries.len(),
+        blob.len()
+    );
+    if found.is_empty() {
+        return Ok(());
+    }
+    for finding in &found {
+        eprintln!("words: {finding}");
+    }
+    bail!("{} things are wrong with {}", found.len(), words.display())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WORDS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/words");
+    const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+
+    #[test]
+    fn the_shipped_words_pass_the_check() {
+        let dir = Path::new(WORDS);
+        check(
+            &dir.join("en.toml"),
+            &dir.join("lint.toml"),
+            Path::new(CONTENT),
+        )
+        .expect("words check");
+    }
+
+    #[test]
+    fn every_content_row_a_player_can_see_has_its_words() {
+        let rows = rows(Path::new(CONTENT)).unwrap();
+        let of = |family: &str| rows.iter().find(|r| r.family == family).unwrap().keys.len();
+        assert_eq!(
+            (of("ability"), of("item"), of("material"), of("body")),
+            (97, 37, 19, 8)
+        );
+        assert_eq!(
+            (of("status"), of("style"), of("element"), of("attribute")),
+            (20, 3, 6, 5)
+        );
+        for family in &rows {
+            for (key, field) in family
+                .keys
+                .iter()
+                .flat_map(|k| family.fields.iter().map(move |f| (k, f)))
+            {
+                assert!(
+                    gm_words::find(family.family, key, field).is_some(),
+                    "{}.{key}.{field} has no word",
+                    family.family
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_table_with_a_row_missing_or_a_banned_term_fails_the_check() {
+        let dir = Path::new(WORDS);
+        let text = std::fs::read_to_string(dir.join("en.toml")).unwrap();
+        let lists =
+            source::lists(&std::fs::read_to_string(dir.join("lint.toml")).unwrap()).unwrap();
+        let rows = rows(Path::new(CONTENT)).unwrap();
+        let found = |text: &str| lint::table(&source::flatten(text).unwrap(), &lists, &rows);
+        assert_eq!(found(&text), Vec::new());
+        let without = text.replace("[ability.kick]\nname = \"Kick\"\n", "[ability.kick]\n");
+        assert_ne!(without, text);
+        assert_eq!(
+            found(&without)
+                .iter()
+                .map(|f| (f.rule, f.key.as_str()))
+                .collect::<Vec<_>>(),
+            [(lint::Rule::Missing, "ability.kick.name")]
+        );
+        let banned = text.replace("name = \"Kick\"", "name = \"Kick Mode\"");
+        assert_eq!(
+            found(&banned).iter().map(|f| f.rule).collect::<Vec<_>>(),
+            [lint::Rule::Banned]
+        );
+        let long = text.replace(
+            "name = \"Kick\"",
+            "name = \"A Kick With Far Too Long A Name\"",
+        );
+        assert_eq!(
+            found(&long).iter().map(|f| f.rule).collect::<Vec<_>>(),
+            [lint::Rule::TooLong]
+        );
+    }
+}
