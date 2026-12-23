@@ -14,7 +14,6 @@
 
 [[build]]
 name = "ironclad"
-holds = "greatsword"
 off = "tower_shield"
 mode = "action"
 body = "brute"

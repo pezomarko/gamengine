@@ -180,7 +180,7 @@ A pack's file without a texture (flat colours per material, or `COLOR_0` per ver
 way the low-poly packs come) gets a texture made for it: every flat colour becomes an
 8 × 8 swatch of a small atlas and the vertices point at their swatch (at most 256 colours;
 a file with some textured and some flat primitives is refused: it must be one or the
-other). Our own hammer, musket and pistol are made this way (`gm-tools content synth`).
+other).
 
 **Both hands** (content v10, 2026-10-13, EQUIPMENT.md 3): `held = "two"` on a weapon
 (the staff; the spear and the bow since content v12, 2026-10-14) says that worn it takes the left hand too (ITEMS.md 2); the manifest carries
@@ -713,8 +713,25 @@ committed with what they wrote. Work files go to `$GM_ART_WORK` (a temporary dir
 default), one directory a row with its `log.txt`; nothing else is written anywhere.
 `props` makes `scripts/art/props.toml`'s rows the same way: a flat-coloured `.obj` cut
 into hand space (`blender-obj-prop.py`), a pack's `.gltf` packed (`gm-tools content
-import`), a mesh split off a character (`blender-quaternius-warrior.py`), or the tool's own
-(`gm-tools content synth`).
+import`), a mesh split off a character (`blender-quaternius-warrior.py`), or one of our own
+(`made-prop.py`; `gm-tools content synth`, of which no row is left).
+
+**The props of our own (2026-12-23).** `made-prop.py` models what no pack in the cache has,
+from swept and lofted sections with one painted atlas (wood, iron, brass, leather, stone;
+256 texels for the guns and the maul, 128 for the other three, which `[content]
+max_bundle_bytes` had no room for at 256), straight into hand space: the first-person guns (`musket` 994 triangles, `pistol`
+814), the smith's `hammer` (288), and what three creatures are to hold, named by the `prop`
+of their primary (**not drawn yet**: the zone gives a creature that can be hurt empty hands,
+`look_of`, until it names the model and the props itself): the Warden's `maul` (602), the sparring master's `practice_sword` (300) and
+the venomers' `thorn_staff` (900). An ability's `prop` has no `fit`, so these are built as
+they are held. The `greatsword` is now KayKit's two-handed sword. Beside them two fits
+moved: the `greataxe` from 0.9 to 0.75 (its head was as wide as the brute's chest), and the
+`staff`, which passed 10 cm beside the fist and now runs through it. Rejected: the plan's
+pack meshes for the maul, the hammer and the greatsword (`Hammer_Double`, `Hammer_Small` and
+`Sword_Big` are already the warhammer, the mace and the claymore: the same model twice under
+two names), a recoloured pack sword for the waster and a recoloured KayKit staff for the
+venomers (flat swatches; no thorns). Known: the `mace`, which the shield-bearer holds, is
+`Hammer_Small` and looks a hammer.
 
 **The spec.** `people.toml` is the whole of what a person is to the pipeline: `[build]`
 (the triangle target, **8,900** since the dressed bodies, 3,450 before: the one number to
@@ -767,7 +784,8 @@ What is proven, and where (2026-12-23):
 | What | Where | Result |
 |---|---|---|
 | The eight people: 67 files (8 models, 18 overlays, 24 helms, the cape, 16 patches) | the reference machine, the one that made them; a new venv and a new cache (the base characters and the knight downloaded by the script, the outfits' archive put in by hand, 7.2) | **67 of 67 byte for byte as committed** (`build.py people`, which then wrote nothing; again with `--verify`) |
-| The 22 props | the same machine | **22 of 22** (`build.py props --verify`) |
+| The 22 props of that day | the same machine | **22 of 22** (`build.py props --verify`) |
+| The 25 props since `made-prop.py` | the same machine | **25 of 25**; its six use the C library's sine, rounded to 0.01 mm, and are not proven on another machine |
 | 21 props (all but the sword, whose source is by hand) | a hosted GitHub runner, an empty cache, the image pulled by digest | **21 of 21** (`art.yml`'s job, run once in the pull request that brought the pipeline) |
 | The people on any other machine | nowhere | **not proven** |
 
@@ -824,8 +842,8 @@ pipeline adds to `sources.toml` is credited by running the script.
   ran): the props and the people rebuilt with `--verify`; one differing byte fails.
   `--skip-by-hand` leaves out, and says so in a warning on the run, what needs a source
   only a hand can put in the cache (7.2): on a hosted runner that is **every person** and
-  the sword until the archives have a mirror (7.4), so **a green run there proves 21 props
-  and no body**. It is not in every pull request (four minutes and three downloads for a
+  the sword until the archives have a mirror (7.4), so **a green run there proves every
+  prop but it and no body**. It is not in every pull request (four minutes and three downloads for a
   change that touches no art) and not in the nightly gates (it downloads from itch.io's
   pages, which change without notice: a red night that is nobody's bug). With the mirror
   it can have a weekly schedule.

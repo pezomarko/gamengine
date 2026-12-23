@@ -44,7 +44,15 @@ fn a_creature_is_announced_by_its_row() {
     );
     assert!(!bearer.sheathed);
     assert_eq!(said(&looks, of("cutthroat"))[2], Some("thief"));
-    assert_eq!(said(&looks, of("warden"))[2], Some("veteran"));
+    assert_eq!(
+        said(&looks, of("warden")),
+        [Some("maul"), None, Some("veteran")]
+    );
+    assert_eq!(
+        said(&looks, of("yard_master")),
+        [Some("practice_sword"), Some("buckler"), None]
+    );
+    assert_eq!(said(&looks, of("venomer"))[0], Some("thorn_staff"));
     // A dummy holds nothing, whatever its primary is; the smith his primary's hammer, and
     // what his row says he wears.
     assert_eq!(said(&looks, of("dummy")), [None, None, None]);

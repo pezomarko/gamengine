@@ -18,7 +18,10 @@
 #            "import": `gm-tools content import prop`: the pack's .gltf, its .bin and its
 #                      texture packed into one .glb, unchanged otherwise
 #            "split":  blender-quaternius-warrior.py: a mesh split off a character's file
-#            "synth":  `gm-tools content synth <key>`: drawn by the tool's own code
+#            "script": made-prop.py: modelled by this project's own script, with a painted
+#                      texture, straight into hand space
+#            "synth":  `gm-tools content synth <key>`: drawn by the tool's own code (no row
+#                      since 2026-12-23)
 #   note     what a person should know of it, for the licences' table
 #
 # Rows in the order of the licences' table.
@@ -165,13 +168,16 @@ made = "import"
 
 [[prop]]
 key = "hammer"
-ours = "gm-tools content synth hammer"
-made = "synth"
+ours = "scripts/art/made-prop.py hammer"
+made = "script"
+note = "until 2026-12-23 `gm-tools content synth hammer`"
 
 [[prop]]
 key = "greatsword"
-ours = "gm-tools content synth greatsword"
-made = "synth"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/sword_2handed.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/sword_2handed.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/knight_texture.png"]
+made = "import"
+note = "until 2026-12-23 ours, `gm-tools content synth greatsword`; the medieval pack's `Sword_Big` is the claymore"
 
 # (The arguments of the shield's cut of 2026-10-13 were not kept; these were found again
 # on 2026-12-23 from the committed file's bounds and normals, and give its bytes.)
@@ -188,10 +194,32 @@ note = "the grip at the back strap, the face along +Y, 984 triangles; until 2026
 
 [[prop]]
 key = "musket"
-ours = "gm-tools content synth musket"
-made = "synth"
+ours = "scripts/art/made-prop.py musket"
+made = "script"
+note = "until 2026-12-23 `gm-tools content synth musket`"
 
 [[prop]]
 key = "pistol"
-ours = "gm-tools content synth pistol"
-made = "synth"
+ours = "scripts/art/made-prop.py pistol"
+made = "script"
+note = "until 2026-12-23 `gm-tools content synth pistol`"
+
+# What the creatures hold (the `prop` of maul, drill and venom_thorn in abilities.toml, which
+# has no `fit`: made in hand space).
+[[prop]]
+key = "maul"
+ours = "scripts/art/made-prop.py maul"
+made = "script"
+note = "the Warden's"
+
+[[prop]]
+key = "practice_sword"
+ours = "scripts/art/made-prop.py practice_sword"
+made = "script"
+note = "the sparring master's"
+
+[[prop]]
+key = "thorn_staff"
+ours = "scripts/art/made-prop.py thorn_staff"
+made = "script"
+note = "the venomers'"
