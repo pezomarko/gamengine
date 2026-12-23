@@ -130,6 +130,18 @@ One row a file under `models/` (`scripts/art/people.toml`, `scripts/art/props.to
 
 <!-- art:end -->
 
+## Clips (`anims/`)
+
+The shared animation set's clips (MODELS.md 9.1), retargeted to the standard rig by
+`scripts/art/clips.py` (`scripts/art/blender-clips.py` reads them in Blender); which clip
+of which library each file is made of is its row's `source` in `anims.toml`. The archives
+are rows of `scripts/art/sources.toml` (`quaternius-ual`, `quaternius-ual2`), by SHA-256.
+
+| File | From | Licence |
+|---|---|---|
+| `anims/idle.gmk`, `anims/idle_sword.gmk`, `anims/walk.gmk`, `anims/jog.gmk`, `anims/sprint.gmk`, `anims/air.gmk`, `anims/punch.gmk`, `anims/cast.gmk`, `anims/hit.gmk`, `anims/death.gmk` | Quaternius *Universal Animation Library* [Standard] v3.0 (`UAL1_Standard.glb`: `Idle_Loop`, `Sword_Idle`, `Walk_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`, `Jump_Loop`, `Punch_Cross`, `Spell_Simple_Enter` + `Spell_Simple_Shoot` + `Spell_Simple_Exit`, `Hit_Chest`, `Death01`; the strides from `UAL1_Standard_RM.glb`), https://quaternius.itch.io/universal-animation-library | CC0 1.0 |
+| `anims/slash.gmk`, `anims/block.gmk` | Quaternius *Universal Animation Library 2* [Standard] (`UAL2_Standard.glb`: `Sword_Regular_A` + `Sword_Regular_A_Rec`, `Sword_Block`), https://quaternius.itch.io/universal-animation-library-2 | CC0 1.0 |
+
 ## Fonts (`ui/`)
 
 | File | From | Licence |
