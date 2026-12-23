@@ -1,32 +1,35 @@
-# The scenery table (docs/CONTENT.md 14): every model that stands in a map, one row each.
-# The map generators read it (`prop(key, at, yaw)` writes the `gm_prop` entity and, from
-# the row's boxes, the brushes that make the thing solid and cast its baked shadow); the
-# client draws `assets/built/content/world/scenery/<key>.gmm`.
+# The scenery table (docs/CONTENT.md 14): every model that stands in a map, a table each,
+# named by the model's key: the `model` of a `gm_prop`, the file's name. `gm-tools map
+# check` reads the keys from here; the map generators read a model's boxes and write them
+# as the `Collider`s of `Map::prop` (docs/BUILDING.md, "Props"), which makes the thing solid
+# and shadows the ground under it; the client draws
+# `assets/built/content/world/scenery/<key>.gmm`.
 #
 # A model's space is the map's: units (32 to a metre), +Z up, +X the model's front at
 # yaw 0, +Y its left. Where the origin is, `mount` says:
-#   ground (the default)  the middle of the footprint, on the ground: mins z is 0
+#   ground (the default)  the middle of the footprint, on the ground (a tree: its trunk's
+#                         foot): mins z is 0
 #   wall                  on the wall's face under the model's middle, at its lowest point;
 #                         the model reaches out along +X (mins x is 0)
 #   drape                 the middle of the top of a block the generator builds; the model
 #                         hangs below it (`place` says the block)
 #
 # Written by hand:
-#   key       the `model` of a `gm_prop`, the file's name
-#   source    every kit file and kit texture the model is made of, `kit:Name` (kits below;
-#             the recipes are in scripts/art/scenery.py, which checks this column)
+#   source    every kit file and kit texture the model is made of, `kit:Name` (the kits'
+#             short names are the [[kit]] rows; the recipes are in scripts/art/scenery.py,
+#             which checks this column)
 #   licence   the sources' licence (SPDX), as scripts/art/sources.toml gives it
-#   place     where the plans use it
+#   place     where the plans use it, and what a generator must know to place it
 #   hero      true: up to 3,000 triangles and a 512 atlas (default: 1,500 and 256)
-#   tier      "detail": dropped on the phone tier; such a model never blocks
+#   tier      "detail": dropped on the phone tier (the prop's `tier`); such a model never
+#             blocks
 #   blocks    whether a body is stopped by it (so: whether any box is not shadow only)
-#   boxes     hand-fitted boxes in the model's space, whole units, turned with the yaw:
-#               solid            stops bodies, arrows and the camera; casts the baked shadow
-#               solid_no_shadow  stops the same; casts none
-#               clip             stops bodies, not arrows; casts none
-#               shadow           casts the baked shadow; stops nothing
-#             (in the map: func_detail_wall with `trigger`, the same with `skip`, a world
-#             brush with `clip`, func_detail_illusionary with `_shadow 1` and `trigger`.)
+#   boxes     hand-fitted boxes in the model's space, whole units, turned with the yaw;
+#             `solid` is the generators' `Solid`, by name:
+#               shadowed     stops bodies, arrows and the camera; casts the baked shadow
+#               plain        stops the same; casts none
+#               clip         stops bodies, not arrows; casts none
+#               shadow_only  casts the baked shadow; stops nothing
 #             Colliders of one model touch or stand 64 units apart; a top of 18 or less
 #             is walked over, so a low thing has no collider.
 #
@@ -34,13 +37,19 @@
 #   triangles, texture (the atlas's side), bytes (the .gmm), etc_bytes (its ETC2 variant;
 #   0 for a cutout, which has none), cutout, mins and maxs (the bounds, rounded outward).
 
-[kits]
-fp = "quaternius-fantasy-props"
-mv = "quaternius-medieval-village"
-sn = "quaternius-stylized-nature"
+[[kit]]
+short = "fp"
+source = "quaternius-fantasy-props"
 
-[[model]]
-key = "barrel"
+[[kit]]
+short = "mv"
+source = "quaternius-medieval-village"
+
+[[kit]]
+short = "sn"
+source = "quaternius-stylized-nature"
+
+[barrel]
 source = ["fp:Barrel"]
 licence = "CC0-1.0"
 place = "the Yard, the market, the camp at the Threshold"
@@ -53,11 +62,10 @@ mins = [-12, -12, 0]
 maxs = [12, 12, 29]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-10, -10, 0], maxs = [10, 10, 29] },
+  { solid = "shadowed", mins = [-10, -10, 0], maxs = [10, 10, 29] },
 ]
 
-[[model]]
-key = "crate"
+[crate]
 source = ["mv:Prop_Crate"]
 licence = "CC0-1.0"
 place = "the Yard's crouch course, the market, the camp, the Hall's cover, the title road"
@@ -70,11 +78,10 @@ mins = [-14, -14, 0]
 maxs = [14, 14, 28]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-13, -13, 0], maxs = [13, 13, 28] },
+  { solid = "shadowed", mins = [-13, -13, 0], maxs = [13, 13, 28] },
 ]
 
-[[model]]
-key = "crate_big"
+[crate_big]
 source = ["fp:Crate_Wooden"]
 licence = "CC0-1.0"
 place = "the Yard, the market, the Hall's cover"
@@ -87,11 +94,10 @@ mins = [-19, -17, 0]
 maxs = [19, 17, 38]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-17, -16, 0], maxs = [17, 16, 37] },
+  { solid = "shadowed", mins = [-17, -16, 0], maxs = [17, 16, 37] },
 ]
 
-[[model]]
-key = "weapon_stand"
+[weapon_stand]
 source = ["fp:Axe_Bronze", "fp:Sword_Bronze", "fp:WeaponStand"]
 licence = "CC0-1.0"
 place = "the Yard's racks, beside each `gm_rack`"
@@ -105,11 +111,10 @@ mins = [-16, -23, 0]
 maxs = [16, 23, 36]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-13, -22, 0], maxs = [13, 22, 34] },
+  { solid = "shadowed", mins = [-13, -22, 0], maxs = [13, 22, 34] },
 ]
 
-[[model]]
-key = "tool_rack"
+[tool_rack]
 source = ["fp:Axe_Bronze", "fp:Peg_Rack", "fp:Pickaxe_Bronze"]
 licence = "CC0-1.0"
 place = "the smithy's wall; the Yard's wall"
@@ -125,8 +130,7 @@ maxs = [6, 21, 39]
 blocks = false
 boxes = []
 
-[[model]]
-key = "dummy"
+[dummy]
 source = ["fp:Dummy"]
 licence = "CC0-1.0"
 place = "the range's posts; the characters' pipeline rigs the same kit file as the training dummy"
@@ -139,11 +143,10 @@ mins = [-10, -13, 0]
 maxs = [10, 13, 60]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-6, -6, 0], maxs = [6, 6, 58] },
+  { solid = "shadowed", mins = [-6, -6, 0], maxs = [6, 6, 58] },
 ]
 
-[[model]]
-key = "hay_target"
+[hay_target]
 source = ["fp:Shield_Wooden", "fp:T_Trim_Props_BaseColor"]
 licence = "CC0-1.0"
 place = "the range, behind each dummy"
@@ -156,11 +159,10 @@ mins = [-13, -21, 0]
 maxs = [13, 21, 36]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-9, -21, 0], maxs = [9, 21, 35] },
+  { solid = "shadowed", mins = [-9, -21, 0], maxs = [9, 21, 35] },
 ]
 
-[[model]]
-key = "bench"
+[bench]
 source = ["fp:Bench"]
 licence = "CC0-1.0"
 place = "the Yard, the tavern's front, the square; a top of 17: stepped onto"
@@ -173,11 +175,10 @@ mins = [-9, -45, 0]
 maxs = [9, 45, 18]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-9, -45, 0], maxs = [9, 45, 17] },
+  { solid = "shadowed", mins = [-9, -45, 0], maxs = [9, 45, 17] },
 ]
 
-[[model]]
-key = "fence"
+[fence]
 source = ["mv:Prop_WoodenFence_Single"]
 licence = "CC0-1.0"
 place = "the range's rail; 64 units a length, the end posts shared"
@@ -190,11 +191,10 @@ mins = [-2, -35, 0]
 maxs = [2, 35, 27]
 blocks = true
 boxes = [
-  { kind = "clip", mins = [-3, -32, 0], maxs = [3, 32, 27] },
+  { solid = "clip", mins = [-3, -32, 0], maxs = [3, 32, 27] },
 ]
 
-[[model]]
-key = "banner_yard"
+[banner_yard]
 source = ["fp:Banner_1"]
 licence = "CC0-1.0"
 place = "the Yard's arch and south gate; the title road's gate"
@@ -208,12 +208,11 @@ mins = [0, -4, 0]
 maxs = [52, 4, 77]
 blocks = false
 boxes = [
-  { kind = "shadow", mins = [20, -1, 0], maxs = [46, 1, 72] },
-  { kind = "shadow", mins = [0, -2, 64], maxs = [52, 2, 77] },
+  { solid = "shadow_only", mins = [20, -1, 0], maxs = [46, 1, 72] },
+  { solid = "shadow_only", mins = [0, -2, 64], maxs = [52, 2, 77] },
 ]
 
-[[model]]
-key = "well_roof"
+[well_roof]
 source = ["fp:Bucket_Wooden_1", "fp:T_Trim_Furniture_BaseColor", "mv:Roof_RoundTile_2x1", "mv:T_WoodTrim_BaseColor"]
 licence = "CC0-1.0"
 place = "Well Square: over a well the generator builds of brushes, the posts 32 units either side of its middle along the model's Y; the ring fits between them (outer radius 28 or less)"
@@ -227,12 +226,11 @@ mins = [-30, -43, 0]
 maxs = [30, 43, 104]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-3, -35, 0], maxs = [3, 35, 74] },
-  { kind = "shadow", mins = [-28, -42, 70], maxs = [28, 42, 100] },
+  { solid = "shadowed", mins = [-3, -35, 0], maxs = [3, 35, 74] },
+  { solid = "shadow_only", mins = [-28, -42, 70], maxs = [28, 42, 100] },
 ]
 
-[[model]]
-key = "signpost"
+[signpost]
 source = ["mv:T_WoodTrim_BaseColor"]
 licence = "CC0-1.0"
 place = "Well Square (four arms, one to each road); the title road"
@@ -245,11 +243,10 @@ mins = [-35, -35, 0]
 maxs = [35, 35, 91]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-3, -3, 0], maxs = [3, 3, 88] },
+  { solid = "shadowed", mins = [-3, -3, 0], maxs = [3, 3, 88] },
 ]
 
-[[model]]
-key = "cart"
+[cart]
 source = ["mv:Prop_Wagon"]
 licence = "CC0-1.0"
 place = "the market's edge, the Ring Road, the title road; the shafts point along +X and stop nobody"
@@ -263,11 +260,10 @@ mins = [-65, -32, 0]
 maxs = [65, 32, 49]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-64, -30, 0], maxs = [14, 30, 44] },
+  { solid = "shadowed", mins = [-64, -30, 0], maxs = [14, 30, 44] },
 ]
 
-[[model]]
-key = "lantern_post"
+[lantern_post]
 source = ["fp:Lantern_Wall", "mv:T_RockTrim_BaseColor", "mv:T_WoodTrim_BaseColor"]
 licence = "CC0-1.0"
 place = "Well Square's corners, the roads; the lantern hangs out along +X"
@@ -280,11 +276,10 @@ mins = [-6, -6, 0]
 maxs = [43, 6, 102]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-6, -6, 0], maxs = [6, 6, 100] },
+  { solid = "shadowed", mins = [-6, -6, 0], maxs = [6, 6, 100] },
 ]
 
-[[model]]
-key = "bucket"
+[bucket]
 source = ["fp:Bucket_Wooden_1"]
 licence = "CC0-1.0"
 place = "by the well, the smithy, the camp"
@@ -299,8 +294,7 @@ maxs = [7, 7, 10]
 blocks = false
 boxes = []
 
-[[model]]
-key = "anvil"
+[anvil]
 source = ["fp:Anvil"]
 licence = "CC0-1.0"
 place = "the smithy's floor and workbench"
@@ -315,8 +309,7 @@ maxs = [7, 18, 18]
 blocks = false
 boxes = []
 
-[[model]]
-key = "anvil_log"
+[anvil_log]
 source = ["fp:Anvil_Log"]
 licence = "CC0-1.0"
 place = "the smithy: the anvil the smith stands at"
@@ -329,11 +322,10 @@ mins = [-14, -15, 0]
 maxs = [14, 15, 35]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-11, -11, 0], maxs = [11, 11, 34] },
+  { solid = "shadowed", mins = [-11, -11, 0], maxs = [11, 11, 34] },
 ]
 
-[[model]]
-key = "workbench"
+[workbench]
 source = ["fp:Workbench"]
 licence = "CC0-1.0"
 place = "the smithy"
@@ -346,11 +338,10 @@ mins = [-17, -33, 0]
 maxs = [17, 33, 29]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-16, -32, 0], maxs = [16, 32, 29] },
+  { solid = "shadowed", mins = [-16, -32, 0], maxs = [16, 32, 29] },
 ]
 
-[[model]]
-key = "chimney"
+[chimney]
 source = ["mv:Prop_Chimney"]
 licence = "CC0-1.0"
 place = "the forge's shed and the houses' roofs; its foot is cut on a slope: sink it into the roof"
@@ -363,11 +354,10 @@ mins = [-16, -16, 0]
 maxs = [16, 16, 102]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-14, -14, 0], maxs = [14, 14, 100] },
+  { solid = "shadowed", mins = [-14, -14, 0], maxs = [14, 14, 100] },
 ]
 
-[[model]]
-key = "stall"
+[stall]
 source = ["fp:Stall_Empty"]
 licence = "CC0-1.0"
 place = "Market Row, where a keeper stands; the counter faces +X"
@@ -381,12 +371,11 @@ mins = [-15, -30, 0]
 maxs = [15, 30, 85]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-14, -29, 0], maxs = [14, 29, 32] },
-  { kind = "shadow", mins = [-15, -30, 66], maxs = [15, 30, 84] },
+  { solid = "shadowed", mins = [-14, -29, 0], maxs = [14, 29, 32] },
+  { solid = "shadow_only", mins = [-15, -30, 66], maxs = [15, 30, 84] },
 ]
 
-[[model]]
-key = "stall_cart"
+[stall_cart]
 source = ["fp:Stall_Cart_Empty"]
 licence = "CC0-1.0"
 place = "Market Row's ends; the handles reach along -Y and stop nobody"
@@ -400,12 +389,11 @@ mins = [-17, -49, 0]
 maxs = [17, 49, 85]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-16, -5, 0], maxs = [16, 48, 36] },
-  { kind = "shadow", mins = [-17, -5, 70], maxs = [17, 49, 85] },
+  { solid = "shadowed", mins = [-16, -5, 0], maxs = [16, 48, 36] },
+  { solid = "shadow_only", mins = [-17, -5, 70], maxs = [17, 49, 85] },
 ]
 
-[[model]]
-key = "sack"
+[sack]
 source = ["fp:Bag"]
 licence = "CC0-1.0"
 place = "the market, the smithy, the camp"
@@ -420,8 +408,7 @@ maxs = [9, 11, 26]
 blocks = false
 boxes = []
 
-[[model]]
-key = "apple_crate"
+[apple_crate]
 source = ["fp:FarmCrate_Apple"]
 licence = "CC0-1.0"
 place = "the market's stalls and ground"
@@ -436,8 +423,7 @@ maxs = [9, 15, 11]
 blocks = false
 boxes = []
 
-[[model]]
-key = "table"
+[table]
 source = ["fp:Table_Large"]
 licence = "CC0-1.0"
 place = "the tavern's front, the market, the Hall"
@@ -450,11 +436,10 @@ mins = [-18, -46, 0]
 maxs = [18, 46, 27]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-17, -45, 0], maxs = [17, 45, 26] },
+  { solid = "shadowed", mins = [-17, -45, 0], maxs = [17, 45, 26] },
 ]
 
-[[model]]
-key = "portcullis"
+[portcullis]
 source = ["fp:T_Trim_Metal_BaseColor"]
 licence = "CC0-1.0"
 place = "the three gates and the dungeon's Gate: one bay, 64 units wide; bays stand side by side; raised, a bay is put higher in the mouth"
@@ -467,14 +452,13 @@ mins = [-2, -32, 0]
 maxs = [2, 32, 162]
 blocks = true
 boxes = [
-  { kind = "clip", mins = [-2, -32, 0], maxs = [2, 32, 160] },
+  { solid = "clip", mins = [-2, -32, 0], maxs = [2, 32, 160] },
 ]
 
-[[model]]
-key = "portcullis_chained"
+[portcullis_chained]
 source = ["fp:T_Trim_Metal_BaseColor"]
 licence = "CC0-1.0"
-place = "the Ring Gate while it is locked (`when` `arena_locked`): a bay with chains and a lock on its +X face"
+place = "the Ring Gate while it is locked (`when` `locked:arena`): a bay with chains and a lock on its +X face"
 triangles = 888
 texture = 256
 bytes = 46784
@@ -484,11 +468,10 @@ mins = [-4, -32, 0]
 maxs = [4, 32, 162]
 blocks = true
 boxes = [
-  { kind = "clip", mins = [-2, -32, 0], maxs = [2, 32, 160] },
+  { solid = "clip", mins = [-2, -32, 0], maxs = [2, 32, 160] },
 ]
 
-[[model]]
-key = "torch"
+[torch]
 source = ["fp:Torch_Metal"]
 licence = "CC0-1.0"
 place = "every gate and the dungeon's walls and pillars, with a `gm_flame` at its cup (8 units out, 17 up)"
@@ -503,8 +486,7 @@ maxs = [13, 4, 21]
 blocks = false
 boxes = []
 
-[[model]]
-key = "lantern"
+[lantern]
 source = ["fp:Lantern_Wall"]
 licence = "CC0-1.0"
 place = "house fronts, the tavern, the arch; the lamp hangs 30 units out, 8 up"
@@ -519,8 +501,7 @@ maxs = [42, 6, 43]
 blocks = false
 boxes = []
 
-[[model]]
-key = "brazier"
+[brazier]
 source = ["fp:Cauldron", "fp:T_Trim_Metal_BaseColor", "mv:T_RockTrim_BaseColor"]
 licence = "CC0-1.0"
 place = "the Hollow Road, the Hall's corners, the dais; a `gm_flame` at its bowl (28 up)"
@@ -533,11 +514,10 @@ mins = [-14, -15, 0]
 maxs = [14, 15, 35]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-12, -12, 0], maxs = [12, 12, 33] },
+  { solid = "shadowed", mins = [-12, -12, 0], maxs = [12, 12, 33] },
 ]
 
-[[model]]
-key = "banner_red"
+[banner_red]
 source = ["fp:Banner_1"]
 licence = "CC0-1.0"
 place = "the Ring Gate, the arena"
@@ -551,12 +531,11 @@ mins = [0, -4, 0]
 maxs = [52, 4, 77]
 blocks = false
 boxes = [
-  { kind = "shadow", mins = [20, -1, 0], maxs = [46, 1, 72] },
-  { kind = "shadow", mins = [0, -2, 64], maxs = [52, 2, 77] },
+  { solid = "shadow_only", mins = [20, -1, 0], maxs = [46, 1, 72] },
+  { solid = "shadow_only", mins = [0, -2, 64], maxs = [52, 2, 77] },
 ]
 
-[[model]]
-key = "banner_blue"
+[banner_blue]
 source = ["fp:Banner_2"]
 licence = "CC0-1.0"
 place = "the Ring Gate, the arena"
@@ -570,12 +549,11 @@ mins = [0, -4, 0]
 maxs = [52, 4, 67]
 blocks = false
 boxes = [
-  { kind = "shadow", mins = [20, -1, 0], maxs = [46, 1, 62] },
-  { kind = "shadow", mins = [0, -2, 53], maxs = [52, 2, 67] },
+  { solid = "shadow_only", mins = [20, -1, 0], maxs = [46, 1, 62] },
+  { solid = "shadow_only", mins = [0, -2, 53], maxs = [52, 2, 67] },
 ]
 
-[[model]]
-key = "sign_hanging"
+[sign_hanging]
 source = ["fp:Banner_1", "fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor"]
 licence = "CC0-1.0"
 place = "every named place's door: the tavern, the smithy; its board is edge on to the wall"
@@ -589,11 +567,10 @@ mins = [0, -4, 0]
 maxs = [52, 4, 53]
 blocks = false
 boxes = [
-  { kind = "shadow", mins = [18, -1, 15], maxs = [47, 1, 35] },
+  { solid = "shadow_only", mins = [18, -1, 15], maxs = [47, 1, 35] },
 ]
 
-[[model]]
-key = "door"
+[door]
 source = ["mv:Door_4_Round"]
 licence = "CC0-1.0"
 place = "house fronts"
@@ -608,8 +585,7 @@ maxs = [7, 18, 75]
 blocks = false
 boxes = []
 
-[[model]]
-key = "fence_iron"
+[fence_iron]
 source = ["mv:Prop_MetalFence_Simple"]
 licence = "CC0-1.0"
 place = "the Ring Gate's sides; 64 units a length"
@@ -622,11 +598,10 @@ mins = [-3, -32, 0]
 maxs = [3, 32, 92]
 blocks = true
 boxes = [
-  { kind = "clip", mins = [-3, -32, 0], maxs = [3, 32, 92] },
+  { solid = "clip", mins = [-3, -32, 0], maxs = [3, 32, 92] },
 ]
 
-[[model]]
-key = "pine_a"
+[pine_a]
 source = ["sn:Pine_5"]
 licence = "CC0-1.0"
 place = "outside the walls, seen over the roofs; the title road"
@@ -639,13 +614,12 @@ mins = [-109, -87, 0]
 maxs = [71, 99, 252]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-8, -8, 0], maxs = [8, 8, 96] },
-  { kind = "shadow", mins = [-60, -60, 64], maxs = [60, 60, 140] },
-  { kind = "shadow", mins = [-36, -36, 140], maxs = [36, 36, 210] },
+  { solid = "shadowed", mins = [-8, -8, 0], maxs = [8, 8, 96] },
+  { solid = "shadow_only", mins = [-60, -60, 64], maxs = [60, 60, 140] },
+  { solid = "shadow_only", mins = [-36, -36, 140], maxs = [36, 36, 210] },
 ]
 
-[[model]]
-key = "pine_b"
+[pine_b]
 source = ["sn:Pine_1"]
 licence = "CC0-1.0"
 place = "outside the walls; the title road"
@@ -658,13 +632,12 @@ mins = [-80, -79, 0]
 maxs = [66, 80, 235]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-7, -7, 0], maxs = [7, 7, 96] },
-  { kind = "shadow", mins = [-56, -56, 60], maxs = [56, 56, 130] },
-  { kind = "shadow", mins = [-32, -32, 130], maxs = [32, 32, 200] },
+  { solid = "shadowed", mins = [-7, -7, 0], maxs = [7, 7, 96] },
+  { solid = "shadow_only", mins = [-56, -56, 60], maxs = [56, 56, 130] },
+  { solid = "shadow_only", mins = [-32, -32, 130], maxs = [32, 32, 200] },
 ]
 
-[[model]]
-key = "tree_bare"
+[tree_bare]
 source = ["sn:DeadTree_1"]
 licence = "CC0-1.0"
 place = "the Yard's corner, the Hollow Road"
@@ -677,12 +650,11 @@ mins = [-75, -67, 0]
 maxs = [73, 90, 245]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-8, -8, 0], maxs = [8, 8, 96] },
-  { kind = "shadow", mins = [-40, -40, 96], maxs = [40, 40, 200] },
+  { solid = "shadowed", mins = [-8, -8, 0], maxs = [8, 8, 96] },
+  { solid = "shadow_only", mins = [-40, -40, 96], maxs = [40, 40, 200] },
 ]
 
-[[model]]
-key = "bush"
+[bush]
 source = ["sn:Bush_Common"]
 licence = "CC0-1.0"
 place = "the square's corners, the title road"
@@ -695,11 +667,10 @@ mins = [-32, -31, 0]
 maxs = [32, 31, 51]
 blocks = true
 boxes = [
-  { kind = "clip", mins = [-22, -22, 0], maxs = [22, 22, 40] },
+  { solid = "clip", mins = [-22, -22, 0], maxs = [22, 22, 40] },
 ]
 
-[[model]]
-key = "rock_a"
+[rock_a]
 source = ["sn:Rock_Medium_1"]
 licence = "CC0-1.0"
 place = "outside the walls, the title road, the Threshold"
@@ -712,11 +683,10 @@ mins = [-24, -26, 0]
 maxs = [24, 26, 37]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-19, -21, 0], maxs = [19, 21, 30] },
+  { solid = "shadowed", mins = [-19, -21, 0], maxs = [19, 21, 30] },
 ]
 
-[[model]]
-key = "bedroll"
+[bedroll]
 source = ["fp:Bed_Twin1"]
 licence = "CC0-1.0"
 place = "the camp at the Threshold; the title road's fire"
@@ -731,8 +701,7 @@ maxs = [30, 14, 7]
 blocks = false
 boxes = []
 
-[[model]]
-key = "campfire_logs"
+[campfire_logs]
 source = ["fp:T_Trim_Metal_BaseColor", "sn:Bark_NormalTree", "sn:Pebble_Round_1", "sn:Pebble_Round_3", "sn:Pebble_Square_1"]
 licence = "CC0-1.0"
 place = "the Threshold's camp and the title road, with a `gm_flame` over it (12 up)"
@@ -745,11 +714,10 @@ mins = [-24, -23, 0]
 maxs = [24, 25, 23]
 blocks = true
 boxes = [
-  { kind = "solid_no_shadow", mins = [-12, -12, 0], maxs = [12, 12, 22] },
+  { solid = "plain", mins = [-12, -12, 0], maxs = [12, 12, 22] },
 ]
 
-[[model]]
-key = "altar_cloth"
+[altar_cloth]
 source = ["fp:Candle_1", "fp:Chalice", "fp:T_Trim_Cloth_BaseColor"]
 licence = "CC0-1.0"
 place = "the Warden's altar: lies over a block 64 units wide (the model's Y) and 32 deep that the generator builds, the origin the middle of its top; the cloth hangs 24 down its +X face"
@@ -764,8 +732,7 @@ maxs = [17, 16, 14]
 blocks = false
 boxes = []
 
-[[model]]
-key = "shrine_bowl"
+[shrine_bowl]
 source = ["fp:Pot_1"]
 licence = "CC0-1.0"
 place = "the Antechamber's shrine, on its block"
@@ -779,8 +746,7 @@ maxs = [11, 12, 10]
 blocks = false
 boxes = []
 
-[[model]]
-key = "table_tipped"
+[table_tipped]
 source = ["fp:Table_Large"]
 licence = "CC0-1.0"
 place = "the Hall's cover: the top faces +X"
@@ -793,11 +759,10 @@ mins = [-14, -46, 0]
 maxs = [14, 46, 36]
 blocks = true
 boxes = [
-  { kind = "solid", mins = [-12, -45, 0], maxs = [13, 45, 35] },
+  { solid = "shadowed", mins = [-12, -45, 0], maxs = [13, 45, 35] },
 ]
 
-[[model]]
-key = "rubble"
+[rubble]
 source = ["mv:Prop_Brick1", "mv:Prop_Brick2", "mv:Prop_Brick3", "mv:Prop_Brick4"]
 licence = "CC0-1.0"
 place = "the feet of the dungeon's pillars"

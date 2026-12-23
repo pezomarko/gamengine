@@ -9,6 +9,8 @@
 #   itch     set when `url` is an itch.io page: the upload's id there (the free download
 #            flow is walked without a browser; if itch.io changes it, the script says which
 #            file to put in the cache by hand)
+#   hand     true when `url` is a page no script can walk (a shared folder): the file is
+#            put in the cache by hand, once; the script says where and checks it
 #   file     the archive's name
 #   bytes, sha256   what the file must be
 #   licence  SPDX id; the full credit is the row in assets/content/LICENSES.md

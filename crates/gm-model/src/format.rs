@@ -1292,11 +1292,10 @@ pub(crate) mod tests {
         assert_eq!(limits::PROP_MAX_FILE_BYTES, content("max_prop_gmm_bytes"));
     }
 
-    /// The scenery limits are `[art]`'s (CONTENT.md 14). The section arrives with the art
-    /// budget's own change: until budgets.toml has it there is nothing to compare, and
-    /// from then on the numbers here and there are the same or this fails.
+    /// The scenery limits are `[art]`'s (CONTENT.md 14): the same numbers here and there,
+    /// all five of them.
     #[test]
-    fn scenery_limits_match_the_art_budget_once_it_is_written() {
+    fn scenery_limits_match_the_art_budget() {
         let text =
             std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../budgets.toml"))
                 .expect("budgets.toml");
@@ -1317,8 +1316,8 @@ pub(crate) mod tests {
             let ours = match key.trim() {
                 "max_scenery_triangles" => limits::SCENERY_MAX_TRIANGLES,
                 "max_scenery_texture" => limits::SCENERY_MAX_TEXTURE as usize,
-                "max_scenery_hero_triangles" => limits::SCENERY_HERO_MAX_TRIANGLES,
-                "max_scenery_hero_texture" => limits::SCENERY_HERO_MAX_TEXTURE as usize,
+                "max_scenery_triangles_hero" => limits::SCENERY_HERO_MAX_TRIANGLES,
+                "max_scenery_texture_hero" => limits::SCENERY_HERO_MAX_TEXTURE as usize,
                 "max_scenery_file_bytes" => limits::SCENERY_MAX_FILE_BYTES,
                 _ => continue,
             };
@@ -1326,10 +1325,7 @@ pub(crate) mod tests {
             assert_eq!(ours, theirs, "[art] {}", key.trim());
             seen += 1;
         }
-        assert!(
-            !text.contains("\n[art]") || seen >= 3,
-            "budgets.toml has [art] without the scenery limits"
-        );
+        assert_eq!(seen, 5, "budgets.toml [art] names the five scenery limits");
         // The hero numbers fit the format's own.
         const { assert!(limits::SCENERY_HERO_MAX_TRIANGLES <= limits::MAX_TRIANGLES) };
         const { assert!(limits::SCENERY_HERO_MAX_TEXTURE <= limits::MAX_TEXTURE) };

@@ -75,13 +75,21 @@ pub enum ArtCmd {
     },
 }
 
-/// `assets/scenery/scenery.toml`.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// `assets/scenery/scenery.toml`: a table a model, named by the model's key (what
+/// `gm-tools map check` reads the keys from), and the `[[kit]]` rows.
+#[derive(Debug)]
 pub struct Table {
     /// The short names `source` uses, each a key of `scripts/art/sources.toml`.
     pub kits: BTreeMap<String, String>,
+    /// By key.
     pub model: Vec<Row>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Kit {
+    short: String,
+    source: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -107,23 +115,24 @@ pub enum Tier {
     Detail,
 }
 
-/// What a box is in the map (the four brushes the compiler was proved on).
+/// What a box is to the world: the generators' `mapgen::Solid`, by the same names
+/// (docs/BUILDING.md, "Props"), so that a row's box is a `Collider` as it is written.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Kind {
-    /// Solid to bodies, arrows and the camera, and casts the baked shadow.
-    Solid,
-    /// Solid the same way, casting none.
-    SolidNoShadow,
+pub enum Solid {
+    /// Stops bodies, arrows and the camera, and casts the baked shadow.
+    Shadowed,
+    /// Stops the same, casting none.
+    Plain,
     /// Stops bodies and not arrows; no shadow.
     Clip,
     /// Casts the baked shadow and stops nothing.
-    Shadow,
+    ShadowOnly,
 }
 
-impl Kind {
+impl Solid {
     pub fn blocks(self) -> bool {
-        self != Kind::Shadow
+        self != Solid::ShadowOnly
     }
 }
 
@@ -132,7 +141,7 @@ impl Kind {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Brush {
-    pub kind: Kind,
+    pub solid: Solid,
     pub mins: [i32; 3],
     pub maxs: [i32; 3],
 }
@@ -140,6 +149,8 @@ pub struct Brush {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Row {
+    /// The table's name.
+    #[serde(skip)]
     pub key: String,
     /// `kit:File` for every kit file the model is made of.
     pub source: Vec<String>,
@@ -216,7 +227,29 @@ pub fn load(dir: &Path) -> Result<Table> {
     let path = dir.join("scenery.toml");
     let text =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
-    toml::from_str(&text).with_context(|| format!("parsing {}", path.display()))
+    parse(&text).with_context(|| format!("parsing {}", path.display()))
+}
+
+/// The table from its text: `[[kit]]` rows, and every other entry a model's table.
+pub fn parse(text: &str) -> Result<Table> {
+    let mut doc: toml::Table = text.parse()?;
+    let kits: Vec<Kit> = match doc.remove("kit") {
+        Some(v) => v.try_into().context("[[kit]]")?,
+        None => Vec::new(),
+    };
+    let mut model = Vec::new();
+    for (key, value) in doc {
+        if !value.is_table() {
+            bail!("`{key}`: every entry but [[kit]] is a model's table");
+        }
+        let mut row: Row = value.try_into().with_context(|| format!("[{key}]"))?;
+        row.key = key;
+        model.push(row);
+    }
+    Ok(Table {
+        kits: kits.into_iter().map(|k| (k.short, k.source)).collect(),
+        model,
+    })
 }
 
 fn measure(model: &Model, gmm: &[u8], etc: Option<&[u8]>) -> Measured {
@@ -321,18 +354,19 @@ fn compare(built: &[Built], committed: &Path) -> Vec<String> {
     wrong
 }
 
-/// The table's text with every row's measured columns set to what was measured. A column
-/// is a line of the row that starts with its name, before the row's `boxes` (whose own
-/// `mins` and `maxs` are never touched, however they are laid out): the rest of the file
-/// is left as written.
+/// The table's text with every model's measured columns set to what was measured. A
+/// column is a line of the model's table that starts with its name, before its `boxes`
+/// (whose own `mins` and `maxs` are never touched, however they are laid out): the rest
+/// of the file is left as written.
 pub fn rewrite(text: &str, measured: &BTreeMap<String, Measured>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut current: Option<&Measured> = None;
     for line in text.lines() {
-        if line.starts_with("[[model]]") || line.starts_with("boxes") {
+        if line.starts_with("boxes") {
             current = None;
-        } else if let Some(rest) = line.strip_prefix("key = \"") {
-            current = measured.get(rest.trim_end().trim_end_matches('"'));
+        } else if let Some(rest) = line.strip_prefix('[') {
+            // `[barrel]` opens a model's table; `[[kit]]` is no model's.
+            current = measured.get(rest.trim_end().trim_end_matches(']'));
         }
         let column = line.split_once(" = ").map(|(name, _)| name);
         let value = match (current, column) {
@@ -382,7 +416,7 @@ pub fn check_table(table: &Table) -> Vec<String> {
             match s.split_once(':') {
                 Some((kit, file)) if table.kits.contains_key(kit) && !file.is_empty() => {}
                 _ => p.push(format!(
-                    "{key}: source `{s}` is not `kit:File` of a kit in [kits]"
+                    "{key}: source `{s}` is not `kit:File` of a [[kit]]"
                 )),
             }
         }
@@ -431,7 +465,7 @@ fn check_boxes(row: &Row, p: &mut Vec<String>) {
             }
         }
     }
-    let blocks = row.boxes.iter().any(|b| b.kind.blocks());
+    let blocks = row.boxes.iter().any(|b| b.solid.blocks());
     if blocks != row.blocks {
         p.push(format!(
             "{key}: `blocks = {}` but its boxes {}",
@@ -449,7 +483,7 @@ fn check_boxes(row: &Row, p: &mut Vec<String>) {
             "{key}: a detail model is dropped on the phone tier, so it never blocks"
         ));
     }
-    let solid: Vec<&Brush> = row.boxes.iter().filter(|b| b.kind.blocks()).collect();
+    let solid: Vec<&Brush> = row.boxes.iter().filter(|b| b.solid.blocks()).collect();
     for (i, a) in solid.iter().enumerate() {
         for b in &solid[i + 1..] {
             // The gap between two boxes on the ground plan: the larger of the two axes'.
@@ -717,13 +751,13 @@ mod tests {
     }
 
     fn row(boxes: &str, blocks: bool) -> Table {
-        toml::from_str(&format!(
+        parse(&format!(
             r#"
-[kits]
-fp = "quaternius-fantasy-props"
+[[kit]]
+short = "fp"
+source = "quaternius-fantasy-props"
 
-[[model]]
-key = "thing"
+[thing]
 source = ["fp:Thing"]
 licence = "CC0-1.0"
 place = "nowhere"
@@ -780,22 +814,22 @@ boxes = [{boxes}]
 
     #[test]
     fn a_box_fits_its_model_and_blocks_says_what_the_boxes_say() {
-        let ok = r#"{ kind = "solid", mins = [-100, -20, 0], maxs = [100, 20, 40] }"#;
+        let ok = r#"{ solid = "shadowed", mins = [-100, -20, 0], maxs = [100, 20, 40] }"#;
         assert_eq!(check_table(&row(ok, true)), Vec::<String>::new());
         // A little past the bounds across is a thin thing's due; any more is not, nor
         // is under the ground or over the top.
-        let slack = r#"{ kind = "clip", mins = [-104, -24, 0], maxs = [104, 24, 40] }"#;
+        let slack = r#"{ solid = "clip", mins = [-104, -24, 0], maxs = [104, 24, 40] }"#;
         assert!(check_table(&row(slack, true)).is_empty());
         for bad in [
-            r#"{ kind = "solid", mins = [-105, -20, 0], maxs = [100, 20, 40] }"#,
-            r#"{ kind = "solid", mins = [-100, -20, -1], maxs = [100, 20, 40] }"#,
-            r#"{ kind = "solid", mins = [-100, -20, 0], maxs = [100, 20, 41] }"#,
-            r#"{ kind = "solid", mins = [10, -20, 0], maxs = [10, 20, 40] }"#,
+            r#"{ solid = "shadowed", mins = [-105, -20, 0], maxs = [100, 20, 40] }"#,
+            r#"{ solid = "shadowed", mins = [-100, -20, -1], maxs = [100, 20, 40] }"#,
+            r#"{ solid = "shadowed", mins = [-100, -20, 0], maxs = [100, 20, 41] }"#,
+            r#"{ solid = "shadowed", mins = [10, -20, 0], maxs = [10, 20, 40] }"#,
         ] {
             assert_eq!(check_table(&row(bad, true)).len(), 1, "{bad}");
         }
         // `blocks` is the boxes' word: a shadow alone stops nothing.
-        let shadow = r#"{ kind = "shadow", mins = [-100, -20, 0], maxs = [100, 20, 40] }"#;
+        let shadow = r#"{ solid = "shadow_only", mins = [-100, -20, 0], maxs = [100, 20, 40] }"#;
         assert!(check_table(&row(shadow, false)).is_empty());
         assert_eq!(check_table(&row(shadow, true)).len(), 1);
         assert_eq!(check_table(&row(ok, false)).len(), 1);
@@ -810,8 +844,8 @@ boxes = [{boxes}]
     fn colliders_touch_or_leave_room_for_a_body() {
         let posts = |gap: i32| {
             format!(
-                r#"{{ kind = "solid", mins = [-100, -20, 0], maxs = [-90, 20, 40] }},
-                   {{ kind = "solid", mins = [{}, -20, 0], maxs = [{}, 20, 40] }}"#,
+                r#"{{ solid = "shadowed", mins = [-100, -20, 0], maxs = [-90, 20, 40] }},
+                   {{ solid = "shadowed", mins = [{}, -20, 0], maxs = [{}, 20, 40] }}"#,
                 -90 + gap,
                 -80 + gap
             )
@@ -820,14 +854,14 @@ boxes = [{boxes}]
         assert!(check_table(&row(&posts(64), true)).is_empty());
         assert_eq!(check_table(&row(&posts(40), true)).len(), 1);
         // A shadow caster beside a collider is no gap to wedge into.
-        let mixed = r#"{ kind = "solid", mins = [-100, -20, 0], maxs = [-90, 20, 40] },
-                       { kind = "shadow", mins = [-50, -20, 0], maxs = [-40, 20, 40] }"#;
+        let mixed = r#"{ solid = "shadowed", mins = [-100, -20, 0], maxs = [-90, 20, 40] },
+                       { solid = "shadow_only", mins = [-50, -20, 0], maxs = [-40, 20, 40] }"#;
         assert!(check_table(&row(mixed, true)).is_empty());
     }
 
     #[test]
     fn the_measured_columns_are_rewritten_in_place_and_nothing_else() {
-        let text = "# a comment\n[kits]\nfp = \"x\"\n\n[[model]]\nkey = \"a\"\nplace = \"here\"\ntriangles = 0\ntexture = 0\nbytes = 0\netc_bytes = 0\ncutout = false\nmins = [0, 0, 0]\nmaxs = [0, 0, 0]\nblocks = true\nboxes = [\n  { kind = \"solid\", mins = [-1, -1, 0], maxs = [1, 1, 2] },\n]\n\n[[model]]\nkey = \"b\"\ntriangles = 7\n";
+        let text = "# a comment\n[[kit]]\nshort = \"fp\"\n\n[a]\nplace = \"here\"\ntriangles = 0\ntexture = 0\nbytes = 0\netc_bytes = 0\ncutout = false\nmins = [0, 0, 0]\nmaxs = [0, 0, 0]\nblocks = true\nboxes = [\n  { solid = \"shadowed\", mins = [-1, -1, 0], maxs = [1, 1, 2] },\n]\n\n[b]\ntriangles = 7\n";
         let m = Measured {
             triangles: 824,
             texture: 256,
@@ -840,11 +874,13 @@ boxes = [{boxes}]
         let new = rewrite(text, &BTreeMap::from([("a".to_string(), m)]));
         assert!(new.contains("triangles = 824\ntexture = 256\nbytes = 41000\netc_bytes = 39000\ncutout = true\nmins = [-12, -12, 0]\nmaxs = [12, 12, 29]\nblocks = true\n"));
         // The box's own mins and maxs, the comment and the other row are as they were.
-        assert!(new.contains("  { kind = \"solid\", mins = [-1, -1, 0], maxs = [1, 1, 2] },\n"));
-        assert!(new.starts_with("# a comment\n") && new.ends_with("key = \"b\"\ntriangles = 7\n"));
+        assert!(
+            new.contains("  { solid = \"shadowed\", mins = [-1, -1, 0], maxs = [1, 1, 2] },\n")
+        );
+        assert!(new.starts_with("# a comment\n") && new.ends_with("[b]\ntriangles = 7\n"));
         assert_eq!(rewrite(&new, &BTreeMap::new()), new);
         // A box laid out over lines keeps its own bounds: nothing after `boxes` is a column.
-        let spread = "[[model]]\nkey = \"a\"\nmins = [0, 0, 0]\nboxes = [\n{ kind = \"solid\",\nmins = [-1, -1, 0],\nmaxs = [1, 1, 2] },\n]\n";
+        let spread = "[a]\nmins = [0, 0, 0]\nboxes = [\n{ solid = \"shadowed\",\nmins = [-1, -1, 0],\nmaxs = [1, 1, 2] },\n]\n";
         let m = Measured {
             mins: [-12, -12, 0],
             ..Measured {
@@ -858,7 +894,34 @@ boxes = [{boxes}]
             }
         };
         let new = rewrite(spread, &BTreeMap::from([("a".to_string(), m)]));
-        assert!(new.contains("key = \"a\"\nmins = [-12, -12, 0]\nboxes = [\n{ kind = \"solid\",\nmins = [-1, -1, 0],\n"));
+        assert!(new.contains(
+            "[a]\nmins = [-12, -12, 0]\nboxes = [\n{ solid = \"shadowed\",\nmins = [-1, -1, 0],\n"
+        ));
+    }
+
+    #[test]
+    fn the_table_is_read_as_map_check_reads_it_and_holds_the_budget_s_count() {
+        // `gm-tools map check` takes every top-level table for a model's key.
+        let text = std::fs::read_to_string(committed().join("scenery.toml")).unwrap();
+        let doc: toml::Table = text.parse().unwrap();
+        let theirs: Vec<&String> = doc
+            .iter()
+            .filter(|(_, v)| v.is_table())
+            .map(|(k, _)| k)
+            .collect();
+        let table = parse(&text).unwrap();
+        let ours: Vec<&String> = table.model.iter().map(|r| &r.key).collect();
+        assert_eq!(theirs, ours);
+        assert!(ours.iter().any(|k| *k == "barrel") && !ours.iter().any(|k| *k == "kit"));
+        let budgets = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../budgets.toml"),
+        )
+        .unwrap();
+        let budgets: toml::Table = budgets.parse().unwrap();
+        assert_eq!(
+            budgets["art"]["max_scenery_models"].as_integer(),
+            Some(MAX_MODELS as i64)
+        );
     }
 
     #[test]

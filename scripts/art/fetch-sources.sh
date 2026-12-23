@@ -19,12 +19,12 @@ rows() {
   python3 -I - "$MANIFEST" <<'PY'
 import sys, tomllib
 for s in tomllib.load(open(sys.argv[1], 'rb'))['source']:
-    print('\t'.join(str(s.get(k, '')) for k in ('key', 'url', 'itch', 'file', 'bytes', 'sha256', 'unpack')))
+    print('\t'.join(str(s.get(k, '')) or '-' for k in ('key', 'url', 'itch', 'file', 'bytes', 'sha256', 'unpack', 'hand')))
 PY
 }
+# (An empty field is written `-`: tabs are whitespace to `read`, which folds two into one.)
 
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
-size_of() { wc -c < "$1" | tr -d ' '; }
 
 by_hand() {  # key url file sha why
   cat >&2 <<EOF
@@ -62,7 +62,7 @@ itch() {  # url upload out
 }
 
 if [[ "${1:-}" == "--list" ]]; then
-  rows | while IFS=$'\t' read -r key url _ file bytes sha _; do
+  rows | while IFS=$'\t' read -r key url _ file bytes sha _ _; do
     state=missing; [[ -f "$CACHE/$key/$file" ]] && state=present
     printf '%-32s %-9s %11s  %s\n    %s\n    %s\n' "$key" "$state" "$bytes" "$sha" "$url" "$CACHE/$key/$file"
   done
@@ -71,13 +71,16 @@ fi
 
 wanted=("$@")
 failed=0
-while IFS=$'\t' read -r key url itch_id file bytes sha unpack; do
+while IFS=$'\t' read -r key url itch_id file bytes sha unpack hand; do
+  [[ "$itch_id" == "-" ]] && itch_id=""
   if (( ${#wanted[@]} )) && [[ ! " ${wanted[*]} " == *" $key "* ]]; then continue; fi
   dir="$CACHE/$key"; path="$dir/$file"
   mkdir -p "$dir"
   if [[ ! -f "$path" ]]; then
     echo "fetch-sources: $key: fetching $file ($bytes bytes)"
-    if [[ -n "$itch_id" ]]; then
+    if [[ "$hand" == "True" ]]; then
+      by_hand "$key" "$url" "$file" "$sha" "no script can walk that page"; failed=1; continue
+    elif [[ -n "$itch_id" ]]; then
       itch "$url" "$itch_id" "$path.part" || { rm -f "$path.part"; by_hand "$key" "$url" "$file" "$sha" "the itch.io download could not be walked"; failed=1; continue; }
     else
       curl -fSL --no-progress-meter --retry 3 -A "$UA" -o "$path.part" "$url" || { rm -f "$path.part"; by_hand "$key" "$url" "$file" "$sha" "the download failed"; failed=1; continue; }
@@ -85,8 +88,8 @@ while IFS=$'\t' read -r key url itch_id file bytes sha unpack; do
     mv "$path.part" "$path"
   fi
   got="$(sha_of "$path")"
-  if [[ "$got" != "$sha" || "$(size_of "$path")" != "$bytes" ]]; then
-    by_hand "$key" "$url" "$file" "$sha" "$path is $(size_of "$path") bytes with sha256 $got: not the pinned file (the publisher may have replaced it; move it away to fetch again)"
+  if [[ "$got" != "$sha" || "$(stat -c %s "$path")" != "$bytes" ]]; then
+    by_hand "$key" "$url" "$file" "$sha" "$path is $(stat -c %s "$path") bytes with sha256 $got: not the pinned file (the publisher may have replaced it; move it away to fetch again)"
     failed=1; continue
   fi
   if [[ "$unpack" == "zip" && "$(cat "$dir/unpacked/.sha256" 2>/dev/null)" != "$sha" ]]; then

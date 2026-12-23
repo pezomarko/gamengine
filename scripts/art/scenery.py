@@ -344,13 +344,13 @@ def sources_of(m):
 
 def table():
     with open(os.path.join(ROOT, 'assets', 'scenery', 'scenery.toml'), 'rb') as f:
-        return {row['key']: row for row in tomllib.load(f)['model']}
+        return {key: row for key, row in tomllib.load(f).items() if key != 'kit'}
 
 
 def starter_row(m):
-    """A row to paste into scenery.toml for a new model: the columns the recipe knows, the
-    measured ones at zero for `gm-tools art build` to write, no boxes yet."""
-    lines = ['[[model]]', f'key = "{m["key"]}"',
+    """A table to paste into scenery.toml for a new model: the columns the recipe knows,
+    the measured ones at zero for `gm-tools art build` to write, no boxes yet."""
+    lines = [f'[{m["key"]}]',
              'source = [' + ', '.join(f'"{s}"' for s in sources_of(m)) + ']',
              'licence = "CC0-1.0"', 'place = ""']
     if m.get('hero'):

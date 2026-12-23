@@ -6,7 +6,7 @@ use glam::Vec3;
 use gm_model::raster::{self, ModelSoup, Soup, Window};
 use gm_model::{Model, mannequin, rig, smallfont};
 
-use super::{Built, Kind, Mount, Row, Table};
+use super::{Built, Mount, Row, Solid, Table};
 
 const BACKDROP: [u8; 3] = [104, 108, 116];
 const PANEL: [u8; 3] = [28, 30, 36];
@@ -126,11 +126,11 @@ type Line = (Vec3, Vec3, [u8; 3]);
 fn box_lines(row: &Row) -> Vec<Line> {
     let mut lines = Vec::new();
     for b in &row.boxes {
-        let colour = match b.kind {
-            Kind::Solid => [255, 80, 60],
-            Kind::SolidNoShadow => [255, 150, 60],
-            Kind::Clip => [255, 230, 60],
-            Kind::Shadow => [80, 170, 255],
+        let colour = match b.solid {
+            Solid::Shadowed => [255, 80, 60],
+            Solid::Plain => [255, 150, 60],
+            Solid::Clip => [255, 230, 60],
+            Solid::ShadowOnly => [80, 170, 255],
         };
         let (lo, hi) = (b.mins.map(|v| v as f32), b.maxs.map(|v| v as f32));
         let corner = |i: usize| {
@@ -419,7 +419,7 @@ pub fn look(row: &Row, model: &Model) -> (u32, u32, Vec<u8>) {
     canvas.text(
         10,
         SIDE * 2 + 46,
-        "above (front down), front, left; boxes: red solid, orange solid no shadow, yellow clip, blue shadow",
+        "above (front down), front, left; boxes: red shadowed, orange plain, yellow clip, blue shadow only",
         DIM,
     );
     canvas.rgba()

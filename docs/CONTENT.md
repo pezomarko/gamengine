@@ -709,21 +709,22 @@ variant, as everywhere (4): a GPU without BC decodes its BC1 file.
 
 ### 14.4 The table
 
-`assets/scenery/scenery.toml`, one `[[model]]` a model; its header is the reference. A
-model's space is the map's: units, +Z up, +X its front at yaw 0, +Y its left. `mount` says
+`assets/scenery/scenery.toml`, one table a model, named by its key (`[barrel]`): the shape
+`gm-tools map check` reads the keys from (docs/BUILDING.md, "Maps"); the kits' short names
+are `[[kit]]` rows. Its header is the reference. A model's space is the map's: units, +Z up, +X its front at yaw 0, +Y its left. `mount` says
 where the origin is: `ground` (the middle of the footprint; a tree's is its trunk's foot),
 `wall` (on the wall's face at the model's lowest point; the model reaches out along +X),
 `drape` (the middle of the top of a block the generator builds; the model hangs below).
 
 Collision and the baked shadow are never the mesh's: `boxes` are hand-fitted boxes in the
-model's space, whole units, which the map generator turns with the prop's yaw and writes as
-brushes: `solid` (func_detail_wall, `trigger`), `solid_no_shadow` (the same, `skip`), `clip`
-(a world brush of `clip`: bodies, not arrows), `shadow` (func_detail_illusionary,
-`_shadow 1`, `trigger`). `blocks` says whether any box stops a body.
+model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::prop`
+(docs/BUILDING.md, "Props") as it is written, `solid` one of `shadowed`, `plain`, `clip`,
+`shadow_only` (the generators' `Solid`). `blocks` says whether any box stops a body.
 
 `gm-tools art check` proves, and CI runs it with `--built`:
 
-- every row has its `.glb`, every `.glb` a row; keys are plain and unique; at most 64 rows;
+- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 64
+  models (`[art] max_scenery_models`);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -773,16 +774,20 @@ added for the market, the square and the dungeon's rooms.
 `cart`, `well_roof`); three cutout (`pine_a`, `pine_b`, `bush`); seven `detail`.
 Desktop: 45 BC1 files, **2,694,504 bytes**. Phone: 38 files (the ETC2 variants, and the
 BC1 file of the three cutouts), **2,223,919 bytes**. The plan's estimate was 2.7 MB and
-2.1 MB of a world budget of 12 MiB and 6 MiB. The sources in the repository: 45 `.glb`,
+2.1 MB of a world budget of 12 MiB and 6 MiB. As `gm-tools budget check` counts the world's
+share today (scenery and five maps, no tiles yet): desktop 3,623,628 of 12,582,912 bytes;
+phone 3,465,762 of 6,291,456, where the gate counts all 45 models (2,536,638 bytes: it does
+not know the `detail` tier yet). The sources in the repository: 45 `.glb`,
 8,153,716 bytes. A file is 21,298 (`signpost`, ETC2) to 183,979 bytes (`weapon_stand`);
 the file cap is 196,608.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out
-over several lines (nothing after a row's `boxes` is a column now, and `art build` fails
-if a row's columns could not be written); `fetch-sources.sh` asked the file's size with a
-GNU-only `stat` (`wc -c` now). Not taken: "Blender's `image.pixels` are linear, so the
+over several lines (nothing after a model's `boxes` is a column now, and `art build` fails
+if a model's columns could not be written). Not taken: `fetch-sources.sh` asks a file's
+size with GNU's `stat` (true; the script is the one shared with the characters' pipeline,
+kept the same in both, and every machine that runs it is Linux). Not taken: "Blender's `image.pixels` are linear, so the
 atlas is linearised twice and comes out too dark": the bake targets are 8-bit sRGB images,
 whose `pixels` are the stored values; measured on `crate`, the atlas's mean is
 (108, 73, 39) against the source band's (145, 99, 56), the occlusion's darkening and not a
