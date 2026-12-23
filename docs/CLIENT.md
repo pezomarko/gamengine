@@ -835,3 +835,9 @@ colour, before the words); hiding the arrows when the tabs are there (flash 10: 
 director asked for arrows); hiding the attributes under 800 units (pro 6: they fit); the
 editor's columns, aspects grid, dynamic aspect cost and a larger face for its headers
 (flash 9, pro 7–9: the editor is another change).
+
+**2026-12-23, reversed:** the rejection above of "dropping `u` and `u/s` and the multipliers"
+no longer stands. Marko, on the start phase: "many things are machine language still". The
+build's numbers are named and written as docs/WORDS.md 2.3 and 3.5 say (signed percents
+against a baseline of 10 in the attribute, lengths in words or metres), and "action mode" is
+the control style "Action" (docs/WORDS.md 2.8).

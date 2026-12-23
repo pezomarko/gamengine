@@ -1,0 +1,24 @@
+[package]
+name = "gm-words"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "GPL-3.0-or-later"
+description = "gamengine words: every string a player reads, compiled from assets/words/en.toml to typed keys and a blob; number formats; the lint."
+build = "build.rs"
+
+[features]
+default = []
+# Reading a words table and the lint's lists from TOML at run time (gm-tools: `words check`
+# judges the files on disk, `words build` writes the browser's blob).
+source = ["dep:toml"]
+
+[dependencies]
+toml = { workspace = true, optional = true }
+
+[build-dependencies]
+toml = { workspace = true }
+
+[dev-dependencies]
+toml = { workspace = true }
