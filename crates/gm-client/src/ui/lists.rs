@@ -5,13 +5,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// part of the list's width.
     pub fn list(
         &mut self,
+        id: Id,
         r: Rect,
-        name: &str,
         columns: &[f32],
         rows: &[Vec<String>],
         selected: &mut usize,
     ) -> ListEvent {
-        self.list_marked(r, name, columns, rows, &[], selected)
+        self.list_marked(id, r, columns, rows, &[], selected)
     }
 
     /// A list some of whose rows are marked (`marks` by row; rows past its end are
@@ -20,15 +20,18 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// agreed to, and what was taken back.)
     pub fn list_marked(
         &mut self,
+        id: Id,
         r: Rect,
-        name: &str,
         columns: &[f32],
         rows: &[Vec<String>],
         marks: &[RowMark],
         selected: &mut usize,
     ) -> ListEvent {
         let s = self.scale;
-        let id = format!("list:{name}");
+        self.claim(&id);
+        let keys = std::mem::take(&mut self.keys);
+        let ids = Self::ids_of(&id, rows.len(), |i| keys.get(i).map_or("", String::as_str));
+        let id = id.as_str().to_string();
         let focused = self.focusable(&id);
         let row_h = self.line() + 2.0 * s;
         let room = ((r.h - 2.0 * s) / row_h).floor().max(1.0) as usize;
@@ -131,7 +134,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             );
             let over = rr.contains(self.input.cursor);
             if over {
-                self.row_over = Some((name.to_string(), i));
+                self.row_over = Some((id.clone(), i));
             }
             let off = marks.get(i) == Some(&RowMark::Off);
             if self.input.pressed && over && !off {
@@ -172,7 +175,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 let y = rr.y + rr.h * 0.5;
                 self.canvas.rect(rr.x + 3.0 * s, y, rr.w - 6.0 * s, s, OFF);
             }
-            self.note(SeenKind::Row, &row.join("  "), rr);
+            self.note_widget(
+                SeenKind::Row,
+                &ids[i],
+                &row.join("  "),
+                rr,
+                marks.get(i) == Some(&RowMark::Off),
+                i == *selected,
+            );
         }
         // A bar on the right says where in the list the window is, and moves it
         // (LOOK.md 2.4: a scrollbar, for a machine without a wheel).
@@ -187,13 +197,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
         event
     }
 
-    /// The row of the list called `name` the cursor is over, once that list was drawn
+    /// The row of the list `id` the cursor is over, once that list was drawn
     /// this frame (what a line under the lists describes).
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn row_over(&self, name: &str) -> Option<usize> {
+    pub fn row_over(&self, id: &Id) -> Option<usize> {
         self.row_over
             .as_ref()
-            .filter(|(n, _)| n == name)
+            .filter(|(n, _)| n == id.as_str())
             .map(|(_, i)| *i)
     }
 
