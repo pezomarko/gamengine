@@ -528,8 +528,9 @@ What a public start differs in from `--lan` (play.sh `start --public NAME`):
   end) starts all of it again: the stack restarts **whole**, because a zone pins the
   certificate the hub made at its start and cannot return to a hub that started after it.
   What died is in the play directory's `log/run.log`, with the last forty lines of its
-  log. Every five minutes the same loop brings back whoever of the town's people has gone (`play.sh revive`: the vendors and strollers live 23 hours, a session's
-  day); they are the supervisor's children, stopped with the stack. Rejected: a unit a
+  log. Every five minutes the same loop brings back whoever of the town's people has
+  gone (`play.sh revive`: the vendors and strollers live 23 hours, a session's day); they
+  run in the stack's unit and stop with it. Rejected: a unit a
   process (the zones cannot outlive the hub, above) and a timer for the people (bots
   started by a oneshot unit are either killed with it or left outside the stack).
 - **Dumps.** `gamengine-backup.timer`: `pg_dump` (custom format) at 03:10 UTC into
@@ -569,10 +570,22 @@ systemctl start gamengine-play
 A hub refuses a database that a newer build has migrated: when the deploy brought a
 migration, put back the dump it took (`backups/deploy`) as above before the last line.
 
+Measured on the server on 2026-12-23, nobody but the bots in the zones: a zone killed with
+`kill -9` was noticed in 3 s, the rest stopped in 6 s more, systemd started the stack 10 s
+later and it was up 6 s after that (25 s in all); `cloud.sh restart` stops in 6 s; a
+dump is 115 kB. From outside: a password
+login over ssh is refused, TCP 24500, 24510 and 5432 do not answer, the four WebTransport
+ports answer with the name's certificate, and a headless Chromium registered through the
+page, entered the town and took 587 snapshots in 30 s with no gap.
+
 Not there: an uptime probe from outside that tells somebody, metrics, log rotation (the
 logs start empty at every start of the stack; two months of running wrote 429 MB). The
 people of the town are still bots with a session's lifetime; they become zone entities in
-a later package.
+a later package. The public page's `config.json` still says `"dev": true`, as every play
+stack's does: a link may carry a login, `connect=` or a UI script (WEB.md 5), which a site
+for strangers must not allow. It is left because the probe above and the web gate's link
+are that flow; turning it off wants a probe that fills the form and makes a character on
+the canvas.
 
 ## CI gates locally
 

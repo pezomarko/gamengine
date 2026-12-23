@@ -291,7 +291,7 @@ systemctl start gamengine-play
 echo -n "waiting for the stack "
 up=0
 for _ in $(seq 1 150); do
-  [ -s "$GD/web.pid" ] && as_gm "$PLAY" status | grep -q '^hub: up' && { up=1; echo " up"; break; }
+  [ -s "$GD/web.pid" ] && as_gm "$PLAY" status 2>/dev/null | grep '^hub: up' >/dev/null && { up=1; echo " up"; break; }
   systemctl is-failed -q gamengine-play && break
   echo -n .; sleep 2
 done
