@@ -536,8 +536,8 @@ the list of pull requests are the truth after that.
 |---|---|
 | **Merged** | J0 (PR 83), UI-00 (84), the gates repaired (85), WLD-0 (86), the capture harness (87), WLD-3 (88), CH-01 (89), CH-03 (90), W1 (91), CH-04 (92) |
 | **In review** | UI-04 (PR 95), WLD-4 (96), CH-02 (100) |
-| **Draft** | J1 (PR 93), UI-01a (94), OPS-1 (97), CH-12 (98), W7 (99) |
-| **Started, no pull request yet** | the browser diet, WLD-1, WLD-7, WLD-8 |
+| **Draft** | J1 (PR 93), UI-01a (94), OPS-1 (97), CH-12 (98), W7 (99), WLD-1 (102), WLD-7 (103), WLD-8 (104) |
+| **Started, no pull request yet** | the browser diet |
 | **Planned** | everything else in section 12 |
 
 **A player meets little of it yet.** What is merged and seen: every doll faces its camera, the
