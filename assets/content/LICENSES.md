@@ -1,7 +1,8 @@
 # Licences of the content's files
 
-Every file under `assets/content/` that is not written by this project is listed here with
-where it came from and under what terms (CONTENT.md 2 and 11: CC0 and ours only). The
+Every file under `assets/content/` that is not written by this project, and every scenery
+model under `assets/scenery/src/`, is listed here with where it came from and under what
+terms (CONTENT.md 2 and 11: CC0 and ours only). The
 official content as a whole is CC-BY-SA 4.0 (LICENSE.md at the root).
 
 ## Models (`models/`)
@@ -22,9 +23,12 @@ Every third-party file the art pipelines read (`scripts/art/sources.toml`; `scri
 | *KayKit Adventurers 1.0* (Kay Lousberg) (`kaykit-adventurers`) | CC0 1.0 | https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/archive/672074b73ba276876a19e8816ecdc5241817ab47.zip | `KayKit-Character-Pack-Adventures-1.0-672074b.zip` | 6,147,593 | `00777a7b9811a7c7f8dd3fda4e56604f6a93b33673d64557153f354d677b47af` |
 | *Universal Base Characters (Standard)* (Quaternius) (`quaternius-base-characters`) | CC0 1.0 | https://quaternius.itch.io/universal-base-characters | `Universal Base Characters[Standard].zip` | 128,968,391 | `fdbf1804c90dfc1ea03e992bff7da2dfd1a79318e13270a660180f9308455f40` |
 | *Modular Character Outfits - Fantasy (Standard)* (Quaternius) (`quaternius-fantasy-outfits`) | CC0 1.0 | https://quaternius.itch.io/modular-character-outfits-fantasy | `Modular Character Outfits - Fantasy[Standard].zip` | 294,347,394 | `c3468b18871cc8c8f05ab14df7712baf22cb9f389cbd870babf130e595187f70` |
+| *Fantasy Props MegaKit (Standard)* (Quaternius) (`quaternius-fantasy-props`) | CC0 1.0 | https://quaternius.itch.io/fantasy-props-megakit | `Fantasy_Props_MegaKit_Standard.zip` | 150,213,360 | `8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e` |
 | *LowPoly Animated Knight* (Quaternius) (`quaternius-knight`) | CC0 1.0 | https://quaternius.itch.io/lowpoly-animated-knight | `Knight Character Animated by Quaternius.zip` | 8,491,964 | `94ff0550d0a593aaf2f2d102ec90d4b63a1c0c1da77fcef892b72c8af81dc38d` |
+| *Medieval Village MegaKit (Standard)* (Quaternius) (`quaternius-medieval-village`) | CC0 1.0 | https://quaternius.itch.io/medieval-village-megakit | `Medieval_Village_MegaKit_Standard.zip` | 161,003,471 | `e60dea67c10f30dccccfbff92a7933f5ea5cfe99be0e2a0fa5118cceabeec5c4` |
 | *LowPoly Medieval Weapons* (Quaternius) (`quaternius-medieval-weapons`) | CC0 1.0 | https://quaternius.itch.io/lowpoly-medieval-weapons | `Medieval Weapons Pack by Quaternius.zip` | 3,734,480 | `546d6e168d71cc3ea0c5d388a7834658619ac2ace8be960050e5fb1dbd344a2a` |
 | *RPG Characters* (Quaternius) (`quaternius-rpg-characters`) | CC0 1.0 | https://quaternius.com/packs/rpgcharacters.html | `Warrior.gltf` | 3,035,392 | `2bab905ce12d279e1d099c2a8de0b1ef31c9f5e8d1959b41d24470b4f4181add` |
+| *Stylized Nature MegaKit (Standard)* (Quaternius) (`quaternius-stylized-nature`) | CC0 1.0 | https://quaternius.itch.io/stylized-nature-megakit | `Stylized_Nature_MegaKit_Standard.zip` | 104,088,529 | `298f6732b872e4cf7b30e6e7abf9641c7f6dc6b326df37ac089533ed7e3d58c9` |
 | *Universal Animation Library (Standard) 3.0* (Quaternius) (`quaternius-ual`) | CC0 1.0 | https://quaternius.itch.io/universal-animation-library | `Universal Animation Library[Standard].zip` | 15,904,933 | `cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724` |
 | *Universal Animation Library 2 (Standard)* (Quaternius) (`quaternius-ual2`) | CC0 1.0 | https://quaternius.itch.io/universal-animation-library-2 | `Universal Animation Library 2[Standard].zip` | 18,735,003 | `4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68` |
 
@@ -144,6 +148,26 @@ are rows of `scripts/art/sources.toml` (`quaternius-ual`, `quaternius-ual2`), by
 |---|---|---|
 | `ui/fira_sans_medium.ttf` | Fira Sans Medium, The Mozilla Foundation and Telefonica S.A., via github.com/google/fonts (`ofl/firasans/FiraSans-Medium.ttf`) | SIL OFL 1.1 (`ui/OFL-fira_sans.txt`) |
 | `ui/medievalsharp.ttf` | MedievalSharp, Wojciech Kalinowski, via github.com/google/fonts (`ofl/medievalsharp`) | SIL OFL 1.1 (`ui/OFL-medievalsharp.txt`) |
+
+## Scenery (`assets/scenery/src/`)
+
+The models that stand in the maps (CONTENT.md 14): each a `.glb` baked by
+`scripts/art/scenery.py` (Blender: the kit files named here joined, decimated to the
+budget, their base colour and a baked ambient occlusion in one new atlas; boxes, posts,
+boards, chains and cloths the script makes are textured from the kits' own sheets, named
+with `T_` or by picture). The three kits are sources of `scripts/art/sources.toml`, and
+"The sources" above (written by `scripts/art/licenses.py`) gives each its page, file, size
+and SHA-256; only what is baked from them is in the repository. Each file's kit files are
+its `source` in `assets/scenery/scenery.toml`, which the rows below repeat by kit, and
+`gm-tools art check` fails a model that is not named here or whose kit is not a source.
+
+| File | From | Licence |
+|---|---|---|
+| `barrel.glb`, `crate_big.glb`, `weapon_stand.glb`, `tool_rack.glb`, `dummy.glb`, `hay_target.glb`, `bench.glb`, `banner_yard.glb`, `bucket.glb`, `anvil.glb`, `anvil_log.glb`, `workbench.glb`, `stall.glb`, `stall_cart.glb`, `sack.glb`, `apple_crate.glb`, `table.glb`, `portcullis.glb`, `portcullis_chained.glb`, `torch.glb`, `lantern.glb`, `banner_red.glb`, `banner_blue.glb`, `sign_hanging.glb`, `bedroll.glb`, `altar_cloth.glb`, `shrine_bowl.glb`, `table_tipped.glb` | *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`): barrel from `Barrel`; crate_big from `Crate_Wooden`; weapon_stand from `Axe_Bronze`, `Sword_Bronze`, `WeaponStand`; tool_rack from `Axe_Bronze`, `Peg_Rack`, `Pickaxe_Bronze`; dummy from `Dummy`; hay_target from `Shield_Wooden`, `T_Trim_Props_BaseColor`; bench from `Bench`; banner_yard from `Banner_1`; bucket from `Bucket_Wooden_1`; anvil from `Anvil`; anvil_log from `Anvil_Log`; workbench from `Workbench`; stall from `Stall_Empty`; stall_cart from `Stall_Cart_Empty`; sack from `Bag`; apple_crate from `FarmCrate_Apple`; table from `Table_Large`; portcullis from `T_Trim_Metal_BaseColor`; portcullis_chained from `T_Trim_Metal_BaseColor`; torch from `Torch_Metal`; lantern from `Lantern_Wall`; banner_red from `Banner_1`; banner_blue from `Banner_2`; sign_hanging from `Banner_1`, `T_Trim_Furniture_BaseColor`, `T_Trim_Metal_BaseColor`; bedroll from `Bed_Twin1`; altar_cloth from `Candle_1`, `Chalice`, `T_Trim_Cloth_BaseColor`; shrine_bowl from `Pot_1`; table_tipped from `Table_Large` | CC0 1.0 |
+| `crate.glb`, `fence.glb`, `signpost.glb`, `cart.glb`, `chimney.glb`, `door.glb`, `fence_iron.glb`, `rubble.glb` | *Medieval Village MegaKit (Standard)* (`quaternius-medieval-village`): crate from `Prop_Crate`; fence from `Prop_WoodenFence_Single`; signpost from `T_WoodTrim_BaseColor`; cart from `Prop_Wagon`; chimney from `Prop_Chimney`; door from `Door_4_Round`; fence_iron from `Prop_MetalFence_Simple`; rubble from `Prop_Brick1`, `Prop_Brick2`, `Prop_Brick3`, `Prop_Brick4` | CC0 1.0 |
+| `pine_a.glb`, `pine_b.glb`, `tree_bare.glb`, `bush.glb`, `rock_a.glb` | *Stylized Nature MegaKit (Standard)* (`quaternius-stylized-nature`): pine_a from `Pine_5`; pine_b from `Pine_1`; tree_bare from `DeadTree_1`; bush from `Bush_Common`; rock_a from `Rock_Medium_1` | CC0 1.0 |
+| `well_roof.glb`, `lantern_post.glb`, `brazier.glb` | parts of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`) and *Medieval Village MegaKit (Standard)* (`quaternius-medieval-village`): well_roof from `Bucket_Wooden_1`, `T_Trim_Furniture_BaseColor`, `Roof_RoundTile_2x1`, `T_WoodTrim_BaseColor`; lantern_post from `Lantern_Wall`, `T_RockTrim_BaseColor`, `T_WoodTrim_BaseColor`; brazier from `Cauldron`, `T_Trim_Metal_BaseColor`, `T_RockTrim_BaseColor` | CC0 1.0 |
+| `campfire_logs.glb` | parts of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`) and *Stylized Nature MegaKit (Standard)* (`quaternius-stylized-nature`): campfire_logs from `T_Trim_Metal_BaseColor`, `Bark_NormalTree`, `Pebble_Round_1`, `Pebble_Round_3`, `Pebble_Square_1` | CC0 1.0 |
 
 ## The skin (`ui/*.png`) and icons (`icons/*.png`)
 

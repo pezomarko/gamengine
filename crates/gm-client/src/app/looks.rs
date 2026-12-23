@@ -64,6 +64,22 @@ pub(super) fn body_key(pack: Option<&ContentPack>, body: Option<u16>) -> Option<
     pack?.bodies.get(body? as usize).map(|b| b.key.as_str())
 }
 
+/// The icon of a body's face (CONTENT.md 5.3): the portrait of the look it is drawn in
+/// (its body's, else what stands in for its frame), else the frame's.
+pub(super) fn portrait_key<'a>(
+    manifest: &'a gm_model::manifest::Manifest,
+    pack: Option<&ContentPack>,
+    build: &gm_core::build::Build,
+) -> Option<&'a str> {
+    manifest
+        .avatar_of(
+            body_key(pack, build.body),
+            gm_model::rig::frame_index(build.frame),
+        )
+        .and_then(|a| manifest.portrait(&a.key))
+        .or_else(|| manifest.portrait(gm_model::rig::frame_name(build.frame)))
+}
+
 /// The off hand's prop (LOOK.md 6.5), the same way.
 pub(super) fn off_prop(
     content: &mut Content,

@@ -432,12 +432,16 @@ impl Content {
     }
 
     /// Every official avatar the bundle names (CONTENT.md 3.2): its frame, its model key
-    /// and, for a body's look, the body's key.
-    pub fn avatar_entries(&self) -> Vec<(u8, String, Option<String>)> {
+    /// and, for a body's look, the body's key; and whether it is what stands in for its
+    /// frame (`Manifest::stand_in`).
+    pub fn avatar_entries(&self) -> Vec<(u8, String, Option<String>, bool)> {
         self.manifest.as_ref().map_or(Vec::new(), |m| {
             m.avatars
                 .iter()
-                .map(|a| (a.frame, a.key.clone(), a.body.clone()))
+                .map(|a| {
+                    let stands_in = m.stand_in(a.frame).is_some_and(|s| s.key == a.key);
+                    (a.frame, a.key.clone(), a.body.clone(), stands_in)
+                })
                 .collect()
         })
     }

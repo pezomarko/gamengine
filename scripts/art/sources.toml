@@ -58,6 +58,17 @@ licence = "CC0-1.0"
 unpack = "zip"
 
 [[source]]
+key = "quaternius-fantasy-props"
+name = "Fantasy Props MegaKit (Standard), by Quaternius"
+url = "https://quaternius.itch.io/fantasy-props-megakit"
+itch = 13887750
+file = "Fantasy_Props_MegaKit_Standard.zip"
+bytes = 150213360
+sha256 = "8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
 key = "quaternius-knight"
 name = "LowPoly Animated Knight, by Quaternius"
 url = "https://quaternius.itch.io/lowpoly-animated-knight"
@@ -65,6 +76,17 @@ itch = 1126141
 file = "Knight Character Animated by Quaternius.zip"
 bytes = 8491964
 sha256 = "94ff0550d0a593aaf2f2d102ec90d4b63a1c0c1da77fcef892b72c8af81dc38d"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-medieval-village"
+name = "Medieval Village MegaKit (Standard), by Quaternius"
+url = "https://quaternius.itch.io/medieval-village-megakit"
+itch = 12563480
+file = "Medieval_Village_MegaKit_Standard.zip"
+bytes = 161003471
+sha256 = "e60dea67c10f30dccccfbff92a7933f5ea5cfe99be0e2a0fa5118cceabeec5c4"
 licence = "CC0-1.0"
 unpack = "zip"
 
@@ -89,6 +111,17 @@ bytes = 3035392
 sha256 = "2bab905ce12d279e1d099c2a8de0b1ef31c9f5e8d1959b41d24470b4f4181add"
 licence = "CC0-1.0"
 unpack = ""
+
+[[source]]
+key = "quaternius-stylized-nature"
+name = "Stylized Nature MegaKit (Standard), by Quaternius"
+url = "https://quaternius.itch.io/stylized-nature-megakit"
+itch = 11055123
+file = "Stylized_Nature_MegaKit_Standard.zip"
+bytes = 104088529
+sha256 = "298f6732b872e4cf7b30e6e7abf9641c7f6dc6b326df37ac089533ed7e3d58c9"
+licence = "CC0-1.0"
+unpack = "zip"
 
 [[source]]
 key = "quaternius-ual"

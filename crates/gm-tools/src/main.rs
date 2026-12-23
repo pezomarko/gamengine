@@ -14,6 +14,7 @@ mod mapcheck;
 mod mapgen;
 mod model;
 mod replay;
+mod scenery;
 mod town;
 mod vocab;
 mod wad;
@@ -82,6 +83,11 @@ enum Cmd {
     Content {
         #[command(subcommand)]
         cmd: content::ContentCmd,
+    },
+    /// World art (docs/CONTENT.md 14): the scenery models, their table, pictures of them.
+    Art {
+        #[command(subcommand)]
+        cmd: scenery::ArtCmd,
     },
 }
 
@@ -329,6 +335,7 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.cmd {
         Cmd::Content { cmd } => content::run(cmd),
+        Cmd::Art { cmd } => scenery::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
         Cmd::Wad {
             cmd: WadCmd::Make { out, palette },

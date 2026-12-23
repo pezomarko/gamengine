@@ -45,10 +45,9 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     let mut content = crate::content::Content::load(&crate::install_root().join(&opts.assets));
     content.prefer(gpu.wanted);
     // The official avatars of the bundle (CONTENT.md 3.2), worn as the windowed client
-    // wears them: a frame's look before its mannequin.
-    // (The bodies' looks, BODIES.md 3.1, are not: a crowd is of frames.)
-    for (frame, key, body) in content.avatar_entries() {
-        if body.is_some() {
+    // wears them: what stands in for each frame, and no other (a crowd is of frames).
+    for (frame, key, _, stands_in) in content.avatar_entries() {
+        if !stands_in {
             continue;
         }
         let slot = content.avatar_by_key(&key, |model| {

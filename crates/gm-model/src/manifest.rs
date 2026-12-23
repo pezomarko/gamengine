@@ -283,10 +283,18 @@ impl Manifest {
     }
 
     /// The official avatar a body wears (BODIES.md 3.1, 2026-10-23): its body's look when
-    /// the bundle has one, else its frame's.
+    /// the bundle has one, else what stands in for its frame.
     pub fn avatar_of(&self, body: Option<&str>, frame: u8) -> Option<&AvatarEntry> {
         body.and_then(|b| self.avatars.iter().find(|a| a.body.as_deref() == Some(b)))
-            .or_else(|| self.avatar(frame))
+            .or_else(|| self.stand_in(frame))
+    }
+
+    /// The look of a body of this frame that names no other (a creature, a stall's keeper,
+    /// a bot without a body): the frame's own row, else its first body's (2026-12-23: a
+    /// frame without a row was the grey mannequin's until then).
+    pub fn stand_in(&self, frame: u8) -> Option<&AvatarEntry> {
+        self.avatar(frame)
+            .or_else(|| self.avatars.iter().find(|a| a.frame == frame))
     }
 
     /// An official avatar by its model key (`AvatarEntry.key`).
