@@ -403,10 +403,109 @@ the light) selected by a dynamic offset. Alpha is a cutout, never a blend. Shadi
 texture times a half-lambert term times the ambient light of the place the character stands,
 read from the map's lightmap under its feet.
 
-The animation set is the game's and is procedural in v1: a function from the snapshot's `anim`
-state (VOCABULARY.md 14: idle, run, air, windup, swing, recover, dash, dead, guard, parry, cast,
-stagger) and time to 24 bone rotations, cross-faded over 120 ms on a state change. It is
-placeholder art (PLAN.md 9: animation is human work); the contract is that it is **shared**.
+The animation set is the game's: a function from the snapshot's `anim` state (VOCABULARY.md
+14: idle, run, air, windup, swing, recover, dash, dead, guard, parry, cast, stagger and the
+later ones) and time to 24 bone rotations, cross-faded over 120 ms on a state change. Every
+state has a **procedural pose** (`gm_model::anim::pose`), which was all there was until
+2026-12-23; since then a state is drawn from an **authored clip** where the bundle has one
+(9.1), and the procedural pose is what a client without the clips, and a state without a
+clip, draws. The contract is unchanged: the set is **shared**, an upload carries none.
+
+### 9.1 Clips (2026-12-23)
+
+**Why.** Seventeen poses cross-faded made every body stand like a doll and every blow "move
+the arm a bit" (LOOK.md 13, review VIS-08, ARCH-09). The bodies are Quaternius' Universal
+Base Characters, and the same author's CC0 *Universal Animation Library* is recorded on the
+same skeleton.
+
+**What a clip is.** Frames, thirty a second, of the 21 driven bones' rotations and the
+body's offset, in exactly the terms of a pose (section 2): a rotation per bone in model axes
+relative to the T-pose, about the bone's pivot, relative to its parent's posed frame. So a
+clip drives any model on the rig and every mannequin, whatever its proportions; the offset
+is stored in hips' heights and a body multiplies it by its own. The three prop bones follow
+their hands; there are no fingers and no faces.
+
+**Retargeting is exact** because of that: the library's bind pose is our T-pose (measured
+0.00° apart), so for each frame and bone `G = W_pose · W_tpose⁻¹` (a global delta, read in
+Blender), turned to our axes (`x ← z, y ← x, z ← y`), and `R(bone) = G(parent)⁻¹ · G(bone)`
+with the parents of our rig (`pelvis → hips`, `spine_01 → spine`, `spine_03 → chest`,
+`neck_01`, `Head`, the arms, `calf → shin`, `ball → toe`). `scripts/art/blender-clips.py`
+reads `G`; `scripts/art/clips.py` does the rest and writes one file a clip,
+`assets/content/anims/<key>.gmk`, which is committed (CI needs neither Blender nor the
+library). A loop's **stride** is how far the library's root-motion twin carries the body in
+one loop, in hips' heights.
+
+**The files.** A clip's source file: `GMKC`, version `u8` 1, rate `u8`, frame count `u16`,
+stride `f32`, then the frames. A frame is 132 bytes: 21 rotations of 6 bytes (smallest
+three: the largest component dropped and made positive, the other three in 15 bits each of
+±1/√2, the dropped one's index in the top bits of the first two words; under 0.01° of
+error) and the offset as three `i16` of 1/8192 of a hips' height. The bundle's
+`clips.gmk` (`gm_model::clips::ClipSet`, named with its hash in the manifest's `clips`,
+manifest format 7):
+
+```
+magic "GMK1" | version u16 (1) | flags u16 (0) | raw_len u32
+payload, one zlib stream:
+  clip_count u16, play_count u16, hold_count u16, 2 zero bytes
+  per clip:  key (u8 length + bytes), rate u8, loop u8, frames u16,
+             strike u16, rest u16 (frames; 0xffff for none), stride f32,
+             frames × 132 B
+  per play:  state u8, hold u8 (255 any, 0 empty, 1 blade, 2 heavy, 3 staff, 4 bow,
+             5 gun, 6 other), clip u16, speed u16
+  per hold:  hold u8, prop key (u8 length + bytes)
+```
+
+The reader checks every count and length against its bounds before it allocates, every
+mark inside its clip, every play's clip, and refuses a set of another version (the client
+then plays the procedural poses and says so once). The twelve clips of 2026-12-23 are 535
+frames, 70,620 bytes raw, **45,922 bytes** as `clips.gmk`.
+
+**What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows (key, source,
+`loop`, and the two marks in seconds), `[[play]]` rows (the state, the hold, the clip; for
+the run the ground speed the clip was recorded at) and `[holds]` (which props are a blade,
+a heavy weapon, a staff, a bow, a gun). A body's hold is its right hand's prop, or empty
+when the hand is empty or the weapon is sheathed; the hold's own row wins over `any`.
+
+**The server owns the time** (`gm_model::anim::Animator::advance_motion`):
+
+- **A blow.** The zone says `windup`, `swing`, `recover` from the ability's own ticks
+  (`script_anim`) and names the ability (`acting`); the client knows that ability's wind-up,
+  active and recovery ticks from the pack (`anim::Act`). The clip has two marks: `strike`,
+  where its wind-up ends and the blow lands, and `rest`, where its active part ends.
+  `[0, strike)` is played over the ability's wind-up, `[strike, rest)` over its active
+  ticks, whatever the clip's own lengths are: **the contact frame is on the server's tick
+  by construction, and no clip can hide or shorten a wind-up**. The recovery is the clip's
+  own, sped up to twice at most; a short recovery is cut off by the next state's fade.
+  `gm-tools content report` lists every ability whose times play a clip's part slower than
+  a third or faster than three times its own speed, and a test holds the blows to it.
+- **A cast.** `[0, strike)` over the ticks to the script's first step (the bolt leaves at
+  the mark), then the clip's own speed.
+- **A stride.** The phase of the loop advances by the ground covered over the stride
+  (`stride × the body's hips' height`), not by time, so feet do not slide and the speed is
+  the simulation's. The clips whose speeds lie round the body's (smoothed over 150 ms) are
+  blended at the same phase: walk at 31 u/s, jog at 172, sprint at 264 (the library's
+  root motion: 1.3 m, 5.0 m and 5.5 m a loop).
+- **A guard** is raised at the clip's speed to `strike` and held by drifting to and fro
+  inside `[strike, rest)`; a parry is up at three times the speed. With a shield in the
+  left hand the guard is the procedural shield arm (no clip raises it yet).
+- **Idle, air** loop on the client's clock; **stagger** and **death** play once and hold.
+- Over a clip's pose, as over a procedural one: the **crouch** (the procedural squat, on
+  hips set level, so the head stays at the crouched hitbox; a test holds it) and the look's
+  pitch on chest and head. The cross-fades between states are as before.
+
+**The clips of 2026-12-23** (all from the free tiers of the library, CC0, LICENSES.md):
+`idle`, `idle_sword`, `walk`, `jog`, `sprint`, `air`, `slash` (a one-handed blade's blow
+and its recovery), `punch` (empty hands), `cast`, `block`, `hit`, `death`. Still procedural:
+a heavy weapon's blow, a bow's, a gun's; the dash, the knockdown, the reload, the use, the
+command stance and sitting (the library's sit is on a chair); legs that walk under a blow
+(a body that moves while it swings slides, as before); a two-handed hold. Those are the
+next package's.
+
+**Looking at them**: `gm-tools content look sword --clip slash --out x.png` (the fitting
+room in twelve moments of the clip), and `gm-client --offline --headless --crowd 8
+--crowd-dir DIR --crowd-state blow,0.08 --prop sword --screenshot x.ppm` (the game's own
+renderer: the crowd plays one motion, each member a moment behind the last; `--no-clips`
+for the procedural poses beside it). CONTENT.md 9.
 
 The mannequin is generated from the rig (jointed segments, 784 triangles), one grey
 (`MANNEQUIN_TINT`; tinted by armour class, cloth pale to plate dark iron, until 2026-10-17,

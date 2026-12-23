@@ -72,6 +72,11 @@ pub enum ContentCmd {
         /// On the back (LOOK.md 6.7: the sheathed weapon), with both hands empty.
         #[arg(long)]
         back: bool,
+        /// A clip of the shared animation set (MODELS.md 9.1) in twelve moments from its
+        /// first frame to its last, in place of the stances: how the prop sits in a hand
+        /// that moves as the clip moves it (`slash`, `block`, ...).
+        #[arg(long)]
+        clip: Option<String>,
     },
     /// Write one of the tool's own flat-coloured props as a .glb (CONTENT.md 7: the
     /// procedural source): sword, greatsword, shield, hammer, musket, pistol.
@@ -143,6 +148,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             out,
             left,
             back,
+            clip,
         } => {
             let bundle = build(&dir)?;
             let Some(model) = bundle.props.get(&key) else {
@@ -151,7 +157,11 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
                     bundle.props.keys().cloned().collect::<Vec<_>>().join(", ")
                 );
             };
-            let (w, h, rgba) = fitting_room(model, left, back);
+            let poses = match &clip {
+                Some(name) => clip_moments(&bundle, name)?,
+                None => stances(),
+            };
+            let (w, h, rgba) = fitting_room(model, left, back, &poses);
             std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
@@ -270,6 +280,10 @@ pub struct Bundle {
     /// The cloth patches as ingested (CONTENT.md 3.3), by `<model>_<avatar key>`.
     pub patches: BTreeMap<String, Patch>,
     pub facts: Vec<(String, gm_ingest::Facts)>,
+    /// The clips of the shared animation set (MODELS.md 9.1), when the directory has an
+    /// `anims.toml`, and how far each ability's own times stretch the clip it plays.
+    pub clips: Option<gm_model::clips::ClipSet>,
+    pub stretches: Vec<crate::clips::Stretch>,
 }
 
 /// `skin.toml` (LOOK.md 2.2): the faces to rasterise and the pieces of the skin.
@@ -1112,6 +1126,10 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         }
     }
 
+    // The clips of the shared animation set (MODELS.md 9.1): `anims.toml` and the files
+    // scripts/art/clips.py wrote, packed below as one file the manifest names.
+    let clip_set = crate::clips::build(dir, &props.keys().collect::<Vec<_>>(), &mut problems)?;
+
     if !problems.is_empty() {
         for p in &problems {
             eprintln!("content: {p}");
@@ -1186,6 +1204,18 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         files.insert(file, gma);
         atlases.push(atlas);
     }
+    let mut stretches = Vec::new();
+    if let Some(set) = &clip_set {
+        let bytes = set.encode().map_err(|e| anyhow!("clips.gmk: {e}"))?;
+        manifest.clips = Some(gm_model::manifest::ClipsEntry {
+            file: "clips.gmk".into(),
+            sha256: sha(&bytes),
+            bytes: bytes.len() as u32,
+            clips: set.clips.len() as u16,
+        });
+        files.insert("clips.gmk".into(), bytes);
+        stretches = crate::clips::stretches(set, &pack, &looks, TickRate::COMBAT.dt());
+    }
     files.insert("manifest.gmc".into(), manifest.encode());
     Ok(Bundle {
         files,
@@ -1197,6 +1227,8 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         overlays,
         patches,
         facts,
+        clips: clip_set,
+        stretches,
     })
 }
 
@@ -1217,10 +1249,66 @@ const STANCES: [(u8, f32, f32, bool); 12] = [
     (gm_core::sim::anim::SIT, 1.0, 0.0, false),
 ];
 
-/// The striker's mannequin holding `prop` in every stance, seen from the front (top row)
-/// and from its right (bottom row): RGBA, its width and height. `left`: in the left hand;
-/// `back`: sheathed on the back (LOOK.md 6.7).
-fn fitting_room(prop: &Model, left: bool, back: bool) -> (u32, u32, Vec<u8>) {
+/// The height of the fitting room's mannequin's hips: what a clip's offsets are scaled by.
+fn fitting_hips() -> f32 {
+    let frame = gm_core::vocab::ArchetypeFrame::Striker;
+    mannequin::build(frame, &mannequin::Shape::MANNEQUIN).pivots[rig::bone::HIPS].z
+}
+
+/// The fitting room's poses: every stance of `STANCES`, procedural.
+fn stances() -> Vec<gm_model::Pose> {
+    let hips_z = fitting_hips();
+    STANCES
+        .iter()
+        .map(|(state, t, cycle, crouched)| {
+            gm_model::anim::pose(&gm_model::anim::AnimInput {
+                state: *state,
+                t: *t,
+                cycle: *cycle,
+                speed: gm_model::anim::FULL_SPEED,
+                pitch: 0.0,
+                hips_z,
+                weight: 0.0,
+                crouched: *crouched,
+            })
+        })
+        .collect()
+}
+
+/// Twelve moments of a clip of the bundle's set (MODELS.md 9.1), first frame to last.
+fn clip_moments(bundle: &Bundle, name: &str) -> Result<Vec<gm_model::Pose>> {
+    const MOMENTS: usize = 12;
+    let set = bundle
+        .clips
+        .as_ref()
+        .context("this content has no anims.toml")?;
+    let Some(clip) = set.clip(name) else {
+        bail!(
+            "no clip `{name}`: {}",
+            set.clips
+                .iter()
+                .map(|c| c.key.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    };
+    let hips_z = fitting_hips();
+    // A loop's last frame is its first: twelve moments of one turn, not eleven and a repeat.
+    let span = if clip.looped { MOMENTS } else { MOMENTS - 1 };
+    Ok((0..MOMENTS)
+        .map(|i| clip.sample(clip.seconds() * i as f32 / span as f32, hips_z))
+        .collect())
+}
+
+/// The striker's mannequin holding `prop` in every pose given, seen from the front (top
+/// row) and from its right (bottom row): RGBA, its width and height. `left`: in the left
+/// hand; `back`: sheathed on the back (LOOK.md 6.7).
+fn fitting_room(
+    prop: &Model,
+    left: bool,
+    back: bool,
+    poses: &[gm_model::Pose],
+) -> (u32, u32, Vec<u8>) {
     use gm_ingest::raster::{self, Dir, ModelSoup, Soup, Window};
     let frame = gm_core::vocab::ArchetypeFrame::Striker;
     let mesh = mannequin::build(frame, &mannequin::Shape::MANNEQUIN);
@@ -1234,24 +1322,14 @@ fn fitting_room(prop: &Model, left: bool, back: bool) -> (u32, u32, Vec<u8>) {
         width: cw,
         height: ch,
     };
-    let (w, h) = (cw * STANCES.len(), ch * 2);
+    let (w, h) = (cw * poses.len(), ch * 2);
     let mut out = vec![0u8; w * h * 4];
     for px in out.chunks_exact_mut(4) {
         px.copy_from_slice(&[58, 62, 70, 255]);
     }
     let cut = prop.cutout();
-    for (col, (state, t, cycle, crouched)) in STANCES.iter().enumerate() {
-        let pose = gm_model::anim::pose(&gm_model::anim::AnimInput {
-            state: *state,
-            t: *t,
-            cycle: *cycle,
-            speed: gm_model::anim::FULL_SPEED,
-            pitch: 0.0,
-            hips_z: mesh.pivots[rig::bone::HIPS].z,
-            weight: 0.0,
-            crouched: *crouched,
-        });
-        let skin = gm_model::skin_matrices(&mesh.pivots, mesh.bone_mask, &pose);
+    for (col, pose) in poses.iter().enumerate() {
+        let skin = gm_model::skin_matrices(&mesh.pivots, mesh.bone_mask, pose);
         let body: Vec<glam::Vec3> = (0..mesh.positions.len())
             .map(|i| {
                 let mut p = glam::Vec3::ZERO;
@@ -1938,6 +2016,9 @@ fn report(b: &Bundle) {
         b.manifest.statuses.len(),
         b.manifest.portraits.len()
     );
+    if let (Some(set), Some(entry)) = (&b.clips, &b.manifest.clips) {
+        crate::clips::report(set, entry.bytes as usize, &b.stretches);
+    }
     print_summary(b);
 }
 

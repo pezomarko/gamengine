@@ -69,10 +69,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             if slot.is_none() {
                 log::warn!("--prop/--off {key}: the bundle has no such prop");
             }
-            if let Some(slot) = slot
-                && content.is_shield(key)
-            {
-                avatars.flat.insert(slot);
+            if let Some(slot) = slot {
+                avatars.prop_keys.insert(slot, key.clone());
+                if content.is_shield(key) {
+                    avatars.flat.insert(slot);
+                }
             }
             slot
         };
@@ -106,6 +107,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     }
     // `--sheathed`: the crowd's props on their backs (LOOK.md 6.7).
     avatars.crowd_sheathed = opts.sheathed;
+    // The clips of the shared animation set (MODELS.md 9.1), as the windowed client plays
+    // them; `--no-clips` leaves the procedural poses.
+    if !opts.no_clips {
+        avatars.clips = content.take_clips();
+    }
     let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("offscreen"),
         size: wgpu::Extent3d {

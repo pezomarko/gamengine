@@ -1,0 +1,178 @@
+# The shared animation set's clips (MODELS.md 9.1): authored motion for the standard rig,
+# played by every body and every mannequin alike under the server's clock. A state without
+# a row here is drawn by the procedural pose of gm-model as before; so is every state on a
+# client that has not (yet) the bundle's clips.gmk.
+#
+# [[clip]]  one clip: `key` names assets/content/anims/<key>.gmk, written by
+#           scripts/art/clips.py from `source` (a clip of a library of
+#           scripts/art/sources.toml, or several played one after the other; the pipeline
+#           reads it, the build does not). `loop` for a cycle. `strike` and `rest` are
+#           seconds into the clip: where the wind-up ends (the blow lands, the bolt leaves,
+#           the guard is up) and where the active part ends. The client stretches
+#           [0, strike) over the ability's own wind-up and [strike, rest) over its active
+#           ticks, so the timing is the server's whatever the clip's is.
+# [[play]]  which clip a state plays: `state` (the snapshot's stance, VOCABULARY.md 14),
+#           `hold` (what the right hand holds: any, empty, blade, heavy, staff, bow, gun;
+#           the exact hold wins over `any`), `clip`. For `run`, `speed` is the ground speed
+#           in units a second at which the clip is played pure; between two rows' speeds the
+#           two are blended, and the stride follows the distance covered.
+# [holds]   the props of each hold, by prop key; a prop in no list is `other`.
+
+[[clip]]
+key = "idle"
+source = "ual1:Idle_Loop"
+loop = true
+
+[[clip]]
+key = "idle_sword"
+source = "ual1:Sword_Idle"
+loop = true
+
+[[clip]]
+key = "walk"
+source = "ual1:Walk_Loop"
+loop = true
+
+[[clip]]
+key = "jog"
+source = "ual1:Jog_Fwd_Loop"
+loop = true
+
+[[clip]]
+key = "sprint"
+source = "ual1:Sprint_Loop"
+loop = true
+
+[[clip]]
+key = "air"
+source = "ual1:Jump_Loop"
+loop = true
+
+[[clip]]
+key = "slash"
+source = ["ual2:Sword_Regular_A", "ual2:Sword_Regular_A_Rec"]
+strike = 0.20
+rest = 0.33
+
+[[clip]]
+key = "punch"
+source = "ual1:Punch_Cross"
+strike = 0.20
+rest = 0.30
+
+[[clip]]
+key = "cast"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+strike = 0.57
+rest = 0.70
+
+[[clip]]
+key = "block"
+source = "ual2:Sword_Block"
+strike = 0.17
+rest = 0.67
+
+[[clip]]
+key = "hit"
+source = "ual1:Hit_Chest"
+
+[[clip]]
+key = "death"
+source = "ual1:Death01"
+
+# The stride: the three loops at the ground speeds they were recorded at (the library's
+# root motion: 1.3 m, 5.0 m and 5.5 m a loop), in units a second.
+[[play]]
+state = "run"
+clip = "walk"
+speed = 31
+
+[[play]]
+state = "run"
+clip = "jog"
+speed = 172
+
+[[play]]
+state = "run"
+clip = "sprint"
+speed = 264
+
+[[play]]
+state = "idle"
+clip = "idle"
+
+[[play]]
+state = "idle"
+hold = "blade"
+clip = "idle_sword"
+
+[[play]]
+state = "air"
+clip = "air"
+
+# A one-handed blade's blow: the three stances of a swing play the parts of one clip.
+[[play]]
+state = "windup"
+hold = "blade"
+clip = "slash"
+
+[[play]]
+state = "swing"
+hold = "blade"
+clip = "slash"
+
+[[play]]
+state = "recover"
+hold = "blade"
+clip = "slash"
+
+# Empty hands: the fists, the kick, and every creature until it is given what it holds.
+[[play]]
+state = "windup"
+hold = "empty"
+clip = "punch"
+
+[[play]]
+state = "swing"
+hold = "empty"
+clip = "punch"
+
+[[play]]
+state = "recover"
+hold = "empty"
+clip = "punch"
+
+[[play]]
+state = "cast"
+hold = "empty"
+clip = "cast"
+
+[[play]]
+state = "cast"
+hold = "staff"
+clip = "cast"
+
+[[play]]
+state = "guard"
+hold = "blade"
+clip = "block"
+
+[[play]]
+state = "parry"
+hold = "blade"
+clip = "block"
+
+[[play]]
+state = "stagger"
+clip = "hit"
+
+[[play]]
+state = "dead"
+clip = "death"
+
+[holds]
+blade = ["sword", "katana", "axe", "mace", "dagger", "hammer"]
+heavy = ["greatsword", "claymore", "greataxe", "warhammer", "scythe", "spear"]
+staff = ["staff", "wand"]
+bow = ["bow", "crossbow"]
+gun = ["musket", "pistol"]

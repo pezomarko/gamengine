@@ -1,10 +1,14 @@
 //! The shared animation set (MODELS.md 9): a function from the snapshot's `anim` state and time
-//! to a pose, the same for every model and every mannequin. Procedural placeholder art; the
-//! contract is that it is shared, so nobody's avatar can hide a windup.
+//! to a pose, the same for every model and every mannequin. The contract is that it is
+//! shared, so nobody's avatar can hide a windup. A stance is drawn from an authored clip of
+//! the bundle's set when there is one for it ([`crate::clips`], MODELS.md 9.1), timed by the
+//! server's ticks ([`Act`]); every stance has a procedural pose here as well, which is what
+//! a client without the set, and a stance without a clip, draws.
 
 use glam::{Quat, Vec3};
 use gm_core::sim::anim;
 
+use crate::clips::{Clip, ClipSet, hold};
 use crate::pose::Pose;
 use crate::rig::bone::*;
 
@@ -268,14 +272,133 @@ pub fn pose(i: &AnimInput) -> Pose {
             p.rot[HIPS] = rx(0.8 * (t * 0.8).sin());
         }
     }
+    finish(&mut p, i);
+    p
+}
+
+/// What is laid over a stance's pose, procedural or a clip's: the crouch, and where the
+/// player looks (the chest and the head follow the pitch).
+fn finish(p: &mut Pose, i: &AnimInput) {
     if i.crouched && i.state != anim::COMMAND {
-        crouch(&mut p, i);
+        crouch(p, i);
     }
-    // Where the player looks: the chest and the head follow the pitch.
     let pitch = i.pitch.clamp(-60.0, 60.0);
     p.rot[CHEST] = ry(pitch * 0.2) * p.rot[CHEST];
     p.rot[HEAD] = ry(pitch * 0.45) * p.rot[HEAD];
-    p
+}
+
+/// The times of the ability a body is acting, in seconds, as the server's ticks give them
+/// (`Player::acting`, `script_anim`): a clip's parts are stretched to these, so the blow
+/// lands and the bolt leaves on the server's tick whatever the clip's own timing is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Act {
+    /// To the end of the wind-up; for a cast, to its first step (the bolt leaves).
+    pub windup: f32,
+    pub active: f32,
+    pub recover: f32,
+}
+
+impl Act {
+    /// The times of an ability's script at a tick of `dt` seconds.
+    pub fn of(ability: &gm_core::vocab::Ability, dt: f32) -> Act {
+        match ability.steps.first() {
+            Some(gm_core::vocab::Step {
+                verb: gm_core::vocab::Verb::MeleeArc(arc),
+                at,
+            }) => Act {
+                windup: (at + arc.timing.windup) as f32 * dt,
+                active: arc.timing.active as f32 * dt,
+                recover: arc.timing.recovery as f32 * dt,
+            },
+            Some(step) => Act {
+                windup: step.at as f32 * dt,
+                ..Act::default()
+            },
+            None => Act::default(),
+        }
+    }
+}
+
+/// What a stance needs beside the server's word for it to be drawn from a clip: the set,
+/// what the hands hold, and the times of the ability being acted.
+#[derive(Clone, Copy, Debug)]
+pub struct Motion<'a> {
+    pub clips: Option<&'a ClipSet>,
+    /// What the right hand holds (`clips::hold`).
+    pub hold: u8,
+    /// Something is in the left hand (a shield): the guard is the shield arm's, which no
+    /// clip of the set raises yet.
+    pub off: bool,
+    pub act: Option<Act>,
+}
+
+impl Motion<'_> {
+    /// No set: every stance is its procedural pose.
+    pub const NONE: Motion<'static> = Motion {
+        clips: None,
+        hold: hold::EMPTY,
+        off: false,
+        act: None,
+    };
+}
+
+/// Ground speeds (units a second) between which a stride is blended from two clips; a
+/// speed read from one frame's travel is smoothed over this long before it picks them.
+const SPEED_SMOOTH_SECS: f32 = 0.15;
+/// A guard is held by drifting through the clip's held part at this share of its speed.
+const HOLD_RATE: f32 = 0.5;
+/// A recovery is played no faster than this against the clip's own speed: a short
+/// recovery is cut off by the next stance's fade, not sped into a snap.
+const RECOVER_MOST: f32 = 2.0;
+
+/// Where in a clip a stance is, `t` seconds after it began: the wind-up, the active part
+/// and the recovery stretched to the ability's own times when they are known.
+fn clip_seconds(clip: &Clip, state: u8, t: f32, act: Option<Act>) -> f32 {
+    let end = clip.seconds();
+    let strike = clip.mark(clip.strike);
+    let rest = clip.mark(clip.rest);
+    let share = |of: f32| if of > 0.0 { (t / of).min(1.0) } else { 1.0 };
+    match state {
+        anim::WINDUP => match (strike, act) {
+            (Some(s), Some(a)) => share(a.windup) * s,
+            (Some(s), None) => t.min(s),
+            (None, _) => t.min(end),
+        },
+        anim::SWING => {
+            let (s, r) = (strike.unwrap_or(0.0), rest.unwrap_or(end));
+            match act {
+                Some(a) => s + share(a.active) * (r - s),
+                None => (s + t).min(r),
+            }
+        }
+        anim::RECOVER => {
+            let r = rest.unwrap_or(0.0);
+            let rate = match act {
+                Some(a) if a.recover > 0.0 => ((end - r) / a.recover).clamp(1.0, RECOVER_MOST),
+                _ => 1.0,
+            };
+            (r + t * rate).min(end)
+        }
+        anim::CAST => match (strike, act) {
+            (Some(s), Some(a)) if t < a.windup => share(a.windup) * s,
+            (Some(s), Some(a)) => (s + (t - a.windup)).min(end),
+            _ => t.min(end),
+        },
+        anim::GUARD | anim::PARRY => {
+            let (s, r) = (strike.unwrap_or(end), rest.unwrap_or(end));
+            // A parry is up at once; a guard is raised at the clip's speed.
+            let raise = if state == anim::PARRY { t * 3.0 } else { t };
+            if raise < s || r <= s {
+                raise.min(s)
+            } else {
+                let span = r - s;
+                let u = ((raise - s) * HOLD_RATE).rem_euclid(2.0 * span);
+                s + if u < span { u } else { 2.0 * span - u }
+            }
+        }
+        _ if clip.looped => t,
+        _ => t.min(end),
+    }
 }
 
 /// How far the squat brings the hips down, in units: what the folded legs give up of a
@@ -336,6 +459,11 @@ pub struct Animator {
     /// Seconds the fade into the present state takes (`fade_secs`).
     fade_over: f32,
     current: Pose,
+    /// Where in a stride's loop the body is, 0 to 1: advanced by the ground covered over
+    /// the clips' strides (MODELS.md 9.1), as `cycle` is for the procedural run.
+    phase: f32,
+    /// The ground speed, smoothed: what picks the clips of a stride.
+    speed: f32,
 }
 
 impl Default for Animator {
@@ -356,6 +484,8 @@ impl Animator {
             fade: 1.0,
             fade_over: fade_secs(state),
             current: Pose::REST,
+            phase: 0.0,
+            speed: 0.0,
         }
     }
 
@@ -390,6 +520,94 @@ impl Animator {
         hips_z: f32,
         weight: f32,
     ) -> Pose {
+        self.advance_motion(
+            state,
+            crouched,
+            dt,
+            moved,
+            pitch,
+            hips_z,
+            weight,
+            &Motion::NONE,
+        )
+    }
+
+    /// The stride's pose from the set (MODELS.md 9.1): the two clips whose speeds lie
+    /// round the body's, blended, at the phase the ground covered has brought it to.
+    fn stride(&mut self, set: &ClipSet, held: u8, distance: f32, hips_z: f32) -> Option<Pose> {
+        let clip = |p: &crate::clips::Play| set.clips.get(p.clip as usize).map(|c| (p.speed, c));
+        let mut slower: Option<(u16, &Clip)> = None;
+        let mut faster: Option<(u16, &Clip)> = None;
+        for (speed, c) in set.plays(anim::RUN, held).filter_map(clip) {
+            if (speed as f32) <= self.speed {
+                if slower.is_none_or(|(s, _)| speed >= s) {
+                    slower = Some((speed, c));
+                }
+            } else if faster.is_none_or(|(s, _)| speed < s) {
+                faster = Some((speed, c));
+            }
+        }
+        let (a, b, w) = match (slower, faster) {
+            (Some((sa, a)), Some((sb, b))) => {
+                let w = (self.speed - sa as f32) / (sb as f32 - sa as f32).max(1.0);
+                (a, b, w.clamp(0.0, 1.0))
+            }
+            (Some((_, a)), None) | (None, Some((_, a))) => (a, a, 0.0),
+            (None, None) => return None,
+        };
+        let stride = (a.stride + (b.stride - a.stride) * w) * hips_z;
+        if stride > 1.0 {
+            self.phase = (self.phase + distance / stride).rem_euclid(1.0);
+        }
+        let pose = a.sample(self.phase * a.seconds(), hips_z);
+        Some(if w > 0.0 {
+            pose.blend(&b.sample(self.phase * b.seconds(), hips_z), w)
+        } else {
+            pose
+        })
+    }
+
+    /// The stance's pose from the set, when the set has a clip for it.
+    fn from_clips(&mut self, i: &AnimInput, distance: f32, motion: &Motion<'_>) -> Option<Pose> {
+        let set = motion.clips?;
+        // The shield arm's guard has no clip yet.
+        if i.state == anim::GUARD && motion.off {
+            return None;
+        }
+        let mut p = if i.state == anim::RUN {
+            self.stride(set, motion.hold, distance, i.hips_z)?
+        } else {
+            let clip = set.play(i.state, motion.hold)?;
+            clip.sample(clip_seconds(clip, i.state, i.t, motion.act), i.hips_z)
+        };
+        if !matches!(i.state, anim::DEAD | anim::DOWN) {
+            // The squat is measured from hips that stand level over the feet: a clip's own
+            // sunk or turned hips under it would put the feet through the floor and the
+            // head off the crouched hitbox.
+            if i.crouched && i.state != anim::COMMAND {
+                p.offset = Vec3::ZERO;
+                p.rot[HIPS] = Quat::IDENTITY;
+            }
+            finish(&mut p, i);
+        }
+        Some(p)
+    }
+
+    /// `advance_posture`, with what lets a stance be drawn from an authored clip
+    /// (MODELS.md 9.1): the set, the hold, the acted ability's times. Without a set, or
+    /// for a stance the set has no clip for, the procedural pose, as before.
+    #[allow(clippy::too_many_arguments)]
+    pub fn advance_motion(
+        &mut self,
+        state: u8,
+        crouched: bool,
+        dt: f32,
+        moved: Vec3,
+        pitch: f32,
+        hips_z: f32,
+        weight: f32,
+        motion: &Motion<'_>,
+    ) -> Pose {
         if state != self.state {
             self.from = self.current;
             self.fade = 0.0;
@@ -409,16 +627,21 @@ impl Animator {
         self.cycle = (self.cycle + distance / cycle_units(weight) * std::f32::consts::TAU)
             .rem_euclid(std::f32::consts::TAU);
         self.fade = (self.fade + dt / self.fade_over).min(1.0);
-        let target = pose(&AnimInput {
+        let speed = if dt > 0.0 { distance / dt } else { 0.0 };
+        self.speed += (speed - self.speed) * (dt / SPEED_SMOOTH_SECS).min(1.0);
+        let input = AnimInput {
             state,
             t: self.t,
             cycle: self.cycle,
-            speed: if dt > 0.0 { distance / dt } else { 0.0 },
+            speed,
             pitch,
             hips_z,
             weight,
             crouched,
-        });
+        };
+        let target = self
+            .from_clips(&input, distance, motion)
+            .unwrap_or_else(|| pose(&input));
         self.current = if self.fade >= 1.0 {
             target
         } else {
@@ -610,6 +833,172 @@ mod tests {
             (r.cycle - std::f32::consts::FRAC_PI_2).abs() < 1e-3,
             "falling is not running"
         );
+    }
+
+    /// A set of three made-up clips: a blow of forty frames whose right upper arm turns
+    /// three degrees a frame (marks at 10 and 20), and two strides, a slow and a fast one,
+    /// whose left thigh turns through a full circle in a loop.
+    fn made_up_set() -> ClipSet {
+        use crate::clips::{DRIVEN, Play, pack_frame};
+        let frames = |n: usize, bone: usize, step: f32| {
+            let mut data = Vec::new();
+            for f in 0..n {
+                let mut rot = [Quat::IDENTITY; DRIVEN];
+                rot[bone] = ry(f as f32 * step);
+                data.extend_from_slice(&pack_frame(&rot, Vec3::ZERO));
+            }
+            data
+        };
+        let mut blow = Clip::new("blow", 30, false, 0.0, frames(41, UPPER_ARM_R, 3.0));
+        blow.strike = 10;
+        blow.rest = 20;
+        let slow = Clip::new("slow", 30, true, 2.0, frames(31, THIGH_L, 12.0));
+        let fast = Clip::new("fast", 30, true, 6.0, frames(21, THIGH_L, 18.0));
+        let play = |state, held, clip, speed| Play {
+            state,
+            hold: held,
+            clip,
+            speed,
+        };
+        ClipSet {
+            clips: vec![blow, slow, fast],
+            plays: vec![
+                play(anim::WINDUP, hold::BLADE, 0, 0),
+                play(anim::SWING, hold::BLADE, 0, 0),
+                play(anim::RECOVER, hold::BLADE, 0, 0),
+                play(anim::RUN, hold::ANY, 1, 60),
+                play(anim::RUN, hold::ANY, 2, 260),
+            ],
+            holds: vec![("sword".into(), hold::BLADE)],
+        }
+    }
+
+    /// The right upper arm's turn in a pose of the made-up blow, in frames of that clip.
+    fn blow_frame(p: &Pose) -> f32 {
+        p.rot[UPPER_ARM_R].angle_between(Quat::IDENTITY).to_degrees() / 3.0
+    }
+
+    #[test]
+    fn a_blow_reaches_its_marks_on_the_servers_ticks_whatever_the_clips_own_timing() {
+        let set = made_up_set();
+        // Two abilities play the one clip: a quick one and a slow one. Each is at the
+        // strike frame when its own wind-up ends and at the rest frame when its own
+        // active ticks end.
+        for act in [
+            Act { windup: 0.09, active: 0.045, recover: 0.3 },
+            Act { windup: 0.8, active: 0.2, recover: 0.5 },
+        ] {
+            let motion = Motion {
+                clips: Some(&set),
+                hold: hold::BLADE,
+                off: false,
+                act: Some(act),
+            };
+            let mut a = Animator::new(anim::IDLE);
+            let step = 0.005;
+            let run = |a: &mut Animator, state: u8, secs: f32| {
+                let mut last = Pose::REST;
+                for _ in 0..(secs / step).round() as usize {
+                    last = a.advance_motion(state, false, step, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
+                }
+                last
+            };
+            // (A wind-up shorter than its own fade has not arrived when it ends: the
+            // clip's place is asked directly, and the animator's where the fade is over.)
+            let clip = &set.clips[0];
+            assert!((clip_seconds(clip, anim::WINDUP, act.windup, Some(act)) * 30.0 - 10.0).abs() < 1e-3);
+            assert!((clip_seconds(clip, anim::SWING, act.active, Some(act)) * 30.0 - 20.0).abs() < 1e-3);
+            let wound = run(&mut a, anim::WINDUP, act.windup);
+            if act.windup > 0.2 {
+                assert!((blow_frame(&wound) - 10.0).abs() < 0.2, "{}", blow_frame(&wound));
+            }
+            run(&mut a, anim::SWING, act.active);
+            // The recovery is the clip's own, no faster than twice its speed, and ends at
+            // the clip's end.
+            let early = run(&mut a, anim::RECOVER, 0.25);
+            assert!(blow_frame(&early) > 20.0 && blow_frame(&early) <= 20.0 + 0.25 * 30.0 * 2.0 + 0.2);
+            let done = run(&mut a, anim::RECOVER, 2.0);
+            assert!((blow_frame(&done) - 40.0).abs() < 0.2, "{}", blow_frame(&done));
+        }
+        // Without the ability's times a clip plays at its own speed and waits at its marks.
+        let clip = &set.clips[0];
+        assert!((clip_seconds(clip, anim::WINDUP, 5.0, None) * 30.0 - 10.0).abs() < 1e-3);
+        assert!((clip_seconds(clip, anim::SWING, 5.0, None) * 30.0 - 20.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn without_the_set_or_a_clip_for_the_stance_the_pose_is_the_procedural_one() {
+        let set = made_up_set();
+        let walked = Vec3::new(3.0, 0.0, 0.0);
+        for (state, held) in [
+            (anim::GUARD, hold::BLADE),
+            (anim::WINDUP, hold::STAFF),
+            (anim::IDLE, hold::EMPTY),
+        ] {
+            let (mut plain, mut with) = (Animator::new(state), Animator::new(state));
+            let motion = Motion {
+                clips: Some(&set),
+                hold: held,
+                off: false,
+                act: None,
+            };
+            for _ in 0..20 {
+                let a = plain.advance_posture(state, false, 0.016, walked, 5.0, 29.0, 0.0);
+                let b = with.advance_motion(state, false, 0.016, walked, 5.0, 29.0, 0.0, &motion);
+                assert_eq!(a, b, "state {state}");
+            }
+        }
+        // And a client without the set draws every stance as before.
+        let (mut plain, mut none) = (Animator::new(anim::RUN), Animator::new(anim::RUN));
+        let a = plain.advance_posture(anim::RUN, false, 0.016, walked, 0.0, 29.0, 0.0);
+        let b = none.advance_motion(anim::RUN, false, 0.016, walked, 0.0, 29.0, 0.0, &Motion::NONE);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn a_stride_follows_the_ground_covered_and_blends_by_the_speed() {
+        let set = made_up_set();
+        let motion = Motion {
+            clips: Some(&set),
+            hold: hold::EMPTY,
+            off: false,
+            act: None,
+        };
+        let hips = 30.0;
+        let thigh = |p: &Pose| p.rot[THIGH_L].angle_between(Quat::IDENTITY).to_degrees();
+        // At the fast clip's speed the stride is the fast clip's: 6 hips' heights a loop,
+        // so 45 units are a quarter of a loop, a quarter of its 360 degrees.
+        let mut a = Animator::new(anim::RUN);
+        let dt = 45.0 / 260.0 / 30.0;
+        let mut p = Pose::REST;
+        // (Thirty frames at that speed: the smoothed speed is there before the count begins.)
+        for _ in 0..600 {
+            a.advance_motion(anim::RUN, false, dt, Vec3::X * 260.0 * dt, 0.0, hips, 0.0, &motion);
+        }
+        let from = a.phase;
+        for _ in 0..30 {
+            p = a.advance_motion(anim::RUN, false, dt, Vec3::X * 260.0 * dt, 0.0, hips, 0.0, &motion);
+        }
+        let turned = (a.phase - from).rem_euclid(1.0);
+        assert!((turned - 0.25).abs() < 0.01, "a quarter of a loop: {turned}");
+        // (The made-up clip's thigh turns the short way round past the half turn.)
+        let want = a.phase * 360.0;
+        let want = if want > 180.0 { 360.0 - want } else { want };
+        assert!((thigh(&p) - want).abs() < 2.0, "{} for {want}", thigh(&p));
+        // Standing still in the stance, the legs stay where they are.
+        let still = a.phase;
+        a.advance_motion(anim::RUN, false, 0.016, Vec3::ZERO, 0.0, hips, 0.0, &motion);
+        assert_eq!(a.phase, still);
+        // Between the two rows' speeds the stride is between the two clips' strides.
+        let mut b = Animator::new(anim::RUN);
+        let dt = 0.01;
+        for _ in 0..300 {
+            b.advance_motion(anim::RUN, false, dt, Vec3::X * 160.0 * dt, 0.0, hips, 0.0, &motion);
+        }
+        let from = b.phase;
+        b.advance_motion(anim::RUN, false, dt, Vec3::X * 160.0 * dt, 0.0, hips, 0.0, &motion);
+        let stride = 160.0 * dt / (b.phase - from).rem_euclid(1.0);
+        assert!((stride - 4.0 * hips).abs() < 2.0, "a stride of {stride} units");
     }
 
     #[test]

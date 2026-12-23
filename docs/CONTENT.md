@@ -60,6 +60,9 @@ assets/content/
     armour/<key>_<avatar>.png an armour's patch on that official avatar's atlas (3.3: cuirass_striker_mail)
     armour/<key>_<frame>.glb  an armour's overlay for that frame's body (3.3: cuirass_striker,
                               robe_striker since 2026-10-13)
+  anims.toml                  the shared animation set's clips: which clip, which state and
+                              hold plays it, which props are which hold (MODELS.md 9.1)
+  anims/<key>.gmk             a clip's frames, written by `scripts/art/clips.py` (7)
   icons/<key>.png             32 × 32 pictures that override the baked ones (optional; a
                               key's `/` is `_` in the file name: `status_burn.png`)
   ui/
@@ -74,6 +77,7 @@ assets/built/content/         what `gm-tools content build` writes (committed, 5
   armour/<key>_<frame>.gmm   ingested armour overlays
   armour/<key>_<avatar>.gmp  the cloth patches (3.3, MODELS.md 5.1)
   ui.gma ui2.gma ui3.gma ui4.gma   the atlases, one per UI scale (LOOK.md 2.2)
+  clips.gmk                   the clips of the shared animation set (MODELS.md 9.1)
 ```
 
 A thing's **key** is its table's id (`sword`, `catalyst/ember`, `warden`); file names are the
@@ -379,6 +383,14 @@ pieces. The manifest is the only thing a client parses besides `.gmm` files and 
 and the client looks everything up **by key**, never by position, so a bundle older or newer
 than the zone's content resolves what it can and draws nothing for the rest (6).
 
+**The clips** (2026-12-23, MODELS.md 9.1): `anims.toml` is checked (every clip's file, its
+marks inside it, every play's state, hold and clip, every held prop a prop of the bundle)
+and the clips are packed as `clips.gmk`, named in the manifest with its hash
+(`Manifest.clips`, manifest format 7). A client reads it once, after its first frame; a
+bundle without it, or a client that cannot read its version, plays the procedural poses.
+`gm-tools content report` prints the clips, the play table, and every ability whose own
+times stretch the clip it plays past a third or three times its speed.
+
 ### 5.3 Baking icons
 
 An icon baked from a model is **rendered by the tool's own rasteriser**
@@ -480,6 +492,16 @@ sword --out sword.png` draws the mannequin holding the prop in nine stances from
 and from its right (the CPU rasteriser that bakes the icons), which is how the grip and
 the fits of LOOK.md 6.3 were chosen. The orbiting camera and the animation cycling are
 Phase 15's, with the editor.
+
+**Motion** (2026-12-23, MODELS.md 9.1). `gm-tools content look sword --clip slash --out
+x.png` draws the same mannequin in twelve moments of a clip instead of the stances: how a
+prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
+--offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
+one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `cast`, `guard`, `parry`, `hit`,
+`dead`, `sit`), each member `LAG` seconds behind the one before it, so one screenshot is a
+strip of the motion on real bodies; `--no-clips` draws the procedural poses for the same
+moments. A blow and a cast are stretched to a sword's and a bolt's times, as a zone's
+would be.
 
 ## 10. Why the editor is a text file (deliberately absent)
 

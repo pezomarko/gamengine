@@ -3,6 +3,7 @@
 
 mod arena;
 mod budget;
+mod clips;
 mod content;
 mod crouch;
 mod dungeon;

@@ -175,6 +175,9 @@ impl App {
             if slot.is_none() {
                 log::warn!("--prop {key}: the bundle has no such prop on the desktop");
             }
+            if let Some(slot) = slot {
+                a.avatars.prop_keys.insert(slot, key.clone());
+            }
             self.offline.prop = slot;
             a.avatars.crowd_prop = slot;
         }
