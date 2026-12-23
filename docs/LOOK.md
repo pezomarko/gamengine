@@ -1068,3 +1068,67 @@ letter of another tongue (`the_faces_hold_the_signs_the_game_writes_and_nothing_
 The atlases grew with the glyphs, 82,847 / 207,092 / 332,624 / 470,976 bytes at one to
 four texels a dot, and `max_atlas_bytes` was 512 KiB (8 has the caps of today). The five-by-seven face
 (CLIENT.md 3) is unchanged: it is what is drawn before the bundle loads, and keeps its `?`.
+
+## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
+
+Until now a map was drawn as its textures times its lightmap and nothing else: a sky that
+was one flat colour, no distance, bodies that stood on nothing and were lit from a
+direction the map knew nothing of. This section is the first of the new world's look that
+a player sees. The direction it serves (decided by the director, 2026-12-23): **painted
+low-poly from one family; sky, fog and baked light carry the mood; silhouettes before
+detail.** The textures and the props of that direction come after this (WLD-2a, WLD-4,
+WLD-5); the air comes first because it is the largest surface of every frame.
+
+### 14.1 What is drawn
+
+- **Sky.** A face whose texture's name begins `sky` is drawn by the map's air and not by
+  its texture: the horizon's colour rising to the zenith's (`pow(up, 0.45)`: most of the
+  change is low, where the eye is), the sun as a disc in a glow where the bake put it, and
+  a grain of less than one step of the screen's eight bits, so the slow gradient shows no
+  bands. The sky's brushes may be any shape: a face is shaded by the direction it is seen
+  in, not by where it is. A map without the sky keys draws its sky faces as before.
+- **Fog.** `1 - exp(-density * distance)` towards the fog's colour: per fragment on the
+  world, per vertex on bodies, props in hands, boxes and effects (a shadow far off fades
+  with the ground it lies on). Not on sky faces: in a map under a sky the fog's colour is
+  the horizon's, so the far end of a street meets the sky and does not cut against it.
+- **The sun on bodies.** The character shader's key light, fixed at "high, a little front
+  and left" since MODELS.md 9, is the pass's: in the world, the direction of the sun the
+  lightmap was baked with (never lower than half way up: a body lit from the horizon is a
+  black shape from the other side), and the side it does not reach takes three tenths of
+  the sky's hue. Its brightness and colour stay what they were, the baked light under the
+  body's feet (`light_at`): that already has the sun's colour in the sun and the dome's
+  in the shade. The paperdoll's pass has its own light (`Renderer::doll_light`: a key, its
+  colour, a fill, a rim with its exponent), which is today's unchanged until whoever
+  draws the doll sets it.
+- **Shadows.** Under every body that is drawn (players, creatures, companions, the
+  offline crowd) a soft dark disc on the ground below its feet: 30 units across at its
+  rim, 0.62 dark in the middle, fainter the higher the body is over the ground and gone at
+  96 units (a jump is read by its shadow). Its rim follows the ground within a step (20
+  units up or down), so on a stair it lies over the treads and neither floats past an edge
+  nor sinks into a riser; where the ground under a point of the rim is further off than
+  that (a ledge, a wall) the shadow ends there. Beyond 1,400 units from the eye it lies
+  flat (one trace a body instead of nine). The paperdoll's bodies have a flat one at their
+  feet. It is drawn first among the effects: the ring of a body's aspects lies over it.
+- **Fires.** A `gm_flame` burns as a forge and a campfire do (13.1: glints and embers,
+  nothing kept): a torch's (size 1) a third of a campfire's across and a tongue, not a bed
+  of coals. The glow on the walls is the `light` entity the generator writes beside it.
+  Offline the map's fires burn too.
+- **Anisotropy.** The world's textures are sampled with 8 taps of it on a GPU and 1 on a
+  CPU adapter.
+
+### 14.2 What a map says (`worldspawn`; `gm_bsp::Atmosphere`, BUILDING.md "Maps")
+
+| Key | Value | What it does | Without it |
+|---|---|---|---|
+| `gm_sky_zenith`, `gm_sky_horizon` | `"r g b"`, sRGB bytes | the sky's two colours; both or neither | sky faces are drawn by their texture |
+| `_sunlight`, `_sunlight_mangle` | ericw-tools' own | the baked sun; its direction is the drawn sun's and the bodies' key | no sun drawn; bodies keep the old key |
+| `gm_sun_color` | `"r g b"` | the drawn sun's disc and glow | `_sunlight_color`, else white |
+| `gm_fog_density` | per world unit | the fog; 0.00012 is 30% at 2,900 units, 0.0011 is half at 630 | no fog |
+| `gm_fog_color` | `"r g b"` | its colour; under a sky, the horizon's | mid grey |
+
+The colour script of the maps there are (the generators' `Air`): the town, a clear
+afternoon, zenith 58 112 190, horizon and fog 232 200 160 at 0.00012, sun 255 226 178; the
+dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a surface; the
+arena, no sky, the dust of its floor, 150 135 110 at 0.0003. A room's own fog (`gm_area`'s
+`fog_density`, `fog_color`) is not read yet: `Renderer::air` is public for the change that
+will ease it in when the eye enters the room.

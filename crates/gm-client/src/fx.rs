@@ -254,9 +254,9 @@ impl FxMesh {
 /// is left at the inner ring, the two rings' radii, how many points each has, how far
 /// under a body's feet the ground may be and still take it, and how far the ground under
 /// a point of a ring may stand above or below the ground under the middle.
-const BLOB_DARK: f32 = 0.62;
-const BLOB_MID: f32 = 0.55;
-const BLOB_RADII: (f32, f32) = (17.0, 30.0);
+const BLOB_DARK: f32 = 0.6;
+const BLOB_MID: f32 = 0.85;
+const BLOB_RADII: (f32, f32) = (15.0, 30.0);
 const BLOB_POINTS: usize = 8;
 pub const BLOB_REACH: f32 = 96.0;
 const BLOB_STEP: f32 = 20.0;

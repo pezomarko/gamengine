@@ -37,22 +37,17 @@ fn vs_main(in: VsIn) -> VsOut {
     return out;
 }
 
-// The sky along a direction: the horizon's colour rising to the zenith's, and the sun, a
-// disc in a glow. Below the horizon it is the horizon's colour, which is the fog's.
-fn sky(dir: vec3<f32>) -> vec3<f32> {
+// The sky along a direction: the horizon's colour rising to the zenith's (both given as
+// the screen stores them, their square roots, and blended so), with a grain of less than
+// one step of an 8-bit channel by pixel, so that the slow gradient shows no bands; and the
+// sun, a disc in a glow. Below the horizon it is the horizon's colour, which is the fog's.
+fn sky(dir: vec3<f32>, pixel: vec2<f32>) -> vec3<f32> {
     let up = clamp(dir.z, 0.0, 1.0);
-    var c = mix(globals.sky_horizon.rgb, globals.sky_zenith.rgb, pow(up, 0.45));
-    let s = max(dot(dir, globals.sun_dir.xyz), 0.0) * globals.sun_dir.w;
-    c += globals.sun_color.rgb * (pow(s, 180.0) * 1.2 + pow(s, 10.0) * 0.18);
-    return c;
-}
-
-// A grain of less than one step of an 8-bit channel, by pixel, laid on the colour as the
-// screen stores it (its square root, nearly): a slow gradient shows no bands.
-fn grained(c: vec3<f32>, pixel: vec2<f32>) -> vec3<f32> {
     let n = fract(sin(dot(floor(pixel), vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5;
-    let stored = sqrt(max(c, vec3<f32>(0.0))) + vec3<f32>(n / 255.0);
-    return stored * stored;
+    let stored = mix(globals.sky_horizon.rgb, globals.sky_zenith.rgb, pow(up, 0.45))
+        + vec3<f32>(n / 255.0);
+    let s = max(dot(dir, globals.sun_dir.xyz), 0.0) * globals.sun_dir.w;
+    return stored * stored + globals.sun_color.rgb * (pow(s, 180.0) * 1.2 + pow(s, 10.0) * 0.18);
 }
 
 @fragment
@@ -62,7 +57,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let to = in.world - globals.eye.xyz;
     let dist = length(to);
     if ((in.layer & SKY_FLAG) != 0u && globals.params.z > 0.5) {
-        return vec4<f32>(grained(sky(to / max(dist, 0.001)), in.clip.xy), 1.0);
+        return vec4<f32>(sky(to / max(dist, 0.001), in.clip.xy), 1.0);
     }
     let fog = fog_at(in.world, globals.eye.xyz, globals.params.y);
     return vec4<f32>(mix(albedo.rgb * light, globals.fog_color.rgb, fog), 1.0);

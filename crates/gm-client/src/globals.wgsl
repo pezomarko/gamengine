@@ -11,6 +11,7 @@ struct Globals {
     // xyz towards the sun; w = 1 when the map has one.
     sun_dir: vec4<f32>,
     sun_color: vec4<f32>,
+    // The sky's two colours as the screen stores them: the square roots of their light.
     sky_zenith: vec4<f32>,
     sky_horizon: vec4<f32>,
     // The bodies' light (characters.rs): the direction towards the key, its colour, the

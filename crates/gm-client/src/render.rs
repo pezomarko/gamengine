@@ -278,15 +278,18 @@ impl BodyLight {
             light.key_dir = lifted.normalize_or(BodyLight::PLAIN.key_dir);
         }
         if let Some((zenith, _)) = air.sky {
-            let top = zenith.iter().cloned().fold(1e-3, f32::max);
-            light.fill_color = zenith.map(|c| 1.0 + (c / top - 1.0) * SKY_FILL);
+            // The hue as the eye sees it (the square root, nearly), not as light adds up:
+            // a blue sky's red is a twentieth of its blue in light and a third to the eye.
+            let seen = zenith.map(f32::sqrt);
+            let top = seen.iter().cloned().fold(1e-3, f32::max);
+            light.fill_color = seen.map(|c| 1.0 + (c / top - 1.0) * SKY_FILL);
         }
         light
     }
 }
 
 /// How far the unlit side of a body takes the sky's hue.
-const SKY_FILL: f32 = 0.3;
+const SKY_FILL: f32 = 0.2;
 
 /// Where a view-projection's eye is: the point its clip space's `(0, 0, 1, 0)` comes from.
 /// (The origin for a projection without one, an orthographic's.)
@@ -323,8 +326,11 @@ impl Globals {
                 air.sun.is_some() as u32 as f32,
             ],
             sun_color: v4(sun_color, 1.0),
-            sky_zenith: v4(zenith, 1.0),
-            sky_horizon: v4(horizon, 1.0),
+            // The shader blends the sky's two colours as the screen stores them (their
+            // square roots, nearly): half way between a blue and a warm white is then a
+            // pale blue, as a painter mixes them, and not the mauve their light adds up to.
+            sky_zenith: v4(zenith.map(f32::sqrt), 1.0),
+            sky_horizon: v4(horizon.map(f32::sqrt), 1.0),
             key_dir: [key.x, key.y, key.z, 0.0],
             key_color: v4(body.key_color, 1.0),
             fill_color: v4(body.fill_color, 1.0),
