@@ -10,6 +10,7 @@ use crate::keys::{self, Action, Platform};
 /// What the page is told when it has no words for this build (an old page beside a new
 /// program, a blob of another table). The one sentence that cannot come from the table;
 /// a test holds it to `ui.login_error.old_page`.
+#[cfg(any(test, target_arch = "wasm32"))]
 pub const NO_WORDS: &str = "This page is out of date. Reload it to play.";
 
 /// The table's key-cap tokens that are not an action's own name (`keys::ACTIONS`).
