@@ -230,6 +230,16 @@ impl From<i32> for Arg<'_> {
         Arg::Int(n as i64)
     }
 }
+impl From<u16> for Arg<'_> {
+    fn from(n: u16) -> Self {
+        Arg::Int(n as i64)
+    }
+}
+impl From<u8> for Arg<'_> {
+    fn from(n: u8) -> Self {
+        Arg::Int(n as i64)
+    }
+}
 impl From<u32> for Arg<'_> {
     fn from(n: u32) -> Self {
         Arg::Int(n as i64)

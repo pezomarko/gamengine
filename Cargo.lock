@@ -1493,6 +1493,7 @@ dependencies = [
  "gm-nav",
  "gm-net",
  "gm-replay",
+ "gm-words",
  "js-sys",
  "log",
  "pollster",

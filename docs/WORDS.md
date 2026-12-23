@@ -345,7 +345,7 @@ ends in the middle of a word (today `hud_view.rs:405-416` and `:903` drop charac
 |---|---|---|
 | A change against the baseline | `+16%`, `−12%` (always signed, whole per cent; the sign is U+2212 or `+`) | `x1.16`, `×0.88`, `0.84` |
 | A share or a cap | `13%`, "a quarter of the damage" | `0.13`, `130 per mille` |
-| Time | `0.6 s`, `6 s`, `35 s`, `2 min`, `1 h 20 min`; in a sentence "for a few seconds", "every second" | ticks, `ms`, `600 ms` |
+| Time | `0.6 s`, `6 s`, `35 s`, `2 min`, `1 h 20 min` (tenths under ten seconds, a half rounding up); in a sentence "for a few seconds", "every second" | ticks, `ms`, `600 ms` |
 | A rate | `+1.4/s` on a sheet; "a second" in a sentence | `u/s`, `/tick` |
 | Distance | in words where a word is true: "arm's length" (to 2 m), "a long reach" (to 3 m); else whole metres, `12 m` (32 engine units = 1 m) | `48 u`, `range 700` |
 | Speed | a signed percent against the baseline | `280 u/s`, `8.75 m/s` |
@@ -364,10 +364,21 @@ Every ability and item has two lines, never merged:
 
 1. **The line** (hand-written, from the tables): what it does, in words, no numbers.
    "Charge forward and knock down the first enemy you hit."
-2. **The rules line** (generated from the content's numbers by one function; until it
-   is built, `gm-client/src/character.rs` `words_of` stands in): chips joined by ` · `, in this order: damage, effect, reach or
-   area, cost, cooldown, what it does to you.
-   `1 Blunt damage · Knocked Down 1 s · 3 ST · Cooldown 6 s`
+2. **The rules line** (generated from the content's numbers by one function,
+   `gm-client/src/describe.rs` `rules_line`, from the chips of the table's `[rules]`):
+   chips joined by ` · `, in this order: what it deals, what it puts on whom, how far it
+   reaches, what it costs, when it is back, what it does to you.
+   `Charge 9 m · 1 Blunt damage · arm's length · Knocked Down 1 s · 3 ST · Cooldown 6 s`
+
+**One place says how long.** A time on a screen comes from `describe::seconds` (and a
+cooldown from `describe::cooldown`), read from **the hub's pack at `describe::RATE`** (64 Hz),
+wherever the character stands. A zone compiles the same content at its own rate and rounds
+every time up to its tick: the town's pack (20 Hz) holds a katana's 520 ms as 550, the
+arena's as 531. Found 2026-12-23 on the owner's stack: the selector (the hub's pack) said the
+Fists are back in 0.5 s and the character page (the town's pack) 0.4 s; the content says 450
+ms, and the page's `{:.1}` of 0.45 printed 0.4. `num::secs` rounds a half up in whole
+numbers now (450 and 453 ms are both `0.5 s`), and a test holds the Fists to half a second
+under both packs.
 
 The line never states a number and never contradicts one; the rules line never tells a story.
 
@@ -588,8 +599,11 @@ line) is not the game's word and is not judged.
 3. **What the real client drew.** `gm-client --words-log FILE` and `gm-tools words lint --log`,
    run by the journey's gate: the only net that sees a server's sentence.
 4. **The servers' sweep** (5.4): text-only hunks in `gm-server` and `gm-hub`, no wire change.
-5. **The rules line** (3.6) and the build's rows from `num`, replacing `character.rs`
-   `words_of` and `stat_rows`.
+5. *(The module is built, 2026-12-23; no screen calls it yet.)* `describe.rs` has the rules
+   line (3.6), the build's rows with their names, formats and baselines (2.3), `seconds`,
+   `cooldown` and coin. The screens' packages switch `character::words_of`,
+   `character::stat_rows`, the character page's cooldowns and `bag::coin_words` to it, and its
+   `allow(dead_code)` goes with the last of them.
 6. *(Built, W7, 2026-12-23.)* The people of the play stack have names on a fresh database
    (`scripts/dev/play.sh` `names`: sellers by trade, "Weapon Seller Mara"; the rest by first
    name; a database with the old bots keeps `Keeper` and `Walker000`, no row is renamed), and
