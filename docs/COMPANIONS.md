@@ -466,8 +466,9 @@ the rite. The keys are the `gm_area`s'; every step has a `gm_goal` of its stage'
 2,823 nav nodes; the walk from the entry to the Warden is 4,089 u (3,928 before). From the
 entry one sees through the portal into the Hall and no farther; the shrine is in sight of
 neither venomer's post (`gm-ai/tests/maps.rs` holds both). What stands in the rooms are
-models of `assets/scenery/scenery.toml` (`gm_prop`), each solid one with a plain brush inside
-it, so that a client which draws no scenery still shows what stops a body. Rejected: the altar on the dais
+models of `assets/scenery/scenery.toml` (`gm_prop`); until the client draws those, their
+collider boxes are textured, so that what stops a body is seen (`SCENERY_IS_DRAWN` in the
+generator). Rejected: the altar on the dais
 (the Warden would respawn on whoever performs the rite); a flight up to the middle of the
 gallery (it reads as the way on, which is the stair to the south, lit warm). Run
 as a wild zone at 64 Hz with `--squads --recruits ironclad,mender,frostweaver
