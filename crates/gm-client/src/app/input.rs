@@ -822,6 +822,7 @@ impl App {
             KeyCode::KeyO => self.ui_key(Key::Equipment),
             KeyCode::KeyE => self.ui_key(Key::Use),
             KeyCode::KeyP => self.ui_key(Key::People),
+            #[cfg(not(target_arch = "wasm32"))]
             KeyCode::KeyG => self.ui_key(Key::Gm),
             KeyCode::KeyK => self.ui_key(Key::Character),
             KeyCode::KeyC => self.ui_key(Key::Sheet),
