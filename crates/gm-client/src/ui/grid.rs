@@ -1,0 +1,390 @@
+use super::*;
+
+impl<'a, C: Canvas> Ui<'a, C> {
+    /// The side of a slot at this scale (LOOK.md 2.4: 36 dots, an icon of 32 with a rim).
+    pub fn slot_side(&self) -> f32 {
+        36.0 * self.scale
+    }
+
+    /// A grid of `cols` slots across `r`: each thing by its id, with its icon key (an
+    /// icon the atlas lacks is drawn as the thing's initial), its name, its corner mark
+    /// (`worn`, `new`, `taken`) and a line under the cell (a price). Hovering shows the
+    /// tooltip the caller gives for the hovered thing; a press picks; a press that moves
+    /// starts a drag. `selected` is the id picked (`None` for nothing; a thing that is
+    /// gone unpicks itself, ITEMS.md 6). Returns the event, as a list does.
+    #[allow(clippy::too_many_arguments)]
+    pub fn grid(
+        &mut self,
+        r: Rect,
+        name: &str,
+        cols: usize,
+        capacity: usize,
+        things: &[SlotThing],
+        selected: &mut Option<i64>,
+        under: f32,
+        tooltip: &dyn Fn(&SlotThing) -> TipLines,
+    ) -> ListEvent {
+        let s = self.scale;
+        let id = format!("grid:{name}");
+        let side = self.slot_side();
+        let gap = 2.0 * s;
+        let cols = cols.max(1);
+        let rows_shown = ((r.h + gap) / (side + under + gap)).floor().max(1.0) as usize;
+        let rows_all = things.len().max(capacity).div_ceil(cols).max(1);
+        let mut first_row = *self.state.scrolls.get(&id).unwrap_or(&0);
+        let hot_grid = r.contains(self.input.cursor);
+        if hot_grid && self.input.wheel != 0.0 {
+            let turn = -self.input.wheel.round() as i64;
+            first_row = (first_row as i64 + turn)
+                .clamp(0, rows_all.saturating_sub(rows_shown) as i64)
+                as usize;
+        }
+        first_row = first_row.min(rows_all.saturating_sub(rows_shown));
+        // The thing picked must still be there.
+        if let Some(sel) = *selected
+            && !things.iter().any(|t| t.id == sel)
+        {
+            *selected = None;
+        }
+        let before = *selected;
+        let mut event = ListEvent::None;
+        let dropped_here = self
+            .state
+            .drag_ended
+            .as_ref()
+            .filter(|d| d.live && r.contains(self.input.cursor))
+            .cloned();
+        if let Some(d) = &dropped_here {
+            self.dropped = Some((name.to_string(), d.grid.clone()));
+        }
+        let mut hovered: Option<usize> = None;
+        for (i, thing) in things.iter().enumerate() {
+            let (row, col) = (i / cols, i % cols);
+            if row < first_row || row >= first_row + rows_shown {
+                continue;
+            }
+            let cell = Rect::new(
+                r.x + col as f32 * (side + gap),
+                r.y + (row - first_row) as f32 * (side + under + gap),
+                side,
+                side,
+            );
+            let over = cell.contains(self.input.cursor);
+            let thing_id = format!("{id}:{}", thing.id);
+            if over {
+                hovered = Some(i);
+            }
+            if self.input.pressed && over {
+                *selected = Some(thing.id);
+                self.state.last_row = Some((id.clone(), i));
+                self.row_pressed = true;
+                self.state.focus = Some(id.clone());
+                if !thing.fixed {
+                    self.state.drag = Some(Drag {
+                        grid: name.to_string(),
+                        id: thing.id,
+                        icon: thing.icon.clone(),
+                        name: thing.name.clone(),
+                        from: self.input.cursor,
+                        live: false,
+                    });
+                }
+            }
+            let picked = *selected == Some(thing.id);
+            let piece = if thing.off {
+                "slot_off"
+            } else if picked {
+                "slot_picked"
+            } else if thing.worn {
+                "slot_worn"
+            } else if over {
+                "slot_hot"
+            } else {
+                "slot"
+            };
+            self.canvas.layer(LAYER_PLATES);
+            if !self
+                .canvas
+                .frame(cell.x, cell.y, cell.w, cell.h, piece, s, [1.0; 4])
+            {
+                let fill = if picked {
+                    PICKED
+                } else if over {
+                    BUTTON
+                } else {
+                    WELL
+                };
+                self.canvas.rect(cell.x, cell.y, cell.w, cell.h, fill);
+                self.outline(
+                    cell,
+                    if thing.worn {
+                        [0.3, 0.7, 0.3, 1.0]
+                    } else {
+                        EDGE
+                    },
+                );
+            }
+            self.canvas.layer(LAYER_INK);
+            if thing.bad {
+                self.outline(cell, WARN);
+            }
+            let inner = cell.inset(2.0 * s);
+            let tint = if thing.off {
+                [0.5, 0.5, 0.5, 1.0]
+            } else {
+                [1.0; 4]
+            };
+            let drawn = thing
+                .icon
+                .as_deref()
+                .is_some_and(|k| self.canvas.icon(inner.x, inner.y, inner.w, k, tint));
+            if drawn && let Some(k) = &thing.icon {
+                self.note(SeenKind::Image, k, inner);
+            }
+            if !drawn {
+                // No picture: the thing's initial, large, as a glyph of its own.
+                let initial: String = thing.name.chars().take(2).collect();
+                let tw = self.canvas.width_in(self.title_face, s, &initial);
+                let (lh, _) = self.canvas.metrics(self.title_face);
+                self.canvas.text_in(
+                    self.title_face,
+                    (cell.x + (cell.w - tw) * 0.5).round(),
+                    (cell.y + (cell.h - lh * s) * 0.5).round(),
+                    s,
+                    if thing.off { OFF } else { FAINT },
+                    &initial,
+                );
+            }
+            if let Some(mark) = thing.mark {
+                let m = 12.0 * s;
+                let piece = match mark {
+                    SlotMark::Worn => "mark_worn",
+                    SlotMark::New => "mark_new",
+                    SlotMark::Taken => "mark_taken",
+                };
+                if !self
+                    .canvas
+                    .image(cell.x + cell.w - m - s, cell.y + s, m, m, piece, [1.0; 4])
+                {
+                    let colour = match mark {
+                        SlotMark::Worn => [0.3, 0.75, 0.3, 1.0],
+                        SlotMark::New => FOCUS,
+                        SlotMark::Taken => WARN,
+                    };
+                    self.canvas
+                        .rect(cell.x + cell.w - m - s, cell.y + s, m, m, colour);
+                }
+            }
+            if let Some(count) = thing.count.filter(|c| *c > 1) {
+                let t = count.to_string();
+                let tw = self.text_width(&t);
+                self.ink(
+                    cell.x + cell.w - tw - 2.0 * s,
+                    cell.y + cell.h - self.ascent() - 2.0 * s,
+                    TEXT,
+                    &t,
+                );
+            }
+            if under > 0.0 && !thing.under.is_empty() {
+                let shown = self.fit_text(side, &thing.under);
+                let tw = self.text_width(&shown);
+                self.ink(
+                    (cell.x + (cell.w - tw) * 0.5).round(),
+                    cell.y + cell.h + s,
+                    thing.under_colour,
+                    &shown,
+                );
+            }
+            // A script finds the thing by its words, as it found the row.
+            let said = if !thing.said.is_empty() {
+                thing.said.clone()
+            } else if thing.under.is_empty() {
+                thing.name.clone()
+            } else {
+                format!("{}  {}", thing.name, thing.under)
+            };
+            self.note(SeenKind::Row, &said, cell);
+            let _ = thing_id;
+        }
+        // The empty slots up to the capacity: wells with nothing in them.
+        for i in things.len()..capacity {
+            let (row, col) = (i / cols, i % cols);
+            if row < first_row || row >= first_row + rows_shown {
+                continue;
+            }
+            let cell = Rect::new(
+                r.x + col as f32 * (side + gap),
+                r.y + (row - first_row) as f32 * (side + under + gap),
+                side,
+                side,
+            );
+            self.canvas.layer(LAYER_PLATES);
+            if !self
+                .canvas
+                .frame(cell.x, cell.y, cell.w, cell.h, "slot", s, [1.0; 4])
+            {
+                self.canvas.rect(cell.x, cell.y, cell.w, cell.h, WELL);
+                self.outline(cell, EDGE);
+            }
+            self.canvas.layer(LAYER_INK);
+        }
+        if rows_all > rows_shown {
+            first_row = self.scrollbar(&id, r, first_row, rows_all, rows_shown);
+        }
+        self.state.scrolls.insert(id.clone(), first_row);
+        // The tooltip, after 150 ms over one thing (LOOK.md 2.4).
+        if let Some(i) = hovered {
+            let key = format!("{id}:{}", things[i].id);
+            let since = match &self.state.hover {
+                Some((k, t)) if *k == key => *t,
+                _ => self.input.time,
+            };
+            self.hovered = Some(key.clone());
+            self.state.hover = Some((key, since));
+            if self.input.time - since >= 0.15 && self.state.drag.as_ref().is_none_or(|d| !d.live) {
+                let lines = tooltip(&things[i]);
+                if !lines.is_empty() {
+                    self.tooltip = Some((
+                        Rect::new(self.input.cursor.0, self.input.cursor.1, 0.0, 0.0),
+                        lines,
+                    ));
+                }
+            }
+        }
+        if event == ListEvent::None && *selected != before {
+            event = ListEvent::Picked;
+        }
+        event
+    }
+
+    /// A drop that ended on the grid or slot called `onto` this frame, from a slot of
+    /// `from`: the thing's id. Asked after the grids were drawn.
+    pub fn dropped(&self, onto: &str) -> Option<(String, i64)> {
+        let d = self.state.drag_ended.as_ref()?;
+        if !d.live {
+            return None;
+        }
+        match &self.dropped {
+            Some((target, from)) if target == onto => Some((from.clone(), d.id)),
+            _ => None,
+        }
+    }
+
+    /// A single slot that takes a drop (the weapon or armour slot of the equip panel,
+    /// LOOK.md 4): drawn like a grid's cell with what is in it, named for scripts, and
+    /// `Some(id)` when a dragged thing was let go on it this frame.
+    pub fn drop_slot(
+        &mut self,
+        r: Rect,
+        name: &str,
+        thing: Option<&SlotThing>,
+        tooltip: &dyn Fn(&SlotThing) -> TipLines,
+    ) -> Option<(String, i64)> {
+        let s = self.scale;
+        let over = r.contains(self.input.cursor);
+        let dragging = self.state.drag.as_ref().is_some_and(|d| d.live);
+        // A press on what is in the slot may become a drag out of it (a worn thing dragged
+        // into the grid comes off; Gemini's review).
+        if self.input.pressed
+            && over
+            && let Some(t) = thing
+        {
+            self.state.focus = Some(format!("slot:{name}"));
+            self.state.drag = Some(Drag {
+                grid: name.to_string(),
+                id: t.id,
+                icon: t.icon.clone(),
+                name: t.name.clone(),
+                from: self.input.cursor,
+                live: false,
+            });
+        }
+        let piece = if over && dragging {
+            "slot_hot"
+        } else if thing.is_some() {
+            "slot_worn"
+        } else {
+            "slot"
+        };
+        self.canvas.layer(LAYER_PLATES);
+        if !self.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {
+            self.canvas.rect(r.x, r.y, r.w, r.h, WELL);
+            self.outline(r, if over && dragging { FOCUS } else { EDGE });
+        }
+        self.canvas.layer(LAYER_INK);
+        match thing {
+            Some(t) => {
+                let inner = r.inset(2.0 * s);
+                let drawn = t
+                    .icon
+                    .as_deref()
+                    .is_some_and(|k| self.canvas.icon(inner.x, inner.y, inner.w, k, [1.0; 4]));
+                if drawn && let Some(k) = &t.icon {
+                    self.note(SeenKind::Image, k, inner);
+                }
+                if !drawn {
+                    let initial: String = t.name.chars().take(2).collect();
+                    let tw = self.canvas.width_in(self.title_face, s, &initial);
+                    let (lh, _) = self.canvas.metrics(self.title_face);
+                    self.canvas.text_in(
+                        self.title_face,
+                        (r.x + (r.w - tw) * 0.5).round(),
+                        (r.y + (r.h - lh * s) * 0.5).round(),
+                        s,
+                        FAINT,
+                        &initial,
+                    );
+                }
+                self.note(SeenKind::Row, &format!("{name}: {}", t.name), r);
+                if over {
+                    let key = format!("slot:{name}");
+                    let since = match &self.state.hover {
+                        Some((k, t)) if *k == key => *t,
+                        _ => self.input.time,
+                    };
+                    self.hovered = Some(key.clone());
+                    self.state.hover = Some((key, since));
+                    if self.input.time - since >= 0.15 && !dragging {
+                        let lines = tooltip(t);
+                        if !lines.is_empty() {
+                            self.tooltip = Some((
+                                Rect::new(self.input.cursor.0, self.input.cursor.1, 0.0, 0.0),
+                                lines,
+                            ));
+                        }
+                    }
+                }
+            }
+            None => {
+                // What goes here, whole: in small print when the word is wider than
+                // the slot.
+                let room = r.w - 4.0 * s;
+                let print = if self.text_width(name) <= room {
+                    s
+                } else {
+                    (s * 0.5).max(1.0)
+                };
+                let mut shown = name.to_string();
+                while self.canvas.width_in(self.face, print, &shown) > room && shown.pop().is_some()
+                {
+                }
+                let tw = self.canvas.width_in(self.face, print, &shown);
+                self.canvas.text_in(
+                    self.face,
+                    (r.x + (r.w - tw) * 0.5).round(),
+                    (r.y + (r.h - self.ascent_dots * print) * 0.5).round(),
+                    print,
+                    OFF,
+                    &shown,
+                );
+                self.note(SeenKind::Row, &format!("{name}: nothing"), r);
+            }
+        }
+        let d = self.state.drag_ended.as_ref()?;
+        if d.live && over {
+            Some((d.grid.clone(), d.id))
+        } else {
+            None
+        }
+    }
+}
