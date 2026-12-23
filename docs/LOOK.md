@@ -1224,6 +1224,15 @@ and about 0.4 ms for 16 in the dungeon, which is the shadows' traces on a busy p
 On a quieter hour (load 8 to 15) this client alone drew the town in 0.79 ms on the iGPU
 and 9.0 ms on the software GPU, the test room in 6.5 ms there.
 
+A third sitting after the town built to its plan merged, against main's client of that
+hour (2d34e37) on the new town, load 22 to 34: on the iGPU the town 0.60 → 0.64 ms, the
+dungeon 0.36 → 0.42, the arena 0.40 → 0.45, the test room 0.38 → 0.39, the town with 48
+bodies 4.14 → 4.86, the dungeon with 16 bodies 1.21 → 1.39; on the software GPU the town
+32.8 → 40.0 ms, the dungeon 27.0 → 27.2, the arena 28.8 → 30.1. `[art]`'s
+`max_software_frame_ms_720p` is 40 for the town without bodies: this machine was never
+quiet enough to say what the new town costs against it (the old one took 9.0 ms on its
+quietest hour), and the sky and the fog are an eighth to a fifth of whatever it is.
+
 The shadows alone, the same client with and without the call that lays them (built for
 the measurement, on that quieter hour, the crowd then drawn as mannequins): on the iGPU the town
 with 48 bodies 1.85 → 1.99 ms, with 100 bodies 3.79 → 3.80, the dungeon with 16 bodies
@@ -1232,7 +1241,9 @@ with 48 bodies 1.85 → 1.99 ms, with 100 bodies 3.79 → 3.80, the dungeon with
 
 Peak RSS, one run each: the town at 1080p on the iGPU 123.6 MB on main and 123.7 MB on
 this; on the software GPU at 720p 180.0 and 184.0 MB (runs of one client differ by more);
-`scripts/check-perf.sh --software` 168.6 and 171.4 MB of the 200 MiB it allows. Size (CI's
+`scripts/check-perf.sh --software` 168.6 and 171.4 MB of the 200 MiB it allows, and
+180.1 MB once main's later work was merged (main's own client of that hour: 178.9 to 179.5
+MB by the gate's command, this 180.0 to 180.2). Size (CI's
 `sizes` job, this against main): the native client +17,904 bytes, the WebGPU wasm +13,506,
 the WebGL2 wasm +11,461.
 
