@@ -29,7 +29,7 @@ cargo test --workspace
 cargo run --release -p gm-client -- --map assets/maps/built/test_room.bsp
 ```
 
-`map build` runs `qbsp -leaktest`, `vis` and `light -threads 1 -extra4 -soft -lit`, then
+`map build` runs `qbsp -leaktest`, `vis -threads 1` and `light -threads 1 -extra4 -soft -lit`, then
 compiles the map once more for Hexen II and merges that game's crouching hull (hull 3,
 32 × 32 × 28) into the Quake map as the crouched hull (MODES.md 12; `map crouch <name>.map
 <name>.bsp` does only that to a built map, and `map info` says whether a map has it: the zone

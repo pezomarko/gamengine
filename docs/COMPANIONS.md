@@ -463,9 +463,11 @@ the rite. The keys are the `gm_area`s'; every step has a `gm_goal` of its stage'
 | `warden` | -384 | 36 by 30 m, six pillars, red fires, the dais with the way to the altar behind it |
 | `altar_room` | -448 | the altar (`gm_altar`, goal `rite`), 1,120 u from the Warden's post: outside his leash (1,100) and his sight (900) |
 
-2,820 nav nodes; the walk from the entry to the Warden is 4,089 u (3,928 before). From the
+2,823 nav nodes; the walk from the entry to the Warden is 4,089 u (3,928 before). From the
 entry one sees through the portal into the Hall and no farther; the shrine is in sight of
-neither venomer's post (`gm-ai/tests/maps.rs` holds both). Rejected: the altar on the dais
+neither venomer's post (`gm-ai/tests/maps.rs` holds both). What stands in the rooms are
+models of `assets/scenery/scenery.toml` (`gm_prop`), each solid one with a plain brush inside
+it, so that a client which draws no scenery still shows what stops a body. Rejected: the altar on the dais
 (the Warden would respawn on whoever performs the rite); a flight up to the middle of the
 gallery (it reads as the way on, which is the stair to the south, lit warm). Run
 as a wild zone at 64 Hz with `--squads --recruits ironclad,mender,frostweaver
@@ -554,7 +556,7 @@ Hub v1.3 (HUB.md 3):
 | Budget | Value | Measured 2026-10-01 |
 |---|---|---|
 | Mind time, mean per mind per tick | ≤ 25 µs | 3.9–6.5 µs with 51 minds; 6.7–14 µs in a zone of one squad (cold caches between ticks); 0.35 µs back to back offline |
-| Nav grid build, per map | ≤ 500 ms | dungeon 2,677 nodes in 5.6–14 ms (2,820 since 2026-12-23); arena 4,586 in 14 ms; town 3,120 in 7 ms |
+| Nav grid build, per map | ≤ 500 ms | dungeon 2,677 nodes in 5.6–14 ms (2,823 since 2026-12-23); arena 4,586 in 14 ms; town 3,120 in 7 ms |
 | Zone tick p99 with 16 humans, 48 companions and the dungeon's creatures | ≤ 4 ms | 1.8–2.4 ms (mean 1.2–1.8 ms), no overrun |
 | Zone → client | under `[net] max_bytes_per_player_s` (30,720) | 4.7–5.1 kB/s for one squad in the Warden fight; 17.9 kB/s mean, 19.3 kB/s worst with 67 bodies in the dungeon |
 | The Warden, engaged to dead, reference squad | 45–300 s | offline 94–126 s over 8 seeds; over the protocol 82–130 s over 24 runs; through the hub 97–215 s over 5 runs (the slow ones are fights in which the damage dealer fell early: a tank and a healer grind the Warden down, and one offline run perturbed by a code change took 488 s that way; the trial's 300 s then say no) |

@@ -9,7 +9,8 @@
 //! The rooms are rectangles cut out of rock on a 32-unit grid (`SPACES`, `ROCK`); what stands
 //! in them is written after. North is +y, and all heights are absolute.
 
-use crate::mapgen::{Air, Bake, Fire, Map};
+use crate::mapgen::{Air, Bake, Collider, Fire, Map, Prop, Solid};
+use crate::scenery::{self, Tier};
 
 /// What each surface wears. The textures are today's (`assets/textures/base.wad`): the
 /// true-colour tiles replace them here and nowhere else. The director's art direction for
@@ -284,6 +285,65 @@ fn faces(x: i32, y: i32) -> Option<usize> {
         .map(|(_, i)| i)
 }
 
+/// The scenery table, as this program was built with it: a prop's boxes and tier.
+const SCENERY: &str = include_str!("../../../assets/scenery/scenery.toml");
+
+/// The models that stand in the dungeon, written with their colliders (`Map::prop`).
+///
+/// Each solid thing also has a `core`: a plain brush inside the model, a little smaller
+/// than it. A client that draws no scenery shows the core, so nobody walks into a thing
+/// nobody sees; one that does hides it in the model.
+struct Things(Vec<scenery::Row>);
+
+impl Things {
+    fn read() -> Things {
+        Things(scenery::parse(SCENERY).expect("the scenery table").model)
+    }
+
+    fn put(&self, m: &mut Map, model: &str, at: [f32; 3], yaw: f32) {
+        self.scaled(m, model, at, yaw, 1.0);
+    }
+
+    fn scaled(&self, m: &mut Map, model: &str, at: [f32; 3], yaw: f32, scale: f32) {
+        let row = self.0.iter().find(|r| r.key == model);
+        let row = row.unwrap_or_else(|| panic!("no model `{model}` in scenery.toml"));
+        let boxes: Vec<Collider> = row
+            .boxes
+            .iter()
+            .map(|b| Collider {
+                solid: match b.solid {
+                    scenery::Solid::Shadowed => Solid::Shadowed,
+                    scenery::Solid::Plain => Solid::Plain,
+                    scenery::Solid::Clip => Solid::Clip,
+                    scenery::Solid::ShadowOnly => Solid::ShadowOnly,
+                },
+                mins: b.mins.map(|v| v as f32),
+                maxs: b.maxs.map(|v| v as f32),
+            })
+            .collect();
+        let prop = Prop {
+            detail: row.tier == Tier::Detail,
+            scale,
+            ..Prop::new(model, at, yaw)
+        };
+        m.prop(&prop, &boxes);
+    }
+
+    /// A crate or a barrel: the model over a wooden core `half` wide each way, `high`.
+    fn wooden(&self, m: &mut Map, model: &str, at: [f32; 3], yaw: f32) {
+        let (half, high) = match model {
+            "crate_big" => (15.0, 36.0),
+            "barrel" => (7.0, 27.0),
+            _ => (12.0, 27.0),
+        };
+        self.put(m, model, at, yaw);
+        detail(m, |m| {
+            let wood = tex::WOOD;
+            m.obb(at, [half, half], high, yaw, wood, wood, wood);
+        });
+    }
+}
+
 /// A box of one texture.
 fn solid(m: &mut Map, mins: [f32; 3], maxs: [f32; 3], tex: &str) {
     m.boxb(mins, maxs, tex, tex, tex);
@@ -420,48 +480,56 @@ fn pilasters(m: &mut Map, room: &Space, wall: f32, out: f32, turned: bool, along
     });
 }
 
-/// A torch: an iron bracket out of a wall in the direction `out`, the flame on its end.
-fn torch(m: &mut Map, wall: [f32; 3], out: [f32; 2], light: u32) {
+/// A torch on a wall, reaching out towards `out`: its foot at `wall`, the flame at its cup.
+fn torch(m: &mut Map, things: &Things, wall: [f32; 3], out: [f32; 2], light: u32) {
     let [x, y, z] = wall;
-    let (ex, ey) = (x + 12.0 * out[0], y + 12.0 * out[1]);
+    let yaw = match out {
+        [1.0, _] => 0.0,
+        [-1.0, _] => 180.0,
+        [_, 1.0] => 90.0,
+        _ => 270.0,
+    };
+    things.put(m, "torch", wall, yaw);
+    let (cx, cy) = (x + 8.0 * out[0], y + 8.0 * out[1]);
     detail(m, |m| {
+        let arm = [x.min(cx), y.min(cy), x.max(cx), y.max(cy)];
         solid(
             m,
-            [x.min(ex) - 2.0, y.min(ey) - 2.0, z - 4.0],
-            [x.max(ex) + 2.0, y.max(ey) + 2.0, z],
+            [arm[0] - 1.0, arm[1] - 1.0, z + 8.0],
+            [arm[2] + 1.0, arm[3] + 1.0, z + 10.0],
             tex::IRON,
         );
         solid(
             m,
-            [ex - 3.0, ey - 3.0, z - 12.0],
-            [ex + 3.0, ey + 3.0, z + 6.0],
+            [cx - 2.0, cy - 2.0, z + 2.0],
+            [cx + 2.0, cy + 2.0, z + 16.0],
             tex::WOOD,
         );
     });
     m.fire(&Fire {
-        at: [ex + 4.0 * out[0], ey + 4.0 * out[1], z + 14.0],
+        at: [cx, cy, z + 22.0],
         light,
         color: WARM,
         size: 1.0,
     });
 }
 
-/// A brazier: a stone foot 1 m square with an iron bowl of coals.
-fn brazier(m: &mut Map, x: f32, y: f32, floor: f32, light: u32, color: [u8; 3]) {
+/// A brazier: an iron bowl of coals on a stone foot.
+fn brazier(m: &mut Map, things: &Things, at: [f32; 3], light: u32, color: [u8; 3]) {
+    let [x, y, z] = at;
+    things.put(m, "brazier", at, 0.0);
     detail(m, |m| {
-        let square = |half: f32, z0: f32, z1: f32| {
-            (
-                [x - half, y - half, floor + z0],
-                [x + half, y + half, floor + z1],
-            )
-        };
-        let (a, b) = square(10.0, 0.0, 24.0);
-        solid(m, a, b, tex::TRIM);
-        let (a, b) = square(16.0, 24.0, 36.0);
-        m.boxb(a, b, tex::IRON, tex::COALS, tex::IRON);
+        let h = 9.0;
+        m.boxb(
+            [x - h, y - h, z],
+            [x + h, y + h, z + 29.0],
+            tex::IRON,
+            tex::COALS,
+            tex::IRON,
+        );
     });
     m.fire(&Fire {
-        at: [x, y, floor + 48.0],
+        at: [x, y, z + 40.0],
         light,
         color,
         size: 1.8,
@@ -499,7 +567,7 @@ fn grate(m: &mut Map, x: f32, y: f32, ceiling: f32, light: u32, color: [u8; 3]) 
 }
 
 /// 1: the camp, a fire in it, and the stair up to the day behind.
-fn threshold(m: &mut Map) {
+fn threshold(m: &mut Map, things: &Things) {
     let r = &THRESHOLD;
     // The opening down to the Gate, framed, and a torch each side of it: the way on.
     solid(
@@ -511,7 +579,7 @@ fn threshold(m: &mut Map) {
     spandrel(m, -1504.0, -1472.0, (-96.0, MOUTH_TOP), 40.0, r.wall);
     spandrel(m, -1504.0, -1472.0, (96.0, MOUTH_TOP), -40.0, r.wall);
     for y in [-136.0, 136.0] {
-        torch(m, [-1504.0, y, 96.0], [-1.0, 0.0], 320);
+        torch(m, things, [-1504.0, y, 96.0], [-1.0, 0.0], 320);
     }
     pilasters(m, r, -2048.0, 1.0, false, &[-200.0, -96.0, 96.0, 200.0]);
     pilasters(m, r, -1504.0, -1.0, false, &[-200.0, 200.0]);
@@ -541,21 +609,15 @@ fn threshold(m: &mut Map) {
     m.light(-2264.0, 0.0, 200.0, 420, COLD);
     m.light(-1984.0, 0.0, 200.0, 300, COLD);
 
-    // The fire: a ring of stones and two logs, low enough to walk over.
+    // The fire.
     let [x, y, z] = CAMPFIRE;
+    things.put(m, "campfire_logs", CAMPFIRE, 0.0);
     detail(m, |m| {
-        for i in 0..8 {
-            let turn = 45.0 * i as f32;
-            let (sin, cos) = [(0.0, 1.0), (0.7, 0.7), (1.0, 0.0), (0.7, -0.7)][i % 4];
-            let side = if i < 4 { 1.0 } else { -1.0 };
-            let at = [x + 22.0 * cos * side, y + 22.0 * sin * side, z];
-            m.obb(at, [5.0, 6.0], 7.0, turn, tex::DAMP, tex::DAMP, tex::DAMP);
-        }
         for turn in [30.0, 120.0] {
             m.obb(
                 [x, y, z],
-                [15.0, 3.0],
-                8.0,
+                [9.0, 3.0],
+                7.0,
                 turn,
                 tex::WOOD,
                 tex::COALS,
@@ -569,50 +631,45 @@ fn threshold(m: &mut Map) {
         color: EMBER,
         size: 2.0,
     });
-    camp(m);
+    camp(m, things);
 }
 
-/// The camp's things, until models stand for them: bedrolls round the fire, crates by the
-/// wall.
-fn camp(m: &mut Map) {
-    detail(m, |m| {
-        for (bx, by, turn) in [
-            (-1936.0, 240.0, 60.0),
-            (-1776.0, 240.0, 120.0),
-            (-1856.0, 276.0, 90.0),
-        ] {
-            m.obb(
-                [bx, by, 0.0],
-                [30.0, 12.0],
-                5.0,
-                turn,
-                tex::CLOTH,
-                tex::CLOTH,
-                tex::CLOTH,
-            );
-        }
-        for (cx, cy, cz, half, turn) in [
-            (-1600.0, 272.0, 0.0, 20.0, 0.0),
-            (-1560.0, 280.0, 0.0, 18.0, 15.0),
-            (-1592.0, 276.0, 40.0, 14.0, 30.0),
-            (-1960.0, -272.0, 0.0, 20.0, 10.0),
-            (-1920.0, -280.0, 0.0, 16.0, 0.0),
-        ] {
-            m.obb(
-                [cx, cy, cz],
-                [half, half],
-                half * 2.0,
-                turn,
-                tex::WOOD,
-                tex::WOOD,
-                tex::WOOD,
-            );
-        }
-    });
+/// The camp's things: three bedrolls round the fire, stores along the walls, a rock.
+fn camp(m: &mut Map, things: &Things) {
+    for (x, y, yaw) in [
+        (-1936.0, 240.0, 330.0),
+        (-1776.0, 240.0, 210.0),
+        (-1856.0, 280.0, 270.0),
+    ] {
+        things.put(m, "bedroll", [x, y, 0.0], yaw);
+        detail(m, |m| {
+            let cloth = tex::CLOTH;
+            m.obb([x, y, 0.0], [26.0, 10.0], 3.0, yaw, cloth, cloth, cloth);
+        });
+    }
+    for (model, x, y, z, yaw) in [
+        ("crate_big", -1608.0, 296.0, 0.0, 0.0),
+        ("crate_big", -1572.0, 300.0, 0.0, 0.0),
+        ("crate", -1606.0, 298.0, 37.0, 20.0),
+        ("barrel", -1540.0, 304.0, 0.0, 0.0),
+        ("crate_big", -1968.0, -296.0, 0.0, 0.0),
+        ("barrel", -1938.0, -302.0, 0.0, 0.0),
+        ("barrel", -1916.0, -304.0, 0.0, 40.0),
+    ] {
+        things.wooden(m, model, [x, y, z], yaw);
+    }
+    for (model, x, y, yaw) in [
+        ("sack", -1644.0, 304.0, 80.0),
+        ("sack", -1624.0, 268.0, 20.0),
+        ("bucket", -1892.0, 160.0, 0.0),
+        ("apple_crate", -1890.0, -296.0, 90.0),
+    ] {
+        things.put(m, model, [x, y, 0.0], yaw);
+    }
 }
 
 /// 2: a wall across the room with one portal, a torch each side of it, the portcullis up.
-fn gate(m: &mut Map) {
+fn gate(m: &mut Map, things: &Things) {
     let r = &GATE;
     solid(
         m,
@@ -638,67 +695,61 @@ fn gate(m: &mut Map) {
             [-1120.0, 80.0, PORTAL_TOP + 24.0],
             tex::TRIM,
         );
-        // The portcullis: its teeth show under the head of the arch.
-        for i in -2..=2 {
-            let y = 28.0 * i as f32;
+        // The portcullis: its teeth show under the head of the arch (the two bays below).
+        for y in [-60.0, -20.0, 20.0, 60.0] {
             solid(
                 m,
-                [-1092.0, y - 3.0, PORTAL_TOP - 32.0],
-                [-1084.0, y + 3.0, PORTAL_TOP],
+                [-1089.0, y - 1.0, PORTAL_TOP - 28.0],
+                [-1087.0, y + 1.0, PORTAL_TOP],
                 tex::IRON,
             );
         }
-        solid(
-            m,
-            [-1091.0, -72.0, PORTAL_TOP - 16.0],
-            [-1085.0, 72.0, PORTAL_TOP - 10.0],
-            tex::IRON,
-        );
     });
+    // Two bays, each 80 wide so that they fill the mouth, drawn up into the wall. (No
+    // collider: what is down is over everybody's head.)
+    for y in [-40.0, 40.0] {
+        let bay = Prop {
+            scale: 1.25,
+            ..Prop::new("portcullis", [-1088.0, y, PORTAL_TOP - 32.0], 0.0)
+        };
+        m.prop(&bay, &[]);
+    }
     for y in [-128.0, 128.0] {
-        torch(m, [-1120.0, y, 24.0], [-1.0, 0.0], 330);
+        torch(m, things, [-1120.0, y, 24.0], [-1.0, 0.0], 330);
     }
     pilasters(m, r, -256.0, 1.0, true, &[-1296.0, -944.0]);
     pilasters(m, r, 256.0, -1.0, true, &[-1296.0, -944.0]);
     // Beyond it is dark but for two low torches at the head of the stair and one down it.
     for y in [-136.0, 136.0] {
-        torch(m, [-832.0, y, 16.0], [-1.0, 0.0], 210);
+        torch(m, things, [-832.0, y, 16.0], [-1.0, 0.0], 210);
     }
-    torch(m, [-720.0, 96.0, -8.0], [0.0, -1.0], 230);
+    torch(m, things, [-720.0, 96.0, -8.0], [0.0, -1.0], 230);
 }
 
-/// An overturned table: its top on edge, looking `face` (+1 or -1) along x, its legs behind.
-fn overturned(m: &mut Map, x: f32, y: f32, floor: f32, face: f32) {
-    let wood = tex::WOOD;
-    let edge = |a: f32, b: f32| (x + a * face).min(x + b * face)..(x + a * face).max(x + b * face);
-    let top = edge(0.0, 8.0);
-    solid(
-        m,
-        [top.start, y - 48.0, floor],
-        [top.end, y + 48.0, floor + 44.0],
-        wood,
-    );
-    let legs = edge(-24.0, 0.0);
-    for (dy, dz) in [(-42.0, 4.0), (-42.0, 34.0), (36.0, 4.0), (36.0, 34.0)] {
+/// An overturned table, its top looking along `yaw`.
+fn overturned(m: &mut Map, things: &Things, at: [f32; 3], yaw: f32) {
+    things.put(m, "table_tipped", at, yaw);
+    let out = if yaw == 0.0 { 10.0 } else { -10.0 };
+    detail(m, |m| {
         solid(
             m,
-            [legs.start, y + dy, floor + dz],
-            [legs.end, y + dy + 6.0, floor + dz + 6.0],
-            wood,
+            [at[0] + out - 2.0, at[1] - 44.0, at[2]],
+            [at[0] + out + 2.0, at[1] + 44.0, at[2] + 33.0],
+            tex::WOOD,
         );
-    }
+    });
 }
 
 /// 3: six pillars, a brazier in each corner, a cold grate overhead, and what the pack threw
 /// over to stand behind.
-fn hall(m: &mut Map) {
+fn hall(m: &mut Map, things: &Things) {
     let r = &HALL;
     for at in HALL_PILLARS {
         pillar(m, at, r, tex::PILLAR);
     }
     for x in [-448.0, 192.0] {
         for y in [-384.0, 384.0] {
-            brazier(m, x, y, r.floor, 420, EMBER);
+            brazier(m, things, [x, y, r.floor], 420, EMBER);
         }
     }
     grate(m, -128.0, 0.0, r.ceiling, 400, COLD);
@@ -708,31 +759,32 @@ fn hall(m: &mut Map) {
     pilasters(m, r, 320.0, -1.0, false, &[-256.0, 0.0]);
     // The way on, a torch each side of it.
     for y in [128.0, 384.0] {
-        torch(m, [320.0, y, -56.0], [-1.0, 0.0], 260);
+        torch(m, things, [320.0, y, -56.0], [-1.0, 0.0], 260);
     }
-    detail(m, |m| {
-        overturned(m, -160.0, -160.0, r.floor, -1.0);
-        overturned(m, -160.0, 160.0, r.floor, -1.0);
-        for (x, y, half, turn) in [
-            (32.0, -96.0, 22.0, 0.0),
-            (240.0, -176.0, 20.0, 20.0),
-            (-480.0, -208.0, 20.0, 35.0),
-        ] {
-            m.obb(
-                [x, y, r.floor],
-                [half, half],
-                half * 2.0,
-                turn,
-                tex::WOOD,
-                tex::WOOD,
-                tex::WOOD,
-            );
-        }
-    });
+    for y in [-160.0, 160.0] {
+        overturned(m, things, [-160.0, y, r.floor], 180.0);
+    }
+    for (model, x, y, yaw) in [
+        ("crate_big", 32.0, -96.0, 0.0),
+        ("crate_big", 240.0, -176.0, 20.0),
+        ("crate_big", -480.0, -208.0, 35.0),
+        ("crate", 32.0, 400.0, 10.0),
+    ] {
+        things.wooden(m, model, [x, y, r.floor], yaw);
+    }
+    // What has come off the pillars.
+    for (x, y, yaw) in [
+        (-336.0, -300.0, 40.0),
+        (-176.0, 330.0, 160.0),
+        (176.0, -300.0, 280.0),
+        (84.0, 300.0, 10.0),
+    ] {
+        things.put(m, "rubble", [x, y, r.floor], yaw);
+    }
 }
 
 /// 4: low and green; the gallery along the east wall; the shrine behind its screen.
-fn antechamber(m: &mut Map) {
+fn antechamber(m: &mut Map, things: &Things) {
     let r = &ANTECHAMBER;
     let [x0, y0, x1, y1] = GALLERY.map(|v| v as f32);
     m.boxb(
@@ -790,24 +842,25 @@ fn antechamber(m: &mut Map) {
         [x + 32.0, y + 48.0, z + 40.0],
         tex::CARVED,
     );
+    things.put(m, "shrine_bowl", [x, y + 32.0, z + 40.0], 270.0);
     detail(m, |m| {
         solid(
             m,
-            [x - 10.0, y + 22.0, z + 40.0],
-            [x + 10.0, y + 42.0, z + 50.0],
+            [x - 6.0, y + 26.0, z + 40.0],
+            [x + 6.0, y + 38.0, z + 48.0],
             tex::GLOW,
         );
     });
     m.light(x, y + 8.0, z + 84.0, 330, TEAL);
     // Torches in the way down to the Chamber: the only warm light here is the way on.
     for (wall, out) in [(704.0, 1.0), (960.0, -1.0)] {
-        torch(m, [wall, -112.0, -176.0], [out, 0.0], 320);
+        torch(m, things, [wall, -112.0, -176.0], [out, 0.0], 320);
     }
 }
 
 /// 5: six pillars, the dais on cracked ground, red fires at its corners, and behind it the
 /// doorway to the altar with pale light at its end.
-fn chamber(m: &mut Map) {
+fn chamber(m: &mut Map, things: &Things) {
     let r = &CHAMBER;
     for at in CHAMBER_PILLARS {
         pillar(m, at, r, tex::GREAT_PILLAR);
@@ -839,13 +892,19 @@ fn chamber(m: &mut Map) {
         tex::CRACKED,
     );
     for x in [704.0, 1600.0] {
-        brazier(m, x, -1232.0, r.floor, 520, RED);
-        brazier(m, x, -768.0, r.floor, 460, RED);
+        brazier(m, things, [x, -1232.0, r.floor], 520, RED);
+        brazier(m, things, [x, -768.0, r.floor], 460, RED);
     }
     for x in [640.0, 1024.0] {
-        torch(m, [x, -320.0, r.floor + 104.0], [0.0, -1.0], 420);
+        torch(m, things, [x, -320.0, r.floor + 104.0], [0.0, -1.0], 420);
     }
-    torch(m, [1408.0, -320.0, r.floor + 104.0], [0.0, -1.0], 420);
+    torch(
+        m,
+        things,
+        [1408.0, -320.0, r.floor + 104.0],
+        [0.0, -1.0],
+        420,
+    );
     // The glow of the cracked ground.
     m.light(1152.0, -1184.0, DAIS_TOP + 40.0, 380, RED);
     // The way to the altar, framed.
@@ -860,31 +919,41 @@ fn chamber(m: &mut Map) {
             tex::CARVED,
         );
     });
+    for (x, y, yaw) in [
+        (784.0, -690.0, 40.0),
+        (1522.0, -600.0, 160.0),
+        (1420.0, -940.0, 280.0),
+        (780.0, -1040.0, 200.0),
+    ] {
+        things.put(m, "rubble", [x, y, r.floor], yaw);
+    }
     pilasters(m, r, 576.0, 1.0, false, &[-1088.0, -896.0, -640.0]);
     pilasters(m, r, 1728.0, -1.0, false, &[-1088.0, -896.0, -640.0]);
     pilasters(m, r, -1280.0, 1.0, true, &[832.0, 1472.0]);
 }
 
 /// 6: small and still; one pale shaft on the altar.
-fn altar_room(m: &mut Map) {
+fn altar_room(m: &mut Map, things: &Things) {
     let r = &ALTAR_ROOM;
     let [x, y, z] = ALTAR;
     m.light(1152.0, -1500.0, -232.0, 260, PALE);
     grate(m, x, y, r.ceiling, 720, PALE);
-    m.boxb(
-        [x - 48.0, y - 64.0, z],
-        [x + 48.0, y - 16.0, z + 40.0],
-        tex::CARVED,
-        tex::CARVED,
+    // The altar: a block on a low plinth, the size the cloth is cut for, its face to whoever
+    // comes in.
+    solid(
+        m,
+        [x - 64.0, y - 80.0, z],
+        [x + 64.0, y - 16.0, z + 8.0],
+        tex::TRIM,
+    );
+    solid(
+        m,
+        [x - 32.0, y - 64.0, z + 8.0],
+        [x + 32.0, y - 32.0, z + 48.0],
         tex::CARVED,
     );
+    things.put(m, "altar_cloth", [x, y - 48.0, z + 48.0], 90.0);
     detail(m, |m| {
-        solid(
-            m,
-            [x - 54.0, y - 70.0, z + 40.0],
-            [x + 54.0, y - 16.0, z + 46.0],
-            tex::TRIM,
-        );
         // Four slim posts at the corners of the ground it stands on.
         for (dx, dy) in [
             (-160.0, -48.0),
@@ -980,14 +1049,15 @@ pub fn generate() -> String {
         "not this file.",
     ]);
     m.worldspawn("dungeon", &BAKE, &AIR);
+    let things = Things::read();
     rock(&mut m);
     stairs(&mut m);
-    threshold(&mut m);
-    gate(&mut m);
-    hall(&mut m);
-    antechamber(&mut m);
-    chamber(&mut m);
-    altar_room(&mut m);
+    threshold(&mut m, &things);
+    gate(&mut m, &things);
+    hall(&mut m, &things);
+    antechamber(&mut m, &things);
+    chamber(&mut m, &things);
+    altar_room(&mut m, &things);
     entities(&mut m);
     m.finish()
 }
@@ -1012,6 +1082,8 @@ mod tests {
             ("\"gm_spawn\"", 9),
             ("\"info_player_start\"", 1),
             ("\"gm_area\"", 6),
+            ("\"model\" \"table_tipped\"", 2),
+            ("\"model\" \"brazier\"", 8),
             ("\"gm_goal\"", 7),
             // Nothing is practised here.
             ("\"practice\"", 0),
