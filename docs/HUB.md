@@ -154,6 +154,19 @@ blocking pool behind a semaphore of 8 permits; a ninth concurrent `Register`/`Lo
 `Busy` rather than stalling the executor that carries the zones' heartbeats. `Register` and
 `Login` are rate limited per source address (a token bucket of 10 per minute).
 
+**The zone secret and the limiters (2026-12-23).** The secret in `ZoneHello` is compared in a
+time that depends on the lengths only, and wrong ones are counted per source address: after
+five, that address's hellos are answered `Busy` unread, right secret or wrong, and one guess
+comes back a minute. A hub that **listens beyond loopback** leaves peers on loopback out of
+both per-address limiters: they are the machine's own programs (the stack's zones, and its
+bots, which log in thirty at a time from one address and would starve on ten a minute), and
+whoever runs programs on the hub's machine has the database anyway. A hub that listens on
+loopback only (every test, a stack of one machine) limits loopback like any address.
+Rejected: a flag for it (sixteen `HubConfig` literals in the tests for a rule the listen
+address already states). The secret itself belongs in `GM_ZONE_SECRET`, not on a command
+line; `scripts/dev/play.sh` makes a random one per stack. Still one endpoint for clients and
+zones: a zone listener of its own on loopback is not built.
+
 `EconOp` and `ZoneEconOp` are listed in `gm-hub-proto::protocol` and specified by ECONOMY.md:
 every op is one database transaction. `Econ` is refused with `NotFound` unless the character
 belongs to the session's account, and with `Busy` past five requests a second for one account

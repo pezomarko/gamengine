@@ -137,6 +137,20 @@ const MAX_ZONE_REQUIRES: usize = 16;
 pub const NAMES_PER_SEC: f64 = 1.0;
 pub const NAMES_BURST: f64 = 8.0;
 
+/// Wrong zone secrets one address may send before its hellos are refused unread.
+const ZONE_GUESSES: f64 = 5.0;
+
+/// Whether two secrets are the same, in a time that depends on their lengths only.
+fn same_secret(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let mut differ = a.len() ^ b.len();
+    for i in 0..a.len().max(b.len()) {
+        let x = a.get(i).copied().unwrap_or(0) ^ b.get(i).copied().unwrap_or(0);
+        differ |= usize::from(std::hint::black_box(x));
+    }
+    differ == 0
+}
+
 struct Bucket {
     tokens: f64,
     last: Instant,
@@ -162,6 +176,8 @@ struct State {
     sessions: HashMap<SessionId, Session>,
     zones: HashMap<ZoneId, ZoneEntry>,
     buckets: HashMap<IpAddr, Bucket>,
+    /// Wrong zone secrets, per source address (`Hub::zone_hello_allowed`).
+    zone_buckets: HashMap<IpAddr, Bucket>,
     econ_buckets: HashMap<AccountId, Bucket>,
     name_buckets: HashMap<AccountId, Bucket>,
     last_sweep: Option<Instant>,
@@ -176,6 +192,7 @@ impl State {
         {
             let fresh = |b: &Bucket| now.duration_since(b.last) < Duration::from_secs(600);
             self.buckets.retain(|_, b| fresh(b));
+            self.zone_buckets.retain(|_, b| fresh(b));
             self.econ_buckets.retain(|_, b| fresh(b));
             self.name_buckets.retain(|_, b| fresh(b));
             self.last_sweep = Some(now);
@@ -197,6 +214,11 @@ struct Hub {
     decoy_hash: String,
     /// Verifies our own tokens on `Claim` (defence in depth; the zone verified too).
     verifier: Mutex<HashMap<ZoneId, TokenVerifier>>,
+    /// The hub listens beyond this machine, so a peer on loopback is one of the machine's
+    /// own programs (the stack's zones and bots) and the per-address limiters leave it
+    /// alone (HUB.md 2). A hub that listens on loopback only limits everyone: every peer
+    /// it has is on loopback.
+    own_machine_free: bool,
 }
 
 /// What a connection has proven about itself.
@@ -253,6 +275,7 @@ pub async fn run_with_web(
         parties,
         db,
         state: Mutex::new(State::default()),
+        own_machine_free: !endpoint.local_addr()?.ip().is_loopback(),
     });
     info!(listen = %endpoint.local_addr()?, "hub listening");
     // A character that went offline leaves its party (PARTY.md 2), whichever way it went.
@@ -676,8 +699,16 @@ impl Hub {
         id
     }
 
+    /// Whether the per-address limiters leave this peer alone (`own_machine_free`).
+    fn unlimited(&self, ip: IpAddr) -> bool {
+        self.own_machine_free && ip.to_canonical().is_loopback()
+    }
+
     /// Token bucket per source address for `Register` and `Login`.
     fn auth_allowed(&self, ip: IpAddr) -> bool {
+        if self.unlimited(ip) {
+            return true;
+        }
         let mut st = self.state.lock().unwrap();
         let per_min = self.cfg.auth_per_minute.max(1.0);
         let now = Instant::now();
@@ -687,6 +718,35 @@ impl Hub {
             last: now,
         });
         b.take(now, per_min / 60.0, per_min)
+    }
+
+    /// Whether a `ZoneHello` from this address is looked at: an address that sent
+    /// `ZONE_GUESSES` wrong secrets is refused, right secret or wrong, until one comes
+    /// back (a minute each).
+    fn zone_hello_allowed(&self, ip: IpAddr) -> bool {
+        self.unlimited(ip) || self.zone_guesses(ip, 0.0) >= 1.0
+    }
+
+    /// A wrong zone secret came from this address.
+    fn zone_secret_wrong(&self, ip: IpAddr) {
+        if !self.unlimited(ip) {
+            self.zone_guesses(ip, 1.0);
+        }
+    }
+
+    /// The wrong zone secrets an address still has, after taking `take` of them.
+    fn zone_guesses(&self, ip: IpAddr, take: f64) -> f64 {
+        let mut st = self.state.lock().unwrap();
+        let now = Instant::now();
+        st.sweep_buckets(now);
+        let b = st.zone_buckets.entry(ip).or_insert(Bucket {
+            tokens: ZONE_GUESSES,
+            last: now,
+        });
+        let back = now.duration_since(b.last).as_secs_f64() / 60.0;
+        b.tokens = ((b.tokens + back).min(ZONE_GUESSES) - take).max(0.0);
+        b.last = now;
+        b.tokens
     }
 
     /// Token bucket per account for the economy's requests: each is a transaction, and

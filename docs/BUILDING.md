@@ -209,7 +209,11 @@ cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --
 Zones started without `--hub` still run open (empty tokens, builds live for the session), which
 is what the netcode tests use. `--public-addr` tells the hub where clients should connect when
 the listen address is not routable. The zone secret (`--zone-secret` or `GM_ZONE_SECRET`) is
-shared by the hub and its zones.
+shared by the hub and its zones. Give it in the environment where others can list the
+machine's processes (a command line is theirs to read); `scripts/dev/play.sh` makes a random
+one per stack at its first start (`zone-secret` in the play directory, mode 0600) and passes it
+so. A hub that listens beyond loopback does not count this machine's own programs (its zones
+and bots, on loopback) in its login and zone-secret limiters (HUB.md 2).
 
 Tests: `crates/gm-server/tests/handoff.rs` runs the whole trip (register → enter → travel →
 logout) against a database named by `GM_TEST_DATABASE_URL`, which it **wipes**; without the
@@ -477,6 +481,119 @@ cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --
 ```
 
 In a UI script the key is `key P`, and the pages are called `people`, `trade` and `tavern`.
+
+## The public instance (2026-12-23)
+
+`scripts/dev/cloud.sh` keeps one play stack on the internet for friends: the cheapest
+Hetzner Cloud server (cx23, Debian 13), the page at `https://game.nimbus-development.hr/`.
+It is `scripts/dev/play.sh` under another start: `play.sh run --public NAME`, as the user
+`gm` from `/home/gm/gamengine`, the play directory in `/home/gm/.local/share/gamengine/play`
+(the database, the hub's key, the zone secret, the logs). **Every account and character is in
+that directory's Postgres: nothing in the scripts wipes it, and `--fresh` is never passed
+there.**
+
+```sh
+scripts/dev/cloud.sh status       # the server, the firewall, the units, the certificate, the last dump, the zones, the accounts
+scripts/dev/cloud.sh deploy       # build here (static musl binaries, the browser build), copy, dump, restart; the database is kept
+scripts/dev/cloud.sh restart      # the stack stopped in order (zones save) and started again: about half a minute
+scripts/dev/cloud.sh backup       # a dump now, copied to ~/.local/share/gamengine/cloud-backups on this machine
+scripts/dev/cloud.sh logs town    # hub, town, arena, dungeon, http, run (what the supervisor saw die), keeper ...
+scripts/dev/cloud.sh play give NAME   # play.sh on the server
+```
+
+What a public start differs in from `--lan` (play.sh `start --public NAME`):
+
+- **Certificates.** Caddy serves the page and holds the name's Let's Encrypt certificate.
+  The hub's and the zones' WebTransport endpoints use the same one (`--web-cert`, `--web-key`,
+  `--web-url https://NAME:PORT`, WEB.md 2.2), so a browser needs no pinned hash and nothing
+  ends after thirteen days. Caddy's files are readable by `caddy` only and the stack runs as
+  `gm`: root's `/usr/local/sbin/gamengine-cert` copies certificate and key into the play
+  directory's `tls/` (the key 0600 `gm`). The hub and the zones read their certificate at
+  start and cannot reload it, so `gamengine-cert.timer` runs the copier every night at
+  03:40 UTC and, **only when Caddy has renewed** (about every sixty days, thirty before
+  the end), restarts the stack on the new one. `status` says until when the stack's
+  certificate is good, whether the stack started after it, and what the hub's port answers
+  with from outside.
+- **Who gets in.** `--web-origin https://NAME`: sessions from that page only. The hub's own
+  login limiter (10 a minute an address; `--lan` and a local stack pass 1000). The zone
+  secret is the stack's random one. `web` serves the page to Caddy on loopback and nothing
+  else to the network (no page by address, no self-signed certificate). sshd takes keys only.
+  A Hetzner Cloud Firewall (`cloud.sh firewall`, free) lets in 22, 80, 443/tcp, 443/udp, the
+  game's eight UDP ports (24500 to 24507: the hub's QUIC and WebTransport, two a zone) and
+  ping; ssh is not limited by address because the director's is not fixed.
+- **Staying up.** `gamengine-play.service` runs `play.sh run`, which starts the stack,
+  serves the page and then watches Postgres, the hub, the three zones and the page's
+  server every five seconds. When one is gone it stops the rest and exits 1, and systemd
+  (`Restart=on-failure`, after 10 s, then at growing pauses up to five minutes, without
+  end) starts all of it again: the stack restarts **whole**, because a zone pins the
+  certificate the hub made at its start and cannot return to a hub that started after it.
+  What died is in the play directory's `log/run.log`, with the last forty lines of its
+  log. Every five minutes the same loop brings back whoever of the town's people has
+  gone (`play.sh revive`: the vendors and strollers live 23 hours, a session's day); they
+  run in the stack's unit and stop with it. **A stop is in order**: the bots, then the
+  zones, which get ten seconds to send their last saves, then the hub, then Postgres
+  (`play.sh stop`; until 2026-12-23 the hub went with the zones and refused the saves of
+  everybody online). systemd's stop is a TERM to `play.sh run`, which does exactly that
+  and exits 0; a `play.sh stop` run by hand beside it leaves a mark, and `run` then ends
+  well too, so nothing starts the stack again under a hub that is being stopped
+  (`cloud.sh restart` starts it). A hub that dies takes the zones' unsaved half minute
+  with it: they have nobody to save to. Rejected: a unit a
+  process (the zones cannot outlive the hub, above) and a timer for the people (bots
+  started by a oneshot unit are either killed with it or left outside the stack).
+- **Dumps.** `gamengine-backup.timer`: `pg_dump` (custom format) at 03:10 UTC into
+  `/home/gm/backups/nightly`, seven kept; every deploy dumps first into `backups/deploy`
+  (three kept); `cloud.sh backup` dumps into `backups/manual` and copies the file to this
+  machine. **The dumps on the server protect against a bad deploy or a bad day, not against
+  losing the server**: only a copy fetched with `cloud.sh backup` survives that (`cloud.sh
+  down` refuses to delete the server until it has fetched one). Hetzner's own backups (a
+  fifth of the server's price) and a storage box are not bought.
+
+Restoring a dump (on the server, `cloud.sh ssh`; the stack is down while it runs, and
+everything since the dump is lost):
+
+```sh
+D=/home/gm/.local/share/gamengine/play; export PATH=/usr/lib/postgresql/17/bin:$PATH
+systemctl stop gamengine-play
+runuser -u gm -- pg_ctl -D $D/pg -l $D/log/postgres.log -o "-k $D/pgsock -p 54330 -c listen_addresses=''" start
+runuser -u gm -- pg_restore -h $D/pgsock -p 54330 -U gm -d gm_play --clean --if-exists /home/gm/backups/nightly/gm_play-DATE.dump
+runuser -u gm -- pg_ctl -D $D/pg stop -m fast
+systemctl start gamengine-play
+```
+
+A dump copied to this machine goes back with `scp FILE root@game.nimbus-development.hr:/home/gm/backups/`
+first. The dump is of the hub's schema at its build: restore it under the build that made
+it, or a newer one (the hub migrates at start).
+
+The way back from a deploy that does not come up: the build before it is in
+`/home/gm/gamengine.prev`, with the unit it ran under.
+
+```sh
+systemctl stop gamengine-play
+rsync -a --delete /home/gm/gamengine.prev/ /home/gm/gamengine/
+cp /home/gm/gamengine.prev/gamengine-play.service /etc/systemd/system/ && systemctl daemon-reload
+systemctl start gamengine-play
+```
+
+A hub refuses a database that a newer build has migrated: when the deploy brought a
+migration, put back the dump it took (`backups/deploy`) as above before the last line.
+
+Measured on the server on 2026-12-23, nobody but the bots in the zones: a zone killed with
+`kill -9` was noticed in 3 s, the rest stopped in 6 s more, systemd started the stack 10 s
+later and it was up 6 s after that (25 s in all); a stop on purpose took 1.4 s with ten
+bots in the town and eight in the arena, their saves all taken (the zones' last reports
+0.1 s before the hub's); a dump is 115 kB. From outside: a password
+login over ssh is refused, TCP 24500, 24510 and 5432 do not answer, the four WebTransport
+ports answer with the name's certificate, and a headless Chromium registered through the
+page, entered the town and took 587 snapshots in 30 s with no gap.
+
+Not there: an uptime probe from outside that tells somebody, metrics, log rotation (the
+logs start empty at every start of the stack; two months of running wrote 429 MB). The
+people of the town are still bots with a session's lifetime; they become zone entities in
+a later package. The public page's `config.json` still says `"dev": true`, as every play
+stack's does: a link may carry a login, `connect=` or a UI script (WEB.md 5), which a site
+for strangers must not allow. It is left because the probe above and the web gate's link
+are that flow; turning it off wants a probe that fills the form and makes a character on
+the canvas.
 
 ## CI gates locally
 
