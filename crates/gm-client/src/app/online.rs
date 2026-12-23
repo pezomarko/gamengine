@@ -1464,7 +1464,11 @@ impl App {
     /// The RPG mode's keys (MODES.md 5.3): with a target they ask for a target-action;
     /// without one they wait for a click to say where (they pressed where the body faced
     /// until 2026-10-19).
-    fn rpg_keys(rpg: &mut crate::rpg::Rpg, input: &mut Input, rpg_bodies: &[crate::rpg::Body]) {
+    pub(super) fn rpg_keys(
+        rpg: &mut crate::rpg::Rpg,
+        input: &mut Input,
+        rpg_bodies: &[crate::rpg::Body],
+    ) {
         use crate::rpg::Act;
         let present = |id: u32| rpg_bodies.iter().any(|b| b.id == id);
         rpg.lost(present);

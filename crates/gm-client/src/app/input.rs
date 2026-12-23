@@ -287,6 +287,82 @@ pub(super) const BAR_KEY_CODES: [KeyCode; gm_core::sim::BAR_CELLS] = [
     KeyCode::Digit0,
 ];
 
+/// What a finger on a cell of the hotbar holds: the key or the mouse button its label names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum CellPress {
+    Key(KeyCode),
+    Mouse(MouseButton),
+}
+
+/// The key or button of a hotbar cell, by the label the cell shows (MODES.md 5.6).
+pub(super) fn cell_press(label: &str) -> Option<CellPress> {
+    match label {
+        "Shift" => Some(CellPress::Key(KeyCode::ShiftLeft)),
+        "Ctrl" => Some(CellPress::Key(KeyCode::ControlLeft)),
+        "X" => Some(CellPress::Key(KeyCode::KeyX)),
+        "LMB" => Some(CellPress::Mouse(MouseButton::Left)),
+        "RMB" => Some(CellPress::Mouse(MouseButton::Right)),
+        // An item cell (LOOK.md 3.2): its key.
+        k if BAR_KEYS.contains(&k) => BAR_KEYS
+            .iter()
+            .position(|b| *b == k)
+            .map(|i| CellPress::Key(BAR_KEY_CODES[i])),
+        k => {
+            let digits = [
+                KeyCode::Digit1,
+                KeyCode::Digit2,
+                KeyCode::Digit3,
+                KeyCode::Digit4,
+                KeyCode::Digit5,
+                KeyCode::Digit6,
+                KeyCode::Digit7,
+                KeyCode::Digit8,
+            ];
+            k.parse::<usize>()
+                .ok()
+                .filter(|n| (1..=8).contains(n))
+                .map(|n| CellPress::Key(digits[n - 1]))
+        }
+    }
+}
+
+/// The key the screens act on (CLIENT.md 6) that a physical key is.
+pub(super) fn toolkit_key(code: Option<KeyCode>, shift: bool) -> Option<Key> {
+    match code {
+        Some(KeyCode::Enter | KeyCode::NumpadEnter) => Some(Key::Enter),
+        Some(KeyCode::Escape) => Some(Key::Escape),
+        Some(KeyCode::Tab) if shift => Some(Key::BackTab),
+        Some(KeyCode::Tab) => Some(Key::Tab),
+        Some(KeyCode::Backspace) => Some(Key::Backspace),
+        Some(KeyCode::Delete) => Some(Key::Delete),
+        Some(KeyCode::ArrowLeft) => Some(Key::Left),
+        Some(KeyCode::ArrowRight) => Some(Key::Right),
+        Some(KeyCode::ArrowUp) => Some(Key::Up),
+        Some(KeyCode::ArrowDown) => Some(Key::Down),
+        Some(KeyCode::Home) => Some(Key::Home),
+        Some(KeyCode::End) => Some(Key::End),
+        Some(KeyCode::PageUp) => Some(Key::PageUp),
+        Some(KeyCode::PageDown) => Some(Key::PageDown),
+        _ => None,
+    }
+}
+
+/// The screen's key a key of the game is: the pages it opens, the thing in reach, the
+/// RPG mode's next target.
+pub(super) fn opens(code: KeyCode) -> Option<Key> {
+    match code {
+        KeyCode::KeyI => Some(Key::Inventory),
+        KeyCode::KeyO => Some(Key::Equipment),
+        KeyCode::KeyE => Some(Key::Use),
+        KeyCode::KeyP => Some(Key::People),
+        KeyCode::KeyG => Some(Key::Gm),
+        KeyCode::KeyK => Some(Key::Character),
+        KeyCode::KeyC => Some(Key::Sheet),
+        KeyCode::Tab => Some(Key::Tab),
+        _ => None,
+    }
+}
+
 /// The refusal the item cells show (MODES.md 11.3): the last press's words, within
 /// `KIT_NOTE_SECS` of it.
 pub(super) fn kit_note_of(note: Option<(Instant, &'static str)>) -> Option<&'static str> {
@@ -411,38 +487,11 @@ impl App {
                     .online
                     .as_ref()
                     .and_then(|o| hotbar(o).get(i as usize).map(|c| c.key));
-                match key {
-                    Some("Shift") => self.hold_key(KeyCode::ShiftLeft, down),
-                    Some("Ctrl") => self.hold_key(KeyCode::ControlLeft, down),
-                    Some("X") => self.hold_key(KeyCode::KeyX, down),
-                    Some("LMB") if down => self.press_in_game(MouseButton::Left),
-                    Some("LMB") => {
-                        self.input.mouse.remove(&MouseButton::Left);
-                    }
-                    Some("RMB") if down => self.press_in_game(MouseButton::Right),
-                    Some("RMB") => {
-                        self.input.mouse.remove(&MouseButton::Right);
-                    }
-                    // An item cell (LOOK.md 3.2): its key.
-                    Some(k) if BAR_KEYS.contains(&k) => {
-                        if let Some(i) = BAR_KEYS.iter().position(|b| *b == k) {
-                            self.hold_key(BAR_KEY_CODES[i], down);
-                        }
-                    }
-                    Some(k) => {
-                        let digits = [
-                            KeyCode::Digit1,
-                            KeyCode::Digit2,
-                            KeyCode::Digit3,
-                            KeyCode::Digit4,
-                            KeyCode::Digit5,
-                            KeyCode::Digit6,
-                            KeyCode::Digit7,
-                            KeyCode::Digit8,
-                        ];
-                        if let Some(n) = k.parse::<usize>().ok().filter(|n| (1..=8).contains(n)) {
-                            self.hold_key(digits[n - 1], down);
-                        }
+                match key.and_then(cell_press) {
+                    Some(CellPress::Key(code)) => self.hold_key(code, down),
+                    Some(CellPress::Mouse(button)) if down => self.press_in_game(button),
+                    Some(CellPress::Mouse(button)) => {
+                        self.input.mouse.remove(&button);
                     }
                     None => {}
                 }
@@ -699,23 +748,7 @@ impl App {
             PhysicalKey::Unidentified(_) => None,
         };
         // The keys the screens act on (CLIENT.md 6).
-        let key = match code {
-            Some(KeyCode::Enter | KeyCode::NumpadEnter) => Some(Key::Enter),
-            Some(KeyCode::Escape) => Some(Key::Escape),
-            Some(KeyCode::Tab) if self.pointer.shift => Some(Key::BackTab),
-            Some(KeyCode::Tab) => Some(Key::Tab),
-            Some(KeyCode::Backspace) => Some(Key::Backspace),
-            Some(KeyCode::Delete) => Some(Key::Delete),
-            Some(KeyCode::ArrowLeft) => Some(Key::Left),
-            Some(KeyCode::ArrowRight) => Some(Key::Right),
-            Some(KeyCode::ArrowUp) => Some(Key::Up),
-            Some(KeyCode::ArrowDown) => Some(Key::Down),
-            Some(KeyCode::Home) => Some(Key::Home),
-            Some(KeyCode::End) => Some(Key::End),
-            Some(KeyCode::PageUp) => Some(Key::PageUp),
-            Some(KeyCode::PageDown) => Some(Key::PageDown),
-            _ => None,
-        };
+        let key = toolkit_key(code, self.pointer.shift);
         if self.capturing() {
             self.screen_key(&event, code, key);
             return;
@@ -802,23 +835,15 @@ impl App {
         if event.repeat {
             return;
         }
-        match code {
-            KeyCode::KeyI => self.ui_key(Key::Inventory),
-            KeyCode::KeyO => self.ui_key(Key::Equipment),
-            KeyCode::KeyE => self.ui_key(Key::Use),
-            KeyCode::KeyP => self.ui_key(Key::People),
-            KeyCode::KeyG => self.ui_key(Key::Gm),
-            KeyCode::KeyK => self.ui_key(Key::Character),
-            KeyCode::KeyC => self.ui_key(Key::Sheet),
-            KeyCode::Tab => self.ui_key(Key::Tab),
-            KeyCode::KeyV if self.online.is_none() => {
-                self.view.viewport = match self.view.viewport {
-                    Viewport::First => Viewport::Third,
-                    Viewport::Third => Viewport::First,
-                };
-                log::info!("viewport: {:?}", self.view.viewport);
-            }
-            _ => {}
+        if let Some(key) = opens(code) {
+            self.ui_key(key);
+        }
+        if code == KeyCode::KeyV && self.online.is_none() {
+            self.view.viewport = match self.view.viewport {
+                Viewport::First => Viewport::Third,
+                Viewport::Third => Viewport::First,
+            };
+            log::info!("viewport: {:?}", self.view.viewport);
         }
     }
 

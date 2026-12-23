@@ -46,13 +46,14 @@ pub(crate) fn hotbar(o: &Online) -> Vec<HotbarCell> {
     let mut cell = |key: &'static str, slot: Option<u8>| {
         cells.extend(hotbar_cell(c, pack, key, slot));
     };
+    let keys = cell_keys(kit.mode);
     if kit.mode == gm_core::vocab::Mode::Fps {
         // The FPS mode (MODES.md 3.7): the three weapons, the one in hand lit, then the
         // actives on 4 to 7.
-        cell("1", kit.primary);
-        cell("2", kit.secondary);
-        cell("3", kit.knife);
-        for (i, key) in ["4", "5", "6", "7"].into_iter().enumerate() {
+        cell(keys[0], kit.primary);
+        cell(keys[1], kit.secondary);
+        cell(keys[2], kit.knife);
+        for (i, key) in keys[3..].iter().enumerate() {
             cell(key, kit.actives.get(i).copied().flatten());
         }
         if let Some(held) = cells.get_mut(c.mover.held as usize)
@@ -63,14 +64,6 @@ pub(crate) fn hotbar(o: &Online) -> Vec<HotbarCell> {
         cells.extend(item_cells(o, c));
         return cells;
     }
-    // The RPG mode's keys (MODES.md 5.5): the kit on 1 to 6, the guard on Shift (Ctrl in
-    // a browser, WEB.md 3.4).
-    let rpg = kit.mode == gm_core::vocab::Mode::Rpg;
-    let keys: [&'static str; 7] = if rpg {
-        ["1", "2", SHIFT_PART_KEY, "3", "4", "5", "6"]
-    } else {
-        ["LMB", "RMB", "X", "1", "2", "3", "4"]
-    };
     cell(keys[0], kit.primary);
     cell(keys[1], kit.secondary);
     cell(keys[2], kit.guard);
@@ -79,6 +72,18 @@ pub(crate) fn hotbar(o: &Online) -> Vec<HotbarCell> {
     }
     cells.extend(item_cells(o, c));
     cells
+}
+
+/// The keys of the seven ability cells, in the bar's order. The FPS mode (MODES.md 3.7):
+/// the three weapons, then the actives on 4 to 7. The RPG mode (MODES.md 5.5): the kit on
+/// 1 to 6, the guard on Shift (Ctrl in a browser, WEB.md 3.4). The action mode: the two
+/// buttons, the guard, the actives.
+pub(in crate::app) fn cell_keys(mode: gm_core::vocab::Mode) -> [&'static str; 7] {
+    match mode {
+        gm_core::vocab::Mode::Fps => ["1", "2", "3", "4", "5", "6", "7"],
+        gm_core::vocab::Mode::Rpg => ["1", "2", SHIFT_PART_KEY, "3", "4", "5", "6"],
+        gm_core::vocab::Mode::Action => ["LMB", "RMB", "X", "1", "2", "3", "4"],
+    }
 }
 
 /// One cell of an ability: the key, the ability on the slot (the next stage's in a

@@ -66,6 +66,8 @@ use gm_net::control::NPC_REACH;
 mod frame;
 mod hud_view;
 mod input;
+#[cfg(test)]
+pub(crate) mod keys_pin;
 mod looks;
 mod online;
 mod report;
