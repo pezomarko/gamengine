@@ -25,6 +25,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# The way through the creation screens, one for every gate that makes a character.
+# shellcheck source=scripts/creation-steps.sh
+. scripts/creation-steps.sh
 DESKTOP=0; BROWSER=0; GATE_FPS=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -263,7 +266,7 @@ desktop() {
   local on=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$disp")
   local client=("$ROOT/target/release/gm-client" --software --settings "$tmp/settings.toml" --report)
   printf 'hub = "127.0.0.1:%s"\nhub_cert = "%s"\nmute = true\nthird_person = true\n' "$hp" "$tmp/hub.der" > "$tmp/settings.toml"
-  cat > "$tmp/new.ui" <<'EOS'
+  { cat <<'EOS'
 wait screen login
 click "New account"
 field email
@@ -273,17 +276,8 @@ type a long password
 field "password again"
 type a long password
 click "Create account"
-wait screen new character
-field name
-type Dresser
-click soldier
-click Next
-click Create
-wait screen characters
-expect "Dresser"
-expect "Soldier  |  not yet in the world"
-quit
 EOS
+    creation_steps Dresser soldier Soldier action; echo quit; } > "$tmp/new.ui"
   if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "${client[@]}" --ui-script "$tmp/new.ui") > "$tmp/new.log" 2>&1; then
     ok "a new account and a character called Dresser, by script"
   else
@@ -351,8 +345,7 @@ browser() {
     /usr/bin/grep -aq '^GM-DONE ui-script: ok' "$log"
   }
   build=webgpu; name="Dresser$build"
-  script="$(printf '%s\n' 'wait screen new character' 'field name' "type $name" 'click soldier' 'click Next' 'click Create' \
-    'wait screen characters' "expect \"$name\"" 'expect "Soldier  |  not yet in the world"' 'quit')"
+  script="$(creation_steps "$name" soldier Soldier action; echo quit)"
   if page "$tmp/browser-new.log" "$script" --register; then
     ok "$build: a new account by the page's form and a character called $name"
   else
