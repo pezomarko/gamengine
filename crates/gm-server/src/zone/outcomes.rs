@@ -1,7 +1,40 @@
 //! What the simulation reported this tick (`ZoneEvent`): counters, what clients are told,
 //! the hub's books.
 
+use gm_core::tick::Tick;
+use gm_core::vocab::{DamageType, Status};
+use gm_net::control::{Advice, Death, Delivery, MomentKind};
+
 use super::*;
+
+/// Health lost over longer than this left the time to use a kit (START.md 5).
+const TIME_FOR_A_KIT_MS: u32 = 3_000;
+
+/// The one thing a death card advises, first match: a kit that was on the bar and time to
+/// use it; else what answers the blow that killed.
+fn advice(by: Delivery, heavy: bool, kits_left: u8, had_time: bool) -> Advice {
+    match by {
+        _ if kits_left > 0 && had_time => Advice::UseKit,
+        Delivery::Dot => Advice::Cleanse,
+        Delivery::Area => Advice::StepOut,
+        Delivery::Melee if heavy => Advice::DodgeHeavy,
+        Delivery::Melee => Advice::Guard,
+        Delivery::Projectile => Advice::CloseIn,
+    }
+}
+
+/// How many healing kits an item bar holds: `counts` and `heals` by cell, as the body
+/// carries them. Two cells of one template show the same stack: it counts once.
+fn kits_on(bar: &[Option<String>], counts: &[u16], heals: &[i32]) -> u8 {
+    let mut kits = 0u32;
+    for (cell, template) in bar.iter().enumerate() {
+        let healing = heals.get(cell).is_some_and(|h| *h > 0);
+        if template.is_some() && healing && !bar[..cell].contains(template) {
+            kits += counts.get(cell).map_or(0, |n| u32::from(*n));
+        }
+    }
+    kits.min(u32::from(u8::MAX)) as u8
+}
 
 impl Run {
     /// Every event of the tick's simulation step.
@@ -17,12 +50,41 @@ impl Run {
                     at,
                 } => self.happened_hit(kind, attacker, target, amount, absorbed, at),
                 ZoneEvent::Impact { at, normal } => self.happened_impact(at, normal),
-                ZoneEvent::Killed { victim, killer } => self.happened_killed(victim, killer),
+                ZoneEvent::Killed {
+                    victim,
+                    killer,
+                    kind,
+                    dtype,
+                    heavy,
+                    hurt_for,
+                } => {
+                    self.happened_killed(victim, killer);
+                    self.tell_death(victim, killer, kind, dtype, heavy, hurt_for);
+                }
                 ZoneEvent::Respawned(id) => self.happened_respawned(id),
-                ZoneEvent::Parried { .. } => self.report.parries += 1,
-                ZoneEvent::GuardBroken(_) => self.report.guard_breaks += 1,
+                ZoneEvent::Parried { defender, attacker } => {
+                    self.report.parries += 1;
+                    self.tell_moment(defender, MomentKind::Parried, attacker);
+                    self.tell_moment(attacker, MomentKind::WasParried, defender);
+                }
+                ZoneEvent::GuardBroken { defender, attacker } => {
+                    self.report.guard_breaks += 1;
+                    self.tell_moment(defender, MomentKind::GuardBroke, attacker);
+                    self.tell_moment(attacker, MomentKind::BrokeGuard, defender);
+                }
                 ZoneEvent::Staggered(_) => self.report.staggers += 1,
-                ZoneEvent::StatusApplied { .. } => self.report.statuses_applied += 1,
+                ZoneEvent::StatusApplied {
+                    target,
+                    status,
+                    source,
+                } => {
+                    self.report.statuses_applied += 1;
+                    // Not from `Staggered`: that one is a blow's build-up only, and names
+                    // no hand; a parry's riposte staggers too.
+                    if status == Status::Stagger {
+                        self.tell_moment(target, MomentKind::Staggered, source);
+                    }
+                }
                 ZoneEvent::RoundsLoaded { id, hand, rounds } => {
                     self.happened_rounds_loaded(id, hand, rounds)
                 }
@@ -98,6 +160,48 @@ impl Run {
         self.report.team_kills[team.min(2)] += 1;
         for s in self.sessions.values() {
             s.send_control(FromZone::Killed { victim, killer });
+        }
+    }
+
+    /// How it died, to the one who died (START.md 5), after the `Killed` everyone gets. A
+    /// mind has no session and is told nothing.
+    fn tell_death(
+        &self,
+        victim: EntityId,
+        killer: EntityId,
+        kind: HitKind,
+        dtype: DamageType,
+        heavy: bool,
+        hurt_for: Tick,
+    ) {
+        let Some(s) = self.sessions.get(&victim) else {
+            return;
+        };
+        let by = match kind {
+            HitKind::Melee => Delivery::Melee,
+            HitKind::Projectile => Delivery::Projectile,
+            HitKind::Area => Delivery::Area,
+            HitKind::Dot => Delivery::Dot,
+        };
+        let kits_left = match (self.hub_slots.get(&victim), self.zone.player(victim)) {
+            (Some(slot), Some(p)) => kits_on(&slot.bar, &p.mover.bar, &p.bar_heals),
+            _ => 0,
+        };
+        let had_time = hurt_for > self.cfg.rate.ms_to_ticks(TIME_FOR_A_KIT_MS);
+        s.send_control(FromZone::Death(Death {
+            killer,
+            by,
+            dtype,
+            heavy,
+            advice: advice(by, heavy, kits_left, had_time),
+            kits_left,
+        }));
+    }
+
+    /// A moment of `body`'s fight with `other`, if a client drives `body`.
+    fn tell_moment(&self, body: EntityId, kind: MomentKind, other: EntityId) {
+        if let Some(s) = self.sessions.get(&body) {
+            s.send_control(FromZone::Moment { kind, other });
         }
     }
 
@@ -236,5 +340,38 @@ impl Run {
                 amount: amount.clamp(0, u16::MAX as i32) as u16,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// START.md 5: the first match wins, the kit before what answers the blow.
+    #[test]
+    fn the_advice_is_the_first_match() {
+        use Delivery::*;
+        for (by, heavy, kits, had_time, expect) in [
+            (Melee, false, 2, true, Advice::UseKit),
+            (Dot, false, 1, true, Advice::UseKit),
+            (Melee, false, 2, false, Advice::Guard),
+            (Melee, false, 0, true, Advice::Guard),
+            (Melee, true, 0, true, Advice::DodgeHeavy),
+            (Dot, false, 0, true, Advice::Cleanse),
+            (Area, false, 0, false, Advice::StepOut),
+            (Projectile, false, 3, false, Advice::CloseIn),
+        ] {
+            let got = advice(by, heavy, kits, had_time);
+            assert_eq!(got, expect, "{by:?} heavy {heavy} kits {kits} {had_time}");
+        }
+    }
+
+    #[test]
+    fn a_kit_on_two_cells_counts_once_and_what_heals_nothing_is_no_kit() {
+        let bar = ["kit", "ball", "kit", "salve"].map(|t| Some(t.to_string()));
+        assert_eq!(kits_on(&bar, &[3, 30, 3, 2], &[50, 0, 50, 20]), 5);
+        assert_eq!(kits_on(&bar, &[300, 0, 300, 0], &[50, 0, 50, 0]), 255);
+        assert_eq!(kits_on(&[], &[0; 4], &[0; 4]), 0);
+        assert_eq!(kits_on(&[None, None], &[3, 3], &[50, 50]), 0);
     }
 }
