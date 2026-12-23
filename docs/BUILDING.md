@@ -29,18 +29,34 @@ cargo test --workspace
 cargo run --release -p gm-client -- --map assets/maps/built/test_room.bsp
 ```
 
-`map build` runs `qbsp -leaktest`, `vis` and `light -extra -lit`, then compiles the map once
-more for Hexen II and merges that game's crouching hull (hull 3, 32 × 32 × 28) into the
-Quake map as the crouched hull (MODES.md 12; `map crouch <name>.map <name>.bsp` does only that
-to a built map, and `map info` says whether a map has it: the zone refuses one without). The
-output is `assets/maps/built/<name>.bsp` plus `<name>.lit` (RGB lightmaps). Both are
-committed; the `.prt` portal file is not. `map gen-arena` regenerates `assets/maps/src/arena.map`, the 8v8
-arena of Phase 3 (symmetric, two team bases, pillars, low cover, side walkways), and
-`map gen-town` regenerates `assets/maps/src/town.map`, the town of Phase 6 (a square under an
-open sky lit by the sun, houses, a market of 30 stall tiles, 128 spawns), and `map gen-dungeon`
-`assets/maps/src/dungeon.map`, the tutorial dungeon of Phase 7 (an entry hall with a campfire,
-a passage with two turns kept by a shield-bearer, the hall and its pack, a stair held by two
-venomers above a shrine, the Warden's hall: SKILLS.md 5).
+`map build` runs `qbsp -leaktest`, `vis` and `light -threads 1 -extra4 -soft -lit`, then
+compiles the map once more for Hexen II and merges that game's crouching hull (hull 3,
+32 × 32 × 28) into the Quake map as the crouched hull (MODES.md 12; `map crouch <name>.map
+<name>.bsp` does only that to a built map, and `map info` says whether a map has it: the zone
+refuses one without). The output is `assets/maps/built/<name>.bsp` plus `<name>.lit` (RGB
+lightmaps). Both are committed; the `.prt` portal file is not.
+
+`light` runs on one thread on purpose (2026-12-23). With sixteen it lays the lightmaps out in
+the order its threads finish: two builds of the town on one machine differed in 60,859 of
+286,944 bytes. With one, two builds on one machine are the same bytes (measured on all five
+maps, through the whole of `map build`). Between machines the layout is the same and a few
+light samples may not be: one of GitHub's runners baked the test room with 6 of its 4,896
+samples 1 or 2 (of 255) away from the development machine's, and the next run, on another
+runner, baked all five maps to the committed bytes (the ray tracer picks its arithmetic by
+the processor). So CI compares a rebuilt map with the committed
+one by `gm-tools map same --light-drift`: every lump but the lighting byte for byte, and the
+lighting and the `.lit` within what another machine does (at most 1% of the samples, none by
+more than 12). The committed `.bsp` is the map: a zone's hash is of those bytes, and nobody
+needs to rebuild one to play. The cost of one thread is time: 6 to 80 s a map on the loaded
+development machine against 1 to 6 s threaded. `-extra4 -soft` (sixteen samples a luxel, a
+soft filter) replaced `-extra` the same day: a softer shadow edge, the same lightmap size.
+
+The game's maps are generated, and the generator is the source: `map gen-arena`, `gen-town`,
+`gen-dungeon` and `gen-vocab` write `assets/maps/src/<name>.map` (the 8v8 arena of Phase 3;
+the town of Phase 6: a square under an open sky lit by the sun, houses, a market of 30 stall
+tiles, 128 spawns; the tutorial dungeon of Phase 7, SKILLS.md 5; and the vocabulary's proving
+ground, below). Each takes `--check`, which writes nothing and fails unless the committed
+file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 
 ## Client flags
 
@@ -632,26 +648,103 @@ reader `gm-ingest/src/source.rs` in stages (MODELS.md 4), and a bot's run `gm-bo
 (`BotRun`: `join`, then `tick`, `on_datagram`, `on_message`, `finish`). The longest
 function left in these crates is a dispatcher's match.
 
-## Maps in TrenchBroom
+## Maps
 
-1. New map, game "Quake", map format "Standard" (Valve 220 also works with qbsp).
-2. Replace the entity definitions with `assets/maps/src/gamengine.fgd` (Map > Entity
-   definitions).
-3. Add `assets/textures/base.wad` as the texture collection. TrenchBroom previews WAD
-   textures with Quake's palette; ours is `assets/textures/palette.lmp`, so previews are
-   slightly off-colour in the editor and correct in the game.
-4. Save under `assets/maps/src/` and run `cargo run -p gm-tools -- map build <file>`.
+A map is Quake BSP: brushes for everything a body can touch (collision, the crouched hull,
+the nav grid, visibility and the baked light all come from them) and point entities for
+everything the game puts in it. The game's maps are written by generators in `gm-tools`
+(`crates/gm-tools/src/town.rs`, `dungeon.rs`, `arena.rs`) with the helpers of
+`crates/gm-tools/src/mapgen.rs`; a layout is changed by editing its generator, running
+`gm-tools map gen-<name>` and `gm-tools map build assets/maps/src/<name>.map`, and
+committing the `.map`, the `.bsp` and the `.lit` together. A zone and its clients must hold
+the same `.bsp` (PROTOCOL.md: the zone's hash of it), so a rebuilt map is deployed to
+servers, native clients and the page at once.
 
-Entities: `worldspawn` keys `wad`, `light` (minlight), `_sunlight*`, `_dirt`, `_bounce`;
-`light` (point or spot with `mangle`); `info_player_start` (a spawn for any team);
-`gm_spawn` with `team` 1 or 2 (0 = any) and `angle`; `func_detail`, `func_wall`,
-`func_illusionary`; `gm_zone` is a placeholder for later phases. `gm_creature` posts a
-creature of `assets/content/creatures.toml` (`creature`, `encounter`, `angle`); creatures that
-share an encounter name fight, reset and are cleared together. `gm_stall_grid` is a market:
-`origin` is the centre of the first tile on the ground, `cols` × `rows` tiles of side `tile`
-(128) spaced `pitch` (160) apart along +X and +Y, `angle` the way the keepers face, `base_x`
-and `base_y` the tile numbers of the first tile (distinct per grid of a map; at most 512 tiles
-per map). A brush textured `sky_day` is sky: it lets `_sunlight` in and is not drawn as a wall.
+CI (`assets` job) holds the committed files to that: `map gen-* --check` (the `.map` is its
+generator's output), `map build` into a scratch directory and `map same --light-drift`
+against the committed `.bsp` and `.lit` (above), and `map check` on every built map.
+
+### The vocabulary (2026-12-23)
+
+`assets/maps/src/gamengine.fgd` defines every class; the parser keeps any key
+(`gm-bsp/src/entity.rs`). Who reads what:
+
+| Class | Keys | Read by | For |
+|---|---|---|---|
+| `worldspawn` | `wad`, `light` (the least light), `_minlight_color`, `_sunlight*`, `_dirt`, `_bounce` (ericw-tools `light`); `gm_sky_zenith`, `gm_sky_horizon`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color` (`"r g b"` bytes; density per unit); `gm_ambience` | `light`; `Bsp::atmosphere()` for the client; the client's sound | the bake; the drawn sky, sun and fog (LOOK.md); the air's sound |
+| `light` | ericw-tools' keys | `light` | baked only: pair each with what makes it (`gm_flame`, a torch `gm_prop`) |
+| `info_player_start` | `angle` | zone, client (offline start, the crowd gates' anchor), bots | a spawn for any team |
+| `gm_spawn` | `team` (0 any, 1, 2), `angle`, `first` (1: a new character's first spawn) | zone, bots | spawns |
+| `gm_creature` | `creature`, `encounter` (`name#2` is another post of trial `name`), `angle` | zone, `gm-ai`, bots (`Bsp::creature_posts()`) | posts |
+| `gm_stall_grid` | `cols`, `rows`, `pitch`, `tile`, `angle`, `base_x`, `base_y` | zone, bots (`Bsp::stall_grids()`) | the market: `origin` is the centre of the first tile, at most 512 tiles a map |
+| `gm_forge`, `gm_shrine`, `gm_campfire` | `gm_forge`: `angle` | zone and client (`Bsp::forge_posts()`, `Bsp::points()`) | the smithy; `E` cleanses; rest |
+| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color` | zone (practice), client (the corner's label `place.<key>.name`, the fog) | places |
+| `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go |
+| `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
+| `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::travels()`) | the prompt at a gate |
+| `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |
+| `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
+| `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stages()`) | where a shown body stands |
+| `gm_flame` | `size` (a torch's is 1) | client (`Bsp::flames()`) | a drawn fire |
+| `gm_prop` | `model`, `angle`, `scale`, `tier` (`detail`), `when` (`open:<zone>`, `locked:<zone>`) | client (`Bsp::props()`) | static models: "Props" |
+
+Brush entities: `func_group`, `func_detail`, `func_detail_wall`, `func_detail_fence` and
+`func_detail_illusionary` are merged into the world by the compiler. Nothing else is: the
+game draws, traces and walks BSP model 0 alone, so a `func_wall`, a `func_illusionary` or
+the old `gm_zone` brush compiles to a model nothing reads, and `map check` refuses it. A
+brush textured `sky_day` is sky: it lets `_sunlight` in and is not drawn as a wall. Faces
+textured `clip`, `skip` or `trigger` are never drawn.
+
+### Props: collision and shadow are brushes
+
+A `gm_prop` is drawn and nothing more. What makes it solid, and what shadows the ground
+under it, are brushes the generator writes beside it (`Map::prop` with its `Collider`s), so
+the mover, the crouched hull, projectiles, the camera and the nav grid need no notion of
+props. What each kind compiles to, measured with the pinned ericw-tools 2.0.0-alpha11 and
+held by `crates/gm-bsp/tests/vocab.rs`:
+
+| `Solid` | Brush | Point hull (projectiles, sight) | Standing and crouched hulls | Baked shadow |
+|---|---|---|---|---|
+| `Shadowed` (a barrel, a stall) | `func_detail_wall`, texture `trigger` | solid | solid | yes |
+| `Plain` | `func_detail_wall`, texture `skip` | solid | solid | no |
+| `Clip` (a low fence, a bush) | world brush, texture `clip` | empty | solid | no |
+| `ShadowOnly` (a banner, a tree's crown) | `func_detail_illusionary` with `_shadow 1`, texture `trigger` | empty | empty | yes |
+
+Not `func_detail` textured `skip`: it is solid and unseen, and it cuts a hole in the floor
+it stands on. `trigger` faces take no lightmap. Rules of thumb the nav grid sets (32 unit
+cells, an 18 unit step): leave 64 units between two colliders or let them touch; a top of 18
+or less is walked over; a flight of steps runs at least twice its rise (`Map::stairs_x`
+refuses a steeper one).
+
+### The helpers (`mapgen.rs`)
+
+`Map::new`, `comment`, `worldspawn(name, &Bake, &Air)`, `finish`; brushes `boxb`, `obb` (a
+box turned about the vertical), `convex`, `ramp_x`, `ramp_y`, `gable_x`, `gable_y` (roofs),
+`stairs_x`, `stairs_y`, `tile`; `entity` and `brush_entity`; and one for each class above:
+`light`, `fire` (a light and its flame), `spawn`, `spawn_first`, `area`, `goal`, `altar`,
+`rack`, `travel`, `sign`, `camera`, `stage`, `prop`. World brushes and entities may be
+written in any order. `gen-vocab` uses every one of them: `assets/maps/src/vocab.map` is a
+small court nobody plays in, compiled and committed so that the tests can read back what the
+compiler made of each.
+
+### `gm-tools map check <bsp>...`
+
+Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_prop` without
+`model`, `gm_goal` without `key`, ...); a goal key, an area key, a camera or a stage name
+twice in one map; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
+model that is not a table of `assets/scenery/scenery.toml` (when that file exists); more than
+one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; no
+spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
+or stall grid that a body cannot walk to from the map's first spawn on the nav grid
+(`gm-nav`, flooded from the spawns). It does not measure the gaps between colliders, and it
+does not know what a zone will ask of a key.
+
+### Looking at a map in TrenchBroom
+
+A generated map opens in TrenchBroom like any other (game "Quake", format "Standard", entity
+definitions `assets/maps/src/gamengine.fgd`, texture collection `assets/textures/base.wad`;
+its palette is ours, `assets/textures/palette.lmp`, so the editor's colours are slightly
+off). Hand edits to a generated map are lost at the next `gen-`, and CI fails on them.
 
 ## Development helper: independent reviews
 
