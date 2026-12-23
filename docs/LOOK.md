@@ -453,7 +453,7 @@ rig and a mesh per slot). Here:
 - An armour template's `model` is its **overlay** (CONTENT.md 3.3): `models/armour/<model>_
   <frame>.glb`, a body's file on the standard rig in the T-pose, made for one frame's
   body, ingested as an overlay (`gm_ingest::ingest_overlay`: the pose check, an overlay's
-  budgets of 1,500 triangles, a 512² texture and 262,144 bytes, no envelope) to
+  budgets of 2,500 triangles (1,500 until 2026-12-23), a 512² texture and 262,144 bytes, no envelope) to
   `armour/<model>_<frame>.gmm`, `FLAG_OVERLAY` set (MODELS.md 5), named in the manifest by
   model and frame.
 - On the wire it is **`Look.worn`** (6.2: since protocol v20 an array of seven, one a
