@@ -10,7 +10,7 @@ impl App {
             || self.screens.smithy.is_some()
             || self.screens.forge.is_some()
             || self.screens.people.is_some()
-            || self.screens.gm_page.is_some()
+            || self.screens.gm_up()
             || self.screens.character_page.is_some()
             || self.screens.title.is_some()
     }
@@ -270,7 +270,7 @@ impl App {
         self.screens.menu = None;
         self.screens.bag = None;
         self.screens.people = None;
-        self.screens.gm_page = None;
+        self.screens.close_gm();
         self.release_keys();
     }
 
@@ -283,6 +283,7 @@ impl App {
     }
 
     /// `G`: the game master's page (GM.md 4), for a character the zone granted it to.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn open_gm(&mut self) {
         let Some(o) = &self.online else { return };
         if o.client.is_none() {
@@ -301,6 +302,7 @@ impl App {
     }
 
     /// What the game master's page asked for: the zone is asked, and answers.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn gm_act(&mut self, action: GmAction) {
         match action {
             GmAction::None => {}
@@ -431,6 +433,7 @@ impl App {
             Key::Sheet => self.open_sheet(),
             Key::People => self.open_people(),
             Key::Use => self.open_use(),
+            #[cfg(not(target_arch = "wasm32"))]
             Key::Gm => self.open_gm(),
             Key::Character => self.open_character(),
             // A script's `F` (CLIENT.md 9): the first item cell, the kit's, as a person's
@@ -592,6 +595,7 @@ impl App {
             MenuAction::Inventory => self.open_inventory(),
             MenuAction::Equipment => self.open_equipment(),
             MenuAction::People => self.open_people(),
+            #[cfg(not(target_arch = "wasm32"))]
             MenuAction::Gm => self.open_gm(),
             MenuAction::Character => self.open_character(),
             MenuAction::Travel(zone) => {
@@ -903,9 +907,8 @@ impl App {
             _ if self.screens.people.is_some() => {
                 self.screens.people.as_ref().map_or("", |p| p.page.name())
             }
-            _ if self.screens.gm_page.is_some() => {
-                self.screens.gm_page.as_ref().map_or("", |g| g.name())
-            }
+            #[cfg(not(target_arch = "wasm32"))]
+            _ if self.screens.gm_up() => self.screens.gm_page.as_ref().map_or("", |g| g.name()),
             _ if self.screens.character_page.is_some() => self
                 .screens
                 .character_page
@@ -938,7 +941,7 @@ impl App {
             self.screens.smithy = None;
             self.screens.forge = None;
             self.screens.people = None;
-            self.screens.gm_page = None;
+            self.screens.close_gm();
         }
         let me = self.opts.name.clone();
         self.bag_screen(ui, actions, &me);
@@ -1086,6 +1089,7 @@ impl App {
         ui: &mut Ui<'_, C>,
         actions: &mut Actions,
     ) {
+        #[cfg(not(target_arch = "wasm32"))]
         if let (Some(page), Some(o), None, None, None) = (
             &mut self.screens.gm_page,
             &self.online,
@@ -1103,13 +1107,14 @@ impl App {
             };
             actions.gm = page.frame(ui, &view);
         }
-        if let (Some(page), Some(o), None, None, None, None) = (
+        let gm_up = self.screens.gm_up();
+        if let (Some(page), Some(o), None, None, None, false) = (
             &mut self.screens.character_page,
             &self.online,
             &self.screens.menu,
             &self.screens.bag,
             &self.screens.people,
-            &self.screens.gm_page,
+            gm_up,
         ) && let (Some(c), Some(pack)) = (&o.client, &o.pack)
         {
             let view = CharacterView {
@@ -1132,6 +1137,7 @@ impl App {
         playing: bool,
         returns: bool,
     ) {
+        let gm_up = self.screens.gm_up();
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
             Some(menu) => {
@@ -1146,7 +1152,9 @@ impl App {
                     inventory: playing && hub.is_some() && self.session.character.is_some(),
                     equipment: playing && hub.is_some() && self.session.character.is_some(),
                     people: playing,
-                    gm: playing && self.online.as_ref().is_some_and(|o| o.gm),
+                    gm: cfg!(not(target_arch = "wasm32"))
+                        && playing
+                        && self.online.as_ref().is_some_and(|o| o.gm),
                     travel: playing && hub.is_some(),
                     leave: returns && self.online.is_some(),
                     fullscreen: cfg!(not(target_arch = "wasm32")),
@@ -1163,7 +1171,7 @@ impl App {
                 || self.screens.smithy.is_some()
                 || self.screens.forge.is_some()
                 || self.screens.people.is_some()
-                || self.screens.gm_page.is_some()
+                || gm_up
                 || self.screens.character_page.is_some() => {}
             None if playing && !self.screens.chat.open => {
                 let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());

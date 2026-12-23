@@ -23,7 +23,7 @@ use gm_hub_proto::player::PlayerRequest;
 use gm_model::ModelId;
 use gm_net::client::ClientState;
 use gm_net::control::{
-    BODY_PLACES, BodyKind, BuildChoice, EncounterState, FromClient, FromZone, GmNews, Look, Order,
+    BODY_PLACES, BodyKind, BuildChoice, EncounterState, FromClient, FromZone, Look, Order,
     SquadEntry, StallEntry,
 };
 use gm_net::snapshot::{EntityKind, SpawnInfo};
@@ -44,6 +44,7 @@ use crate::character::{CharacterAction, CharacterPage, CharacterView};
 use crate::characters::CharacterDraw;
 use crate::content::Content;
 use crate::front::{Action, Auto, Front, PANEL_UNITS};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::gm::{GmAction, GmPage, GmView};
 use crate::hub::{Account, Hub, HubApi, ticket_addr};
 use crate::hud::{self, Hud};
@@ -61,6 +62,8 @@ use crate::touch::{self, Button as TouchButton, Event as TouchEvent, Fingers, Zo
 use crate::ui::{self, Key, Ui, UiInput, UiState};
 use crate::world::{self, WorldMesh};
 use crate::{Error, Options};
+#[cfg(not(target_arch = "wasm32"))]
+use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
 mod frame;
@@ -170,14 +173,20 @@ struct View {
 /// the last offline frame (its ground travel for the steps).
 struct Offline {
     /// `--prop FILE` or `--prop KEY` offline: the own body holds it, once it is on the GPU.
+    /// (A browser has no command line and no fitting room: WEB.md 9.)
+    #[cfg(not(target_arch = "wasm32"))]
     prop: Option<usize>,
     /// `--worn KEY`: the overlay the own body and the crowd wear offline, and its cover.
+    #[cfg(not(target_arch = "wasm32"))]
     worn: Vec<(usize, u32)>,
     /// And the patches (LOOK.md 6.6), as ids of the avatars' registry.
+    #[cfg(not(target_arch = "wasm32"))]
     patches: Vec<usize>,
     /// `--off KEY`: the prop in the own body's left hand, to look at.
+    #[cfg(not(target_arch = "wasm32"))]
     off: Option<usize>,
     /// `--sheathed`: the own prop rests on the back (LOOK.md 6.7).
+    #[cfg(not(target_arch = "wasm32"))]
     sheathed: bool,
     sound_from: Option<Vec3>,
 }
@@ -245,6 +254,8 @@ struct Screens {
     forge: Option<Forge>,
     /// The page of people, a trade or the tavern (PARTY.md 8).
     people: Option<People>,
+    /// The game master's page (GM.md 4): the native client's alone (WEB.md 9).
+    #[cfg(not(target_arch = "wasm32"))]
     gm_page: Option<GmPage>,
     /// The character's page (MATRIX.md 9.1): `K`, or the menu.
     character_page: Option<CharacterPage>,
@@ -258,6 +269,27 @@ struct Screens {
     /// The last frame drew the screens: a UI script acts on what was drawn, so it waits
     /// through frames that drew nothing (a window that is covered, a surface being made).
     ui_drawn: bool,
+}
+
+/// The game master's page (GM.md 4), asked about by the other screens: a browser never has
+/// it up.
+impl Screens {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn gm_up(&self) -> bool {
+        self.gm_page.is_some()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn gm_up(&self) -> bool {
+        false
+    }
+
+    fn close_gm(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.gm_page = None;
+        }
+    }
 }
 
 /// The pointer, the modifiers, the fingers (MODES.md 5.6) and what they are doing.
@@ -315,6 +347,7 @@ struct Clock {
     last_frame: Instant,
     last_title: Instant,
     started: Instant,
+    #[cfg(not(target_arch = "wasm32"))]
     title_frame: usize,
     last_report: Instant,
     report_frame: usize,

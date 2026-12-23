@@ -77,6 +77,7 @@ impl App {
             avatars,
             drawn_from: vec![usize::MAX],
         });
+        #[cfg(not(target_arch = "wasm32"))]
         self.fitting_room();
         // A browser gives the pointer only to a click (WEB.md 3.4): there the first click grabs.
         if cfg!(not(target_arch = "wasm32")) && self.wants_pointer() && self.focused() {
@@ -159,10 +160,10 @@ impl App {
     }
 
     /// The fitting rooms of the command line (CONTENT.md 9): `--prop KEY` in the own
-    /// hand and the crowd's, from the bundle (natively on the GPU at once; in a browser
-    /// it arrives later and nobody holds it); `--off KEY` in the left hand; `--worn
+    /// hand and the crowd's, from the bundle; `--off KEY` in the left hand; `--worn
     /// KEY[,KEY...]` the armours' overlays on the striker's body (CONTENT.md 3.3,
     /// EQUIPMENT.md 5.2); `--sheathed` the prop on the back (LOOK.md 6.7).
+    #[cfg(not(target_arch = "wasm32"))]
     fn fitting_room(&mut self) {
         let Some(a) = self.active.as_mut() else {
             return;
