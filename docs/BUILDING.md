@@ -74,6 +74,7 @@ venomers above a shrine, the Warden's hall: SKILLS.md 5).
 | `--settings FILE` | the settings file (default: `settings.toml` in the user's configuration directory, `gamengine/`) |
 | `--offline` | walk the map offline even when the settings name a hub |
 | `--ui-script FILE` | a script that clicks through the screens (docs/CLIENT.md 9): gates use it, a bug report can carry one |
+| `--shots DIR` | with `--ui-script`: where the script's `shot NAME` lines write `NAME.png`, the frame the window showed (docs/CLIENT.md 9; "A stage per slot" below) |
 
 Keys in a zone with a market: `B` opens a stall on the tile you stand on, `N` closes your stall.
 
@@ -511,6 +512,98 @@ MATRIX.md 11 (`crates/gm-bot/tests/arena.rs`).
 
 When the release binary legitimately grows (a new feature), update the baseline in the same
 commit with `scripts/check-binary-size.sh --update-baseline` and say why in the commit message.
+
+## A stage per slot: the whole game, played by script, in pictures (2026-12-23)
+
+`scripts/dev/stage.sh` is how a change to a screen, a map or a model is **looked at**: a
+private copy of the play stack, the real windowed client driven through it by UI script,
+and a 1920×1080 picture of every beat. It is `scripts/dev/play.sh` under another
+directory and another block of ports (its `GM_PLAY_*` variables), so nothing of the
+stack is written twice.
+
+**The slot rule.** A slot `S` (0 to 99) is one person's or one agent's alone, and it is:
+the directory `$GM_STAGE_ROOT/slot-S` (default `/mnt/nvme/gm-build/stage` where that disk
+is, else `~/.local/share/gamengine/stage`), the ports `26000+20·S` to `26019+20·S` (hub,
+hub's web listener, town, arena, dungeon with theirs, the page's server on the eleventh;
+the stack's Postgres is a Unix socket inside the slot's directory, numbered with the
+block's last port), and the X display `:1SS` (`:100+S`). Slots run side by side and beside
+the play stack (ports 24500–24510, Postgres 54330), which `stage.sh` never names. Kill
+nothing by name: `down` ends what the slot started, by its recorded pids.
+
+```sh
+cargo build --release                                      # once: the stack runs target/release
+scripts/dev/stage.sh up --slot 6 --fresh                   # Postgres, hub, town, arena, dungeon, a few people: 8 s
+scripts/dev/stage.sh journey --slot 6 --out shots/action-soldier                      # today's game, 42 pictures
+scripts/dev/stage.sh journey --slot 6 --out shots/rpg-huntress --mode rpg --body huntress
+scripts/dev/stage.sh sheet shots/action-soldier            # shots/action-soldier/sheet.png, names under the thumbnails
+scripts/dev/stage.sh diff shots/before shots/after         # how much of each frame differs, and where
+scripts/dev/stage.sh run --slot 6 --script mine.ui --out shots/mine   # one script of one's own
+scripts/dev/stage.sh down --slot 6
+```
+
+| Command | What it does |
+|---|---|
+| `up --slot S [--bin DIR] [--fresh] [--people "GROUPS"]` | The stack on the slot. The town gets a stall keeper, Bojan, two strollers, and the arena four duelists (`--people` names other groups of `play.sh`'s `GM_PLAY_PEOPLE`; `""` nobody); the dummies, the smith and the sparring master are the zone's own. `--fresh` wipes the slot's accounts and characters. `--bin DIR`: another checkout's `target/release`; its maps and content are then played too (`DIR/../..`), and later commands on the slot use the same binaries. |
+| `down --slot S`, `status --slot S` | |
+| `run --slot S --script FILE --out DIR [--size WxH] [--settings FILE] [--name NAME] [--timeout SECS] [-- CLIENT ARGS]` | An Xvfb of the run's size on the slot's display, the client on the software GPU with no sound and a settings file of this run alone (the slot's hub in it; `--settings` gives another), playing `FILE` with `--shots DIR`. The pictures are packed after the run (the client stores them, 6 MB each) and each is checked: there, decodable, not one flat colour. The client's log is `DIR/NAME.log`. Exit 0 only when the script reached `quit` and every picture is good; a failure prints the script's line, the step it was in and what the screen showed. `-- --offline --map assets/maps/built/town.bsp` runs without a stack. |
+| `journey --slot S --out DIR [--mode action\|rpg\|fps] [--body KEY] [--only "NN NN"] [--character NAME]` | The parts of `scripts/dev/journey/` in order, with what an operator does between them (below). A new account and character each time (`Sola175513`: body, mode, the time), so it runs again without `--fresh`. `--only "20 30" --character NAME` runs those parts for a character an earlier journey into the same `DIR` made. |
+| `sheet DIR [--out FILE] [--cols N]` | A contact sheet (`DIR/sheet.png`), 480-wide thumbnails, four a row. |
+| `diff DIR DIR...` | Per picture of the first directory: the share of pixels that differ from the same name in the others (a channel more than 8 of 255 apart) and the box around them. |
+| `web --slot S --out DIR [--build webgl\|webgpu]` | The first beats in a browser build (`scripts/build-web.sh` first; Node 22 or later): the page's own form, a body, the build, the list, the town, the menu, in headless Chromium at a 1920×1080 page. `webgl` (the default) runs on Chromium's software GPU; `webgpu` on the machine's GPU, because the software GPU leaves a WebGPU canvas white in a picture of the page. A page's pictures are its driver's: `say shot NAME` in `journey/web.ui`, taken by `web-run.mjs --shots DIR` when it reads the line, so a `sleep` stands on both sides of each. |
+| `place --slot S NAME ZONE X,Y,Z YAW`, `play --slot S ARGS...` | An offline character put somewhere (asked again for six seconds while the zone it left still holds it); `play.sh` on the slot (`give NAME`, `rite NAME FORM`, `gm EMAIL`, `hub ARGS`, `psql ARGS`). |
+
+**The journey** is small scripts, one a sitting of a player, that whoever changes a screen
+edits with it: `10-arrive.ui` (login, new account, the creation screens, the list, the
+first frame in the town), `20-panels.ui` (inventory, equipment, stats, character, people,
+menu, keys, settings, travel), `30-yard.ui` (the street, the dummies, a blow, the sparring
+master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
+(after `play.sh give`: things in the bag, a weapon worn), `70-arena.ui` (after `play.sh
+rite`: the character's page, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
+{BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
+that mode's alone. `journey.conf` holds what an operator does before a part: `NN place
+NAME ZONE X,Y,Z YAW`, `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
+names its steps (`step the inventory`): a widget that is gone fails the run with the line,
+the step and the screen's words, thirty seconds after it was looked for. Pictures are
+named `NN-what`, the part's tens first, so a sheet reads in the order played.
+
+**Writing a script that does not flake** (CLIENT.md 9 has the commands):
+
+- Wait for what the picture needs, then `shot`: `wait screen NAME`, `expect "text"`,
+  `wait gone "text"`, `wait frames N`. A `sleep` is for the world (a stroller to walk in, a
+  fight to begin), never for a screen. `shot` itself waits for models still loading.
+- `click X` leaves the pointer on `X`: what is under it on the next screen lights up, and
+  after 150 ms shows its tooltip. `pointer 4 4` before a `shot` puts it in the corner.
+- `click` and `hover` find what is *called* that, or a row that begins with it and two
+  spaces: `click sword` finds `sword  slash +3.6%` whatever the number is; `expect` takes
+  any part of a text. `expect "0 of 30 points"` is also true of `30 of 30 points`.
+- Two buttons of one name (the equipment's `Close` and the stats' beside it): the first
+  drawn is clicked. `key Escape` closes whatever is up.
+- The world's own lines (the objective, `yard: engaged`, a name over a head, the bars)
+  are drawn, not *seen*: `expect` finds the screens' widgets, the chat's lines and the
+  corner's hint (`town  Esc menu`), which is how a script knows which zone it stands in.
+- A character is where it quit (the zone saves it then: end with `quit`), and
+  `place` moves it only while it is offline. The camera keeps its own way: `look YAW
+  [PITCH]` after entering. `hold W 0.3` walks about 90 units; a walk's end differs by a
+  few units from run to run, a `place` does not.
+- A zone lets nobody back whose fight there is not over ("the fight you left here is not
+  over"): a part that quits in a fight is followed by `NN sleep 8` in `journey.conf`
+  before the same zone is entered again.
+- An FPS build's hands take only what shoots, the arena asks for the rite, the dungeon's
+  Gate attacks on sight: a journey meets the game's rules as a player does.
+
+Measured on the reference machine (16 threads, a dozen agents building beside it, load
+average 24 to 60; 2026-12-23): `up --fresh` 8.3 and 9.1 s (30.5 s with all of `play.sh`'s
+people); four journeys of 42 pictures 137, 156, 160 and 179 s, of which the client's
+seven runs took 87 to 120 s (the software GPU draws 9 to 12 frames a second at 1080p
+under that load; the rest is the packing, the eight seconds after the yard and the
+operator's commands); the browser's six pictures 22 to 26 s (WebGPU, the machine's GPU) and
+52 to 79 s (WebGL, software). A picture is 6,222,418 bytes as the client stores it and 0.4 to
+1.3 MB packed; a journey's directory 44 to 52 MB. Ten runs of `20-panels.ui` for one
+character: 120 of 120 pictures of the right screen; the panels, the HUD's frame and the
+hotbar identical to the bit in all ten; what differed was the world behind them (0.07 to
+1.67% of a frame: strollers, a breathing body) and the backdrop of the characters'
+screen, which turns with the clock (32%). Ten offline runs of four pictures: forty files
+of four hashes.
 
 ## Where the long code went (2026-10-15)
 

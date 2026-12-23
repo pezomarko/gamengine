@@ -1,0 +1,94 @@
+# The second sitting: log in, Play, and every panel a new character has, as it opens.
+
+step log in
+wait screen login
+field email
+type {EMAIL}
+field password
+type {PASSWORD}
+click "Log in"
+wait screen characters
+expect "in town"
+pointer 4 4
+wait frames 3
+shot 20-characters-in-town
+click Play
+wait screen game
+expect "town  Esc menu"
+sleep 1
+
+step the inventory
+key I
+wait screen inventory
+wait frames 3
+shot 21-inventory
+
+step the equipment
+key O
+wait frames 3
+shot 22-inventory-and-equipment
+key I
+wait screen equipment
+wait frames 3
+shot 23-equipment
+
+step the stats
+key C
+wait screen sheet
+wait frames 3
+shot 24-stats
+key Escape
+wait screen game
+
+step the character
+key K
+wait screen character
+wait frames 3
+shot 25-character
+key Escape
+wait screen game
+
+step the people
+key P
+wait screen people
+wait frames 3
+shot 26-people
+key Escape
+wait screen game
+
+step the menu
+key Escape
+wait screen menu
+pointer 4 4
+wait frames 3
+shot 27-menu
+click Keys
+wait screen keys
+pointer 4 4
+wait frames 3
+shot 28-keys
+click Back
+wait screen menu
+click Settings
+wait screen settings
+pointer 4 4
+wait frames 3
+shot 29-settings
+click Back
+wait screen menu
+
+step the travel list
+click Travel
+wait screen travel
+pointer 4 4
+wait frames 3
+shot 30-travel
+click "arena  arena"
+pointer 4 4
+wait frames 3
+shot 31-travel-arena-before-the-rite
+click Back
+wait screen menu
+click Resume
+wait screen game
+quit
