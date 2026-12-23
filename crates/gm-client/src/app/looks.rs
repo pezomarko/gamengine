@@ -99,7 +99,11 @@ pub(super) fn template_prop(
     let active = active?;
     let (gpu, characters) = (&active.gpu, &mut active.renderer.characters);
     let slot = content.prop(&model, |m| Some(characters.add_model(gpu, m)))?;
-    active.avatars.prop_keys.entry(slot).or_insert(model.clone());
+    active
+        .avatars
+        .prop_keys
+        .entry(slot)
+        .or_insert(model.clone());
     if content.is_shield(&model) {
         active.avatars.flat.insert(slot);
     }

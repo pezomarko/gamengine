@@ -349,7 +349,10 @@ impl ClipSet {
 
     /// The rows a stance plays for a hold: the hold's own, else the rows for any hold.
     pub fn plays(&self, state: u8, held: u8) -> impl Iterator<Item = &Play> {
-        let own = self.plays.iter().any(|p| p.state == state && p.hold == held);
+        let own = self
+            .plays
+            .iter()
+            .any(|p| p.state == state && p.hold == held);
         let want = if own { held } else { hold::ANY };
         self.plays
             .iter()
@@ -530,7 +533,11 @@ mod tests {
         // component give 0.005 degrees.)
         assert!(worst < 0.1, "worst error {worst} degrees");
         // The dropped component may be any of the four.
-        for q in [Quat::from_xyzw(1.0, 0.0, 0.0, 0.0), Quat::IDENTITY, -Quat::IDENTITY] {
+        for q in [
+            Quat::from_xyzw(1.0, 0.0, 0.0, 0.0),
+            Quat::IDENTITY,
+            -Quat::IDENTITY,
+        ] {
             assert!(q.angle_between(unpack_quat(&pack_quat(q))).to_degrees() < 0.1);
         }
     }
@@ -541,10 +548,28 @@ mod tests {
         clip.strike = 4;
         clip.rest = 8;
         let set = ClipSet {
-            clips: vec![clip, Clip { looped: true, stride: 6.0, key: "run".into(), ..turning(9) }],
+            clips: vec![
+                clip,
+                Clip {
+                    looped: true,
+                    stride: 6.0,
+                    key: "run".into(),
+                    ..turning(9)
+                },
+            ],
             plays: vec![
-                Play { state: 3, hold: hold::BLADE, clip: 0, speed: 0 },
-                Play { state: 1, hold: hold::ANY, clip: 1, speed: 264 },
+                Play {
+                    state: 3,
+                    hold: hold::BLADE,
+                    clip: 0,
+                    speed: 0,
+                },
+                Play {
+                    state: 1,
+                    hold: hold::ANY,
+                    clip: 1,
+                    speed: 264,
+                },
             ],
             holds: vec![("sword".into(), hold::BLADE)],
         };
@@ -553,9 +578,18 @@ mod tests {
         assert_eq!(set.encode().unwrap(), bytes, "the same set, the same bytes");
         assert_eq!(set.hold_of("sword"), hold::BLADE);
         assert_eq!(set.hold_of("spoon"), hold::OTHER);
-        assert_eq!(set.play(3, hold::BLADE).map(|c| c.key.as_str()), Some("turning"));
-        assert!(set.play(3, hold::STAFF).is_none(), "no row for any hold in that stance");
-        assert_eq!(set.play(1, hold::STAFF).map(|c| c.key.as_str()), Some("run"));
+        assert_eq!(
+            set.play(3, hold::BLADE).map(|c| c.key.as_str()),
+            Some("turning")
+        );
+        assert!(
+            set.play(3, hold::STAFF).is_none(),
+            "no row for any hold in that stance"
+        );
+        assert_eq!(
+            set.play(1, hold::STAFF).map(|c| c.key.as_str()),
+            Some("run")
+        );
         // Not one: another magic, another version, a file cut short.
         let mut other = bytes.clone();
         other[0] = b'X';
@@ -588,7 +622,10 @@ mod tests {
         // Past its end a clip holds its last frame; a loop is back at its start.
         let end = clip.sample(99.0, hips);
         assert!(end.rot[2].angle_between(clip.frame(9).0[2]).to_degrees() < 0.05);
-        let looped = Clip { looped: true, ..clip.clone() };
+        let looped = Clip {
+            looped: true,
+            ..clip.clone()
+        };
         let again = looped.sample(looped.seconds() + 2.0 / 30.0, hips);
         assert!(again.rot[2].angle_between(clip.frame(2).0[2]).to_degrees() < 0.05);
         // The prop bones are left to follow their parents.

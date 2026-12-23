@@ -504,7 +504,7 @@ next package's.
 **Looking at them**: `gm-tools content look sword --clip slash --out x.png` (the fitting
 room in twelve moments of the clip), and `gm-client --offline --headless --crowd 8
 --crowd-dir DIR --crowd-state blow,0.08 --prop sword --screenshot x.ppm` (the game's own
-renderer: the crowd plays one motion, each member a moment behind the last; `--no-clips`
+renderer: the crowd plays one motion, each member a moment further into it than the one on its left; `--no-clips`
 for the procedural poses beside it). CONTENT.md 9.
 
 The mannequin is generated from the rig (jointed segments, 784 triangles), one grey

@@ -110,8 +110,8 @@ pub struct Options {
     pub crowd_only: Option<u32>,
     /// `--crowd-state NAME[,LAG]`: offline, what the crowd plays instead of its round of
     /// stances (idle, walk, jog, run, air, blow, cast, guard, parry, hit, dead, sit), each
-    /// member `LAG` seconds behind the one before it: a motion laid out in a row
-    /// (CONTENT.md 9).
+    /// member `LAG` seconds further into it than the one before: a motion laid out in a
+    /// row, read left to right from where `--start` stands (CONTENT.md 9).
     pub crowd_state: Option<(String, f32)>,
     /// `--no-clips`: the procedural poses only, as a client without the bundle's clips
     /// draws (MODELS.md 9.1): the other half of a comparison.

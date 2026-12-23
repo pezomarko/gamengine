@@ -202,7 +202,7 @@ pub struct Avatars {
     /// frame ends. A clip's parts are stretched to them.
     pub acts: HashMap<u32, Act>,
     /// `--crowd-state NAME[,LAG]`: what the offline crowd plays instead of its round of
-    /// stances, each member `LAG` seconds behind the one before it (CONTENT.md 9).
+    /// stances, each member `LAG` seconds ahead of the one before it (CONTENT.md 9).
     pub crowd_show: Option<(String, f32)>,
 }
 
@@ -734,7 +734,11 @@ impl Avatars {
                 (m.origin, m.yaw, m.frame, m.model)
             };
             let (state, speed, act) = match &self.crowd_show {
-                Some((name, lag)) => shown(name, time - 1.0 - i as f32 * lag),
+                // The last member began first: the row reads left to right in time.
+                Some((name, lag)) => {
+                    let behind = (self.crowd.len() - 1 - i) as f32 * lag;
+                    shown(name, time - 1.0 - behind)
+                }
                 None => (
                     STATES[(i + (time / 3.0) as usize) % STATES.len()],
                     300.0,
@@ -872,9 +876,7 @@ fn shown(name: &str, t: f32) -> (u8, f32, Option<Act>) {
         "hit" if t < 0.4 => (anim::STAGGER, 0.0, None),
         "blow" if t < BLOW.windup => (anim::WINDUP, 0.0, Some(BLOW)),
         "blow" if t < BLOW.windup + BLOW.active => (anim::SWING, 0.0, Some(BLOW)),
-        "blow" if t < BLOW.windup + BLOW.active + BLOW.recover => {
-            (anim::RECOVER, 0.0, Some(BLOW))
-        }
+        "blow" if t < BLOW.windup + BLOW.active + BLOW.recover => (anim::RECOVER, 0.0, Some(BLOW)),
         "cast" if t < 1.2 => (anim::CAST, 0.0, Some(SPELL)),
         _ => (anim::IDLE, 0.0, None),
     }

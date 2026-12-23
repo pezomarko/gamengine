@@ -141,11 +141,12 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     let mut stats = FrameStats::new();
     let mut leaf = None;
     let mut boxes: Vec<EntityDraw> = Vec::new();
-    let mut time = 0.0f32;
     let warm_up = Instant::now();
     let mut counted = 0;
     while counted < frames {
-        time += dt;
+        // The scene's clock is the counted frames': a screenshot after N frames is of the
+        // same moment however long the crowd's models took to load.
+        let time = (counted + 1) as f32 * dt;
         if avatars.crowd_len() > 0 {
             sim.yaw = yaw0 + 22.0 * (time * 0.7).sin();
         } else {

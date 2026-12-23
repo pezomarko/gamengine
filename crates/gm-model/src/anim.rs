@@ -875,7 +875,10 @@ mod tests {
 
     /// The right upper arm's turn in a pose of the made-up blow, in frames of that clip.
     fn blow_frame(p: &Pose) -> f32 {
-        p.rot[UPPER_ARM_R].angle_between(Quat::IDENTITY).to_degrees() / 3.0
+        p.rot[UPPER_ARM_R]
+            .angle_between(Quat::IDENTITY)
+            .to_degrees()
+            / 3.0
     }
 
     #[test]
@@ -885,8 +888,16 @@ mod tests {
         // strike frame when its own wind-up ends and at the rest frame when its own
         // active ticks end.
         for act in [
-            Act { windup: 0.09, active: 0.045, recover: 0.3 },
-            Act { windup: 0.8, active: 0.2, recover: 0.5 },
+            Act {
+                windup: 0.09,
+                active: 0.045,
+                recover: 0.3,
+            },
+            Act {
+                windup: 0.8,
+                active: 0.2,
+                recover: 0.5,
+            },
         ] {
             let motion = Motion {
                 clips: Some(&set),
@@ -899,26 +910,42 @@ mod tests {
             let run = |a: &mut Animator, state: u8, secs: f32| {
                 let mut last = Pose::REST;
                 for _ in 0..(secs / step).round() as usize {
-                    last = a.advance_motion(state, false, step, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
+                    last =
+                        a.advance_motion(state, false, step, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
                 }
                 last
             };
             // (A wind-up shorter than its own fade has not arrived when it ends: the
             // clip's place is asked directly, and the animator's where the fade is over.)
             let clip = &set.clips[0];
-            assert!((clip_seconds(clip, anim::WINDUP, act.windup, Some(act)) * 30.0 - 10.0).abs() < 1e-3);
-            assert!((clip_seconds(clip, anim::SWING, act.active, Some(act)) * 30.0 - 20.0).abs() < 1e-3);
+            assert!(
+                (clip_seconds(clip, anim::WINDUP, act.windup, Some(act)) * 30.0 - 10.0).abs()
+                    < 1e-3
+            );
+            assert!(
+                (clip_seconds(clip, anim::SWING, act.active, Some(act)) * 30.0 - 20.0).abs() < 1e-3
+            );
             let wound = run(&mut a, anim::WINDUP, act.windup);
             if act.windup > 0.2 {
-                assert!((blow_frame(&wound) - 10.0).abs() < 0.2, "{}", blow_frame(&wound));
+                assert!(
+                    (blow_frame(&wound) - 10.0).abs() < 0.2,
+                    "{}",
+                    blow_frame(&wound)
+                );
             }
             run(&mut a, anim::SWING, act.active);
             // The recovery is the clip's own, no faster than twice its speed, and ends at
             // the clip's end.
             let early = run(&mut a, anim::RECOVER, 0.25);
-            assert!(blow_frame(&early) > 20.0 && blow_frame(&early) <= 20.0 + 0.25 * 30.0 * 2.0 + 0.2);
+            assert!(
+                blow_frame(&early) > 20.0 && blow_frame(&early) <= 20.0 + 0.25 * 30.0 * 2.0 + 0.2
+            );
             let done = run(&mut a, anim::RECOVER, 2.0);
-            assert!((blow_frame(&done) - 40.0).abs() < 0.2, "{}", blow_frame(&done));
+            assert!(
+                (blow_frame(&done) - 40.0).abs() < 0.2,
+                "{}",
+                blow_frame(&done)
+            );
         }
         // Without the ability's times a clip plays at its own speed and waits at its marks.
         let clip = &set.clips[0];
@@ -951,7 +978,16 @@ mod tests {
         // And a client without the set draws every stance as before.
         let (mut plain, mut none) = (Animator::new(anim::RUN), Animator::new(anim::RUN));
         let a = plain.advance_posture(anim::RUN, false, 0.016, walked, 0.0, 29.0, 0.0);
-        let b = none.advance_motion(anim::RUN, false, 0.016, walked, 0.0, 29.0, 0.0, &Motion::NONE);
+        let b = none.advance_motion(
+            anim::RUN,
+            false,
+            0.016,
+            walked,
+            0.0,
+            29.0,
+            0.0,
+            &Motion::NONE,
+        );
         assert_eq!(a, b);
     }
 
@@ -973,14 +1009,35 @@ mod tests {
         let mut p = Pose::REST;
         // (Thirty frames at that speed: the smoothed speed is there before the count begins.)
         for _ in 0..600 {
-            a.advance_motion(anim::RUN, false, dt, Vec3::X * 260.0 * dt, 0.0, hips, 0.0, &motion);
+            a.advance_motion(
+                anim::RUN,
+                false,
+                dt,
+                Vec3::X * 260.0 * dt,
+                0.0,
+                hips,
+                0.0,
+                &motion,
+            );
         }
         let from = a.phase;
         for _ in 0..30 {
-            p = a.advance_motion(anim::RUN, false, dt, Vec3::X * 260.0 * dt, 0.0, hips, 0.0, &motion);
+            p = a.advance_motion(
+                anim::RUN,
+                false,
+                dt,
+                Vec3::X * 260.0 * dt,
+                0.0,
+                hips,
+                0.0,
+                &motion,
+            );
         }
         let turned = (a.phase - from).rem_euclid(1.0);
-        assert!((turned - 0.25).abs() < 0.01, "a quarter of a loop: {turned}");
+        assert!(
+            (turned - 0.25).abs() < 0.01,
+            "a quarter of a loop: {turned}"
+        );
         // (The made-up clip's thigh turns the short way round past the half turn.)
         let want = a.phase * 360.0;
         let want = if want > 180.0 { 360.0 - want } else { want };
@@ -993,12 +1050,33 @@ mod tests {
         let mut b = Animator::new(anim::RUN);
         let dt = 0.01;
         for _ in 0..300 {
-            b.advance_motion(anim::RUN, false, dt, Vec3::X * 160.0 * dt, 0.0, hips, 0.0, &motion);
+            b.advance_motion(
+                anim::RUN,
+                false,
+                dt,
+                Vec3::X * 160.0 * dt,
+                0.0,
+                hips,
+                0.0,
+                &motion,
+            );
         }
         let from = b.phase;
-        b.advance_motion(anim::RUN, false, dt, Vec3::X * 160.0 * dt, 0.0, hips, 0.0, &motion);
+        b.advance_motion(
+            anim::RUN,
+            false,
+            dt,
+            Vec3::X * 160.0 * dt,
+            0.0,
+            hips,
+            0.0,
+            &motion,
+        );
         let stride = 160.0 * dt / (b.phase - from).rem_euclid(1.0);
-        assert!((stride - 4.0 * hips).abs() < 2.0, "a stride of {stride} units");
+        assert!(
+            (stride - 4.0 * hips).abs() < 2.0,
+            "a stride of {stride} units"
+        );
     }
 
     #[test]

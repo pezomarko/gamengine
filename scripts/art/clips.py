@@ -164,7 +164,7 @@ def main():
         path = os.path.join(ROOT, 'assets/content/anims', c['key'] + '.gmk')
         open(path, 'wb').write(blob)
         peak = max(range(len(speeds)), key=lambda i: speeds[i])
-        print(f'{c["key"]:12s} {len(frames):3d} frames {len(frames) / fps:5.2f} s {len(blob):6d} bytes'
+        print(f'{c["key"]:12s} {len(frames):3d} frames {(len(frames) - 1) / fps:5.2f} s {len(blob):6d} bytes'
               f'  stride {stride:5.2f}  the right hand is fastest at frame {peak} ({peak / fps:.2f} s)')
         if os.environ.get('GM_CLIPS_SPEEDS'):
             print('     hand m/s:', ' '.join(f'{s:.1f}' for s in speeds))

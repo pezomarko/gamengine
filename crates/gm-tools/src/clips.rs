@@ -101,7 +101,7 @@ fn mark(clip: &Clip, seconds: Option<f32>, what: &str, problems: &mut Vec<String
         return gm_model::clips::NO_MARK;
     };
     let frame = (s * clip.fps as f32).round();
-    if !(1.0..clip.frames() as f32).contains(&frame) {
+    if !(0.0..clip.frames() as f32).contains(&frame) {
         problems.push(format!(
             "clip {}: `{what}` at {s} s is outside its {:.2} s",
             clip.key,
@@ -135,8 +135,8 @@ fn clips_of(dir: &Path, table: &AnimsToml, problems: &mut Vec<String>) -> Result
                 continue;
             }
         };
-        let mut clip = Clip::from_source(&row.key, &bytes)
-            .map_err(|e| anyhow!("{}: {e}", path.display()))?;
+        let mut clip =
+            Clip::from_source(&row.key, &bytes).map_err(|e| anyhow!("{}: {e}", path.display()))?;
         clip.looped = row.looped;
         clip.strike = mark(&clip, row.strike, "strike", problems);
         clip.rest = mark(&clip, row.rest, "rest", problems);
@@ -358,8 +358,18 @@ mod tests {
         assert_eq!(
             keys,
             [
-                "idle", "idle_sword", "walk", "jog", "sprint", "air", "slash", "punch", "cast",
-                "block", "hit", "death"
+                "idle",
+                "idle_sword",
+                "walk",
+                "jog",
+                "sprint",
+                "air",
+                "slash",
+                "punch",
+                "cast",
+                "block",
+                "hit",
+                "death"
             ]
         );
         let bytes = set.encode().expect("a set the writer takes");
@@ -390,7 +400,12 @@ mod tests {
             let (first, last) = (c.sample(0.0, 30.0), c.sample(c.seconds() - 1e-4, 30.0));
             for b in 0..gm_model::clips::DRIVEN {
                 let apart = first.rot[b].angle_between(last.rot[b]).to_degrees();
-                assert!(apart < 2.0, "{}: {} is {apart} degrees apart", c.key, rig::NAMES[b]);
+                assert!(
+                    apart < 2.0,
+                    "{}: {} is {apart} degrees apart",
+                    c.key,
+                    rig::NAMES[b]
+                );
             }
             assert!((first.offset - last.offset).length() < 0.5, "{}", c.key);
         }
@@ -421,8 +436,13 @@ mod tests {
                     }
                     // A standing clip keeps a foot near the floor (the death's, the air's
                     // and a stride's flight leave it).
-                    if matches!(c.key.as_str(), "idle" | "idle_sword" | "slash" | "block" | "cast") {
-                        let low = at(frame, &p, bone::FOOT_L).z.min(at(frame, &p, bone::FOOT_R).z);
+                    if matches!(
+                        c.key.as_str(),
+                        "idle" | "idle_sword" | "slash" | "block" | "cast"
+                    ) {
+                        let low = at(frame, &p, bone::FOOT_L)
+                            .z
+                            .min(at(frame, &p, bone::FOOT_R).z);
                         assert!(low < 8.0, "{frame:?} {} frame {i}: feet at {low}", c.key);
                     }
                 }
@@ -430,7 +450,10 @@ mod tests {
             let death = set.clip("death").unwrap();
             let end = death.sample(death.seconds(), hips);
             let (head, pelvis) = (at(frame, &end, bone::HEAD), at(frame, &end, bone::HIPS));
-            assert!(head.z < 14.0 && pelvis.z < 14.0, "{frame:?}: head {head:?} hips {pelvis:?}");
+            assert!(
+                head.z < 14.0 && pelvis.z < 14.0,
+                "{frame:?}: head {head:?} hips {pelvis:?}"
+            );
         }
     }
 
@@ -444,7 +467,11 @@ mod tests {
         let (set, pack, looks) = official();
         let all = stretches(&set, &pack, &looks, TickRate::COMBAT.dt());
         let blows: Vec<&Stretch> = all.iter().filter(|s| s.active.is_some()).collect();
-        assert!(blows.len() > 20, "{} melee abilities play a clip", blows.len());
+        assert!(
+            blows.len() > 20,
+            "{} melee abilities play a clip",
+            blows.len()
+        );
         let odd: Vec<&str> = blows
             .iter()
             .filter(|s| !s.fits())
@@ -473,7 +500,16 @@ mod tests {
                     let mut a = Animator::new(anim::IDLE);
                     let mut p = Pose::REST;
                     for _ in 0..30 {
-                        p = a.advance_motion(anim::IDLE, crouched, 0.016, glam::Vec3::ZERO, 0.0, hips, 0.0, &motion);
+                        p = a.advance_motion(
+                            anim::IDLE,
+                            crouched,
+                            0.016,
+                            glam::Vec3::ZERO,
+                            0.0,
+                            hips,
+                            0.0,
+                            &motion,
+                        );
                     }
                     p
                 };

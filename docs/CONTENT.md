@@ -525,8 +525,8 @@ x.png` draws the same mannequin in twelve moments of a clip instead of the stanc
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
 one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `cast`, `guard`, `parry`, `hit`,
-`dead`, `sit`), each member `LAG` seconds behind the one before it, so one screenshot is a
-strip of the motion on real bodies; `--no-clips` draws the procedural poses for the same
+`dead`, `sit`), each member `LAG` seconds further into it than the one on its left, so one screenshot
+is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same
 moments. A blow and a cast are stretched to a sword's and a bolt's times, as a zone's
 would be.
 
