@@ -85,8 +85,10 @@ fi
 # A client fetches one kind of atlas (MODELS.md 5.2): the BC1 files, or their ETC2 variants
 # (`*.etc.gmm`) where the GPU has no BC. Each kind is counted on its own against the budget.
 # The world's pack (world/) and the icon sheets are streamed art: budgets.toml [art] counts
-# them, by scripts/check-budgets.sh.
-not_streamed=(-not -path '*/armour/*' -not -path '*/avatars/*' -not -path '*/world/*' -not -name 'icons*.gma')
+# them, by scripts/check-budgets.sh. So are the clips (clips.gmk, MODELS.md 9.1): a client
+# asks for them after its first frame and plays the procedural poses until they arrive, and
+# they are of the characters' share of [art].
+not_streamed=(-not -path '*/armour/*' -not -path '*/avatars/*' -not -path '*/world/*' -not -name 'icons*.gma' -not -name 'clips.gmk')
 bundle_bytes="$(find assets/built/content -type f "${not_streamed[@]}" -not -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
 atmost "$bundle_bytes" "$(budget content max_bundle_bytes)" "bundle bytes (BC1)"
 bundle_etc="$(find assets/built/content -type f "${not_streamed[@]}" -not -name '*.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"

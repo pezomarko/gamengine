@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
 use gm_core::matrix::Gear;
-use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, LADDER};
+use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, LADDER};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
 
@@ -102,7 +102,7 @@ pub fn salvage_indices(item: i64, k: usize) -> Vec<usize> {
     order
 }
 
-type Tx<'a> = Transaction<'a, Postgres>;
+pub(crate) type Tx<'a> = Transaction<'a, Postgres>;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EconError {
@@ -128,7 +128,7 @@ pub enum EconError {
     Internal,
 }
 
-fn internal(e: sqlx::Error) -> EconError {
+pub(crate) fn internal(e: sqlx::Error) -> EconError {
     // A constraint the code should have checked first still decides (the database is the
     // last line): unique violations are conflicts, check violations are invalid moves.
     if let sqlx::Error::Database(d) = &e {
@@ -183,6 +183,8 @@ pub struct Reading {
     pub essence: Option<Essence>,
     /// The cells not yet earned on the ladder (SKILLS.md 5).
     pub locked: u8,
+    /// Where the character stands on its journey (START.md 5).
+    pub journey: Journey,
 }
 
 /// A stack in a character's inventory, as a zone reads it (MODES.md 11.2).
@@ -329,7 +331,7 @@ fn check_price(price: i64) -> Result<(), EconError> {
 
 /// Lock holders in ascending id order (one lock order everywhere: no deadlocks) and return
 /// `(id, kind, capacity, coin)` for each.
-async fn lock_holders(
+pub(crate) async fn lock_holders(
     tx: &mut Tx<'_>,
     ids: &[i64],
 ) -> Result<Vec<(i64, String, i32, i64)>, EconError> {
@@ -356,7 +358,7 @@ async fn lock_holders(
 }
 
 /// Move coin between two holders and write the ledger row (ECONOMY.md 5).
-async fn move_coin(
+pub(crate) async fn move_coin(
     tx: &mut Tx<'_>,
     from: i64,
     to: i64,
@@ -511,7 +513,7 @@ async fn move_item_stacking(
 
 // ---------- holders ----------
 
-async fn character_holder(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
+pub(crate) async fn character_holder(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
     sqlx::query("insert into holders (kind, character_id, capacity) values ('character', $1, $2) on conflict do nothing")
         .bind(character)
         .bind(INVENTORY_SLOTS)
@@ -575,11 +577,11 @@ async fn ground_holder(tx: &mut Tx<'_>, zone: &str) -> Result<i64, EconError> {
 }
 
 /// `(source, sink)`.
-async fn singletons(tx: &mut Tx<'_>) -> Result<(i64, i64), EconError> {
+pub(crate) async fn singletons(tx: &mut Tx<'_>) -> Result<(i64, i64), EconError> {
     Ok((singleton(tx, "source").await?, singleton(tx, "sink").await?))
 }
 
-async fn singleton(tx: &mut Tx<'_>, kind: &str) -> Result<i64, EconError> {
+pub(crate) async fn singleton(tx: &mut Tx<'_>, kind: &str) -> Result<i64, EconError> {
     sqlx::query("select id from holders where kind = $1")
         .bind(kind)
         .fetch_one(&mut **tx)
@@ -600,7 +602,7 @@ async fn new_holder(tx: &mut Tx<'_>, kind: &str, capacity: i32) -> Result<i64, E
         .map_err(internal)
 }
 
-async fn components_of(tx: &mut Tx<'_>, item: i64) -> Result<Vec<Component>, EconError> {
+pub(crate) async fn components_of(tx: &mut Tx<'_>, item: i64) -> Result<Vec<Component>, EconError> {
     let rows = sqlx::query(
         "select layer, material from item_components where item_id = $1 order by \
          array_position(array['core','catalyst','frame','gem'], layer), position",
@@ -662,7 +664,10 @@ async fn playing_in(tx: &mut Tx<'_>, character: i64, zone: &str) -> Result<(), E
 }
 
 /// The weapon in the right hand: its id and template.
-async fn weapon_in(tx: &mut Tx<'_>, character: i64) -> Result<Option<(i64, String)>, EconError> {
+pub(crate) async fn weapon_in(
+    tx: &mut Tx<'_>,
+    character: i64,
+) -> Result<Option<(i64, String)>, EconError> {
     let r = sqlx::query(
         "select i.id, i.template from worn w join items i on i.id = w.item_id \
          where w.character_id = $1 and w.slot = 'weapon'",
@@ -700,8 +705,24 @@ async fn locked_in(tx: &mut Tx<'_>, character: i64) -> Result<u8, EconError> {
         .fold(0, |bits, (_, cell)| bits | cell))
 }
 
+/// The journey (START.md 5): every trial the character has passed, by key, and whether
+/// the rite is among them (the character is bound).
+pub(crate) async fn journey_in(tx: &mut Tx<'_>, character: i64) -> Result<Journey, EconError> {
+    let passed: Vec<String> =
+        sqlx::query_scalar("select trial from trials where character_id = $1 order by trial")
+            .bind(character)
+            .fetch_all(&mut **tx)
+            .await
+            .map_err(internal)?;
+    let bound = passed.iter().any(|t| t == gm_net::control::RITE);
+    Ok(Journey { passed, bound })
+}
+
 /// The Essence: its form, and whether the weapon in hand holds it.
-async fn essence_in(tx: &mut Tx<'_>, character: i64) -> Result<Option<Essence>, EconError> {
+pub(crate) async fn essence_in(
+    tx: &mut Tx<'_>,
+    character: i64,
+) -> Result<Option<Essence>, EconError> {
     let r = sqlx::query(
         "select c.essence_form, exists (select 1 from worn w where w.character_id = c.id \
          and w.slot = 'weapon' and w.item_id = c.essence_item) as in_hand \
@@ -866,7 +887,7 @@ async fn stacks_in(
 }
 
 /// Whether somebody wears the item (ITEMS.md 2). Asked with the item's row locked.
-async fn is_worn(tx: &mut Tx<'_>, item: i64) -> Result<bool, EconError> {
+pub(crate) async fn is_worn(tx: &mut Tx<'_>, item: i64) -> Result<bool, EconError> {
     Ok(sqlx::query("select 1 from worn where item_id = $1")
         .bind(item)
         .fetch_optional(&mut **tx)
@@ -877,7 +898,7 @@ async fn is_worn(tx: &mut Tx<'_>, item: i64) -> Result<bool, EconError> {
 
 /// What an item may be made of (ECONOMY.md 10): one core and one frame, at most one
 /// catalyst, at most two gems, and nothing of a layer its template has no room for.
-fn check_parts(
+pub(crate) fn check_parts(
     parts: &[Component],
     template: &str,
     layers: Option<&[String]>,
@@ -998,7 +1019,7 @@ async fn absorb_stack(
     }
 }
 
-async fn create_item(
+pub(crate) async fn create_item(
     tx: &mut Tx<'_>,
     holder: i64,
     template: &str,
@@ -1007,7 +1028,7 @@ async fn create_item(
     create_item_n(tx, holder, template, parts, 1).await
 }
 
-async fn create_item_n(
+pub(crate) async fn create_item_n(
     tx: &mut Tx<'_>,
     holder: i64,
     template: &str,
@@ -1076,7 +1097,11 @@ async fn detach_from_trades(tx: &mut Tx<'_>, item: i64) -> Result<(), EconError>
     Ok(())
 }
 
-async fn has_room(tx: &mut Tx<'_>, holder: i64, incoming: i64) -> Result<bool, EconError> {
+pub(crate) async fn has_room(
+    tx: &mut Tx<'_>,
+    holder: i64,
+    incoming: i64,
+) -> Result<bool, EconError> {
     let r = sqlx::query("select capacity, (select count(*) from items where holder_id = $1) as n from holders where id = $1")
         .bind(holder)
         .fetch_one(&mut **tx)
@@ -1138,7 +1163,7 @@ impl Economy {
         &self.pool
     }
 
-    async fn begin(&self) -> Result<Tx<'_>, EconError> {
+    pub(crate) async fn begin(&self) -> Result<Tx<'_>, EconError> {
         self.pool.begin().await.map_err(internal)
     }
 
@@ -1410,6 +1435,7 @@ impl Economy {
         let bar = bar_in(&mut tx, character, &stacks).await?;
         let essence = essence_in(&mut tx, character).await?;
         let locked = locked_in(&mut tx, character).await?;
+        let journey = journey_in(&mut tx, character).await?;
         tx.commit().await.map_err(internal)?;
         Ok(Reading {
             seq: seq as u64,
@@ -1419,6 +1445,7 @@ impl Economy {
             bar,
             essence,
             locked,
+            journey,
         })
     }
 

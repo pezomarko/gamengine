@@ -15,13 +15,13 @@ use gm_core::build::ContentPack;
 
 use crate::protocol::{
     BuildChoice, CharacterId, CharacterSummary, CraftTemplate, EconOp, EconReply, HubError,
-    HubRequest, HubResponse, ItemId, ItemSummary, ListingSummary, ModelId, SessionId, TradeOffer,
-    Ware, ZoneId, ZoneSummary, ZoneTicket,
+    HubRequest, HubResponse, ItemId, ItemSummary, ListingSummary, ModelId, NameAnswer, SessionId,
+    TradeOffer, Ware, ZoneId, ZoneSummary, ZoneTicket,
 };
 
 /// The version of the players' messages; any change to them, or to a type they carry, is
 /// a new one.
-pub const PLAYER_VERSION: u8 = 16;
+pub const PLAYER_VERSION: u8 = 17;
 
 /// What a stream that speaks the players' messages begins with: the empty frame, then
 /// the version in a frame of its own.
@@ -83,6 +83,12 @@ pub enum PlayerRequest {
         session: SessionId,
         character: CharacterId,
         op: PlayerEcon,
+    },
+    /// Whether a new character could be called `name`, by the rules `CreateCharacter`
+    /// applies: answered `Name`. A few a second and no more (`Busy`). v17.
+    NameFree {
+        session: SessionId,
+        name: String,
     },
 }
 
@@ -359,6 +365,8 @@ pub enum PlayerResponse {
         len: u32,
     },
     Econ(PlayerEconReply),
+    /// The answer to `NameFree`. v17.
+    Name(NameAnswer),
 }
 
 impl From<PlayerRequest> for HubRequest {
@@ -406,6 +414,7 @@ impl From<PlayerRequest> for HubRequest {
                 character,
                 op: op.into(),
             },
+            PlayerRequest::NameFree { session, name } => HubRequest::NameFree { session, name },
         }
     }
 }
@@ -428,6 +437,7 @@ impl TryFrom<HubResponse> for PlayerResponse {
             HubResponse::Ticket(t) => PlayerResponse::Ticket(t),
             HubResponse::Blob { len } => PlayerResponse::Blob { len },
             HubResponse::Econ(reply) => PlayerResponse::Econ(reply.try_into()?),
+            HubResponse::Name(answer) => PlayerResponse::Name(answer),
             _ => return Err(()),
         })
     }

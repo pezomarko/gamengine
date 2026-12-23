@@ -1,0 +1,128 @@
+# The journey (START.md 5): what a new character starts with, the stages of the start
+# phase in the order they are walked, and what the world offers after them. The pack
+# carries it to the hub, the zones and every client, so the creation screen, the journey's
+# map, the objective line and the hub's rewards read one table.
+#
+# Every `name`, `place`, `task`, `lesson` and `text` is read by players: plain words,
+# printable ASCII (names and places short, a task or a lesson at most 96 characters).
+# They are placeholders until the words pass (START.md 6), in its names: the kit's cells
+# are Attack, Second move, Guard, Body skill, Weapon skill and Signature ("the weapon's
+# spell" of the code and of this file's comments is the Weapon skill on a screen).
+#
+# Decided 2026-12-23 (the director, on the journey lead's plan): the body skill is the
+# character's from the first second, so the ladder has three cells to give: the Yard opens
+# the second move and pays 30 silver; the Gate opens the weapon's spell (earned before the
+# Hall's pack, where it is used); the Hall pays the spoils (3 kits, 20 silver, the shot
+# filled: used in the Antechamber and at the Warden); the Antechamber is the cleanse
+# lesson; the Warden's fall lets the rite be performed; the rite opens the signature and
+# the arena. Rejected: the Gate opening "the trick" (the trick is the body skill, which is
+# no longer earned) and the spell at the Hall (it would arrive after the fight it is for).
+# The kit's locks still follow the hub's `LADDER` until the ladder's own change lands
+# (SKILLS.md 5); `opens` is what that change will read.
+
+# What every new character is given beside its body's own things (bodies.toml `start`: a
+# weapon, and what the left hand holds; no armour, a body's clothes being its model's):
+# what the made things are made of (the smith's cheapest, so iron is the first upgrade),
+# the purse in silver (with the Yard's 30: one iron weapon of another family forged at the
+# smith, 15 + 5 + a fee of 20, and change), the kits, and the firearm an FPS character
+# holds with its shot.
+[start]
+make = ["core/tin", "frame/oak"]
+purse = 20
+kits = 3
+fps = { weapon = "musket", ammo = "ball", rounds = 30 }
+
+# A stage: `key` (also the `key` of the `gm_goal` entity that marks it in the map of
+# `zone`), the trial whose pass completes it (trials.toml), what the pass opens (`second`,
+# `spell`, `signature`, `arena`) and what the hub pays once (`coin` in silver, `kits`,
+# `ammo`: the shot of the firearm in hand filled).
+
+[[stage]]
+key = "arrival"
+name = "Arrival"
+place = "Town, the Yard's gateway"
+zone = "town"
+task = "Strike a training dummy."
+lesson = "Your Attack, your Guard and your Body skill are yours from the start."
+trial = "arrival"
+
+[[stage]]
+key = "yard"
+name = "The Yard"
+place = "Town, the training ground"
+zone = "town"
+task = "Beat the sparring master."
+lesson = "Guard his swing, then answer."
+trial = "yard"
+opens = ["second"]
+reward = { coin = 30 }
+
+[[stage]]
+key = "gate"
+name = "The Gate"
+place = "The dungeon, the first passage"
+zone = "dungeon"
+task = "Break the shield-bearer who keeps the gate."
+lesson = "A raised shield stops a plain blow: open it with your Second move."
+trial = "gate"
+opens = ["spell"]
+
+[[stage]]
+key = "hall"
+name = "The Hall"
+place = "The dungeon, the hall"
+zone = "dungeon"
+task = "Clear the pack that holds the hall."
+lesson = "Three at once: use your Weapon skill, and do not stand between them."
+trial = "hall"
+reward = { coin = 20, kits = 3, ammo = true }
+
+[[stage]]
+key = "antechamber"
+name = "The Antechamber"
+place = "The dungeon, before the stair"
+zone = "dungeon"
+task = "Kill the venomers, and wash their poison off at the shrine."
+lesson = "A poison keeps biting after the blow: the shrine and a cleanse take it off."
+trial = "antechamber"
+
+[[stage]]
+key = "warden"
+name = "The Warden"
+place = "The dungeon, the last chamber"
+zone = "dungeon"
+task = "Bring the Warden down."
+lesson = "Its heavy blows break a guard: step out of them."
+trial = "warden"
+
+[[stage]]
+key = "rite"
+name = "The Rite"
+place = "An altar"
+zone = "dungeon"
+task = "Perform the rite at an altar."
+lesson = "The rite fixes your build for good and wakes your Essence in a weapon you choose."
+trial = "rite"
+opens = ["signature", "arena"]
+
+# What the world offers once the rite is done: `needs` is the trial that lights the
+# pointer (none: always), `zone` where it is.
+
+[[after]]
+key = "arena"
+name = "The Arena"
+zone = "arena"
+text = "Fight other players."
+needs = "rite"
+
+[[after]]
+key = "smith"
+name = "The Smith"
+zone = "town"
+text = "Forge better weapons, and move your Essence into one."
+
+[[after]]
+key = "hire"
+name = "Hiring"
+zone = "town"
+text = "Hire other players' characters for your squad."

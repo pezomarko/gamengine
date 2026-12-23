@@ -144,6 +144,9 @@ max_steps_db = 35                     # running, and the fight: the loudest 100 
 # To 2.5 MiB the same day, for a face for every body (CONTENT.md 5.3): eight portraits in the four
 # atlases where there were four, measured 2,407,910 with the BC1 files (+219,078), until the
 # portraits move to the icon sheets, which [art] counts.
+# 2026-12-23 (CH-13): the clips (clips.gmk, 81,899 bytes with 32 clips; 45,903 with twelve) are
+# not counted here any more: a client asks for them after its first frame, and they are of the
+# characters' share of [art] below, which always counted them.
 max_bundle_bytes = 2621440            # 2.5 MiB, from 2 MiB: the directory but avatars/ and armour/ (EQUIPMENT.md 6 step 4), counted per kind of atlas (the BC1 files, and the ETC2 variants a phone fetches instead, MODELS.md 5.2; 2026-10-15); measured 1,391,599 (9 props, four atlases, the manifest; 2026-10-14), 1,921,838 with the avatars and overlays in it (2026-10-13)
 max_wear_bytes = 16777216             # 16 MiB, from 8 MiB on 2026-12-23 by the director, for the dressed bodies and the cast (measured 6,000,132 that day; what a first session may fetch of it is [art]'s): avatars/ and armour/: what is fetched a file at a time as it is first seen (the browser's model cache is 16 MiB, WEB.md 9); measured 1,340,906 (1 avatar, 8 overlays; 2026-10-14); the cuirass and the trousers are patches (.gmp, CONTENT.md 3.3) since 2026-10-15
 max_prop_gmm_bytes = 131072           # one prop, CONTENT.md 4; measured 2,240-15,830
