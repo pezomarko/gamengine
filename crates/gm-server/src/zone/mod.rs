@@ -405,7 +405,10 @@ fn directed_look(
     let primary = primary.map(|a| a.id.0.saturating_sub(1) as usize);
     let wear = |i: usize| wears.map(|w| w[i].as_str()).filter(|t| !t.is_empty());
     Look {
-        held: looks.held(named.and_then(|n| n.holds.as_deref()), primary),
+        held: match named.and_then(|n| n.holds.as_deref()) {
+            Some(template) => looks.held(Some(template), None),
+            None => looks.held(None, primary),
+        },
         worn: std::array::from_fn(|i| looks.worn(wear(i))),
         off: looks.off(named.and_then(|n| n.off.as_deref())),
         sheathed: false,
