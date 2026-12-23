@@ -33,7 +33,7 @@ impl Bag {
                 .unwrap_or_default()
         };
         ui.grid(
-            id!("storage.stored"),
+            id!("storage.item"),
             area,
             "stored",
             cols,

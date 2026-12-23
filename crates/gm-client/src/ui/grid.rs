@@ -27,8 +27,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
     ) -> ListEvent {
         let s = self.scale;
         self.claim(&id);
-        let widget = id;
-        let id = widget.as_str().to_string();
+        let ids = Self::ids_of(&id, things.len(), |i| things[i].key.as_str());
+        let id = id.as_str().to_string();
         let side = self.slot_side();
         let gap = 2.0 * s;
         let cols = cols.max(1);
@@ -208,7 +208,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             };
             self.note_widget(
                 SeenKind::Row,
-                &widget.n(i),
+                &ids[i],
                 &said,
                 cell,
                 thing.off,

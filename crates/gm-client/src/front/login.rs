@@ -28,17 +28,17 @@ impl Front {
             },
         );
         let mut col = Column::new(inner, gap);
-        ui.focus_default(&id!("login").of(if self.email.is_empty() {
-            "email"
+        ui.focus_default(&if self.email.is_empty() {
+            id!("login.account")
         } else {
-            "password"
-        }));
+            id!("login.password")
+        });
         let email = Field {
             no_spaces: true,
             ..Field::text(254)
         };
         ui.text_field(
-            id!("login.email"),
+            id!("login.account"),
             col.take(ui.field_height()),
             "email",
             &mut self.email,
@@ -74,7 +74,7 @@ impl Front {
             );
         }
         ui.checkbox(
-            id!("login.show_the_password"),
+            id!("login.show_password"),
             col.take(tick),
             "show the password",
             &mut self.show,

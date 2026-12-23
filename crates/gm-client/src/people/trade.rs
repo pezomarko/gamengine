@@ -104,6 +104,7 @@ impl People {
         };
         let thing_of = |i: &ItemSummary, word: &str, mark: Option<SlotMark>, off: bool| SlotThing {
             id: i.id,
+            key: crate::bag::key(i),
             name: name(i),
             said: if word.is_empty() {
                 format!("{}  {}", name(i), said_of(i))

@@ -25,7 +25,7 @@ use web_time::{Duration, Instant};
 use crate::font::ADVANCE;
 use crate::front::PANEL_UNITS;
 use crate::hub::{Answer, HubApi, Pending, RpcError};
-use crate::ui::{self, Canvas, Column, Field, Key, NONE, Rect, SlotMark, SlotThing, Ui};
+use crate::ui::{self, Canvas, Column, Field, Id, Key, NONE, Rect, SlotMark, SlotThing, Ui};
 
 mod items;
 pub use items::*;

@@ -55,9 +55,10 @@ impl People {
                 vec![r.name.clone(), r.role.clone(), coin_row(r.price, 12), hired]
             })
             .collect();
-        ui.focus_default(&id!("tavern.for_hire"));
+        ui.focus_default(&id!("tavern.row"));
+        ui.row_keys(for_hire.iter().map(|r| r.name.as_str()));
         ui.list(
-            id!("tavern.for_hire"),
+            id!("tavern.row"),
             col.take(list),
             &[0.0, 0.38, 0.52, 0.8],
             &rows,
@@ -91,8 +92,9 @@ impl People {
             .iter()
             .map(|r| vec![r.name.clone(), r.role.clone(), until(r.ends_at, unix)])
             .collect();
+        ui.row_keys(mine.iter().map(|r| r.name.as_str()));
         ui.list(
-            id!("tavern.hires"),
+            id!("tavern.hired"),
             col.take(hires),
             &[0.0, 0.42, 0.62],
             &hired_rows,

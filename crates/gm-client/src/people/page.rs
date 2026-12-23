@@ -81,9 +81,10 @@ impl People {
             format!("your party: {}", social.party.join(", "))
         };
         ui.label(top.x, top.y, top.w, ui::FAINT, &party);
-        ui.focus_default(&id!("people.people"));
+        ui.focus_default(&id!("people.row"));
+        ui.row_keys(self.rows.iter().map(String::as_str));
         ui.list(
-            id!("people.people"),
+            id!("people.row"),
             col.take(list),
             &[0.0, 0.36],
             &rows,
@@ -126,7 +127,7 @@ impl People {
             });
         }
         for (at, label, join) in [(first[1], "Join", true), (first[2], "Decline", false)] {
-            if ui.button_if(id!("people.answer").of(label), at, label, free && invites)
+            if ui.button_if(Id::of("people.answer", label), at, label, free && invites)
                 && let Some(who) = who
             {
                 say = Some(FromClient::PartyAnswer {

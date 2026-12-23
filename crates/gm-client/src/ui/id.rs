@@ -8,17 +8,19 @@
 pub struct Id(String);
 
 impl Id {
-    /// An id written out in the code; `id!("menu.back")` is the short form.
+    /// An id written out in the code. `id!("menu.back")` is the way to write one: there
+    /// the shape is checked when the client is built.
     pub fn lit(text: &str) -> Id {
         debug_assert!(Id::well_formed(text), "not a widget id: {text:?}");
         Id(text.to_string())
     }
 
-    /// An id under `self` for one of several things told apart by a key or a word: the
-    /// part is lower-cased and whatever is not a letter or a digit becomes `_`
-    /// (`id!("create.body").of("Elder")` is `create.body.elder`).
-    pub fn of(&self, part: &str) -> Id {
-        let mut out = format!("{}.", self.0);
+    /// The id of one of several things told apart by a key or a word, under `base`:
+    /// `Id::of("create.body", "elder")` is `create.body.elder`. The part is lower-cased,
+    /// and whatever is not a letter or a digit becomes `_`.
+    pub fn of(base: impl AsRef<str>, part: &str) -> Id {
+        let mut out = Id::lit(base.as_ref()).0;
+        out.push('.');
         for c in part.chars() {
             match c {
                 'a'..='z' | '0'..='9' | '_' => out.push(c),
@@ -32,9 +34,9 @@ impl Id {
         Id(out)
     }
 
-    /// An id under `self` for the `n`th of several (`id!("hud.cell").n(2)` is `hud.cell.2`).
-    pub fn n(&self, n: usize) -> Id {
-        Id(format!("{}.{n}", self.0))
+    /// The id of the `n`th of several under `base` (`Id::n("hud.cell", 2)` is `hud.cell.2`).
+    pub fn n(base: impl AsRef<str>, n: usize) -> Id {
+        Id(format!("{}.{n}", base.as_ref()))
     }
 
     pub fn as_str(&self) -> &str {
@@ -42,14 +44,25 @@ impl Id {
     }
 
     /// Whether `text` is shaped like an id: parts of `a-z`, `0-9` and `_`, joined by dots.
-    pub fn well_formed(text: &str) -> bool {
-        !text.is_empty()
-            && text.split('.').all(|part| {
-                !part.is_empty()
-                    && part
-                        .bytes()
-                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-            })
+    pub const fn well_formed(text: &str) -> bool {
+        let bytes = text.as_bytes();
+        let mut part = 0;
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'a'..=b'z' | b'0'..=b'9' | b'_' => part += 1,
+                b'.' if part > 0 => part = 0,
+                _ => return false,
+            }
+            i += 1;
+        }
+        part > 0
+    }
+}
+
+impl AsRef<str> for Id {
+    fn as_ref(&self) -> &str {
+        &self.0
     }
 }
 
@@ -59,10 +72,12 @@ impl std::fmt::Display for Id {
     }
 }
 
-/// A widget's id written out: `id!("login.submit")`.
+/// A widget's id written out: `id!("login.submit")`. One that is not shaped like an id does
+/// not build.
 #[macro_export]
 macro_rules! id {
-    ($text:literal) => {
+    ($text:literal) => {{
+        const { assert!($crate::ui::Id::well_formed($text), "not a widget id") };
         $crate::ui::Id::lit($text)
-    };
+    }};
 }

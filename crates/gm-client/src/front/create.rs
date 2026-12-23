@@ -198,7 +198,7 @@ impl Front {
         } else {
             None
         };
-        let create = ui.button_or(id!("create.create"), buttons[0], "Create", off)
+        let create = ui.button_or(id!("create.begin"), buttons[0], "Create", off)
             || (valid && left == 0 && free && ui.key(Key::Enter));
         if ui.button_if(id!("create.back"), buttons[1], "Back", free) || ui.key(Key::Escape) {
             self.screen = Screen::NewCharacter;

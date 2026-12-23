@@ -10,7 +10,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::{ArchetypeFrame, Guard, Mode, MoveKind, Origin, Shape, Trigger, Verb};
 
 use crate::showcase;
-use crate::ui::{self, Canvas, Column, Key, ListEvent, Rect, RowMark, Ui};
+use crate::ui::{self, Canvas, Column, Id, Key, ListEvent, Rect, RowMark, Ui};
 
 mod editor;
 pub use editor::*;

@@ -23,6 +23,7 @@ impl ItemLooks<'_> {
         let worn = if item.worn { "  worn" } else { "" };
         SlotThing {
             id: item.id,
+            key: key(item),
             name: name(item),
             said: format!("{}  {}{worn}", name(item), headline(item)),
             icon: self.icon(item),
@@ -143,7 +144,7 @@ pub(crate) fn coin_fields<C: Canvas>(
     for (i, (label, digits)) in [("gold", 10), ("silver", 2)].into_iter().enumerate() {
         let at = Rect::new(r.x + i as f32 * (w + gap), r.y, w, r.h);
         ui.text_field(
-            id.of(label),
+            Id::of(id, label),
             at,
             label,
             &mut fields[i],
@@ -158,6 +159,15 @@ pub(crate) fn material(id: &str) -> String {
 }
 
 /// What a row calls the item: its template, or for a part what it is made of.
+/// What an item is, for its cell's id (`bag.item.sword`): its template, or its material
+/// when it is a part.
+pub(crate) fn key(item: &ItemSummary) -> String {
+    match (item.place, item.components.first()) {
+        (PLACE_NONE, Some((_, m))) if item.cap == 0 => m.clone(),
+        _ => item.template.clone(),
+    }
+}
+
 pub(crate) fn name(item: &ItemSummary) -> String {
     match (item.place, item.components.first()) {
         // A stack says how many (MODES.md 11.1).

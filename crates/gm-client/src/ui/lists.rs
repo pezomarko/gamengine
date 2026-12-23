@@ -29,8 +29,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
     ) -> ListEvent {
         let s = self.scale;
         self.claim(&id);
-        let widget = id;
-        let id = widget.as_str().to_string();
+        let keys = std::mem::take(&mut self.keys);
+        let ids = Self::ids_of(&id, rows.len(), |i| keys.get(i).map_or("", String::as_str));
+        let id = id.as_str().to_string();
         let focused = self.focusable(&id);
         let row_h = self.line() + 2.0 * s;
         let room = ((r.h - 2.0 * s) / row_h).floor().max(1.0) as usize;
@@ -176,7 +177,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             }
             self.note_widget(
                 SeenKind::Row,
-                &widget.n(i),
+                &ids[i],
                 &row.join("  "),
                 rr,
                 marks.get(i) == Some(&RowMark::Off),
@@ -196,7 +197,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         event
     }
 
-    /// The row of the list called `name` the cursor is over, once that list was drawn
+    /// The row of the list `id` the cursor is over, once that list was drawn
     /// this frame (what a line under the lists describes).
     pub fn row_over(&self, id: &Id) -> Option<usize> {
         self.row_over

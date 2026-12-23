@@ -16,7 +16,7 @@ impl GameMenu {
         let panel = Rect::centred(ui.size(), 160.0 * s, ui.panel_height(inner, true));
         let inner = ui.panel(panel, "menu");
         let mut col = Column::new(inner, gap);
-        if ui.button(id!("menu.resume"), col.take(h), "Resume") || ui.key(Key::Escape) {
+        if ui.button(id!("menu.back"), col.take(h), "Resume") || ui.key(Key::Escape) {
             return MenuAction::Resume;
         }
         if ui.button_if(
@@ -194,9 +194,10 @@ impl GameMenu {
                 ]
             })
             .collect();
-        ui.focus_default(&id!("travel.zones"));
+        ui.focus_default(&id!("travel.row"));
+        ui.row_keys(self.zones.iter().map(|z| z.id.as_str()));
         let event = ui.list(
-            id!("travel.zones"),
+            id!("travel.row"),
             col.take(list),
             &[0.0, 0.36, 0.64],
             &rows,
@@ -275,7 +276,7 @@ impl GameMenu {
             changed = true;
         }
         changed |= ui.checkbox(
-            id!("settings.invert_the_mouse_s_up_and_down"),
+            id!("settings.invert_mouse"),
             col.take(h),
             "invert the mouse's up and down",
             &mut settings.invert,

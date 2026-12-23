@@ -334,6 +334,9 @@ pub enum RowMark {
 pub struct SlotThing {
     /// What it is picked by (an item's id, a listing's id).
     pub id: i64,
+    /// What the cell's id ends in (`bag.item.<key>`: an item's template); the cell's
+    /// number when empty.
+    pub key: String,
     pub name: String,
     /// What a script finds the cell by (ITEMS.md 6: the row's words, `sword  slash
     /// +2.0%  worn`); the name alone when empty.
@@ -408,6 +411,8 @@ pub struct Ui<'a, C: Canvas> {
     ids: Vec<String>,
     /// The frame's text fields: id and label.
     fields: Vec<(String, String)>,
+    /// The keys of the next list's rows (`Ui::row_keys`).
+    keys: Vec<String>,
 }
 
 impl<'a, C: Canvas> Ui<'a, C> {
@@ -482,6 +487,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             ground: Ground::Wood,
             ids: Vec::new(),
             fields: Vec::new(),
+            keys: Vec::new(),
         }
     }
 
@@ -623,6 +629,42 @@ impl<'a, C: Canvas> Ui<'a, C> {
         });
     }
 
+    /// What the rows of the next list are, in its order: a row's id is then
+    /// `<list>.<key>` (`travel.row.town`) and stays the row's own when others come and go;
+    /// without keys it is `<list>.<n>`.
+    pub fn row_keys<'k>(&mut self, keys: impl IntoIterator<Item = &'k str>) {
+        self.keys = keys.into_iter().map(str::to_string).collect();
+    }
+
+    /// The ids of `len` things under `base`: by key where there is one, else by number.
+    /// The second thing of one key is `<base>.<key>.2`, the third `.3`.
+    fn ids_of<'k>(base: &Id, len: usize, key: impl Fn(usize) -> &'k str) -> Vec<Id> {
+        let mut out: Vec<Id> = Vec::with_capacity(len);
+        let mut times: HashMap<Id, usize> = HashMap::new();
+        for i in 0..len {
+            let key = key(i);
+            if key.is_empty() {
+                out.push(Id::n(base, i));
+                continue;
+            }
+            let id = Id::of(base, key);
+            let n = times.entry(id.clone()).or_insert(0);
+            *n += 1;
+            out.push(if *n > 1 { Id::n(&id, *n) } else { id });
+        }
+        out
+    }
+
+    /// Say of something drawn by hand (a cell of the HUD, a mark on a map) what a widget
+    /// says of itself: scripts, tests and the words' lint then find it by its id.
+    #[allow(dead_code)]
+    pub fn saw(&mut self, seen: Seen) {
+        if let Some(id) = &seen.id {
+            self.ids.push(id.as_str().to_string());
+        }
+        self.seen.push(seen);
+    }
+
     /// A widget takes its id for this frame: two that take the same one are told of at the
     /// frame's end (`UiState::duplicate_ids`).
     fn claim(&mut self, id: &Id) {
@@ -646,10 +688,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.state.focus = Some(id.as_str().to_string());
     }
 
-    // The spine's API (CLIENT.md 3): the screens' packages are its users.
-    #[allow(dead_code)]
     /// What the words drawn from here on stand on (`Ui::paper` and `Ui::plate` set it; a
-    /// panel is wood). Returns what it was.
+    /// panel is wood). Returns what it was. (The screens' packages are its users.)
+    #[allow(dead_code)]
     pub fn set_ground(&mut self, ground: Ground) -> Ground {
         std::mem::replace(&mut self.ground, ground)
     }
@@ -739,6 +780,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 self.canvas
                     .text_in(self.face, x + pad, y + pad + line * i as f32, s, *c, t);
             }
+            self.ground = Ground::Wood;
             let whole: Vec<String> = lines.iter().map(|(t, _)| t.clone()).collect();
             self.note(
                 SeenKind::Label,

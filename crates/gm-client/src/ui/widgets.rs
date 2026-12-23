@@ -199,7 +199,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let row = Rect::new(r.x, r.y + label_h, r.w, (r.h - label_h).max(0.0));
         let before = *picked;
         for (i, (option, at)) in options.iter().zip(self.buttons(row, options)).enumerate() {
-            let option_id = widget.of(option);
+            let option_id = Id::of(&widget, option);
             self.claim(&option_id);
             let id = option_id.as_str().to_string();
             let focused = self.focusable(&id);

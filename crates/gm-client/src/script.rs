@@ -248,6 +248,10 @@ impl UiScript {
             return match self.stage(cmd.clone(), waited, ui) {
                 Ok(events) => Ok(events),
                 Err(what) => {
+                    // A line that asked by an id is told the ids there are.
+                    if what.contains("\"#") || what.contains("\"no #") {
+                        return Err(format!("ui-script line {line}: {what}; {}", ui.dump()));
+                    }
                     let seen: Vec<&str> = ui.seen.iter().map(|s| s.text.as_str()).collect();
                     Err(format!(
                         "ui-script line {line}: {what}; the screen {:?} showed {seen:?}",

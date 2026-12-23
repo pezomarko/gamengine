@@ -25,7 +25,7 @@ use crate::bag::{coin_fields, coin_parts, coin_row, headline, keep, name, silver
 use crate::font::ADVANCE;
 use crate::front::PANEL_UNITS;
 use crate::hub::{Answer, HubApi, Pending, RpcError};
-use crate::ui::{self, Canvas, Column, Key, NONE, Rect, RowMark, SlotMark, SlotThing, Ui};
+use crate::ui::{self, Canvas, Column, Id, Key, NONE, Rect, RowMark, SlotMark, SlotThing, Ui};
 
 mod social;
 use social::*;

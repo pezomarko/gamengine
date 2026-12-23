@@ -674,10 +674,10 @@ fn one_frame(state: &mut UiState, input: &UiInput, draw: impl FnOnce(&mut Ui<'_,
 #[test]
 fn an_id_is_made_of_lower_case_parts_and_composes() {
     assert_eq!(id!("login.submit").as_str(), "login.submit");
-    assert_eq!(id!("create.body").of("Elder").as_str(), "create.body.elder");
-    assert_eq!(id!("bag.quick").of("bar F").as_str(), "bag.quick.bar_f");
-    assert_eq!(id!("hud.cell").n(2).as_str(), "hud.cell.2");
-    assert_eq!(id!("chat").of("").as_str(), "chat._");
+    assert_eq!(Id::of("create.body", "Elder").as_str(), "create.body.elder");
+    assert_eq!(Id::of("bag.quick", "bar F").as_str(), "bag.quick.bar_f");
+    assert_eq!(Id::n("hud.cell", 2).as_str(), "hud.cell.2");
+    assert_eq!(Id::of("chat", "").as_str(), "chat._");
     for good in ["a", "menu.back", "hud.cell.2", "bag.item.great_helm"] {
         assert!(Id::well_formed(good), "{good}");
     }

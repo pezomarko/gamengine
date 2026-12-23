@@ -158,7 +158,7 @@ pub fn build_editor_wearing<C: Canvas>(
             row
         };
         for (i, r) in ui.buttons(buttons, &options).into_iter().enumerate() {
-            if ui.button(id!("build.preset").of(options[i]), r, options[i])
+            if ui.button(Id::of("build.preset", options[i]), r, options[i])
                 && let Some(nb) = pack.builds.get(i)
             {
                 *b = nb.build.clone();
@@ -335,7 +335,7 @@ pub(super) fn body_column<C: Canvas>(
         let minus = Rect::new(row.x + name_w, row.y, button_w, row.h);
         let plus = Rect::new(minus.x + button_w + value_w, row.y, button_w, row.h);
         if ui.button_or(
-            id!("build.points").of(NAMES[i]).of("minus"),
+            Id::of(Id::of("build.points", NAMES[i]), "minus"),
             minus,
             "-",
             (attrs[i] <= floors[i]).then_some("the body's floor"),
@@ -350,7 +350,7 @@ pub(super) fn body_column<C: Canvas>(
             None
         };
         if ui.button_or(
-            id!("build.points").of(NAMES[i]).of("plus"),
+            Id::of(Id::of("build.points", NAMES[i]), "plus"),
             plus,
             "+",
             no_plus,
@@ -380,15 +380,11 @@ pub(super) fn body_column<C: Canvas>(
         let under = Rect::new(row.x, row.y + line, row.w, row.h - line);
         ui.label(row.x, row.y, row.w, ui::FAINT, "or take");
         let buttons = ui.buttons(under, &["Suggested spread", "Back to the floors"]);
-        if ui.button(
-            id!("build.suggested_spread"),
-            buttons[0],
-            "Suggested spread",
-        ) {
+        if ui.button(id!("build.suggest"), buttons[0], "Suggested spread") {
             attrs = suggested_spread(floors);
         }
         if ui.button_if(
-            id!("build.back_to_the_floors"),
+            id!("build.reset"),
             buttons[1],
             "Back to the floors",
             spent > 0,
@@ -468,7 +464,7 @@ pub(super) fn aspect_boxes<C: Canvas>(ui: &mut Ui<'_, C>, row: Rect, b: &mut Bui
     for (e, r) in Element::ALL.iter().zip(cells) {
         let mut on = b.aspects.contains(*e);
         if ui.checkbox(
-            id!("build.aspect").of(names[*e as usize]),
+            Id::of("build.aspect", names[*e as usize]),
             r,
             names[*e as usize],
             &mut on,
@@ -583,7 +579,7 @@ pub(super) fn element_wheel<C: Canvas>(
         let icon = format!("elem_{}", e.name());
         let tip = || element_words(pack, *e);
         if ui.picture_box(
-            id!("build.element").of(&name),
+            Id::of("build.element", &name),
             r,
             &icon,
             &name,

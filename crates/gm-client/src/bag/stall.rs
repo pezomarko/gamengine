@@ -65,7 +65,7 @@ impl Bag {
                 .unwrap_or_default()
         };
         ui.grid(
-            id!("stall.for_sale"),
+            id!("stall.item"),
             area,
             "for sale",
             cols,

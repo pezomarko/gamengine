@@ -168,7 +168,7 @@ impl Bag {
                     dropped_on.push((
                         code,
                         ui.drop_slot(
-                            id!("bag.place").of(place_name(code)),
+                            Id::of("bag.place", place_name(code)),
                             r,
                             place_name(code),
                             thing.as_ref(),
@@ -263,7 +263,7 @@ impl Bag {
             let grid = Rect::new(area.x, area.y, grid_w, area.h);
             let mut sel = items.get(self.picked).map(|i| i.id);
             ui.grid(
-                id!("bag.items"),
+                id!("bag.item"),
                 grid,
                 "items",
                 cols,
@@ -327,7 +327,7 @@ impl Bag {
                 );
                 let name = format!("bar {key}");
                 dropped_on_bar.push(ui.drop_slot(
-                    id!("bag.quick").of(&name),
+                    Id::of("bag.quick", key),
                     r,
                     &name,
                     bar_things[i].as_ref(),

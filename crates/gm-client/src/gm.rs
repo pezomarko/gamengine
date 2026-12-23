@@ -11,7 +11,7 @@ use gm_core::vocab::Verb;
 use gm_net::control::GmOp;
 
 use crate::character::{self, columns};
-use crate::ui::{self, Canvas, Column, Key, ListEvent, Rect, Ui};
+use crate::ui::{self, Canvas, Column, Id, Key, ListEvent, Rect, Ui};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
@@ -189,7 +189,7 @@ impl GmPage {
             } else {
                 tab.label().to_string()
             };
-            if ui.button(id!("gm.tab").of(&text), r, &text) {
+            if ui.button(Id::of("gm.tab", &text), r, &text) {
                 self.tab = *tab;
                 self.sure = false;
             }
@@ -224,7 +224,7 @@ impl GmPage {
         }
         let label = "tempo  (every windup, window and cast time; 1 = as authored)";
         ui.slider(
-            id!("gm.slider").of(label),
+            id!("gm.tempo"),
             col.take(ui.field_height()),
             label,
             &mut self.tempo,
@@ -276,9 +276,10 @@ impl GmPage {
         ] {
             ui.label(head.x + head.w * x, head.y, head.w * 0.3, ui::FAINT, text);
         }
-        ui.focus_default(&id!("gm.abilities"));
+        ui.focus_default(&id!("gm.ability"));
+        ui.row_keys(v.pack.abilities.iter().map(|d| d.key.as_str()));
         let event = ui.list(
-            id!("gm.abilities"),
+            id!("gm.ability"),
             col.take(ui.list_height(LIST_ROWS)),
             &[0.0, 0.40, 0.54, 0.86],
             &rows,
@@ -298,7 +299,7 @@ impl GmPage {
         let fh = ui.field_height();
         // Two rows of sliders: the cast time and the cooldown, then a swing's three windows.
         let slider = |ui: &mut Ui<'_, C>, r: Rect, what: &str, value: &mut f32, range| {
-            ui.slider(id!("gm.slider").of(what), r, what, value, range);
+            ui.slider(Id::of("gm.slider", what), r, what, value, range);
             *value = (*value / 10.0).round() * 10.0;
         };
         let top = columns(col.take(fh), 2, gap);
@@ -425,7 +426,7 @@ impl GmPage {
         } else {
             "Heal everyone here"
         };
-        if ui.button(id!("gm.button").of(label), col.take(h), label) {
+        if ui.button(id!("gm.heal_everyone"), col.take(h), label) {
             if self.sure {
                 self.sure = false;
                 return GmAction::Send(GmOp::Heal { everyone: true });
