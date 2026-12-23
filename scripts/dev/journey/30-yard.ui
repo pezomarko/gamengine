@@ -1,5 +1,5 @@
-# The walk to the yard and the sparring master (the operator put the character at the
-# mouth of the south street, looking down it: journey.conf).
+# The Yard's practice ground: a walk up to the dummies and a blow (the operator put the
+# character before the middle one, looking at it: journey.conf).
 
 step log in
 wait screen login
@@ -14,13 +14,13 @@ wait screen game
 expect "town  Esc menu"
 sleep 1.5
 
-step the street to the yard
+step the dummies
 # (The camera keeps its own way when a character is placed: it is turned here.)
-@action look 270
-@fps look 270
-@rpg look 270 20
+@action look 90
+@fps look 90
+@rpg look 90 20
 wait frames 3
-shot 32-yard-street
+shot 32-yard-practice-ground
 @action hold W 0.3
 @rpg hold W 0.3
 @fps hold W 0.12
@@ -36,7 +36,4 @@ sleep 0.5
 shot 34-yard-blow
 sleep 1.5
 
-step the sparring master
-# He comes at whoever struck in his yard.
-shot 35-yard-master
 quit

@@ -45,11 +45,7 @@ import licenses   # noqa: E402
 ART, ROOT, MODELS = artspec.ART, artspec.ROOT, artspec.MODELS
 # What the importers say of images they are not given and do not need.
 NOISE = ('Error: Image', 'Error: Cannot read', 'Unable to pack file')
-# The soldier alone: the joints the first hero-pipeline folded (2026-10-13, when a body
-# was refused over 32 source joints). His robe is still that file, and his helms were cut
-# against the folded body; the fold changes no pivot the helm is measured from.
 BY_HAND = 'leave out, and say so, what needs a source that only a hand can put in the cache and is not there'
-SOLDIER_FOLD = ['index_*', 'middle_*', 'pinky_*', 'ring_*', 'thumb_*', 'ball_leaf_*']
 
 
 def sha(path):
@@ -60,8 +56,8 @@ def sha(path):
 class Run:
     """One row's work: its directory, its log, the commands."""
 
-    def __init__(self, pp, p, work, python, tools):
-        self.pp, self.p, self.python, self.tools = pp, p, python, tools
+    def __init__(self, pp, p, work, python, tools, look=False):
+        self.pp, self.p, self.python, self.tools, self.look = pp, p, python, tools, look
         self.out = os.path.join(work, p['key'])
         os.makedirs(self.out, exist_ok=True)
         for old in os.scandir(self.out):    # an earlier run's files must not stand in for this one's
@@ -97,75 +93,119 @@ class Run:
 
     # -- the steps ------------------------------------------------------------------
 
+    def part(self, name, widen=1.0):
+        """A [part.*] as the Blender step takes it, for this row's base."""
+        pp, base = self.pp, self.p['base']
+        t = pp.part[name]
+        ratio = self.p['ratios'].get(name, t['ratio'])
+        part = {'role': name, 'file': pp.path(t[base]), 'objects': t.get('objects'), 'material': t.get('material'),
+                'ratio': ratio[base] if isinstance(ratio, dict) else ratio, 'widen': widen}
+        for field in ('inflate', 'clear', 'raise', 'on_head', 'under'):
+            if field in t:
+                part[field] = t[field]
+        return part
+
+    def marker(self, name):
+        pp = self.pp
+        m = dict(pp.marker[name])
+        if m['kind'] == 'part':
+            return dict(self.part(m['part']), kind='part')
+        if m['kind'] == 'rigid':
+            m['file'] = pp.path(m['file'])
+        return m
+
     def cuts(self):
-        """The cuts Blender exports, {file name: parts}, in the row's order."""
+        """The cuts Blender exports, {file name: what it is made of}, in the row's order."""
         out = {}
         for name in self.p['armour']:
             a = self.pp.armour[name]
             if a['kind'] in ('overlay', 'patch'):
-                out.setdefault(self.pp.piece_file(name), a['parts'])
+                out.setdefault(self.pp.piece_file(name), {'parts': [self.part(x) for x in a['parts']]})
+            elif a['kind'] == 'cape':
+                out[self.pp.piece_file(name)] = {'cape': {k: a[k] for k in ('bottom', 'width', 'wrap') if k in a}}
         return out
 
     def blender_spec(self):
         pp, p = self.pp, self.p
         base = pp.base[p['base']]
         spec = {'base': pp.path(base['file']), 'out': self.out, 'budget': pp.build['triangles'],
-                'hair_share': p.get('hair_share', pp.build['hair_share']),
+                'hair_share': p.get('hair_share', pp.build['hair_share']), 'head': p['head'],
                 'hair': pp.path(f'hair/{p["hair"]}.gltf') if p['hair'] else None,
                 'beard': pp.path(base['beard']) if p['beard'] else None,
-                'parts': {k: pp.path(v) for k, v in base['part'].items()},
-                'clothes': p['clothes'], 'cuts': self.cuts(), 'ratios': p['ratios']}
+                'clothes': [self.part(name, widen) for name, widen in pp.worn(p)],
+                'markers': [self.marker(m) for m in p['markers']],
+                'cuts': {} if self.look else self.cuts(),
+                'ratios': {**pp.build['ratios'], **{k: v for k, v in p['ratios'].items() if k in pp.build['ratios']}}}
         with open(self.f('spec.json'), 'w') as f:
             json.dump(spec, f, indent=1)
         return self.f('spec.json')
 
+    def cape_of(self):
+        """The row's cape marker, if it has one."""
+        return next((self.pp.marker[m] for m in self.p['markers'] if self.pp.marker[m]['kind'] == 'cape'), None)
+
+    def swatch(self, name, c):
+        self.py('cape-swatch.py', self.f(name), *c['colour'], *c['hem'])
+        return self.f(name)
+
     def atlas(self, src, dst):
-        """The person's one texture: the row's regions of [atlas]."""
+        """The person's one texture: every region of [atlas], the row's skin, cloth and cape in theirs."""
         pp, p = self.pp, self.p
         base = pp.base[p['base']]
         args = [src, dst, '--size', pp.build['atlas']]
-        for name in p['regions']:
-            r = pp.atlas[name]
-            material = base['material'] if name == 'skin' else name
-            image = pp.path(base['skin'][p['skin']] if name == 'skin' else r['image'])
+        for material, r in pp.atlas.items():
+            if r.get('skin'):
+                image = pp.path(base['skin'][p['skin']])
+                if p['skin_grey']:
+                    args += ['--grey', f'{material}={p["skin_grey"]}']
+            elif r.get('cloth'):
+                image = pp.path(pp.cloth[p['cloth']]['image'])
+                args += ['--tint', f'{material}=' + ','.join(str(x) for x in p['cloth_tint'])]
+            elif r.get('swatch'):
+                if self.cape_of() is None:
+                    continue
+                image = self.swatch('T_Cape_own.png', self.cape_of())
+            else:
+                image = pp.path(r['image'])
             args += ['--region', f'{material}={image}:' + ','.join(str(x) for x in r['at'])]
+            if r.get('crop'):
+                args += ['--crop', material]
             if r.get('tint') == 'hair':
                 args += ['--tint', f'{material}=' + ','.join(str(x) for x in p['hair_tint'])]
+            elif 'tint' in r:
+                args += ['--tint', f'{material}=' + ','.join(str(x) for x in r['tint'])]
         self.py('gltf-atlas.py', *args, keep=('bytes',))
 
     def scaled(self, src, dst):
-        """Scale a file as the person is scaled; a row without a scale is not passed through."""
-        if 'scale' in self.p:
-            self.py('glb-retarget.py', src, dst, '--scale', *self.p['scale'])
-        else:
-            shutil.copyfile(src, dst)
+        """Scale a file as the person is scaled."""
+        self.py('glb-retarget.py', src, dst, '--scale', *self.p['scale'])
 
     def ingest(self, glb):
         self.run([*self.tools, 'model', 'ingest', '--frame', self.p['frame'], glb, '--out', self.out],
-                 keep=('ACCEPTED', 'REFUSED', 'coverage', ' id '))
+                 keep=('ACCEPTED', 'REFUSED', 'coverage', ' id ', 'violation', 'triangles', 'pivot', 'vertex'))
 
     def overlay(self, name):
         a, stem = self.pp.armour[name], self.pp.piece_file(name)
         side = self.pp.build['overlay_atlas']
-        self.py('gltf-atlas.py', self.f(f'{stem}.glb'), self.f(f'{stem}_atlas.glb'), '--size', side,
-                '--region', f'{a["material"]}={self.pp.path(a["image"])}:0,0,{side},{side}')
+        args = [self.f(f'{stem}.glb'), self.f(f'{stem}_atlas.glb'), '--size', side,
+                '--region', f'{a["material"]}={self.pp.path(a["image"])}:0,0,{side},{side}']
+        if 'tint' in a:
+            args += ['--tint', f'{a["material"]}=' + ','.join(str(x) for x in a['tint'])]
+        self.py('gltf-atlas.py', *args)
         final = self.f(f'{stem}_{self.p["armour_as"]}.glb')
-        if self.p['recipe'] == 'soldier' and name == 'robe':
-            self.py('glb-retarget.py', self.f(f'{stem}_atlas.glb'), final, '--fold', *SOLDIER_FOLD)
-        else:
-            self.scaled(self.f(f'{stem}_atlas.glb'), final)
+        self.scaled(self.f(f'{stem}_atlas.glb'), final)
         return final
 
     def cape(self, name):
         a, stem = self.pp.armour[name], self.pp.piece_file(name)
-        self.py('cape-swatch.py', self.f('T_Cape.png'))
+        self.py('gltf-atlas.py', self.f(f'{stem}.glb'), self.f(f'{stem}_atlas.glb'), '--size', 64,
+                '--region', f'{a["material"]}={self.swatch("T_Cape_item.png", a)}:0,0,64,64')
         final = self.f(f'{stem}_{self.p["armour_as"]}.glb')
-        self.py('gltf-atlas.py', self.f(f'{stem}.glb'), final, '--size', 64,
-                '--region', f'{a["material"]}={self.f("T_Cape.png")}:0,0,64,64')
+        self.scaled(self.f(f'{stem}_atlas.glb'), final)
         return final
 
     def patch(self, name, body):
-        """The cut baked onto the body's own atlas where it hangs over the skin (LOOK.md 6.6)."""
+        """The cut baked onto the person's own atlas where it hangs over it (LOOK.md 6.6)."""
         a, stem = self.pp.armour[name], self.pp.piece_file(name)
         self.scaled(self.f(f'{stem}.glb'), self.f(f'{stem}_scaled.glb'))
         self.blender('blender-bake-patch.py', body, self.f(f'bake_{stem}'), self.pp.build['atlas'],
@@ -184,20 +224,25 @@ class Run:
     def make(self, previews):
         """Every file of the row, as {path under models/: the file made}."""
         pp, p = self.pp, self.p
-        soldier = p['recipe'] == 'soldier'
         spec = self.blender_spec()
-        self.blender('blender-soldier.py' if soldier else 'blender-body.py', spec,
-                     keep=('BODY ratio', 'HAIR ratio', 'TRIS body', 'TRIS striker_mail', *[f'TRIS {c}' for c in self.cuts()]))
-        raw = self.f('striker_mail.glb' if soldier else 'body.glb')
-        self.atlas(raw, self.f('body_atlas.glb'))
+        self.blender('blender-body.py', spec, keep=('SKIN', 'HAIR ratio', 'PART', 'TRIS'))
+        self.atlas(self.f('body.glb'), self.f('body_atlas.glb'))
         body = self.f(f'{p["model"]}_final.glb')
         self.scaled(self.f('body_atlas.glb'), body)
-        self.ingest(body)
         made = {f'avatars/{p["model"]}.glb': body}
-        rig = body
-        if soldier:
-            rig = self.f('body_folded.glb')
-            self.py('glb-retarget.py', body, rig, '--fold', *SOLDIER_FOLD)
+        if self.look:
+            # The picture first, and a refusal is a line to read, not the end: a row is
+            # being shaped.
+            self.blender('blender-preview.py', self.f('look.png'), 900, body)
+            try:
+                self.ingest(body)
+            except RuntimeError as e:
+                self.say('NOT ACCEPTED: ' + ' | '.join(str(e).splitlines()[1:8]))
+            self.log.close()
+            return made
+        self.ingest(body)
+        skull = self.f('head_scaled.glb')
+        self.scaled(self.f('head.glb'), skull)
         for path, kind, name in pp.outputs(p)[1:]:
             if kind == 'overlay':
                 made[path] = self.overlay(name)
@@ -206,7 +251,7 @@ class Run:
             elif kind == 'patch':
                 made[path] = self.patch(name, body)
             elif kind == 'helm':
-                made[path] = self.helm(name, rig)
+                made[path] = self.helm(name, skull)
         if previews:
             worn = [f for path, f in made.items() if path.startswith(('armour/hood', 'armour/robe'))]
             self.blender('blender-preview.py', self.f('bare.png'), 640, body)
@@ -260,9 +305,9 @@ def work_dir():
     return work
 
 
-def one(pp, p, work, python, tools, previews):
+def one(pp, p, work, python, tools, previews, look):
     t = time.time()
-    r = Run(pp, p, work, python, tools)
+    r = Run(pp, p, work, python, tools, look)
     made = r.make(previews)
     return p['key'], made, r.said, time.time() - t
 
@@ -295,7 +340,7 @@ def people(args):
     print(f'build: {len(rows)} of {len(pp.rows)} rows, work in {work}, Blender {blender_image()}')
     start, table, failed = time.time(), [], []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        jobs = [pool.submit(one, pp, p, work, python, tools, args.previews) for p in rows]
+        jobs = [pool.submit(one, pp, p, work, python, tools, args.previews, args.look) for p in rows]
         for job in concurrent.futures.as_completed(jobs):
             try:
                 key, made, said, took = job.result()
@@ -306,6 +351,12 @@ def people(args):
             for line in said:
                 print('    ' + line)
             table += [(key, path, f) for path, f in made.items()]
+    if args.look:
+        for key, _, f in sorted(table):
+            print(f'build: {key}: {os.path.dirname(f)}/look_front.png, look_side.png, look_back.png (nothing written to the repository)')
+        if failed:
+            sys.exit('build: FAILED\n' + '\n'.join(failed))
+        return
     changed = report(table, args.verify)
     print(f'build: {len(table)} files of {len(rows) - len(failed)} rows in {time.time() - start:.0f} s, '
           f'{len(table) - changed} as committed, {changed} {"differ" if args.verify else "written"}')
@@ -345,7 +396,7 @@ def prop_file(src, p, f):
     return os.path.join(artspec.cache(), p['source'], 'unpacked' if row['unpack'] else '', f)
 
 
-def prop(src, p, work, tools):
+def prop(src, p, work, python, tools):
     """One prop made in its work directory."""
     out = os.path.join(work, 'props', p['key'])
     os.makedirs(out, exist_ok=True)
@@ -354,6 +405,8 @@ def prop(src, p, work, tools):
     blender = os.path.join(ART, 'blender.sh')
     if p['made'] == 'synth':
         cmds = [[*tools, 'content', 'synth', p['key'], '--out', glb]]
+    elif p['made'] == 'script':
+        cmds = [[python, '-I', os.path.join(ART, 'made-prop.py'), p['key'], glb]]
     elif p['made'] == 'import':
         cmds, glb = [[*tools, 'content', 'import', 'prop', p['key'], prop_file(src, p, p['files'][0]), '--dir',
                       os.path.join(out, 'content')]], imported
@@ -397,9 +450,10 @@ def props(args):
         fetch([k for k in need if k not in away])
     work = work_dir()
     tools, start, changed = gm_tools(), time.time(), 0
+    python = venv(artspec.cache()) if any(p['made'] == 'script' for p in rows) else None
     print(f'{"prop":<14} {"bytes":>8}  {"sha256":<12}  against the repository')
     for p in rows:
-        glb = prop(src, p, work, tools)
+        glb = prop(src, p, work, python, tools)
         dst = os.path.join(MODELS, 'props', f'{p["key"]}.glb')
         same = os.path.exists(dst) and sha(dst) == sha(glb)
         print(f'{p["key"]:<14} {os.path.getsize(glb):>8}  {sha(glb)[:12]}  {"identical" if same else "DIFFERS"}')
@@ -440,10 +494,10 @@ def self_test():
     credits = licenses.Credits()
     credits.pp.row('elder')['hair'] = 'Hair_Long'
     assert credits.text() != licenses.split()[1], 'a changed row did not change the credits'
-    row = dict(artspec.People().row('elder'), markers=['quiver'])
+    row = dict(artspec.People().row('elder'), holds='wand', clothes=['shirt', 'shoes'])
     bad = []
     artspec.check_row(artspec.People(), row, bad)
-    assert any('not built yet' in b for b in bad), bad
+    assert any('no portrait is rendered' in b for b in bad) and any('without `legs`' in b for b in bad), bad
     print('art check: self-test OK (5 faults, each caught)')
 
 
@@ -471,7 +525,9 @@ def main():
     p.add_argument('--jobs', type=int, default=1, help='rows made at once (default 1)')
     p.add_argument('--no-fetch', action='store_true', help='the sources are in the cache: do not ask')
     p.add_argument('--skip-by-hand', action='store_true', help=BY_HAND)
-    p.add_argument('--previews', action='store_true', help='render each body bare and dressed into its work directory')
+    p.add_argument('--previews', action='store_true', help='render each person bare of armour and in the hood and robe')
+    p.add_argument('--look', action='store_true',
+                   help='the person alone (no armour), rendered front, side and back into its work directory; writes nothing')
     p.set_defaults(run=people)
     q = sub.add_parser('props', help='make the props of props.toml')
     q.add_argument('keys', nargs='*', metavar='KEY')

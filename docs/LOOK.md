@@ -115,16 +115,18 @@ ascenders to the bottom of its descenders (Fira Sans: 1.2 em, so 13.2 is an em o
 22 px at 1080p, where a dot is two pixels). The tool's `FACES` gives each its id in the
 atlas and **what it is rasterised for: as few characters as the strings it carries allow**,
 because a glyph is paid for in all four atlases. Measured by `gm-tools content report
---atlas` (each atlas assembled again without the face; bytes at 1 / 2 / 3 / 4 texels a dot):
+--atlas` (each atlas assembled again without the face; bytes at 1 / 2 / 3 / 4 texels a dot;
+the atlases whole are 162,438 / 410,637 / 731,659 / 1,067,461, under their caps of 262,144 /
+524,288 / 917,504 / 1,310,720; they were 141,823 / 378,887 / 689,707 / 995,058 with two faces):
 
 | `ui::Style` | `FaceId` (atlas id) | Font, `skin.toml` size | px at 1080p | Line / capitals (dots) | Characters | Bytes in the atlases |
 |---|---|---|---|---|---|---|
-| `Small` | `Caption` (3) | Fira Sans Medium 10.8 | 18 | 9 / 7 | 118: `Words` | 5,741 / 13,111 / 20,040 / 27,847 |
-| `Text` | `Text` (1) | Fira Sans Medium 13.2 | 22 | 11 / 8 | 308: `All` | 17,416 / 39,775 / 60,537 / 84,691 |
-| `Head` | `Head` (4) | Fira Sans Medium 16.8 | 28 | 14 / 10 | 118: `Words` | 9,961 / 21,548 / 30,758 / 44,894 |
-| `Big` | `Big` (5) | Fira Sans Medium 24 | 40 | 19 / 14 | 88: `Fixed` | 11,926 / 24,935 / 37,369 / 50,830 |
-| `Title` | `Title` (2) | Gamengine Title 20 | 35 | 19 / 14 | 88: `Fixed` | 11,388 / 26,779 / 41,043 / 58,391 |
-| `Display` | `Display` (6) | Gamengine Title 34 | 60 | 31 / 23 | 70: `Headline` | 17,280 / 39,803 / 62,451 / 89,058 |
+| `Small` | `Caption` (3) | Fira Sans Medium 10.8 | 18 | 9 / 7 | 118: `Words` | 5,763 / 13,070 / 20,193 / 27,668 |
+| `Text` | `Text` (1) | Fira Sans Medium 13.2 | 22 | 11 / 8 | 308: `All` | 17,416 / 39,612 / 60,569 / 84,328 |
+| `Head` | `Head` (4) | Fira Sans Medium 16.8 | 28 | 14 / 10 | 118: `Words` | 9,956 / 21,453 / 30,966 / 44,627 |
+| `Big` | `Big` (5) | Fira Sans Medium 24 | 40 | 19 / 14 | 88: `Fixed` | 11,927 / 24,910 / 37,396 / 50,463 |
+| `Title` | `Title` (2) | Gamengine Title 20 | 35 | 19 / 14 | 88: `Fixed` | 11,384 / 26,840 / 41,144 / 58,369 |
+| `Display` | `Display` (6) | Gamengine Title 34 | 60 | 31 / 23 | 70: `Headline` | 17,287 / 39,730 / 62,298 / 88,324 |
 
 - `All` (the text face alone: what a person may type, and what another tongue needs):
   printable ASCII; of the Latin-1 Supplement the signs `¡ § « ° ± · » ¿` and everything
@@ -209,7 +211,7 @@ with ink for what the game tells (a tracker, a prompt, a card, the map). The con
 the mockups (`campaign/specs/ui-mockups/`, 2026-12-23): everything is flat and counted in
 dots, lines one dot wide, no curve, no gradient along a stretched middle.
 
-**The palette** is one table, `assets/content/ui/palette.toml` (53 colours with what each
+**The palette** is one table, `assets/content/ui/palette.toml` (54 colours with what each
 is for). `scripts/dev/skin-gen.py` draws the pieces from it and writes it as the client's
 constants (`ui/theme/palette.rs`, in linear light: the HUD's shader multiplies in linear
 light and the surface is sRGB, so a colour of the table and a piece painted in it are the
@@ -260,7 +262,7 @@ carries bone even on a card (`theme::ground_on`).
 
 The old skin's `panel`, `panel_title`, `bar_frame`, `hotbar_cell` and `hotbar_key` are gone
 (their call sites ask for `window`, `window_bar`, `bar_track`, `cell`, `keycap`). All 88
-together cost 8,072 / 16,028 / 23,151 / 35,822 bytes in the four atlases (measured as the
+together cost 8,079 / 15,876 / 23,044 / 36,264 bytes in the four atlases (measured as the
 faces are, 2.3); the three rings alone were 16 KB of the bundle at 32 dots and are 24.
 
 **The glyphs of kinds** are icons, not pieces (`icons/kind_<kind>.png`, key `kind/<kind>`;
@@ -288,7 +290,8 @@ can only darken: the body of a bar would be off its palette colour; the edge is 
 laid over, white at 22%). The pieces at four drawn densities each (a flat piece enlarged is
 the same picture: 178 files where there would be 352). A dimmer ink for a row that is off
 (`OFF_DIM`: anything under `off` is below 4.5 to 1; it is `off` now). The title and big
-faces with every ASCII sign (19 signs no title holds cost 38 KB of the bundle).
+faces with every ASCII sign (the 19 signs no title holds, and rings of 32 dots where 24
+do, were 67 KB of the bundle).
 
 UI scripts (CLIENT.md 9) gain `hover NAME` (the pointer there), `drag NAME TARGET` (a
 press on the first, the pointer moved a quarter of the way a frame, let go on the second:
@@ -725,7 +728,7 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 
 | Number | Proposed | Why |
 |---|---|---|
-| `max_bundle_bytes` | 2.75 MiB (2 MiB until 2026-12-23, 2.5 MiB that day for the bodies' portraits, 2.75 MiB that evening for the skin's six faces: measured BUNDLE_MEASURED) | the whole of `assets/built/content/` but what is worn and streamed: all four atlases are in it (ATLAS_SUM bytes), each under a cap of its own, and a client fetches two of them at most |
+| `max_bundle_bytes` | 3 MiB (2 MiB until 2026-12-23, 2.5 MiB that day for the bodies' portraits, 3 MiB that evening for the skin's six faces: measured 2,785,110, of which main had 2,618,390) | the whole of `assets/built/content/` but what is worn and streamed: all four atlases are in it (2,372,195 bytes), each under a cap of its own, and a client fetches two of them at most |
 | `max_prop_gmm_bytes` | 131,072 | CONTENT.md 4 |
 | `max_atlas_bytes_1` to `_4` (2026-12-23) | 262,144 / 524,288 / 917,504 / 1,310,720 | one atlas at one to four texels a dot, in place of the single `max_atlas_bytes` (917,504 at the end, 524,288 here at first), which gated only the finest and was removed the same day: a client fetches `ui.gma` before the first screen and the one of its scale after; measured 130,586 / 339,166 / 606,322 / 863,359. The skin and the faces; icon sheets of their own (`icons*.gma`) are art (`[art]`, CONTENT.md 4) |
 | `max_webgpu_wasm_bytes` (WEB.md 9) | 2,097,152 | raised from 1 MiB by the director (9); the phase reports what it added |
@@ -1140,7 +1143,7 @@ Three faults, one cause each:
   mode the ability in hand, whatever is worn) and says a `Look` when it changes, once a
   switch (`crates/gm-server/tests/items.rs`: the watcher hears the pistol, the knife, the
   musket again, once each); the own view model reads the hand from the predicted mover
-  the same frame. The pistol has a model of its own (`gm-tools content synth pistol`:
+  the same frame. The pistol has a model of its own (`gm-tools content synth pistol`, since 2026-12-23 `scripts/art/made-prop.py pistol`:
   a flintlock, 17 KB of glb, 1.0 KB of gmm); the knife is the dagger the content already
   had. The carbine is still drawn as the musket.
 - **No reload to see.** The view model is lowered, rolled over and worked while the own

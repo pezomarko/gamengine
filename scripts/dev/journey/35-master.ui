@@ -1,0 +1,32 @@
+# The sparring master in his ring (the operator put the character just out of his sight,
+# south of the ring, looking at him: journey.conf).
+
+step log in
+wait screen login
+field email
+type {EMAIL}
+field password
+type {PASSWORD}
+click "Log in"
+wait screen characters
+click Play
+wait screen game
+expect "town  Esc menu"
+sleep 1.5
+
+step the ring
+# (The camera keeps its own way when a character is placed: it is turned here.)
+@action look 90
+@fps look 90
+@rpg look 90 20
+wait frames 3
+shot 35-yard-ring
+
+step the sparring master
+# He comes at whoever steps into his sight.
+@action hold W 0.3
+@rpg hold W 0.3
+@fps hold W 0.12
+sleep 1
+shot 36-yard-master
+quit
