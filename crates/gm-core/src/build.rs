@@ -211,10 +211,27 @@ impl BodyGroup {
     }
 }
 
+/// What a body starts with (START.md 4, 2026-12-23): the keys of `items.toml` templates,
+/// empty for nothing. The hub grants them at creation and wears them; the creation
+/// screen draws the body in them. The shipped bodies start with a weapon (and what the
+/// left hand holds) and no armour: their clothes are their models'.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub struct BodyStart {
+    /// The right hand's weapon.
+    pub weapon: String,
+    /// The left hand's (a shield, a focus).
+    pub off: String,
+    pub chest: String,
+    pub head: String,
+    pub legs: String,
+}
+
 /// A body (BODIES.md 3): who the character is. Its frame is the hitbox and the gait, its
 /// floors are where the thirty points start, its skill is the first active, free, and
 /// its stamina is the pool's share (the whelp's youth). A player picks one at creation
-/// and keeps it; everything else is respecced at the trainer.
+/// and keeps it; its points, its elements and its mode are its own to change until the
+/// rite binds them (MATRIX.md 25, 2026-12-23).
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
 pub struct BodyDef {
@@ -233,6 +250,131 @@ pub struct BodyDef {
     pub stamina: u8,
     /// What the body is, in a line or two of plain words (at most 160 ASCII characters).
     pub blurb: String,
+    /// The spread a new character of this body starts with (START.md 3): thirty points
+    /// above the floors, the content's own or `suggested_spread` of the floors.
+    pub suggested: Attributes,
+    /// The element a new character of this body starts with; `None`: no element.
+    pub element: Option<Element>,
+    /// The control style the creation screen offers first for this body.
+    pub mode: Mode,
+    /// What a new character of this body owns and wears.
+    pub start: BodyStart,
+}
+
+/// Thirty points laid along a body's floors (BODIES.md 6.7; the creation screen's
+/// "suggested spread" until 2026-12-23, when the hub began to need it too): each
+/// attribute gets its share of the floors' sum, the remainder goes to the highest
+/// floors, one each, and nothing passes the cap.
+pub fn suggested_spread(floors: Attributes) -> Attributes {
+    let floors = floors.as_array();
+    let total: u32 = floors.iter().map(|&f| f as u32).sum::<u32>().max(1);
+    let mut out = floors;
+    let mut given = 0;
+    for (o, &f) in out.iter_mut().zip(&floors) {
+        let room = Attributes::MAX.saturating_sub(f);
+        let add = ((Attributes::FREE_POINTS * f as u32 / total) as u8).min(room);
+        *o = f + add;
+        given += add as u32;
+    }
+    let mut order: Vec<usize> = (0..5).collect();
+    order.sort_by_key(|&i| core::cmp::Reverse(floors[i]));
+    let mut left = Attributes::FREE_POINTS.saturating_sub(given);
+    while left > 0 {
+        let before = left;
+        for &i in &order {
+            if left > 0 && out[i] < Attributes::MAX {
+                out[i] += 1;
+                left -= 1;
+            }
+        }
+        if left == before {
+            break;
+        }
+    }
+    let [str_, agi, con, int, spr] = out;
+    Attributes::new(str_, agi, con, int, spr)
+}
+
+/// What a stage of the journey opens (START.md 5), as bits of `StageDef::opens`. The
+/// kit's cells are the bits of `locked` (the second move, the weapon's spell); the
+/// signature and the arena come with the rite.
+pub mod opens {
+    pub const SECOND: u8 = super::locked::SECOND;
+    pub const SPELL: u8 = super::locked::SPELL;
+    pub const SIGNATURE: u8 = 8;
+    pub const ARENA: u8 = 16;
+
+    /// The bit of a name in `journey.toml`.
+    pub fn from_name(s: &str) -> Option<u8> {
+        match s {
+            "second" => Some(SECOND),
+            "spell" => Some(SPELL),
+            "signature" => Some(SIGNATURE),
+            "arena" => Some(ARENA),
+            _ => None,
+        }
+    }
+}
+
+/// What the hub pays once, at a stage's first pass (START.md 5): silver, kits, and the
+/// shot of the firearm in hand filled to its stack's cap.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub struct Reward {
+    pub coin: u32,
+    pub kits: u8,
+    pub ammo: bool,
+}
+
+/// A stage of the journey (START.md 5, `assets/content/journey.toml`): a place, what to
+/// do there, the trial whose pass completes it, and what that opens. The stages stand in
+/// the pack in the order they are walked.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub struct StageDef {
+    /// Stable key; also the `key` of the `gm_goal` entity that marks it in its map.
+    pub key: String,
+    /// What a player reads: the stage, where it is, what to do, what it teaches.
+    pub name: String,
+    pub place: String,
+    pub task: String,
+    pub lesson: String,
+    /// The map the stage is played in (a zone's map name: `town`, `dungeon`).
+    pub zone: String,
+    /// The trial whose pass completes the stage (`TrialDef::key`).
+    pub trial: String,
+    /// What its pass opens, bits of `opens`.
+    pub opens: u8,
+    pub reward: Reward,
+}
+
+/// What the world offers once the rite is done (START.md 5): a pointer on the journey's
+/// map, lit when the trial `needs` names has passed (empty: always).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub struct AfterDef {
+    pub key: String,
+    pub name: String,
+    pub text: String,
+    pub zone: String,
+    pub needs: String,
+}
+
+/// What every new character is given beside its body's own things (START.md 4): what the
+/// starter things are made of, the purse, the kits, and the firearm an FPS character
+/// holds, with its shot.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub struct StartDef {
+    /// The materials of every made starter thing (`core/tin`, `frame/oak`).
+    pub make: Vec<String>,
+    /// Silver.
+    pub purse: u32,
+    pub kits: u8,
+    /// The firearm's template, the stack it draws on, and how much of it.
+    pub fps_weapon: String,
+    pub fps_ammo: String,
+    pub fps_rounds: u16,
 }
 
 /// What a body wears, as its sheet reads it (GEAR.md 2 and 4): the kit the worn things
@@ -333,6 +475,12 @@ pub struct ContentPack {
     pub trials: Vec<crate::trial::TrialDef>,
     /// The bodies a player chooses from (BODIES.md 3); empty for a pack of presets only.
     pub bodies: Vec<BodyDef>,
+    /// The journey (START.md 5): its stages in the order they are walked, what the world
+    /// offers after them, and what a new character starts with. Empty for a pack without
+    /// a `journey.toml` (a fixture).
+    pub stages: Vec<StageDef>,
+    pub after: Vec<AfterDef>,
+    pub start: StartDef,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -992,8 +1140,12 @@ impl ContentPack {
             if t.key.is_empty() || self.trials[..i].iter().any(|o| o.key == t.key) {
                 return Err(err("duplicate or empty trial key"));
             }
-            if t.map.is_empty() || t.encounter.is_empty() {
-                return Err(err("a trial names its map and its encounter"));
+            // (No encounter: an act, the first blow or the rite; no clear passes it.)
+            if t.map.is_empty() {
+                return Err(err("a trial names its map"));
+            }
+            if t.own > 1000 {
+                return Err(err("the own share is per mille (0..=1000)"));
             }
             let l = &t.lens;
             if [l.damage, l.tank, l.healing, l.command]
@@ -1003,7 +1155,84 @@ impl ContentPack {
                 return Err(err("lens shares are per mille (0..=1000)"));
             }
         }
+        self.validate_journey()
+    }
+
+    /// The journey (START.md 5): stage keys are unique, a stage's trial is a trial of
+    /// the stage's own map, a cell is opened by one stage at most, and a pointer waits
+    /// for a trial that exists.
+    fn validate_journey(&self) -> Result<(), ContentError> {
+        let mut opened = 0u8;
+        for (i, s) in self.stages.iter().enumerate() {
+            let err = |reason: String| ContentError {
+                key: format!("stage {}", s.key),
+                reason,
+            };
+            if s.key.is_empty() || self.stages[..i].iter().any(|o| o.key == s.key) {
+                return Err(err("duplicate or empty stage key".into()));
+            }
+            if s.name.is_empty() || s.task.is_empty() {
+                return Err(err("a stage has a name and a task".into()));
+            }
+            let Some(trial) = self.trials.iter().find(|t| t.key == s.trial) else {
+                return Err(err(format!("unknown trial {:?}", s.trial)));
+            };
+            if trial.map != s.zone {
+                return Err(err(format!(
+                    "its trial is of the map {:?}, not of {:?}",
+                    trial.map, s.zone
+                )));
+            }
+            if self.stages[..i].iter().any(|o| o.trial == s.trial) {
+                return Err(err(format!("the trial {:?} completes two stages", s.trial)));
+            }
+            if s.opens & opened != 0 {
+                return Err(err("it opens what an earlier stage opened".into()));
+            }
+            opened |= s.opens;
+        }
+        for (i, a) in self.after.iter().enumerate() {
+            let err = |reason: String| ContentError {
+                key: format!("after {}", a.key),
+                reason,
+            };
+            if a.key.is_empty() || self.after[..i].iter().any(|o| o.key == a.key) {
+                return Err(err("duplicate or empty key".into()));
+            }
+            if !a.needs.is_empty() && !self.trials.iter().any(|t| t.key == a.needs) {
+                return Err(err(format!("unknown trial {:?}", a.needs)));
+            }
+        }
+        for b in &self.bodies {
+            let err = |reason: &str| ContentError {
+                key: b.key.clone(),
+                reason: reason.into(),
+            };
+            if !b.suggested.in_range() || !b.suggested.at_floors(b.floors) {
+                return Err(err("the suggested spread is under a floor or out of range"));
+            }
+            if b.suggested.spent(b.floors) > Attributes::FREE_POINTS {
+                return Err(err("the suggested spread takes more than the free points"));
+            }
+        }
         Ok(())
+    }
+
+    /// The stage a trial completes, and its place in the journey.
+    pub fn stage_of(&self, trial: &str) -> Option<(usize, &StageDef)> {
+        self.stages
+            .iter()
+            .enumerate()
+            .find(|(_, s)| s.trial == trial)
+    }
+
+    /// The first stage of the journey whose trial is not among `passed`: where a
+    /// character stands (START.md 5). `None`: the journey is walked.
+    pub fn current_stage(&self, passed: &[String]) -> Option<(usize, &StageDef)> {
+        self.stages
+            .iter()
+            .enumerate()
+            .find(|(_, s)| !passed.contains(&s.trial))
     }
 
     /// A creature definition and its index (what `Roster` entries name).
@@ -1260,6 +1489,33 @@ impl Sheet {
         sheet.derived.physical_mult *= def.might;
         sheet.derived.elemental_mult *= def.might;
         sheet
+    }
+}
+
+#[cfg(test)]
+mod journey_tests {
+    use super::*;
+
+    /// BODIES.md 6.7: thirty points along the floors, every one of them placed.
+    #[test]
+    fn the_suggested_spread_places_thirty_points_along_the_floors() {
+        for floors in [
+            [7, 3, 9, 3, 3],
+            [7, 5, 7, 3, 3],
+            [3, 4, 3, 9, 6],
+            [5, 5, 5, 5, 5],
+            [13, 3, 3, 3, 3],
+        ] {
+            let floors = Attributes::new(floors[0], floors[1], floors[2], floors[3], floors[4]);
+            let spread = suggested_spread(floors);
+            assert_eq!(spread.spent(floors), Attributes::FREE_POINTS, "{floors:?}");
+            assert!(spread.in_range() && spread.at_floors(floors), "{floors:?}");
+        }
+        // The Soldier: the remainder goes to the highest floors, the first of equals first.
+        assert_eq!(
+            suggested_spread(Attributes::new(7, 5, 7, 3, 3)),
+            Attributes::new(16, 11, 16, 6, 6)
+        );
     }
 }
 
