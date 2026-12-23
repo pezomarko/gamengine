@@ -1,0 +1,50 @@
+# The art pipelines' sources: every third-party archive a script under scripts/art/ reads.
+# One row a file. scripts/art/fetch-sources.sh fetches each into the cache (never into the
+# repository), checks its size and SHA-256, and unpacks it. What the pipelines make of
+# these is committed (assets/scenery/src, assets/content/models) and credited in
+# assets/content/LICENSES.md; the archives themselves are not.
+#
+#   key      the cache directory: $GM_ART_CACHE/<key>/<file>, unpacked to .../<key>/unpacked/
+#   url      the file itself (fetched with curl), or the page it is downloaded from
+#   itch     set when `url` is an itch.io page: the upload's id there (the free download
+#            flow is walked without a browser; if itch.io changes it, the script says which
+#            file to put in the cache by hand)
+#   file     the archive's name
+#   bytes, sha256   what the file must be
+#   licence  SPDX id; the full credit is the row in assets/content/LICENSES.md
+#   unpack   "zip", or "" for a file used as it is
+#
+# Append rows; keep them sorted by key.
+
+[[source]]
+key = "quaternius-fantasy-props"
+name = "Fantasy Props MegaKit (Standard), by Quaternius"
+url = "https://quaternius.itch.io/fantasy-props-megakit"
+itch = 13887750
+file = "Fantasy_Props_MegaKit_Standard.zip"
+bytes = 150213360
+sha256 = "8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-medieval-village"
+name = "Medieval Village MegaKit (Standard), by Quaternius"
+url = "https://quaternius.itch.io/medieval-village-megakit"
+itch = 12563480
+file = "Medieval_Village_MegaKit_Standard.zip"
+bytes = 161003471
+sha256 = "e60dea67c10f30dccccfbff92a7933f5ea5cfe99be0e2a0fa5118cceabeec5c4"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-stylized-nature"
+name = "Stylized Nature MegaKit (Standard), by Quaternius"
+url = "https://quaternius.itch.io/stylized-nature-megakit"
+itch = 11055123
+file = "Stylized_Nature_MegaKit_Standard.zip"
+bytes = 104088529
+sha256 = "298f6732b872e4cf7b30e6e7abf9641c7f6dc6b326df37ac089533ed7e3d58c9"
+licence = "CC0-1.0"
+unpack = "zip"

@@ -101,6 +101,8 @@ jobs:
         run: scripts/check-budgets.sh --self-test
       - name: The content tables, and the committed bundle reproduced byte for byte (CONTENT.md 5)
         run: cargo run -q -p gm-tools --locked -- content check --built assets/built/content
+      - name: The scenery table, and the committed scenery reproduced byte for byte (CONTENT.md 14)
+        run: cargo run -q -p gm-tools --locked -- art check --built assets/built/content/world
 
   size:
     name: sizes (the native client, both browser builds)

@@ -1,7 +1,8 @@
 # Licences of the content's files
 
-Every file under `assets/content/` that is not written by this project is listed here with
-where it came from and under what terms (CONTENT.md 2 and 11: CC0 and ours only). The
+Every file under `assets/content/` that is not written by this project, and every scenery
+model under `assets/scenery/src/`, is listed here with where it came from and under what
+terms (CONTENT.md 2 and 11: CC0 and ours only). The
 official content as a whole is CC-BY-SA 4.0 (LICENSE.md at the root).
 
 ## Models (`models/`)
@@ -61,6 +62,25 @@ The pack's files were packed into single `.glb`s by `gm-tools content import pro
 |---|---|---|
 | `ui/fira_sans_medium.ttf` | Fira Sans Medium, The Mozilla Foundation and Telefonica S.A., via github.com/google/fonts (`ofl/firasans/FiraSans-Medium.ttf`) | SIL OFL 1.1 (`ui/OFL-fira_sans.txt`) |
 | `ui/medievalsharp.ttf` | MedievalSharp, Wojciech Kalinowski, via github.com/google/fonts (`ofl/medievalsharp`) | SIL OFL 1.1 (`ui/OFL-medievalsharp.txt`) |
+
+## Scenery (`assets/scenery/src/`)
+
+The models that stand in the maps (CONTENT.md 14): each a `.glb` baked by
+`scripts/art/scenery.py` (Blender: the kit files named here joined, decimated to the
+budget, their base colour and a baked ambient occlusion in one new atlas; boxes, posts,
+boards, chains and cloths the script makes are textured from the kits' own sheets, named
+with `T_` or by picture). The kits are fetched by `scripts/art/fetch-sources.sh` from the
+pages below, pinned by SHA-256 in `scripts/art/sources.toml`; only what is baked from them
+is in the repository. `assets/scenery/scenery.toml` has a row for every file with its
+`source`.
+
+| File | From | Licence |
+|---|---|---|
+| `barrel.glb`, `crate_big.glb`, `weapon_stand.glb`, `tool_rack.glb`, `dummy.glb`, `hay_target.glb`, `bench.glb`, `banner_yard.glb`, `bucket.glb`, `anvil.glb`, `anvil_log.glb`, `workbench.glb`, `stall.glb`, `stall_cart.glb`, `sack.glb`, `apple_crate.glb`, `table.glb`, `portcullis.glb`, `portcullis_chained.glb`, `torch.glb`, `lantern.glb`, `banner_red.glb`, `banner_blue.glb`, `sign_hanging.glb`, `bedroll.glb`, `altar_cloth.glb`, `shrine_bowl.glb`, `table_tipped.glb` | Quaternius *Fantasy Props MegaKit* (Standard), https://quaternius.itch.io/fantasy-props-megakit: barrel from `Barrel`; crate_big from `Crate_Wooden`; weapon_stand from `Axe_Bronze`, `Sword_Bronze`, `WeaponStand`; tool_rack from `Axe_Bronze`, `Peg_Rack`, `Pickaxe_Bronze`; dummy from `Dummy`; hay_target from `Shield_Wooden`, `T_Trim_Props_BaseColor`; bench from `Bench`; banner_yard from `Banner_1`; bucket from `Bucket_Wooden_1`; anvil from `Anvil`; anvil_log from `Anvil_Log`; workbench from `Workbench`; stall from `Stall_Empty`; stall_cart from `Stall_Cart_Empty`; sack from `Bag`; apple_crate from `FarmCrate_Apple`; table from `Table_Large`; portcullis from `T_Trim_Metal_BaseColor`; portcullis_chained from `T_Trim_Metal_BaseColor`; torch from `Torch_Metal`; lantern from `Lantern_Wall`; banner_red from `Banner_1`; banner_blue from `Banner_2`; sign_hanging from `Banner_1`, `T_Trim_Furniture_BaseColor`, `T_Trim_Metal_BaseColor`; bedroll from `Bed_Twin1`; altar_cloth from `Candle_1`, `Chalice`, `T_Trim_Cloth_BaseColor`; shrine_bowl from `Pot_1`; table_tipped from `Table_Large` | CC0 1.0 |
+| `crate.glb`, `fence.glb`, `signpost.glb`, `cart.glb`, `chimney.glb`, `door.glb`, `fence_iron.glb`, `rubble.glb` | Quaternius *Medieval Village MegaKit* (Standard), https://quaternius.itch.io/medieval-village-megakit: crate from `Prop_Crate`; fence from `Prop_WoodenFence_Single`; signpost from `T_WoodTrim_BaseColor`; cart from `Prop_Wagon`; chimney from `Prop_Chimney`; door from `Door_4_Round`; fence_iron from `Prop_MetalFence_Simple`; rubble from `Prop_Brick1`, `Prop_Brick2`, `Prop_Brick3`, `Prop_Brick4` | CC0 1.0 |
+| `pine_a.glb`, `pine_b.glb`, `tree_bare.glb`, `bush.glb`, `rock_a.glb` | Quaternius *Stylized Nature MegaKit* (Standard), https://quaternius.itch.io/stylized-nature-megakit: pine_a from `Pine_5`; pine_b from `Pine_1`; tree_bare from `DeadTree_1`; bush from `Bush_Common`; rock_a from `Rock_Medium_1` | CC0 1.0 |
+| `well_roof.glb`, `lantern_post.glb`, `brazier.glb` | parts of *Fantasy Props* and *Medieval Village* (the kits above): well_roof from `Bucket_Wooden_1`, `T_Trim_Furniture_BaseColor`, `Roof_RoundTile_2x1`, `T_WoodTrim_BaseColor`; lantern_post from `Lantern_Wall`, `T_RockTrim_BaseColor`, `T_WoodTrim_BaseColor`; brazier from `Cauldron`, `T_Trim_Metal_BaseColor`, `T_RockTrim_BaseColor` | CC0 1.0 |
+| `campfire_logs.glb` | parts of *Fantasy Props* and *Stylized Nature* (the kits above): campfire_logs from `T_Trim_Metal_BaseColor`, `Bark_NormalTree`, `Pebble_Round_1`, `Pebble_Round_3`, `Pebble_Square_1` | CC0 1.0 |
 
 ## The skin (`ui/*.png`) and icons (`icons/*.png`)
 

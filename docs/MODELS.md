@@ -143,6 +143,15 @@ payload                          one zlib stream to the end of the file:
                down to the level whose smaller side is 4
 ```
 
+**Scenery** (2026-12-23, CONTENT.md 14) is the container with flag bit 4 set
+(`FLAG_SCENERY`): a thing that stands in a map. Rigid as a prop is (the frame byte 255,
+`bone_mask` 1, zero pivots, every vertex on bone 0) and never a prop or an overlay as well;
+its numbers are its own (3,000 triangles and 512² are the most the reader admits, the hero
+class; the ingestion holds a model to its row's class, 1,500 and 256² unless marked;
+196,608 bytes a file) and it may fill the format's cube where a prop stays within 96 u of
+its grip. It is not uploaded and the hub never stores one: the files are official art under
+`assets/built/content/world/scenery/`.
+
 **An overlay** (2026-10-13, CONTENT.md 3.3) is a body's container with flag bit 3 set
 (`FLAG_OVERLAY`): a frame, the rig, pivots, skinned vertices as a body's, within an
 overlay's budgets (1,500 triangles, 512², 262,144 bytes); never a prop as well. A reader

@@ -69,6 +69,11 @@ pub const FLAG_PROP: u16 = 1 << 2;
 pub const FLAG_OVERLAY: u16 = 1 << 3;
 /// The `frame` byte of a prop: no frame at all.
 pub const PROP_FRAME: u8 = 255;
+/// A scenery model (CONTENT.md 14): a thing that stands in a map, not held and not worn.
+/// Rigid as a prop is (the frame byte is `PROP_FRAME`, bone 0 alone, zero pivots), standing
+/// on its origin in the map's own units, under the scenery limits and not a prop's: it may
+/// fill the format's cube (an 8 m tree fits).
+pub const FLAG_SCENERY: u16 = 1 << 4;
 
 /// Hard limits of the format (PLAN.md 2.6; a test keeps them equal to `budgets.toml`).
 pub mod limits {
@@ -88,6 +93,15 @@ pub mod limits {
     pub const OVERLAY_MAX_TRIANGLES: usize = 1500;
     pub const OVERLAY_MAX_TEXTURE: u16 = 512;
     pub const OVERLAY_MAX_FILE_BYTES: usize = 262_144;
+    /// A scenery model's triangles, texture side and file (CONTENT.md 14; `[art]` of
+    /// budgets.toml). The few marked `hero` in `assets/scenery/scenery.toml` may have the
+    /// hero numbers; the file says nothing of which it is, so the reader admits the hero
+    /// numbers and the ingestion holds a model to its row's.
+    pub const SCENERY_MAX_TRIANGLES: usize = 1500;
+    pub const SCENERY_MAX_TEXTURE: u16 = 256;
+    pub const SCENERY_HERO_MAX_TRIANGLES: usize = 3000;
+    pub const SCENERY_HERO_MAX_TEXTURE: u16 = 512;
+    pub const SCENERY_MAX_FILE_BYTES: usize = 196_608;
     /// The payload after inflation.
     pub const MAX_RAW_BYTES: usize = 2 * 1024 * 1024;
     /// Coordinates and pivots stay inside this cube (world units).
@@ -306,6 +320,11 @@ impl Model {
         self.flags & FLAG_PROP != 0
     }
 
+    /// A thing that stands in a map (CONTENT.md 14): no frame, no rig, no hand.
+    pub fn is_scenery(&self) -> bool {
+        self.flags & FLAG_SCENERY != 0
+    }
+
     /// A thing worn over a body (CONTENT.md 3.3): on the rig, for one frame.
     pub fn is_overlay(&self) -> bool {
         self.flags & FLAG_OVERLAY != 0
@@ -381,12 +400,24 @@ impl Model {
 
     /// Everything the reader will check, checked on the writer's side too.
     pub fn validate(&self) -> Result<(), ModelError> {
-        if self.flags & !(FLAG_CUTOUT | FLAG_TWO_SIDED | FLAG_PROP | FLAG_OVERLAY) != 0 {
+        if self.flags & !(FLAG_CUTOUT | FLAG_TWO_SIDED | FLAG_PROP | FLAG_OVERLAY | FLAG_SCENERY)
+            != 0
+        {
             return Err(ModelError::Range("flags"));
         }
         let prop = self.is_prop();
         if prop && self.is_overlay() {
             return Err(ModelError::Range("a prop is not an overlay"));
+        }
+        let scenery = self.is_scenery();
+        if scenery && (prop || self.is_overlay()) {
+            return Err(ModelError::Range(
+                "scenery is neither a prop nor an overlay",
+            ));
+        }
+        // Scenery is rigid as a prop is, in every way at once, under its own numbers.
+        if scenery {
+            self.validate_scenery()?;
         }
         // An overlay is a body in its rig and its frame, within a prop's kind of budget.
         if self.is_overlay() {
@@ -427,7 +458,7 @@ impl Model {
             {
                 return Err(ModelError::Range("a prop's vertices are all on bone 0"));
             }
-        } else if self.frame > 3 {
+        } else if !scenery && self.frame > 3 {
             return Err(ModelError::Range("frame"));
         }
         if !self
@@ -437,7 +468,10 @@ impl Model {
         {
             return Err(ModelError::Range("scale"));
         }
-        if !prop && (self.bone_mask & !ALL_BONES != 0 || self.bone_mask & REQUIRED != REQUIRED) {
+        if !prop
+            && !scenery
+            && (self.bone_mask & !ALL_BONES != 0 || self.bone_mask & REQUIRED != REQUIRED)
+        {
             return Err(ModelError::Range("bone mask"));
         }
         if !self
@@ -506,6 +540,33 @@ impl Model {
         Ok(())
     }
 
+    /// What makes a scenery model one (CONTENT.md 14): the frame byte, the rig and the
+    /// vertices of a rigid thing, within the hero numbers.
+    fn validate_scenery(&self) -> Result<(), ModelError> {
+        if self.frame != PROP_FRAME {
+            return Err(ModelError::Range("scenery has no frame"));
+        }
+        if self.bone_mask != 1 || self.pivots.iter().flatten().any(|v| *v != 0.0) {
+            return Err(ModelError::Range("scenery has no rig"));
+        }
+        if self.indices.len() > limits::SCENERY_HERO_MAX_TRIANGLES * 3 {
+            return Err(ModelError::Range("scenery's triangles"));
+        }
+        if self.tex_w > limits::SCENERY_HERO_MAX_TEXTURE
+            || self.tex_h > limits::SCENERY_HERO_MAX_TEXTURE
+        {
+            return Err(ModelError::Range("scenery's texture"));
+        }
+        if self
+            .vertices
+            .iter()
+            .any(|v| v.joints != [0; 4] || v.weights != [255, 0, 0, 0])
+        {
+            return Err(ModelError::Range("scenery's vertices are all on bone 0"));
+        }
+        Ok(())
+    }
+
     /// The `.gmm` bytes. Deterministic: the same model always encodes to the same file.
     pub fn encode(&self) -> Result<Vec<u8>, ModelError> {
         self.validate()?;
@@ -546,6 +607,8 @@ impl Model {
         out.extend_from_slice(&miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6));
         let most = if self.is_prop() {
             limits::PROP_MAX_FILE_BYTES
+        } else if self.is_scenery() {
+            limits::SCENERY_MAX_FILE_BYTES
         } else {
             limits::MAX_FILE_BYTES
         };
@@ -568,6 +631,12 @@ impl Model {
             return Err(ModelError::TooLarge(
                 file.len(),
                 limits::PROP_MAX_FILE_BYTES,
+            ));
+        }
+        if flags & FLAG_SCENERY != 0 && file.len() > limits::SCENERY_MAX_FILE_BYTES {
+            return Err(ModelError::TooLarge(
+                file.len(),
+                limits::SCENERY_MAX_FILE_BYTES,
             ));
         }
         if flags & FLAG_OVERLAY != 0 && file.len() > limits::OVERLAY_MAX_FILE_BYTES {
@@ -906,6 +975,106 @@ pub(crate) mod tests {
         assert!(matches!(m.encode(), Err(ModelError::Range(_))));
     }
 
+    pub(crate) fn sample_scenery() -> Model {
+        // A slab two metres wide and seven tall: past a prop's reach, inside the cube.
+        let mut m = sample_prop();
+        let positions = [
+            Vec3::new(-32.0, -4.0, 0.0),
+            Vec3::new(32.0, -4.0, 0.0),
+            Vec3::new(32.0, 4.0, 224.0),
+            Vec3::new(-32.0, 4.0, 224.0),
+        ];
+        let (scale, vertices) = quantize_vertices(
+            &positions,
+            &[Vec3::X; 4],
+            &[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+            &[[0u8; 4]; 4],
+            &[[1.0, 0.0, 0.0, 0.0]; 4],
+        );
+        m.flags = FLAG_SCENERY;
+        m.scale = scale;
+        m.vertices = vertices;
+        m
+    }
+
+    #[test]
+    fn scenery_is_rigid_stands_in_the_cube_and_is_held_to_its_own_numbers() {
+        let s = sample_scenery();
+        let file = s.encode().unwrap();
+        let back = Model::decode(&file).unwrap();
+        assert_eq!(back, s);
+        assert!(back.is_scenery() && !back.is_prop() && !back.is_overlay());
+        assert!(back.scale[2] > limits::PROP_MAX_EXTENT);
+        // Not a prop as well, nor an overlay; no frame, no rig, no other bone.
+        for flag in [FLAG_PROP, FLAG_OVERLAY] {
+            let mut m = sample_scenery();
+            m.flags |= flag;
+            assert!(m.encode().is_err());
+        }
+        let mut m = sample_scenery();
+        m.frame = 1;
+        assert_eq!(m.encode(), Err(ModelError::Range("scenery has no frame")));
+        let mut m = sample_scenery();
+        m.bone_mask = REQUIRED | 1;
+        assert_eq!(m.encode(), Err(ModelError::Range("scenery has no rig")));
+        let mut m = sample_scenery();
+        m.vertices[0].joints = [1, 0, 0, 0];
+        assert!(m.encode().is_err());
+        // The hero numbers are the reader's ceiling: 512 is read, 1024 is not; 3,000
+        // triangles are read, one more is not.
+        let mut m = sample_scenery();
+        m.tex_w = 512;
+        m.tex_h = 512;
+        m.texture = vec![0; texture_bytes(512, 512)];
+        assert!(Model::decode(&m.encode().unwrap()).is_ok());
+        m.tex_w = 1024;
+        m.tex_h = 1024;
+        m.texture = vec![0; texture_bytes(1024, 1024)];
+        assert_eq!(m.encode(), Err(ModelError::Range("scenery's texture")));
+        let mut m = sample_scenery();
+        let tri = m.indices[..3].to_vec();
+        while m.indices.len() < limits::SCENERY_HERO_MAX_TRIANGLES * 3 {
+            m.indices.extend_from_slice(&tri);
+        }
+        assert!(m.encode().is_ok());
+        m.indices.extend_from_slice(&tri);
+        assert_eq!(m.encode(), Err(ModelError::Range("scenery's triangles")));
+        // The file's own cap: a hero model of noise (atlas and vertices; nothing deflates)
+        // is over it, though every count is inside the class.
+        let mut m = sample_scenery();
+        m.tex_w = 512;
+        m.tex_h = 512;
+        let mut x = 0x2545_f491u32;
+        let mut noise = move || {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x
+        };
+        m.texture = (0..texture_bytes(512, 512))
+            .map(|_| noise() as u8)
+            .collect();
+        // Any i16 but the one the format keeps out (`i16::MIN`), any i8 from 0 up.
+        let mut coord = || (noise() % 65_535) as i32 - 32_767;
+        m.vertices = (0..limits::SCENERY_HERO_MAX_TRIANGLES * 3)
+            .map(|_| {
+                let p = [coord(), coord(), coord(), coord()];
+                Vertex {
+                    pos: [p[0] as i16, p[1] as i16, p[2] as i16, 0],
+                    normal: [(p[3] & 127) as i8, 0, 0, 0],
+                    uv: [p[0] as u16, p[3] as u16],
+                    joints: [0; 4],
+                    weights: [255, 0, 0, 0],
+                }
+            })
+            .collect();
+        m.indices = (0..m.vertices.len() as u16).collect();
+        assert!(matches!(
+            m.encode(),
+            Err(ModelError::TooLarge(_, limits::SCENERY_MAX_FILE_BYTES))
+        ));
+    }
+
     #[test]
     fn an_overlay_is_a_body_on_the_rig_within_a_smaller_budget() {
         let mut o = sample();
@@ -1107,5 +1276,48 @@ pub(crate) mod tests {
             content("max_prop_texture")
         );
         assert_eq!(limits::PROP_MAX_FILE_BYTES, content("max_prop_gmm_bytes"));
+    }
+
+    /// The scenery limits are `[art]`'s (CONTENT.md 14). The section arrives with the art
+    /// budget's own change: until budgets.toml has it there is nothing to compare, and
+    /// from then on the numbers here and there are the same or this fails.
+    #[test]
+    fn scenery_limits_match_the_art_budget_once_it_is_written() {
+        let text =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../budgets.toml"))
+                .expect("budgets.toml");
+        let mut in_art = false;
+        let mut seen = 0;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.starts_with('[') {
+                in_art = line == "[art]";
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            if !in_art {
+                continue;
+            }
+            let ours = match key.trim() {
+                "max_scenery_triangles" => limits::SCENERY_MAX_TRIANGLES,
+                "max_scenery_texture" => limits::SCENERY_MAX_TEXTURE as usize,
+                "max_scenery_hero_triangles" => limits::SCENERY_HERO_MAX_TRIANGLES,
+                "max_scenery_hero_texture" => limits::SCENERY_HERO_MAX_TEXTURE as usize,
+                "max_scenery_file_bytes" => limits::SCENERY_MAX_FILE_BYTES,
+                _ => continue,
+            };
+            let theirs: usize = value.split('#').next().unwrap().trim().parse().unwrap();
+            assert_eq!(ours, theirs, "[art] {}", key.trim());
+            seen += 1;
+        }
+        assert!(
+            !text.contains("\n[art]") || seen >= 3,
+            "budgets.toml has [art] without the scenery limits"
+        );
+        // The hero numbers fit the format's own.
+        const { assert!(limits::SCENERY_HERO_MAX_TRIANGLES <= limits::MAX_TRIANGLES) };
+        const { assert!(limits::SCENERY_HERO_MAX_TEXTURE <= limits::MAX_TEXTURE) };
     }
 }
