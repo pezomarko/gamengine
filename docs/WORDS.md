@@ -486,19 +486,20 @@ is the empty string. (The fetch and the hand-over are W2; the crate's half is bu
 What linking the crate costs a client, measured 2026-12-23 on main 76f3ba0 with a probe that
 calls `install`, `w`, `say`, `count`, `find` and six of `num` (the probe is not committed):
 
-| Build | Before | With gm-words | Added | Cap (budgets.toml) |
-|---|---|---|---|---|
-| WebGPU wasm | 1,471,360 | 1,477,745 | 6,385 | 2,097,152 |
-| WebGPU wasm, brotli -q 11 | 492,324 | 494,295 | 1,971 | 786,432 |
-| WebGL wasm | 3,464,316 | 3,471,680 | 7,364 | 3,538,944 |
-| WebGL wasm, brotli -q 11 | 1,062,541 | 1,065,640 | 3,099 | 1,114,112 |
-| The native client (release) | 10,404,928 | 10,486,320 | 81,392 | 10,485,760 |
+| Build | Before | With gm-words | Added | Cap that morning | Cap since (budgets.toml) |
+|---|---|---|---|---|---|
+| WebGPU wasm | 1,471,360 | 1,477,745 | 6,385 | 2,097,152 | 2,097,152 |
+| WebGPU wasm, brotli -q 11 | 492,324 | 494,295 | 1,971 | 786,432 | 786,432 |
+| WebGL wasm | 3,464,316 | 3,471,680 | 7,364 | 3,538,944 | 4,194,304 |
+| WebGL wasm, brotli -q 11 | 1,062,541 | 1,065,640 | 3,099 | 1,114,112 | see budgets.toml |
+| The native client (release) | 10,404,928 | 10,486,320 | 81,392 | 10,485,760 | 12,582,912 |
 
-The native client's 81,392 are the blob (66,226) and 15,166 of code, and they put it 560
-bytes **over** its 10 MiB cap: the client was 80,832 under it before any word. So the native
-client cannot compile the blob in as the servers and the tools do, unless its cap moves: W2
-either reads `words.en.gmw` from the assets beside the content bundle (the browser's way,
-natively) or the director raises `max_binary_bytes` with this number as the reason.
+The native client's 81,392 are the blob (66,226 then) and 15,166 of code. Against the cap of
+that morning it was 560 bytes over: the client had been 80,832 under 10 MiB before any word.
+The director raised the code caps once for the start phase the same day (the native client to
+12 MiB, the WebGL wasm to 4 MiB), so the native client compiles the blob in as the servers and
+the tools do. A browser still fetches it: text is not code, and a second language is then a
+second file and not a second wasm.
 
 ### 5.4 The servers
 
