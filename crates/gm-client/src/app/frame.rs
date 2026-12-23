@@ -1234,8 +1234,11 @@ impl App {
         a.window.pre_present_notify();
         a.gpu.queue.present(frame);
         #[cfg(not(target_arch = "wasm32"))]
-        if let (Some(grab), Some((name, _)), Some(dir)) =
-            (grab, self.screens.shot.take(), &self.opts.shots)
+        // (The name is taken only with the frame: a picture that still waits for its
+        // models stays asked for.)
+        if let Some(grab) = grab
+            && let Some(dir) = &self.opts.shots
+            && let Some((name, _)) = self.screens.shot.take()
         {
             let path = dir.join(format!("{name}.png"));
             match grab.write(&a.gpu, &path) {
