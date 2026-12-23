@@ -71,7 +71,7 @@ function registering(on) {
   field("again-row").hidden = !on;
   field("again").required = on;
   field("password").autocomplete = on ? "new-password" : "current-password";
-  field("enter").textContent = on ? "Create Account" : "Log In";
+  field("enter").textContent = on ? "Create account" : "Log in";
 }
 field("register").addEventListener("change", (e) => registering(e.target.checked));
 

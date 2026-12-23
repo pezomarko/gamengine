@@ -249,7 +249,7 @@ mod tests {
             assert!(boot.contains(w(key)), "boot.js lacks {key:?}: {:?}", w(key));
         }
         // And nothing of what the page said before: the machine's words.
-        for old in ["This browser has ", "config.json names", ">email<", ">log in<", "walk around offline"] {
+        for old in ["This browser has ", "config.json names", ">email<", ">log in<", ">walk around"] {
             assert!(!page.contains(old) && !boot.contains(old), "the page still says {old:?}");
         }
     }
