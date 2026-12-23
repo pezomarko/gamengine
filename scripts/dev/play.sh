@@ -5,7 +5,7 @@
 # Everything lives under $GM_PLAY_DIR (default ~/.local/share/gamengine/play) and keeps
 # its accounts and characters between runs.
 #
-#   scripts/dev/play.sh start [--fresh] [--lan [IP]]   build-free: uses target/release (cargo build --release first)
+#   scripts/dev/play.sh start [--fresh] [--lan [IP]] [--public NAME]   build-free: uses target/release (cargo build --release first)
 #   scripts/dev/play.sh stop
 #   scripts/dev/play.sh status
 #   scripts/dev/play.sh give NAME         coin and a few items for an offline character of yours
@@ -21,6 +21,16 @@
 #   scripts/dev/play.sh web               serve the browser build against this hub on http://127.0.0.1:24510
 #   scripts/dev/play.sh push [USER@HOST]  the native client bundle of this build to a Linux machine's
 #                                         ~/Downloads/gamengine-client over ssh (default pezo@192.168.1.41)
+#   scripts/dev/play.sh run [START ARGS]  start, web, and stay: when a process of the stack dies, stop the rest and
+#                                         exit 1 (a supervisor starts it again: the unit of scripts/dev/cloud.sh)
+#   scripts/dev/play.sh revive            `people`, but whoever is still there is left alone (`run` does it every five minutes)
+#   scripts/dev/play.sh backup DIR [KEEP] a pg_dump of the stack's database into DIR, the newest KEEP (7) kept
+#
+# start --public NAME is for a server on the internet whose page a web server with a real
+# certificate serves at https://NAME/ (scripts/dev/cloud.sh): like --lan, and the hub's and
+# the zones' WebTransport endpoints are named NAME, use that certificate ($GM_PLAY_TLS,
+# default the play directory's tls/: cert.pem and key.pem) and take sessions from that page
+# only, the hub keeps its own login limiter, and `web` serves the page to this machine only.
 #
 # --lan lets other machines of the network in: the hub and the zones listen on every
 # interface and name this machine's address (found from the default route, or the IP given)
@@ -50,19 +60,40 @@ PG="$D/pg"; SOCK="$D/pgsock"; PGPORT="${GM_PLAY_PG:-54330}"
 URL="postgres://gm@localhost:$PGPORT/gm_play?host=$SOCK"
 HUB=127.0.0.1:$P
 B="${GM_PLAY_BIN:-$R/target/release}"
-SECRET=play
+TLS="${GM_PLAY_TLS:-$D/tls}"
 mkdir -p "$D" "$SOCK" "$D/log"
+# The zone secret is the stack's own: made at its first start, read by nobody else, and
+# given to the hub and the zones in their environment (GM_ZONE_SECRET), not on a command
+# line that `ps` shows. (It was the word `play` until 2026-12-23: with --lan anyone on the
+# network could register as the town.)
+secret() {
+  [[ -s "$D/zone-secret" ]] || (umask 077; head -c 32 /dev/urandom | base64 | tr -d '+/=\n' >"$D/zone-secret")
+  cat "$D/zone-secret"
+}
 
 # The stack needs the hub, the zones and the bots; the client only `client` and `push` (a
 # server in the cloud has none: scripts/dev/cloud.sh).
 need() { for b in gm-hub gm-ingest-worker gm-server gm-bot; do [[ -x "$B/$b" ]] || { echo "missing $B/$b: run  cargo build --release  first"; exit 1; }; done; }
 need_client() { [[ -x "$B/gm-client" ]] || { echo "missing $B/gm-client: run  cargo build --release  first"; exit 1; }; }
 pg_up() { pg_ctl -D "$PG" status >/dev/null 2>&1; }
-hub_up() { [[ -f "$D/pids" ]] && kill -0 "$(head -1 "$D/pids")" 2>/dev/null; }
+# Whether a process is this stack's: one of its programs, started on this play directory.
+# The files of pids outlive a reboot, and their numbers are then other programs': nothing
+# is signalled, and nothing is believed up, that is not the stack's own (2026-12-23).
+DP="$(cd "$D" && pwd -P)"
+mine() {
+  [[ "$1" =~ ^[0-9]+$ ]] || return 1
+  case "$(cat "/proc/$1/comm" 2>/dev/null)" in gm-hub|gm-server|gm-bot|python*) ;; *) return 1 ;; esac
+  [[ "$(readlink "/proc/$1/cwd" 2>/dev/null)" == "$DP"/* ]] || { tr '\0' ' ' <"/proc/$1/cmdline"; } 2>/dev/null | /usr/bin/grep -q -F -- "$D/"
+}
+hub_up() { [[ -f "$D/pids" ]] && mine "$(head -1 "$D/pids")"; }
 psql_play() { psql -h "$SOCK" -p "$PGPORT" -U gm -d postgres "$@"; }
 hubctl() { "$B/gm-hub" --database-url "$URL" "$@"; }
 # The address a stack started with --lan gives its clients (nothing: this machine only).
 lan() { [[ -s "$D/lan" ]] && cat "$D/lan"; }
+# The name a stack started with --public is reached by (nothing: not a public one).
+public() { [[ -s "$D/public" ]] && cat "$D/public"; }
+# Whether a process is there (one that died and was not waited for yet is not).
+alive() { kill -0 "$1" 2>/dev/null && [[ "$(ps -o stat= -p "$1" 2>/dev/null)" != Z* ]]; }
 route_ip() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; }
 
 start_pg() {
@@ -77,42 +108,73 @@ start_pg() {
 # A bot through the hub. The first argument is the name of its log. `spawn` backgrounds the
 # program itself (not a shell function: that would record a subshell's pid and hold the caller's pipe).
 BOT=("$B/gm-bot" --hub "$HUB" --hub-cert "$D/hub.der" --maps-dir "$R/assets/maps/built" --password bots-password)
-bot() { local log=$1; shift; "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1; }
-spawn() { local log=$1; shift; "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1 & echo $! >>"$D/bots"; }
+bot() {
+  local log=$1; shift
+  # `revive`: who was registered since this stack started is not registered again (a
+  # character entering a second time puts out the one that is there).
+  [[ -n "${REVIVE:-}" && "$D/log/$log.log" -nt "$D/pids" ]] && return 0
+  "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1
+}
+spawn() {
+  local log=$1 was; shift
+  # `revive`: a bot of this name that this stack started and that is still there stays.
+  was="$(cat "$D/log/$log.pid" 2>/dev/null)"
+  [[ -n "${REVIVE:-}" && -n "$was" ]] && alive "$was" && mine "$was" && return 0
+  "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1 & echo $! >>"$D/bots"; echo $! >"$D/log/$log.pid"
+}
 
 start() {
   need; cd "$R"
   if hub_up; then echo "already running (status: $0 status)"; exit 0; fi
-  local wipe=() ip="" bind=127.0.0.1 host=127.0.0.1
+  local wipe=() ip="" bind=127.0.0.1 host=127.0.0.1 name=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --fresh) wipe=(--wipe) ;;
       --lan)
         if [[ "${2:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then ip=$2; shift; else ip="$(route_ip)"; fi
         [[ -n "$ip" ]] || { echo "--lan: no address found from the default route: name one (--lan IP)"; exit 1; } ;;
+      --public)
+        name="${2:?--public: the name the page is served at}"; shift
+        [[ -s "$TLS/cert.pem" && -s "$TLS/key.pem" ]] || { echo "--public: no certificate for $name in $TLS (cert.pem, key.pem)"; exit 1; }
+        [[ -n "$ip" ]] || ip="$(route_ip)"
+        [[ -n "$ip" ]] || { echo "--public: no address found from the default route: name one (--lan IP --public NAME)"; exit 1; } ;;
       *) echo "start: unknown argument $1"; exit 2 ;;
     esac
     shift
   done
   start_pg
-  rm -f "$D/lan"; [[ -n "$ip" ]] && { echo "$ip" >"$D/lan"; bind=0.0.0.0; host=$ip; }
-  : >"$D/pids"; : >"$D/bots"; rm -f "$D/hub.der" "$D/hub-web.json"
-  # shellcheck disable=SC2086
-  "$B/gm-hub" --database-url "$URL" "${wipe[@]}" --listen "$bind:$P" --cert-out "$D/hub.der" --key "$D/hub.key" \
-    --zone-secret "$SECRET" --models-dir "$D/models" --start-zone town --auth-per-minute 1000 \
-    --web-listen "$bind:$((P + 1))" ${ip:+--web-url "https://$ip:$((P + 1))"} --web-info-out "$D/hub-web.json" >"$D/log/hub.log" 2>&1 &
+  rm -f "$D/lan" "$D/public"; [[ -n "$ip" ]] && { echo "$ip" >"$D/lan"; bind=0.0.0.0; host=$ip; }
+  [[ -n "$name" ]] && echo "$name" >"$D/public"
+  : >"$D/pids"; : >"$D/bots"; rm -f "$D/hub.der" "$D/hub-web.json" "$D/stopping"
+  # What a web listener is told beside its address: on a network the address it gives a
+  # browser (pinned certificates), on a public stack the name, the name's certificate and
+  # the one page whose sessions it takes (WEB.md 2.1, 2.2).
+  local web=()
+  web_flags() { # the listener's port
+    web=(); [[ -n "$ip" ]] || return 0
+    web=(--web-url "https://${name:-$ip}:$1")
+    [[ -z "$name" ]] || web+=(--web-cert "$TLS/cert.pem" --web-key "$TLS/key.pem" --web-origin "https://$name")
+  }
+  # The login limiter: the hub's own (10 a minute an address, HUB.md 2) on a public stack,
+  # out of the way on this machine and on a network of friends at one address.
+  local auth=(--auth-per-minute 1000); [[ -z "$name" ]] || auth=()
+  web_flags $((P + 1))
+  GM_ZONE_SECRET="$(secret)" "$B/gm-hub" --database-url "$URL" "${wipe[@]}" --listen "$bind:$P" --cert-out "$D/hub.der" --key "$D/hub.key" \
+    --models-dir "$D/models" --start-zone town "${auth[@]}" \
+    --web-listen "$bind:$((P + 1))" "${web[@]}" --web-info-out "$D/hub-web.json" >"$D/log/hub.log" 2>&1 &
   echo $! >>"$D/pids"
   for _ in $(seq 1 100); do [[ -s "$D/hub.der" && -s "$D/hub-web.json" ]] && break; sleep 0.1; done
-  [[ -s "$D/hub.der" ]] || { tail -5 "$D/log/hub.log"; echo "the hub did not come up"; stop; exit 1; }
+  [[ -s "$D/hub.der" && -s "$D/hub-web.json" ]] || { tail -5 "$D/log/hub.log"; echo "the hub did not come up"; stop; exit 1; }
   zone() { # name port extra...
-    local name=$1 port=$2; shift 2
+    local zone=$1 port=$2; shift 2
+    web_flags $((port + 1))
     # shellcheck disable=SC2086
     # One tuning file for all three zones (GM.md 3): a game master's numbers set in the
     # town are read by the arena and the dungeon at their next start.
-    "$B/gm-server" --map "assets/maps/built/$name.bsp" --listen "$bind:$port" --cert-out "$D/$name.der" \
-      --hub "$HUB" --hub-cert "$D/hub.der" --zone-id "$name" --zone-secret "$SECRET" --report-secs 30 \
-      --web-listen "$bind:$((port + 1))" ${ip:+--public-addr "$ip:$port" --web-url "https://$ip:$((port + 1))"} \
-      --tuning "$D/tuning.toml" "$@" >"$D/log/$name.log" 2>&1 &
+    GM_ZONE_SECRET="$(secret)" "$B/gm-server" --map "assets/maps/built/$zone.bsp" --listen "$bind:$port" --cert-out "$D/$zone.der" \
+      --hub "$HUB" --hub-cert "$D/hub.der" --zone-id "$zone" --report-secs 30 \
+      --web-listen "$bind:$((port + 1))" ${ip:+--public-addr "$ip:$port"} "${web[@]}" \
+      --tuning "$D/tuning.toml" "$@" >"$D/log/$zone.log" 2>&1 &
     echo $! >>"$D/pids"
   }
   zone town $((P + 2)) --hz 20
@@ -130,7 +192,12 @@ start() {
     sleep 0.1
   done
   sleep 1.5
-  printf 'hub = "%s"\nhub_cert = "%s"\n' "$host:$P" "$D/hub.der" >"$D/settings.toml"
+  # The client's settings name this stack's hub: those two lines are the script's, every
+  # other (the remembered email and character, the mouse, the sound) is whoever plays'
+  # and stays as it is (it was all rewritten at every start until 2026-12-23).
+  { printf 'hub = "%s"\nhub_cert = "%s"\n' "$host:$P" "$D/hub.der"
+    [[ ! -f "$D/settings.toml" ]] || /usr/bin/grep -v -E '^[[:space:]]*(hub|hub_cert)[[:space:]]*=' "$D/settings.toml" || true
+  } >"$D/settings.toml.new" && mv "$D/settings.toml.new" "$D/settings.toml"
   people
   cat <<EOF
 hub $host:$P (cert $D/hub.der); zones town (20 Hz), arena, dungeon; logs in $D/log
@@ -152,17 +219,36 @@ BOT_SECS=82800
 # has gone: the bots live BOT_SECS and a stack runs for days). Registering is idempotent
 # (--register on an existing account logs in). Three avatars for hire in the tavern: their
 # owners list them and stay offline.
+# The people's names (docs/WORDS.md 2.10: a seller is named by trade, nobody is Walker000).
+# They are for a FRESH database. A stack whose database has the old bots keeps the old names:
+# a row is never renamed, and a new name on an old account would be a second character
+# beside the first, with the first one's stall and stock left behind.
+names() {
+  local old="select count(*) from characters where name in ('Keeper','Quartermaster','Armourer','Weaponsmith','Outfitter','Walker000','Duelist000','Avatar000','Spar000')"
+  if [[ "$(psql "$URL" -Atc "$old" 2>/dev/null || echo 0)" != 0 ]]; then
+    KEEPER=Keeper QUARTERMASTER=Quartermaster ARMOURER=Armourer WEAPONSMITH=Weaponsmith OUTFITTER=Outfitter
+    WALKERS=() DUELISTS=() OWNERS=() SPARS=()
+  else
+    KEEPER="Weapon Seller Mara" QUARTERMASTER="Supplier Jure" ARMOURER="Armour Seller Marta"
+    WEAPONSMITH="Weapon Seller Stipe" OUTFITTER="Fine Goods Lucija"
+    WALKERS=(--names Dario,Iva,Luka,Petra,Dino,Ema,Fran,Ivo,Klara,Marin,Nina,Roko,Sara,Toma,Vid,Zora)
+    DUELISTS=(--names Ante,Borna,Jelena,Karlo,Maja,Niko,Tena,Zoran,Bruno,Dora,Edi,Gita,Jakov,Lea,Mato,Vesna)
+    OWNERS=(--names Ana,Davor,Mira)
+    SPARS=(--names Goran,Hrvoje,Lana,Pero,Rita,Sven)
+  fi
+}
 # Whether `people` brings this group (GM_PLAY_PEOPLE; unset: everybody).
 PEOPLE=" ${GM_PLAY_PEOPLE-owners duelists keeper quartermaster sellers bojan walkers} "
 brings() { [[ "$PEOPLE" == *" $1 "* ]]; }
 people() {
   need; cd "$R"; hub_up || { echo "start the stack first"; exit 1; }
   local walkers=${GM_PLAY_WALKERS:-4} duelists=${GM_PLAY_DUELISTS:-8}
-  brings owners && bot owners --bots 3 --user 'owner-{i}@bots.test' --register --character 'Avatar{i}' \
+  names
+  brings owners && bot owners --bots 3 --user 'owner-{i}@bots.test' --register --character 'Avatar{i}' "${OWNERS[@]}" \
     --builds ironclad,mender,frostweaver --zone town --list-for-hire 150 --secs 0
   # The arena asks for the rite (SKILLS.md 5): the duelists register first, then every bot
   # passes the ladder's steps and the rite.
-  brings duelists && bot duelists-reg --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' \
+  brings duelists && bot duelists-reg --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone arena --secs 0
   pass_bots
   brings keeper && keeper
@@ -172,9 +258,9 @@ people() {
   brings bojan && spawn bojan --bots 1 --user bojan@bots.test --register --character Bojan --builds blade --zone town \
     --secs $BOT_SECS --behaviour hold --sociable --trade-for 300
   # Four strollers on the square, and eight duelists keeping the arena warm.
-  brings walkers && spawn walkers --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' \
+  brings walkers && spawn walkers --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' "${WALKERS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone town --secs $BOT_SECS --behaviour stroll
-  brings duelists && spawn duelists --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' \
+  brings duelists && spawn duelists --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone arena --secs $BOT_SECS --behaviour duelist
   # The bots made just now: their passes count from their next entry.
   pass_bots
@@ -187,11 +273,11 @@ keeper() {
   # and one fine of each, twelve for the stall's twelve slots. Handed once: a keeper that still carries
   # anything (its stall is open, or the stall closed and its stock came back) is not handed
   # more (--fresh forgets everything).
-  spawn keeper --bots 1 --user keeper@bots.test --register --character Keeper --builds ironclad --zone town \
+  spawn keeper --bots 1 --user keeper@bots.test --register --character "$KEEPER" --builds ironclad --zone town \
     --stalls 1 --sell-at 120 --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/keeper.log" 2>/dev/null && break; sleep 0.2; done
   if [[ "$(psql "$URL" -Atc "select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
-      or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = 'Keeper'" 2>/dev/null || echo 0)" == 0 ]]; then
+      or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = '$KEEPER'" 2>/dev/null || echo 0)" == 0 ]]; then
     for item in "sword core/iron,frame/oak" "sword core/dragonbone,frame/whalebone,catalyst/ember,gem/opal" \
                 "dagger core/iron,frame/oak" "dagger core/dragonbone,frame/ash,catalyst/umbra,gem/opal" \
                 "greatsword core/iron,frame/oak" "greatsword core/dragonbone,frame/whalebone,catalyst/basalt,gem/opal" \
@@ -199,7 +285,7 @@ keeper() {
                 "hammer core/iron,frame/oak" "hammer core/dragonbone,frame/whalebone,catalyst/umbra,gem/opal" \
                 "musket core/iron,frame/oak" "musket core/dragonbone,frame/whalebone,gem/opal"; do
       # shellcheck disable=SC2086
-      hubctl --grant-item Keeper $item >>"$D/log/grants.log" 2>&1
+      hubctl --grant-item "$KEEPER" $item >>"$D/log/grants.log" 2>&1
     done
   fi
 }
@@ -212,18 +298,18 @@ quartermaster() {
   # nothing (sold out, or the stall closed and its stock came back and went). Handed in
   # three rounds, one stack of each kind a round, waiting for the bot to list them: two
   # stacks of one kind in one inventory merge into one (the cap is the buyer's too).
-  spawn quartermaster --bots 1 --user quartermaster@bots.test --register --character Quartermaster \
+  spawn quartermaster --bots 1 --user quartermaster@bots.test --register --character "$QUARTERMASTER" \
     --builds ironclad --zone town --stalls 1 --sell-at 100 --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/quartermaster.log" 2>/dev/null && break; sleep 0.2; done
   local qm_items="select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
-      or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = 'Quartermaster'"
+      or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = '$QUARTERMASTER'"
   local qm_carried="select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
-      where h.kind = 'character' and c.name = 'Quartermaster'"
+      where h.kind = 'character' and c.name = '$QUARTERMASTER'"
   if [[ "$(psql "$URL" -Atc "$qm_items" 2>/dev/null || echo 0)" == 0 ]]; then
     for _ in 1 2 3; do
       for stack in "ball 10" "pistol_round 16" "carbine_round 30" "kit 1"; do
         # shellcheck disable=SC2086
-        hubctl --grant-item Quartermaster $stack >>"$D/log/grants.log" 2>&1
+        hubctl --grant-item "$QUARTERMASTER" $stack >>"$D/log/grants.log" 2>&1
       done
       for _ in $(seq 1 50); do [[ "$(psql "$URL" -Atc "$qm_carried" 2>/dev/null || echo 1)" == 0 ]] && break; sleep 0.2; done
     done
@@ -276,9 +362,10 @@ seller() { # NAME LOG STOCK...
   done
 }
 sellers() {
-  seller Armourer armourer "${ARMOURER_STOCK[@]}"
-  seller Weaponsmith weaponsmith "${WEAPONSMITH_STOCK[@]}"
-  seller Outfitter outfitter "${OUTFITTER_STOCK[@]}"
+  names
+  seller "$ARMOURER" armourer "${ARMOURER_STOCK[@]}"
+  seller "$WEAPONSMITH" weaponsmith "${WEAPONSMITH_STOCK[@]}"
+  seller "$OUTFITTER" outfitter "${OUTFITTER_STOCK[@]}"
 }
 
 # Sparring partners in the town: they stand where they arrive, face whoever comes at them
@@ -288,28 +375,43 @@ sellers() {
 spar() {
   need; cd "$R"; hub_up || { echo "start the stack first"; exit 1; }
   local n=${1:-3} builds=${2:-blade,shade,frostweaver}
-  bot spar-reg --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' \
+  names
+  bot spar-reg --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' "${SPARS[@]}" \
     --builds "$builds" --zone town --secs 0
   pass_bots
-  spawn spar --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' \
+  spawn spar --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' "${SPARS[@]}" \
     --builds "$builds" --zone town --secs $BOT_SECS --behaviour spar
   echo "$n sparring partners on their way to the town (log: $D/log/spar.log)"
 }
 
 web_down() {
   [[ -f "$D/web.pid" ]] || return 0
-  while read -r p; do kill "$p" 2>/dev/null; done <"$D/web.pid"
+  while read -r p; do mine "$p" && kill "$p" 2>/dev/null; done <"$D/web.pid"
   rm -f "$D/web.pid"
 }
 
 stop() {
+  # (For a supervisor that watches the stack: this is a stop on purpose, `run` below.)
+  : >"$D/stopping"
   # Bots first (TERM: a program started in the background by a script ignores INT unless it
-  # installs a handler; the bots do not), then the zones and the hub (INT: they save).
-  [[ -f "$D/bots" ]] && { while read -r p; do kill -TERM "$p" 2>/dev/null; done <"$D/bots"; rm -f "$D/bots"; sleep 1; }
+  # installs a handler; the bots do not), then the zones (INT: they save), and the hub only
+  # when the zones are gone: a zone's last saves go to the hub. (Until 2026-12-23 the hub
+  # was ended with them and was gone first: "save refused: ... hub stopped" for everybody
+  # online, up to the 30 s since the zone's last save lost.)
+  # (Only what is still the stack's: the list of bots grows for as long as the stack
+  # runs, and after a reboot every number in these files is another program's.)
+  [[ -f "$D/bots" ]] && { while read -r p; do mine "$p" && kill -TERM "$p" 2>/dev/null; done <"$D/bots"; rm -f "$D/bots"; sleep 1; }
   if [[ -f "$D/pids" ]]; then
-    tac "$D/pids" | while read -r p; do kill -INT "$p" 2>/dev/null; done
-    for _ in $(seq 1 50); do alive=0; while read -r p; do kill -0 "$p" 2>/dev/null && alive=1; done <"$D/pids"; [[ $alive == 0 ]] && break; sleep 0.1; done
-    while read -r p; do kill -0 "$p" 2>/dev/null && kill -TERM "$p" 2>/dev/null; done <"$D/pids"
+    local hub zones=() who=(town arena dungeon) left i
+    hub="$(head -1 "$D/pids")"; mapfile -t zones < <(tail -n +2 "$D/pids")
+    for p in "${zones[@]}"; do mine "$p" && kill -INT "$p" 2>/dev/null; done
+    for _ in $(seq 1 100); do left=0; for p in "${zones[@]}"; do mine "$p" && left=1; done; [[ $left == 0 ]] && break; sleep 0.1; done
+    for i in "${!zones[@]}"; do
+      mine "${zones[$i]}" && { echo "the ${who[$i]:-zone} did not finish its saves in 10 s: ended"; kill -TERM "${zones[$i]}" 2>/dev/null; }
+    done
+    mine "$hub" && kill -INT "$hub" 2>/dev/null
+    for _ in $(seq 1 50); do mine "$hub" || break; sleep 0.1; done
+    mine "$hub" && { echo "the hub did not stop in 5 s: ended"; kill -TERM "$hub" 2>/dev/null; }
     rm -f "$D/pids"
   fi
   web_down
@@ -320,7 +422,14 @@ stop() {
 status() {
   pg_up && echo "postgres: up ($PGPORT)" || echo "postgres: down"
   if hub_up; then
-    echo "hub: up ($HUB)$(lan >/dev/null && echo ", open to the network as $(lan)")"
+    echo "hub: up ($HUB)$(lan >/dev/null && echo ", open to the network as $(lan)")$(public >/dev/null && echo ", public as $(public)")"
+    # Pinned certificates are the processes' own, made at their start for 13 days less the
+    # hour they are dated back (WEB.md 2.2); nothing renews them but a stop and a start.
+    if /usr/bin/grep -q '"cert_sha256": "' "$D/hub-web.json" 2>/dev/null; then
+      local left=$(( $(stat -c %Y "$D/hub-web.json") + 13 * 86400 - 3600 - $(date +%s) ))
+      if (( left > 0 )); then echo "browsers: the pinned certificates have $((left / 86400)) days and $((left % 86400 / 3600)) hours left (then: stop, start, web)"
+      else echo "browsers: THE PINNED CERTIFICATES ENDED $(( -left / 86400 )) days ago: no browser gets in (stop, start, web)"; fi
+    fi
     for z in town arena dungeon; do
       printf '%-8s %s\n' "$z" "$(/usr/bin/grep -a 'zone report' "$D/log/$z.log" | tail -1 | sed 's/\x1b\[[0-9;]*m//g; s/.*zone report //')"
     done
@@ -388,15 +497,29 @@ web() {
   local url hash
   url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$D/hub-web.json")"
   hash="$(sed -n 's/.*"cert_sha256": "\([^"]*\)".*/\1/p' "$D/hub-web.json")"
-  echo "{\"hub\": \"$url\", \"hub_cert_sha256\": \"$hash\", \"dev\": true}" >"$D/web/config.json"
+  # (A hub with a certificate of a public root has no hash to pin: null.)
+  [[ -n "$hash" ]] && hash="\"$hash\"" || hash=null
+  echo "{\"hub\": \"$url\", \"hub_cert_sha256\": $hash, \"dev\": true}" >"$D/web/config.json"
   (cd "$D/web" && exec python3 -c "$WEB_SERVER" 127.0.0.1 $((P + 10)) >"$D/log/http.log" 2>&1) &
   echo $! >"$D/web.pid"
+  # A public stack's page is the web server's in front of this one (its name, its
+  # certificate): nothing more is served to the network. The hub's certificate is beside
+  # the page for a native client to pin.
+  if public >/dev/null; then
+    ln -s "$D/hub.der" "$D/web/hub.der"
+    echo "http://127.0.0.1:$((P + 10))/  for the web server of https://$(public)/"
+    return 0
+  fi
   echo "http://127.0.0.1:$((P + 10))/  (the page's own form logs in; the pinned hub cert lives 13 days)"
   local ip; ip="$(lan)" || return 0
-  # The page's certificate: kept while it names this address and has a day left, so a
-  # browser that accepted it is not asked again at every start.
+  # The page's certificate: kept while it names this address and has two weeks left (as
+  # long as the pinned certificates of a stack that starts today), so a browser that
+  # accepted it is not asked again at every start. Two questions, asked apart: as one
+  # pipeline the answer was grep's alone, and a certificate that had run out on
+  # 2026-11-02 was served until 2026-12-23.
   local crt="$D/web-cert.pem" key="$D/web-key.pem"
-  if ! openssl x509 -in "$crt" -noout -checkend 86400 -ext subjectAltName 2>/dev/null | /usr/bin/grep -q "IP Address:$ip\$"; then
+  if ! openssl x509 -in "$crt" -noout -checkend $((14 * 86400)) >/dev/null 2>&1 \
+      || ! openssl x509 -in "$crt" -noout -ext subjectAltName 2>/dev/null | /usr/bin/grep -q "IP Address:$ip\$"; then
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 30 -subj "/CN=gamengine play" \
       -addext "subjectAltName=IP:$ip" -keyout "$key" -out "$crt" 2>>"$D/log/https.log" \
       || { echo "openssl made no certificate ($D/log/https.log)"; exit 1; }
@@ -439,10 +562,69 @@ push() {
   echo "on $to:  ~/Downloads/gamengine-client/play"
 }
 
+# The stack under a supervisor (the unit scripts/dev/cloud.sh writes): started with the
+# arguments of `start` unless it runs, its page served, and then watched. When Postgres, the
+# hub, a zone or the page's server is gone, the rest is stopped and this exits 1, for the
+# supervisor to start all of it again: a zone pins the certificate the hub made at its
+# start and cannot return to a hub that started after it, so the stack restarts whole. A
+# TERM (the supervisor stopping it) is an orderly `stop`. The people come and go by
+# themselves (BOT_SECS): every five minutes whoever has gone is brought back (`revive`).
+run() {
+  [[ -s "$R/target/web/index.html" ]] || { echo "no browser build: scripts/build-web.sh first"; exit 1; }
+  trap 'stop; exit 0' TERM INT
+  hub_up || start "$@"
+  rm -f "$D/stopping"
+  web
+  local who=(hub town arena dungeon) gone i p n=0
+  # Somebody stopped the stack on purpose (`play.sh stop` beside this): that stop is let
+  # finish and this ends well, so that the supervisor does not start the stack again
+  # under a hub that is being stopped.
+  on_purpose() {
+    [[ -f "$D/stopping" ]] || return 0
+    for _ in $(seq 1 60); do pg_up || break; sleep 1; done
+    echo "$(date -u +%FT%TZ) stopped on purpose (play.sh stop); not started again" | tee -a "$D/log/run.log"
+    exit 0
+  }
+  while :; do
+    sleep 5 & wait $!
+    on_purpose
+    gone=""; i=0
+    pg_up || gone=" postgres"
+    while read -r p; do alive "$p" || gone+=" ${who[$i]:-process}"; i=$((i + 1)); done 2>/dev/null <"$D/pids"
+    while read -r p; do alive "$p" || gone+=" page"; done 2>/dev/null <"$D/web.pid"
+    on_purpose
+    if [[ -n "$gone" ]]; then
+      # (The next start empties the logs: the end of the dead one's is kept here.)
+      echo "$(date -u +%FT%TZ) gone:$gone; stopping the rest" | tee -a "$D/log/run.log"
+      for p in $gone; do tail -n 40 "$D/log/${p/page/http}.log" 2>/dev/null; done >>"$D/log/run.log"
+      stop; exit 1
+    fi
+    n=$((n + 1)); [[ $((n % 60)) == 0 ]] && (REVIVE=1; people) >/dev/null
+  done
+}
+
+# A dump of the stack's database (pg_dump's custom format: pg_restore reads it) into DIR,
+# named by the time, the newest KEEP of them kept. Printed: the file and its size. It
+# protects against a bad deploy or a bad day's edit, not against losing the machine.
+backup() {
+  local dir=${1:?the directory for the dumps} keep=${2:-7} f
+  pg_up || { echo "backup: postgres is down"; exit 1; }
+  mkdir -p "$dir"; f="$dir/gm_play-$(date -u +%Y%m%dT%H%M%SZ).dump"
+  (umask 077; pg_dump -h "$SOCK" -p "$PGPORT" -U gm -Fc -f "$f.part" gm_play) || { rm -f "$f.part"; echo "backup: pg_dump failed"; exit 1; }
+  pg_restore -l "$f.part" | /usr/bin/grep -q "TABLE DATA" || { rm -f "$f.part"; echo "backup: the dump lists no table"; exit 1; }
+  mv "$f.part" "$f"
+  # shellcheck disable=SC2012
+  ls -1 "$dir"/gm_play-*.dump | sort | head -n -"$keep" | while read -r old; do rm -f "$old"; done
+  echo "$f $(stat -c %s "$f") bytes"
+}
+
 case "${1:-}" in
   start) shift; start "$@" ;;
   stop) stop ;;
   status) status ;;
+  run) shift; run "$@" ;;
+  revive) REVIVE=1; people ;;
+  backup) shift; backup "$@" ;;
   give) shift; give "$@" ;;
   gm) shift; gm "$@" ;;
   rite) shift; rite "$@" ;;
@@ -454,5 +636,5 @@ case "${1:-}" in
   client) shift; client "$@" ;;
   web) web ;;
   push) shift; push "$@" ;;
-  *) sed -n '2,20p' "$0"; exit 2 ;;
+  *) sed -n '2,27p' "$0"; exit 2 ;;
 esac

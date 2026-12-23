@@ -625,7 +625,7 @@ fn the_inventory_shows_what_the_hub_says_and_wears_through_the_zone() {
     assert_eq!(bag.page, Page::Price);
     run.look(&mut bag, &hub);
     assert!(run.shows("name a price") && !run.offers("List it"));
-    assert_eq!(run.st.focus(), Some("field:gold"));
+    assert_eq!(run.st.focus(), Some("price.gold"));
     run.typed(&mut bag, "1", &hub);
     run.typed(&mut bag, "x", &hub);
     // An amount pasted with anything but digits in it is not taken: 12.50 is not 1250.

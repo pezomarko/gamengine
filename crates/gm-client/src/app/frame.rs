@@ -28,6 +28,7 @@ pub(super) struct Actions {
     pub(super) smithy: SmithyAction,
     pub(super) forge: ForgeAction,
     pub(super) people: PeopleAction,
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) gm: GmAction,
     pub(super) character: CharacterAction,
 }
@@ -42,6 +43,7 @@ impl Default for Actions {
             smithy: SmithyAction::None,
             forge: ForgeAction::None,
             people: PeopleAction::None,
+            #[cfg(not(target_arch = "wasm32"))]
             gm: GmAction::None,
             character: CharacterAction::None,
         }
@@ -115,7 +117,8 @@ impl App {
         let Some((now, frame_dt)) = self.frame_begin(event_loop) else {
             return;
         };
-        let bench = self.opts.bench_frames.is_some();
+        // A bench is a flag of the command line: a browser build holds none of it (WEB.md 9).
+        let bench = cfg!(not(target_arch = "wasm32")) && self.opts.bench_frames.is_some();
         let returns = self.returns_to_screens();
         let up = self.pointer_frame();
         self.look_frame(frame_dt, up, bench);
@@ -337,7 +340,10 @@ impl App {
         // Offline the map's fires burn too: a map is looked at this way before a zone has it.
         self.fires(self.sim.eye());
         match self.view.viewport {
+            #[cfg(not(target_arch = "wasm32"))]
             Viewport::First => self.offline_view_model(frame_dt),
+            #[cfg(target_arch = "wasm32")]
+            Viewport::First => (self.sim.eye(), self.sim.yaw, self.sim.pitch),
             _ => self.offline_body(),
         }
     }
@@ -379,11 +385,12 @@ impl App {
 
     /// The fitting room of the view model (`--prop KEY`, LOOK.md 6.4): the prop in the
     /// view with its stride's bob; R held works a reload over and over, to see it.
+    #[cfg(not(target_arch = "wasm32"))]
     fn offline_view_model(&mut self, frame_dt: f32) -> (Vec3, f32, f32) {
         let eye = self.sim.eye();
         self.view.stride += self.sim.curr.velocity.truncate().length() * frame_dt / 64.0;
         let t = self.clock.started.elapsed().as_secs_f32();
-        let reload = if self.input.down(KeyCode::KeyR) {
+        let reload = if self.input.holds(Style::Fps, keys::Action::Reload) {
             (t / 2.4).fract()
         } else {
             0.0
@@ -411,11 +418,11 @@ impl App {
         (eye, self.sim.yaw, self.sim.pitch)
     }
 
-    /// The own body offline, in the third person, with what the command line gave it to
-    /// hold and wear (`--prop FILE`, `--off`, `--worn`, `--sheathed`, CONTENT.md 9).
+    /// The own body offline, in the third person; natively with what the command line gave
+    /// it to hold and wear (`offline_wear`).
     fn offline_body(&mut self) -> (Vec3, f32, f32) {
         let v = self.sim.curr.velocity;
-        self.scene.bodies.push(Body {
+        let body = Body {
             key: OWN,
             origin: self.sim.origin(),
             yaw: self.sim.yaw,
@@ -428,7 +435,7 @@ impl App {
                 gm_core::sim::anim::IDLE
             },
             // Offline there is no mover: the keys draw the squat, on the ground or off it.
-            crouched: self.input.crouch_and_shift().0 || self.input.down(KeyCode::KeyX),
+            crouched: self.input.holds(Style::Fps, keys::Action::Crouch),
             frame: 1,
             aspects: 0,
             body: None,
@@ -436,24 +443,35 @@ impl App {
             model: None,
             distance: 0.0,
             lit: 0.0,
-            prop: self.offline.prop,
-            off: self.offline.off,
-            worn: crate::avatars::places(&self.offline.worn).0,
-            hide: crate::avatars::places(&self.offline.worn).1,
-            patches: {
-                let mut p = [None; BODY_PLACES];
-                for (o, id) in p.iter_mut().zip(&self.offline.patches) {
-                    *o = Some(*id);
-                }
-                p
-            },
-            sheathed: self.offline.sheathed,
-        });
+            prop: None,
+            off: None,
+            worn: [None; BODY_PLACES],
+            hide: 0,
+            patches: [None; BODY_PLACES],
+            sheathed: false,
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let body = self.offline_wear(body);
+        self.scene.bodies.push(body);
         (
             third_person_camera(&self.bsp, self.sim.eye(), self.sim.yaw, self.sim.pitch),
             self.sim.yaw,
             self.sim.pitch,
         )
+    }
+
+    /// The fitting room of a body (CONTENT.md 9): what the command line gave the own body to
+    /// hold and wear (`--prop FILE`, `--off`, `--worn`, `--sheathed`).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn offline_wear(&self, mut body: Body) -> Body {
+        body.prop = self.offline.prop;
+        body.off = self.offline.off;
+        (body.worn, body.hide) = crate::avatars::places(&self.offline.worn);
+        for (o, id) in body.patches.iter_mut().zip(&self.offline.patches) {
+            *o = Some(*id);
+        }
+        body.sheathed = self.offline.sheathed;
+        body
     }
 
     /// The controls a finger may land on this frame (MODES.md 5.6), which the HUD draws
@@ -565,39 +583,25 @@ impl App {
         // of their frame: natively a file is read the first time it is asked for, in a
         // browser it is fetched like a prop and lands through `poll`.
         // A body's look (BODIES.md 3.1) goes under the body's index in the pack the zone
-        // or the hub sent; one the client has no pack for yet waits for the next frame.
-        // (Whose a row is stands in its own enum, not an `Option<Option<u16>>`: the
-        // wasm32 build of 1.97 matched the frame's row as a body's with a garbage index,
-        // and the striker's look never reached its frame's cell, 2026-10-23.)
+        // or the hub sent; one the client has no pack for yet waits for the next frame,
+        // unless it is also what stands in for its frame (CONTENT.md 3.2): that one needs
+        // no pack, and an offline crowd has none.
         {
-            enum RowOf {
-                Frame,
-                Body(u16),
-                Unknown,
-            }
             let packs = [
                 self.online.as_ref().and_then(|o| o.pack.as_ref()),
                 self.screens.front.as_ref().and_then(|f| f.pack()),
             ];
-            let row_of = |body: Option<String>| -> RowOf {
-                let Some(key) = body else {
-                    return RowOf::Frame;
-                };
+            let index_of = |key: &str| -> Option<u16> {
                 packs
                     .into_iter()
                     .flatten()
                     .find_map(|p| p.bodies.iter().position(|b| b.key == key))
-                    .map_or(RowOf::Unknown, |i| RowOf::Body(i as u16))
+                    .map(|i| i as u16)
             };
-            let entries: Vec<(u8, String, RowOf)> = self
-                .content
-                .avatar_entries()
-                .into_iter()
-                .map(|(frame, key, body)| (frame, key, row_of(body)))
-                .collect();
             let (gpu, characters, avatars) = (&a.gpu, &mut a.renderer.characters, &mut a.avatars);
-            for (frame, key, row) in entries {
-                if matches!(row, RowOf::Unknown) {
+            for (frame, key, body, stands_in) in self.content.avatar_entries() {
+                let index = body.as_deref().and_then(index_of);
+                if index.is_none() && !stands_in {
                     continue;
                 }
                 let slot = self.content.avatar_by_key(&key, |model| {
@@ -607,11 +611,19 @@ impl App {
                     avatars.keep_body(slot, &key, model);
                     Some(slot)
                 });
-                match row {
-                    RowOf::Body(index) => avatars.set_body_official(index, slot),
-                    RowOf::Frame | RowOf::Unknown => avatars.set_official(frame, slot),
+                if let Some(index) = index {
+                    avatars.set_body_official(index, slot);
+                }
+                if stands_in {
+                    avatars.set_official(frame, slot);
                 }
             }
+        }
+        // The clips of the shared animation set (MODELS.md 9.1), when the bundle's arrive.
+        if !self.opts.no_clips
+            && let Some(set) = self.content.take_clips()
+        {
+            a.avatars.clips = Some(set);
         }
         a.avatars.begin_frame();
         if let Some(v) = self.view.model.take() {
@@ -639,6 +651,7 @@ impl App {
         }
         // The frame's effects go to the renderer, which draws them after the bodies.
         a.renderer.fx.verts.append(&mut self.scene.fx.verts);
+        #[cfg(not(target_arch = "wasm32"))]
         a.avatars.push_crowd(
             self.clock.started.elapsed().as_secs_f32(),
             frame_dt,
@@ -825,12 +838,21 @@ impl App {
         }
     }
 
-    /// The window's title once a second: where and who, the bars, the frame rate; and
-    /// the settings kept if they changed.
+    /// Once a second: the window's title, and the settings kept if they changed. (A page's
+    /// title is the page's: what winit is told in a browser ends as the canvas's `alt`.)
     fn title_frame(&mut self) {
-        if self.clock.last_title.elapsed().as_secs_f32() < 1.0 {
+        if self.clock.last_title.elapsed().as_secs_f32() < 1.0 || self.active.is_none() {
             return;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.window_title();
+        self.clock.last_title = Instant::now();
+        self.keep_settings();
+    }
+
+    /// The window's title: where and who, the bars, the frame rate.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn window_title(&mut self) {
         let Some(a) = &self.active else { return };
         let r = self.clock.stats.report_since(self.clock.title_frame);
         let vp = match self
@@ -884,8 +906,6 @@ impl App {
         };
         a.window.set_title(&title);
         self.clock.title_frame = self.clock.stats.frames();
-        self.clock.last_title = Instant::now();
-        self.keep_settings();
     }
 
     /// How a scripted run ends: after its frames (a bench), after its seconds, with the
@@ -937,6 +957,7 @@ impl App {
         self.smithy_act(actions.smithy);
         self.forge_act(actions.forge);
         self.people_act(actions.people);
+        #[cfg(not(target_arch = "wasm32"))]
         self.gm_act(actions.gm);
         self.character_act(actions.character);
         self.act(answered, actions.menu, actions.said, event_loop);

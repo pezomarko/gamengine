@@ -1,0 +1,538 @@
+# The people: every model of a person in the game, and everything cut for it.
+# scripts/art/build.py reads this file and nothing else about a person:
+#
+#   scripts/art/build.py people [KEY ...]      makes the rows named (all of them by default)
+#                                              from the sources of scripts/art/sources.toml
+#   scripts/art/build.py people KEY --look     the person alone, with a picture: for
+#                                              shaping a row before its armour is cut
+#   scripts/art/build.py check                 this file against the repository, no Blender
+#
+# A row makes, under assets/content/models/:
+#   avatars/<model>.glb               the person, dressed, on the standard rig, one atlas
+#                                     (MODELS.md 2, 3; CONTENT.md 3.2)
+#   armour/<piece>_<armour_as>.glb    an overlay or a helm cut for this person (CONTENT.md 3.3)
+#   armour/<piece>_<model>.png        a patch baked onto this person's atlas (LOOK.md 6.6)
+# and the rows of assets/content/LICENSES.md that credit them (scripts/art/licenses.py).
+# assets/content/avatars.toml says who wears a model; this file says how it is made.
+#
+# A body is never bare: its clothes are part of its model, carry no numbers, are no items
+# and cannot be taken off; armour is still items, painted over the clothes (a patch) or
+# worn in their place (an overlay).
+#
+# To add a person: a row here (and its row in avatars.toml or creatures.toml), run the
+# command, look at the result, commit what it wrote. CONTENT.md 7.
+
+# ---------------------------------------------------------------------------------------
+# What every row shares.
+
+[build]
+# The triangles a person is fitted to: the skin left bare gives way first, then the hair
+# (blender-body.py). THE number to change when the people are cut again, and the only
+# place it is written: the avatar's ceiling (9,000 since 2026-12-23: CONTENT.md 4,
+# budgets.toml [character] max_triangles, which `build.py check` holds this under) less a
+# margin. (3,450 under the ceiling of 3,500 until the dressed bodies.)
+triangles = 8900
+# Of those, what the hair is promised before the skin is fitted (it gets less if its own
+# ratio gives less, and whatever is left in the end).
+hair_share = 900
+# The sides of the textures: a person's atlas, an overlay's.
+atlas = 1024
+overlay_atlas = 512
+# Decimation of what every person has (the Blender step's names).
+ratios = { skin = 0.7, eyes = 0.3, brows = 0.15, beard = 0.4, hair = 0.6 }
+
+# Directories inside the unpacked sources, by a short name: "<key of sources.toml>:<path>".
+# Every file below is "<short name>/<file>". Nothing is copied out of a pack by hand: the
+# pipeline reads each file where the pack has it.
+[dir]
+bases   = "quaternius-base-characters:Universal Base Characters[Standard]/Base Characters/Godot - UE"
+skins   = "quaternius-base-characters:Universal Base Characters[Standard]/Base Characters/Textures"
+hair    = "quaternius-base-characters:Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)"
+parts   = "quaternius-fantasy-outfits:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts"
+outfits = "quaternius-fantasy-outfits:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits"
+cloth   = "quaternius-fantasy-outfits:Modular Character Outfits - Fantasy[Standard]/Textures"
+helms   = "quaternius-knight:OBJ"
+kaykit  = "kaykit-adventurers:KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf"
+
+# The atlas of a person (MODELS.md 3): a material's image in a rectangle of it (x, y,
+# width, height in texels, the origin at the top left).
+#   image    the picture, scaled into the rectangle
+#   skin     the row's skin instead (its tone taken down by the row's `skin_grey`)
+#   cloth    the row's colourway instead ([cloth.*], times the row's `cloth_tint`)
+#   swatch   drawn by cape-swatch.py in the colours of the row's cape
+#   tint     "hair": times the row's hair colour (the pack's hair is a grey mask); or a colour
+#   crop     only the part of the picture the model's faces use, stretched over the whole
+#            rectangle: how a face gets 512 texels of an atlas where the whole skin had 1024
+# A region nothing of the model uses costs nothing but its texels.
+[atlas]
+skin_face     = { skin = true, crop = true, at = [0, 0, 512, 512] }         # the face
+MI_Peasant    = { cloth = true, at = [512, 0, 512, 512] }                   # the clothes
+MI_Ranger     = { image = "cloth/Ranger/T_Ranger_BaseColor.png", at = [0, 512, 512, 384] }   # leather: boots, belts, bracers
+skin_head     = { skin = true, crop = true, at = [512, 512, 256, 256] }     # scalp, ears, neck
+skin_arms     = { skin = true, crop = true, at = [768, 512, 256, 256] }     # hands, bare arms, a neckline
+MI_Eyes       = { image = "skins/T_Eye_Brown.png", at = [512, 768, 128, 128] }
+MI_Hair_1     = { image = "skins/T_Hair_1_BaseColor.png", tint = "hair", at = [640, 768, 128, 128] }
+MI_Hair_2     = { image = "skins/T_Hair_2_BaseColor.png", tint = "hair", at = [768, 768, 128, 128] }
+MI_Cape       = { swatch = true, at = [896, 768, 128, 128] }
+skin_scalp    = { skin = true, crop = true, tint = "hair", at = [640, 896, 128, 128] }   # the head under the hair, in its colour
+rogue_texture = { image = "kaykit/rogue_texture.png", crop = true, tint = [0.62, 0.50, 0.40], at = [512, 896, 128, 128] }   # the quiver, its leather browned
+
+# The clothes' colourways: the pack's two paintings of the peasant's set.
+[cloth.P1]
+image = "cloth/Peasant/T_Peasant_BaseColor.png"       # cream and brown
+[cloth.P2]
+image = "cloth/Peasant/T_Peasant_2_BaseColor.png"     # grey-green
+
+# ---------------------------------------------------------------------------------------
+# The base bodies. A paid tier's base (the Regular or the Teen proportions) is a table
+# here, its parts' files under its name in [part.*], and `base = "<name>"` in a row.
+
+[base.man]
+file = "bases/Superhero_Male_FullBody.gltf"
+skin = { light = "skins/T_Superhero_Male_Ligh.png", dark = "skins/T_Superhero_Male_Dark.png" }
+beard = "hair/Hair_Beard.gltf"
+
+[base.woman]
+file = "bases/Superhero_Female_FullBody.gltf"
+skin = { light = "skins/T_Superhero_Female_Light_BaseColor.png", dark = "skins/T_Superhero_Female_Dark_BaseColor.png" }
+
+# ---------------------------------------------------------------------------------------
+# The packs' parts, by the name a row's `clothes`, a marker and an armour's `parts` call
+# them. Each: the file for each base; `objects`, the meshes of the file taken (name
+# endings; all of them unless said); `material`, the faces taken (the pack's own skin
+# always goes); `ratio`, its decimation (a number, or one a base).
+# `under` names the part this one ends inside (trousers in boots).
+# `clear` lays a part over the clothes instead of in them (pushed out of them to this
+# margin, in metres). An armour's part also says `inflate` (metres out along its normals,
+# in steps), `raise` (a waistband stretched up) and `on_head` (it follows the head's size
+# and is cleared from the head and the hair instead).
+
+[part.shirt]          # the peasant's: the man's laced shirt, the woman's blouse and bodice
+man = "parts/Male_Peasant_Body.gltf"
+woman = "parts/Female_Peasant_Body.gltf"
+ratio = { man = 0.32, woman = 0.55 }
+
+[part.sleeves]        # the peasant's sleeves: the man's short, the woman's to the wrist
+man = "parts/Male_Peasant_Arms.gltf"
+woman = "parts/Female_Peasant_Arms.gltf"
+material = "MI_Peasant"
+ratio = { man = 0.8, woman = 0.2 }     # the man's are short: at half, their cuffs were ragged
+
+[part.long_sleeves]   # the ranger's sleeves and gloves
+man = "parts/Male_Ranger_Arms.gltf"
+woman = "parts/Female_Ranger_Arms.gltf"
+objects = ["Ranger_Arms"]
+material = "MI_Ranger"
+ratio = 0.5           # at 0.3 the gloves' fingers were spikes
+
+[part.bracers]        # the ranger's (the man's are in no part file: the whole outfit's)
+man = "outfits/Male_Ranger.gltf"
+woman = "parts/Female_Ranger_Arms.gltf"
+objects = ["Arms_Bracer"]
+ratio = 0.3           # at 0.1 its buckles were shards standing off the wrist
+
+[part.legs]           # the peasant's trousers
+man = "parts/Male_Peasant_Legs.gltf"
+woman = "parts/Female_Peasant_Legs.gltf"
+ratio = { man = 0.5, woman = 0.4 }
+under = "boots"       # tucked into them where a row wears both
+
+[part.shoes]          # the peasant's
+man = "parts/Male_Peasant_Feet.gltf"
+woman = "parts/Female_Peasant_Feet.gltf"
+ratio = 0.22
+
+[part.boots]          # the ranger's
+man = "parts/Male_Ranger_Feet_Boots.gltf"
+woman = "parts/Female_Ranger_Feet.gltf"
+ratio = 0.18
+
+[part.belt]           # one of the ranger's two
+man = "parts/Male_Ranger_Body.gltf"
+woman = "parts/Female_Ranger_Body.gltf"
+objects = ["Body_Belt_1"]
+ratio = 0.25
+
+[part.belts]          # both
+man = "parts/Male_Ranger_Body.gltf"
+woman = "parts/Female_Ranger_Body.gltf"
+objects = ["Body_Belt_1", "Body_Belt_2"]
+ratio = 0.25
+
+[part.pauldron]       # the ranger's shoulder plate, the left
+man = "parts/Male_Ranger_Acc_Pauldron.gltf"
+woman = "parts/Female_Ranger_Acc_Pauldrons.gltf"
+ratio = 0.25
+
+# The armour's parts.
+[part.hood]
+man = "parts/Male_Ranger_Head_Hood.gltf"
+woman = "parts/Female_Ranger_Head_Hood.gltf"
+ratio = 0.3
+inflate = [0.012, 0.023]    # 35 mm in all: at 12 and at 20 the buzzed hair came through
+clear = 0.012
+on_head = true
+
+[part.jerkin]
+man = "parts/Male_Ranger_Body.gltf"
+woman = "parts/Female_Ranger_Body.gltf"
+objects = ["Ranger_Body"]
+ratio = 0.23
+inflate = [0.012]
+
+[part.jerkin_belts]
+man = "parts/Male_Ranger_Body.gltf"
+woman = "parts/Female_Ranger_Body.gltf"
+objects = ["Body_Belt_1", "Body_Belt_2"]
+ratio = 0.12
+inflate = [0.012]
+
+[part.ranger_legs]
+man = "parts/Male_Ranger_Legs.gltf"
+woman = "parts/Female_Ranger_Legs.gltf"
+ratio = 0.4
+inflate = [0.012]
+raise = 0.03
+
+[part.ranger_boots]
+man = "parts/Male_Ranger_Feet_Boots.gltf"
+woman = "parts/Female_Ranger_Feet.gltf"
+ratio = 0.09
+inflate = [0.012]
+
+[part.robe_body]      # the peasant's tunic again, as armour: over the person's own
+man = "parts/Male_Peasant_Body.gltf"
+woman = "parts/Female_Peasant_Body.gltf"
+ratio = { man = 0.32, woman = 0.6 }
+inflate = [0.012]
+
+[part.robe_sleeves]
+man = "parts/Male_Peasant_Arms.gltf"
+woman = "parts/Female_Peasant_Arms.gltf"
+material = "MI_Peasant"
+ratio = { man = 0.5, woman = 0.15 }
+inflate = [0.012]
+
+# ---------------------------------------------------------------------------------------
+# The markers: what names a person at a glance (a row's `markers`).
+#   kind = "part"    a part above, worn as part of the model
+#   kind = "cape"    ours (blender-body.py cape_mesh): a cloth hung from the shoulders down
+#                    the back, `bottom` of the way from the neck to the knee, `width` of the
+#                    shoulders across, `wrap` metres round the sides at the top; its swatch
+#                    in `colour` with a hem of `hem` (r, g, b in 0..255)
+#   kind = "rigid"   a model bound whole to a bone: `scale`, `turn` (degrees about x, y, z)
+#                    and `at` (metres from the ground under the base body, x to its left,
+#                    y to its back, z up), before the row's scale
+
+[marker.belt]
+kind = "part"
+part = "belt"
+
+[marker.belts]
+kind = "part"
+part = "belts"
+
+[marker.pauldron]
+kind = "part"
+part = "pauldron"
+
+[marker.bracers]
+kind = "part"
+part = "bracers"
+
+[marker.short_cape]       # the veteran's: an old campaign cloak cut at the waist
+kind = "cape"
+bottom = 0.46
+width = 0.85
+flare = 1.12
+wrap = 0.09
+colour = [70, 78, 96]
+hem = [48, 52, 64]
+
+[marker.mantle]           # the sorceress's: to the knee
+kind = "cape"
+bottom = 0.98
+width = 0.80
+wrap = 0.07
+colour = [52, 34, 78]
+hem = [150, 124, 60]
+
+[marker.shawl]            # the elder's: wool over the shoulders, to the elbows
+kind = "cape"
+bottom = 0.27
+width = 1.12
+flare = 1.05
+wrap = 0.17
+colour = [120, 112, 100]
+hem = [92, 84, 74]
+
+[marker.quiver]           # the huntress's, on her back over the right shoulder
+kind = "rigid"
+file = "kaykit/quiver.gltf"
+texture = "rogue_texture"     # its region of [atlas]
+bone = "chest"
+scale = 0.66
+turn = [0, -24, 0]
+at = [-0.02, 0.165, 1.30]
+
+# ---------------------------------------------------------------------------------------
+# The armour cut for a person (items.toml names the piece; CONTENT.md 3.3). A row's
+# `armour` lists the pieces it gets. `file` is the piece's name in its file's (the
+# table's own name unless said).
+#   kind = "overlay"   the parts, cut and scaled as the person is, with their texture in an
+#                      atlas of their own (times `tint`): armour/<piece>_<armour_as>.glb
+#   kind = "patch"     the parts baked onto the person's own atlas where they hang over
+#                      it: armour/<piece>_<model>.png
+#   kind = "helm"      a rigid piece of the knight pack bound whole to a bone, `width`
+#                      times as wide as what the bone moves, `lift` metres up:
+#                      armour/<piece>_<armour_as>.glb
+#   kind = "cape"      ours, as the marker: the item worn on the back, with its own swatch
+
+[armour.hood]
+kind = "overlay"
+parts = ["hood"]
+material = "MI_Ranger"
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.robe]             # the peasant's tunic again, dyed blue: over a shirt it is seen
+kind = "overlay"
+parts = ["robe_body", "robe_sleeves"]
+material = "MI_Peasant"
+image = "cloth/Peasant/T_Peasant_BaseColor.png"
+tint = [0.40, 0.56, 1.10]
+
+[armour.cuirass]
+kind = "patch"
+parts = ["jerkin", "jerkin_belts"]
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.trousers]
+kind = "patch"
+parts = ["ranger_legs", "ranger_boots"]
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.helm]             # the open helm
+kind = "helm"
+obj = "helms/Helmet2.obj"
+bone = "head"
+width = 1.4
+lift = 0.03
+
+[armour.barbute]          # the helm with cheek guards
+kind = "helm"
+obj = "helms/Helmet1.obj"
+bone = "head"
+width = 1.45
+lift = 0.03
+
+[armour.great_helm]       # the closed helm with the cross slit
+kind = "helm"
+obj = "helms/Helmet3.obj"
+bone = "head"
+width = 1.4
+lift = 0.03
+
+# The soldier's alone: his is the frame's own look (avatars.toml), and the frame's cuts
+# are what the patches' icons are drawn from and what the cape, the item, is.
+[armour.cuirass_overlay]
+kind = "overlay"
+file = "cuirass"
+parts = ["jerkin", "jerkin_belts"]
+material = "MI_Ranger"
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.trousers_overlay]
+kind = "overlay"
+file = "trousers"
+parts = ["ranger_legs", "ranger_boots"]
+material = "MI_Ranger"
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.cape]             # the item: red cloth with a gold hem, to the knee
+kind = "cape"
+material = "MI_Cape"
+bottom = 1.0
+width = 0.80
+wrap = 0.07
+colour = [118, 22, 30]
+hem = [176, 138, 58]
+
+# ---------------------------------------------------------------------------------------
+# The rows. A row is a person:
+#
+#   key       its name here and on the command line
+#   model     the file's name under avatars/ (the key unless said)
+#   armour_as what its overlays and helms are named after (the model unless said)
+#   frame     the frame it is ingested as (MODELS.md 4): the check every build ends with
+#   base      [base.<name>]: the body under it
+#   skin      which of the base's skins; skin_grey takes its colour down (0 as painted, 1
+#             grey): age
+#   head      the head's scale against the base's (hair, face and helms follow)
+#   hair      a hairstyle of [dir] hair, without the extension; beard = true adds the base's
+#   hair_tint the colour the hair's grey mask is multiplied by (r, g, b in 0..1)
+#   scale     width, height, depth against the pack's body (the man 1.81 m with his head
+#             pivot at 1.60, the woman 1.77 and 1.55): the frame's band is the mannequin's
+#             head pivot +-8% (MODELS.md 4: colossus 1.66 m, striker and caster 1.55,
+#             infiltrator 1.44)
+#   clothes   the [part.*] that are the person's clothes; "name*1.06" wears one a size up
+#   cloth     the clothes' colourway, [cloth.*], times cloth_tint
+#   markers   the [marker.*] bound to the person as part of it
+#   ratios    decimation ratios that differ from [build] ratios and the parts' own
+#   armour    the [armour.*] pieces cut for it, in the order they are cut
+#   holds     the prop in its hand in a rendered portrait: none is rendered (the bundle
+#             bakes a person's face from its model, CONTENT.md 5.3), and build.py refuses
+#             a row that names one
+
+[[person]]
+key = "soldier"           # a plain fighting man: muster red, sleeves to the elbow, boots, a belt
+model = "striker_mail"    # the file's name since October: his is the striker frame's own look
+armour_as = "striker"
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_Buzzed"
+beard = false
+hair_tint = [0.42, 0.30, 0.20]
+scale = [1.0, 1.0, 1.0]
+clothes = ["shirt", "sleeves", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.95, 0.55, 0.45]
+markers = []
+ratios = {}
+armour = ["cuirass_overlay", "hood", "trousers_overlay", "robe", "cape", "cuirass", "trousers", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "brute"             # a big man in his thirties: bare arms, one shoulder plate, rust
+frame = "colossus"
+base = "man"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_Buzzed"
+beard = true
+hair_tint = [0.25, 0.17, 0.11]
+scale = [1.25, 1.07, 1.22]
+clothes = ["shirt", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.80, 0.62, 0.50]
+markers = ["pauldron", "bracers"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "veteran"           # an old soldier around sixty: grey beard, long sleeves and bracers, a short cape
+frame = "colossus"
+base = "man"
+skin = "light"
+skin_grey = 0.08
+head = 1.0
+hair = "Hair_SimpleParted"
+beard = true
+hair_tint = [0.72, 0.72, 0.70]
+scale = [1.12, 1.07, 1.12]
+clothes = ["shirt", "long_sleeves", "legs", "boots"]
+cloth = "P2"
+cloth_tint = [0.80, 0.95, 1.40]
+markers = ["bracers", "short_cape"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "huntress"          # a lean woman of the woods: forest green, bracers, a quiver on her back
+frame = "striker"
+base = "woman"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_Long"
+beard = false
+hair_tint = [0.45, 0.20, 0.10]
+scale = [1.0, 1.0, 1.0]
+clothes = ["shirt", "long_sleeves", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.60, 0.85, 0.55]
+markers = ["bracers", "quiver"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "sorceress"         # a tall learned woman: violet, a mantle to the knee, shoes
+frame = "caster"
+base = "woman"
+skin = "dark"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_Long"
+beard = false
+hair_tint = [0.10, 0.08, 0.08]
+scale = [0.97, 1.02, 0.97]
+clothes = ["shirt", "sleeves", "legs", "shoes"]
+cloth = "P2"
+cloth_tint = [0.62, 0.50, 1.0]
+markers = ["mantle"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "elder"             # a small old woman: white hair in buns, dun wool, a shawl
+frame = "caster"
+base = "woman"
+skin = "light"
+skin_grey = 0.25
+head = 1.0
+hair = "Hair_Buns"
+beard = false
+hair_tint = [0.82, 0.82, 0.80]
+scale = [0.96, 0.925, 0.96]
+clothes = ["shirt", "sleeves", "legs", "shoes"]
+cloth = "P2"
+cloth_tint = [0.85, 0.80, 0.75]
+markers = ["shawl"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "whelp"             # a boy of fourteen: a big head on the slightest build, a shirt too large, shoes
+frame = "infiltrator"
+base = "man"              # the Teen base of the paid tier is this line (and its [base.teen])
+skin = "light"
+skin_grey = 0.0
+head = 1.15
+hair = "Hair_SimpleParted"
+beard = false
+hair_tint = [0.50, 0.34, 0.18]
+scale = [0.80, 0.84, 0.80]
+clothes = ["shirt*1.06", "sleeves", "legs", "shoes"]
+cloth = "P1"
+cloth_tint = [1.0, 0.95, 0.80]
+markers = []
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "thief"             # a small quick woman: charcoal, close-cut, two belts for knives
+frame = "infiltrator"
+base = "woman"
+skin = "dark"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_BuzzedFemale"
+beard = false
+hair_tint = [0.10, 0.08, 0.08]
+scale = [0.92, 0.93, 0.92]
+clothes = ["shirt", "long_sleeves", "legs", "boots"]
+cloth = "P2"
+cloth_tint = [0.45, 0.45, 0.55]
+markers = ["belts"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""

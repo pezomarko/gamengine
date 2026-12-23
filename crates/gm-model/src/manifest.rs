@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 6;
+pub const MANIFEST_VERSION: u32 = 7;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -35,6 +35,19 @@ pub struct Manifest {
     pub portraits: Vec<IconEntry>,
     /// The atlases, one per density (LOOK.md 2.2), thinnest first.
     pub atlases: Vec<AtlasEntry>,
+    /// The clips of the shared animation set (MODELS.md 9.1; format 7, 2026-12-23), when
+    /// the bundle has them: a client without the file plays the procedural poses.
+    pub clips: Option<ClipsEntry>,
+}
+
+/// `clips.gmk` of the bundle (`gm_model::clips::ClipSet`).
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct ClipsEntry {
+    pub file: String,
+    pub sha256: [u8; 32],
+    pub bytes: u32,
+    /// How many clips it holds, for the report.
+    pub clips: u16,
 }
 
 /// One atlas of the bundle: `ui.gma` at one texel a dot, `ui2.gma` at two, ...
@@ -270,10 +283,18 @@ impl Manifest {
     }
 
     /// The official avatar a body wears (BODIES.md 3.1, 2026-10-23): its body's look when
-    /// the bundle has one, else its frame's.
+    /// the bundle has one, else what stands in for its frame.
     pub fn avatar_of(&self, body: Option<&str>, frame: u8) -> Option<&AvatarEntry> {
         body.and_then(|b| self.avatars.iter().find(|a| a.body.as_deref() == Some(b)))
-            .or_else(|| self.avatar(frame))
+            .or_else(|| self.stand_in(frame))
+    }
+
+    /// The look of a body of this frame that names no other (a creature, a stall's keeper,
+    /// a bot without a body): the frame's own row, else its first body's (2026-12-23: a
+    /// frame without a row was the grey mannequin's until then).
+    pub fn stand_in(&self, frame: u8) -> Option<&AvatarEntry> {
+        self.avatar(frame)
+            .or_else(|| self.avatars.iter().find(|a| a.frame == frame))
     }
 
     /// An official avatar by its model key (`AvatarEntry.key`).

@@ -7,10 +7,13 @@ use std::collections::{HashMap, HashSet};
 use glam::{Mat4, Vec3};
 use gm_bsp::Bsp;
 use gm_core::sim::anim;
-use gm_core::trace::{CollisionWorld, Hull};
+#[cfg(not(target_arch = "wasm32"))]
+use gm_core::trace::CollisionWorld;
+use gm_core::trace::Hull;
 use gm_core::vocab::Status;
 use gm_model::Model;
-use gm_model::anim::Animator;
+use gm_model::anim::{Act, Animator, Motion};
+use gm_model::clips::{ClipSet, hold};
 use gm_model::format::TextureFormat;
 use gm_model::mannequin::{self, MANNEQUIN_TEXTURE_SIZE, MANNEQUIN_TINT, Shape};
 use gm_model::{ModelId, Patch, Pose, patch, rig};
@@ -105,6 +108,7 @@ pub struct Body {
 /// Overlays in the body's places in the order given, and the bones they cover between
 /// them: the offline fitting room's `--worn`, where a key is any armour's and the place
 /// does not matter to the drawing.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn places(list: &[(usize, u32)]) -> ([Option<usize>; BODY_PLACES], u32) {
     let mut worn = [None; BODY_PLACES];
     let mut hide = 0;
@@ -140,6 +144,9 @@ struct Composite {
 /// A body slot and the patches worn over it, in the places' order.
 type Outfit = (usize, [Option<usize>; BODY_PLACES]);
 
+/// A body of the offline crowd (`--crowd`): the native client's, for its benches and its
+/// fitting rooms (WEB.md 9).
+#[cfg(not(target_arch = "wasm32"))]
 struct CrowdMember {
     origin: Vec3,
     yaw: f32,
@@ -154,6 +161,7 @@ pub struct Avatars {
     pub cache: Option<ModelCache>,
     /// `--avatar FILE`: the own body's model, loaded from a local file.
     own_slot: Option<usize>,
+    #[cfg(not(target_arch = "wasm32"))]
     crowd: Vec<CrowdMember>,
     pinned: Option<ModelId>,
     pub draws: Vec<CharacterDraw>,
@@ -164,20 +172,26 @@ pub struct Avatars {
     pub with_model: usize,
     /// A prop every member of the offline crowd holds (`--crowd-prop`): the armed town
     /// of the look gate (LOOK.md 8).
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_prop: Option<usize>,
     /// And in its left hand (`--off`).
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_off: Option<usize>,
     /// And on its body (`--worn`): the overlay and what it covers.
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_worn: Vec<(usize, u32)>,
     /// And painted on it (`--worn` with a patch armour): patch ids.
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_patches: Vec<usize>,
     /// And the prop on its back instead of in its fist (`--sheathed`, LOOK.md 6.7).
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_sheathed: bool,
     /// The props that hang flat on the back when sheathed (LOOK.md 6.7): the shields,
     /// marked by whoever puts a prop in a slot (the app, from the manifest's kind).
     pub flat: HashSet<usize>,
-    /// The official avatars of the bundle by frame (CONTENT.md 3.2), once loaded: a body
-    /// without a model of its own wears one before it is the mannequin.
+    /// What stands in for each frame (CONTENT.md 3.2, `Manifest::stand_in`), once loaded:
+    /// a body that names no look (a creature, a stall's keeper) wears it, and is the
+    /// mannequin only until then.
     officials: [Option<usize>; 4],
     /// And by body (BODIES.md 3.1, an index into the pack's bodies): a body of one wears
     /// its own before its frame's.
@@ -193,6 +207,19 @@ pub struct Avatars {
     /// Composites made, and the milliseconds they took, for the report.
     pub composited: u32,
     pub composite_ms: f32,
+    /// The clips of the shared animation set (MODELS.md 9.1), once the bundle's are here:
+    /// without them every stance is its procedural pose.
+    pub clips: Option<ClipSet>,
+    /// The key of the prop in a slot of the character renderer, told by whoever put it
+    /// there: what a body's hold is read from (`anims.toml` `[holds]`).
+    pub prop_keys: HashMap<usize, String>,
+    /// The times of the ability a body is acting this frame, by the body's key: told while
+    /// the scene is built (the zone's `acting`, the own prediction), forgotten when the
+    /// frame ends. A clip's parts are stretched to them.
+    pub acts: HashMap<u32, Act>,
+    /// `--crowd-state NAME[,LAG]`: what the offline crowd plays instead of its round of
+    /// stances, each member `LAG` seconds ahead of the one before it (CONTENT.md 9).
+    pub crowd_show: Option<(String, f32)>,
 }
 
 /// The ambient light at a body's feet.
@@ -255,8 +282,6 @@ impl Avatars {
             }
             (_, source) => (source, Vec::new()),
         };
-        #[cfg(target_arch = "wasm32")]
-        let crowd_ids: Vec<ModelId> = Vec::new();
         #[cfg(not(target_arch = "wasm32"))]
         let cache = if source.is_some() {
             let dir = opts.cache_dir.clone().unwrap_or_else(default_cache_dir);
@@ -286,6 +311,10 @@ impl Avatars {
                 opts.vram_mb as usize * 1024 * 1024,
             )
         });
+        // (Only the crowd stands on the map here, and a browser has none.)
+        #[cfg(target_arch = "wasm32")]
+        let _ = bsp;
+        #[cfg(not(target_arch = "wasm32"))]
         let crowd = place_crowd(
             bsp,
             opts.crowd,
@@ -293,6 +322,7 @@ impl Avatars {
             opts.crowd_only,
             &crowd_ids,
         );
+        #[cfg(not(target_arch = "wasm32"))]
         if !crowd.is_empty() {
             log::info!(
                 "crowd: {} bodies, {} distinct models",
@@ -306,15 +336,21 @@ impl Avatars {
             frame: 0,
             cache,
             own_slot,
+            #[cfg(not(target_arch = "wasm32"))]
             crowd,
             pinned: None,
             draws: Vec::new(),
             shadows: Vec::new(),
             with_model: 0,
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_prop: None,
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_off: None,
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_worn: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_patches: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_sheathed: false,
             flat: HashSet::new(),
             officials: [None; 4],
@@ -325,7 +361,24 @@ impl Avatars {
             wanted: Vec::new(),
             composited: 0,
             composite_ms: 0.0,
+            clips: None,
+            prop_keys: HashMap::new(),
+            acts: HashMap::new(),
+            crowd_show: opts.crowd_state.clone(),
         })
+    }
+
+    /// What a body's right hand holds, as motion reads it (MODELS.md 9.1): nothing when
+    /// the hand is empty or the weapon rests on the back.
+    fn hold_of(&self, body: &Body) -> u8 {
+        match (body.prop, body.sheathed, &self.clips) {
+            (Some(slot), false, Some(set)) => self
+                .prop_keys
+                .get(&slot)
+                .map_or(hold::OTHER, |key| set.hold_of(key)),
+            (Some(_), false, None) => hold::OTHER,
+            _ => hold::EMPTY,
+        }
     }
 
     /// An official avatar's atlas, kept on the CPU under its slot (LOOK.md 6.6): the
@@ -418,7 +471,7 @@ impl Avatars {
         }
     }
 
-    /// The official avatar of a frame, on the GPU (or not there).
+    /// What stands in for a frame, on the GPU (or not there).
     pub fn set_official(&mut self, frame: u8, slot: Option<usize>) {
         if let Some(cell) = self.officials.get_mut(frame as usize) {
             *cell = slot;
@@ -437,7 +490,8 @@ impl Avatars {
         }
     }
 
-    /// The official look a body wears (CONTENT.md 3.2): its body's, else its frame's.
+    /// The official look a body wears (CONTENT.md 3.2): its body's, else what
+    /// stands in for its frame.
     fn official(&self, body: &Body) -> Option<usize> {
         body.body
             .and_then(|b| self.body_officials.get(&b).copied())
@@ -496,6 +550,12 @@ impl Avatars {
             tint = tint.map(|c| c + (2.2 - c) * body.lit.min(1.0));
         }
         let hips_z = characters.info(slot).map_or(29.0, |i| i.hips_z());
+        let motion = Motion {
+            clips: self.clips.as_ref(),
+            hold: self.hold_of(body),
+            off: body.off.is_some() && !body.sheathed,
+            act: self.acts.get(&body.key).copied(),
+        };
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
             animator: Animator::new(body.anim),
             last: body.origin,
@@ -508,7 +568,7 @@ impl Avatars {
         }
         track.last = body.origin;
         track.seen = self.frame;
-        let pose = track.animator.advance_posture(
+        let pose = track.animator.advance_motion(
             body.anim,
             body.crouched,
             dt,
@@ -516,6 +576,7 @@ impl Avatars {
             body.pitch,
             hips_z,
             0.0,
+            &motion,
         );
         let feet = body.origin + Vec3::Z * Hull::Player.mins().z;
         let world = Mat4::from_translation(feet) * Mat4::from_rotation_z(body.yaw.to_radians());
@@ -679,6 +740,7 @@ impl Avatars {
     }
 
     /// The offline crowd: every member stands in place and cycles through the animations.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn push_crowd(
         &mut self,
         time: f32,
@@ -701,7 +763,21 @@ impl Avatars {
                 let m = &self.crowd[i];
                 (m.origin, m.yaw, m.frame, m.model)
             };
-            let state = STATES[(i + (time / 3.0) as usize) % STATES.len()];
+            let (state, speed, act) = match &self.crowd_show {
+                // The last member began first: the row reads left to right in time.
+                Some((name, lag)) => {
+                    let behind = (self.crowd.len() - 1 - i) as f32 * lag;
+                    shown(name, time - 1.0 - behind)
+                }
+                None => (
+                    STATES[(i + (time / 3.0) as usize) % STATES.len()],
+                    300.0,
+                    None,
+                ),
+            };
+            if let Some(act) = act {
+                self.acts.insert(i as u32, act);
+            }
             let body = Body {
                 key: i as u32,
                 origin,
@@ -747,7 +823,7 @@ impl Avatars {
                 && let Some(t) = self.tracks.get_mut(&(i as u32))
             {
                 let (sin, cos) = yaw.to_radians().sin_cos();
-                t.last = origin - Vec3::new(cos, sin, 0.0) * 300.0 * dt;
+                t.last = origin - Vec3::new(cos, sin, 0.0) * speed * dt;
             }
         }
     }
@@ -758,6 +834,7 @@ impl Avatars {
             cache.pump(gpu, characters);
         }
         self.make_composite(gpu, characters);
+        self.acts.clear();
         let frame = self.frame;
         self.tracks
             .retain(|_, t| frame - t.seen < FORGET_AFTER_FRAMES);
@@ -794,13 +871,51 @@ impl Avatars {
         self.cache.as_ref().map(|c| c.stats).unwrap_or_default()
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn crowd_len(&self) -> usize {
         self.crowd.len()
     }
 }
 
+/// What a member of the shown crowd does `t` seconds into its own clock (`--crowd-state`,
+/// CONTENT.md 9): the stance, the ground speed it runs at, and the times of the blow or
+/// the cast it acts (a sword's, a bolt's, rounded), so that a row of members each a moment
+/// behind the last is one motion laid out to look at.
+fn shown(name: &str, t: f32) -> (u8, f32, Option<Act>) {
+    const BLOW: Act = Act {
+        windup: 0.25,
+        active: 0.08,
+        recover: 0.45,
+    };
+    const SPELL: Act = Act {
+        windup: 0.5,
+        active: 0.0,
+        recover: 0.0,
+    };
+    if t < 0.0 {
+        return (anim::IDLE, 0.0, None);
+    }
+    match name {
+        "walk" => (anim::RUN, 60.0, None),
+        "jog" => (anim::RUN, 172.0, None),
+        "run" => (anim::RUN, 290.0, None),
+        "air" => (anim::AIR, 0.0, None),
+        "guard" => (anim::GUARD, 0.0, None),
+        "parry" => (anim::PARRY, 0.0, None),
+        "sit" => (anim::SIT, 0.0, None),
+        "dead" => (anim::DEAD, 0.0, None),
+        "hit" if t < 0.4 => (anim::STAGGER, 0.0, None),
+        "blow" if t < BLOW.windup => (anim::WINDUP, 0.0, Some(BLOW)),
+        "blow" if t < BLOW.windup + BLOW.active => (anim::SWING, 0.0, Some(BLOW)),
+        "blow" if t < BLOW.windup + BLOW.active + BLOW.recover => (anim::RECOVER, 0.0, Some(BLOW)),
+        "cast" if t < 1.2 => (anim::CAST, 0.0, Some(SPELL)),
+        _ => (anim::IDLE, 0.0, None),
+    }
+}
+
 /// Rows of ten, three body widths apart, in front of the map's start, standing on whatever
 /// is under them, facing the start and then turned `turn` degrees (180: their backs).
+#[cfg(not(target_arch = "wasm32"))]
 fn place_crowd(
     bsp: &Bsp,
     count: u32,

@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use gm_model::atlas::Atlas;
+use gm_model::clips::ClipSet;
 use gm_model::format::TextureFormat;
 use gm_model::manifest::{Manifest, Variant};
 use gm_model::{Model, Patch};
@@ -50,6 +51,13 @@ pub struct Content {
     /// page was hidden, and the one asked for last must not be lost to the other).
     #[cfg(target_arch = "wasm32")]
     atlas_inbox: Inbox<u8>,
+    /// The clips of the shared animation set (MODELS.md 9.1) that arrived, until the
+    /// avatars take them (`take_clips`); whether the file was asked for; and, in the
+    /// browser, where its fetch lands.
+    clips: Option<ClipSet>,
+    clips_asked: bool,
+    #[cfg(target_arch = "wasm32")]
+    clips_inbox: Inbox<()>,
     pub props: HashMap<String, PropState>,
     /// The official avatars by model key (CONTENT.md 3.2: a frame's look, or a body's,
     /// BODIES.md 3.1), as props.
@@ -81,6 +89,10 @@ impl Content {
             atlas_asked: 0,
             #[cfg(target_arch = "wasm32")]
             atlas_inbox: Default::default(),
+            clips: None,
+            clips_asked: false,
+            #[cfg(target_arch = "wasm32")]
+            clips_inbox: Default::default(),
             props: HashMap::new(),
             avatars: Default::default(),
             overlays: HashMap::new(),
@@ -286,6 +298,82 @@ impl Content {
         }
     }
 
+    /// The clips of the shared animation set (MODELS.md 9.1), once: called every frame, the
+    /// first call reads the file the manifest names (in the browser: fetches it), and the
+    /// set is handed over when it is here. A bundle without one, a file that is not the
+    /// one named, or a set of another version leaves the procedural poses, said once.
+    pub fn take_clips(&mut self) -> Option<ClipSet> {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let arrived = std::mem::take(&mut *self.clips_inbox.borrow_mut());
+            for (_, bytes) in arrived {
+                match bytes {
+                    Some(bytes) => self.clips_arrived(&bytes),
+                    None => log::warn!("clips.gmk: not on the site"),
+                }
+            }
+        }
+        if !self.clips_asked {
+            self.clips_asked = true;
+            if let Some(file) = self
+                .manifest
+                .as_ref()
+                .and_then(|m| m.clips.as_ref())
+                .map(|e| e.file.clone())
+            {
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let path = std::path::Path::new(&self.base).join(&file);
+                    match std::fs::read(&path) {
+                        Ok(bytes) => self.clips_arrived(&bytes),
+                        Err(e) => log::warn!("the clips {}: {e}", path.display()),
+                    }
+                }
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let url = format!("{}/{file}", self.base);
+                    let inbox = self.clips_inbox.clone();
+                    wasm_bindgen_futures::spawn_local(async move {
+                        let bytes = match crate::web::fetch_bytes(&url).await {
+                            Ok(b) => b,
+                            Err(e) => {
+                                log::warn!("{e}");
+                                None
+                            }
+                        };
+                        inbox.borrow_mut().push(((), bytes));
+                    });
+                }
+            }
+        }
+        self.clips.take()
+    }
+
+    /// The clips' bytes are here: checked against the manifest's hash, then read.
+    fn clips_arrived(&mut self, bytes: &[u8]) {
+        let named = self
+            .manifest
+            .as_ref()
+            .and_then(|m| m.clips.as_ref())
+            .is_some_and(|e| e.sha256 == gm_model::model_id(bytes));
+        if !named {
+            log::warn!("clips.gmk is not the file the manifest names");
+            return;
+        }
+        match ClipSet::decode(bytes) {
+            Ok(set) => {
+                log::info!(
+                    "clips: {} clips, {} plays ({} bytes)",
+                    set.clips.len(),
+                    set.plays.len(),
+                    bytes.len()
+                );
+                self.clips = Some(set);
+            }
+            Err(e) => log::error!("clips.gmk: {e}"),
+        }
+    }
+
     /// Ask for a prop by key: `Some(slot)` when it is on the GPU. The first ask starts the
     /// load; a prop the bundle has not is `None` for good. `load` puts a decoded model on
     /// the GPU and returns its slot.
@@ -344,12 +432,16 @@ impl Content {
     }
 
     /// Every official avatar the bundle names (CONTENT.md 3.2): its frame, its model key
-    /// and, for a body's look, the body's key.
-    pub fn avatar_entries(&self) -> Vec<(u8, String, Option<String>)> {
+    /// and, for a body's look, the body's key; and whether it is what stands in for its
+    /// frame (`Manifest::stand_in`).
+    pub fn avatar_entries(&self) -> Vec<(u8, String, Option<String>, bool)> {
         self.manifest.as_ref().map_or(Vec::new(), |m| {
             m.avatars
                 .iter()
-                .map(|a| (a.frame, a.key.clone(), a.body.clone()))
+                .map(|a| {
+                    let stands_in = m.stand_in(a.frame).is_some_and(|s| s.key == a.key);
+                    (a.frame, a.key.clone(), a.body.clone(), stands_in)
+                })
                 .collect()
         })
     }

@@ -36,6 +36,7 @@ pub(crate) struct Online {
     pub(super) stalls: Vec<StallEntry>,
     /// The zone granted the game master's page (GM.md 1), and its tuning as last told.
     pub(super) gm: bool,
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) tuning: gm_core::tuning::Tuning,
     pub(super) gm_note: String,
     /// The party as the hub has it, and who asked what (PARTY.md 4).
@@ -154,6 +155,7 @@ pub(super) fn online(
         messages: VecDeque::new(),
         stalls: Vec::new(),
         gm: false,
+        #[cfg(not(target_arch = "wasm32"))]
         tuning: Default::default(),
         gm_note: String::new(),
         kills: 0,
@@ -204,6 +206,14 @@ struct Seen {
     viewport: Viewport,
 }
 
+/// The smith's blow at his anvil (`npc_anim`): the client's own clock, and so the times
+/// the clip of it is stretched to (MODELS.md 9.1).
+const SMITHING: gm_model::anim::Act = gm_model::anim::Act {
+    windup: 0.55,
+    active: 0.15,
+    recover: 0.4,
+};
+
 impl App {
     /// The zone is left (the person chose to, or its connection ended): the characters are
     /// shown again, with the reason if there is one.
@@ -213,7 +223,7 @@ impl App {
         self.screens.menu = None;
         self.screens.bag = None;
         self.screens.people = None;
-        self.screens.gm_page = None;
+        self.screens.close_gm();
         self.session.character = None;
         self.screens.chat.clear();
         self.scene.entities.clear();
@@ -297,11 +307,15 @@ impl App {
             return;
         };
         let Some(pack) = &o.pack else { return };
+        let style = o
+            .client
+            .as_ref()
+            .map_or(Style::default(), |c| c.sheet.kit.mode);
         // T asks to travel to the zone named on the command line; a scripted run asks by
         // itself, once, after `travel_after` seconds.
         let timed = self.opts.travel_after > 0.0
             && self.clock.started.elapsed().as_secs_f32() >= self.opts.travel_after;
-        if (self.input.just_pressed.remove(&KeyCode::KeyT) || timed)
+        if (self.input.take(style, keys::Action::Travel) || timed)
             && let Some(target) = self.opts.travel_to.clone()
         {
             if timed {
@@ -313,7 +327,7 @@ impl App {
         }
         // F9 reports the player nearest the crosshair (ANTICHEAT.md 5): the zone keeps the
         // last half minute and the next ten seconds for a moderator.
-        if self.input.just_pressed.remove(&KeyCode::F9)
+        if self.input.take(style, keys::Action::Report)
             && let Some(c) = &o.client
         {
             let eye = c.mover.eye();
@@ -339,17 +353,16 @@ impl App {
             }
         }
         // B opens a stall on the market tile underfoot, N closes the own stall.
-        if self.input.just_pressed.remove(&KeyCode::KeyB) {
+        if self.input.take(style, keys::Action::StallOpen) {
             o.net.send_control(FromClient::StallOpen);
             o.respec_note = "stall requested".into();
         }
-        if self.input.just_pressed.remove(&KeyCode::KeyN) {
+        if self.input.take(style, keys::Action::StallClose) {
             o.net.send_control(FromClient::StallClose);
             o.respec_note = "closing the stall".into();
         }
-        let keys = [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4];
-        for (i, k) in keys.iter().enumerate() {
-            if self.input.just_pressed.remove(k)
+        for i in 0..4 {
+            if self.input.take(style, keys::Action::Preset(i as u8 + 1))
                 && let Some(b) = pack.builds.get(i)
             {
                 o.net
@@ -391,6 +404,7 @@ impl App {
         self.hear(frame_dt, &predicted, &seen);
         self.stalls_in_sight(&seen);
         let own_anim = self.own_stance(&predicted, &seen);
+        self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
@@ -619,7 +633,11 @@ impl App {
                 props,
                 worn,
             } => self.on_content(pack, own, team, props, worn),
+            #[cfg(not(target_arch = "wasm32"))]
             FromZone::Gm(news) => self.on_gm_news(news),
+            // A browser has no game master's page (GM.md 4) and says nothing of one.
+            #[cfg(target_arch = "wasm32")]
+            FromZone::Gm(_) => {}
             FromZone::BuildApplied(build) => self.on_build_applied(build),
             FromZone::Worn(worn) => self.on_worn(worn),
             FromZone::RespecResult(result) => self.on_respec_result(result),
@@ -920,6 +938,7 @@ impl App {
     }
 
     /// What the zone says to its game master (GM.md).
+    #[cfg(not(target_arch = "wasm32"))]
     fn on_gm_news(&mut self, news: GmNews) {
         let Some(o) = self.online.as_mut() else {
             return;
@@ -1320,7 +1339,7 @@ impl App {
                 o.social = Social::default();
                 self.screens.bag = None;
                 self.screens.people = None;
-                self.screens.gm_page = None;
+                self.screens.close_gm();
                 self.scene.entities.clear();
                 self.scene.bodies.clear();
             }
@@ -1464,20 +1483,24 @@ impl App {
     /// The RPG mode's keys (MODES.md 5.3): with a target they ask for a target-action;
     /// without one they wait for a click to say where (they pressed where the body faced
     /// until 2026-10-19).
-    fn rpg_keys(rpg: &mut crate::rpg::Rpg, input: &mut Input, rpg_bodies: &[crate::rpg::Body]) {
+    pub(super) fn rpg_keys(
+        rpg: &mut crate::rpg::Rpg,
+        input: &mut Input,
+        rpg_bodies: &[crate::rpg::Body],
+    ) {
         use crate::rpg::Act;
         let present = |id: u32| rpg_bodies.iter().any(|b| b.id == id);
         rpg.lost(present);
         let asks = [
-            (KeyCode::Digit1, Act::Primary),
-            (KeyCode::Digit2, Act::Secondary),
-            (KeyCode::Digit3, Act::Active(1)),
-            (KeyCode::Digit4, Act::Active(2)),
-            (KeyCode::Digit5, Act::Active(3)),
-            (KeyCode::Digit6, Act::Active(4)),
+            (keys::Action::Attack, Act::Primary),
+            (keys::Action::Second, Act::Secondary),
+            (keys::Action::Skill(1), Act::Active(1)),
+            (keys::Action::Skill(2), Act::Active(2)),
+            (keys::Action::Skill(3), Act::Active(3)),
+            (keys::Action::Skill(4), Act::Active(4)),
         ];
-        for (key, act) in asks {
-            if !input.just_pressed.remove(&key) {
+        for (action, act) in asks {
+            if !input.take(Style::Rpg, action) {
                 continue;
             }
             if rpg.target.is_some() {
@@ -1740,12 +1763,18 @@ impl App {
             || (!name.is_empty() && self.scene.party_view.iter().any(|(n, _)| n == name));
         let foe = !friend && (creature || (my_team != 0 && team != 0));
         if e.alive() {
-            let swing = o
+            let acted = o
                 .pack
                 .as_ref()
                 .zip((e.acting as usize).checked_sub(1))
-                .and_then(|(p, i)| p.abilities.get(i))
-                .and_then(|d| swing_of(&d.ability, predicted.dt));
+                .and_then(|(p, i)| p.abilities.get(i));
+            let swing = acted.and_then(|d| swing_of(&d.ability, predicted.dt));
+            // The times of what it acts, for the clip it plays (MODELS.md 9.1).
+            if let (Some(d), Some(a)) = (acted, self.active.as_mut()) {
+                a.avatars
+                    .acts
+                    .insert(e.id, gm_model::anim::Act::of(&d.ability, predicted.dt));
+            }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: e.id,
@@ -1804,6 +1833,11 @@ impl App {
             frame,
         );
         let anim = Self::npc_anim(o, clock_now, e.id, e.anim);
+        if anim != e.anim
+            && let Some(a) = self.active.as_mut()
+        {
+            a.avatars.acts.insert(e.id, SMITHING);
+        }
         self.scene.bodies.push(Body {
             key: e.id,
             origin: e.pos,
@@ -2176,6 +2210,23 @@ impl App {
         }
     }
 
+    /// The own body's times of what it acts (MODELS.md 9.1): the running script's, as the
+    /// prediction has it, a round trip before the zone says so.
+    fn own_act(&mut self, dt: f32) {
+        let act = self
+            .online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .and_then(|c| {
+                let s = c.mover.script?;
+                c.sheet.kit.abilities.get(s.ability as usize)
+            })
+            .map(|ability| gm_model::anim::Act::of(ability, dt));
+        if let (Some(act), Some(a)) = (act, self.active.as_mut()) {
+            a.avatars.acts.insert(OWN, act);
+        }
+    }
+
     /// The stance of somebody of the town at work (ITEMS.md 6.6): the smith, standing
     /// still as the zone says, hammers at his anvil on the client's clock, a blow every
     /// two seconds. Everyone else stands as the zone says.
@@ -2190,7 +2241,7 @@ impl App {
             return said;
         }
         let t = (now + id as f32 * 0.37) % 2.0;
-        if t < 0.55 {
+        if t < SMITHING.windup {
             anim::WINDUP
         } else if t < 0.7 {
             anim::SWING

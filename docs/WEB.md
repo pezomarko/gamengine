@@ -119,10 +119,35 @@ A pinned hash does not make the *page* servable from anywhere: WebTransport need
 context, so the page itself must come from `https://` or from `http://localhost`. A LAN
 party by IP address therefore needs a real certificate for the page's host or a tunnel;
 pinned hashes are for development on one machine and for zones behind a properly served page.
-`scripts/dev/cloud.sh` is the second case for friends over the internet (2026-10-08): the play
-stack of `scripts/dev/play.sh` on the cheapest Hetzner Cloud server (static musl binaries, the
-browser build), the page at a real name over https (Caddy, Let's Encrypt), the hub's and the
-zones' endpoints on their pinned certificates; `up`, `deploy`, `status`, `logs`, `play`, `down`.
+`scripts/dev/cloud.sh` was the second case for friends over the internet from 2026-10-08:
+the play stack of `scripts/dev/play.sh` on the cheapest Hetzner Cloud server (static musl
+binaries, the browser build), the page at a real name over https (Caddy, Let's Encrypt), the
+hub's and the zones' endpoints on their pinned certificates.
+
+**The public instance uses the first way since 2026-12-23.** The pinned certificates of the
+stack started on 2026-10-23 ended on 2026-11-05 and nobody restarted it: for seven weeks the
+page loaded and no browser reached the hub. Now `play.sh start --public NAME` gives the hub
+and every zone `--web-cert`/`--web-key` (the certificate Caddy already holds for the page's
+name: one name, the ports tell the endpoints apart), `--web-url https://NAME:PORT` and
+`--web-origin https://NAME`; `config.json` carries `"hub_cert_sha256": null` and a ticket's
+`web.cert_sha256` is `None`. The processes still read the certificate at start only
+(`wtransport` takes an identity when the endpoint is built; a reload is not built), so the
+server copies Caddy's renewed certificate every night and restarts the stack when it has
+changed, about once in sixty days, at 03:40 UTC (docs/BUILDING.md "The public instance").
+Let's Encrypt's lifetime today is ninety days, renewed by Caddy with thirty left; if the
+lifetime shortens, the nightly look still finds each renewal within a day. Rejected: keeping
+the pinned certificates with a restart every twelve days (a restart every twelve days for
+nothing, and a missed one is the same silent death); a second name for each endpoint (one
+certificate and one name do).
+
+A `--lan` stack and a stack of one machine keep their pinned certificates: thirteen days,
+then `play.sh stop` and `start`. `play.sh status` says how many days they have left, and in
+capitals when they have ended (2026-12-23). The https page a `--lan` stack serves by
+address has a certificate of the script's own, thirty days: `play.sh web` keeps it while
+it names the address and has two weeks left, and makes a new one otherwise (the browser
+asks once more). Until 2026-12-23 the check was one pipeline whose answer was grep's, so
+the end date was never looked at and the LAN's page served a certificate that had ended
+on 2026-11-02.
 
 The QUIC endpoint's certificate is unchanged (long-lived, self-signed, pinned by DER).
 
@@ -211,8 +236,10 @@ then) while `W` runs forward. So in a browser Shift and Ctrl trade places (the d
 word of 2026-10-22, after a held `Ctrl+W` closed his tab: the page's question before
 unloading has "Leave" focused, and his next Space left): Shift crouches in every mode, and
 Space after it is the action mode's crouch-jump; Ctrl does what Shift does natively, the gun
-mode's walk, the action mode's first ability, the RPG mode's guard (`SHIFT_CROUCHES` in
-`app/input.rs`; the RPG hotbar's guard cell and the Keys page name the key). A `W` pressed
+mode's walk, the action mode's first ability, the RPG mode's guard (the rows of
+`Platform::Browser` in the action map, `keys.rs`, MODES.md 13, since 2026-12-23;
+`SHIFT_CROUCHES` in `app/input.rs` before; the RPG hotbar's guard cell and the Keys page
+name the key from the same rows). A `W` pressed
 while Ctrl is held for one of those still closes the tab, and `Ctrl+Tab`, the RPG mode's
 guard with its next enemy, changes tabs. Also: the FPS mode's crouch is on `X` beside the
 crouch's key, and the action mode's guard is on `X` alone, on every platform (`C` until
@@ -559,8 +586,29 @@ the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every 
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
 
+**The browser diet (2026-12-23).** What no browser player can reach left both browser builds;
+the native client keeps all of it. Measured on one tree, step by step, bytes of the `.wasm`
+after `wasm-opt` (packed: brotli -q 11):
+
+| Step | WebGPU | packed | WebGL2 | packed |
+|---|---|---|---|---|
+| before | 1,471,991 | 492,404 | 3,464,940 | 1,063,189 |
+| the game master's page (GM.md 4), and with it most of the build editor only it opened | −23,090 | −8,431 | −23,035 | −9,519 |
+| what was left of that editor: the presets' row | −1,501 | −1,136 | −1,546 | −632 |
+| the fitting rooms and the crowd (`--prop`, `--off`, `--worn`, `--sheathed`, `--crowd`) | −8,292 | −2,899 | −8,792 | −2,919 |
+| the bench's branches, the window's title line | −2,682 | −1,082 | −2,453 | −224 |
+| **after** | **1,436,426** | **478,856** | **3,429,114** | **1,049,895** |
+
+The JavaScript did not change (112,366 and 165,550 bytes of glue). The title line was a string
+of statistics made every second, which a browser only ever got as the canvas's `alt`. Not
+taken out: the report line (`report=1`), because
+`check-web.sh` and the other browser gates read their numbers from it in the build that ships;
+the UI script (CLIENT.md 9), for the same reason; and the offline walk, which the page offers.
+
 ## 10. Deliberately absent
 
+- The game master's page and its build editor (since 2026-12-23, 9): a game master uses the
+  native client. The fitting rooms, the crowd and the bench, which are flags of a command line.
 - On a phone (3.5): the chat line (it is not a field of the toolkit, so the keyboard box of
   3.6 does not reach it; the stall's prices are fields, and type since 3.6); the hotbar
   past eight cells; a second stick for the camera in the gun

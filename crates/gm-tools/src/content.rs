@@ -72,6 +72,11 @@ pub enum ContentCmd {
         /// On the back (LOOK.md 6.7: the sheathed weapon), with both hands empty.
         #[arg(long)]
         back: bool,
+        /// A clip of the shared animation set (MODELS.md 9.1) in twelve moments from its
+        /// first frame to its last, in place of the stances: how the prop sits in a hand
+        /// that moves as the clip moves it (`slash`, `block`, ...).
+        #[arg(long)]
+        clip: Option<String>,
     },
     /// Write one of the tool's own flat-coloured props as a .glb (CONTENT.md 7: the
     /// procedural source): sword, greatsword, shield, hammer, musket, pistol.
@@ -143,6 +148,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             out,
             left,
             back,
+            clip,
         } => {
             let bundle = build(&dir)?;
             let Some(model) = bundle.props.get(&key) else {
@@ -151,7 +157,11 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
                     bundle.props.keys().cloned().collect::<Vec<_>>().join(", ")
                 );
             };
-            let (w, h, rgba) = fitting_room(model, left, back);
+            let poses = match &clip {
+                Some(name) => clip_moments(&bundle, name)?,
+                None => stances(),
+            };
+            let (w, h, rgba) = fitting_room(model, left, back, &poses);
             std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
@@ -270,6 +280,10 @@ pub struct Bundle {
     /// The cloth patches as ingested (CONTENT.md 3.3), by `<model>_<avatar key>`.
     pub patches: BTreeMap<String, Patch>,
     pub facts: Vec<(String, gm_ingest::Facts)>,
+    /// The clips of the shared animation set (MODELS.md 9.1), when the directory has an
+    /// `anims.toml`, and how far each ability's own times stretch the clip it plays.
+    pub clips: Option<gm_model::clips::ClipSet>,
+    pub stretches: Vec<crate::clips::Stretch>,
 }
 
 /// `skin.toml` (LOOK.md 2.2): the faces to rasterise and the pieces of the skin.
@@ -951,35 +965,39 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             });
         }
     }
-    // Portraits of every frame (CONTENT.md 5.3): from the official avatar where there is
-    // one, else from the mannequin, unless a file is given. (One a frame and armour class
-    // until GEAR.md 12, 2026-10-17.)
-    for frame in rig::FRAMES {
-        let name = rig::frame_name(frame).to_string();
-        let key = format!("portrait/{name}");
-        let icon = if icon_file(&key).is_file() {
-            take_icon(
-                icon_file(&key),
-                &key,
-                "a portrait",
-                &mut icons,
-                &mut problems,
-            )
-        } else {
-            let source = if avatars.contains_key(&name) {
-                IconSource::Avatar(name.clone())
-            } else {
-                IconSource::Portrait(frame, mannequin::MANNEQUIN_TINT)
-            };
-            icons.insert(key.clone(), source);
-            baked.push(key.clone());
-            Some(key.clone())
-        };
-        if let Some(icon) = icon {
-            manifest.portraits.push(IconEntry { key: name, icon });
+    manifest.avatars = avatar_entries;
+    // Portraits (CONTENT.md 5.3): one a look, under its model's key, baked from the model
+    // unless a file is given; and each frame's name for the face of what stands in for it
+    // (no picture of its own), the mannequin's where nothing does.
+    let mut face = |key: &str, source: IconSource| {
+        let icon = format!("portrait/{key}");
+        if icon_file(&icon).is_file() {
+            let file = icon_file(&icon);
+            return take_icon(file, &icon, "a portrait", &mut icons, &mut problems);
+        }
+        icons.insert(icon.clone(), source);
+        baked.push(icon.clone());
+        Some(icon)
+    };
+    for a in &looks.avatars {
+        let name = avatar_name(a);
+        if avatars.contains_key(&name)
+            && let Some(icon) = face(&a.model, IconSource::Avatar(name))
+        {
+            let key = a.model.clone();
+            manifest.portraits.push(IconEntry { key, icon });
         }
     }
-    manifest.avatars = avatar_entries;
+    for frame in rig::FRAMES {
+        let key = rig::frame_name(frame).to_string();
+        let icon = match manifest.stand_in(rig::frame_index(frame)) {
+            Some(a) => manifest.portrait(&a.key).map(str::to_string),
+            None => face(&key, IconSource::Portrait(frame, mannequin::MANNEQUIN_TINT)),
+        };
+        if let Some(icon) = icon {
+            manifest.portraits.push(IconEntry { key, icon });
+        }
+    }
     manifest.overlays = overlay_entries;
     manifest.patches = patch_entries;
     for (key, model) in &props {
@@ -1112,6 +1130,10 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         }
     }
 
+    // The clips of the shared animation set (MODELS.md 9.1): `anims.toml` and the files
+    // scripts/art/clips.py wrote, packed below as one file the manifest names.
+    let clip_set = crate::clips::build(dir, &props.keys().collect::<Vec<_>>(), &mut problems)?;
+
     if !problems.is_empty() {
         for p in &problems {
             eprintln!("content: {p}");
@@ -1186,6 +1208,18 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         files.insert(file, gma);
         atlases.push(atlas);
     }
+    let mut stretches = Vec::new();
+    if let Some(set) = &clip_set {
+        let bytes = set.encode().map_err(|e| anyhow!("clips.gmk: {e}"))?;
+        manifest.clips = Some(gm_model::manifest::ClipsEntry {
+            file: "clips.gmk".into(),
+            sha256: sha(&bytes),
+            bytes: bytes.len() as u32,
+            clips: set.clips.len() as u16,
+        });
+        files.insert("clips.gmk".into(), bytes);
+        stretches = crate::clips::stretches(set, &pack, &looks, TickRate::COMBAT.dt());
+    }
     files.insert("manifest.gmc".into(), manifest.encode());
     Ok(Bundle {
         files,
@@ -1197,6 +1231,8 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         overlays,
         patches,
         facts,
+        clips: clip_set,
+        stretches,
     })
 }
 
@@ -1217,10 +1253,66 @@ const STANCES: [(u8, f32, f32, bool); 12] = [
     (gm_core::sim::anim::SIT, 1.0, 0.0, false),
 ];
 
-/// The striker's mannequin holding `prop` in every stance, seen from the front (top row)
-/// and from its right (bottom row): RGBA, its width and height. `left`: in the left hand;
-/// `back`: sheathed on the back (LOOK.md 6.7).
-fn fitting_room(prop: &Model, left: bool, back: bool) -> (u32, u32, Vec<u8>) {
+/// The height of the fitting room's mannequin's hips: what a clip's offsets are scaled by.
+fn fitting_hips() -> f32 {
+    let frame = gm_core::vocab::ArchetypeFrame::Striker;
+    mannequin::build(frame, &mannequin::Shape::MANNEQUIN).pivots[rig::bone::HIPS].z
+}
+
+/// The fitting room's poses: every stance of `STANCES`, procedural.
+fn stances() -> Vec<gm_model::Pose> {
+    let hips_z = fitting_hips();
+    STANCES
+        .iter()
+        .map(|(state, t, cycle, crouched)| {
+            gm_model::anim::pose(&gm_model::anim::AnimInput {
+                state: *state,
+                t: *t,
+                cycle: *cycle,
+                speed: gm_model::anim::FULL_SPEED,
+                pitch: 0.0,
+                hips_z,
+                weight: 0.0,
+                crouched: *crouched,
+            })
+        })
+        .collect()
+}
+
+/// Twelve moments of a clip of the bundle's set (MODELS.md 9.1), first frame to last.
+fn clip_moments(bundle: &Bundle, name: &str) -> Result<Vec<gm_model::Pose>> {
+    const MOMENTS: usize = 12;
+    let set = bundle
+        .clips
+        .as_ref()
+        .context("this content has no anims.toml")?;
+    let Some(clip) = set.clip(name) else {
+        bail!(
+            "no clip `{name}`: {}",
+            set.clips
+                .iter()
+                .map(|c| c.key.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    };
+    let hips_z = fitting_hips();
+    // A loop's last frame is its first: twelve moments of one turn, not eleven and a repeat.
+    let span = if clip.looped { MOMENTS } else { MOMENTS - 1 };
+    Ok((0..MOMENTS)
+        .map(|i| clip.sample(clip.seconds() * i as f32 / span as f32, hips_z))
+        .collect())
+}
+
+/// The striker's mannequin holding `prop` in every pose given, seen from the front (top
+/// row) and from its right (bottom row): RGBA, its width and height. `left`: in the left
+/// hand; `back`: sheathed on the back (LOOK.md 6.7).
+fn fitting_room(
+    prop: &Model,
+    left: bool,
+    back: bool,
+    poses: &[gm_model::Pose],
+) -> (u32, u32, Vec<u8>) {
     use gm_ingest::raster::{self, Dir, ModelSoup, Soup, Window};
     let frame = gm_core::vocab::ArchetypeFrame::Striker;
     let mesh = mannequin::build(frame, &mannequin::Shape::MANNEQUIN);
@@ -1234,24 +1326,14 @@ fn fitting_room(prop: &Model, left: bool, back: bool) -> (u32, u32, Vec<u8>) {
         width: cw,
         height: ch,
     };
-    let (w, h) = (cw * STANCES.len(), ch * 2);
+    let (w, h) = (cw * poses.len(), ch * 2);
     let mut out = vec![0u8; w * h * 4];
     for px in out.chunks_exact_mut(4) {
         px.copy_from_slice(&[58, 62, 70, 255]);
     }
     let cut = prop.cutout();
-    for (col, (state, t, cycle, crouched)) in STANCES.iter().enumerate() {
-        let pose = gm_model::anim::pose(&gm_model::anim::AnimInput {
-            state: *state,
-            t: *t,
-            cycle: *cycle,
-            speed: gm_model::anim::FULL_SPEED,
-            pitch: 0.0,
-            hips_z: mesh.pivots[rig::bone::HIPS].z,
-            weight: 0.0,
-            crouched: *crouched,
-        });
-        let skin = gm_model::skin_matrices(&mesh.pivots, mesh.bone_mask, &pose);
+    for (col, pose) in poses.iter().enumerate() {
+        let skin = gm_model::skin_matrices(&mesh.pivots, mesh.bone_mask, pose);
         let body: Vec<glam::Vec3> = (0..mesh.positions.len())
             .map(|i| {
                 let mut p = glam::Vec3::ZERO;
@@ -1671,14 +1753,19 @@ fn assemble(
     Ok(out)
 }
 
+/// The part of the built directory that is not the bundle's: the world's streamed art
+/// (CONTENT.md 14), written and checked by `gm-tools art`.
+const WORLD: &str = "world/";
+
 pub fn write(bundle: &Bundle, out: &Path) -> Result<()> {
     std::fs::create_dir_all(out.join("props"))?;
-    // What was there and is no longer made is removed: the directory is the build's.
+    // What was there and is no longer made is removed: the directory is the build's,
+    // but `world/`, which is `gm-tools art build`'s (CONTENT.md 14).
     for entry in walkdir::WalkDir::new(out).into_iter().flatten() {
         if entry.file_type().is_file() {
             let rel = entry.path().strip_prefix(out).unwrap_or(entry.path());
             let rel = rel.to_string_lossy().replace('\\', "/");
-            if !bundle.files.contains_key(&rel) {
+            if !bundle.files.contains_key(&rel) && !rel.starts_with(WORLD) {
                 std::fs::remove_file(entry.path())?;
             }
         }
@@ -1707,7 +1794,7 @@ fn compare(bundle: &Bundle, committed: &Path) -> Result<()> {
         if entry.file_type().is_file() {
             let rel = entry.path().strip_prefix(committed).unwrap_or(entry.path());
             let rel = rel.to_string_lossy().replace('\\', "/");
-            if !bundle.files.contains_key(&rel) {
+            if !bundle.files.contains_key(&rel) && !rel.starts_with(WORLD) {
                 wrong.push(format!("{rel}: not made by the sources"));
             }
         }
@@ -1938,6 +2025,9 @@ fn report(b: &Bundle) {
         b.manifest.statuses.len(),
         b.manifest.portraits.len()
     );
+    if let (Some(set), Some(entry)) = (&b.clips, &b.manifest.clips) {
+        crate::clips::report(set, entry.bytes as usize, &b.stretches);
+    }
     print_summary(b);
 }
 
@@ -1971,16 +2061,48 @@ mod tests {
         assert_eq!(model.triangles() as u32, a.triangles);
         assert!(model.triangles() <= gm_model::limits::MAX_TRIANGLES);
         assert!(bundle.avatars.contains_key("striker"));
-        assert!(bundle.baked.contains(&"portrait/striker".to_string()));
+        assert!(bundle.baked.contains(&"portrait/striker_mail".to_string()));
         assert_eq!(
             bundle.manifest.portrait("striker"),
-            Some("portrait/striker")
+            Some("portrait/striker_mail")
         );
-        // A frame without a row keeps the mannequin: nothing is in the bundle for it, and
-        // its portrait is the mannequin's.
-        let caster = rig::frame_index(gm_core::vocab::ArchetypeFrame::Caster);
-        assert!(bundle.manifest.avatar(caster).is_none());
-        assert_eq!(bundle.manifest.portrait("caster"), Some("portrait/caster"));
+    }
+
+    /// CONTENT.md 3.2, 5.3: nobody is a mannequin. Every frame has a look standing in for
+    /// it and every body one of its own or its frame's, each with a face baked from that
+    /// very model: the huntress's is not the striker's.
+    #[test]
+    fn every_frame_and_every_body_has_a_look_and_a_face_of_its_own_model() {
+        let bundle = build(&sources()).expect("the content builds");
+        let m = &bundle.manifest;
+        for frame in rig::FRAMES {
+            let a = m.stand_in(rig::frame_index(frame)).expect("a look");
+            assert_eq!(a.frame, rig::frame_index(frame));
+            let face = format!("portrait/{}", a.key);
+            assert_eq!(m.portrait(rig::frame_name(frame)), Some(face.as_str()));
+        }
+        let pack = gm_content::load_dir(&sources(), TickRate::COMBAT).expect("the pack");
+        let mut faces = BTreeMap::new();
+        let atlas = &bundle.atlases[0];
+        for body in &pack.bodies {
+            let a = m
+                .avatar_of(Some(&body.key), rig::frame_index(body.frame))
+                .expect("a look");
+            let icon = m.portrait(&a.key).expect("a face");
+            assert_eq!(icon, format!("portrait/{}", a.key));
+            let cell = atlas.icon(icon).expect("in the atlas");
+            let mut picture = Vec::new();
+            for y in cell.y..cell.y + cell.h {
+                let at = (y as usize * atlas.w as usize + cell.x as usize) * 4;
+                picture.extend_from_slice(&atlas.texels[at..at + cell.w as usize * 4]);
+            }
+            assert!(
+                faces.insert(picture, &body.key).is_none(),
+                "{} has another's face",
+                body.key
+            );
+        }
+        assert_eq!(faces.len(), 8);
     }
 
     /// CONTENT.md 3.3: an armour's overlay is in the bundle as an overlay of the frame it

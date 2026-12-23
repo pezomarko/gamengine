@@ -6,58 +6,59 @@
 # standard rig, the T-pose, the frame's envelope and the budgets of CONTENT.md 4. The row
 # is the look and nothing else: the frame's hitbox, gait and reach are unchanged.
 
-# The striker: the blade's body. (`striker_mail` is the file's name, the hero in trousers
-# the Blender script made; it means no class.) Quaternius'
-# Universal Base Characters hero in the Fantasy outfits' trousers and boots (CC0;
-# LICENSES.md), made by scripts/dev/blender-quaternius-hero.py and gltf-atlas.py: 3,448
-# triangles, a 1024 atlas, all 24 bones (prop_r, prop_l and prop_back added in the palms
-# and behind the chest). Its armour is an overlay worn over it (items.toml: cuirass, robe;
-# CONTENT.md 3.3), not painted on: bare, it is a man in trousers.
+# The striker: the soldier's look, and the frame's own. (`striker_mail` is the file's name
+# since the first hero of October; it means no armour and no class.) Since 2026-12-23 a
+# dressed man: Quaternius' Universal Base Characters hero's head and hands with the Fantasy
+# outfits' peasant shirt, sleeves and trousers and the ranger's boots (CC0; LICENSES.md),
+# his row `soldier` of scripts/art/people.toml made by scripts/art/build.py people
+# (CONTENT.md 7): 8,900 triangles, a 1024 atlas, all 24 bones (prop_r, prop_l and prop_back
+# added in the palms and behind the chest). His clothes are part of the model and no item;
+# armour is worn over them (items.toml; CONTENT.md 3.3).
 [[avatar]]
 frame = "striker"
 model = "striker_mail"
 
-# The bodies' looks (BODIES.md 3.1, 2026-10-23): a row with `body` is that body's, worn by
-# every character of the body before the frame's row above; the frame's row stays for a
-# character from before the bodies, a bot and a companion, and is the soldier's own look (a
-# model is one row's: the soldier has no row). Each is Quaternius' Universal
-# Base Characters superhero (the man or the woman) with a hairstyle, the beard where the
-# body is bearded, and the Fantasy outfits' peasant trousers and shoes of its sex, made by
-# scripts/dev/bodies-pipeline.py (blender-quaternius-body.py, gltf-atlas.py, glb-retarget.py:
-# the same rig and atlas as the striker, scaled to the body's frame) with its own hood, robe
-# and helms cut for it (`models/armour/<model>_<body>.glb`) and the cuirass and trousers
-# baked onto its atlas (`<model>_<body>.png`), LICENSES.md.
+# The bodies' looks (BODIES.md 3.1, 2026-10-23; dressed since 2026-12-23, BODIES.md 6.8): a
+# row with `body` is that body's, worn by every character of the body before the frame's
+# row above; the frame's row stays for a character from before the bodies, a bot and a
+# companion, and is the soldier's own look (a model is one row's: the soldier has no row).
+# Each is a row of scripts/art/people.toml: the man's or the woman's head and hands of
+# Quaternius' Universal Base Characters, a hairstyle, the clothes of the Fantasy outfits'
+# peasant and ranger sets in the body's colour, and what names it at a glance (a shoulder
+# plate, a cape, a quiver), scaled to the body's frame, with its own hood, robe and helms
+# cut for it (`models/armour/<model>_<body>.glb`) and the cuirass and trousers baked onto
+# its atlas (`<model>_<body>.png`), LICENSES.md.
 [[avatar]]
 frame = "colossus"
 body = "brute"
-model = "brute"          # the man, bearded, buzzed, a quarter wider and 7% taller
+model = "brute"          # the man, bearded, buzzed, bare arms and a shoulder plate, a quarter wider and 7% taller
 
 [[avatar]]
 frame = "colossus"
 body = "veteran"
-model = "veteran"        # the man, grey, bearded, parted hair, an eighth wider and 7% taller
+model = "veteran"        # the man, grey, bearded, long sleeves and a short cape, an eighth wider and 7% taller
 
 [[avatar]]
 frame = "striker"
 body = "huntress"
-model = "huntress"       # the woman, long auburn hair, as the pack has her
+model = "huntress"       # the woman, long auburn hair, in green with a quiver, the pack's size
 
 [[avatar]]
 frame = "caster"
 body = "sorceress"
-model = "sorceress"      # the woman, dark skin, long black hair, 2% taller and thinner
+model = "sorceress"      # the woman, dark skin, long black hair, in violet with a mantle, 2% taller and thinner
 
 [[avatar]]
 frame = "caster"
 body = "elder"
-model = "elder"          # the woman, white hair in buns, 6% shorter
+model = "elder"          # the woman, white hair in buns, in dun with a shawl, 7.5% shorter
 
 [[avatar]]
 frame = "infiltrator"
 body = "whelp"
-model = "whelp"          # the man, parted light brown hair, a tenth shorter and thinner
+model = "whelp"          # the boy: the man a sixth shorter and a fifth thinner, his head 15% larger
 
 [[avatar]]
 frame = "infiltrator"
 body = "thief"
-model = "thief"          # the woman, dark skin, buzzed black hair, 7% shorter and thinner
+model = "thief"          # the woman, dark skin, buzzed black hair, in charcoal with two belts, 7% shorter and thinner
