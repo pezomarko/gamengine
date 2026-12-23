@@ -152,21 +152,29 @@ pub(super) fn hud_ability_cell(
         .as_deref()
         .is_some_and(|k| hud.icon(x + 4.0 * s, y0 + 4.0 * s, inner, k, tint));
     if !drawn {
+        // A name of two words stands on two lines before a letter of it is cut
+        // (WORDS.md 3.3: a hotbar label wraps at the space).
         let print = name_print;
-        let mut short = cell.name.clone();
-        while hud.width(print, &short) > inner && short.pop().is_some() {}
-        let tw = hud.width(print, &short);
-        hud.print(
-            x + (side - tw) * 0.5,
-            y0 + (side - cap * print) * 0.5,
-            print,
-            if tint == hud::PLAIN {
-                hud::WHITE
-            } else {
-                hud::DIM
-            },
-            &short,
-        );
+        let lines = name_lines(&cell.name, |text| hud.width(print, text) <= inner);
+        let step = (cap + 2.0) * print;
+        let top = y0 + (side - step * lines.len() as f32) * 0.5;
+        let ink = if tint == hud::PLAIN {
+            hud::WHITE
+        } else {
+            hud::DIM
+        };
+        for (i, text) in lines.iter().enumerate() {
+            let mut short = text.clone();
+            while hud.width(print, &short) > inner && short.pop().is_some() {}
+            let tw = hud.width(print, &short);
+            hud.print(
+                x + (side - tw) * 0.5,
+                top + step * i as f32,
+                print,
+                ink,
+                &short,
+            );
+        }
     }
     match cell.state {
         "cooling" => {
@@ -218,4 +226,17 @@ pub(super) fn hud_ability_cell(
             numeral,
         );
     }
+}
+
+/// A cell's name as the lines it is printed on: whole on one where it fits, else broken
+/// at the space that leaves the two halves most alike ("Seal of" / "Silence").
+pub(super) fn name_lines(name: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
+    if fits(name) || !name.contains(' ') {
+        return vec![name.to_string()];
+    }
+    let spaces = name.match_indices(' ').map(|(i, _)| i);
+    let at = spaces
+        .min_by_key(|i| (*i as isize - (name.len() - i - 1) as isize).abs())
+        .unwrap_or(0);
+    vec![name[..at].to_string(), name[at + 1..].to_string()]
 }
