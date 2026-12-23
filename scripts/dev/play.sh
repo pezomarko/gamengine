@@ -13,6 +13,8 @@
 #   scripts/dev/play.sh rite NAME FORM    the ladder and the rite for an offline character: its Essence in the
 #                                         weapon in its hand, in FORM (break_armor, primal_rage, ... sanctuary)
 #   scripts/dev/play.sh people            respawn the town's people and the arena's duelists (they live 23 h)
+#   scripts/dev/play.sh hub ARGS...       gm-hub on this stack's database (--place NAME ZONE X,Y,Z YAW, --grant-item, --audit)
+#   scripts/dev/play.sh psql ARGS...      psql on this stack's database
 #   scripts/dev/play.sh sellers           the armourer, the weaponsmith and the outfitter on a running stack (people spawns them too)
 #   scripts/dev/play.sh spar [N] [BUILDS] N sparring partners in the town (stand, fight back): tune on them
 #   scripts/dev/play.sh client [ARGS...]  the windowed client on this stack (ALSA_CARD=1 for sound here)
@@ -38,9 +40,15 @@
 # beside it (gamengine-client.tar.gz). Anyone on the network can then register and play.
 #
 # Ports 24500–24510 and a Postgres on 54330 in the play directory: nothing a gate uses
-# (GM_PLAY_PORT, GM_PLAY_PG, GM_PLAY_DIR and GM_PLAY_BIN move all of it).
+# (GM_PLAY_PORT, GM_PLAY_PG, GM_PLAY_DIR and GM_PLAY_BIN move all of it; a stack per slot
+# for captures is scripts/dev/stage.sh, which sets them).
+# GM_PLAY_ROOT is the checkout whose maps and content the servers read (default: this
+# script's; set it with GM_PLAY_BIN when the binaries are another checkout's).
+# GM_PLAY_PEOPLE names who `people` brings, of: owners duelists keeper quartermaster sellers
+# bojan walkers (default: all of them; "" for an empty town); GM_PLAY_WALKERS and
+# GM_PLAY_DUELISTS how many of those two (4 and 8).
 set -u
-R="$(cd "$(dirname "$0")/../.." && pwd)"
+R="${GM_PLAY_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 D="${GM_PLAY_DIR:-$HOME/.local/share/gamengine/play}"
 # GM_PLAY_PORT (default 24500) is the first of the eleven ports; GM_PLAY_PG the Postgres
 # port; GM_PLAY_BIN the binaries: a second stack (another directory, another port base,
@@ -163,6 +171,17 @@ start() {
   zone town $((P + 2)) --hz 20
   zone arena $((P + 4)) --replay-dir "$D/replays" --requires rite
   zone dungeon $((P + 6)) --squads --recruits ironclad,mender,frostweaver --arrive-at-entry
+  # The zones are up when each has written its certificate and ticks (a loaded machine
+  # takes longer than the second and a half this used to sleep: the people then found
+  # no town to enter).
+  for _ in $(seq 1 300); do
+    local up=0 z
+    for z in town arena dungeon; do
+      [[ -s "$D/$z.der" ]] && /usr/bin/grep -aq "zone running" "$D/log/$z.log" 2>/dev/null && up=$((up + 1))
+    done
+    [[ $up == 3 ]] && break
+    sleep 0.1
+  done
   sleep 1.5
   printf 'hub = "%s"\nhub_cert = "%s"\n' "$host:$P" "$D/hub.der" >"$D/settings.toml"
   people
@@ -175,7 +194,7 @@ settings: $D/settings.toml
   browser:  $0 web                       then open http://127.0.0.1:$((P + 10))/
   stop:     $0 stop
 EOF
-  [[ -z "$ip" ]] || echo "  network:  $0 web                       then, on another machine, https://$ip:24510/"
+  [[ -z "$ip" ]] || echo "  network:  $0 web                       then, on another machine, https://$ip:$((P + 10))/"
 }
 
 # A bot's day: a session token lives 24 h (SESSION_SECS), so a bot that plays longer ends
@@ -186,15 +205,35 @@ BOT_SECS=82800
 # has gone: the bots live BOT_SECS and a stack runs for days). Registering is idempotent
 # (--register on an existing account logs in). Three avatars for hire in the tavern: their
 # owners list them and stay offline.
+# Whether `people` brings this group (GM_PLAY_PEOPLE; unset: everybody).
+PEOPLE=" ${GM_PLAY_PEOPLE-owners duelists keeper quartermaster sellers bojan walkers} "
+brings() { [[ "$PEOPLE" == *" $1 "* ]]; }
 people() {
   need; cd "$R"; hub_up || { echo "start the stack first"; exit 1; }
-  bot owners --bots 3 --user 'owner-{i}@bots.test' --register --character 'Avatar{i}' \
+  local walkers=${GM_PLAY_WALKERS:-4} duelists=${GM_PLAY_DUELISTS:-8}
+  brings owners && bot owners --bots 3 --user 'owner-{i}@bots.test' --register --character 'Avatar{i}' \
     --builds ironclad,mender,frostweaver --zone town --list-for-hire 150 --secs 0
   # The arena asks for the rite (SKILLS.md 5): the duelists register first, then every bot
   # passes the ladder's steps and the rite.
-  bot duelists-reg --bots 8 --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' \
+  brings duelists && bot duelists-reg --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' \
     --builds ironclad,blade,frostweaver,shade --zone arena --secs 0
   pass_bots
+  brings keeper && keeper
+  brings quartermaster && quartermaster
+  brings sellers && sellers
+  # Bojan: joins a party when asked (P → Invite), answers a party line and a whisper, trades.
+  brings bojan && spawn bojan --bots 1 --user bojan@bots.test --register --character Bojan --builds blade --zone town \
+    --secs $BOT_SECS --behaviour hold --sociable --trade-for 300
+  # Four strollers on the square, and eight duelists keeping the arena warm.
+  brings walkers && spawn walkers --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' \
+    --builds ironclad,blade,frostweaver,shade --zone town --secs $BOT_SECS --behaviour stroll
+  brings duelists && spawn duelists --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' \
+    --builds ironclad,blade,frostweaver,shade --zone arena --secs $BOT_SECS --behaviour duelist
+  # The bots made just now: their passes count from their next entry.
+  pass_bots
+}
+
+keeper() {
   # A stall keeper: walks to the first market tile, opens its stall, and lists whatever an
   # operator hands it at 1 s 20 c: the six weapons the presets hold (the crossbow is
   # nobody's since MATRIX.md 15; the hammer is the shaman's again, MATRIX.md 17), one plain
@@ -216,6 +255,9 @@ people() {
       hubctl --grant-item Keeper $item >>"$D/log/grants.log" 2>&1
     done
   fi
+}
+
+quartermaster() {
   # The quartermaster (MODES.md 11.4): a second stall on the square, stocked with stacks
   # of rounds and kits at 1 s each, three stacks of each kind for its twelve slots. The
   # buyer's stack takes them up to its cap (30 balls, 64 pistol rounds, 90 carbine rounds,
@@ -239,17 +281,6 @@ people() {
       for _ in $(seq 1 50); do [[ "$(psql "$URL" -Atc "$qm_carried" 2>/dev/null || echo 1)" == 0 ]] && break; sleep 0.2; done
     done
   fi
-  sellers
-  # Bojan: joins a party when asked (P → Invite), answers a party line and a whisper, trades.
-  spawn bojan --bots 1 --user bojan@bots.test --register --character Bojan --builds blade --zone town \
-    --secs $BOT_SECS --behaviour hold --sociable --trade-for 300
-  # Four strollers on the square, and eight duelists keeping the arena warm.
-  spawn walkers --bots 4 --user 'walker-{i}@bots.test' --register --character 'Walker{i}' \
-    --builds ironclad,blade,frostweaver,shade --zone town --secs $BOT_SECS --behaviour stroll
-  spawn duelists --bots 8 --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' \
-    --builds ironclad,blade,frostweaver,shade --zone arena --secs $BOT_SECS --behaviour duelist
-  # The bots made just now: their passes count from their next entry.
-  pass_bots
 }
 
 # The sellers of the equipment (EQUIPMENT.md 10.7 and 10.8; 2026-10-14, the director:
@@ -280,7 +311,8 @@ OUTFITTER_STOCK=("ring catalyst/ember,gem/quartz" "cuirass core/dragonbone,frame
   "greataxe core/dragonbone,frame/whalebone,catalyst/umbra,gem/opal" "warhammer core/dragonbone,frame/whalebone,catalyst/thunderstone,gem/opal")
 seller() { # NAME LOG STOCK...
   local name=$1 log=$2; shift 2
-  if pgrep -f -- "--character $name " >/dev/null; then echo "$name is in the town already"; else
+  # (This stack's seller: a second stack's bot of the same name is not this one's.)
+  if pgrep -f -- "--hub $HUB .*--character $name " >/dev/null; then echo "$name is in the town already"; else
   spawn "$log" --bots 1 --user "$log@bots.test" --register --character "$name" --builds ironclad --zone town \
     --stalls 1 --sell-at 120 --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/$log.log" 2>/dev/null && break; sleep 0.2; done
@@ -442,19 +474,19 @@ web() {
 #!/usr/bin/env bash
 # The gamengine client for the play stack at $ip (made by scripts/dev/play.sh web).
 cd "\$(dirname "\$0")" || exit 1
-curl -fsk "https://$ip:24510/hub.der" -o hub.der || { echo "the play stack at $ip does not answer"; exit 1; }
-exec ./gm-client --hub "$ip:24500" --hub-cert hub.der "\$@"
+curl -fsk "https://$ip:$((P + 10))/hub.der" -o hub.der || { echo "the play stack at $ip does not answer"; exit 1; }
+exec ./gm-client --hub "$ip:$P" --hub-cert hub.der "\$@"
 EOF
   chmod +x "$D/bundle/gamengine-client/play"
   tar -czhf "$D/web/gamengine-client.tar.gz" -C "$D/bundle" gamengine-client
   fi
   ln -s "$D/hub.der" "$D/web/hub.der"
-  (cd "$D/web" && exec python3 -c "$WEB_SERVER" "$ip" 24510 "$crt" "$key" >>"$D/log/https.log" 2>&1) &
+  (cd "$D/web" && exec python3 -c "$WEB_SERVER" "$ip" $((P + 10)) "$crt" "$key" >>"$D/log/https.log" 2>&1) &
   echo $! >>"$D/web.pid"
   cat <<EOF
 on another machine of the network:
-  browser:  https://$ip:24510/   (accept the certificate warning once: it is this script's own)
-  native:   curl -k https://$ip:24510/gamengine-client.tar.gz | tar xz && gamengine-client/play   (Linux x86-64)
+  browser:  https://$ip:$((P + 10))/   (accept the certificate warning once: it is this script's own)
+  native:   curl -k https://$ip:$((P + 10))/gamengine-client.tar.gz | tar xz && gamengine-client/play   (Linux x86-64)
 EOF
 }
 
@@ -522,10 +554,12 @@ case "${1:-}" in
   gm) shift; gm "$@" ;;
   rite) shift; rite "$@" ;;
   people) people ;;
+  hub) shift; need; cd "$R" && hubctl "$@" ;;
+  psql) shift; psql "$URL" "$@" ;;
   sellers) need; cd "$R"; hub_up || { echo "start the stack first"; exit 1; }; sellers ;;
   spar) shift; spar "$@" ;;
   client) shift; client "$@" ;;
   web) web ;;
   push) shift; push "$@" ;;
-  *) sed -n '2,18p' "$0"; exit 2 ;;
+  *) sed -n '2,20p' "$0"; exit 2 ;;
 esac
