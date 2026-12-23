@@ -165,29 +165,31 @@ fn south_gate(m: &mut Map) {
             surf::CAP,
         );
     }
+    // Flush with the Yard's wall: whoever arrives has the camera at their back, and in a
+    // recess it stood under the lintel, a black band over the first thing they saw.
     block(
         m,
         [-ARCH, -1776.0, DEEP],
-        [ARCH, -1744.0, 160.0],
+        [ARCH, -1730.0, 160.0],
         surf::WOOD,
     );
     block(
         m,
         [-ARCH, -1776.0, 160.0],
-        [ARCH, -1732.0, 256.0],
+        [ARCH, -1728.0, 256.0],
         surf::YARD_WALL,
     );
     m.detail(|m| {
         for z in [32.0, 112.0] {
             block(
                 m,
-                [-ARCH, -1744.0, z],
-                [ARCH, -1741.0, z + 10.0],
+                [-ARCH, -1730.0, z],
+                [ARCH, -1728.0, z + 10.0],
                 surf::IRON,
             );
         }
-        block(m, [-2.0, -1744.0, 0.0], [2.0, -1740.0, 160.0], surf::DARK);
-        block(m, [-64.0, -1741.0, 68.0], [64.0, -1735.0, 80.0], surf::BEAM);
+        block(m, [-2.0, -1730.0, 0.0], [2.0, -1729.0, 160.0], surf::DARK);
+        block(m, [-64.0, -1730.0, 68.0], [64.0, -1726.0, 80.0], surf::BEAM);
     });
 }
 

@@ -174,7 +174,7 @@ fn next_step(o: &Online) -> Option<&'static str> {
     use gm_core::build::locked;
     let l = o.worn.locked;
     Some(if l & locked::SECOND != 0 {
-        "Next: beat the sparring master, in the street south of the square"
+        "Next: beat the sparring master, in the Yard"
     } else if l & locked::TRICK != 0 {
         "Next: break the shield-bearer at the dungeon's gate"
     } else if l & locked::SPELL != 0 {
