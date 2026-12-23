@@ -57,7 +57,7 @@ are plain and live in data, so the story can rename the world in one file.
 
 The Whelp is a boy of fourteen. Content and copy are frank and of their world: nothing is
 softened, made vague or age-neutral for ratings, store pages or anyone's comfort. Bodies are
-described plainly by sex, age and build. WORDS.md 3.1 (PR 91) carries the rule for copy.
+described plainly by sex, age and build. WORDS.md 3.1 carries the rule for copy.
 
 ## 2. The goal, and how "done" is judged
 
@@ -252,8 +252,8 @@ when it merges. The role trials (COMPANIONS.md 11) are untouched. J4 rewrites SK
 
 ## 6. The words
 
-**`docs/WORDS.md` is the contract**: the glossary, the voice, the layer and the lint. It arrives
-with package W1 (PR 91). Only the decisions are here.
+**`docs/WORDS.md` is the contract** (W1, merged, PR 91): the glossary, the voice, the layer and
+the lint. Only the decisions are here.
 
 - Every string a player reads comes from one file, `assets/words/en.toml`, and code asks for it by
   a typed key. One file renames the world. Rejected: names as fields in each content table (nine
@@ -468,7 +468,7 @@ A section named here is written by the package beside it, in the pull request th
 | The journey as data | CONTENT.md 3.4 | J1 |
 | The wire | PROTOCOL.md 44; HUB.md 3.9 | J1, then CH-07 |
 | The starter kit, the faucet | ECONOMY.md; ITEMS.md; BODIES.md | J3 |
-| Names, voice, lint | WORDS.md | W1 |
+| Names, voice, lint | WORDS.md | W1 (merged) |
 | Toolkit, screens, scripts | CLIENT.md 3, 4, 6, 9 | UI-01a and the screens' packages |
 | Skin, HUD, world look | LOOK.md | UI-02, UI-06, WLD-1, WLD-2a |
 | Maps and their vocabulary, captures | BUILDING.md | WLD-3 (merged), PR 87 (merged) |
@@ -529,21 +529,21 @@ CH-03 and CH-04 before any new body.
 
 ## 13. Status
 
-As of 2026-12-23, 20:07 CET, main a499690. This table is a photograph: `git log origin/main` and
+As of 2026-12-23, 20:17 CET, main af7eb23. This table is a photograph: `git log origin/main` and
 the list of pull requests are the truth after that.
 
 | State | Packages |
 |---|---|
-| **Merged** | J0 (PR 83), UI-00 (84), the gates repaired (85), WLD-0 (86), the capture harness (87), WLD-3 (88), CH-04 (92) |
-| **In review** | CH-01 (PR 89), CH-03 (90), W1 (91), WLD-4 (96), CH-02 (100) |
-| **Draft** | J1 (PR 93), UI-01a (94), UI-04 (95), OPS-1 (97), CH-12 (98), W7 (99) |
+| **Merged** | J0 (PR 83), UI-00 (84), the gates repaired (85), WLD-0 (86), the capture harness (87), WLD-3 (88), CH-01 (89), W1 (91), CH-04 (92) |
+| **In review** | CH-03 (PR 90), UI-04 (95), WLD-4 (96), CH-02 (100) |
+| **Draft** | J1 (PR 93), UI-01a (94), OPS-1 (97), CH-12 (98), W7 (99) |
 | **Started, no pull request yet** | the browser diet, WLD-1, WLD-7, WLD-8 |
 | **Planned** | everything else in section 12 |
 
-**A player meets almost none of it yet.** What is merged is two combat defects, softer edges on
-the maps' baked shadows, and the ground the rest stands on. On main the build is still fixed at
-creation, the Gate still opens the body's skill, and there is no starter kit, no practice ground
-and no altar.
+**A player meets little of it yet.** What is merged and seen: every doll faces its camera, the
+content's names come from the words table, two combat defects are gone, and the maps' baked
+shadows have softer edges. On main the build is still fixed at creation, the Gate still opens the
+body's skill, and there is no starter kit, no practice ground and no altar.
 
 ## 14. Open with the owner
 
