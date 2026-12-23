@@ -99,9 +99,22 @@ pub fn build(map: &Path, opts: &BuildOptions, tools: &Tools) -> Result<PathBuf> 
     run(&tools.vis, &vis)?;
 
     if !opts.no_light {
+        // Sixteen samples a luxel and a soft filter; one thread, because `light` lays the
+        // lightmaps out in the order its threads finish and a map must be the same bytes
+        // whoever builds it (BUILDING.md, "First build": measured 2026-12-23).
         run(
             &tools.light,
-            &["-log", "0", "-nopercent", "-extra", "-lit", bsp_s],
+            &[
+                "-log",
+                "0",
+                "-nopercent",
+                "-threads",
+                "1",
+                "-extra4",
+                "-soft",
+                "-lit",
+                bsp_s,
+            ],
         )?;
     }
     // Last, so vis and light never see it: the crouched hull (MODES.md 3.5).

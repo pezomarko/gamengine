@@ -90,11 +90,19 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q unzip libasound2-dev
       - name: Fetch ericw-tools (pinned)
         run: scripts/fetch-ericw-tools.sh
-      - name: Rebuild the maps with the pinned compiler
+      - name: The generated maps are their generators' output (BUILDING.md, "Maps")
         run: |
-          for m in test_room arena town dungeon; do
-            cargo run -q -p gm-tools --locked -- map build "assets/maps/src/$m.map" --out target/ci-maps
+          for m in arena town dungeon vocab; do
+            cargo run -q -p gm-tools --locked -- map "gen-$m" --check
           done
+      - name: Rebuild the maps with the pinned compiler; the committed ones are the same bytes
+        run: |
+          for m in test_room arena town dungeon vocab; do
+            cargo run -q -p gm-tools --locked -- map build "assets/maps/src/$m.map" --out target/ci-maps
+            cargo run -q -p gm-tools --locked -- map same "assets/maps/built/$m.bsp" "target/ci-maps/$m.bsp"
+          done
+      - name: The built maps hold to the vocabulary and every place in them can be walked to
+        run: cargo run -q -p gm-tools --locked -- map check assets/maps/built/*.bsp
       - name: Asset budgets
         run: scripts/check-budgets.sh
       - name: Asset budgets self-test (an over-budget asset must fail)
