@@ -236,8 +236,10 @@ then) while `W` runs forward. So in a browser Shift and Ctrl trade places (the d
 word of 2026-10-22, after a held `Ctrl+W` closed his tab: the page's question before
 unloading has "Leave" focused, and his next Space left): Shift crouches in every mode, and
 Space after it is the action mode's crouch-jump; Ctrl does what Shift does natively, the gun
-mode's walk, the action mode's first ability, the RPG mode's guard (`SHIFT_CROUCHES` in
-`app/input.rs`; the RPG hotbar's guard cell and the Keys page name the key). A `W` pressed
+mode's walk, the action mode's first ability, the RPG mode's guard (the rows of
+`Platform::Browser` in the action map, `keys.rs`, MODES.md 13, since 2026-12-23;
+`SHIFT_CROUCHES` in `app/input.rs` before; the RPG hotbar's guard cell and the Keys page
+name the key from the same rows). A `W` pressed
 while Ctrl is held for one of those still closes the tab, and `Ctrl+Tab`, the RPG mode's
 guard with its next enemy, changes tabs. Also: the FPS mode's crouch is on `X` beside the
 crouch's key, and the action mode's guard is on `X` alone, on every platform (`C` until
@@ -584,8 +586,29 @@ the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every 
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
 
+**The browser diet (2026-12-23).** What no browser player can reach left both browser builds;
+the native client keeps all of it. Measured on one tree, step by step, bytes of the `.wasm`
+after `wasm-opt` (packed: brotli -q 11):
+
+| Step | WebGPU | packed | WebGL2 | packed |
+|---|---|---|---|---|
+| before | 1,471,991 | 492,404 | 3,464,940 | 1,063,189 |
+| the game master's page (GM.md 4), and with it most of the build editor only it opened | −23,090 | −8,431 | −23,035 | −9,519 |
+| what was left of that editor: the presets' row | −1,501 | −1,136 | −1,546 | −632 |
+| the fitting rooms and the crowd (`--prop`, `--off`, `--worn`, `--sheathed`, `--crowd`) | −8,292 | −2,899 | −8,792 | −2,919 |
+| the bench's branches, the window's title line | −2,682 | −1,082 | −2,453 | −224 |
+| **after** | **1,436,426** | **478,856** | **3,429,114** | **1,049,895** |
+
+The JavaScript did not change (112,366 and 165,550 bytes of glue). The title line was a string
+of statistics made every second, which a browser only ever got as the canvas's `alt`. Not
+taken out: the report line (`report=1`), because
+`check-web.sh` and the other browser gates read their numbers from it in the build that ships;
+the UI script (CLIENT.md 9), for the same reason; and the offline walk, which the page offers.
+
 ## 10. Deliberately absent
 
+- The game master's page and its build editor (since 2026-12-23, 9): a game master uses the
+  native client. The fitting rooms, the crowd and the bench, which are flags of a command line.
 - On a phone (3.5): the chat line (it is not a field of the toolkit, so the keyboard box of
   3.6 does not reach it; the stall's prices are fields, and type since 3.6); the hotbar
   past eight cells; a second stick for the camera in the gun

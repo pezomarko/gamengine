@@ -16,11 +16,13 @@ mod content;
 mod font;
 mod front;
 mod fx;
+#[cfg(not(target_arch = "wasm32"))]
 mod gm;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
 mod hub;
 mod hud;
+mod keys;
 mod menu;
 mod net;
 mod people;
