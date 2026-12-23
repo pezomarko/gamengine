@@ -329,10 +329,9 @@ impl Run {
         result: Result<GearReading, String>,
         tell: bool,
     ) {
-        // What the hub holds is what the body has, at once: a build waits for
-        // the respawn because the client predicts with it; gear it does not.
-        // It goes to the body the *character* has now (it may have joined
-        // again since it asked), and only if it is newer than what that has.
+        // What the hub holds is what the body has, at once. It goes to the body
+        // the *character* has now (it may have joined again since it asked), and
+        // only if it is newer than what that has.
         if let Ok(reading) = &result {
             let here = self
                 .hub_slots

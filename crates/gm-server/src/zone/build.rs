@@ -19,14 +19,12 @@ impl Run {
             }
             return;
         }
-        let asked = self.world_build(id, &build);
-        let Some(session) = self.sessions.get_mut(&id) else {
-            return;
-        };
-        let (build, hub) = match asked {
+        let (build, hub) = match self.world_build(id, &build) {
             Ok(ok) => ok,
             Err(why) => {
-                session.send_control(FromZone::RespecResult(Err(why)));
+                if let Some(s) = self.sessions.get(&id) {
+                    s.send_control(FromZone::RespecResult(Err(why)));
+                }
                 return;
             }
         };
@@ -36,6 +34,9 @@ impl Run {
             if let Some(s) = self.sessions.get(&id) {
                 s.send_control(FromZone::RespecResult(result));
             }
+            return;
+        };
+        let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
         if !session.begin_gear_request() {

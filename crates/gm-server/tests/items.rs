@@ -1132,12 +1132,22 @@ async fn a_build_is_not_changed_in_a_fight() {
     let (mage, choice) = newcomer(&town, "Mage", "sorceress").await;
     let was = mage.stored_build(&town.db).await;
     // In front of a training dummy, where it faces, looking back at it: a bolt's way off.
-    let post = town
-        .world
-        .creature_posts
+    // (The dummy furthest from anybody who would come and join in: a sparring master
+    // sees 220 units, and a fight that never ends is no test of the lock.)
+    let posts = &town.world.creature_posts;
+    let alone = |p: &gm_bsp::CreaturePost| {
+        posts
+            .iter()
+            .filter(|o| o.creature != "dummy")
+            .map(|o| o.origin.distance(p.origin))
+            .fold(f32::MAX, f32::min)
+    };
+    let post = posts
         .iter()
-        .find(|p| p.creature == "dummy")
+        .filter(|p| p.creature == "dummy")
+        .max_by(|a, b| alone(a).total_cmp(&alone(b)))
         .expect("the town posts a dummy");
+    assert!(alone(post) > 300.0, "nobody near the dummy: {}", alone(post));
     let (sin, cos) = post.yaw.to_radians().sin_cos();
     let at = post.origin + Vec3::new(cos, sin, 0.0) * 96.0;
     assert_eq!(
