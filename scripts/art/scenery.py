@@ -6,7 +6,7 @@ CC0 kits of scripts/art/sources.toml to the files the game reads.
     scripts/art/scenery.py --list         the recipes
     scripts/art/scenery.py --row KEY      a row for a new model, to paste into the table
 
-For each model: Blender (Docker, nytimes/blender:3.3.1-cpu-ubuntu18.04) joins the kit parts
+For each model: Blender (scripts/art/blender.sh: 3.3.1 in Docker, by digest) joins the kit parts
 of its recipe below, decimates to the triangle budget, stands the model on the origin, bakes
 one atlas, and writes assets/scenery/src/<key>.glb (scripts/art/blender-scenery.py). Then
 `gm-tools art build` ingests every .glb into assets/built/content/world/scenery/ and writes
@@ -14,8 +14,8 @@ the measured columns of assets/scenery/scenery.toml, and `gm-tools art check` pr
 table. The same sources and recipes give the same bytes: nothing here or in Blender's
 script reads a clock or a random source.
 
-Needs the kits in the cache (scripts/art/fetch-sources.sh; $GM_ART_CACHE), Docker with the
-Blender image, and cargo (or GM_TOOLS=path/to/gm-tools).
+Needs the kits in the cache (scripts/art/fetch-sources.sh; $GM_ART_CACHE), Docker (or
+GM_BLENDER, as blender.sh says), and cargo (or GM_TOOLS=path/to/gm-tools).
 
 Recipes are in Blender's axes: metres, +Z up, the front of a thing is -Y (the game's +X),
 +X is the thing's left (the game's +Y). A kit file keeps the kit's size unless the recipe
@@ -32,7 +32,6 @@ import tomllib
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CACHE = os.environ.get('GM_ART_CACHE') or os.path.join(
     os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'gamengine', 'art')
-IMAGE = 'nytimes/blender:3.3.1-cpu-ubuntu18.04'
 WORK = os.environ.get('GM_ART_WORK') or os.path.join(ROOT, 'target', 'scenery')
 OUT = os.path.join(ROOT, 'assets', 'scenery', 'src')
 JOBS = int(os.environ.get('GM_ART_JOBS', '4'))
@@ -402,12 +401,13 @@ def bake(models, kits):
         spec = os.path.join(WORK, f'spec{n}.json')
         with open(spec, 'w') as f:
             json.dump({'kits': kits, 'out': WORK, 'models': share}, f, indent=1, sort_keys=True)
-        cmd = ['docker', 'run', '--rm', '--user', f'{os.getuid()}:{os.getgid()}',
-               '-v', f'{ROOT}:{ROOT}:ro', '-v', f'{CACHE}:{CACHE}:ro', '-v', f'{WORK}:{WORK}',
-               IMAGE, 'blender', '-b', '--python', os.path.join(ROOT, 'scripts', 'art', 'blender-scenery.py'),
-               '--', spec]
+        # The pipelines' one Blender (scripts/art/blender.sh: the image by its digest, no
+        # network, the scripts and the cache read-only).
+        cmd = [os.path.join(ROOT, 'scripts', 'art', 'blender.sh'),
+               os.path.join(ROOT, 'scripts', 'art', 'blender-scenery.py'), spec]
         log = open(os.path.join(WORK, f'blender{n}.log'), 'w')
-        procs.append((subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT), log))
+        env = dict(os.environ, GM_ART_WORK=WORK, GM_ART_CACHE=CACHE)
+        procs.append((subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env), log))
     failed = False
     for n, (p, log) in enumerate(procs):
         failed |= p.wait() != 0

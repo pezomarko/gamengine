@@ -25,6 +25,7 @@ PY
 # (An empty field is written `-`: tabs are whitespace to `read`, which folds two into one.)
 
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
+size_of() { wc -c < "$1" | tr -d ' '; }
 
 by_hand() {  # key url file sha why
   cat >&2 <<EOF
@@ -78,8 +79,8 @@ while IFS=$'\t' read -r key url itch_id file bytes sha unpack hand; do
   mkdir -p "$dir"
   if [[ ! -f "$path" ]]; then
     echo "fetch-sources: $key: fetching $file ($bytes bytes)"
-    if [[ "$hand" == "True" ]]; then
-      by_hand "$key" "$url" "$file" "$sha" "no script can walk that page"; failed=1; continue
+    if [[ "$hand" != "-" ]]; then
+      by_hand "$key" "$url" "$file" "$sha" "no script can fetch it: $hand"; failed=1; continue
     elif [[ -n "$itch_id" ]]; then
       itch "$url" "$itch_id" "$path.part" || { rm -f "$path.part"; by_hand "$key" "$url" "$file" "$sha" "the itch.io download could not be walked"; failed=1; continue; }
     else
@@ -88,8 +89,8 @@ while IFS=$'\t' read -r key url itch_id file bytes sha unpack hand; do
     mv "$path.part" "$path"
   fi
   got="$(sha_of "$path")"
-  if [[ "$got" != "$sha" || "$(stat -c %s "$path")" != "$bytes" ]]; then
-    by_hand "$key" "$url" "$file" "$sha" "$path is $(stat -c %s "$path") bytes with sha256 $got: not the pinned file (the publisher may have replaced it; move it away to fetch again)"
+  if [[ "$got" != "$sha" || "$(size_of "$path")" != "$bytes" ]]; then
+    by_hand "$key" "$url" "$file" "$sha" "$path is $(size_of "$path") bytes with sha256 $got: not the pinned file (the publisher may have replaced it; move it away to fetch again)"
     failed=1; continue
   fi
   if [[ "$unpack" == "zip" && "$(cat "$dir/unpacked/.sha256" 2>/dev/null)" != "$sha" ]]; then

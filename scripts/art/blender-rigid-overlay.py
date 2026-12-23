@@ -2,8 +2,7 @@
 # Quaternius' CC0 *LowPoly Animated Knight* pack (a helmet, the shoulder plates), bound
 # whole to one bone of the striker's rig, in Blender 3.3 headless:
 #
-#   docker run --rm -v "$PWD:/work" -w /work nytimes/blender:3.3.1-cpu-ubuntu18.04 blender -b \
-#       --python scripts/dev/blender-rigid-overlay.py -- RIG.glb IN.obj OUT.glb BONE WIDTH DX DY DZ [RATIO]
+#   scripts/art/blender.sh scripts/art/blender-rigid-overlay.py RIG.glb IN.obj OUT.glb BONE WIDTH DX DY DZ [RATIO]
 #
 # RIG.glb is the official avatar the piece is cut for (models/avatars/striker_mail.glb):
 # its armature is kept, its meshes are measured and dropped. The piece is scaled so that
