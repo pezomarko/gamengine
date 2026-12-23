@@ -330,7 +330,10 @@ mod tests {
             ("gm_travel", 2),
             ("gm_area", 8),
             ("gm_goal", 10),
-            ("gm_sign", places::SIGNPOSTS.len()),
+            (
+                "gm_sign",
+                places::SIGNPOSTS.iter().map(|s| s.arms.len()).sum(),
+            ),
         ] {
             assert_eq!(count(&text, class), n, "{class}");
         }

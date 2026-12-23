@@ -5,40 +5,35 @@
 use super::{COLS, MARK, MARKET, PITCH, ROWS, TILE, block, surf};
 use crate::mapgen::{Fire, Map};
 
-/// A signpost: where it stands, the words it shows, the way its reader looks at it, and
-/// the arms, each a yaw.
+/// A signpost: where it stands, and its arms: the way each points and the words key of the
+/// place it names (`assets/words/en.toml`).
 pub struct Signpost {
     pub at: [f32; 2],
-    pub text: &'static str,
-    pub facing: i32,
-    pub arms: &'static [f32],
+    pub arms: &'static [(i32, &'static str)],
 }
 
-/// At the well one arm for each way out; one at the arch, one at the head of each road.
+/// At the well an arm for each way out; one at the arch, one at the head of each road.
 pub const SIGNPOSTS: &[Signpost] = &[
     Signpost {
         at: [80.0, -80.0],
-        text: "sign.well",
-        facing: 270,
-        arms: &[90.0, 0.0, 180.0, 270.0],
+        arms: &[
+            (90, "place.dungeon_road.name"),
+            (0, "place.arena_gate.name"),
+            (180, "place.smithy.name"),
+            (270, "place.yard.name"),
+        ],
     },
     Signpost {
         at: [144.0, -400.0],
-        text: "sign.square",
-        facing: 270,
-        arms: &[90.0, 180.0],
+        arms: &[(150, "place.smithy.name"), (55, "place.market.name")],
     },
     Signpost {
         at: [448.0, 96.0],
-        text: "sign.arena_road",
-        facing: 180,
-        arms: &[0.0, 90.0],
+        arms: &[(0, "place.arena_gate.name"), (60, "place.market.name")],
     },
     Signpost {
         at: [96.0, 400.0],
-        text: "sign.dungeon_road",
-        facing: 270,
-        arms: &[90.0],
+        arms: &[(90, "place.dungeon_road.name")],
     },
 ];
 
@@ -102,7 +97,8 @@ fn signpost(m: &mut Map, s: &Signpost) {
             [x + 3.0, y + 3.0, 96.0],
             surf::WOOD,
         );
-        for (i, yaw) in s.arms.iter().enumerate() {
+        for (i, (yaw, _)) in s.arms.iter().enumerate() {
+            let yaw = *yaw as f32;
             let (sin, cos) = yaw.to_radians().sin_cos();
             m.obb(
                 [
@@ -112,14 +108,17 @@ fn signpost(m: &mut Map, s: &Signpost) {
                 ],
                 [20.0, 1.5],
                 10.0,
-                *yaw,
+                yaw,
                 surf::WOOD,
                 surf::BEAM,
                 surf::BEAM,
             );
         }
     });
-    m.sign(s.text, [x, y, MARK], s.facing);
+    // A sign an arm, all at the post: `angle` is the way the arm points.
+    for (yaw, text) in s.arms {
+        m.sign(text, [x, y, MARK], *yaw);
+    }
 }
 
 /// The altar in the Square's north-west corner: a stone table on a low step, a fire at

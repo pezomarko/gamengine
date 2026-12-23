@@ -750,6 +750,8 @@ Dungeon Road and its gate.
   gateway to the arch crosses it; the way along the Yard's west and north walls does not.
 - **Nobody walks through a gate**: a clip closes each mouth and the travel's prompt stands
   in front. The south gate is shut.
+- **A signpost is a `gm_sign` an arm**, all at the post: `text` the words key of the place
+  (`place.smithy.name`), `angle` the way the arm points.
 - **Surfaces** are one table (`surf` in `town.rs`): new tiles are put in there.
 - **What no eye reaches is `skip`** (`houses.rs`, `BEHIND`; the far slopes marked
   `unseen`): solid, undrawn, no lightmap. Drawing it cost 0.5 MB. Whoever opens a new view
