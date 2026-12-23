@@ -1139,5 +1139,30 @@ another, `gm_goal` `to:<zone>`; else the first `gm_creature` whose `encounter` i
 stage's trial's; else none.
 
 As built in v38: `Journey` is sent and kept true; `Practice`, `Altar` and `Bind` are
-answered `that is not built yet`; `Unlocked`, `TrialResult`, `Death`, `Moment` and `Bound`
-are not sent yet (the old `Trial` and the lines of the zone still say what they said).
+answered `that is not built yet`; `Unlocked`, `TrialResult` and `Bound` are not sent yet
+(the old `Trial` and the lines of the zone still say what they said).
+
+**`Death` and `Moment` are sent since 2026-12-23** (no shape changed, no version byte moved;
+`gm-server/src/zone/outcomes.rs`). Both go to clients only, a hub's character or not; a
+companion or a creature is told nothing.
+
+- `Death`: to the one who died, once, right after the `Killed` that everyone in the zone
+  still gets unchanged. `by`, `dtype` and `heavy` are the last blow's (`ZoneEvent::Killed`
+  carries them). `kits_left` counts what heals on the item bar, a stack shown on two cells
+  once; 0 without a hub.
+- `advice`, the first that holds: kits are left and the body had been below full health for
+  more than three seconds, `UseKit`; over time, `Cleanse`; an area, `StepOut`; a heavy melee
+  blow, `DodgeHeavy`; melee, `Guard`; a projectile, `CloseIn`. The three seconds run from
+  the blow that found the body at full health: an old wound never healed counts, since the
+  kit would have answered it too. The zone never sends `None` today.
+- `Moment`: a parry is `Parried` to the defender and `WasParried` to the attacker; a broken
+  guard `GuardBroke` to the defender and `BrokeGuard` to the attacker; `Staggered` goes to
+  the staggered body alone (no kind says "you staggered it"), whenever a stagger lands on
+  it. So a broken guard that does not kill brings its owner two moments, and a parried
+  attacker two when the parry's answer staggers, the stagger the second.
+- Every one is sent; saying a thing once is the client's. Rejected: a limit in the zone (it
+  does not know what the player has read).
+- Measured: a `Moment` is 9 bytes and a `Death` 13, the length prefix included. Two hunting
+  bots for 60 s on a perfect simulated network, the same fights with and without the two
+  messages: 1 B/s more to a player (4,907 against 4,906 for two blades: 10 staggers, 6
+  deaths; the budget is 30,720). The bots do not guard, so no parry is in that number.

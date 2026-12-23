@@ -93,7 +93,7 @@ fn three_blows_and_a_heavy_one(shield: &str, heavy_after_ms: u32) -> Told {
                     kind: HitKind::Melee,
                     ..
                 } if *target == b => told.landed += 1,
-                ZoneEvent::GuardBroken(id) if *id == b => {
+                ZoneEvent::GuardBroken { defender, .. } if *defender == b => {
                     told.broke_at.get_or_insert(told.landed);
                 }
                 _ => {}

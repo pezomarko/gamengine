@@ -372,3 +372,382 @@ fn the_shipped_content_fits_one_message() {
         bytes.len()
     );
 }
+
+/// Deaths and moments told as facts (START.md 5, PROTOCOL.md 44): an open zone without a
+/// hub and three clients driven by hand, two in reach of each other and one looking on.
+/// The pack's numbers are bent so that one blow, one pulse or one press decides.
+mod moments {
+    use std::sync::Mutex;
+    use std::time::Instant;
+
+    use bytes::Bytes;
+    use glam::Vec3;
+    use gm_bsp::Bsp;
+    use gm_core::build::Sheet;
+    use gm_core::sim::{Input, Spawn, buttons, test_content};
+    use gm_core::vocab::{
+        ApplyStatus, DamageType, Guard, MeleeArc, StackRule, Status, StatusTarget, Step, Verb,
+    };
+    use gm_net::client::ClientState;
+    use gm_net::control::{Advice, BuildChoice, Death, Delivery, MomentKind};
+
+    use super::*;
+
+    const ROOM: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/maps/built/test_room.bsp"
+    );
+
+    /// What the test tells a client to do, and what the client has seen.
+    #[derive(Default)]
+    struct Shared {
+        yaw: f32,
+        buttons: u16,
+        ready: bool,
+        origin: Vec3,
+        heard: Vec<FromZone>,
+    }
+
+    struct Fighter {
+        id: u32,
+        shared: Arc<Mutex<Shared>>,
+    }
+
+    impl Fighter {
+        async fn join(
+            addr: std::net::SocketAddr,
+            cert: CertificateDer<'static>,
+            name: &str,
+            build: &str,
+            world: Arc<Bsp>,
+        ) -> Fighter {
+            let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+            endpoint.set_default_client_config(client_config(&[cert]).unwrap());
+            let conn = endpoint.connect(addr, SERVER_NAME).unwrap().await.unwrap();
+            let (mut send, mut recv) = conn.open_bi().await.unwrap();
+            let hello = FromClient::Hello {
+                version: PROTOCOL_VERSION as u16,
+                name: name.to_string(),
+                token: Vec::new(),
+                build: Some(BuildChoice::Preset(build.into())),
+                team: 0,
+            };
+            control::send(&mut send, &hello).await.unwrap();
+            let (id, hz) = match control::recv(&mut recv).await.unwrap() {
+                Some(FromZone::Welcome { entity, hz, .. }) => (entity, hz),
+                other => panic!("{name}: no welcome: {other:?}"),
+            };
+            let sheet = match control::recv(&mut recv).await.unwrap() {
+                Some(FromZone::Content {
+                    pack, own, team, ..
+                }) => Sheet::new(own, &pack, team),
+                other => panic!("{name}: no content: {other:?}"),
+            };
+            let rate = TickRate::new(hz as u32);
+            let mut client = ClientState::new(id, rate, sheet);
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let seen = shared.clone();
+            tokio::spawn(async move {
+                let (_endpoint, _send) = (endpoint, send);
+                let mut next = tokio::time::Instant::now();
+                loop {
+                    tokio::select! {
+                        _ = tokio::time::sleep_until(next) => {
+                            next += rate.period();
+                            let input = {
+                                let mut s = seen.lock().unwrap();
+                                s.ready = client.synced() && client.own_alive;
+                                s.origin = client.mover.mv.origin;
+                                Input { yaw: s.yaw, buttons: s.buttons, ..Input::default() }
+                            };
+                            let datagram = client.local_tick(world.as_ref(), input);
+                            if conn.send_datagram(Bytes::from(datagram.encode())).is_err() {
+                                return;
+                            }
+                            let t = client.render_tick(0.0);
+                            client.prune(t);
+                        }
+                        dg = conn.read_datagram() => match dg {
+                            Ok(bytes) => {
+                                let _ = client.on_snapshot(world.as_ref(), &bytes);
+                            }
+                            Err(_) => return,
+                        },
+                        msg = control::recv(&mut recv) => match msg {
+                            Ok(Some(msg)) => seen.lock().unwrap().heard.push(msg),
+                            _ => return,
+                        },
+                    }
+                }
+            });
+            let fighter = Fighter { id, shared };
+            fighter
+                .until("a first snapshot", |s| s.ready.then_some(()))
+                .await;
+            fighter
+        }
+
+        /// Wait until what the client has seen gives `pick` something (ten seconds at most).
+        async fn until<T>(&self, what: &str, pick: impl Fn(&Shared) -> Option<T>) -> T {
+            let started = Instant::now();
+            loop {
+                if let Some(got) = pick(&self.shared.lock().unwrap()) {
+                    return got;
+                }
+                assert!(
+                    started.elapsed() < Duration::from_secs(10),
+                    "waited ten seconds for {what}"
+                );
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }
+
+        fn hold(&self, buttons: u16) {
+            self.shared.lock().unwrap().buttons = buttons;
+        }
+
+        async fn killed(&self) -> (u32, u32) {
+            self.until("Killed", |s| {
+                s.heard.iter().find_map(|m| match m {
+                    FromZone::Killed { victim, killer } => Some((*victim, *killer)),
+                    _ => None,
+                })
+            })
+            .await
+        }
+
+        async fn death(&self) -> Death {
+            self.until("Death", |s| s.deaths().first().copied()).await
+        }
+
+        async fn moment(&self, kind: MomentKind) -> u32 {
+            self.until(&format!("{kind:?}"), |s| {
+                s.moments()
+                    .iter()
+                    .find_map(|(k, other)| (*k == kind).then_some(*other))
+            })
+            .await
+        }
+
+        fn moments(&self) -> Vec<(MomentKind, u32)> {
+            self.shared.lock().unwrap().moments()
+        }
+
+        fn deaths(&self) -> Vec<Death> {
+            self.shared.lock().unwrap().deaths()
+        }
+    }
+
+    impl Shared {
+        fn moments(&self) -> Vec<(MomentKind, u32)> {
+            let moment = |m: &FromZone| match m {
+                FromZone::Moment { kind, other } => Some((*kind, *other)),
+                _ => None,
+            };
+            self.heard.iter().filter_map(moment).collect()
+        }
+
+        fn deaths(&self) -> Vec<Death> {
+            let death = |m: &FromZone| match m {
+                FromZone::Death(d) => Some(*d),
+                _ => None,
+            };
+            self.heard.iter().filter_map(death).collect()
+        }
+    }
+
+    /// The steps of an ability of the pack.
+    fn steps<'a>(pack: &'a mut ContentPack, key: &str) -> &'a mut Vec<Step> {
+        let at = pack.find(key).expect(key) as usize;
+        &mut pack.abilities[at].ability.steps
+    }
+
+    fn arc<'a>(pack: &'a mut ContentPack, key: &str) -> &'a mut MeleeArc {
+        let arc = steps(pack, key).iter_mut().find_map(|s| match &mut s.verb {
+            Verb::MeleeArc(arc) => Some(arc),
+            _ => None,
+        });
+        arc.expect("a melee ability")
+    }
+
+    /// The attacker, the one it faces fifty units away, and the one looking on, all of
+    /// one build.
+    async fn three(pack: ContentPack, build: &str) -> [Fighter; 3] {
+        let identity = Identity::generate(&["localhost"]).unwrap();
+        let mut world = ZoneWorld::load(Path::new(ROOM)).expect("test_room.bsp is built");
+        let first = world.spawns[0];
+        world.spawns = [0.0, 50.0, 250.0]
+            .map(|x| Spawn {
+                origin: first.origin + Vec3::X * x,
+                team: 0,
+                ..first
+            })
+            .to_vec();
+        let endpoint = quinn::Endpoint::server(
+            server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let addr = endpoint.local_addr().unwrap();
+        tokio::spawn(gm_server::run(
+            ZoneConfig {
+                max_ticks: Some(64 * 60),
+                content: pack,
+                ..ZoneConfig::default()
+            },
+            Arc::new(world),
+            endpoint,
+            std::future::pending(),
+        ));
+        let bsp = Arc::new(Bsp::load(Path::new(ROOM)).unwrap());
+        let mut all = Vec::new();
+        for name in ["one", "two", "three"] {
+            let cert = identity.cert.clone();
+            all.push(Fighter::join(addr, cert, name, build, bsp.clone()).await);
+        }
+        // Which spawn each got is the zone's: told apart by where they stand.
+        let x = |f: &Fighter| f.shared.lock().unwrap().origin.x;
+        all.sort_by(|a, b| x(a).total_cmp(&x(b)));
+        let [attacker, defender, onlooker] = all.try_into().ok().expect("three");
+        assert!((x(&defender) - x(&attacker) - 50.0).abs() < 5.0);
+        defender.shared.lock().unwrap().yaw = 180.0;
+        [attacker, defender, onlooker]
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_death_names_its_killer_its_kind_and_an_advice() {
+        let mut pack = test_content::pack(TickRate::COMBAT);
+        arc(&mut pack, "sword").damage.amount = 5_000;
+        let [attacker, victim, onlooker] = three(pack, "blade").await;
+        attacker.hold(buttons::PRIMARY);
+        assert_eq!(
+            victim.death().await,
+            Death {
+                killer: attacker.id,
+                by: Delivery::Melee,
+                dtype: DamageType::Slash,
+                heavy: false,
+                advice: Advice::Guard,
+                kits_left: 0,
+            }
+        );
+        attacker.hold(0);
+        // Everyone is still told who killed whom, and only the dead how.
+        for who in [&attacker, &victim, &onlooker] {
+            assert_eq!(who.killed().await, (victim.id, attacker.id));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn only_the_dead_is_told_how_it_died() {
+        let mut pack = test_content::pack(TickRate::COMBAT);
+        arc(&mut pack, "sword").damage.amount = 5_000;
+        let at = pack.find("sword").unwrap() as usize;
+        pack.abilities[at].ability.heavy = true;
+        let [attacker, victim, onlooker] = three(pack, "blade").await;
+        attacker.hold(buttons::PRIMARY);
+        let death = victim.death().await;
+        attacker.hold(0);
+        assert_eq!((death.heavy, death.advice), (true, Advice::DodgeHeavy));
+        for who in [&attacker, &onlooker] {
+            assert_eq!(who.killed().await, (victim.id, attacker.id));
+        }
+        // Time for anything sent in the same tick to have come.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(attacker.deaths(), []);
+        assert_eq!(onlooker.deaths(), []);
+        assert_eq!(victim.deaths().len(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_bleed_death_advises_the_cleanse() {
+        let mut pack = test_content::pack(TickRate::COMBAT);
+        arc(&mut pack, "sword").damage.amount = 1;
+        let bleed = ApplyStatus {
+            status: Status::Bleed,
+            duration: 64 * 8,
+            magnitude: 5_000.0,
+            max_stacks: 1,
+            stacking: StackRule::Refresh,
+            target: StatusTarget::Hit,
+            dispellable: true,
+        };
+        steps(&mut pack, "sword").push(Step {
+            at: 0,
+            verb: Verb::ApplyStatus(bleed),
+        });
+        let [attacker, victim, _onlooker] = three(pack, "blade").await;
+        attacker.hold(buttons::PRIMARY);
+        let death = victim.death().await;
+        assert_eq!(
+            (death.killer, death.by, death.dtype, death.advice),
+            (
+                attacker.id,
+                Delivery::Dot,
+                DamageType::Pierce,
+                Advice::Cleanse
+            )
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_parry_is_told_to_both() {
+        let mut pack = test_content::pack(TickRate::COMBAT);
+        // Three seconds of parry: the test's hands are slower than a player's.
+        for step in steps(&mut pack, "parry") {
+            if let Verb::Guard(Guard::Parry(p)) = &mut step.verb {
+                p.window = 64 * 3;
+            }
+        }
+        let [attacker, defender, onlooker] = three(pack, "blade").await;
+        defender.hold(buttons::GUARD);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        attacker.hold(buttons::PRIMARY);
+        assert_eq!(defender.moment(MomentKind::Parried).await, attacker.id);
+        assert_eq!(attacker.moment(MomentKind::WasParried).await, defender.id);
+        // The riposte staggered the attacker, and it is told so.
+        assert_eq!(attacker.moment(MomentKind::Staggered).await, defender.id);
+        assert_eq!(onlooker.moments(), []);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_guard_break_is_told_to_both_and_the_stagger_to_the_staggered() {
+        let mut pack = test_content::pack(TickRate::COMBAT);
+        for step in steps(&mut pack, "shield_wall") {
+            if let Verb::Guard(Guard::Block(b)) = &mut step.verb {
+                b.stamina_per_hit = 10_000;
+            }
+        }
+        let [attacker, defender, onlooker] = three(pack, "ironclad").await;
+        defender.hold(buttons::GUARD);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        attacker.hold(buttons::PRIMARY);
+        assert_eq!(defender.moment(MomentKind::GuardBroke).await, attacker.id);
+        assert_eq!(attacker.moment(MomentKind::BrokeGuard).await, defender.id);
+        assert_eq!(defender.moment(MomentKind::Staggered).await, attacker.id);
+        assert_eq!(onlooker.moments(), []);
+    }
+
+    /// What they add to a fight's stream: a few bytes each, length prefix included.
+    #[test]
+    fn a_death_and_a_moment_are_a_few_bytes() {
+        let moment = control::encode_framed(&FromZone::Moment {
+            kind: MomentKind::BrokeGuard,
+            other: u32::MAX,
+        })
+        .unwrap()
+        .len();
+        let death = control::encode_framed(&FromZone::Death(Death {
+            killer: u32::MAX,
+            by: Delivery::Dot,
+            dtype: DamageType::Fire,
+            heavy: true,
+            advice: Advice::Cleanse,
+            kits_left: 255,
+        }))
+        .unwrap()
+        .len();
+        println!("on the wire: Moment {moment} bytes, Death {death} bytes");
+        assert!(moment <= 16 && death <= 20, "{moment} {death}");
+    }
+}
