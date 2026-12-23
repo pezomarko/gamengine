@@ -21,6 +21,18 @@ pub enum WordsCmd {
         #[arg(long, default_value = "assets/content")]
         content: PathBuf,
     },
+    /// Judge what a client drew (`gm-client --words-log FILE`, a line a string): the lint
+    /// of a whole scripted journey, the only net that sees a server's sentence
+    /// (docs/WORDS.md 6). Exit 1 with the list; `--count` only counts.
+    Lint {
+        #[arg(long)]
+        log: PathBuf,
+        #[arg(long, default_value = "assets/words/lint.toml")]
+        lint: PathBuf,
+        /// Print the number of strings and of breaches and exit 0.
+        #[arg(long)]
+        count: bool,
+    },
     /// Write the blob a browser fetches beside the wasm (docs/WORDS.md 5.3).
     Build {
         #[arg(long, default_value = "assets/words/en.toml")]
@@ -38,6 +50,7 @@ pub fn run(cmd: WordsCmd) -> Result<()> {
             lint,
             content,
         } => check(&words, &lint, &content),
+        WordsCmd::Lint { log, lint, count } => lint_log(&log, &lint, count),
         WordsCmd::Build { words, out } => {
             let blob = source::blob(&entries(&words)?, "en");
             std::fs::write(&out, &blob).with_context(|| format!("writing {}", out.display()))?;
@@ -45,6 +58,31 @@ pub fn run(cmd: WordsCmd) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// What is wrong with the strings of a `--words-log`, a line each.
+pub fn drawn(log: &str, lists: &lint::Lists) -> Vec<lint::Finding> {
+    log.lines()
+        .filter(|line| !line.trim().is_empty())
+        .flat_map(|line| lint::drawn(line, lists).into_iter().chain(lint::key(line.trim())))
+        .collect()
+}
+
+fn lint_log(log: &Path, lint_path: &Path, count: bool) -> Result<()> {
+    let text = std::fs::read_to_string(log).with_context(|| format!("reading {}", log.display()))?;
+    let lint_text = std::fs::read_to_string(lint_path)
+        .with_context(|| format!("reading {}", lint_path.display()))?;
+    let lists = source::lists(&lint_text).map_err(|e| anyhow!("{}: {e}", lint_path.display()))?;
+    let found = drawn(&text, &lists);
+    let strings = text.lines().filter(|l| !l.trim().is_empty()).count();
+    println!("words: {strings} strings drawn, {} breaches", found.len());
+    if count || found.is_empty() {
+        return Ok(());
+    }
+    for finding in &found {
+        eprintln!("words: {:?}: {}", finding.rule, finding.what);
+    }
+    bail!("{} things a player may not read in {}", found.len(), log.display())
 }
 
 fn entries(path: &Path) -> Result<Vec<(String, String)>> {
@@ -249,6 +287,7 @@ mod tests {
             W::UiWebTapFullscreen,
             W::UiWebFullscreenRefused,
             W::UiWebFullscreenStuck,
+            W::UiWebDownloadFailed,
         ] {
             assert!(boot.contains(w(key)), "boot.js lacks {key:?}: {:?}", w(key));
         }
@@ -265,6 +304,17 @@ mod tests {
                 "the page still says {old:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_journey_s_log_is_judged_line_by_line() {
+        let lists = lint::shipped();
+        let log = "Town \u{b7} Esc Menu \u{b7} Enter Chat\nEmber Flick\n\nfire_blow\nparry\nblows x0.84\n";
+        let rules: Vec<lint::Rule> = drawn(log, &lists).iter().map(|f| f.rule).collect();
+        assert_eq!(
+            rules,
+            [lint::Rule::SnakeCase, lint::Rule::IsKey, lint::Rule::IsKey, lint::Rule::BareMultiplier]
+        );
     }
 
     #[test]

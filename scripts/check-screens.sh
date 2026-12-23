@@ -234,7 +234,7 @@ wait screen travel
 click "arena  arena"
 click Go
 wait screen game
-expect "arena  Esc menu"
+expect "Arena · Esc"
 key Escape
 wait screen menu
 click Travel
@@ -243,7 +243,7 @@ expect "arena  arena  here"
 click "town  town"
 click Go
 wait screen game
-expect "town  Esc menu"
+expect "Town · Esc"
 key Escape
 wait screen menu
 click Travel
@@ -252,7 +252,7 @@ expect "town  town  here"
 click "arena  arena"
 click Go
 wait screen game
-expect "arena  Esc menu"
+expect "Arena · Esc"
 key Escape
 wait screen menu
 click Travel
@@ -416,7 +416,7 @@ browser() {
     script="$(creation_steps "$name" soldier Soldier action; printf '%s\n' 'click Play' 'wait screen game' \
       "expect \"Crier$build: hello from a bot\"" 'key Enter' 'wait screen chat' "type hello from $build" 'key Enter' \
       'wait screen game' 'key Escape' 'wait screen menu' 'click Travel' 'wait screen travel' \
-      'click "arena  arena"' 'click Go' 'wait screen game' 'expect "arena  Esc menu"' 'key Escape' 'wait screen menu' \
+      'click "arena  arena"' 'click Go' 'wait screen game' 'expect "Arena · Esc"' 'key Escape' 'wait screen menu' \
       'click Travel' 'wait screen travel' 'expect "arena  arena  here"' 'click Back' 'wait screen menu' \
       'click Leave' 'wait screen characters' 'expect "Soldier  |  "' 'expect "in arena  |  played"' 'quit')"
     local query; query="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$script")"

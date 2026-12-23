@@ -11,7 +11,7 @@ click "Log in"
 wait screen characters
 click Play
 wait screen game
-expect "town  Esc menu"
+expect "Town · Esc"
 sleep 1.5
 
 step the street to the yard
