@@ -4141,6 +4141,19 @@ pub fn pack(rate: TickRate) -> ContentPack {
         max_party_deaths: Some(deaths),
         max_humans: 1,
         lens,
+        own: 0,
+    };
+    // A step of the journey (START.md 5): no limits; `encounter` empty for an act.
+    let step = |key: &str, name: &str, map: &str, encounter: &str| TrialDef {
+        key: key.into(),
+        name: name.into(),
+        map: map.into(),
+        encounter: encounter.into(),
+        time_limit_s: 0,
+        max_party_deaths: None,
+        max_humans: 0,
+        lens: Lens::default(),
+        own: 0,
     };
     pack.trials = vec![
         trial(
@@ -4179,56 +4192,18 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 ..Lens::default()
             },
         ),
-        TrialDef {
-            key: "rite".into(),
-            name: "The rite: the Warden falls".into(),
-            map: "dungeon".into(),
-            encounter: "warden".into(),
-            time_limit_s: 0,
-            max_party_deaths: None,
-            max_humans: 0,
-            lens: Lens::default(),
-        },
-        TrialDef {
-            key: "yard".into(),
-            name: "The sparring master".into(),
-            map: "town".into(),
-            encounter: "yard".into(),
-            time_limit_s: 0,
-            max_party_deaths: None,
-            max_humans: 0,
-            lens: Lens::default(),
-        },
-        TrialDef {
-            key: "gate".into(),
-            name: "The dungeon's gate".into(),
-            map: "dungeon".into(),
-            encounter: "gate".into(),
-            time_limit_s: 0,
-            max_party_deaths: None,
-            max_humans: 0,
-            lens: Lens::default(),
-        },
-        TrialDef {
-            key: "hall".into(),
-            name: "The dungeon's hall".into(),
-            map: "dungeon".into(),
-            encounter: "hall".into(),
-            time_limit_s: 0,
-            max_party_deaths: None,
-            max_humans: 0,
-            lens: Lens::default(),
-        },
-        TrialDef {
-            key: "antechamber".into(),
-            name: "The dungeon's antechamber".into(),
-            map: "dungeon".into(),
-            encounter: "antechamber".into(),
-            time_limit_s: 0,
-            max_party_deaths: None,
-            max_humans: 0,
-            lens: Lens::default(),
-        },
+        step("warden", "The Warden", "dungeon", "warden"),
+        step("yard", "The sparring master", "town", "yard"),
+        step("gate", "The dungeon's gate", "dungeon", "gate"),
+        step("hall", "The dungeon's hall", "dungeon", "hall"),
+        step(
+            "antechamber",
+            "The dungeon's antechamber",
+            "dungeon",
+            "antechamber",
+        ),
+        step("arrival", "The first blow", "town", ""),
+        step("rite", "The rite", "dungeon", ""),
     ];
     // GEAR.md 7: the two-handers are heavy blows. (The bow drew on an arrow stack for a
     // day, 2026-10-16; its draw costs stamina and nothing else since GEAR.md 11,
@@ -4248,6 +4223,21 @@ pub fn pack(rate: TickRate) -> ContentPack {
     }
     // The eight bodies (BODIES.md 3.1), the floors of the review's table, as bodies.toml
     // has them.
+    // What a new character of each body starts with (START.md 3 and 4): its element, the
+    // control style offered first, and what it holds (the right hand, the left). No
+    // armour: a body's clothes are its model's. The spread is the floors' own.
+    let start = |key: &str| -> (Option<Element>, Mode, [&'static str; 2]) {
+        match key {
+            "brute" => (Some(Element::Ground), Mode::Action, ["greataxe", ""]),
+            "veteran" => (None, Mode::Action, ["crossbow", ""]),
+            "soldier" => (Some(Element::Water), Mode::Action, ["sword", "shield"]),
+            "huntress" => (Some(Element::Air), Mode::Action, ["bow", ""]),
+            "sorceress" => (Some(Element::Fire), Mode::Rpg, ["staff", ""]),
+            "elder" => (Some(Element::Grass), Mode::Rpg, ["wand", "focus"]),
+            "whelp" => (None, Mode::Action, ["spear", ""]),
+            _ => (Some(Element::Air), Mode::Action, ["dagger", ""]),
+        }
+    };
     let body = |key: &str,
                 name: &str,
                 frame: ArchetypeFrame,
@@ -4255,15 +4245,27 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 floors: [u8; 5],
                 skill: &str,
                 stamina: u8,
-                blurb: &str| BodyDef {
-        key: key.into(),
-        name: name.into(),
-        frame,
-        group,
-        floors: Attributes::new(floors[0], floors[1], floors[2], floors[3], floors[4]),
-        skill: id(&pack, skill),
-        stamina,
-        blurb: blurb.into(),
+                blurb: &str| {
+        let floors = Attributes::new(floors[0], floors[1], floors[2], floors[3], floors[4]);
+        let (element, mode, [weapon, off]) = start(key);
+        BodyDef {
+            key: key.into(),
+            name: name.into(),
+            frame,
+            group,
+            floors,
+            skill: id(&pack, skill),
+            stamina,
+            blurb: blurb.into(),
+            suggested: crate::build::suggested_spread(floors),
+            element,
+            mode,
+            start: crate::build::BodyStart {
+                weapon: weapon.into(),
+                off: off.into(),
+                ..Default::default()
+            },
+        }
     };
     pack.bodies = vec![
         body(

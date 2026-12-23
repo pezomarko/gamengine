@@ -9,6 +9,8 @@ pub mod economy;
 pub mod hub;
 pub mod models;
 pub mod party;
+pub mod rite;
+pub mod words;
 
 pub use db::Db;
 pub use gm_hub_proto::{

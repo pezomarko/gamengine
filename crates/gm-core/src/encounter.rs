@@ -223,6 +223,8 @@ impl Ledger {
                 all().filter(squad).map(|e| e.ordered).sum(),
                 all().filter(mine).map(|e| e.damage()).sum(),
             ),
+            // The ledger does not know who felled what yet (START.md 5: J4).
+            last_blow: false,
         })
     }
 }

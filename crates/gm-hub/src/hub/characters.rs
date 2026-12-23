@@ -35,6 +35,32 @@ pub(super) async fn create_character(
     Ok(HubResponse::Character(row.summary()))
 }
 
+/// `HubRequest::NameFree`: what `create_character` would say of the name, without making
+/// anybody. A name is taken when a character has its skeleton (`names::skeleton`).
+pub(super) async fn name_free(
+    hub: &Arc<Hub>,
+    session: SessionId,
+    name: String,
+) -> Result<HubResponse, HubError> {
+    use gm_hub_proto::protocol::NameAnswer;
+    let account = hub.session_account(session)?;
+    if !hub.name_allowed(account) {
+        return Err(HubError::Busy);
+    }
+    let answer = match gm_hub_proto::names::check_name(&name) {
+        Err(fault) => NameAnswer::Invalid(fault),
+        Ok(name) => {
+            let key = gm_hub_proto::names::skeleton(&name);
+            if hub.db.name_taken(&name, &key).await? {
+                NameAnswer::Taken
+            } else {
+                NameAnswer::Free
+            }
+        }
+    };
+    Ok(HubResponse::Name(answer))
+}
+
 /// `HubRequest::Content`.
 pub(super) async fn content(hub: &Arc<Hub>, session: SessionId) -> Result<HubResponse, HubError> {
     hub.session_account(session)?;
