@@ -325,24 +325,13 @@ impl Things {
         let (seen, boxes): (Vec<Collider>, Vec<Collider>) = boxes
             .partition(|c| !SCENERY_IS_DRAWN && matches!(c.solid, Solid::Shadowed | Solid::Plain));
         m.prop(&prop, &boxes);
-        let (side, top) = match model {
-            "brazier" => (tex::IRON, tex::COALS),
-            "campfire_logs" => (tex::DAMP, tex::COALS),
-            _ => (tex::WOOD, tex::WOOD),
+        let texture = match model {
+            "brazier" => tex::IRON,
+            "campfire_logs" => tex::DAMP,
+            _ => tex::WOOD,
         };
         for c in seen {
-            // Turned as `Map::prop` turns it; to a sixteenth, as `Map::obb` rounds.
-            let (sin, cos) = yaw.to_radians().sin_cos();
-            let mid = [0, 1].map(|i| (c.mins[i] + c.maxs[i]) * 0.5);
-            let half = [0, 1].map(|i| (c.maxs[i] - c.mins[i]) * 0.5);
-            let snap = |v: f32| (v * 16.0).round() / 16.0;
-            let centre = [
-                at[0] + snap(mid[0] * cos - mid[1] * sin),
-                at[1] + snap(mid[0] * sin + mid[1] * cos),
-                at[2] + c.mins[2],
-            ];
-            let high = c.maxs[2] - c.mins[2];
-            detail(m, |m| m.obb(centre, half, high, yaw, side, top, side));
+            m.detail(|m| m.collider(&prop, &c, texture));
         }
     }
 }
@@ -350,19 +339,13 @@ impl Things {
 /// Small brushes for models without a collider, while nobody draws the models.
 fn stand_in(m: &mut Map, brushes: impl FnOnce(&mut Map)) {
     if !SCENERY_IS_DRAWN {
-        detail(m, brushes);
+        m.detail(brushes);
     }
 }
 
 /// A box of one texture.
 fn solid(m: &mut Map, mins: [f32; 3], maxs: [f32; 3], tex: &str) {
     m.boxb(mins, maxs, tex, tex, tex);
-}
-
-/// Brushes that stop bodies and arrows, cut neither the visibility nor the floor and the
-/// walls they touch (as `func_detail` this map had 3,147 faces, not 2,422).
-fn detail(m: &mut Map, brushes: impl FnOnce(&mut Map)) {
-    m.brush_entity(&[("classname", "func_detail_wall".into())], brushes);
 }
 
 /// The rock between the spaces, and each space's floor and ceiling.
@@ -465,7 +448,7 @@ fn pillar(m: &mut Map, (x, y): (f32, f32), room: &Space, tex: &str) {
     let square = |half: f32, z0: f32, z1: f32| ([x - half, y - half, z0], [x + half, y + half, z1]);
     let (a, b) = square(32.0, room.floor, room.ceiling);
     solid(m, a, b, tex);
-    detail(m, |m| {
+    m.detail(|m| {
         let (a, b) = square(40.0, room.floor, room.floor + 16.0);
         solid(m, a, b, tex::TRIM);
         let (a, b) = square(40.0, room.ceiling - 24.0, room.ceiling);
@@ -476,7 +459,7 @@ fn pillar(m: &mut Map, (x, y): (f32, f32), room: &Space, tex: &str) {
 /// Pilasters against a room's west or east wall (`x` the wall's face, `out` +1 or -1 into
 /// the room) or, turned, its south or north wall.
 fn pilasters(m: &mut Map, room: &Space, wall: f32, out: f32, turned: bool, along: &[f32]) {
-    detail(m, |m| {
+    m.detail(|m| {
         for &c in along {
             let (n0, n1) = (wall.min(wall + 16.0 * out), wall.max(wall + 16.0 * out));
             let (a0, a1) = (c - 16.0, c + 16.0);
@@ -528,6 +511,14 @@ fn torch(m: &mut Map, things: &Things, wall: [f32; 3], out: [f32; 2], light: u32
 fn brazier(m: &mut Map, things: &Things, at: [f32; 3], light: u32, color: [u8; 3]) {
     let [x, y, z] = at;
     things.put(m, "brazier", at, 0.0);
+    stand_in(m, |m| {
+        solid(
+            m,
+            [x - 10.0, y - 10.0, z + 33.0],
+            [x + 10.0, y + 10.0, z + 35.0],
+            tex::COALS,
+        );
+    });
     m.fire(&Fire {
         at: [x, y, z + 40.0],
         light,
@@ -539,7 +530,7 @@ fn brazier(m: &mut Map, things: &Things, at: [f32; 3], light: u32, color: [u8; 3
 /// A grate in a ceiling with light behind it: a shaft falls from here.
 fn grate(m: &mut Map, x: f32, y: f32, ceiling: f32, light: u32, color: [u8; 3]) {
     let (h, z) = (64.0, ceiling);
-    detail(m, |m| {
+    m.detail(|m| {
         solid(m, [x - h, y - h, z - 2.0], [x + h, y + h, z], tex::GLOW);
         for (a, b) in [
             ([-h - 8.0, -h - 8.0], [h + 8.0, -h]),
@@ -584,7 +575,7 @@ fn threshold(m: &mut Map, things: &Things) {
     pilasters(m, r, -2048.0, 1.0, false, &[-200.0, -96.0, 96.0, 200.0]);
     pilasters(m, r, -1504.0, -1.0, false, &[-200.0, 200.0]);
     // Three timbers hold the roof.
-    detail(m, |m| {
+    m.detail(|m| {
         for x in [-1952.0, -1760.0, -1568.0] {
             solid(
                 m,
@@ -595,7 +586,7 @@ fn threshold(m: &mut Map, things: &Things) {
         }
     });
     // Daylight at the head of the way out.
-    detail(m, |m| {
+    m.detail(|m| {
         solid(m, [-2304.0, -48.0, 96.0], [-2300.0, 48.0, 224.0], tex::GLOW);
         for y in [-32.0, 0.0, 32.0] {
             solid(
@@ -613,6 +604,12 @@ fn threshold(m: &mut Map, things: &Things) {
     let [x, y, z] = CAMPFIRE;
     things.put(m, "campfire_logs", CAMPFIRE, 0.0);
     stand_in(m, |m| {
+        solid(
+            m,
+            [x - 10.0, y - 10.0, z + 22.0],
+            [x + 10.0, y + 10.0, z + 24.0],
+            tex::COALS,
+        );
         // The ring of stones, low enough to walk over.
         for (dx, dy) in [
             (22.0, 0.0),
@@ -686,7 +683,7 @@ fn gate(m: &mut Map, things: &Things) {
     );
     spandrel(m, -1120.0, -1056.0, (-80.0, PORTAL_TOP), 48.0, r.wall);
     spandrel(m, -1120.0, -1056.0, (80.0, PORTAL_TOP), -48.0, r.wall);
-    detail(m, |m| {
+    m.detail(|m| {
         // Jambs and a head stand out of the wall on the side one comes from.
         for (y0, y1) in [(-104.0, -80.0), (80.0, 104.0)] {
             solid(
@@ -797,7 +794,7 @@ fn antechamber(m: &mut Map, things: &Things) {
         tex::TRIM,
         tex::FLAGS,
     );
-    detail(m, |m| {
+    m.detail(|m| {
         // A lip along the gallery's edge, and the two posts that carry the ceiling over it.
         solid(
             m,
@@ -901,7 +898,7 @@ fn chamber(m: &mut Map, things: &Things) {
     // The glow of the cracked ground.
     m.light(1152.0, -1184.0, DAIS_TOP + 40.0, 380, RED);
     // The way to the altar, framed.
-    detail(m, |m| {
+    m.detail(|m| {
         for (a, b) in [(1032.0, 1056.0), (1248.0, 1272.0)] {
             solid(m, [a, -1280.0, DAIS_TOP], [b, -1264.0, -152.0], tex::CARVED);
         }
@@ -946,7 +943,7 @@ fn altar_room(m: &mut Map, things: &Things) {
         tex::CARVED,
     );
     things.put(m, "altar_cloth", [x, y - 48.0, z + 48.0], 90.0);
-    detail(m, |m| {
+    m.detail(|m| {
         // Four slim posts at the corners of the ground it stands on.
         for (dx, dy) in [
             (-160.0, -48.0),

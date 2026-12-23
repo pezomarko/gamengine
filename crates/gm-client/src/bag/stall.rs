@@ -65,6 +65,7 @@ impl Bag {
                 .unwrap_or_default()
         };
         ui.grid(
+            id!("stall.item"),
             area,
             "for sale",
             cols,
@@ -98,8 +99,8 @@ impl Bag {
         let act = if mine { "Take back" } else { "Buy" };
         let may = picked.is_some() && ready && (mine || free);
         let row = ui.buttons(col.take(h), &[act, "Close"]);
-        let pressed = ui.button_if(row[0], act, may);
-        if ui.button(row[1], "Close") || ui.key(Key::Escape) {
+        let pressed = ui.button_if(id!("stall.act"), row[0], act, may);
+        if ui.button(id!("stall.close"), row[1], "Close") || ui.key(Key::Escape) {
             return BagAction::Close;
         }
         match (pressed, picked) {

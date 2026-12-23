@@ -23,6 +23,7 @@ impl ItemLooks<'_> {
         let worn = if item.worn { "  worn" } else { "" };
         SlotThing {
             id: item.id,
+            key: key(item),
             name: name(item),
             said: format!("{}  {}{worn}", name(item), headline(item)),
             icon: self.icon(item),
@@ -130,9 +131,11 @@ pub(crate) fn silver_of(fields: &[String; 2]) -> Option<i64> {
     (0..=MAX_PRICE).contains(&total).then_some(total)
 }
 
-/// The two fields a price is named in (gold, silver: digits only), across `r`.
+/// The two fields a price is named in (gold, silver: digits only), across `r`; their ids
+/// are `<id>.gold` and `<id>.silver`.
 pub(crate) fn coin_fields<C: Canvas>(
     ui: &mut Ui<'_, C>,
+    id: &crate::ui::Id,
     r: Rect,
     gap: f32,
     fields: &mut [String; 2],
@@ -140,7 +143,13 @@ pub(crate) fn coin_fields<C: Canvas>(
     let w = (r.w - gap) / 2.0;
     for (i, (label, digits)) in [("gold", 10), ("silver", 2)].into_iter().enumerate() {
         let at = Rect::new(r.x + i as f32 * (w + gap), r.y, w, r.h);
-        ui.text_field(at, label, &mut fields[i], Field::number(digits));
+        ui.text_field(
+            Id::of(id, label),
+            at,
+            label,
+            &mut fields[i],
+            Field::number(digits),
+        );
     }
 }
 
@@ -150,6 +159,15 @@ pub(crate) fn material(id: &str) -> String {
 }
 
 /// What a row calls the item: its template, or for a part what it is made of.
+/// What an item is, for its cell's id (`bag.item.sword`): its template, or its material
+/// when it is a part.
+pub(crate) fn key(item: &ItemSummary) -> String {
+    match (item.place, item.components.first()) {
+        (PLACE_NONE, Some((_, m))) if item.cap == 0 => m.clone(),
+        _ => item.template.clone(),
+    }
+}
+
 pub(crate) fn name(item: &ItemSummary) -> String {
     match (item.place, item.components.first()) {
         // A stack says how many (MODES.md 11.1).

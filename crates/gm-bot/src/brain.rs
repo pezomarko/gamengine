@@ -191,8 +191,11 @@ pub struct Brain {
     home: Option<Vec3>,
     /// A place to walk to and stay at, whatever the behaviour (a vendor's tile).
     pub goal: Option<Vec3>,
-    /// Progress towards the goal: the distance a second ago, and a sidestep while stuck.
-    goal_check: (u32, f32),
+    /// The next point of the way to the goal (the nav grid's, `bot.rs`): none walks
+    /// straight at it.
+    pub toward: Option<Vec3>,
+    /// Progress towards the goal: where it stood a second ago, and a sidestep while stuck.
+    goal_check: (u32, Vec3),
     sidestep_until: u32,
     /// Progress on foot, whatever the behaviour: where the bot stood a second ago. A bot
     /// that asks to walk and gets nowhere is against something (2026-10-14, the director:
@@ -221,7 +224,8 @@ impl Brain {
             hz: 64,
             home: None,
             goal: None,
-            goal_check: (0, f32::MAX),
+            toward: None,
+            goal_check: (0, Vec3::INFINITY),
             sidestep_until: 0,
             move_check: (0, Vec3::ZERO),
             spar_until: 0,
@@ -291,19 +295,19 @@ impl Brain {
             if !v.alive {
                 return self.input(buttons, forward, side, ability);
             }
-            let to = goal - me;
-            let d = to.truncate().length();
+            let d = (goal - me).truncate().length();
             if d > 12.0 {
+                let to = self.toward.unwrap_or(goal) - me;
                 self.yaw = to.y.atan2(to.x).to_degrees().rem_euclid(360.0);
                 self.pitch = 0.0;
                 forward = if d > 60.0 { 1.0 } else { 0.5 };
-                // No closer than a second ago: something is in the way; step around it.
+                // Where it stood a second ago: something is in the way; step around it.
                 if tick >= self.goal_check.0 {
-                    if self.goal_check.1 - d < 8.0 {
+                    if (me - self.goal_check.1).truncate().length() < 8.0 {
                         self.sidestep_until = tick + self.hz / 2;
                         self.strafe = if self.rng.below(2) == 0 { 1.0 } else { -1.0 };
                     }
-                    self.goal_check = (tick + self.hz, d);
+                    self.goal_check = (tick + self.hz, me);
                 }
                 if tick < self.sidestep_until {
                     side = self.strafe;

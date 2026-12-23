@@ -650,7 +650,8 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
     let (sin, cos) = grid.yaw.to_radians().sin_cos();
     let beside = tile + Vec3::new(cos, sin, 0.0) * 100.0;
-    let far = tile + Vec3::new(cos, sin, 0.0) * 600.0;
+    // (Across the market: before the first row stand the houses of the Arena Road.)
+    let far = grid.centre(grid.base_x + 4, grid.base_y).expect("a tile");
     for (who, at) in [(&ana, tile), (&bojan, beside), (&cvita, far)] {
         assert_eq!(
             town.world.bsp.point_contents(Hull::Player, at + up),
