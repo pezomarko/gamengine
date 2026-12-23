@@ -145,7 +145,7 @@ jobs:
       - uses: actions/checkout@v4
       # No Blender and no sources here: the tables parse, every model a row names is
       # committed and every committed model is a row's, the generated section of
-      # LICENSES.md is current (CONTENT.md 7.6). The rebuild itself is gates.yml's.
+      # LICENSES.md is current (CONTENT.md 7.6). The rebuild itself is art.yml's.
       - name: The art pipeline's tables against the repository
         run: python3 scripts/art/build.py check
       - name: Self-test (a missing file, an orphan, a licence we may not ship, a stale credit must fail)

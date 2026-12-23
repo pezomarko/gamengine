@@ -471,8 +471,8 @@ rebuilt in the same commit.
 
 Since 2026-12-23 every model under `models/` is made by one command from sources named by
 address and hash, and the repository holds everything that command needs but the sources
-themselves (`scripts/art/`, which the scenery's pipeline and the clips' share). Until then the eight bodies were made on one machine from a directory nobody
-else had (`~/model-src`: the packs, a `parts/` folder filled by hand, a venv, three driver
+themselves (`scripts/art/`, which the scenery's pipeline and the clips' share). Until then
+the eight bodies were made on one machine from a directory nobody else had (`~/model-src`: the packs, a `parts/` folder filled by hand, a venv, three driver
 scripts that wrote into a worktree that no longer exists).
 
 ### 7.1 Which sources, and why (2026-10-03, 2026-10-13)
@@ -596,10 +596,11 @@ to be found for that, and are now rows instead of memories:
 - the **shield**'s arguments had not been kept; they were found again from its bounds and
   normals (`props.toml`).
 
-Not proven: the same bytes on another CPU. Cycles (the patches) and numpy's linear algebra
-choose code by the processor; the first run of the nightly job on a hosted runner is the
-test, and a difference there is a finding about that machine before it is one about the
-change. The image is a third party's and is pinned, not mirrored: if the registry drops
+On another machine: a hosted GitHub runner on 2026-12-23, with an empty cache, gave the same
+bytes for the 21 props whose sources it could download. **For the people it is not proven**:
+that run skipped all eight (the outfits' archive is by hand, 7.2), and it is they that use
+Cycles (the patches) and numpy, which choose code by the processor. A difference on a new
+machine is a finding about that machine before it is one about the change. The image is a third party's and is pinned, not mirrored: if the registry drops
 it, `GM_BLENDER=/path/to/blender` runs the official `blender-3.3.1-linux-x64` build
 instead, whose bytes are not proven the same either.
 
@@ -621,11 +622,15 @@ pipeline adds to `sources.toml` is credited by running the script.
   `people.toml` name the same models with the same frames, the licences' section is what
   the tables give, and the Blender image is named by digest. `--self-test` breaks each in
   memory and proves the check fails.
-- **Nightly or weekly** (`gates.yml`): `scripts/art/build.py people --verify` and `props
-  --verify` from a cache of the sources: everything is rebuilt and compared with the
-  repository; one differing byte fails. `--skip-by-hand` leaves out, and says so, what
-  needs a source only a hand can put in the cache (7.2): on a hosted runner that is every
-  person and the sword until the outfits' archive has a mirror, and 21 props are rebuilt.
+- **On demand** (`art.yml`, `gh workflow run art --ref BRANCH`; about four minutes): the props
+  and the people rebuilt with `--verify`; one differing byte fails. `--skip-by-hand` leaves
+  out, and says so in a warning, what needs a source only a hand can put in the cache (7.2):
+  on a hosted runner that is **every person** and the sword until the outfits' archive has a
+  mirror, so a green run there proves 21 props. It is not in the nightly gates because it
+  downloads from itch.io's pages, which change without notice.
+- **By hand, after a change to a step or to a person's row**, on a machine with the archive:
+  `scripts/art/build.py people --verify`. Until the mirror exists nothing else rebuilds a
+  person.
 
 ### 7.7 Decided and rejected (2026-12-23)
 
