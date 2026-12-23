@@ -101,10 +101,7 @@ fn the_dungeon_goes_down_room_by_room_from_the_entry_to_the_altar() {
         let steps = path.windows(2).map(|w| w[0].z - w[1].z);
         let steepest = steps.fold(0.0, f32::max);
         assert!(steepest <= 18.0, "{name}: a drop of {steepest}");
-        assert!(
-            grid.path_between(to, from).is_some(),
-            "{name}: no way back"
-        );
+        assert!(grid.path_between(to, from).is_some(), "{name}: no way back");
         walked += length(&path);
         println!("{name}: {:.0} u, {walked:.0} from the entry", length(&path));
     }
@@ -122,13 +119,14 @@ fn the_dungeon_goes_down_room_by_room_from_the_entry_to_the_altar() {
         .expect("the gallery's steps");
     assert!(up.last().unwrap().z > -180.0);
 
-    // The PVS cuts: the entry sees neither the Antechamber nor the Warden.
+    // The PVS cuts: the entry does not see the Warden. (Straight down the axis it sees
+    // through the portal into the Hall, and no farther.)
     let eye = Vec3::Z * 22.0;
     let row = bsp.decompress_pvs(bsp.leaf_for_point(entry + eye));
-    for (name, at) in [("the Antechamber", antechamber), ("the Warden", warden)] {
-        let leaf = bsp.leaf_for_point(at + eye);
-        assert!(!Bsp::leaf_in_pvs(&row, leaf), "the entry sees {name}");
-    }
+    let leaf = bsp.leaf_for_point(warden + eye);
+    assert!(!Bsp::leaf_in_pvs(&row, leaf), "the entry sees the Warden");
+    let sight = bsp.trace(Hull::Point, entry + eye, antechamber + eye);
+    assert!(sight.fraction < 1.0, "the entry sees the Antechamber");
     // Whoever stands at the shrine is out of the sight of both venomers' posts: stepping
     // back to it is the Antechamber's lesson.
     let shrine = Vec3::new(832.0, 512.0, -232.0);

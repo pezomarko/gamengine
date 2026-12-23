@@ -21,14 +21,17 @@ mod tex {
     /// The cracked, glowing ground: the dais and the ring round it.
     pub const CRACKED: &str = "rune_stone";
     /// Walls: the rough rock of the camp and the Chamber, the gate's dressed blocks, the
-    /// Hall's and the altar room's pale ashlar, the Antechamber's black damp stone.
+    /// Hall's pale ashlar, the black damp stone of the Antechamber and the altar room.
     pub const ROUGH: &str = "dungeon_wall";
     pub const BLOCKS: &str = "cobble";
     pub const ASHLAR: &str = "floor_stone";
     pub const DAMP: &str = "soot_stone";
     pub const CEILING: &str = "dungeon_wall";
-    /// Pillars, the shrine and the altar.
-    pub const CARVED: &str = "rune_stone";
+    /// Pillars: the Hall's, and the Warden's Chamber's.
+    pub const PILLAR: &str = "dungeon_wall";
+    pub const GREAT_PILLAR: &str = "soot_stone";
+    /// The shrine, the altar and the frame of the way to it.
+    pub const CARVED: &str = "floor_stone";
     /// Door frames, bases, cornices, risers.
     pub const TRIM: &str = "trim_dark";
     pub const IRON: &str = "metal_panel";
@@ -86,13 +89,7 @@ const THRESHOLD: Space = room(
     288.0,
     tex::ROUGH,
 );
-const GATE: Space = room(
-    "gate",
-    [-1472, -256, -832, 256],
-    -64.0,
-    256.0,
-    tex::BLOCKS,
-);
+const GATE: Space = room("gate", [-1472, -256, -832, 256], -64.0, 256.0, tex::BLOCKS);
 const HALL: Space = room("hall", [-576, -448, 320, 448], -160.0, 128.0, tex::ASHLAR);
 const ANTECHAMBER: Space = room(
     "antechamber",
@@ -101,19 +98,13 @@ const ANTECHAMBER: Space = room(
     -96.0,
     tex::DAMP,
 );
-const CHAMBER: Space = room(
-    "warden",
-    [576, -1280, 1728, -320],
-    -384.0,
-    0.0,
-    tex::ROUGH,
-);
+const CHAMBER: Space = room("warden", [576, -1280, 1728, -320], -384.0, 0.0, tex::ROUGH);
 const ALTAR_ROOM: Space = room(
     "altar_room",
     [832, -2176, 1472, -1664],
     -448.0,
     -128.0,
-    tex::ASHLAR,
+    tex::DAMP,
 );
 
 /// The rooms in the order they are met, then the stairs between them.
@@ -298,9 +289,10 @@ fn solid(m: &mut Map, mins: [f32; 3], maxs: [f32; 3], tex: &str) {
     m.boxb(mins, maxs, tex, tex, tex);
 }
 
-/// Brushes that stop bodies and arrows, and do not cut the visibility up.
+/// Brushes that stop bodies and arrows, cut neither the visibility nor the floor and the
+/// walls they touch (as `func_detail` this map had 3,147 faces, not 2,422).
 fn detail(m: &mut Map, brushes: impl FnOnce(&mut Map)) {
-    m.brush_entity(&[("classname", "func_detail".into())], brushes);
+    m.brush_entity(&[("classname", "func_detail_wall".into())], brushes);
 }
 
 /// The rock between the spaces, and each space's floor and ceiling.
@@ -365,12 +357,20 @@ fn stairs(m: &mut Map) {
     let (side, top) = (tex::TRIM, tex::FLAGS);
     // The way out, up to a landing in the daylight.
     m.stairs_x(-2048.0, -2240.0, -64.0, 64.0, 0.0, 96.0, side, top);
-    m.boxb([-2304.0, -64.0, 0.0], [-2240.0, 64.0, 96.0], side, top, side);
+    m.boxb(
+        [-2304.0, -64.0, 0.0],
+        [-2240.0, 64.0, 96.0],
+        side,
+        top,
+        side,
+    );
     m.stairs_x(-1344.0, -1472.0, -96.0, 96.0, -64.0, 0.0, side, top);
     m.stairs_x(-576.0, -832.0, -96.0, 96.0, -160.0, -64.0, side, top);
     m.stairs_x(576.0, 320.0, 160.0, 352.0, -256.0, -160.0, side, top);
     m.stairs_y(-320.0, -64.0, 704.0, 960.0, -384.0, -256.0, side, top);
-    m.stairs_y(-1664.0, -1280.0, 1056.0, 1248.0, -448.0, DAIS_TOP, side, top);
+    m.stairs_y(
+        -1664.0, -1280.0, 1056.0, 1248.0, -448.0, DAIS_TOP, side, top,
+    );
 }
 
 /// The wedge that rounds an opening's upper corner: a right triangle in the plane across the
@@ -391,10 +391,10 @@ fn spandrel(m: &mut Map, x0: f32, x1: f32, corner: (f32, f32), reach: f32, tex: 
 }
 
 /// A pillar 2 m square from floor to ceiling, with a base and a capital.
-fn pillar(m: &mut Map, (x, y): (f32, f32), room: &Space) {
+fn pillar(m: &mut Map, (x, y): (f32, f32), room: &Space, tex: &str) {
     let square = |half: f32, z0: f32, z1: f32| ([x - half, y - half, z0], [x + half, y + half, z1]);
     let (a, b) = square(32.0, room.floor, room.ceiling);
-    solid(m, a, b, tex::CARVED);
+    solid(m, a, b, tex);
     detail(m, |m| {
         let (a, b) = square(40.0, room.floor, room.floor + 16.0);
         solid(m, a, b, tex::TRIM);
@@ -511,7 +511,7 @@ fn threshold(m: &mut Map) {
     spandrel(m, -1504.0, -1472.0, (-96.0, MOUTH_TOP), 40.0, r.wall);
     spandrel(m, -1504.0, -1472.0, (96.0, MOUTH_TOP), -40.0, r.wall);
     for y in [-136.0, 136.0] {
-        torch(m, [-1504.0, y, 96.0], [-1.0, 0.0], 230);
+        torch(m, [-1504.0, y, 96.0], [-1.0, 0.0], 320);
     }
     pilasters(m, r, -2048.0, 1.0, false, &[-200.0, -96.0, 96.0, 200.0]);
     pilasters(m, r, -1504.0, -1.0, false, &[-200.0, 200.0]);
@@ -539,7 +539,7 @@ fn threshold(m: &mut Map) {
         }
     });
     m.light(-2264.0, 0.0, 200.0, 420, COLD);
-    m.light(-1984.0, 0.0, 200.0, 230, COLD);
+    m.light(-1984.0, 0.0, 200.0, 300, COLD);
 
     // The fire: a ring of stones and two logs, low enough to walk over.
     let [x, y, z] = CAMPFIRE;
@@ -564,8 +564,8 @@ fn threshold(m: &mut Map) {
         }
     });
     m.fire(&Fire {
-        at: [x, y, z + 20.0],
-        light: 400,
+        at: [x, y, z + 28.0],
+        light: 620,
         color: EMBER,
         size: 2.0,
     });
@@ -660,7 +660,10 @@ fn gate(m: &mut Map) {
     }
     pilasters(m, r, -256.0, 1.0, true, &[-1296.0, -944.0]);
     pilasters(m, r, 256.0, -1.0, true, &[-1296.0, -944.0]);
-    // Beyond it is dark but for one torch down the stair.
+    // Beyond it is dark but for two low torches at the head of the stair and one down it.
+    for y in [-136.0, 136.0] {
+        torch(m, [-832.0, y, 16.0], [-1.0, 0.0], 210);
+    }
     torch(m, [-720.0, 96.0, -8.0], [0.0, -1.0], 230);
 }
 
@@ -691,7 +694,7 @@ fn overturned(m: &mut Map, x: f32, y: f32, floor: f32, face: f32) {
 fn hall(m: &mut Map) {
     let r = &HALL;
     for at in HALL_PILLARS {
-        pillar(m, at, r);
+        pillar(m, at, r, tex::PILLAR);
     }
     for x in [-448.0, 192.0] {
         for y in [-384.0, 384.0] {
@@ -702,7 +705,11 @@ fn hall(m: &mut Map) {
     pilasters(m, r, -448.0, 1.0, true, &[-256.0, 0.0]);
     pilasters(m, r, 448.0, -1.0, true, &[-256.0, 0.0]);
     pilasters(m, r, -576.0, 1.0, false, &[-120.0, 120.0]);
-    pilasters(m, r, 320.0, -1.0, false, &[-256.0, 0.0, 136.0, 376.0]);
+    pilasters(m, r, 320.0, -1.0, false, &[-256.0, 0.0]);
+    // The way on, a torch each side of it.
+    for y in [128.0, 384.0] {
+        torch(m, [320.0, y, -56.0], [-1.0, 0.0], 260);
+    }
     detail(m, |m| {
         overturned(m, -160.0, -160.0, r.floor, -1.0);
         overturned(m, -160.0, 160.0, r.floor, -1.0);
@@ -774,7 +781,7 @@ fn antechamber(m: &mut Map) {
     });
     m.light(656.0, 32.0, r.floor + 56.0, 330, GREEN);
     m.light(672.0, 400.0, r.floor + 56.0, 230, GREEN);
-    m.light(1008.0, 272.0, r.ceiling - 24.0, 330, GREEN);
+    m.light(1008.0, 272.0, r.ceiling - 24.0, 420, GREEN);
     // The shrine: a stone against the alcove's back wall, a bowl of clean light on it.
     let [x, y, z] = SHRINE;
     solid(
@@ -794,7 +801,7 @@ fn antechamber(m: &mut Map) {
     m.light(x, y + 8.0, z + 84.0, 330, TEAL);
     // Torches in the way down to the Chamber: the only warm light here is the way on.
     for (wall, out) in [(704.0, 1.0), (960.0, -1.0)] {
-        torch(m, [wall, -112.0, -176.0], [out, 0.0], 240);
+        torch(m, [wall, -112.0, -176.0], [out, 0.0], 320);
     }
 }
 
@@ -803,7 +810,7 @@ fn antechamber(m: &mut Map) {
 fn chamber(m: &mut Map) {
     let r = &CHAMBER;
     for at in CHAMBER_PILLARS {
-        pillar(m, at, r);
+        pillar(m, at, r, tex::GREAT_PILLAR);
     }
     let [x0, y0, x1, y1] = DAIS.map(|v| v as f32);
     m.boxb(
@@ -844,12 +851,7 @@ fn chamber(m: &mut Map) {
     // The way to the altar, framed.
     detail(m, |m| {
         for (a, b) in [(1032.0, 1056.0), (1248.0, 1272.0)] {
-            solid(
-                m,
-                [a, -1280.0, DAIS_TOP],
-                [b, -1264.0, -152.0],
-                tex::CARVED,
-            );
+            solid(m, [a, -1280.0, DAIS_TOP], [b, -1264.0, -152.0], tex::CARVED);
         }
         solid(
             m,
@@ -868,7 +870,7 @@ fn altar_room(m: &mut Map) {
     let r = &ALTAR_ROOM;
     let [x, y, z] = ALTAR;
     m.light(1152.0, -1500.0, -232.0, 260, PALE);
-    grate(m, x, y, r.ceiling, 520, PALE);
+    grate(m, x, y, r.ceiling, 720, PALE);
     m.boxb(
         [x - 48.0, y - 64.0, z],
         [x + 48.0, y - 16.0, z + 40.0],
@@ -884,7 +886,12 @@ fn altar_room(m: &mut Map) {
             tex::TRIM,
         );
         // Four slim posts at the corners of the ground it stands on.
-        for (dx, dy) in [(-160.0, -48.0), (160.0, -48.0), (-160.0, 176.0), (160.0, 176.0)] {
+        for (dx, dy) in [
+            (-160.0, -48.0),
+            (160.0, -48.0),
+            (-160.0, 176.0),
+            (160.0, 176.0),
+        ] {
             solid(
                 m,
                 [x + dx - 12.0, y + dy - 12.0, z],
