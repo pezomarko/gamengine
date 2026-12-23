@@ -565,6 +565,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.paperdoll_in(r, false);
     }
 
+    /// Whether a drag has turned a body since the client started.
+    pub fn paperdoll_turned(&self) -> bool {
+        self.state.paperdoll_turn != 0.0
+    }
+
     pub(super) fn paperdoll_in(&mut self, r: Rect, well: bool) {
         let s = self.scale;
         let id = "paperdoll";

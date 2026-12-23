@@ -369,6 +369,18 @@ pub fn selector<C: Canvas>(
         doll_h.round(),
     );
     ui.paperdoll_open(doll);
+    // Said until it was done once (LOOK.md 5).
+    if !ui.paperdoll_turned() {
+        let hint = "Drag to turn";
+        let (w, h) = ui.small_size(hint);
+        let right = doll.x + (doll.w + w) * 0.5;
+        ui.small(
+            right.round(),
+            (doll.y + doll.h - h).round(),
+            ui::FAINT,
+            hint,
+        );
+    }
     let arrow_y = (doll.y + (doll.h - ARROW_H * s) * 0.5).round();
     let prev = Rect::new(
         doll.x - gap - ARROW_W * s,

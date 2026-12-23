@@ -152,6 +152,15 @@ impl<'a, C: Canvas> Ui<'a, C> {
         );
     }
 
+    /// The width and the height of small print.
+    pub fn small_size(&self, text: &str) -> (f32, f32) {
+        let s = (self.scale * 0.5).max(1.0);
+        (
+            self.canvas.width_in(self.face, s, text),
+            self.ascent_dots * s,
+        )
+    }
+
     /// Text wrapped at words into `r`; returns the height used.
     pub fn paragraph(&mut self, r: Rect, color: [f32; 4], text: &str) -> f32 {
         let lines = wrap_measured(text, r.w, |t| self.text_width(t));
