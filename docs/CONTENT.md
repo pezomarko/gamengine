@@ -607,6 +607,21 @@ which the two bakes are most; all eight with `--jobs 4` in 213 to 269 s, 4 min 5
 the clock from an empty cache with the download (137 MB) and the venv in it; the 22 props
 in 26 s.
 
+**The clips** (2026-12-23, MODELS.md 9.1) have a command of their own beside it, because
+they are made from another kind of source (a library of motion, not a model):
+
+```
+scripts/art/fetch-sources.sh quaternius-ual quaternius-ual2
+scripts/art/clips.py [KEY ...]        every [[clip]] of assets/content/anims.toml with a `source`
+```
+
+It runs `scripts/art/blender-clips.py` through `blender.sh` once a library (and once more
+on the library's root-motion twin, for the strides), retargets each sampled clip to the
+standard rig and writes `assets/content/anims/<key>.gmk`; it prints, per clip, the frame
+where the right hand is fastest, which is where a blow's `strike` mark is set from. Twelve
+clips: about a minute. Run twice on 2026-12-23, through `blender.sh` and before it existed,
+it wrote the same twelve files to the byte.
+
 ### 7.4 The same bytes
 
 `scripts/art/blender.sh` runs Blender 3.3.1 in Docker **by the image's digest**

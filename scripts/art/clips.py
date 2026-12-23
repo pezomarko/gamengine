@@ -20,10 +20,11 @@ and the pelvis' travel from the T-pose divided by the library's pelvis height, s
 body multiplies it by its own hips' height. A loop's `stride` is how far the library's
 root-motion twin carries the body in one loop, in the same unit.
 
-Needs python 3.11 (tomllib), Docker with the pipeline's Blender image, and the libraries
-unpacked in the art cache ($GM_ART_CACHE, default ~/.cache/gamengine/art; rows
-`quaternius-ual` and `quaternius-ual2` of scripts/art/sources.toml). Work files go to
-$GM_ART_WORK (default a temporary directory), never into the repository.
+Needs python 3.11 (tomllib), scripts/art/blender.sh (Docker with the pipelines' Blender
+image, or GM_BLENDER), and the libraries unpacked in the art cache ($GM_ART_CACHE, default
+~/.cache/gamengine/art; rows `quaternius-ual` and `quaternius-ual2` of
+scripts/art/sources.toml). Work files go to $GM_ART_WORK (default a temporary directory),
+never into the repository.
 """
 import glob
 import json
@@ -38,7 +39,6 @@ import tomllib
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CACHE = os.environ.get('GM_ART_CACHE') or os.path.join(
     os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'gamengine', 'art')
-IMAGE = 'nytimes/blender@sha256:a9def1b911a226c027a3c2c7fabb0d46cf088aeb52b3b0b5be679083515670b7'
 # A library by the name anims.toml uses: its row in sources.toml and its two files.
 LIBS = {'ual1': ('quaternius-ual', 'UAL1_Standard.glb', 'UAL1_Standard_RM.glb'),
         'ual2': ('quaternius-ual2', 'UAL2_Standard.glb', 'UAL2_Standard_RM.glb')}
@@ -91,12 +91,12 @@ def library(name):
     return out
 
 
-def blender(lib, out, names):
-    cmd = ['docker', 'run', '--rm', '--user', f'{os.getuid()}:{os.getgid()}',
-           '-v', f'{ROOT}/scripts/art:/art:ro', '-v', f'{os.path.dirname(lib)}:/library:ro',
-           '-v', f'{os.path.dirname(out)}:/work', IMAGE, 'blender', '-b', '--python', '/art/blender-clips.py',
-           '--', f'/library/{os.path.basename(lib)}', f'/work/{os.path.basename(out)}', ','.join(names)]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+def blender(lib, out, names, work):
+    """scripts/art/blender.sh: the pipelines' one Blender, by digest, the cache read-only."""
+    env = dict(os.environ, GM_ART_CACHE=CACHE, GM_ART_WORK=work)
+    cmd = [os.path.join(ROOT, 'scripts/art/blender.sh'), os.path.join(ROOT, 'scripts/art/blender-clips.py'),
+           lib, out, ','.join(names)]
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
     for line in r.stdout.splitlines():
         if line.startswith(('CLIP', 'BIND', 'blender-clips')):
             print('   ', line)
@@ -135,13 +135,13 @@ def main():
         plain, moving = library(lib)
         names = sorted(n for (l, n) in parts if l == lib)
         print(f'== {lib}: {len(names)} clips')
-        got = blender(plain, os.path.join(work, f'{lib}.json'), names)
+        got = blender(plain, os.path.join(work, f'{lib}.json'), names, work)
         pelvis = got['pelvis_rest'][1]
         for n in names:
             sampled[(lib, n)] = (got['clips'][n], pelvis)
         loops = sorted(n for (l, n), loop in parts.items() if l == lib and loop)
         if loops:
-            moved = blender(moving, os.path.join(work, f'{lib}_rm.json'), loops)
+            moved = blender(moving, os.path.join(work, f'{lib}_rm.json'), loops, work)
             for n in loops:
                 t = moved['clips'][n]['travel']
                 travel[(lib, n)] = math.sqrt(sum(x * x for x in t)) / pelvis
