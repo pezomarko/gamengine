@@ -4241,6 +4241,59 @@ fn a_bellow_turns_enemies_to_the_roarer_and_not_allies() {
     );
 }
 
+/// SPR's floor on a status (MATRIX.md 24, 2026-12-23): Break Armor's twelve seconds of
+/// Expose stay at least six tenths of that on every body with all thirty points in SPR,
+/// the Elder at 39 the highest there is.
+#[test]
+fn break_armor_lasts_at_least_six_tenths_on_any_body() {
+    use crate::vocab::Verb;
+    let pack = test_content::pack(RATE);
+    let form = &pack.abilities[pack.find("break_armor").unwrap() as usize];
+    let expose = form
+        .ability
+        .steps
+        .iter()
+        .find_map(|s| match &s.verb {
+            Verb::ApplyStatus(a) if a.status == Status::Expose => Some(*a),
+            _ => None,
+        })
+        .expect("Break Armor exposes");
+    assert_eq!(expose.duration, RATE.ms_to_ticks(12_000));
+    let mut highest = 0;
+    for (i, body) in pack.bodies.iter().enumerate() {
+        let mut attributes = body.floors;
+        attributes.spr += Attributes::FREE_POINTS as u8;
+        highest = highest.max(attributes.spr);
+        let build = Build::of_body(
+            &pack,
+            i as u16,
+            crate::vocab::Mode::Action,
+            attributes,
+            Aspects::NONE,
+            Vec::new(),
+        )
+        .unwrap();
+        build.validate(&pack).expect("a player can be this");
+        let (_, mut zone, ids) = arena_with(vec![
+            (phase2_build(&pack), Vec3::new(0.0, 0.0, REST_Z), 0.0),
+            (build, Vec3::new(100.0, 0.0, REST_Z), 180.0),
+        ]);
+        zone.apply_status(ids[1], ids[0], &expose);
+        let p = zone.player(ids[1]).unwrap();
+        let slot = p.mover.statuses.get(Status::Expose).expect("exposed");
+        let lasts = tick_delta(slot.until, p.last_input_tick);
+        let least = (expose.duration as f32 * 0.6).round() as i32;
+        assert!(
+            lasts >= least,
+            "{} at SPR {}: {lasts} ticks of {}",
+            body.key,
+            attributes.spr,
+            expose.duration
+        );
+    }
+    assert_eq!(highest, 39, "the Elder's");
+}
+
 /// The kit on the item bar (MODES.md 11.3, LOOK.md 3.2): a press of `USE` naming its cell,
 /// on the ground with a kit carried and the hands free, begins a use of 1,500 ms that ends
 /// with one kit fewer, 50 healed and `ItemUsed` said; at full health the zone clears it the

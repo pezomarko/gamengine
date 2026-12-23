@@ -1,7 +1,7 @@
 //! Reliable control messages (PROTOCOL.md 8): `bitcode` payloads with a big-endian u16 length.
 
 use bitcode::{Decode, Encode};
-use gm_core::build::{Build, ContentPack, Worn};
+use gm_core::build::{Build, ContentPack, Reward, Worn};
 
 /// How near somebody of the town (the smith, ITEMS.md 6.6) a body must stand to deal
 /// with them: the zone enforces it, the client offers the key by it. (The trainer's
@@ -237,6 +237,8 @@ pub struct TrialResult {
     pub party_deaths: u8,
     /// Who fought beside it, by damage, at most `MAX_HELPERS`.
     pub helpers: Vec<Helper>,
+    /// What this pass pays: the stage's reward on a first pass, nothing otherwise.
+    pub reward: Reward,
     pub failure: Option<TrialFailure>,
 }
 
@@ -1200,6 +1202,11 @@ mod tests {
                     damage: 610,
                     healing: 0,
                 }],
+                reward: Reward {
+                    coin: 30,
+                    kits: 3,
+                    ammo: true,
+                },
                 failure: Some(
                     gm_core::trial::Failure::OwnShare {
                         have: 120,

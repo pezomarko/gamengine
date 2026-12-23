@@ -590,8 +590,8 @@ pub enum HubRequest {
     /// stands alive and out of a fight; the hub validates the build, keeps the body, and
     /// refuses a character the rite has bound (`HubError::Bound`). Answered `Gear`: the
     /// reading after the change. v25. (The players' `SetBuild` of an offline character
-    /// went with `HUB_VERSION` 22; since v25 a zone's `Save` no longer carries a build
-    /// the hub takes.)
+    /// went with `HUB_VERSION` 22. A zone's `Save` still carries the build until this is
+    /// built; then this is the only way it changes.)
     SetBuild {
         character: CharacterId,
         build: Build,

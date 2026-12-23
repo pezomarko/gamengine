@@ -72,7 +72,11 @@ raid_checks() {
   atmost "$warden" "$MAX_CLEAR" "seconds the Warden took"
   equal "$(field "$line" loot)" "[$DROP]" "the drop"
   equal "$(field "$line" coin)" 30 "the coin"
-  equal "$(field "$line" trials_passed)" "[warden_leader]" "trials passed"
+  # The ladder's three steps on the way, then at the kill the leader's role trial and the
+  # Warden's fall (`rite` until 2026-12-23; gm-server/tests/dungeon.rs pins the same). The
+  # hub writes `rite` with it until the rite is an act at the altar (HUB.md 3.9).
+  # The other three role trials are not a leader's who stood back (COMPANIONS.md 11).
+  equal "$(field "$line" trials_passed)" "[gate,hall,antechamber,warden_leader,warden]" "trials passed"
   atmost "$(field "$line" rx_bytes_per_s)" "$MAX_BPS" "bytes/s down"
   # The netcode budget (PROTOCOL.md 9): fewer than one unexplained correction per 10 s.
   local secs; secs="$(field "$line" secs)"
@@ -189,7 +193,7 @@ after1="$(plain "$tmp/run1.log" | grep '^character ' | tail -1)"
 echo "$after1"
 equal "$(field "$after1" coin)" 30 "silver in the inventory after the first kill"
 equal "$(field "$after1" items)" "[$DROP]" "components in the inventory"
-equal "$(field "$after1" trials)" "[warden_leader]" "trials on the character"
+equal "$(field "$after1" trials)" "[antechamber,gate,hall,rite,warden,warden_leader]" "trials on the character (in the alphabet's order)"
 zone_checks "$tmp/zone-1.log" 1
 
 # Run 2: a fresh dungeon; the three avatars hired with the coin of that kill.

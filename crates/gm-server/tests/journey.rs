@@ -149,10 +149,11 @@ async fn a_joiner_is_told_its_journey() {
 
     // The town, as the play stack runs it: wild, the map's own creatures on their posts.
     let zone_identity = Identity::generate(&["localhost"]).unwrap();
-    let world = Arc::new(ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built"));
-    // (The town of today posts none of the journey's entities: nothing is read as one.)
-    assert!(world.areas.is_empty() && world.racks.is_empty() && world.altars.is_empty());
-    assert!(world.first_spawns.is_empty());
+    // One of its spawns is made the journey's first (START.md 4) and no one else's.
+    let mut world = ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built");
+    let first = world.spawns.remove(0);
+    world.first_spawns = vec![first];
+    let world = Arc::new(world);
     let zone_endpoint = quinn::Endpoint::server(
         server_config(&zone_identity).unwrap(),
         "127.0.0.1:0".parse().unwrap(),
@@ -343,6 +344,22 @@ async fn a_joiner_is_told_its_journey() {
         worn.locked,
         gm_core::build::locked::TRICK | gm_core::build::locked::SPELL
     );
+
+    // It arrived at the journey's first spawn and has not walked: where it is saved on
+    // leaving. (The nearest ordinary spawn is 80 units off.)
+    drop(wire);
+    let mut saved = None;
+    for _ in 0..100 {
+        let row = db.character(c.id).await.unwrap().unwrap();
+        if row.location_kind == "offline" && row.pos_zone.as_deref() == Some("town") {
+            saved = Some(row.position);
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let at = saved.expect("the zone saves a leaver's place");
+    let off = glam::Vec2::new(at[0], at[1]).distance(first.origin.truncate());
+    assert!(off < 40.0, "arrived {off} units from the first spawn");
 }
 
 /// The whole shipped content, the journey in it, is one control message with room to

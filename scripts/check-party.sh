@@ -34,6 +34,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# The way through the creation screens, one for every gate that makes a character.
+# shellcheck source=scripts/creation-steps.sh
+. scripts/creation-steps.sh
 ONLINE=0; DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -114,10 +117,13 @@ shown() { # log, text, pid, seconds
   return 1
 }
 hp=$((20000 + RANDOM % 20000))
-# (A member that left the game is of its party for twenty seconds here, two minutes in
-# production: long enough for the two to meet again in the dungeon, short enough to see
-# the hub let go of the one who stays away.)
-AWAY=20
+# (A member that left the game is of its party for 75 seconds here, two minutes in
+# production: long enough for the two to meet again in the dungeon and to leave it one after
+# the other, short enough to see the hub let go of the one who stays away. Twenty until
+# 2026-12-23: since a raider sits 15 to 60 seconds after its last fight, SKILLS.md 2 and 5,
+# the two can leave half a minute apart, and one run in five the hub had rightly ended the
+# party before the one who is watched for it was back in the town.)
+AWAY=75
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
   --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --start-zone town \
@@ -208,18 +214,24 @@ else
     echo "$raid" | cut -c1-200
     equal "$(party_of "$tmp/$who-dungeon.log" last)" "Ana,Bojan" "$who: of the party in the dungeon, as the claim said"
     equal "$(field "$raid" done)" true "$who: the dungeon was finished"
-    equal "$(field "$raid" cleared | sed 's/:[0-9]*s//g')" "[gate,warden]" "$who: encounters cleared"
+    # (The ladder of 2026-10-22, SKILLS.md 5, put the hall's pack and the antechamber's
+    # between the gate and the Warden: each is an encounter of its own.)
+    equal "$(field "$raid" cleared | sed 's/:[0-9]*s//g')" "[gate,hall,antechamber,warden]" "$who: encounters cleared"
     loot="$(field "$raid" loot | tr -d '[]')"
     n=0; [[ -n "$loot" ]] && n="$(echo "$loot" | tr ',' '\n' | wc -l)"
     atleast "$n" 1 "$who: components from the Warden"
     c="$(field "$raid" coin)"; number "$c" || c=0
     drops=$((drops + n)); coins=$((coins + c))
-    equal "$(field "$raid" trials_passed)" "[]" "$who: trials passed (they are for one player and a squad)"
-    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -aq "a party of people passes no trial"; then
+    # The ladder's steps and the Warden's fall are trials with no conditions, passed by
+    # everyone who was there (SKILLS.md 5; gm-ai/tests/party.rs says the same). The
+    # Warden's four role trials are for one player and a squad (COMPANIONS.md 11, PARTY.md 2):
+    # a `warden_*` in this list is a party that passed one.
+    equal "$(field "$raid" trials_passed)" "[gate,hall,antechamber,warden]" "$who: trials passed (the ladder's and the Warden's fall; no role trial, those are for one player and a squad)"
+    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -aq "a party of people passes no role trial"; then
       both=$((both + 1))
     fi
   done
-  equal "$both" 2 "people told at the pull that a party passes no trial"
+  equal "$both" 2 "people told at the pull that a party passes no role trial"
   equal "$drops" 3 "components the Warden dropped, split between the two"
   equal "$coins" 30 "silver the Warden dropped, split between the two"
   secs="$(field "$(plain "$tmp/ana-dungeon.log" | /usr/bin/grep -a '^raid ' | tail -1)" secs)"
@@ -366,7 +378,7 @@ desktop() {
   local on=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$disp")
   local client=("$ROOT/target/release/gm-client" --software --settings "$tmp/settings.toml")
   printf 'hub = "127.0.0.1:%s"\nhub_cert = "%s"\n' "$hp" "$tmp/hub.der" > "$tmp/settings.toml"
-  cat > "$tmp/new.ui" <<'EOS'
+  { cat <<'EOS'
 wait screen login
 click "New account"
 field email
@@ -376,17 +388,8 @@ type a long password
 field "password again"
 type a long password
 click "Create account"
-wait screen new character
-field name
-type Cvita
-click soldier
-click Next
-click Create
-wait screen characters
-expect "Cvita"
-expect "Soldier  |  not yet in the world"
-quit
 EOS
+    creation_steps Cvita soldier Soldier action; echo quit; } > "$tmp/new.ui"
   if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "${client[@]}" --ui-script "$tmp/new.ui") > "$tmp/new.log" 2>&1; then
     ok "a new account and a character called Cvita, by script"
   else
@@ -447,8 +450,7 @@ browser() {
   for build in webgpu webgl; do
     name="Cvita$build"
     extra=""; [[ "$build" == webgl ]] && extra="&gl=1"
-    script="$(printf '%s\n' 'wait screen new character' 'field name' "type $name" 'click soldier' 'click Next' 'click Create' \
-      'wait screen characters' "expect \"Soldier  |  not yet in the world\"" 'quit')"
+    script="$(creation_steps "$name" soldier Soldier action; echo quit)"
     if page "$tmp/browser-$build-new.log" "$script" --register; then
       ok "$build: a new account by the page's form and a character called $name"
     else

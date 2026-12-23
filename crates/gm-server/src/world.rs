@@ -94,3 +94,36 @@ impl ZoneWorld {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The vocabulary's proving ground (docs/BUILDING.md, "Maps"), as its generator writes
+    /// it and the zone reads it: the two sides of one table.
+    #[test]
+    fn the_vocabulary_map_is_read_as_it_was_written() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/maps/built/vocab.bsp"
+        );
+        let world = ZoneWorld::load(Path::new(path)).expect("vocab.bsp is built");
+        let areas: Vec<(&str, bool)> = world
+            .areas
+            .iter()
+            .map(|a| (a.key.as_str(), a.practice))
+            .collect();
+        assert_eq!(areas, [("yard", true), ("square", false)]);
+        assert!(world.areas[0].contains(Vec3::new(-560.0, 160.0, 24.0)));
+        assert!(!world.areas[0].contains(Vec3::new(0.0, -288.0, 24.0)));
+        let goals: Vec<String> = world.bsp.goals().into_iter().map(|g| g.key).collect();
+        assert_eq!(goals, ["arrival", "to:dungeon", "rite"]);
+        assert_eq!(world.altars, [Vec3::new(528.0, -520.0, 120.0)]);
+        assert_eq!(world.racks.len(), 1);
+        assert_eq!(world.racks[0].family, "bow");
+        // One of its spawns is a new character's; it is among the ordinary ones too.
+        assert_eq!(world.first_spawns.len(), 1);
+        assert_eq!(world.first_spawns[0].origin, Vec3::new(0.0, -560.0, 40.0));
+        assert_eq!(world.spawns.len(), 3);
+    }
+}

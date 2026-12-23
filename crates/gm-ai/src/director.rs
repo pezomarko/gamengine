@@ -818,7 +818,20 @@ impl Director {
         e.ledger = Ledger::new(zone.tick);
         e.last_damage = zone.tick;
         e.out_since.clear();
-        let tell = self.audience(zone, enc);
+        // The ledger is empty yet, and whoever pulled may stand far off (a bolt from another
+        // room): the news is also for the people of every party its creatures know.
+        let known: Vec<u32> = self.encounters[enc]
+            .creatures
+            .iter()
+            .flat_map(|&c| self.creatures[c].mind.table())
+            .filter_map(|(id, _)| zone.player(id).map(|p| p.party))
+            .collect();
+        let mut tell = self.audience(zone, enc);
+        for p in zone.players().filter(|p| known.contains(&p.party)) {
+            if self.kind_of(p.id) == BodyKind::Human && !tell.contains(&p.id) {
+                tell.push(p.id);
+            }
+        }
         self.events.push(DirectorEvent::Encounter {
             name: self.encounters[enc].name.clone(),
             state: EncounterState::Engaged,

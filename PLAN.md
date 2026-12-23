@@ -152,6 +152,22 @@ bolt are the same projectile with different parameters. Genre = camera + control
 | Scene | 200 characters ≈ 400k tris, ≈ 200 MB texture VRAM worst case desktop; mobile cache 500 MB |
 | Stalls | instanced, dormant, billboard LOD, grid-snapped |
 
+**Code and art have budgets of their own (2026-12-23, the director).** The numbers are in `budgets.toml`:
+
+- **Code** is what must arrive before anything runs: the native client **12 MiB** (10 until then), the
+  WebGL2 build **4 MiB** and 1.25 MiB packed (3.375 and 1.0625), its JavaScript **256 KiB** (192), the WebGPU
+  build 2 MiB and 768 KiB packed (unmoved). Raised once, for the start phase: main stood at 10,390,792 of
+  10,485,760 bytes native, 3,464,316 of 3,538,944 for WebGL2 and 185,123 of 196,608 of JavaScript. Every
+  client pull request reports what it adds to the native client and to both browser builds.
+- **Art** (`[art]`) is what streams behind the title and is cached. A first session, from the title to the
+  rite, is at most **40 MiB on a desktop and 15 MiB on a phone**, of which the world (tiles, scenery, maps)
+  has 12 and 6 and the characters 8 and 5; the icon sheets get their number from their area. `gm-tools budget
+  check` weighs each share as a client of the tier would fetch it (CONTENT.md 4).
+
+Rejected: keeping everything inside the megabyte caps (75 to 95 KB were left, less than the phase's code
+alone, and textures that read at 1080p are megabytes by themselves); one undivided cap for code and art or
+for all of the art (the first area to finish would spend it, and a phone would pay for the desktop's tiles).
+
 ### 2.7 CI gates from commit one [DECIDED]
 Client binary size, RAM ceiling, frame time on a reference iGPU (software Vulkan in CI as a smoke test,
 real iGPU on a self-hosted runner), bytes/player/second under a 200-bot swarm, per-asset budgets.

@@ -1,0 +1,49 @@
+# The first beats in a browser (stage.sh web): the page's own form was the login screen
+# (web-run.mjs filled it); what follows is drawn on the canvas. The browser builds have
+# the screens' commands alone (CLIENT.md 9): a picture is `say shot NAME`, taken by the
+# page's driver when it reads the line, so a sleep follows each.
+# (Creation as scripts/creation-steps.sh has it, with the pictures between its lines.)
+wait screen new character
+expect "attributes"
+sleep 1
+say shot web-12-create-first-body
+sleep 1
+field name
+type {NAME}
+click {BODY}
+expect "{BODY_NAME}  |  "
+sleep 1
+say shot web-13-create-body
+sleep 1
+click Next
+wait screen new build
+expect "{NAME}, {BODY_NAME}"
+click "mode {MODE}"
+expect "mode {MODE}: on"
+expect "30 points still to place"
+click "Suggested spread"
+expect "attributes   0 of 30 points to place"
+click Fire
+# (Off the element: its tooltip would cover the page's right half.)
+hover Back
+sleep 1
+say shot web-16-create-build-ready
+sleep 1
+click Create
+wait screen characters
+expect "not yet in the world"
+sleep 1
+say shot web-17-characters
+sleep 1
+click Play
+wait screen game
+expect "town  Esc menu"
+sleep 3
+say shot web-19-town
+sleep 1
+key Escape
+wait screen menu
+sleep 1
+say shot web-27-menu
+sleep 1
+quit

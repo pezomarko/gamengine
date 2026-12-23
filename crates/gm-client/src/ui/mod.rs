@@ -1,0 +1,811 @@
+//! The toolkit the screens are made of (CLIENT.md 3, LOOK.md 2). Immediate mode: a screen is
+//! a function that runs every frame, lays its widgets out and learns at once what was
+//! clicked. Nothing is kept between frames but the focus, the carets, the scroll positions,
+//! a drag and what the last frame showed. Everything is drawn with a few primitives (a
+//! rectangle, a line of text, a piece of the skin, an icon, a wedge), each with a plain
+//! fallback, so the toolkit runs against the HUD with or without a bundle and, in tests,
+//! against a recorder.
+
+use std::collections::HashMap;
+
+use crate::font::{self, GLYPH_H};
+pub use crate::hud::FaceId;
+
+mod layout;
+pub use layout::*;
+mod text;
+pub use text::*;
+mod fields;
+mod grid;
+mod lists;
+mod widgets;
+
+/// What the toolkit draws with. The pictures are optional: a canvas without them (the
+/// test recorder, a client without a bundle) answers `false` and the toolkit draws the
+/// plain thing instead (LOOK.md 1.2).
+pub trait Canvas {
+    /// The frame's size in pixels.
+    fn size(&self) -> (f32, f32);
+    fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]);
+    /// Text in the small face, its top left at `(x, y)`.
+    fn text(&mut self, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str);
+    /// Text in `face`, the top of its line at `(x, y)`.
+    fn text_in(&mut self, face: FaceId, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
+        let _ = face;
+        self.text(x, y, scale, color, text);
+    }
+    fn width_in(&self, face: FaceId, scale: f32, text: &str) -> f32 {
+        let _ = face;
+        font::text_width(scale, text)
+    }
+    /// A face's line height and ascent in dots.
+    fn metrics(&self, face: FaceId) -> (f32, f32) {
+        let _ = face;
+        (GLYPH_H + 2.0, GLYPH_H)
+    }
+    fn has_face(&self, face: FaceId) -> bool {
+        face == FaceId::Small
+    }
+    /// A piece of the skin stretched to the rectangle; `false` when there is none.
+    fn image(&mut self, x: f32, y: f32, w: f32, h: f32, piece: &str, color: [f32; 4]) -> bool {
+        let _ = (x, y, w, h, piece, color);
+        false
+    }
+    /// A nine-slice of the skin; `false` when there is none.
+    #[allow(clippy::too_many_arguments)]
+    fn frame(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        piece: &str,
+        scale: f32,
+        color: [f32; 4],
+    ) -> bool {
+        let _ = (x, y, w, h, piece, scale, color);
+        false
+    }
+    /// An icon by key, `side` pixels square; `false` when there is none.
+    fn icon(&mut self, x: f32, y: f32, side: f32, key: &str, color: [f32; 4]) -> bool {
+        let _ = (x, y, side, key, color);
+        false
+    }
+    /// Everything after this goes to layer `n` (LOOK.md 2.1).
+    fn layer(&mut self, n: usize) {
+        let _ = n;
+    }
+}
+
+/// The layers (LOOK.md 2.1): plates, bodies drawn into the screen, ink, what is over it
+/// all (a tooltip, a dragged icon); the fifth is the cursor's, for when one is drawn.
+pub const LAYER_PLATES: usize = 0;
+pub const LAYER_INK: usize = 2;
+pub const LAYER_OVER: usize = 3;
+
+/// Lines of a tooltip: text and colour.
+pub type TipLines = Vec<(String, [f32; 4])>;
+
+pub const PLATE: [f32; 4] = [0.06, 0.06, 0.08, 0.88];
+pub const EDGE: [f32; 4] = [0.36, 0.36, 0.46, 1.0];
+/// A drag of this many units across the paperdoll turns the body once around.
+pub const TURN_DOTS: f32 = 240.0;
+pub const WELL: [f32; 4] = [0.02, 0.02, 0.03, 0.90];
+pub const BUTTON: [f32; 4] = [0.17, 0.17, 0.24, 1.0];
+pub const BUTTON_HOT: [f32; 4] = [0.26, 0.26, 0.37, 1.0];
+pub const BUTTON_DOWN: [f32; 4] = [0.34, 0.34, 0.48, 1.0];
+pub const PICKED: [f32; 4] = [0.22, 0.26, 0.40, 1.0];
+pub const TEXT: [f32; 4] = [0.92, 0.92, 0.88, 1.0];
+pub const FAINT: [f32; 4] = [0.60, 0.60, 0.62, 1.0];
+pub const OFF: [f32; 4] = [0.40, 0.40, 0.42, 1.0];
+/// A row that cannot be taken (`RowMark::Off`): dimmer than a button that is off, so
+/// that it is told from a plain row's faint cells at a glance.
+pub const OFF_DIM: [f32; 4] = [0.33, 0.33, 0.36, 1.0];
+pub const FOCUS: [f32; 4] = [0.90, 0.75, 0.20, 1.0];
+pub const WARN: [f32; 4] = [0.95, 0.55, 0.15, 1.0];
+
+/// The tallest panel any screen draws, in units (the trade window with its three grids;
+/// the inventory with its grid and equip panel is 335, the new character's 283).
+pub const PANEL_HIGH: f32 = 360.0;
+
+/// A key the screens act on (text arrives as characters, not as keys).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Enter,
+    Escape,
+    Tab,
+    BackTab,
+    Backspace,
+    Delete,
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    /// The game's own two keys that open a screen (ITEMS.md 6): `I`, the inventory, and
+    /// `E`, the stall the body stands at. They are keys only in the game: while a screen
+    /// has the keyboard the same keys are letters.
+    Inventory,
+    Use,
+    /// And `P`: the people here and of the party (PARTY.md 8).
+    People,
+    /// And `K`: the character's page (MATRIX.md 9.1): the points and the kit.
+    Character,
+    /// And `O`: the equipment (EQUIPMENT.md 4): what the body wears, beside the bag.
+    Equipment,
+    /// And `C`: the character sheet (EQUIPMENT.md 4.6, since 2026-10-22): the equipment
+    /// with every stat beside it. (`X` took over what `C` held: the guard, the crouch.)
+    Sheet,
+    /// And `G`: the game master's page (GM.md 4), for whom the zone granted it.
+    Gm,
+    /// And `F`: the kit (MODES.md 11.3), the one key of the game itself a script presses.
+    Kit,
+}
+
+impl Key {
+    /// The name a UI script uses (CLIENT.md 9).
+    pub fn parse(name: &str) -> Option<Key> {
+        Some(match name {
+            "Enter" => Key::Enter,
+            "Escape" => Key::Escape,
+            "Tab" => Key::Tab,
+            "BackTab" => Key::BackTab,
+            "Backspace" => Key::Backspace,
+            "Delete" => Key::Delete,
+            "Left" => Key::Left,
+            "Right" => Key::Right,
+            "Up" => Key::Up,
+            "Down" => Key::Down,
+            "Home" => Key::Home,
+            "End" => Key::End,
+            "PageUp" => Key::PageUp,
+            "PageDown" => Key::PageDown,
+            "I" => Key::Inventory,
+            "E" => Key::Use,
+            "P" => Key::People,
+            "K" => Key::Character,
+            "O" => Key::Equipment,
+            "C" => Key::Sheet,
+            "G" => Key::Gm,
+            "F" => Key::Kit,
+            _ => return None,
+        })
+    }
+}
+
+/// What happened since the last frame, as a screen needs it.
+#[derive(Clone, Debug, Default)]
+pub struct UiInput {
+    pub cursor: (f32, f32),
+    /// Where the pointer was last frame (a drag across the paperdoll turns it).
+    pub last_cursor: (f32, f32),
+    /// The left button went down, came up, is down.
+    pub pressed: bool,
+    pub released: bool,
+    pub down: bool,
+    /// The press was the second of a double click.
+    pub double: bool,
+    pub wheel: f32,
+    /// Keys pressed, repeats included, in order.
+    pub keys: Vec<Key>,
+    /// Characters typed, in order.
+    pub text: String,
+    /// Seconds since the client started: the caret blinks by it.
+    pub time: f32,
+}
+
+/// What a frame showed: a script finds a button by its text, a test asks what was said.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Seen {
+    pub kind: SeenKind,
+    pub text: String,
+    pub rect: Rect,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeenKind {
+    Label,
+    Button,
+    Field,
+    Row,
+    Check,
+    Slider,
+    /// A picture: its text is the icon's or the piece's key.
+    Image,
+}
+
+/// What the toolkit keeps between frames.
+#[derive(Default)]
+pub struct UiState {
+    /// The screen drawn last frame: the focus does not survive a change of screen.
+    pub screen: String,
+    /// The widget that has the keyboard.
+    focus: Option<String>,
+    /// Caret positions of text fields, in characters.
+    carets: HashMap<String, usize>,
+    /// First visible row of lists.
+    scrolls: HashMap<String, usize>,
+    /// The widget the button went down on: a click is a press and a release on the same.
+    pressed_on: Option<String>,
+    /// Focusable widgets in the order the last frame drew them.
+    order: Vec<String>,
+    /// The row of a list the last press picked: a double click activates a row only when
+    /// both of its presses were on it (the first may have been on a button that put the
+    /// list under the pointer).
+    last_row: Option<(String, usize)>,
+    /// The row each list showed as selected last frame: a selection changed from outside
+    /// is scrolled into view.
+    selections: HashMap<String, usize>,
+    /// Everything the last frame showed.
+    pub seen: Vec<Seen>,
+    /// Texts the last frame had no room to draw whole (a label cut, a paragraph with
+    /// lines left over), titles and list cells apart: a test asks that there are none.
+    pub clipped: Vec<String>,
+    /// Cells of lists the last frame cut to their column. Some lists may (a long name in
+    /// the characters' list); a screen whose cells are prices and numbers asks that there
+    /// are none.
+    pub cut_cells: Vec<String>,
+    /// Buttons pressed since this was last taken (SOUND.md 3: a click is heard).
+    pub presses: u32,
+    /// A drag in progress (LOOK.md 2.4): the slot it started on (grid name, thing id,
+    /// icon key, the thing's name), and where the press was.
+    drag: Option<Drag>,
+    /// The drag that was let go this frame: the widgets look at it to see whether it
+    /// landed on them (`Ui::dropped`).
+    drag_ended: Option<Drag>,
+    /// What is hovered and since when (seconds): the tooltip's clock.
+    hover: Option<(String, f32)>,
+    /// A button that is off was pressed (a tap on a phone), and when: it says why it is
+    /// off for a moment after (`button_or`).
+    explained: Option<(String, f32)>,
+    /// Bodies the screen wants drawn into it this frame (LOOK.md 5), for the app.
+    pub paperdolls: Vec<Paperdoll>,
+    /// The paperdoll's turn, by a drag across it, in turns.
+    pub paperdoll_turn: f32,
+}
+
+/// A thing being dragged from a slot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drag {
+    pub grid: String,
+    pub id: i64,
+    pub icon: Option<String>,
+    pub name: String,
+    pub from: (f32, f32),
+    /// The press has moved far enough to be a drag (four dots).
+    pub live: bool,
+}
+
+/// A body drawn into a rectangle of the screen (LOOK.md 5).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Paperdoll {
+    pub rect: Rect,
+    /// Turned this many turns from facing the viewer.
+    pub turn: f32,
+    /// Drawn in the open, over whatever is behind the screen (the selector of CLIENT.md
+    /// 4.2): no well under it.
+    pub open: bool,
+}
+
+impl UiState {
+    /// Whether a text field has the keyboard.
+    #[cfg(test)]
+    pub fn typing(&self) -> bool {
+        self.typing_in().is_some()
+    }
+
+    /// The label of the text field that has the keyboard, if one has it (a page tells its
+    /// browser, which has the phone's keyboard, WEB.md 3.6).
+    #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
+    pub fn typing_in(&self) -> Option<&str> {
+        self.focus.as_deref().and_then(|f| f.strip_prefix("field:"))
+    }
+
+    #[cfg(test)]
+    pub fn focus(&self) -> Option<&str> {
+        self.focus.as_deref()
+    }
+
+    /// Something on the screen to click that is called `text`: a button of that name; a
+    /// field, a box or a slider with that label; a row whose first cells are that. (Not
+    /// anything that merely contains it: `Play` is not the row of a character called
+    /// Player while the button is off.)
+    pub fn find(&self, text: &str) -> Option<&Seen> {
+        let clickable = || self.seen.iter().filter(|s| s.kind != SeenKind::Label);
+        clickable().find(|s| s.text == text).or_else(|| {
+            clickable().find(|s| {
+                s.text
+                    .strip_prefix(text)
+                    .is_some_and(|rest| rest.starts_with("  ") || rest.starts_with(':'))
+            })
+        })
+    }
+
+    pub fn shows(&self, text: &str) -> bool {
+        self.seen.iter().any(|s| s.text.contains(text))
+    }
+
+    /// A picture by its key was drawn last frame (an icon in a slot, a portrait).
+    pub fn shows_image(&self, key: &str) -> bool {
+        self.seen
+            .iter()
+            .any(|s| s.kind == SeenKind::Image && s.text == key)
+    }
+}
+
+/// How a text field behaves.
+#[derive(Clone, Copy, Debug)]
+pub struct Field {
+    /// Shown as dots.
+    pub secret: bool,
+    pub max_chars: usize,
+    /// The hub counts some things in bytes (a name is at most 24).
+    pub max_bytes: usize,
+    /// Spaces are refused (an email; a password is free to have them).
+    pub no_spaces: bool,
+    /// Whatever the keyboard gives is taken, drawable by the font or not (a password).
+    pub any: bool,
+    /// Only the ten digits are taken (an amount).
+    pub digits: bool,
+}
+
+impl Field {
+    pub const fn text(max_chars: usize) -> Field {
+        Field {
+            secret: false,
+            max_chars,
+            max_bytes: usize::MAX,
+            no_spaces: false,
+            any: false,
+            digits: false,
+        }
+    }
+
+    pub const fn number(max_digits: usize) -> Field {
+        Field {
+            digits: true,
+            ..Field::text(max_digits)
+        }
+    }
+
+    #[cfg(test)]
+    pub const fn secret(max_chars: usize) -> Field {
+        Field {
+            secret: true,
+            ..Field::text(max_chars)
+        }
+    }
+}
+
+/// A list's selection when no row is picked: none is lit, the arrow keys start from an
+/// end, and nothing can be activated. (What was picked is gone: nothing takes its place by
+/// standing in its row.)
+pub const NONE: usize = usize::MAX;
+
+/// How a row of a list is drawn (`Ui::list_marked`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowMark {
+    Plain,
+    /// It calls for a second look.
+    Marked,
+    /// It is gone: shown for what it was.
+    Struck,
+    /// It is in (one of several that may be): lit like the row picked.
+    Picked,
+    /// It cannot be taken as things stand (CLIENT.md 4.6): drawn faint, a click on it
+    /// picks nothing; the cursor still finds it, so a line can say why.
+    Off,
+}
+
+/// A thing in a slot of a grid (LOOK.md 2.4).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SlotThing {
+    /// What it is picked by (an item's id, a listing's id).
+    pub id: i64,
+    pub name: String,
+    /// What a script finds the cell by (ITEMS.md 6: the row's words, `sword  slash
+    /// +2.0%  worn`); the name alone when empty.
+    pub said: String,
+    /// Its icon's key in the atlas.
+    pub icon: Option<String>,
+    pub worn: bool,
+    /// Drawn dim: it cannot be acted on now.
+    pub off: bool,
+    /// Drawn with the warning's rim (EQUIPMENT.md 2): a weapon these hands are not for.
+    pub bad: bool,
+    /// It cannot be dragged (a listing at another's stall is bought, not moved).
+    pub fixed: bool,
+    pub mark: Option<SlotMark>,
+    pub count: Option<u32>,
+    /// A line under the cell (a price), and its colour.
+    pub under: String,
+    pub under_colour: [f32; 4],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SlotMark {
+    Worn,
+    New,
+    Taken,
+}
+
+/// What a list was asked to do this frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ListEvent {
+    None,
+    /// Another row was selected.
+    Picked,
+    /// The selected row was double clicked, or Enter was pressed on it.
+    Activated,
+}
+
+/// One frame of a screen.
+pub struct Ui<'a, C: Canvas> {
+    pub canvas: &'a mut C,
+    state: &'a mut UiState,
+    input: &'a UiInput,
+    /// Which of `input.keys` a widget has used.
+    used: Vec<bool>,
+    text_used: bool,
+    pub scale: f32,
+    /// The face the screen's words are in (the text face when the bundle's atlas has it,
+    /// else the small one) and the face of titles.
+    pub face: FaceId,
+    pub title_face: FaceId,
+    /// The face's line height and ascent in dots.
+    line_dots: f32,
+    ascent_dots: f32,
+    order: Vec<String>,
+    seen: Vec<Seen>,
+    clipped: Vec<String>,
+    cut: Vec<String>,
+    /// A row of a list was pressed this frame.
+    row_pressed: bool,
+    /// The row of a list the cursor is over this frame: the list's name and the row.
+    row_over: Option<(String, usize)>,
+    /// The tooltip to draw at the end of the frame (over everything), if a slot was
+    /// hovered long enough.
+    tooltip: Option<(Rect, TipLines)>,
+    /// What a drag that ended this frame was dropped on (`Ui::drop_target`).
+    dropped: Option<(String, String)>,
+    /// A slot or grid was hovered this frame (the tooltip's clock runs while one is).
+    hovered: Option<String>,
+}
+
+impl<'a, C: Canvas> Ui<'a, C> {
+    /// Start a frame of the screen called `screen`, whose widest panel is `need` units.
+    #[cfg(test)]
+    pub fn begin(
+        canvas: &'a mut C,
+        state: &'a mut UiState,
+        input: &'a UiInput,
+        screen: &str,
+        need: f32,
+    ) -> Ui<'a, C> {
+        Ui::begin_at(canvas, state, input, screen, need, 0)
+    }
+
+    /// The same at a scale somebody chose (1 to 4; 0: what the frame's size gives). A
+    /// chosen scale still gives way where the panel would not fit.
+    pub fn begin_at(
+        canvas: &'a mut C,
+        state: &'a mut UiState,
+        input: &'a UiInput,
+        screen: &str,
+        need: f32,
+        chosen: u8,
+    ) -> Ui<'a, C> {
+        if state.screen != screen {
+            state.screen = screen.to_string();
+            state.focus = None;
+            state.pressed_on = None;
+            state.carets.clear();
+            state.scrolls.clear();
+            state.selections.clear();
+            state.last_row = None;
+        }
+        let scale = scale_for(canvas.size(), need, chosen);
+        let face = if canvas.has_face(FaceId::Text) {
+            FaceId::Text
+        } else {
+            FaceId::Small
+        };
+        let title_face = if canvas.has_face(FaceId::Title) {
+            FaceId::Title
+        } else {
+            face
+        };
+        let (line_dots, ascent_dots) = canvas.metrics(face);
+        // A drag that was let go lands this frame: the widgets say where (`dropped`).
+        if input.released && state.drag.is_some() && !input.down {
+            state.drag_ended = state.drag.take();
+        }
+        Ui {
+            canvas,
+            used: vec![false; input.keys.len()],
+            state,
+            input,
+            text_used: false,
+            scale,
+            face,
+            title_face,
+            line_dots,
+            ascent_dots,
+            order: Vec::new(),
+            seen: Vec::new(),
+            clipped: Vec::new(),
+            cut: Vec::new(),
+            row_pressed: false,
+            row_over: None,
+            tooltip: None,
+            dropped: None,
+            hovered: None,
+        }
+    }
+
+    pub fn size(&self) -> (f32, f32) {
+        self.canvas.size()
+    }
+
+    /// A drag in progress (LOOK.md 2.4): the grid or slot it came from and the id of
+    /// what is dragged, once the press has moved far enough to be one.
+    pub fn dragging(&self) -> Option<(&str, i64)> {
+        self.state
+            .drag
+            .as_ref()
+            .filter(|d| d.live)
+            .map(|d| (d.grid.as_str(), d.id))
+    }
+
+    /// The height of a line of text, a button and a field at this scale.
+    pub fn line(&self) -> f32 {
+        (self.line_dots + 3.0) * self.scale
+    }
+
+    /// The height of the face's capitals at this scale: what a line of text occupies
+    /// above its baseline (the small face's 7; the text face's 9).
+    pub fn ascent(&self) -> f32 {
+        self.ascent_dots * self.scale
+    }
+
+    pub fn button_height(&self) -> f32 {
+        (self.line_dots + 8.0) * self.scale
+    }
+
+    /// The height of a list that shows `rows` rows.
+    pub fn list_height(&self, rows: usize) -> f32 {
+        rows as f32 * (self.line() + 2.0 * self.scale) + 2.0 * self.scale
+    }
+
+    /// The height of a panel whose inside is `inner` high (see `panel`).
+    pub fn panel_height(&self, inner: f32, titled: bool) -> f32 {
+        let pad = 8.0 * self.scale;
+        // What `panel` takes over the room inside: its title in the title face, which
+        // is taller than a line of text where the bundle has one.
+        let top = if titled {
+            pad * 0.75 + self.title_line() + pad * 0.75
+        } else {
+            pad
+        };
+        top + inner + pad
+    }
+
+    /// A row of buttons across `area`, each as wide as its text needs and all of them
+    /// sharing what room is left; too little room is shared out as well.
+    pub fn buttons(&self, area: Rect, labels: &[&str]) -> Vec<Rect> {
+        let s = self.scale;
+        let gap = 6.0 * s;
+        let need: Vec<f32> = labels
+            .iter()
+            .map(|l| self.text_width(l) + 12.0 * s)
+            .collect();
+        let room = area.w - gap * labels.len().saturating_sub(1) as f32;
+        let total: f32 = need.iter().sum();
+        let spare = (room - total) / labels.len().max(1) as f32;
+        let squeeze = if total > room && total > 0.0 {
+            room / total
+        } else {
+            1.0
+        };
+        let mut x = area.x;
+        need.iter()
+            .map(|n| {
+                let w = if squeeze < 1.0 {
+                    n * squeeze
+                } else {
+                    n + spare
+                };
+                let r = Rect::new(x.round(), area.y, w.floor(), area.h);
+                x += w + gap;
+                r
+            })
+            .collect()
+    }
+
+    /// A key press no widget has used yet: the screen's own (Enter, Escape).
+    pub fn key(&mut self, key: Key) -> bool {
+        match (0..self.input.keys.len()).find(|&i| !self.used[i] && self.input.keys[i] == key) {
+            Some(i) => {
+                self.used[i] = true;
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn outline(&mut self, r: Rect, color: [f32; 4]) {
+        let t = self.scale;
+        self.canvas.rect(r.x, r.y, r.w, t, color);
+        self.canvas.rect(r.x, r.y + r.h - t, r.w, t, color);
+        self.canvas.rect(r.x, r.y, t, r.h, color);
+        self.canvas.rect(r.x + r.w - t, r.y, t, r.h, color);
+    }
+
+    fn note(&mut self, kind: SeenKind, text: &str, rect: Rect) {
+        self.seen.push(Seen {
+            kind,
+            text: text.to_string(),
+            rect,
+        });
+    }
+
+    fn focusable(&mut self, id: &str) -> bool {
+        self.order.push(id.to_string());
+        self.state.focus.as_deref() == Some(id)
+    }
+
+    /// Give the keyboard to a widget if nothing has it (a screen's first field).
+    pub fn focus_default(&mut self, kind: &str, label: &str) {
+        if self.state.focus.is_none() {
+            self.state.focus = Some(format!("{kind}:{label}"));
+        }
+    }
+
+    /// Give the keyboard to a widget.
+    pub fn focus(&mut self, kind: &str, label: &str) {
+        self.state.focus = Some(format!("{kind}:{label}"));
+    }
+
+    /// Press-and-release on `r`: the mouse half of every clickable widget.
+    fn clicked(&mut self, id: &str, r: Rect) -> (bool, bool, bool) {
+        let hot = r.contains(self.input.cursor);
+        if self.input.pressed && hot {
+            self.state.pressed_on = Some(id.to_string());
+            self.state.focus = Some(id.to_string());
+        }
+        let held = self.state.pressed_on.as_deref() == Some(id);
+        let click = self.input.released && held && hot;
+        (hot, held && self.input.down, click)
+    }
+
+    /// End the frame: Tab moves the focus through what was drawn, and what was drawn is
+    /// kept for scripts and tests.
+    pub fn end(mut self) {
+        // The drag: live once the press has moved four dots; drawn over everything.
+        let mut shown_drag: Option<Drag> = None;
+        if let Some(d) = &mut self.state.drag {
+            if !self.input.down {
+                self.state.drag = None;
+            } else {
+                let moved =
+                    (self.input.cursor.0 - d.from.0).abs() + (self.input.cursor.1 - d.from.1).abs();
+                if moved >= 4.0 * self.scale {
+                    d.live = true;
+                }
+                if d.live {
+                    shown_drag = Some(d.clone());
+                }
+            }
+        }
+        if let Some(d) = shown_drag {
+            let side = 32.0 * self.scale;
+            let (x, y) = (
+                self.input.cursor.0 - side * 0.5,
+                self.input.cursor.1 - side * 0.5,
+            );
+            self.canvas.layer(LAYER_OVER);
+            let drawn = d
+                .icon
+                .as_deref()
+                .is_some_and(|k| self.canvas.icon(x, y, side, k, [1.0, 1.0, 1.0, 0.85]));
+            if !drawn {
+                self.canvas.rect(x, y, side, side, PICKED);
+                self.canvas.text_in(
+                    self.face,
+                    x + 2.0 * self.scale,
+                    y + 2.0 * self.scale,
+                    self.scale,
+                    TEXT,
+                    &d.name,
+                );
+            }
+            self.note(
+                SeenKind::Label,
+                &format!("dragging {}", d.name),
+                Rect::new(x, y, side, side),
+            );
+        }
+        if self.hovered.is_none() {
+            self.state.hover = None;
+        }
+        // The tooltip, beside the pointer and inside the frame.
+        if let Some((at, lines)) = self.tooltip.take() {
+            let s = self.scale;
+            let pad = 6.0 * s;
+            let line = self.line();
+            let w = lines
+                .iter()
+                .map(|(t, _)| self.text_width(t))
+                .fold(0.0, f32::max)
+                + 2.0 * pad;
+            let h = line * lines.len() as f32 + 2.0 * pad;
+            let (fw, fh) = self.size();
+            let x = (at.x + 16.0 * s).min(fw - w).max(0.0).round();
+            let y = (at.y + 16.0 * s).min(fh - h).max(0.0).round();
+            self.canvas.layer(LAYER_OVER);
+            if !self.canvas.frame(x, y, w, h, "tooltip", s, [1.0; 4]) {
+                self.canvas.rect(x, y, w, h, [0.04, 0.03, 0.03, 0.94]);
+                self.outline(Rect::new(x, y, w, h), EDGE);
+            }
+            for (i, (t, c)) in lines.iter().enumerate() {
+                self.canvas
+                    .text_in(self.face, x + pad, y + pad + line * i as f32, s, *c, t);
+            }
+            let whole: Vec<String> = lines.iter().map(|(t, _)| t.clone()).collect();
+            self.note(
+                SeenKind::Label,
+                &format!("tooltip: {}", whole.join(" / ")),
+                Rect::new(x, y, w, h),
+            );
+        }
+        self.canvas.layer(LAYER_INK);
+        self.state.drag_ended = None;
+        let step = if self.key(Key::Tab) {
+            1
+        } else if self.key(Key::BackTab) {
+            -1
+        } else {
+            0
+        };
+        if step != 0 && !self.order.is_empty() {
+            let n = self.order.len() as i64;
+            let at = self
+                .state
+                .focus
+                .as_ref()
+                .and_then(|f| self.order.iter().position(|o| o == f));
+            let next = match at {
+                Some(i) => (i as i64 + step).rem_euclid(n),
+                None if step > 0 => 0,
+                None => n - 1,
+            };
+            self.state.focus = Some(self.order[next as usize].clone());
+        }
+        // A focus on something this frame did not draw is nobody's.
+        if self
+            .state
+            .focus
+            .as_ref()
+            .is_some_and(|f| !self.order.contains(f))
+        {
+            self.state.focus = None;
+        }
+        if self.input.released {
+            self.state.pressed_on = None;
+        }
+        // A press that was not on a row ends what a double click could finish.
+        if self.input.pressed && !self.row_pressed {
+            self.state.last_row = None;
+        }
+        self.state.order = std::mem::take(&mut self.order);
+        self.state.seen = std::mem::take(&mut self.seen);
+        self.state.clipped = std::mem::take(&mut self.clipped);
+        self.state.cut_cells = std::mem::take(&mut self.cut);
+    }
+}
+
+#[cfg(test)]
+pub mod tests;
