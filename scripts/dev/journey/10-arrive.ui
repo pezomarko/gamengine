@@ -10,7 +10,7 @@ shot 10-login
 step a new account
 click "New account"
 expect "password again"
-field email
+field #login.account
 type {EMAIL}
 field password
 type {PASSWORD}

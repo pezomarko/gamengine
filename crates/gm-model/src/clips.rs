@@ -22,7 +22,11 @@ pub const NO_MARK: u16 = u16::MAX;
 pub const SET_MAGIC: [u8; 4] = *b"GMK1";
 pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
 /// The set's own version: a client plays the procedural poses under a set of another.
-pub const SET_VERSION: u16 = 1;
+/// (2 since 2026-12-23: the holds are the table's, a play may name an ability, another
+/// clip's legs, or be laid over the procedural pose.)
+pub const SET_VERSION: u16 = 2;
+/// No clip, no ability: what a play's `legs` and `ability` hold when it names none.
+pub const NONE: u16 = u16::MAX;
 
 /// Bounds a reader holds before it allocates.
 pub mod limits {
@@ -35,30 +39,27 @@ pub mod limits {
     pub const MAX_RAW_BYTES: usize = 8 * 1024 * 1024;
 }
 
-/// What the right hand holds, as far as motion cares (`anims.toml` `[holds]`).
+/// What the right hand holds, as far as motion cares. The holds are `anims.toml`'s
+/// (`[holds]`: a name and the props that are it), numbered 1 and up in the table's order;
+/// three are fixed.
 pub mod hold {
     /// A play row for every hold; never a body's.
     pub const ANY: u8 = 255;
-    pub const EMPTY: u8 = 0;
-    /// A one-handed blade or club.
-    pub const BLADE: u8 = 1;
-    /// A two-handed blade, axe or hammer.
-    pub const HEAVY: u8 = 2;
-    pub const STAFF: u8 = 3;
-    pub const BOW: u8 = 4;
-    pub const GUN: u8 = 5;
     /// A prop no list names.
-    pub const OTHER: u8 = 6;
+    pub const OTHER: u8 = 254;
+    pub const EMPTY: u8 = 0;
+    /// The most named holds a table may have.
+    pub const MOST: usize = 64;
+}
 
-    pub const NAMES: [(&str, u8); 7] = [
-        ("any", ANY),
-        ("empty", EMPTY),
-        ("blade", BLADE),
-        ("heavy", HEAVY),
-        ("staff", STAFF),
-        ("bow", BOW),
-        ("gun", GUN),
-    ];
+/// A play row's flags.
+pub mod play {
+    /// The clip's motion from its first frame is laid over the stance's procedural pose
+    /// (a flinch over the stagger) instead of standing in its place.
+    pub const OVER: u8 = 1;
+    /// On an idle row: the arms keep this clip's hold while the body strides or is in
+    /// the air (a two-hander carried in both hands, a crossbow kept levelled).
+    pub const CARRY: u8 = 2;
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -100,6 +101,30 @@ pub struct Play {
     pub hold: u8,
     pub clip: u16,
     pub speed: u16,
+    /// The clip the hips and the legs are taken from (looped), the row's own clip giving
+    /// the body from the spine up: a guard that stands on the idle's legs. `NONE`: the
+    /// clip's own.
+    pub legs: u16,
+    /// The ability whose stance this row is for, an index into the set's `abilities`
+    /// (a blow of its own: the sparring master's drill); `NONE`: any ability's.
+    pub ability: u16,
+    /// `play::OVER`, `play::CARRY`.
+    pub flags: u8,
+}
+
+impl Play {
+    /// A row for a stance and a hold that plays a clip whole, for any ability.
+    pub fn plain(state: u8, hold: u8, clip: u16, speed: u16) -> Play {
+        Play {
+            state,
+            hold,
+            clip,
+            speed,
+            legs: NONE,
+            ability: NONE,
+            flags: 0,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -108,6 +133,8 @@ pub struct ClipSet {
     pub plays: Vec<Play>,
     /// A prop's hold, by prop key.
     pub holds: Vec<(String, u8)>,
+    /// The abilities that have rows of their own, by key (`Play.ability`).
+    pub abilities: Vec<String>,
 }
 
 fn unpack_quat(b: &[u8]) -> Quat {
@@ -347,47 +374,84 @@ impl ClipSet {
             .map_or(hold::OTHER, |(_, h)| *h)
     }
 
-    /// The rows a stance plays for a hold: the hold's own, else the rows for any hold.
-    pub fn plays(&self, state: u8, held: u8) -> impl Iterator<Item = &Play> {
+    /// The rows a stance plays: the acted ability's own when it has any, else the hold's
+    /// own, else the rows for any hold.
+    pub fn plays(&self, state: u8, held: u8, ability: Option<&str>) -> impl Iterator<Item = &Play> {
+        let named = ability
+            .and_then(|key| self.abilities.iter().position(|a| a == key))
+            .map(|i| i as u16)
+            .filter(|i| {
+                self.plays
+                    .iter()
+                    .any(|p| p.state == state && p.ability == *i)
+            });
         let own = self
             .plays
             .iter()
-            .any(|p| p.state == state && p.hold == held);
-        let want = if own { held } else { hold::ANY };
-        self.plays
-            .iter()
-            .filter(move |p| p.state == state && p.hold == want)
+            .any(|p| p.state == state && p.ability == NONE && p.hold == held);
+        let (want_ability, want_hold) = match named {
+            Some(i) => (i, None),
+            None => (NONE, Some(if own { held } else { hold::ANY })),
+        };
+        self.plays.iter().filter(move |p| {
+            p.state == state && p.ability == want_ability && want_hold.is_none_or(|h| p.hold == h)
+        })
     }
 
-    /// The one clip a stance plays for a hold (the first row), when it has one.
-    pub fn play(&self, state: u8, held: u8) -> Option<&Clip> {
-        self.plays(state, held)
-            .next()
-            .and_then(|p| self.clips.get(p.clip as usize))
+    /// The row a stance plays for a hold and an ability: of several, the one whose clip's
+    /// own wind-up is nearest `windup` seconds (a quick bolt plays the short cast), the
+    /// first when the time is not known or the clips have no mark.
+    pub fn play(
+        &self,
+        state: u8,
+        held: u8,
+        ability: Option<&str>,
+        windup: Option<f32>,
+    ) -> Option<&Play> {
+        let mut best: Option<(&Play, f32)> = None;
+        for p in self.plays(state, held, ability) {
+            let Some(clip) = self.clips.get(p.clip as usize) else {
+                continue;
+            };
+            let off = match (windup, clip.mark(clip.strike)) {
+                (Some(w), Some(s)) if w > 0.0 && s > 0.0 => (s / w).ln().abs(),
+                _ => f32::MAX,
+            };
+            if best.is_none_or(|(_, least)| off < least) {
+                best = Some((p, off));
+            }
+        }
+        best.map(|(p, _)| p)
+    }
+
+    /// The clip of a row.
+    pub fn clip_of(&self, p: &Play) -> Option<&Clip> {
+        self.clips.get(p.clip as usize)
     }
 
     fn validate(&self) -> Result<(), ClipError> {
         if self.clips.len() > limits::MAX_CLIPS {
             return Err(ClipError::Range("the clips' count"));
         }
-        if self.plays.len() > limits::MAX_PLAYS || self.holds.len() > limits::MAX_HOLDS {
+        if self.plays.len() > limits::MAX_PLAYS
+            || self.holds.len() > limits::MAX_HOLDS
+            || self.abilities.len() > limits::MAX_PLAYS
+        {
             return Err(ClipError::Range("a table's length"));
         }
         for c in &self.clips {
             c.validate()?;
         }
-        if self
-            .plays
-            .iter()
-            .any(|p| p.clip as usize >= self.clips.len())
-        {
-            return Err(ClipError::Range("a play's clip"));
+        let clip = |i: u16| (i as usize) < self.clips.len();
+        if self.plays.iter().any(|p| {
+            !clip(p.clip)
+                || (p.legs != NONE && !clip(p.legs))
+                || (p.ability != NONE && p.ability as usize >= self.abilities.len())
+        }) {
+            return Err(ClipError::Range("a play's clip, legs or ability"));
         }
-        if self
-            .holds
-            .iter()
-            .any(|(k, _)| k.is_empty() || k.len() > limits::MAX_KEY)
-        {
+        let mut keys = self.holds.iter().map(|(k, _)| k).chain(&self.abilities);
+        if keys.any(|k| k.is_empty() || k.len() > limits::MAX_KEY) {
             return Err(ClipError::Range("a key's length"));
         }
         Ok(())
@@ -400,7 +464,7 @@ impl ClipSet {
         raw.extend_from_slice(&(self.clips.len() as u16).to_le_bytes());
         raw.extend_from_slice(&(self.plays.len() as u16).to_le_bytes());
         raw.extend_from_slice(&(self.holds.len() as u16).to_le_bytes());
-        raw.extend_from_slice(&[0, 0]);
+        raw.extend_from_slice(&(self.abilities.len() as u16).to_le_bytes());
         for c in &self.clips {
             write_key(&mut raw, &c.key);
             raw.push(c.fps);
@@ -416,9 +480,16 @@ impl ClipSet {
             raw.push(p.hold);
             raw.extend_from_slice(&p.clip.to_le_bytes());
             raw.extend_from_slice(&p.speed.to_le_bytes());
+            raw.extend_from_slice(&p.legs.to_le_bytes());
+            raw.extend_from_slice(&p.ability.to_le_bytes());
+            raw.push(p.flags);
+            raw.push(0);
         }
         for (key, h) in &self.holds {
             raw.push(*h);
+            write_key(&mut raw, key);
+        }
+        for key in &self.abilities {
             write_key(&mut raw, key);
         }
         if raw.len() > limits::MAX_RAW_BYTES {
@@ -458,8 +529,11 @@ impl ClipSet {
         }
         let mut r = Reader { bytes: &raw, at: 0 };
         let (clips, plays, holds) = (r.u16()? as usize, r.u16()? as usize, r.u16()? as usize);
-        r.take(2)?;
-        if clips > limits::MAX_CLIPS || plays > limits::MAX_PLAYS || holds > limits::MAX_HOLDS {
+        let abilities = r.u16()? as usize;
+        if clips > limits::MAX_CLIPS
+            || plays.max(abilities) > limits::MAX_PLAYS
+            || holds > limits::MAX_HOLDS
+        {
             return Err(ClipError::Range("a table's length"));
         }
         let mut set = ClipSet::default();
@@ -484,16 +558,24 @@ impl ClipSet {
             });
         }
         for _ in 0..plays {
-            set.plays.push(Play {
+            let play = Play {
                 state: r.u8()?,
                 hold: r.u8()?,
                 clip: r.u16()?,
                 speed: r.u16()?,
-            });
+                legs: r.u16()?,
+                ability: r.u16()?,
+                flags: r.u8()?,
+            };
+            r.take(1)?;
+            set.plays.push(play);
         }
         for _ in 0..holds {
             let h = r.u8()?;
             set.holds.push((r.key()?, h));
+        }
+        for _ in 0..abilities {
+            set.abilities.push(r.key()?);
         }
         if r.at != raw.len() {
             return Err(ClipError::Length);
@@ -506,6 +588,9 @@ impl ClipSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A named hold of the tests' tables.
+    const BLADE: u8 = 1;
 
     fn turning(frames: usize) -> Clip {
         let mut data = Vec::new();
@@ -558,38 +643,49 @@ mod tests {
                 },
             ],
             plays: vec![
+                Play::plain(3, BLADE, 0, 0),
+                Play::plain(1, hold::ANY, 1, 264),
                 Play {
-                    state: 3,
-                    hold: hold::BLADE,
-                    clip: 0,
-                    speed: 0,
-                },
-                Play {
-                    state: 1,
-                    hold: hold::ANY,
-                    clip: 1,
-                    speed: 264,
+                    legs: 1,
+                    ability: 0,
+                    flags: play::OVER,
+                    ..Play::plain(3, hold::ANY, 0, 0)
                 },
             ],
-            holds: vec![("sword".into(), hold::BLADE)],
+            holds: vec![("sword".into(), BLADE)],
+            abilities: vec!["drill".into()],
         };
         let bytes = set.encode().unwrap();
         assert_eq!(ClipSet::decode(&bytes).unwrap(), set);
         assert_eq!(set.encode().unwrap(), bytes, "the same set, the same bytes");
-        assert_eq!(set.hold_of("sword"), hold::BLADE);
+        assert_eq!(set.hold_of("sword"), BLADE);
         assert_eq!(set.hold_of("spoon"), hold::OTHER);
-        assert_eq!(
-            set.play(3, hold::BLADE).map(|c| c.key.as_str()),
-            Some("turning")
-        );
+        let key = |p: Option<&Play>| p.and_then(|p| set.clip_of(p)).map(|c| c.key.as_str());
+        assert_eq!(key(set.play(3, BLADE, None, None)), Some("turning"));
         assert!(
-            set.play(3, hold::STAFF).is_none(),
-            "no row for any hold in that stance"
+            set.play(3, 9, None, None).is_none(),
+            "no row for that hold in that stance"
         );
-        assert_eq!(
-            set.play(1, hold::STAFF).map(|c| c.key.as_str()),
-            Some("run")
-        );
+        assert_eq!(key(set.play(1, 9, None, None)), Some("run"));
+        // An ability with rows of its own plays them whatever is held; another does not.
+        let own = set
+            .play(3, 9, Some("drill"), None)
+            .expect("the drill's own");
+        assert_eq!((own.legs, own.flags), (1, play::OVER));
+        let other = set.play(3, BLADE, Some("sword"), None).map(|p| p.ability);
+        assert_eq!(other, Some(NONE));
+        // Of two clips a stance may play, the one whose own wind-up is nearest the
+        // ability's: a quick blow the short one, a slow blow the long one.
+        let mut two = set.clone();
+        let mut long = turning(40);
+        long.key = "long".into();
+        long.strike = 30;
+        long.rest = 35;
+        two.clips.push(long);
+        two.plays.push(Play::plain(3, BLADE, 2, 0));
+        let pick = |w: f32| two.play(3, BLADE, None, Some(w)).map(|p| p.clip);
+        assert_eq!((pick(0.1), pick(0.9)), (Some(0), Some(2)));
+        assert_eq!(two.play(3, BLADE, None, None).map(|p| p.clip), Some(0));
         // Not one: another magic, another version, a file cut short.
         let mut other = bytes.clone();
         other[0] = b'X';

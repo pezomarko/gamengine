@@ -420,7 +420,7 @@ the native client):
 
 ## 5. The page
 
-`index.html` holds a stage with a canvas, a login form (email, password, "new account", which
+`index.html` holds a stage with a canvas, a login form (account name, password, "new account", which
 asks for the password a second time), a status line and a fullscreen control; fullscreen
 takes the stage, so the form and the status line are there when the client asks for them. `boot.js` picks the build (3.2), reads `config.json` and the query
 string, leaves the options in `globalThis.gmOptions` and imports the build; the client

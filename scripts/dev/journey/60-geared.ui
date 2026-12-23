@@ -4,7 +4,7 @@
 
 step log in
 wait screen login
-field email
+field #login.account
 type {EMAIL}
 field password
 type {PASSWORD}

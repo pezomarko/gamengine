@@ -192,7 +192,7 @@ desktop() {
     cat <<'EOF'
 wait screen login
 click "New account"
-field email
+field #login.account
 type screens@gm.test
 field password
 type a long password
@@ -327,7 +327,7 @@ EOF
   #    script hands in. The script only says when the screen is ready and where to click.
   cat > "$tmp/real.ui" <<'EOF'
 wait screen login
-expect "email: screens@gm.test"
+expect "Account name: screens@gm.test"
 click "show the password"
 field password
 say paste

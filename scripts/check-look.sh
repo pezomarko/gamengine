@@ -79,19 +79,35 @@ if target/release/gm-tools content check --built assets/built/content > "$tmp/co
 else
   cat "$tmp/content.log" | tail -20; fail "the content check (run gm-tools content build and commit what it writes)"
 fi
-# The bundle a client takes whole (the manifest, the atlases, the props), and apart from it
-# what is worn (the avatars and the armour overlays, fetched a file at a time as they are
-# first seen: EQUIPMENT.md 6 step 4, 8.1 finding 9).
-# A client fetches one kind of atlas (MODELS.md 5.2): the BC1 files, or their ETC2 variants
-# (`*.etc.gmm`) where the GPU has no BC. Each kind is counted on its own against the budget.
-# The world's pack (world/) and the icon sheets are streamed art: budgets.toml [art] counts
-# them, by scripts/check-budgets.sh.
-not_streamed=(-not -path '*/armour/*' -not -path '*/avatars/*' -not -path '*/world/*' -not -name 'icons*.gma')
-bundle_bytes="$(find assets/built/content -type f "${not_streamed[@]}" -not -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
-atmost "$bundle_bytes" "$(budget content max_bundle_bytes)" "bundle bytes (BC1)"
-bundle_etc="$(find assets/built/content -type f "${not_streamed[@]}" -not -name '*.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
-bundle_etc=$(( bundle_etc + $(find assets/built/content -type f "${not_streamed[@]}" -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}') ))
-atmost "$bundle_etc" "$(budget content max_bundle_bytes)" "bundle bytes (ETC2)"
+# The interface's part of the bundle (the manifest, ui.gma and the largest other atlas: what one
+# client fetches to draw the title and the screens) against [content] max_bundle_bytes. What
+# belongs to it is said in one place, `Share::of` of gm-tools (CONTENT.md 4), so the verdict is
+# the tool's: `budget check`, which scripts/check-budgets.sh runs on every pull request. The art
+# of the bundle (props, clips, bodies, scenery, icon sheets) is charged to its share of [art] there.
+interface_line() { # assets directory, tier: the tool's line, OK or FAIL first
+  { target/release/gm-tools budget check "$1" 2>&1 || true; } | /usr/bin/grep -F "[art] $2 interface (" || true
+}
+for tier in desktop phone; do
+  line="$(interface_line assets "$tier")"
+  said="the bundle's interface part, $tier: ${line#*interface }"
+  if [[ "$line" == OK* ]]; then ok "$said"; else fail "$said"; fi
+done
+# And the verdict can go red: one byte too many in an atlas fails it, a cap's worth of clips does not.
+cap="$(budget content max_bundle_bytes)"
+mkdir -p "$tmp/heavy/built/content" "$tmp/clips/built/content"
+truncate -s "$((cap + 1))" "$tmp/heavy/built/content/ui.gma"
+truncate -s "$cap" "$tmp/clips/built/content/ui.gma"
+truncate -s "$cap" "$tmp/clips/built/content/clips.gmk"
+for tier in desktop phone; do
+  heavy="$(interface_line "$tmp/heavy" "$tier")"; clips="$(interface_line "$tmp/clips" "$tier")"
+  if [[ "$heavy" == FAIL* && "$clips" == OK* ]]; then
+    ok "self-check, $tier: an interface one byte over its cap fails, clips beside one at its cap do not"
+  else
+    fail "self-check, $tier: over the cap '$heavy', at the cap with clips '$clips'"
+  fi
+done
+# What is worn (the avatars, the armour overlays and patches), whole, by the kind a client
+# fetches (MODELS.md 5.2): BC1, or the ETC2 variants where the GPU has no BC.
 wear_bytes="$(find assets/built/content/armour assets/built/content/avatars -type f -not -name '*.etc.gmm' -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {print s+0}')"
 atmost "$wear_bytes" "$(budget content max_wear_bytes)" "worn bytes (avatars and overlays, BC1)"
 wear_etc="$(find assets/built/content/armour assets/built/content/avatars -type f \( -name '*.etc.gmm' -o -name '*.gmp' \) -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {print s+0}')"
@@ -277,7 +293,7 @@ desktop() {
   { cat <<'EOS'
 wait screen login
 click "New account"
-field email
+field #login.account
 type dresser@gm.test
 field password
 type a long password
@@ -294,7 +310,7 @@ EOS
   provide Dresser || return
   { cat <<'EOS'
 wait screen login
-expect "email: dresser@gm.test"
+expect "Account name: dresser@gm.test"
 field password
 type a long password
 key Enter

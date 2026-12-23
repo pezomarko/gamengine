@@ -415,8 +415,10 @@ The owner: "we can go with proper models."
   COMPANIONS.md 15 ("no creature larger than a colossus") and comes last (CH-11).
 - **Clips, under the server's clock.** Authored CC0 animations play inside the server's timing: a
   blow's three parts are stretched to the ability's own ticks, so art cannot hide or shorten a
-  wind-up (ARCH-09). Twelve first. The procedural poses stay as the fallback, and carry the bow,
-  the spear, kicks and strafes, for which the free library has nothing.
+  wind-up (ARCH-09). Twelve first; thirty-two since CH-13, with a blow for every starter weapon,
+  the drill and the maul. The free library has no bow, spear, kick or strafe: the bow's draw and
+  the kick are keyed on the rig, the spear's thrust is the library's punch (the spear lies along
+  the arm), and strafing stays the forward stride. The procedural poses stay as the fallback.
 - **Portraits** of every look; the HUD shows the body the player is (VIS-13).
 - **The pipeline is in the repository** (`scripts/art/`, PR 90): sources by address and
   SHA-256, Blender by image digest, one table of people, one command (ARCH-10).
@@ -451,6 +453,10 @@ title to the rite:
 | everything | 40 MiB | 15 MiB | 5,297,268 and 4,277,081 bytes |
 | the world: tiles, scenery, maps | 12 MiB | 6 MiB | 751,624 bytes on both |
 | the characters | 8 MiB | 5 MiB | 3,539,744 and 2,519,557 bytes |
+
+2026-12-23, later: `[content] max_bundle_bytes` (1.375 MiB) holds the interface alone, the manifest
+and the atlases one client fetches (1,149,418 bytes); props and clips count in the characters' share
+only (CONTENT.md 4). Rejected: raising the one cap again, and leaving art counted twice.
 
 The icon sheets have no number yet: UI-03 brings it. World art is served as static files with a
 manifest of hashes, not by the hub, whose model service needs a session; the title comes before
