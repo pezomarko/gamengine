@@ -477,8 +477,9 @@ rebuilt in the same commit.
 Since 2026-12-23 every model under `models/` is made by one command from sources named by
 address and hash, and the repository holds everything that command needs but the sources
 themselves (`scripts/art/`, which the scenery's pipeline and the clips' share). Until then
-the eight bodies were made on one machine from a directory nobody else had (`~/model-src`: the packs, a `parts/` folder filled by hand, a venv, three driver
-scripts that wrote into a worktree that no longer exists).
+the eight bodies were made on one machine from a directory nobody else had (`~/model-src`:
+the packs, a `parts/` folder filled by hand, a venv, three driver scripts that wrote into a
+worktree that no longer exists).
 
 ### 7.1 Which sources, and why (2026-10-03, 2026-10-13)
 
@@ -561,8 +562,9 @@ import`), a mesh split off a character (`blender-quaternius-warrior.py`), or the
 (`gm-tools content synth`).
 
 **The spec.** `people.toml` is the whole of what a person is to the pipeline: `[build]`
-(the triangle target, **3,450**: the one number to change when the avatar's ceiling
-moves; the atlas sides), `[dir]` (directories inside the sources, by short names: every
+(the triangle target, **3,450**: the one number to change when the bodies are cut again;
+it was October's ceiling of 3,500 less a margin, and stays under the 9,000 of 2026-12-23
+so that the committed bodies come out as they are; the atlas sides), `[dir]` (directories inside the sources, by short names: every
 file is read where its pack has it, and the hand-filled `parts/` folder is gone),
 `[atlas]`, `[base.*]` (the man and the woman: file, skins, and the outfit parts cut for
 each by the name the Blender step treats them by), `[armour.*]` (each piece: an overlay,
@@ -586,12 +588,28 @@ in 26 s.
 never by a tag, without a network, with the scripts and the cache mounted read-only.
 Nothing in the steps reads a clock or a random source (the cape's weave is seeded).
 
-Proven on 2026-12-23, on the machine that made them, with a new venv and a new cache (the
-base characters and the knight downloaded by the script, the outfits' archive put in by
-hand, 7.2): **all 67 files of the eight people and all 22 props come out byte for byte as
-they are committed** (`build.py people`, which then writes nothing, and `--verify`; `build.py
-props --verify`). Three things had
-to be found for that, and are now rows instead of memories:
+What is proven, and where (2026-12-23):
+
+| What | Where | Result |
+|---|---|---|
+| The eight people: 67 files (8 models, 18 overlays, 24 helms, the cape, 16 patches) | the reference machine, the one that made them; a new venv and a new cache (the base characters and the knight downloaded by the script, the outfits' archive put in by hand, 7.2) | **67 of 67 byte for byte as committed** (`build.py people`, which then wrote nothing; again with `--verify`) |
+| The 22 props | the same machine | **22 of 22** (`build.py props --verify`) |
+| 21 props (all but the sword, whose source is by hand) | a hosted GitHub runner, an empty cache, the image pulled by digest | **21 of 21** (`art.yml`'s job, run once in the pull request that brought the pipeline) |
+| The people on any other machine | nowhere | **not proven** |
+
+The last row is the one that matters and it is open for one reason: the outfits' archive
+cannot be downloaded any more (7.2), so no machine but the one that holds a copy can build
+a person, and a hosted run skips all eight. It is the people that use Cycles (the patches)
+and numpy's linear algebra, which choose code by the processor, so the props' result on
+another CPU says nothing about them. **What closes it is the mirror**: the source archives
+as release assets of this repository (the owner's decision, pending). The day it exists,
+the outfits' row gets the asset's address as `url` and loses `hand`, `--skip-by-hand`
+skips nothing, and `art.yml` rebuilds every person on a hosted runner unattended; its
+first run is then the test of another CPU, and a difference there is a finding about that
+machine before it is one about the change.
+
+Three things had to be found for the bytes to come out, and are now rows instead of
+memories:
 
 - the **veteran** was cut a few minutes before the hair was given a share of the budget:
   the committed script could not make the committed veteran. His row says `hair_share = 0`;
@@ -601,13 +619,9 @@ to be found for that, and are now rows instead of memories:
 - the **shield**'s arguments had not been kept; they were found again from its bounds and
   normals (`props.toml`).
 
-On another machine: a hosted GitHub runner on 2026-12-23, with an empty cache, gave the same
-bytes for the 21 props whose sources it could download. **For the people it is not proven**:
-that run skipped all eight (the outfits' archive is by hand, 7.2), and it is they that use
-Cycles (the patches) and numpy, which choose code by the processor. A difference on a new
-machine is a finding about that machine before it is one about the change. The image is a third party's and is pinned, not mirrored: if the registry drops
-it, `GM_BLENDER=/path/to/blender` runs the official `blender-3.3.1-linux-x64` build
-instead, whose bytes are not proven the same either.
+The image is a third party's and is pinned, not mirrored: if the registry drops it,
+`GM_BLENDER=/path/to/blender` runs the official `blender-3.3.1-linux-x64` build instead,
+whose bytes are not proven the same either.
 
 ### 7.5 The licences
 
@@ -627,15 +641,19 @@ pipeline adds to `sources.toml` is credited by running the script.
   `people.toml` name the same models with the same frames, the licences' section is what
   the tables give, and the Blender image is named by digest. `--self-test` breaks each in
   memory and proves the check fails.
-- **On demand** (`art.yml`, `gh workflow run art --ref BRANCH`; about four minutes): the props
-  and the people rebuilt with `--verify`; one differing byte fails. `--skip-by-hand` leaves
-  out, and says so in a warning, what needs a source only a hand can put in the cache (7.2):
-  on a hosted runner that is **every person** and the sword until the outfits' archive has a
-  mirror, so a green run there proves 21 props. It is not in the nightly gates because it
-  downloads from itch.io's pages, which change without notice.
-- **By hand, after a change to a step or to a person's row**, on a machine with the archive:
-  `scripts/art/build.py people --verify`. Until the mirror exists nothing else rebuilds a
-  person.
+- **On demand** (`art.yml`, `gh workflow run art --ref BRANCH`; 4 min 15 s the one time it
+  ran): the props and the people rebuilt with `--verify`; one differing byte fails.
+  `--skip-by-hand` leaves out, and says so in a warning on the run, what needs a source
+  only a hand can put in the cache (7.2): on a hosted runner that is **every person** and
+  the sword until the archives have a mirror (7.4), so **a green run there proves 21 props
+  and no body**. It is not in every pull request (four minutes and three downloads for a
+  change that touches no art) and not in the nightly gates (it downloads from itch.io's
+  pages, which change without notice: a red night that is nobody's bug). With the mirror
+  it can have a weekly schedule.
+- **By hand, after a change to a step or to a person's row**, on a machine with the
+  outfits' archive in its cache: `scripts/art/build.py people --verify`. Until the mirror
+  exists nothing else rebuilds a person, and the pull request that changes one says where
+  it was run and shows the table.
 
 ### 7.7 Decided and rejected (2026-12-23)
 

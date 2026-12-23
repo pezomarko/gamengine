@@ -19,10 +19,13 @@
 # What every row shares.
 
 [build]
-# The triangles a body is fitted to: the avatar's ceiling (CONTENT.md 4, budgets.toml
-# [character] max_triangles, gm_model::format::limits) less a margin for the seams the
-# exporter splits. The body's own skin gives way first, then the hair (blender-body.py).
-# THE number to change when the ceiling moves; every committed body was cut at 3,450.
+# The triangles a body is fitted to: the body's own skin gives way first, then the hair
+# (blender-body.py). THE number to change when the bodies are cut again, and the only
+# place it is written. Every committed body was cut at 3,450: the avatar's ceiling of
+# October (3,500) less a margin for the seams the exporter splits. The ceiling is 9,000
+# since 2026-12-23 (CONTENT.md 4, budgets.toml [character] max_triangles, which `build.py
+# check` holds this under); the number stays until the dressed bodies (CH-05) so that
+# what is committed comes out byte for byte.
 triangles = 3450
 # Of those, what the hair is promised before the body's skin is fitted (it gets less if its
 # own ratio gives less, and whatever is left in the end). A row may say its own.
