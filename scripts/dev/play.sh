@@ -402,12 +402,12 @@ stop() {
   # runs, and after a reboot every number in these files is another program's.)
   [[ -f "$D/bots" ]] && { while read -r p; do mine "$p" && kill -TERM "$p" 2>/dev/null; done <"$D/bots"; rm -f "$D/bots"; sleep 1; }
   if [[ -f "$D/pids" ]]; then
-    local hub zones=() names=(town arena dungeon) left i
+    local hub zones=() who=(town arena dungeon) left i
     hub="$(head -1 "$D/pids")"; mapfile -t zones < <(tail -n +2 "$D/pids")
     for p in "${zones[@]}"; do mine "$p" && kill -INT "$p" 2>/dev/null; done
     for _ in $(seq 1 100); do left=0; for p in "${zones[@]}"; do mine "$p" && left=1; done; [[ $left == 0 ]] && break; sleep 0.1; done
     for i in "${!zones[@]}"; do
-      mine "${zones[$i]}" && { echo "the ${names[$i]:-zone} did not finish its saves in 10 s: ended"; kill -TERM "${zones[$i]}" 2>/dev/null; }
+      mine "${zones[$i]}" && { echo "the ${who[$i]:-zone} did not finish its saves in 10 s: ended"; kill -TERM "${zones[$i]}" 2>/dev/null; }
     done
     mine "$hub" && kill -INT "$hub" 2>/dev/null
     for _ in $(seq 1 50); do mine "$hub" || break; sleep 0.1; done
@@ -575,7 +575,7 @@ run() {
   hub_up || start "$@"
   rm -f "$D/stopping"
   web
-  local names=(hub town arena dungeon) gone i p n=0
+  local who=(hub town arena dungeon) gone i p n=0
   # Somebody stopped the stack on purpose (`play.sh stop` beside this): that stop is let
   # finish and this ends well, so that the supervisor does not start the stack again
   # under a hub that is being stopped.
@@ -590,7 +590,7 @@ run() {
     on_purpose
     gone=""; i=0
     pg_up || gone=" postgres"
-    while read -r p; do alive "$p" || gone+=" ${names[$i]:-process}"; i=$((i + 1)); done 2>/dev/null <"$D/pids"
+    while read -r p; do alive "$p" || gone+=" ${who[$i]:-process}"; i=$((i + 1)); done 2>/dev/null <"$D/pids"
     while read -r p; do alive "$p" || gone+=" page"; done 2>/dev/null <"$D/web.pid"
     on_purpose
     if [[ -n "$gone" ]]; then
