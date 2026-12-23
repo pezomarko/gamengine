@@ -28,6 +28,8 @@ mod gallery;
 pub use gallery::gallery;
 mod grid;
 mod kit;
+// The kit's types (`IconState`, `CellView`, `Window`): the screens' packages are its users.
+#[allow(unused_imports)]
 pub use kit::*;
 mod lists;
 mod measure;
