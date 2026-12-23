@@ -203,6 +203,31 @@ fn the_dungeon_goes_down_room_by_room_from_the_entry_to_the_altar() {
             assert!(sight.fraction < 1.0, "{:?} sees the shrine", v.origin);
         }
     }
+    // What the journey reads (`Bsp::areas`, `goals`, `points`): a place a room, none of them
+    // practice ground; a marker for each stage passed here, the shrine and the way back.
+    let areas = bsp.areas();
+    assert!(areas.iter().all(|a| !a.practice), "{areas:?}");
+    let in_area = |key: &str, at: Vec3| {
+        let area = areas.iter().find(|a| a.key == key).expect(key);
+        at.cmpge(area.min).all() && at.cmple(area.max).all()
+    };
+    let goals = bsp.goals();
+    for (goal, place) in [
+        ("to:town", "threshold"),
+        ("gate", "gate"),
+        ("hall", "hall"),
+        ("antechamber", "antechamber"),
+        ("shrine", "antechamber"),
+        ("warden", "warden"),
+        ("rite", "altar_room"),
+    ] {
+        let at = goals.iter().find(|g| g.key == goal).expect(goal).origin;
+        assert!(in_area(place, at), "{goal} at {at:?} is not in {place}");
+    }
+    assert_eq!((areas.len(), goals.len()), (6, 7));
+    let altars = bsp.points("gm_altar");
+    assert_eq!(altars.len(), 1);
+    assert!((altars[0] - altar).truncate().length() < 120.0, "in reach");
     #[cfg(not(debug_assertions))]
     assert!(took.as_millis() < 500, "nav build took {took:?}");
 }
