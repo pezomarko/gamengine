@@ -184,6 +184,8 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             avatars.push(body, dt, &bsp, &renderer.characters, &mut boxes);
         }
         avatars.push_crowd(time, dt, camera, &bsp, &renderer.characters, &mut boxes);
+        // The bodies' shadows on the ground (LOOK.md 14), as the windowed frame lays them.
+        crate::fx::blobs(&bsp, &avatars.shadows, camera, &mut renderer.fx);
         let vp = view_proj(camera, cam_yaw, cam_pitch, w as f32 / h as f32);
         renderer.hud.begin((w, h));
         if let Some(p) = &playback {

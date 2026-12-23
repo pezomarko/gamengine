@@ -12,6 +12,7 @@ use std::collections::HashMap;
 
 use glam::Vec3;
 use gm_core::sim::anim;
+use gm_core::trace::{CollisionWorld, Hull};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -87,6 +88,24 @@ impl FxMesh {
             let p1 = c + (u * a1.cos() + v * a1.sin()) * r;
             self.tri((c, ink), (p0, rim), (p1, rim));
             self.tri((c, ink), (p1, rim), (p0, rim));
+        }
+    }
+
+    /// A soft dark disc of two rings about `centre`: `mid` and `rim` are the points of the
+    /// inner and the outer ring in order (as many of each), `dark` the darkness of the
+    /// middle, and each rim point has its own share of it at the inner ring (0 where the
+    /// ground under it is not the ground under the middle). A body's shadow (LOOK.md 14).
+    fn shadow(&mut self, centre: Vec3, mid: &[(Vec3, f32)], rim: &[Vec3], dark: f32) {
+        let ink = |a: f32| [0.0, 0.0, 0.0, a];
+        let n = mid.len().min(rim.len());
+        for i in 0..n {
+            let j = (i + 1) % n;
+            let (m0, m1) = (
+                (mid[i].0, ink(dark * BLOB_MID * mid[i].1)),
+                (mid[j].0, ink(dark * BLOB_MID * mid[j].1)),
+            );
+            self.tri((centre, ink(dark)), m0, m1);
+            self.quad(m0, (rim[i], ink(0.0)), (rim[j], ink(0.0)), m1);
         }
     }
 
@@ -231,6 +250,100 @@ impl FxMesh {
 }
 
 /// Whose it is: what colour it is drawn in.
+/// A body's shadow on the ground (LOOK.md 14): how dark its middle is, how much of that
+/// is left at the inner ring, the two rings' radii, how many points each has, how far
+/// under a body's feet the ground may be and still take it, and how far the ground under
+/// a point of a ring may stand above or below the ground under the middle.
+const BLOB_DARK: f32 = 0.62;
+const BLOB_MID: f32 = 0.55;
+const BLOB_RADII: (f32, f32) = (17.0, 30.0);
+const BLOB_POINTS: usize = 8;
+pub const BLOB_REACH: f32 = 96.0;
+const BLOB_STEP: f32 = 20.0;
+/// How far over the ground a shadow is drawn, so that it is over it and not in it.
+const BLOB_LIFT: f32 = 0.6;
+/// Beyond this from the eye a shadow lies flat: nobody sees it bend over a step there.
+const BLOB_FLAT_BEYOND: f32 = 1400.0;
+
+/// The shadows of the bodies whose feet are at `feet`, each on the ground under it: fainter
+/// the higher the body is over it and gone at `BLOB_REACH`, and laid over what the ground
+/// does within a step (a stair, a kerb), so that it neither floats past an edge nor sinks
+/// into a riser. Where the ground under a point of its rim is further off than a step
+/// (a ledge, a wall), the shadow ends there.
+pub fn blobs(world: &dyn CollisionWorld, feet: &[Vec3], eye: Vec3, mesh: &mut FxMesh) {
+    for &at in feet {
+        let from = at + Vec3::Z * 8.0;
+        let down = world.trace(Hull::Point, from, from - Vec3::Z * (BLOB_REACH + 8.0));
+        if down.start_solid || down.fraction >= 1.0 {
+            continue;
+        }
+        let ground = down.end;
+        let dark = BLOB_DARK * (1.0 - ((at.z - ground.z) / BLOB_REACH).clamp(0.0, 1.0));
+        if dark <= 0.01 {
+            continue;
+        }
+        let flat = (ground - eye).length() > BLOB_FLAT_BEYOND;
+        let mut mid = [(Vec3::ZERO, 0.0); BLOB_POINTS];
+        let mut rim = [Vec3::ZERO; BLOB_POINTS];
+        for i in 0..BLOB_POINTS {
+            let (sin, cos) = (i as f32 / BLOB_POINTS as f32 * std::f32::consts::TAU).sin_cos();
+            let out = Vec3::new(cos, sin, 0.0);
+            // The ground under this point of the rim, if it is within a step of the middle's.
+            let top = ground + out * BLOB_RADII.1 + Vec3::Z * BLOB_STEP;
+            let under = if flat {
+                None
+            } else {
+                let t = world.trace(Hull::Point, top, top - Vec3::Z * 2.0 * BLOB_STEP);
+                Some(t).filter(|t| !t.start_solid && t.fraction < 1.0)
+            };
+            let (z, share) = match (flat, under) {
+                (true, _) => (ground.z, 1.0),
+                (false, Some(t)) => (t.end.z, 1.0),
+                (false, None) => (ground.z, 0.0),
+            };
+            let lift = Vec3::Z * BLOB_LIFT;
+            rim[i] = Vec3::new(top.x, top.y, z) + lift;
+            // The inner ring lies between the middle's ground and the rim's.
+            let k = BLOB_RADII.0 / BLOB_RADII.1;
+            let p = ground + out * BLOB_RADII.0;
+            mid[i] = (
+                Vec3::new(p.x, p.y, ground.z + (z - ground.z) * k) + lift,
+                share,
+            );
+        }
+        mesh.shadow(ground + Vec3::Z * BLOB_LIFT, &mid, &rim, dark);
+    }
+}
+
+/// The shadows under the paperdoll's bodies (LOOK.md 14): flat, at the feet of each body
+/// among `draws` (a body's own draw and what it wears stand at one place; what it holds
+/// is placed by `attach`).
+pub fn doll_blobs(draws: &[crate::characters::CharacterDraw], mesh: &mut FxMesh) {
+    let mut done: Vec<Vec3> = Vec::new();
+    for d in draws.iter().filter(|d| d.attach.is_none()) {
+        let at = d.world.w_axis.truncate();
+        if done.iter().any(|p| (*p - at).length() < 1.0) {
+            continue;
+        }
+        done.push(at);
+        let ring = |r: f32| {
+            let mut points = [Vec3::ZERO; BLOB_POINTS];
+            for (i, p) in points.iter_mut().enumerate() {
+                let (sin, cos) = (i as f32 / BLOB_POINTS as f32 * std::f32::consts::TAU).sin_cos();
+                *p = at + Vec3::new(cos * r, sin * r, BLOB_LIFT);
+            }
+            points
+        };
+        let mid = ring(BLOB_RADII.0).map(|p| (p, 1.0));
+        mesh.shadow(
+            at + Vec3::Z * BLOB_LIFT,
+            &mid,
+            &ring(BLOB_RADII.1),
+            BLOB_DARK,
+        );
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
     Own,

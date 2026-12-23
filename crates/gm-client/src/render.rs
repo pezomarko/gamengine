@@ -13,6 +13,8 @@ pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const FOV_Y_DEG: f32 = 75.0;
 const NEAR: f32 = 4.0;
 const FAR: f32 = 8192.0;
+/// The world's textures' anisotropy on a GPU.
+const ANISOTROPY: u16 = 8;
 
 pub struct Gpu {
     pub adapter: wgpu::Adapter,
@@ -176,12 +178,159 @@ impl Gpu {
     }
 }
 
+/// The block every pass that draws into the world shares (`globals.wgsl`).
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Globals {
     view_proj: [[f32; 4]; 4],
-    /// x = lightmap scale; the rest is reserved.
+    /// x = lightmap scale, y = fog density per unit, z = 1 when the map draws a sky.
     params: [f32; 4],
+    eye: [f32; 4],
+    fog_color: [f32; 4],
+    /// xyz towards the sun; w = 1 when the map has one.
+    sun_dir: [f32; 4],
+    sun_color: [f32; 4],
+    sky_zenith: [f32; 4],
+    sky_horizon: [f32; 4],
+    key_dir: [f32; 4],
+    key_color: [f32; 4],
+    fill_color: [f32; 4],
+    /// rgb, and its exponent in w (0: no rim).
+    rim: [f32; 4],
+}
+
+/// The text every world shader starts with: the block above and the fog.
+pub const GLOBALS_WGSL: &str = include_str!("globals.wgsl");
+
+/// An sRGB colour (0 to 1 a channel) as the shaders reckon with it.
+fn linear(srgb: [f32; 3]) -> [f32; 3] {
+    srgb.map(|c| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    })
+}
+
+/// A map's air as the renderer draws it (LOOK.md 14), colours linear. Public and plain,
+/// so that whoever knows more than the map (the fog of the room the eye is in) may change
+/// it between frames.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Air {
+    /// Fog per world unit (0: none) and its colour.
+    pub fog_density: f32,
+    pub fog_color: [f32; 3],
+    /// The sky straight up and at the horizon; `None` draws sky faces by their texture.
+    pub sky: Option<([f32; 3], [f32; 3])>,
+    /// The unit vector towards the sun and its colour.
+    pub sun: Option<(Vec3, [f32; 3])>,
+}
+
+impl Air {
+    /// No sky, no sun, no fog: a map that says nothing is drawn as maps always were.
+    pub const NONE: Air = Air {
+        fog_density: 0.0,
+        fog_color: [0.0; 3],
+        sky: None,
+        sun: None,
+    };
+
+    pub fn of(a: &gm_bsp::Atmosphere) -> Air {
+        Air {
+            fog_density: a.fog.map_or(0.0, |f| f.density),
+            fog_color: a.fog.map_or([0.0; 3], |f| linear(f.color)),
+            sky: a.sky.map(|s| (linear(s.zenith), linear(s.horizon))),
+            sun: a.sun.map(|s| (s.towards, linear(s.color))),
+        }
+    }
+}
+
+/// The light on bodies in one pass (the character shader): where the key comes from and
+/// its colour, the colour of the side it does not reach, and a rim (rgb and its exponent;
+/// an exponent of 0 is no rim). The world's is the map's ([`BodyLight::of`]); the
+/// paperdoll's is `Renderer::doll_light`, whoever draws a doll's to set.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BodyLight {
+    pub key_dir: Vec3,
+    pub key_color: [f32; 3],
+    pub fill_color: [f32; 3],
+    pub rim: [f32; 4],
+}
+
+impl BodyLight {
+    /// The key every body had before maps had air: high, a little to the front and left.
+    pub const PLAIN: BodyLight = BodyLight {
+        key_dir: Vec3::new(0.35, 0.25, 0.9),
+        key_color: [1.0; 3],
+        fill_color: [1.0; 3],
+        rim: [0.0; 4],
+    };
+
+    /// The bodies' light under a map's air: the key from where the baked sun is (never
+    /// lower than half way up: a body lit from the horizon is a black shape from the other
+    /// side), and under a sky the unlit side tinted a little by it. The key's own colour
+    /// stays white: the baked light at the body's feet already has the sun's.
+    pub fn of(air: &Air) -> BodyLight {
+        let mut light = BodyLight::PLAIN;
+        if let Some((towards, _)) = air.sun {
+            let lifted = Vec3::new(towards.x, towards.y, towards.z.max(0.5));
+            light.key_dir = lifted.normalize_or(BodyLight::PLAIN.key_dir);
+        }
+        if let Some((zenith, _)) = air.sky {
+            let top = zenith.iter().cloned().fold(1e-3, f32::max);
+            light.fill_color = zenith.map(|c| 1.0 + (c / top - 1.0) * SKY_FILL);
+        }
+        light
+    }
+}
+
+/// How far the unlit side of a body takes the sky's hue.
+const SKY_FILL: f32 = 0.3;
+
+/// Where a view-projection's eye is: the point its clip space's `(0, 0, 1, 0)` comes from.
+/// (The origin for a projection without one, an orthographic's.)
+fn eye_of(view_proj: Mat4) -> Vec3 {
+    let e = view_proj.inverse() * glam::Vec4::new(0.0, 0.0, 1.0, 0.0);
+    if e.w.abs() > 1e-9 && e.is_finite() {
+        e.truncate() / e.w
+    } else {
+        Vec3::ZERO
+    }
+}
+
+impl Globals {
+    fn new(view_proj: Mat4, lightmap_scale: f32, air: &Air, body: &BodyLight) -> Globals {
+        let v4 = |c: [f32; 3], w: f32| [c[0], c[1], c[2], w];
+        let eye = eye_of(view_proj);
+        let (zenith, horizon) = air.sky.unwrap_or(([0.0; 3], [0.0; 3]));
+        let (sun_dir, sun_color) = air.sun.unwrap_or((Vec3::Z, [0.0; 3]));
+        let key = body.key_dir.normalize_or(Vec3::Z);
+        Globals {
+            view_proj: view_proj.to_cols_array_2d(),
+            params: [
+                lightmap_scale,
+                air.fog_density,
+                air.sky.is_some() as u32 as f32,
+                0.0,
+            ],
+            eye: [eye.x, eye.y, eye.z, 1.0],
+            fog_color: v4(air.fog_color, 1.0),
+            sun_dir: [
+                sun_dir.x,
+                sun_dir.y,
+                sun_dir.z,
+                air.sun.is_some() as u32 as f32,
+            ],
+            sun_color: v4(sun_color, 1.0),
+            sky_zenith: v4(zenith, 1.0),
+            sky_horizon: v4(horizon, 1.0),
+            key_dir: [key.x, key.y, key.z, 0.0],
+            key_color: v4(body.key_color, 1.0),
+            fill_color: v4(body.fill_color, 1.0),
+            rim: body.rim,
+        }
+    }
 }
 
 /// View-projection for a Quake-convention camera (Z up, yaw counter-clockwise from +X, positive
@@ -246,18 +395,26 @@ struct EntityVertex {
     color: [f32; 4],
 }
 
+/// The boxes' and the effects' shader, after `GLOBALS_WGSL`: a colour a vertex, and the fog
+/// between it and the eye.
 const ENTITY_SHADER: &str = r#"
-struct Globals { view_proj: mat4x4<f32>, params: vec4<f32> };
 @group(0) @binding(0) var<uniform> globals: Globals;
 struct VsIn { @location(0) pos: vec3<f32>, @location(1) color: vec4<f32> };
-struct VsOut { @builtin(position) clip: vec4<f32>, @location(0) color: vec4<f32> };
+struct VsOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) color: vec4<f32>,
+    @location(1) fog: f32,
+};
 @vertex fn vs_main(in: VsIn) -> VsOut {
     var out: VsOut;
     out.clip = globals.view_proj * vec4<f32>(in.pos, 1.0);
     out.color = in.color;
+    out.fog = fog_at(in.pos, globals.eye.xyz, globals.params.y);
     return out;
 }
-@fragment fn fs_main(in: VsOut) -> @location(0) vec4<f32> { return in.color; }
+@fragment fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    return vec4<f32>(mix(in.color.rgb, globals.fog_color.rgb, in.fog), in.color.a);
+}
 "#;
 
 /// 36 vertices of a box, faces shaded by orientation so edges read without lighting.
@@ -364,6 +521,10 @@ pub struct Renderer {
     fx_capacity: usize,
     pub fx: crate::fx::FxMesh,
     fx_drawn: u32,
+    /// The shadows under the paperdoll's bodies, in its own space (LOOK.md 14).
+    doll_fx: crate::fx::FxMesh,
+    doll_fx_buf: wgpu::Buffer,
+    doll_fx_capacity: usize,
     globals_buf: wgpu::Buffer,
     globals_bg: wgpu::BindGroup,
     /// The paperdoll's camera (LOOK.md 5), its own globals.
@@ -380,6 +541,10 @@ pub struct Renderer {
     /// Text and bars over the frame; filled by the caller before `render`.
     pub hud: Hud,
     pub lightmap_scale: f32,
+    /// The air of the map being drawn (LOOK.md 14), set with the map.
+    pub air: Air,
+    /// The light on the paperdoll's bodies; the world's is the map's.
+    pub doll_light: BodyLight,
     pub faces_drawn: usize,
     /// Draw calls of the last frame: the world, the boxes, one per character, the HUD.
     pub draw_calls: usize,
@@ -594,8 +759,17 @@ impl Renderer {
         let device = &gpu.device;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("world"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                format!("{GLOBALS_WGSL}{}", include_str!("shader.wgsl")).into(),
+            ),
         });
+        // Anisotropy keeps a floor seen at a low angle sharp. Not on a CPU adapter: on the
+        // software GPU of the gates it doubled the town's frame (measured 2026-12-23).
+        let anisotropy = if gpu.info.device_type == wgpu::DeviceType::Cpu {
+            1
+        } else {
+            ANISOTROPY
+        };
         let diffuse_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("diffuse"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -607,7 +781,7 @@ impl Renderer {
             lod_min_clamp: 0.0,
             lod_max_clamp: 32.0,
             compare: None,
-            anisotropy_clamp: 1,
+            anisotropy_clamp: anisotropy,
             border_color: None,
         });
         let lightmap_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -745,7 +919,7 @@ impl Renderer {
 
         let entity_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("entities"),
-            source: wgpu::ShaderSource::Wgsl(ENTITY_SHADER.into()),
+            source: wgpu::ShaderSource::Wgsl(format!("{GLOBALS_WGSL}{ENTITY_SHADER}").into()),
         });
         let entity_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("entities"),
@@ -843,6 +1017,13 @@ impl Renderer {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let doll_fx_capacity = 3 * 64;
+        let doll_fx_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("paperdoll effect vertices"),
+            size: (doll_fx_capacity * std::mem::size_of::<crate::fx::FxVertex>()) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let entity_capacity = 36 * 64;
         let entity_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("entity vertices"),
@@ -853,6 +1034,7 @@ impl Renderer {
 
         let characters = Characters::new(gpu, color_format, &globals_layout);
         let hud = Hud::new(gpu, color_format);
+        let air = Air::of(&world.air);
         let world = world_gpu(
             gpu,
             &textures_layout,
@@ -861,6 +1043,11 @@ impl Renderer {
             world,
         );
         Renderer {
+            air,
+            doll_light: BodyLight::PLAIN,
+            doll_fx: Default::default(),
+            doll_fx_buf,
+            doll_fx_capacity,
             pipeline,
             entity_pipeline,
             entity_buf,
@@ -891,6 +1078,7 @@ impl Renderer {
 
     /// Replace the map; loaded models and mannequins stay (a zone change keeps its avatars).
     pub fn set_world(&mut self, gpu: &Gpu, world: &WorldMesh) {
+        self.air = Air::of(&world.air);
         self.world = world_gpu(
             gpu,
             &self.textures_layout,
@@ -964,19 +1152,37 @@ impl Renderer {
         characters: &[CharacterDraw],
         doll: Option<(crate::ui::Rect, Mat4, &[CharacterDraw])>,
     ) {
-        let globals = Globals {
-            view_proj: view_proj.to_cols_array_2d(),
-            params: [self.lightmap_scale, 0.0, 0.0, 0.0],
-        };
+        let globals = Globals::new(
+            view_proj,
+            self.lightmap_scale,
+            &self.air,
+            &BodyLight::of(&self.air),
+        );
         gpu.queue
             .write_buffer(&self.globals_buf, 0, bytemuck::bytes_of(&globals));
-        if let Some((_, doll_vp, _)) = &doll {
-            let g = Globals {
-                view_proj: doll_vp.to_cols_array_2d(),
-                params: [self.lightmap_scale, 0.0, 0.0, 0.0],
-            };
+        self.doll_fx.clear();
+        if let Some((_, doll_vp, dolls)) = &doll {
+            // The paperdoll stands in no map: no air, and a light of its own.
+            let g = Globals::new(*doll_vp, self.lightmap_scale, &Air::NONE, &self.doll_light);
             gpu.queue
                 .write_buffer(&self.doll_globals_buf, 0, bytemuck::bytes_of(&g));
+            crate::fx::doll_blobs(dolls, &mut self.doll_fx);
+        }
+        if self.doll_fx.verts.len() > self.doll_fx_capacity {
+            self.doll_fx_capacity = self.doll_fx.verts.len().next_power_of_two();
+            self.doll_fx_buf = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("paperdoll effect vertices"),
+                size: (self.doll_fx_capacity * std::mem::size_of::<crate::fx::FxVertex>()) as u64,
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+        }
+        if !self.doll_fx.verts.is_empty() {
+            gpu.queue.write_buffer(
+                &self.doll_fx_buf,
+                0,
+                bytemuck::cast_slice(&self.doll_fx.verts),
+            );
         }
         self.entity_vertices.clear();
         for e in entities {
@@ -1117,6 +1323,13 @@ impl Renderer {
             pass.set_viewport(x, y, w, h, 0.0, 1.0);
             pass.set_scissor_rect(x as u32, y as u32, w as u32, h as u32);
             self.characters.draw_dolls(&mut pass, &self.doll_globals_bg);
+            // Their shadows after them: blended, and under the feet in the depth.
+            if !self.doll_fx.verts.is_empty() {
+                pass.set_pipeline(&self.fx_pipeline);
+                pass.set_bind_group(0, &self.doll_globals_bg, &[]);
+                pass.set_vertex_buffer(0, self.doll_fx_buf.slice(..));
+                pass.draw(0..self.doll_fx.verts.len() as u32, 0..1);
+            }
             // Back to the whole frame for the HUD's ink (LOOK.md 5).
             pass.set_viewport(0.0, 0.0, fw, fh, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, self.depth_size.0, self.depth_size.1);
@@ -1153,7 +1366,82 @@ impl Renderer {
 
 #[cfg(test)]
 mod tests {
-    use super::array_layers;
+    use super::*;
+
+    #[test]
+    fn the_block_is_the_shaders_block_and_the_eye_is_found_in_the_matrix() {
+        // globals.wgsl: a mat4x4 and eleven vec4, no padding between them.
+        assert_eq!(std::mem::size_of::<Globals>(), 64 + 11 * 16);
+        let fields = GLOBALS_WGSL.matches(": vec4<f32>,").count();
+        assert_eq!(
+            fields, 11,
+            "globals.wgsl and `Globals` name the same vectors"
+        );
+        for (eye, yaw, pitch) in [
+            (Vec3::new(-940.0, -660.0, 62.0), 32.0, 0.0),
+            (Vec3::new(1100.0, 352.0, -300.0), 270.0, 40.0),
+            (Vec3::ZERO, 0.0, -89.0),
+        ] {
+            let found = eye_of(view_proj(eye, yaw, pitch, 16.0 / 9.0));
+            assert!((found - eye).length() < 0.05, "{eye} came back as {found}");
+            let zoomed = eye_of(view_proj_zoomed(eye, yaw, pitch, 4.0 / 3.0, 4.0));
+            assert!(
+                (zoomed - eye).length() < 0.05,
+                "{eye} zoomed came back as {zoomed}"
+            );
+        }
+        // A projection with no eye (the paperdoll's may be flat) gives the origin, not NaN.
+        let flat = glam::camera::rh::proj::directx::orthographic(-1.0, 1.0, -1.0, 1.0, 0.1, 9.0);
+        assert_eq!(eye_of(flat), Vec3::ZERO);
+    }
+
+    #[test]
+    fn a_map_without_air_is_drawn_as_before_and_one_with_it_lights_bodies_from_its_sun() {
+        let none = Air::of(&gm_bsp::Atmosphere::default());
+        assert_eq!(none, Air::NONE);
+        assert_eq!(BodyLight::of(&none), BodyLight::PLAIN);
+        let g = Globals::new(Mat4::IDENTITY, 2.0, &none, &BodyLight::PLAIN);
+        assert_eq!(g.params, [2.0, 0.0, 0.0, 0.0]);
+        assert_eq!((g.sun_dir[3], g.rim), (0.0, [0.0; 4]));
+
+        let town = Air::of(&gm_bsp::Atmosphere {
+            sky: Some(gm_bsp::atmosphere::Sky {
+                zenith: [58.0 / 255.0, 112.0 / 255.0, 190.0 / 255.0],
+                horizon: [232.0 / 255.0, 200.0 / 255.0, 160.0 / 255.0],
+            }),
+            sun: Some(gm_bsp::atmosphere::Sun {
+                towards: gm_bsp::atmosphere::towards_sun(38.0, -52.0),
+                color: [1.0, 226.0 / 255.0, 178.0 / 255.0],
+            }),
+            fog: Some(gm_bsp::atmosphere::Fog {
+                density: 0.00012,
+                color: [232.0 / 255.0, 200.0 / 255.0, 160.0 / 255.0],
+            }),
+        });
+        // sRGB bytes become linear light: 232 of 255 is 0.807, not 0.910.
+        assert!(
+            (town.fog_color[0] - 0.807).abs() < 0.002,
+            "{:?}",
+            town.fog_color
+        );
+        let body = BodyLight::of(&town);
+        let sun = gm_bsp::atmosphere::towards_sun(38.0, -52.0);
+        assert!((body.key_dir - sun).length() < 1e-5, "the key is the sun");
+        // The unlit side leans to the sky's blue, and no channel is brightened.
+        assert!(body.fill_color[2] > body.fill_color[0] && body.fill_color[2] <= 1.0);
+        // A sun on the horizon (the dusk of the title) still lights a body from above.
+        let dusk = Air {
+            sun: Some((gm_bsp::atmosphere::towards_sun(200.0, -12.0), [1.0; 3])),
+            ..town
+        };
+        let key = BodyLight::of(&dusk).key_dir;
+        assert!(key.z > 0.45 && (key.length() - 1.0).abs() < 1e-5, "{key}");
+        let g = Globals::new(Mat4::IDENTITY, 2.0, &town, &body);
+        assert_eq!(
+            (g.params[1], g.params[2], g.sun_dir[3]),
+            (0.00012, 1.0, 1.0)
+        );
+    }
 
     #[test]
     fn a_texture_array_never_has_a_count_the_gl_backend_takes_for_something_else() {

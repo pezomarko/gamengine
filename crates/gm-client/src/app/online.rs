@@ -2108,24 +2108,31 @@ impl App {
         }
     }
 
-    /// The fires of the map: in every forge (ITEMS.md 6.6) and on every campfire (SKILLS.md
-    /// 5), the coals' glow, flickering, and embers rising and dying as they go; drawn every
-    /// frame like the rest of the effects (LOOK.md 13.1: nothing is kept).
-    fn fires(&mut self, eye: Vec3) {
+    /// The fires of the map: in every forge (ITEMS.md 6.6), on every campfire (SKILLS.md
+    /// 5) and at every `gm_flame`, the coals' glow, flickering, and embers rising and dying
+    /// as they go; drawn every frame like the rest of the effects (LOOK.md 13.1: nothing
+    /// is kept).
+    pub(super) fn fires(&mut self, eye: Vec3) {
         let t = self.clock.started.elapsed().as_secs_f32();
         // A forge's bed of coals lies behind the mouth, a hand above the hearth's floor, as
         // wide as the hearth; a campfire's is on the ground, a third as wide.
         let forges = self.forges.iter().map(|f| {
             let yaw = f.yaw.to_radians();
             let facing = Vec3::new(yaw.cos(), yaw.sin(), 0.0);
-            (f.origin - facing * 40.0 + Vec3::Z * 20.0, yaw, 9.0)
+            (f.origin - facing * 40.0 + Vec3::Z * 20.0, yaw, 9.0, 0.0)
         });
         let camps = self
             .campfires
             .iter()
-            .map(|&c| (c + Vec3::Z * 4.0, 0.0, 3.0));
-        let beds: Vec<(Vec3, f32, f32)> = forges.chain(camps).collect();
-        for (n, (bed, yaw, spread)) in beds.into_iter().enumerate() {
+            .map(|&c| (c + Vec3::Z * 4.0, 0.0, 3.0, 0.0));
+        // A `gm_flame` (BUILDING.md, "Maps") burns where it stands: a torch's (size 1) is
+        // a third of a campfire's across, and a tongue where theirs are beds of coals.
+        let flames = self.bsp.flames();
+        let flames = flames.iter().map(|f| (f.origin, 0.0, f.size, 1.8 * f.size));
+        let beds: Vec<(Vec3, f32, f32, f32)> = forges.chain(camps).chain(flames).collect();
+        for (n, (bed, yaw, spread, tall)) in beds.into_iter().enumerate() {
+            // A fire smaller than a campfire has smaller glints and embers that rise less.
+            let small = (spread / 3.0).clamp(0.35, 1.0);
             let facing = Vec3::new(yaw.cos(), yaw.sin(), 0.0);
             let across = Vec3::new(-yaw.sin(), yaw.cos(), 0.0);
             if (bed - eye).length() > 1600.0 {
@@ -2137,10 +2144,11 @@ impl App {
                 let flicker = 0.6 + 0.4 * (t * (5.0 + kf * 0.7) + kf * 1.9 + seed).sin();
                 let at = bed
                     + across * ((kf - 3.0) * spread)
-                    + facing * (((kf * 2.1 + seed).sin()) * spread * 1.3);
+                    + facing * (((kf * 2.1 + seed).sin()) * spread * 1.3)
+                    + Vec3::Z * (tall * (3.0 - (kf - 3.0).abs()));
                 self.scene.fx.glint(
                     at,
-                    7.0 + 5.0 * flicker,
+                    (7.0 + 5.0 * flicker) * small,
                     eye,
                     [1.0, 0.55 + 0.25 * flicker, 0.12, 0.55 * flicker],
                 );
@@ -2149,8 +2157,8 @@ impl App {
             for k in 0..6 {
                 let kf = k as f32;
                 let phase = (t * 0.55 + kf * 0.17 + seed * 0.1).fract();
-                let rise = 70.0 * phase;
-                let sway = 6.0 * (t * 2.3 + kf * 2.7 + seed).sin();
+                let rise = 70.0 * phase * small;
+                let sway = 6.0 * small * (t * 2.3 + kf * 2.7 + seed).sin();
                 let at = bed
                     + across * ((kf - 2.5) * spread * 0.8 + sway)
                     + facing * (spread + 14.0 * phase)
