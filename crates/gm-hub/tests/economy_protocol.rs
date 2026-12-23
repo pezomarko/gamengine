@@ -639,5 +639,40 @@ async fn the_economy_over_the_wire() {
     assert_eq!(e.audit().await.unwrap(), 0);
     let s = e.supply().await.unwrap();
     assert_eq!((s.created, s.burned, s.circulating), (920, 0, 920));
+
+    // A stranger guessing the zone secret (HUB.md 2): five wrong ones are told so, and
+    // then its address is not answered, even with the right one. (This hub listens on
+    // loopback only, so loopback is limited like any address.)
+    let stranger = HubClient::connect_with_cert(addr, cert.clone())
+        .await
+        .unwrap();
+    let hello = |secret: &str| HubRequest::ZoneHello {
+        secret: secret.into(),
+        zone: "town".into(),
+        map: "test".into(),
+        map_hash: 0,
+        addr: "127.0.0.1:9".parse().unwrap(),
+        cert_der: vec![1, 2, 3],
+        web: None,
+        min_trust: 0,
+        requires: Vec::new(),
+        max_players: 64,
+    };
+    for guess in [
+        "",
+        "play",
+        "economy-test-secreT",
+        "economy-test-secret-",
+        "x",
+    ] {
+        match stranger.request(&hello(guess)).await {
+            Err(HubClientError::Refused(HubError::Unauthorized)) => {}
+            other => panic!("the guess {guess:?}: {other:?}"),
+        }
+    }
+    match stranger.request(&hello(SECRET)).await {
+        Err(HubClientError::Refused(HubError::Busy)) => {}
+        other => panic!("after five wrong secrets: {other:?}"),
+    }
     hub.abort();
 }
