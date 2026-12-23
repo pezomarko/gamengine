@@ -116,11 +116,8 @@ impl Run {
             .zone
             .player(id)
             .map(|p| (p.health, p.mover.stamina, p.mover.focus, p.mover.guns));
-        self.zone
-            .respec_now(id, build)
-            .map_err(|e| e.to_string())?;
-        if let (Some((health, stamina, focus, guns)), Some(p)) =
-            (before, self.zone.player_mut(id))
+        self.zone.respec_now(id, build).map_err(|e| e.to_string())?;
+        if let (Some((health, stamina, focus, guns)), Some(p)) = (before, self.zone.player_mut(id))
         {
             p.health = health.min(p.max_health()).max(1);
             p.mover.stamina = stamina.min(p.sheet.derived.stamina);

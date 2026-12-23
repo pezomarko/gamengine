@@ -17,7 +17,11 @@ pub(super) async fn set_build(
     build: Build,
 ) -> Result<HubResponse, HubError> {
     let zone = hub.zone_of_conn(auth)?;
-    let row = hub.db.character(character).await?.ok_or(HubError::NotFound)?;
+    let row = hub
+        .db
+        .character(character)
+        .await?
+        .ok_or(HubError::NotFound)?;
     if row.location_kind != "zone" || row.location_zone.as_ref() != Some(&zone) {
         return Err(HubError::Unauthorized);
     }
@@ -52,7 +56,11 @@ pub(super) async fn set_build(
         .await?
     {
         // Between the reading above and the write: the rite, a handoff.
-        let now = hub.db.character(character).await?.ok_or(HubError::NotFound)?;
+        let now = hub
+            .db
+            .character(character)
+            .await?
+            .ok_or(HubError::NotFound)?;
         return Err(if now.bound() {
             HubError::Bound
         } else {

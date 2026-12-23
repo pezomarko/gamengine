@@ -10,7 +10,8 @@ pub const BOUND: &str = "your build was bound at the rite and cannot change";
 /// `SetBuild` that would change the body.
 pub const BODY_FOR_KEEPS: &str = "a body is for keeps: only its points, elements and mode change";
 /// `SetBuild` with abilities slotted by hand (MATRIX.md 20).
-pub const NOTHING_BOUGHT: &str = "nothing is bought: a build is its points, its elements and its mode";
+pub const NOTHING_BOUGHT: &str =
+    "nothing is bought: a build is its points, its elements and its mode";
 /// `SetBuild` for a character made of a preset (a bot's): it has no body.
 pub const NO_BODY: &str = "this character has no body of its own: its build is a preset's";
 /// The rite, before the Warden has fallen to the character.

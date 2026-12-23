@@ -24,4 +24,5 @@ pub const BOUND: &str = "your build was bound at the rite and cannot change";
 /// Another body than the character's.
 pub const BODY_FOR_KEEPS: &str = "a body is for keeps: only its points, elements and mode change";
 /// Abilities slotted by hand (MATRIX.md 20).
-pub const NOTHING_BOUGHT: &str = "nothing is bought: a build is its points, its elements and its mode";
+pub const NOTHING_BOUGHT: &str =
+    "nothing is bought: a build is its points, its elements and its mode";

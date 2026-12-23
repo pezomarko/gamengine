@@ -16,12 +16,12 @@ use bytes::Bytes;
 use glam::Vec3;
 use gm_bsp::Bsp;
 use gm_core::build::{Build, Sheet};
+use gm_core::matrix::Aspects;
 use gm_core::sim::{Input, buttons};
 use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Hull};
-use gm_hub::economy::Economy;
-use gm_core::matrix::Aspects;
 use gm_core::vocab::Mode;
+use gm_hub::economy::Economy;
 use gm_hub::protocol::{
     BodyChoice, BuildChoice, CharacterId, EconOp, EconReply, HubRequest, HubResponse, ItemSummary,
     SessionId, ZoneTicket,
@@ -1067,7 +1067,10 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     assert_eq!(hand.ask(ask(&wanted)).await, Ok(()));
     let now = applied(&hand).await;
     assert_eq!(now.attributes, wanted.attributes);
-    assert_eq!((now.body, now.frame, now.mode), (was.body, was.frame, was.mode));
+    assert_eq!(
+        (now.body, now.frame, now.mode),
+        (was.body, was.frame, was.mode)
+    );
     assert_eq!(mage.stored_build(&town.db).await, now, "the hub holds it");
     // No free heal: the body has what it had, and standing gives no health back.
     tokio::time::sleep(Duration::from_millis(500)).await;
@@ -1147,7 +1150,11 @@ async fn a_build_is_not_changed_in_a_fight() {
         .filter(|p| p.creature == "dummy")
         .max_by(|a, b| alone(a).total_cmp(&alone(b)))
         .expect("the town posts a dummy");
-    assert!(alone(post) > 300.0, "nobody near the dummy: {}", alone(post));
+    assert!(
+        alone(post) > 300.0,
+        "nobody near the dummy: {}",
+        alone(post)
+    );
     let (sin, cos) = post.yaw.to_radians().sin_cos();
     let at = post.origin + Vec3::new(cos, sin, 0.0) * 96.0;
     assert_eq!(
