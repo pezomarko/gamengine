@@ -439,6 +439,19 @@ Rust at the version `Cargo.lock` pins: the same input gives the same stream on e
 platform. A crate bump that changes the stream shows up as a CI failure, and the bundle is
 rebuilt in the same commit.
 
+### 5.5 Names: the words table (2026-12-23)
+
+What a row is *called* is not this directory's any more. `assets/words/en.toml` (docs/WORDS.md)
+holds the display name and the one-line description of every ability, item template, material,
+body, creature and trial, with every other string a player reads, so that one file renames the
+world. `gm_content::words::load_named` is `load_dir` with those names put on the pack; a hub
+and a zone serve that, and the pack's shape is unchanged. `load_dir`, the bundle and the tests
+read the tables as authored: a row's own `name` and `blurb` are what it falls back to, until
+they are stripped. `gm-tools words check` (CI, beside `content check`) fails when a row a
+player can see has no words, when words name a row that is not there, and when any string
+breaks the lint of docs/WORDS.md 6. A new row needs its `[family.key]` in the words table in
+the same change.
+
 ## 6. From the sources to the players
 
 - **Zones** read the TOML as today (gm-content) and send the compiled pack after `Welcome`.

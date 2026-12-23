@@ -1,0 +1,480 @@
+//! The lint (docs/WORDS.md 6): what no player may read, and what a words table must hold.
+//! One rule set judges the table (`gm-tools words check`) and, from W2, what a test draws.
+
+pub use crate::lists::Lists;
+
+include!(concat!(env!("OUT_DIR"), "/lists.rs"));
+
+/// What was broken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rule {
+    /// A banned term: the engine's taxonomy, the machine, slang.
+    Banned,
+    /// `fire_blow`.
+    SnakeCase,
+    /// `core/iron`.
+    MaterialId,
+    /// `48 u`, `u/s`.
+    EngineUnit,
+    /// `x0.84`.
+    BareMultiplier,
+    /// `|`.
+    Pipe,
+    /// Two spaces between words.
+    DoubleSpace,
+    /// `70.00`.
+    FloatNoise,
+    /// A string that starts in lower case.
+    LowerStart,
+    /// A brace on a screen: a placeholder nobody filled.
+    Brace,
+    /// A character outside the set.
+    Charset,
+    /// Longer than its surface allows.
+    TooLong,
+    /// A placeholder the lists do not name, or a brace left open.
+    Placeholder,
+    /// A content row a player can see without its words.
+    Missing,
+    /// Words for a row the content does not have.
+    Orphan,
+    /// One name on two rows.
+    Duplicate,
+}
+
+/// One breach: the key (empty for a drawn string), the rule, and what it found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    pub key: String,
+    pub rule: Rule,
+    pub what: String,
+}
+
+impl std::fmt::Display for Finding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}: {}: {}", self.rule, self.key, self.what)
+    }
+}
+
+/// `pattern` with `*` for any run of characters: `ability.*.name`, `teach.*`.
+pub fn glob(pattern: &str, key: &str) -> bool {
+    match pattern.split_once('*') {
+        None => pattern == key,
+        Some((head, tail)) => {
+            let Some(rest) = key.strip_prefix(head) else {
+                return false;
+            };
+            (0..=rest.len())
+                .filter(|i| rest.is_char_boundary(*i))
+                .any(|i| glob(tail, &rest[i..]))
+        }
+    }
+}
+
+fn letter(c: Option<char>) -> bool {
+    c.is_some_and(|c| c.is_ascii_alphabetic())
+}
+
+/// The first banned term in `text`, as a whole word in any case.
+fn banned<'a>(text: &str, lists: &'a Lists) -> Option<&'a str> {
+    let lower = text.to_lowercase();
+    lists.banned.iter().map(String::as_str).find(|term| {
+        lower.match_indices(*term).any(|(at, _)| {
+            let before = lower[..at].chars().next_back();
+            let after = lower[at + term.len()..].chars().next();
+            !letter(before) && !letter(after)
+        })
+    })
+}
+
+/// The shapes `text` has, of those that are on (but the lower-case start, which is the
+/// table's to judge with its allow-list).
+fn shapes(text: &str, lists: &Lists) -> Vec<Rule> {
+    let c: Vec<char> = text.chars().collect();
+    let at = |i: usize| c.get(i).copied();
+    let back = |i: usize, n: usize| i.checked_sub(n).and_then(|j| c.get(j).copied());
+    let lower = |x: Option<char>| x.is_some_and(|x| x.is_ascii_lowercase());
+    let digit = |x: Option<char>| x.is_some_and(|x| x.is_ascii_digit());
+    let word = |x: Option<char>| x.is_some_and(|x| x.is_ascii_alphanumeric());
+    let mut found = Vec::new();
+    let mut hit = |rule: Rule, name: &str, yes: bool| {
+        if yes && lists.shapes.iter().any(|s| s == name) && !found.contains(&rule) {
+            found.push(rule);
+        }
+    };
+    for (i, ch) in c.iter().enumerate() {
+        let (prev, next) = (back(i, 1), at(i + 1));
+        match ch {
+            '_' => hit(
+                Rule::SnakeCase,
+                "snake_case",
+                lower(prev) && (lower(next) || digit(next)),
+            ),
+            '|' => hit(Rule::Pipe, "pipe", true),
+            '/' => {
+                let unit = prev == Some('u') && next == Some('s') && !letter(back(i, 2));
+                hit(Rule::EngineUnit, "engine_unit", unit);
+                let layer = ["core", "frame", "catalyst", "gem"].iter().any(|l| {
+                    let n = l.chars().count();
+                    i >= n && c[i - n..i].iter().copied().eq(l.chars()) && !letter(back(i, n + 1))
+                });
+                hit(Rule::MaterialId, "material_id", layer && lower(next));
+            }
+            'u' => {
+                let after_number = digit(prev) || (prev == Some(' ') && digit(back(i, 2)));
+                hit(Rule::EngineUnit, "engine_unit", after_number && !word(next));
+            }
+            'x' => {
+                let before =
+                    !word(prev) && (digit(next) || (next == Some(' ') && digit(at(i + 2))));
+                let after =
+                    !word(next) && (digit(prev) || (prev == Some(' ') && digit(back(i, 2))));
+                hit(Rule::BareMultiplier, "bare_multiplier", before || after);
+            }
+            ' ' => {
+                let glued = next == Some(' ') && prev.is_some_and(|p| p != ' ');
+                let more = c[i..].iter().any(|x| *x != ' ');
+                hit(Rule::DoubleSpace, "double_space", glued && more);
+            }
+            '.' => hit(
+                Rule::FloatNoise,
+                "float_noise",
+                digit(prev) && digit(next) && digit(at(i + 2)),
+            ),
+            _ => {}
+        }
+    }
+    found
+}
+
+fn outside(text: &str, lists: &Lists) -> Option<char> {
+    text.chars()
+        .find(|c| !(' '..='~').contains(c) && !lists.also.contains(*c))
+}
+
+/// What is wrong with a string a screen drew: no placeholder is left in it by now.
+pub fn drawn(text: &str, lists: &Lists) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let mut add = |rule, what: String| {
+        out.push(Finding {
+            key: String::new(),
+            rule,
+            what,
+        })
+    };
+    if let Some(term) = banned(text, lists) {
+        add(Rule::Banned, format!("{term:?} in {text:?}"));
+    }
+    for rule in shapes(text, lists) {
+        add(rule, format!("{text:?}"));
+    }
+    if text.contains(['{', '}']) {
+        add(Rule::Brace, format!("{text:?}"));
+    }
+    if let Some(c) = outside(text, lists) {
+        add(Rule::Charset, format!("{c:?} in {text:?}"));
+    }
+    out
+}
+
+/// `text` with every placeholder replaced by an `X`, and the placeholders' names; `None`
+/// when a brace is left open or stands alone.
+fn placeholders(text: &str) -> Option<(String, Vec<&str>)> {
+    let (mut plain, mut names, mut rest) = (String::new(), Vec::new(), text);
+    while let Some(open) = rest.find('{') {
+        if rest[..open].contains('}') {
+            return None;
+        }
+        plain.push_str(&rest[..open]);
+        let close = rest[open..].find('}')?;
+        names.push(&rest[open + 1..open + close]);
+        plain.push('X');
+        rest = &rest[open + close + 1..];
+    }
+    if rest.contains('}') {
+        return None;
+    }
+    plain.push_str(rest);
+    Some((plain, names))
+}
+
+/// What is wrong with one entry of a words table.
+pub fn entry(key: &str, text: &str, lists: &Lists) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let mut add = |rule, what: String| {
+        out.push(Finding {
+            key: key.to_string(),
+            rule,
+            what,
+        })
+    };
+    let Some((plain, names)) = placeholders(text) else {
+        add(
+            Rule::Placeholder,
+            format!("a brace without its pair in {text:?}"),
+        );
+        return out;
+    };
+    for name in names {
+        if !name.starts_with("k.") && !lists.placeholders.iter().any(|p| p == name) {
+            add(
+                Rule::Placeholder,
+                format!("{{{name}}} is not a placeholder of lint.toml"),
+            );
+        }
+    }
+    if let Some(c) = outside(text, lists) {
+        add(Rule::Charset, format!("{c:?} in {text:?}"));
+    }
+    if lists.formats.iter().any(|p| glob(p, key)) {
+        return out;
+    }
+    if !lists.allow_terms.iter().any(|k| k == key)
+        && let Some(term) = banned(&plain, lists)
+    {
+        add(Rule::Banned, format!("{term:?} in {text:?}"));
+    }
+    for rule in shapes(&plain, lists) {
+        add(rule, format!("{text:?}"));
+    }
+    let lower_on = lists.shapes.iter().any(|s| s == "lower_start");
+    if lower_on
+        && text.starts_with(|c: char| c.is_ascii_lowercase())
+        && !lists.allow_lower.iter().any(|p| glob(p, key))
+    {
+        add(Rule::LowerStart, format!("{text:?}"));
+    }
+    let limit = lists
+        .limits
+        .iter()
+        .filter(|(pattern, _)| glob(pattern, key))
+        .max_by_key(|(pattern, _)| pattern.len());
+    let long = text.chars().count();
+    if let Some((_, limit)) = limit
+        && long > *limit
+    {
+        add(
+            Rule::TooLong,
+            format!("{long} characters, {limit} at most: {text:?}"),
+        );
+    }
+    out
+}
+
+/// The rows of one content table that a player can see: each needs these fields of words.
+#[derive(Clone, Debug)]
+pub struct Rows<'a> {
+    pub family: &'a str,
+    pub keys: Vec<String>,
+    pub fields: &'a [&'a str],
+    /// No two rows of the family may carry one name.
+    pub unique_names: bool,
+    /// Words of the family for a key that is no row are a breach (off for a family another
+    /// table adds rows to).
+    pub closed: bool,
+}
+
+/// What is wrong with a words table: every entry by [`entry`], then the content's rows
+/// against it, both ways.
+pub fn table(entries: &[(String, String)], lists: &Lists, rows: &[Rows<'_>]) -> Vec<Finding> {
+    let mut out: Vec<Finding> = entries
+        .iter()
+        .flat_map(|(key, text)| entry(key, text, lists))
+        .collect();
+    let has = |key: &str| {
+        entries
+            .binary_search_by(|(k, _)| k.as_str().cmp(key))
+            .is_ok()
+    };
+    for family in rows {
+        for (row, field) in family
+            .keys
+            .iter()
+            .flat_map(|k| family.fields.iter().map(move |f| (k, f)))
+        {
+            let key = format!("{}.{row}.{field}", family.family);
+            if !has(&key) {
+                out.push(Finding {
+                    key,
+                    rule: Rule::Missing,
+                    what: "a row a player can see has no such word".into(),
+                });
+            }
+        }
+        let prefix = format!("{}.", family.family);
+        let mut names: Vec<(&str, &str)> = Vec::new();
+        for (key, text) in entries.iter().filter(|(k, _)| k.starts_with(&prefix)) {
+            let row = key[prefix.len()..].split('.').next().unwrap_or("");
+            if !family.keys.iter().any(|k| k == row) {
+                if !family.closed {
+                    continue;
+                }
+                out.push(Finding {
+                    key: key.clone(),
+                    rule: Rule::Orphan,
+                    what: format!("the content has no {} {row:?}", family.family),
+                });
+            } else if family.unique_names && key.ends_with(".name") {
+                if let Some((other, _)) = names.iter().find(|(_, name)| *name == text.as_str()) {
+                    out.push(Finding {
+                        key: key.clone(),
+                        rule: Rule::Duplicate,
+                        what: format!("{text:?} is {other}'s name too"),
+                    });
+                }
+                names.push((key.as_str(), text.as_str()));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::source;
+
+    const TABLE: &str = include_str!("../../../assets/words/en.toml");
+    const LINT: &str = include_str!("../../../assets/words/lint.toml");
+
+    fn rules(found: &[Finding]) -> Vec<Rule> {
+        found.iter().map(|f| f.rule).collect()
+    }
+
+    #[test]
+    fn the_shipped_table_breaks_no_rule() {
+        let entries = source::flatten(TABLE).unwrap();
+        let found = table(&entries, &shipped(), &[]);
+        assert!(
+            found.is_empty(),
+            "{}",
+            found.iter().map(|f| format!("{f}\n")).collect::<String>()
+        );
+    }
+
+    #[test]
+    fn the_baked_lists_are_the_files() {
+        assert_eq!(shipped(), source::lists(LINT).unwrap());
+        assert!(shipped().banned.len() > 40 && shipped().limits.len() > 30);
+    }
+
+    #[test]
+    fn what_today_s_screens_print_is_refused_when_drawn() {
+        let lists = shipped();
+        let refused = |text: &str, rule: Rule| {
+            assert!(
+                rules(&drawn(text, &lists)).contains(&rule),
+                "{text:?} passes {rule:?}"
+            );
+        };
+        refused("fire_blow", Rule::SnakeCase);
+        refused("blows x0.84", Rule::BareMultiplier);
+        refused("speed 280 u/s", Rule::EngineUnit);
+        refused("a swing of 48 u: 2 blunt, staggers", Rule::EngineUnit);
+        refused("loot (warden): core/iron, frame/ash", Rule::MaterialId);
+        refused(
+            "Brute  |  colossus  |  melee  |  no aspect  |  action mode",
+            Rule::Pipe,
+        );
+        refused("Brute  |  colossus", Rule::DoubleSpace);
+        refused("Brute | colossus | melee | no aspect", Rule::Banned);
+        refused("frame infiltrator (the body's)", Rule::Banned);
+        refused("asking the hub", Rule::Banned);
+        refused("travel refused: that zone asks for rite", Rule::Banned);
+        refused("1 Ironclad tank follow", Rule::Banned);
+        refused("volume 70.00", Rule::FloatNoise);
+        refused("Hold {k.guard} to guard.", Rule::Brace);
+        refused("coin \u{25c9} 0 s", Rule::Charset);
+    }
+
+    #[test]
+    fn plain_sentences_pass_when_drawn() {
+        let lists = shipped();
+        for text in [
+            "Weapon damage \u{2212}16%",
+            "Bandage \u{d7}3",
+            "Not enough coin. It costs 15 silver and you have 4 silver.",
+            "The Warden's Chamber",
+            "Max 3 of 5",
+            "1 Blunt damage \u{b7} Knocked Down 1 s \u{b7} 3 ST \u{b7} Cooldown 0.6 s",
+            "Six paces. Fix it. Exit.",
+            "Mouse speed 4",
+            "+1.4/s",
+            "You are focused on the Warden.",
+        ] {
+            assert_eq!(drawn(text, &lists), Vec::new(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_banned_term_an_over_limit_string_and_a_strange_placeholder_fail_the_table() {
+        let lists = shipped();
+        let one = |key: &str, text: &str| rules(&entry(key, text, &lists));
+        assert_eq!(
+            one("ui.travel.locked", "That zone is locked."),
+            [Rule::Banned]
+        );
+        assert_eq!(
+            one("ability.kick.name", "A Very Long Name Indeed"),
+            [Rule::TooLong]
+        );
+        assert_eq!(one("ability.kick.name", "Kick"), []);
+        assert_eq!(
+            one("ui.x.y", "{k.guard} to guard, {thing} to go."),
+            [Rule::Placeholder]
+        );
+        assert_eq!(one("ui.x.y", "An open {brace"), [Rule::Placeholder]);
+        assert_eq!(one("ui.x.y", "lower case"), [Rule::LowerStart]);
+        assert_eq!(one("order.hold", "holding here"), []);
+        assert_eq!(one("game.name", "Gamengine"), []);
+        assert_eq!(one("ui.x.y", "Gamengine"), [Rule::Banned]);
+        assert_eq!(one("stat.stamina.format", "{n} (+{rate}/s)"), []);
+        assert_eq!(one("ui.x.y", "Na\u{161}"), [Rule::Charset]);
+        // The longest pattern is the limit: a prompt's 80, not a shorter family rule.
+        assert_eq!(
+            one("teach.look.text", &"a".repeat(81).replacen('a', "A", 1)),
+            [Rule::TooLong]
+        );
+    }
+
+    #[test]
+    fn a_row_without_words_and_words_without_a_row_fail_the_table() {
+        let entries = source::flatten(
+            "[ability.kick]\nname = \"Kick\"\nline = \"A short kick.\"\n\
+             [ability.gone]\nname = \"Kick\"\nline = \"Nothing has this.\"\n",
+        )
+        .unwrap();
+        let rows = |keys: &[&str]| Rows {
+            family: "ability",
+            keys: keys.iter().map(|k| k.to_string()).collect(),
+            fields: &["name", "line"],
+            unique_names: true,
+            closed: true,
+        };
+        let found = table(&entries, &shipped(), &[rows(&["kick", "parry"])]);
+        let of = |rule: Rule| {
+            found
+                .iter()
+                .filter(|f| f.rule == rule)
+                .map(|f| f.key.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            of(Rule::Missing),
+            ["ability.parry.name", "ability.parry.line"]
+        );
+        assert_eq!(of(Rule::Orphan), ["ability.gone.line", "ability.gone.name"]);
+        assert_eq!(found.len(), 4);
+        let twice = table(&entries, &shipped(), &[rows(&["kick", "gone"])]);
+        assert_eq!(rules(&twice), [Rule::Duplicate]);
+    }
+
+    #[test]
+    fn a_pattern_s_star_is_any_run_of_characters() {
+        assert!(glob("ability.*.name", "ability.fire_blow.name"));
+        assert!(glob("teach.*", "teach.look.text_touch"));
+        assert!(glob("body.*.good.*", "body.brute.good.0"));
+        assert!(!glob("ability.*.name", "ability.fire_blow.line"));
+        assert!(!glob("order.hold", "order.holding"));
+    }
+}
