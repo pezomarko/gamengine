@@ -595,8 +595,9 @@ import`), a mesh split off a character (`blender-quaternius-warrior.py`), or one
 **The props of our own (2026-12-23).** `made-prop.py` models what no pack in the cache has,
 from swept and lofted sections with one painted 256 texel atlas (wood, iron, brass, leather,
 stone), straight into hand space: the first-person guns (`musket` 994 triangles, `pistol`
-814), the smith's `hammer` (288), and what three creatures hold, named by the `prop` of
-their primary: the Warden's `maul` (602), the sparring master's `practice_sword` (300) and
+814), the smith's `hammer` (288), and what three creatures are to hold, named by the `prop`
+of their primary (**not drawn yet**: the zone gives a creature that can be hurt empty hands,
+`look_of`, until it names the model and the props itself): the Warden's `maul` (602), the sparring master's `practice_sword` (300) and
 the venomers' `thorn_staff` (900). An ability's `prop` has no `fit`, so these are built as
 they are held. The `greatsword` is now KayKit's two-handed sword. Beside them two fits
 moved: the `greataxe` from 0.9 to 0.75 (its head was as wide as the brute's chest), and the
@@ -692,8 +693,8 @@ pipeline adds to `sources.toml` is credited by running the script.
   ran): the props and the people rebuilt with `--verify`; one differing byte fails.
   `--skip-by-hand` leaves out, and says so in a warning on the run, what needs a source
   only a hand can put in the cache (7.2): on a hosted runner that is **every person** and
-  the sword until the archives have a mirror (7.4), so **a green run there proves every prop but it
-  and no body**. It is not in every pull request (four minutes and three downloads for a
+  the sword until the archives have a mirror (7.4), so **a green run there proves every
+  prop but it and no body**. It is not in every pull request (four minutes and three downloads for a
   change that touches no art) and not in the nightly gates (it downloads from itch.io's
   pages, which change without notice: a red night that is nobody's bug). With the mirror
   it can have a weekly schedule.
