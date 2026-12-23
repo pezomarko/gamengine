@@ -127,7 +127,7 @@ ratio = 0.3
 man = "outfits/Male_Ranger.gltf"
 woman = "parts/Female_Ranger_Arms.gltf"
 objects = ["Arms_Bracer"]
-ratio = 0.1
+ratio = 0.3           # at 0.1 its buckles were shards standing off the wrist
 
 [part.legs]           # the peasant's trousers
 man = "parts/Male_Peasant_Legs.gltf"

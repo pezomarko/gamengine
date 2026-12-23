@@ -64,6 +64,7 @@ HEAD = float(spec.get('head', 1.0))
 # (the base is broader than the body the outfits were cut for: its chest stood proud of
 # the shirt).
 COVER, UNDER = 0.09, 0.035
+SUNK = 0.015               # metres the ring of covered skin round an opening sinks under the cloth
 SPECK = 0.006              # square metres: less bare skin than this in one patch is no opening
 FACE_SPARED = 0.3          # the face's share of the skin's decimation (0 untouched, 1 as any)
 FINGERS = ('index_', 'middle_', 'pinky_', 'ring_', 'thumb_')
@@ -304,6 +305,13 @@ def cut_skin():
     ring = {f.index for f in bm.faces if f.index in covered
             and any(g.index in keep and region[g.index] != 'head' for v in f.verts for g in v.link_faces)}
     keep |= ring
+    # The ring lies under the cloth, and stays there: a vertex of it that no bare face
+    # shares sinks SUNK into the body (at a wrist the base's forearm is thicker than the
+    # bracer cut for a slighter one, and the ring's torn edge stood out of it).
+    shown = {v.index for f in bm.faces if f.index in keep and f.index not in ring for v in f.verts}
+    for v in {v for i in ring for v in bm.faces[i].verts}:
+        if v.index not in shown:
+            v.co -= v.normal * SUNK
     gone = [f for f in bm.faces if f.index not in keep]
     bmesh.ops.delete(bm, geom=gone, context='FACES')
     loose = [v for v in bm.verts if not v.link_faces]
