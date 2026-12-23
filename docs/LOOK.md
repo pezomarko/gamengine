@@ -599,7 +599,7 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 
 | Number | Proposed | Why |
 |---|---|---|
-| `max_bundle_bytes` | 2.25 MiB (2 MiB until 2026-12-23) | the whole of `assets/built/content/`: what a browser may have to fetch over a session |
+| `max_bundle_bytes` | 1,441,792 (2026-12-23; 2.5 MiB for the props and the clips too until then) | the interface's part of the bundle as one client fetches it: the manifest, `ui.gma` and the largest other atlas; measured 1,149,418. The art of the bundle is `[art]`'s alone (CONTENT.md 4) |
 | `max_prop_gmm_bytes` | 131,072 | CONTENT.md 4 |
 | `max_atlas_bytes_1` to `_4` (2026-12-23) | 262,144 / 524,288 / 917,504 / 1,310,720 | one atlas at one to four texels a dot, in place of the single `max_atlas_bytes` (917,504 at the end, 524,288 here at first), which gated only the finest and was removed the same day: a client fetches `ui.gma` before the first screen and the one of its scale after; measured 130,586 / 339,166 / 606,322 / 863,359. The skin and the faces; icon sheets of their own (`icons*.gma`) are art (`[art]`, CONTENT.md 4) |
 | `max_webgpu_wasm_bytes` (WEB.md 9) | 2,097,152 | raised from 1 MiB by the director (9); the phase reports what it added |
@@ -611,8 +611,9 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 
 `scripts/check-look.sh [--desktop] [--browser] [--gate-fps]`: (1) `gm-tools content check
 --built`: the tables and their looks, and the bundle rebuilt and compared with the
-committed one byte for byte; the bundle's, the atlas's and every prop's bytes against
-`[content]`; (2) the unit tests of the format, the ingestion, the baked icons, the looks,
+committed one byte for byte; the interface's part of the bundle by `gm-tools budget
+check`'s verdict, with a self-check that one byte over the cap fails and that clips do not
+count; every atlas's and every prop's bytes against `[content]`; (2) the unit tests of the format, the ingestion, the baked icons, the looks,
 the grids and the scripts; (3) the offline town with 48 synthetic avatars, all holding the
 sword, against the same crowd bare: the prop draw cost (`--gate-fps`: on the real GPU, with
 the fps budget); (4) `--desktop`: own Xvfb, own hub and town, a walker with a hammer build;
