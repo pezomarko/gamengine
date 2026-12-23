@@ -651,7 +651,7 @@ client's 115 unit tests, the content's and the tool's pass; clippy is clean.
    blade that reads as a line) and `Scythe`, the knight pack's `Katana`, `Helmet1–3` and
    `ShoulderPads`, KayKit's `axe_2handed`, `shield_round` and `shield_square`
    (LICENSES.md). Holds chosen in the fitting room: the blades and hafts in the plain hold
-   (cut along +Z, no turn), the greataxe like the axe (90° about X, scaled 0.9). Open: the
+   (cut along +Z, no turn), the greataxe like the axe (90° about X, scaled 0.9; 0.75 since 2026-12-23). Open: the
    quiver, the companions' and creatures' weapons, and whether a preset gains any of
    these, which is the director's.
 

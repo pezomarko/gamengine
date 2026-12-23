@@ -36,14 +36,15 @@ model = "sword"
 held = "either"                              # one in each hand: the crusader's way (ITEMS.md 2)
 fit = { turn = [90, 0, 0], scale = 0.36 }   # Quaternius' warrior sword (LICENSES.md): 3.2 m along +Y as it comes
 
-# The colossus's greatsword (MATRIX.md 16), ours (`gm-tools content synth greatsword`): in
-# metres already, held like the hammer.
+# The colossus's greatsword (MATRIX.md 16): KayKit's two-handed sword (LICENSES.md), 2.4 m
+# along +Y as it comes.
 [[template]]
 id = "greatsword"
 kind = "weapon"
 strikes = "slash"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "greatsword"
+fit = { turn = [90, 0, 0], scale = 0.65 }
 
 [[template]]
 id = "dagger"
@@ -70,7 +71,7 @@ strikes = "blunt"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "staff"
 held = "two"
-fit = { move = [0.0, 0.0, 0.3], turn = [90, -20, 0], scale = 0.6 }
+fit = { move = [-0.07, 0.0, 0.19], turn = [90, -20, 0], scale = 0.6 }   # the fist on the shaft, a hand above its foot
 
 # The weapons of EQUIPMENT.md 5.6 (2026-10-14). The axe and the wand are KayKit's, along
 # +Y as they come (LICENSES.md); the spear and the bow are the LowPoly Medieval Weapons
@@ -150,7 +151,7 @@ strikes = "slash"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "greataxe"
 held = "two"
-fit = { turn = [90, 0, 0], scale = 0.9 }
+fit = { turn = [90, 0, 0], scale = 0.75 }
 
 [[template]]
 id = "warhammer"
@@ -186,7 +187,7 @@ model = "musket"
 fit = { turn = [0, 88, 0] }
 fit_view = { turn = [0, -88, 0] }
 
-# The pistol of a gun build (MODES.md 3.7), ours (`gm-tools content synth pistol`): aimed
+# The pistol of a gun build (MODES.md 3.7), ours (scripts/art/made-prop.py): aimed
 # like the musket, so laid along the arm and turned back to the look in the view.
 [[template]]
 id = "pistol"
