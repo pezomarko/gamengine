@@ -1189,38 +1189,57 @@ captures showed, and what was changed for it:
 - No bands in the town's sky at 1080p with the contrast stretched.
 - A torch's flame is a small yellow tongue: there, and no more than that.
 
-Measured, headless, on the development machine with a dozen other builds running (load
-average 15 to 65: the best median of five runs, which is the run least disturbed). Main is
-the renderer before this section; the maps are the same files.
+Measured, headless, on the development machine while a dozen other builds ran on it (load
+average 20 to 65, so every figure is two or three times a quiet machine's and the
+differences are what to read). "Main" is the client built from main as this branch last
+merged it (0a64916), in the same tree, on the same map files; the two were run turn about,
+five or seven times each, and the figure is the median of a run's median frames. Two
+sittings each.
 
-| Headless, median of five | Main | This | |
-|---|---|---|---|
-| iGPU (RADV Renoir), 1920×1080, town | 0.50 ms | 0.80 ms | sky, fog, anisotropy 8 |
-| dungeon | 0.67 | 0.76 | |
-| arena | 0.78 | 0.80 | |
-| test room (no air keys) | 0.69 | 0.79 | |
-| Software GPU (lavapipe), 1280×720, town | 7.8 and 13.3 | 9.0 and 15.5 | two sittings an hour apart; anisotropy 1 |
-| dungeon | 6.0 and 9.9 | 6.6 and 10.3 | |
-| arena | 7.0 and 10.7 | 7.7 and 11.9 | |
-| test room | 6.1 and 8.9 | 6.5 and 9.9 | what the gate renders |
+| Median frame, ms | Main | This |
+|---|---|---|
+| iGPU (RADV Renoir), 1920×1080, town | 0.81, 0.93 | 0.85, 0.99 |
+| dungeon | 0.82, 0.88 | 0.84, 0.86 |
+| arena | 1.14, 0.98 | 1.16, 1.02 |
+| test room (no air keys) | 1.14, 1.01 | 1.37, 0.96 |
+| town with 48 bodies | 6.96, 5.01 | 8.01, 5.33 |
+| dungeon with 16 bodies | 2.31, 2.33 | 2.76, 2.68 |
+| Software GPU (lavapipe), 1280×720, town | 33.7, 32.5 | 38.2, 37.2 |
+| dungeon | 18.3, 27.8 | 17.5, 28.7 |
+| arena | 15.8, 30.5 | 17.0, 31.9 |
+| test room (what the gate renders) | 7.5, 27.2 | 8.1, 27.3 |
+| town with 48 bodies | 117.6, 159.3 | 115.0, 162.0 |
+| dungeon with 16 bodies | 78.6, 48.9 | 84.8, 48.2 |
+
+Read: on a GPU the bare maps cost what they did, within the noise; the town on the software
+GPU is about an eighth dearer (the sky's and the fog's arithmetic on every pixel of an open
+square; anisotropy is 1 there); bodies cost 0.3 to 1 ms more on the iGPU for a crowd of 48
+and about 0.4 ms for 16 in the dungeon, which is the shadows' traces on a busy processor.
+On a quieter hour (load 8 to 15) this client alone drew the town in 0.79 ms on the iGPU
+and 9.0 ms on the software GPU, the test room in 6.5 ms there.
 
 The shadows alone, the same client with and without the call that lays them (built for
-the measurement): on the iGPU the town with 48 bodies 1.85 → 1.99 ms, with 100 bodies 3.79
-→ 3.80, the dungeon with 16 bodies 0.67 → 0.85; on the software GPU the town with 48
-bodies 25.1 → 26.7 ms, the dungeon with 16 the same (21.3). Nine traces and 72 vertices a
-body within 1,400 units.
+the measurement, on that quieter hour, the crowd then drawn as mannequins): on the iGPU the town
+with 48 bodies 1.85 → 1.99 ms, with 100 bodies 3.79 → 3.80, the dungeon with 16 bodies
+0.67 → 0.85; on the software GPU the town with 48 bodies 25.1 → 26.7 ms, the dungeon with
+16 the same (21.3). Nine traces and 72 vertices a body within 1,400 units.
 
-Peak RSS did not grow: the town at 1080p on the iGPU 120.5 to 121.1 MB (main's build
-123.4), on the software GPU at 720p 175.1 MB (181.5); `scripts/check-perf.sh --software`
-168.6 to 171.4 MB of the 200 MiB it allows. Size: the native client +18,544 bytes, the
-WebGPU wasm +13,032, the WebGL2 wasm +12,086 (CI's `sizes` job on the first commit against
-main's).
+Peak RSS, one run each: the town at 1080p on the iGPU 123.6 MB on main and 123.7 MB on
+this; on the software GPU at 720p 180.0 and 184.0 MB (runs of one client differ by more);
+`scripts/check-perf.sh --software` 168.6 and 171.4 MB of the 200 MiB it allows. Size (CI's
+`sizes` job, this against main): the native client +17,904 bytes, the WebGPU wasm +13,506,
+the WebGL2 wasm +11,461.
 
 Both browser builds draw it (`scripts/build-web.sh`, the page's offline walk in headless
 Chromium, the town at 1920×1080): WebGL2 on Chromium's software GPU (ANGLE on SwiftShader,
 which reports a CPU adapter, so anisotropy 1) at 192 ms a frame; WebGPU on the iGPU at the
 display's 60 with a 99th percentile of 32 ms. Main's browser frames were not measured
 beside them; the browser gates' own budgets run on GitHub.
+
+Through a zone (`scripts/dev/stage.sh journey`, the arrival, the panels and the dungeon):
+the player and the squad of three stand on their shadows inside their rings; the doll
+on the equipment panel has a flat one under it. On the creation screen the body stands on
+a floor too dark to show one.
 
 ### 14.5 Not done, and rejected
 
