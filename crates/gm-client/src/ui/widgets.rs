@@ -277,6 +277,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let id = widget.as_str().to_string();
         let hot = r.contains(self.input.cursor);
         let (_, down, click) = self.clicked(&id, r);
+        // The keyboard reaches a picture as it reaches a button: Tab to it, Enter picks.
+        let focused = self.focusable(&id);
+        let click = click || (focused && off.is_none() && self.key(Key::Enter));
         // The box over the label: a square as wide as the rect allows, the word under it.
         let side = r.w.min(r.h - line).max(0.0);
         let b = Rect::new((r.x + (r.w - side) * 0.5).round(), r.y, side, side);
@@ -356,6 +359,15 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     self.tooltip = Some((Rect::new(at.0, at.1, 0.0, 0.0), lines));
                 }
             }
+        }
+        if focused {
+            self.canvas.layer(LAYER_INK);
+            self.outline(b, FOCUS);
+            let mut lines = tip();
+            if let Some(why) = off.filter(|why| !why.is_empty()) {
+                lines.insert(0, (why.to_string(), WARN));
+            }
+            self.tip_for(r, Side::Right, lines);
         }
         click && off.is_none()
     }

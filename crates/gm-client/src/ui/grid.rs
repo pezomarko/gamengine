@@ -51,6 +51,40 @@ impl<'a, C: Canvas> Ui<'a, C> {
         }
         let before = *selected;
         let mut event = ListEvent::None;
+        // With the keyboard on the grid the arrows move the pick from thing to thing and
+        // Enter acts on it, as a double click does.
+        let focused = self.focusable(&id);
+        if focused && !things.is_empty() {
+            let at = selected.and_then(|sel| things.iter().position(|t| t.id == sel));
+            let last = things.len() - 1;
+            let mut to = at;
+            if self.key(Key::Right) {
+                to = Some(at.map_or(0, |i| (i + 1).min(last)));
+            }
+            if self.key(Key::Left) {
+                to = Some(at.map_or(0, |i| i.saturating_sub(1)));
+            }
+            if self.key(Key::Down) {
+                to = Some(at.map_or(0, |i| if i + cols <= last { i + cols } else { i }));
+            }
+            if self.key(Key::Up) {
+                to = Some(at.map_or(0, |i| i.checked_sub(cols).unwrap_or(i)));
+            }
+            if to != at
+                && let Some(i) = to
+            {
+                *selected = Some(things[i].id);
+                let row = i / cols;
+                if row < first_row {
+                    first_row = row;
+                } else if row >= first_row + rows_shown {
+                    first_row = row + 1 - rows_shown;
+                }
+            }
+            if selected.is_some() && self.key(Key::Enter) {
+                event = ListEvent::Activated;
+            }
+        }
         let dropped_here = self
             .state
             .drag_ended
@@ -216,6 +250,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
             );
             let _ = thing_id;
         }
+        // The keyboard's place: a gold rim round the thing picked.
+        if focused
+            && let Some(i) = selected.and_then(|sel| things.iter().position(|t| t.id == sel))
+            && (first_row..first_row + rows_shown).contains(&(i / cols))
+        {
+            let cell = Rect::new(
+                r.x + (i % cols) as f32 * (side + gap),
+                r.y + (i / cols - first_row) as f32 * (side + under + gap),
+                side,
+                side,
+            );
+            self.canvas.layer(LAYER_INK);
+            self.outline(cell, FOCUS);
+        }
         // The empty slots up to the capacity: wells with nothing in them.
         for i in things.len()..capacity {
             let (row, col) = (i / cols, i % cols);
@@ -270,6 +318,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// A drop that ended on the grid or slot called `onto` this frame, from a slot of
     /// `from`: the thing's id. Asked after the grids were drawn.
     pub fn dropped(&self, onto: &str) -> Option<(String, i64)> {
+        // With the keyboard on the slot: a gold rim, and what is in it said beside it.
+        if focused {
+            self.canvas.layer(LAYER_INK);
+            self.outline(r, FOCUS);
+            if let Some(t) = thing {
+                self.tip_for(r, Side::Right, tooltip(t));
+            }
+        }
         let d = self.state.drag_ended.as_ref()?;
         if !d.live {
             return None;
@@ -292,6 +348,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         tooltip: &dyn Fn(&SlotThing) -> TipLines,
     ) -> Option<(String, i64)> {
         self.claim(&id);
+        let focused = self.focusable(id.as_str());
         let s = self.scale;
         let over = r.contains(self.input.cursor);
         let dragging = self.state.drag.as_ref().is_some_and(|d| d.live);

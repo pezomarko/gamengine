@@ -22,8 +22,18 @@ pub use theme::*;
 mod text;
 pub use text::*;
 mod fields;
+#[cfg(not(target_arch = "wasm32"))]
+mod gallery;
+#[cfg(not(target_arch = "wasm32"))]
+pub use gallery::gallery;
 mod grid;
+mod kit;
+pub use kit::*;
 mod lists;
+mod measure;
+pub use measure::Measure;
+mod tips;
+pub use tips::Side;
 mod widgets;
 
 /// What the toolkit draws with. The pictures are optional: a canvas without them (the
@@ -416,6 +426,8 @@ pub struct Ui<'a, C: Canvas> {
     fields: Vec<(String, String)>,
     /// The keys of the next list's rows (`Ui::row_keys`).
     keys: Vec<String>,
+    /// The tip to draw beside its subject at the end of the frame (`Ui::tip_for`).
+    tip: Option<(Rect, Side, TipLines)>,
 }
 
 impl<'a, C: Canvas> Ui<'a, C> {
@@ -452,6 +464,16 @@ impl<'a, C: Canvas> Ui<'a, C> {
             state.last_row = None;
         }
         let scale = scale_for(canvas.size(), need, chosen);
+        Ui::at_scale(canvas, state, input, scale)
+    }
+
+    /// A frame at a scale already decided (a dry run measures at its screen's scale).
+    fn at_scale(
+        canvas: &'a mut C,
+        state: &'a mut UiState,
+        input: &'a UiInput,
+        scale: f32,
+    ) -> Ui<'a, C> {
         let face = if canvas.has_face(FaceId::Text) {
             FaceId::Text
         } else {
@@ -491,6 +513,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             ids: Vec::new(),
             fields: Vec::new(),
             keys: Vec::new(),
+            tip: None,
         }
     }
 
@@ -791,6 +814,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 Rect::new(x, y, w, h),
             );
         }
+        self.draw_tip();
         self.canvas.layer(LAYER_INK);
         self.state.drag_ended = None;
         let step = if self.key(Key::Tab) {
