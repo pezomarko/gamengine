@@ -769,6 +769,11 @@ impl App {
         if !std::mem::take(&mut self.screens.ui_drawn) {
             return true;
         }
+        // A picture asked for and not yet taken: the lines after it wait for it.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.screens.shot.is_some() {
+            return true;
+        }
         let events = match script.step(&self.screens.ui, Instant::now()) {
             Ok(events) => events,
             Err(e) => {
@@ -788,6 +793,25 @@ impl App {
                     println!("ui-script: {text}");
                     #[cfg(target_arch = "wasm32")]
                     crate::web::tell_page("say", &text);
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::script::Event::Look(yaw, pitch) => {
+                    self.sim.yaw = yaw.rem_euclid(360.0);
+                    self.sim.pitch = pitch.clamp(-89.0, 89.0);
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::script::Event::Hold(held, down) => self.script_hold(held, down),
+                // The frame being made now is the one kept (`App::present`).
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::script::Event::Shot(name) => {
+                    if self.opts.shots.is_none() {
+                        self.fail(
+                            event_loop,
+                            &format!("shot {name}: no --shots DIR was given"),
+                        );
+                        return false;
+                    }
+                    self.screens.shot = Some((name, Instant::now()));
                 }
                 crate::script::Event::Quit => {
                     log::info!("ui-script: ok");

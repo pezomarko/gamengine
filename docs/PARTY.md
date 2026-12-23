@@ -76,8 +76,12 @@ Code follows this document; a change to either goes in one commit.
   minute, or mends another party's tank, earns no part of that party's kill (the code
   review found that work alone would have given it one). Proposed; the director's call
   (11).
-- **Trials** are for one player and a squad (COMPANIONS.md 11). A party of people is told
-  so when it pulls a fight that has trials, not after the kill. The verdict itself is the
+- **Role trials** are for one player and a squad (COMPANIONS.md 11). (Since 2026-10-22 the
+  dungeon also has trials without conditions, the ladder's steps and the rite, SKILLS.md 4
+  and 5: a party passes those, everyone who was there. The zone's line says *role trial*
+  since 2026-12-23; it said "no trial", which was no longer so.) A party of people is told
+  so when it pulls a fight that has trials, not after the kill (all of it, however far off
+  it stands: until 2026-12-23 a pull from another room told nobody). The verdict itself is the
   ledger's, as before: it counts the humans of the candidate's party *on the ledger*, so a
   member who took no part in the fight at all (never hit, never struck, never mended) is
   not of it for the trial, and the one who fought alone passes.
@@ -233,7 +237,7 @@ New in v7:
 | the party is in a fight here, the joiner is not | your party is in a fight: you are of it when the fight is over |
 | removed, or leaving, in the middle of a fight | the party changes for you when this fight is over |
 | entering a zone whose fight one left | the fight you left here is not over: come back when it is |
-| a party of people begins a fight that has trials | a party of people passes no trial: those are for one player and a squad |
+| a party of people begins a fight that has role trials | a party of people passes no role trial: those are for one player and a squad |
 | the hub is past its limit / silent / anything else | as ITEMS.md 5 |
 
 ## 5. Channels
@@ -403,7 +407,7 @@ price in three fields. **Hire**, **Dismiss**, **List**, **Withdraw**, **Back**.
 ## 9. Acceptance (`scripts/check-party.sh`)
 
 1. **The simulation** (`gm-ai/tests/party.rs`, `gm-core`): two humans and their squads at
-   the Warden, as one party (one party on the ledger, both paid, no trial passed) and as
+   the Warden, as one party (one party on the ledger, both paid, no role trial passed) and as
    two; a squad follows its commander's party; five people without companions, of whom one
    holds the boss and one mends: all are over the member floor.
 2. **The hub**, with a database (`gm-hub/tests/party.rs`): invitations and their limits; a
@@ -425,7 +429,7 @@ price in three fields. **Hire**, **Dismiss**, **List**, **Withdraw**, **Back**.
    form a party in the town and leave the game; within the time a party waits they meet
    again in the tutorial dungeon, of the party there, and clear it together, each with the
    zone's recruits; the hub splits what the Warden drops between them, and they are told
-   at the pull that a party passes no trial. One of them goes back to the town and stays;
+   at the pull that a party passes no role trial. One of them goes back to the town and stays;
    the other stays away, and the hub lets go of it. Then a character made at a real client
    (the desktop's, and both browser builds'), by UI script: asks the one in the town into
    a party by the page, says a party's line and a whisper and reads the answers, buys what
@@ -481,8 +485,8 @@ Open, for the director:
   taken, of the member and its companions. Before this phase: damage only. And whether,
   with fewer components than members, the same members should be paid at every kill (the
   split is by rank, and starts from the top each time).
-- **Whether a party of people passes trials.** As built: none (they are for one player
-  and a squad).
+- **Whether a party of people passes role trials.** As built: none (they are for one
+  player and a squad); the ladder's steps and the rite it passes (SKILLS.md 4, 5).
 - **Who invites**: the leader only, as built, or any member.
 - **How long a member that left the game stays of the party** (two minutes, as built).
 - **Whether somebody who left a fight may come back into it** (as built: not while it is
