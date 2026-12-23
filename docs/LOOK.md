@@ -295,17 +295,31 @@ The paperdoll is the game's own character renderer drawing into a rectangle of t
 screen: after the world's pass and the HUD's layer 0, **a second render pass** with the
 colour attachment loaded and **the depth cleared** draws the own body (its model or
 mannequin, its armour tint, what it holds, idle, lit flat) with `set_viewport` and
-`set_scissor` to the panel's rect and a camera of its own (`Renderer::render_with_doll`:
-eye 82 units in front at chest height, looking back; the body turned by a drag across
-the well); the viewport and the scissor are **set back to the whole frame** before the
+`set_scissor` to the panel's rect and a camera of its own (`Renderer::render_with_doll`);
+the viewport and the scissor are **set back to the whole frame** before the
 HUD's layers 1–4 close the frame. The pass exists only in frames that have a paperdoll,
 so the game's frame cost does not move. The doll's draws ride in the same block buffer as
 the world's (`Characters::prepare_with_dolls`), after them.
-The selector of CLIENT.md 4.2 draws the same body **in the open** (`Ui::paperdoll_open`,
-`Paperdoll.open`): no well, the map turning behind the screens showing through, and the
-camera further back (`DOLL_OPEN_DISTANCE` = 46 u before the body's origin, at 34 u up, a
-degree down) so the whole body stands in the rectangle; its props are the hub's pack's
-abilities looked up in the manifest (`ability_prop`), since no zone has sent a prop list.
+The selector of CLIENT.md 4.2 and the equipment window draw the same body **in the open**
+(`Ui::paperdoll_open`, `Paperdoll.open`): no well, what is behind the screen showing
+through; on the selector its props are those of the templates worn (`template_prop`),
+since no zone has sent a prop list.
+
+**The body faces its camera** (2026-12-23, `app/doll.rs`, one view for every doll). It
+rests at a yaw of 28 degrees (`DOLL_YAW`): the front, turned so that the weapon arm comes
+nearer, on the left of the screen. It turns slowly by itself, once in 20 s
+(`DOLL_TURN_S`, the speed gathered over the first second; from the three quarters through
+the full front, so that the face is seen first and for five seconds), until it is dragged: a drag
+takes over at once and the body stays where it is left, until another body is shown or
+the screen is opened again. `Drag to turn` stands in small print under the selector's
+body until it was done once. The camera stands 150 u in front at 31 u up, looking level
+through a lens of 30 degrees (`DOLL_ZOOM` = the game's 75 divided by 2.5): 80 u of height
+in view, and from further back when the rectangle is so narrow that 52 u of width would
+not fit. *Rejected:* the camera of 2026-10-09 (46 u away with the game's 75 degrees),
+which drew the near leg wide. The light stays flat (a key and a rim light of the doll's
+own come with the stage it will stand on). *Why it is dated:* from Phase 14 until this
+day the body was turned by 180 degrees, its back to the camera; the grey mannequin has no
+face, so nobody saw it until the bodies got heads on 2026-10-23.
 
 ## 6. Props in hands
 

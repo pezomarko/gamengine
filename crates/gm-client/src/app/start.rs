@@ -64,6 +64,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             was_up: false,
             ui_drawn: false,
         },
+        doll: DollSpin::default(),
         session: Session {
             hub: start.hub,
             account: None,
