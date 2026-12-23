@@ -126,7 +126,7 @@ fn a_lone_player_with_three_companions_clears_the_dungeon_over_the_protocol() {
         .collect();
     assert_eq!(
         passed,
-        ["gate", "hall", "antechamber", "warden_leader", "rite"],
+        ["gate", "hall", "antechamber", "warden_leader", "warden"],
         "{:?}",
         b.trials
     );

@@ -144,7 +144,7 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
             "seed {seed}"
         );
         assert_eq!(*coin, 30, "seed {seed}");
-        assert!(o.passed("rite"), "seed {seed}: {:?}", o.trials);
+        assert!(o.passed("warden"), "seed {seed}: {:?}", o.trials);
         // A leader who stayed back and commanded passes the leader's trial and no other.
         if o.party_deaths <= 1 && secs <= 300 {
             assert!(o.passed("warden_leader"), "seed {seed}: {:?}", o.trials);

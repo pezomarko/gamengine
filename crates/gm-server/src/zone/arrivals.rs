@@ -112,6 +112,7 @@ impl Run {
                 bar: slot.bar.clone(),
                 essence: slot.essence.clone(),
                 locked: slot.locked,
+                journey: slot.journey.clone(),
             };
             self.gear_kept.insert(character, (reading, Instant::now()));
         }
@@ -169,7 +170,18 @@ impl Run {
                 && origin.is_finite()
                 && self.world.bsp.point_contents(Hull::Player, *origin) == Contents::Empty
         });
-        let id = match resume {
+        // A character that has never landed a blow and has no place of its own here
+        // arrives where the journey begins (START.md 4: a `gm_spawn` keyed `first`), beside
+        // whoever stands there already.
+        let first = hub
+            .filter(|h| resume.is_none() && !h.gear.journey.has(control::ARRIVAL))
+            .and_then(|_| {
+                let spawns = &self.world.first_spawns;
+                let s = spawns.get(self.report.joins as usize % spawns.len().max(1))?;
+                let at = self.zone.spot_near(&self.world.bsp, s.origin, Hull::Player);
+                Some((at, s.yaw))
+            });
+        let id = match resume.or(first) {
             Some((origin, yaw)) => {
                 build
                     .validate(&self.zone.content)
@@ -210,6 +222,7 @@ impl Run {
                 bar: reading.bar.clone(),
                 essence: reading.essence.clone(),
                 locked: reading.locked,
+                journey: reading.journey.clone(),
                 character: h.character,
                 joined: Instant::now(),
                 play_seconds_before: h.play_seconds,
@@ -350,6 +363,8 @@ impl Run {
         );
         self.sessions[&id].send_control(FromZone::Roster(roster));
         if let Some(slot) = self.hub_slots.get(&id) {
+            // Where it stands on its journey (START.md 5), as the hub read it at the claim.
+            self.sessions[&id].send_control(FromZone::Journey(slot.journey.clone()));
             if self.parties.of(slot.character).is_some() {
                 let names = self.parties.names(slot.character);
                 self.sessions[&id].send_control(FromZone::Party(names));

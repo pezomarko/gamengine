@@ -50,6 +50,7 @@ assets/content/
   VERSION                     the content's version: a number, bumped by whoever changes a table
   abilities.toml  builds.toml  creatures.toml  trials.toml  items.toml   (rows; see 3)
   bodies.toml                 the eight bodies a player picks from (BODIES.md 3.1, 2026-10-19)
+  journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
@@ -326,6 +327,78 @@ manifest's `patches` by model, frame and body with its hash, bytes and block cou
 cut (`models/armour/<model>_<frame>.glb`) stays in the sources for the icon, which is
 baked from it as an overlay's is, and goes no further. The client composites (LOOK.md
 6.6); a body whose atlas the patch was not baked for wears it unseen.
+
+### 3.4 The journey (2026-12-23)
+
+The start phase is a table, not code (START.md 5; the review board's ARCH-13: "there is no
+data layer for objectives"). `journey.toml` and four keys of `bodies.toml` are compiled
+into the content pack (`ContentPack::stages`, `after`, `start`; `BodyDef::suggested`,
+`element`, `mode`, `start`), which the hub, the zones and every client already share: the
+creation screen, the journey's map, the objective line, the markers and the hub's rewards
+read the one table. None of it is in the built bundle (`manifest.gmc` is the looks).
+
+- **`[[stage]]`**, in the order the stages are walked: `key` (also the `key` of the
+  `gm_goal` entity that marks the stage in the map of `zone`), `name`, `place`, `task`,
+  `lesson` (what a player reads: plain words, printable ASCII, names 32, places 48, a task
+  or a lesson 96 characters at most), `zone` (a map's name), `trial` (the trial of
+  `trials.toml` whose pass completes it: of the same map, and of one stage only), `opens`
+  (`second`, `spell`, `signature`, `arena`: each by one stage at most) and `reward`
+  (`coin` in silver, `kits`, `ammo`: the shot of the firearm in hand filled), paid once by
+  the hub.
+- **`[[after]]`**: `key`, `name`, `text`, `zone`, `needs` (the trial that lights the
+  pointer; none: always).
+- **`[start]`**: `make` (the materials of every made starter thing), `purse`, `kits`,
+  `fps = { weapon, ammo, rounds }`.
+- **A body** (`bodies.toml`): `element` (none: no element), `mode` (the control style the
+  creation screen offers first), `start = { weapon, off, chest, head, legs }` (templates of
+  `items.toml`), `suggest` (five attributes; absent: `gm_core::build::suggested_spread` of
+  the floors, the creation screen's "suggested spread" moved where the hub can call it).
+- **A trial** may name no `encounter` (an act: `arrival`, the first blow a zone reports;
+  `rite`, written by the hub's bind alone) and may ask `own` (per mille of the damage dealt
+  to the encounter, or the last blow).
+
+`gm-content` refuses a stage whose trial is unknown or of another map, a cell opened twice,
+a starter thing or a make `items.toml` does not have, shot or kits past their stack's cap.
+
+Decided by the director on 2026-12-23, on the journey lead's plan:
+
+| Stage | Trial | Opens | Pays once |
+|---|---|---|---|
+| Arrival | `arrival` | nothing: the Attack, the Guard and the Body skill are there from the start | – |
+| The Yard | `yard` | the Second move | 30 silver |
+| The Gate | `gate` | the Weapon skill (the weapon's spell), earned before the Hall's pack | – |
+| The Hall | `hall` | – | 3 kits, 20 silver, the shot filled |
+| The Antechamber | `antechamber` | – (the cleanse lesson) | – |
+| The Warden | `warden` | the rite may be performed | the Warden's loot |
+| The Rite | `rite` | the Signature, the arena | – |
+
+Rejected: "the Gate opens the trick" (the trick is the body skill, `locked::TRICK`, and it
+is no longer earned); the spell at the Hall (it would arrive after the fight it is for).
+
+| Body | Right hand | Left | Element | Offered first |
+|---|---|---|---|---|
+| Brute | `greataxe` | – | ground | action |
+| Veteran | `crossbow` | – | none | action |
+| Soldier | `sword` | `shield` | water | action |
+| Huntress | `bow` | – | air | action |
+| Sorceress | `staff` | – | fire | rpg |
+| Elder | `wand` | `focus` | grass | rpg |
+| Whelp | `spear` | – | none | action |
+| Thief | `dagger` | – | air | action |
+
+Everyone: 3 `kit`, 20 silver, every made thing of `core/tin` and `frame/oak`; in the FPS
+mode a `musket` and 30 `ball` beside it. **No armour** (decided the same day, on the
+characters' plan: a body's clothes are part of its model, not items): `chest`, `head` and
+`legs` of `start` are read and left empty, so a new character's numbers are a bare body's,
+as today. The element is the one the starter weapon's skill needs where it needs one (a
+bow's and a dagger's Air), a caster's first spell, else a defence or none. The purse with
+the Yard's 30 is one iron weapon of another family at the smith (15 + 5 + a fee of 20) and
+change.
+
+As built on 2026-12-23: the table ships and travels; the kit's locks still follow the hub's
+`LADDER` (`yard` the second move, `gate` the body skill, `hall` the spell) and nothing is
+granted or paid yet. The ladder's and the starter kit's own changes read `opens`, `reward`
+and `start`.
 
 ## 4. Kinds and budgets
 

@@ -7,6 +7,8 @@ mod gear;
 mod market;
 mod minds;
 mod outcomes;
+mod practice;
+mod rite;
 mod run;
 mod shrine;
 mod smithy;
@@ -14,6 +16,7 @@ mod snapshot;
 mod social;
 mod step;
 mod travel;
+pub mod words;
 
 use run::Run;
 
@@ -363,7 +366,7 @@ fn look_of(
     let worn = |place: usize| {
         hub_slots
             .get(&body)
-            .map(|s| s.worn[place].as_str())
+            .map(|s| s.templates()[place].as_str())
             .filter(|t| !t.is_empty())
     };
     // The hands hold what is worn in them and nothing else (LOOK.md 6.1, 6.5): no sword
@@ -478,6 +481,18 @@ struct HubSlot {
     essence: Option<gm_hub_proto::protocol::Essence>,
     /// The cells it has not earned, from the same reading (SKILLS.md 5).
     locked: u8,
+    /// Where it stands on its journey, from the same reading (START.md 5): told to its
+    /// client at the join and whenever a reading changes it.
+    journey: gm_net::control::Journey,
+}
+
+impl HubSlot {
+    /// The templates the body holds and wears, by place, as the zone plays and shows
+    /// them: the hub's reading. (The practice ground's rack will lend through here,
+    /// START.md 3.3: one place for the kit and for the look.)
+    fn templates(&self) -> &[String; gm_hub_proto::protocol::PLACES] {
+        &self.worn
+    }
 }
 
 /// An invitation for a character that has no body here yet is kept this long (the

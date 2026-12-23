@@ -6,7 +6,7 @@ use std::net::SocketAddr;
 use bitcode::{Decode, Encode};
 use gm_core::build::Build;
 use gm_core::matrix::Gear;
-pub use gm_net::control::{BodyChoice, BuildChoice};
+pub use gm_net::control::{BodyChoice, BuildChoice, Journey, RiteCard, RiteForm};
 
 pub type AccountId = i64;
 pub type CharacterId = i64;
@@ -46,6 +46,9 @@ pub struct CharacterSummary {
     /// for nothing), so the selector draws the character as the zone does (CLIENT.md
     /// 4.2). Since `PLAYER_VERSION` 9; twelve since 11; six since 12.
     pub worn: [String; PLACES],
+    /// Where it stands on its journey (START.md 5): the trials it passed, and whether
+    /// the rite has bound its build. `PLAYER_VERSION` 17.
+    pub journey: Journey,
 }
 
 /// What a zone is told about a character's avatar: the id clients fetch by and the frame the
@@ -582,6 +585,34 @@ pub enum HubRequest {
     Release {
         character: CharacterId,
     },
+    /// A character playing in this zone changes its build (MATRIX.md 25, START.md 3.1):
+    /// its points, its elements, its mode; never its body. The zone vouches that it
+    /// stands alive and out of a fight; the hub validates the build, keeps the body, and
+    /// refuses a character the rite has bound (`HubError::Bound`). Answered `Gear`: the
+    /// reading after the change. v25. (The players' `SetBuild` of an offline character
+    /// went with `HUB_VERSION` 22. A zone's `Save` still carries the build until this is
+    /// built; then this is the only way it changes.)
+    SetBuild {
+        character: CharacterId,
+        build: Build,
+    },
+    /// Whether a new character could be called `name` (CLIENT.md 7): asked by the
+    /// creation screen before `CreateCharacter`, by the same rules. Answered `Name`. A
+    /// few a second per account and no more (`Busy`), so that it lists nobody's names.
+    /// v25.
+    NameFree {
+        session: SessionId,
+        name: String,
+    },
+}
+
+/// The answer to `NameFree`: the name may be taken by a new character, another character
+/// has it (or one that looks like it at a glance), or it is no name, and why.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum NameAnswer {
+    Free,
+    Taken,
+    Invalid(crate::names::NameFault),
 }
 
 pub type ItemId = i64;
@@ -828,6 +859,19 @@ pub enum ZoneEconOp {
         components: Vec<ItemId>,
         fee: i64,
     },
+    /// A character standing at an altar of this zone looks at the rite (START.md 3.2):
+    /// whether it may be performed, the build it would fix, the weapons carried that
+    /// take a form. Answered `Rite`. v25.
+    RiteView { character: CharacterId },
+    /// A character standing at an altar of this zone performs the rite: its build is
+    /// bound (the trial `rite`, which opens the arena) and its Essence wakes in the
+    /// carried weapon `item`, in that weapon's form (none: bound without one; a bound
+    /// character without an Essence wakes it this way, once). One transaction.
+    /// Answered `Gear`. v25.
+    Bind {
+        character: CharacterId,
+        item: Option<ItemId>,
+    },
 }
 
 /// What the smith sells (ITEMS.md 6.6): one material, its price, and the part as a person
@@ -971,6 +1015,9 @@ pub struct GearReading {
     /// The kit's cells not yet earned on the ladder (SKILLS.md 5), `gm_core::build::locked`
     /// bits. v24.
     pub locked: u8,
+    /// Where the character stands on its journey (START.md 5), read in the same
+    /// transaction. v25.
+    pub journey: Journey,
 }
 
 /// The ladder's steps (SKILLS.md 5): a trial and the cell its pass opens.
@@ -1168,6 +1215,8 @@ pub enum EconReply {
         item: ItemSummary,
         fee: i64,
     },
+    /// The rite's card (START.md 3.2). v25.
+    Rite(RiteCard),
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
@@ -1194,6 +1243,8 @@ pub enum HubError {
         until: u64,
         reason: String,
     },
+    /// The character's build was fixed at the rite (MATRIX.md 25). v25.
+    Bound,
 }
 
 impl std::fmt::Display for HubError {
@@ -1214,6 +1265,7 @@ impl std::fmt::Display for HubError {
             HubError::Banned { until, reason } => {
                 write!(f, "this account is banned until unix {until}: {reason}")
             }
+            HubError::Bound => write!(f, "your build was fixed at the rite"),
         }
     }
 }
@@ -1290,6 +1342,8 @@ pub enum HubResponse {
         len: u32,
     },
     ModQueue(Vec<ModEntry>),
+    /// The answer to `NameFree`. v25.
+    Name(NameAnswer),
 }
 
 /// Hub → zone, on unidirectional streams (HUB.md 3.4).
@@ -1368,7 +1422,7 @@ pub const MAX_SESSIONS_PER_ACCOUNT: usize = 8;
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 24;
+pub const HUB_VERSION: u8 = 25;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.
