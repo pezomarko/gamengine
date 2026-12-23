@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content">
-<title>gamengine</title>
+<title>Gamengine</title>
 <style>
   html, body { margin: 0; height: 100%; background: #101014; color: #d8d8e0; font: 14px/1.4 monospace; overflow: hidden; overscroll-behavior: none; }
   /* The view inside the stage is the visible viewport: everything is placed in it, and
@@ -16,7 +16,7 @@
      selection and no tap flash of the browser's. */
   #gm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none;
                touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-  #panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 21em; padding: 1.2em 1.4em;
+  #panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 24em; padding: 1.2em 1.4em;
            max-height: 100%; box-sizing: border-box; overflow-y: auto;
            background: #1a1a22; border: 1px solid #3a3a4a; z-index: 2; }
   /* The phone's keyboard types into this box, which nobody sees; what it types goes to the
@@ -27,6 +27,8 @@
   #panel input[type=text], #panel input[type=email], #panel input[type=password] {
     width: 100%; box-sizing: border-box; padding: .35em; background: #101014; color: #e8e8f0; border: 1px solid #3a3a4a; font: inherit; }
   #panel .row { display: flex; gap: .6em; margin-top: 1em; }
+  #panel .row button { white-space: nowrap; }
+  #panel .hint { margin: .2em 0 0; color: #9a9aaa; }
   #notice { margin: .8em 0 0; min-height: 1.4em; color: #ffb060; }
   button { padding: .4em .9em; background: #2c2c3c; color: #e8e8f0; border: 1px solid #50506a; font: inherit; cursor: pointer; }
   button:hover { background: #3a3a50; }
@@ -44,7 +46,8 @@
     #fullscreen { opacity: .95; font-size: 18px; font-weight: bold; padding: .8em 1em; left: 0; top: 0; right: 64px; bottom: auto;
                   border-width: 0 1px 1px 0; background: #3a3a60; text-align: center; }
     #stage:fullscreen #fullscreen { display: none; }
-    #panel { width: min(21em, 90vw); }
+    #panel { width: min(24em, 90vw); }
+    #panel .row { flex-wrap: wrap; }
     button { padding: .6em 1.1em; }
   }
 </style>
@@ -56,18 +59,20 @@
 <div id="view">
 <canvas id="gm-canvas" tabindex="0"></canvas>
 <form id="panel" hidden>
-  <h1>gamengine</h1>
-  <label for="user">email</label><input id="user" type="email" autocomplete="username" required>
-  <label for="password">password</label><input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="256">
+  <h1>Gamengine</h1>
+  <label for="user">Account name</label><input id="user" type="email" autocomplete="username" required>
+  <p class="hint">Looks like an email address. Nothing is ever sent to it.</p>
+  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="256">
   <div id="again-row" hidden>
-    <label for="again">password again</label><input id="again" type="password" autocomplete="new-password" minlength="8" maxlength="256">
+    <label for="again">Password again</label><input id="again" type="password" autocomplete="new-password" minlength="8" maxlength="256">
   </div>
-  <label><input id="register" type="checkbox"> new account (the address is only a name here: no mail is sent, and a lost password stays lost)</label>
+  <p class="hint">A lost password stays lost: there is no way to reset it.</p>
+  <label><input id="register" type="checkbox"> New account</label>
   <p id="notice" aria-live="polite"></p>
-  <div class="row"><button type="submit" id="enter">log in</button><button type="button" id="offline">walk around offline</button></div>
+  <div class="row"><button type="submit" id="enter">Log in</button><button type="button" id="offline">Walk around offline</button></div>
 </form>
 <div id="status" role="status"></div>
-<button id="fullscreen" type="button" hidden>fullscreen</button>
+<button id="fullscreen" type="button" hidden>Fullscreen</button>
 <input id="keys" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-hidden="true" tabindex="-1">
 </div>
 </div>
