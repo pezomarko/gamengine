@@ -99,7 +99,7 @@ mod tests {
         assert_eq!(trial("warden_vanguard"), "Warden's Trial: Vanguard");
         let whelp = named.bodies.iter().find(|b| b.key == "whelp").unwrap();
         assert!(
-            whelp.blurb.starts_with("A lad of barely eighteen"),
+            whelp.blurb.starts_with("A boy of fourteen"),
             "{}",
             whelp.blurb
         );

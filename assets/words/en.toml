@@ -61,7 +61,7 @@ each = "Each point: spell defence +2%, harmful effects 3% shorter."
 [stat.health]
 name = "Health"
 format = "{n}"
-line = "What you can lose before you fall."
+line = "What you can lose before you die."
 
 [stat.stamina]
 name = "Stamina"
@@ -1224,8 +1224,8 @@ play = "Keep the others standing. They will do the rest."
 
 [body.whelp]
 name = "Whelp"
-who = "A lad of barely eighteen"
-blurb = "A lad of barely eighteen, the youngest in any company. He runs all day and is never where the blow lands. He does not hit hard yet."
+who = "A boy of fourteen"
+blurb = "A boy of fourteen, the youngest in any company. He runs all day and is never where the blow lands. His arm is light: he does not hit hard yet."
 good = ["Fastest", "Most stamina", "Dodges best"]                   # AGI 9, mobility 1.06; stamina 115%; AGI 9 + build
 weak = ["Weak blows", "Easy to knock back"]                         # STR 3; mass 0.8
 play = "Never stand still. Wear them out."
@@ -1293,7 +1293,7 @@ tip = "Three at once is too many. Stay with your squad and drop them one at a ti
 name = "Venomer"
 a = "a venomer"
 line = "Spits thorns whose wounds keep bleeding."
-tip = "The bleeding did it, not the thorn. Wash it off at the shrine before wounds add up."
+tip = "The bleeding killed you, not the thorn. Wash it off at the shrine before wounds add up."
 
 [creature.warden]
 name = "The Warden"
@@ -1436,19 +1436,19 @@ attack = "attacking"
 # ---------- the Warden's trials (trials.toml: optional, after the Rite) ----------
 [trial.warden_leader]
 name = "Warden's Trial: Leader"
-line = "Beat the Warden with half the squad's damage dealt under your orders."
+line = "Kill the Warden with half the squad's damage dealt under your orders."
 
 [trial.warden_vanguard]
 name = "Warden's Trial: Vanguard"
-line = "Beat the Warden while taking half of its blows yourself."
+line = "Kill the Warden while taking half of its blows yourself."
 
 [trial.warden_striker]
 name = "Warden's Trial: Striker"
-line = "Beat the Warden while dealing your share of the damage."
+line = "Kill the Warden while dealing your share of the damage."
 
 [trial.warden_mender]
 name = "Warden's Trial: Healer"
-line = "Beat the Warden with nobody lost, doing your share of the healing."
+line = "Kill the Warden with nobody dead, doing your share of the healing."
 
 
 
@@ -1574,31 +1574,31 @@ done = "The Yard is behind you"
 
 [stage.gate]
 name = "The Gate"
-do = "Break through the Shield-bearer at the Gate."
+do = "Kill the Shield-bearer at the Gate."
 teaches = "Getting around a guard; fighting with a squad"
 gives = "{cell}: {unlock}"
 done = "The Gate is open"
 
 [stage.hall]
 name = "The Hall"
-do = "Clear the cutthroats from the Hall."
+do = "Kill the cutthroats in the Hall."
 teaches = "Fighting several enemies at once"
 gives = "Bandages, coin and shot"
 done = "The Hall is clear"
 
 [stage.antechamber]
 name = "The Antechamber"
-do = "Get past the venomers. The shrine washes off their venom."
+do = "Kill the venomers. The shrine washes off their venom."
 teaches = "Harmful effects, and how to cleanse them"
 gives = "The way to the Warden"
 done = "The Antechamber is clear"
 
 [stage.warden]
 name = "The Warden"
-do = "Defeat the Warden."
+do = "Kill the Warden."
 teaches = "A boss that shows every blow before it lands"
 gives = "The Rite may be performed"
-done = "The Warden has fallen"
+done = "The Warden is dead"
 
 [stage.rite]
 name = "The Rite"
@@ -1762,7 +1762,7 @@ text = "{k.use} at the shrine washes every harmful effect off you."
 text = "A ring on the ground is about to burst. Get out of it."
 
 [teach.downed_ally]
-text = "A fallen companion gets up when the fight is over."
+text = "A companion who goes down gets up when the fight is over."
 
 # ---------- the rite ----------
 [teach.altar]
@@ -1791,7 +1791,7 @@ text = "{k.chat} to answer."
 text = "{who} invites you to a party. {k.people} to answer."
 
 [teach.death]
-text = "You get up again. Read the card: it says what brought you down."
+text = "You get up again. Read the card: it says what killed you."
 
 [teach.locked_cell]
 text = "That cell is locked. It opens at {stage}."
@@ -1830,8 +1830,8 @@ next = "Next: {do}"
 title_done = "{stage}: done"
 title_not = "{stage}: not yet"
 time = "Time: {secs}"
-nobody_fell = "Nobody fell."
-fell = { one = "{n} of your side fell.", other = "{n} of your side fell." }
+nobody_died = "Nobody died."
+died = { one = "{n} of your side died.", other = "{n} of your side died." }
 your_share = "Your share of the damage: {pct}"
 last_blow = "The last blow was yours."
 counted = "It counts: you did your part."
@@ -1850,7 +1850,7 @@ go_on = "Go on"
 passed = "{trial}: passed"
 failed = "{trial}: not this time"
 too_slow = "It took {secs}. The limit is {limit}."
-deaths = { one = "{n} of your side fell. At most {limit} may.", other = "{n} of your side fell. At most {limit} may." }
+deaths = { one = "{n} of your side died. At most {limit} may.", other = "{n} of your side died. At most {limit} may." }
 humans = "This trial is for one player with a squad."
 damage = "You dealt {have} of the damage. The trial asks for {need}."
 tank = "The Warden aimed {have} of its blows at you. The trial asks for {need}."
@@ -1870,12 +1870,12 @@ bag_full = "Your inventory is full. The rest waits in your storage."
 # what happens now. The advice is the killer's own `tip` (creatures-people.toml) when there is one,
 # else the first of the general lines below whose condition holds.
 [death]
-title = "You fell"
-by_creature = "{a} brought you down with {ability}."
-by_player = "{who} brought you down with {ability}."
-by_effect = "{effect} finished you. {a} put it on you."
-by_fall = "The fall did it."
-by_unknown = "You are down."
+title = "You died"
+by_creature = "{a} killed you with {ability}."
+by_player = "{who} killed you with {ability}."
+by_effect = "{effect} killed you. {a} put it on you."
+by_fall = "The fall killed you."
+by_unknown = "Something killed you."
 took = "The last hits: {list}."
 returns_in = "You get up in {secs}."
 returns_at = "You get up at {the}."
@@ -2512,7 +2512,7 @@ text = "Hold the weapon you want your Essence in."
 [said.rite_far]
 text = "Walk up to the altar first."
 [said.rite_warden_stands]
-text = "The Warden still stands. The Rite is for those who brought it down."
+text = "The Warden still lives. The Rite is for those who killed it."
 [said.rite_weapon_gone]
 text = "That weapon is no longer with you."
 [said.rite_for_sale]

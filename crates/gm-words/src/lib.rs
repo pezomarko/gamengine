@@ -317,7 +317,7 @@ mod tests {
         assert_eq!(find("material", "core/iron", "name"), Some("Iron"));
         assert_eq!(
             find("body", "whelp", "who"),
-            Some("A lad of barely eighteen")
+            Some("A boy of fourteen")
         );
         assert_eq!(find("ability", "no_such", "name"), None);
         assert_eq!(

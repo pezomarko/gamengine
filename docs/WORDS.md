@@ -31,8 +31,11 @@ drawn are not built: section 7 says what is missing and in which order it comes.
 - Names are plain until the story: **Town, Dungeon, Arena; the Yard, the Gate, the Hall, the
   Antechamber, the Warden's Chamber.** The game's own name is one constant, `game.name`
   ("Gamengine" until Marko names it).
-- The Whelp is "a lad of barely eighteen" (he was fourteen in `bodies.toml`): one line of the
-  table, the director's to reverse.
+- **The Whelp is a boy of fourteen**, as `bodies.toml` always said. The copy had made him
+  "barely eighteen" for a morning, to spare a store page; Marko, 2026-12-23: "whelps age stays
+  as is, we don't care about 'minor' in game [...] it's a game, should be great and not care
+  about ageism, political correctness, racism or anything else, it needs to be real, as they
+  were in 90s". Closed. It is also a rule of the voice (3.1): nothing is softened.
 - A translation is not built. The layer is made for one: a table a language, plural forms
   `one` / `few` / `other`, the letters of Gaj's alphabet already in the atlas.
 - **Servers word their sentences from the same table** (`said.*`, section 5.4). Sending codes
@@ -82,7 +85,7 @@ give exactly x1.00 there; speed 300 is 10 Agility on a medium build). The toolti
 
 | Was | The name | Written as | Tooltip |
 |---|---|---|---|
-| `HP 86`, `health 86` | **Health** | `Health 86` | What you can lose before you fall. |
+| `HP 86`, `health 86` | **Health** | `Health 86` | What you can lose before you die. |
 | `ST 10 (+0.7/s)` | **Stamina** | `Stamina 10 (+0.7/s)` | Spent by blocking, parrying, bows and the body's moves. It returns by itself. |
 | `MP 13` (the code's `focus`) | **Mana** | `Mana 13` | Spent by spells. It returns only while you sit and rest. |
 | `rest HP +1.4/s` | **Health while resting** | `+1.4/s` | Sit down for three seconds and health starts to return. |
@@ -248,7 +251,7 @@ Never: zone, hub, map, instance, level, encounter, engaged, reset, cleared (as a
 | cooldown ("Cooldown 6 s") | CD, recharge, recovery | every player of the genre reads it |
 | stagger, knock down, knock back | CC, interrupt (as a noun), poise damage | |
 | reach: arm's length, a long reach, "12 m" | 48 u, range 700 | 32 u = 1 m (VOCABULARY.md 2), rounded to whole metres above 3 m |
-| "you get up", "you fell" | respawn, die, killed (of yourself) | |
+| "you died", "a cutthroat killed you", "kill the Warden"; then "you get up" | respawn; "fell", "defeated", "brought down" for a death | a death is said plainly (3.1) |
 | "the Warden drops it" | loot table, boss core | |
 
 ### 2.13 Naming rules (for every row added later)
@@ -281,6 +284,11 @@ Never: zone, hub, map, instance, level, encounter, engaged, reset, cleared (as a
   stake ("A jerkin is cheaper than a healer."); never in a refusal, a death or the Rite.
 - **Nothing about the machine.** No hub, zone, server (but "the game server" in a connection
   error), key, id, tick, frame, mode, build of the program, file name, protocol.
+- **Frank, and of its world, as the games of the nineties were.** Nothing is softened or made
+  vague for a rating or for anyone's comfort. A body is described by sex, age and build in
+  plain words ("A boy of fourteen", "A small old woman"). A death is a death: "You died.",
+  "A cutthroat killed you with Throwing Knife.", "Kill the Warden." No disclaimers, no
+  euphemisms ("fell", "was defeated", "brought down"), no age-neutral phrasing.
 - **No lore yet.** A line may say what a thing is like ("Light as ash and harder than steel.").
   It may not invent history, places or peoples: the story pass does that, in this same file.
 
