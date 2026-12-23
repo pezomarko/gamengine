@@ -117,10 +117,13 @@ shown() { # log, text, pid, seconds
   return 1
 }
 hp=$((20000 + RANDOM % 20000))
-# (A member that left the game is of its party for twenty seconds here, two minutes in
-# production: long enough for the two to meet again in the dungeon, short enough to see
-# the hub let go of the one who stays away.)
-AWAY=20
+# (A member that left the game is of its party for 75 seconds here, two minutes in
+# production: long enough for the two to meet again in the dungeon and to leave it one after
+# the other, short enough to see the hub let go of the one who stays away. Twenty until
+# 2026-12-23: since a raider sits 15 to 60 seconds after its last fight, SKILLS.md 2 and 5,
+# the two can leave half a minute apart, and one run in five the hub had rightly ended the
+# party before the one who is watched for it was back in the town.)
+AWAY=75
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
   --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --start-zone town \
