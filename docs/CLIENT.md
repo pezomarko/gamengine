@@ -135,7 +135,7 @@ focus, the scroll positions, the carets and the widget the button went down on.
   (rows of columns, one selected; wheel, arrows, Page Up and Down, Home, End; a click
   picks, a double click or Enter activates; a selection made by the screen itself is
   scrolled into view), a checkbox, a slider, a choice (one of a few, in a row). A widget
-  is identified by its label within its screen. Since Phase 11: a list may have **no row
+  is identified by its **id** (below, since 2026-12-23; by its label before). Since Phase 11: a list may have **no row
   picked** (`ui::NONE`: none is lit, the arrows start from an end, nothing can be
   activated), which is what a screen shows when the thing that was picked is gone; a field
   for a **number** (digits only, and a paste with anything else in it is not taken:
@@ -165,6 +165,56 @@ focus, the scroll positions, the carets and the widget the button went down on.
   none. The cells of a list that were cut to their column are recorded apart (a long name
   in the characters' list may be cut; a price may not, and the screens of ITEMS.md 6 are
   tested for none).
+
+**Ids (2026-12-23).** Every widget one can click or type into takes an id as its first
+argument: `ui.button(id!("menu.back"), r, "Resume")`. An id is `<screen>.<part>[.<thing>]`
+in lower-case ASCII letters, digits and `_`; `id!` refuses another shape when the client is
+built. `Id::of("create.body", key)` makes one of several by a key or a word
+(`create.body.elder`: the part is lower-cased, anything else becomes `_`), `Id::n("hud.cell",
+2)` the nth (`hud.cell.2`); both take an id or its text as the base. The focus, the carets,
+the scroll positions, the hover clock and the widget the button went down on are kept under
+the id, so two widgets with the same words are two widgets, and changing the words (a
+rename, another language) changes nothing a script or a test addresses.
+
+What is one of several gets its id from what it is, not where it stands: the options of a
+`choice` are `<id>.<option>`; the rows of a list are `<id>.<key>` when the screen names them
+first (`ui.row_keys(zones.iter().map(|z| z.id.as_str()))` before the list:
+`travel.row.arena`), and the cells of a grid `<id>.<key>` by `SlotThing::key`
+(`bag.item.sword`: an item's template); a second thing of one key is `<id>.<key>.2`, and
+without keys rows and cells are `<id>.<n>`. A grid and a drop slot keep their `name` as
+well: it is what a drag is from and onto and what the cell says. Something drawn by hand
+(a cell of the HUD, a mark on a map) is put on record with `ui.saw(Seen { .. })`.
+
+Two widgets with one id in a frame are a mistake: `UiState::duplicate_ids` names them and
+`tidy` fails every screen's layout test on it. The ids of the screens that existed follow
+the scheme by screen: `login.account`, `login.password`, `login.submit`, `login.other`;
+`roster.play`, `roster.new_character`, `roster.log_out`; `create.body.<key>`,
+`create.name`, `create.next`, `create.begin`, `create.back`; `build.points.<attr>.plus`,
+`build.element.<name>`, `build.mode.<mode>`, `build.suggest`, `build.reset`; `menu.back`,
+`menu.inventory`, `menu.travel`, ...; `travel.row.<zone>`, `travel.go`, `travel.back`;
+`settings.*`; `bag.item.<template>`, `bag.place.<place>`, `bag.quick.<key>`, `bag.wear`,
+`bag.sell`, `bag.store`; `storage.item.*`, `stall.item.*`, `price.gold`; `people.row.<name>`,
+`people.invite`; `trade.*`, `tavern.*`, `smithy.*`, `forge.*`, `gm.*`. `dump` in a UI
+script (9) prints the ids of the screen it is on, and a script line that asked by an id and
+gave up says which ids there were.
+
+**What a frame showed** is one record, `UiState::seen`: for each widget and each text its
+`kind`, its `id` (none for a plain text), its `text` as drawn, its `rect`, the `style` and
+the `ground` it was drawn in and on, whether it is `off` and whether it is `picked`. UI
+scripts, the layout tests and the words' lint read this and nothing else. A button that is
+off for a reason is a label `Wear (off: ...)` with the button's id; one that is off and
+silent is recorded with the kind `Off`, found by its id only.
+
+**Styles, inks, grounds (2026-12-23).** A new screen names what a text is, not a face or a
+colour: `ui.text(Style::Head, Ink::Gold, x, y, "Vesna")`, `ui.measure(style, text)`,
+`ui.line_of(style)`. The styles are `Small`, `Text`, `Head`, `Big`, `Title`, `Display`; the
+inks `Bone`, `Dim`, `Off`, `Gold`, `Good`, `Bad`; the grounds `Wood` (a panel, `ui.plate`)
+and `Paper` (`ui.paper`: where the game speaks). `ui/theme.rs` maps them to what the bundle
+has. Until the skin's package gives each its own: `Small` is the text face at half the
+scale, `Text` and `Head` the text face, `Big`, `Title` and `Display` the title face; both
+grounds take today's colours; `paper` falls back to the panel's piece and `plate` to the
+tooltip's, and either to a flat plate without a bundle. The older calls (`label`, `ink`,
+`heading`, `small`, `paragraph` with a colour) stay until each screen is redone.
 
 **Where the code is (2026-12-23).** The files that had grown past what a reader holds were
 split by what they do (CONTRIBUTING.md), with no change of behaviour and every module path
@@ -509,6 +559,25 @@ where "Play"                  print `ui-script: where X Y Play`: its middle, in 
 sleep 2
 quit                          print `ui-script: ok` and end the program
 ```
+
+Since 2026-12-23 a widget is addressed by its id (3) wherever a line takes what to act on,
+and the words on it are free to change:
+
+```
+click #menu.travel            the widget of that id (it must be on)
+dclick #travel.row.arena   field #login.account   hover #bag.item.sword   where #menu.quit
+drag #bag.item.sword #bag.place.weapon
+wait #travel.go               until it is drawn and on
+expect #travel.go             it is drawn (on or off)
+expect #bag.sell off          it is drawn and off          (`on`: drawn and on)
+expect #settings.no_sound picked   a ticked box, the lit option, the selected row
+expect #travel.row.arena says "8 playing"   its words contain this (a name, a number: not copy)
+expect no #menu.game_master   nothing of that id is drawn
+dump                          print `ui-script: dump #id kind state "words"` for every widget drawn
+```
+
+The text forms above stay for what has no id of its own or is told by its words: a
+player's name in a list, a line of chat, a price.
 
 (The desktop client has more, for pictures and for the game itself: 9.1.)
 

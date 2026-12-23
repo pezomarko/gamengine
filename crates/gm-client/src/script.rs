@@ -61,6 +61,8 @@ enum Cmd {
     Say(String),
     Where(String),
     Sleep(f32),
+    /// Print every widget on the screen with its id (`UiState::dump`).
+    Dump,
     Quit,
     /// What the desktop client does for whoever stages the game (`stage`).
     #[cfg(not(target_arch = "wasm32"))]
@@ -147,11 +149,15 @@ impl UiScript {
             }
             let cmd = match word {
                 "wait" => {
-                    let name = rest
-                        .trim()
-                        .strip_prefix("screen")
-                        .ok_or_else(|| bad("only a screen can be waited for"))?;
-                    Cmd::WaitScreen(argument(name).to_string())
+                    // `wait #id`: until the widget of that id is drawn and on.
+                    if rest.trim().starts_with('#') {
+                        Cmd::Expect(format!("{} on", rest.trim()))
+                    } else {
+                        let name = rest.trim().strip_prefix("screen").ok_or_else(|| {
+                            bad("only a screen or a widget's #id can be waited for")
+                        })?;
+                        Cmd::WaitScreen(argument(name).to_string())
+                    }
                 }
                 // A field is given the keyboard by a click on it.
                 "field" | "click" => Cmd::Click(text()?, false),
@@ -191,6 +197,7 @@ impl UiScript {
                         .filter(|s: &f32| s.is_finite() && *s >= 0.0)
                         .ok_or_else(|| bad("not a number of seconds"))?,
                 ),
+                "dump" => Cmd::Dump,
                 "quit" => Cmd::Quit,
                 _ => return Err(bad("no such command")),
             };
@@ -241,6 +248,10 @@ impl UiScript {
             return match self.stage(cmd.clone(), waited, ui) {
                 Ok(events) => Ok(events),
                 Err(what) => {
+                    // A line that asked by an id is told the ids there are.
+                    if what.contains("\"#") || what.contains("\"no #") {
+                        return Err(format!("ui-script line {line}: {what}; {}", ui.dump()));
+                    }
                     let seen: Vec<&str> = ui.seen.iter().map(|s| s.text.as_str()).collect();
                     Err(format!(
                         "ui-script line {line}: {what}; the screen {:?} showed {seen:?}",
@@ -366,6 +377,14 @@ impl UiScript {
                     self.next();
                 }
                 Ok(Vec::new())
+            }
+            Cmd::Dump => {
+                self.next();
+                Ok(ui
+                    .dump()
+                    .lines()
+                    .map(|l| Event::Say(format!("dump {l}")))
+                    .collect())
             }
             Cmd::Quit => {
                 self.next();
@@ -600,6 +619,7 @@ mod tests {
                 kind: *kind,
                 text: text.to_string(),
                 rect: Rect::new(100.0, 40.0 * i as f32, 80.0, 20.0),
+                ..Seen::default()
             })
             .collect();
         state
@@ -716,6 +736,63 @@ mod tests {
         assert!(
             e.contains("line 1") && e.contains("Brena") && e.contains("Aldric  blade"),
             "{e}"
+        );
+    }
+
+    /// CLIENT.md 9, since 2026-12-23: a line addresses a widget by its `#id`.
+    #[test]
+    fn a_widget_is_addressed_by_its_id() {
+        use crate::id;
+        let mut state = UiState::default();
+        state.screen = "travel".into();
+        let widget = |id: crate::ui::Id, kind, text: &str, y: f32, off: bool| Seen {
+            kind,
+            id: Some(id),
+            text: text.to_string(),
+            rect: Rect::new(100.0, y, 80.0, 20.0),
+            off,
+            ..Seen::default()
+        };
+        state.seen = vec![
+            widget(
+                id!("travel.go"),
+                SeenKind::Label,
+                "Go (off: locked)",
+                0.0,
+                true,
+            ),
+            widget(id!("travel.back"), SeenKind::Button, "Natrag", 40.0, false),
+        ];
+        let t0 = Instant::now();
+        let mut s = UiScript::parse(
+            "expect #travel.go\nexpect #travel.go off\nexpect no #travel.zones\nwait #travel.back\n\
+             expect #travel.back says \"Natrag\"\nclick #travel.back\ndump\n",
+        )
+        .unwrap();
+        let mut out = Vec::new();
+        for _ in 0..40 {
+            out.extend(s.step(&state, t0).unwrap());
+        }
+        assert!(s.done());
+        assert!(
+            out.contains(&Event::Press {
+                at: (140.0, 50.0),
+                double: false
+            }),
+            "{out:?}"
+        );
+        assert!(
+            out.contains(&Event::Say("dump #travel.back Button \"Natrag\"".into())),
+            "{out:?}"
+        );
+        // What is off is drawn but takes no click: the line waits, and gives up in words.
+        let mut s = UiScript::parse("click #travel.go\n").unwrap();
+        assert_eq!(s.step(&state, t0).unwrap(), Vec::new());
+        let late = t0 + PATIENCE + Duration::from_secs(1);
+        assert!(
+            s.step(&state, late)
+                .unwrap_err()
+                .contains("nothing to click says \"#travel.go\"")
         );
     }
 

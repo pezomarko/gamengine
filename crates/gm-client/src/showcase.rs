@@ -5,12 +5,13 @@
 //! previous and the next one. The screens that use it (the account's characters, the
 //! archetypes of a new one) put their own fields and buttons in the strip at the bottom.
 
+use crate::id;
 use gm_core::build::{Build, ContentPack, Slot};
 use gm_core::tick::TickRate;
 
 use crate::character::words_of;
 use crate::front::frame_name;
-use crate::ui::{self, Canvas, Rect, Ui};
+use crate::ui::{self, Canvas, Id, Rect, Ui};
 
 /// A side panel is this wide, in units, where the frame allows; narrower frames give it
 /// a share of the width down to `SIDE_LEAST`.
@@ -266,7 +267,7 @@ pub fn selector<C: Canvas>(
             let row = Rect::new((head.x + (head.w - row_w) * 0.5).round(), y, row_w, bh);
             let at = shown.map_or(usize::MAX, |sh| sh.index);
             for (i, r) in ui.buttons(row, &labels).into_iter().enumerate() {
-                if ui.button(r, labels[i]) {
+                if ui.button(Id::of("create.body", labels[i]), r, labels[i]) {
                     picked.tab = Some(i);
                 }
                 if i == at {
@@ -389,10 +390,10 @@ pub fn selector<C: Canvas>(
     );
     let next = Rect::new(doll.x + doll.w + gap, arrow_y, ARROW_W * s, ARROW_H * s);
     let several = sh.count > 1;
-    if ui.button_if(prev, "<", several) {
+    if ui.button_if(id!("selector.prev"), prev, "<", several) {
         picked.step = -1;
     }
-    if ui.button_if(next, ">", several) {
+    if ui.button_if(id!("selector.next"), next, ">", several) {
         picked.step = 1;
     }
     // Left: the five attributes with what each buys, then what else they come to.
@@ -499,7 +500,14 @@ pub fn selector<C: Canvas>(
     if *ability_at >= rows.len() {
         *ability_at = 0;
     }
-    ui.list(list, "abilities", &[0.0, 0.6], &rows, ability_at);
+    ui.row_keys(rows.iter().map(|r| r[0].as_str()));
+    ui.list(
+        id!("selector.ability"),
+        list,
+        &[0.0, 0.6],
+        &rows,
+        ability_at,
+    );
     let about = Rect::new(
         inner.x,
         list.y + list.h + gap,
