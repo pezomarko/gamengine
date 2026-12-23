@@ -169,15 +169,28 @@ people() {
   brings quartermaster && quartermaster
   brings sellers && sellers
   # Bojan: joins a party when asked (P → Invite), answers a party line and a whisper, trades.
-  brings bojan && spawn bojan --bots 1 --user bojan@bots.test --register --character Bojan --builds blade --zone town \
+  brings bojan && at_the_square bojan 'bojan@bots.test' Bojan blade 120,-200,40 180 && spawn bojan --bots 1 --user bojan@bots.test --register --character Bojan --builds blade --zone town \
     --secs $BOT_SECS --behaviour hold --sociable --trade-for 300
   # Four strollers on the square, and eight duelists keeping the arena warm.
+  local spots=("-220,120,40 0" "200,220,40 180" "-160,-300,40 90" "300,-160,40 90") i
+  if brings walkers; then for i in $(seq 0 $((walkers - 1))); do
+    # shellcheck disable=SC2086
+    at_the_square walkers "walker-$i@bots.test" "Walker$i" blade ${spots[$((i % 4))]}
+  done; fi
   brings walkers && spawn walkers --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' \
     --builds ironclad,blade,frostweaver,shade --zone town --secs $BOT_SECS --behaviour stroll
   brings duelists && spawn duelists --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' \
     --builds ironclad,blade,frostweaver,shade --zone arena --secs $BOT_SECS --behaviour duelist
   # The bots made just now: their passes count from their next entry.
   pass_bots
+}
+
+# A bot made before it plays and stood in the Square: a character that has never been
+# anywhere arrives in the Yard's gateway, where a stroller would keep the newcomers company.
+# (One that plays already is not moved: the hub refuses, and that is fine.)
+at_the_square() { # LOG USER CHARACTER BUILD X,Y,Z YAW
+  bot "$1-reg" --bots 1 --user "$2" --register --character "$3" --builds "$4" --zone town --secs 0
+  hubctl --place "$3" town "$5" "$6" >>"$D/log/$1-reg.log" 2>&1 || true
 }
 
 keeper() {

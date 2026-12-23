@@ -391,6 +391,77 @@ impl Map {
         self.brush(&planes);
     }
 
+    /// The brushes `brushes` writes, as a `func_detail`: solid and seen like the world's
+    /// own, and no cut in the visibility. For what stands in front of a wall and hides
+    /// nothing: a door, a kerb, a signpost.
+    pub fn detail(&mut self, brushes: impl FnOnce(&mut Map)) {
+        self.brush_entity(&[("classname", "func_detail".into())], brushes);
+    }
+
+    /// The brushes `brushes` writes, as cloth: seen and shadowing, and nothing to walk
+    /// into or shoot at (a `func_detail_illusionary`): a banner, an awning.
+    pub fn cloth(&mut self, brushes: impl FnOnce(&mut Map)) {
+        self.brush_entity(
+            &[
+                ("classname", "func_detail_illusionary".into()),
+                ("_shadow", "1".into()),
+            ],
+            brushes,
+        );
+    }
+
+    /// An upright prism of `sides` sides over `z0..z1` about `centre`, its corners `r` from
+    /// it (rounded to a sixteenth, as [`Map::obb`]'s are) and a flat side towards +X.
+    pub fn disc(
+        &mut self,
+        centre: [f32; 2],
+        r: f32,
+        sides: u32,
+        z: [f32; 2],
+        side: &str,
+        top: &str,
+    ) {
+        let snap = |v: f32| (v * 16.0).round() / 16.0;
+        let corner = |i: u32, z: f32| {
+            let (sin, cos) = sin_cos_deg((i as f32 - 0.5) * 360.0 / sides as f32);
+            [snap(centre[0] + r * cos), snap(centre[1] + r * sin), z]
+        };
+        let mut faces: Vec<Plane<'_>> = (0..sides)
+            .map(|i| (corner(i, z[0]), corner(i + 1, z[0]), corner(i, z[1]), side))
+            .collect();
+        for (h, tex) in [(z[1], top), (z[0], side)] {
+            faces.push((
+                [centre[0], centre[1], h],
+                [centre[0] + 16.0, centre[1], h],
+                [centre[0], centre[1] + 16.0, h],
+                tex,
+            ));
+        }
+        self.convex(&faces, [centre[0], centre[1], (z[0] + z[1]) * 0.5]);
+    }
+
+    /// A four-sided pointed roof over `mins..maxs`, its eaves at `z0` and its point at `z1`.
+    pub fn pyramid(
+        &mut self,
+        mins: [f32; 2],
+        maxs: [f32; 2],
+        z0: f32,
+        z1: f32,
+        slope: &str,
+        under: &str,
+    ) {
+        let ([x0, y0], [x1, y1]) = (mins, maxs);
+        let tip = [(x0 + x1) * 0.5, (y0 + y1) * 0.5, z1];
+        let faces = [
+            ([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], under),
+            ([x0, y0, z0], [x1, y0, z0], tip, slope),
+            ([x1, y0, z0], [x1, y1, z0], tip, slope),
+            ([x1, y1, z0], [x0, y1, z0], tip, slope),
+            ([x0, y1, z0], [x0, y0, z0], tip, slope),
+        ];
+        self.convex(&faces, [tip[0], tip[1], z0 + (z1 - z0) * 0.25]);
+    }
+
     fn brush(&mut self, planes: &[Plane<'_>]) {
         let mut text = String::from("{\n");
         for (a, b, c, t) in planes {

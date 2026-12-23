@@ -318,8 +318,8 @@ lost when the character left before its respawn; the client never called the hub
 zone: while a character plays, its zone is the only writer of it.
 
 Three **training dummies** (`dummy`: a creature marked `still`, 500 health, back after
-5 s) stand in a triangle in the gated south street behind the trainer (2026-10-06; the one
-on the green north of the market was out of the way): each is hit like any body and the
+5 s) stand in a row in the Yard's practice ground, ahead of where a new character arrives,
+and three more (encounter `range`) at 8, 16 and 24 m down the range (2026-12-23): each is hit like any body and the
 attacker reads what it dealt (LOOK.md 13.8). A `still` creature has no mind: it is driven an empty frame a tick.
 
 ## 10. Kits as data

@@ -934,11 +934,11 @@ body moves at a third of its pace.
   wall beside it, and every walk at a wall curved right. The client keeps the re-aimed
   yaw for the aim and turns the keys' axes by the difference, so the keys walk where the
   camera looks (nothing on the wire changes).
-- **Where to try it**: the town's north street, gated and empty, is the crouch yard
-  (`town::crouch_yard`): a garden wall across it, 104 u high, with a crawl hole 40 u high
-  near its west end that only a crouch goes through, and before the wall at its east end a
-  stack of crates 52 u high, which a jump (45.6 u) does not reach and a crouch-jump (59.6 u)
-  does; from the crates a crouch-jump clears the wall into the yard behind it. No other
+- **Where to try it**: the south-west corner of the town's Yard (`town/yard.rs`,
+  `crouch_course`; until 2026-12-23 the old town's north street): a wall round the corner,
+  104 u high, with a crawl hole 40 u high that only a crouch goes through, and beside the
+  hole a stack of crates 52 u high, which a jump (45.6 u) does not reach and a crouch-jump (59.6 u)
+  does; from the crates a crouch-jump clears the wall into the little court behind it. No other
   map has anything only a crouch gets under or onto: the arena's low cover is 40 u (a jump
   clears it), its base walls 96.
 

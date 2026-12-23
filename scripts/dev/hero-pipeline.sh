@@ -36,6 +36,6 @@ source ~/.cargo/env 2>/dev/null || true
 cargo run -q -p gm-tools -- content check 2>&1 | tail -3
 cargo run -q -p gm-tools -- content build 2>&1 | tail -3
 cargo run -q -p gm-tools -- content report 2>&1 | grep -A2 "^avatar "
-cargo run -q -p gm-client -- --offline --map assets/maps/built/town.bsp --headless --crowd 12 --prop sword --start -905,-645,40,32 --size 1280x720 --seconds 2 --screenshot ~/model-src/shots/hero.ppm 2>&1 | tail -1
+cargo run -q -p gm-client -- --offline --map assets/maps/built/town.bsp --headless --crowd 12 --prop sword --start -290,-239,40,30 --size 1280x720 --seconds 2 --screenshot ~/model-src/shots/hero.ppm 2>&1 | tail -1
 ~/model-src/venv/bin/python -I -c 'from PIL import Image; Image.open("/home/pezo/model-src/shots/hero.ppm").save("/home/pezo/model-src/shots/hero.png")'
 echo PIPELINE-DONE

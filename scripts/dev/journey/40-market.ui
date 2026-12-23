@@ -13,7 +13,7 @@ wait screen game
 expect "town  Esc menu"
 
 step the keeper's stall
-look 0
+look 90
 expect "Keeper's stall  E look"
 sleep 1
 shot 40-stall-counter

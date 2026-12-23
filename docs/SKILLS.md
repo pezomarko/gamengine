@@ -100,8 +100,10 @@ refusals; the kit; rearm.
   `gate`, the spell `hall`; the signature needs the Essence.
 - HUD: the MP bar after `yard`; one line saying what to do next.
 - The arena runs with `--requires rite`; play.sh grants its bots the pass.
-- Town: the yard in the south street, a sparring master beside the dummies (a slow,
-  telegraphed, parryable swing for 1; 30 HP).
+- Town: the Yard, a sparring master in a ring of sand (a slow, telegraphed, parryable
+  swing for 1; 30 HP). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`,
+  outside the practice ground; a fourth, encounter `spar`, stands inside it and proves
+  nothing (BUILDING.md, "The town").
 - Dungeon (`gm-tools map gen-dungeon`): the gate's sentinels become a shield-bearer; a pack
   in the passage (`hall`); bleeding adds before the stair (`antechamber`) with a shrine
   (`gm_shrine`: E cleanses); a campfire (`gm_campfire`: near it the client shows
