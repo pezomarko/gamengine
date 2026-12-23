@@ -145,7 +145,7 @@ start() {
   start_pg
   rm -f "$D/lan" "$D/public"; [[ -n "$ip" ]] && { echo "$ip" >"$D/lan"; bind=0.0.0.0; host=$ip; }
   [[ -n "$name" ]] && echo "$name" >"$D/public"
-  : >"$D/pids"; : >"$D/bots"; rm -f "$D/hub.der" "$D/hub-web.json"
+  : >"$D/pids"; : >"$D/bots"; rm -f "$D/hub.der" "$D/hub-web.json" "$D/stopping"
   # What a web listener is told beside its address: on a network the address it gives a
   # browser (pinned certificates), on a public stack the name, the name's certificate and
   # the one page whose sessions it takes (WEB.md 2.1, 2.2).
@@ -370,15 +370,27 @@ web_down() {
 }
 
 stop() {
+  # (For a supervisor that watches the stack: this is a stop on purpose, `run` below.)
+  : >"$D/stopping"
   # Bots first (TERM: a program started in the background by a script ignores INT unless it
-  # installs a handler; the bots do not), then the zones and the hub (INT: they save).
+  # installs a handler; the bots do not), then the zones (INT: they save), and the hub only
+  # when the zones are gone: a zone's last saves go to the hub. (Until 2026-12-23 the hub
+  # was ended with them and was gone first: "save refused: ... hub stopped" for everybody
+  # online, up to the 30 s since the zone's last save lost.)
   # (Only what is still the stack's: the list of bots grows for as long as the stack
   # runs, and after a reboot every number in these files is another program's.)
   [[ -f "$D/bots" ]] && { while read -r p; do mine "$p" && kill -TERM "$p" 2>/dev/null; done <"$D/bots"; rm -f "$D/bots"; sleep 1; }
   if [[ -f "$D/pids" ]]; then
-    tac "$D/pids" | while read -r p; do mine "$p" && kill -INT "$p" 2>/dev/null; done
-    for _ in $(seq 1 50); do alive=0; while read -r p; do mine "$p" && alive=1; done <"$D/pids"; [[ $alive == 0 ]] && break; sleep 0.1; done
-    while read -r p; do mine "$p" && kill -TERM "$p" 2>/dev/null; done <"$D/pids"
+    local hub zones=() names=(town arena dungeon) left i
+    hub="$(head -1 "$D/pids")"; mapfile -t zones < <(tail -n +2 "$D/pids")
+    for p in "${zones[@]}"; do mine "$p" && kill -INT "$p" 2>/dev/null; done
+    for _ in $(seq 1 100); do left=0; for p in "${zones[@]}"; do mine "$p" && left=1; done; [[ $left == 0 ]] && break; sleep 0.1; done
+    for i in "${!zones[@]}"; do
+      mine "${zones[$i]}" && { echo "the ${names[$i]:-zone} did not finish its saves in 10 s: ended"; kill -TERM "${zones[$i]}" 2>/dev/null; }
+    done
+    mine "$hub" && kill -INT "$hub" 2>/dev/null
+    for _ in $(seq 1 50); do mine "$hub" || break; sleep 0.1; done
+    mine "$hub" && { echo "the hub did not stop in 5 s: ended"; kill -TERM "$hub" 2>/dev/null; }
     rm -f "$D/pids"
   fi
   web_down
@@ -540,14 +552,26 @@ run() {
   [[ -s "$R/target/web/index.html" ]] || { echo "no browser build: scripts/build-web.sh first"; exit 1; }
   trap 'stop; exit 0' TERM INT
   hub_up || start "$@"
+  rm -f "$D/stopping"
   web
   local names=(hub town arena dungeon) gone i p n=0
+  # Somebody stopped the stack on purpose (`play.sh stop` beside this): that stop is let
+  # finish and this ends well, so that the supervisor does not start the stack again
+  # under a hub that is being stopped.
+  on_purpose() {
+    [[ -f "$D/stopping" ]] || return 0
+    for _ in $(seq 1 60); do pg_up || break; sleep 1; done
+    echo "$(date -u +%FT%TZ) stopped on purpose (play.sh stop); not started again" | tee -a "$D/log/run.log"
+    exit 0
+  }
   while :; do
     sleep 5 & wait $!
+    on_purpose
     gone=""; i=0
     pg_up || gone=" postgres"
-    while read -r p; do alive "$p" || gone+=" ${names[$i]:-process}"; i=$((i + 1)); done <"$D/pids"
-    while read -r p; do alive "$p" || gone+=" page"; done <"$D/web.pid"
+    while read -r p; do alive "$p" || gone+=" ${names[$i]:-process}"; i=$((i + 1)); done 2>/dev/null <"$D/pids"
+    while read -r p; do alive "$p" || gone+=" page"; done 2>/dev/null <"$D/web.pid"
+    on_purpose
     if [[ -n "$gone" ]]; then
       # (The next start empties the logs: the end of the dead one's is kept here.)
       echo "$(date -u +%FT%TZ) gone:$gone; stopping the rest" | tee -a "$D/log/run.log"
