@@ -2018,8 +2018,14 @@ place_locked = "{place} is locked: {reason}"
 no_such_character = "That character no longer exists."
 offline_only = "No game server is set up, so only the offline walk works here."
 
-# the browser page's own errors (web/boot.js:319-345)
+# the browser page's own words (web/index.html, web/boot.js); a test of gm-tools holds the
+# page to them, with ui.login's
 [ui.web]
+loading = "Loading the game..."
+ended = "The game has ended. Reload the page to play again."
+offline_only = "Only the offline walk works here."
+fullscreen_refused = "This browser refused fullscreen."
+fullscreen_stuck = "This browser would not leave fullscreen. Press Escape."
 no_draw = "This browser cannot draw the game. Use a current Chrome, Edge or Firefox."
 no_connect = "This browser cannot connect to the game. Use a current Chrome or Edge."
 fullscreen = "Fullscreen"

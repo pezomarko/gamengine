@@ -344,7 +344,7 @@ if (coarse) fullscreen.textContent = "Tap here for fullscreen";
     panel.hidden = false;
     for (const el of panel.querySelectorAll("input, #enter")) el.disabled = true;
     notice.textContent = options.hub
-      ? "This browser cannot connect to the game: use a current Chrome or Edge. Only the offline walk works here."
+      ? "This browser cannot connect to the game. Use a current Chrome or Edge. Only the offline walk works here."
       : "No game server is set up, so only the offline walk works here.";
     return;
   }

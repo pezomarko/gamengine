@@ -578,7 +578,10 @@ line) is not the game's word and is not judged.
 4. **The servers' sweep** (5.4): text-only hunks in `gm-server` and `gm-hub`, no wire change.
 5. **The rules line** (3.6) and the build's rows from `num`, replacing `character.rs`
    `words_of` and `stat_rows`.
-6. The bots' and sellers' names, and the web page's own strings (`ui.web`, `ui.login`).
+6. *(Built, W7, 2026-12-23.)* The people of the play stack have names on a fresh database
+   (`scripts/dev/play.sh` `names`: sellers by trade, "Weapon Seller Mara"; the rest by first
+   name; a database with the old bots keeps `Keeper` and `Walker000`, no row is renamed), and
+   the web page says `ui.login` and `ui.web` (a test of `gm-tools` holds the page to the table).
 7. The tables lose `name` and `blurb`; the debt file is deleted; the nets are strict.
 
 ## 8. Rejected

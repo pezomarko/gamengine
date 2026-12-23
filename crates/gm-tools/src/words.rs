@@ -210,6 +210,50 @@ mod tests {
         }
     }
 
+    /// The web page is not drawn by the client and cannot ask by key: it is held to the
+    /// table here, sentence by sentence (docs/WORDS.md 7).
+    #[test]
+    fn the_web_page_says_what_the_table_says() {
+        use gm_words::{W, w};
+        let web = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web"));
+        let page = std::fs::read_to_string(web.join("index.html")).unwrap();
+        let boot = std::fs::read_to_string(web.join("boot.js")).unwrap();
+        for key in [
+            W::GameName,
+            W::UiLoginAccount,
+            W::UiLoginAccountHint,
+            W::UiLoginPassword,
+            W::UiLoginPasswordAgain,
+            W::UiLoginNoRecovery,
+            W::UiLoginNewTitle,
+            W::UiLoginLogIn,
+            W::UiLoginOffline,
+            W::UiWebFullscreen,
+        ] {
+            assert!(page.contains(&format!("{}<", w(key))), "index.html lacks {key:?}: {:?}", w(key));
+        }
+        for key in [
+            W::UiLoginLogIn,
+            W::UiLoginCreateAccount,
+            W::UiLoginErrorPasswordsDiffer,
+            W::UiLoginErrorOfflineOnly,
+            W::UiWebLoading,
+            W::UiWebEnded,
+            W::UiWebNoDraw,
+            W::UiWebNoConnect,
+            W::UiWebOfflineOnly,
+            W::UiWebTapFullscreen,
+            W::UiWebFullscreenRefused,
+            W::UiWebFullscreenStuck,
+        ] {
+            assert!(boot.contains(w(key)), "boot.js lacks {key:?}: {:?}", w(key));
+        }
+        // And nothing of what the page said before: the machine's words.
+        for old in ["This browser has ", "config.json names", ">email<", ">log in<", "walk around offline"] {
+            assert!(!page.contains(old) && !boot.contains(old), "the page still says {old:?}");
+        }
+    }
+
     #[test]
     fn a_table_with_a_row_missing_or_a_banned_term_fails_the_check() {
         let dir = Path::new(WORDS);
