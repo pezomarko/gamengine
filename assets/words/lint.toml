@@ -1,0 +1,103 @@
+# The lint's lists (docs/WORDS.md 6): what `gm-tools words check` holds assets/words/en.toml
+# to. gm-words' build script bakes this file in, so the same lists judge what a test draws.
+
+# 1. Banned terms: whole words, any case, in any string a player can read.
+[banned]
+# the engine's taxonomy
+taxonomy = [
+    "aspect", "aspects", "frame", "frames", "floor", "floors", "colossus", "infiltrator",
+    "archetype", "preset", "presets", "kit", "mode", "active", "actives", "primary",
+    "secondary", "stance", "template", "component", "encounter", "engaged"
+]
+# the machine
+machine = [
+    "hub", "zone", "zones", "respec", "respawn", "spawn", "npc", "mob", "aggro", "tick",
+    "ticks", "hitbox", "invalid", "malformed", "unauthorized", "internal", "null", "todo",
+    "gamengine", "webtransport", "webgpu", "webgl", "config.json"
+]
+# slang, and old names for a glossary term
+slang = [
+    "dps", "tank", "buff", "debuff", "ward", "evasion", "def", "focus", "bag", "trainer",
+    "cooldown group", "gun build"
+]
+
+# 2. Banned shapes. The rules are code (gm-words lint.rs); a name left out here is switched off.
+#   snake_case       fire_blow, great_helm
+#   material_id      core/iron
+#   engine_unit      48 u, 280 u/s
+#   bare_multiplier  x0.84, 3x
+#   pipe             the old ribbon's separator
+#   double_space     two facts glued with spaces
+#   float_noise      70.00, 0.07
+#   lower_start      a string that starts in lower case (the allow-list names the exceptions)
+[shapes]
+on = ["snake_case", "material_id", "engine_unit", "bare_multiplier", "pipe", "double_space",
+      "float_noise", "lower_start"]
+
+# 3. The allow-list.
+[allow]
+# keys exempt from the banned terms, with the reason
+terms = [
+    "game.name",        # the working title is the engine's name until the director names the game
+]
+# key patterns exempt from lower_start: forms read inside a sentence or after a name
+lower = [
+    "creature.*.a", "person.*.a", "place.*.the", "binding.the_act", "order.*", "build.base",
+    "unit.arms_length", "unit.long_reach",
+]
+# key patterns that are formats, not sentences: only the characters and placeholders are checked
+formats = ["stat.*.format"]
+
+# 4. Characters: printable ASCII and these.
+[charset]
+also = "×·…→−"
+
+# 5. Length limits by key pattern, in characters (docs/WORDS.md 3.3). The longest pattern that
+# matches a key is its limit.
+[limit]
+"ability.*.name" = 16
+"ability.*.line" = 90
+"item.*.name" = 20
+"item.*.line" = 90
+"material.*.name" = 20
+"material.*.line" = 90
+"body.*.name" = 10
+"body.*.blurb" = 160
+"body.*.good.*" = 28
+"body.*.weak.*" = 28
+"creature.*.line" = 90
+"creature.*.tip" = 90
+"person.*.line" = 90
+"person.*.hello" = 90
+"companion.*.line" = 90
+"place.*.name" = 20
+"place.*.line" = 80
+"stage.*.do" = 64
+"stage.*.do_2" = 64
+"stage.*.teaches" = 48
+"stage.*.gives" = 48
+"stage.*.done" = 32
+"status.*.line" = 80
+"attribute.*.line" = 90
+"stat.*.line" = 90
+"style.*.line" = 100
+"style.*.hands.*" = 44
+"teach.*" = 80
+"said.*.text" = 100
+"advice.*" = 90
+"unlock.*" = 80
+"rite.*" = 80
+"death.*" = 80
+"stagecard.*" = 80
+"trialcard.*" = 80
+
+# 6. The placeholders a string may use. {k.NAME} is a key cap and is always allowed.
+[placeholders]
+names = [
+    "n", "max", "pct", "secs", "limit", "have", "need", "rate", "coin", "gold", "silver",
+    "dist", "date", "time", "reason", "who", "name", "text", "list", "from", "to", "a", "b",
+    "the", "do", "done", "game", "str", "agi", "con", "int", "spr", "why", "where", "route",
+    "kinds", "ability", "body_skill", "second", "weapon_skill", "signature", "unlock", "item",
+    "slot", "layer", "kind", "effect", "element", "elements", "attribute", "body", "style",
+    "binding", "cell", "stage", "place", "trial", "role", "order", "line"
+]
