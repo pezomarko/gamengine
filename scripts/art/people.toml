@@ -291,12 +291,12 @@ parts = ["hood"]
 material = "MI_Ranger"
 image = "cloth/Ranger/T_Ranger_BaseColor.png"
 
-[armour.robe]             # the peasant's tunic in the other colourway, blue: over a shirt it is seen
+[armour.robe]             # the peasant's tunic again, dyed blue: over a shirt it is seen
 kind = "overlay"
 parts = ["robe_body", "robe_sleeves"]
 material = "MI_Peasant"
-image = "cloth/Peasant/T_Peasant_2_BaseColor.png"
-tint = [0.55, 0.66, 1.0]
+image = "cloth/Peasant/T_Peasant_BaseColor.png"
+tint = [0.40, 0.56, 1.10]
 
 [armour.cuirass]
 kind = "patch"

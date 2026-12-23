@@ -570,6 +570,9 @@ def export(name, objs):
 
 
 export('body', [body, eyes, brows] + hair + beard + cloth + made)
+# The skin alone: what a helm is measured against (the skull, not the hair on it: sized by
+# her buns, the elder's helm was a bucket).
+export('head', [body])
 for name, parts in cuts.items():
     objs = [o for _, ms in parts for o in ms] + ([cape_cuts[name]] if name in cape_cuts else [])
     export(name, objs)

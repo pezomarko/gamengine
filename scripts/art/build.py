@@ -241,6 +241,8 @@ class Run:
             self.log.close()
             return made
         self.ingest(body)
+        skull = self.f('head_scaled.glb')
+        self.scaled(self.f('head.glb'), skull)
         for path, kind, name in pp.outputs(p)[1:]:
             if kind == 'overlay':
                 made[path] = self.overlay(name)
@@ -249,7 +251,7 @@ class Run:
             elif kind == 'patch':
                 made[path] = self.patch(name, body)
             elif kind == 'helm':
-                made[path] = self.helm(name, body)
+                made[path] = self.helm(name, skull)
         if previews:
             worn = [f for path, f in made.items() if path.startswith(('armour/hood', 'armour/robe'))]
             self.blender('blender-preview.py', self.f('bare.png'), 640, body)
