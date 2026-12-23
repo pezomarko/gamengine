@@ -315,10 +315,7 @@ mod tests {
     fn a_family_is_found_by_its_content_key_and_nothing_else_is() {
         assert_eq!(find("ability", "fire_blow", "name"), Some("Ember Flick"));
         assert_eq!(find("material", "core/iron", "name"), Some("Iron"));
-        assert_eq!(
-            find("body", "whelp", "who"),
-            Some("A boy of fourteen")
-        );
+        assert_eq!(find("body", "whelp", "who"), Some("A boy of fourteen"));
         assert_eq!(find("ability", "no_such", "name"), None);
         assert_eq!(
             find("ui", "login", "title"),

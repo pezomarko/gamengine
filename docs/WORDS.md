@@ -471,7 +471,7 @@ order (`SCHEMA`); the language's tag; the count; `u32` offsets and the texts in 
 `W` is its index); then the families' keys, sorted, each with the index of its text, for
 `find`. Nothing is parsed at run time and the keys' names are not in a program.
 `Words::from_bytes` refuses a blob of another schema: an old file beside a new program.
-Measured 2026-12-23: 1,492 strings, 40,383 bytes of text, a blob of 66,226 bytes (20,256 with
+Measured 2026-12-23: 1,492 strings, 40,361 bytes of text, a blob of 66,204 bytes (20,287 with
 brotli -q 11).
 
 ### 5.3 Natively and in a browser
