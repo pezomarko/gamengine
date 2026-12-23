@@ -2,7 +2,7 @@
 """Pack the textures of a .glb into one base-colour atlas (MODELS.md 3: one texture) and
 remap every primitive's UVs into its material's region of it:
 
-    scripts/dev/gltf-atlas.py IN.glb OUT.glb --size 1024 \
+    scripts/art/gltf-atlas.py IN.glb OUT.glb --size 1024 \
         --region MATERIAL=IMAGE.png:x,y,w,h [--region ...] [--tint MATERIAL=r,g,b]
 
 A region is in atlas pixels, (0, 0) the top left (glTF's UV origin). A material is matched

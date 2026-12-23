@@ -1,44 +1,48 @@
-# The lean striker (CONTENT.md 3.2, 7) and its armour overlays from Quaternius' CC0 packs
-# *Universal Base Characters* (Superhero_Male_FullBody.gltf) and *Modular Character
-# Outfits - Fantasy* (the Peasant and Ranger parts), in Blender 3.3 headless:
+# The soldier (the frame's own look, CONTENT.md 3.2: `avatars/striker_mail.glb`) and his
+# armour from Quaternius' CC0 packs *Universal Base Characters* (the Superhero man) and
+# *Modular Character Outfits - Fantasy* (the Peasant and Ranger parts), in Blender 3.3
+# headless. This is the first body's own script, of 2026-10-13/14 (until 2026-12
+# scripts/art/blender-soldier.py), kept as it was so that he comes out as he is
+# committed; blender-body.py is the same thing for every other person, fitted to a budget.
+# scripts/art/build.py writes the spec from his row of scripts/art/people.toml:
 #
-#   docker run --rm -v "$PWD:/work" -w /work nytimes/blender:3.3.1-cpu-ubuntu18.04 blender -b \
-#       --python scripts/dev/blender-quaternius-hero.py -- BASE.gltf PARTS_DIR OUT_DIR \
-#       [body eyes brows hair legs feet ranger_body belt pauldron bracer peasant_body sleeves]
+#   scripts/art/blender.sh scripts/art/blender-soldier.py SPEC.json
+#
+#   { "base": ".../Superhero_Male_FullBody.gltf", "out": "DIR", "hair": ".../Hair_Buzzed.gltf",
+#     "parts": { "legs": ..., "feet": ..., "ranger_body": ..., "pauldron": ..., "ranger": ...,
+#                "peasant_body": ..., "peasant_arms": ..., "hood": ..., "ranger_legs": ...,
+#                "boots": ... },
+#     "ratios": { "body": 0.215, ... all fifteen ... } }
 #
 # The cape (EQUIPMENT.md 5.3) is ours, made here and not from a pack: a cloth plane hung
 # from the shoulders down the back to the knees (`cape`), see cape_mesh below.
 #
-# PARTS_DIR holds the outfit parts (Male_Peasant_*, Male_Ranger_*, the whole Male_Ranger for
-# its bracers) and the base pack's Hair_Buzzed rigged to the head bone.
-#
 # Every part of both packs is skinned to one UE-style armature (pelvis, spine_01..03, neck_01,
 # Head, clavicle/upperarm/lowerarm/hand, thigh/calf/foot/ball, fingers), so the parts are
 # re-bound to the base body's armature and exported with it: the body (the hero's torso and
-# head, the peasant's trousers and shoes) and each overlay (the ranger jerkin, belts, pauldrons
-# as `cuirass`; the pauldrons as `pauldrons`, the bracers as `bracers`, the ranger hood as
-# `hood`, trousers as `trousers` and boots as `boots`, EQUIPMENT.md 5.2; the peasant tunic
-# and sleeves as `robe`) share one skeleton and one set of rest pivots. Bones are renamed to MODELS.md 2; `prop_r`, `prop_l` (in the palms)
-# and `prop_back` (behind the chest) are added. The body's legs under the trousers are cut;
-# each object is decimated by its ratio (the numbers after OUT_DIR, defaults below); the
-# head is protected from the body's decimation. An overlay is pushed 12 mm out along its
-# normals: the outfits were cut for the pack's regular body and the hero's chest came through
-# them. Materials are exported without images: scripts/dev/gltf-atlas.py packs the textures
-# into one atlas and remaps the UVs.
+# head, the peasant's trousers and shoes) and each cut (the ranger jerkin and belts as
+# `cuirass`, the hood as `hood`, the trousers and boots as `trousers`, EQUIPMENT.md 5.2 and
+# 10.8; the peasant tunic and sleeves as `robe`; the pauldrons and the bracers, which
+# nothing wears since the places went) share one skeleton and one set of rest pivots. Bones
+# are renamed to MODELS.md 2; `prop_r`, `prop_l` (in the palms) and `prop_back` (behind the
+# chest) are added. The body's legs under the trousers are cut; each object is decimated by
+# its ratio; the head is protected from the body's decimation. A cut is pushed 12 mm out
+# along its normals: the outfits were cut for the pack's regular body and the hero's chest
+# came through them. Materials are exported without images: gltf-atlas.py packs the
+# textures into one atlas and remaps the UVs.
+import json
 import sys
 import bpy
 import bmesh
 from mathutils import Vector
 
 argv = sys.argv[sys.argv.index('--') + 1:]
-base, parts, out = argv[0], argv[1], argv[2]
-ratios = dict(zip(['body', 'eyes', 'brows', 'hair', 'legs', 'feet', 'ranger_body', 'belt', 'pauldron',
-                   'bracer', 'peasant_body', 'sleeves', 'hood', 'ranger_legs', 'boots'],
-                  [0.215, 0.2, 0.1, 0.3, 0.5, 0.17, 0.23, 0.12, 0.11, 0.08, 0.28, 0.3, 0.3, 0.5, 0.16]))
-# (The boots at 0.17 are 1,559 triangles, over an overlay's 1,500; 0.16 is the committed 1,467.)
+spec = json.load(open(argv[0]))
+base, part, out = spec['base'], spec['parts'], spec['out']
+# All fifteen: body, eyes, brows, hair, legs, feet, ranger_body, belt, pauldron, bracer,
+# peasant_body, sleeves, hood, ranger_legs, boots.
+ratios = {k: float(v) for k, v in spec['ratios'].items()}
 INFLATE = 0.012
-for k, v in zip(list(ratios), argv[3:]):
-    ratios[k] = float(v)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=base)
@@ -48,10 +52,10 @@ eyes = bpy.data.objects['Eyes']
 brows = bpy.data.objects['Eyebrows']
 
 
-def bring(name):
+def bring(path):
     """Import a part file and bind its meshes to the base armature; the part's own goes."""
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=f'{parts}/{name}.gltf')
+    bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
     meshes = [o for o in new if o.type == 'MESH']
     for o in meshes:
@@ -66,18 +70,18 @@ def bring(name):
     return meshes
 
 
-hair = bring('Hair_Buzzed')
-legs = bring('Male_Peasant_Legs')
-feet = bring('Male_Peasant_Feet')
-ranger_body = bring('Male_Ranger_Body')  # the jerkin and two belts
-pauldron = bring('Male_Ranger_Acc_Pauldron')
-ranger = bring('Male_Ranger')            # the whole outfit: only the bracers are not a part file
-peasant_body = bring('Male_Peasant_Body')
-peasant_arms = bring('Male_Peasant_Arms')
+hair = bring(spec['hair'])
+legs = bring(part['legs'])
+feet = bring(part['feet'])
+ranger_body = bring(part['ranger_body'])  # the jerkin and two belts
+pauldron = bring(part['pauldron'])
+ranger = bring(part['ranger'])            # the whole outfit: only the bracers are not a part file
+peasant_body = bring(part['peasant_body'])
+peasant_arms = bring(part['peasant_arms'])
 # The other places (EQUIPMENT.md 5.2): the ranger's hood, trousers and boots.
-hood = bring('Male_Ranger_Head_Hood')
-ranger_legs = bring('Male_Ranger_Legs')
-boots = bring('Male_Ranger_Feet_Boots')
+hood = bring(part['hood'])
+ranger_legs = bring(part['ranger_legs'])
+boots = bring(part['boots'])
 
 # Of the whole ranger, keep the bracers only (the arms' skin and sleeves are the body's).
 bracer = [o for o in ranger if 'Bracer' in o.name]

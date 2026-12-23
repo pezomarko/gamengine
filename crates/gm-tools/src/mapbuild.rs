@@ -91,7 +91,10 @@ pub fn build(map: &Path, opts: &BuildOptions, tools: &Tools) -> Result<PathBuf> 
     qbsp.extend([map_s, bsp_s]);
     run(&tools.qbsp, &qbsp)?;
 
-    let mut vis = vec!["-log", "0", "-nopercent"];
+    // One thread: a portal is cut short by what the portals finished before it already know,
+    // so with several the order they finish in shows in the bytes (measured 2026-12-23 on
+    // the town: three runs on sixteen threads, three different lumps; on one, one).
+    let mut vis = vec!["-log", "0", "-nopercent", "-threads", "1"];
     if opts.fast {
         vis.push("-fast");
     }

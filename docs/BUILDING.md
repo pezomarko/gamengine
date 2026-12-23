@@ -29,12 +29,18 @@ cargo test --workspace
 cargo run --release -p gm-client -- --map assets/maps/built/test_room.bsp
 ```
 
-`map build` runs `qbsp -leaktest`, `vis` and `light -threads 1 -extra4 -soft -lit`, then
+`map build` runs `qbsp -leaktest`, `vis -threads 1` and `light -threads 1 -extra4 -soft -lit`, then
 compiles the map once more for Hexen II and merges that game's crouching hull (hull 3,
 32 × 32 × 28) into the Quake map as the crouched hull (MODES.md 12; `map crouch <name>.map
 <name>.bsp` does only that to a built map, and `map info` says whether a map has it: the zone
 refuses one without). The output is `assets/maps/built/<name>.bsp` plus `<name>.lit` (RGB
 lightmaps). Both are committed; the `.prt` portal file is not.
+
+`vis` runs on one thread for the same reason as `light`: it uses what the portals finished
+before already know, so the order threads finish in changes the bytes. The first map with
+real views showed it (the town, 2026-12-23: three runs on sixteen threads, three different
+visibility lumps; GitHub's differed from ours in 12 of 92,034 bytes). One thread takes 27 to
+38 s for the town against 3 s on sixteen; the other four maps are the same bytes either way.
 
 `light` runs on one thread on purpose (2026-12-23). With sixteen it lays the lightmaps out in
 the order its threads finish: two builds of the town on one machine differed in 60,859 of

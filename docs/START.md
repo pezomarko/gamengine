@@ -1,0 +1,581 @@
+# The start phase: from the title screen to the rite (v1, 2026-12-23)
+
+The contract for the first thirty minutes of the game: what they are for, what was decided about
+them, what was rejected and why, and which document and which package carries each part. It was
+written on the day the work began. Most of it is **not built yet**: section 13 says what is on
+`main`, and until a package merges the game plays as the older sections say (MATRIX.md 20,
+SKILLS.md 5).
+
+Two people decide here. **The owner** is Marko Pezo; where he said something himself it is quoted
+as he wrote it. **The acting director** is Claude, deciding on his behalf under those words; the
+owner can overrule any of it. Every decision below is of 2026-12-23 unless it carries another
+date. Finding ids (UX-01, SD-18, ...) are those of the review board of 2026-12-16: seven
+reviewers, 148 findings on main 76f3ba0. The board, the five area plans, the interface mockups and
+the to-scale map plans are not in the repository; what matters of them is said here in words.
+
+## 1. Why, and what stays
+
+The owner, 2026-12-23:
+
+> "there is game engine, and the game has a lot of flaws, and is only started, mostly
+> proof of concept. Now we had several reviews of player journey at start, character
+> selection + stats + skill... it's still fairly confusing and many things are machine
+> language still. There was also review done in artifact, some things I agreed with, so I
+> propose from you to build something more meaningful. Yes we can go past mem cap, we can
+> go with proper models, player should have proper maps for stages and unlocking, I also
+> agree with test + commit approach instead of blind commit to skills and stats. UI
+> redesign is also welcome. [...] make the game really great as it was supposed to be"
+
+> "Just let's try to get to proper game start phase where player can really enjoy that
+> part and understand and start playing, later we will focus on story"
+
+The board's verdict was "The engine is ready. The front door isn't." A new player met a permanent
+build chosen blind (UX-01, SD-08), a body seen from behind in underwear (UX-03, VIS-05), content
+keys on the hotbar (UX-09, CA-01), no coin and no weapon (UX-12), skills the creation screen
+promised and the world took away (UX-02), and a travel list that refused without saying why
+(UX-17, CA-09).
+
+**Kept**, by the acting director:
+
+- The engine and the interface toolkit (ARCH-01, ARCH-02). The redesign happens in the toolkit,
+  the skin and the screens. Rejected: porting to another engine or UI framework.
+- The three control modes, the eight bodies, the element matrix, the Essence and the ladder as
+  systems. Rejected: one mode only for the start (the board offered it twice).
+- **Combat numbers are frozen**, but for two defects: the shields missed the tenth cut of
+  2026-10-22 (SD-06: 1, 1 and 2 ST a blocked hit, from 12, 8 and 16), and Spirit's effect on
+  statuses had no floor (SD-04: held between 0.6 and 1.3). Two neighbouring rules were left alone
+  and went to the owner (section 14).
+
+**Out of scope**: the story, the loop after the rite, the social layer, combat rebalancing. Names
+are plain and live in data, so the story can rename the world in one file.
+
+**Tone**, by the owner, 2026-12-23, answering a proposal to make the Whelp older (SN-07):
+
+> "whelps age stays as is, we don't care about 'minor' in game [...] it's a game, should be
+> great and not care about ageism, political correctnes, racism or anything else, it needs to
+> be real, as they were in 90s"
+
+The Whelp is a boy of fourteen. Content and copy are frank and of their world: nothing is
+softened, made vague or age-neutral for ratings, store pages or anyone's comfort. Bodies are
+described plainly by sex, age and build. WORDS.md 3.1 carries the rule for copy.
+
+## 2. The goal, and how "done" is judged
+
+**The first thirty minutes, from the title screen to the rite, are something a new player
+understands without help, enjoys, and wants to continue.** Done means all seven:
+
+1. **Cold eyes.** A fresh reader shown only a 1080p capture of any screen between the title and
+   the rite can say what it is, what each number means and what to do next. No screen needs a
+   wiki.
+2. **No machine language.** No content key, id, engine term or unit reaches a screen, and a lint
+   in the tests keeps it so.
+3. **Power in the first minute.** From "Begin" to the first blow landed, with a real weapon and
+   the body's own skill, in under 60 seconds. The first unlock, with a banner, in under 5 minutes.
+4. **Test, then commit.** Skills, points, elements and control style are never chosen blind or for
+   ever before they were played. The commit is one explicit, explained moment.
+5. **A place, with stages.** The journey runs through proper maps. Each stage is a recognisable
+   place; a map of the stages shows what each unlocks; a marker leads there.
+6. **It looks like a game.** Sky, fog, shadows, true-colour textures, dressed bodies seen from the
+   front, enemies that look like their names, a HUD with hierarchy.
+7. **It holds.** CI and the nightly gates green, the budgets of section 10 kept, the whole journey
+   played by script in the real client, captured at 1080p, and running on the owner's own network.
+
+A visual change is judged on a 1920×1080 capture of the real client (`scripts/dev/stage.sh`,
+BUILDING.md, "A stage per slot"). A passing layout test is not proof of how a screen looks.
+
+The journey, beat by beat:
+
+1. **Title.** The game's name over a real scene; errors in words.
+2. **Who are you?** Eight bodies from the front, dressed and armed. Pick one.
+3. **How do you play?** Three control styles, a sentence each, and what the hands do.
+4. **Name, then Begin.** The character arrives at the Yard's gateway, weapon in hand.
+5. **The first minute.** Move, look, strike a dummy: a prompt each, once.
+6. **The Yard.** The master teaches the guard; the rack and the build page invite trying things.
+7. **The town.** The smith, the market and the purse get a line each. The road is signed.
+8. **The descent.** A squad is lent. Each room looks like its lesson and ends in a banner.
+9. **The Warden.** A boss that reads as one. A death says why and what to try.
+10. **The rite.** The altar, the card, the commit. The Signature wakes, the arena opens.
+
+## 3. Play first, commit at the rite
+
+The owner: "I also agree with test + commit approach instead of blind commit to skills and stats."
+Everything in this section follows from that sentence.
+
+**Creation is identity.** It asks for what a newcomer can judge: the body, the control style, the
+name. The first screen is valid as it opens and one button leads on. Points and elements are not
+asked: a character starts with its body's suggested spread and element (`bodies.toml`; without a
+`suggest` row the spread is computed from the body's floors). The body and the name are permanent
+from creation, and the screen says so. This answers UX-01, UX-06, PM-03 and CA-18. Rejected:
+keeping the points on the creation screen with better explanations; a newcomer has nothing to
+judge them by.
+
+### 3.1 Unbound and bound
+
+A character is **unbound** from creation until it performs the rite. While unbound, its thirty
+points, its elements and its control style may be changed freely and as often as wanted, in the
+world, alive and out of a fight, in the dungeon too. Pools are kept, so a change is no free heal.
+From the rite on the character is **bound** and nothing is redone, as the owner decided on
+2026-10-20.
+
+- **Bound is derived**: the trial row `rite` exists. There is no flag to drift from it.
+- **The build is the hub's.** Zones stop writing it in saves and handoffs. It changes at creation,
+  in the repair at entry, and by the hub's `SetBuild`, which refuses a bound character and another
+  body. Found on the way: until now a preset put on in the arena was saved as the character's own
+  build, body included, so "for ever" was not true.
+- **A team zone's choice is worn there and never saved.** Whether a bound character may wear the
+  arena's presets at all is open (section 14).
+- Characters that passed the old `rite` trial are bound. The others are unbound.
+
+Rejected: a fee for each change (it taxes the people who know least); a time limit (the commit
+should be an act, not a clock); a trainer (gone since 2026-10-20 and not missed).
+
+This reopens what MATRIX.md 20 closed, for unbound characters only. J2 rewrites that section.
+
+### 3.2 The rite
+
+The rite is an act, performed at an altar (`gm_altar`), and it is the commit. The Warden's fall is
+a trial of its own, `warden`, and only allows the rite. The altar then raises a card: the whole
+build in plain words, the weapon and the form its Essence will take, a warning that this cannot be
+changed, and a box to tick. The keyboard starts on "Not yet". Walking away changes nothing: the
+player may rebuild, practise, buy another weapon and come back.
+
+Performing it is one transaction of the hub: the build is bound, the Essence wakes in the chosen
+weapon, the Signature joins the bar, the arena opens.
+
+- **Any weapon carried**, worn or in the bag, that takes a form may be chosen, the one in hand
+  offered first. The Essence no longer takes the form of whatever was in hand at the kill (SD-18).
+- **A firearm takes no form.** Its owner may bind without an Essence and wake it once later, at an
+  altar, with a weapon that takes one.
+- **Two altars**: one behind the Warden's chamber and one in the town. The dungeon's creatures
+  return after 600 s, and a player who left to practise should not have to clear it again to bind.
+
+Rejected: binding at the Warden's death, as before (SN-03: the one story beat of the game landed
+as a toast). SKILLS.md 4 is updated by J5.
+
+### 3.3 The Yard, the practice ground
+
+Inside the practice ground a character tries what it has not earned: every weapon family from a
+rack, every cell of the kit that weapon and body would have after the ladder, the weapon's
+Signature form, every element, every spread, all three control styles. There are dummies, a firing
+range, and a sparring partner who hits back.
+
+- **Practice is a state of the zone, not items.** The rack swaps a weapon in virtually. No loaner
+  exists at the hub, so none can be carried out, sold, traded, stored or broken down. Leaving the
+  area, dying or travelling ends it and puts the own weapon back.
+- The area is a `gm_area` with `practice "1"`. Outside it the ladder's locks hold.
+- A practice weapon has no make: the gear's edge is zero. Shot is free inside the area.
+- **Practising proves nothing.** A fight with a trial's creature that a practising body took part
+  in passes no trial. The sparring master, whose trial is the Yard's, stands outside the practice
+  ground; the partner inside has no trial.
+- A bound character may practise weapons and forms. Its build no longer changes.
+
+Rejected: real loaner items with a mark that the market, the trade, the storage and the smith
+would each have to refuse; a separate tutorial mode (teaching happens in the world).
+
+## 4. The starter kit
+
+Nothing shown at creation is missing on arrival (UX-02, UX-12, PM-05, CA-22). A new character owns
+its Body skill from the first second and arrives with:
+
+| Body | In hand | Suggested element | Style offered first |
+|---|---|---|---|
+| Brute | greataxe | ground | Action |
+| Veteran | crossbow | none | Action |
+| Soldier | sword and shield | water | Action |
+| Huntress | bow | air | Action |
+| Sorceress | staff | fire | Classic |
+| Elder | wand and focus | grass | Classic |
+| Whelp | spear | none | Action |
+| Thief | dagger | air | Action |
+
+- **Everyone**: 3 kits and 20 silver; the Yard pays 30 more. Together that is one iron weapon of
+  another family at the smith (15 + 5 and a fee of 20) and change. The made things are of tin and
+  oak, the smith's cheapest, so iron is the first upgrade.
+- **First Person**: a musket and 30 balls beside the body's weapon, at creation or at the first
+  switch to the style, once.
+- **A touch device** is offered Classic first; the other two are marked as best with a mouse and a
+  keyboard.
+- **No armour.** Clothes are part of each body's model, not items, and carry no numbers. A jerkin
+  on everyone would hide what tells the eight apart, and a newcomer's combat numbers stay a bare
+  body's. Rejected: a jerkin or a robe with trousers for everyone (the first plan of the kit).
+- The hub grants it in one transaction, once a character, from the economy's source with the
+  reason `starter`. Existing unbound characters get it at the hub's first start. Presets, and so
+  the bots, get nothing.
+- **It is a faucet, accepted knowingly**: an account makes ten characters, and each brings 20
+  silver and tin gear. ECONOMY.md names it. The later fix is a `starter` mark on items that the
+  stall, the trade and the salvage refuse.
+- A new character appears at `gm_spawn` with `first "1"`, at the Yard's gateway.
+
+## 5. The journey and its ladder
+
+The journey is a fixed list of stages, and it is data: `assets/content/journey.toml`, compiled
+into the content pack that the hub, the zones and the clients share (ARCH-13).
+
+| Stage | What to do | Opens | Pays once |
+|---|---|---|---|
+| Arrival | strike a dummy | nothing: Attack, Guard and Body skill are there from the start | – |
+| The Yard | beat the sparring master | the Second move | 30 silver |
+| The Gate | break the shield-bearer | the Weapon skill | – |
+| The Hall | clear the pack | – | 3 kits, 20 silver, the shot filled |
+| The Antechamber | kill the venomers, wash the poison off at the shrine | – (the cleanse lesson) | – |
+| The Warden | bring him down | the rite may be performed | his own loot |
+| The Rite | perform it at an altar | the Signature, the arena | – |
+
+After it the map points at what the world offers next: the arena, the smith, hiring.
+
+- **"The Gate opens the trick" was rejected**, though the first draft had it: the trick *is* the
+  body skill, which is now there from the start. The Weapon skill moved to the Gate because at the
+  Hall it would arrive after the fight it is for.
+- **The player's own share.** A trial of the ladder counts only for a character that dealt at
+  least a quarter of the damage (250 per mille), or struck the last blow. The lent squad used to
+  clear the ladder for a player who stood still (UX-18, SD-14, PM-11). The number is data, a trial
+  at a time (`own`). If fewer than 60% of measured runs pass at the Warden, it is lowered for the
+  Warden alone, before anything is changed in the recruits' minds.
+- **Progress** is `Journey { passed, bound }`: the trials passed, and whether bound. The hub tells
+  the zone, the zone the client; the character list has it too.
+- **Goals are in the maps.** A `gm_goal` named after the stage marks it. The client looks for the
+  stage's key in this map, then `to:<the stage's zone>`, then the first creature of the stage's
+  encounter. "South of the square" is never the only help (UX-10, CA-21).
+- **Events are facts, not sentences**: `Unlocked` (stage, cell, ability), `TrialResult` (time, own
+  share, last blow, helpers, reward, the reason of a failure), `Death` (killer, how, one piece of
+  advice), `Moment` (parry, guard break, stagger), `Practice`, `Rite`, `Bound`. An unlock that
+  brings this weapon nothing says so. Which key a cell is on is the client's.
+- **More than one newcomer**: an encounter `yard#2` counts for the trial `yard`, so the Yard can
+  post three masters. The dungeon's creatures stay shared, and parties may queue for them; giving
+  each party its own (ARCH-14) is left for later.
+- `arrival` is passed by the first blow landed. Its time against the character's creation measures
+  goal 3, and the trials table shows where newcomers stop.
+
+J1 brings every shape on the wire at once, so the version bytes move once: protocol 38, hub 25,
+player 17, hub migration 0022. CONTENT.md 3.4, HUB.md 3.9 and PROTOCOL.md 44 carry the details
+when it merges. The role trials (COMPANIONS.md 11) are untouched. J4 rewrites SKILLS.md 5.
+
+## 6. The words
+
+**`docs/WORDS.md` is the contract** (W1, merged, PR 91): the glossary, the voice, the layer and
+the lint. Only the decisions are here.
+
+- Every string a player reads comes from one file, `assets/words/en.toml`, and code asks for it by
+  a typed key. One file renames the world. Rejected: names as fields in each content table (nine
+  files to rename it).
+- **One concept, one name.** The cells of the bar are Attack, Second move, Guard, Body skill,
+  Weapon skill, Signature; the word "trick" retires. The control styles are Action, Classic and
+  First Person (the code keeps `action`, `rpg`, `fps`).
+- **Numbers carry their meaning**: "Weapon damage −16%" against a baseline of 10 in the attribute,
+  not "blows x0.84". This reverses CLIENT.md 12.x (2026-10-09). The bars keep HP, ST and MP (the
+  owner, 2026-10-22).
+- **Places are plain** until the story: Town, Dungeon, Arena, the Yard, the Gate, the Hall, the
+  Antechamber. The game's name is one constant, "Gamengine", until the owner names it.
+- **The lint has three nets**: the table itself, everything a layout test draws, and everything
+  the real client drew in a scripted journey. A list of today's violations may only shrink.
+- **Servers word their sentences from the same table.** Sending codes for the client to word is
+  put off: it would have changed the same messages as the journey's packages. A second language
+  needs it. Croatian is not part of this phase.
+- In a browser the words are a file beside the wasm, not inside it.
+
+## 7. The interface
+
+### 7.1 The language
+
+**Wood holds your things; paper is the game speaking.** Dark oak with a bronze line for
+instruments: bars, hotbar, bag, character. Parchment with ink for what the game tells the player:
+the objective, a lesson, a banner, a result, the death and rite cards, the journey map. Keys are
+drawn as keys. Each screen has one gold button, the one that leads on.
+
+- Six text roles replace two sizes: 18, 22 and 28 px for small print, text and heads, 40 for an
+  ability's name on a banner, 35 and 60 for titles, at 1080p. The intent asked for at least 14 px;
+  nothing is under 18. Contrast is at least 4.5:1 on an opaque ground (CA-05).
+- MedievalSharp is for fixed strings only: its small `w` reads as `u`. Names from data are in Fira
+  Sans.
+- Colour is never the only sign: rings differ in shape, elements show their icon and name (CA-06).
+- Every window fits 640×352 dots, which is a 1280×720 frame or a phone at touch scale. Rejected:
+  fractional scales (hairlines of 1.5 px and two more atlases to fetch).
+- Icons are sheets of their own, loaded after the skin; a cell shows its kind's glyph until its
+  picture arrives. 48 painted icons added 35.6 KB each to the finest atlas, and 97 did not fit it
+  (measured 2026-12-23).
+
+### 7.2 Ids and keys
+
+A widget has an id (`create.begin`, `hud.cell.2`, `rite.perform`), stable when its text changes,
+and scripts address it as `#id`. Until now a widget was its label, so 209 lines of five gate
+scripts broke with any change of copy.
+
+One action map says which key does what, by style and platform. The input, the key caps, the Keys
+page, the creation cards and the lessons all read it (UX-14, ARCH-21). The windows: **C** Me,
+**O** Gear, **K** Skills, **I** the bag, **J** the journey map, **P** people, and **G** for game
+masters only.
+
+### 7.3 The screens
+
+Nineteen mockups are the visual contract: eighteen screens at 1920×1080 and the fight on a phone.
+They are not in the repository. Where a picture and this text disagree, the picture holds for
+looks and the text for behaviour.
+
+| Screen | What it settles | Package |
+|---|---|---|
+| Title and login | the name over a real scene; "Account name"; errors under the fields, in words | UI-08 |
+| Creation, three steps | body (words and five pips, no numbers), style, name checked as it is typed | UI-08 |
+| HUD on arrival and in a fight | the player's plate, a target only when there is one, the squad in words, the objective, the waypoint or an arrow at the edge, a prompt at a usable thing | UI-06 |
+| Unlock banner, stage result | the ability's icon, name, key and one line; own share and whether it counts | UI-07 |
+| Death card | what killed you, up to three last hits, what to try; "Change my build" while unbound | UI-07 |
+| My character: Me, Gear, Skills, Journey | one window for five (UX-13); on Me, points are changed live and the next point's worth is shown before it is spent | UI-09 |
+| The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" | UI-11 |
+| The bag | docked right; an off button says why | UI-10 |
+| Menu, keys, settings, signpost | a locked place says when it opens and is never picked for the player | UI-12 |
+| The rite card | section 3.2 | UI-07 |
+
+- **Locked cells are always on the bar**, in their place, with a padlock and the stage that opens
+  them. The next one to be earned is lit (CA-02).
+- **Five lanes for what the game says**: card, banner, lesson, prompt at a thing, toast, each with
+  its place and priority. They replace one stack at the top centre. Encounter states ("yard:
+  reset") are not shown at all (UX-19, CA-14).
+- **Lessons come in context**: the first time something matters, one sentence with its key, one at
+  a time, then never again. What was seen is remembered by the client, and so are the death card's
+  last hits.
+- The browser builds lose the game master's page, the preset editor, the bench report and the
+  fitting room, to make room for the rest.
+
+CLIENT.md 3, 4, 6 and 9 and LOOK.md 2 and 3 carry the details, package by package.
+
+## 8. The world
+
+### 8.1 The look
+
+**Painted low-poly, from one CC0 family** (Quaternius' megakits: props, and their own painted
+tiles on the walls and floors). The BSP stays the structure: collision, visibility, baked light
+and the nav grid come from it. The generators stay the authors of the maps.
+
+- A gradient sky with a sun, distance fog, soft shadow discs under bodies, better-baked light.
+  Every baked light has a thing that makes it: a torch, a brazier, a fire.
+- **No shadow maps of the sun.** Tried in the town with 48 bodies: 3.2 to 4.0 ms a frame against
+  2.9 to 3.1 on the reference iGPU at 1080p, but 118 to 188 against 63 to 70 on the software GPU
+  the gates run on, at 720p. The gain over the discs is small at this camera's height.
+- Rejected: KayKit's dungeon kit (complete, but its small-bodied style clashes with the bodies);
+  low resolution as a deliberate style (cheaper, and it leaves the painted root); maps edited by
+  hand (a generator is deterministic and tested).
+- Only CC0, CC-BY with attribution, or our own. Every source is in `LICENSES.md`.
+
+Measured on 2026-12-23 in the town at 1080p on the reference iGPU, on a loaded machine: main 0.61
+to 0.70 ms a frame, the new look without props or bodies 0.91 to 1.20 ms.
+
+### 8.2 One map vocabulary
+
+BUILDING.md, "Maps", is the contract (merged, PR 88): one set of entities for the zone, the client
+and the map tools. Places are `gm_area`, markers `gm_goal`, things to use `gm_altar` and
+`gm_rack`, scenery `gm_prop`. A prop's collision and shadow are brushes, so no new collision code
+is needed. `gm-tools map check` proves that every goal and post can be reached on foot.
+
+### 8.3 The maps
+
+The to-scale plans are not in the repository. In words:
+
+- **The town**, about 104 × 106 m, on one axis going north, so that the whole journey is in view
+  on arrival. The Yard is first: the gateway, dummies ahead on the left and racks on the right,
+  the crouch course, a range with targets at 8, 16 and 24 m, all practice ground; beyond it three
+  sand rings with a master each, not practice ground. Then an arch, the Square with a well and a
+  signpost, and the Dungeon Road to a gatehouse between two torch-lit towers. The Smithy is west,
+  the Market north-east (30 stalls, as before). The Arena Gate is east, its portcullis down and
+  chained until the character is bound. The Bell Tower is the tallest thing in town, and the
+  town's altar stands under it.
+- **The dungeon**, five rooms, each lower than the last. The Threshold: a campfire and the squad.
+  The Gate: a wall with one portal and the shield-bearer in it. The Hall: pillars, overturned
+  tables, four braziers. The Antechamber: low, in green haze, the shrine its only clean light. The
+  Warden's Chamber: pillars, a dais, red braziers. Behind the dais a passage leads down to the
+  altar's own room, outside the Warden's reach. Worn flagstones throughout; the cracked, glowing
+  floor only round the dais.
+- **The title scene**: the road at dusk outside the Yard's gate, a campfire, a cart. The body
+  being made stands by that fire, and "Begin" leads through that gate. It replaces the red-brick
+  test room (SN-12, VIS-10).
+- **The arena** keeps its geometry (a balance test fights on it) and gets banners and dust.
+
+LOOK.md carries the style, COMPANIONS.md 12 the dungeon, BUILDING.md the maps' making.
+
+## 9. The characters
+
+The owner: "we can go with proper models."
+
+- **The ceiling is 9,000 triangles a character** (3,500 before), 2,500 an overlay, 1,500 a prop,
+  one 1024² atlas, for the official bodies and a player's upload alike. Triangles are cheap and
+  texels are not: at 8,364 triangles a body is 877,752 bytes on the GPU (779,628 at 3,486), and a
+  2048² atlas made it 2,974,904, so that 90 of 100 fitted the client's 256 MiB. Rejected with it:
+  a higher ceiling for official bodies only. MODELS.md 11 has the numbers.
+- **Every doll faces its camera**, three-quarter, turning until dragged.
+- **A body is never bare** (SN-06). Its clothes are in its model. Armour patches paint over them,
+  overlays replace them, as today. The eight differ by sex, build, head, hair, colour and one
+  marker each: the Brute's bare arms, the Huntress's quiver, the Elder's shawl and stoop. The test
+  is that each can be named from a black silhouette 64 pixels high.
+- **The zone names the model** (`Look.body`, protocol 39), so a creature, a companion or a stall
+  keeper has its own look and holds its own things. The grey mannequin is left for a model that
+  has not loaded yet (VIS-07).
+- **A cast of ten**: a straw dummy on a post, the sparring master, the smith, the keeper, the
+  quartermaster, the Ironclad, the shield-bearer with a shield, the hooded cutthroat, the venomer,
+  the Warden. **The Warden's people hide their faces** and wear black iron and rust; friends show
+  theirs. Enemies are dressed humans in this phase; monsters come later.
+- **The Warden is drawn 1.30 times the size, and his hitbox with him.** For bosses only. It amends
+  COMPANIONS.md 15 ("no creature larger than a colossus") and comes last (CH-11).
+- **Clips, under the server's clock.** Authored CC0 animations play inside the server's timing: a
+  blow's three parts are stretched to the ability's own ticks, so art cannot hide or shorten a
+  wind-up (ARCH-09). Twelve first. The procedural poses stay as the fallback, and carry the bow,
+  the spear, kicks and strafes, for which the free library has nothing.
+- **Portraits** of every look; the HUD shows the body the player is (VIS-13).
+- **The pipeline is in the repository** (`scripts/art/`, PR 90): sources by address and
+  SHA-256, Blender by image digest, one table of people, one command (ARCH-10).
+
+Known limits on the free packs: two shirt cuts dress all eight, the Elder has a young woman's
+face, and the Whelp is a small muscular man with a boy's proportions. The paid tiers would fix
+that (section 14).
+
+## 10. Budgets
+
+The owner: "Yes we can go past mem cap." Code and art have budgets of their own now (ARCH-05);
+`budgets.toml` is where they are enforced and PLAN.md 2.6 where they are explained.
+
+**Code caps, raised once.** What was left could not hold the phase's code:
+
+| Cap | Was | Is | Main measured |
+|---|---|---|---|
+| native client | 10,485,760 | 12,582,912 | 10,390,792 |
+| WebGL2 wasm | 3,538,944 | 4,194,304 | 3,464,316 |
+| WebGL2 wasm, packed | 1,114,112 | 1,310,720 | 1,062,541 |
+| JavaScript | 196,608 | 262,144 | 185,123 |
+
+Bytes, main 76f3ba0, 2026-12-23. The WebGPU caps did not move. A pull request still fails when the
+native client is 1 MiB over its baseline; BUILDING.md says how to move the baseline on purpose.
+Every client pull request reports what it adds to all three builds.
+
+**The art budget** is what streams behind the title and is cached, for a first session from the
+title to the rite:
+
+| Share | Desktop | Phone | Measured 2026-12-23 |
+|---|---|---|---|
+| everything | 40 MiB | 15 MiB | 5,297,268 and 4,277,081 bytes |
+| the world: tiles, scenery, maps | 12 MiB | 6 MiB | 751,624 bytes on both |
+| the characters | 8 MiB | 5 MiB | 3,539,744 and 2,519,557 bytes |
+
+The icon sheets have no number yet: UI-03 brings it. World art is served as static files with a
+manifest of hashes, not by the hub, whose model service needs a session; the title comes before
+one. Rejected: one undivided cap (the first area to finish would spend it).
+
+## 11. Where each part is written down
+
+A section named here is written by the package beside it, in the pull request that builds it.
+
+| Subject | Contract | Package |
+|---|---|---|
+| Unbound and bound | MATRIX.md 20 and a new 25; BODIES.md 3.5; MODES.md 2 | J2 |
+| The rite and the Essence | SKILLS.md 4 | J5 |
+| The ladder, own share | SKILLS.md 5; COMPANIONS.md 11 | J4 |
+| The journey as data | CONTENT.md 3.4 | J1 |
+| The wire | PROTOCOL.md 44; HUB.md 3.9 | J1, then CH-07 |
+| The starter kit, the faucet | ECONOMY.md; ITEMS.md; BODIES.md | J3 |
+| Names, voice, lint | WORDS.md | W1 (merged) |
+| Toolkit, screens, scripts | CLIENT.md 3, 4, 6, 9 | UI-01a and the screens' packages |
+| Skin, HUD, world look | LOOK.md | UI-02, UI-06, WLD-1, WLD-2a |
+| Maps and their vocabulary, captures | BUILDING.md | WLD-3 (merged), PR 87 (merged) |
+| Models, clips | MODELS.md 4, 5, 9, 11 | CH-04 (merged), CH-12 |
+| Art sources, the cast's rows | CONTENT.md 3.2, 7 | CH-03 (merged), CH-05, CH-07 |
+
+## 12. The packages
+
+Each is one pull request, named by its id in the title or the text. There is no WLD-6.
+
+| Id | What | Id | What |
+|---|---|---|---|
+| **Journey** | | | |
+| J0 | The two defects: shields, Spirit's floor | J5 | The rite as an act |
+| J1 | The spine: the journey's data, its wire shapes, its state from hub to client | J6 | The Yard's practice state |
+| J2 | Unbound and bound: `SetBuild`, saves without the build | J7 | Deaths and moments told as facts |
+| J3 | The starter kit | J8 | Bots, `play.sh`, a gate that plays the journey |
+| J4 | The ladder: cells, own share, rewards, results | | |
+| **Words** | | | |
+| W1 | The table, the crate, the table's check, WORDS.md | W5 | The servers take their sentences from the table (W6 is folded into it) |
+| W2 | The client asks by key; the lint over what is drawn; the browser's file | W7 | Names outside the client: bots, sellers, the web page |
+| W3 | Numbers and the generated rules line | W8 | The lint strict, the old name fields gone |
+| W4 | The HUD's words as a stopgap; only if UI-06 is late | | |
+| **Interface** | | | |
+| UI-00 | The large files split, moves only | UI-09 | My character |
+| UI-01a | Widget ids, text styles, scripts by id | UI-10 | The bag, storage, stalls |
+| UI-01b | Layout, windows, cards, tooltips, focus | UI-11 | The journey map |
+| UI-02 | The skin and the six faces | UI-12 | Menu, keys, settings, the signpost |
+| UI-03 | Icon sheets and their pipeline | UI-13 | The browser's page |
+| UI-04 | The action map | UI-14 | Lessons in context |
+| UI-05 | The five lanes | UI-15 | People, trade, tavern, smithy in the new skin |
+| UI-06 | The HUD | UI-16 | The gates' last steps to ids, the screens' captures |
+| UI-07 | Banners and cards | browser diet | Operator tools out of the browser builds |
+| UI-08 | Title, login, creation, the character list | | |
+| **World** | | | |
+| WLD-0 | The art budget and the code caps | WLD-5 | Scenery drawn |
+| WLD-1 | Sky, sun, fog, shadow discs, flames | WLD-7 | The town |
+| WLD-2a | True-colour tiles, native | WLD-8 | The dungeon |
+| WLD-2b | Tiles in the browser, the two tiers | WLD-9 | The title scene |
+| WLD-3 | The map vocabulary, a comparable bake, `map check` | WLD-10 | The arena dressed |
+| WLD-4 | The scenery pipeline and the first 45 models | WLD-11 | The art gates and the standard views |
+| **Characters** | | | |
+| CH-01 | Every doll faces its camera | CH-08 | Props for the cast and the starter kits |
+| CH-02 | Nobody is a mannequin; a face for every body | CH-09 | The Yard's and the town's people |
+| CH-03 | The art pipeline in the repository | CH-10 | The dungeon's people and the Warden |
+| CH-04 | The ceiling of 9,000 triangles | CH-11 | The Warden's size |
+| CH-05 | The eight bodies dressed | CH-12 | Clips I: the format and the first twelve |
+| CH-06 | The body at creation stands in the title scene | CH-13 | Clips II: weapon families, grips, the town's idles |
+| CH-07 | The zone names the model | | |
+
+**Around them**: the nightly gates repaired (PR 85), the capture harness (PR 87), and OPS-1, the
+public server made safe, supervised and backed up (ARCH-19, ARCH-20). By the owner's word of
+2026-12-23 every milestone build goes to that server too, not only to his own network.
+
+What has to wait for what: J1 before every other journey package and the screens that read the
+journey; UI-01a before the other interface packages; WLD-3 and WLD-4 before the maps are dressed;
+CH-03 and CH-04 before any new body.
+
+## 13. Status
+
+As of 2026-12-23, 20:24 CET, main ee7153b. This table is a photograph: `git log origin/main` and
+the list of pull requests are the truth after that.
+
+| State | Packages |
+|---|---|
+| **Merged** | J0 (PR 83), UI-00 (84), the gates repaired (85), WLD-0 (86), the capture harness (87), WLD-3 (88), CH-01 (89), CH-03 (90), W1 (91), CH-04 (92) |
+| **In review** | UI-04 (PR 95), WLD-4 (96), CH-02 (100) |
+| **Draft** | J1 (PR 93), UI-01a (94), OPS-1 (97), CH-12 (98), W7 (99), WLD-1 (102), WLD-7 (103), WLD-8 (104) |
+| **Started, no pull request yet** | the browser diet |
+| **Planned** | everything else in section 12 |
+
+**A player meets little of it yet.** What is merged and seen: every doll faces its camera, the
+content's names come from the words table, two combat defects are gone, and the maps' baked
+shadows have softer edges. On main the build is still fixed at creation, the Gate still opens the
+body's skill, and there is no starter kit, no practice ground and no altar.
+
+## 14. Open with the owner
+
+Nothing below is built, and nothing waits for it.
+
+- **The group bonus (SD-05).** A melee body's ×1.25 also multiplies its arrows and shot, so a
+  Brute with a bow out-damages a Huntress. It is a rule of the owner's own combat design, not a
+  defect. Recommended: the bonus by how the damage is delivered; the arena is then measured again.
+- **Controls and Spirit (the other half of SD-04).** Knockdown, Launched, Root and Taunt are still
+  shortened by the target's Spirit. The board proposed to exempt them; it moves arena results.
+- **The paid tiers** of the packs in use: bodies $19.99, outfits $20, animations $9.99, all CC0.
+  They bring a teenager's and an ordinary build, more outfits, and strafes. Recommended: yes. The
+  work does not wait for them.
+- **Mirroring the source archives** (about 470 MB, CC0) as release assets, so that a rebuild does
+  not depend on a shop's download page. Recommended: yes.
+- **Arena presets for bound characters**: may they be worn there at all?
+- **The game's name.**
+- **An end date for the WebGL2 build**, the one the browser's code cap presses on.
+
+Closed the same day by the owner: the Whelp's age (section 1).
+
+## 15. Not measured yet
+
+- **The frame rate at the new ceiling.** The machine was loaded by other builds. What exists is
+  relative: 2.4 times the triangles cost between 0.5 and 2 ms of a frame with 100 bodies.
+  MODELS.md 11 carries the pending line; `scripts/check-avatars.sh --gate-fps` on a quiet machine
+  settles it.
+- **A starter character's own share against the Warden**, beside three recruits with full kits. It
+  may be well under a quarter, and then a long fight ends in "not passed". It is measured with
+  scripted newcomers after J3 and J4, before the rule ships.
+- **First Person through the ladder is thin.** A musket has no Second move, no Weapon skill and no
+  Essence form, so three unlocks bring its owner nothing. The banners say so, the Yard's shot is
+  free and the Hall refills the pouch. Making it rich needs new abilities, which are out of scope.
+- **The new look in either browser build and on a phone**, scenery in a frame, and the final size
+  of the new maps.
