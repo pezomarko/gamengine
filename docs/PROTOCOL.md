@@ -1139,7 +1139,7 @@ As built in v38: `Journey` is sent and kept true; `Practice`, `Altar` and `Bind`
 answered `that is not built yet`; `Unlocked`, `TrialResult`, `Death`, `Moment` and `Bound`
 are not sent yet (the old `Trial` and the lines of the zone still say what they said).
 
-## @SEC@. Changes in v@PV@ (the zone names the look, 2026-12-23)
+## 45. Changes in v39 (the zone names the look, 2026-12-23)
 
 - **`Look` gains `body: u16`**, last: the official look the body is drawn in, an index into
   the pack's `props` list like `held`; `NONE` for none named (CONTENT.md 3.2). The list ends
@@ -1153,4 +1153,4 @@ are not sent yet (the old `Trial` and the lines of the zone still say what they 
   creatures and leave companions and keepers out, and two contents would draw two people.
 
 The hub's `StallSummary` gains `body` and `worn` (the templates by place) for it: hub
-protocol @HV@.
+protocol 26.
