@@ -173,7 +173,12 @@ pub fn drawn(text: &str, lists: &Lists) -> Vec<Finding> {
     if text.contains(['{', '}']) {
         add(Rule::Brace, format!("{text:?}"));
     }
-    if let Some(c) = outside(text, lists) {
+    // A letter of another alphabet is a person's name (the atlas has Gaj's letters); a
+    // sign the faces do not have is the game's mistake.
+    if let Some(c) = text
+        .chars()
+        .find(|c| !(' '..='~').contains(c) && !lists.also.contains(*c) && !c.is_alphabetic())
+    {
         add(Rule::Charset, format!("{c:?} in {text:?}"));
     }
     out
@@ -183,7 +188,9 @@ pub fn drawn(text: &str, lists: &Lists) -> Vec<Finding> {
 /// `town` in a corner. Keys are lower case and names are not, so `Parry` passes. Judged
 /// against the program's own table (every family's rows).
 pub fn key(text: &str) -> Option<Finding> {
-    let keyish = text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '/');
+    let keyish = text
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '/');
     if text.is_empty() || !keyish {
         return None;
     }
@@ -405,6 +412,11 @@ mod tests {
         refused("volume 70.00", Rule::FloatNoise);
         refused("Hold {k.guard} to guard.", Rule::Brace);
         refused("coin \u{25c9} 0 s", Rule::Charset);
+        // A person's name in Gaj's letters is not the game's word to judge.
+        assert_eq!(
+            drawn("\u{17d}anamarija \u{160}krinjari\u{107}", &lists),
+            Vec::new()
+        );
     }
 
     #[test]

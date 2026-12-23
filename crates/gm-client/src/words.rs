@@ -46,7 +46,10 @@ pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
         let four = [Action::Forward, Action::Left, Action::Back, Action::Right];
         return Some(four.map(|a| keys::cap(a, style, platform)).join(" "));
     }
-    let name = ALIASES.iter().find(|(alias, _)| *alias == token).map_or(token, |(_, name)| *name);
+    let name = ALIASES
+        .iter()
+        .find(|(alias, _)| *alias == token)
+        .map_or(token, |(_, name)| *name);
     let cap = keys::cap(Action::named(name)?, style, platform);
     (!cap.is_empty()).then(|| cap.to_string())
 }
@@ -60,6 +63,7 @@ pub fn caps(text: &str, style: Mode, platform: Platform) -> String {
     while let Some(open) = rest.find("{k.") {
         out.push_str(&rest[..open]);
         let Some(close) = rest[open..].find('}') else {
+            rest = &rest[open..];
             break;
         };
         match cap(&rest[open + 3..open + close], style, platform) {
@@ -97,7 +101,10 @@ pub fn place(zone: &str) -> (&str, &str) {
 /// The corner's line while playing: where one is, and the two keys that open the rest.
 pub fn corner(zone: &str, style: Mode, platform: Platform) -> String {
     let here = say(W::CornerHere, &[("place", place(zone).0.into())]);
-    let keys = [caps(w(W::CornerMenu), style, platform), caps(w(W::CornerChat), style, platform)];
+    let keys = [
+        caps(w(W::CornerMenu), style, platform),
+        caps(w(W::CornerChat), style, platform),
+    ];
     let parts: Vec<&str> = [here.as_str(), keys[0].as_str(), keys[1].as_str()]
         .into_iter()
         .filter(|part| !part.is_empty())
@@ -113,7 +120,10 @@ pub fn objective(stage: &str, its_zone: &str, here: &str) -> Option<String> {
     if its_zone == here || here.is_empty() {
         return Some(todo.to_string());
     }
-    Some(say(W::JourneyPlacePrefix, &[("the", place(its_zone).1.into()), ("do", todo.into())]))
+    Some(say(
+        W::JourneyPlacePrefix,
+        &[("the", place(its_zone).1.into()), ("do", todo.into())],
+    ))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -160,16 +170,31 @@ mod tests {
     #[test]
     fn a_key_cap_is_the_action_map_s_for_the_style_and_the_platform() {
         let native = |text: &str, style| caps(text, style, Platform::Native);
-        assert_eq!(native("Hold {k.guard} to guard.", Mode::Action), "Hold X to guard.");
-        assert_eq!(native("{k.attack} to attack.", Mode::Action), "LMB to attack.");
+        assert_eq!(
+            native("Hold {k.guard} to guard.", Mode::Action),
+            "Hold X to guard."
+        );
+        assert_eq!(
+            native("{k.attack} to attack.", Mode::Action),
+            "LMB to attack."
+        );
         assert_eq!(native("{k.attack} to attack.", Mode::Rpg), "1 to attack.");
-        assert_eq!(native("{k.move} to walk. {k.jump} to jump.", Mode::Action), "W A S D to walk. Space to jump.");
+        assert_eq!(
+            native("{k.move} to walk. {k.jump} to jump.", Mode::Action),
+            "W A S D to walk. Space to jump."
+        );
         assert_eq!(native("{k.menu} Menu", Mode::Fps), "Esc Menu");
         // A server's sentence, with the token it left for the client.
         let said = gm_words::say(W::SaidPartyInvitedText, &[("who", "Mirela".into())]);
-        assert_eq!(native(&said, Mode::Action), "Mirela invites you to a party. P to answer.");
+        assert_eq!(
+            native(&said, Mode::Action),
+            "Mirela invites you to a party. P to answer."
+        );
         // A token nobody knows stays as it is, for the lint to find; so does an open brace.
-        assert_eq!(native("{k.nothing} and {k.guard", Mode::Action), "{k.nothing} and {k.guard");
+        assert_eq!(
+            native("{k.nothing} and {k.guard", Mode::Action),
+            "{k.nothing} and {k.guard"
+        );
     }
 
     #[test]
@@ -194,23 +219,43 @@ mod tests {
             for style in [Mode::Action, Mode::Rpg, Mode::Fps] {
                 // Not every style has every key (a gun build has no guard): the token
                 // must name an action; its cap may be nothing in a style.
-                let known = token == "move" || ALIASES.iter().any(|(a, _)| *a == token) || Action::named(token).is_some();
-                assert!(known, "{{k.{token}}} names no action of keys::ACTIONS ({style:?})");
+                let known = token == "move"
+                    || ALIASES.iter().any(|(a, _)| *a == token)
+                    || Action::named(token).is_some();
+                assert!(
+                    known,
+                    "{{k.{token}}} names no action of keys::ACTIONS ({style:?})"
+                );
             }
         }
     }
 
     #[test]
     fn the_corner_and_the_objective_are_the_table_s() {
-        assert_eq!(corner("town", Mode::Action, Platform::Native), "Town \u{b7} Esc Menu \u{b7} Enter Chat");
-        assert_eq!(corner("", Mode::Action, Platform::Native), "Esc Menu \u{b7} Enter Chat");
-        assert_eq!(corner("test_zone", Mode::Rpg, Platform::Native), "test_zone \u{b7} Esc Menu \u{b7} Enter Chat");
-        assert_eq!(objective("yard", "town", "town").as_deref(), Some("Beat the Sparring Master."));
+        assert_eq!(
+            corner("town", Mode::Action, Platform::Native),
+            "Town \u{b7} Esc Menu \u{b7} Enter Chat"
+        );
+        assert_eq!(
+            corner("", Mode::Action, Platform::Native),
+            "Esc Menu \u{b7} Enter Chat"
+        );
+        assert_eq!(
+            corner("test_zone", Mode::Rpg, Platform::Native),
+            "test_zone \u{b7} Esc Menu \u{b7} Enter Chat"
+        );
+        assert_eq!(
+            objective("yard", "town", "town").as_deref(),
+            Some("Beat the Sparring Master.")
+        );
         assert_eq!(
             objective("yard", "town", "dungeon").as_deref(),
             Some("In the Town: Beat the Sparring Master.")
         );
-        assert_eq!(objective("warden", "dungeon", "dungeon").as_deref(), Some("Kill the Warden."));
+        assert_eq!(
+            objective("warden", "dungeon", "dungeon").as_deref(),
+            Some("Kill the Warden.")
+        );
         assert_eq!(objective("no_such", "town", "town"), None);
         assert_eq!(ability_name("fire_blow", "Fire blow"), "Ember Flick");
         assert_eq!(ability_name("new_thing", "New Thing"), "New Thing");

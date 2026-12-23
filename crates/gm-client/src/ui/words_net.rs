@@ -24,8 +24,17 @@ const DEBT: &str = include_str!("../words_debt.txt");
 fn words_of(seen: &Seen) -> Vec<&str> {
     match seen.kind {
         SeenKind::Image | SeenKind::Off => Vec::new(),
-        SeenKind::Field => vec![seen.text.split_once(": ").map_or(seen.text.as_str(), |(label, _)| label)],
-        SeenKind::Row => seen.text.split("  ").map(str::trim).filter(|c| !c.is_empty()).collect(),
+        SeenKind::Field => vec![
+            seen.text
+                .split_once(": ")
+                .map_or(seen.text.as_str(), |(label, _)| label),
+        ],
+        SeenKind::Row => seen
+            .text
+            .split("  ")
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .collect(),
         _ => vec![seen.text.as_str()],
     }
 }
@@ -50,8 +59,12 @@ pub fn judge(state: &UiState) {
         }
         let line = line(&state.screen, text);
         if let Some(path) = &out {
-            let file = std::fs::OpenOptions::new().create(true).append(true).open(path);
-            let _ = file.and_then(|mut f| writeln!(f, "{line}"));
+            let file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path);
+            // One write a line: tests run side by side and append to one file.
+            let _ = file.and_then(|mut f| f.write_all(format!("{line}\n").as_bytes()));
         } else if !DEBT.lines().any(|known| known == line) {
             let rules: Vec<_> = found.iter().map(|f| f.rule).collect();
             fresh.push(format!("{line}   {rules:?}"));
@@ -104,7 +117,10 @@ mod tests {
         if std::env::var_os("GM_WORDS_DEBT_OUT").is_some() {
             panic!("a screen of the net's own | fire_blow (collecting: nothing fails)");
         }
-        judge(&frame("a screen of the net's own", &[(SeenKind::Label, "fire_blow")]));
+        judge(&frame(
+            "a screen of the net's own",
+            &[(SeenKind::Label, "fire_blow")],
+        ));
     }
 
     #[test]
@@ -113,7 +129,10 @@ mod tests {
         if std::env::var_os("GM_WORDS_DEBT_OUT").is_some() {
             panic!("a screen of the net's own | parry (collecting: nothing fails)");
         }
-        judge(&frame("a screen of the net's own", &[(SeenKind::Row, "Parry  parry  ready")]));
+        judge(&frame(
+            "a screen of the net's own",
+            &[(SeenKind::Row, "Parry  parry  ready")],
+        ));
     }
 
     #[test]
@@ -122,7 +141,10 @@ mod tests {
         let mut sorted = lines.clone();
         sorted.sort_unstable();
         sorted.dedup();
-        assert_eq!(lines, sorted, "words_debt.txt: `scripts/check-words-debt.sh --write` keeps it so");
+        assert_eq!(
+            lines, sorted,
+            "words_debt.txt: `scripts/check-words-debt.sh --write` keeps it so"
+        );
         assert!(lines.iter().all(|l| l.contains(" | ")));
     }
 }

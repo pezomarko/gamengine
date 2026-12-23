@@ -64,12 +64,17 @@ pub fn run(cmd: WordsCmd) -> Result<()> {
 pub fn drawn(log: &str, lists: &lint::Lists) -> Vec<lint::Finding> {
     log.lines()
         .filter(|line| !line.trim().is_empty())
-        .flat_map(|line| lint::drawn(line, lists).into_iter().chain(lint::key(line.trim())))
+        .flat_map(|line| {
+            lint::drawn(line, lists)
+                .into_iter()
+                .chain(lint::key(line.trim()))
+        })
         .collect()
 }
 
 fn lint_log(log: &Path, lint_path: &Path, count: bool) -> Result<()> {
-    let text = std::fs::read_to_string(log).with_context(|| format!("reading {}", log.display()))?;
+    let text =
+        std::fs::read_to_string(log).with_context(|| format!("reading {}", log.display()))?;
     let lint_text = std::fs::read_to_string(lint_path)
         .with_context(|| format!("reading {}", lint_path.display()))?;
     let lists = source::lists(&lint_text).map_err(|e| anyhow!("{}: {e}", lint_path.display()))?;
@@ -82,7 +87,11 @@ fn lint_log(log: &Path, lint_path: &Path, count: bool) -> Result<()> {
     for finding in &found {
         eprintln!("words: {:?}: {}", finding.rule, finding.what);
     }
-    bail!("{} things a player may not read in {}", found.len(), log.display())
+    bail!(
+        "{} things a player may not read in {}",
+        found.len(),
+        log.display()
+    )
 }
 
 fn entries(path: &Path) -> Result<Vec<(String, String)>> {
@@ -311,7 +320,10 @@ mod tests {
     /// table, so every key a committed map names must be there.
     #[test]
     fn every_place_a_committed_map_names_has_its_words() {
-        let maps = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/src"));
+        let maps = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/maps/src"
+        ));
         let value = |line: &str, field: &str| -> Option<String> {
             let rest = line.trim().strip_prefix(&format!("\"{field}\" \""))?;
             Some(rest.strip_suffix('"')?.to_string())
@@ -337,9 +349,13 @@ mod tests {
                     let place = match class.as_str() {
                         "gm_area" => key.take(),
                         "gm_sign" => sign.take().map(|t| {
-                            let key = t.strip_prefix("place.").and_then(|t| t.strip_suffix(".name"));
-                            key.unwrap_or_else(|| panic!("{}: a sign says {t:?}, not place.KEY.name", path.display()))
-                                .to_string()
+                            let key = t
+                                .strip_prefix("place.")
+                                .and_then(|t| t.strip_suffix(".name"));
+                            key.unwrap_or_else(|| {
+                                panic!("{}: a sign says {t:?}, not place.KEY.name", path.display())
+                            })
+                            .to_string()
                         }),
                         _ => None,
                     };
@@ -356,7 +372,10 @@ mod tests {
                 }
             }
         }
-        assert!(named >= 8, "the town alone names eight areas; found {named}");
+        assert!(
+            named >= 8,
+            "the town alone names eight areas; found {named}"
+        );
     }
 
     #[test]
@@ -366,7 +385,12 @@ mod tests {
         let rules: Vec<lint::Rule> = drawn(log, &lists).iter().map(|f| f.rule).collect();
         assert_eq!(
             rules,
-            [lint::Rule::SnakeCase, lint::Rule::IsKey, lint::Rule::IsKey, lint::Rule::BareMultiplier]
+            [
+                lint::Rule::SnakeCase,
+                lint::Rule::IsKey,
+                lint::Rule::IsKey,
+                lint::Rule::BareMultiplier
+            ]
         );
     }
 
