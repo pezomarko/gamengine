@@ -332,11 +332,16 @@ measure it. Rejected: everything inside the old caps; one undivided cap (PLAN.md
 
 | Kind | Triangles | Texture | `.gmm` bytes | Extent | Rig |
 |---|---|---|---|---|---|
-| avatar (player upload, official) | ≤ 3,500 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 24 bones, T-pose |
-| creature | ≤ 3,500 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 24 bones |
-| **prop** | **≤ 1,000** | **≤ 256²** | **≤ 131,072** | **≤ 96 u from the grip** (3 m) | none: every vertex on bone 0, weight 255 (LOOK.md 6) |
-| **overlay** (3.3) | **≤ 1,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 24 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
+| avatar (player upload, official) | ≤ 9,000 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 24 bones, T-pose |
+| creature | ≤ 9,000 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 24 bones |
+| **prop** | **≤ 1,500** | **≤ 256²** | **≤ 131,072** | **≤ 96 u from the grip** (3 m) | none: every vertex on bone 0, weight 255 (LOOK.md 6) |
+| **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 24 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
 | **patch** (3.3, `.gmp`) | none | the body's atlas, its blocks only | **≤ 393,216** | none | none: the official avatar it was baked for, by key (MODELS.md 5.1) |
+
+The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
+creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
+prop from 1,000 (the first-person guns and the maul). Textures and bytes did not move; what it
+costs and what was rejected, a 2048² atlas first, is in MODELS.md 11.
 
 The `.gmm` header's `frame` byte is **255 for a prop** and a flag bit (`FLAG_PROP`, bit 2)
 says so; `bone_mask` is 1 and the pivots are zero. The strict reader (MODELS.md 5) accepts a
@@ -529,7 +534,7 @@ later's); content in the database.
 
 ## 11. Proposed numbers and open decisions
 
-Proposed: a prop at 1,000 triangles, 256², 128 KiB, 96 u; icons 32 × 32; the atlas and the
+Proposed: a prop at 1,000 triangles (1,500 since 2026-12-23, section 4), 256², 128 KiB, 96 u; icons 32 × 32; the atlas and the
 bundle budgets in LOOK.md 9; `abilities.toml` and `items.toml` append-only with `retired`;
 a content version number in README.md; the built bundle committed and verified by CI.
 

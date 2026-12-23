@@ -125,11 +125,11 @@ impl Shape {
         belly: 1.0,
     };
 
-    /// About 3,480 triangles: the ceiling of PLAN.md 2.6.
+    /// 8,364 triangles: just under the ceiling of PLAN.md 2.6 (9,000 since 2026-12-23).
     pub const fn detailed() -> Shape {
         Shape {
-            sides: 21,
-            rings: 6,
+            sides: 34,
+            rings: 10,
             blend: true,
             ..Shape::MANNEQUIN
         }
@@ -654,7 +654,7 @@ mod tests {
     fn the_detailed_shape_sits_at_the_triangle_ceiling() {
         let m = build(ArchetypeFrame::Striker, &Shape::detailed());
         assert!(
-            (3400..=crate::limits::MAX_TRIANGLES).contains(&m.triangles()),
+            (8300..=crate::limits::MAX_TRIANGLES).contains(&m.triangles()),
             "{} triangles",
             m.triangles()
         );
