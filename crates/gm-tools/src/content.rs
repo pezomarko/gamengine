@@ -1671,14 +1671,19 @@ fn assemble(
     Ok(out)
 }
 
+/// The part of the built directory that is not the bundle's: the world's streamed art
+/// (CONTENT.md 14), written and checked by `gm-tools art`.
+const WORLD: &str = "world/";
+
 pub fn write(bundle: &Bundle, out: &Path) -> Result<()> {
     std::fs::create_dir_all(out.join("props"))?;
-    // What was there and is no longer made is removed: the directory is the build's.
+    // What was there and is no longer made is removed: the directory is the build's,
+    // but `world/`, which is `gm-tools art build`'s (CONTENT.md 14).
     for entry in walkdir::WalkDir::new(out).into_iter().flatten() {
         if entry.file_type().is_file() {
             let rel = entry.path().strip_prefix(out).unwrap_or(entry.path());
             let rel = rel.to_string_lossy().replace('\\', "/");
-            if !bundle.files.contains_key(&rel) {
+            if !bundle.files.contains_key(&rel) && !rel.starts_with(WORLD) {
                 std::fs::remove_file(entry.path())?;
             }
         }
@@ -1707,7 +1712,7 @@ fn compare(bundle: &Bundle, committed: &Path) -> Result<()> {
         if entry.file_type().is_file() {
             let rel = entry.path().strip_prefix(committed).unwrap_or(entry.path());
             let rel = rel.to_string_lossy().replace('\\', "/");
-            if !bundle.files.contains_key(&rel) {
+            if !bundle.files.contains_key(&rel) && !rel.starts_with(WORLD) {
                 wrong.push(format!("{rel}: not made by the sources"));
             }
         }
