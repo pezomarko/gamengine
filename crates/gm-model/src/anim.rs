@@ -568,7 +568,7 @@ impl Animator {
     }
 
     /// The stance's pose from the set, when the set has a clip for it.
-    fn from_clips(&mut self, i: &AnimInput, distance: f32, motion: &Motion<'_>) -> Option<Pose> {
+    fn clip_pose(&mut self, i: &AnimInput, distance: f32, motion: &Motion<'_>) -> Option<Pose> {
         let set = motion.clips?;
         // The shield arm's guard has no clip yet.
         if i.state == anim::GUARD && motion.off {
@@ -640,7 +640,7 @@ impl Animator {
             crouched,
         };
         let target = self
-            .from_clips(&input, distance, motion)
+            .clip_pose(&input, distance, motion)
             .unwrap_or_else(|| pose(&input));
         self.current = if self.fade >= 1.0 {
             target
