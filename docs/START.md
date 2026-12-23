@@ -418,7 +418,7 @@ The owner: "we can go with proper models."
   wind-up (ARCH-09). Twelve first. The procedural poses stay as the fallback, and carry the bow,
   the spear, kicks and strafes, for which the free library has nothing.
 - **Portraits** of every look; the HUD shows the body the player is (VIS-13).
-- **The pipeline moves into the repository** (`scripts/art/`, CH-03): sources by address and
+- **The pipeline is in the repository** (`scripts/art/`, PR 90): sources by address and
   SHA-256, Blender by image digest, one table of people, one command (ARCH-10).
 
 Known limits on the free packs: two shirt cuts dress all eight, the Elder has a young woman's
@@ -473,7 +473,7 @@ A section named here is written by the package beside it, in the pull request th
 | Skin, HUD, world look | LOOK.md | UI-02, UI-06, WLD-1, WLD-2a |
 | Maps and their vocabulary, captures | BUILDING.md | WLD-3 (merged), PR 87 (merged) |
 | Models, clips | MODELS.md 4, 5, 9, 11 | CH-04 (merged), CH-12 |
-| Art sources, the cast's rows | CONTENT.md 3.2, 7 | CH-03, CH-05, CH-07 |
+| Art sources, the cast's rows | CONTENT.md 3.2, 7 | CH-03 (merged), CH-05, CH-07 |
 
 ## 12. The packages
 
@@ -529,13 +529,13 @@ CH-03 and CH-04 before any new body.
 
 ## 13. Status
 
-As of 2026-12-23, 20:17 CET, main af7eb23. This table is a photograph: `git log origin/main` and
+As of 2026-12-23, 20:24 CET, main ee7153b. This table is a photograph: `git log origin/main` and
 the list of pull requests are the truth after that.
 
 | State | Packages |
 |---|---|
-| **Merged** | J0 (PR 83), UI-00 (84), the gates repaired (85), WLD-0 (86), the capture harness (87), WLD-3 (88), CH-01 (89), W1 (91), CH-04 (92) |
-| **In review** | CH-03 (PR 90), UI-04 (95), WLD-4 (96), CH-02 (100) |
+| **Merged** | J0 (PR 83), UI-00 (84), the gates repaired (85), WLD-0 (86), the capture harness (87), WLD-3 (88), CH-01 (89), CH-03 (90), W1 (91), CH-04 (92) |
+| **In review** | UI-04 (PR 95), WLD-4 (96), CH-02 (100) |
 | **Draft** | J1 (PR 93), UI-01a (94), OPS-1 (97), CH-12 (98), W7 (99) |
 | **Started, no pull request yet** | the browser diet, WLD-1, WLD-7, WLD-8 |
 | **Planned** | everything else in section 12 |
