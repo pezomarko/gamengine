@@ -453,6 +453,10 @@ title to the rite:
 | the world: tiles, scenery, maps | 12 MiB | 6 MiB | 751,624 bytes on both |
 | the characters | 8 MiB | 5 MiB | 3,539,744 and 2,519,557 bytes |
 
+2026-12-23, later: `[content] max_bundle_bytes` (1.375 MiB) holds the interface alone, the manifest
+and the atlases one client fetches (1,149,418 bytes); props and clips count in the characters' share
+only (CONTENT.md 4). Rejected: raising the one cap again, and leaving art counted twice.
+
 The icon sheets have no number yet: UI-03 brings it. World art is served as static files with a
 manifest of hashes, not by the hub, whose model service needs a session; the title comes before
 one. Rejected: one undivided cap (the first area to finish would spend it).
