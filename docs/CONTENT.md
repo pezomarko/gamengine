@@ -209,9 +209,9 @@ in the selector as the man and entered the town as the mannequin, tinted leather
 cut for the man; a morning's fix wore the frame's nearest row in every class, and the
 afternoon took the class out of the game, GEAR.md 12. The one row is the striker's; its
 model key stays `striker_mail`, the file's name, which means the Quaternius hero in
-trousers and not a class.) A rigged pack rarely comes on this rig: `scripts/dev/glb-retarget.py` renames
+trousers and not a class.) A rigged pack rarely comes on this rig: `scripts/art/glb-retarget.py` renames
 nodes, unlinks subtrees and scales a `.glb` per axis with its skin kept consistent (no
-Blender), and `scripts/dev/blender-quaternius-warrior.py` is the Blender pass that made the
+Blender), and `scripts/art/blender-quaternius-warrior.py` is the Blender pass that made the
 first one (bones renamed, the IK feet and the thighs reparented, the face decimated, the sword
 split off as a prop).
 
@@ -224,9 +224,10 @@ frame one row without a body, and a model is one row's (the soldier has no row: 
 striker's look, `striker_mail`, is his). The zone tells a client who is which body
 (`PlayerEntry.body` and `PlayerInfo.body`, protocol v37, an index into the pack's bodies);
 the selector and the creation screen draw a build's `body` the same way. Seven are made
-from Quaternius' CC0 base characters by `scripts/dev/bodies-pipeline.py` (LICENSES.md):
+from Quaternius' CC0 base characters by `scripts/art/build.py people` (a row each in
+`scripts/art/people.toml`, section 7; LICENSES.md):
 the man or the woman with a hairstyle, the beard and the peasant trousers and shoes of
-its sex, cut and decimated by `scripts/dev/blender-quaternius-body.py`, packed into one
+its sex, cut and decimated by `scripts/art/blender-body.py`, packed into one
 atlas by `gltf-atlas.py` and scaled to its frame by `glb-retarget.py` (the man's head
 pivot is at 1.60 m and the woman's at 1.55; the colossus band wants 1.53–1.79, the
 infiltrator's 1.32–1.55, MODELS.md 4), so the brute is a quarter wider and 7% taller than
@@ -256,22 +257,22 @@ EQUIPMENT.md 10.8, 2026-10-14; seven before), drawn in the order of `Place::BODY
 ranger set on the striker is the first cut: `cuirass` (the jerkin and its belts),
 `hood` and `trousers` (the trousers and the boots in one since EQUIPMENT.md 10.8, which
 also retired the pauldrons, the bracers and the boots with their places), made by
-`scripts/dev/places-pipeline.sh` (the hero's Blender pass exporting each as its own
-file); the back's `cape` (2026-10-14) is ours, a cloth plane the same pass hangs from the
+`scripts/art/build.py people soldier` (section 7: the soldier's Blender pass exporting each
+as its own file); the back's `cape` (2026-10-14) is ours, a cloth plane the same pass hangs from the
 shoulders and skins to the chest, the spine and the hips, with a 64² swatch for its
 texture (LOOK.md 6.6, LICENSES.md). The overlays and the avatars are fetched a file at a time as they are first
 seen, so they are counted apart from the bundle (`budgets.toml [content]
 max_wear_bytes`, LOOK.md 8) and the bundle's own cap holds the manifest, the atlases
 and the props. The first two are the Fantasy outfits' leather jerkin with its pauldrons and
 bracers (the cuirass) and cloth tunic (the robe) on the striker, cut by
-`scripts/dev/blender-quaternius-hero.py` (the same pass that makes the body: one armature,
+`scripts/art/blender-soldier.py` (the same pass that makes the body: one armature,
 every part decimated to its budget, each outfit pushed 12 mm out so the body does not
-come through) and atlased by `scripts/dev/gltf-atlas.py`; `scripts/dev/hero-pipeline.sh`
-runs the whole pipeline from the packs. The offline fitting room is `gm-client --offline
+come through) and atlased by `scripts/art/gltf-atlas.py`; `scripts/art/build.py people`
+runs the whole pipeline from the packs (section 7). The offline fitting room is `gm-client --offline
 --worn KEY` (with `--prop` and `--off` for the hands; `--headless --crowd N` for a
 picture). A **rigid piece** (EQUIPMENT.md 10.7, 2026-10-14: the knight pack's helmets and
 shoulder plates) is an overlay too, bound whole to one bone by
-`scripts/dev/blender-rigid-overlay.py` with a swatch texture of its flat colours, since
+`scripts/art/blender-rigid-overlay.py` with a swatch texture of its flat colours, since
 an overlay must bring its texture.
 
 **Patches** (2026-10-15, LOOK.md 6.6). An armour row may say `look = "patch"`: its model
@@ -282,10 +283,10 @@ one, `trousers`); what changes the silhouette (the hood, the robe, the helms, th
 stays an overlay. A patch `covers` nothing: the cloth is the skin. Its source is
 `models/armour/<model>_<avatar key>.png`, one per official avatar it was baked for (3.2:
 `cuirass_striker_mail.png`), RGBA at the atlas's size, the alpha the coverage, made by
-`scripts/dev/blender-bake-patch.py` (Cycles, selected to active: the cut, with the pack's
+`scripts/art/blender-bake-patch.py` (Cycles, selected to active: the cut, with the pack's
 texture, baked onto the avatar as the repo has it, its UVs already in the atlas; a colour
-pass and a coverage pass) and `scripts/dev/patch-join.py` (the two joined, the colour pulled
-four texels past the edge); `scripts/dev/places-pipeline.sh` runs both. `build` ingests it
+pass and a coverage pass) and `scripts/art/patch-join.py` (the two joined, the colour pulled
+four texels past the edge); `scripts/art/build.py people` runs both. `build` ingests it
 as the avatar's atlas is ingested (resampled, mipped in linear light with the coverage
 carried, BC1 with the one-bit alpha, `gm_ingest::ingest_patch`) and keeps only the blocks
 with cloth in them: `armour/<model>_<avatar key>.gmp` (MODELS.md 5.1), named in the
@@ -439,7 +440,15 @@ rebuilt in the same commit.
   in `README.md`, bumped by whoever changes a table) and a client says it in its report, so
   a mismatch can be read off a log.
 
-## 7. Where the first models come from
+## 7. Where the models come from: the art pipeline
+
+Since 2026-12-23 every model under `models/` is made by one command from sources named by
+address and hash, and the repository holds everything that command needs but the sources
+themselves (`scripts/art/`, which the scenery's pipeline and the clips' share). Until then the eight bodies were made on one machine from a directory nobody
+else had (`~/model-src`: the packs, a `parts/` folder filled by hand, a venv, three driver
+scripts that wrote into a worktree that no longer exists).
+
+### 7.1 Which sources, and why (2026-10-03, 2026-10-13)
 
 The pipeline is indifferent to the source: anything that is one `.glb` with one texture.
 For the first props (Phase 14) three sources were weighed on 2026-10-03:
@@ -449,7 +458,7 @@ For the first props (Phase 14) three sources were weighed on 2026-10-03:
 | CC0 packs on itch.io/OpenGameArt (KayKit *Fantasy Weapons*, *Medieval Weapons – Small Low Poly Pack*, *50 Low Poly Swords*, Quaternius *Medieval Weapons* and *Guns*) | stylised low-poly, flat or palette-shaded, 100–800 triangles | none; CC0 needs no attribution, and LICENSES.md names them anyway | in the budget as they are; glTF or GLB offered by most (Quaternius ships FBX/OBJ/Blend, which the tool does not read) |
 | A 3D-generation service (Tripo, Meshy: image or text to a textured mesh; free tiers exist) | "realistic" textured meshes, 5–30k triangles, PBR maps | an account the director opens; a decimation to ≤ 1,000 triangles and a bake of the base colour, which the tool does not do yet | the base-colour texture is what this renderer draws (half-lambert, one texture, MODELS.md 9): a scan-like model is flattened to its diffuse anyway |
 | Procedural in the tool (a sword from blade, guard, grip and pommel parameters; a texture painted by an image model, Gemini's `gemini-3-pro-image`) | ours, consistent, parametric | code | the mannequin and the sounds were made this way; the look is "programmer's" |
-| *(2026-10-13, for the bodies)* Quaternius *RPG Characters* (CC0: warrior, wizard, rogue, ranger, monk, cleric, each rigged, with a weapon mesh and a painted 1024 atlas) and KayKit *Adventurers* (CC0: knight, mage, rogue, barbarian) | Quaternius: human proportions, 1.5k-tri bodies with a 2.7k-tri face; KayKit: chibi, 4.1k-tri bodies | a retarget (the rig's names and hierarchy, the scale into the envelope: `scripts/dev/glb-retarget.py`) and a decimation of the face (Blender, headless in Docker) | the KayKit bodies are over the triangle budget and too short in the head for every frame; the Quaternius warrior passed as the striker in mail at 2,946 triangles (3.2) |
+| *(2026-10-13, for the bodies)* Quaternius *RPG Characters* (CC0: warrior, wizard, rogue, ranger, monk, cleric, each rigged, with a weapon mesh and a painted 1024 atlas) and KayKit *Adventurers* (CC0: knight, mage, rogue, barbarian) | Quaternius: human proportions, 1.5k-tri bodies with a 2.7k-tri face; KayKit: chibi, 4.1k-tri bodies | a retarget (the rig's names and hierarchy, the scale into the envelope: `scripts/art/glb-retarget.py`) and a decimation of the face (Blender, headless in Docker) | the KayKit bodies are over the triangle budget and too short in the head for every frame; the Quaternius warrior passed as the striker in mail at 2,946 triangles (3.2) |
 
 **Recommendation**: the CC0 packs for Phase 14 (fetched by a pinned script with SHA-256
 checks like `scripts/fetch-ericw-tools.sh`, the chosen files committed under
@@ -458,6 +467,152 @@ icons and the screens are the work and a known-good mesh gets them built; and
 `fit` plus the kind budget make a generated or commissioned model a drop-in later. What
 "realistic" means in this engine is a well-painted 256² texture on a few hundred triangles,
 the look of Tales of Pirates and Ether Saga (PLAN.md 1.1: 2–4k hand-painted); not geometry.
+
+### 7.2 The sources: `scripts/art/sources.toml`, `fetch-sources.sh`
+
+One `[[source]]` row a third-party file: `key` (its directory in the cache), `name`, `url`,
+`file`, `bytes`, `sha256`, `licence` (an SPDX id: CC0-1.0 or CC-BY only, CONTENT.md 2),
+`unpack` (`"zip"`, or `""` for a file used as it is), and how it is got: `itch = <upload
+id>` when `url` is an itch.io page (the free download is walked without a browser), `hand
+= true` when no script can get it, neither when `url` is the file. Rows are sorted by key;
+the scenery's kits and the animation libraries are rows of the same file.
+
+`scripts/art/fetch-sources.sh [KEY ...]` puts each in the cache, **outside the
+repository**: `$GM_ART_CACHE/<key>/<file>`, unpacked to `<key>/unpacked/` (default
+`~/.cache/gamengine/art`; a machine whose home is small sets the variable). A file already
+there with the right size and hash is not fetched again; any other bytes are refused, with
+the page, the file's name and the hash it must have, and where to put it: **a download
+that cannot be automated is done once by hand** and the script takes it from there.
+`--list` says what is present.
+
+Two sources are by hand today. *RPG Characters* (the sword's `Warrior.gltf`) is a shared
+folder. *Modular Character Outfits - Fantasy* is the hard one: the publisher replaced the
+upload on 2026-12-13 (new meshes, a repainted peasant texture, the old meshes kept under
+`Legacy/` without their textures), so **the file every committed body, robe and patch was
+cut from can no longer be downloaded from its page**. It exists where the campaign's cache
+is; until it is mirrored (a release asset of this repository: the owner's decision), a new
+machine can rebuild the props and no person (every body wears the pack's trousers). When the mirror exists its address becomes the row's `url` and `hand` goes. The
+alternative, repinning to the new upload, changes every body, robe and patch and is the
+dressed bodies' package to take (it also brings belts, bracers and kneepads as parts).
+
+### 7.3 The command: `scripts/art/build.py`
+
+```
+scripts/art/build.py people [KEY ...] [--jobs N] [--verify] [--previews]
+scripts/art/build.py props  [KEY ...] [--verify]
+scripts/art/build.py check  [--self-test]
+```
+
+`people` makes the rows of `scripts/art/people.toml` (all eight by default): it fetches
+what is missing, makes a venv of `scripts/art/requirements.txt` in the cache (numpy and
+Pillow at the versions that made the committed files), and per row runs
+
+1. Blender (`blender-body.py`; the soldier, the first body, keeps his own
+   `blender-soldier.py`): the base body, its hair, its clothes and the armour's cuts on one
+   armature, the bones renamed to MODELS.md 2, the prop bones added, decimated, the body's
+   skin and then its hair giving way until the body is `[build] triangles`;
+2. `gltf-atlas.py`: one texture (the row's regions of `[atlas]`, the hair tinted);
+3. `glb-retarget.py`: scaled to the frame;
+4. `gm-tools model ingest --frame F`: the check the hub would make of an upload;
+5. the overlays (their own atlas, scaled as the body), the patches (`blender-bake-patch.py`,
+   a Cycles bake onto the body's atlas, and `patch-join.py`) and the helms
+   (`blender-rigid-overlay.py`).
+
+The files land in `models/avatars/` and `models/armour/`; **a file that comes out as it is
+committed is not touched**, so `git status` after a run is exactly what changed. Then
+`gm-tools content build` (5.2) and `scripts/art/licenses.py` (7.5), and the change is
+committed with what they wrote. Work files go to `$GM_ART_WORK` (a temporary directory by
+default), one directory a row with its `log.txt`; nothing else is written anywhere.
+`props` makes `scripts/art/props.toml`'s rows the same way: a flat-coloured `.obj` cut
+into hand space (`blender-obj-prop.py`), a pack's `.gltf` packed (`gm-tools content
+import`), a mesh split off a character (`blender-quaternius-warrior.py`), or the tool's own
+(`gm-tools content synth`).
+
+**The spec.** `people.toml` is the whole of what a person is to the pipeline: `[build]`
+(the triangle target, **3,450**: the one number to change when the avatar's ceiling
+moves; the atlas sides), `[dir]` (directories inside the sources, by short names: every
+file is read where its pack has it, and the hand-filled `parts/` folder is gone),
+`[atlas]`, `[base.*]` (the man and the woman: file, skins, and the outfit parts cut for
+each by the name the Blender step treats them by), `[armour.*]` (each piece: an overlay,
+a patch, a helm, the cape; which parts, which texture) and one `[[person]]` row a model:
+key, frame, base, skin, head, hair and its tint, beard, scale, clothes, atlas regions,
+ratios, the armour cut for it, markers, what it holds for its portrait. A new person is a
+row (and its row in `avatars.toml` or `creatures.toml`), the command, a look at the
+result, a commit. Fields the spec has a place for and no step builds yet (a head's own
+scale, markers, the portrait's prop) are refused with that said, not ignored.
+
+Measured on the reference machine on 2026-12-23, under the load of a dozen other builds
+(load average 40 to 80): the Blender step of one body 5 s; a whole row 91 to 146 s, of
+which the two bakes are most; all eight with `--jobs 4` in 213 to 269 s, 4 min 59 s on
+the clock from an empty cache with the download (137 MB) and the venv in it; the 22 props
+in 26 s.
+
+### 7.4 The same bytes
+
+`scripts/art/blender.sh` runs Blender 3.3.1 in Docker **by the image's digest**
+(`nytimes/blender@sha256:a9def1b9...`, the image the committed files were made with),
+never by a tag, without a network, with the scripts and the cache mounted read-only.
+Nothing in the steps reads a clock or a random source (the cape's weave is seeded).
+
+Proven on 2026-12-23, on the machine that made them, with a new venv and a new cache (the
+base characters and the knight downloaded by the script, the outfits' archive put in by
+hand, 7.2): **all 67 files of the eight people and all 22 props come out byte for byte as
+they are committed** (`build.py people`, which then writes nothing, and `--verify`; `build.py
+props --verify`). Three things had
+to be found for that, and are now rows instead of memories:
+
+- the **veteran** was cut a few minutes before the hair was given a share of the budget:
+  the committed script could not make the committed veteran. His row says `hair_share = 0`;
+- the **soldier**'s robe is the only overlay whose finger joints were folded (the first
+  pipeline of 2026-10-13 folded everything; the rest were remade without), and his helms
+  were cut against that folded body; `build.py` folds those and only those;
+- the **shield**'s arguments had not been kept; they were found again from its bounds and
+  normals (`props.toml`).
+
+Not proven: the same bytes on another CPU. Cycles (the patches) and numpy's linear algebra
+choose code by the processor; the first run of the nightly job on a hosted runner is the
+test, and a difference there is a finding about that machine before it is one about the
+change. The image is a third party's and is pinned, not mirrored: if the registry drops
+it, `GM_BLENDER=/path/to/blender` runs the official `blender-3.3.1-linux-x64` build
+instead, whose bytes are not proven the same either.
+
+### 7.5 The licences
+
+`scripts/art/licenses.py` writes the Models section of `assets/content/LICENSES.md`
+between its two `art:` markers: every source (name, licence, address, file, size, hash)
+and every file under `models/` with the pack files it is made of and the scripts that made
+it, read from the three tables. No row there is written by hand; a source another
+pipeline adds to `sources.toml` is credited by running the script.
+
+### 7.6 What checks it
+
+- **Every pull request** (`ci.yml`, job `art`; python only, seconds): `scripts/art/build.py
+  check`. The three tables parse and agree (a row's base, parts, regions and armour exist;
+  a licence is one the project may ship; the triangle target is under `budgets.toml`'s
+  ceiling), every model a row names is committed and **every committed model is a row's**
+  (a `.glb` dropped into `models/` without a source fails), `avatars.toml` and
+  `people.toml` name the same models with the same frames, the licences' section is what
+  the tables give, and the Blender image is named by digest. `--self-test` breaks each in
+  memory and proves the check fails.
+- **Nightly or weekly** (`gates.yml`): `scripts/art/build.py people --verify` and `props
+  --verify` from a cache of the sources: everything is rebuilt and compared with the
+  repository; one differing byte fails. `--skip-by-hand` leaves out, and says so, what
+  needs a source only a hand can put in the cache (7.2): on a hosted runner that is every
+  person and the sword until the outfits' archive has a mirror, and 21 props are rebuilt.
+
+### 7.7 Decided and rejected (2026-12-23)
+
+- One directory for every art pipeline, `scripts/art/`, one manifest and one fetch script
+  (the scenery's and the clips' scripts are their own files beside these). The three
+  drivers under `scripts/dev/` are gone; the Blender and numpy steps moved with their
+  callers (`blender-quaternius-body.py` is `blender-body.py`, `blender-quaternius-hero.py`
+  is `blender-soldier.py`).
+- Rejected: keeping a `parts/` staging directory (it was the step nobody could repeat;
+  the importer gives the same bytes reading each part in place, measured with and without
+  the textures beside it); a mutable image tag; fetching inside the build without a hash;
+  committing the sources (450 MB beside a bundle of megabytes; a mirror as release assets
+  is the owner's to decide); making the soldier by the bodies' script now (he would
+  come out different, and the dressed bodies' package replaces him anyway).
 
 ## 8. Pictures: icons and the skin
 
@@ -569,6 +724,27 @@ Five findings on the servers and the pipeline (LOOK.md 11.2 has the client's sev
   in the texture encoder's sRGB curves, so an ingested `.gmm` is the same bytes on every
   machine, which the byte-for-byte check of 5.4 needs; the baked icons use integer
   averaging and texel fetches on top of the rasteriser's IEEE basics.
+
+### 12.4 Code review of the art pipeline (Gemini 3.1 Pro, 2026-12-23, over `scripts/art/`)
+
+Ten findings (the three on portability are one row) on `build.py`, `artspec.py`,
+`licenses.py`, `fetch-sources.sh` and `blender.sh`
+(section 7); none on the bytes a run makes.
+
+| # | Finding | Verdict |
+|---|---|---|
+| 1 | `GM_TOOLS` holding a command with arguments is run as one word | **Rejected.** It is a path everywhere in this repository (`play.sh`, the gates) |
+| 2 | `stat -c`, `sha256sum` and `/usr/bin/grep` in `fetch-sources.sh` are GNU's and Linux's | **Rejected for now.** The pipeline runs Blender in a Linux container; a Mac is not a machine it builds on |
+| 3 | `props` copies into `models/props/` without making the directory | **Accepted** |
+| 4 | `check_files` lists a directory that may not exist | **Accepted** |
+| 5 | A hidden file (`.DS_Store`) under `models/` fails the check as a model without a row | **Accepted.** Names starting with a dot are not models |
+| 6 | A person without hair is credited with `hair/.gltf` | **Accepted** (no row is bald yet; `build.py` already left the hair out) |
+| 7 | A relative `GM_ART_WORK` is not a path Docker mounts | **Accepted.** Made absolute in both scripts |
+| 8 | A step's log is all its output and then all its errors, not the order they came in | **Accepted.** One stream |
+
+Found by reading it again afterwards, not by the review: a row's work directory kept an
+earlier run's files, which could have stood in for a step that wrote nothing; a row now
+starts from an empty directory.
 
 ## 13. What was measured (2026-10-03, the reference machine)
 
