@@ -206,6 +206,14 @@ struct Seen {
     viewport: Viewport,
 }
 
+/// The smith's blow at his anvil (`npc_anim`): the client's own clock, and so the times
+/// the clip of it is stretched to (MODELS.md 9.1).
+const SMITHING: gm_model::anim::Act = gm_model::anim::Act {
+    windup: 0.55,
+    active: 0.15,
+    recover: 0.4,
+};
+
 impl App {
     /// The zone is left (the person chose to, or its connection ended): the characters are
     /// shown again, with the reason if there is one.
@@ -396,6 +404,7 @@ impl App {
         self.hear(frame_dt, &predicted, &seen);
         self.stalls_in_sight(&seen);
         let own_anim = self.own_stance(&predicted, &seen);
+        self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
@@ -1754,12 +1763,18 @@ impl App {
             || (!name.is_empty() && self.scene.party_view.iter().any(|(n, _)| n == name));
         let foe = !friend && (creature || (my_team != 0 && team != 0));
         if e.alive() {
-            let swing = o
+            let acted = o
                 .pack
                 .as_ref()
                 .zip((e.acting as usize).checked_sub(1))
-                .and_then(|(p, i)| p.abilities.get(i))
-                .and_then(|d| swing_of(&d.ability, predicted.dt));
+                .and_then(|(p, i)| p.abilities.get(i));
+            let swing = acted.and_then(|d| swing_of(&d.ability, predicted.dt));
+            // The times of what it acts, for the clip it plays (MODELS.md 9.1).
+            if let (Some(d), Some(a)) = (acted, self.active.as_mut()) {
+                a.avatars
+                    .acts
+                    .insert(e.id, gm_model::anim::Act::of(&d.ability, predicted.dt));
+            }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: e.id,
@@ -1818,6 +1833,11 @@ impl App {
             frame,
         );
         let anim = Self::npc_anim(o, clock_now, e.id, e.anim);
+        if anim != e.anim
+            && let Some(a) = self.active.as_mut()
+        {
+            a.avatars.acts.insert(e.id, SMITHING);
+        }
         self.scene.bodies.push(Body {
             key: e.id,
             origin: e.pos,
@@ -2182,6 +2202,23 @@ impl App {
         }
     }
 
+    /// The own body's times of what it acts (MODELS.md 9.1): the running script's, as the
+    /// prediction has it, a round trip before the zone says so.
+    fn own_act(&mut self, dt: f32) {
+        let act = self
+            .online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .and_then(|c| {
+                let s = c.mover.script?;
+                c.sheet.kit.abilities.get(s.ability as usize)
+            })
+            .map(|ability| gm_model::anim::Act::of(ability, dt));
+        if let (Some(act), Some(a)) = (act, self.active.as_mut()) {
+            a.avatars.acts.insert(OWN, act);
+        }
+    }
+
     /// The stance of somebody of the town at work (ITEMS.md 6.6): the smith, standing
     /// still as the zone says, hammers at his anvil on the client's clock, a blow every
     /// two seconds. Everyone else stands as the zone says.
@@ -2196,7 +2233,7 @@ impl App {
             return said;
         }
         let t = (now + id as f32 * 0.37) % 2.0;
-        if t < 0.55 {
+        if t < SMITHING.windup {
             anim::WINDUP
         } else if t < 0.7 {
             anim::SWING

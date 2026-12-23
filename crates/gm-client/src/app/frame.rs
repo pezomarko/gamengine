@@ -617,6 +617,12 @@ impl App {
                 }
             }
         }
+        // The clips of the shared animation set (MODELS.md 9.1), when the bundle's arrive.
+        if !self.opts.no_clips
+            && let Some(set) = self.content.take_clips()
+        {
+            a.avatars.clips = Some(set);
+        }
         a.avatars.begin_frame();
         if let Some(v) = self.view.model.take() {
             a.avatars.view_model(
