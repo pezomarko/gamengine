@@ -217,7 +217,7 @@ async fn main() -> anyhow::Result<()> {
     };
     let world = Arc::new(ZoneWorld::load(&args.map)?);
     let rate = TickRate::new(args.hz);
-    let content = gm_content::load_dir(&args.content, rate)?;
+    let content = gm_content::words::load_named(&args.content, rate)?;
     let looks = gm_content::looks::Looks::load_dir(&args.content)?;
     if content.build(&args.default_build).is_none() {
         anyhow::bail!(

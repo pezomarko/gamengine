@@ -342,7 +342,7 @@ async fn run() -> anyhow::Result<()> {
     if args.migrate_only {
         return Ok(());
     }
-    let content = gm_content::load_dir(&args.content, gm_hub::hub::content_rate())?;
+    let content = gm_content::words::load_named(&args.content, gm_hub::hub::content_rate())?;
     let key = HubKey::load_or_create(&args.key)?;
     let identity = Identity::generate(&[gm_hub::HUB_SERVER_NAME, "localhost"])?;
     std::fs::write(&args.cert_out, identity.cert_der())?;
