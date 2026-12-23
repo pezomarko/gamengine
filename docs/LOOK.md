@@ -295,17 +295,31 @@ The paperdoll is the game's own character renderer drawing into a rectangle of t
 screen: after the world's pass and the HUD's layer 0, **a second render pass** with the
 colour attachment loaded and **the depth cleared** draws the own body (its model or
 mannequin, its armour tint, what it holds, idle, lit flat) with `set_viewport` and
-`set_scissor` to the panel's rect and a camera of its own (`Renderer::render_with_doll`:
-eye 82 units in front at chest height, looking back; the body turned by a drag across
-the well); the viewport and the scissor are **set back to the whole frame** before the
+`set_scissor` to the panel's rect and a camera of its own (`Renderer::render_with_doll`);
+the viewport and the scissor are **set back to the whole frame** before the
 HUD's layers 1–4 close the frame. The pass exists only in frames that have a paperdoll,
 so the game's frame cost does not move. The doll's draws ride in the same block buffer as
 the world's (`Characters::prepare_with_dolls`), after them.
-The selector of CLIENT.md 4.2 draws the same body **in the open** (`Ui::paperdoll_open`,
-`Paperdoll.open`): no well, the map turning behind the screens showing through, and the
-camera further back (`DOLL_OPEN_DISTANCE` = 46 u before the body's origin, at 34 u up, a
-degree down) so the whole body stands in the rectangle; its props are the hub's pack's
-abilities looked up in the manifest (`ability_prop`), since no zone has sent a prop list.
+The selector of CLIENT.md 4.2 and the equipment window draw the same body **in the open**
+(`Ui::paperdoll_open`, `Paperdoll.open`): no well, what is behind the screen showing
+through; on the selector its props are those of the templates worn (`template_prop`),
+since no zone has sent a prop list.
+
+**The body faces its camera** (2026-12-23, `app/doll.rs`, one view for every doll). It
+rests at a yaw of 28 degrees (`DOLL_YAW`): the front, turned so that the weapon arm comes
+nearer, on the left of the screen. It turns slowly by itself, once in 20 s
+(`DOLL_TURN_S`, the speed gathered over the first second; from the three quarters through
+the full front, so that the face is seen first and for five seconds), until it is dragged: a drag
+takes over at once and the body stays where it is left, until another body is shown or
+the screen is opened again. `Drag to turn` stands in small print under the selector's
+body until it was done once. The camera stands 150 u in front at 31 u up, looking level
+through a lens of 30 degrees (`DOLL_ZOOM` = the game's 75 divided by 2.5): 80 u of height
+in view, and from further back when the rectangle is so narrow that 52 u of width would
+not fit. *Rejected:* the camera of 2026-10-09 (46 u away with the game's 75 degrees),
+which drew the near leg wide. The light stays flat (a key and a rim light of the doll's
+own come with the stage it will stand on). *Why it is dated:* from Phase 14 until this
+day the body was turned by 180 degrees, its back to the camera; the grey mannequin has no
+face, so nobody saw it until the bodies got heads on 2026-10-23.
 
 ## 6. Props in hands
 
@@ -468,7 +482,7 @@ rig and a mesh per slot). Here:
   (the bundle has none for it), and a player's own model of that frame wears it as the
   official avatar does (the envelope keeps the bodies alike). The first cut of the
   other places is the ranger's: the hood, the pauldrons, the bracers, the trousers and
-  the boots (`scripts/dev/places-pipeline.sh`), the cuirass the jerkin alone.
+  the boots (`scripts/art/build.py people`, CONTENT.md 7), the cuirass the jerkin alone.
 - **What it covers is not drawn** (`covers` in the row: the standard bones whose part of
   the body is under it, `TemplateEntry.covers` as a mask). The body's draw carries the
   mask in the block's spare number (`scale.w`, 24 bits, exact in a float); the vertex
@@ -508,7 +522,7 @@ the gait and the ring. The mannequin wears it unseen too. The fitting room of a 
 the official avatar: `gm-client --offline --crowd 10 --crowd-only 9 --worn cuirass,trousers`
 (member 9 of a crowd of ten is the striker in mail, alone at the middle of its row, where
 the crowd's recipes frame member 5), `--crowd-turn 180` for its back; a patch is baked
-once from the sources (`scripts/dev/places-pipeline.sh`), not at every build.
+once from the sources (`scripts/art/build.py people`), not at every build.
 
 **The body under the armour is the frame's** (2026-10-17). Since the chest piece said the
 class (GEAR.md 3), a blade in a cuirass was a striker in leather, and the official look was
@@ -525,8 +539,8 @@ ours and not a pack's: a cloth plane hung from the shoulder line down the back t
 knees, as far out as the body's back is at each height and never nearer than the row
 above, its edges brought a little forward round the sides, skinned by height to `chest`,
 `spine` and `hips`, two-sided, 192 triangles, with a 64² swatch (red cloth, a gold hem)
-for its texture (`cape_mesh` in `scripts/dev/blender-quaternius-hero.py`,
-`scripts/dev/places-pipeline.sh`). It covers nothing. The sheathed weapon (6.7) lies over
+for its texture (`cape_mesh` in `scripts/art/blender-soldier.py`,
+`scripts/art/cape-swatch.py`). It covers nothing. The sheathed weapon (6.7) lies over
 it: `prop_back` is further out than the cape.
 
 ### 6.7 The sheathed weapon (2026-10-14)
