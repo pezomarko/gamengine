@@ -330,10 +330,10 @@ const LUMP_NAMES: [&str; NUM_LUMPS] = [
 
 /// The most of a map's light samples another machine's `light` may bake differently, as a
 /// share of them, and the most any one may differ by (of 255). On one machine `light
-/// -threads 1` is the same bytes every time; between machines its arithmetic is not
-/// (measured 2026-12-23: GitHub's runner against the development machine, the test room,
-/// 6 of 4,896 samples by 1 or 2). A light that was moved or a map that was not rebuilt
-/// differs in most of its samples.
+/// -threads 1` is the same bytes every time; between machines its arithmetic may not be
+/// (measured 2026-12-23: one of GitHub's runners against the development machine, the
+/// test room, 6 of 4,896 samples by 1 or 2; another runner, all five maps the same bytes).
+/// A light that was moved or a map that was not rebuilt differs in most of its samples.
 pub const LIGHT_DRIFT_SHARE: f64 = 0.01;
 pub const LIGHT_DRIFT_MOST: u8 = 12;
 

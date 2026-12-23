@@ -40,8 +40,10 @@ lightmaps). Both are committed; the `.prt` portal file is not.
 the order its threads finish: two builds of the town on one machine differed in 60,859 of
 286,944 bytes. With one, two builds on one machine are the same bytes (measured on all five
 maps, through the whole of `map build`). Between machines the layout is the same and a few
-light samples are not: GitHub's runner baked the test room with 6 of its 4,896 samples 1 or 2
-(of 255) away from the development machine's. So CI compares a rebuilt map with the committed
+light samples may not be: one of GitHub's runners baked the test room with 6 of its 4,896
+samples 1 or 2 (of 255) away from the development machine's, and the next run, on another
+runner, baked all five maps to the committed bytes (the ray tracer picks its arithmetic by
+the processor). So CI compares a rebuilt map with the committed
 one by `gm-tools map same --light-drift`: every lump but the lighting byte for byte, and the
 lighting and the `.lit` within what another machine does (at most 1% of the samples, none by
 more than 12). The committed `.bsp` is the map: a zone's hash is of those bytes, and nobody
