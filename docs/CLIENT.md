@@ -75,7 +75,8 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 |---|---|
 | `mod.rs` | `App` and its parts by concern (`View`, `Offline`, `Scene`, `World`, `Screens`, `Pointer`, `Session`, `Clock`, `Prefs`; `Web` in a browser), the constants, the winit handler |
 | `start.rs` | `run` (the settings, the hub, what the client starts with, the run's end) and `run_web` (the page's options) |
-| `frame.rs` | `frame`: what arrived, the pointer, the look, the scene, the surface acquired, the scene staged, the HUD, the screens (`Actions`), the paperdoll (`Doll`), the present, the clock, the title, the run's end |
+| `frame.rs` | `frame`: what arrived, the pointer, the look, the scene, the surface acquired, the scene staged, the HUD, the screens (`Actions`), the present, the clock, the title, the run's end |
+| `doll.rs` | the bodies drawn into a screen (`Doll`, LOOK.md 5): their camera, their turn (`DollSpin`), what the selector's and the equipment window's hold and wear |
 | `online.rs` | the zone connection: its events (a handler a message), the travel ticket, the prediction (`Predicted`), where the frame is seen from (`Seen`), the others in sight, what is heard, the stalls, the own stance, launches, marks and view |
 | `view.rs` | the offline `Sim`, the cameras, the facings, the script's fight |
 | `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks |
@@ -214,7 +215,8 @@ three places, HUB.md 3.9: the props in its hands and its armour's overlay; until
 props of its primary and its guard, which the director saw as "char with sword, not char
 as it is ingame"; an archetype on the new-character screen stands bare, as it will
 enter), in the open with no well under it (the paperdoll of LOOK.md 5, `paperdoll_open`),
-turned by a drag across it; its name over it in the title face, under the name a
+facing the viewer at three quarters and turning slowly until it is dragged (2026-12-23,
+LOOK.md 5: it had shown its back); its name over it in the title face, under the name a
 line that reads the build (`striker  |  water  |  action mode`; `striker in mail` until 2026-10-16, GEAR.md 3: the class is the chest piece's, said in the equipment window), and under that
 what it is: the preset's name or "custom", where the character is (`in town`, or `not
 yet in the world`) and how long it was played. Left, a panel of the **attributes**: the
