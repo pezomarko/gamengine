@@ -18,12 +18,12 @@ pub(super) fn hud_own(
     let (_, h) = hud.size;
     let max_health = c.sheet.derived.health.max(1) as f32;
     let mut rows: Vec<(&str, f32, f32, [f32; 4])> = vec![
-        ("HP", c.own_health.max(0) as f32, max_health, hud::RED),
+        ("HP", c.own_health.max(0) as f32, max_health, ui::HEALTH),
         (
             "ST",
             c.mover.stamina,
             c.sheet.derived.stamina.max(1.0),
-            hud::YELLOW,
+            ui::STAMINA,
         ),
     ];
     // MP shows from the second move on: the first thing that spends it (SKILLS.md 5).
@@ -32,7 +32,7 @@ pub(super) fn hud_own(
             "MP",
             c.mover.focus,
             c.sheet.derived.focus.max(1.0),
-            hud::BLUE,
+            ui::MANA,
         ));
     }
     let mut y = if skinned {
@@ -64,21 +64,45 @@ pub(super) fn hud_own(
         }
         return 16.0;
     }
+    // One plate holds it all (LOOK.md 3.1): the portrait, the name, and each bar with its
+    // label before it and its numbers after it, never on the fill.
     let side = 48.0 * s;
+    let pad = 5.0 * s;
+    let (label_w, track_w, count_w) = (17.0 * s, 80.0 * s, 40.0 * s);
+    let name_face = if hud.has_face(hud::FaceId::Head) {
+        hud::FaceId::Head
+    } else {
+        hud.words()
+    };
+    let small = hud.small();
+    let (name_line, _) = hud.metrics(name_face);
+    let (_, small_cap) = hud.metrics(small);
+    let row = 13.0 * s;
+    let inner_h = side.max(name_line * s + 2.0 * s + row * rows.len() as f32);
+    let plate_w = pad + side + 6.0 * s + label_w + track_w + count_w + pad;
+    hud.frame(
+        16.0,
+        y,
+        plate_w,
+        inner_h + 2.0 * pad,
+        "plate",
+        s,
+        hud::PLAIN,
+    );
+    y += pad;
     // The face of the look the own body is drawn in (CONTENT.md 5.3).
     let portrait = manifest.and_then(|m| portrait_key(m, o.pack.as_ref(), &c.sheet.build));
-    hud.frame(16.0, y, side, side, "portrait_frame", s, hud::PLAIN);
+    hud.frame(16.0 + pad, y, side, side, "portrait_frame", s, hud::PLAIN);
     if let Some(key) = portrait {
         hud.icon(
-            16.0 + 6.0 * s,
-            y + 6.0 * s,
-            side - 12.0 * s,
+            16.0 + pad + 3.0 * s,
+            y + 3.0 * s,
+            side - 6.0 * s,
             key,
             hud::PLAIN,
         );
     }
-    let x = 16.0 + side + 6.0 * s;
-    let (lh, _) = hud.metrics(hud::FaceId::Text);
+    let x = 16.0 + pad + side + 6.0 * s;
     // The name the zone announced the own body by, else what the command line said.
     let name = o
         .names
@@ -86,27 +110,33 @@ pub(super) fn hud_own(
         .map(|n| n.0.as_str())
         .filter(|n| !n.is_empty())
         .unwrap_or(own_name);
-    hud.text_in(hud::FaceId::Text, x, y, s, hud::WHITE, name);
-    let mut by = y + lh * s + 2.0 * s;
-    let bh = 10.0 * s;
-    for (_, have, max, colour) in rows {
-        hud.frame(x, by, 150.0 * s, bh + 4.0 * s, "bar_frame", s, hud::PLAIN);
-        let inner_w = (150.0 * s - 6.0 * s) * (have / max).clamp(0.0, 1.0);
-        if inner_w > 0.0 {
-            hud.image(x + 3.0 * s, by + 2.0 * s, inner_w, bh, "bar_fill", colour);
+    let name = fit_in(hud, name_face, s, name, label_w + track_w + count_w);
+    hud.text_in(name_face, x, y, s, hud::WHITE, &name);
+    let mut by = y + name_line * s + 2.0 * s;
+    let bh = 9.0 * s;
+    for (label, have, max, colour) in rows {
+        let ty = (by + (row - small_cap * s) * 0.5).round();
+        hud.text_in(small, x, ty, s, hud::DIM, label);
+        let (tx, track_y) = (x + label_w, (by + (row - bh) * 0.5).round());
+        hud.frame(tx, track_y, track_w, bh, "bar_track", s, hud::PLAIN);
+        let fill_w = ((track_w - 2.0 * s) * (have / max).clamp(0.0, 1.0)).round();
+        if fill_w > 0.0 {
+            hud.image(
+                tx + s,
+                track_y + s,
+                fill_w,
+                bh - 2.0 * s,
+                "bar_fill",
+                colour,
+            );
+            hud.rect(tx + s, track_y + s, fill_w, 2.0 * s, ui::SHINE);
         }
-        // The numbers, with a shade under them: white on a yellow bar is not read.
-        let text = format!("{:.0}/{:.0}", have, max);
-        let tw = hud.width(s, &text);
-        let (tx, ty) = (
-            x + 150.0 * s - tw - 4.0 * s,
-            by + 2.0 * s + (bh - cap * s) * 0.5,
-        );
-        hud.print(tx + 1.0, ty + 1.0, s, [0.0, 0.0, 0.0, 0.7], &text);
-        hud.print(tx, ty, s, hud::WHITE, &text);
-        by += bh + 6.0 * s;
+        let text = format!("{:.0} / {:.0}", have, max);
+        let tw = hud.width_in(small, s, &text);
+        hud.text_in(small, tx + track_w + count_w - tw, ty, s, hud::WHITE, &text);
+        by += row;
     }
-    by + 4.0 * s
+    16.0 + inner_h + 2.0 * pad + 4.0 * s
 }
 
 /// The statuses (LOOK.md 3.3), above the hotbar: an icon or the status's name, a ring
@@ -221,7 +251,7 @@ pub(super) fn hud_party(
         if skinned {
             let fw = 150.0 * s;
             let fh = 22.0 * s;
-            hud.frame(16.0, y, fw, fh, "well", s, hud::PLAIN);
+            hud.frame(16.0, y, fw, fh, "plate", s, hud::PLAIN);
             if let Some(Some(health)) = here {
                 let max = 400.0f32;
                 let frac = (*health as f32 / max).clamp(0.0, 1.0);

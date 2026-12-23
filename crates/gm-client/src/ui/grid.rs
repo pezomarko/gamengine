@@ -378,21 +378,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 // What goes here, whole: in small print when the word is wider than
                 // the slot.
                 let room = r.w - 4.0 * s;
-                let print = if self.text_width(name) <= room {
-                    s
+                let face = if self.text_width(name) <= room {
+                    self.face
                 } else {
-                    (s * 0.5).max(1.0)
+                    theme::face_of(Style::Small, self.face != FaceId::Small, false).0
                 };
                 let mut shown = name.to_string();
-                while self.canvas.width_in(self.face, print, &shown) > room && shown.pop().is_some()
-                {
-                }
-                let tw = self.canvas.width_in(self.face, print, &shown);
+                while self.canvas.width_in(face, s, &shown) > room && shown.pop().is_some() {}
+                let tw = self.canvas.width_in(face, s, &shown);
+                let (_, ascent) = self.canvas.metrics(face);
                 self.canvas.text_in(
-                    self.face,
+                    face,
                     (r.x + (r.w - tw) * 0.5).round(),
-                    (r.y + (r.h - self.ascent_dots * print) * 0.5).round(),
-                    print,
+                    (r.y + (r.h - ascent * s) * 0.5).round(),
+                    s,
                     OFF,
                     &shown,
                 );

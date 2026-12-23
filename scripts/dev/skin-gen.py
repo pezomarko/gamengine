@@ -1,345 +1,523 @@
 #!/usr/bin/env python3
-"""The skin (LOOK.md 2.2), drawn procedurally: dark leather panels in a bronze frame,
-sunken wells and slots, bevelled buttons, bars, coins and marks. Writes every piece
-`assets/content/ui/skin.toml` names as PNGs beside it, once per density: `panel.png` at
-one texel a dot, `panel@2x.png`, `panel@3x.png` and `panel@4x.png` drawn finer (not
-enlarged: a hairline stays a hairline, a curve gets its pixels). A person who draws better
-ones replaces the files; the tool does not care where a PNG came from (CONTENT.md 8), and
-a density without a file of its own is the one-texel picture enlarged.
+"""The skin (LOOK.md 2), drawn by script from the palette: wood holds your things, paper is
+the game speaking. Writes `skin.toml` (the six faces and every piece) and the pieces' PNGs
+into `assets/content/ui/`, and removes the PNGs there that it did not write.
+
+Everything is flat and counted in dots, as the mockups are (a dot is two pixels at 1080p):
+lines one dot wide, no curve, no gradient. So a piece of straight lines is ONE file, at one
+texel a dot, and the content tool enlarges it for the denser atlases without a loss; only
+a piece with a slope or a curve (the marks, the padlock, the coins, the rings, the cursors,
+the silhouettes) is drawn again for each density (`name@2x.png` ...), finer, not enlarged.
 
 A nine-slice's middle is stretched by the client, so nothing in a middle varies along the
-way it is stretched: no grain, only what runs straight through.
+way it is stretched.
 
-    scripts/dev/skin-gen.py [assets/content/ui]
+It also writes the palette as the client's constants (`crates/gm-client/src/ui/theme/palette.rs`:
+linear light, as the HUD's shader counts), which a test of the client holds to the table.
+
+    scripts/dev/skin-gen.py [assets/content/ui] [crates/gm-client/src/ui/theme/palette.rs]
+
+Needs Pillow. The same sources give the same bytes.
 """
+import math
 import os
+import re
 import sys
+import tomllib
 
 from PIL import Image, ImageDraw
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "assets/content/ui"
+RUST = sys.argv[2] if len(sys.argv) > 2 else "crates/gm-client/src/ui/theme/palette.rs"
 DENSITIES = (1, 2, 3, 4)
-# Every picture is drawn this many times larger and averaged down: the curves' edges.
-SS = 4
+# A piece with slopes is drawn this many times larger and averaged down.
+SS = 8
 
-BRONZE = (176, 138, 60)
-BRONZE_LIGHT = (226, 196, 120)
-BRONZE_DARK = (98, 70, 28)
-OUTLINE = (24, 18, 12)
-LEATHER = (40, 32, 28)
-LEATHER_LIGHT = (58, 47, 40)
-LEATHER_DARK = (22, 17, 15)
-WELL = (15, 12, 11)
-WELL_LIGHT = (30, 25, 22)
-GOLD = (245, 204, 66)
-SILVER = (205, 212, 224)
-GREEN = (96, 190, 90)
-RED = (200, 70, 60)
-INK = (240, 236, 220)
+with open(os.path.join(OUT, "palette.toml"), "rb") as f:
+    PALETTE = tomllib.load(f)
 
 
-class Pic:
-    """A picture of `w × h` dots at `k` texels a dot, drawn in dots."""
-
-    def __init__(self, w, h, k):
-        self.w, self.h, self.k = w, h, k
-        self.u = k * SS
-        self.img = Image.new("RGBA", (w * self.u, h * self.u), (0, 0, 0, 0))
-        self.d = ImageDraw.Draw(self.img)
-
-    def hair(self):
-        """A hairline in dots: one texel at one and two texels a dot, two above."""
-        return max(1, round(self.k / 2)) / self.k
-
-    def box(self, x0, y0, x1, y1):
-        u = self.u
-        return [round(x0 * u), round(y0 * u), round(x1 * u) - 1, round(y1 * u) - 1]
-
-    def rect(self, x0, y0, x1, y1, fill, r=0.0):
-        b = self.box(x0, y0, x1, y1)
-        if b[2] < b[0] or b[3] < b[1]:
-            return
-        if r > 0:
-            self.d.rounded_rectangle(b, radius=round(r * self.u), fill=fill)
-        else:
-            self.d.rectangle(b, fill=fill)
-
-    def shade(self, x0, y0, x1, y1, top, bottom, r=0.0):
-        """A rectangle shaded from `top` to `bottom`, top to bottom."""
-        b = self.box(x0, y0, x1, y1)
-        w, h = b[2] - b[0] + 1, b[3] - b[1] + 1
-        if w <= 0 or h <= 0:
-            return
-        grad = Image.new("RGBA", (w, h))
-        gd = ImageDraw.Draw(grad)
-        for y in range(h):
-            t = y / max(1, h - 1)
-            c = tuple(round(top[i] * (1 - t) + bottom[i] * t) for i in range(3)) + (255,)
-            gd.line([(0, y), (w, y)], fill=c)
-        mask = Image.new("L", (w, h), 0)
-        md = ImageDraw.Draw(mask)
-        if r > 0:
-            md.rounded_rectangle([0, 0, w - 1, h - 1], radius=round(r * self.u), fill=255)
-        else:
-            md.rectangle([0, 0, w - 1, h - 1], fill=255)
-        self.img.paste(grad, (b[0], b[1]), mask)
-
-    def ellipse(self, x0, y0, x1, y1, fill):
-        self.d.ellipse(self.box(x0, y0, x1, y1), fill=fill)
-
-    def line(self, pts, fill, width):
-        u = self.u
-        self.d.line([(x * u, y * u) for x, y in pts], fill=fill, width=max(1, round(width * u)), joint="curve")
-
-    def polygon(self, pts, fill):
-        u = self.u
-        self.d.polygon([(x * u, y * u) for x, y in pts], fill=fill)
-
-    def done(self):
-        return self.img.resize((self.w * self.k, self.h * self.k), Image.BOX)
+def colour(name):
+    """A palette colour as RGBA."""
+    h = PALETTE[name].lstrip("#")
+    if len(h) == 6:
+        h += "ff"
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4, 6))
 
 
-def mix(a, b, t):
-    return tuple(round(a[i] * (1 - t) + b[i] * t) for i in range(3))
+C = {name: colour(name) for name in PALETTE}
+CLEAR = (0, 0, 0, 0)
+WHITE = (255, 255, 255, 255)
+
+# The faces (LOOK.md 2.3): sizes in dots from the top of the ascenders to the bottom of the
+# descenders, as ab_glyph counts (Fira Sans: 1.2 em, so 13.2 is an em of 11 dots, 22 px at
+# 1080p). What characters each carries is the tool's table (gm-tools `FACES`).
+FONTS = [
+    ("small", "fira_sans_medium.ttf", 10.8),
+    ("text", "fira_sans_medium.ttf", 13.2),
+    ("head", "fira_sans_medium.ttf", 16.8),
+    ("big", "fira_sans_medium.ttf", 24),
+    ("title", "gm_title.ttf", 20),
+    ("display", "gm_title.ttf", 34),
+]
 
 
-def framed(p, band, r, fill_top, fill_bottom, rim_light=BRONZE_LIGHT, rim=BRONZE, rim_dark=BRONZE_DARK):
-    """A bronze frame `band` dots wide round a shaded inside."""
-    h = p.hair()
-    p.rect(0, 0, p.w, p.h, OUTLINE, r)
-    # The band: lit from above, with a bright upper edge.
-    p.shade(h, h, p.w - h, p.h - h, rim_light, rim_dark, max(0.0, r - h))
-    p.shade(2 * h, 2 * h, p.w - 2 * h, p.h - 2 * h, mix(rim, rim_light, 0.25), mix(rim, rim_dark, 0.35), max(0.0, r - 2 * h))
-    # A dark seam, then the inside.
-    p.rect(band - h, band - h, p.w - band + h, p.h - band + h, OUTLINE, max(0.0, r - band + h))
-    p.shade(band, band, p.w - band, p.h - band, fill_top, fill_bottom, max(0.0, r - band))
+# ---------------------------------------------------------------- straight pieces
+def box(w, h, rings, fill):
+    """`w × h` dots: one-dot rings from the outside in, then the fill."""
+    img = Image.new("RGBA", (w, h), fill)
+    d = ImageDraw.Draw(img)
+    for i, c in enumerate(rings):
+        if c is not None:
+            d.rectangle([i, i, w - 1 - i, h - 1 - i], outline=c)
+    return img
 
 
-def panel(k):
-    p = Pic(48, 48, k)
-    framed(p, 4, 3, LEATHER_LIGHT, LEATHER)
-    return p.done()
+def rows(img, y0, y1, c, inside):
+    """Rows `y0..y1` in a colour, `inside` dots in from the sides."""
+    ImageDraw.Draw(img).rectangle([inside, y0, img.width - 1 - inside, y1 - 1], fill=c)
+    return img
 
 
-def panel_title(k):
-    p = Pic(48, 24, k)
-    h = p.hair()
-    p.shade(0, 0, 48, 24, LEATHER_DARK, mix(LEATHER_DARK, LEATHER, 0.5), 2)
-    # The rule under a title.
-    p.rect(2, 24 - 3, 46, 24 - 3 + h, BRONZE_DARK)
-    p.rect(2, 24 - 3 + h, 46, 24 - 3 + 2 * h, BRONZE)
-    return p.done()
+def cols(img, x0, x1, c):
+    ImageDraw.Draw(img).rectangle([x0, 0, x1 - 1, img.height - 1], fill=c)
+    return img
 
 
-def well(k, w=24, h=24, rim=None):
-    """Sunken: a shadow under its upper edge, a light lip along its lower one."""
-    p = Pic(w, h, k)
-    hr = p.hair()
-    p.rect(0, 0, w, h, mix(LEATHER, LEATHER_LIGHT, 0.7), 1.5)
-    p.rect(0, 0, w, h - hr, OUTLINE, 1.5)
-    p.rect(hr, hr, w - hr, h - hr, WELL, 1.0)
-    p.rect(hr, hr, w - hr, 2 * hr, (6, 5, 5))
-    if rim:
-        p.rect(0, 0, w, h, rim, 1.5)
-        p.rect(hr, hr, w - hr, h - hr, WELL, 1.0)
-    return p.done()
+def window():
+    # A dark line, a bronze line, a dark bronze line, and the lit upper edge of the wood.
+    img = box(16, 16, [C["oak_deep"], C["bronze"], C["bronze_lo"]], C["oak"])
+    return rows(img, 3, 4, C["oak_rise"], 3)
 
 
-def button(k, w=32, h=24, top=(112, 86, 44), bottom=(70, 52, 26), light=BRONZE_LIGHT, dark=BRONZE_DARK, sunken=False):
-    p = Pic(w, h, k)
-    hr = p.hair()
-    p.rect(0, 0, w, h, OUTLINE, 3)
-    if sunken:
-        p.shade(hr, hr, w - hr, h - hr, dark, mix(dark, light, 0.4), 3 - hr)
-        p.shade(2 * hr, 2 * hr + hr, w - 2 * hr, h - 2 * hr, top, bottom, 3 - 2 * hr)
+def button(fill, line, top=None):
+    img = box(12, 12, [C["oak_deep"], line], fill)
+    return rows(img, 2, 3, top, 2) if top else img
+
+
+def button_lead(fill, line=None, foot=None, lip=None):
+    img = box(12, 12, [C["bronze_lo"], line or C["bronze_hi"]], fill)
+    if foot:
+        rows(img, 8, 10, foot, 2)
+    if lip:
+        rows(img, 2, 4, lip, 2)
+    return img
+
+
+def keycap(fill, line, foot):
+    img = box(10, 10, [line], fill)
+    return rows(img, 7, 9, foot, 1)
+
+
+def tab(fill, line):
+    img = Image.new("RGBA", (8, 8), fill)
+    d = ImageDraw.Draw(img)
+    d.line([(0, 0), (7, 0)], fill=line)
+    d.line([(0, 0), (0, 7)], fill=line)
+    d.line([(7, 0), (7, 7)], fill=line)
+    return img
+
+
+def check(fill, line, mark=None, k=1):
+    """A box to tick, 14 dots: with its tick when `mark`."""
+    if mark is None:
+        return box(14, 14, [line], fill)
+    base = box(14, 14, [line], fill).resize((14 * k, 14 * k), Image.NEAREST)
+    tick = glyph(GLYPHS["check"], 14, k, mark, pad=2.0)
+    base.alpha_composite(tick)
+    return base
+
+
+# ---------------------------------------------------------------- pieces with slopes
+def canvas(w, h, k):
+    return Image.new("RGBA", (w * k * SS, h * k * SS), CLEAR)
+
+
+def down(img, k):
+    return img.resize((img.width // SS, img.height // SS), Image.BOX)
+
+
+TOKEN = re.compile(r"[MmLlHhVvCcAaZz]|-?\d*\.?\d+(?:e-?\d+)?")
+
+
+def arc(p0, rx, ry, big, sweep, p1, steps=24):
+    """An SVG arc from `p0` to `p1` as points (the endpoint form made a centre form)."""
+    (x0, y0), (x1, y1) = p0, p1
+    dx, dy = (x0 - x1) / 2, (y0 - y1) / 2
+    lam = dx * dx / (rx * rx) + dy * dy / (ry * ry)
+    if lam > 1:
+        rx, ry = rx * math.sqrt(lam), ry * math.sqrt(lam)
+    num = max(0.0, rx * rx * ry * ry - rx * rx * dy * dy - ry * ry * dx * dx)
+    den = rx * rx * dy * dy + ry * ry * dx * dx
+    co = (math.sqrt(num / den) if den else 0.0) * (1 if big != sweep else -1)
+    cx, cy = co * rx * dy / ry + (x0 + x1) / 2, -co * ry * dx / rx + (y0 + y1) / 2
+    a0 = math.atan2((y0 - cy) / ry, (x0 - cx) / rx)
+    a1 = math.atan2((y1 - cy) / ry, (x1 - cx) / rx)
+    da = a1 - a0
+    if sweep and da < 0:
+        da += 2 * math.pi
+    if not sweep and da > 0:
+        da -= 2 * math.pi
+    return [(cx + rx * math.cos(a0 + da * i / steps), cy + ry * math.sin(a0 + da * i / steps)) for i in range(1, steps + 1)]
+
+
+def path(d):
+    """The subpaths of an SVG path (M L H V C A Z, either case) as lists of points."""
+    t = TOKEN.findall(d)
+    out, cur, pen, start, i, cmd = [], [], (0.0, 0.0), (0.0, 0.0), 0, None
+
+    def num():
+        nonlocal i
+        i += 1
+        return float(t[i - 1])
+
+    while i < len(t):
+        if t[i].isalpha():
+            cmd = t[i]
+            i += 1
+        rel = cmd.islower()
+        ox, oy = pen if rel else (0.0, 0.0)
+        c = cmd.upper()
+        if c == "Z":
+            cur.append(start)
+            pen = start
+            continue
+        if c == "M":
+            if cur:
+                out.append(cur)
+            pen = start = (ox + num(), oy + num())
+            cur = [pen]
+            cmd = "l" if rel else "L"
+        elif c == "L":
+            pen = (ox + num(), oy + num())
+            cur.append(pen)
+        elif c == "H":
+            pen = (ox + num(), pen[1])
+            cur.append(pen)
+        elif c == "V":
+            pen = (pen[0], oy + num())
+            cur.append(pen)
+        elif c == "C":
+            p = [pen] + [(ox + num(), oy + num()) for _ in range(3)]
+            for s in range(1, 17):
+                u = s / 16
+                cur.append(tuple(
+                    (1 - u) ** 3 * p[0][a] + 3 * (1 - u) ** 2 * u * p[1][a] + 3 * (1 - u) * u * u * p[2][a] + u ** 3 * p[3][a]
+                    for a in (0, 1)))
+            pen = p[3]
+        elif c == "A":
+            rx, ry, _, big, sweep = num(), num(), num(), num(), num()
+            end = (ox + num(), oy + num())
+            cur.extend(arc(pen, rx, ry, bool(big), bool(sweep), end))
+            pen = end
+    if cur:
+        out.append(cur)
+    return out
+
+
+def glyph(shapes, side, k, c, pad=0.0, into=None, at=(0.0, 0.0)):
+    """Shapes of a 24-unit square drawn into `side` dots less `pad` a side: `("fill", d)`
+    a filled path, `("stroke", d, width)` a line with round ends, `("ring", cx, cy, r,
+    width)` a circle's line."""
+    img = into or canvas(side, side, k)
+    d = ImageDraw.Draw(img)
+    u = (side - 2 * pad) * k * SS / 24.0
+    o = ((pad + at[0]) * k * SS, (pad + at[1]) * k * SS)
+
+    def pt(p):
+        return (o[0] + p[0] * u, o[1] + p[1] * u)
+
+    for shape in shapes:
+        if shape[0] == "fill":
+            for sub in path(shape[1]):
+                d.polygon([pt(p) for p in sub], fill=c)
+        elif shape[0] == "stroke":
+            w = shape[2] * u
+            for sub in path(shape[1]):
+                pts = [pt(p) for p in sub]
+                d.line(pts, fill=c, width=max(1, round(w)), joint="curve")
+                for x, y in (pts[0], pts[-1]):
+                    d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=c)
+        elif shape[0] == "ring":
+            _, cx, cy, r, w = shape
+            x, y = pt((cx, cy))
+            d.ellipse([x - r * u, y - r * u, x + r * u, y + r * u], outline=c, width=max(1, round(w * u)))
+    return img if into else down(img, k)
+
+
+# The marks of the mockups (`campaign/specs/ui-mockups/build.py`), as they are there.
+GLYPHS = {
+    "check": [("stroke", "M4 12.5l5 5L20 6.5", 3.2)],
+    "x": [("stroke", "M5 5l14 14M19 5L5 19", 3.0)],
+    "chev": [("stroke", "M8 4l8 8-8 8", 3.2)],
+    "pin": [("fill", "M12 1.5l7.5 10.5L12 22.5 4.5 12z")],
+    "lock": [("fill", "M5 11h14v10H5z"), ("stroke", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3", 2.4)],
+    "star": [("fill", "M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.2-6.4-3.6-6.4 3.6 1.4-7.2-5.3-5 7.2-.9z")],
+    "weapon": [("fill", "M20 2l2 0 0 2L10 16l-2-2z"), ("fill", "M5 12l7 7-1.6 1.6-7-7z"), ("fill", "M2.5 19.5l2 2 3-3-2-2z")],
+    "off": [("fill", "M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z")],
+    "armour": [("fill", "M6.5 3.5l3.5 2h4l3.5-2 3 5.5-3.5 1.5V21h-10V10.5L3.5 9z")],
+    "head": [("fill", "M4.5 14a7.5 7.5 0 0 1 15 0v6h-5v-6h-1.5v6H4.5z")],
+    "legs": [("fill", "M7 2.5h10l1.5 19h-5.5L12 11l-1 10.5H5.5z")],
+    "accessory": [("ring", 12, 14, 6, 2.6), ("fill", "M12 2l3 3-3 3-3-3z")],
+}
+
+
+def mark(name, side, c, pad=0.0):
+    return lambda k: glyph(GLYPHS[name], side, k, c, pad)
+
+
+def turned(draw, quarter_turns):
+    return lambda k: draw(k).rotate(-90 * quarter_turns, expand=True)
+
+
+def disc(k, side, rim, face, shapes=None, ink=None, pad=2.5):
+    """A round badge: a rim, a face, and a mark on it."""
+    img = canvas(side, side, k)
+    d = ImageDraw.Draw(img)
+    u = k * SS
+    d.ellipse([0, 0, side * u - 1, side * u - 1], fill=rim)
+    d.ellipse([0.9 * u, 0.9 * u, (side - 0.9) * u - 1, (side - 0.9) * u - 1], fill=face)
+    if shapes:
+        glyph(shapes, side, k, ink, pad, into=img)
+    return down(img, k)
+
+
+def coin(k, face, rim):
+    img = canvas(12, 12, k)
+    d = ImageDraw.Draw(img)
+    u = k * SS
+    for inset, c in ((0, rim), (1, face), (2.8, rim), (3.6, face)):
+        d.ellipse([inset * u, inset * u, (12 - inset) * u - 1, (12 - inset) * u - 1], fill=c)
+    return down(img, k)
+
+
+def waypoint(k):
+    """A gold lozenge, an ink line round it and a gold one round that: seen over any wall."""
+    img = canvas(22, 22, k)
+    d = ImageDraw.Draw(img)
+    u = k * SS
+    for r, c in ((11, C["gold"]), (9.6, C["ink"]), (8.2, C["gold"])):
+        d.polygon([(11 * u, (11 - r) * u), ((11 + r) * u, 11 * u), (11 * u, (11 + r) * u), ((11 - r) * u, 11 * u)], fill=c)
+    return down(img, k)
+
+
+def ring(k, c, kind):
+    """The mark under a body, a circle the client lays flat: solid for oneself, dashed for
+    an ally, double for a foe (shape as well as colour)."""
+    side = 32
+    img = canvas(side, side, k)
+    d = ImageDraw.Draw(img)
+    u = k * SS
+
+    def circle(inset, width):
+        d.ellipse([inset * u, inset * u, (side - inset) * u - 1, (side - inset) * u - 1], outline=c, width=round(width * u))
+
+    if kind == "double":
+        circle(0, 1.5)
+        circle(3, 1.5)
     else:
-        p.shade(hr, hr, w - hr, h - hr, light, dark, 3 - hr)
-        p.shade(2 * hr, 2 * hr, w - 2 * hr, h - 2 * hr - hr, top, bottom, 3 - 2 * hr)
-    return p.done()
+        circle(0, 2)
+    if kind == "dashed":
+        for i in range(12):
+            a = math.radians(i * 30)
+            x, y = side / 2 * u + math.cos(a) * side * u, side / 2 * u + math.sin(a) * side * u
+            b = math.radians(i * 30 + 11)
+            x2, y2 = side / 2 * u + math.cos(b) * side * u, side / 2 * u + math.sin(b) * side * u
+            d.polygon([(side / 2 * u, side / 2 * u), (x, y), (x2, y2)], fill=CLEAR)
+    return down(img, k)
 
 
-def slot(k, size=36, rim=None, dim=False):
-    p = Pic(size, size, k)
-    hr = p.hair()
-    floor = (26, 22, 20) if dim else WELL
-    p.rect(0, 0, size, size, mix(LEATHER, LEATHER_LIGHT, 0.6), 2)
-    p.rect(0, 0, size, size - hr, OUTLINE, 2)
-    p.shade(hr, hr, size - hr, size - hr, mix(floor, (0, 0, 0), 0.35), mix(floor, WELL_LIGHT, 0.6 if not dim else 0.2), 1.5)
-    if rim:
-        w = 2 * hr if k > 1 else 2
-        p.rect(0, 0, size, size, rim, 2)
-        p.shade(w, w, size - w, size - w, mix(floor, (0, 0, 0), 0.35), mix(floor, WELL_LIGHT, 0.6), 1.0)
-    return p.done()
-
-
-def bar_frame(k):
-    p = Pic(24, 12, k)
-    hr = p.hair()
-    p.rect(0, 0, 24, 12, OUTLINE, 2)
-    p.shade(hr, hr, 24 - hr, 12 - hr, BRONZE_DARK, mix(BRONZE_DARK, OUTLINE, 0.5), 2 - hr)
-    p.rect(2, 2, 22, 10, WELL, 1)
-    return p.done()
-
-
-def bar_fill(k):
-    """White, tinted by the client: brighter along its upper third, as a filled tube is."""
-    p = Pic(8, 8, k)
-    p.shade(0, 0, 8, 3, (236, 236, 236), (255, 255, 255))
-    p.shade(0, 3, 8, 8, (240, 240, 240), (150, 150, 150))
-    return p.done()
-
-
-def portrait_frame(k):
-    s = 48
-    p = Pic(s, s, k)
-    framed(p, 5, 4, (46, 42, 52), (30, 27, 34))
-    # Corner studs.
-    for x, y in [(2.5, 2.5), (s - 2.5, 2.5), (2.5, s - 2.5), (s - 2.5, s - 2.5)]:
-        p.ellipse(x - 1.2, y - 1.2, x + 1.2, y + 1.2, BRONZE_DARK)
-        p.ellipse(x - 0.8, y - 1.0, x + 0.8, y + 0.6, BRONZE_LIGHT)
-    return p.done()
-
-
-def tooltip(k):
-    p = Pic(32, 32, k)
-    hr = p.hair()
-    p.rect(0, 0, 32, 32, OUTLINE + (245,), 3)
-    p.rect(hr, hr, 32 - hr, 32 - hr, BRONZE + (255,), 3 - hr)
-    p.rect(2 * hr, 2 * hr, 32 - 2 * hr, 32 - 2 * hr, (16, 13, 13, 242), 3 - 2 * hr)
-    return p.done()
-
-
-def check(k, on):
-    p = Pic(16, 16, k)
-    hr = p.hair()
-    p.rect(0, 0, 16, 16, BRONZE_DARK, 2.5)
-    p.rect(hr, hr, 16 - hr, 16 - hr, WELL, 2.5 - hr)
-    if on:
-        p.line([(3.5, 8.2), (6.8, 11.5), (12.5, 4.5)], GOLD, 2.0)
-    return p.done()
-
-
-def rail(k, w, h):
-    p = Pic(w, h, k)
-    hr = p.hair()
-    p.rect(0, 0, w, h, OUTLINE, 2)
-    p.rect(hr, hr, w - hr, h - hr, WELL, 2 - hr)
-    return p.done()
-
-
-def knob(k, w, h):
-    return button(k, w, h, top=(150, 118, 58), bottom=(96, 72, 32))
+def tip(k):
+    """The pointer of a tooltip, upward: a bronze line round the tooltip's own ground."""
+    img = canvas(6, 5, k)
+    d = ImageDraw.Draw(img)
+    u = k * SS
+    d.polygon([(0, 5 * u), (3 * u, 0), (6 * u, 5 * u)], fill=C["bronze"])
+    d.polygon([(1.4 * u, 5 * u), (3 * u, 1.9 * u), (4.6 * u, 5 * u)], fill=C["tooltip"])
+    return down(img, k)
 
 
 def cursor(k, drag=False):
-    p = Pic(16, 24, k)
+    img = canvas(16, 24, k)
+    d = ImageDraw.Draw(img)
+    u = k * SS
+
+    def poly(pts, c):
+        d.polygon([(x * u, y * u) for x, y in pts], fill=c)
+
+    def rect(x0, y0, x1, y1, c, r):
+        d.rounded_rectangle([x0 * u, y0 * u, x1 * u - 1, y1 * u - 1], radius=r * u, fill=c)
+
     if not drag:
-        pts = [(1, 1), (1, 17.5), (5, 13.8), (7.8, 20.3), (10.6, 19.1), (7.8, 12.8), (13, 12.8)]
-        p.polygon(pts, OUTLINE)
-        inner = [(2.2, 3.6), (2.2, 14.8), (5.3, 11.9), (8.4, 18.8), (9.2, 18.4), (6.2, 11.7), (10.3, 11.7)]
-        p.polygon(inner, INK)
+        poly([(1, 1), (1, 17.5), (5, 13.8), (7.8, 20.3), (10.6, 19.1), (7.8, 12.8), (13, 12.8)], C["oak_deep"])
+        poly([(2.2, 3.6), (2.2, 14.8), (5.3, 11.9), (8.4, 18.8), (9.2, 18.4), (6.2, 11.7), (10.3, 11.7)], C["bone"])
     else:
         # A closed hand.
         for x in (3, 6, 9):
-            p.rect(x, 5, x + 3, 11, OUTLINE, 1.5)
-            p.rect(x + 0.6, 5.6, x + 2.4, 11, INK, 0.9)
-        p.rect(2, 8, 14, 21, OUTLINE, 3)
-        p.rect(2.7, 8.7, 13.3, 20.3, INK, 2.4)
-    return p.done()
+            rect(x, 5, x + 3, 11, C["oak_deep"], 1.5)
+            rect(x + 0.6, 5.6, x + 2.4, 11, C["bone"], 0.9)
+        rect(2, 8, 14, 21, C["oak_deep"], 3)
+        rect(2.7, 8.7, 13.3, 20.3, C["bone"], 2.4)
+    return down(img, k)
 
 
-def coin(k, colour, dark):
-    p = Pic(12, 12, k)
-    p.ellipse(0, 0, 12, 12, dark)
-    p.ellipse(0.9, 0.9, 11.1, 11.1, colour)
-    p.ellipse(2.6, 2.6, 9.4, 9.4, dark)
-    p.ellipse(3.3, 3.3, 8.7, 8.7, mix(colour, dark, 0.18))
-    p.ellipse(3.2, 2.2, 5.6, 4.0, (255, 255, 244))
-    return p.done()
-
-
-def mark(k, kind):
-    p = Pic(12, 12, k)
-    if kind == "new":
-        p.ellipse(0, 0, 12, 12, BRONZE_DARK)
-        p.ellipse(0.8, 0.8, 11.2, 11.2, GOLD)
-        star = [(6, 1.9), (7.1, 4.7), (10.1, 4.9), (7.8, 6.8), (8.6, 9.8), (6, 8.1), (3.4, 9.8), (4.2, 6.8), (1.9, 4.9), (4.9, 4.7)]
-        p.polygon(star, (96, 62, 10))
-    elif kind == "taken":
-        p.ellipse(0, 0, 12, 12, (86, 22, 22))
-        p.ellipse(0.8, 0.8, 11.2, 11.2, RED)
-        p.line([(3.6, 3.6), (8.4, 8.4)], (255, 232, 232), 1.6)
-        p.line([(8.4, 3.6), (3.6, 8.4)], (255, 232, 232), 1.6)
-    else:
-        p.ellipse(0, 0, 12, 12, (30, 84, 30))
-        p.ellipse(0.8, 0.8, 11.2, 11.2, GREEN)
-        p.line([(3.1, 6.2), (5.2, 8.5), (9.0, 3.6)], (242, 255, 242), 1.6)
-    return p.done()
-
-
+# ---------------------------------------------------------------- the list
+# name: (picture, nine-slice insets in dots: left, top, right, bottom). A picture is an
+# image (one file) or a function of the density (four files).
+PLATE_RINGS = [C["oak_deep"], C["oak_line"]]
+WELL_RINGS = [C["pit"], C["oak_line"]]
 PIECES = {
-    "panel": (panel, [10, 10, 10, 10]),
-    "panel_title": (panel_title, [10, 4, 10, 6]),
-    "well": (well, [3, 3, 3, 3]),
-    "button": (button, [6, 6, 6, 6]),
-    "button_hot": (lambda k: button(k, top=(146, 114, 60), bottom=(94, 70, 34)), [6, 6, 6, 6]),
-    "button_down": (lambda k: button(k, top=(62, 47, 23), bottom=(86, 66, 33), sunken=True), [6, 6, 6, 6]),
-    "button_off": (lambda k: button(k, top=(64, 60, 56), bottom=(46, 44, 42), light=(96, 92, 86), dark=(32, 30, 28)), [6, 6, 6, 6]),
-    "field": (lambda k: well(k, rim=BRONZE_DARK), [4, 4, 4, 4]),
-    "field_focus": (lambda k: well(k, rim=GOLD), [4, 4, 4, 4]),
-    "slot": (slot, [3, 3, 3, 3]),
-    "slot_hot": (lambda k: slot(k, rim=BRONZE_LIGHT), [3, 3, 3, 3]),
-    "slot_picked": (lambda k: slot(k, rim=GOLD), [3, 3, 3, 3]),
-    "slot_worn": (lambda k: slot(k, rim=GREEN), [3, 3, 3, 3]),
-    "slot_off": (lambda k: slot(k, dim=True), [3, 3, 3, 3]),
-    "bar_frame": (bar_frame, [3, 3, 3, 3]),
-    "bar_fill": (bar_fill, [0, 0, 0, 0]),
-    "portrait_frame": (portrait_frame, [8, 8, 8, 8]),
-    "hotbar_cell": (lambda k: slot(k, 40, rim=BRONZE_DARK), [4, 4, 4, 4]),
-    "hotbar_key": (lambda k: button(k, 16, 12, top=(58, 46, 34), bottom=(34, 27, 20)), [3, 3, 3, 3]),
-    "tooltip": (tooltip, [6, 6, 6, 6]),
-    "check_off": (lambda k: check(k, False), [0, 0, 0, 0]),
-    "check_on": (lambda k: check(k, True), [0, 0, 0, 0]),
-    "slider_rail": (lambda k: rail(k, 16, 8), [3, 3, 3, 3]),
-    "slider_knob": (lambda k: knob(k, 12, 16), [3, 3, 3, 3]),
-    "scroll_rail": (lambda k: rail(k, 8, 16), [3, 3, 3, 3]),
-    "scroll_knob": (lambda k: knob(k, 8, 16), [2, 3, 2, 3]),
+    # Wood: what holds your things.
+    "window": (window(), [3, 4, 3, 3]),
+    "window_bar": (rows(Image.new("RGBA", (8, 8), C["oak_deep"]), 7, 8, C["bronze_lo"], 0), [0, 0, 0, 1]),
+    "tab": (tab(C["oak"], C["oak_line"]), [1, 1, 1, 0]),
+    "tab_on": (tab(C["paper"], C["bronze"]), [1, 1, 1, 0]),
+    "plate": (box(8, 8, PLATE_RINGS, C["plate"]), [2, 2, 2, 2]),
+    "well": (box(8, 8, WELL_RINGS, C["oak_deep"]), [2, 2, 2, 2]),
+    "tooltip": (box(8, 8, [C["oak_deep"], C["bronze"]], C["tooltip"]), [2, 2, 2, 2]),
+    "tooltip_tip": (tip, [0, 0, 0, 0]),
+    "tooltip_tip_right": (turned(tip, 1), [0, 0, 0, 0]),
+    "tooltip_tip_down": (turned(tip, 2), [0, 0, 0, 0]),
+    "tooltip_tip_left": (turned(tip, 3), [0, 0, 0, 0]),
+    "toast": (cols(Image.new("RGBA", (8, 8), C["plate"]), 0, 2, C["bronze"]), [2, 0, 0, 0]),
+    "tag": (box(8, 8, [C["oak_deep"]], C["plate"]), [1, 1, 1, 1]),
+    "tag_ally": (box(8, 8, [C["ally"]], C["plate"]), [1, 1, 1, 1]),
+    "chip_good": (box(8, 8, [C["oak_deep"], C["good_lo"]], C["plate"]), [2, 2, 2, 2]),
+    "chip_bad": (box(8, 8, [C["oak_deep"], C["foe"]], C["plate"]), [2, 2, 2, 2]),
+    "row_on": (cols(Image.new("RGBA", (8, 8), C["row_on"]), 0, 2, C["gold"]), [2, 0, 0, 0]),
+    # Buttons.
+    "button": (button(C["oak_rise"], C["bronze_lo"], C["rise_top"]), [2, 3, 2, 2]),
+    "button_hot": (button(C["hot"], C["bronze"], C["hot_top"]), [2, 3, 2, 2]),
+    "button_down": (button(C["oak_deep"], C["bronze"], C["pit"]), [2, 3, 2, 2]),
+    "button_off": (button(C["off_fill"], C["off_line"]), [2, 2, 2, 2]),
+    "button_lead": (button_lead(C["gold"], foot=C["gold_foot"]), [2, 2, 2, 4]),
+    "button_lead_hot": (button_lead(C["gold_hot"], foot=C["gold_foot"]), [2, 2, 2, 4]),
+    "button_lead_down": (button_lead(C["gold_foot"], lip=C["bronze"]), [2, 4, 2, 2]),
+    "button_lead_off": (button_lead(C["lead_off"], line=C["lead_off_line"]), [2, 2, 2, 2]),
+    "focus_ring": (box(8, 8, [None, C["gold"]], CLEAR), [2, 2, 2, 2]),
+    "seg": (box(8, 8, [C["oak_deep"]], C["oak_rise"]), [1, 1, 1, 1]),
+    "seg_on": (box(8, 8, [C["bronze"]], C["paper"]), [1, 1, 1, 1]),
+    "step": (box(8, 8, [C["oak_line"]], C["oak"]), [1, 1, 1, 1]),
+    "step_on": (box(8, 8, [C["bronze_lo"]], C["gold"]), [1, 1, 1, 1]),
+    "step_done": (box(8, 8, [C["bronze"]], C["oak_rise"]), [1, 1, 1, 1]),
+    "keycap": (keycap(C["paper"], C["ink"], C["paper_edge"]), [2, 2, 2, 3]),
+    "keycap_dark": (keycap(C["oak"], C["oak_deep"], C["oak_deep"]), [2, 2, 2, 3]),
+    # Fields and choices.
+    "field": (box(8, 8, WELL_RINGS, C["oak_deep"]), [2, 2, 2, 2]),
+    "field_focus": (box(8, 8, [C["gold"], C["bronze_lo"]], C["oak_deep"]), [2, 2, 2, 2]),
+    "check_off": (check(C["oak_deep"], C["oak_line"]), [0, 0, 0, 0]),
+    "check_on": (lambda k: check(C["oak_deep"], C["bronze"], C["bone"], k), [0, 0, 0, 0]),
+    "check_off_paper": (check(C["paper_shade"], C["ink"]), [0, 0, 0, 0]),
+    "check_on_paper": (lambda k: check(C["paper_shade"], C["ink"], C["ink"], k), [0, 0, 0, 0]),
+    "pip": (box(14, 7, [C["pit"]], C["oak_deep"]), [0, 0, 0, 0]),
+    "pip_on": (box(14, 7, [C["pit"]], C["gold"]), [0, 0, 0, 0]),
+    "slider_rail": (box(8, 8, [C["pit"]], C["oak_deep"]), [1, 1, 1, 1]),
+    "slider_knob": (button(C["oak_rise"], C["bronze"], C["rise_top"]), [2, 3, 2, 2]),
+    "scroll_rail": (box(8, 8, [C["pit"]], C["oak_deep"]), [1, 1, 1, 1]),
+    "scroll_knob": (box(8, 8, [C["oak_deep"], C["bronze_lo"]], C["oak_rise"]), [2, 2, 2, 2]),
+    # Bars.
+    "bar_track": (box(8, 8, [C["pit"]], C["oak_deep"]), [1, 1, 1, 1]),
+    "bar_track_paper": (box(8, 8, [C["ink_dim"]], C["bar_paper"]), [1, 1, 1, 1]),
+    "bar_fill": (Image.new("RGBA", (4, 4), WHITE), [0, 0, 0, 0]),
+    "bar_tick": (Image.new("RGBA", (1, 4), C["bone"]), [0, 0, 0, 0]),
+    # Cells, slots, portraits.
+    "cell": (box(12, 12, [C["oak_deep"], C["bronze_lo"], C["pit"]], C["oak_deep"]), [3, 3, 3, 3]),
+    "cell_locked": (box(12, 12, [C["oak_deep"], C["off_line"], C["pit"]], C["oak_deep"]), [3, 3, 3, 3]),
+    "cell_next": (box(12, 12, [C["oak_deep"], C["gold"], C["pit"]], C["oak_deep"]), [3, 3, 3, 3]),
+    "cell_new": (box(12, 12, [C["gold"], C["gold"], C["bronze_hi"]], C["oak_deep"]), [3, 3, 3, 3]),
+    "slot": (box(12, 12, WELL_RINGS, C["oak_deep"]), [2, 2, 2, 2]),
+    "slot_hot": (box(12, 12, [C["pit"], C["bronze"]], C["oak_deep"]), [2, 2, 2, 2]),
+    "slot_picked": (box(12, 12, [C["gold"], C["bronze_lo"]], C["oak_deep"]), [2, 2, 2, 2]),
+    "slot_worn": (box(12, 12, [C["good"], C["good_lo"]], C["oak_deep"]), [2, 2, 2, 2]),
+    "slot_off": (box(12, 12, [C["pit"], C["off_line"]], C["off_fill"]), [2, 2, 2, 2]),
+    "portrait_frame": (box(12, 12, [C["oak_deep"], C["bronze"], C["bronze_lo"]], C["oak"]), [3, 3, 3, 3]),
+    "portrait_foe": (box(12, 12, [C["oak_deep"], C["foe"], C["foe_lo"]], C["oak"]), [3, 3, 3, 3]),
+    # Paper: the game speaking.
+    "paper": (box(12, 12, [C["ink"], C["paper"], C["paper_edge"]], C["paper"]), [3, 3, 3, 3]),
+    "paper_inset": (box(8, 8, [C["paper_edge"]], C["paper_shade"]), [1, 1, 1, 1]),
+    "stud": (box(5, 5, [C["bronze_lo"]], C["bronze"]), [0, 0, 0, 0]),
+    "row_on_paper": (cols(Image.new("RGBA", (8, 8), C["paper_shade"]), 0, 2, C["ink_red"]), [2, 0, 0, 0]),
+    # Marks.
+    "lock": (mark("lock", 16, C["off"]), [0, 0, 0, 0]),
+    "mark_done": (mark("check", 12, C["good"], 1.0), [0, 0, 0, 0]),
+    "mark_here": (mark("pin", 10, WHITE), [0, 0, 0, 0]),
+    "mark_new": (lambda k: disc(k, 12, C["bronze_lo"], C["gold"], GLYPHS["star"], C["bronze_lo"], 2.4), [0, 0, 0, 0]),
+    "mark_taken": (lambda k: disc(k, 12, C["foe_lo"], C["bad"], GLYPHS["x"], C["bone"], 3.0), [0, 0, 0, 0]),
+    "mark_worn": (lambda k: disc(k, 12, C["good_lo"], C["good"], GLYPHS["check"], C["oak_deep"], 2.6), [0, 0, 0, 0]),
+    "waypoint": (waypoint, [0, 0, 0, 0]),
+    "edge_arrow": (mark("chev", 16, C["gold"]), [0, 0, 0, 0]),
+    "edge_arrow_down": (turned(mark("chev", 16, C["gold"]), 1), [0, 0, 0, 0]),
+    "edge_arrow_left": (turned(mark("chev", 16, C["gold"]), 2), [0, 0, 0, 0]),
+    "edge_arrow_up": (turned(mark("chev", 16, C["gold"]), 3), [0, 0, 0, 0]),
+    "ring_self": (lambda k: ring(k, C["gold"], "solid"), [0, 0, 0, 0]),
+    "ring_ally": (lambda k: ring(k, C["mp"], "dashed"), [0, 0, 0, 0]),
+    "ring_foe": (lambda k: ring(k, C["bad"], "double"), [0, 0, 0, 0]),
+    "coin_gold": (lambda k: coin(k, C["gold"], C["bronze_lo"]), [0, 0, 0, 0]),
+    "coin_silver": (lambda k: coin(k, C["silver"], C["silver_lo"]), [0, 0, 0, 0]),
     "cursor": (cursor, [0, 0, 0, 0]),
     "cursor_drag": (lambda k: cursor(k, True), [0, 0, 0, 0]),
-    "coin_gold": (lambda k: coin(k, GOLD, (140, 100, 20)), [0, 0, 0, 0]),
-    "coin_silver": (lambda k: coin(k, SILVER, (90, 96, 110)), [0, 0, 0, 0]),
-    "mark_new": (lambda k: mark(k, "new"), [0, 0, 0, 0]),
-    "mark_taken": (lambda k: mark(k, "taken"), [0, 0, 0, 0]),
-    "mark_worn": (lambda k: mark(k, "worn"), [0, 0, 0, 0]),
 }
+# The silhouette of what goes in an empty place of the equipment (gm-content `Place`).
+for place in ("weapon", "off", "armour", "head", "legs", "accessory"):
+    PIECES[f"slot_ghost_{place}"] = (mark(place, 24, C["ghost"], 2.0), [0, 0, 0, 0])
 
-os.makedirs(OUT, exist_ok=True)
-lines = [
-    "# The skin (LOOK.md 2.2): the faces the tool rasterises and the pieces of the toolkit,",
-    "# each a PNG beside this file with its nine-slice insets in dots (left, top, right,",
-    "# bottom). `name.png` is the piece at one texel a dot; `name@2x.png`, `@3x` and `@4x`",
-    "# are the same piece drawn finer, for the atlases of the larger UI scales (a density",
-    "# without a file is the first one enlarged). scripts/dev/skin-gen.py wrote these;",
-    "# replace any file with a better one.",
-    "",
-    "[font.text]",
-    'file = "fira_sans_medium.ttf"',
-    "size = 15.5",
-    "",
-    "[font.title]",
-    'file = "medievalsharp.ttf"',
-    "size = 20",
-    "",
-]
-for name, (draw, inset) in PIECES.items():
-    for k in DENSITIES:
-        suffix = "" if k == 1 else f"@{k}x"
-        draw(k).save(os.path.join(OUT, f"{name}{suffix}.png"), optimize=True)
-    lines.append(f"[piece.{name}]")
-    lines.append(f'file = "{name}.png"')
-    if any(inset):
-        lines.append(f"inset = [{', '.join(str(v) for v in inset)}]")
-    lines.append("")
-with open(os.path.join(OUT, "skin.toml"), "w") as f:
-    f.write("\n".join(lines))
-print(f"skin: {len(PIECES)} pieces at {len(DENSITIES)} densities written to {OUT}")
+
+def linear(v):
+    """An sRGB channel (0 to 255) in linear light: what a vertex colour is."""
+    c = v / 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def write_rust():
+    out = [
+        "//! The palette as constants (LOOK.md 2.1): written by scripts/dev/skin-gen.py from",
+        "//! assets/content/ui/palette.toml, in linear light with straight alpha, as the HUD's",
+        "//! shader counts. Do not edit: change the table and run the script (a test in",
+        "//! `theme` holds this file to the table).",
+        "#![allow(dead_code)]",
+        "",
+    ]
+    for name, (r, g, b, a) in C.items():
+        vals = ", ".join(f"{linear(v):.5f}" for v in (r, g, b)) + f", {a / 255:.5f}"
+        out.append(f"pub const {name.upper()}: [f32; 4] = [{vals}];")
+    with open(RUST, "w") as f:
+        f.write("\n".join(out) + "\n")
+
+
+def main():
+    write_rust()
+    lines = [
+        "# The skin (LOOK.md 2): the faces the tool rasterises and the pieces of the toolkit, each a",
+        "# PNG beside this file with its nine-slice insets in dots (left, top, right, bottom).",
+        "# `name.png` is the piece at one texel a dot; a piece with a slope or a curve has",
+        "# `name@2x.png`, `@3x` and `@4x` too, drawn finer for the atlases of the larger UI scales (a",
+        "# piece of straight lines is enlarged without a loss). scripts/dev/skin-gen.py wrote this",
+        "# file and the pictures from palette.toml: change the script or the palette, not these.",
+        "",
+    ]
+    for name, file, size in FONTS:
+        lines += [f"[font.{name}]", f'file = "{file}"', f"size = {size}", ""]
+    written = set()
+    for name, (picture, inset) in PIECES.items():
+        if callable(picture):
+            for k in DENSITIES:
+                file = f"{name}.png" if k == 1 else f"{name}@{k}x.png"
+                picture(k).save(os.path.join(OUT, file), optimize=True)
+                written.add(file)
+        else:
+            picture.save(os.path.join(OUT, f"{name}.png"), optimize=True)
+            written.add(f"{name}.png")
+        lines += [f"[piece.{name}]", f'file = "{name}.png"']
+        if any(inset):
+            lines.append(f"inset = [{', '.join(str(v) for v in inset)}]")
+        lines.append("")
+    with open(os.path.join(OUT, "skin.toml"), "w") as f:
+        f.write("\n".join(lines))
+    stale = sorted(f for f in os.listdir(OUT) if f.endswith(".png") and f not in written)
+    for f in stale:
+        os.remove(os.path.join(OUT, f))
+    print(f"skin: {len(PIECES)} pieces in {len(written)} files written to {OUT}; {len(stale)} stale pictures removed")
+    print("pieces: " + " ".join(PIECES))
+
+
+main()

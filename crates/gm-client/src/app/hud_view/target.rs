@@ -13,7 +13,7 @@ pub(super) fn hud_target_and_messages(
     if let Some(next) = next_step(o) {
         let shown = fit(hud, s, next, w - 40.0);
         let tw = hud.width(s, &shown);
-        hud.label((w - tw) * 0.5, y, s, [0.92, 0.92, 0.88, 0.7], &shown);
+        hud.label((w - tw) * 0.5, y, s, hud::DIM, &shown);
         y += line;
     }
     if let Some((name, health, max)) = target {
@@ -21,24 +21,29 @@ pub(super) fn hud_target_and_messages(
         hud.label((w - tw) * 0.5, y, s, hud::WHITE, name);
         y += line;
         let bw = (w * 0.34).min(520.0);
-        hud.bar(
-            (w - bw) * 0.5,
-            y,
-            bw,
-            5.0 * s,
-            *health as f32 / (*max).max(1) as f32,
-            hud::RED,
-        );
-        let count = format!("{health}/{max}");
-        let small = (s * 0.5).max(1.0);
-        hud.print(
-            (w - hud.width(small, &count)) * 0.5,
-            y + 0.75 * s,
+        // The bar, and its numbers after it on a plate of their own: never on the fill.
+        let count = format!("{health} / {max}");
+        let small = hud.small();
+        let (_, small_cap) = hud.metrics(small);
+        let cw = hud.width_in(small, s, &count) + 8.0 * s;
+        let x = ((w - bw - cw) * 0.5).round();
+        hud.frame(x, y, bw, 9.0 * s, "bar_track", s, hud::PLAIN);
+        let fill =
+            ((bw - 2.0 * s) * (*health as f32 / (*max).max(1) as f32).clamp(0.0, 1.0)).round();
+        if fill > 0.0 {
+            hud.image(x + s, y + s, fill, 7.0 * s, "bar_fill", ui::HEALTH);
+            hud.rect(x + s, y + s, fill, 2.0 * s, ui::SHINE);
+        }
+        hud.rect(x + bw, y - s, cw, 11.0 * s, hud::SHADE);
+        hud.text_in(
             small,
+            x + bw + 4.0 * s,
+            y + ((9.0 - small_cap) * 0.5).round() * s,
+            s,
             hud::WHITE,
             &count,
         );
-        y += 5.0 * s + 10.0;
+        y += 9.0 * s + 10.0;
     }
     for (at, text, colour) in &o.messages {
         if at.elapsed().as_secs_f32() > MESSAGE_SECS {
