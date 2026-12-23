@@ -251,7 +251,7 @@ click Close
 wait screen game
 key I
 wait screen inventory
-expect "sword  slash +2.0%"
+expect "sword  slash +3.6%"
 say shot inventory
 sleep 2
 quit

@@ -199,6 +199,8 @@ provide() { # character
 # and finds it worn through the menu as well; then presses F, the first cell, now empty,
 # which uses nothing and says so (MODES.md 11.3). One line a step: each waits for what it
 # needs.
+# (An edge of 40 is 40 / 1100 = 3.6% of slash since the gear term widened, MATRIX.md 19,
+# 2026-10-19; it was 40 / 2000 = 2.0%.)
 KIT_ROW="kit ×3  heals 30, used with F"
 purchase() {
   cat <<EOS
@@ -211,7 +213,7 @@ expect "Keeper's stall"
 expect "2 g 70 s"
 expect "a weapon, 40 of 250"
 expect "you wear nothing in its place"
-click "sword  slash +2.0%"
+click "sword  slash +3.6%"
 click Buy
 expect "bought: it is in the inventory"
 expect "1 g 50 s"
@@ -227,9 +229,9 @@ expect "30 s"
 expect "$KIT_ROW"
 drag "$KIT_ROW" "bar 8"
 expect "the bar is set"
-click "sword  slash +2.0%"
+click "sword  slash +3.6%"
 click Wear
-expect "sword  slash +2.0%  worn"
+expect "sword  slash +3.6%  worn"
 say worn
 key Escape
 wait screen game
@@ -237,7 +239,7 @@ key Escape
 wait screen menu
 click Inventory
 wait screen inventory
-expect "sword  slash +2.0%  worn"
+expect "sword  slash +3.6%  worn"
 click Storage
 wait screen storage
 expect "nothing is stored"
@@ -375,7 +377,7 @@ say press escape
 wait screen game
 say press i
 wait screen inventory
-expect "sword  slash +2.0%  worn"
+expect "sword  slash +3.6%  worn"
 expect "$KIT_ROW"
 say press escape again
 wait screen game

@@ -198,7 +198,8 @@ started $town_pid "the town" "$tmp/town.log"
 [[ "$running" == 1 ]] || { show "$tmp/town.log"; echo "FAIL: the town did not come up"; exit 1; }
 # A walker with a hammer build: somebody else in the town. (Its hands are bare: since
 # 2026-10-13 a hand holds what is worn in it and nothing else, LOOK.md 6.1, and a bot
-# wears nothing; the character's own sword is the one prop held and loaded.)
+# wears nothing; the props held and loaded are the character's own sword and the hammer of the
+# town's smith.)
 target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-password --register --character Walker \
   --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold --maps-dir assets/maps/built > "$tmp/walker.log" 2>&1 &
 pids+=("$!")
@@ -211,7 +212,9 @@ provide() { # character
   "${hub[@]}" --grant-coin "$1" 150 > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for $1"; return 1; }
 }
 # What the character does once it stands in the game: the inventory as a grid, the sword
-# dragged onto the weapon slot, the tooltip, the equip panel.
+# dragged onto the weapon slot, the tooltip, the equip panel. (An edge of 40 is 40 / 1100 =
+# 3.6% more dealt and 40 / 1140 = 3.5% less taken since MATRIX.md 19, 2026-10-19; both 2.0%
+# before.)
 dressing() {
   cat <<'EOS'
 wait screen game
@@ -222,11 +225,11 @@ expect image item/sword
 click Equipment
 expect "weapon: nothing"
 say inventory
-drag "sword  slash +2.0%" weapon
+drag "sword  slash +3.6%" weapon
 expect "weapon: sword"
-expect "sword  slash +2.0%  worn"
+expect "sword  slash +3.6%  worn"
 say worn
-hover "cuirass  physical -2.0%"
+hover "cuirass  physical -3.5%"
 expect "tooltip: cuirass"
 say tooltip
 key Escape
@@ -245,8 +248,10 @@ reported() { # log, label
   [[ -n "$line" ]] || { fail "$2: no report with a hotbar"; return; }
   local bar; bar="$(field "$line" hotbar)"
   if [[ "$bar" == *"LMB:sword:"* ]]; then ok "$2: the hotbar's first cell is the sword"; else fail "$2: the hotbar: $bar"; fi
-  atleast "$(field "$line" held)" 1 "$2: bodies holding something (the character; the walker's hands are bare)"
-  atleast "$(field "$line" props_loaded)" 1 "$2: props loaded from the bundle"
+  # (Two since the town has a smith with a hammer in hand, ITEMS.md, 2026-10-19: with one the
+  # smith alone would pass this.)
+  atleast "$(field "$line" held)" 2 "$2: bodies holding something (the character and the smith; the walker's hands are bare)"
+  atleast "$(field "$line" props_loaded)" 2 "$2: props loaded from the bundle"
   # The atlas in use is the one made for the UI's scale: a texel is a pixel (LOOK.md 2.2).
   local scale density; scale="$(field "$line" ui_scale)"; density="$(field "$line" atlas_density)"
   if [[ -n "$scale" && "$scale" == "$density" ]]; then
