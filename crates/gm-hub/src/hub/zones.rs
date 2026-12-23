@@ -18,8 +18,11 @@ pub(super) struct Hello {
     pub max_players: u32,
 }
 
-/// The trial whose pass wakes the Essence.
-const RITE: &str = "rite";
+/// The rite (START.md 3.2): the trial that binds a build and opens the arena. An act,
+/// never a zone's report.
+const RITE: &str = gm_net::control::RITE;
+/// The Warden's fall: the trial after which the rite may be performed.
+const WARDEN: &str = gm_net::control::WARDEN;
 
 /// `HubRequest::Trial`.
 pub(super) async fn trial(
@@ -43,6 +46,9 @@ pub(super) async fn trial(
         .get(&zone)
         .map(|z| z.map.clone())
         .ok_or(HubError::Unauthorized)?;
+    if trial == RITE {
+        return Err(HubError::Invalid(crate::words::RITE_IS_AN_ACT.into()));
+    }
     if !hub
         .cfg
         .content
@@ -58,24 +64,31 @@ pub(super) async fn trial(
     hub.db
         .log(&zone, "trial", &format!("{character} {trial} {secs}s"))
         .await;
-    // A step of the ladder opens a cell of the kit at once (SKILLS.md 5).
+    // A step of the ladder opens a cell of the kit at once (SKILLS.md 5), and a stage of
+    // the journey moves where the character stands (START.md 5): the zone is told both
+    // in the reading.
     if gm_hub_proto::protocol::LADDER
         .iter()
         .any(|(step, _)| *step == trial)
+        || hub.cfg.content.stage_of(&trial).is_some()
     {
         super::tell_zone_of_items(hub, character).await;
     }
-    // The rite (SKILLS.md 4): the Essence wakes in the weapon in hand.
-    if trial == RITE
-        && let Some(form) = hub
+    // Until the rite is an act of its own (START.md 3.2: the altar, the card, the bind),
+    // the Warden's fall is the rite, as it was (SKILLS.md 4): the character is bound, the
+    // arena opens, and the Essence wakes in the weapon in hand. The bind takes this away.
+    if trial == WARDEN {
+        hub.db.trial_pass(character, RITE, &zone, secs).await?;
+        if let Some(form) = hub
             .econ
             .awaken(character, |t| super::form_of(hub, t))
             .await
             .map_err(super::econ_err)?
-    {
-        hub.db
-            .log(&zone, "essence", &format!("{character} {form}"))
-            .await;
+        {
+            hub.db
+                .log(&zone, "essence", &format!("{character} {form}"))
+                .await;
+        }
         super::tell_zone_of_items(hub, character).await;
     }
     Ok(HubResponse::Ok)
@@ -101,7 +114,13 @@ pub(super) async fn zone_hello(
         requires,
         max_players,
     } = hello;
-    if secret != hub.cfg.zone_secret || hub.cfg.zone_secret.is_empty() {
+    // A wrong secret is counted against its address, and an address that keeps guessing is
+    // not answered (HUB.md 2); the compare takes the same time whatever the guess.
+    if !hub.zone_hello_allowed(remote.ip()) {
+        return Err(HubError::Busy);
+    }
+    if !super::same_secret(&secret, &hub.cfg.zone_secret) || hub.cfg.zone_secret.is_empty() {
+        hub.zone_secret_wrong(remote.ip());
         warn!(%remote, %zone, "zone hello with a wrong secret");
         return Err(HubError::Unauthorized);
     }

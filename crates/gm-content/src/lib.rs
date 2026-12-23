@@ -13,7 +13,8 @@ pub mod worn;
 use std::path::Path;
 
 use gm_core::build::{
-    AbilityDef, BodyDef, Build, ContentPack, CreatureDef, Loot, NamedBuild, Slot,
+    AbilityDef, AfterDef, BodyDef, BodyStart, Build, ContentPack, CreatureDef, Loot, NamedBuild,
+    Reward, Slot, StageDef, StartDef,
 };
 use gm_core::matrix::{Aspects, Attributes, Element};
 use gm_core::tick::{Tick, TickRate};
@@ -133,6 +134,111 @@ struct BodyToml {
     #[serde(default = "hundred")]
     stamina: u8,
     blurb: String,
+    /// The spread a new character starts with (START.md 3); none: the floors' own
+    /// (`gm_core::build::suggested_spread`).
+    suggest: Option<AttributesToml>,
+    /// The element a new character starts with; none: no element.
+    element: Option<String>,
+    /// The control style offered first; none: action.
+    mode: Option<String>,
+    /// What a new character owns and wears (START.md 4): template keys of items.toml.
+    #[serde(default)]
+    start: BodyStartToml,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BodyStartToml {
+    #[serde(default)]
+    weapon: String,
+    #[serde(default)]
+    off: String,
+    #[serde(default)]
+    chest: String,
+    #[serde(default)]
+    head: String,
+    #[serde(default)]
+    legs: String,
+}
+
+/// `journey.toml` (START.md 5): what a new character starts with, the stages in the
+/// order they are walked, and what the world offers after them.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JourneyFile {
+    #[serde(default)]
+    start: StartToml,
+    #[serde(default)]
+    stage: Vec<StageToml>,
+    #[serde(default)]
+    after: Vec<AfterToml>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StartToml {
+    #[serde(default)]
+    make: Vec<String>,
+    #[serde(default)]
+    purse: u32,
+    #[serde(default)]
+    kits: u8,
+    #[serde(default)]
+    fps: FpsStartToml,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FpsStartToml {
+    #[serde(default)]
+    weapon: String,
+    #[serde(default)]
+    ammo: String,
+    #[serde(default)]
+    rounds: u16,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StageToml {
+    key: String,
+    name: String,
+    #[serde(default)]
+    place: String,
+    zone: String,
+    task: String,
+    #[serde(default)]
+    lesson: String,
+    trial: String,
+    /// `second`, `spell`, `signature`, `arena`.
+    #[serde(default)]
+    opens: Vec<String>,
+    #[serde(default)]
+    reward: RewardToml,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RewardToml {
+    #[serde(default)]
+    coin: u32,
+    #[serde(default)]
+    kits: u8,
+    #[serde(default)]
+    ammo: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AfterToml {
+    key: String,
+    name: String,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    zone: String,
+    #[serde(default)]
+    needs: String,
 }
 
 fn hundred() -> u8 {
@@ -660,7 +766,12 @@ struct TrialToml {
     key: String,
     name: String,
     map: String,
+    /// Empty: an act (the first blow, the rite); no clear passes it.
+    #[serde(default)]
     encounter: String,
+    /// The candidate's own share of the damage, per mille, or the last blow (START.md 5).
+    #[serde(default)]
+    own: u16,
     #[serde(default)]
     time_limit_s: u32,
     max_party_deaths: Option<u8>,
@@ -1172,6 +1283,13 @@ fn compile_body_def(b: &BodyToml, pack: &ContentPack) -> Result<BodyDef, Content
     if !looks::valid_key(&b.key) {
         return Err(err("the key is not a key".into()));
     }
+    let floors = Attributes::new(
+        b.floors.str,
+        b.floors.agi,
+        b.floors.con,
+        b.floors.int,
+        b.floors.spr,
+    );
     Ok(BodyDef {
         key: b.key.clone(),
         name: b.name.clone(),
@@ -1182,18 +1300,36 @@ fn compile_body_def(b: &BodyToml, pack: &ContentPack) -> Result<BodyDef, Content
                 b.group
             ))
         })?,
-        floors: Attributes::new(
-            b.floors.str,
-            b.floors.agi,
-            b.floors.con,
-            b.floors.int,
-            b.floors.spr,
-        ),
+        floors,
         skill: pack
             .find(&b.skill)
             .ok_or_else(|| err(format!("unknown skill {:?}", b.skill)))?,
         stamina: b.stamina,
         blurb: checked_blurb("body", &b.key, &b.blurb)?,
+        suggested: match &b.suggest {
+            Some(s) => Attributes::new(s.str, s.agi, s.con, s.int, s.spr),
+            None => gm_core::build::suggested_spread(floors),
+        },
+        element: match &b.element {
+            None => None,
+            Some(name) => Some(
+                Element::ALL
+                    .into_iter()
+                    .find(|e| e.name() == name.as_str())
+                    .ok_or_else(|| err(format!("unknown element {name:?}")))?,
+            ),
+        },
+        mode: match &b.mode {
+            None => Mode::Action,
+            Some(m) => Mode::from_name(m).ok_or_else(|| err(format!("unknown mode {m:?}")))?,
+        },
+        start: BodyStart {
+            weapon: b.start.weapon.clone(),
+            off: b.start.off.clone(),
+            chest: b.start.chest.clone(),
+            head: b.start.head.clone(),
+            legs: b.start.legs.clone(),
+        },
     })
 }
 
@@ -1327,7 +1463,62 @@ fn compile_trial(t: &TrialToml) -> TrialDef {
             healing: t.role.healing,
             command: t.role.command,
         },
+        own: t.own,
     }
+}
+
+/// A line a player reads (START.md 2: no screen needs a wiki, and every glyph is one the
+/// client's font has): printable ASCII, not empty, at most `max` characters.
+fn checked_line(what: &str, key: &str, text: &str, max: usize) -> Result<String, ContentError> {
+    if text.len() > max || !text.chars().all(|c| c == ' ' || c.is_ascii_graphic()) {
+        return Err(ContentError::Invalid(format!(
+            "{what} {key}: a line is at most {max} characters of printable ASCII"
+        )));
+    }
+    Ok(text.to_string())
+}
+
+fn compile_stage(s: &StageToml) -> Result<StageDef, ContentError> {
+    let err = |msg: String| ContentError::Invalid(format!("stage {}: {msg}", s.key));
+    if !looks::valid_key(&s.key) {
+        return Err(err("the key is not a key".into()));
+    }
+    let mut opens = 0u8;
+    for name in &s.opens {
+        opens |= gm_core::build::opens::from_name(name)
+            .ok_or_else(|| err(format!("opens {name:?} (second, spell, signature, arena)")))?;
+    }
+    Ok(StageDef {
+        key: s.key.clone(),
+        name: checked_line("stage", &s.key, &s.name, 32)?,
+        place: checked_line("stage", &s.key, &s.place, 48)?,
+        task: checked_line("stage", &s.key, &s.task, 96)?,
+        lesson: checked_line("stage", &s.key, &s.lesson, 96)?,
+        zone: s.zone.clone(),
+        trial: s.trial.clone(),
+        opens,
+        reward: Reward {
+            coin: s.reward.coin,
+            kits: s.reward.kits,
+            ammo: s.reward.ammo,
+        },
+    })
+}
+
+fn compile_after(a: &AfterToml) -> Result<AfterDef, ContentError> {
+    if !looks::valid_key(&a.key) {
+        return Err(ContentError::Invalid(format!(
+            "after {}: the key is not a key",
+            a.key
+        )));
+    }
+    Ok(AfterDef {
+        key: a.key.clone(),
+        name: checked_line("after", &a.key, &a.name, 32)?,
+        text: checked_line("after", &a.key, &a.text, 96)?,
+        zone: a.zone.clone(),
+        needs: a.needs.clone(),
+    })
 }
 
 /// Compile abilities and builds into a validated pack (no creatures, no trials, no
@@ -1337,16 +1528,17 @@ pub fn load_str(
     builds: &str,
     rate: TickRate,
 ) -> Result<ContentPack, ContentError> {
-    load_all(abilities, builds, "", "", "", rate)
+    load_all(abilities, builds, "", "", "", "", rate)
 }
 
-/// Compile the five TOML documents into a validated pack.
+/// Compile the six TOML documents into a validated pack.
 pub fn load_all(
     abilities: &str,
     builds: &str,
     creatures: &str,
     trials: &str,
     bodies: &str,
+    journey: &str,
     rate: TickRate,
 ) -> Result<ContentPack, ContentError> {
     fn parse<T: serde::de::DeserializeOwned>(text: &str, path: &str) -> Result<T, ContentError> {
@@ -1360,6 +1552,7 @@ pub fn load_all(
     let cf: CreaturesFile = parse(creatures, "creatures.toml")?;
     let tf: TrialsFile = parse(trials, "trials.toml")?;
     let yf: BodiesFile = parse(bodies, "bodies.toml")?;
+    let jf: JourneyFile = parse(journey, "journey.toml")?;
     let mut pack = ContentPack::default();
     let keys: Vec<String> = af.ability.iter().map(|a| a.key.clone()).collect();
     for (i, a) in af.ability.iter().enumerate() {
@@ -1379,12 +1572,85 @@ pub fn load_all(
         pack.creatures.push(def);
     }
     pack.trials = tf.trial.iter().map(compile_trial).collect();
+    for s in &jf.stage {
+        pack.stages.push(compile_stage(s)?);
+    }
+    for a in &jf.after {
+        pack.after.push(compile_after(a)?);
+    }
+    pack.start = StartDef {
+        make: jf.start.make.clone(),
+        purse: jf.start.purse,
+        kits: jf.start.kits,
+        fps_weapon: jf.start.fps.weapon.clone(),
+        fps_ammo: jf.start.fps.ammo.clone(),
+        fps_rounds: jf.start.fps.rounds,
+    };
     pack.validate(rate)?;
     Ok(pack)
 }
 
+/// What a new character is given exists (START.md 4): every body's starter things and
+/// the FPS firearm are templates of `items`, the shot and the kit are stacks within
+/// their caps, and the make is of materials it defines.
+fn check_start(pack: &ContentPack, items: &items::ItemContent) -> Result<(), ContentError> {
+    let bad = |msg: String| Err(ContentError::Invalid(msg));
+    let known = |t: &str| t.is_empty() || items.template(t).is_some_and(|t| t.kind != "stack");
+    for b in &pack.bodies {
+        let s = &b.start;
+        for t in [&s.weapon, &s.off, &s.chest, &s.head, &s.legs] {
+            if !known(t) {
+                return bad(format!(
+                    "body {}: starts with {t:?}, which is no template of items.toml",
+                    b.key
+                ));
+            }
+        }
+    }
+    let start = &pack.start;
+    for m in &start.make {
+        if !items.materials.iter().any(|known| &known.id == m) {
+            return bad(format!(
+                "journey.toml: the starter make names {m:?}, which items.toml does not define"
+            ));
+        }
+    }
+    if !known(&start.fps_weapon) {
+        return bad(format!(
+            "journey.toml: the FPS starter {:?} is no template of items.toml",
+            start.fps_weapon
+        ));
+    }
+    if !start.fps_ammo.is_empty() || start.fps_rounds > 0 {
+        match items.stack(&start.fps_ammo) {
+            Some((cap, _)) if start.fps_rounds as u32 <= cap => {}
+            _ => {
+                return bad(format!(
+                    "journey.toml: {} of {:?} is no stack of items.toml within its cap",
+                    start.fps_rounds, start.fps_ammo
+                ));
+            }
+        }
+    }
+    let kits = pack
+        .stages
+        .iter()
+        .map(|s| s.reward.kits)
+        .chain([start.kits])
+        .max()
+        .unwrap_or(0);
+    if kits > 0
+        && !items
+            .stack("kit")
+            .is_some_and(|(cap, _)| kits as u32 <= cap)
+    {
+        return bad("journey.toml: more kits at once than the kit's stack holds".into());
+    }
+    Ok(())
+}
+
 /// Load `<dir>/abilities.toml`, `builds.toml` and, when they exist, `creatures.toml`,
-/// `trials.toml` and `bodies.toml`. With an `items.toml` beside them, every material a
+/// `trials.toml`, `bodies.toml` and `journey.toml`. With an `items.toml` beside them, every material a
 /// creature drops must be one it defines (ECONOMY.md 4).
 pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError> {
     let read = |name: &str, optional: bool| {
@@ -1404,10 +1670,12 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
         &read("creatures.toml", true)?,
         &read("trials.toml", true)?,
         &read("bodies.toml", true)?,
+        &read("journey.toml", true)?,
         rate,
     )?;
     if dir.join("items.toml").exists() {
         let items = items::load_items(dir)?;
+        check_start(&pack, &items)?;
         // A firearm's ammo is a stack of items.toml (MODES.md 11.2).
         for a in &pack.abilities {
             if let Some(f) = &a.ability.firearm
@@ -1468,6 +1736,143 @@ mod tests {
         assert_eq!(pack.creatures, fixture.creatures);
         assert_eq!(pack.trials, fixture.trials);
         assert_eq!(pack.bodies, fixture.bodies);
+    }
+
+    /// START.md 5: the journey ships, in its order; every stage's trial is a trial of the
+    /// stage's own map; the cells are opened where the director decided (2026-12-23).
+    #[test]
+    fn the_journey_s_stages_name_trials_of_their_own_maps() {
+        use gm_core::build::opens;
+        let pack = load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let keys: Vec<&str> = pack.stages.iter().map(|s| s.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "arrival",
+                "yard",
+                "gate",
+                "hall",
+                "antechamber",
+                "warden",
+                "rite"
+            ]
+        );
+        for s in &pack.stages {
+            let trial = pack.trials.iter().find(|t| t.key == s.trial).unwrap();
+            assert_eq!(trial.map, s.zone, "{}", s.key);
+            assert!(!s.name.is_empty() && !s.task.is_empty(), "{}", s.key);
+        }
+        let stage = |key: &str| pack.stages.iter().find(|s| s.key == key).unwrap();
+        assert_eq!(stage("yard").opens, opens::SECOND);
+        assert_eq!(stage("yard").reward.coin, 30);
+        assert_eq!(stage("gate").opens, opens::SPELL);
+        let hall = stage("hall");
+        assert_eq!(
+            (
+                hall.opens,
+                hall.reward.coin,
+                hall.reward.kits,
+                hall.reward.ammo
+            ),
+            (0, 20, 3, true)
+        );
+        assert_eq!(stage("rite").opens, opens::SIGNATURE | opens::ARENA);
+        // The acts are passed by no encounter's clearing.
+        for act in ["arrival", "rite"] {
+            assert!(
+                pack.trials
+                    .iter()
+                    .any(|t| t.key == act && t.encounter.is_empty())
+            );
+        }
+        // Where a character stands: the first stage it has not passed.
+        let passed = |keys: &[&str]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>();
+        assert_eq!(pack.current_stage(&[]).unwrap().1.key, "arrival");
+        assert_eq!(
+            pack.current_stage(&passed(&["arrival", "yard", "hall"]))
+                .unwrap()
+                .1
+                .key,
+            "gate"
+        );
+        let all = passed(&keys);
+        assert!(pack.current_stage(&all).is_none());
+        assert_eq!(pack.stage_of("warden").unwrap().0, 5);
+        // What the world offers after: the arena waits for the rite.
+        assert!(
+            pack.after
+                .iter()
+                .any(|a| a.key == "arena" && a.needs == "rite")
+        );
+        // A stage whose trial is of another map, and a cell opened twice, are refused.
+        let read = |name: &str| std::fs::read_to_string(Path::new(DIR).join(name)).unwrap();
+        let load = |journey: &str| {
+            load_all(
+                &read("abilities.toml"),
+                &read("builds.toml"),
+                &read("creatures.toml"),
+                &read("trials.toml"),
+                &read("bodies.toml"),
+                journey,
+                TickRate::COMBAT,
+            )
+        };
+        let journey = read("journey.toml");
+        assert!(load(&journey).is_ok());
+        let astray = journey.replacen("zone = \"dungeon\"", "zone = \"town\"", 1);
+        assert!(load(&astray).unwrap_err().to_string().contains("map"));
+        let twice = journey.replacen("opens = [\"spell\"]", "opens = [\"second\"]", 1);
+        assert!(
+            load(&twice)
+                .unwrap_err()
+                .to_string()
+                .contains("earlier stage")
+        );
+    }
+
+    /// START.md 3 and 4: every body starts with a spread of thirty points on its floors,
+    /// with things that items.toml has, and an FPS character with a firearm and its shot.
+    #[test]
+    fn every_body_has_a_start_the_items_can_make() {
+        let pack = load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let items = items::load_items(Path::new(DIR)).unwrap();
+        assert_eq!(pack.bodies.len(), 8);
+        for b in &pack.bodies {
+            assert_eq!(
+                b.suggested.spent(b.floors),
+                Attributes::FREE_POINTS,
+                "{}",
+                b.key
+            );
+            assert!(b.suggested.at_floors(b.floors), "{}", b.key);
+            let weapon = items.template(&b.start.weapon).expect("a starter weapon");
+            assert_eq!(weapon.kind, "weapon", "{}", b.key);
+            // No armour: a body's clothes are its model's, and its numbers stay a bare body's.
+            let s = &b.start;
+            assert!(
+                s.chest.is_empty() && s.head.is_empty() && s.legs.is_empty(),
+                "{}",
+                b.key
+            );
+            // The suggested build is one the hub takes.
+            let aspects = b.element.map_or(Aspects::NONE, Aspects::one);
+            let i = pack.body(&b.key).unwrap();
+            let build = Build::of_body(&pack, i, b.mode, b.suggested, aspects, Vec::new()).unwrap();
+            build
+                .validate(&pack)
+                .unwrap_or_else(|e| panic!("{}: {e}", b.key));
+        }
+        let start = &pack.start;
+        assert_eq!((start.purse, start.kits), (20, 3));
+        assert_eq!(start.make, ["core/tin", "frame/oak"]);
+        assert_eq!(start.fps_weapon, "musket");
+        assert_eq!(items.stack(&start.fps_ammo).map(|(cap, _)| cap), Some(30));
+        assert_eq!(start.fps_rounds, 30);
+        // A starter thing items.toml does not have is refused.
+        let mut astray = pack.clone();
+        astray.bodies[0].start.weapon = "halberd".into();
+        assert!(check_start(&astray, &items).is_err());
+        check_start(&pack, &items).unwrap();
     }
 
     #[test]

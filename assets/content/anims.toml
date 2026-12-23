@@ -159,8 +159,8 @@ state = "dead"
 clip = "death"
 
 [holds]
-blade = ["sword", "katana", "axe", "mace", "dagger", "hammer"]
-heavy = ["greatsword", "claymore", "greataxe", "warhammer", "scythe", "spear"]
-staff = ["staff", "wand"]
+blade = ["sword", "katana", "axe", "mace", "dagger", "hammer", "practice_sword"]
+heavy = ["greatsword", "claymore", "greataxe", "warhammer", "scythe", "spear", "maul"]
+staff = ["staff", "wand", "thorn_staff"]
 bow = ["bow", "crossbow"]
 gun = ["musket", "pistol"]

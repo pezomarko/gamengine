@@ -50,6 +50,7 @@ assets/content/
   VERSION                     the content's version: a number, bumped by whoever changes a table
   abilities.toml  builds.toml  creatures.toml  trials.toml  items.toml   (rows; see 3)
   bodies.toml                 the eight bodies a player picks from (BODIES.md 3.1, 2026-10-19)
+  journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
@@ -176,7 +177,7 @@ A pack's file without a texture (flat colours per material, or `COLOR_0` per ver
 way the low-poly packs come) gets a texture made for it: every flat colour becomes an
 8 × 8 swatch of a small atlas and the vertices point at their swatch (at most 256 colours;
 a file with some textured and some flat primitives is refused: it must be one or the
-other). Our own hammer, musket and pistol are made this way (`gm-tools content synth`).
+other).
 
 **Both hands** (content v10, 2026-10-13, EQUIPMENT.md 3): `held = "two"` on a weapon
 (the staff; the spear and the bow since content v12, 2026-10-14) says that worn it takes the left hand too (ITEMS.md 2); the manifest carries
@@ -249,6 +250,22 @@ top and briefs as the man stands bare in trousers. Each body's hood, robe and he
 cut for it and its cuirass and trousers baked onto its atlas (3.3): an overlay cut for the
 striker sits 11 cm high on the elder.
 
+**A body is never bare** (2026-12-23, BODIES.md 6.8). The eight are dressed people: the
+clothes are part of each body's model, carry no numbers, are no items, cannot be taken off
+and are not on the wire; the skin they cover is cut out of the mesh, not hidden (cloth
+laid over the base's muscles came through at every bend). What is left of the base is the
+head, the neck and what skin the clothes show. Nothing changed in the client, the manifest
+or the protocol for it: a **patch** paints over the clothes on the body's atlas (the
+jerkin over the shirt's texels; the silhouette stays the body's), an **overlay** replaces
+what is on the bones it covers (the robe hides the shirt under it) and both are cut and
+baked for each body by the pipeline (section 7). A body is about 8,900 triangles on the
+one 1024² atlas, repacked: the face in 512² of its own (it had about 340 × 215 of the
+whole skin's 1024 × 640), the clothes in 512², the leather (boots, belts, bracers) in
+512 × 384, the rest of the head and the bare arms in 256² each, the eyes, the two hair
+masks, a cape's swatch and the quiver's texture in 128² each. The soldier is a row like
+the other seven and keeps his file names (`striker_mail`, `*_striker`): his is the frame's
+own look, and the names are pinned in four crates' tests.
+
 ### 3.3 Armour overlays (2026-10-13)
 
 An armour is seen on the body (LOOK.md 6.6): its template's `model` names
@@ -286,7 +303,9 @@ runs the whole pipeline from the packs (section 7). The offline fitting room is 
 picture). A **rigid piece** (EQUIPMENT.md 10.7, 2026-10-14: the knight pack's helmets and
 shoulder plates) is an overlay too, bound whole to one bone by
 `scripts/art/blender-rigid-overlay.py` with a swatch texture of its flat colours, since
-an overlay must bring its texture.
+an overlay must bring its texture. (A helm is 1.4 times as wide as the **skull** since
+2026-12-23: it was measured on the head with its hair, and the elder's buns made hers a
+bucket. Long hair and buns now show under and beside an open helm.)
 
 **Patches** (2026-10-15, LOOK.md 6.6). An armour row may say `look = "patch"`: its model
 is then not an overlay on the body but **pixels on the official avatar's own atlas**, the
@@ -307,6 +326,78 @@ manifest's `patches` by model, frame and body with its hash, bytes and block cou
 cut (`models/armour/<model>_<frame>.glb`) stays in the sources for the icon, which is
 baked from it as an overlay's is, and goes no further. The client composites (LOOK.md
 6.6); a body whose atlas the patch was not baked for wears it unseen.
+
+### 3.4 The journey (2026-12-23)
+
+The start phase is a table, not code (START.md 5; the review board's ARCH-13: "there is no
+data layer for objectives"). `journey.toml` and four keys of `bodies.toml` are compiled
+into the content pack (`ContentPack::stages`, `after`, `start`; `BodyDef::suggested`,
+`element`, `mode`, `start`), which the hub, the zones and every client already share: the
+creation screen, the journey's map, the objective line, the markers and the hub's rewards
+read the one table. None of it is in the built bundle (`manifest.gmc` is the looks).
+
+- **`[[stage]]`**, in the order the stages are walked: `key` (also the `key` of the
+  `gm_goal` entity that marks the stage in the map of `zone`), `name`, `place`, `task`,
+  `lesson` (what a player reads: plain words, printable ASCII, names 32, places 48, a task
+  or a lesson 96 characters at most), `zone` (a map's name), `trial` (the trial of
+  `trials.toml` whose pass completes it: of the same map, and of one stage only), `opens`
+  (`second`, `spell`, `signature`, `arena`: each by one stage at most) and `reward`
+  (`coin` in silver, `kits`, `ammo`: the shot of the firearm in hand filled), paid once by
+  the hub.
+- **`[[after]]`**: `key`, `name`, `text`, `zone`, `needs` (the trial that lights the
+  pointer; none: always).
+- **`[start]`**: `make` (the materials of every made starter thing), `purse`, `kits`,
+  `fps = { weapon, ammo, rounds }`.
+- **A body** (`bodies.toml`): `element` (none: no element), `mode` (the control style the
+  creation screen offers first), `start = { weapon, off, chest, head, legs }` (templates of
+  `items.toml`), `suggest` (five attributes; absent: `gm_core::build::suggested_spread` of
+  the floors, the creation screen's "suggested spread" moved where the hub can call it).
+- **A trial** may name no `encounter` (an act: `arrival`, the first blow a zone reports;
+  `rite`, written by the hub's bind alone) and may ask `own` (per mille of the damage dealt
+  to the encounter, or the last blow).
+
+`gm-content` refuses a stage whose trial is unknown or of another map, a cell opened twice,
+a starter thing or a make `items.toml` does not have, shot or kits past their stack's cap.
+
+Decided by the director on 2026-12-23, on the journey lead's plan:
+
+| Stage | Trial | Opens | Pays once |
+|---|---|---|---|
+| Arrival | `arrival` | nothing: the Attack, the Guard and the Body skill are there from the start | – |
+| The Yard | `yard` | the Second move | 30 silver |
+| The Gate | `gate` | the Weapon skill (the weapon's spell), earned before the Hall's pack | – |
+| The Hall | `hall` | – | 3 kits, 20 silver, the shot filled |
+| The Antechamber | `antechamber` | – (the cleanse lesson) | – |
+| The Warden | `warden` | the rite may be performed | the Warden's loot |
+| The Rite | `rite` | the Signature, the arena | – |
+
+Rejected: "the Gate opens the trick" (the trick is the body skill, `locked::TRICK`, and it
+is no longer earned); the spell at the Hall (it would arrive after the fight it is for).
+
+| Body | Right hand | Left | Element | Offered first |
+|---|---|---|---|---|
+| Brute | `greataxe` | – | ground | action |
+| Veteran | `crossbow` | – | none | action |
+| Soldier | `sword` | `shield` | water | action |
+| Huntress | `bow` | – | air | action |
+| Sorceress | `staff` | – | fire | rpg |
+| Elder | `wand` | `focus` | grass | rpg |
+| Whelp | `spear` | – | none | action |
+| Thief | `dagger` | – | air | action |
+
+Everyone: 3 `kit`, 20 silver, every made thing of `core/tin` and `frame/oak`; in the FPS
+mode a `musket` and 30 `ball` beside it. **No armour** (decided the same day, on the
+characters' plan: a body's clothes are part of its model, not items): `chest`, `head` and
+`legs` of `start` are read and left empty, so a new character's numbers are a bare body's,
+as today. The element is the one the starter weapon's skill needs where it needs one (a
+bow's and a dagger's Air), a caster's first spell, else a defence or none. The purse with
+the Yard's 30 is one iron weapon of another family at the smith (15 + 5 + a fee of 20) and
+change.
+
+As built on 2026-12-23: the table ships and travels; the kit's locks still follow the hub's
+`LADDER` (`yard` the second move, `gate` the body skill, `hall` the spell) and nothing is
+granted or paid yet. The ladder's and the starter kit's own changes read `opens`, `reward`
+and `start`.
 
 ## 4. Kinds and budgets
 
@@ -583,16 +674,22 @@ scripts/art/build.py check  [--self-test]
 what is missing, makes a venv of `scripts/art/requirements.txt` in the cache (numpy and
 Pillow at the versions that made the committed files), and per row runs
 
-1. Blender (`blender-body.py`; the soldier, the first body, keeps his own
-   `blender-soldier.py`): the base body, its hair, its clothes and the armour's cuts on one
-   armature, the bones renamed to MODELS.md 2, the prop bones added, decimated, the body's
-   skin and then its hair giving way until the body is `[build] triangles`;
-2. `gltf-atlas.py`: one texture (the row's regions of `[atlas]`, the hair tinted);
+1. Blender (`blender-body.py`): the base body, its hair, its clothes, its markers and the
+   armour's cuts on one armature; the skin the clothes cover cut; the head scaled; the
+   bones renamed to MODELS.md 2, the prop bones added; decimated, the bare skin and then
+   the hair giving way until the person is `[build] triangles`;
+2. `gltf-atlas.py`: one texture (every region of `[atlas]`: the row's skin cropped to the
+   face, the head and the arms, its clothes in its colour, its hair tinted, its cape's
+   swatch);
 3. `glb-retarget.py`: scaled to the frame;
 4. `gm-tools model ingest --frame F`: the check the hub would make of an upload;
 5. the overlays (their own atlas, scaled as the body), the patches (`blender-bake-patch.py`,
    a Cycles bake onto the body's atlas, and `patch-join.py`) and the helms
-   (`blender-rigid-overlay.py`).
+   (`blender-rigid-overlay.py`, against the skin alone).
+
+`people KEY --look` stops after step 3 and renders the person front, side and back into
+its work directory: the way a row is shaped (about 25 s) before its armour is cut (two
+minutes).
 
 The files land in `models/avatars/` and `models/armour/`; **a file that comes out as it is
 committed is not touched**, so `git status` after a run is exactly what changed. Then
@@ -601,22 +698,43 @@ committed with what they wrote. Work files go to `$GM_ART_WORK` (a temporary dir
 default), one directory a row with its `log.txt`; nothing else is written anywhere.
 `props` makes `scripts/art/props.toml`'s rows the same way: a flat-coloured `.obj` cut
 into hand space (`blender-obj-prop.py`), a pack's `.gltf` packed (`gm-tools content
-import`), a mesh split off a character (`blender-quaternius-warrior.py`), or the tool's own
-(`gm-tools content synth`).
+import`), a mesh split off a character (`blender-quaternius-warrior.py`), or one of our own
+(`made-prop.py`; `gm-tools content synth`, of which no row is left).
+
+**The props of our own (2026-12-23).** `made-prop.py` models what no pack in the cache has,
+from swept and lofted sections with one painted atlas (wood, iron, brass, leather, stone;
+256 texels for the guns and the maul, 128 for the other three, which `[content]
+max_bundle_bytes` had no room for at 256), straight into hand space: the first-person guns (`musket` 994 triangles, `pistol`
+814), the smith's `hammer` (288), and what three creatures are to hold, named by the `prop`
+of their primary (**not drawn yet**: the zone gives a creature that can be hurt empty hands,
+`look_of`, until it names the model and the props itself): the Warden's `maul` (602), the sparring master's `practice_sword` (300) and
+the venomers' `thorn_staff` (900). An ability's `prop` has no `fit`, so these are built as
+they are held. The `greatsword` is now KayKit's two-handed sword. Beside them two fits
+moved: the `greataxe` from 0.9 to 0.75 (its head was as wide as the brute's chest), and the
+`staff`, which passed 10 cm beside the fist and now runs through it. Rejected: the plan's
+pack meshes for the maul, the hammer and the greatsword (`Hammer_Double`, `Hammer_Small` and
+`Sword_Big` are already the warhammer, the mace and the claymore: the same model twice under
+two names), a recoloured pack sword for the waster and a recoloured KayKit staff for the
+venomers (flat swatches; no thorns). Known: the `mace`, which the shield-bearer holds, is
+`Hammer_Small` and looks a hammer.
 
 **The spec.** `people.toml` is the whole of what a person is to the pipeline: `[build]`
-(the triangle target, **3,450**: the one number to change when the bodies are cut again;
-it was October's ceiling of 3,500 less a margin, and stays under the 9,000 of 2026-12-23
-so that the committed bodies come out as they are; the atlas sides), `[dir]` (directories inside the sources, by short names: every
-file is read where its pack has it, and the hand-filled `parts/` folder is gone),
-`[atlas]`, `[base.*]` (the man and the woman: file, skins, and the outfit parts cut for
-each by the name the Blender step treats them by), `[armour.*]` (each piece: an overlay,
-a patch, a helm, the cape; which parts, which texture) and one `[[person]]` row a model:
-key, frame, base, skin, head, hair and its tint, beard, scale, clothes, atlas regions,
-ratios, the armour cut for it, markers, what it holds for its portrait. A new person is a
-row (and its row in `avatars.toml` or `creatures.toml`), the command, a look at the
-result, a commit. Fields the spec has a place for and no step builds yet (a head's own
-scale, markers, the portrait's prop) are refused with that said, not ignored.
+(the triangle target, **8,900** since the dressed bodies, 3,450 before: the one number to
+change when the ceiling moves, held under `budgets.toml`'s by the check; the hair's share;
+the atlas sides; the ratios everybody shares), `[dir]` (directories inside the sources, by
+short names: every file is read where its pack has it), `[atlas]` (the regions, and which
+are cropped), `[cloth.*]` (the clothes' colourways), `[base.*]` (the man and the woman:
+file, skins, beard), `[part.*]` (every piece of the packs by a name: its file for each
+base, the meshes and the material taken, its ratio, and for armour how it is laid over
+the person), `[marker.*]` (what names a person at a glance: a part worn, a cape of ours
+by its numbers and colours, a rigid thing on a bone), `[armour.*]` (each piece: an
+overlay, a patch, a helm, the cape) and one `[[person]]` row a model: key, frame, base,
+skin and its greying, head, hair and its tint, beard, scale, clothes, colourway and tint,
+markers, ratios, the armour cut for it. A new person is a row (and its row in
+`avatars.toml` or `creatures.toml`), the command, a look at the result, a commit; a new
+base (the paid tier's Teen or Regular) is a `[base.*]` table and its files under its name
+in `[part.*]`, and `base = "..."` in the row. `holds` (the prop in a rendered portrait) is
+refused: no portrait is rendered, the bundle bakes a face from the model (5.3).
 
 Measured on the reference machine on 2026-12-23, under the load of a dozen other builds
 (load average 40 to 80): the Blender step of one body 5 s; a whole row 91 to 146 s, of
@@ -651,7 +769,8 @@ What is proven, and where (2026-12-23):
 | What | Where | Result |
 |---|---|---|
 | The eight people: 67 files (8 models, 18 overlays, 24 helms, the cape, 16 patches) | the reference machine, the one that made them; a new venv and a new cache (the base characters and the knight downloaded by the script, the outfits' archive put in by hand, 7.2) | **67 of 67 byte for byte as committed** (`build.py people`, which then wrote nothing; again with `--verify`) |
-| The 22 props | the same machine | **22 of 22** (`build.py props --verify`) |
+| The 22 props of that day | the same machine | **22 of 22** (`build.py props --verify`) |
+| The 25 props since `made-prop.py` | the same machine | **25 of 25**; its six use the C library's sine, rounded to 0.01 mm, and are not proven on another machine |
 | 21 props (all but the sword, whose source is by hand) | a hosted GitHub runner, an empty cache, the image pulled by digest | **21 of 21** (`art.yml`'s job, run once in the pull request that brought the pipeline) |
 | The people on any other machine | nowhere | **not proven** |
 
@@ -666,8 +785,13 @@ skips nothing, and `art.yml` rebuilds every person on a hosted runner unattended
 first run is then the test of another CPU, and a difference there is a finding about that
 machine before it is one about the change.
 
-Three things had to be found for the bytes to come out, and are now rows instead of
-memories:
+(The table is October's bare bodies as the pipeline first reproduced them. The dressed
+bodies of BODIES.md 6.8 are this pipeline's own files: a second run, in an empty work
+directory, on the reference machine the same evening, gave the same bytes for all 67
+(`build.py people --verify`), and that is all that is proven of them.)
+
+Three things had to be found for October's bytes to come out; the first two went with
+the bare bodies, and are history:
 
 - the **veteran** was cut a few minutes before the hair was given a share of the budget:
   the committed script could not make the committed veteran. His row says `hair_share = 0`;
@@ -703,8 +827,8 @@ pipeline adds to `sources.toml` is credited by running the script.
   ran): the props and the people rebuilt with `--verify`; one differing byte fails.
   `--skip-by-hand` leaves out, and says so in a warning on the run, what needs a source
   only a hand can put in the cache (7.2): on a hosted runner that is **every person** and
-  the sword until the archives have a mirror (7.4), so **a green run there proves 21 props
-  and no body**. It is not in every pull request (four minutes and three downloads for a
+  the sword until the archives have a mirror (7.4), so **a green run there proves every
+  prop but it and no body**. It is not in every pull request (four minutes and three downloads for a
   change that touches no art) and not in the nightly gates (it downloads from itch.io's
   pages, which change without notice: a red night that is nobody's bug). With the mirror
   it can have a weekly schedule.
