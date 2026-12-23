@@ -20,6 +20,20 @@
 //! `say` and `where` are for whoever runs the client from outside and sends it real input
 //! (a gate with `xdotool`, a browser driven over its debugging port): they say when the
 //! screen is ready for it, and where to click.
+//!
+//! The desktop client has more, for whoever stages the game and takes its picture
+//! (`stage`, `scripts/dev/stage.sh`; the browser builds carry none of it):
+//!
+//! ```text
+//! wait frames 3                 so many drawn frames
+//! wait gone "entering"          until nothing on the screen says it
+//! pointer 4 4                   the pointer there, in pixels (off whatever it lit up)
+//! look 270 10                   the view turned there: yaw, and pitch (0 when left out)
+//! hold W 1.5                    a key of the game held so long: W A S D Space Shift Ctrl X R Z
+//!                               0-9, and the mouse's buttons Mouse1 Mouse2 (at the pointer)
+//! step the creation screens     a name for what follows: a failure says it
+//! shot 03-new-character         the next frame presented, as a picture (`--shots DIR`)
+//! ```
 
 use web_time::{Duration, Instant};
 
@@ -50,6 +64,9 @@ enum Cmd {
     /// Print every widget on the screen with its id (`UiState::dump`).
     Dump,
     Quit,
+    /// What the desktop client does for whoever stages the game (`stage`).
+    #[cfg(not(target_arch = "wasm32"))]
+    Stage(stage::Cmd),
 }
 
 /// What the script does this frame, in the app's terms.
@@ -69,6 +86,16 @@ pub enum Event {
     /// A line for whoever runs the client.
     Say(String),
     Quit,
+    /// The view turns to this yaw and pitch, in degrees.
+    #[cfg(not(target_arch = "wasm32"))]
+    Look(f32, f32),
+    /// A key or a button of the game goes down (`true`) or is let go.
+    #[cfg(not(target_arch = "wasm32"))]
+    Hold(stage::Held, bool),
+    /// The frame drawn now is kept as a picture of this name (`--shots DIR`); the script
+    /// is not stepped again until it was (`App::run_script`).
+    #[cfg(not(target_arch = "wasm32"))]
+    Shot(String),
 }
 
 pub struct UiScript {
@@ -81,6 +108,12 @@ pub struct UiScript {
     /// Frames to let pass before the next line: what a line did is on the screen only a
     /// frame later, and the next line must act on that screen, not on the one before.
     rest: u8,
+    /// Frames a `wait frames` has still to see.
+    #[cfg(not(target_arch = "wasm32"))]
+    frames: Option<u32>,
+    /// The last `step` passed: where a failure says the script was.
+    #[cfg(not(target_arch = "wasm32"))]
+    step: Option<String>,
 }
 
 /// The text of a line's argument: in double quotes or bare.
@@ -109,6 +142,11 @@ impl UiScript {
                     Ok(t.to_string())
                 }
             };
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(cmd) = stage::parse(word, rest) {
+                cmds.push((n + 1, Cmd::Stage(cmd.map_err(bad)?)));
+                continue;
+            }
             let cmd = match word {
                 "wait" => {
                     // `wait #id`: until the widget of that id is drawn and on.
@@ -171,6 +209,10 @@ impl UiScript {
             since: None,
             phase: 0,
             rest: 0,
+            #[cfg(not(target_arch = "wasm32"))]
+            frames: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            step: None,
         })
     }
 
@@ -198,6 +240,22 @@ impl UiScript {
         };
         let since = *self.since.get_or_insert(now);
         let waited = now.duration_since(since);
+        // A failure says the step it was in, after the line's number.
+        #[cfg(not(target_arch = "wasm32"))]
+        let line = stage::Line(line, self.step.clone());
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Cmd::Stage(cmd) = &cmd {
+            return match self.stage(cmd.clone(), waited, ui) {
+                Ok(events) => Ok(events),
+                Err(what) => {
+                    let seen: Vec<&str> = ui.seen.iter().map(|s| s.text.as_str()).collect();
+                    Err(format!(
+                        "ui-script line {line}: {what}; the screen {:?} showed {seen:?}",
+                        ui.screen
+                    ))
+                }
+            };
+        }
         let gave_up = |what: String| {
             let seen: Vec<&str> = ui.seen.iter().map(|s| s.text.as_str()).collect();
             Err(format!(
@@ -328,6 +386,214 @@ impl UiScript {
                 self.next();
                 Ok(vec![Event::Quit])
             }
+            // (Done above, before the lines that look at the screen.)
+            #[cfg(not(target_arch = "wasm32"))]
+            Cmd::Stage(_) => Ok(Vec::new()),
+        }
+    }
+}
+
+/// What a desktop client's script has beyond the screens' own commands, for whoever
+/// stages the game and takes its picture (CLIENT.md 9, `scripts/dev/stage.sh`): frames
+/// counted, the pointer put somewhere, the view turned, a key of the game held, the
+/// parts of a script named, and `shot`. Not in the browser builds: their budget is for
+/// what a player uses (WEB.md 9), and a page's pictures are its driver's to take.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod stage {
+    use std::fmt;
+
+    use web_time::Duration;
+    use winit::event::MouseButton;
+    use winit::keyboard::KeyCode;
+
+    use super::{Event, PATIENCE, UiScript, UiState, argument};
+
+    /// What a script holds down in the game itself (`hold W 1.5`): a key or a button of
+    /// the mouse, as the game reads them (CLIENT.md 6, rule 3).
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub enum Held {
+        Key(KeyCode),
+        Mouse(MouseButton),
+    }
+
+    impl Held {
+        fn parse(name: &str) -> Option<Held> {
+            use KeyCode as K;
+            const DIGITS: [KeyCode; 10] = [
+                K::Digit0,
+                K::Digit1,
+                K::Digit2,
+                K::Digit3,
+                K::Digit4,
+                K::Digit5,
+                K::Digit6,
+                K::Digit7,
+                K::Digit8,
+                K::Digit9,
+            ];
+            Some(Held::Key(match name {
+                "W" => K::KeyW,
+                "A" => K::KeyA,
+                "S" => K::KeyS,
+                "D" => K::KeyD,
+                "X" => K::KeyX,
+                "R" => K::KeyR,
+                "Z" => K::KeyZ,
+                "Space" => K::Space,
+                "Shift" => K::ShiftLeft,
+                "Ctrl" => K::ControlLeft,
+                "Mouse1" => return Some(Held::Mouse(MouseButton::Left)),
+                "Mouse2" => return Some(Held::Mouse(MouseButton::Right)),
+                _ => match name.as_bytes() {
+                    [d @ b'0'..=b'9'] => DIGITS[(d - b'0') as usize],
+                    _ => return None,
+                },
+            }))
+        }
+    }
+
+    #[derive(Clone, Debug, PartialEq)]
+    pub(super) enum Cmd {
+        /// So many drawn frames let pass.
+        WaitFrames(u32),
+        /// Until nothing on the screen says this.
+        WaitGone(String),
+        /// The pointer to a place, in pixels.
+        Pointer(f32, f32),
+        /// The view turned to a yaw and a pitch, in degrees.
+        Look(f32, f32),
+        /// A key or a button of the game held for so many seconds.
+        Hold(Held, f32),
+        /// A name for the lines that follow: a failure says where the script was.
+        Step(String),
+        /// A picture of the next frame presented, by this name.
+        Shot(String),
+    }
+
+    /// A line's number as a failure says it: with the step the script was in.
+    pub(super) struct Line(pub usize, pub Option<String>);
+
+    impl fmt::Display for Line {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            match &self.1 {
+                Some(step) => write!(f, "{} (step {step:?})", self.0),
+                None => write!(f, "{}", self.0),
+            }
+        }
+    }
+
+    /// The numbers of a line's argument, when it is nothing but numbers.
+    fn numbers(rest: &str) -> Option<Vec<f32>> {
+        rest.split_whitespace()
+            .map(|n| n.parse::<f32>().ok().filter(|n| n.is_finite()))
+            .collect()
+    }
+
+    /// A line of these commands read: `None` when its word is not one of them, an error
+    /// in words when it is and makes no sense.
+    pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>> {
+        let text = argument(rest);
+        let (first, more) = rest
+            .trim()
+            .split_once(char::is_whitespace)
+            .unwrap_or((rest.trim(), ""));
+        Some(match (word, first) {
+            ("wait", "frames") => more
+                .trim()
+                .parse()
+                .map(Cmd::WaitFrames)
+                .map_err(|_| "not a number of frames"),
+            ("wait", "gone") if argument(more).is_empty() => Err("says nothing"),
+            ("wait", "gone") => Ok(Cmd::WaitGone(argument(more).to_string())),
+            ("pointer", _) => match numbers(rest).as_deref() {
+                Some(&[x, y]) => Ok(Cmd::Pointer(x, y)),
+                _ => Err("pointer needs X and Y, in pixels"),
+            },
+            ("look", _) => match numbers(rest).as_deref() {
+                Some(&[yaw]) => Ok(Cmd::Look(yaw, 0.0)),
+                Some(&[yaw, pitch]) => Ok(Cmd::Look(yaw, pitch)),
+                _ => Err("look needs a yaw, and may have a pitch, in degrees"),
+            },
+            ("hold", _) => match (Held::parse(first), numbers(more).as_deref()) {
+                (None, _) => Err("no such key of the game"),
+                (Some(held), Some(&[secs])) if secs >= 0.0 => Ok(Cmd::Hold(held, secs)),
+                _ => Err("hold needs a key and a number of seconds"),
+            },
+            ("step" | "shot", _) if text.is_empty() => Err("says nothing"),
+            ("step", _) => Ok(Cmd::Step(text.to_string())),
+            // A file of the shots' directory and nowhere else.
+            ("shot", _) => {
+                let plain = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+                if text.starts_with('.') || text.len() > 80 || !text.chars().all(plain) {
+                    Err("a shot's name is of letters, digits, - _ and .")
+                } else {
+                    Ok(Cmd::Shot(text.to_string()))
+                }
+            }
+            _ => return None,
+        })
+    }
+
+    impl UiScript {
+        /// What one of these lines does this frame; an error is what it waited for in
+        /// vain (`step` says the line and what the screen showed).
+        pub(super) fn stage(
+            &mut self,
+            cmd: Cmd,
+            waited: Duration,
+            ui: &UiState,
+        ) -> Result<Vec<Event>, String> {
+            let events = match cmd {
+                Cmd::WaitFrames(n) => {
+                    // This call is a drawn frame of its own.
+                    let left = self.frames.unwrap_or(n).saturating_sub(1);
+                    self.frames = Some(left);
+                    if left == 0 {
+                        self.frames = None;
+                        self.next();
+                    }
+                    Vec::new()
+                }
+                Cmd::WaitGone(text) => {
+                    if !ui.shows(&text) {
+                        self.next();
+                    } else if waited > PATIENCE {
+                        return Err(format!("something still said {text:?}"));
+                    }
+                    Vec::new()
+                }
+                Cmd::Pointer(x, y) => {
+                    self.next();
+                    vec![Event::Move((x, y))]
+                }
+                Cmd::Look(yaw, pitch) => {
+                    self.next();
+                    vec![Event::Look(yaw, pitch)]
+                }
+                // Down on the first frame, up when the time is over (counted from the press).
+                Cmd::Hold(held, _) if self.phase == 0 => {
+                    self.phase = 1;
+                    vec![Event::Hold(held, true)]
+                }
+                Cmd::Hold(_, secs) if waited.as_secs_f32() < secs => Vec::new(),
+                Cmd::Hold(held, _) => {
+                    self.next();
+                    vec![Event::Hold(held, false)]
+                }
+                // No frames are let pass for a name.
+                Cmd::Step(name) => {
+                    self.at += 1;
+                    self.since = None;
+                    let said = format!("step {name}");
+                    self.step = Some(name);
+                    vec![Event::Say(said)]
+                }
+                Cmd::Shot(name) => {
+                    self.next();
+                    vec![Event::Shot(name)]
+                }
+            };
+            Ok(events)
         }
     }
 }
@@ -336,6 +602,8 @@ impl UiScript {
 mod tests {
     use super::*;
     use crate::ui::{Rect, Seen, SeenKind};
+    use winit::event::MouseButton;
+    use winit::keyboard::KeyCode;
 
     fn screen(name: &str, seen: &[(&str, SeenKind)]) -> UiState {
         let mut state = UiState::default();
@@ -522,5 +790,116 @@ mod tests {
                 .unwrap_err()
                 .contains("nothing to click says \"#travel.go\"")
         );
+    }
+
+    /// A line of the desktop client's own.
+    fn staged(line: &(usize, Cmd)) -> stage::Cmd {
+        match &line.1 {
+            Cmd::Stage(cmd) => cmd.clone(),
+            other => panic!("{other:?} is not one of the stage's"),
+        }
+    }
+
+    #[test]
+    fn a_script_names_its_steps_waits_for_frames_and_asks_for_pictures() {
+        let s = UiScript::parse(
+            "step the list\nwait frames 3\nwait gone \"entering\"\npointer 4 5.5\nshot 01-list_a.b",
+        )
+        .unwrap();
+        let cmds: Vec<stage::Cmd> = s.cmds.iter().map(staged).collect();
+        assert_eq!(
+            cmds,
+            [
+                stage::Cmd::Step("the list".into()),
+                stage::Cmd::WaitFrames(3),
+                stage::Cmd::WaitGone("entering".into()),
+                stage::Cmd::Pointer(4.0, 5.5),
+                stage::Cmd::Shot("01-list_a.b".into()),
+            ]
+        );
+        let s = UiScript::parse("look 270\nlook 90 -15\nhold W 1.5\nhold 3 0\nhold Mouse1 0.2")
+            .unwrap();
+        let cmds: Vec<stage::Cmd> = s.cmds.iter().map(staged).collect();
+        assert_eq!(
+            cmds,
+            [
+                stage::Cmd::Look(270.0, 0.0),
+                stage::Cmd::Look(90.0, -15.0),
+                stage::Cmd::Hold(stage::Held::Key(KeyCode::KeyW), 1.5),
+                stage::Cmd::Hold(stage::Held::Key(KeyCode::Digit3), 0.0),
+                stage::Cmd::Hold(stage::Held::Mouse(MouseButton::Left), 0.2),
+            ]
+        );
+        // A picture is a file of the shots' directory and nowhere else.
+        for bad in [
+            "shot",
+            "shot a/b",
+            "shot ../up",
+            "shot .hidden",
+            "shot two words",
+            "wait frames many",
+            "wait gone",
+            "pointer 4",
+            "pointer here there",
+            "look",
+            "look 1 2 3",
+            "hold W",
+            "hold Q 1",
+            "hold W -1",
+            "hold 12 1",
+            "step",
+        ] {
+            let e = UiScript::parse(bad)
+                .err()
+                .unwrap_or_else(|| panic!("{bad:?} was accepted"));
+            assert!(e.starts_with("ui-script line 1"), "{e}");
+        }
+
+        let mut s = UiScript::parse(
+            "step the list\nwait frames 3\nwait gone \"entering\"\npointer 4 5\nshot list\nclick Brena",
+        )
+        .unwrap();
+        let t0 = Instant::now();
+        let entering = screen("entering", &[("entering town", SeenKind::Label)]);
+        let list = screen("characters", &[("Aldric  blade", SeenKind::Row)]);
+        // The step is said, and the next line runs on the very next frame.
+        assert_eq!(
+            s.step(&entering, t0),
+            Ok(vec![Event::Say("step the list".into())])
+        );
+        // Three drawn frames, then the two every line is followed by.
+        for frame in 0..5 {
+            assert_eq!(s.step(&entering, t0), Ok(vec![]), "frame {frame}");
+            assert_eq!(s.at, if frame < 2 { 1 } else { 2 }, "frame {frame}");
+        }
+        // While the screen still says it, the script waits.
+        assert_eq!(s.step(&entering, t0), Ok(vec![]));
+        assert_eq!(s.at, 2);
+        assert_eq!(act(&mut s, &list, t0), Ok(vec![]));
+        assert_eq!(act(&mut s, &list, t0), Ok(vec![Event::Move((4.0, 5.0))]));
+        assert_eq!(act(&mut s, &list, t0), Ok(vec![Event::Shot("list".into())]));
+        // A failure says the step it was in.
+        assert_eq!(act(&mut s, &list, t0), Ok(vec![]));
+        let late = t0 + PATIENCE + Duration::from_secs(1);
+        let e = s.step(&list, late).unwrap_err();
+        assert!(
+            e.contains("line 6 (step \"the list\")") && e.contains("Brena"),
+            "{e}"
+        );
+        // A key of the game: down, held for its time, let go; then the view turned.
+        let mut s = UiScript::parse("hold W 2\nlook 90 10").unwrap();
+        let w = stage::Held::Key(KeyCode::KeyW);
+        assert_eq!(s.step(&list, t0), Ok(vec![Event::Hold(w, true)]));
+        assert_eq!(s.step(&list, t0 + Duration::from_secs(1)), Ok(vec![]));
+        assert_eq!(
+            s.step(&list, t0 + Duration::from_secs(2)),
+            Ok(vec![Event::Hold(w, false)])
+        );
+        assert_eq!(act(&mut s, &list, t0), Ok(vec![Event::Look(90.0, 10.0)]));
+        // And what does not go away is given up on in words.
+        let mut s = UiScript::parse("wait gone Aldric").unwrap();
+        assert_eq!(s.step(&list, t0), Ok(vec![]));
+        let e = s.step(&list, late).unwrap_err();
+        assert!(e.contains("still said \"Aldric\""), "{e}");
     }
 }

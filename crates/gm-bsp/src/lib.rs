@@ -17,11 +17,16 @@ mod posts;
 mod pvs;
 mod stalls;
 mod trace;
+// The map vocabulary the client and the tools read (docs/BUILDING.md, "Maps").
+pub mod atmosphere;
+pub mod marks;
+pub mod scenery;
 
 use std::path::Path;
 
 use glam::Vec3;
 
+pub use atmosphere::Atmosphere;
 pub use entity::Entity;
 pub use forges::{ForgePost, MAX_FORGE_POSTS};
 pub use format::{
@@ -30,7 +35,9 @@ pub use format::{
     LUMP_TEXINFO, LUMP_TEXTURES, LUMP_VERTICES, LUMP_VISIBILITY, Lump, NUM_LUMPS, Version,
 };
 pub use lightmap::{FaceLightmap, LightmapStats};
+pub use marks::{Camera, Flame, Sign, Stage, Travel};
 pub use posts::{CreaturePost, MAX_CREATURE_POSTS};
+pub use scenery::{PropPost, When};
 pub use stalls::StallGrid;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
