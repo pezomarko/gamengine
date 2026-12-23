@@ -211,18 +211,24 @@ else
     echo "$raid" | cut -c1-200
     equal "$(party_of "$tmp/$who-dungeon.log" last)" "Ana,Bojan" "$who: of the party in the dungeon, as the claim said"
     equal "$(field "$raid" done)" true "$who: the dungeon was finished"
-    equal "$(field "$raid" cleared | sed 's/:[0-9]*s//g')" "[gate,warden]" "$who: encounters cleared"
+    # (The ladder of 2026-10-22, SKILLS.md 5, put the hall's pack and the antechamber's
+    # between the gate and the Warden: each is an encounter of its own.)
+    equal "$(field "$raid" cleared | sed 's/:[0-9]*s//g')" "[gate,hall,antechamber,warden]" "$who: encounters cleared"
     loot="$(field "$raid" loot | tr -d '[]')"
     n=0; [[ -n "$loot" ]] && n="$(echo "$loot" | tr ',' '\n' | wc -l)"
     atleast "$n" 1 "$who: components from the Warden"
     c="$(field "$raid" coin)"; number "$c" || c=0
     drops=$((drops + n)); coins=$((coins + c))
-    equal "$(field "$raid" trials_passed)" "[]" "$who: trials passed (they are for one player and a squad)"
-    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -aq "a party of people passes no trial"; then
+    # The ladder's steps and the rite are trials with no conditions, passed by everyone who
+    # was there (SKILLS.md 4 and 5; gm-ai/tests/party.rs says the same of the rite). The
+    # Warden's four role trials are for one player and a squad (COMPANIONS.md 11, PARTY.md 2):
+    # a `warden_*` in this list is a party that passed one.
+    equal "$(field "$raid" trials_passed)" "[gate,hall,antechamber,rite]" "$who: trials passed (the ladder's and the rite; no role trial, those are for one player and a squad)"
+    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -aq "a party of people passes no role trial"; then
       both=$((both + 1))
     fi
   done
-  equal "$both" 2 "people told at the pull that a party passes no trial"
+  equal "$both" 2 "people told at the pull that a party passes no role trial"
   equal "$drops" 3 "components the Warden dropped, split between the two"
   equal "$coins" 30 "silver the Warden dropped, split between the two"
   secs="$(field "$(plain "$tmp/ana-dungeon.log" | /usr/bin/grep -a '^raid ' | tail -1)" secs)"
