@@ -1101,8 +1101,9 @@ WLD-5); the air comes first because it is the largest surface of every frame.
   colour, a fill, a rim with its exponent), which is today's unchanged until whoever
   draws the doll sets it.
 - **Shadows.** Under every body that is drawn (players, creatures, companions, the
-  offline crowd) a soft dark disc on the ground below its feet: 30 units across at its
-  rim, 0.62 dark in the middle, fainter the higher the body is over the ground and gone at
+  offline crowd) a soft dark disc on the ground below its feet: 32 units to its rim, 0.66
+  dark in the middle and 0.85 of that out to 16 units (a first version fell off evenly from
+  the middle and was not seen beside a foot), fainter the higher the body is over the ground and gone at
   96 units (a jump is read by its shadow). Its rim follows the ground within a step (20
   units up or down), so on a stair it lies over the treads and neither floats past an edge
   nor sinks into a riser; where the ground under a point of the rim is further off than
@@ -1132,3 +1133,41 @@ dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a sur
 arena, no sky, the dust of its floor, 150 135 110 at 0.0003. A room's own fog (`gm_area`'s
 `fog_density`, `fog_color`) is not read yet: `Renderer::air` is public for the change that
 will ease it in when the eye enters the room.
+
+### 14.3 The code, and the backends
+
+Every pass that draws into the world shares one uniform block (`globals.wgsl`, compiled
+before the world's, the characters' and the entities' shaders; `render.rs` `Globals`, 240
+bytes): the view-projection, the lightmap's scale, the fog, the eye, the sun, the sky's two
+colours and the bodies' key, fill and rim. The eye is not passed in: it is the point the
+view-projection's clip-space `(0, 0, 1, 0)` comes from, so `Renderer::render` kept its
+signature. The air rides on the map's mesh (`WorldMesh::air`, from `Bsp::atmosphere()`), so
+`Renderer::new` and `set_world` kept theirs. A sky face is marked in the high bit of its
+vertices' `layer` (`world::SKY_FLAG`), which the array's layer index never reaches.
+
+The sky's two colours are blended as the screen stores them (their square roots, nearly),
+not as light: half way between a blue and a warm white is then a pale blue, as a painter
+mixes them. Blended as light they pass through mauve (seen in the first capture).
+
+Nothing here is a backend's own: one uniform block, no new texture, no new pass, no
+feature beyond `downlevel_webgl2_defaults`. What differs by backend is what was there
+before: anisotropy is the sampler's `anisotropy_clamp`, which wgpu drops where a WebGL2
+context has no `EXT_texture_filter_anisotropic`; a CPU adapter (lavapipe, a browser's
+software GPU when it reports one) gets 1 by the client's own choice.
+
+### 14.5 Not done, and rejected
+
+- **A sun shadow map** (bodies into a depth map, four taps in the world shader, applied
+  where the lightmap is sunlit). Built as an experiment before this section and measured:
+  nothing on the iGPU, the software GPU's frame times two to three with a crowd. The disc
+  under the feet and the props' baked shadows (BUILDING.md, "Props") carry the grounding.
+  Decided by the director, 2026-12-23: not in this campaign.
+- **A room's own fog** (`gm_area`): the keys are written by the generators' vocabulary and
+  read by nobody yet (14.2).
+- **Fires behind the front screens**: the backdrop branch of the frame draws no effects;
+  the title scene's camera (WLD-9) brings them.
+- **Textured flames, smoke, clouds**: effects are still coloured triangles (13.1). A torch's
+  flame reads as a small yellow tongue and no more.
+- **A dither on the fog**: the grain is on the sky alone. The dungeon's dark fog over dark
+  walls showed no bands at 1080p; if a map with a long pale gradient on walls does, the
+  same grain goes into the world's fragment.
