@@ -15,7 +15,7 @@ const W: u8 = 8;
 const STOREY: f32 = 128.0;
 const JETTY: f32 = 8.0;
 /// The top of what stands behind the rows: under every eaves.
-const BEHIND_TOP: f32 = 216.0;
+pub const BEHIND_TOP: f32 = 216.0;
 /// A roof's overhang at the eaves and at a gable, and its rise for each unit from the eaves to the ridge.
 const EAVES: f32 = 16.0;
 const VERGE: f32 = 4.0;

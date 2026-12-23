@@ -70,13 +70,13 @@ fn walls(m: &mut Map) {
             let at = 108.0 * s;
             block(
                 m,
-                [at - 3.0, -676.0, 64.0],
-                [at + 3.0, -668.0, 88.0],
+                [at - 2.0, -673.0, 80.0],
+                [at + 2.0, -668.0, 92.0],
                 surf::WOOD,
             );
         });
         m.fire(&Fire {
-            at: [108.0 * s, -678.0, 96.0],
+            at: [108.0 * s, -676.0, 95.0],
             light: 220,
             color: [255, 170, 90],
             size: 1.0,
@@ -159,7 +159,7 @@ fn range(m: &mut Map) {
 
 /// The weapons to try: a long rack of blades and staves, against two rails.
 fn racks(m: &mut Map) {
-    let (x0, x1, y) = (184.0, 392.0, -1300.0);
+    let (x0, x1, y) = (194.0, 374.0, -1300.0);
     m.detail(|m| {
         block(m, [x0, y - 4.0, 0.0], [x1, y + 4.0, 12.0], surf::WOOD);
         for x in [x0, 284.0, x1 - 8.0] {
@@ -169,9 +169,9 @@ fn racks(m: &mut Map) {
             block(m, [x0, y - 1.0, z], [x1, y + 3.0, z + 6.0], surf::BEAM);
         }
         for i in 0..12 {
-            let x = x0 + 18.0 + i as f32 * 15.5;
+            let x = x0 + 18.0 + i as f32 * 13.0;
             let (top, tex) = [(74.0, surf::IRON), (88.0, surf::WOOD), (66.0, surf::IRON)][i % 3];
-            if (280.0..296.0).contains(&x) {
+            if (280.0..294.0).contains(&x) {
                 continue;
             }
             block(m, [x - 1.5, y - 5.0, 12.0], [x + 1.5, y - 1.0, top], tex);

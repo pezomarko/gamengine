@@ -37,8 +37,10 @@ pub const SIGNPOSTS: &[Signpost] = &[
     },
 ];
 
-/// Where the Square's trees are to stand (the spawns keep clear of them).
-pub const TREES: &[[f32; 2]] = &[[-430.0, -370.0], [440.0, -400.0]];
+/// Where the trees stand, and the table before the tavern (the models are `props`').
+pub const TREES: &[[f32; 2]] = &[[-430.0, -370.0], [440.0, -280.0]];
+pub const YARD_TREE: [f32; 2] = [-620.0, -720.0];
+pub const TABLE: [f32; 2] = [392.0, -400.0];
 
 pub fn build(m: &mut Map) {
     well(m);

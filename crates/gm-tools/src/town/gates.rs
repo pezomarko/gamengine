@@ -1,6 +1,6 @@
 //! The gates and the towers: the Dungeon Gate at the end of the north road (its portcullis
 //! up over a dark mouth), the Arena Gate at the end of the east road (its portcullis down
-//! and chained), the Yard's south gate (shut behind whoever arrives), the Bell Tower.
+//! and chained until the rite: both are models, `props`), the Yard's south gate (shut behind whoever arrives), the Bell Tower.
 //! Nobody walks through any of them: a journey's prompt stands in front (`gm_travel`).
 
 use super::{ARCH, DEEP, ROAD, block, surf};
@@ -9,7 +9,8 @@ use crate::mapgen::{Fire, Map};
 /// How high the towers stand, the wall between them, and the mouth in it.
 const TOWER: f32 = 448.0;
 const WALL: f32 = 320.0;
-const MOUTH: f32 = 176.0;
+/// (A bay of the portcullis is 162 high and 64 wide: three fill the mouth.)
+const MOUTH: f32 = 160.0;
 /// The outer side of a tower, across the road.
 const FLANK: f32 = 288.0;
 
@@ -79,85 +80,31 @@ impl Gatehouse {
         });
     }
 
-    /// The portcullis, its foot at `z`: iron bars, and rails across them.
-    fn portcullis(&self, m: &mut Map, z: f32) {
-        m.detail(|m| {
-            for i in 0..6 {
-                let at = -80.0 + i as f32 * 32.0;
-                self.put(
-                    m,
-                    [44.0, 50.0],
-                    [at - 3.0, at + 3.0],
-                    [z, MOUTH],
-                    surf::IRON,
-                );
-            }
-            let mut rail = z + 24.0;
-            while rail < MOUTH - 8.0 {
-                let v = [-ARCH, ARCH];
-                self.put(m, [42.0, 46.0], v, [rail, rail + 6.0], surf::IRON);
-                rail += 48.0;
-            }
-        });
-    }
-
-    /// Nothing that walks gets into the mouth.
+    /// Nothing that walks gets into the mouth, whatever hangs in it.
     fn barred(&self, m: &mut Map) {
         self.put(m, [44.0, 52.0], [-ARCH, ARCH], [0.0, MOUTH], "clip");
-    }
-
-    /// Two chains crossed over the bars and the lock where they meet.
-    fn chains(&self, m: &mut Map) {
-        for s in [-1.0f32, 1.0] {
-            let link = |v: f32, z: f32| (v * s, z);
-            // A flat bar from low on one side to high on the other.
-            let ring = [
-                link(-92.0, 28.0),
-                link(-92.0, 40.0),
-                link(92.0, 148.0),
-                link(92.0, 136.0),
-            ];
-            let p = |(v, z): (f32, f32), u: f32| self.at(u, v, z);
-            let mut faces: Vec<_> = (0..4)
-                .map(|i| {
-                    let (a, b) = (ring[i], ring[(i + 1) % 4]);
-                    (p(a, 36.0), p(b, 36.0), p(a, 40.0), surf::DARK)
-                })
-                .collect();
-            for u in [36.0, 40.0] {
-                faces.push((p(ring[0], u), p(ring[1], u), p(ring[2], u), surf::DARK));
-            }
-            m.detail(|m| m.convex(&faces, self.at(38.0, 0.0, 88.0)));
-        }
-        m.detail(|m| {
-            self.put(m, [30.0, 36.0], [-14.0, 14.0], [70.0, 104.0], surf::LAMP);
-        });
     }
 
     /// A torch on each tower, by the mouth, and a brazier before each.
     fn fires(&self, m: &mut Map) {
         for s in [-1.0f32, 1.0] {
             let (v, b) = (176.0 * s, 224.0 * s);
-            m.detail(|m| {
-                self.put(m, [-8.0, 0.0], [v - 3.0, v + 3.0], [64.0, 88.0], surf::WOOD);
-            });
+            let bracket = [v - 2.0, v + 2.0];
+            m.detail(|m| self.put(m, [-5.0, 0.0], bracket, [80.0, 92.0], surf::WOOD));
             m.fire(&Fire {
-                at: self.at(-10.0, v, 96.0),
+                at: self.at(-8.0, v, 95.0),
                 light: 260,
                 color: [255, 170, 90],
                 size: 1.0,
             });
-            let bowl = [b - 12.0, b + 12.0];
-            self.put(m, [-48.0, -24.0], bowl, [0.0, 28.0], surf::IRON);
-            self.put(
-                m,
-                [-46.0, -26.0],
-                [b - 10.0, b + 10.0],
-                [28.0, 32.0],
-                surf::COALS,
-            );
+            // The brazier's core: the model stands over it (`props`).
+            let (bowl, bed) = ([b - 10.0, b + 10.0], [b - 8.0, b + 8.0]);
+            m.detail(|m| {
+                self.put(m, [-46.0, -26.0], bowl, [0.0, 26.0], surf::IRON);
+                self.put(m, [-44.0, -28.0], bed, [26.0, 30.0], surf::COALS);
+            });
             m.fire(&Fire {
-                at: self.at(-36.0, b, 44.0),
+                at: self.at(-36.0, b, 32.0),
                 light: 260,
                 color: [255, 150, 70],
                 size: 1.6,
@@ -186,7 +133,6 @@ pub fn build(m: &mut Map) {
         stone: surf::GATE,
     };
     dungeon.walls(m);
-    dungeon.portcullis(m, 128.0);
     dungeon.barred(m);
     dungeon.fires(m);
     let arena = Gatehouse {
@@ -195,9 +141,7 @@ pub fn build(m: &mut Map) {
         stone: surf::ARENA_GATE,
     };
     arena.walls(m);
-    arena.portcullis(m, 0.0);
     arena.barred(m);
-    arena.chains(m);
     arena.banners(m, [surf::RED, surf::BLUE]);
     south_gate(m);
     bell_tower(m);

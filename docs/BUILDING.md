@@ -716,6 +716,13 @@ held by `crates/gm-bsp/tests/vocab.rs`:
 | `Clip` (a low fence, a bush) | world brush, texture `clip` | empty | solid | no |
 | `ShadowOnly` (a banner, a tree's crown) | `func_detail_illusionary` with `_shadow 1`, texture `trigger` | empty | empty | yes |
 
+**A solid prop's core** (2026-12-23). The client draws no scenery until WLD-5, and a light
+client may never draw all of it: nobody may walk into a thing nobody sees. So a generator
+writes a solid model's own box as a plain brush, seen, inside the model and hidden by it,
+*in the place of* the row's `shadowed` box. Written inside that box as well it has no faces
+(solid within solid) and nothing is seen: the town's first captures with props showed
+shadows and no barrels.
+
 Not `func_detail` textured `skip`: it is solid and unseen, and it cuts a hole in the floor
 it stands on. `trigger` faces take no lightmap. Rules of thumb the nav grid sets (32 unit
 cells, an 18 unit step): leave 64 units between two colliders or let them touch; a top of 18
@@ -749,7 +756,7 @@ Dungeon Road and its gate.
 | `smithy` | -960..-512, -224..224 | `gm_forge` (-800, 64) facing east, the smith (-640, -32) |
 | `market` | 576..1600, 224..1056 | the stall grid: 6 by 5, first tile (656, 304), keepers facing south |
 | `dungeon_road` | -288..160, 448..1248 | `gm_travel` to the dungeon at (0, 1184) |
-| `arena_road` | 512..1760, -160..160 | `gm_travel` to the arena at (1696, 0), before a chained portcullis |
+| `arena_road` | 512..1760, -160..160 | `gm_travel` to the arena at (1696, 0), before the portcullis |
 
 - **A post of a trial stands outside every practice box** (a practising body passes no
   trial): a test in `town.rs` holds it. A master's sight is 220 units, and the way from the
@@ -758,6 +765,11 @@ Dungeon Road and its gate.
   in front. The south gate is shut.
 - **A signpost is a `gm_sign` an arm**, all at the post: `text` the words key of the place
   (`place.smithy.name`), `angle` the way the arm points.
+- **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
+  one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
+  down) and `open:arena` (raised); until the client draws scenery both gates' mouths look
+  open and dark. What is made of brushes stays so: the well, the signposts (their arms point
+  where the places are), the fence, the long rack, the lanterns, the awnings, the signs.
 - **Surfaces** are one table (`surf` in `town.rs`): new tiles are put in there.
 - **What no eye reaches is `skip`** (`houses.rs`, `BEHIND`; the far slopes marked
   `unseen`): solid, undrawn, no lightmap. Drawing it cost 0.5 MB. Whoever opens a new view

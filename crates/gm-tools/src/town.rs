@@ -8,11 +8,12 @@
 //!
 //! 32 units are a metre, north is +Y, the well is the origin. The parts are in `town/`:
 //! `yard`, `places` (the square, the smithy, the market), `gates` (the two gates and the
-//! towers), `houses`.
+//! towers), `houses`, `props` (the models that stand in it all).
 
 mod gates;
 mod houses;
 mod places;
+mod props;
 mod yard;
 
 use crate::mapgen::{Air, Bake, Map, Sun};
@@ -137,6 +138,7 @@ pub fn generate() -> String {
     gates::build(&mut m);
     yard::build(&mut m);
     places::build(&mut m);
+    props::build(&mut m);
     areas(&mut m);
     goals(&mut m);
     spawns(&mut m);
@@ -241,6 +243,7 @@ fn clear(x: f32, y: f32) -> bool {
     !(near(0.0, 0.0, 104.0)
         || near(-432.0, 368.0, 88.0)
         || near(-320.0, -256.0, 40.0)
+        || near(places::TABLE[0], places::TABLE[1] + 16.0, 72.0)
         || places::SIGNPOSTS
             .iter()
             .any(|s| near(s.at[0], s.at[1], 32.0))
@@ -337,6 +340,9 @@ mod tests {
         ] {
             assert_eq!(count(&text, class), n, "{class}");
         }
+        // The Arena Gate's portcullis hangs twice, three bays each: chained, and open.
+        assert_eq!(text.matches("\"when\" \"locked:arena\"").count(), 3);
+        assert_eq!(text.matches("\"when\" \"open:arena\"").count(), 3);
         assert_eq!(text.matches("\"first\" \"1\"").count(), 8);
         assert_eq!(text.matches("\"practice\" \"1\"").count(), 2);
         // A light nobody can see the source of is a fault of the map: every one but the

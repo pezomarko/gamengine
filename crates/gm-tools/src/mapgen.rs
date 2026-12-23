@@ -391,11 +391,12 @@ impl Map {
         self.brush(&planes);
     }
 
-    /// The brushes `brushes` writes, as a `func_detail`: solid and seen like the world's
-    /// own, and no cut in the visibility. For what stands in front of a wall and hides
-    /// nothing: a door, a kerb, a signpost.
+    /// The brushes `brushes` writes, as a `func_detail_wall`: solid and seen like the
+    /// world's own, and no cut in the visibility nor in the floor and the walls they touch
+    /// (a `func_detail` cuts those into many more faces). For what stands in front of a
+    /// wall and hides nothing: a door, a kerb, a signpost.
     pub fn detail(&mut self, brushes: impl FnOnce(&mut Map)) {
-        self.brush_entity(&[("classname", "func_detail".into())], brushes);
+        self.brush_entity(&[("classname", "func_detail_wall".into())], brushes);
     }
 
     /// The brushes `brushes` writes, as cloth: seen and shadowing, and nothing to walk
@@ -721,7 +722,9 @@ impl Map {
         }
     }
 
-    fn collider(&mut self, prop: &Prop<'_>, c: &Collider, texture: &str) {
+    /// One box of a prop, in the model's own space, scaled, turned and stood as the prop
+    /// is, faced with `texture`: a collider, or a plain core a client without scenery sees.
+    pub fn collider(&mut self, prop: &Prop<'_>, c: &Collider, texture: &str) {
         let k = prop.scale;
         let (sin, cos) = sin_cos_deg(prop.yaw);
         let mid = [
