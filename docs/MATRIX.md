@@ -154,7 +154,7 @@ Bands are deliberately narrow.
 | Evasion | `min(0.50, 0.015·AGI + frame.evasion)` | 0.075 → 0.375 |
 | Knockback taken × | `1 / frame.mass` | |
 | Knockback dealt × | `0.60 + 0.04·STR` | |
-| Status duration taken × | `1.30 − 0.03·SPR` | 1.15 → 0.55 |
+| Status duration taken × | `clamp(1.30 − 0.03·SPR, 0.6, 1.3)` | 1.15 → 0.60 (the floor from SPR 23.3; section 24, 2026-12-23) |
 | Stagger threshold | `40 + 3·CON` | 55 → 115 |
 
 Max speed feeds `MoveVars.max_speed`; jump velocity and acceleration are not attribute-scaled
@@ -867,3 +867,28 @@ The plan is docs/SKILLS.md; each step adds its numbers here.
   rests after each post (the raider until the wounds it sees close, 15–60 s; a companion
   whenever its commander sits). The Warden margin stands: 24 of 24 seeds, and 12 of 12
   against a Warden of 1,800.
+- **2026-12-23, two defects** (the review board's SD-06 and SD-04; content v33).
+  *The shields.* Section 23 cut every pool and guard cost by ten and missed the three
+  shield templates, whose own block replaces the verb's (GEAR.md 7): the heater still cost
+  12 ST a hit, the buckler 8 and the tower shield 16, on pools of 8 to 22. They cost
+  **1 / 1 / 2** now. On a Brute at its floors (9.6 ST), before: the heater and the tower
+  broke on the first sword blow, the buckler on the second. After: three sword blows and a
+  heavy one leave 4.6 ST behind the heater or the buckler. The tower shield's four come to
+  10 ST, 0.4 more than that Brute has: it holds when the heavy blow is pressed 1.5 s or
+  more after the third (ST comes back a second after a spend) and breaks at 1.4 s or less.
+  Recorded, not tuned. Tests on the shipped content: `gm-content/tests/shield_block.rs`.
+  No arena figure above moves: the presets fight in nothing and the ironclad and the
+  shield-bearer block with the verb's 1. The one table that wore shields (GEAR.md 11,
+  step 7) was measured before section 23's cut and has not been measured again.
+  *SPR's floor.* The status factor had none: an Elder at SPR 39 took a status at 13% of
+  its length, Break Armor's 12 s for 1.6 s. It is clamped to **0.6 at the least**, which
+  bites above SPR 23.3. The highest SPR a player can reach is its body's floor and thirty
+  points: Elder 39, Veteran 37, Sorceress 36, Huntress, Whelp and Thief 34, Brute and
+  Soldier 33. No shipped fighter is there: the presets have 5 to 20 (the mender the
+  highest, a factor of 0.70), the creatures 5 to 14 (the Warden the highest). The arena
+  (3 seeds × 60 s, 8 v 8) gives step 3's counts to the kill: ironclad : blade 58 : 21,
+  frostweaver : ironclad 40 : 21, blade : frostweaver 21 : 38, mirror 42 : 44. A gem's or a catalyst's factor (GEAR.md 6) still
+  multiplies below the floor. *Considered and left for the owner:* exempting the controls
+  (Knockdown, Launched, Root, Taunt) from the factor, since they have their own
+  diminishing returns. It would change how long a control holds every body whose SPR is
+  not 10, and move the measured results above; it is a rule, not a defect.

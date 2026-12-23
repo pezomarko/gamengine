@@ -374,7 +374,9 @@ impl Derived {
             evasion: (0.015 * agi + f.evasion).min(MAX_EVASION),
             knockback_taken: 1.0 / f.mass,
             knockback_dealt: 0.60 + 0.04 * str_,
-            status_duration: 1.30 - 0.03 * spr,
+            // Six tenths at the least, from SPR 23.3 up (MATRIX.md 24, 2026-12-23): a body all
+            // in SPR is not immune to what is meant to be answered.
+            status_duration: (1.30 - 0.03 * spr).clamp(0.6, 1.3),
             stagger_threshold: 40.0 + 3.0 * con,
         }
     }
@@ -726,6 +728,26 @@ mod tests {
         assert_eq!(Aspects::NONE.mult_against(Element::Fire), 1.0);
         assert_eq!(Aspects::two(Element::Fire, Element::Fire).count(), 1);
         assert_eq!(Aspects(0xff).count(), 6);
+    }
+
+    #[test]
+    fn the_status_factor_has_a_floor() {
+        let factor = |spr: u8| {
+            let attrs = Attributes {
+                spr,
+                ..Attributes::flat(5)
+            };
+            Derived::compute(attrs, ArchetypeFrame::Caster).status_duration
+        };
+        // The slope as it was, up to SPR 23.
+        for spr in Attributes::MIN..=23 {
+            let line = 1.30 - 0.03 * spr as f32;
+            assert!((factor(spr) - line).abs() < 1e-6, "SPR {spr}");
+        }
+        // From 24 (0.58 on the line) to the top of the range: six tenths.
+        for spr in 24..=Attributes::MAX {
+            assert_eq!(factor(spr), 0.6, "SPR {spr}");
+        }
     }
 
     #[test]
