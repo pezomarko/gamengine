@@ -387,16 +387,26 @@ mod tests {
                 triangles: 48,
                 etc2: None,
             }],
-            avatars: vec![AvatarEntry {
-                frame: 1,
-                key: "striker_mail".into(),
-                body: None,
-                file: "avatars/striker.gmm".into(),
-                sha256: [9; 32],
-                bytes: 415_970,
-                triangles: 2946,
-                etc2: None,
-            }],
+            avatars: vec![
+                AvatarEntry {
+                    frame: 1,
+                    key: "striker_mail".into(),
+                    body: None,
+                    named: false,
+                    file: "avatars/striker.gmm".into(),
+                    sha256: [9; 32],
+                    bytes: 415_970,
+                    triangles: 2946,
+                    etc2: None,
+                },
+                AvatarEntry {
+                    frame: 0,
+                    key: "warden".into(),
+                    named: true,
+                    file: "avatars/warden.gmm".into(),
+                    ..Default::default()
+                },
+            ],
             ..Default::default()
         };
         let bytes = m.encode();
@@ -411,6 +421,9 @@ mod tests {
             Some("avatars/striker.gmm")
         );
         assert!(m.avatar(2).is_none());
+        // A named look is whoever's names it, and stands in for nobody of its frame.
+        assert!(m.avatar(0).is_none() && m.stand_in(0).is_none());
+        assert!(m.avatar_by_key("warden").is_some());
         assert_eq!(
             m.overlay("cuirass", 1).map(|o| o.file.as_str()),
             Some("armour/cuirass_striker.gmm")

@@ -60,7 +60,13 @@ fn a_lent_companion_holds_what_its_preset_says() {
     let mut of = |build: Build| {
         let sheet = Sheet::new(build, &pack, 1);
         let id = zone.add_body(sheet, Vec3::ZERO, 0.0, Driver::Mind);
-        directed_look(&looks, &pack, &zone, id, gm_ai::BodyKind::Companion { owner: 7 })
+        directed_look(
+            &looks,
+            &pack,
+            &zone,
+            id,
+            gm_ai::BodyKind::Companion { owner: 7 },
+        )
     };
     let ironclad = pack.build("ironclad").unwrap().clone();
     assert_eq!(
@@ -73,7 +79,7 @@ fn a_lent_companion_holds_what_its_preset_says() {
     );
     // Not a preset's build any more (a hired character's own): its primary's prop.
     let mut own = ironclad;
-    own.attributes.str -= 1;
+    own.attributes.str_ -= 1;
     assert_eq!(said(&looks, of(own)), [Some("greatsword"), None, None]);
 }
 
