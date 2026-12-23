@@ -509,8 +509,24 @@ once): `rm -rf target/debug/incremental` is safe at any time (a cache cargo rebu
 per-zone numbers with `--nocapture`. `check-matrix.sh` runs the offline 8v8 matches of
 MATRIX.md 11 (`crates/gm-bot/tests/arena.rs`).
 
-When the release binary legitimately grows (a new feature), update the baseline in the same
-commit with `scripts/check-binary-size.sh --update-baseline` and say why in the commit message.
+**The client's size: the cap and the baseline.** `check-binary-size.sh` holds the release
+client to two numbers: the cap (`[client] max_binary_bytes`, 12 MiB) and one MiB over
+`ci/baselines/gm-client-size`. The baseline does not move by itself, so the growth of every
+pull request since it was last written adds up against that MiB, and the one that crosses it
+fails even if it added little. (On 2026-12-23 the baseline was 9,956,048 and main 10,390,792:
+613,832 bytes left before the gate stops a pull request, 1,578,328 short of the cap.) A pull
+request that needs the room moves the baseline deliberately:
+
+1. merge `origin/main` and build the release client;
+2. `scripts/check-binary-size.sh --update-baseline`, in the commit that grows the client;
+3. say in the commit message and in the pull request what grew, by how many bytes, and why.
+
+Two open pull requests that both move it conflict on that one line: the second merges main,
+builds and measures again, and never picks a side by hand. Do not raise
+`max_regression_bytes` to get through, and do not move the baseline for a growth nobody can
+explain. The browser builds have caps and no baseline (`[web]`, `SIZES_ONLY=1
+scripts/check-web.sh`); every client pull request reports what it adds to the native client
+and to both of them.
 
 ## Where the long code went (2026-10-15)
 

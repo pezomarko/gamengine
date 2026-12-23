@@ -437,8 +437,8 @@ fire does.
 v1 ships four trials on the Warden (section 12), one per role; passing any of them is what
 "cleared the tutorial" means. All four are for one human (`max_humans = 1`): since Phase
 12 people can be in a party, and a party of people that pulls an encounter with trials is
-told so at the pull (`a party of people passes no trial: those are for one player and a
-squad`, PARTY.md 2) rather than after a fight that could not count.
+told so at the pull (`a party of people passes no role trial: those are for one player
+and a squad`, PARTY.md 2) rather than after a fight that could not count.
 
 | Trial | Lens | Conditions |
 |---|---|---|
