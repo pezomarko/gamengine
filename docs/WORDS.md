@@ -36,6 +36,15 @@ drawn are not built: section 7 says what is missing and in which order it comes.
   as is, we don't care about 'minor' in game [...] it's a game, should be great and not care
   about ageism, political correctness, racism or anything else, it needs to be real, as they
   were in 90s". Closed. It is also a rule of the voice (3.1): nothing is softened.
+- **2026-12-23 (evening), the director, with docs/START.md:** buttons are sentence case
+  ("Bind this build", "Put in storage"), as the mockups and the game before had them; the Title
+  Case rule for buttons, written here that morning, goes. Names and the titles of windows and
+  cards keep their capitals. The Rite's button is "Bind this build" under the title "The
+  Rite"; a death says "You died." (the mockup's "You fell" goes); the journey has **seven
+  stages in data** and any "stage n of total" takes both numbers from data; after a death a
+  player gets up as before (the zone's timer and spawn), so `death.returns_at` is filled per
+  zone. An account's name may become a plain name without "@" (a hub change): the login says
+  "Account name" already.
 - A translation is not built. The layer is made for one: a table a language, plural forms
   `one` / `few` / `other`, the letters of Gaj's alphabet already in the atlas.
 - **Servers word their sentences from the same table** (`said.*`, section 5.4). Sending codes
@@ -233,7 +242,7 @@ Never: zone, hub, map, instance, level, encounter, engaged, reset, cleared (as a
 |---|---|---|---|
 | What you carry | **Inventory** | bag, carried | "inventory", "Bag", "carried" |
 | What you wear | **Gear** (a tab of My Character) | equipment, paperdoll | "Equipment", panel titled with the character's name |
-| Where the rest is kept | **Storage** (button "Put in Storage") | store (as a verb), bank, stash | "Store" beside "Storage" |
+| Where the rest is kept | **Storage** (button "Put in storage") | store (as a verb), bank, stash | "Store" beside "Storage" |
 | Money | **Coin**: gold and silver, 100 silver to 1 gold, written "3 gold 20 silver" | g, s, "0 s" | "coin ◉ 0 s" |
 | Places on the body | **Main hand, Off hand, Chest, Head, Legs, Accessory** | weapon (slot), off, armour (slot), right/left hand | "weapon", "off", "armour"; "right hand", "left hand", "body" |
 | The four craft layers | **Core, Mount, Element Stone, Gem** | frame (it is the hitbox's word), catalyst, component, template | "core", "frame", "catalyst", "gem" |
@@ -300,7 +309,7 @@ Section 2. If a word is not there, it is not a game term: write plain English ar
 
 | Surface | Limit | Shape |
 |---|---|---|
-| Button | 16 | a verb, Title Case: "Begin", "Put in Storage" |
+| Button | 16 | a verb, sentence case: "Begin", "Put in storage", "Bind this build" |
 | Hotbar label | 16, wraps at the space | the ability's name |
 | Name: ability / item / body / place | 16 / 20 / 10 / 20 | Title Case, two words at most |
 | Tooltip | title = the name; line 90; then the rules line | a sentence, then numbers |
@@ -317,8 +326,11 @@ ends in the middle of a word (today `hud_view.rs:405-416` and `:903` drop charac
 
 ### 3.4 Capitals
 
-- **Buttons and names** (abilities, items, bodies, places, effects, creatures on a label):
-  Title Case. "Bull Rush", "Great Helm", "Training Dummy", "Put in Storage".
+- **Names** (abilities, items, bodies, places, effects, creatures on a label) and the titles
+  of windows and cards that are names ("The Rite"): Title Case. "Bull Rush", "Great Helm",
+  "Training Dummy".
+- **Buttons**: sentence case, as the game always had them. "Log in", "Put in storage", "Bind
+  this build", "Back to the Yard" (a name inside a button keeps its capital).
 - **Everything else**: sentence case, with a full stop if it is a sentence. Panel titles and
   labels are sentence case without a stop: "Your characters", "Account name". (Today's panel
   titles are lower case in the display face: "inventory", "abılıtıes".)
@@ -578,7 +590,10 @@ line) is not the game's word and is not judged.
 4. **The servers' sweep** (5.4): text-only hunks in `gm-server` and `gm-hub`, no wire change.
 5. **The rules line** (3.6) and the build's rows from `num`, replacing `character.rs`
    `words_of` and `stat_rows`.
-6. The bots' and sellers' names, and the web page's own strings (`ui.web`, `ui.login`).
+6. *(Built, W7, 2026-12-23.)* The people of the play stack have names on a fresh database
+   (`scripts/dev/play.sh` `names`: sellers by trade, "Weapon Seller Mara"; the rest by first
+   name; a database with the old bots keeps `Keeper` and `Walker000`, no row is renamed), and
+   the web page says `ui.login` and `ui.web` (a test of `gm-tools` holds the page to the table).
 7. The tables lose `name` and `blurb`; the debt file is deleted; the nets are strict.
 
 ## 8. Rejected
