@@ -24,7 +24,7 @@
   #keys { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; z-index: 1; }
   #panel h1 { margin: 0 0 .6em; font-size: 16px; }
   #panel label { display: block; margin: .5em 0 .1em; color: #9a9aaa; }
-  #panel input[type=text], #panel input[type=email], #panel input[type=password] {
+  #panel input[type=text], #panel input[type=password] {
     width: 100%; box-sizing: border-box; padding: .35em; background: #101014; color: #e8e8f0; border: 1px solid #3a3a4a; font: inherit; }
   #panel .row { display: flex; gap: .6em; margin-top: 1em; }
   #panel .row button { white-space: nowrap; }
@@ -60,8 +60,8 @@
 <canvas id="gm-canvas" tabindex="0"></canvas>
 <form id="panel" hidden>
   <h1>Gamengine</h1>
-  <label for="user">Account name</label><input id="user" type="email" autocomplete="username" required>
-  <p class="hint">Looks like an email address. Nothing is ever sent to it.</p>
+  <label for="user">Account name</label><input id="user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required minlength="3" maxlength="254">
+  <p class="hint">3 to 32 characters: letters, digits and . _ - @</p>
   <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="256">
   <div id="again-row" hidden>
     <label for="again">Password again</label><input id="again" type="password" autocomplete="new-password" minlength="8" maxlength="256">

@@ -1545,6 +1545,7 @@ dependencies = [
  "gm-model",
  "gm-net",
  "gm-replay",
+ "gm-words",
  "quinn",
  "rand 0.9.5",
  "serde_json",
