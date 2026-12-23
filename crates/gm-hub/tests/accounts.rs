@@ -21,7 +21,7 @@ struct Stand {
 }
 
 /// A wiped database and a hub on it; `None` without `GM_TEST_DATABASE_URL`.
-async fn stand_up(auth_per_minute: f32) -> Option<Stand> {
+async fn stand_up(auth_per_minute: f64) -> Option<Stand> {
     let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
         eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
         return None;
@@ -72,7 +72,7 @@ const PASSWORD: &str = "correct horse battery";
 async fn ask(client: &HubClient, req: HubRequest) -> Result<AccountId, HubError> {
     match client.request(&req).await {
         Ok(HubResponse::Session { account, .. }) => Ok(account),
-        Err(HubClientError::Hub(e)) => Err(e),
+        Err(HubClientError::Refused(e)) => Err(e),
         other => panic!("{other:?}"),
     }
 }

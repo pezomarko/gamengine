@@ -9,8 +9,8 @@ use gm_words::{W, say, w};
 /// What is wrong with a new account's name (HUB.md 4), in the words table's sentences.
 pub fn account(fault: AccountFault) -> String {
     match fault {
-        AccountFault::TooShort => say(W::SaidAccountShortText, &[("least", ACCOUNT_LEAST.into())]),
-        AccountFault::TooLong(most) => say(W::SaidAccountLongText, &[("most", most.into())]),
+        AccountFault::TooShort => say(W::SaidAccountShortText, &[("need", ACCOUNT_LEAST.into())]),
+        AccountFault::TooLong(most) => say(W::SaidAccountLongText, &[("limit", most.into())]),
         AccountFault::Space => w(W::SaidAccountSpaceText).into(),
         AccountFault::Character(c) => {
             // (One that cannot be seen is shown as its code.)
@@ -19,7 +19,7 @@ pub fn account(fault: AccountFault) -> String {
             } else {
                 c.to_string()
             };
-            say(W::SaidAccountCharacterText, &[("which", (&which).into())])
+            say(W::SaidAccountCharacterText, &[("text", (&which).into())])
         }
     }
 }

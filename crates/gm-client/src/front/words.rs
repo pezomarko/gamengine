@@ -34,12 +34,12 @@ pub(super) const TAKEN: &str = "That account name is taken. Log in instead, or c
 /// (`gm-hub/src/words.rs`).
 pub(super) fn account_fault(fault: AccountFault) -> String {
     match fault {
-        AccountFault::TooShort => say(W::SaidAccountShortText, &[("least", ACCOUNT_LEAST.into())]),
-        AccountFault::TooLong(most) => say(W::SaidAccountLongText, &[("most", most.into())]),
+        AccountFault::TooShort => say(W::SaidAccountShortText, &[("need", ACCOUNT_LEAST.into())]),
+        AccountFault::TooLong(most) => say(W::SaidAccountLongText, &[("limit", most.into())]),
         AccountFault::Space => w(W::SaidAccountSpaceText).into(),
         AccountFault::Character(c) => say(
             W::SaidAccountCharacterText,
-            &[("which", (&c.to_string()).into())],
+            &[("text", (&c.to_string()).into())],
         ),
     }
 }

@@ -2438,13 +2438,13 @@ text = "This copy of the game is out of date. Download the new one to play."   #
 
 # ---------- a new account's name (gm-hub-proto names::check_account; HUB.md 4) ----------
 [said.account_short]
-text = "An account name needs at least {least} characters."
+text = "An account name needs at least {need} characters."
 [said.account_long]
-text = "That account name is too long: {most} characters at most."
+text = "That account name is too long: {limit} characters at most."
 [said.account_space]
 text = "An account name has no spaces in it. Use . _ or - instead."
 [said.account_character]
-text = "An account name cannot have {which} in it. Use letters a to z, digits and . _ - @"
+text = "An account name cannot have {text} in it. Use letters a to z, digits and . _ - @"
 
 # ---------- travel (FromZone::TravelRefused; HubError::Locked; menu.rs:269-273) ----------
 [said.travel_locked_rite]
