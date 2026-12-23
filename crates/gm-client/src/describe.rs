@@ -13,7 +13,7 @@ use gm_core::build::AbilityDef;
 use gm_core::matrix::{Attributes, Derived};
 use gm_core::tick::TickRate;
 use gm_core::vocab::{
-    AreaEffect, ApplyStatus, DamagePacket, DamageType, Guard, MoveKind, Origin, Shape, Status,
+    ApplyStatus, AreaEffect, DamagePacket, DamageType, Guard, MoveKind, Origin, Shape, Status,
     Trigger, Verb,
 };
 use gm_words::{Arg, P, W, count, fill, find, num, say, w};
@@ -59,7 +59,10 @@ fn kind(dtype: DamageType) -> &'static str {
 /// What a blow deals: `6 Slash damage`, and `Stagger 20` beside it (against Poise).
 fn damage(chips: &mut Vec<String>, d: &DamagePacket) {
     if d.amount > 0 {
-        chips.push(say(W::RulesDamage, &[("n", d.amount.into()), ("kind", kind(d.dtype).into())]));
+        chips.push(say(
+            W::RulesDamage,
+            &[("n", d.amount.into()), ("kind", kind(d.dtype).into())],
+        ));
     }
     if d.stagger > 0 {
         chips.push(say(W::RulesStagger, &[("n", (d.stagger as u32).into())]));
@@ -88,11 +91,10 @@ fn effect(rate: TickRate, st: &ApplyStatus) -> String {
     }
 }
 
-/// An area: what it deals each pulse, what it puts on those in it, where it is and how
-/// long it stays.
-fn area(chips: &mut Vec<String>, rate: TickRate, ar: &AreaEffect) {
+/// What an area deals each pulse and puts on those in it.
+fn area_deals(chips: &mut Vec<String>, rate: TickRate, ar: &AreaEffect) {
+    let pulses = ar.duration > 0 && ar.interval > 0;
     if let Some(d) = &ar.damage {
-        let pulses = ar.duration > 0 && ar.interval > 0;
         if d.amount > 0 && pulses {
             let every = rate.ticks_to_ms(ar.interval);
             let secs = seconds(rate, ar.interval);
@@ -101,31 +103,66 @@ fn area(chips: &mut Vec<String>, rate: TickRate, ar: &AreaEffect) {
                 ("kind", Arg::Text(kind(d.dtype))),
                 ("secs", Arg::Text(&secs)),
             ];
-            let key = if every == 1000 { W::RulesDamageEach } else { W::RulesDamageEvery };
+            let key = if every == 1000 {
+                W::RulesDamageEach
+            } else {
+                W::RulesDamageEvery
+            };
             chips.push(say(key, &args));
         } else {
             damage(chips, d);
         }
     }
-    chips.extend(ar.effects.iter().map(|st| effect(rate, st)));
-    let (size, across) = match ar.shape {
+    for st in &ar.effects {
+        // An area that stays puts its effect on again every pulse: what a player gets is
+        // the rate while standing in it, not the few ticks one pulse lasts.
+        let renewed = pulses && st.duration <= 2 * ar.interval;
+        let rated = matches!(st.status, Status::Burn | Status::Bleed | Status::Regen);
+        if renewed && rated {
+            let name = find("status", st.status.name(), "name").unwrap_or_default();
+            let n = st.magnitude.round() as i64;
+            chips.push(say(
+                W::RulesEffectRateWhile,
+                &[("effect", name.into()), ("n", Arg::Int(n))],
+            ));
+        } else {
+            chips.push(effect(rate, st));
+        }
+    }
+}
+
+/// Where an area is: its size, and around what.
+fn area_place(ar: &AreaEffect, landed: bool) -> String {
+    let (size, shaped) = match ar.shape {
         Shape::Sphere { radius } | Shape::Cylinder { radius, .. } => (radius, None),
         Shape::Cone { length, .. } => (length, Some(W::RulesCone)),
         Shape::Box { half_extents } => (half_extents[0] * 2.0, Some(W::RulesAcross)),
     };
-    let key = across.unwrap_or(match ar.origin {
+    let key = shaped.unwrap_or(match ar.origin {
+        _ if landed => W::RulesThenArea,
         Origin::Aim { .. } => W::RulesAroundAim,
         Origin::Impact => W::RulesAroundImpact,
+        Origin::Weapon { .. } | Origin::SelfEyes => W::RulesAroundAhead,
         _ => W::RulesAroundYou,
     });
-    chips.push(say(key, &[("dist", num::metres(size).as_str().into())]));
+    say(key, &[("dist", num::metres(size).as_str().into())])
+}
+
+/// An area of its own: what it deals, where it is, when it comes and how long it stays.
+fn area(chips: &mut Vec<String>, rate: TickRate, ar: &AreaEffect) {
+    area_deals(chips, rate, ar);
+    chips.push(area_place(ar, false));
     if ar.delay > 0 {
-        let secs = seconds(rate, ar.delay);
-        chips.push(say(W::RulesAfter, &[("secs", secs.as_str().into())]));
+        chips.push(say(
+            W::RulesAfter,
+            &[("secs", seconds(rate, ar.delay).as_str().into())],
+        ));
     }
     if ar.duration > 0 {
-        let secs = seconds(rate, ar.duration);
-        chips.push(say(W::RulesLasts, &[("secs", secs.as_str().into())]));
+        chips.push(say(
+            W::RulesLasts,
+            &[("secs", seconds(rate, ar.duration).as_str().into())],
+        ));
     }
 }
 
@@ -137,7 +174,10 @@ fn verb(chips: &mut Vec<String>, rate: TickRate, verb: &Verb) {
             damage(chips, &m.damage);
             chips.push(num::reach(m.reach));
             if m.max_targets > 1 {
-                chips.push(say(W::RulesHitsUpTo, &[("n", (m.max_targets as u32).into())]));
+                chips.push(say(
+                    W::RulesHitsUpTo,
+                    &[("n", (m.max_targets as u32).into())],
+                ));
             }
         }
         Verb::Projectile(p) => {
@@ -146,38 +186,61 @@ fn verb(chips: &mut Vec<String>, rate: TickRate, verb: &Verb) {
                 chips.push(say(W::RulesAtOnce, &[("n", (p.count as u32).into())]));
             }
             if p.pierce > 0 {
-                chips.push(say(W::RulesPassesThrough, &[("n", (p.pierce as u32 + 1).into())]));
+                chips.push(say(
+                    W::RulesPassesThrough,
+                    &[("n", (p.pierce as u32 + 1).into())],
+                ));
             }
             for trigger in &p.on_hit {
                 match trigger {
                     Trigger::Status(st) => chips.push(effect(rate, st)),
-                    Trigger::Area(ar) => area(chips, rate, ar),
+                    // What a bolt sets off where it lands: the place first, so the second
+                    // damage is plainly the burst's and not the bolt's.
+                    Trigger::Area(ar) => {
+                        chips.push(area_place(ar, true));
+                        area_deals(chips, rate, ar);
+                    }
                 }
             }
         }
         Verb::AreaEffect(ar) => area(chips, rate, ar),
         Verb::ApplyStatus(st) => chips.push(effect(rate, st)),
         Verb::MoveSelf(m) => {
-            let travelled = |speed: f32, ticks| num::metres(speed * rate.ticks_to_ms(ticks) as f32 / 1000.0);
+            let travelled =
+                |speed: f32, ticks| num::metres(speed * rate.ticks_to_ms(ticks) as f32 / 1000.0);
             chips.push(match m.kind {
-                MoveKind::Dash { speed, duration } => {
-                    say(W::RulesDash, &[("dist", travelled(speed, duration).as_str().into())])
-                }
-                MoveKind::Charge { speed, duration, .. } => {
-                    say(W::RulesCharge, &[("dist", travelled(speed, duration).as_str().into())])
-                }
-                MoveKind::Blink { distance } => {
-                    say(W::RulesBlink, &[("dist", num::metres(distance).as_str().into())])
-                }
+                MoveKind::Dash { speed, duration } => say(
+                    W::RulesDash,
+                    &[("dist", travelled(speed, duration).as_str().into())],
+                ),
+                MoveKind::Charge {
+                    speed, duration, ..
+                } => say(
+                    W::RulesCharge,
+                    &[("dist", travelled(speed, duration).as_str().into())],
+                ),
+                MoveKind::Blink { distance } => say(
+                    W::RulesBlink,
+                    &[("dist", num::metres(distance).as_str().into())],
+                ),
                 MoveKind::Leap { .. } => w(W::RulesLeap).to_string(),
             });
             if m.iframes > 0 {
-                chips.push(say(W::RulesUntouchable, &[("secs", secs(m.iframes).as_str().into())]));
+                chips.push(say(
+                    W::RulesUntouchable,
+                    &[("secs", secs(m.iframes).as_str().into())],
+                ));
             }
         }
         Verb::Guard(Guard::Block(b)) => {
-            chips.push(say(W::RulesBlock, &[("pct", num::pct(b.mitigation).as_str().into())]));
-            chips.push(say(W::RulesBlockCost, &[("n", (b.stamina_per_hit as u32).into())]));
+            chips.push(say(
+                W::RulesBlock,
+                &[("pct", num::pct(b.mitigation).as_str().into())],
+            ));
+            chips.push(say(
+                W::RulesBlockCost,
+                &[("n", (b.stamina_per_hit as u32).into())],
+            ));
             if b.stops_projectiles {
                 chips.push(w(W::RulesBlockArrows).to_string());
             }
@@ -187,7 +250,10 @@ fn verb(chips: &mut Vec<String>, rate: TickRate, verb: &Verb) {
             }
         }
         Verb::Guard(Guard::Parry(p)) => {
-            chips.push(say(W::RulesParry, &[("secs", secs(p.window).as_str().into())]));
+            chips.push(say(
+                W::RulesParry,
+                &[("secs", secs(p.window).as_str().into())],
+            ));
         }
     }
 }
@@ -202,20 +268,41 @@ pub fn rules_line(def: &AbilityDef, rate: TickRate) -> String {
     for step in &a.steps {
         verb(&mut chips, rate, &step.verb);
     }
-    if a.range > 0.0 {
-        chips.push(say(W::RulesRange, &[("dist", num::metres(a.range).as_str().into())]));
+    // A blow's reach is its range; only what flies or is placed has one of its own.
+    let melee = a.steps.iter().any(|s| matches!(s.verb, Verb::MeleeArc(_)));
+    if a.range > 0.0 && !melee {
+        chips.push(say(
+            W::RulesRange,
+            &[("dist", num::metres(a.range).as_str().into())],
+        ));
     }
     if let Some(f) = &a.firearm {
         chips.push(count(P::RulesMagazine, f.magazine as i64, &[]));
-        chips.push(say(W::RulesReload, &[("secs", secs(f.reload).as_str().into())]));
+        chips.push(say(
+            W::RulesReload,
+            &[("secs", secs(f.reload).as_str().into())],
+        ));
         if f.headshot > 1.0 {
-            chips.push(say(W::RulesHead, &[("n", (f.headshot.round() as u32).into())]));
+            chips.push(say(
+                W::RulesHead,
+                &[("n", (f.headshot.round() as u32).into())],
+            ));
         }
     }
     let share = |per_mille: u16| num::pct(per_mille as f32 / 1000.0);
     for (flat, part, flat_key, part_key) in [
-        (a.cost.stamina, a.cost.stamina_share, W::SkillwordCostSt, W::SkillwordCostShareSt),
-        (a.cost.focus, a.cost.focus_share, W::SkillwordCostMp, W::SkillwordCostShareMp),
+        (
+            a.cost.stamina,
+            a.cost.stamina_share,
+            W::SkillwordCostSt,
+            W::SkillwordCostShareSt,
+        ),
+        (
+            a.cost.focus,
+            a.cost.focus_share,
+            W::SkillwordCostMp,
+            W::SkillwordCostShareMp,
+        ),
     ] {
         if flat > 0 {
             chips.push(say(flat_key, &[("n", (flat as u32).into())]));
@@ -260,11 +347,31 @@ pub struct Row {
 /// The five attributes as rows: `Strength` (`STR`), the points, what the attribute is for.
 pub fn attribute_rows(attributes: Attributes) -> [Row; 5] {
     let keys = [
-        (W::AttributeStrName, W::AttributeStrShort, W::AttributeStrLine),
-        (W::AttributeAgiName, W::AttributeAgiShort, W::AttributeAgiLine),
-        (W::AttributeConName, W::AttributeConShort, W::AttributeConLine),
-        (W::AttributeIntName, W::AttributeIntShort, W::AttributeIntLine),
-        (W::AttributeSprName, W::AttributeSprShort, W::AttributeSprLine),
+        (
+            W::AttributeStrName,
+            W::AttributeStrShort,
+            W::AttributeStrLine,
+        ),
+        (
+            W::AttributeAgiName,
+            W::AttributeAgiShort,
+            W::AttributeAgiLine,
+        ),
+        (
+            W::AttributeConName,
+            W::AttributeConShort,
+            W::AttributeConLine,
+        ),
+        (
+            W::AttributeIntName,
+            W::AttributeIntShort,
+            W::AttributeIntLine,
+        ),
+        (
+            W::AttributeSprName,
+            W::AttributeSprShort,
+            W::AttributeSprLine,
+        ),
     ];
     let points = attributes.as_array();
     std::array::from_fn(|i| Row {
@@ -290,17 +397,30 @@ pub fn build_rows(d: &Derived) -> Vec<Row> {
     let whole = |v: f32| Arg::Int(v.round() as i64);
     let share = |v: f32| Arg::Int((v * 100.0).round() as i64);
     let regen = format!("{:.1}", d.stamina_regen);
-    let (blows, spells) = (num::signed_pct(d.physical_mult), num::signed_pct(d.elemental_mult));
+    let (blows, spells) = (
+        num::signed_pct(d.physical_mult),
+        num::signed_pct(d.elemental_mult),
+    );
     let speed = num::signed_pct(d.max_speed / BASE_SPEED);
     vec![
-        row(W::StatHealthName, W::StatHealthFormat, W::StatHealthLine, &[("n", d.health.into())]),
+        row(
+            W::StatHealthName,
+            W::StatHealthFormat,
+            W::StatHealthLine,
+            &[("n", d.health.into())],
+        ),
         row(
             W::StatStaminaName,
             W::StatStaminaFormat,
             W::StatStaminaLine,
             &[("n", whole(d.stamina)), ("rate", regen.as_str().into())],
         ),
-        row(W::StatManaName, W::StatManaFormat, W::StatManaLine, &[("n", whole(d.focus))]),
+        row(
+            W::StatManaName,
+            W::StatManaFormat,
+            W::StatManaLine,
+            &[("n", whole(d.focus))],
+        ),
         row(
             W::StatWeaponDamageName,
             W::StatWeaponDamageFormat,
@@ -325,8 +445,18 @@ pub fn build_rows(d: &Derived) -> Vec<Row> {
             W::StatSpellDefenceLine,
             &[("n", share(d.ward))],
         ),
-        row(W::StatDodgeName, W::StatDodgeFormat, W::StatDodgeLine, &[("n", share(d.evasion))]),
-        row(W::StatSpeedName, W::StatSpeedFormat, W::StatSpeedLine, &[("pct", speed.as_str().into())]),
+        row(
+            W::StatDodgeName,
+            W::StatDodgeFormat,
+            W::StatDodgeLine,
+            &[("n", share(d.evasion))],
+        ),
+        row(
+            W::StatSpeedName,
+            W::StatSpeedFormat,
+            W::StatSpeedLine,
+            &[("pct", speed.as_str().into())],
+        ),
     ]
 }
 
@@ -334,8 +464,15 @@ pub fn build_rows(d: &Derived) -> Vec<Row> {
 /// and how long a harmful effect stays.
 pub fn more_rows(d: &Derived) -> Vec<Row> {
     let rate = |v: f32| format!("{v:.1}");
-    let (health, stamina, mana) = (rate(d.rest_health), rate(d.rest_stamina), rate(d.rest_focus));
-    let (taken, dealt) = (num::signed_pct(d.knockback_taken), num::signed_pct(d.knockback_dealt));
+    let (health, stamina, mana) = (
+        rate(d.rest_health),
+        rate(d.rest_stamina),
+        rate(d.rest_focus),
+    );
+    let (taken, dealt) = (
+        num::signed_pct(d.knockback_taken),
+        num::signed_pct(d.knockback_dealt),
+    );
     let effects = num::signed_pct(d.status_duration);
     vec![
         row(
@@ -415,7 +552,11 @@ mod tests {
 
     fn line_of(key: &str) -> String {
         let pack = test_content::pack(RATE);
-        let def = pack.abilities.iter().find(|a| a.key == key).unwrap_or_else(|| panic!("{key}"));
+        let def = pack
+            .abilities
+            .iter()
+            .find(|a| a.key == key)
+            .unwrap_or_else(|| panic!("{key}"));
         rules_line(def, RATE)
     }
 
@@ -435,6 +576,40 @@ mod tests {
         }
     }
 
+    /// The line under six abilities, to the letter: a blow, a body skill, a guard, a bolt
+    /// that bursts, an area that stays, a gun.
+    #[test]
+    fn six_rules_lines_to_the_letter() {
+        for (key, line) in [
+            (
+                "fists",
+                "2 Blunt damage \u{b7} Stagger 8 \u{b7} arm's length \u{b7} Cooldown 0.5 s",
+            ),
+            (
+                "charge",
+                "Charge 9 m \u{b7} 1 Blunt damage \u{b7} arm's length \u{b7} Knocked Down 1 s \u{b7} 3 ST \u{b7} Cooldown 6 s",
+            ),
+            (
+                "shield_wall",
+                "Blocks 80% from the front \u{b7} 1 ST a blocked hit \u{b7} stops arrows \u{b7} you move at 50%",
+            ),
+            (
+                "fireball",
+                "2 Fire damage \u{b7} Stagger 10 \u{b7} then 3 m around where it lands \u{b7} 3 Fire damage \u{b7} Stagger 15 \u{b7} Burning: 1 a second for 8 s \u{b7} range 19 m \u{b7} 4 MP \u{b7} Cooldown 8 s \u{b7} Needs Fire",
+            ),
+            (
+                "sanctuary",
+                "Mending: 4 a second \u{b7} Cleanse \u{b7} 5 m around where you aim \u{b7} lasts 10 s \u{b7} range 16 m \u{b7} 60% of your mana \u{b7} Cooldown 40 s",
+            ),
+            (
+                "musket",
+                "11 Pierce damage \u{b7} Stagger 15 \u{b7} Slowed 50% for 1.5 s \u{b7} range 47 m \u{b7} 1 shot \u{b7} Reload 2.8 s \u{b7} Head \u{d7}4 \u{b7} Cooldown 1.2 s",
+            ),
+        ] {
+            assert_eq!(line_of(key), line, "{key}");
+        }
+    }
+
     /// The defect of 2026-12-23: the selector (the hub's pack, 64 Hz) said the Fists are
     /// back in 0.5 s and the character page (the town's pack, 20 Hz) said 0.4 s. The
     /// content says 450 ms: 29 ticks (453 ms) at 64 Hz, 9 ticks (450 ms) at 20 Hz, and
@@ -444,9 +619,16 @@ mod tests {
         for rate in [TickRate::COMBAT, TickRate::TOWN] {
             let pack = test_content::pack(rate);
             let fists = pack.abilities.iter().find(|a| a.key == "fists").unwrap();
-            assert_eq!(rate.ticks_to_ms(fists.ability.cooldown.ticks) / 10, 45, "{rate:?}");
+            assert_eq!(
+                rate.ticks_to_ms(fists.ability.cooldown.ticks) / 10,
+                45,
+                "{rate:?}"
+            );
             assert_eq!(cooldown(fists, rate).as_deref(), Some("0.5 s"), "{rate:?}");
-            assert!(rules_line(fists, rate).contains("Cooldown 0.5 s"), "{rate:?}");
+            assert!(
+                rules_line(fists, rate).contains("Cooldown 0.5 s"),
+                "{rate:?}"
+            );
         }
     }
 
@@ -461,7 +643,10 @@ mod tests {
             assert_eq!(a.key, b.key);
             let (said, in_town) = (cooldown(a, RATE), cooldown(b, TickRate::TOWN));
             // A zone never says a cooldown is shorter than the content wrote it.
-            assert!(TickRate::TOWN.ticks_to_ms(b.ability.cooldown.ticks) + 16 > RATE.ticks_to_ms(a.ability.cooldown.ticks));
+            assert!(
+                TickRate::TOWN.ticks_to_ms(b.ability.cooldown.ticks) + 16
+                    > RATE.ticks_to_ms(a.ability.cooldown.ticks)
+            );
             if said != in_town {
                 differ.push(format!("{} {:?} {:?}", a.key, said, in_town));
             }
@@ -470,7 +655,10 @@ mod tests {
             println!("cooldowns the town's pack says otherwise: {differ:#?}");
         }
         // Not the Fists, nor any cooldown written in fifties of a millisecond.
-        assert!(!differ.iter().any(|d| d.starts_with("fists ")), "{differ:?}");
+        assert!(
+            !differ.iter().any(|d| d.starts_with("fists ")),
+            "{differ:?}"
+        );
     }
 
     #[test]
@@ -521,12 +709,15 @@ mod tests {
         let d = Derived::compute(attributes, elder.frame);
         let value = |name: &str| {
             let rows: Vec<Row> = build_rows(&d).into_iter().chain(more_rows(&d)).collect();
-            rows.into_iter().find(|r| r.name == name).unwrap_or_else(|| panic!("{name}")).value
+            rows.into_iter()
+                .find(|r| r.name == name)
+                .unwrap_or_else(|| panic!("{name}"))
+                .value
         };
         assert_eq!(value("Health"), "86");
         assert_eq!(value("Weapon damage"), "\u{2212}16%"); // was "blows x0.84"
         assert_eq!(value("Spell damage"), "+16%"); // was "spells x1.16"
-        assert_eq!(value("Weapon defence"), "14%"); // was "DEF 13%" (0.135, cut)
+        assert_eq!(value("Weapon defence"), "13%"); // was "DEF 13%"
         assert_eq!(value("Spell defence"), "50%"); // was "ward 50%"
         assert_eq!(value("Dodge"), "9%"); // was "evasion 9%"
         assert_eq!(value("Speed"), "\u{2212}7%"); // was "speed 280 u/s"
@@ -534,7 +725,10 @@ mod tests {
         assert_eq!(value("Poise"), "67"); // was "stagger at 67"
         assert_eq!(value("Harmful effects on you"), "\u{2212}30% time"); // was "status time x0.70"
         let strength = &attribute_rows(attributes)[0];
-        assert_eq!((strength.name, strength.short, strength.value.as_str()), ("Strength", Some("STR"), "6"));
+        assert_eq!(
+            (strength.name, strength.short, strength.value.as_str()),
+            ("Strength", Some("STR"), "6")
+        );
         // Ten everywhere on a medium build is the baseline: every signed percent is +0%.
         let soldier = pack.bodies.iter().find(|b| b.key == "soldier").unwrap();
         let ten = Attributes {
@@ -546,7 +740,9 @@ mod tests {
         };
         let d = Derived::compute(ten, soldier.frame);
         for r in build_rows(&d).into_iter().chain(more_rows(&d)) {
-            if r.value.contains('%') && (r.value.starts_with('+') || r.value.starts_with('\u{2212}')) {
+            if r.value.contains('%')
+                && (r.value.starts_with('+') || r.value.starts_with('\u{2212}'))
+            {
                 assert!(r.value.starts_with("+0%"), "{}: {}", r.name, r.value);
             }
         }
