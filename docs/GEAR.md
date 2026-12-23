@@ -229,9 +229,12 @@ The catalog's findings 4 and 5, in numbers rather than systems:
 
   | Shield | arc | mitigation | stamina per hit | move speed | projectiles |
   |---|---|---|---|---|---|
-  | buckler | 90 | 0.7 | 8 | 0.8 | no |
-  | shield (heater) | 150 | 0.8 | 12 | 0.5 | yes (as today) |
-  | tower shield | 180 | 0.9 | 16 | 0.35 | yes |
+  | buckler | 90 | 0.7 | 1 | 0.8 | no |
+  | shield (heater) | 150 | 0.8 | 1 | 0.5 | yes (as today) |
+  | tower shield | 180 | 0.9 | 2 | 0.35 | yes |
+
+  (The stamina was 8 / 12 / 16 until 2026-12-23: the tenth cut of MATRIX.md 23 had
+  missed the templates, and a shield broke on its first or second blow. MATRIX.md 24.)
 
 - **The helmets** stay three looks of one number until the head's share (0.15) is worth
   a difference; the hood's difference (elements) is real already. Written down, not
@@ -378,7 +381,8 @@ plays every one before the next.
   reserve (`RoundsLoaded`) tells the hub as it does for a reload; the bow's arrow is 75 for
   60. The **three shields** carry their own `block` on the template (heater 150° / 0.8 /
   12 / 0.5 and stops projectiles, as the wall; buckler 90° / 0.7 / 8 / 0.8, no
-  projectiles; tower 180° / 0.9 / 16 / 0.35), which `worn_of` carries in `Worn.block`
+  projectiles; tower 180° / 0.9 / 16 / 0.35; the stamina 1 / 1 / 2 since 2026-12-23,
+  section 7), which `worn_of` carries in `Worn.block`
   (`PROTOCOL_VERSION` 25) and `Kit::from_build` plays in place of the guard's verb. Not
   done: a count of arrows on the action HUD (the bag shows the stack; the gun HUD's
   numbers are the gun mode's), the helmets' difference (section 7 left them as looks).
