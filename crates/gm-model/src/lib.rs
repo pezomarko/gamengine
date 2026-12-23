@@ -4,7 +4,8 @@
 //! - [`format`]: the ingested `.gmm` container, its strict reader and its limits.
 //! - [`bc1`]: BC1 decoding for GPUs without it, previews and tests.
 //! - [`pose`]: poses and skinning matrices.
-//! - [`anim`]: the shared, procedural animation set.
+//! - [`anim`]: the shared animation set: the procedural poses and the clips' player.
+//! - [`clips`]: authored clips for that set (`clips.gmk`, MODELS.md 9.1) and their sampler.
 //! - [`mannequin`]: the generated stand-in figure and its finer variants.
 //! - [`det`]: the arithmetic every machine agrees on, for what must hash the same everywhere.
 //! - [`etc`]: ETC2 RGB8 block coding, for the GPUs that have ETC2 and not BC1.
@@ -20,6 +21,7 @@
 pub mod anim;
 pub mod atlas;
 pub mod bc1;
+pub mod clips;
 pub mod det;
 pub mod envelope;
 pub mod etc;

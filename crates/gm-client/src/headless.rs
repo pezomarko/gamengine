@@ -68,10 +68,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             if slot.is_none() {
                 log::warn!("--prop/--off {key}: the bundle has no such prop");
             }
-            if let Some(slot) = slot
-                && content.is_shield(key)
-            {
-                avatars.flat.insert(slot);
+            if let Some(slot) = slot {
+                avatars.prop_keys.insert(slot, key.clone());
+                if content.is_shield(key) {
+                    avatars.flat.insert(slot);
+                }
             }
             slot
         };
@@ -105,6 +106,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     }
     // `--sheathed`: the crowd's props on their backs (LOOK.md 6.7).
     avatars.crowd_sheathed = opts.sheathed;
+    // The clips of the shared animation set (MODELS.md 9.1), as the windowed client plays
+    // them; `--no-clips` leaves the procedural poses.
+    if !opts.no_clips {
+        avatars.clips = content.take_clips();
+    }
     let target = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("offscreen"),
         size: wgpu::Extent3d {
@@ -134,11 +140,12 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     let mut stats = FrameStats::new();
     let mut leaf = None;
     let mut boxes: Vec<EntityDraw> = Vec::new();
-    let mut time = 0.0f32;
     let warm_up = Instant::now();
     let mut counted = 0;
     while counted < frames {
-        time += dt;
+        // The scene's clock is the counted frames': a screenshot after N frames is of the
+        // same moment however long the crowd's models took to load.
+        let time = (counted + 1) as f32 * dt;
         if avatars.crowd_len() > 0 {
             sim.yaw = yaw0 + 22.0 * (time * 0.7).sin();
         } else {
