@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content">
-<title>gamengine</title>
+<title>Gamengine</title>
 <style>
   html, body { margin: 0; height: 100%; background: #101014; color: #d8d8e0; font: 14px/1.4 monospace; overflow: hidden; overscroll-behavior: none; }
   /* The view inside the stage is the visible viewport: everything is placed in it, and
@@ -27,6 +27,7 @@
   #panel input[type=text], #panel input[type=email], #panel input[type=password] {
     width: 100%; box-sizing: border-box; padding: .35em; background: #101014; color: #e8e8f0; border: 1px solid #3a3a4a; font: inherit; }
   #panel .row { display: flex; gap: .6em; margin-top: 1em; }
+  #panel .hint { margin: .2em 0 0; color: #7c7c8c; font-size: 12px; }
   #notice { margin: .8em 0 0; min-height: 1.4em; color: #ffb060; }
   button { padding: .4em .9em; background: #2c2c3c; color: #e8e8f0; border: 1px solid #50506a; font: inherit; cursor: pointer; }
   button:hover { background: #3a3a50; }
@@ -56,18 +57,20 @@
 <div id="view">
 <canvas id="gm-canvas" tabindex="0"></canvas>
 <form id="panel" hidden>
-  <h1>gamengine</h1>
-  <label for="user">email</label><input id="user" type="email" autocomplete="username" required>
-  <label for="password">password</label><input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="256">
+  <h1>Gamengine</h1>
+  <label for="user">Account name</label><input id="user" type="email" autocomplete="username" required>
+  <p class="hint">Looks like an email address. Nothing is ever sent to it.</p>
+  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="256">
   <div id="again-row" hidden>
-    <label for="again">password again</label><input id="again" type="password" autocomplete="new-password" minlength="8" maxlength="256">
+    <label for="again">Password again</label><input id="again" type="password" autocomplete="new-password" minlength="8" maxlength="256">
   </div>
-  <label><input id="register" type="checkbox"> new account (the address is only a name here: no mail is sent, and a lost password stays lost)</label>
+  <p class="hint">A lost password stays lost: there is no way to reset it.</p>
+  <label><input id="register" type="checkbox"> New account</label>
   <p id="notice" aria-live="polite"></p>
-  <div class="row"><button type="submit" id="enter">log in</button><button type="button" id="offline">walk around offline</button></div>
+  <div class="row"><button type="submit" id="enter">Log In</button><button type="button" id="offline">Walk Around Offline</button></div>
 </form>
 <div id="status" role="status"></div>
-<button id="fullscreen" type="button" hidden>fullscreen</button>
+<button id="fullscreen" type="button" hidden>Fullscreen</button>
 <input id="keys" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-hidden="true" tabindex="-1">
 </div>
 </div>

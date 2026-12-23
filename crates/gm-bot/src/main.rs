@@ -48,6 +48,9 @@ struct Args {
     password: String,
     register: bool,
     character: String,
+    /// The swarm's characters by name, in the bots' order; a bot past the list takes
+    /// `character` with its number (docs/WORDS.md: nobody a player meets is `Walker000`).
+    names: Vec<String>,
     zone: String,
     travel_to: Option<String>,
     travel_after: u64,
@@ -69,11 +72,20 @@ struct Args {
     trade_for: Option<i64>,
 }
 
+/// The character of bot `i` of a swarm: its name of the list, else the template with the
+/// bot's number for `{i}`.
+fn character_of(names: &[String], template: &str, i: usize) -> String {
+    match names.get(i) {
+        Some(name) => name.clone(),
+        None => template.replace("{i}", &format!("{i:03}")),
+    }
+}
+
 const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH] [--bots N] [--secs N] \
 [--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|spar,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
        gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
-[--bots N: one account each, {i} in --user and --character is the bot's number] [--stalls N: the first N open a stall] \
+[--bots N: one account each, {i} in --user and --character is the bot's number] [--names A,B,...: the bots' characters by name, in order; --character names the rest] [--stalls N: the first N open a stall] \
 [--list-for-hire SILVER: list the character in the tavern; with --secs 0 it then stays offline] \
 [--hire N: hire up to N avatars from the tavern before entering] \
 [--sell-at SILVER: a bot that keeps a stall lists whatever it carries that can be worn, and every stack, at this price] \
@@ -104,6 +116,7 @@ fn parse_args() -> Result<Args, String> {
         password: String::new(),
         register: false,
         character: String::new(),
+        names: Vec::new(),
         zone: "arena".into(),
         travel_to: None,
         travel_after: 10,
@@ -187,6 +200,13 @@ fn parse_args() -> Result<Args, String> {
             "--password" => a.password = value("--password")?,
             "--register" => a.register = true,
             "--character" => a.character = value("--character")?,
+            "--names" => {
+                a.names = value("--names")?
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            }
             "--zone" => a.zone = value("--zone")?,
             "--travel-to" => a.travel_to = Some(value("--travel-to")?),
             "--travel-after" => {
@@ -311,7 +331,7 @@ async fn main() -> anyhow::Result<()> {
                 email: args.user.replace("{i}", &number),
                 password: args.password.clone(),
                 register: args.register,
-                character: args.character.replace("{i}", &number),
+                character: character_of(&args.names, &args.character, i),
                 preset: if args.builds.is_empty() {
                     "blade".into()
                 } else {
@@ -623,4 +643,18 @@ fn gm_model_hex(hex: &str) -> Option<[u8; 32]> {
         out[i] = u8::from_str_radix(s, 16).ok()?;
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::character_of;
+
+    #[test]
+    fn a_swarm_s_bots_are_named_from_the_list_and_numbered_past_it() {
+        let names = vec!["Dario".to_string(), "Iva".to_string()];
+        assert_eq!(character_of(&names, "Walker{i}", 0), "Dario");
+        assert_eq!(character_of(&names, "Walker{i}", 1), "Iva");
+        assert_eq!(character_of(&names, "Walker{i}", 2), "Walker002");
+        assert_eq!(character_of(&[], "Keeper", 0), "Keeper");
+    }
 }
