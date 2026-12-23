@@ -4,6 +4,9 @@
 //! a dotted line. Each draws with the skin's piece of its name and, where the bundle has no
 //! such piece yet, with the nearest of today's, else flat.
 
+// The kit's API (CLIENT.md 3): the screens' packages are its users.
+#![allow(dead_code)]
+
 use super::*;
 
 /// How an icon is shown.

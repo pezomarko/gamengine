@@ -104,6 +104,7 @@ impl Column {
     }
 }
 
+#[allow(dead_code)]
 impl Rect {
     /// Cut `h` off the top: the piece cut is returned and `self` is what is left.
     pub fn cut_top(&mut self, h: f32) -> Rect {
@@ -145,6 +146,7 @@ impl Rect {
     }
 }
 
+#[allow(dead_code)]
 impl Column {
     /// A row of `h` off the bottom of what is left.
     pub fn take_bottom(&mut self, h: f32) -> Rect {
@@ -160,11 +162,13 @@ impl Column {
 }
 
 /// Cells handed out from the left of a rectangle rightwards, as high as it is.
+#[allow(dead_code)]
 pub struct Row {
     area: Rect,
     gap: f32,
 }
 
+#[allow(dead_code)]
 impl Row {
     pub fn new(area: Rect, gap: f32) -> Row {
         Row { area, gap }
@@ -213,6 +217,7 @@ impl Row {
 }
 
 /// Cells of one size in rows of `cols`, from the top left of a rectangle.
+#[allow(dead_code)]
 pub struct Grid {
     area: Rect,
     cols: usize,
@@ -220,6 +225,7 @@ pub struct Grid {
     gap: f32,
 }
 
+#[allow(dead_code)]
 impl Grid {
     pub fn new(area: Rect, cols: usize, cell: (f32, f32), gap: f32) -> Grid {
         Grid {

@@ -2,6 +2,9 @@
 //! remembers how far it reached, so that a window is sized by what goes into it before it
 //! is drawn. The faces are the real canvas's, so the measure is the drawing's own.
 
+// The kit's API (CLIENT.md 3): the screens' packages are its users.
+#![allow(dead_code)]
+
 use super::*;
 
 /// A canvas that draws nothing and keeps the far corner of what it was asked to draw.

@@ -318,14 +318,6 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// A drop that ended on the grid or slot called `onto` this frame, from a slot of
     /// `from`: the thing's id. Asked after the grids were drawn.
     pub fn dropped(&self, onto: &str) -> Option<(String, i64)> {
-        // With the keyboard on the slot: a gold rim, and what is in it said beside it.
-        if focused {
-            self.canvas.layer(LAYER_INK);
-            self.outline(r, FOCUS);
-            if let Some(t) = thing {
-                self.tip_for(r, Side::Right, tooltip(t));
-            }
-        }
         let d = self.state.drag_ended.as_ref()?;
         if !d.live {
             return None;
@@ -461,6 +453,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     false,
                     false,
                 );
+            }
+        }
+        // With the keyboard on the slot: a gold rim, and what is in it said beside it.
+        if focused {
+            self.canvas.layer(LAYER_INK);
+            self.outline(r, FOCUS);
+            if let Some(t) = thing {
+                self.tip_for(r, Side::Right, tooltip(t));
             }
         }
         let d = self.state.drag_ended.as_ref()?;

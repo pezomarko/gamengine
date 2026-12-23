@@ -2,6 +2,9 @@
 //! has room, raised by the pointer resting there, by the keyboard's focus and by a long
 //! press, never over the thing they are about.
 
+// The kit's API (CLIENT.md 3): the screens' packages are its users.
+#![allow(dead_code)]
+
 use super::*;
 
 /// The side of its subject a tip is put on, when there is room there.

@@ -70,7 +70,7 @@ fn page<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, ground: &str) {
         line.y,
         crate::keys::Action::Menu,
         crate::keys::Style::Action,
-        crate::keys::Platform::Desktop,
+        crate::keys::Platform::Native,
     );
     // Buttons, a stepper, a segmented choice, tabs.
     let mut row = Row::new(col.take(ui.button_height()), 6.0 * s);

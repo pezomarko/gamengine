@@ -175,7 +175,10 @@ impl Recorder {
     /// A recorder with the faces of the committed bundle (`assets/built/content/ui.gma`):
     /// widths and line heights are then the ones a player's client lays out with.
     pub fn with_bundle(w: f32, h: f32) -> Recorder {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/built/content/ui.gma");
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/built/content/ui.gma"
+        );
         let bytes = std::fs::read(path).expect("the committed atlas");
         Recorder {
             faces: Some(gm_model::atlas::Atlas::decode(&bytes).expect("the atlas reads")),
@@ -911,7 +914,6 @@ fn the_record_says_id_words_style_ground_and_state() {
     assert!(state.duplicate_ids.is_empty());
 }
 
-
 // ---- the kit (CLIENT.md 3, UI-01b) ----
 
 fn press_at(at: (f32, f32)) -> UiInput {
@@ -932,7 +934,10 @@ fn rows_grids_and_cuts_hand_out_what_they_were_given() {
     assert_eq!(row.take_right(40.0), Rect::new(270.0, 20.0, 40.0, 40.0));
     assert_eq!(row.rest(), Rect::new(70.0, 20.0, 190.0, 40.0));
     let parts = row.weights(&[2.0, 1.0]);
-    assert_eq!((parts[0].x, parts[0].w, parts[1].x, parts[1].w), (70.0, 120.0, 200.0, 60.0));
+    assert_eq!(
+        (parts[0].x, parts[0].w, parts[1].x, parts[1].w),
+        (70.0, 120.0, 200.0, 60.0)
+    );
     assert_eq!(Row::new(area, 0.0).split(3).len(), 3);
     let grid = Grid::new(area, 3, (36.0, 36.0), 2.0);
     assert_eq!(grid.cell(4), Rect::new(48.0, 58.0, 36.0, 36.0));
@@ -942,7 +947,10 @@ fn rows_grids_and_cuts_hand_out_what_they_were_given() {
     assert_eq!(r.cut_bottom(5.0), Rect::new(10.0, 55.0, 300.0, 5.0));
     assert_eq!(r.cut_left(100.0).w, 100.0);
     assert_eq!(r, Rect::new(110.0, 30.0, 200.0, 25.0));
-    assert_eq!(area.centre_in(100.0, 20.0), Rect::new(110.0, 30.0, 100.0, 20.0));
+    assert_eq!(
+        area.centre_in(100.0, 20.0),
+        Rect::new(110.0, 30.0, 100.0, 20.0)
+    );
     let mut col = Column::new(area, 2.0);
     assert_eq!(col.take_bottom(10.0), Rect::new(10.0, 50.0, 300.0, 10.0));
     assert_eq!(col.rows(2, 8.0)[1], Rect::new(10.0, 30.0, 300.0, 8.0));
@@ -994,10 +1002,14 @@ fn a_stepper_steps_and_a_segmented_choice_picks_by_mouse_and_keys() {
     let mut state = UiState::default();
     let at = Rect::new(40.0, 40.0, 160.0, 44.0);
     let seg = Rect::new(40.0, 120.0, 400.0, 44.0);
-    let options = [("action", "Action"), ("classic", "Classic"), ("first", "First person")];
+    let options = [
+        ("action", "Action"),
+        ("classic", "Classic"),
+        ("first", "First person"),
+    ];
     let mut step = 0;
     let mut which = 0;
-    let mut draw = |state: &mut UiState, input: &UiInput, step: &mut i32, which: &mut usize| {
+    let draw = |state: &mut UiState, input: &UiInput, step: &mut i32, which: &mut usize| {
         one_frame(state, input, |ui| {
             *step = ui.stepper(&id!("t.pts"), at, "14", None, Some("every point is placed"));
             ui.segmented(&id!("t.style"), seg, &options, which);
@@ -1041,7 +1053,7 @@ fn a_cell_says_its_name_whole_and_a_locked_one_is_not_pressed() {
         ..ready
     };
     let (mut a, mut b) = (false, false);
-    let mut draw = |state: &mut UiState, input: &UiInput, a: &mut bool, b: &mut bool| {
+    let draw = |state: &mut UiState, input: &UiInput, a: &mut bool, b: &mut bool| {
         one_frame(state, input, |ui| {
             *a = ui.cell(&id!("t.cell.0"), 100.0, 100.0, 88.0, &ready);
             *b = ui.cell(&id!("t.cell.1"), 220.0, 100.0, 88.0, &locked);
@@ -1052,7 +1064,10 @@ fn a_cell_says_its_name_whole_and_a_locked_one_is_not_pressed() {
     draw(&mut state, &press_at((260.0, 140.0)), &mut a, &mut b);
     assert!(!a && !b, "a locked cell takes no press");
     assert!(state.shows("#t.cell.1 off") && state.shows("the Yard"));
-    assert!(state.shows_image("kind/signature"), "no picture: the kind's glyph, not the name");
+    assert!(
+        state.shows_image("kind/signature"),
+        "no picture: the kind's glyph, not the name"
+    );
     assert!(state.clipped.is_empty());
 }
 
@@ -1060,8 +1075,13 @@ fn a_cell_says_its_name_whole_and_a_locked_one_is_not_pressed() {
 fn a_tip_stands_beside_its_subject_and_is_raised_by_rest_and_by_focus() {
     let mut state = UiState::default();
     let subject = Rect::new(1100.0, 600.0, 120.0, 40.0);
-    let lines = || vec![("Sell".to_string(), TEXT), ("You sell from your own stall.".to_string(), FAINT)];
-    let mut draw = |state: &mut UiState, input: &UiInput| {
+    let lines = || {
+        vec![
+            ("Sell".to_string(), TEXT),
+            ("You sell from your own stall.".to_string(), FAINT),
+        ]
+    };
+    let draw = |state: &mut UiState, input: &UiInput| {
         one_frame(state, input, |ui| {
             ui.button(id!("t.sell"), subject, "Sell");
             ui.tip_on(&id!("t.sell"), subject, Side::Right, lines);
@@ -1074,12 +1094,23 @@ fn a_tip_stands_beside_its_subject_and_is_raised_by_rest_and_by_focus() {
         ..Default::default()
     };
     draw(&mut state, &over(1.0));
-    assert!(!state.shows("tooltip:"), "not before the pointer has rested");
+    assert!(
+        !state.shows("tooltip:"),
+        "not before the pointer has rested"
+    );
     draw(&mut state, &over(1.2));
-    let tip = state.seen.iter().find(|s| s.text.starts_with("tooltip: Sell")).expect("a tip").rect;
+    let tip = state
+        .seen
+        .iter()
+        .find(|s| s.text.starts_with("tooltip: Sell"))
+        .expect("a tip")
+        .rect;
     // No room to the right of a subject at the frame's edge: it goes to the other side,
     // inside the frame, and never over what it explains.
-    assert!(tip.x + tip.w <= subject.x && tip.x >= 0.0 && tip.y + tip.h <= 720.0, "{tip:?}");
+    assert!(
+        tip.x + tip.w <= subject.x && tip.x >= 0.0 && tip.y + tip.h <= 720.0,
+        "{tip:?}"
+    );
     // Away, then with the keyboard on it.
     draw(&mut state, &UiInput::default());
     assert!(!state.shows("tooltip:"));
@@ -1103,31 +1134,114 @@ fn the_keyboard_reaches_pictures_grids_and_slots() {
     let mut fire = false;
     let mut event = ListEvent::None;
     let tip = |_: &SlotThing| -> TipLines { vec![("a thing".to_string(), TEXT)] };
-    let mut draw = |state: &mut UiState, input: &UiInput, picked: &mut Option<i64>, fire: &mut bool, event: &mut ListEvent| {
+    let draw = |state: &mut UiState,
+                input: &UiInput,
+                picked: &mut Option<i64>,
+                fire: &mut bool,
+                event: &mut ListEvent| {
         one_frame(state, input, |ui| {
-            if ui.picture_box(id!("t.fire"), Rect::new(20.0, 20.0, 80.0, 110.0), "elem_fire", "Fire", *fire, None, &Vec::new) {
+            if ui.picture_box(
+                id!("t.fire"),
+                Rect::new(20.0, 20.0, 80.0, 110.0),
+                "elem_fire",
+                "Fire",
+                *fire,
+                None,
+                &Vec::new,
+            ) {
                 *fire = !*fire;
             }
-            *event = ui.grid(id!("t.item"), Rect::new(20.0, 160.0, 240.0, 160.0), "things", 3, 6, &things, picked, 0.0, &tip);
-            ui.drop_slot(id!("t.slot"), Rect::new(320.0, 160.0, 72.0, 72.0), "weapon", things.first(), &tip);
+            *event = ui.grid(
+                id!("t.item"),
+                Rect::new(20.0, 160.0, 240.0, 160.0),
+                "things",
+                3,
+                6,
+                &things,
+                picked,
+                0.0,
+                &tip,
+            );
+            ui.drop_slot(
+                id!("t.slot"),
+                Rect::new(320.0, 160.0, 72.0, 72.0),
+                "weapon",
+                things.first(),
+                &tip,
+            );
         });
     };
-    draw(&mut state, &keys(&[Key::Tab]), &mut picked, &mut fire, &mut event);
+    draw(
+        &mut state,
+        &keys(&[Key::Tab]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
     assert_eq!(state.focus(), Some("t.fire"));
-    draw(&mut state, &keys(&[Key::Enter]), &mut picked, &mut fire, &mut event);
+    draw(
+        &mut state,
+        &keys(&[Key::Enter]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
     assert!(fire, "Enter picks the picture that has the keyboard");
-    draw(&mut state, &keys(&[Key::Tab]), &mut picked, &mut fire, &mut event);
+    draw(
+        &mut state,
+        &keys(&[Key::Tab]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
     assert_eq!(state.focus(), Some("t.item"));
-    draw(&mut state, &keys(&[Key::Right]), &mut picked, &mut fire, &mut event);
+    draw(
+        &mut state,
+        &keys(&[Key::Right]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
     assert_eq!(picked, Some(10), "the first arrow picks the first thing");
-    draw(&mut state, &keys(&[Key::Right, Key::Down]), &mut picked, &mut fire, &mut event);
-    assert_eq!(picked, Some(14), "right to the second, down a row of three to the fifth");
-    draw(&mut state, &keys(&[Key::Up, Key::Enter]), &mut picked, &mut fire, &mut event);
+    draw(
+        &mut state,
+        &keys(&[Key::Right, Key::Down]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert_eq!(
+        picked,
+        Some(14),
+        "right to the second, down a row of three to the fifth"
+    );
+    draw(
+        &mut state,
+        &keys(&[Key::Up, Key::Enter]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
     assert_eq!((picked, event), (Some(11), ListEvent::Activated));
-    draw(&mut state, &keys(&[Key::Tab]), &mut picked, &mut fire, &mut event);
+    draw(
+        &mut state,
+        &keys(&[Key::Tab]),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
     assert_eq!(state.focus(), Some("t.slot"));
-    draw(&mut state, &UiInput::default(), &mut picked, &mut fire, &mut event);
-    assert!(state.shows("tooltip: a thing"), "a slot with the keyboard says what is in it");
+    draw(
+        &mut state,
+        &UiInput::default(),
+        &mut picked,
+        &mut fire,
+        &mut event,
+    );
+    assert!(
+        state.shows("tooltip: a thing"),
+        "a slot with the keyboard says what is in it"
+    );
 }
 
 #[test]
@@ -1136,16 +1250,28 @@ fn rows_of_ones_own_pick_scroll_and_activate() {
     let r = Rect::new(20.0, 20.0, 300.0, 90.0);
     let mut selected = NONE;
     let mut out = (Vec::new(), ListEvent::None);
-    let mut draw = |state: &mut UiState, input: &UiInput, selected: &mut usize, out: &mut (Vec<(usize, Rect)>, ListEvent)| {
+    let draw = |state: &mut UiState,
+                input: &UiInput,
+                selected: &mut usize,
+                out: &mut (Vec<(usize, Rect)>, ListEvent)| {
         one_frame(state, input, |ui| {
             *out = ui.rows(&id!("t.stage"), r, 6, 30.0, selected);
         });
     };
     draw(&mut state, &press_at((40.0, 55.0)), &mut selected, &mut out);
     assert_eq!((selected, out.0.len(), out.1), (1, 3, ListEvent::Picked));
-    draw(&mut state, &keys(&[Key::Down, Key::Down, Key::Down]), &mut selected, &mut out);
+    draw(
+        &mut state,
+        &keys(&[Key::Down, Key::Down, Key::Down]),
+        &mut selected,
+        &mut out,
+    );
     assert_eq!(selected, 4);
-    assert_eq!(out.0.first().map(|(i, _)| *i), Some(2), "the pick is kept in view");
+    assert_eq!(
+        out.0.first().map(|(i, _)| *i),
+        Some(2),
+        "the pick is kept in view"
+    );
     draw(&mut state, &keys(&[Key::Enter]), &mut selected, &mut out);
     assert_eq!(out.1, ListEvent::Activated);
     assert!(state.shows("#t.stage.4 picked"));
@@ -1166,7 +1292,11 @@ fn the_gallery_is_whole_and_legible_at_every_size() {
         let mut ui = Ui::begin(&mut canvas, &mut state, &input, "gallery", 600.0);
         gallery(&mut ui);
         ui.end();
-        assert!(state.duplicate_ids.is_empty(), "{w}x{h}: {:?}", state.duplicate_ids);
+        assert!(
+            state.duplicate_ids.is_empty(),
+            "{w}x{h}: {:?}",
+            state.duplicate_ids
+        );
         assert!(state.clipped.is_empty(), "{w}x{h}: {:?}", state.clipped);
         for seen in &state.seen {
             let r = seen.rect;
