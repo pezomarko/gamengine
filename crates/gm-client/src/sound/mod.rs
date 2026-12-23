@@ -422,6 +422,16 @@ impl Sound {
         line
     }
 
+    /// The seconds rendered so far, when the run is rendered into a file: the file's clock,
+    /// which a stalled frame does not carry along (`Dump::advance`).
+    pub fn rendered_secs(&self) -> Option<f32> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Out::Dump(d) = &self.out {
+            return Some(d.seconds());
+        }
+        None
+    }
+
     /// The end of the run: a dump is written. Returns what to log.
     pub fn finish(&mut self) -> Option<String> {
         #[cfg(not(target_arch = "wasm32"))]

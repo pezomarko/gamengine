@@ -23,7 +23,7 @@
 #                                      keys from a real keyboard (xdotool), F and 8 among them.
 #   scripts/check-items.sh --browser   the same purchase in both browser builds in headless
 #                                      Chromium (--software: on Chromium's software GPU); the
-#                                      WebGL2 buyer is a frostweaver (the RPG mode), who buys
+#                                      WebGL2 buyer is a sorceress (the RPG mode), who buys
 #                                      the kits alone and presses F at full health
 # --desktop and --browser need GM_TEST_DATABASE_URL (a Postgres this run wipes).
 # Environment: SKIP_BUILD=1, SKIP_TESTS=1, CHROME (default chromium), KEEP=DIR (keep logs
@@ -31,6 +31,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# The way through the creation screens, one for every gate that makes a character.
+# shellcheck source=scripts/creation-steps.sh
+. scripts/creation-steps.sh
 DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -196,6 +199,8 @@ provide() { # character
 # and finds it worn through the menu as well; then presses F, the first cell, now empty,
 # which uses nothing and says so (MODES.md 11.3). One line a step: each waits for what it
 # needs.
+# (An edge of 40 is 40 / 1100 = 3.6% of slash since the gear term widened, MATRIX.md 19,
+# 2026-10-19; it was 40 / 2000 = 2.0%.)
 KIT_ROW="kit ×3  heals 30, used with F"
 purchase() {
   cat <<EOS
@@ -208,7 +213,7 @@ expect "Keeper's stall"
 expect "2 g 70 s"
 expect "a weapon, 40 of 250"
 expect "you wear nothing in its place"
-click "sword  slash +2.0%"
+click "sword  slash +3.6%"
 click Buy
 expect "bought: it is in the inventory"
 expect "1 g 50 s"
@@ -224,9 +229,9 @@ expect "30 s"
 expect "$KIT_ROW"
 drag "$KIT_ROW" "bar 8"
 expect "the bar is set"
-click "sword  slash +2.0%"
+click "sword  slash +3.6%"
 click Wear
-expect "sword  slash +2.0%  worn"
+expect "sword  slash +3.6%  worn"
 say worn
 key Escape
 wait screen game
@@ -234,7 +239,7 @@ key Escape
 wait screen menu
 click Inventory
 wait screen inventory
-expect "sword  slash +2.0%  worn"
+expect "sword  slash +3.6%  worn"
 click Storage
 wait screen storage
 expect "nothing is stored"
@@ -247,7 +252,8 @@ say pressed F
 sleep 1
 EOS
 }
-# A buyer of the RPG mode (MODES.md 5), whose build wears no sword: the kits alone, and F.
+# A buyer of the RPG mode (MODES.md 5), a caster with no use for a sword: the kits alone,
+# and F.
 purchase_kits() {
   cat <<EOS
 wait screen game
@@ -318,7 +324,7 @@ wait screen characters
 click Play'
 
   # 3. A new account and a character, by script; then the operator's hand.
-  cat > "$tmp/new.ui" <<'EOS'
+  { cat <<'EOS'
 wait screen login
 click "New account"
 field email
@@ -328,16 +334,8 @@ type a long password
 field "password again"
 type a long password
 click "Create account"
-wait screen new character
-field name
-type Buyer
-click blade
-click Create
-wait screen characters
-expect "Buyer"
-expect "blade  |  not yet in the world"
-quit
 EOS
+    creation_steps Buyer soldier Soldier action; echo quit; } > "$tmp/new.ui"
   if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "${client[@]}" --ui-script "$tmp/new.ui") > "$tmp/new.log" 2>&1; then
     ok "a new account and a character called Buyer, by script"
   else
@@ -379,7 +377,7 @@ say press escape
 wait screen game
 say press i
 wait screen inventory
-expect "sword  slash +2.0%  worn"
+expect "sword  slash +3.6%  worn"
 expect "$KIT_ROW"
 say press escape again
 wait screen game
@@ -434,7 +432,7 @@ browser() {
   (cd "$tmp/web" && exec python3 -m http.server "$http" --bind 127.0.0.1 >/dev/null 2>&1) &
   pids+=("$!")
   local soft=(); [[ "$SOFTWARE" == 1 ]] && soft=(--software)
-  local build name preset script query extra swords=0 kits=0
+  local build name body mode script query extra swords=0 kits=0
   # (The desktop's purchase, when it ran and went through, is in the books too.)
   [[ "$DESKTOP" == 1 ]] && /usr/bin/grep -aq '^ui-script: ok' "$tmp/buy.log" 2>/dev/null && { swords=1; kits=1; }
   page() { # log, script, more arguments of web-run
@@ -443,15 +441,15 @@ browser() {
       --login "$build@gm.test" --password "a long password" "$@" ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$log" 2>&1 || true
     /usr/bin/grep -aq '^GM-DONE ui-script: ok' "$log"
   }
-  # The WebGPU buyer is a blade (the action mode), the WebGL2 buyer a frostweaver (the RPG
-  # mode, whose keys are read another way: MODES.md 5.5), who wears no sword.
+  # The WebGPU buyer is a soldier (the action mode), the WebGL2 buyer a sorceress (the RPG
+  # mode, whose keys are read another way: MODES.md 5.5), who buys no sword. (A blade and a
+  # frostweaver until 2026-10-19, when bodies took the presets' place: BODIES.md.)
   for build in webgpu webgl; do
     name="Buyer$build"
-    extra=""; preset=blade; [[ "$build" == webgl ]] && { extra="&gl=1"; preset=frostweaver; }
+    extra=""; body=Soldier; mode=action; [[ "$build" == webgl ]] && { extra="&gl=1"; body=Sorceress; mode=rpg; }
     # The form is the page's (filled by the browser's own input events); the character is
     # made on the canvas, then the operator's hand, then the purchase.
-    script="$(printf '%s\n' 'wait screen new character' 'field name' "type $name" "click $preset" 'click Create' \
-      'wait screen characters' "expect \"$preset  |  not yet in the world\"" 'quit')"
+    script="$(creation_steps "$name" "${body,,}" "$body" "$mode"; echo quit)"
     if page "$tmp/browser-$build-new.log" "$script" --register; then
       ok "$build: a new account by the page's form and a character called $name"
     else
@@ -459,28 +457,28 @@ browser() {
     fi
     quiet "$tmp/browser-$build-new.log" "$build, making its buyer"
     provide "$name" || continue
-    if [[ "$preset" == blade ]]; then
+    if [[ "$mode" == action ]]; then
       script="$(printf '%s\n' 'wait screen characters' 'click Play'; purchase; echo quit)"
     else
       script="$(printf '%s\n' 'wait screen characters' 'click Play'; purchase_kits; echo quit)"
     fi
     if page "$tmp/browser-$build.log" "$script" --screenshot "$tmp/browser-$build.png"; then
-      if [[ "$preset" == blade ]]; then
+      if [[ "$mode" == action ]]; then
         ok "$build: the stall at the counter, a sword and the kits bought, the sword worn, the same through the menu"
       else
-        ok "$build: a $preset at the counter, the kits bought and in the inventory"
+        ok "$build: a $body at the counter, the kits bought and in the inventory"
       fi
     else
       show "$tmp/browser-$build.log"; fail "the $build build did not reach the end of its purchase"; continue
     fi
     if /usr/bin/grep -aq "^GM-BUILD $build" "$tmp/browser-$build.log"; then ok "$build: that build ran"; else fail "$build: another build ran"; fi
     quiet "$tmp/browser-$build.log" "$build, in the town"
-    if [[ "$preset" == blade ]]; then
-      refused "$tmp/browser-$build.log" "$build, a $preset" F "nothing to use"
+    if [[ "$mode" == action ]]; then
+      refused "$tmp/browser-$build.log" "$build, a $body" F "nothing to use"
     else
-      refused "$tmp/browser-$build.log" "$build, a $preset" F "at full health"
+      refused "$tmp/browser-$build.log" "$build, a $body" F "at full health"
     fi
-    [[ "$preset" == blade ]] && swords=$((swords + 1))
+    [[ "$mode" == action ]] && swords=$((swords + 1))
     kits=$((kits + 1))
   done
   books "$swords" "$kits"

@@ -490,7 +490,10 @@ The page's first map (the `map` link option, offline) has no hash and is fetched
    allows, dealt and took damage (the zone's "session at leave" line), stayed inside `[net]`
    in both directions as the zone's QUIC statistics count UDP bytes, inside the memory and
    first-frame budgets, and held the frame rate. `--software` runs Chromium on SwiftShader
-   (what CI has) and reports the frame rate without gating it.
+   (what CI has) and reports the frame rate without gating it. (Chrome 159 gives WebGL2 on
+   SwiftShader only when asked: `--enable-unsafe-swiftshader`, passed by `web-run.mjs` since
+   2026-12-23. A player's Chrome 159 without a usable GPU has no WebGL2, and the page tells
+   them so.)
 5. `--browser --hub` (needs `GM_TEST_DATABASE_URL`): a hub with a web listener, a town of 48
    bots wearing uploaded avatars and an arena, the browser logging in through the page's
    `config.json` with a 16 MiB cache against 20.0 MB of models (18.3 before the ceiling of

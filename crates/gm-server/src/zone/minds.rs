@@ -109,8 +109,9 @@ impl Run {
             }
         };
         info!(encounter = %name, ?state, "encounter");
-        // A fight that has trials: they are for one player and a squad, and a
-        // party of people is told so when it begins, not after the kill.
+        // A fight that has role trials: they are for one player and a squad, and a
+        // party of people is told so when it begins, not after the kill. (The ladder's
+        // steps and the rite have no such condition and pass everyone: SKILLS.md 4, 5.)
         let trials = state == EncounterState::Engaged
             && self
                 .zone
@@ -131,7 +132,7 @@ impl Run {
                 if trials && of_a_party {
                     zone_line(
                         s,
-                        "a party of people passes no trial: those are for one player and a squad",
+                        "a party of people passes no role trial: those are for one player and a squad",
                     );
                 }
             }

@@ -585,8 +585,8 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 
 | Number | Proposed | Why |
 |---|---|---|
-| `max_bundle_bytes` | 2 MiB | the whole of `assets/built/content/`: what a browser may have to fetch over a session |
-| `max_atlas_bytes` | 524,288 | one atlas: a client fetches `ui.gma` before the first screen and the one of its scale after (measured 82,847 / 207,092 / 332,624 / 470,976 at one to four texels a dot with the generic character set of 2.3; 393,216 for 49,641 / 123,997 / 200,633 / 282,595 with ASCII and Gaj's letters; 262,144 while there was one atlas) |
+| `max_bundle_bytes` | 2.25 MiB (2 MiB until 2026-12-23) | the whole of `assets/built/content/`: what a browser may have to fetch over a session |
+| `max_atlas_bytes` | 917,504 since 2026-12-23 (524,288 here at first) | one atlas: a client fetches `ui.gma` before the first screen and the one of its scale after (measured 82,847 / 207,092 / 332,624 / 470,976 at one to four texels a dot with the generic character set of 2.3; 393,216 for 49,641 / 123,997 / 200,633 / 282,595 with ASCII and Gaj's letters; 262,144 while there was one atlas) |
 | `max_prop_gmm_bytes` | 131,072 | CONTENT.md 4 |
 | `max_atlas_bytes_1` to `_4` (2026-12-23) | 262,144 / 524,288 / 917,504 / 1,310,720 | one atlas at one to four texels a dot, in place of the single `max_atlas_bytes`, which gated only the finest; measured 130,586 / 339,166 / 606,322 / 863,359. The skin and the faces; icon sheets of their own (`icons*.gma`) are art (`[art]`, CONTENT.md 4) |
 | `max_webgpu_wasm_bytes` (WEB.md 9) | 2,097,152 | raised from 1 MiB by the director (9); the phase reports what it added |
