@@ -21,6 +21,7 @@ gm-hub-proto = { path = "crates/gm-hub-proto" }
 gm-model = { path = "crates/gm-model" }
 gm-ingest = { path = "crates/gm-ingest" }
 gm-replay = { path = "crates/gm-replay" }
+gm-words = { path = "crates/gm-words" }
 
 # math / data
 glam = "0.33.11"
