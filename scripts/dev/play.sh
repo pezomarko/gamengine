@@ -152,17 +152,36 @@ BOT_SECS=82800
 # has gone: the bots live BOT_SECS and a stack runs for days). Registering is idempotent
 # (--register on an existing account logs in). Three avatars for hire in the tavern: their
 # owners list them and stay offline.
+# The people's names (docs/WORDS.md 2.10: a seller is named by trade, nobody is Walker000).
+# They are for a FRESH database. A stack whose database has the old bots keeps the old names:
+# a row is never renamed, and a new name on an old account would be a second character
+# beside the first, with the first one's stall and stock left behind.
+names() {
+  local old="select count(*) from characters where name in ('Keeper','Quartermaster','Armourer','Weaponsmith','Outfitter','Walker000','Duelist000','Avatar000','Spar000')"
+  if [[ "$(psql "$URL" -Atc "$old" 2>/dev/null || echo 0)" != 0 ]]; then
+    KEEPER=Keeper QUARTERMASTER=Quartermaster ARMOURER=Armourer WEAPONSMITH=Weaponsmith OUTFITTER=Outfitter
+    WALKERS=() DUELISTS=() OWNERS=() SPARS=()
+  else
+    KEEPER="Weapon Seller Mara" QUARTERMASTER="Supplier Jure" ARMOURER="Armour Seller Marta"
+    WEAPONSMITH="Weapon Seller Stipe" OUTFITTER="Fine Goods Lucija"
+    WALKERS=(--names Dario,Iva,Luka,Petra,Dino,Ema,Fran,Ivo,Klara,Marin,Nina,Roko,Sara,Toma,Vid,Zora)
+    DUELISTS=(--names Ante,Borna,Jelena,Karlo,Maja,Niko,Tena,Zoran,Bruno,Dora,Edi,Gita,Jakov,Lea,Mato,Vesna)
+    OWNERS=(--names Ana,Davor,Mira)
+    SPARS=(--names Goran,Hrvoje,Lana,Pero,Rita,Sven)
+  fi
+}
 # Whether `people` brings this group (GM_PLAY_PEOPLE; unset: everybody).
 PEOPLE=" ${GM_PLAY_PEOPLE-owners duelists keeper quartermaster sellers bojan walkers} "
 brings() { [[ "$PEOPLE" == *" $1 "* ]]; }
 people() {
   need; cd "$R"; hub_up || { echo "start the stack first"; exit 1; }
   local walkers=${GM_PLAY_WALKERS:-4} duelists=${GM_PLAY_DUELISTS:-8}
-  brings owners && bot owners --bots 3 --user 'owner-{i}@bots.test' --register --character 'Avatar{i}' \
+  names
+  brings owners && bot owners --bots 3 --user 'owner-{i}@bots.test' --register --character 'Avatar{i}' "${OWNERS[@]}" \
     --builds ironclad,mender,frostweaver --zone town --list-for-hire 150 --secs 0
   # The arena asks for the rite (SKILLS.md 5): the duelists register first, then every bot
   # passes the ladder's steps and the rite.
-  brings duelists && bot duelists-reg --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' \
+  brings duelists && bot duelists-reg --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone arena --secs 0
   pass_bots
   brings keeper && keeper
@@ -172,9 +191,9 @@ people() {
   brings bojan && spawn bojan --bots 1 --user bojan@bots.test --register --character Bojan --builds blade --zone town \
     --secs $BOT_SECS --behaviour hold --sociable --trade-for 300
   # Four strollers on the square, and eight duelists keeping the arena warm.
-  brings walkers && spawn walkers --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' \
+  brings walkers && spawn walkers --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' "${WALKERS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone town --secs $BOT_SECS --behaviour stroll
-  brings duelists && spawn duelists --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' \
+  brings duelists && spawn duelists --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone arena --secs $BOT_SECS --behaviour duelist
   # The bots made just now: their passes count from their next entry.
   pass_bots
@@ -187,11 +206,11 @@ keeper() {
   # and one fine of each, twelve for the stall's twelve slots. Handed once: a keeper that still carries
   # anything (its stall is open, or the stall closed and its stock came back) is not handed
   # more (--fresh forgets everything).
-  spawn keeper --bots 1 --user keeper@bots.test --register --character Keeper --builds ironclad --zone town \
+  spawn keeper --bots 1 --user keeper@bots.test --register --character "$KEEPER" --builds ironclad --zone town \
     --stalls 1 --sell-at 120 --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/keeper.log" 2>/dev/null && break; sleep 0.2; done
   if [[ "$(psql "$URL" -Atc "select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
-      or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = 'Keeper'" 2>/dev/null || echo 0)" == 0 ]]; then
+      or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = '$KEEPER'" 2>/dev/null || echo 0)" == 0 ]]; then
     for item in "sword core/iron,frame/oak" "sword core/dragonbone,frame/whalebone,catalyst/ember,gem/opal" \
                 "dagger core/iron,frame/oak" "dagger core/dragonbone,frame/ash,catalyst/umbra,gem/opal" \
                 "greatsword core/iron,frame/oak" "greatsword core/dragonbone,frame/whalebone,catalyst/basalt,gem/opal" \
@@ -199,7 +218,7 @@ keeper() {
                 "hammer core/iron,frame/oak" "hammer core/dragonbone,frame/whalebone,catalyst/umbra,gem/opal" \
                 "musket core/iron,frame/oak" "musket core/dragonbone,frame/whalebone,gem/opal"; do
       # shellcheck disable=SC2086
-      hubctl --grant-item Keeper $item >>"$D/log/grants.log" 2>&1
+      hubctl --grant-item "$KEEPER" $item >>"$D/log/grants.log" 2>&1
     done
   fi
 }
@@ -212,18 +231,18 @@ quartermaster() {
   # nothing (sold out, or the stall closed and its stock came back and went). Handed in
   # three rounds, one stack of each kind a round, waiting for the bot to list them: two
   # stacks of one kind in one inventory merge into one (the cap is the buyer's too).
-  spawn quartermaster --bots 1 --user quartermaster@bots.test --register --character Quartermaster \
+  spawn quartermaster --bots 1 --user quartermaster@bots.test --register --character "$QUARTERMASTER" \
     --builds ironclad --zone town --stalls 1 --sell-at 100 --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/quartermaster.log" 2>/dev/null && break; sleep 0.2; done
   local qm_items="select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
-      or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = 'Quartermaster'"
+      or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = '$QUARTERMASTER'"
   local qm_carried="select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
-      where h.kind = 'character' and c.name = 'Quartermaster'"
+      where h.kind = 'character' and c.name = '$QUARTERMASTER'"
   if [[ "$(psql "$URL" -Atc "$qm_items" 2>/dev/null || echo 0)" == 0 ]]; then
     for _ in 1 2 3; do
       for stack in "ball 10" "pistol_round 16" "carbine_round 30" "kit 1"; do
         # shellcheck disable=SC2086
-        hubctl --grant-item Quartermaster $stack >>"$D/log/grants.log" 2>&1
+        hubctl --grant-item "$QUARTERMASTER" $stack >>"$D/log/grants.log" 2>&1
       done
       for _ in $(seq 1 50); do [[ "$(psql "$URL" -Atc "$qm_carried" 2>/dev/null || echo 1)" == 0 ]] && break; sleep 0.2; done
     done
@@ -276,9 +295,10 @@ seller() { # NAME LOG STOCK...
   done
 }
 sellers() {
-  seller Armourer armourer "${ARMOURER_STOCK[@]}"
-  seller Weaponsmith weaponsmith "${WEAPONSMITH_STOCK[@]}"
-  seller Outfitter outfitter "${OUTFITTER_STOCK[@]}"
+  names
+  seller "$ARMOURER" armourer "${ARMOURER_STOCK[@]}"
+  seller "$WEAPONSMITH" weaponsmith "${WEAPONSMITH_STOCK[@]}"
+  seller "$OUTFITTER" outfitter "${OUTFITTER_STOCK[@]}"
 }
 
 # Sparring partners in the town: they stand where they arrive, face whoever comes at them
@@ -288,10 +308,11 @@ sellers() {
 spar() {
   need; cd "$R"; hub_up || { echo "start the stack first"; exit 1; }
   local n=${1:-3} builds=${2:-blade,shade,frostweaver}
-  bot spar-reg --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' \
+  names
+  bot spar-reg --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' "${SPARS[@]}" \
     --builds "$builds" --zone town --secs 0
   pass_bots
-  spawn spar --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' \
+  spawn spar --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' "${SPARS[@]}" \
     --builds "$builds" --zone town --secs $BOT_SECS --behaviour spar
   echo "$n sparring partners on their way to the town (log: $D/log/spar.log)"
 }
