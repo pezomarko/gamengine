@@ -31,7 +31,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
         };
         let tw = self.canvas.width_in(self.title_face, s, &shown);
         self.canvas.layer(LAYER_PLATES);
-        let bar = Rect::new(r.x + 3.0 * s, r.y + 3.0 * s, r.w - 6.0 * s, title_h + pad);
+        // The bar inside the window's three lines, ending four dots over the first row.
+        let bar = Rect::new(
+            r.x + 3.0 * s,
+            r.y + 3.0 * s,
+            r.w - 6.0 * s,
+            title_h + pad - 3.0 * s,
+        );
         let framed = self
             .canvas
             .frame(bar.x, bar.y, bar.w, bar.h, "window_bar", s, [1.0; 4]);

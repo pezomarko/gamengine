@@ -12,7 +12,9 @@ the silhouettes) is drawn again for each density (`name@2x.png` ...), finer, not
 A nine-slice's middle is stretched by the client, so nothing in a middle varies along the
 way it is stretched.
 
-It also writes the palette as the client's constants (`crates/gm-client/src/ui/theme/palette.rs`:
+It also draws the glyphs of kinds (`../icons/kind_<kind>.png`, 32 dots: what a cell shows of
+an ability or a thing that has no picture of its own, LOOK.md 2.5) and writes the palette as
+the client's constants (`crates/gm-client/src/ui/theme/palette.rs`:
 linear light, as the HUD's shader counts), which a test of the client holds to the table.
 
     scripts/dev/skin-gen.py [assets/content/ui] [crates/gm-client/src/ui/theme/palette.rs]
@@ -262,6 +264,19 @@ GLYPHS = {
 }
 
 
+# What a cell shows of a thing without a picture (gm-tools `KINDS`): a bone mark on nothing,
+# the cell's own ground under it. The mockups' placeholder glyphs.
+KINDS = {
+    "attack": GLYPHS["weapon"],
+    "second": [("stroke", "M3 17a10 10 0 0 1 18 0", 3.0), ("stroke", "M6 20a7 7 0 0 1 12 0", 2.0), ("stroke", "M12 3v6", 2.4)],
+    "guard": GLYPHS["off"],
+    "skill": [("fill", "M6 8.5h12a2 2 0 0 1 2 2V16a5 5 0 0 1-5 5H9.5A3.5 3.5 0 0 1 6 17.5z"), ("fill", "M7 4h3v4H7zM11 3h3v5h-3zM15 4h3v4h-3z")],
+    "spell": [("fill", "M12 1.5c1 4.5 6.5 6.5 6.5 12.5a6.5 6.5 0 0 1-13 0c0-3 1.4-4.6 3-6.2 0 2 .8 3.2 2 3.2 0-3.2-1-5.5 1.5-9.5z")],
+    "signature": GLYPHS["star"],
+    "item": [("fill", "M9.5 2h5v2h-1v4l4.6 8a4 4 0 0 1-3.5 6H9.4a4 4 0 0 1-3.5-6l4.6-8V4h-1z")],
+}
+
+
 def mark(name, side, c, pad=0.0):
     return lambda k: glyph(GLYPHS[name], side, k, c, pad)
 
@@ -302,9 +317,9 @@ def waypoint(k):
 
 
 def ring(k, c, kind):
-    """The mark under a body, a circle the client lays flat: solid for oneself, dashed for
-    an ally, double for a foe (shape as well as colour)."""
-    side = 32
+    """The mark under a body, a circle the client lays flat (stretched: 24 dots is enough):
+    solid for oneself, dashed for an ally, double for a foe (shape as well as colour)."""
+    side = 24
     img = canvas(side, side, k)
     d = ImageDraw.Draw(img)
     u = k * SS
@@ -313,10 +328,10 @@ def ring(k, c, kind):
         d.ellipse([inset * u, inset * u, (side - inset) * u - 1, (side - inset) * u - 1], outline=c, width=round(width * u))
 
     if kind == "double":
-        circle(0, 1.5)
-        circle(3, 1.5)
+        circle(0, 1.25)
+        circle(2.5, 1.25)
     else:
-        circle(0, 2)
+        circle(0, 1.75)
     if kind == "dashed":
         for i in range(12):
             a = math.radians(i * 30)
@@ -513,11 +528,17 @@ def main():
         lines.append("")
     with open(os.path.join(OUT, "skin.toml"), "w") as f:
         f.write("\n".join(lines))
+    icons = os.path.join(OUT, "..", "icons")
+    for kind, shapes in KINDS.items():
+        for k in DENSITIES:
+            file = f"kind_{kind}.png" if k == 1 else f"kind_{kind}@{k}x.png"
+            glyph(shapes, 32, k, C["bone"], 6.0).save(os.path.join(icons, file), optimize=True)
     stale = sorted(f for f in os.listdir(OUT) if f.endswith(".png") and f not in written)
     for f in stale:
         os.remove(os.path.join(OUT, f))
     print(f"skin: {len(PIECES)} pieces in {len(written)} files written to {OUT}; {len(stale)} stale pictures removed")
     print("pieces: " + " ".join(PIECES))
+    print("kinds (icons): " + " ".join(KINDS))
 
 
 main()

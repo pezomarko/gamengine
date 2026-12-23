@@ -22,7 +22,7 @@ impl Bag {
         let under = line;
         let grid_h = 2.0 * (side + under) + 2.0 * s;
         let inner =
-            line + gap + grid_h + gap + 3.0 * line + gap + line + gap + 2.0 * line + gap + h;
+            line + gap + grid_h + gap + 5.0 * line + gap + line + gap + 2.0 * line + gap + h;
         let panel = Rect::centred(ui.size(), PANEL_UNITS * s, ui.panel_height(inner, true));
         let title = if stall.mine {
             "your stall".to_string()
@@ -84,7 +84,10 @@ impl Bag {
         let nothing = Self::nothing(known, listings.is_empty(), "nothing is for sale here");
         Self::detail(
             ui,
-            col.take(3.0 * line),
+            // Five lines: what it is, what it does, what is worn in its place, and what
+            // it is made of, which may take two (three lines of room laid the last over
+            // the price).
+            col.take(5.0 * line),
             picked.as_ref().map(|l| &l.item),
             self.items.as_deref(),
             nothing,

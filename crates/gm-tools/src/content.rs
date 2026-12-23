@@ -509,6 +509,18 @@ pub const PIECES: &[&str] = &[
     "cursor_drag",
 ];
 
+/// The kinds of thing a cell may hold (LOOK.md 2.5): each has a glyph among the icons,
+/// `kind/<kind>`, drawn where the thing has no picture of its own.
+pub const KINDS: &[&str] = &[
+    "attack",
+    "second",
+    "guard",
+    "skill",
+    "spell",
+    "signature",
+    "item",
+];
+
 /// What a face is rasterised for (LOOK.md 2.3): as few characters as the strings it
 /// carries allow, because a glyph is paid for in every atlas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -519,8 +531,9 @@ pub enum Chars {
     /// name may hold beyond ASCII, gm-hub-proto `names`) and the marks the game writes.
     /// A tongue with other letters adds them here.
     Words,
-    /// Names, fixed strings and numbers: printable ASCII, Gaj's letters, `×` and `−`.
-    Names,
+    /// A title, a name on a banner, a number over a body: letters (Gaj's too), digits
+    /// and the marks such a line holds, `. , ! ? ' - : & ( ) / + % × −`; no other sign.
+    Fixed,
     /// A headline: letters, digits, and the marks of a sentence.
     Headline,
 }
@@ -529,10 +542,10 @@ pub enum Chars {
 /// client's `FaceId`; 0 is the built-in five-by-seven) and what each is rasterised for.
 pub const FACES: &[(&str, u8, Chars)] = &[
     ("text", 1, Chars::All),
-    ("title", 2, Chars::Names),
+    ("title", 2, Chars::Fixed),
     ("small", 3, Chars::Words),
     ("head", 4, Chars::Words),
-    ("big", 5, Chars::Names),
+    ("big", 5, Chars::Fixed),
     ("display", 6, Chars::Headline),
 ];
 
@@ -549,6 +562,7 @@ const GAJ: &str = "čćđšžČĆĐŠŽ";
 /// (`rasterise`), and the client draws it as `?`.
 fn charset(chars: Chars) -> Vec<char> {
     let ascii = (0x20u8..=0x7e).map(char::from);
+    let letters = ('A'..='Z').chain('a'..='z').chain('0'..='9');
     match chars {
         Chars::All => ascii
             .chain("¡§«°±·»¿".chars())
@@ -560,12 +574,11 @@ fn charset(chars: Chars) -> Vec<char> {
             .chain(GAJ.chars())
             .chain("°·×–—‘’“”…•−→".chars())
             .collect(),
-        Chars::Names => ascii.chain(GAJ.chars()).chain("×−".chars()).collect(),
-        Chars::Headline => ('A'..='Z')
-            .chain('a'..='z')
-            .chain('0'..='9')
-            .chain(" .,!?'-:".chars())
+        Chars::Fixed => letters
+            .chain(" .,!?'-:&()/+%×−".chars())
+            .chain(GAJ.chars())
             .collect(),
+        Chars::Headline => letters.chain(" .,!?'-:".chars()).collect(),
     }
 }
 
@@ -960,6 +973,18 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         if path.is_file() {
             take_icon(path, &key, "the elements", &mut icons, &mut problems);
         }
+    }
+    // The glyphs of kinds (LOOK.md 2.5): `icons/kind_<kind>.png`, what a cell shows of an
+    // ability or a thing that has no picture of its own, by the key `kind/<kind>`.
+    for kind in KINDS {
+        let key = format!("kind/{kind}");
+        take_icon(
+            icon_file(&key),
+            &key,
+            "the kinds",
+            &mut icons,
+            &mut problems,
+        );
     }
     let mut manifest = Manifest {
         format: MANIFEST_VERSION,
@@ -1388,6 +1413,18 @@ fn atlas_costs(b: &Bundle) {
         .map(|e| e.bytes.to_string())
         .collect();
     println!("{:<14} {}", "atlas", sizes.join(" "));
+    if let Some(thin) = b.atlases.first() {
+        for (name, id, _) in FACES {
+            if let Some(f) = thin.faces.get(id) {
+                println!(
+                    "face {name}: a line of {} dots, capitals of {}, {} characters",
+                    f.line_height,
+                    f.ascent,
+                    f.glyphs.len()
+                );
+            }
+        }
+    }
     let mut names: Vec<&str> = Vec::new();
     for (_, what, _) in &b.atlas_costs {
         if !names.contains(&what.as_str()) {
@@ -2440,14 +2477,14 @@ mod tests {
         .expect("skin.toml parses");
         assert_eq!(charset(Chars::All).len(), 308);
         assert_eq!(charset(Chars::Words).len(), 118);
-        assert_eq!(charset(Chars::Names).len(), 107);
+        assert_eq!(charset(Chars::Fixed).len(), 88);
         assert_eq!(charset(Chars::Headline).len(), 70);
         for (name, id, chars) in FACES {
             let wanted: Vec<char> = charset(*chars);
             let must = match chars {
                 Chars::All => "×÷°±–—…‘’“”«»éñüßčđłşő",
                 Chars::Words => "×°–—…‘’“”·−•čćđšžČĆĐŠŽ",
-                Chars::Names => "čćđšžČĆĐŠŽ'-09×−",
+                Chars::Fixed => "čćđšžČĆĐŠŽ'-09×−+/%",
                 Chars::Headline => "AZaz09.,!?'-:",
             };
             let bytes = std::fs::read(sources().join("ui").join(&skin.font[*name].file))
