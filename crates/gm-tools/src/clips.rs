@@ -391,7 +391,10 @@ mod tests {
         }
         // Three clips are in the set and played by nothing (anims.toml says why): the
         // armed idle, the block and the hit; their stances are the procedural ones.
-        assert_eq!(set.play(anim::IDLE, hold::BLADE).map(|c| c.key.as_str()), Some("idle"));
+        assert_eq!(
+            set.play(anim::IDLE, hold::BLADE).map(|c| c.key.as_str()),
+            Some("idle")
+        );
         for state in [anim::GUARD, anim::PARRY, anim::STAGGER] {
             assert!(set.play(state, hold::BLADE).is_none());
         }
