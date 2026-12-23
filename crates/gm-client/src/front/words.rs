@@ -1,3 +1,6 @@
+use gm_hub_proto::names::{ACCOUNT_LEAST, AccountFault};
+use gm_words::{W, say, w};
+
 use super::*;
 
 /// A ban's end as a day (UTC), or "for good" when it is further off than anybody plans.
@@ -22,14 +25,33 @@ pub fn day(unix: u64) -> String {
     format!("until {y:04}-{m:02}-{d:02}")
 }
 
+/// `ui.login_error.wrong` and `.taken` of the words table, held to it by a test: the page's
+/// notice says them too, and a browser build has no table yet (WORDS.md 5.3).
+pub(super) const WRONG: &str = "Wrong account name or password.";
+pub(super) const TAKEN: &str = "That account name is taken. Log in instead, or choose another.";
+
+/// What is wrong with a new account's name: the sentences the hub answers with
+/// (`gm-hub/src/words.rs`).
+pub(super) fn account_fault(fault: AccountFault) -> String {
+    match fault {
+        AccountFault::TooShort => say(W::SaidAccountShortText, &[("least", ACCOUNT_LEAST.into())]),
+        AccountFault::TooLong(most) => say(W::SaidAccountLongText, &[("most", most.into())]),
+        AccountFault::Space => w(W::SaidAccountSpaceText).into(),
+        AccountFault::Character(c) => say(
+            W::SaidAccountCharacterText,
+            &[("which", (&c.to_string()).into())],
+        ),
+    }
+}
+
 /// A refusal in words a person can act on.
 pub(super) fn words(step: Step, e: &RpcError) -> String {
     let RpcError::Refused(e) = e else {
         return e.to_string();
     };
     match (step, e) {
-        (_, HubError::Credentials) => "wrong email or password".into(),
-        (Step::Register, HubError::Taken) => "there is an account with this email already".into(),
+        (_, HubError::Credentials) => WRONG.into(),
+        (Step::Register, HubError::Taken) => TAKEN.into(),
         (Step::Create, HubError::Taken) => "that name is taken".into(),
         (Step::Register | Step::Login, HubError::Busy) => "too many attempts; wait a minute".into(),
         (_, HubError::Banned { until, reason }) => {

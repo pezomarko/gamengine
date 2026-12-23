@@ -3,6 +3,27 @@
 //! and the lint of machine language have one file to read. The zone passes them to the
 //! client as they are.
 
+use gm_hub_proto::names::{ACCOUNT_LEAST, AccountFault};
+use gm_words::{W, say, w};
+
+/// What is wrong with a new account's name (HUB.md 4), in the words table's sentences.
+pub fn account(fault: AccountFault) -> String {
+    match fault {
+        AccountFault::TooShort => say(W::SaidAccountShortText, &[("least", ACCOUNT_LEAST.into())]),
+        AccountFault::TooLong(most) => say(W::SaidAccountLongText, &[("most", most.into())]),
+        AccountFault::Space => w(W::SaidAccountSpaceText).into(),
+        AccountFault::Character(c) => {
+            // (One that cannot be seen is shown as its code.)
+            let which = if c.is_control() {
+                c.escape_unicode().to_string()
+            } else {
+                c.to_string()
+            };
+            say(W::SaidAccountCharacterText, &[("which", (&which).into())])
+        }
+    }
+}
+
 /// A request of the journey this build of the hub does not do yet.
 pub const NOT_BUILT: &str = "that is not built yet";
 /// `SetBuild` for a character the rite has bound: `HubError::Bound`'s own words.
