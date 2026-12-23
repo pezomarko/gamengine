@@ -60,6 +60,9 @@ assets/content/
     armour/<key>_<avatar>.png an armour's patch on that official avatar's atlas (3.3: cuirass_striker_mail)
     armour/<key>_<frame>.glb  an armour's overlay for that frame's body (3.3: cuirass_striker,
                               robe_striker since 2026-10-13)
+  anims.toml                  the shared animation set's clips: which clip, which state and
+                              hold plays it, which props are which hold (MODELS.md 9.1)
+  anims/<key>.gmk             a clip's frames, written by `scripts/art/clips.py` (7)
   icons/<key>.png             32 × 32 pictures that override the baked ones (optional; a
                               key's `/` is `_` in the file name: `status_burn.png`)
   ui/
@@ -74,6 +77,7 @@ assets/built/content/         what `gm-tools content build` writes (committed, 5
   armour/<key>_<frame>.gmm   ingested armour overlays
   armour/<key>_<avatar>.gmp  the cloth patches (3.3, MODELS.md 5.1)
   ui.gma ui2.gma ui3.gma ui4.gma   the atlases, one per UI scale (LOOK.md 2.2)
+  clips.gmk                   the clips of the shared animation set (MODELS.md 9.1)
 ```
 
 A thing's **key** is its table's id (`sword`, `catalyst/ember`, `warden`); file names are the
@@ -245,6 +249,22 @@ top and briefs as the man stands bare in trousers. Each body's hood, robe and he
 cut for it and its cuirass and trousers baked onto its atlas (3.3): an overlay cut for the
 striker sits 11 cm high on the elder.
 
+**A body is never bare** (2026-12-23, BODIES.md 6.8). The eight are dressed people: the
+clothes are part of each body's model, carry no numbers, are no items, cannot be taken off
+and are not on the wire; the skin they cover is cut out of the mesh, not hidden (cloth
+laid over the base's muscles came through at every bend). What is left of the base is the
+head, the neck and what skin the clothes show. Nothing changed in the client, the manifest
+or the protocol for it: a **patch** paints over the clothes on the body's atlas (the
+jerkin over the shirt's texels; the silhouette stays the body's), an **overlay** replaces
+what is on the bones it covers (the robe hides the shirt under it) and both are cut and
+baked for each body by the pipeline (section 7). A body is about 8,900 triangles on the
+one 1024² atlas, repacked: the face in 512² of its own (it had about 340 × 215 of the
+whole skin's 1024 × 640), the clothes in 512², the leather (boots, belts, bracers) in
+512 × 384, the rest of the head and the bare arms in 256² each, the eyes, the two hair
+masks, a cape's swatch and the quiver's texture in 128² each. The soldier is a row like
+the other seven and keeps his file names (`striker_mail`, `*_striker`): his is the frame's
+own look, and the names are pinned in four crates' tests.
+
 ### 3.3 Armour overlays (2026-10-13)
 
 An armour is seen on the body (LOOK.md 6.6): its template's `model` names
@@ -282,7 +302,9 @@ runs the whole pipeline from the packs (section 7). The offline fitting room is 
 picture). A **rigid piece** (EQUIPMENT.md 10.7, 2026-10-14: the knight pack's helmets and
 shoulder plates) is an overlay too, bound whole to one bone by
 `scripts/art/blender-rigid-overlay.py` with a swatch texture of its flat colours, since
-an overlay must bring its texture.
+an overlay must bring its texture. (A helm is 1.4 times as wide as the **skull** since
+2026-12-23: it was measured on the head with its hair, and the elder's buns made hers a
+bucket. Long hair and buns now show under and beside an open helm.)
 
 **Patches** (2026-10-15, LOOK.md 6.6). An armour row may say `look = "patch"`: its model
 is then not an overlay on the body but **pixels on the official avatar's own atlas**, the
@@ -421,6 +443,14 @@ SHA-256, the statuses' icon cells, the frames' portrait cells, the font tables, 
 pieces. The manifest is the only thing a client parses besides `.gmm` files and the atlas,
 and the client looks everything up **by key**, never by position, so a bundle older or newer
 than the zone's content resolves what it can and draws nothing for the rest (6).
+
+**The clips** (2026-12-23, MODELS.md 9.1): `anims.toml` is checked (every clip's file, its
+marks inside it, every play's state, hold and clip, every held prop a prop of the bundle)
+and the clips are packed as `clips.gmk`, named in the manifest with its hash
+(`Manifest.clips`, manifest format 7). A client reads it once, after its first frame; a
+bundle without it, or a client that cannot read its version, plays the procedural poses.
+`gm-tools content report` prints the clips, the play table, and every ability whose own
+times stretch the clip it plays past a third or three times its speed.
 
 ### 5.3 Baking icons
 
@@ -571,16 +601,22 @@ scripts/art/build.py check  [--self-test]
 what is missing, makes a venv of `scripts/art/requirements.txt` in the cache (numpy and
 Pillow at the versions that made the committed files), and per row runs
 
-1. Blender (`blender-body.py`; the soldier, the first body, keeps his own
-   `blender-soldier.py`): the base body, its hair, its clothes and the armour's cuts on one
-   armature, the bones renamed to MODELS.md 2, the prop bones added, decimated, the body's
-   skin and then its hair giving way until the body is `[build] triangles`;
-2. `gltf-atlas.py`: one texture (the row's regions of `[atlas]`, the hair tinted);
+1. Blender (`blender-body.py`): the base body, its hair, its clothes, its markers and the
+   armour's cuts on one armature; the skin the clothes cover cut; the head scaled; the
+   bones renamed to MODELS.md 2, the prop bones added; decimated, the bare skin and then
+   the hair giving way until the person is `[build] triangles`;
+2. `gltf-atlas.py`: one texture (every region of `[atlas]`: the row's skin cropped to the
+   face, the head and the arms, its clothes in its colour, its hair tinted, its cape's
+   swatch);
 3. `glb-retarget.py`: scaled to the frame;
 4. `gm-tools model ingest --frame F`: the check the hub would make of an upload;
 5. the overlays (their own atlas, scaled as the body), the patches (`blender-bake-patch.py`,
    a Cycles bake onto the body's atlas, and `patch-join.py`) and the helms
-   (`blender-rigid-overlay.py`).
+   (`blender-rigid-overlay.py`, against the skin alone).
+
+`people KEY --look` stops after step 3 and renders the person front, side and back into
+its work directory: the way a row is shaped (about 25 s) before its armour is cut (two
+minutes).
 
 The files land in `models/avatars/` and `models/armour/`; **a file that comes out as it is
 committed is not touched**, so `git status` after a run is exactly what changed. Then
@@ -593,24 +629,43 @@ import`), a mesh split off a character (`blender-quaternius-warrior.py`), or the
 (`gm-tools content synth`).
 
 **The spec.** `people.toml` is the whole of what a person is to the pipeline: `[build]`
-(the triangle target, **3,450**: the one number to change when the bodies are cut again;
-it was October's ceiling of 3,500 less a margin, and stays under the 9,000 of 2026-12-23
-so that the committed bodies come out as they are; the atlas sides), `[dir]` (directories inside the sources, by short names: every
-file is read where its pack has it, and the hand-filled `parts/` folder is gone),
-`[atlas]`, `[base.*]` (the man and the woman: file, skins, and the outfit parts cut for
-each by the name the Blender step treats them by), `[armour.*]` (each piece: an overlay,
-a patch, a helm, the cape; which parts, which texture) and one `[[person]]` row a model:
-key, frame, base, skin, head, hair and its tint, beard, scale, clothes, atlas regions,
-ratios, the armour cut for it, markers, what it holds for its portrait. A new person is a
-row (and its row in `avatars.toml` or `creatures.toml`), the command, a look at the
-result, a commit. Fields the spec has a place for and no step builds yet (a head's own
-scale, markers, the portrait's prop) are refused with that said, not ignored.
+(the triangle target, **8,900** since the dressed bodies, 3,450 before: the one number to
+change when the ceiling moves, held under `budgets.toml`'s by the check; the hair's share;
+the atlas sides; the ratios everybody shares), `[dir]` (directories inside the sources, by
+short names: every file is read where its pack has it), `[atlas]` (the regions, and which
+are cropped), `[cloth.*]` (the clothes' colourways), `[base.*]` (the man and the woman:
+file, skins, beard), `[part.*]` (every piece of the packs by a name: its file for each
+base, the meshes and the material taken, its ratio, and for armour how it is laid over
+the person), `[marker.*]` (what names a person at a glance: a part worn, a cape of ours
+by its numbers and colours, a rigid thing on a bone), `[armour.*]` (each piece: an
+overlay, a patch, a helm, the cape) and one `[[person]]` row a model: key, frame, base,
+skin and its greying, head, hair and its tint, beard, scale, clothes, colourway and tint,
+markers, ratios, the armour cut for it. A new person is a row (and its row in
+`avatars.toml` or `creatures.toml`), the command, a look at the result, a commit; a new
+base (the paid tier's Teen or Regular) is a `[base.*]` table and its files under its name
+in `[part.*]`, and `base = "..."` in the row. `holds` (the prop in a rendered portrait) is
+refused: no portrait is rendered, the bundle bakes a face from the model (5.3).
 
 Measured on the reference machine on 2026-12-23, under the load of a dozen other builds
 (load average 40 to 80): the Blender step of one body 5 s; a whole row 91 to 146 s, of
 which the two bakes are most; all eight with `--jobs 4` in 213 to 269 s, 4 min 59 s on
 the clock from an empty cache with the download (137 MB) and the venv in it; the 22 props
 in 26 s.
+
+**The clips** (2026-12-23, MODELS.md 9.1) have a command of their own beside it, because
+they are made from another kind of source (a library of motion, not a model):
+
+```
+scripts/art/fetch-sources.sh quaternius-ual quaternius-ual2
+scripts/art/clips.py [KEY ...]        every [[clip]] of assets/content/anims.toml with a `source`
+```
+
+It runs `scripts/art/blender-clips.py` through `blender.sh` once a library (and once more
+on the library's root-motion twin, for the strides), retargets each sampled clip to the
+standard rig and writes `assets/content/anims/<key>.gmk`; it prints, per clip, the frame
+where the right hand is fastest, which is where a blow's `strike` mark is set from. Twelve
+clips: about a minute. Run twice on 2026-12-23, through `blender.sh` and before it existed,
+it wrote the same twelve files to the byte.
 
 ### 7.4 The same bytes
 
@@ -639,8 +694,13 @@ skips nothing, and `art.yml` rebuilds every person on a hosted runner unattended
 first run is then the test of another CPU, and a difference there is a finding about that
 machine before it is one about the change.
 
-Three things had to be found for the bytes to come out, and are now rows instead of
-memories:
+(The table is October's bare bodies as the pipeline first reproduced them. The dressed
+bodies of BODIES.md 6.8 are this pipeline's own files: a second run, in an empty work
+directory, on the reference machine the same evening, gave the same bytes for all 67
+(`build.py people --verify`), and that is all that is proven of them.)
+
+Three things had to be found for October's bytes to come out; the first two went with
+the bare bodies, and are history:
 
 - the **veteran** was cut a few minutes before the hair was given a share of the budget:
   the committed script could not make the committed veteran. His row says `hair_share = 0`;
@@ -721,6 +781,16 @@ sword --out sword.png` draws the mannequin holding the prop in nine stances from
 and from its right (the CPU rasteriser that bakes the icons), which is how the grip and
 the fits of LOOK.md 6.3 were chosen. The orbiting camera and the animation cycling are
 Phase 15's, with the editor.
+
+**Motion** (2026-12-23, MODELS.md 9.1). `gm-tools content look sword --clip slash --out
+x.png` draws the same mannequin in twelve moments of a clip instead of the stances: how a
+prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
+--offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
+one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `cast`, `guard`, `parry`, `hit`,
+`dead`, `sit`), each member `LAG` seconds further into it than the one on its left, so one screenshot
+is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same
+moments. A blow and a cast are stretched to a sword's and a bolt's times, as a zone's
+would be.
 
 ## 10. Why the editor is a text file (deliberately absent)
 

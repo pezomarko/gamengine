@@ -12,7 +12,8 @@ use gm_core::trace::CollisionWorld;
 use gm_core::trace::Hull;
 use gm_core::vocab::Status;
 use gm_model::Model;
-use gm_model::anim::Animator;
+use gm_model::anim::{Act, Animator, Motion};
+use gm_model::clips::{ClipSet, hold};
 use gm_model::format::TextureFormat;
 use gm_model::mannequin::{self, MANNEQUIN_TEXTURE_SIZE, MANNEQUIN_TINT, Shape};
 use gm_model::{ModelId, Patch, Pose, patch, rig};
@@ -203,6 +204,19 @@ pub struct Avatars {
     /// Composites made, and the milliseconds they took, for the report.
     pub composited: u32,
     pub composite_ms: f32,
+    /// The clips of the shared animation set (MODELS.md 9.1), once the bundle's are here:
+    /// without them every stance is its procedural pose.
+    pub clips: Option<ClipSet>,
+    /// The key of the prop in a slot of the character renderer, told by whoever put it
+    /// there: what a body's hold is read from (`anims.toml` `[holds]`).
+    pub prop_keys: HashMap<usize, String>,
+    /// The times of the ability a body is acting this frame, by the body's key: told while
+    /// the scene is built (the zone's `acting`, the own prediction), forgotten when the
+    /// frame ends. A clip's parts are stretched to them.
+    pub acts: HashMap<u32, Act>,
+    /// `--crowd-state NAME[,LAG]`: what the offline crowd plays instead of its round of
+    /// stances, each member `LAG` seconds ahead of the one before it (CONTENT.md 9).
+    pub crowd_show: Option<(String, f32)>,
 }
 
 /// The ambient light at a body's feet.
@@ -343,7 +357,24 @@ impl Avatars {
             wanted: Vec::new(),
             composited: 0,
             composite_ms: 0.0,
+            clips: None,
+            prop_keys: HashMap::new(),
+            acts: HashMap::new(),
+            crowd_show: opts.crowd_state.clone(),
         })
+    }
+
+    /// What a body's right hand holds, as motion reads it (MODELS.md 9.1): nothing when
+    /// the hand is empty or the weapon rests on the back.
+    fn hold_of(&self, body: &Body) -> u8 {
+        match (body.prop, body.sheathed, &self.clips) {
+            (Some(slot), false, Some(set)) => self
+                .prop_keys
+                .get(&slot)
+                .map_or(hold::OTHER, |key| set.hold_of(key)),
+            (Some(_), false, None) => hold::OTHER,
+            _ => hold::EMPTY,
+        }
     }
 
     /// An official avatar's atlas, kept on the CPU under its slot (LOOK.md 6.6): the
@@ -514,6 +545,12 @@ impl Avatars {
             tint = tint.map(|c| c + (2.2 - c) * body.lit.min(1.0));
         }
         let hips_z = characters.info(slot).map_or(29.0, |i| i.hips_z());
+        let motion = Motion {
+            clips: self.clips.as_ref(),
+            hold: self.hold_of(body),
+            off: body.off.is_some() && !body.sheathed,
+            act: self.acts.get(&body.key).copied(),
+        };
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
             animator: Animator::new(body.anim),
             last: body.origin,
@@ -526,7 +563,7 @@ impl Avatars {
         }
         track.last = body.origin;
         track.seen = self.frame;
-        let pose = track.animator.advance_posture(
+        let pose = track.animator.advance_motion(
             body.anim,
             body.crouched,
             dt,
@@ -534,6 +571,7 @@ impl Avatars {
             body.pitch,
             hips_z,
             0.0,
+            &motion,
         );
         let feet = body.origin + Vec3::Z * Hull::Player.mins().z;
         let world = Mat4::from_translation(feet) * Mat4::from_rotation_z(body.yaw.to_radians());
@@ -719,7 +757,21 @@ impl Avatars {
                 let m = &self.crowd[i];
                 (m.origin, m.yaw, m.frame, m.model)
             };
-            let state = STATES[(i + (time / 3.0) as usize) % STATES.len()];
+            let (state, speed, act) = match &self.crowd_show {
+                // The last member began first: the row reads left to right in time.
+                Some((name, lag)) => {
+                    let behind = (self.crowd.len() - 1 - i) as f32 * lag;
+                    shown(name, time - 1.0 - behind)
+                }
+                None => (
+                    STATES[(i + (time / 3.0) as usize) % STATES.len()],
+                    300.0,
+                    None,
+                ),
+            };
+            if let Some(act) = act {
+                self.acts.insert(i as u32, act);
+            }
             let body = Body {
                 key: i as u32,
                 origin,
@@ -765,7 +817,7 @@ impl Avatars {
                 && let Some(t) = self.tracks.get_mut(&(i as u32))
             {
                 let (sin, cos) = yaw.to_radians().sin_cos();
-                t.last = origin - Vec3::new(cos, sin, 0.0) * 300.0 * dt;
+                t.last = origin - Vec3::new(cos, sin, 0.0) * speed * dt;
             }
         }
     }
@@ -776,6 +828,7 @@ impl Avatars {
             cache.pump(gpu, characters);
         }
         self.make_composite(gpu, characters);
+        self.acts.clear();
         let frame = self.frame;
         self.tracks
             .retain(|_, t| frame - t.seen < FORGET_AFTER_FRAMES);
@@ -815,6 +868,42 @@ impl Avatars {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn crowd_len(&self) -> usize {
         self.crowd.len()
+    }
+}
+
+/// What a member of the shown crowd does `t` seconds into its own clock (`--crowd-state`,
+/// CONTENT.md 9): the stance, the ground speed it runs at, and the times of the blow or
+/// the cast it acts (a sword's, a bolt's, rounded), so that a row of members each a moment
+/// behind the last is one motion laid out to look at.
+fn shown(name: &str, t: f32) -> (u8, f32, Option<Act>) {
+    const BLOW: Act = Act {
+        windup: 0.25,
+        active: 0.08,
+        recover: 0.45,
+    };
+    const SPELL: Act = Act {
+        windup: 0.5,
+        active: 0.0,
+        recover: 0.0,
+    };
+    if t < 0.0 {
+        return (anim::IDLE, 0.0, None);
+    }
+    match name {
+        "walk" => (anim::RUN, 60.0, None),
+        "jog" => (anim::RUN, 172.0, None),
+        "run" => (anim::RUN, 290.0, None),
+        "air" => (anim::AIR, 0.0, None),
+        "guard" => (anim::GUARD, 0.0, None),
+        "parry" => (anim::PARRY, 0.0, None),
+        "sit" => (anim::SIT, 0.0, None),
+        "dead" => (anim::DEAD, 0.0, None),
+        "hit" if t < 0.4 => (anim::STAGGER, 0.0, None),
+        "blow" if t < BLOW.windup => (anim::WINDUP, 0.0, Some(BLOW)),
+        "blow" if t < BLOW.windup + BLOW.active => (anim::SWING, 0.0, Some(BLOW)),
+        "blow" if t < BLOW.windup + BLOW.active + BLOW.recover => (anim::RECOVER, 0.0, Some(BLOW)),
+        "cast" if t < 1.2 => (anim::CAST, 0.0, Some(SPELL)),
+        _ => (anim::IDLE, 0.0, None),
     }
 }
 

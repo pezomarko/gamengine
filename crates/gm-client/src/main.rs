@@ -113,6 +113,14 @@ pub struct Options {
     /// (the fitting room of one body: member 9 of ten is the striker in mail, the
     /// official avatar, LOOK.md 6.6).
     pub crowd_only: Option<u32>,
+    /// `--crowd-state NAME[,LAG]`: offline, what the crowd plays instead of its round of
+    /// stances (idle, walk, jog, run, air, blow, cast, guard, parry, hit, dead, sit), each
+    /// member `LAG` seconds further into it than the one before: a motion laid out in a
+    /// row, read left to right from where `--start` stands (CONTENT.md 9).
+    pub crowd_state: Option<(String, f32)>,
+    /// `--no-clips`: the procedural poses only, as a client without the bundle's clips
+    /// draws (MODELS.md 9.1): the other half of a comparison.
+    pub no_clips: bool,
     /// The model cache (MODELS.md 8): directory, disk cap and GPU cap in MiB.
     pub cache_dir: Option<PathBuf>,
     pub cache_mb: u64,
@@ -156,7 +164,7 @@ pub struct Options {
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--texture-format auto|bc1|etc2|rgba] \
-[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG]] \
+[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-state NAME[,LAG]]] [--no-clips] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
@@ -203,6 +211,8 @@ impl Default for Options {
             crowd_dir: None,
             crowd_turn: 0.0,
             crowd_only: None,
+            crowd_state: None,
+            no_clips: false,
             cache_dir: None,
             cache_mb: 2048,
             vram_mb: 256,
@@ -315,6 +325,15 @@ fn parse_args() -> Result<Options, String> {
                         .map_err(|_| "--crowd-only wants a member's index".to_string())?,
                 )
             }
+            "--crowd-state" => {
+                let v = value("--crowd-state")?;
+                let (name, lag) = v.split_once(',').unwrap_or((v.as_str(), "0"));
+                let lag = lag
+                    .parse()
+                    .map_err(|e| format!("--crowd-state {v}: the lag: {e}"))?;
+                o.crowd_state = Some((name.to_string(), lag));
+            }
+            "--no-clips" => o.no_clips = true,
             "--crowd-turn" => {
                 o.crowd_turn = value("--crowd-turn")?
                     .parse()

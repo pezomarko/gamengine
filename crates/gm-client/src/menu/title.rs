@@ -40,10 +40,14 @@ pub fn title<C: Canvas>(ui: &mut Ui<'_, C>, title: &Title) -> Option<bool> {
         col.take(ui.button_height()),
         &["Walk around offline", "Quit"],
     );
-    if ui.button(row[0], "Walk around offline") {
+    if ui.button(
+        id!("title.walk_around_offline"),
+        row[0],
+        "Walk around offline",
+    ) {
         return Some(true);
     }
-    if ui.button(row[1], "Quit") {
+    if ui.button(id!("title.quit"), row[1], "Quit") {
         return Some(false);
     }
     None

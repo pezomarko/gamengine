@@ -188,12 +188,12 @@ fn a_double_click_that_opened_the_travel_page_does_not_travel() {
         ..Default::default()
     };
     for _ in 0..6 {
-        if st.focus() == Some("button:Back") {
+        if st.focus() == Some("travel.back") {
             break;
         }
         frame(&mut menu, &mut st, &tab, Some(&hub), ALL, &mut set);
     }
-    assert_eq!(st.focus(), Some("button:Back"));
+    assert_eq!(st.focus(), Some("travel.back"));
     let enter = UiInput {
         keys: vec![Key::Enter],
         ..Default::default()

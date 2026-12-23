@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 6;
+pub const MANIFEST_VERSION: u32 = 7;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -35,6 +35,19 @@ pub struct Manifest {
     pub portraits: Vec<IconEntry>,
     /// The atlases, one per density (LOOK.md 2.2), thinnest first.
     pub atlases: Vec<AtlasEntry>,
+    /// The clips of the shared animation set (MODELS.md 9.1; format 7, 2026-12-23), when
+    /// the bundle has them: a client without the file plays the procedural poses.
+    pub clips: Option<ClipsEntry>,
+}
+
+/// `clips.gmk` of the bundle (`gm_model::clips::ClipSet`).
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct ClipsEntry {
+    pub file: String,
+    pub sha256: [u8; 32],
+    pub bytes: u32,
+    /// How many clips it holds, for the report.
+    pub clips: u16,
 }
 
 /// One atlas of the bundle: `ui.gma` at one texel a dot, `ui2.gma` at two, ...
