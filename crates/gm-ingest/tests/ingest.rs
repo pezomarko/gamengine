@@ -46,7 +46,7 @@ fn the_template_of_every_frame_is_accepted() {
         let i = ingested.unwrap();
         assert_eq!(gm_model::id_hex(&i.id), report.id);
         assert!(
-            (3400..=3500).contains(&report.facts.triangles),
+            (8300..=limits::MAX_TRIANGLES as u32).contains(&report.facts.triangles),
             "{:?}",
             report.facts
         );
@@ -101,7 +101,7 @@ fn generated_avatars_fill_the_budget_and_pass_for_every_frame() {
         let (report, _) = ingest(&small(seed, frame).build(), frame);
         assert!(report.ok, "seed {seed} {frame:?}: {:?}", report.violations);
         assert!(
-            (3400..=3500).contains(&report.facts.triangles),
+            (8300..=limits::MAX_TRIANGLES as u32).contains(&report.facts.triangles),
             "seed {seed}: {} triangles",
             report.facts.triangles
         );
@@ -182,7 +182,7 @@ fn over_budget_geometry_is_refused_with_the_count() {
     let mesh = mannequin::build(
         STRIKER,
         &Shape {
-            sides: 30,
+            sides: 40,
             ..Shape::detailed()
         },
     );
@@ -190,11 +190,14 @@ fn over_budget_geometry_is_refused_with_the_count() {
     let b = GlbBuilder::new(mesh, png(64, 64, synth::paint(1, 64).as_raw()));
     let r = refused(&b.build(), STRIKER);
     assert!(
-        has(&r, "triangles; the budget is 3500"),
+        has(
+            &r,
+            &format!("triangles; the budget is {}", limits::MAX_TRIANGLES)
+        ),
         "{:?}",
         r.violations
     );
-    assert!(r.facts.triangles > 3500);
+    assert!(r.facts.triangles as usize > limits::MAX_TRIANGLES);
 }
 
 #[test]

@@ -295,17 +295,31 @@ The paperdoll is the game's own character renderer drawing into a rectangle of t
 screen: after the world's pass and the HUD's layer 0, **a second render pass** with the
 colour attachment loaded and **the depth cleared** draws the own body (its model or
 mannequin, its armour tint, what it holds, idle, lit flat) with `set_viewport` and
-`set_scissor` to the panel's rect and a camera of its own (`Renderer::render_with_doll`:
-eye 82 units in front at chest height, looking back; the body turned by a drag across
-the well); the viewport and the scissor are **set back to the whole frame** before the
+`set_scissor` to the panel's rect and a camera of its own (`Renderer::render_with_doll`);
+the viewport and the scissor are **set back to the whole frame** before the
 HUD's layers 1–4 close the frame. The pass exists only in frames that have a paperdoll,
 so the game's frame cost does not move. The doll's draws ride in the same block buffer as
 the world's (`Characters::prepare_with_dolls`), after them.
-The selector of CLIENT.md 4.2 draws the same body **in the open** (`Ui::paperdoll_open`,
-`Paperdoll.open`): no well, the map turning behind the screens showing through, and the
-camera further back (`DOLL_OPEN_DISTANCE` = 46 u before the body's origin, at 34 u up, a
-degree down) so the whole body stands in the rectangle; its props are the hub's pack's
-abilities looked up in the manifest (`ability_prop`), since no zone has sent a prop list.
+The selector of CLIENT.md 4.2 and the equipment window draw the same body **in the open**
+(`Ui::paperdoll_open`, `Paperdoll.open`): no well, what is behind the screen showing
+through; on the selector its props are those of the templates worn (`template_prop`),
+since no zone has sent a prop list.
+
+**The body faces its camera** (2026-12-23, `app/doll.rs`, one view for every doll). It
+rests at a yaw of 28 degrees (`DOLL_YAW`): the front, turned so that the weapon arm comes
+nearer, on the left of the screen. It turns slowly by itself, once in 20 s
+(`DOLL_TURN_S`, the speed gathered over the first second; from the three quarters through
+the full front, so that the face is seen first and for five seconds), until it is dragged: a drag
+takes over at once and the body stays where it is left, until another body is shown or
+the screen is opened again. `Drag to turn` stands in small print under the selector's
+body until it was done once. The camera stands 150 u in front at 31 u up, looking level
+through a lens of 30 degrees (`DOLL_ZOOM` = the game's 75 divided by 2.5): 80 u of height
+in view, and from further back when the rectangle is so narrow that 52 u of width would
+not fit. *Rejected:* the camera of 2026-10-09 (46 u away with the game's 75 degrees),
+which drew the near leg wide. The light stays flat (a key and a rim light of the doll's
+own come with the stage it will stand on). *Why it is dated:* from Phase 14 until this
+day the body was turned by 180 degrees, its back to the camera; the grey mannequin has no
+face, so nobody saw it until the bodies got heads on 2026-10-23.
 
 ## 6. Props in hands
 
@@ -453,7 +467,7 @@ rig and a mesh per slot). Here:
 - An armour template's `model` is its **overlay** (CONTENT.md 3.3): `models/armour/<model>_
   <frame>.glb`, a body's file on the standard rig in the T-pose, made for one frame's
   body, ingested as an overlay (`gm_ingest::ingest_overlay`: the pose check, an overlay's
-  budgets of 1,500 triangles, a 512² texture and 262,144 bytes, no envelope) to
+  budgets of 2,500 triangles (1,500 until 2026-12-23), a 512² texture and 262,144 bytes, no envelope) to
   `armour/<model>_<frame>.gmm`, `FLAG_OVERLAY` set (MODELS.md 5), named in the manifest by
   model and frame.
 - On the wire it is **`Look.worn`** (6.2: since protocol v20 an array of seven, one a
@@ -586,9 +600,8 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 | Number | Proposed | Why |
 |---|---|---|
 | `max_bundle_bytes` | 2.25 MiB (2 MiB until 2026-12-23) | the whole of `assets/built/content/`: what a browser may have to fetch over a session |
-| `max_atlas_bytes` | 917,504 since 2026-12-23 (524,288 here at first) | one atlas: a client fetches `ui.gma` before the first screen and the one of its scale after (measured 82,847 / 207,092 / 332,624 / 470,976 at one to four texels a dot with the generic character set of 2.3; 393,216 for 49,641 / 123,997 / 200,633 / 282,595 with ASCII and Gaj's letters; 262,144 while there was one atlas) |
 | `max_prop_gmm_bytes` | 131,072 | CONTENT.md 4 |
-| `max_atlas_bytes_1` to `_4` (2026-12-23) | 262,144 / 524,288 / 917,504 / 1,310,720 | one atlas at one to four texels a dot, in place of the single `max_atlas_bytes`, which gated only the finest; measured 130,586 / 339,166 / 606,322 / 863,359. The skin and the faces; icon sheets of their own (`icons*.gma`) are art (`[art]`, CONTENT.md 4) |
+| `max_atlas_bytes_1` to `_4` (2026-12-23) | 262,144 / 524,288 / 917,504 / 1,310,720 | one atlas at one to four texels a dot, in place of the single `max_atlas_bytes` (917,504 at the end, 524,288 here at first), which gated only the finest and was removed the same day: a client fetches `ui.gma` before the first screen and the one of its scale after; measured 130,586 / 339,166 / 606,322 / 863,359. The skin and the faces; icon sheets of their own (`icons*.gma`) are art (`[art]`, CONTENT.md 4) |
 | `max_webgpu_wasm_bytes` (WEB.md 9) | 2,097,152 | raised from 1 MiB by the director (9); the phase reports what it added |
 | `max_native_added_bytes` | 262,144 | the native client |
 | `max_page_ms` | 0.8 | inventory with the paperdoll, a frame on the iGPU (today 0.36–0.47 ms for a page) |
@@ -1053,5 +1066,5 @@ a character the font lacks is left out rather than baked as its box; and a test 
 tool holds both faces to that and to the `×`, the dashes, the quotes and an accented
 letter of another tongue (`the_faces_hold_the_signs_the_game_writes_and_nothing_the_font_lacks`).
 The atlases grew with the glyphs, 82,847 / 207,092 / 332,624 / 470,976 bytes at one to
-four texels a dot, and `max_atlas_bytes` is 512 KiB (8). The five-by-seven face
+four texels a dot, and `max_atlas_bytes` was 512 KiB (8 has the caps of today). The five-by-seven face
 (CLIENT.md 3) is unchanged: it is what is drawn before the bundle loads, and keeps its `?`.

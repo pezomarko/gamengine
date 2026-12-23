@@ -1,0 +1,599 @@
+# Words: every word a player reads
+
+The contract for the game's text: one glossary (a concept has one name), one voice, one file
+that holds every string, a small crate that hands them to code by key, and a lint that keeps
+developer language off the screen. `docs/VOCABULARY.md` is the engine's vocabulary (verbs,
+units, ticks); this document is the player's. Where the two use different words for one
+thing, the code keeps the engine's and the screen shows the player's.
+
+Status, 2026-12-23: sections 2 to 4 are decided; of section 5 the crate, the table, the
+servers' and tools' use and the content names are built (W1); of section 6 the table's check
+is built and runs in CI. The client does not ask by key yet, and the two nets over what is
+drawn are not built: section 7 says what is missing and in which order it comes.
+
+## 1. Decisions
+
+- **2026-12-23, the director (acting, for Marko Pezo):** every player-facing string and display
+  name comes from data, with a glossary and a voice guide; no content key, id, engine term or
+  unit reaches a screen, and a lint keeps it so. Marko, the same day: "it's still fairly
+  confusing and many things are machine language still".
+- **This reverses CLIENT.md 12.x (2026-10-09)**, which kept `u`, `u/s` and the bare multipliers
+  on the creation screen ("the game is measured in units everywhere"). The build's numbers are
+  now **Weapon damage, Spell damage, Weapon defence, Spell defence, Dodge, Speed, Poise**, the
+  first three and Speed as signed percents against one baseline (10 in the attribute): "Weapon
+  damage −16%", never "blows x0.84"; lengths in words or metres, never in units.
+- The bars keep **HP, ST, MP** (MATRIX.md 23, 2026-10-22); the words Health, Stamina, Mana
+  are used wherever there is room. The code's `focus` is never shown.
+- The control styles are **Action, Classic, First Person** (the code's `action`, `rpg`, `fps`);
+  the word "mode" is not a player's.
+- **"Trick" retires.** The cells of the bar are named by where they come from: Attack, Second
+  move, Guard, Body skill, Weapon skill, Signature.
+- Names are plain until the story: **Town, Dungeon, Arena; the Yard, the Gate, the Hall, the
+  Antechamber, the Warden's Chamber.** The game's own name is one constant, `game.name`
+  ("Gamengine" until Marko names it).
+- **The Whelp is a boy of fourteen**, as `bodies.toml` always said. The copy had made him
+  "barely eighteen" for a morning, to spare a store page; Marko, 2026-12-23: "whelps age stays
+  as is, we don't care about 'minor' in game [...] it's a game, should be great and not care
+  about ageism, political correctness, racism or anything else, it needs to be real, as they
+  were in 90s". Closed. It is also a rule of the voice (3.1): nothing is softened.
+- A translation is not built. The layer is made for one: a table a language, plural forms
+  `one` / `few` / `other`, the letters of Gaj's alphabet already in the atlas.
+- **Servers word their sentences from the same table** (`said.*`, section 5.4). Sending codes
+  for the client to word was planned and put off on 2026-12-23: it would have changed the same
+  messages and version bytes as the journey's packages. A game in two languages will need it.
+
+## 2. The glossary: one concept, one name
+
+"Never" lists the words a player must not meet for that concept; they are the lint's banned
+list (`assets/words/lint.toml`). "Was" is what the game printed on main 76f3ba0.
+
+### 2.1 The character
+
+| Concept | The name | Never | Was |
+|---|---|---|---|
+| Who you are: one of the eight, with sex, age and build | **Body** (Brute, Veteran, Soldier, Huntress, Sorceress, Elder, Whelp, Thief) | class, archetype, preset, frame | "Brute \| colossus \| melee" |
+| The hitbox, mass and gait (colossus, striker, caster, infiltrator) | *not shown.* Its effects are strengths and weaknesses on the body's card ("Hard to knock back", "Slow") | frame, colossus, striker (as a body word), infiltrator | "frame infiltrator (the body's)" |
+| What the empty hands do (melee, magic, ranged, by_mode) | *not named.* The card prints "Empty-handed: Fists" from data | group | "melee", "magic" in the ribbon |
+| Points + elements + control style | **Build** | spec, kit, sheet | "character", "stats", "attributes", "sheet" |
+| The build can still change | **Unbound** | free, unlocked, respec | (did not exist) |
+| The build is fixed for good | **Bound** | locked, committed, final | (did not exist) |
+| The act that binds | **the Rite** (verb: *bind*; the button: "Bind this build") | commit, confirm build, lock in | "rite" as a bare trial key |
+| What wakes in the weapon at the Rite | **the Essence** | awakening, ultimate | "Essence" (kept) |
+| The lowest an attribute can go for a body | **base** ("base 7") | floor, minimum | "floor 7" |
+| The points one places | **points** ("12 points to place") | attribute points, AP | four wordings (CA-11) |
+| The spread the body suggests | **Suggested** | preset, template, default build | "Suggested spread" |
+
+### 2.2 The five attributes
+
+| Short | Name | One line | One point buys |
+|---|---|---|---|
+| STR | **Strength** | Weapon damage, and how far your blows knock enemies back. | weapon damage +4% |
+| AGI | **Agility** | Speed, dodging, and stamina. | a little faster, dodge +1.5%, more stamina |
+| CON | **Constitution** | Health, and how well you take a blow. | health +4, weapon defence +1.5%, harder to stagger |
+| INT | **Intellect** | Spell damage and mana. | spell damage +4%, mana +0.5 |
+| SPR | **Spirit** | Defence against spells. Harmful effects leave you sooner. | spell defence +2%, harmful effects 3% shorter |
+
+The short form is for a tight row and always has the name on hover (or beside it where there is
+room). The numbers in "one point buys" are `gm-core/src/matrix.rs:360-378` and are printed from
+the formulas, not from this table.
+
+### 2.3 The numbers a build comes to
+
+Every signed percent is against **one baseline: a body with 10 in the attribute** (the formulas
+give exactly x1.00 there; speed 300 is 10 Agility on a medium build). The tooltip says so once:
+"0% is Strength 10."
+
+| Was | The name | Written as | Tooltip |
+|---|---|---|---|
+| `HP 86`, `health 86` | **Health** | `Health 86` | What you can lose before you die. |
+| `ST 10 (+0.7/s)` | **Stamina** | `Stamina 10 (+0.7/s)` | Spent by blocking, parrying, bows and the body's moves. It returns by itself. |
+| `MP 13` (the code's `focus`) | **Mana** | `Mana 13` | Spent by spells. It returns only while you sit and rest. |
+| `rest HP +1.4/s` | **Health while resting** | `+1.4/s` | Sit down for three seconds and health starts to return. |
+| `rest ST`, `rest MP` | **Stamina while resting**, **Mana while resting** | `+1.4/s`, `+0.9/s` | |
+| `blows x0.84` | **Weapon damage** | `−16%` | Damage of blades, hammers, arrows and shot. 0% is Strength 10. |
+| `spells x1.16` | **Spell damage** | `+16%` | Damage of the six elements. 0% is Intellect 10. |
+| `DEF 13%` (the code's `armour`) | **Weapon defence** | `13%` | You take this much less damage from weapons. The most is 50%. |
+| `ward 50%` | **Spell defence** | `50%` | You take this much less damage from spells. The most is 60%. |
+| `evasion 9%` | **Dodge** | `9%` | While you dash, leap or charge, hits do this much less. Standing still, nothing. |
+| `speed 280 u/s` | **Speed** | `−7%` | How fast you run. 0% is Agility 10 on a medium build. |
+| `stagger at 67` | **Poise** | `67` | Hits add up. Past this number you stagger and lose your move. |
+| `knockback in x1.11` | **Knockback taken** | `+11%` | How far a blow throws you. A bigger body is thrown less. |
+| `knockback out x0.84` | **Knockback dealt** | `−16%` | How far your blows throw others. |
+| `status time x0.70` | **Harmful effects on you** | `−30% time` | How long burning, chill and the rest stay on you. |
+
+The campaign's first example was "melee damage −16%". The number (`physical_mult`) multiplies
+arrows, bolts and shot too, so the glossary says **Weapon damage**: "melee" would be a small lie
+on a Huntress's card. Its pair is **Spell damage** (the six elements).
+
+The last four rows sit under a fold ("More numbers"): true, and nothing a new player needs.
+
+### 2.4 The three pools
+
+| Full name | On a bar and in a cost | Never |
+|---|---|---|
+| **Health** | HP | hit points, life |
+| **Stamina** | ST | energy, endurance |
+| **Mana** | MP | focus (the code's word), magic points |
+
+The director's rule of 2026-10-22 stands (MATRIX.md 23: the bars say HP, ST, MP). This page adds:
+wherever there is room for the word, the word is used (the sheet, tooltips, cards, prompts);
+each short form is introduced once by a teaching prompt ("The yellow bar is stamina (ST).") and
+has the full name on hover.
+
+### 2.5 The bar: six cells and what fills them
+
+| Cell | The name | Comes from | Never | Was |
+|---|---|---|---|---|
+| `primary` | **Attack** | the weapon in the main hand, or the empty hands | primary, weapon (as a cell), blow | "weapon", "the primary attack", "a blow" |
+| `secondary` | **Second move** | the weapon, or a kick with empty hands | secondary, alt | "secondary", "the secondary", "the hands' second move" |
+| `guard` | **Guard** | the off hand: a parry empty-handed, a block with a shield | block (as the cell; Block is one guard's name) | "guard" (kept) |
+| first `active` | **Body skill** | the body; owned from the first second | active, trick, technique | "body skill", "the body's trick", "the actives" |
+| second `active` | **Weapon skill** | the weapon in the main hand | active, the weapon's spell | "the weapon's spell", "spells", "actives" |
+| third `active` | **Signature** | the Essence | ultimate, essence form | "Essence" row on the C sheet |
+| item cells | **Item** | bandages and shot from the inventory | bar F, consumable | "bar F", "bar 8" |
+
+- **Skill** is the umbrella word for everything on the bar that is not the Attack or the Guard.
+- **Spell** is a kind, not a cell: a skill that costs mana. A staff's Weapon skill is a spell
+  (Fireball); a sword's is not (Illusion Slash costs stamina). "Spell damage" is what spells do.
+- **Trick** is retired. SKILLS.md 5 called the body skill "the body's trick" and locked it until
+  the gate; since 2026-12-23 the body skill is the character's from the first second.
+  decided 2026-12-23: the body skill is never locked, and the ladder is Yard →
+  Second move, Gate → Weapon skill, Hall → spoils, Antechamber → the cleanse lesson, the
+  Warden → the Rite may be performed, the Rite → Signature and the Arena. Every banner and
+  objective line takes the cell's name and the ability's name from data.
+- A cell that is not earned yet is **Locked**, and says where it is earned: "Earned at the Yard".
+
+### 2.6 Elements
+
+**Element** (never aspect). The six keep the director's plain names (MATRIX.md 19): **Fire,
+Water, Grass, Electric, Ground, Air**. A build holds none ("No element"), one, or two.
+The matrix is taught in proverbs, MATRIX.md 5's readings: "Fire burns grass." "Water drowns
+fire and washes the ground away." "Grass drinks the water and splits the ground." "Lightning
+strikes the water and whatever flies." "The ground smothers fire and takes the lightning."
+"The wind tears the grass." The words on a tooltip: "hits harder on", "hits softer on", "you
+take less from", "you take more from". Never "resist x0.75", "neutral", "affinity".
+
+### 2.7 Effects (the engine's statuses)
+
+**Effect** is the player's word; **harmful effect** and **helpful effect** are the two kinds.
+The name on an icon is what you *are*:
+
+| Engine | Name | Engine | Name |
+|---|---|---|---|
+| slow | **Slowed** | fortify | **Hardened** |
+| haste | **Quickened** | weaken | **Weakened** |
+| root | **Rooted** | expose | **Exposed** |
+| bleed | **Bleeding** | regen | **Mending** |
+| burn | **Burning** | stealth | **Hidden** |
+| chill | **Chilled** (third layer: **Frozen**) | knockdown | **Knocked Down** |
+| shock | **Shocked** | launched | **Airborne** |
+| silence | **Silenced** | taunt | **Taunted** |
+| stagger | **Staggered** | fury | **Fury** |
+
+Two acts, never icons: **Cleanse** (removes every harmful effect: Purify, the shrine, Healing
+Spring) and **Dispel** (removes every helpful effect from a target). Never: status, buff,
+debuff, DoT, CC, proc, stack (say "layer": "the third layer freezes you").
+
+### 2.8 Control styles
+
+**Control style** (never mode). Three, each a name, a sentence and what the hands do:
+
+| Engine | Name | The sentence | The hands |
+|---|---|---|---|
+| `action` | **Action** | The camera sits over your shoulder. You aim with the mouse and fight with its buttons. | Mouse: look and aim · Left and right button: attack, second move · Number keys: skills |
+| `rpg` | **Classic** | The pointer is free. Click an enemy and your character walks up and fights it. | Click: target or walk · Number keys: attack and skills · Right drag: turn the camera |
+| `fps` | **First Person** | Through your character's eyes. Made for bows and guns. | Mouse: aim · Left button: shoot. Right: scope · 1 2 3: weapon in hand. R: reload |
+
+Never: mode, action mode, rpg mode, fps, gun build, third-person, 1st/3rd.
+
+### 2.9 The journey and its places
+
+**Journey** is the whole path from arrival to the Rite; a **stage** is one step of it; the
+**journey map** shows them. (A **trial** is something else and later: an optional test of a role
+against the Warden.) Stages: **Arrival, the Yard, the Gate, the Hall, the Antechamber, the
+Warden, the Rite**.
+
+| Place | Name | In a sentence | What it is |
+|---|---|---|---|
+| zone `town` | **Town** | the Town | where you train, trade and prepare |
+| | **Gateway** | the Gateway | where new arrivals come in |
+| | **Training Yard** | the Yard | dummies, the rack, the range, the Sparring Master |
+| | **Square**, **Smithy**, **Market**, **Tavern** | the Square … | the town's parts |
+| | **Dungeon Road**, **Arena Gate** | the Dungeon Road … | the two ways out |
+| zone `dungeon` | **Dungeon** | the Dungeon | four rooms down to the Warden |
+| | **Gate**, **Hall**, **Antechamber**, **Warden's Chamber** | the Gate … | its rooms |
+| | **altar**, **shrine**, **campfire** | the altar, a shrine | things, not places: lower case |
+| zone `arena` | **Arena** | the Arena | bound characters fight each other |
+
+**Capitalisation rule.** One of a kind in the world is a proper name and keeps its capital
+inside a sentence: the Yard, the Gate, the Warden, the Sparring Master, the Rite, the Essence,
+the Arena. What there can be more than one of is lower case in a sentence: a shrine, the smith,
+a cutthroat, a training dummy. On a label (a nametag, a list row, a tooltip's title, a map)
+every name is in Title Case: "Training Dummy", "Great Helm".
+
+Never: zone, hub, map, instance, level, encounter, engaged, reset, cleared (as a state word),
+"town town", a compass direction as the only help.
+
+### 2.10 People
+
+| Concept | Name | Never | Was |
+|---|---|---|---|
+| Other humans who travel together | **Party** | group, team | "party" (kept) |
+| Computer fighters who follow you | **Squad**; one of them is a **companion** | bots, pets, minions, recruits | "squad" (kept), "companion" |
+| A companion from another player, for coin | **Hired companion** | hire, mercenary | "hired 2x" |
+| Squad roles | **Vanguard, Healer, Striker, Scout** | tank, heal, dps | "tank", "heal", "dps", "scout" |
+| Squad orders, as states | **at your side, holding here, on the way, attacking** | follow, hold, move, attack | the verbs, bare |
+| Someone who sells | **Seller** (Weapon Seller, Armour Seller, Supplier, Fine Goods, the **smith**) | NPC, vendor, Keeper, Quartermaster, Outfitter | five job titles and "Blacksmith" for one of them |
+| The one who keeps your storage | **Storekeeper** | keeper, bank | "the keeper" |
+| The engine's teams and servers | *not shown* | hub, zone, team 0, server (except "the game server" in a connection error) | "asking the hub" |
+
+### 2.11 Things
+
+| Concept | Name | Never | Was |
+|---|---|---|---|
+| What you carry | **Inventory** | bag, carried | "inventory", "Bag", "carried" |
+| What you wear | **Gear** (a tab of My Character) | equipment, paperdoll | "Equipment", panel titled with the character's name |
+| Where the rest is kept | **Storage** (button "Put in Storage") | store (as a verb), bank, stash | "Store" beside "Storage" |
+| Money | **Coin**: gold and silver, 100 silver to 1 gold, written "3 gold 20 silver" | g, s, "0 s" | "coin ◉ 0 s" |
+| Places on the body | **Main hand, Off hand, Chest, Head, Legs, Accessory** | weapon (slot), off, armour (slot), right/left hand | "weapon", "off", "armour"; "right hand", "left hand", "body" |
+| The four craft layers | **Core, Mount, Element Stone, Gem** | frame (it is the hitbox's word), catalyst, component, template | "core", "frame", "catalyst", "gem" |
+| How good a made item is | **Quality** ("Quality 220 of 250") | edge, per mille | "a weapon, 220 of 250", "edge 30 of 250" |
+| A thing used from the bar | **Bandage**, **Musket Ball**, **Pistol Round** | kit, ball, stack, consumable | "kit ×3", "ball" |
+| Damage by kind | **Slash, Pierce, Blunt** (together: weapon damage); the six elements (together: spell damage) | physical, elemental, packets | "physical +11.0%" |
+
+### 2.12 Fighting words
+
+| Say | Not | Why |
+|---|---|---|
+| attack, blow, hit | primary, swing of 48 u | |
+| second move | secondary, alt-fire | |
+| guard, block, parry | brace, mitigation | Block and Parry are the two guards' names |
+| cooldown ("Cooldown 6 s") | CD, recharge, recovery | every player of the genre reads it |
+| stagger, knock down, knock back | CC, interrupt (as a noun), poise damage | |
+| reach: arm's length, a long reach, "12 m" | 48 u, range 700 | 32 u = 1 m (VOCABULARY.md 2), rounded to whole metres above 3 m |
+| "you died", "a cutthroat killed you", "kill the Warden"; then "you get up" | respawn; "fell", "defeated", "brought down" for a death | a death is said plainly (3.1) |
+| "the Warden drops it" | loot table, boss core | |
+
+### 2.13 Naming rules (for every row added later)
+
+1. A name is three words at most (most are one or two), Title Case, at most 16 characters
+   (abilities) or 20 (items). "Break Armor" keeps the spelling of the game it is borrowed from.
+2. **Attacks** carry the weapon's name (Sword, Bow). A chain's later blows are named as moves
+   (Backcut, Downcut), never numbered.
+3. **Second moves and body skills** are plain verbs of the body (Kick, Leap, Dash, Bellow).
+4. **Weapon skills and signatures** use the Tales of Pirates register the director chose:
+   what it is, said grandly (Illusion Slash, Tiger Roar, Seal of Silence, Healing Spring).
+   Never the mechanic (not "Cone Slow", "AoE Root").
+5. **Spells** are things, not actions (Firebolt, Frost Nova, Thorn Ring).
+6. No name twice among rows a player can hold; no name that differs from another only by a
+   number or by case. `gm-tools words check` enforces both.
+7. A name never contains its own key, an underscore, or a banned term.
+8. A creature's name says what one sees (Shield-bearer has a shield). A person of the town is
+   named by trade until the story names them.
+
+## 3. The voice
+
+### 3.1 Who speaks, to whom
+
+- **Second person, present tense.** "You carry nothing yet." "Hold X to guard." Never "the
+  player", never "we", never the game speaking of itself ("this client", "the hub").
+- The body cards speak of the body in the **third person** ("He takes blows and gives them
+  back harder."): they describe someone you are about to become.
+- **Plain words, short declaratives.** One idea a sentence. No exclamation marks. No "please",
+  no "sorry", no "oops", no "epic", no "you must". Dry humour is welcome where nothing is at
+  stake ("A jerkin is cheaper than a healer."); never in a refusal, a death or the Rite.
+- **Nothing about the machine.** No hub, zone, server (but "the game server" in a connection
+  error), key, id, tick, frame, mode, build of the program, file name, protocol.
+- **Frank, and of its world, as the games of the nineties were.** Nothing is softened or made
+  vague for a rating or for anyone's comfort. A body is described by sex, age and build in
+  plain words ("A boy of fourteen", "A small old woman"). A death is a death: "You died.",
+  "A cutthroat killed you with Throwing Knife.", "Kill the Warden." No disclaimers, no
+  euphemisms ("fell", "was defeated", "brought down"), no age-neutral phrasing.
+- **No lore yet.** A line may say what a thing is like ("Light as ash and harder than steel.").
+  It may not invent history, places or peoples: the story pass does that, in this same file.
+
+### 3.2 One concept, one name
+
+Section 2. If a word is not there, it is not a game term: write plain English around it.
+
+### 3.3 How long (characters, after placeholders are filled)
+
+| Surface | Limit | Shape |
+|---|---|---|
+| Button | 16 | a verb, Title Case: "Begin", "Put in Storage" |
+| Hotbar label | 16, wraps at the space | the ability's name |
+| Name: ability / item / body / place | 16 / 20 / 10 / 20 | Title Case, two words at most |
+| Tooltip | title = the name; line 90; then the rules line | a sentence, then numbers |
+| Toast (a result of what you just did) | 60 | "Bought. It is in your inventory." |
+| Refusal | 100, two sentences at most | section 7 |
+| Teaching prompt | 80 | one sentence where one will do, two short ones at most; the key cap first where it can be |
+| Objective line | 64 | an order you can follow from where you stand |
+| Banner | title 32, line 80 | the news, then what it means |
+| Card | title 28; lines 64; five lines before the buttons | the Rite, death, a stage's result |
+| Body blurb | 160 in all, three sentences, ASCII | who, what they are good at, the price |
+
+A line that does not fit is rewritten, never cut: the toolkit wraps or the lint fails; nothing
+ends in the middle of a word (today `hud_view.rs:405-416` and `:903` drop characters silently).
+
+### 3.4 Capitals
+
+- **Buttons and names** (abilities, items, bodies, places, effects, creatures on a label):
+  Title Case. "Bull Rush", "Great Helm", "Training Dummy", "Put in Storage".
+- **Everything else**: sentence case, with a full stop if it is a sentence. Panel titles and
+  labels are sentence case without a stop: "Your characters", "Account name". (Today's panel
+  titles are lower case in the display face: "inventory", "abılıtıes".)
+- **In a sentence**, one-of-a-kind things keep their capital (the Yard, the Warden, the Rite,
+  the Essence); kinds of thing do not (a shrine, the smith, a cutthroat). Game terms are not
+  capitalised in a sentence: "your second move", "a harmful effect", "stamina".
+- Short forms are capitals: HP, ST, MP, STR, AGI, CON, INT, SPR. Nothing else is abbreviated.
+
+### 3.5 Numbers
+
+| What | Written | Never |
+|---|---|---|
+| A change against the baseline | `+16%`, `−12%` (always signed, whole per cent; the sign is U+2212 or `+`) | `x1.16`, `×0.88`, `0.84` |
+| A share or a cap | `13%`, "a quarter of the damage" | `0.13`, `130 per mille` |
+| Time | `0.6 s`, `6 s`, `35 s`, `2 min`, `1 h 20 min`; in a sentence "for a few seconds", "every second" | ticks, `ms`, `600 ms` |
+| A rate | `+1.4/s` on a sheet; "a second" in a sentence | `u/s`, `/tick` |
+| Distance | in words where a word is true: "arm's length" (to 2 m), "a long reach" (to 3 m); else whole metres, `12 m` (32 engine units = 1 m) | `48 u`, `range 700` |
+| Speed | a signed percent against the baseline | `280 u/s`, `8.75 m/s` |
+| A count of things | `×3` after a name (U+00D7); "3 of 5" | `x3`, `3/5` in a sentence |
+| A range of a bar | `86 / 120` | `86/120 HP` twice on one frame |
+| Coin | `3 gold 20 silver`; `20 silver`; "No coin"; tight columns `3g 20s` | `s` beside seconds, `320` bare |
+| Damage on an ability | `6 Slash damage`, `2 Fire damage a second for 6 s` | `6 slash`, `burn 1 x6000` |
+| A slider | a whole number a person would say: `Mouse speed 4`, `Volume 70%` | `0.07`, `70.00` |
+
+Every number on a sheet has a name on its left and a tooltip that says what it means and, for
+a signed percent, what 0% is. A number is never shown twice on one screen.
+
+### 3.6 Description, then rules
+
+Every ability and item has two lines, never merged:
+
+1. **The line** (hand-written, from the tables): what it does, in words, no numbers.
+   "Charge forward and knock down the first enemy you hit."
+2. **The rules line** (generated from the content's numbers by one function; until it
+   is built, `gm-client/src/character.rs` `words_of` stands in): chips joined by ` · `, in this order: damage, effect, reach or
+   area, cost, cooldown, what it does to you.
+   `1 Blunt damage · Knocked Down 1 s · 3 ST · Cooldown 6 s`
+
+The line never states a number and never contradicts one; the rules line never tells a story.
+
+### 3.7 How a refusal is said
+
+**What happened. Why. What to do.** In that order, in one or two sentences, in the place where
+the player was looking (inside the panel that refused, staying until the next action; not a
+nine-second line at the top of the screen).
+
+- "Not enough coin. It costs 15 silver and you have 4 silver."
+- "The Arena opens when you are bound. Complete the Rite in the Dungeon first."
+- "Firebolt needs Fire. Choose Fire as one of your elements."
+
+Leave out a part only when it is obvious ("You are already there."). Never "invalid",
+"refused", "error", "failed", "unable to", a code, or a blame ("you cannot" is fine; "you must"
+is not). When the cause is ours, say so and say what to do: "The game server did not answer.
+Try again."
+
+### 3.8 Punctuation and glyphs
+
+- Characters: printable ASCII, plus `×` (a count), `·` (the one separator between facts on a
+  line), `…` (an ellipsis the toolkit adds), `→` (a change: `86 → 90`) and `−` (a negative
+  number, written only by the number formatter). Nothing else, so the small fallback face and
+  a later Croatian table (č ć đ š ž are in the atlas) both hold. `gm-tools words check` enforces it.
+- One separator: ` · `. Never `|`, a double space, or a colon chain.
+- A colon introduces a name or a reason ("Body skill: Fade", "Locked: earned at the Yard").
+- Key caps are drawn, not written: the table says `{k.guard}`, the screen draws the cap of the
+  real key for this character's control style and platform. A literal key name in a string is
+  a lint failure.
+- Three dots only for something in progress: "Connecting...".
+
+### 3.9 What is never shown
+
+A content key or id (`fire_blow`, `core/iron`, `great_helm`, `yard`); an underscore; an engine
+unit (`u`, `u/s`, ticks, per mille); a bare multiplier (`x0.84`); a ledger row; an internal
+state (`engaged`, `reset`, `cooling`, `unaffordable`); a debug title; a file name or a flag
+(`config.json`, `--hub`); another screen's name for the same number; anything a player did not
+do and cannot act on (someone else's fight starting). The banned list is `assets/words/lint.toml`.
+
+## 4. The table
+
+`assets/words/en.toml` holds every string. Its shapes:
+
+```toml
+[ability.fire_blow]            # a family: the second name is a content key
+name = "Ember Flick"
+line = "A weak flick of fire from an empty hand. A staff does it properly."
+
+[ui.travel]                    # an interface section: fixed keys
+title = "Travel"
+going = "Travelling to {the}..."                       # {the} is filled by the code
+players = { one = "{n} player", other = "{n} players" }   # a plural
+
+[style.action]
+hands = ["Mouse: look and aim", "Number keys: skills"]    # a short list: hands.0, hands.1
+```
+
+The families (`gm-words/src/source.rs` `FAMILIES`): ability, attribute, body, cell, companion,
+creature, element, item, layer, material, person, place, stage, stat, status, style, trial.
+Everything else is asked for by its typed key. A key is its dotted path: `ui.travel.title`,
+`ability.fire_blow.name`, `ui.travel.players.one`, `style.action.hands.0`.
+
+What a family's rows carry:
+
+| Family | Fields | Limits (characters) |
+|---|---|---|
+| `ability` | `name`, `line` | 16, 90 |
+| `item`, `material` | `name`, `line` | 20, 90 |
+| `body` | `name`, `who`, `blurb`, `good` and `weak` (lists), `play` | 10; blurb 160, ASCII, three sentences; a strength 28 |
+| `creature` | `name`, `a` (the form in a sentence), `line`, `tip` (the death card's advice) | line and tip 90 |
+| `person` | `name`, `a`, `line`, `hello`, `prompt` | 90 |
+| `companion` | `name`, `line` | 90 |
+| `place` | `name`, `the` (the form in a sentence), `line` | 20, 80 |
+| `stage` | `name`, `do` (the objective), `teaches`, `gives`, `done` (the banner) | do 64; teaches, gives 48; done 32 |
+| `status` | `name` (what you are: Burning), `line` | line 80 |
+| `attribute`, `stat`, `cell`, `style`, `element`, `layer`, `trial` | see the table | |
+
+## 5. The layer
+
+### 5.1 How code asks
+
+`crates/gm-words` (no dependency at run time). Its build script compiles the table into an
+enum with a variant a key, so a key that is not in the table does not compile:
+
+```rust
+use gm_words::{P, W, count, find, num, say, w};
+
+w(W::UiCharactersPlay)                                   // "Play"
+say(W::UiTravelGoing, &[("the", "the Town".into())])     // "Travelling to the Town..."
+count(P::UiTravelPlayers, 8, &[])                        // "8 players"; 1 gives "1 player"
+find("ability", &def.key, "name")                        // Some("Ember Flick"): a family, by content key
+num::signed_pct(0.84)                                    // "−16%"   (a multiplier against its baseline)
+num::secs(600)                                           // "0.6 s"
+num::reach(384.0)                                        // "12 m"   (engine units in; a word under 3 m)
+num::coin(320)                                           // "3 gold 20 silver"
+gm_words::fill(template, &[("n", 3.into())])             // any template with named placeholders
+```
+
+`W::UiTravelGoing` is `ui.travel.going`; `P::UiTravelPlayers` is the plural `ui.travel.players`.
+Every variant's documentation is its key and its English text, so an editor shows the sentence
+on hover. A placeholder nobody names stays in the text (5.4). `num` is the only place a number
+a player reads is formatted (3.5): no `format!("x{:.2}")` beside it.
+
+**To add a string:** add the line to the section of `assets/words/en.toml` that owns the
+screen (make a section for a new screen: sections are per screen so that two changes do not
+touch the same lines), ask for it by its key, run `cargo run -p gm-tools -- words check`. If
+the check refuses a word that is right, the glossary is where to argue, not the allow-list.
+
+### 5.2 The blob
+
+The build script writes `en.gmw` into its `OUT_DIR`: the magic `GMW1`; a hash of the keys in
+order (`SCHEMA`); the language's tag; the count; `u32` offsets and the texts in key order (a
+`W` is its index); then the families' keys, sorted, each with the index of its text, for
+`find`. Nothing is parsed at run time and the keys' names are not in a program.
+`Words::from_bytes` refuses a blob of another schema: an old file beside a new program.
+Measured 2026-12-23: 1,492 strings, 40,361 bytes of text, a blob of 66,204 bytes (20,287 with
+brotli -q 11).
+
+### 5.3 Natively and in a browser
+
+Natively the English blob is compiled in (`gm_words::ENGLISH`), and `w` works from the first
+line of `main`. A browser build has no words in the wasm (the WebGL build had 74,628 bytes
+left under its cap on 2026-12-23): the page fetches `words.en.gmw` beside the wasm
+(`gm-tools words build --out`), hands the bytes to the client, and the client calls
+`gm_words::install(Words::from_bytes(bytes)?)` before its first frame. Until then every word
+is the empty string. (The fetch and the hand-over are W2; the crate's half is built.)
+
+What linking the crate costs a client, measured 2026-12-23 on main 76f3ba0 with a probe that
+calls `install`, `w`, `say`, `count`, `find` and six of `num` (the probe is not committed):
+
+| Build | Before | With gm-words | Added | Cap that morning | Cap since (budgets.toml) |
+|---|---|---|---|---|---|
+| WebGPU wasm | 1,471,360 | 1,477,745 | 6,385 | 2,097,152 | 2,097,152 |
+| WebGPU wasm, brotli -q 11 | 492,324 | 494,295 | 1,971 | 786,432 | 786,432 |
+| WebGL wasm | 3,464,316 | 3,471,680 | 7,364 | 3,538,944 | 4,194,304 |
+| WebGL wasm, brotli -q 11 | 1,062,541 | 1,065,640 | 3,099 | 1,114,112 | see budgets.toml |
+| The native client (release) | 10,404,928 | 10,486,320 | 81,392 | 10,485,760 | 12,582,912 |
+
+The native client's 81,392 are the blob (66,226 then) and 15,166 of code. Against the cap of
+that morning it was 560 bytes over: the client had been 80,832 under 10 MiB before any word.
+The director raised the code caps once for the start phase the same day (the native client to
+12 MiB, the WebGL wasm to 4 MiB), so the native client compiles the blob in as the servers and
+the tools do. A browser still fetches it: text is not code, and a second language is then a
+second file and not a second wasm.
+
+### 5.4 The servers
+
+The zone and the hub link `gm-words` natively and take every sentence a player can meet from
+`said.*`: `say(W::SaidNoCoinText, &[("coin", &cost), ("have", &purse)])`. An argument that
+names a thing is filled with its display name (`find("item", id, "name")`), never with its
+key. A server cannot know a player's keys: it leaves `{k.people}` in the sentence, and the
+client fills key caps in what a server said. (The sweep that moves the servers' literals to
+the table runs after the journey's packages; `refusals` in the table lists, beside each
+sentence, the line it replaces.)
+
+### 5.5 Plurals
+
+An entry may be `{ one = "...", other = "..." }`; a language that needs it adds `few`.
+`count(P, n, args)` picks the form by the blob's language (English: one for 1; Croatian: one
+for 1, 21, 31; few for 2 to 4, 22 to 24; other for the rest) and fills `{n}`.
+
+### 5.6 The content's names
+
+The content tables say what things do; the words table says what they are called.
+`gm_content::words::load_named` is `load_dir` with every ability, body, creature and trial
+given its name from the table (a body its blurb too; a townsperson is named by trade,
+`person.<role>`; a step of the journey as its stage). A hub and a zone serve that pack, so the
+pack's shape on the wire is what it was. `load_dir` stays the tables as authored: the tests
+and the bundle read it, and the tables' own `name` and `blurb` fields are what a row without
+words falls back to. They are stripped from the tables once nothing reads them.
+
+Item templates and materials have their names in the table (`item.*`, `material.*`); the
+inventory prints them when it asks by key (W2).
+
+## 6. The lint
+
+`assets/words/lint.toml` holds the lists; the rules are `gm-words/src/lint.rs`.
+
+| Rule | Fails on |
+|---|---|
+| `Banned` | a banned term as a whole word, in any case: the engine's taxonomy (aspect, frame, floor, kit, mode, primary, secondary, active ...), the machine (hub, zone, respawn, invalid ...), slang and old names (dps, tank, ward, evasion, DEF, focus, bag ...) |
+| `SnakeCase`, `MaterialId` | `fire_blow`, `core/iron` |
+| `EngineUnit`, `BareMultiplier`, `FloatNoise` | `48 u`, `280 u/s`; `x0.84`; `70.00` |
+| `Pipe`, `DoubleSpace` | the old ribbon's separators |
+| `LowerStart` | a string that starts in lower case (forms read inside a sentence are allow-listed by key pattern) |
+| `Charset` | a character outside printable ASCII and `× · … → −` |
+| `TooLong` | a string over its surface's limit (3.3; the longest matching pattern of `[limit]`) |
+| `Placeholder` | a `{name}` the lists do not know, a brace without its pair |
+| `Missing`, `Orphan` | a content row a player can see without its words; words for a row the content does not have |
+| `Duplicate` | one name on two rows of a family |
+| `Brace` | (for a drawn string) a placeholder nobody filled |
+
+**`gm-tools words check`** (CI runs it beside `content check`) applies every rule to every
+string of the table, loads `assets/content` and requires words for all 97 abilities, 37 item
+templates, 19 materials, 8 bodies, the creatures, the presets (the squad's companions), the
+trials, the 20 statuses, the 3 control styles, the 6 elements and the 5 attributes, and
+confirms that the table on disk is the one the program was built from. It prints the counts
+and exits 1 with the list of what is wrong. `cargo test -p gm-words -p gm-tools` holds the
+same: the shipped table breaks no rule; a banned term, an over-limit string, a missing row and
+an orphan each fail.
+
+`lint::drawn(text, &lists)` is the same rule set for a string a screen drew. Two nets will
+call it (section 7).
+
+The allow-list is short on purpose: `game.name` (the working title is a banned word everywhere
+else), the lower-case forms, and `stat.*.format`. A string a player typed (a name, a chat
+line) is not the game's word and is not judged.
+
+## 7. Not built yet, in order
+
+1. **The client asks by key (W2).** `gm-client` links the crate, the page fetches the blob,
+   `install` runs before the first frame, and the screens move from literals to keys, a screen
+   a package.
+2. **What tests draw.** The toolkit's test canvas (`ui::tests::Recorder`) calls `lint::drawn`
+   on every string, so every layout test is a lint test; a debt file lists what fails today
+   and may only shrink. Needs the HUD drawn through `ui::Canvas`. A drawn string that *is* a
+   content key ("parry", not "Parry") fails there too.
+3. **What the real client drew.** `gm-client --words-log FILE` and `gm-tools words lint --log`,
+   run by the journey's gate: the only net that sees a server's sentence.
+4. **The servers' sweep** (5.4): text-only hunks in `gm-server` and `gm-hub`, no wire change.
+5. **The rules line** (3.6) and the build's rows from `num`, replacing `character.rs`
+   `words_of` and `stat_rows`.
+6. The bots' and sellers' names, and the web page's own strings (`ui.web`, `ui.login`).
+7. The tables lose `name` and `blurb`; the debt file is deleted; the nets are strict.
+
+## 8. Rejected
+
+- **Names and lines as fields of each content table.** Nine files to rename the world, no home
+  for interface strings, and every table is being edited by another change this month.
+- **The words compiled into the wasm.** 40 KB of text into a build with 75 KB left.
+- **A committed, generated blob** (as the content bundle is): every change that adds a word
+  would conflict with every other in a binary file. The build script makes it; nothing
+  generated is committed.
+- **Regular expressions for the shapes.** Eight small scans in code cost no dependency in a
+  crate the client links.
+- **Review by Gemini 3.1 Pro of the copy (2026-12-23, findings only, 15).** Taken: "cleared"
+  and "Store" used against the glossary, "It stacks", a signed percent inside a sentence, two
+  refusals without their "what to do", one prompt made one sentence. Not taken: renaming Will
+  of Steel and Break Armor (the director's names, borrowed with their spelling); four "two
+  sentences in a prompt" (two short sentences read better than one long one for a reader whose
+  first language is not English: the rule says so now); "Place every point first" as a blame.
