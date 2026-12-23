@@ -199,17 +199,23 @@ impl<'a, C: Canvas> Ui<'a, C> {
 
     /// A key, drawn as a key, its top left at `(x, y)`; 16 dots high. Returns its width.
     pub fn keycap(&mut self, x: f32, y: f32, cap: &str) -> f32 {
+        self.keycap_on(x, y, cap, LAYER_PLATES)
+    }
+
+    /// The key cap with its plate on a layer of one's choosing (over a cell's icon).
+    fn keycap_on(&mut self, x: f32, y: f32, cap: &str, layer: usize) -> f32 {
         let s = self.scale;
         let w = (self.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
         let r = Rect::new(x.round(), y.round(), w, 16.0 * s);
-        self.canvas.layer(LAYER_PLATES);
+        self.canvas.layer(layer);
         let pieces: &[&str] = match self.ground {
             Ground::Paper => &["keycap_dark", "hotbar_key"],
             Ground::Wood => &["keycap", "hotbar_key"],
         };
         self.piece(r, pieces, BUTTON, Some(EDGE));
-        self.canvas.layer(LAYER_INK);
+        self.canvas.layer(layer.max(LAYER_INK));
         self.put(Style::Small, Ink::Bone, r, cap);
+        self.canvas.layer(LAYER_INK);
         self.note_in(SeenKind::Label, cap, r, Style::Small);
         w
     }
@@ -315,7 +321,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.put(Style::Small, Ink::Bone, at, &words);
         }
         if !v.cap.is_empty() {
-            self.keycap(r.x - 4.0 * s, r.y - 5.0 * s, v.cap);
+            self.keycap_on(r.x - 4.0 * s, r.y - 5.0 * s, v.cap, LAYER_OVER);
         }
         // The name, whole: two lines at most, on a plate of its own under the box.
         let line = self.line_of(Style::Small);
