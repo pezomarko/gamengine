@@ -21,7 +21,7 @@ pub(super) fn hud_hotbar(
     // The cells without a picture show their ability's name (LOOK.md 3.4), whole and
     // all in one size: small print when any of them is wider than a cell.
     let name_room = side - 8.0 * s;
-    let name_print = if cells.iter().all(|c| hud.width(s, &c.ability) <= name_room) {
+    let name_print = if cells.iter().all(|c| hud.width(s, &c.name) <= name_room) {
         s
     } else {
         (s * 0.5).max(1.0)
@@ -92,7 +92,7 @@ pub(super) fn hud_item_cell(
         .is_some_and(|k| hud.icon(x + 4.0 * s, y0 + 4.0 * s, inner, k, hud::PLAIN));
     if !drawn {
         let print = (s * 0.5).max(1.0);
-        let mut short = cell.ability.clone();
+        let mut short = cell.name.clone();
         while hud.width(print, &short) > inner && short.pop().is_some() {}
         let tw = hud.width(print, &short);
         hud.print(
@@ -153,7 +153,7 @@ pub(super) fn hud_ability_cell(
         .is_some_and(|k| hud.icon(x + 4.0 * s, y0 + 4.0 * s, inner, k, tint));
     if !drawn {
         let print = name_print;
-        let mut short = cell.ability.clone();
+        let mut short = cell.name.clone();
         while hud.width(print, &short) > inner && short.pop().is_some() {}
         let tw = hud.width(print, &short);
         hud.print(

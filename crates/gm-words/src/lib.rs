@@ -25,6 +25,9 @@ pub mod source;
 
 include!(concat!(env!("OUT_DIR"), "/keys.rs"));
 
+pub use lists::FAMILIES;
+
+
 /// The English blob, as the build script made it of `assets/words/en.toml`.
 #[cfg(not(target_arch = "wasm32"))]
 pub const ENGLISH: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/en.gmw"));

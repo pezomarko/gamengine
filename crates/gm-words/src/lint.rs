@@ -40,6 +40,8 @@ pub enum Rule {
     Orphan,
     /// One name on two rows.
     Duplicate,
+    /// A drawn string that is a content key and not its name.
+    IsKey,
 }
 
 /// One breach: the key (empty for a drawn string), the rule, and what it found.
@@ -175,6 +177,24 @@ pub fn drawn(text: &str, lists: &Lists) -> Vec<Finding> {
         add(Rule::Charset, format!("{c:?} in {text:?}"));
     }
     out
+}
+
+/// A drawn string that *is* a content key: `parry` on a hotbar, `great_helm` in a bag,
+/// `town` in a corner. Keys are lower case and names are not, so `Parry` passes. Judged
+/// against the program's own table (every family's rows).
+pub fn key(text: &str) -> Option<Finding> {
+    let keyish = text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '/');
+    if text.is_empty() || !keyish {
+        return None;
+    }
+    let family = crate::lists::FAMILIES
+        .iter()
+        .find(|family| crate::find(family, text, "name").is_some())?;
+    Some(Finding {
+        key: String::new(),
+        rule: Rule::IsKey,
+        what: format!("{text:?} is the key of {family} {text}, not its name"),
+    })
 }
 
 /// `text` with every placeholder replaced by an `X`, and the placeholders' names; `None`

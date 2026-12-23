@@ -1211,11 +1211,12 @@ impl App {
                 || self.screens.character_page.is_some() => {}
             None if playing && !self.screens.chat.open => {
                 let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
-                let hint = if here.is_empty() {
-                    "Esc menu  Enter chat".to_string()
-                } else {
-                    format!("{here}  Esc menu  Enter chat")
-                };
+                let style = self
+                    .online
+                    .as_ref()
+                    .and_then(|o| o.client.as_ref())
+                    .map_or(gm_core::vocab::Mode::Action, |c| c.sheet.kit.mode);
+                let hint = crate::words::corner(here, style, crate::keys::Platform::HERE);
                 let (w, h) = ui.size();
                 ui.small(w - 16.0, h - 14.0 * ui.scale, ui::FAINT, &hint);
                 if let Some(look) = self.use_hint() {

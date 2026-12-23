@@ -21,6 +21,7 @@ pub(in crate::app) fn item_cells(o: &Online, c: &ClientState) -> Vec<HotbarCell>
             HotbarCell {
                 key: keys::cap(action, c.sheet.kit.mode, Platform::HERE),
                 action,
+                name: template.as_deref().map_or_else(|| "-".to_string(), crate::words::item_name),
                 ability: template.unwrap_or_else(|| "-".to_string()),
                 state,
                 ready,
@@ -160,6 +161,7 @@ pub(super) fn hotbar_cell(
         key: keys::cap(action, kit.mode, Platform::HERE),
         action,
         ability: d.key.clone(),
+        name: crate::words::ability_name(&d.key, &d.ability.name),
         state,
         ready,
         left_secs: left * c.rate.dt(),

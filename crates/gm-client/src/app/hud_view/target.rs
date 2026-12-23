@@ -11,7 +11,7 @@ pub(super) fn hud_target_and_messages(
 ) {
     let mut y = 16.0;
     if let Some(next) = next_step(o) {
-        let shown = fit(hud, s, next, w - 40.0);
+        let shown = fit(hud, s, &next, w - 40.0);
         let tw = hud.width(s, &shown);
         hud.label((w - tw) * 0.5, y, s, [0.92, 0.92, 0.88, 0.7], &shown);
         y += line;
