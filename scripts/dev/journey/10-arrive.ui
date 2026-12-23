@@ -20,15 +20,18 @@ pointer 4 4
 shot 11-new-account
 click "Create account"
 
+# The way through creation is scripts/creation-steps.sh's (the one place the gates know
+# it by): the same lines in the same order, with the pictures between them and, the
+# journey's own, an element told and picked. A change there is a change here.
 step creation: the body
 wait screen new character
 expect "attributes"
 wait frames 3
 shot 12-create-first-body
-click {BODY}
-expect "{BODY_NAME}  |"
 field name
 type {NAME}
+click {BODY}
+expect "{BODY_NAME}  |  "
 pointer 4 4
 wait frames 3
 shot 13-create-body
@@ -40,10 +43,12 @@ expect "{NAME}, {BODY_NAME}"
 pointer 4 4
 wait frames 3
 shot 14-create-build
-@rpg click "mode rpg"
-@fps click "mode fps"
+click "mode {MODE}"
+expect "mode {MODE}: on"
+expect "30 points still to place"
+expect "Create (off: place every point first)"
 click "Suggested spread"
-expect "attributes   0 of 30 points"
+expect "attributes   0 of 30 points to place"
 hover Fire
 sleep 0.6
 shot 15-create-element-told
@@ -55,6 +60,8 @@ click Create
 
 step the list of characters
 wait screen characters
+expect "{NAME}"
+expect "{BODY_NAME}  |  "
 expect "not yet in the world"
 pointer 4 4
 wait frames 3

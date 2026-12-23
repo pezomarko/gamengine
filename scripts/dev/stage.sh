@@ -247,6 +247,11 @@ counter() { # NAME KEEPER
   place_ "$1" town $spot
 }
 
+# The name the screens give the body picked (bodies.toml: `key = "soldier"`, `name = "Soldier"`).
+body_name_of() {
+  awk -v k="\"$BODY\"" '$1=="key" && $3==k {f=1} f && $1=="name" {gsub(/"/,"",$3); print $3; exit}' "$ASSETS/assets/content/bodies.toml"
+}
+
 # The journey: every part of scripts/dev/journey in order. A part is NN-name.ui, with
 # {EMAIL} {PASSWORD} {NAME} {MODE} {BODY} {BODY_NAME} filled in; before it runs, the lines
 # of journey.conf that begin with its number are done (what an operator does between two
@@ -256,7 +261,7 @@ journey() {
   [[ -n "$OUT" ]] || die "journey needs --out DIR"
   hub_up || die "slot $S is not up: $0 up --slot $S"
   case "$MODE" in action|rpg|fps) ;; *) die "--mode is action, rpg or fps" ;; esac
-  local body_name; body_name="$(awk -v k="\"$BODY\"" '$1=="key" && $3==k {f=1} f && $1=="name" {gsub(/"/,"",$3); print $3; exit}' "$ASSETS/assets/content/bodies.toml")"
+  local body_name; body_name="$(body_name_of)"
   [[ -n "$body_name" ]] || die "--body $BODY: no such body in assets/content/bodies.toml"
   mkdir -p "$OUT/scripts" || die "cannot make $OUT"
   # A name nobody of this slot has: the journey can be run again without --fresh.
@@ -389,7 +394,10 @@ web() {
   mkdir -p "$OUT" || die "cannot make $OUT"
   "$PLAY" web >"$D/log/web.log" 2>&1 || { tail -5 "$D/log/web.log"; die "the page's server did not start"; }
   local tag name script query extra="" rc=0 t0; tag="$(date +%H%M%S)"; name="Web$tag"; t0="$(now)"
-  script="$(sed -e "s/{NAME}/$name/g; s/{BODY}/$BODY/g; s/{MODE}/$MODE/g" "$JOURNEY/web.ui" | sed -e "s/^@$MODE  *//" -e '/^@[a-z]/d')"
+  local body_name; body_name="$(body_name_of)"
+  [[ -n "$body_name" ]] || die "--body $BODY: no such body in assets/content/bodies.toml"
+  script="$(sed -e "s/{NAME}/$name/g; s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{MODE}/$MODE/g" "$JOURNEY/web.ui" \
+    | sed -e "s/^@$MODE  *//" -e '/^@[a-z]/d')"
   query="$("$node" -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$script")"
   [[ "$BUILD" == webgl ]] && extra="&gl=1"
   # Chromium's software GPU draws WebGL into a picture of the page, and leaves a WebGPU

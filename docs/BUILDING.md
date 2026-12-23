@@ -569,8 +569,9 @@ scripts/dev/stage.sh down --slot 6
 | `place --slot S NAME ZONE X,Y,Z YAW`, `play --slot S ARGS...` | An offline character put somewhere (asked again for six seconds while the zone it left still holds it); `play.sh` on the slot (`give NAME`, `rite NAME FORM`, `gm EMAIL`, `hub ARGS`, `psql ARGS`). |
 
 **The journey** is small scripts, one a sitting of a player, that whoever changes a screen
-edits with it: `10-arrive.ui` (login, new account, the creation screens, the list, the
-first frame in the town), `20-panels.ui` (inventory, equipment, stats, character, people,
+edits with it: `10-arrive.ui` (login, new account, the creation screens by the lines of
+`scripts/creation-steps.sh` with the pictures between them, the list, the first frame in
+the town), `20-panels.ui` (inventory, equipment, stats, character, people,
 menu, keys, settings, travel), `30-yard.ui` (the street, the dummies, a blow, the sparring
 master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
 (after `play.sh give`: things in the bag, a weapon worn), `70-arena.ui` (after `play.sh
@@ -609,8 +610,8 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
 
 Measured on the reference machine (16 threads, a dozen agents building beside it, load
 average 24 to 60; 2026-12-23): `up --fresh` 8.3 and 9.1 s (30.5 s with all of `play.sh`'s
-people); four journeys of 42 pictures 137, 156, 160 and 179 s, of which the client's
-seven runs took 87 to 120 s (the software GPU draws 9 to 12 frames a second at 1080p
+people); eight journeys of 42 pictures 116 to 179 s, of which the client's seven runs
+took 87 to 120 s (the software GPU draws 9 to 12 frames a second at 1080p
 under that load; the rest is the packing, the eight seconds after the yard and the
 operator's commands); the browser's six pictures 22 to 26 s (WebGPU, the machine's GPU) and
 52 to 79 s (WebGL, software). A picture is 6,222,418 bytes as the client stores it and 0.4 to

@@ -574,12 +574,12 @@ is a few units different from run to run (a frame's worth): a place that must be
 `.wasm` files are the size they were to the byte (1,471,360 and 3,464,316 before
 packing, built before and after on one machine; 21 and 26 of their bytes differ, all in
 12 KB of the data near the end, where the line numbers of the panics' places are: lines
-moved in files both builds share). The WebGL build keeps its 74,628 bytes under the cap.
+moved in files both builds share).
 A page's pictures are its driver's: `say shot NAME`, and `scripts/web-run.mjs --shots
 DIR` takes one when it reads the line (a `sleep` before and after: the page does not
 wait). Chromium's software GPU paints WebGL into such a picture and leaves a WebGPU
 canvas white: the WebGPU build is pictured on the machine's GPU. The desktop client
-grew by 37,304 bytes (10,390,792 to 10,428,096; 57,664 left under its 10 MiB cap);
+grew by 37,304 bytes (10,390,792 to 10,428,096, measured on main 76f3ba0);
 `Options::shots` and `Screens::shot` are the only state.
 
 Rejected: a codec for the PNGs (a dependency in the client for a tool's output); the
