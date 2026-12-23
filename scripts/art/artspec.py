@@ -98,7 +98,7 @@ class People:
             if mk['kind'] == 'part':
                 refs.append(self.part_ref(p, mk['part']))
             elif mk['kind'] == 'rigid':
-                refs.append(mk['file'])
+                refs += [mk['file'], self.atlas[mk['texture']]['image']]
         return refs
 
     def outputs(self, p):
@@ -192,6 +192,8 @@ def check_refs(pp, src, bad):
             bad.append(f'people.toml [marker.{name}]: no [part.{m.get("part")}]')
         elif m['kind'] == 'rigid':
             ref(f'[marker.{name}]', m['file'])
+            if m.get('texture') not in pp.atlas:
+                bad.append(f'people.toml [marker.{name}]: texture names its region of [atlas]')
             if m.get('bone') not in BONES:
                 bad.append(f'people.toml [marker.{name}]: bone {m.get("bone")!r} is not a bone of the rig (MODELS.md 2)')
     for name, a in pp.armour.items():

@@ -60,7 +60,7 @@ kaykit  = "kaykit-adventurers:KayKit-Character-Pack-Adventures-1.0-672074b73ba27
 #   skin     the row's skin instead (its tone taken down by the row's `skin_grey`)
 #   cloth    the row's colourway instead ([cloth.*], times the row's `cloth_tint`)
 #   swatch   drawn by cape-swatch.py in the colours of the row's cape
-#   tint     "hair": times the row's hair colour (the pack's hair is a grey mask)
+#   tint     "hair": times the row's hair colour (the pack's hair is a grey mask); or a colour
 #   crop     only the part of the picture the model's faces use, stretched over the whole
 #            rectangle: how a face gets 512 texels of an atlas where the whole skin had 1024
 # A region nothing of the model uses costs nothing but its texels.
@@ -74,7 +74,7 @@ MI_Eyes       = { image = "skins/T_Eye_Brown.png", at = [512, 768, 128, 128] }
 MI_Hair_1     = { image = "skins/T_Hair_1_BaseColor.png", tint = "hair", at = [640, 768, 128, 128] }
 MI_Hair_2     = { image = "skins/T_Hair_2_BaseColor.png", tint = "hair", at = [768, 768, 128, 128] }
 MI_Cape       = { swatch = true, at = [896, 768, 128, 128] }
-rogue_texture = { image = "kaykit/rogue_texture.png", crop = true, at = [512, 896, 128, 128] }   # the quiver
+rogue_texture = { image = "kaykit/rogue_texture.png", crop = true, tint = [0.62, 0.50, 0.40], at = [512, 896, 128, 128] }   # the quiver, its leather browned
 
 # The clothes' colourways: the pack's two paintings of the peasant's set.
 [cloth.P1]
@@ -149,14 +149,12 @@ man = "parts/Male_Ranger_Body.gltf"
 woman = "parts/Female_Ranger_Body.gltf"
 objects = ["Body_Belt_1"]
 ratio = 0.25
-clear = 0.006         # cut for the jerkin: laid over the shirt
 
 [part.belts]          # both
 man = "parts/Male_Ranger_Body.gltf"
 woman = "parts/Female_Ranger_Body.gltf"
 objects = ["Body_Belt_1", "Body_Belt_2"]
 ratio = 0.25
-clear = 0.006
 
 [part.pauldron]       # the ranger's shoulder plate, the left
 man = "parts/Male_Ranger_Acc_Pauldron.gltf"
@@ -178,7 +176,6 @@ woman = "parts/Female_Ranger_Body.gltf"
 objects = ["Ranger_Body"]
 ratio = 0.23
 inflate = [0.012]
-clear = 0.012
 
 [part.jerkin_belts]
 man = "parts/Male_Ranger_Body.gltf"
@@ -186,7 +183,6 @@ woman = "parts/Female_Ranger_Body.gltf"
 objects = ["Body_Belt_1", "Body_Belt_2"]
 ratio = 0.12
 inflate = [0.012]
-clear = 0.012
 
 [part.ranger_legs]
 man = "parts/Male_Ranger_Legs.gltf"
@@ -243,9 +239,10 @@ part = "bracers"
 
 [marker.short_cape]       # the veteran's: an old campaign cloak cut at the waist
 kind = "cape"
-bottom = 0.42
+bottom = 0.46
 width = 0.85
-wrap = 0.07
+flare = 1.12
+wrap = 0.09
 colour = [70, 78, 96]
 hem = [48, 52, 64]
 
@@ -259,19 +256,21 @@ hem = [150, 124, 60]
 
 [marker.shawl]            # the elder's: wool over the shoulders, to the elbows
 kind = "cape"
-bottom = 0.30
-width = 1.05
-wrap = 0.12
+bottom = 0.27
+width = 1.12
+flare = 1.05
+wrap = 0.17
 colour = [120, 112, 100]
 hem = [92, 84, 74]
 
 [marker.quiver]           # the huntress's, on her back over the right shoulder
 kind = "rigid"
 file = "kaykit/quiver.gltf"
+texture = "rogue_texture"     # its region of [atlas]
 bone = "chest"
-scale = 0.62
-turn = [0, 24, 0]
-at = [-0.06, 0.20, 1.27]
+scale = 0.66
+turn = [0, -24, 0]
+at = [-0.02, 0.165, 1.30]
 
 # ---------------------------------------------------------------------------------------
 # The armour cut for a person (items.toml names the piece; CONTENT.md 3.3). A row's
@@ -397,7 +396,7 @@ scale = [1.0, 1.0, 1.0]
 clothes = ["shirt", "sleeves", "legs", "boots"]
 cloth = "P1"
 cloth_tint = [0.95, 0.55, 0.45]
-markers = ["belt"]
+markers = []
 ratios = {}
 armour = ["cuirass_overlay", "hood", "trousers_overlay", "robe", "cape", "cuirass", "trousers", "helm", "barbute", "great_helm"]
 holds = ""
@@ -416,7 +415,7 @@ scale = [1.25, 1.07, 1.22]
 clothes = ["shirt", "legs", "boots"]
 cloth = "P1"
 cloth_tint = [0.80, 0.62, 0.50]
-markers = ["belt", "pauldron", "bracers"]
+markers = ["pauldron", "bracers"]
 ratios = {}
 armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
 holds = ""
@@ -434,8 +433,8 @@ hair_tint = [0.72, 0.72, 0.70]
 scale = [1.12, 1.07, 1.12]
 clothes = ["shirt", "long_sleeves", "legs", "boots"]
 cloth = "P2"
-cloth_tint = [0.75, 0.80, 0.95]
-markers = ["belt", "bracers", "short_cape"]
+cloth_tint = [0.80, 0.95, 1.40]
+markers = ["bracers", "short_cape"]
 ratios = {}
 armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
 holds = ""
@@ -483,12 +482,12 @@ key = "elder"             # a small old woman: white hair in buns, dun wool, a s
 frame = "caster"
 base = "woman"
 skin = "light"
-skin_grey = 0.15
+skin_grey = 0.25
 head = 1.0
 hair = "Hair_Buns"
 beard = false
 hair_tint = [0.82, 0.82, 0.80]
-scale = [1.0, 0.94, 1.0]
+scale = [0.96, 0.925, 0.96]
 clothes = ["shirt", "sleeves", "legs", "shoes"]
 cloth = "P2"
 cloth_tint = [0.85, 0.80, 0.75]
@@ -503,11 +502,11 @@ frame = "infiltrator"
 base = "man"              # the Teen base of the paid tier is this line (and its [base.teen])
 skin = "light"
 skin_grey = 0.0
-head = 1.10
+head = 1.15
 hair = "Hair_SimpleParted"
 beard = false
 hair_tint = [0.50, 0.34, 0.18]
-scale = [0.84, 0.90, 0.84]
+scale = [0.80, 0.84, 0.80]
 clothes = ["shirt*1.06", "sleeves", "legs", "shoes"]
 cloth = "P1"
 cloth_tint = [1.0, 0.95, 0.80]

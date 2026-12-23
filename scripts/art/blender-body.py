@@ -64,6 +64,7 @@ HEAD = float(spec.get('head', 1.0))
 # (the base is broader than the body the outfits were cut for: its chest stood proud of
 # the shirt).
 COVER, UNDER = 0.09, 0.035
+SPECK = 0.006              # square metres: less bare skin than this in one patch is no opening
 FACE_SPARED = 0.3          # the face's share of the skin's decimation (0 untouched, 1 as any)
 FINGERS = ('index_', 'middle_', 'pinky_', 'ring_', 'thumb_')
 # The rig's names (MODELS.md 2) for the pack's; the bones are renamed at the end.
@@ -209,6 +210,11 @@ cuts = {}                          # name -> [(part, meshes)]
 for name, cut in spec['cuts'].items():
     cuts[name] = [(part, bring(part)) for part in cut.get('parts', [])]
 cloth = [o for _, ms in clothes + worn for o in ms]
+# The clothes are decimated before the skin is cut: what covers the skin is the cloth as it
+# will be drawn, not the pack's finer one (skin came through the coarser sleeve in specks).
+for part, ms in clothes + worn:
+    for o in ms:
+        decimate(o, part['ratio'])
 
 
 # -- the skin under the clothes -------------------------------------------------------------
@@ -267,6 +273,23 @@ def cut_skin():
             covered.add(f.index)
     bare = {f.index for f in bm.faces if region[f.index] in ('neck', 'torso', 'arms')
             and f.index not in covered and f.index not in proud}
+    # A speck of bare skin is no opening: a patch smaller than SPECK (a ray slipped between
+    # two folds) goes with the skin round it.
+    seen = set()
+    for start in list(bare):
+        if start in seen:
+            continue
+        patch, edge = {start}, [start]
+        while edge:
+            f = bm.faces[edge.pop()]
+            for v in f.verts:
+                for g in v.link_faces:
+                    if g.index in bare and g.index not in patch:
+                        patch.add(g.index)
+                        edge.append(g.index)
+        seen |= patch
+        if sum(bm.faces[i].calc_area() for i in patch) < SPECK:
+            bare -= patch
     # The neck and the torso: bare skin joined to the head by bare skin.
     reached = {f.index for f in bm.faces if region[f.index] == 'head'}
     edge = list(reached)
@@ -469,9 +492,6 @@ decimate(eyes, spec['ratios']['eyes'])
 decimate(brows, spec['ratios']['brows'])
 for o in beard:
     decimate(o, spec['ratios']['beard'])
-for part, ms in clothes + worn:
-    for o in ms:
-        decimate(o, part['ratio'])
 # A marker that says so lies over the clothes, not in them (a belt cut for a jerkin is
 # inside a shirt). Never cleared from the skin: under a part the skin is cut, and a mesh
 # with a hole in it has no outside to be pushed to.

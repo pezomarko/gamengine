@@ -172,6 +172,8 @@ class Run:
                 args += ['--crop', material]
             if r.get('tint') == 'hair':
                 args += ['--tint', f'{material}=' + ','.join(str(x) for x in p['hair_tint'])]
+            elif 'tint' in r:
+                args += ['--tint', f'{material}=' + ','.join(str(x) for x in r['tint'])]
         self.py('gltf-atlas.py', *args, keep=('bytes',))
 
     def scaled(self, src, dst):
@@ -487,10 +489,10 @@ def self_test():
     credits = licenses.Credits()
     credits.pp.row('elder')['hair'] = 'Hair_Long'
     assert credits.text() != licenses.split()[1], 'a changed row did not change the credits'
-    row = dict(artspec.People().row('elder'), markers=['quiver'])
+    row = dict(artspec.People().row('elder'), holds='wand', clothes=['shirt', 'shoes'])
     bad = []
     artspec.check_row(artspec.People(), row, bad)
-    assert any('not built yet' in b for b in bad), bad
+    assert any('no portrait is rendered' in b for b in bad) and any('without `legs`' in b for b in bad), bad
     print('art check: self-test OK (5 faults, each caught)')
 
 

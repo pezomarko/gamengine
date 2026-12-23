@@ -49,36 +49,27 @@ class Credits:
                 by[key].append(os.path.basename(sub))
         return '; '.join(f'{tick(files)} of {self.title(key)}' for key, files in by.items()), list(by)
 
-    def part_refs(self, p, parts):
-        base = self.pp.base[p['base']]['part']
-        return [base['peasant_arms' if part == 'sleeves' else part] for part in parts]
-
     def person(self, p):
         """The rows of a person: its model, then each piece cut for it."""
         pp = self.pp
-        base = pp.base[p['base']]
-        soldier = p['recipe'] == 'soldier'
-        script = 'blender-soldier.py' if soldier else 'blender-body.py'
-        refs = [base['file']] + ([f'hair/{p["hair"]}.gltf'] if p['hair'] else [])
-        refs += [base['beard']] if p['beard'] else []
-        refs += [base['skin'][p['skin']]] + [pp.atlas[r]['image'] for r in p['regions'] if r != 'skin']
-        refs += self.part_refs(p, p['clothes'])
-        what, keys = self.of(refs)
+        what, keys = self.of(pp.part_refs(p) + [r['image'] for r in pp.atlas.values() if 'image' in r
+                                                 and not r.get('crop')])
         tint = ', '.join(f'{x:g}' for x in p['hair_tint'])
-        fit = (f'decimated at his own ratios' if soldier
-               else f'fitted to {pp.build["triangles"]:,} triangles')
-        made = (f'the {p["key"]}: {what}; made by `{script}` (one armature, the bones renamed to MODELS.md 2, '
-                f'the prop bones added, the legs under the trousers cut, {fit}), `gltf-atlas.py` (one '
-                f'{pp.build["atlas"]} texel atlas, the hair tinted {tint})')
-        if 'scale' in p:
-            w, h, d = (f'{x:g}' for x in p['scale'])
-            made += f' and `glb-retarget.py` (scaled {w} wide, {h} tall, {d} deep)'
-        made += f'; a {p["frame"]}'
+        cloth = ', '.join(f'{x:g}' for x in p['cloth_tint'])
+        ours = [m for m in p['markers'] if pp.marker[m]['kind'] == 'cape']
+        w, h, d = (f'{x:g}' for x in p['scale'])
+        made = (f'the {p["key"]}, dressed: {what}; made by `blender-body.py` (one armature, the bones renamed to '
+                f'MODELS.md 2, the prop bones added, the skin under the clothes cut, fitted to '
+                f'{pp.build["triangles"]:,} triangles'
+                + (f', the head {p["head"]:g} of the base\'s' if p['head'] != 1.0 else '')
+                + (f', with a cape of ours (`{ours[0]}`, its swatch drawn by `cape-swatch.py`)' if ours else '')
+                + f'), `gltf-atlas.py` (one {pp.build["atlas"]} texel atlas, the hair tinted {tint}, the clothes '
+                f'{cloth}) and `glb-retarget.py` (scaled {w} wide, {h} tall, {d} deep); a {p["frame"]}')
         rows = [(f'avatars/{p["model"]}.glb', made, self.licence(keys))]
         for path, kind, name in pp.outputs(p)[1:]:
             a = pp.armour[name]
             if kind == 'cape':
-                rows.append((path, f'ours: a cloth plane `{script}` hangs from the {p["key"]}\'s shoulders, its '
+                rows.append((path, f'ours: a cloth plane `blender-body.py` hangs from the {p["key"]}\'s shoulders, its '
                              'swatch drawn by `cape-swatch.py`', OURS))
                 continue
             if kind == 'helm':
@@ -86,10 +77,10 @@ class Credits:
                 how = (f'bound whole to the {p["key"]}\'s `{a["bone"]}` by `blender-rigid-overlay.py`, '
                        f'{a["width"]:g} times its width')
             else:
-                what, keys = self.of(self.part_refs(p, a['parts']) + [a['image']])
-                how = (f'cut for the {p["key"]} by `{script}`, its texture packed by `gltf-atlas.py`'
+                what, keys = self.of([pp.part_ref(p, part) for part in a['parts']] + [a['image']])
+                how = (f'cut for the {p["key"]} by `blender-body.py`, its texture packed by `gltf-atlas.py`'
                        if kind == 'overlay' else
-                       f'cut for the {p["key"]} by `{script}` and baked onto the {p["key"]}\'s atlas by '
+                       f'cut for the {p["key"]} by `blender-body.py` and baked onto the {p["key"]}\'s atlas by '
                        '`blender-bake-patch.py` and `patch-join.py`')
             rows.append((path, f'{what}; {how}', self.licence(keys)))
         return rows
