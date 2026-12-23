@@ -458,7 +458,7 @@ payload, one zlib stream:
 The reader checks every count and length against its bounds before it allocates, every
 mark inside its clip, every play's clip, and refuses a set of another version (the client
 then plays the procedural poses and says so once). The twelve clips of 2026-12-23 are 535
-frames, 70,620 bytes raw, **45,922 bytes** as `clips.gmk`.
+frames, 70,620 bytes raw, **45,903 bytes** as `clips.gmk`.
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows (key, source,
 `loop`, and the two marks in seconds), `[[play]]` rows (the state, the hold, the clip; for
@@ -485,21 +485,38 @@ when the hand is empty or the weapon is sheathed; the hold's own row wins over `
   the simulation's. The clips whose speeds lie round the body's (smoothed over 150 ms) are
   blended at the same phase: walk at 31 u/s, jog at 172, sprint at 264 (the library's
   root motion: 1.3 m, 5.0 m and 5.5 m a loop).
-- **A guard** is raised at the clip's speed to `strike` and held by drifting to and fro
-  inside `[strike, rest)`; a parry is up at three times the speed. With a shield in the
-  left hand the guard is the procedural shield arm (no clip raises it yet).
-- **Idle, air** loop on the client's clock; **stagger** and **death** play once and hold.
+- **A guard**, where a row gives it a clip (none does yet, below), is raised at the clip's
+  speed to `strike` and held by drifting to and fro inside `[strike, rest)`; a parry is up
+  at three times the speed. With a shield in the left hand the guard is the procedural
+  shield arm whatever the rows say.
+- **Idle, air** loop on the client's clock; a clip without marks (a death) plays once and
+  holds its last frame.
 - Over a clip's pose, as over a procedural one: the **crouch** (the procedural squat, on
   hips set level, so the head stays at the crouched hitbox; a test holds it) and the look's
   pitch on chest and head. The cross-fades between states are as before.
 
-**The clips of 2026-12-23** (all from the free tiers of the library, CC0, LICENSES.md):
-`idle`, `idle_sword`, `walk`, `jog`, `sprint`, `air`, `slash` (a one-handed blade's blow
-and its recovery), `punch` (empty hands), `cast`, `block`, `hit`, `death`. Still procedural:
-a heavy weapon's blow, a bow's, a gun's; the dash, the knockdown, the reload, the use, the
-command stance and sitting (the library's sit is on a chair); legs that walk under a blow
-(a body that moves while it swings slides, as before); a two-handed hold. Those are the
-next package's.
+**The clips of 2026-12-23** (all from the free tiers of the library, CC0, LICENSES.md).
+Twelve are in the set; **nine are played**: `idle`, `walk`, `jog`, `sprint`, `air`, `slash`
+(a one-handed blade's blow and its recovery: a rising cut from a low coil), `punch` (empty
+hands), `cast` (one hand raised, empty hands and a staff), `death`. **Three are in the set
+and played by no row**, after they were judged on captures of the eight bodies in the
+game's renderer: `idle_sword` (the armed stance stands 7.6 units lower than a standing
+striker, half a crouch), `block` (held in a crouch, 7 to 11 units down) and `hit` (a third
+of a second's flinch, then a body standing as if nothing had happened, where the procedural
+stagger reels for as long as the stagger lasts). Their stances are the procedural ones.
+
+**The rule the first two broke** is the simulation's, not taste: the head band (MODES.md
+3.5) is the top twelve units of the hull wherever the head is drawn, and a crouch means a
+shorter hitbox. So a stance a body *stays in* (standing, striding, in the air) keeps its
+head, on the average of the clip, within half the band (6 units on a striker) of a standing
+body's, and a test holds every played row to it (measured on a striker: idle 1.8 down, walk
+1.3, air 3.1, jog 4.9, sprint 5.9: the sprint's lean is at the edge). A blow, a cast and a
+death pass through lower (the slash's coil is 17 units down for the length of the wind-up).
+
+Still procedural beside those: a heavy weapon's blow, a bow's, a gun's; the guard, the
+parry and the stagger; the dash, the knockdown, the reload, the use, the command stance and
+sitting (the library's sit is on a chair); legs that walk under a blow (a body that moves
+while it swings slides, as before); a two-handed hold. Those are the next package's.
 
 **Looking at them**: `gm-tools content look sword --clip slash --out x.png` (the fitting
 room in twelve moments of the clip), and `gm-client --offline --headless --crowd 8

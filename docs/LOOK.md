@@ -863,10 +863,11 @@ is the body's look); nothing was measured on the real GPU (13.6).
 
 **2026-12-23: the stances are clips where the set has one** (MODELS.md 9.1): idle, the
 stride (walk, jog, sprint by the ground covered), the air, a one-handed blade's blow, the
-fists', the cast, the block, the hit and the death are authored motion from a CC0 library,
-stretched to the ability's own ticks, so the wedge, the slash and the body's arm tell one
-time. The poses of 13.3 remain under every state the set has no clip for (a heavy weapon's
-blow, a bow's, a gun's, the dash, sitting) and on a client without the bundle's clips.
+fists', the cast and the death are authored motion from a CC0 library, stretched to the
+ability's own ticks, so the wedge, the slash and the body's arm tell one time. The poses of
+13.3 remain under every state the set plays no clip for (a heavy weapon's blow, a bow's, a
+gun's, the guard, the parry, the stagger, the dash, sitting) and on a client without the
+bundle's clips.
 
 ### 13.6 Measured, and found by running it
 

@@ -23,6 +23,9 @@ key = "idle"
 source = "ual1:Idle_Loop"
 loop = true
 
+# In the set and played by no row (2026-12-23, judged on captures, MODELS.md 9.1): the stance
+# stands 7.6 units lower than a standing body's, half a crouch, with the head half out of
+# the head band a gun aims for.
 [[clip]]
 key = "idle_sword"
 source = "ual1:Sword_Idle"
@@ -66,12 +69,16 @@ source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simp
 strike = 0.57
 rest = 0.70
 
+# Played by no row: the block is held in a crouch (the head 7 to 11 units down), which
+# reads as the crouch that it is not; the guard stays the procedural one.
 [[clip]]
 key = "block"
 source = "ual2:Sword_Block"
 strike = 0.17
 rest = 0.67
 
+# Played by no row: a third of a second's flinch and then a body standing as if nothing
+# had happened, where the procedural stagger reels for as long as the stagger lasts.
 [[clip]]
 key = "hit"
 source = "ual1:Hit_Chest"
@@ -100,11 +107,6 @@ speed = 264
 [[play]]
 state = "idle"
 clip = "idle"
-
-[[play]]
-state = "idle"
-hold = "blade"
-clip = "idle_sword"
 
 [[play]]
 state = "air"
@@ -151,20 +153,6 @@ clip = "cast"
 state = "cast"
 hold = "staff"
 clip = "cast"
-
-[[play]]
-state = "guard"
-hold = "blade"
-clip = "block"
-
-[[play]]
-state = "parry"
-hold = "blade"
-clip = "block"
-
-[[play]]
-state = "stagger"
-clip = "hit"
 
 [[play]]
 state = "dead"

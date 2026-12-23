@@ -389,6 +389,49 @@ mod tests {
         for held in [hold::HEAVY, hold::BOW, hold::GUN, hold::OTHER] {
             assert!(set.play(anim::WINDUP, held).is_none());
         }
+        // Three clips are in the set and played by nothing (anims.toml says why): the
+        // armed idle, the block and the hit; their stances are the procedural ones.
+        assert_eq!(set.play(anim::IDLE, hold::BLADE).map(|c| c.key.as_str()), Some("idle"));
+        for state in [anim::GUARD, anim::PARRY, anim::STAGGER] {
+            assert!(set.play(state, hold::BLADE).is_none());
+        }
+        let played: Vec<u16> = set.plays.iter().map(|p| p.clip).collect();
+        for key in ["idle_sword", "block", "hit"] {
+            let i = set.clips.iter().position(|c| c.key == key).unwrap() as u16;
+            assert!(!played.contains(&i), "{key} is played");
+        }
+    }
+
+    /// The head band (MODES.md 3.5) is the top twelve units of the hull, wherever the
+    /// model's head is drawn: a stance a body stays in (standing, striding, in the air)
+    /// keeps its head, on the average of the clip, within half the band of where a
+    /// standing body's is, so that what a gun aims at is where the band is. (A blow, a
+    /// cast and a death pass through; they are not stood in.)
+    #[test]
+    fn a_stance_one_stays_in_keeps_the_head_in_the_head_band() {
+        let (set, _, _) = official();
+        for frame in rig::FRAMES {
+            let pivots = rig::rest_pivots(frame);
+            let (hips, standing) = (pivots[bone::HIPS].z, pivots[bone::HEAD].z);
+            let allowed = gm_core::sim::HEAD_BAND * 0.5 * frame.capsule().1 / 56.0;
+            for p in &set.plays {
+                if !matches!(p.state, anim::IDLE | anim::RUN | anim::AIR | anim::GUARD) {
+                    continue;
+                }
+                let c = &set.clips[p.clip as usize];
+                let n = c.frames() - 1;
+                let mean = (0..n)
+                    .map(|i| at(frame, &c.sample(i as f32 / c.fps as f32, hips), bone::HEAD).z)
+                    .sum::<f32>()
+                    / n as f32;
+                assert!(
+                    standing - mean <= allowed,
+                    "{frame:?} {}: the head is {:.1} under a standing body's; {allowed:.1} allowed",
+                    c.key,
+                    standing - mean
+                );
+            }
+        }
     }
 
     /// A loop ends where it began (the library's last key is its first), and the three
