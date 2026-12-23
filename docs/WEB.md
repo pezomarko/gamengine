@@ -141,7 +141,13 @@ nothing, and a missed one is the same silent death); a second name for each endp
 certificate and one name do).
 
 A `--lan` stack and a stack of one machine keep their pinned certificates: thirteen days,
-then `play.sh stop` and `start`.
+then `play.sh stop` and `start`. `play.sh status` says how many days they have left, and in
+capitals when they have ended (2026-12-23). The https page a `--lan` stack serves by
+address has a certificate of the script's own, thirty days: `play.sh web` keeps it while
+it names the address and has two weeks left, and makes a new one otherwise (the browser
+asks once more). Until 2026-12-23 the check was one pipeline whose answer was grep's, so
+the end date was never looked at and the LAN's page served a certificate that had ended
+on 2026-11-02.
 
 The QUIC endpoint's certificate is unchanged (long-lived, self-signed, pinned by DER).
 
