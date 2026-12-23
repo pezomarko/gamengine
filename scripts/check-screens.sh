@@ -219,6 +219,8 @@ key Escape
 wait screen menu
 click Keys
 wait screen keys
+expect "keys: action style"
+expect "your first skill, too"
 expect "say something"
 click Back
 wait screen menu
