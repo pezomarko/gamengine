@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
-use super::Report;
+use super::{Budgets, Report};
 
 /// `[art]`. A key this struct does not know is an error: a misspelt cap would gate nothing.
 /// The fields nothing here reads belong to the gates that can measure them (budgets.toml
@@ -84,8 +84,10 @@ enum Share {
     Characters,
     /// The icon sheets, `icons*.gma`.
     Icons,
-    /// The skin's atlases, the manifest, and anything no other share claims: capped by
-    /// `[content]` (check-look.sh), counted here so that nothing streamed goes uncounted.
+    /// What the title and the screens are drawn with: the manifest and the skin's atlases
+    /// (the faces are in them), as one client fetches them. Its cap is `[content]
+    /// max_bundle_bytes`. Anything no other share claims lands here, so that nothing goes
+    /// uncounted; a test holds the committed bundle to files that belong.
     Interface,
 }
 
@@ -117,7 +119,8 @@ impl Share {
         }
     }
 
-    fn cap(self, b: &ArtBudget, tier: Tier) -> Option<u64> {
+    fn cap(self, budgets: &Budgets, tier: Tier) -> Option<u64> {
+        let b = &budgets.art;
         let (desktop, phone) = match self {
             Share::World => (
                 Some(b.max_world_bytes_desktop),
@@ -128,7 +131,10 @@ impl Share {
                 Some(b.max_characters_bytes_phone),
             ),
             Share::Icons => (b.max_icons_bytes_desktop, b.max_icons_bytes_phone),
-            Share::Interface => (None, None),
+            Share::Interface => {
+                let cap = Some(budgets.content.max_bundle_bytes);
+                (cap, cap)
+            }
         };
         match tier {
             Tier::Desktop => desktop,
@@ -268,7 +274,8 @@ fn report(name: &str, summary: String, violations: Vec<String>) -> Report {
 }
 
 /// The shares of one tier against their caps, and the session they add up to.
-fn check_tier(content: &[File], maps: &[File], b: &ArtBudget, tier: Tier) -> Vec<Report> {
+fn check_tier(content: &[File], maps: &[File], budgets: &Budgets, tier: Tier) -> Vec<Report> {
+    let b = &budgets.art;
     let names: BTreeSet<&str> = content.iter().map(|f| f.0.as_str()).collect();
     let sum = |wanted: &dyn Fn(&str) -> bool| -> u64 {
         content
@@ -310,19 +317,18 @@ fn check_tier(content: &[File], maps: &[File], b: &ArtBudget, tier: Tier) -> Vec
             .into_iter()
             .zip(bytes)
             .filter(|(s, _)| *s != share)
-            .map(|(s, n)| s.cap(b, tier).unwrap_or(0).max(n))
+            .map(|(s, n)| s.cap(budgets, tier).unwrap_or(0).max(n))
             .sum();
         session.saturating_sub(others)
     };
     let mut reports = Vec::new();
     for (share, n) in Share::ALL.into_iter().zip(bytes) {
         let mut v = Vec::new();
-        let mut summary = match share.cap(b, tier) {
+        let mut summary = match share.cap(budgets, tier) {
             Some(cap) => {
                 over("bytes", n, cap, &mut v);
                 format!("bytes={n} cap={cap}")
             }
-            None if share == Share::Interface => format!("bytes={n} capped by [content]"),
             None => format!(
                 "bytes={n} no cap of its own yet; the session leaves it {}",
                 left(share)
@@ -342,7 +348,7 @@ fn check_tier(content: &[File], maps: &[File], b: &ArtBudget, tier: Tier) -> Vec
     let mut v = Vec::new();
     over("bytes", total, session, &mut v);
     // Shares that promise more than the session holds would each pass and fail together.
-    let promised: u64 = Share::ALL.iter().filter_map(|s| s.cap(b, tier)).sum();
+    let promised: u64 = Share::ALL.iter().filter_map(|s| s.cap(budgets, tier)).sum();
     if promised > session {
         v.push(format!(
             "the shares' caps add up to {promised} > {session}: budgets.toml promises too much"
@@ -434,12 +440,13 @@ fn check_pack(content_dir: &Path, content: &[File], b: &ArtBudget) -> Result<Rep
 
 /// Everything `[art]` says about the files under `assets` (the directory that holds
 /// `built/content` and `maps/built`).
-pub fn check(assets: &Path, b: &ArtBudget) -> Result<Vec<Report>> {
+pub fn check(assets: &Path, budgets: &Budgets) -> Result<Vec<Report>> {
+    let b = &budgets.art;
     let content_dir = assets.join("built/content");
     let content = files(&content_dir)?;
     let maps = maps(&assets.join("maps/built"))?;
-    let mut reports = check_tier(&content, &maps, b, Tier::Desktop);
-    reports.extend(check_tier(&content, &maps, b, Tier::Phone));
+    let mut reports = check_tier(&content, &maps, budgets, Tier::Desktop);
+    reports.extend(check_tier(&content, &maps, budgets, Tier::Phone));
     reports.push(check_pack(&content_dir, &content, b)?);
     let mut v = Vec::new();
     for (name, n) in &maps {
@@ -471,7 +478,8 @@ fn blank(path: &Path, bytes: u64) -> Result<()> {
 }
 
 /// A pack over the budget must fail in every way it is over, one inside it must pass.
-pub fn self_test(dir: &Path, b: &ArtBudget) -> Result<()> {
+pub fn self_test(dir: &Path, budgets: &Budgets) -> Result<()> {
+    let (b, interface) = (&budgets.art, budgets.content.max_bundle_bytes);
     let over_dir = dir.join("over");
     let world = over_dir.join("built/content/world");
     let tiles = b.max_textures as u64 + 1;
@@ -485,14 +493,27 @@ pub fn self_test(dir: &Path, b: &ArtBudget) -> Result<()> {
         &over_dir.join("built/content/avatars/a.gmm"),
         b.max_session_bytes_desktop - b.max_world_bytes_desktop,
     )?;
+    blank(&over_dir.join("built/content/ui.gma"), interface / 2)?;
+    blank(
+        &over_dir.join("built/content/ui4.gma"),
+        interface - interface / 2 + 1,
+    )?;
     blank(&over_dir.join("maps/built/m.bsp"), b.max_map_bytes + 1)?;
     let within = dir.join("within");
     let world = within.join("built/content/world");
     blank(&world.join("t.gmt"), b.max_world_bytes_phone / 4)?;
     blank(&world.join("t.hi.gmt"), b.max_world_bytes_desktop / 4)?;
     blank(&within.join("maps/built/m.bsp"), b.max_map_bytes)?;
+    // An interface at its cap beside characters at theirs: the art is no part of the bundle's cap.
+    blank(&within.join("built/content/ui.gma"), interface)?;
+    let props = b.max_characters_bytes_phone / 2;
+    blank(&within.join("built/content/props/p.gmm"), props)?;
+    blank(
+        &within.join("built/content/clips.gmk"),
+        b.max_characters_bytes_phone - props,
+    )?;
 
-    let failed: Vec<String> = check(&over_dir, b)?
+    let failed: Vec<String> = check(&over_dir, budgets)?
         .into_iter()
         .filter(|r| !r.ok())
         .map(|r| r.path.display().to_string())
@@ -501,9 +522,11 @@ pub fn self_test(dir: &Path, b: &ArtBudget) -> Result<()> {
     for name in [
         "desktop world",
         "desktop characters",
+        "desktop interface",
         "desktop session",
         "phone world",
         "phone characters",
+        "phone interface",
         "phone session",
         "pack",
         "maps",
@@ -512,7 +535,7 @@ pub fn self_test(dir: &Path, b: &ArtBudget) -> Result<()> {
             bail!("self-test FAIL: the over-budget pack passed `[art] {name}`");
         }
     }
-    if let Some(r) = check(&within, b)?.iter().find(|r| !r.ok()) {
+    if let Some(r) = check(&within, budgets)?.iter().find(|r| !r.ok()) {
         bail!(
             "self-test FAIL: the in-budget pack was rejected: {} {:?}",
             r.path.display(),
@@ -527,9 +550,9 @@ pub fn self_test(dir: &Path, b: &ArtBudget) -> Result<()> {
 mod tests {
     use super::*;
 
-    fn budget() -> ArtBudget {
+    fn budget() -> Budgets {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../budgets.toml");
-        super::super::load_budgets(&path).unwrap().art
+        super::super::load_budgets(&path).unwrap()
     }
 
     fn bytes_of(reports: &[Report], name: &str) -> u64 {
@@ -593,7 +616,7 @@ mod tests {
             ("armour/hood_b.gmm", 150),
         ]
         .map(|(n, b)| (n.to_owned(), b));
-        let mut b = budget();
+        let mut b = budget().art;
         b.first_session_bodies = 2;
         b.first_session_wardrobes = 1;
         assert_eq!(worn_bytes(&worn, &b), 213);
@@ -603,8 +626,8 @@ mod tests {
     fn a_share_set_later_is_held_and_too_many_promises_fail() {
         let content = [("icons2.gma".to_owned(), 11)];
         let mut b = budget();
-        b.max_icons_bytes_desktop = Some(10);
-        let failed = |b: &ArtBudget| -> Vec<PathBuf> {
+        b.art.max_icons_bytes_desktop = Some(10);
+        let failed = |b: &Budgets| -> Vec<PathBuf> {
             check_tier(&content, &[], b, Tier::Desktop)
                 .into_iter()
                 .filter(|r| !r.ok())
@@ -612,8 +635,57 @@ mod tests {
                 .collect()
         };
         assert_eq!(failed(&b), [PathBuf::from("[art] desktop icons")]);
-        b.max_icons_bytes_desktop = Some(b.max_session_bytes_desktop);
+        b.art.max_icons_bytes_desktop = Some(b.art.max_session_bytes_desktop);
         assert_eq!(failed(&b), [PathBuf::from("[art] desktop session")]);
+    }
+
+    /// Props and clips are the characters' alone: they fill that share and leave the
+    /// interface's cap untouched. An atlas past the cap fails it.
+    #[test]
+    fn the_bundles_cap_holds_the_interface_and_no_art() {
+        let b = budget();
+        let failed = |content: &[(&str, u64)]| -> Vec<String> {
+            let content: Vec<File> = content.iter().map(|(n, b)| (n.to_string(), *b)).collect();
+            [Tier::Desktop, Tier::Phone]
+                .into_iter()
+                .flat_map(|tier| check_tier(&content, &[], &b, tier))
+                .filter(|r| !r.ok())
+                .map(|r| r.path.display().to_string())
+                .collect()
+        };
+        let cap = b.content.max_bundle_bytes;
+        let art = b.art.max_characters_bytes_phone / 2;
+        let mut content = [
+            ("manifest.gmc", 1),
+            ("ui.gma", 1),
+            ("ui2.gma", cap - 2),
+            ("ui4.gma", cap - 2),
+            ("props/sword.gmm", art),
+            ("clips.gmk", art),
+        ];
+        assert_eq!(failed(&content), Vec::<String>::new());
+        content[3].1 += 1;
+        assert_eq!(
+            failed(&content),
+            ["[art] desktop interface", "[art] phone interface"]
+        );
+    }
+
+    /// A new kind of file in the bundle is told apart from the interface here, by name, before
+    /// it can eat the interface's cap as props and clips once did.
+    #[test]
+    fn every_file_of_the_committed_bundle_has_a_share_that_means_it() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/built/content");
+        let files = files(&dir).unwrap();
+        assert!(!files.is_empty());
+        for (rel, _) in files {
+            assert!(
+                Share::of(&rel) != Share::Interface
+                    || rel == "manifest.gmc"
+                    || atlas(&rel, "ui").is_some(),
+                "{rel}: give it a share in Share::of"
+            );
+        }
     }
 
     /// The numbers of `[art]` agree with each other: a full map's textures (BC1 or ETC2, 8
@@ -630,7 +702,7 @@ mod tests {
                 side /= 2;
             }
         };
-        let b = budget();
+        let b = budget().art;
         assert!(
             b.max_zone_textures * chain(b.texture_side_desktop) <= b.max_zone_texture_vram_desktop
         );
