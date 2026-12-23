@@ -260,6 +260,10 @@ class Prop:
             for r in rows:
                 r[0], r[2] = round(r[0] * c + r[2] * s, places), round(-r[0] * s + r[2] * c, places)
 
+    def scaled(self, s):
+        for p in self.pos:
+            p[:] = [round(c * s, 5) for c in p]
+
     def glb(self, name):
         pos, nrm, uv = (np.array(a, dtype='<f4') for a in (self.pos, self.nrm, self.uv))
         nrm = (nrm / np.linalg.norm(nrm, axis=1)[:, None]).astype('<f4')
@@ -307,6 +311,7 @@ def hammer(k):
         rings.append([(x, -hy, 0.4425 - hz), (x, hy, 0.4425 - hz), (x, hy, 0.4425 + hz), (x, -hy, 0.4425 + hz)])
     k.loft(rings, 'iron')
     k.sweep(straight(0.485, 0.50), [(.026, .021)] * 2, 'dark', 8)
+    k.scaled(1.25)
 
 
 def maul(k):
@@ -340,7 +345,7 @@ def maul(k):
 def practice_sword(k):
     """A waster: an ash sword, blunt, its edges bruised."""
     blade = []
-    for z, w, t in ((0.05, .024, .011), (0.12, .025, .010), (0.45, .023, .009), (0.70, .021, .008), (0.765, .013, .007), (0.785, .005, .004)):
+    for z, w, t in ((0.05, .030, .013), (0.12, .031, .013), (0.45, .029, .012), (0.70, .026, .010), (0.765, .016, .008), (0.785, .006, .005)):
         blade.append([(w, 0.35 * t, z), (0.35 * w, t, z), (-0.35 * w, t, z), (-w, 0.35 * t, z),
                       (-w, -0.35 * t, z), (-0.35 * w, -t, z), (0.35 * w, -t, z), (w, -0.35 * t, z)])
     k.loft(blade, 'pale')
@@ -348,7 +353,7 @@ def practice_sword(k):
             [.011, .015, .017, .015, .011], 'wood', 8)
     k.sweep(straight(-0.115, 0.04, -0.04), [(.014, .012), (.017, .014), (.015, .013)], 'leather', 8)
     k.sweep(straight(-0.155, -0.11, -0.145, -0.12), [.012, .022, .022, .013], 'wood', 8)
-    k.sweep(straight(0.30, 0.335), [(.0265, .0125)] * 2, 'leather', 8)        # a split bound with a thong
+    k.sweep(straight(0.30, 0.335), [(.0325, .0155)] * 2, 'leather', 8)        # a split bound with a thong
 
 
 def thorn_staff(k):
@@ -356,8 +361,8 @@ def thorn_staff(k):
     def bough(z):
         return np.array([0.012 * math.sin(z * 7.0 + 0.6), 0.010 * math.sin(z * 5.2 + 2.0), z]) if abs(z) > 0.1 else np.array([0.006, 0.008, z])
     zs = [-0.72, -0.55, -0.38, -0.22, -0.1, 0.1, 0.26, 0.42, 0.58, 0.74, 0.86]
-    k.sweep([bough(z) for z in zs], [.010, .016, .015, .018, .017, .017, .018, .016, .019, .021, .030], 'bark', 7)
-    k.sweep([bough(-0.09), bough(0.09)], [.0205, .0205], 'leather', 8)
+    k.sweep([bough(z) for z in zs], [.012, .019, .018, .021, .019, .019, .021, .020, .023, .026, .038], 'bark', 7)
+    k.sweep([bough(-0.09), bough(0.09)], [.0225, .0225], 'leather', 8)
     # The briar, from under the hand's wrap to the head; thorns outward along it.
     for z0, z1, turns, start in ((0.10, 0.88, 3.25, 0.0), (-0.60, -0.10, 2.0, 1.2)):
         steps = int(turns * 9)
@@ -365,21 +370,21 @@ def thorn_staff(k):
         for i in range(steps + 1):
             t = i / steps
             z, a = z0 + (z1 - z0) * t, start + 2 * math.pi * turns * t
-            r = 0.023 + 0.010 * t if z0 > 0 else 0.020
+            r = 0.025 + 0.012 * t if z0 > 0 else 0.023
             path.append(bough(z) + np.array([r * math.cos(a), r * math.sin(a), 0]))
-            rad.append(0.0045 if i in (0, steps) else 0.0075)
+            rad.append(0.0045 if i in (0, steps) else 0.0095)
             if i % 2 == 1 and i < steps:
                 out = np.array([math.cos(a), math.sin(a), 0.45])
-                k.spike(path[-1] + out * 0.003, out, 0.036 if z0 > 0 else 0.026, 0.0065, 'bone', 4)
+                k.spike(path[-1] + out * 0.003, out, 0.044 if z0 > 0 else 0.032, 0.008, 'bone', 4)
         k.sweep(path, rad, 'vine', 4)
     top = bough(0.86)
     for j in range(3):
         a = 2 * math.pi * j / 3 + 0.4
         way = np.array([math.cos(a), math.sin(a), 0])
-        path = [top + way * r + np.array([0, 0, z]) for r, z in ((0.012, -0.05), (0.060, 0.02), (0.082, 0.09), (0.070, 0.16), (0.034, 0.215))]
-        k.sweep(path, [.016, .016, .013, .009, .002], 'bark', 6)
-        k.spike(path[2], way + np.array([0, 0, 0.3]), 0.040, 0.009, 'bone', 4)
-    k.sweep([top + np.array([0, 0, z]) for z in (0.012, 0.05, 0.085, 0.12, 0.165)], [.006, .034, .041, .028, .002], 'venom', 7)
+        path = [top + way * r + np.array([0, 0, z]) for r, z in ((0.016, -0.06), (0.085, 0.02), (0.118, 0.11), (0.102, 0.20), (0.048, 0.275))]
+        k.sweep(path, [.021, .021, .017, .012, .003], 'bark', 6)
+        k.spike(path[2], way + np.array([0, 0, 0.3]), 0.055, 0.012, 'bone', 4)
+    k.sweep([top + np.array([0, 0, z]) for z in (0.014, 0.065, 0.11, 0.155, 0.225)], [.008, .052, .063, .043, .003], 'venom', 7)
     k.turned(-20)                                                             # as the staff's own fit stands it
 
 
