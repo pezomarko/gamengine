@@ -530,7 +530,14 @@ What a public start differs in from `--lan` (play.sh `start --public NAME`):
   What died is in the play directory's `log/run.log`, with the last forty lines of its
   log. Every five minutes the same loop brings back whoever of the town's people has
   gone (`play.sh revive`: the vendors and strollers live 23 hours, a session's day); they
-  run in the stack's unit and stop with it. Rejected: a unit a
+  run in the stack's unit and stop with it. **A stop is in order**: the bots, then the
+  zones, which get ten seconds to send their last saves, then the hub, then Postgres
+  (`play.sh stop`; until 2026-12-23 the hub went with the zones and refused the saves of
+  everybody online). systemd's stop is a TERM to `play.sh run`, which does exactly that
+  and exits 0; a `play.sh stop` run by hand beside it leaves a mark, and `run` then ends
+  well too, so nothing starts the stack again under a hub that is being stopped
+  (`cloud.sh restart` starts it). A hub that dies takes the zones' unsaved half minute
+  with it: they have nobody to save to. Rejected: a unit a
   process (the zones cannot outlive the hub, above) and a timer for the people (bots
   started by a oneshot unit are either killed with it or left outside the stack).
 - **Dumps.** `gamengine-backup.timer`: `pg_dump` (custom format) at 03:10 UTC into
@@ -572,8 +579,9 @@ migration, put back the dump it took (`backups/deploy`) as above before the last
 
 Measured on the server on 2026-12-23, nobody but the bots in the zones: a zone killed with
 `kill -9` was noticed in 3 s, the rest stopped in 6 s more, systemd started the stack 10 s
-later and it was up 6 s after that (25 s in all); `cloud.sh restart` stops in 6 s; a
-dump is 115 kB. From outside: a password
+later and it was up 6 s after that (25 s in all); a stop on purpose took 1.4 s with ten
+bots in the town and eight in the arena, their saves all taken (the zones' last reports
+0.1 s before the hub's); a dump is 115 kB. From outside: a password
 login over ssh is refused, TCP 24500, 24510 and 5432 do not answer, the four WebTransport
 ports answer with the name's certificate, and a headless Chromium registered through the
 page, entered the town and took 587 snapshots in 30 s with no gap.
