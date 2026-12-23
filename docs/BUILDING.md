@@ -38,12 +38,16 @@ lightmaps). Both are committed; the `.prt` portal file is not.
 
 `light` runs on one thread on purpose (2026-12-23). With sixteen it lays the lightmaps out in
 the order its threads finish: two builds of the town on one machine differed in 60,859 of
-286,944 bytes. With one, two builds are the same bytes (measured on the town, the arena and
-the dungeon), which is what lets CI compare a rebuilt map with the committed one (`gm-tools
-map same`), and a zone's hash of its map mean the same to everybody who built it. The cost is
-time: 6 to 80 s a map on the loaded development machine against 1 to 6 s threaded. `-extra4
--soft` (sixteen samples a luxel, a soft filter) replaced `-extra` the same day: a softer
-shadow edge, the same lightmap size.
+286,944 bytes. With one, two builds on one machine are the same bytes (measured on all five
+maps, through the whole of `map build`). Between machines the layout is the same and a few
+light samples are not: GitHub's runner baked the test room with 6 of its 4,896 samples 1 or 2
+(of 255) away from the development machine's. So CI compares a rebuilt map with the committed
+one by `gm-tools map same --light-drift`: every lump but the lighting byte for byte, and the
+lighting and the `.lit` within what another machine does (at most 1% of the samples, none by
+more than 12). The committed `.bsp` is the map: a zone's hash is of those bytes, and nobody
+needs to rebuild one to play. The cost of one thread is time: 6 to 80 s a map on the loaded
+development machine against 1 to 6 s threaded. `-extra4 -soft` (sixteen samples a luxel, a
+soft filter) replaced `-extra` the same day: a softer shadow edge, the same lightmap size.
 
 The game's maps are generated, and the generator is the source: `map gen-arena`, `gen-town`,
 `gen-dungeon` and `gen-vocab` write `assets/maps/src/<name>.map` (the 8v8 arena of Phase 3;
@@ -545,8 +549,8 @@ the same `.bsp` (PROTOCOL.md: the zone's hash of it), so a rebuilt map is deploy
 servers, native clients and the page at once.
 
 CI (`assets` job) holds the committed files to that: `map gen-* --check` (the `.map` is its
-generator's output), `map build` into a scratch directory and `map same` against the
-committed `.bsp` and `.lit` (byte for byte), and `map check` on every built map.
+generator's output), `map build` into a scratch directory and `map same --light-drift`
+against the committed `.bsp` and `.lit` (above), and `map check` on every built map.
 
 ### The vocabulary (2026-12-23)
 

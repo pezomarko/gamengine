@@ -328,25 +328,53 @@ const LUMP_NAMES: [&str; NUM_LUMPS] = [
     "models",
 ];
 
-/// How two byte strings differ: nothing, or how many bytes and by how much on average.
-fn differ(a: &[u8], b: &[u8]) -> Option<String> {
+/// The most of a map's light samples another machine's `light` may bake differently, as a
+/// share of them, and the most any one may differ by (of 255). On one machine `light
+/// -threads 1` is the same bytes every time; between machines its arithmetic is not
+/// (measured 2026-12-23: GitHub's runner against the development machine, the test room,
+/// 6 of 4,896 samples by 1 or 2). A light that was moved or a map that was not rebuilt
+/// differs in most of its samples.
+pub const LIGHT_DRIFT_SHARE: f64 = 0.01;
+pub const LIGHT_DRIFT_MOST: u8 = 12;
+
+/// One thing that differs between two compiled maps.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Difference {
+    pub what: String,
+    /// Baked light that differs no more than another machine's would.
+    pub drift: bool,
+}
+
+/// How two byte strings differ: not at all, or in how many bytes, by how much on average
+/// and at most (the lengths, when they are not the same).
+fn differ(a: &[u8], b: &[u8]) -> Option<(String, bool)> {
     if a == b {
         return None;
     }
     if a.len() != b.len() {
-        return Some(format!("{} bytes against {}", a.len(), b.len()));
+        return Some((format!("{} bytes against {}", a.len(), b.len()), false));
     }
     let n = a.iter().zip(b).filter(|(x, y)| x != y).count();
     let sum: u64 = a.iter().zip(b).map(|(x, y)| x.abs_diff(*y) as u64).sum();
-    Some(format!(
-        "{n} of {} bytes differ, by {:.2} on average",
-        a.len(),
-        sum as f64 / n as f64
+    let most = a
+        .iter()
+        .zip(b)
+        .map(|(x, y)| x.abs_diff(*y))
+        .max()
+        .unwrap_or(0);
+    let small = n as f64 <= a.len() as f64 * LIGHT_DRIFT_SHARE && most <= LIGHT_DRIFT_MOST;
+    Some((
+        format!(
+            "{n} of {} bytes differ, by {:.2} on average and {most} at most",
+            a.len(),
+            sum as f64 / n as f64
+        ),
+        small,
     ))
 }
 
 /// What differs between two compiled maps, lump by lump, and between their `.lit` files.
-pub fn differences(a: &Path, b: &Path) -> Result<Vec<String>> {
+pub fn differences(a: &Path, b: &Path) -> Result<Vec<Difference>> {
     let read = |p: &Path| std::fs::read(p).with_context(|| format!("reading {}", p.display()));
     let (bytes_a, bytes_b) = (read(a)?, read(b)?);
     let mut out = Vec::new();
@@ -359,36 +387,70 @@ pub fn differences(a: &Path, b: &Path) -> Result<Vec<String>> {
                 .unwrap_or_default()
         };
         for (i, name) in LUMP_NAMES.iter().enumerate() {
-            if let Some(d) = differ(&lump(&bytes_a, ha.lumps[i]), &lump(&bytes_b, hb.lumps[i])) {
-                out.push(format!("lump {name}: {d}"));
+            if let Some((d, small)) =
+                differ(&lump(&bytes_a, ha.lumps[i]), &lump(&bytes_b, hb.lumps[i]))
+            {
+                out.push(Difference {
+                    what: format!("lump {name}: {d}"),
+                    // Only the light may drift: geometry, hulls and visibility may not.
+                    drift: small && i == gm_bsp::LUMP_LIGHTING,
+                });
             }
         }
         if out.is_empty() {
-            out.push("the lumps are equal but laid out differently".into());
+            out.push(Difference {
+                what: "the lumps are equal but laid out differently".into(),
+                drift: false,
+            });
         }
     }
     let (lit_a, lit_b) = (a.with_extension("lit"), b.with_extension("lit"));
     match (lit_a.is_file(), lit_b.is_file()) {
         (true, true) => {
-            if let Some(d) = differ(&read(&lit_a)?, &read(&lit_b)?) {
-                out.push(format!(".lit: {d}"));
+            if let Some((d, small)) = differ(&read(&lit_a)?, &read(&lit_b)?) {
+                out.push(Difference {
+                    what: format!(".lit: {d}"),
+                    drift: small,
+                });
             }
         }
         (false, false) => {}
-        _ => out.push(".lit: one map has it and the other does not".into()),
+        _ => out.push(Difference {
+            what: ".lit: one map has it and the other does not".into(),
+            drift: false,
+        }),
     }
     Ok(out)
 }
 
-/// `gm-tools map same`: fail, saying what differs, unless the two maps are byte for byte one.
-pub fn same_cli(a: &Path, b: &Path) -> Result<()> {
+/// `gm-tools map same`: fail, saying what differs, unless the two maps are byte for byte
+/// one; with `light_drift`, baked light may differ as far as another machine's would.
+pub fn same_cli(a: &Path, b: &Path, light_drift: bool) -> Result<()> {
     let diffs = differences(a, b)?;
     if diffs.is_empty() {
         println!("map same: {} = {}", a.display(), b.display());
         return Ok(());
     }
     for d in &diffs {
-        println!("map same: {} != {}: {d}", a.display(), b.display());
+        let note = if d.drift {
+            " (another machine's light)"
+        } else {
+            ""
+        };
+        println!(
+            "map same: {} != {}: {}{note}",
+            a.display(),
+            b.display(),
+            d.what
+        );
+    }
+    if light_drift && diffs.iter().all(|d| d.drift) {
+        println!(
+            "map same: {} is {} but for light baked on another machine",
+            a.display(),
+            b.display()
+        );
+        return Ok(());
     }
     bail!(
         "{} is not {}: rebuild it (gm-tools map build) and commit the result",
@@ -494,11 +556,41 @@ mod tests {
         );
         assert!(differences(&town, &town).unwrap().is_empty());
         let d = differences(&town, &arena).unwrap();
-        assert!(d.iter().any(|l| l.starts_with("lump entities")), "{d:?}");
-        assert!(d.iter().any(|l| l.starts_with(".lit")), "{d:?}");
+        assert!(
+            d.iter().any(|l| l.what.starts_with("lump entities")),
+            "{d:?}"
+        );
+        assert!(d.iter().any(|l| l.what.starts_with(".lit")), "{d:?}");
+        assert!(
+            d.iter().all(|l| !l.drift),
+            "another map is not a drift: {d:?}"
+        );
+        assert!(same_cli(&town, &arena, true).is_err());
+    }
+
+    #[test]
+    fn a_few_light_samples_off_by_a_little_is_another_machine_and_more_is_not() {
+        let mut a = vec![100u8; 1000];
+        let b = a.clone();
+        assert_eq!(differ(&a, &b), None);
+        // Six samples in a thousand, by two at most: what another machine's light does.
+        for i in 0..6 {
+            a[i * 100] += 1 + (i as u8 % 2);
+        }
+        let (text, small) = differ(&a, &b).unwrap();
         assert_eq!(
-            differ(&[1, 2, 3], &[1, 2, 5]).unwrap(),
-            "1 of 3 bytes differ, by 2.00 on average"
+            text,
+            "6 of 1000 bytes differ, by 1.50 on average and 2 at most"
+        );
+        assert!(small);
+        // One sample far off, or many a little off: a light moved, a map not rebuilt.
+        a[500] = 200;
+        assert!(!differ(&a, &b).unwrap().1);
+        let c: Vec<u8> = b.iter().map(|v| v + 1).collect();
+        assert!(!differ(&c, &b).unwrap().1);
+        assert_eq!(
+            differ(&[1, 2], &[1, 2, 3]).unwrap(),
+            ("2 bytes against 3".into(), false)
         );
     }
 }

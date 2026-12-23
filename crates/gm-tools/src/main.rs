@@ -196,7 +196,15 @@ enum MapCmd {
     },
     /// Fail, saying what differs, unless two compiled maps (and their .lit) are byte for
     /// byte the same: a committed map against its rebuild.
-    Same { a: PathBuf, b: PathBuf },
+    Same {
+        a: PathBuf,
+        b: PathBuf,
+        /// Let the baked light differ as far as another machine's `light` would (at most
+        /// 1% of the samples, by 12 of 255 at most); everything else must still be the
+        /// same bytes.
+        #[arg(long)]
+        light_drift: bool,
+    },
     /// Merge the crouched hull (MODES.md 3.5) into a compiled .bsp: its source compiled
     /// for Hexen II, whose hull 3 is the crouching player (`map build` does this itself).
     Crouch {
@@ -290,7 +298,7 @@ fn map(cmd: MapCmd) -> Result<()> {
         }
         MapCmd::GenVocab { out, check } => generated("vocab", &vocab::generate(), &out, check),
         MapCmd::Check { maps, scenery } => mapcheck::check_cli(&maps, &scenery),
-        MapCmd::Same { a, b } => mapcheck::same_cli(&a, &b),
+        MapCmd::Same { a, b, light_drift } => mapcheck::same_cli(&a, &b, light_drift),
     }
 }
 

@@ -100,8 +100,9 @@ pub fn build(map: &Path, opts: &BuildOptions, tools: &Tools) -> Result<PathBuf> 
 
     if !opts.no_light {
         // Sixteen samples a luxel and a soft filter; one thread, because `light` lays the
-        // lightmaps out in the order its threads finish and a map must be the same bytes
-        // whoever builds it (BUILDING.md, "First build": measured 2026-12-23).
+        // lightmaps out in the order its threads finish: on one thread a map is the same
+        // bytes every time on one machine, and the same but for a few light samples on
+        // another (BUILDING.md, "First build": measured 2026-12-23).
         run(
             &tools.light,
             &[
