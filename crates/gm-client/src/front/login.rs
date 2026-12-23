@@ -14,11 +14,11 @@ impl Front {
         let gap = 6.0 * s;
         let (field, line, tick) = (ui.field_height(), ui.line(), ui.line() + 2.0 * s);
         // Two fields, the box, the notice and the buttons; a new account has a third
-        // field and a word about both.
+        // field, what a name is made of under the name, and a word about the password.
         let mut inner =
             2.0 * (field + gap) + (tick + gap) + (2.0 * line + gap) + ui.button_height();
         if self.registering {
-            inner += field + gap + 2.0 * line + gap;
+            inner += field + gap + line + gap + 2.0 * line + gap;
         }
         let panel = Rect::centred(ui.size(), PANEL_UNITS * s, ui.panel_height(inner, true));
         let inner = ui.panel(
@@ -46,6 +46,9 @@ impl Front {
             &mut self.email,
             email,
         );
+        if self.registering {
+            ui.paragraph(col.take(line), ui::FAINT, w(W::UiLoginAccountHint));
+        }
         // A password is whatever the keyboard gives, drawable or not.
         let secret = Field {
             secret: !self.show,
@@ -71,7 +74,7 @@ impl Front {
             ui.paragraph(
                 col.take(2.0 * ui.line()),
                 ui::FAINT,
-                &format!("{}. {}", w(W::UiLoginAccountHint), w(W::UiLoginNoRecovery)),
+                w(W::UiLoginNoRecovery),
             );
         }
         ui.checkbox(
