@@ -590,8 +590,9 @@ pub enum HubRequest {
     /// stands alive and out of a fight; the hub validates the build, keeps the body, and
     /// refuses a character the rite has bound (`HubError::Bound`). Answered `Gear`: the
     /// reading after the change. v25. (The players' `SetBuild` of an offline character
-    /// went with `HUB_VERSION` 22. A zone's `Save` still carries the build until this is
-    /// built; then this is the only way it changes.)
+    /// went with `HUB_VERSION` 22. A zone's `Save` and `Handoff` still carry a build in
+    /// their state, and the hub no longer takes it: this is the only way a build changes
+    /// while a character plays.)
     SetBuild {
         character: CharacterId,
         build: Build,
@@ -1265,7 +1266,9 @@ impl std::fmt::Display for HubError {
             HubError::Banned { until, reason } => {
                 write!(f, "this account is banned until unix {until}: {reason}")
             }
-            HubError::Bound => write!(f, "your build was fixed at the rite"),
+            HubError::Bound => {
+                write!(f, "your build was bound at the rite and cannot change")
+            }
         }
     }
 }

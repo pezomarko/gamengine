@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use gm_core::build::Build;
 use gm_hub_proto::protocol::{
     CharacterId, CharacterState, EconReply, GearReading, HiredAvatar, HubError, HubNotice,
     HubRequest, HubResponse, ModelRef, PartyReading, PartyReply, SessionToken, StallSummary,
@@ -186,6 +187,26 @@ impl HubLink {
             Ok(_) => Ok(0),
             Err(HubClientError::Refused(e)) => Err(e.to_string()),
             Err(e) => Err(e.to_string()),
+        }
+    }
+
+    /// A character playing here changes its build (MATRIX.md 25): the hub keeps its
+    /// body, refuses the bound, and answers with the reading after the change. `Err`: the
+    /// words for the player.
+    pub async fn set_build(
+        &self,
+        character: CharacterId,
+        build: Build,
+    ) -> Result<GearReading, String> {
+        let req = HubRequest::SetBuild { character, build };
+        match self.client.request(&req).await {
+            Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(reading),
+            Err(HubClientError::Refused(e)) => Err(match e {
+                HubError::Bound => crate::zone::words::BOUND.to_string(),
+                HubError::Invalid(why) => why,
+                other => Self::words(&other, "build"),
+            }),
+            other => Err(Self::trouble("build", &format!("{other:?}"))),
         }
     }
 

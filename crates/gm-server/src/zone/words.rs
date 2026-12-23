@@ -8,6 +8,20 @@
 /// An ask of the journey this build of the zone does not do yet.
 pub const NOT_BUILT: &str = "that is not built yet";
 
-/// A change of build asked for in the world, before it is built (MATRIX.md 20 until the
-/// amendment of 2026-12-23 is).
-pub const BUILD_IS_SET: &str = "a build is set at creation: there is no trainer";
+// A change of build in the world (MATRIX.md 25): the answers of `RespecResult`. What the
+// build itself breaks (points, floors, elements) is said by `gm_core::build::BuildError`.
+
+/// Anything but the character's own body's build (a preset, a whole build).
+pub const OWN_BUILD_ONLY: &str = "only your own build changes here: its points, elements and mode";
+/// Dead, on the way to another zone, or no character of the hub.
+pub const NOT_NOW: &str = "not now";
+/// Within the fight lock (ITEMS.md 5), as wearing is.
+pub const IN_FIGHT: &str = "not in a fight: wait a moment";
+/// An earlier ask of the kind is unanswered.
+pub const BUSY: &str = "one thing at a time: try again in a moment";
+/// The rite has bound the character (the hub says the same).
+pub const BOUND: &str = "your build was bound at the rite and cannot change";
+/// Another body than the character's.
+pub const BODY_FOR_KEEPS: &str = "a body is for keeps: only its points, elements and mode change";
+/// Abilities slotted by hand (MATRIX.md 20).
+pub const NOTHING_BOUGHT: &str = "nothing is bought: a build is its points, its elements and its mode";

@@ -220,7 +220,7 @@ async fn a_joiner_is_told_its_journey() {
         .request(&HubRequest::CreateCharacter {
             session,
             name: "Vesna".into(),
-            build: BuildChoice::Body(choice.clone()),
+            build: BuildChoice::Body(choice),
         })
         .await
         .unwrap()
@@ -292,17 +292,6 @@ async fn a_joiner_is_told_its_journey() {
         })
         .await;
     assert_eq!(practice, Err(words::NOT_BUILT.to_string()));
-    // A change of build in the world is still refused as it was (MATRIX.md 20).
-    wire.say(FromClient::Respec(BuildChoice::Body(choice)))
-        .await;
-    let respec = wire
-        .next("the respec's answer", |m| match m {
-            FromZone::RespecResult(r) => Some(r),
-            _ => None,
-        })
-        .await;
-    assert_eq!(respec, Err(words::BUILD_IS_SET.to_string()));
-
     // The hub's books move (its first blow and the sparring master, as a zone would have
     // reported them), and the next reading the zone is told carries it to the client.
     for trial in [ARRIVAL, "yard"] {

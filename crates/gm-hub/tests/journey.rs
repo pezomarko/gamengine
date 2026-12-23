@@ -6,11 +6,13 @@
 
 use std::path::Path;
 
-use gm_core::build::ContentPack;
+use gm_core::build::{Build, ContentPack};
+use gm_core::matrix::{Aspects, Element};
 use gm_core::tick::TickRate;
+use gm_core::vocab::Mode;
 use gm_hub::protocol::{
-    BodyChoice, BuildChoice, CharacterId, CharacterState, CharacterSummary, GearReading, HubError,
-    HubRequest, HubResponse, Journey, SessionId, ZoneEconOp,
+    BodyChoice, BuildChoice, CharacterId, CharacterState, CharacterSummary, EconReply,
+    GearReading, HubError, HubRequest, HubResponse, Journey, SessionId, ZoneEconOp,
 };
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::control::{ARRIVAL, RITE, WARDEN};
@@ -334,12 +336,6 @@ async fn what_is_not_built_yet_is_refused_in_words() {
         Err(HubClientError::Refused(e)) => e,
         other => panic!("unexpected {other:?}"),
     };
-    let set = HubRequest::SetBuild {
-        character: c.id,
-        build: state.build.clone(),
-    };
-    assert_eq!(refused(town.request(&set).await), not_built);
-    assert_eq!(refused(dungeon.request(&set).await), HubError::Unauthorized);
     for op in [
         ZoneEconOp::RiteView { character: c.id },
         ZoneEconOp::Bind {
@@ -356,8 +352,215 @@ async fn what_is_not_built_yet_is_refused_in_words() {
             HubError::Unauthorized
         );
     }
-    // The build a zone saves is still the character's, as before the journey.
     assert_eq!(summary(&client, session, c.id).await.build, state.build);
+}
+
+// ---------- bound and unbound (MATRIX.md 25, START.md 3.1) ----------
+
+/// A zone asks the hub to change the build of a character playing in it.
+async fn set_build(
+    zone_conn: &HubClient,
+    character: CharacterId,
+    build: &Build,
+) -> Result<GearReading, HubError> {
+    let req = HubRequest::SetBuild {
+        character,
+        build: build.clone(),
+    };
+    match zone_conn.request(&req).await {
+        Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(reading),
+        Err(HubClientError::Refused(e)) => Err(e),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+/// Until the rite a character's points, elements and mode are its own to change, through
+/// the zone it plays in and no other; from the rite on, nothing is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unbound_character_s_build_is_set_and_a_bound_one_s_is_not() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town").await;
+    let dungeon = zone(&stand, "dungeon").await;
+    let (client, session, c) = newcomer(&stand, "Bran", "soldier").await;
+    let (state, first) = enter(&client, session, c.id, &town, "town").await;
+    let was = state.build.clone();
+    assert_eq!(was.mode, Mode::Action);
+
+    // Two points from strength to spirit, another element, another control style.
+    let mut wanted = was.clone();
+    wanted.attributes.str_ -= 2;
+    wanted.attributes.spr += 2;
+    wanted.aspects = Aspects::one(Element::Fire);
+    wanted.mode = Mode::Rpg;
+    let reading = set_build(&town, c.id, &wanted).await.unwrap();
+    assert!(reading.seq > first.seq, "the reading after the change");
+    let now = summary(&client, session, c.id).await.build;
+    assert_eq!(
+        (now.attributes, now.aspects, now.mode),
+        (wanted.attributes, wanted.aspects, wanted.mode)
+    );
+    assert_eq!((now.body, now.frame), (was.body, was.frame));
+    now.validate(&stand.content).unwrap();
+    // As often as wanted: again, and to the first-person style.
+    wanted.mode = Mode::Fps;
+    set_build(&town, c.id, &wanted).await.unwrap();
+    let fps = summary(&client, session, c.id).await.build;
+    assert_eq!(fps.mode, Mode::Fps);
+    // The Soldier's hands are its group's in that style (BODIES.md 7): no guard there.
+    assert_eq!(fps.guard, None);
+    assert_ne!(fps.primary, now.primary);
+
+    // Only the zone it plays in asks; a build the content refuses is refused in words.
+    assert_eq!(
+        set_build(&dungeon, c.id, &wanted).await.unwrap_err(),
+        HubError::Unauthorized
+    );
+    let mut greedy = wanted.clone();
+    greedy.attributes.con += 1;
+    assert!(matches!(
+        set_build(&town, c.id, &greedy).await,
+        Err(HubError::Invalid(why)) if why.contains("points")
+    ));
+    assert_eq!(summary(&client, session, c.id).await.build, fps);
+
+    // The rite binds: from then on nothing is redone.
+    stand
+        .db
+        .trial_pass(c.id, RITE, &"town".to_string(), 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        set_build(&town, c.id, &was).await.unwrap_err(),
+        HubError::Bound
+    );
+    assert_eq!(summary(&client, session, c.id).await.build, fps);
+    assert_eq!(HubError::Bound.to_string(), gm_hub::words::BOUND);
+}
+
+/// The body is for keeps and nothing is bought: of what a zone sends, the hub takes the
+/// mode, the points and the elements, and makes the build of the character's own body.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_set_build_keeps_the_body() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town").await;
+    let (client, session, c) = newcomer(&stand, "Mira", "huntress").await;
+    let (state, _) = enter(&client, session, c.id, &town, "town").await;
+    let was = state.build.clone();
+    let invalid = |words: &str| HubError::Invalid(words.to_string());
+
+    // Another body, by its own rules a fine build: refused.
+    let brute = stand
+        .content
+        .bodies
+        .iter()
+        .find(|b| b.key == "brute")
+        .unwrap();
+    let other = Build::of_body(
+        &stand.content,
+        stand.content.body("brute").unwrap(),
+        brute.mode,
+        brute.suggested,
+        Aspects::NONE,
+        Vec::new(),
+    )
+    .unwrap();
+    assert_eq!(
+        set_build(&town, c.id, &other).await.unwrap_err(),
+        invalid(gm_hub::words::BODY_FOR_KEEPS)
+    );
+    // An ability slotted by hand: refused (MATRIX.md 20).
+    let mut bought = was.clone();
+    bought.actives = vec![stand.content.find("blink").unwrap()];
+    assert_eq!(
+        set_build(&town, c.id, &bought).await.unwrap_err(),
+        invalid(gm_hub::words::NOTHING_BOUGHT)
+    );
+    assert_eq!(summary(&client, session, c.id).await.build, was);
+
+    // The own body named, with a big frame and a greatsword for hands: the points are
+    // taken; the frame and the hands stay the body's.
+    let mut forged = was.clone();
+    forged.frame = gm_core::vocab::ArchetypeFrame::Colossus;
+    forged.primary = stand.content.find("greatsword").unwrap();
+    forged.guard = stand.content.find("shield_wall");
+    forged.attributes.agi -= 1;
+    forged.attributes.con += 1;
+    set_build(&town, c.id, &forged).await.unwrap();
+    let now = summary(&client, session, c.id).await.build;
+    assert_eq!(now.attributes, forged.attributes);
+    assert_eq!(
+        (now.frame, now.primary, now.secondary, now.guard, now.body),
+        (was.frame, was.primary, was.secondary, was.guard, was.body)
+    );
+}
+
+/// A save and a handoff write where a character stands and how long it has played, and
+/// not its build: what a body wore in a team zone is never the character's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_save_no_longer_carries_the_build() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let arena = zone(&stand, "arena").await;
+    let town = zone(&stand, "town").await;
+    let (client, session, c) = newcomer(&stand, "Vesna", "elder").await;
+    let (state, _) = enter(&client, session, c.id, &arena, "arena").await;
+    let own = state.build.clone();
+    // The arena's costume: another body's preset, as its F-keys put on.
+    let costume = CharacterState {
+        build: stand.content.build("ironclad").unwrap().clone(),
+        position: [10.0, 20.0, 30.0],
+        play_seconds: 77,
+        ..state.clone()
+    };
+    assert_ne!(costume.build.body, own.body);
+    let saved = arena
+        .request(&HubRequest::Save {
+            character: c.id,
+            state: costume.clone(),
+            leaving: false,
+        })
+        .await
+        .unwrap();
+    assert!(matches!(saved, HubResponse::Saved { .. }), "{saved:?}");
+    let now = summary(&client, session, c.id).await;
+    assert_eq!(now.build, own);
+    assert_eq!(now.play_seconds, 77, "the rest of a save is taken");
+    // A handoff carries no build either; the next zone is given the character's own.
+    let ticket = match arena
+        .request(&HubRequest::Handoff {
+            character: c.id,
+            state: costume.clone(),
+            to_zone: "town".into(),
+            web: false,
+        })
+        .await
+        .unwrap()
+    {
+        HubResponse::Ticket(t) => t,
+        other => panic!("handoff: {other:?}"),
+    };
+    let claimed = match town
+        .request(&HubRequest::Claim {
+            token: ticket.token,
+        })
+        .await
+        .unwrap()
+    {
+        HubResponse::Claimed { state, .. } => state,
+        other => panic!("claim: {other:?}"),
+    };
+    assert_eq!(claimed.build, own);
+    // And the save a character leaves with.
+    leave(&town, c.id, &costume).await;
+    assert_eq!(summary(&client, session, c.id).await.build, own);
 }
 
 /// Migration 0022 on the characters of before: whoever passed the rite of before (the

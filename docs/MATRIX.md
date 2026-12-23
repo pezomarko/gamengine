@@ -739,6 +739,16 @@ the weapons' spells and the stacking follow in BODIES.md 7.
 - Section 9.1 (the trainer, the respec) and the budget lines of 9 and 10 are
   superseded by this section; the dummies and the arena rule stand.
 
+**Amended 2026-12-23 (section 25).** The owner: "I also agree with test + commit approach
+instead of blind commit to skills and stats." What this section closed is open again, for
+a character the rite has not bound: its thirty points, its elements and its mode are its
+own to change, in the world, as often as it wants. There is still no trainer and nothing is
+bought; the body is for keeps; from the rite on nothing is redone, as decided here. Two
+lines above no longer hold as written: "the world zone refuses `FromClient::Respec`" (it
+takes a body's choice from an unbound character) and "the hub's `SetBuild` is gone" (a
+zone's `SetBuild` is back, `HUB_VERSION` 25). And one was never true: a team zone's preset
+was saved as the character's build, body and all; it is a costume for the visit now.
+
 ## 21. v10 (2026-10-20): the groups, the weapons' spells and the stacking, measured
 
 BODIES.md 7 as built in five steps after section 20: the attack group of the body
@@ -894,3 +904,61 @@ The plan is docs/SKILLS.md; each step adds its numbers here.
   (Knockdown, Launched, Root, Taunt) from the factor, since they have their own
   diminishing returns. It would change how long a control holds every body whose SPR is
   not 10, and move the measured results above; it is a rule, not a defect.
+
+## 25. v14 (2026-12-23): unbound until the rite
+
+The owner, on the review board's findings (UX-01, SD-08, PM-03, CA-18: a build chosen
+blind and for ever before the first swing): "I also agree with test + commit approach
+instead of blind commit to skills and stats." START.md 3.1 is the contract; this is how
+the build's rules read now.
+
+- **Unbound.** From its creation until it performs the rite a character may change its
+  thirty points, its elements and its mode, as often as it wants, in the world (the town,
+  the dungeon between its rooms): alive, in person, and out of a fight (the fight lock of
+  ITEMS.md 5, ten seconds since it dealt or took damage, as for wearing). The body and the
+  name are for keeps from creation. Nothing is bought: a player's build has no actives of
+  its own (section 20 stands).
+- **Bound.** A character that has the trial `rite` is bound and nothing of its build is
+  redone, as section 20 decided. Bound is that row and nothing else (HUB.md 3.9).
+- **How.** The client asks its zone with `FromClient::Respec(BuildChoice::Body(..))` (the
+  body's key, the mode, the five attributes, the aspects; no actives), answered by
+  `RespecResult`. The zone vouches for the moment and asks the hub (`SetBuild`); the hub
+  keeps the body (of what it is sent it takes the mode, the points and the aspects, and
+  makes the build of the character's own body: frame, body skill and bare hands are the
+  body's and the content's), refuses the bound (`HubError::Bound`) and stores the build.
+  Then the zone puts it into the body where it stands (`Zone::respec_now`: everybody's
+  picture and the client's prediction switch as at a respawn, `BuildApplied`), **with the
+  health, the stamina, the focus and the rounds in the guns it had**: a change of build is
+  no rest, no heal and no reload. Cooldowns start ready (the kit is another) and statuses
+  are gone, as after a change of what is worn.
+- **The mode changes live.** It is a field of the build: the same `BuildApplied` turns the
+  camera and the keys, on the connection the client has (MODES.md 1). A weapon the new
+  mode's hands do not hold brings nothing until one that fits is worn (GEAR.md 5.1).
+- **The build is the hub's.** A save and a handoff no longer write it (`CharacterState`
+  still carries one; the hub does not look at it). It changes at creation, in the repair
+  at entry (section 9.1) and by `SetBuild`, and nowhere else.
+- **A team zone's choice is a costume for the visit**, for everyone, bound or not: the
+  arena's keys and a bot's counter-pick are worn there at the next respawn, as before,
+  and nothing of them is saved. Found while building this: until now it was saved, so a
+  character came home from the arena as the preset it had put on, with another body.
+  Whether a bound character may wear the arena's presets at all is the owner's to decide
+  (START.md 14). A game master's respec (GM.md 2) is a costume of the same kind.
+- **Refused, in words** (`gm-server/src/zone/words.rs`): a preset or a whole build asked
+  for in the world (`only your own build changes here: its points, elements and mode`);
+  another body (`a body is for keeps: ...`); actives (`nothing is bought: ...`); in a
+  fight (`not in a fight: wait a moment`); dead or between zones (`not now`); an earlier
+  ask unanswered (`one thing at a time: try again in a moment`); bound (`your build was
+  bound at the rite and cannot change`); and what the build itself breaks, in
+  `BuildError`'s words (the points, a floor, the elements).
+
+Rejected: a fee for each change (SD-08's proposal: it taxes the people who know least); a
+time limit (the commit should be an act, not a clock); a trainer to stand by (gone since
+section 20 and not missed: the fight lock is the only place rule); keeping the pools
+proportional (a body at half health would gain health from a point of CON); refilling
+them, as a respawn does (a free heal between the dungeon's rooms).
+
+Tests: `gm-hub/tests/journey.rs` (`an_unbound_character_s_build_is_set_and_a_bound_one_s_is_not`,
+`a_set_build_keeps_the_body`, `a_save_no_longer_carries_the_build`) and
+`gm-server/tests/items.rs` (`a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept`,
+`a_build_is_not_changed_in_a_fight`, `the_mode_changes_live_and_the_client_is_told`,
+`a_team_zone_s_choice_is_worn_there_and_not_kept`).

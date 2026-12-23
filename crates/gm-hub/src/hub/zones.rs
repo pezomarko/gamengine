@@ -311,10 +311,8 @@ pub(super) async fn save(
     leaving: bool,
 ) -> Result<HubResponse, HubError> {
     let zone = hub.zone_of_conn(auth)?;
-    state
-        .build
-        .validate(&hub.cfg.content)
-        .map_err(|e| HubError::Invalid(e.to_string()))?;
+    // (The build a save carries is not looked at: a build changes by `SetBuild` alone,
+    // MATRIX.md 25.)
     hub.db.save(character, &zone, &state, leaving).await?;
     // Play time is what makes an account established (ANTICHEAT.md 6): looked at
     // when a character leaves, whether or not it ever shot at anybody.
@@ -346,10 +344,6 @@ pub(super) async fn handoff(
     }
     // (The zone says whether its traveller is a browser.)
     hub.zone_open(&to_zone, web, character).await?;
-    state
-        .build
-        .validate(&hub.cfg.content)
-        .map_err(|e| HubError::Invalid(e.to_string()))?;
     hub.gate(&to_zone, character).await?;
     hub.db
         .begin_handoff(character, &zone, &to_zone, &state)

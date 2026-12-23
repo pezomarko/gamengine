@@ -1,68 +1,9 @@
-//! What a body wears and runs on: a team zone's respec, wearing, the game masters' tuning (GM.md).
+//! What a body wears and runs on: wearing, the hub's readings, the game masters' tuning
+//! (GM.md). A change of build is `zone/build.rs`.
 
 use super::*;
 
 impl Run {
-    /// `ClientEvent::Respec`: a build chosen in a team zone (the arena, the practice
-    /// ground: the arena's keys, a bot's counter-pick) is worn at the next respawn. In
-    /// the world a build is the character's from its creation (MATRIX.md 20, 2026-10-20:
-    /// no trainer, nothing redone) and the ask is refused in words.
-    pub(super) fn on_respec(&mut self, id: EntityId, build: BuildChoice) {
-        let result = resolve_build(&self.cfg, &self.zone, Some(&build)).and_then(|b| {
-            // (A body is for keeps in the world, BODIES.md 3.5, where every respec is
-            // refused; a team zone's presets are bodies since BODIES.md 7.5, and a bot's
-            // counter-pick from one to another is the body changing.)
-            if self.cfg.wild {
-                return Err(words::BUILD_IS_SET.into());
-            }
-            self.zone.request_respec(id, b).map_err(|e| e.to_string())
-        });
-        // Under a hub the build it chose is saved at once, and the answer is
-        // the save's: a build worn here that the hub does not hold would be
-        // the old one again at the next claim. (The periodic save carries it
-        // too, as it carries a pending one.)
-        let saving = result.is_ok()
-            && self
-                .cfg
-                .hub
-                .as_ref()
-                .zip(self.hub_slots.get_mut(&id))
-                .and_then(|(link, slot)| {
-                    let state = character_state(&self.zone, link, id, slot)?;
-                    slot.last_save = Instant::now();
-                    let (link, tx, character) =
-                        (link.clone(), self.event_tx.clone(), slot.character);
-                    tokio::spawn(async move {
-                        let saved = link.save_told(character, state).await;
-                        let result = match saved {
-                            Ok(seq) => {
-                                let _ = tx.send(ClientEvent::PartySeq { character, seq }).await;
-                                Ok(())
-                            }
-                            Err(why) => Err(why),
-                        };
-                        let _ = tx.send(ClientEvent::RespecSaved { id, result }).await;
-                    });
-                    Some(())
-                })
-                .is_some();
-        if !saving && let Some(s) = self.sessions.get(&id) {
-            s.send_control(FromZone::RespecResult(result));
-        }
-    }
-
-    /// `ClientEvent::RespecSaved`.
-    pub(super) fn on_respec_saved(&mut self, id: EntityId, result: Result<(), String>) {
-        if let Err(why) = &result {
-            warn!(entity = id, "a respec was worn but not saved: {why}");
-        }
-        if let Some(s) = self.sessions.get(&id) {
-            s.send_control(FromZone::RespecResult(
-                result.map_err(|why| format!("worn here, but not saved: {why}")),
-            ));
-        }
-    }
-
     /// `ClientEvent::Gm`: a game master's act (GM.md 2); anyone else's is refused. A change
     /// of the tuning is tried on the content as loaded; what content would refuse is
     /// refused here, and the tuning stands as it was.
@@ -294,6 +235,91 @@ impl Run {
         }
     }
 
+    /// A reading of the hub taken into the body `body` of `character` (ITEMS.md 3.3): what
+    /// it wears and carries, its Essence, its journey and the ladder's locks, the kit they
+    /// make, and what everybody sees it hold. The caller has seen that it is newer than
+    /// what the body has.
+    pub(super) fn take_reading(
+        &mut self,
+        body: EntityId,
+        character: CharacterId,
+        reading: &GearReading,
+    ) {
+        // What it held before the reading, then the reading
+        // (Gemini's review: measured after, the look never
+        // changed and nobody was told).
+        let before = look_of(
+            &self.cfg.looks,
+            &self.zone,
+            &self.hub_slots,
+            &self.sheaths,
+            body,
+            None,
+        );
+        if let Some(slot) = self.hub_slots.get_mut(&body) {
+            slot.gear_seq = reading.seq;
+            slot.worn = reading.templates.clone();
+            slot.stacks = reading.stacks.clone();
+            slot.bar = reading.bar.clone();
+            if slot.essence.is_none()
+                && let Some(e) = &reading.essence
+                && let Some(s) = self.sessions.get(&body)
+            {
+                let name = self.pack.find(&e.form).map_or(e.form.as_str(), |i| {
+                    self.pack.abilities[i as usize].ability.name.as_str()
+                });
+                s.send_control(FromZone::ChatFrom {
+                    from: 0,
+                    text: format!("The Essence wakes in your weapon: {name}."),
+                });
+            }
+            slot.essence = reading.essence.clone();
+            // Where it stands on its journey (START.md 5): told when
+            // the reading changed it.
+            if slot.journey != reading.journey {
+                slot.journey = reading.journey.clone();
+                if let Some(s) = self.sessions.get(&body) {
+                    s.send_control(FromZone::Journey(reading.journey.clone()));
+                }
+            }
+            let opened = slot.locked & !reading.locked;
+            slot.locked = reading.locked;
+            if opened != 0
+                && let Some(s) = self.sessions.get(&body)
+            {
+                s.send_control(FromZone::ChatFrom {
+                    from: 0,
+                    text: opened_words(opened).into(),
+                });
+            }
+        }
+        self.zone.set_gear(body, reading.gear);
+        self.zone
+            .set_stacks(body, &stacks_of(reading), &reading.bar);
+        self.refit(body, &reading.templates);
+        info!(
+            character,
+            dealt = ?reading.gear.dealt,
+            taken = ?reading.gear.taken,
+            "gear"
+        );
+        // What it holds may have changed with it (LOOK.md 6.2).
+        let look = look_of(
+            &self.cfg.looks,
+            &self.zone,
+            &self.hub_slots,
+            &self.sheaths,
+            body,
+            None,
+        );
+        if look != before {
+            info!(character, body, held = look.held, "look");
+            for s in self.sessions.values() {
+                s.send_control(FromZone::Look { id: body, look });
+            }
+        }
+    }
+
     /// `ClientEvent::Worn`.
     pub(super) fn on_worn(
         &mut self,
@@ -316,79 +342,7 @@ impl Run {
             match here {
                 Some((body, gear_seq)) => {
                     if reading.seq > gear_seq {
-                        // What it held before the reading, then the reading
-                        // (Gemini's review: measured after, the look never
-                        // changed and nobody was told).
-                        let before = look_of(
-                            &self.cfg.looks,
-                            &self.zone,
-                            &self.hub_slots,
-                            &self.sheaths,
-                            body,
-                            None,
-                        );
-                        if let Some(slot) = self.hub_slots.get_mut(&body) {
-                            slot.gear_seq = reading.seq;
-                            slot.worn = reading.templates.clone();
-                            slot.stacks = reading.stacks.clone();
-                            slot.bar = reading.bar.clone();
-                            if slot.essence.is_none()
-                                && let Some(e) = &reading.essence
-                                && let Some(s) = self.sessions.get(&body)
-                            {
-                                let name = self.pack.find(&e.form).map_or(e.form.as_str(), |i| {
-                                    self.pack.abilities[i as usize].ability.name.as_str()
-                                });
-                                s.send_control(FromZone::ChatFrom {
-                                    from: 0,
-                                    text: format!("The Essence wakes in your weapon: {name}."),
-                                });
-                            }
-                            slot.essence = reading.essence.clone();
-                            // Where it stands on its journey (START.md 5): told when
-                            // the reading changed it.
-                            if slot.journey != reading.journey {
-                                slot.journey = reading.journey.clone();
-                                if let Some(s) = self.sessions.get(&body) {
-                                    s.send_control(FromZone::Journey(reading.journey.clone()));
-                                }
-                            }
-                            let opened = slot.locked & !reading.locked;
-                            slot.locked = reading.locked;
-                            if opened != 0
-                                && let Some(s) = self.sessions.get(&body)
-                            {
-                                s.send_control(FromZone::ChatFrom {
-                                    from: 0,
-                                    text: opened_words(opened).into(),
-                                });
-                            }
-                        }
-                        self.zone.set_gear(body, reading.gear);
-                        self.zone
-                            .set_stacks(body, &stacks_of(reading), &reading.bar);
-                        self.refit(body, &reading.templates);
-                        info!(
-                            character,
-                            dealt = ?reading.gear.dealt,
-                            taken = ?reading.gear.taken,
-                            "gear"
-                        );
-                        // What it holds may have changed with it (LOOK.md 6.2).
-                        let look = look_of(
-                            &self.cfg.looks,
-                            &self.zone,
-                            &self.hub_slots,
-                            &self.sheaths,
-                            body,
-                            None,
-                        );
-                        if look != before {
-                            info!(character, body, held = look.held, "look");
-                            for s in self.sessions.values() {
-                                s.send_control(FromZone::Look { id: body, look });
-                            }
-                        }
+                        self.take_reading(body, character, reading);
                     }
                 }
                 None => {

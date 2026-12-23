@@ -28,7 +28,12 @@ impl Run {
             ClientEvent::Order { id, slots, order } => self.on_order(id, slots, order),
             ClientEvent::HubHireEnded { hirer, hire } => self.on_hub_hire_ended(hirer, hire),
             ClientEvent::Respec { id, build } => self.on_respec(id, build),
-            ClientEvent::RespecSaved { id, result } => self.on_respec_saved(id, result),
+            ClientEvent::BuildSet {
+                id,
+                character,
+                build,
+                result,
+            } => self.on_build_set(id, character, build, result),
             ClientEvent::Gm { id, op } => self.on_gm(id, op),
             ClientEvent::Travel { id, zone: to_zone } => self.on_travel(id, to_zone),
             ClientEvent::TravelResult { id, result } => self.on_travel_result(id, result),
