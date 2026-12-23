@@ -478,7 +478,7 @@ wait screen characters        until that screen is up
 field email                   give the field with that label the keyboard (a click on it)
 type someone@example.com      characters, as if typed
 key Enter                     Enter | Escape | Tab | BackTab | Backspace | Delete | Left | Right | Up | Down | Home | End | PageUp | PageDown
-                              | I | O | E | P | K | C | G (the game's own keys that open a screen)
+                              | I | O | E | P | K | C | G (the game's own keys that open a screen; G natively only, GM.md 4)
                               | F (the first item cell, the kit's, MODES.md 11.3: pressed for one frame of the game, as a person's key is)
 click "New character"         the button, row, box or grid cell with that text
 dclick "Aldric"               the same, twice
