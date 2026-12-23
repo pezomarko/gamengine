@@ -293,7 +293,7 @@ desktop() {
   { cat <<'EOS'
 wait screen login
 click "New account"
-field email
+field #login.account
 type dresser@gm.test
 field password
 type a long password
@@ -310,7 +310,7 @@ EOS
   provide Dresser || return
   { cat <<'EOS'
 wait screen login
-expect "email: dresser@gm.test"
+expect "Account name: dresser@gm.test"
 field password
 type a long password
 key Enter

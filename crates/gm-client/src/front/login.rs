@@ -1,8 +1,10 @@
+use gm_words::{W, w};
+
 use super::*;
 
 impl Front {
     pub(super) fn login<C: Canvas>(&mut self, ui: &mut Ui<'_, C>) -> Action {
-        // In a browser the page's own form takes the email and the password, so that the
+        // In a browser the page's own form takes the account name and the password, so that the
         // browser can fill and remember them (CLIENT.md 4.1): nothing is drawn here, and
         // the app hands over what the form sent (`page_login`).
         if cfg!(target_arch = "wasm32") {
@@ -12,11 +14,11 @@ impl Front {
         let gap = 6.0 * s;
         let (field, line, tick) = (ui.field_height(), ui.line(), ui.line() + 2.0 * s);
         // Two fields, the box, the notice and the buttons; a new account has a third
-        // field and a word about the address.
+        // field, what a name is made of under the name, and a word about the password.
         let mut inner =
             2.0 * (field + gap) + (tick + gap) + (2.0 * line + gap) + ui.button_height();
         if self.registering {
-            inner += field + gap + 2.0 * line + gap;
+            inner += field + gap + line + gap + 2.0 * line + gap;
         }
         let panel = Rect::centred(ui.size(), PANEL_UNITS * s, ui.panel_height(inner, true));
         let inner = ui.panel(
@@ -40,10 +42,13 @@ impl Front {
         ui.text_field(
             id!("login.account"),
             col.take(ui.field_height()),
-            "email",
+            w(W::UiLoginAccount),
             &mut self.email,
             email,
         );
+        if self.registering {
+            ui.paragraph(col.take(line), ui::FAINT, w(W::UiLoginAccountHint));
+        }
         // A password is whatever the keyboard gives, drawable or not.
         let secret = Field {
             secret: !self.show,
@@ -66,11 +71,10 @@ impl Front {
                 &mut self.again,
                 secret,
             );
-            // Nobody checks the address, and nothing can be sent to it.
             ui.paragraph(
                 col.take(2.0 * ui.line()),
                 ui::FAINT,
-                "The address is only a name: no mail is sent to it, and a lost password stays lost.",
+                w(W::UiLoginNoRecovery),
             );
         }
         ui.checkbox(
@@ -101,9 +105,13 @@ impl Front {
             self.registering = false;
         }
         if submit {
-            let email = self.email.trim();
-            if !email.contains('@') || email.len() < 3 {
-                self.notice = "an email address, please".into();
+            // A new name is held to the hub's own rule here, so that a slip costs neither the
+            // typed passwords nor a try; a login's is only looked up.
+            let fault = gm_hub_proto::names::check_account(&self.email).err();
+            if self.email.trim().is_empty() {
+                self.notice = w(W::UiLoginErrorNoAccount).into();
+            } else if let Some(fault) = fault.filter(|_| self.registering) {
+                self.notice = account_fault(fault);
             } else if self.password.chars().count() < 8 {
                 self.notice = "a password is 8 characters or more".into();
             } else if self.registering && self.password != self.again {
