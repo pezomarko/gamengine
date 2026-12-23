@@ -39,23 +39,27 @@ fn frame_of(index: u8) -> ArchetypeFrame {
     }
 }
 
+/// The nav grid flooded from the map's spawns and creature posts, as the zone does.
+pub fn flood(world: &Bsp) -> NavGrid {
+    let seeds: Vec<Vec3> = world
+        .entities
+        .iter()
+        .filter(|e| matches!(e.classname(), "info_player_start" | "gm_spawn"))
+        .filter_map(|e| e.origin())
+        .chain(world.creature_posts().into_iter().map(|p| p.origin))
+        .collect();
+    NavGrid::build(world, &seeds)
+}
+
 impl Raid {
-    /// Flood the map from its spawns and creature posts, as the zone does.
     pub fn new(world: &Bsp, seed: u64) -> Raid {
         let posts: Vec<(String, Vec3)> = world
             .creature_posts()
             .into_iter()
             .map(|p| (p.encounter, p.origin))
             .collect();
-        let seeds: Vec<Vec3> = world
-            .entities
-            .iter()
-            .filter(|e| matches!(e.classname(), "info_player_start" | "gm_spawn"))
-            .filter_map(|e| e.origin())
-            .chain(posts.iter().map(|p| p.1))
-            .collect();
         Raid {
-            nav: NavGrid::build(world, &seeds),
+            nav: flood(world),
             raider: None,
             posts,
             kinds: HashMap::new(),
