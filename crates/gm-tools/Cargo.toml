@@ -12,6 +12,7 @@ clap = { workspace = true, features = ["env"] }
 ab_glyph = { workspace = true }
 sha2 = { workspace = true }
 gm-content = { workspace = true }
+gm-words = { workspace = true, features = ["source"] }
 anyhow = { workspace = true }
 gltf = { workspace = true }
 image = { workspace = true, features = ["jpeg"] }
