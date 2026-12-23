@@ -3,6 +3,7 @@
 //! creation and there is no trainer). The build editor here is the creation screen's
 //! (BODIES.md 6.7) and the game master's (GM.md 4), which wears any build at once.
 
+use crate::id;
 #[cfg(not(target_arch = "wasm32"))]
 use gm_core::build::MAX_ACTIVES;
 use gm_core::build::{AbilityDef, Build, BuildError, ContentPack, Slot, Worn};
@@ -11,7 +12,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::{ArchetypeFrame, Guard, Mode, MoveKind, Origin, Shape, Trigger, Verb};
 
 use crate::showcase;
-use crate::ui::{self, Canvas, Column, Key, Rect, Ui};
+use crate::ui::{self, Canvas, Column, Id, Key, Rect, Ui};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ui::{ListEvent, RowMark};
 

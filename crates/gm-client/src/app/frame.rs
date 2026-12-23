@@ -388,7 +388,7 @@ impl App {
         let eye = self.sim.eye();
         self.view.stride += self.sim.curr.velocity.truncate().length() * frame_dt / 64.0;
         let t = self.clock.started.elapsed().as_secs_f32();
-        let reload = if self.input.down(KeyCode::KeyR) {
+        let reload = if self.input.holds(Style::Fps, keys::Action::Reload) {
             (t / 2.4).fract()
         } else {
             0.0
@@ -433,7 +433,7 @@ impl App {
                 gm_core::sim::anim::IDLE
             },
             // Offline there is no mover: the keys draw the squat, on the ground or off it.
-            crouched: self.input.crouch_and_shift().0 || self.input.down(KeyCode::KeyX),
+            crouched: self.input.holds(Style::Fps, keys::Action::Crouch),
             frame: 1,
             aspects: 0,
             body: None,
@@ -617,6 +617,12 @@ impl App {
                     avatars.set_official(frame, slot);
                 }
             }
+        }
+        // The clips of the shared animation set (MODELS.md 9.1), when the bundle's arrive.
+        if !self.opts.no_clips
+            && let Some(set) = self.content.take_clips()
+        {
+            a.avatars.clips = Some(set);
         }
         a.avatars.begin_frame();
         if let Some(v) = self.view.model.take() {

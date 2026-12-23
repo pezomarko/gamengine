@@ -65,6 +65,7 @@ fn character(id: i64, name: &str, zone: Option<&str>) -> CharacterSummary {
         play_seconds: 4000,
         model: None,
         worn: Default::default(),
+        journey: Default::default(),
     }
 }
 
@@ -765,13 +766,13 @@ fn enter_presses_the_button_that_has_the_keyboard() {
     // makes no character.
     run.click("New character");
     run.field("name", "Brena");
-    tab_to(&mut run, "button:Back");
+    tab_to(&mut run, "create.leave");
     assert_eq!(run.frame(&enter()), Action::None);
     assert_eq!(run.front.screen, Screen::Characters);
     // On the characters' screen with the keyboard on Log out: Enter logs out, and
     // nobody enters a zone.
     run.frame(&UiInput::default());
-    tab_to(&mut run, "button:Log out");
+    tab_to(&mut run, "roster.log_out");
     assert_eq!(run.frame(&enter()), Action::Session(None));
     assert_eq!(run.front.screen, Screen::Login);
     let asked = run.hub.asked();

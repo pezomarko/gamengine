@@ -167,7 +167,13 @@ impl Bag {
                     };
                     dropped_on.push((
                         code,
-                        ui.drop_slot(r, place_name(code), thing.as_ref(), &tip),
+                        ui.drop_slot(
+                            Id::of("bag.place", place_name(code)),
+                            r,
+                            place_name(code),
+                            thing.as_ref(),
+                            &tip,
+                        ),
                     ));
                     if ghost {
                         ui.small(r.x + r.w, r.y + r.h + 2.0 * s, ui::FAINT, "both hands");
@@ -206,9 +212,9 @@ impl Bag {
                 self.notice_lines(ui, col.take(2.0 * line));
             }
             let row = ui.buttons(col.take(h), &["Take off", "Bag", "Close"]);
-            take_off = ui.button_if(row[0], "Take off", may_change && worn);
-            want_bag = ui.button(row[1], "Bag");
-            close_equip = ui.button(row[2], "Close");
+            take_off = ui.button_if(id!("bag.take_off"), row[0], "Take off", may_change && worn);
+            want_bag = ui.button(id!("bag.bag"), row[1], "Bag");
+            close_equip = ui.button(id!("bag.equip.close"), row[2], "Close");
         }
 
         // The stats (EQUIPMENT.md 4.6): the character sheet's rows, name on the left
@@ -240,7 +246,7 @@ impl Bag {
             }
             let row = Rect::new(inner.x, inner.y + inner.h - h, inner.w, h);
             let buttons = ui.buttons(row, &["Close"]);
-            close_stats = ui.button(buttons[0], "Close");
+            close_stats = ui.button(id!("bag.sheet.close"), buttons[0], "Close");
         }
 
         // The bag (ITEMS.md 6.1, LOOK.md 4).
@@ -257,6 +263,7 @@ impl Bag {
             let grid = Rect::new(area.x, area.y, grid_w, area.h);
             let mut sel = items.get(self.picked).map(|i| i.id);
             ui.grid(
+                id!("bag.item"),
                 grid,
                 "items",
                 cols,
@@ -319,7 +326,13 @@ impl Bag {
                     side,
                 );
                 let name = format!("bar {key}");
-                dropped_on_bar.push(ui.drop_slot(r, &name, bar_things[i].as_ref(), &tip));
+                dropped_on_bar.push(ui.drop_slot(
+                    Id::of("bag.quick", key),
+                    r,
+                    &name,
+                    bar_things[i].as_ref(),
+                    &tip,
+                ));
                 ui.small(r.x + r.w, r.y + r.h + 2.0 * s, ui::FAINT, key);
             }
             let mut arranged = cells.clone();
@@ -384,14 +397,19 @@ impl Bag {
                 col.take(h),
                 &[wear, "Sell", "Store", "Storage", "Equipment", "Close"],
             );
-            change = ui.button_if(row[0], wear, may_change && wearable);
+            change = ui.button_if(id!("bag.wear"), row[0], wear, may_change && wearable);
             // What is worn is not for sale, and there must be a stall to sell at.
             let loose = picked.is_some() && !worn;
-            sell = ui.button_if(row[1], "Sell", self.ready() && loose && keeps_stall);
-            store = ui.button_if(row[2], "Store", self.ready() && loose);
-            storage = ui.button(row[3], "Storage");
-            want_equip = ui.button(row[4], "Equipment");
-            close_bag = ui.button(row[5], "Close");
+            sell = ui.button_if(
+                id!("bag.sell"),
+                row[1],
+                "Sell",
+                self.ready() && loose && keeps_stall,
+            );
+            store = ui.button_if(id!("bag.store"), row[2], "Store", self.ready() && loose);
+            storage = ui.button(id!("bag.storage"), row[3], "Storage");
+            want_equip = ui.button(id!("bag.equipment"), row[4], "Equipment");
+            close_bag = ui.button(id!("bag.close"), row[5], "Close");
         }
 
         // Escape closes the screen whole, as it does every screen (EQUIPMENT.md 4.3; a
@@ -423,7 +441,7 @@ impl Bag {
             self.selling = Some(item.id);
             self.price = Default::default();
             self.notice.clear();
-            ui.focus("field", "gold");
+            ui.focus(&id!("price.gold"));
         }
         if store && let Some(item) = &picked {
             let op = PlayerEcon::StorageDeposit { item: item.id };

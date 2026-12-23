@@ -1,14 +1,5 @@
 use super::*;
 
-/// In a browser Shift crouches and Ctrl does what Shift does natively (the gun mode's walk,
-/// the action mode's first ability, the RPG mode's guard): a tab keeps Ctrl+W from every
-/// page, and the crouch is held while W runs forward (WEB.md 3.4, the director's word of
-/// 2026-10-22). Natively Ctrl crouches.
-pub(crate) const SHIFT_CROUCHES: bool = cfg!(target_arch = "wasm32");
-/// The crouch's key as the screens name it, and the key that does Shift's part.
-pub(crate) const CROUCH_KEY: &str = if SHIFT_CROUCHES { "Shift" } else { "Ctrl" };
-pub(crate) const SHIFT_PART_KEY: &str = if SHIFT_CROUCHES { "Ctrl" } else { "Shift" };
-
 pub(super) struct Input {
     pub(super) keys: HashSet<KeyCode>,
     /// Keys pressed since the last simulation tick (consumed by the next tick).
@@ -23,7 +14,9 @@ pub(super) struct Input {
     /// knife) and whether the scope is up (the secondary button toggles it).
     pub(super) held: u8,
     pub(super) scoped: bool,
-    /// `SHIFT_CROUCHES`, a field so that a test can hold a browser's keys natively.
+    /// The keyboard is a browser's (`keys::Platform::Browser`: there Shift crouches and
+    /// Ctrl does Shift's part, WEB.md 3.4); a field so that a test can hold a browser's
+    /// keys natively.
     pub(super) shift_crouches: bool,
 }
 
@@ -38,34 +31,61 @@ impl Default for Input {
             stick: None,
             held: 0,
             scoped: false,
-            shift_crouches: SHIFT_CROUCHES,
+            shift_crouches: matches!(Platform::HERE, Platform::Browser),
         }
     }
 }
 
 impl Input {
-    pub(super) fn down(&self, k: KeyCode) -> bool {
-        self.keys.contains(&k)
-    }
-
-    /// Whether the crouch's key is held, and whether Shift's part is: Ctrl and Shift
-    /// natively, the other way round in a browser (`SHIFT_CROUCHES`).
-    pub(super) fn crouch_and_shift(&self) -> (bool, bool) {
-        let ctrl = self.down(KeyCode::ControlLeft) || self.down(KeyCode::ControlRight);
-        let shift = self.down(KeyCode::ShiftLeft) || self.down(KeyCode::ShiftRight);
+    /// The keyboard whose rows of the action map (`keys.rs`) these keys are read by.
+    pub(super) fn platform(&self) -> Platform {
         if self.shift_crouches {
-            (shift, ctrl)
+            Platform::Browser
         } else {
-            (ctrl, shift)
+            Platform::Native
         }
     }
 
+    /// How many of the keys and mouse buttons of `action` are held.
+    fn count(&self, style: Style, action: keys::Action) -> usize {
+        keys::inputs(action, style, self.platform())
+            .filter(|input| match input {
+                keys::Input::Key(code) => self.keys.contains(code),
+                keys::Input::Mouse(button) => self.mouse.contains(button),
+                _ => false,
+            })
+            .count()
+    }
+
+    /// Whether a key or a mouse button of `action` is held.
+    pub(super) fn holds(&self, style: Style, action: keys::Action) -> bool {
+        self.count(style, action) > 0
+    }
+
+    /// Whether a key of `action` was pressed since the last tick.
+    pub(super) fn pressed(&self, style: Style, action: keys::Action) -> bool {
+        keys::inputs(action, style, self.platform()).any(
+            |input| matches!(input, keys::Input::Key(code) if self.just_pressed.contains(&code)),
+        )
+    }
+
+    /// As `pressed`, and the press is taken: the next asking does not see it.
+    pub(super) fn take(&mut self, style: Style, action: keys::Action) -> bool {
+        let mut any = false;
+        for input in keys::inputs(action, style, self.platform()) {
+            if let keys::Input::Key(code) = input {
+                any |= self.just_pressed.remove(&code);
+            }
+        }
+        any
+    }
+
+    /// Forward and side. The walk's keys are every style's (the letters and the arrows:
+    /// one of each held together count twice, as they always did).
     pub(super) fn axes(&self) -> (f32, f32) {
-        let axis = |neg, pos| (self.down(pos) as i32 - self.down(neg) as i32) as f32;
-        let keys = (
-            axis(KeyCode::KeyS, KeyCode::KeyW) + axis(KeyCode::ArrowDown, KeyCode::ArrowUp),
-            axis(KeyCode::KeyA, KeyCode::KeyD) + axis(KeyCode::ArrowLeft, KeyCode::ArrowRight),
-        );
+        use keys::Action::{Back, Forward, Left, Right};
+        let n = |action| self.count(Style::default(), action) as f32;
+        let keys = (n(Forward) - n(Back), n(Right) - n(Left));
         match self.stick {
             Some(stick) if keys == (0.0, 0.0) => stick,
             _ => keys,
@@ -78,17 +98,18 @@ impl Input {
             yaw,
             forward,
             side,
-            jump: self.down(KeyCode::Space),
+            jump: self.holds(Style::default(), keys::Action::Jump),
         }
     }
 
-    /// The frame's input. `yaw` is the aim; `walk` the yaw the keys walk along, the
-    /// camera's (the action mode re-aims the frame through the crosshair, MODES.md 4.1).
-    /// `dodge` is the active slot (1-based) Space plays instead of a jump (MODES.md 4.6):
-    /// the kit's dash, while it is ready. Ctrl crouches in every mode (MODES.md 3.5), Shift
-    /// in a browser, where Ctrl does Shift's part (`SHIFT_CROUCHES`). In the gun mode
-    /// (MODES.md 3.7) `1 2 3` take the gun, the pistol and the knife in hand, `4`–`7` are
-    /// the actives, Shift walks, `R` reloads and the secondary button is the scope.
+    /// The frame's input, the keys read through the action map (`keys.rs`, MODES.md 13)
+    /// for the style: the FPS one with `gun`, the RPG one with `rpg` (its frame, which
+    /// brings the walk and the target-actions, MODES.md 5.5), else the action one.
+    /// `yaw` is the aim; `walk` the yaw the keys walk along, the camera's (the action mode
+    /// re-aims the frame through the crosshair, MODES.md 4.1). `dodge` is the active slot
+    /// (1-based) the dodge's key plays instead of a jump (MODES.md 4.6): the kit's dash,
+    /// while it is ready. In the FPS style (MODES.md 3.7) the weapons' keys take the gun,
+    /// the pistol and the knife in hand and the scope stays up while toggled.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn sim_input(
         &mut self,
@@ -99,52 +120,80 @@ impl Input {
         gun: bool,
         rpg: Option<crate::rpg::RpgFrame>,
     ) -> SimInput {
-        // The item bar's keys (LOOK.md 3.2, MODES.md 11.3) use a cell in every mode: read
-        // before the modes part. `F` is the first cell's, the kit's by default.
-        let (mut kit, use_slot) = match BAR_KEY_CODES
-            .iter()
-            .position(|k| self.just_pressed.contains(k))
-        {
-            Some(i) => (buttons::USE, i as u8 + 1),
-            None => (0, 0),
+        use keys::Action;
+        let style = match (rpg.is_some(), gun) {
+            (true, _) => Style::Rpg,
+            (false, true) => Style::Fps,
+            (false, false) => Style::Action,
         };
-        // Ctrl crouches in every mode since 2026-10-22 (MODES.md 3.5); a browser's tab keeps
-        // Ctrl+W, so there Shift crouches and Ctrl does Shift's part (`SHIFT_CROUCHES`,
-        // WEB.md 3.4); the FPS mode keeps `X` beside the crouch's key.
-        let (crouch, shift) = self.crouch_and_shift();
-        if crouch {
-            kit |= buttons::CROUCH;
+        // The item bar's keys (LOOK.md 3.2, MODES.md 11.3) use a cell in every style.
+        let use_slot = (1..=gm_core::sim::BAR_CELLS as u8)
+            .find(|n| self.pressed(style, Action::Item(*n)))
+            .unwrap_or(0);
+        let mut b = if use_slot > 0 { buttons::USE } else { 0 };
+        // What is held in every style that binds it: the crouch (MODES.md 12), the sit
+        // (SKILLS.md 2), the guard (the FPS style has none).
+        let crouch = self.holds(style, Action::Crouch);
+        for (action, bit) in [
+            (Action::Crouch, buttons::CROUCH),
+            (Action::Sit, buttons::SIT),
+            (Action::Guard, buttons::GUARD),
+        ] {
+            if self.holds(style, action) {
+                b |= bit;
+            }
         }
-        // `Insert` sits, as in Tales of Pirates; `Z` for keyboards without one (SKILLS.md 2).
-        if self.down(KeyCode::Insert) || self.down(KeyCode::KeyZ) {
-            kit |= buttons::SIT;
-        }
-        if let Some(r) = rpg {
-            return self.rpg_input(yaw, pitch, r, kit, shift, use_slot);
-        }
-        // A crouching body jumps on Space rather than dodging (MODES.md 12): the crouch's
-        // key then Space is the action mode's crouch-jump, the dash ready or not.
-        let dodge = if crouch { None } else { dodge };
-        let (mut forward, mut side) = self.axes();
-        let mut b = kit;
-        let dodged = dodge.is_some() && self.just_pressed.contains(&KeyCode::Space);
-        if self.down(KeyCode::Space) && dodge.is_none() {
+        // A crouching body jumps rather than dodging (MODES.md 12): the crouch's key then
+        // the jump's is the action mode's crouch-jump, the dash ready or not.
+        let dodge = dodge.filter(|_| !crouch && style == Style::Action);
+        if self.holds(style, Action::Jump) && dodge.is_none() {
             b |= buttons::JUMP;
         }
-        if self.just_pressed.contains(&KeyCode::KeyR) {
+        if let Some(r) = rpg {
+            self.just_pressed.clear();
+            return SimInput {
+                buttons: b | r.buttons,
+                yaw,
+                pitch,
+                forward: r.forward,
+                side: r.side,
+                ability: r.ability,
+                held: 0,
+                target: r.target,
+                use_slot,
+            };
+        }
+        let (mut forward, mut side) = self.axes();
+        let dodged = dodge.is_some() && self.pressed(style, Action::Dodge);
+        if self.pressed(style, Action::Reload) {
             b |= buttons::RELOAD;
         }
-        if self.mouse.contains(&MouseButton::Left) {
-            b |= buttons::PRIMARY;
+        for (action, bit) in [
+            (Action::Attack, buttons::PRIMARY),
+            (Action::Second, buttons::SECONDARY),
+            (Action::QuickSkill, buttons::ABILITY1),
+        ] {
+            if self.holds(style, action) {
+                b |= bit;
+            }
         }
-        // `X` holds what `C` held until 2026-10-22, when `C` became the character sheet's
-        // key (MATRIX.md 23): the action mode's guard, the gun mode's crouch beside Ctrl.
-        let x = self.down(KeyCode::KeyX);
-        let mut ability = if gun {
-            self.gun_keys(&mut b, &mut forward, &mut side, x, shift)
-        } else {
-            self.action_keys(&mut b, x, shift)
-        };
+        // A weapon taken in hand drops the scope.
+        for n in 1..=3 {
+            if self.pressed(style, Action::Weapon(n)) {
+                self.held = n - 1;
+                self.scoped = false;
+            }
+        }
+        let mut ability = (1..=4)
+            .find(|n| self.pressed(style, Action::Skill(*n)))
+            .unwrap_or(0);
+        if self.holds(style, Action::Walk) {
+            forward *= 0.5;
+            side *= 0.5;
+        }
+        if gun && self.scoped {
+            b |= buttons::SCOPE;
+        }
         if dodged && let Some(d) = dodge {
             ability = d;
         }
@@ -167,106 +216,6 @@ impl Input {
             target: 0,
         }
     }
-
-    /// The RPG mode (MODES.md 5.5): `1` the primary, `2` the secondary, `3`–`6` the
-    /// actives, Shift guards (Ctrl in a browser: `shift`), Space jumps, Ctrl crouches (in
-    /// `kit`, Shift in a browser); the axes are the walk's when none is held.
-    fn rpg_input(
-        &mut self,
-        yaw: f32,
-        pitch: f32,
-        r: crate::rpg::RpgFrame,
-        kit: u16,
-        shift: bool,
-        use_slot: u8,
-    ) -> SimInput {
-        let mut b = r.buttons | kit;
-        if self.down(KeyCode::Space) {
-            b |= buttons::JUMP;
-        }
-        if shift {
-            b |= buttons::GUARD;
-        }
-        self.just_pressed.clear();
-        SimInput {
-            buttons: b,
-            yaw,
-            pitch,
-            forward: r.forward,
-            side: r.side,
-            ability: r.ability,
-            held: 0,
-            target: r.target,
-            use_slot,
-        }
-    }
-
-    /// The gun mode's keys (MODES.md 3.7): `1 2 3` take a weapon in hand (and drop the
-    /// scope), `4`–`7` are the actives, `X` crouches as Ctrl does, Shift walks at half
-    /// speed (Shift and Ctrl trade places in a browser), the scope stays up while toggled.
-    /// Returns the active pressed.
-    fn gun_keys(
-        &mut self,
-        b: &mut u16,
-        forward: &mut f32,
-        side: &mut f32,
-        x: bool,
-        shift: bool,
-    ) -> u8 {
-        for (i, k) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3]
-            .iter()
-            .enumerate()
-        {
-            if self.just_pressed.contains(k) {
-                self.held = i as u8;
-                self.scoped = false;
-            }
-        }
-        let ability = [
-            KeyCode::Digit4,
-            KeyCode::Digit5,
-            KeyCode::Digit6,
-            KeyCode::Digit7,
-        ]
-        .iter()
-        .position(|k| self.just_pressed.contains(k))
-        .map_or(0, |i| i as u8 + 1);
-        if x {
-            *b |= buttons::CROUCH;
-        }
-        if shift {
-            *forward *= 0.5;
-            *side *= 0.5;
-        }
-        if self.scoped {
-            *b |= buttons::SCOPE;
-        }
-        ability
-    }
-
-    /// The action mode's keys: the right button is the secondary, `X` guards (Ctrl did
-    /// until 2026-10-22, when it became every mode's crouch, MODES.md 3.5), Shift is the
-    /// first ability (Ctrl in a browser), `1`–`4` the actives. Returns the active pressed.
-    fn action_keys(&mut self, b: &mut u16, x: bool, shift: bool) -> u8 {
-        if self.mouse.contains(&MouseButton::Right) {
-            *b |= buttons::SECONDARY;
-        }
-        if x {
-            *b |= buttons::GUARD;
-        }
-        if shift {
-            *b |= buttons::ABILITY1;
-        }
-        [
-            KeyCode::Digit1,
-            KeyCode::Digit2,
-            KeyCode::Digit3,
-            KeyCode::Digit4,
-        ]
-        .iter()
-        .position(|k| self.just_pressed.contains(k))
-        .map_or(0, |i| i as u8 + 1)
-    }
 }
 
 /// How long the HUD says why a press of an item key used nothing (MODES.md 11.3).
@@ -275,17 +224,52 @@ pub(super) const KIT_NOTE_SECS: f32 = 1.0;
 /// The zone's own refusal of a kit (MODES.md 11.3), in the HUD's words.
 pub(super) const KIT_FULL: &str = "at full health";
 
-/// The item bar's keys (LOOK.md 3.2), a cell each: free in every mode (the gun's weapons
-/// take `1`–`3` and its actives `4`–`7`, the RPG's kit `1`–`6`). `F` is the first cell's,
-/// so `F` uses a kit as it always did, the kit sitting there unless moved.
+/// The item cells' names in the bag (LOOK.md 3.2): the caps of the action map's keys for
+/// them (`keys::Action::Item`), which a test holds them to.
 pub(crate) const BAR_KEYS: [&str; gm_core::sim::BAR_CELLS] = ["F", "8", "9", "0"];
 
+/// The item cells' keys as they were before the action map, for the tests that pin them.
+#[cfg(test)]
 pub(super) const BAR_KEY_CODES: [KeyCode; gm_core::sim::BAR_CELLS] = [
     KeyCode::KeyF,
     KeyCode::Digit8,
     KeyCode::Digit9,
     KeyCode::Digit0,
 ];
+
+/// The key the screens act on (CLIENT.md 6) that a physical key is. These are the
+/// toolkit's own (a field's editing keys, the focus, Enter and Escape of a screen), not
+/// actions of the game: the action map has no row for them.
+pub(super) fn toolkit_key(code: Option<KeyCode>, shift: bool) -> Option<Key> {
+    match code {
+        Some(KeyCode::Enter | KeyCode::NumpadEnter) => Some(Key::Enter),
+        Some(KeyCode::Escape) => Some(Key::Escape),
+        Some(KeyCode::Tab) if shift => Some(Key::BackTab),
+        Some(KeyCode::Tab) => Some(Key::Tab),
+        Some(KeyCode::Backspace) => Some(Key::Backspace),
+        Some(KeyCode::Delete) => Some(Key::Delete),
+        Some(KeyCode::ArrowLeft) => Some(Key::Left),
+        Some(KeyCode::ArrowRight) => Some(Key::Right),
+        Some(KeyCode::ArrowUp) => Some(Key::Up),
+        Some(KeyCode::ArrowDown) => Some(Key::Down),
+        Some(KeyCode::Home) => Some(Key::Home),
+        Some(KeyCode::End) => Some(Key::End),
+        Some(KeyCode::PageUp) => Some(Key::PageUp),
+        Some(KeyCode::PageDown) => Some(Key::PageDown),
+        _ => None,
+    }
+}
+
+/// The keys of the screens that a key pressed in the game is, by the action map: the
+/// pages it opens, the menu, the chat line, the thing in reach, the RPG style's next
+/// target.
+pub(super) fn screen_keys(
+    code: KeyCode,
+    style: Style,
+    platform: Platform,
+) -> impl Iterator<Item = Key> {
+    keys::actions(keys::Input::Key(code), style, platform).filter_map(keys::screen_key)
+}
 
 /// The refusal the item cells show (MODES.md 11.3): the last press's words, within
 /// `KIT_NOTE_SECS` of it.
@@ -295,6 +279,14 @@ pub(super) fn kit_note_of(note: Option<(Instant, &'static str)>) -> Option<&'sta
 }
 
 impl App {
+    /// The control style: the mode of the character played, the action one with none.
+    pub(super) fn style(&self) -> Style {
+        self.online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .map_or(Style::default(), |c| c.sheet.kit.mode)
+    }
+
     /// Keys held when the toolkit takes the keyboard are not held for the game any more.
     pub(super) fn release_keys(&mut self) {
         self.input.keys.clear();
@@ -361,10 +353,17 @@ impl App {
         }
     }
 
-    /// A mouse button pressed in the game with the pointer held: the secondary toggles
-    /// the scope of a scoped firearm (MODES.md 3.2).
+    /// A mouse button pressed in the game with the pointer held: the scope's button
+    /// toggles the scope of a scoped firearm (MODES.md 3.2). (The FPS style's button,
+    /// whatever is played: it is a firearm in hand that has the scope.)
     pub(super) fn press_in_game(&mut self, button: MouseButton) {
-        if self.input.mouse.insert(button) && button == MouseButton::Right && self.gun_scope() > 1 {
+        let scope = keys::does(
+            keys::Input::Mouse(button),
+            keys::Action::Scope,
+            Style::Fps,
+            self.input.platform(),
+        );
+        if self.input.mouse.insert(button) && scope && self.gun_scope() > 1 {
             self.input.scoped = !self.input.scoped;
         }
     }
@@ -395,72 +394,46 @@ impl App {
         }
     }
 
-    /// A control pressed or let go by a finger (MODES.md 5.6).
+    /// What a finger does by a control, as the keyboard and the mouse of this platform
+    /// do it: a key of the screens is pressed, the first key or button of the action is
+    /// held while the finger is down.
+    fn hold_action(&mut self, action: keys::Action, down: bool) {
+        if let Some(key) = keys::screen_key(action) {
+            if down {
+                self.ui_key(key);
+            }
+            return;
+        }
+        match keys::first(action, self.style(), self.input.platform()) {
+            Some(keys::Input::Key(code)) => self.hold_key(code, down),
+            Some(keys::Input::Mouse(button)) if down => self.press_in_game(button),
+            Some(keys::Input::Mouse(button)) => {
+                self.input.mouse.remove(&button);
+            }
+            _ => {}
+        }
+    }
+
+    /// A control pressed or let go by a finger (MODES.md 5.6): what the action map says
+    /// it does, a cell of the hotbar what the cell does.
     pub(super) fn touch_button(&mut self, button: TouchButton, down: bool) {
-        match button {
-            TouchButton::Menu => {
-                if down {
-                    self.ui_key(Key::Escape);
-                }
+        let style = self.style();
+        if let TouchButton::Hot(i) = button {
+            let action = self
+                .online
+                .as_ref()
+                .and_then(|o| hotbar(o).get(i as usize).map(|c| c.action));
+            if let Some(action) = action {
+                self.hold_action(action, down);
             }
-            TouchButton::Jump => self.hold_key(KeyCode::Space, down),
-            TouchButton::Sit => self.hold_key(KeyCode::KeyZ, down),
-            TouchButton::Use => {
-                if down {
-                    self.ui_key(Key::Use);
-                }
+        } else if button == TouchButton::Secondary && style == Style::Rpg {
+            // At the target, and never a cast that waits for its click, as the key is.
+            if down {
+                self.rpg.ask(crate::rpg::Act::Secondary);
             }
-            TouchButton::Secondary => {
-                if self.rpg_mode() {
-                    if down {
-                        self.rpg.ask(crate::rpg::Act::Secondary);
-                    }
-                } else if down {
-                    self.press_in_game(MouseButton::Right);
-                } else {
-                    self.input.mouse.remove(&MouseButton::Right);
-                }
-            }
-            TouchButton::Hot(i) => {
-                let key = self
-                    .online
-                    .as_ref()
-                    .and_then(|o| hotbar(o).get(i as usize).map(|c| c.key));
-                match key {
-                    Some("Shift") => self.hold_key(KeyCode::ShiftLeft, down),
-                    Some("Ctrl") => self.hold_key(KeyCode::ControlLeft, down),
-                    Some("X") => self.hold_key(KeyCode::KeyX, down),
-                    Some("LMB") if down => self.press_in_game(MouseButton::Left),
-                    Some("LMB") => {
-                        self.input.mouse.remove(&MouseButton::Left);
-                    }
-                    Some("RMB") if down => self.press_in_game(MouseButton::Right),
-                    Some("RMB") => {
-                        self.input.mouse.remove(&MouseButton::Right);
-                    }
-                    // An item cell (LOOK.md 3.2): its key.
-                    Some(k) if BAR_KEYS.contains(&k) => {
-                        if let Some(i) = BAR_KEYS.iter().position(|b| *b == k) {
-                            self.hold_key(BAR_KEY_CODES[i], down);
-                        }
-                    }
-                    Some(k) => {
-                        let digits = [
-                            KeyCode::Digit1,
-                            KeyCode::Digit2,
-                            KeyCode::Digit3,
-                            KeyCode::Digit4,
-                            KeyCode::Digit5,
-                            KeyCode::Digit6,
-                            KeyCode::Digit7,
-                            KeyCode::Digit8,
-                        ];
-                        if let Some(n) = k.parse::<usize>().ok().filter(|n| (1..=8).contains(n)) {
-                            self.hold_key(digits[n - 1], down);
-                        }
-                    }
-                    None => {}
-                }
+        } else {
+            for action in keys::actions(keys::Input::Button(button), style, Platform::Touch) {
+                self.hold_action(action, down);
             }
         }
     }
@@ -673,19 +646,19 @@ impl App {
         } else if self.rpg_mode() {
             // The RPG mode (MODES.md 5.5): the left button picks a body or a place on
             // the ground, the right one held turns the camera.
-            match button {
-                MouseButton::Left => self.rpg_click(),
-                MouseButton::Right => {
-                    self.pointer.rpg_right = Some((
-                        Instant::now(),
-                        self.pointer.cursor,
-                        self.sim.yaw,
-                        self.sim.pitch,
-                    ));
-                    self.input.mouse.insert(button);
-                    self.set_grab(true);
-                }
-                _ => {}
+            let platform = self.input.platform();
+            let is = |input, action| keys::does(input, action, Style::Rpg, platform);
+            if is(keys::Input::Mouse(button), keys::Action::Pick) {
+                self.rpg_click();
+            } else if is(keys::Input::Drag(button), keys::Action::Look) {
+                self.pointer.rpg_right = Some((
+                    Instant::now(),
+                    self.pointer.cursor,
+                    self.sim.yaw,
+                    self.sim.pitch,
+                ));
+                self.input.mouse.insert(button);
+                self.set_grab(true);
             }
         } else if !self.pointer.grabbed && self.opts.bench_frames.is_none() {
             self.set_grab(true);
@@ -700,7 +673,13 @@ impl App {
         if button == MouseButton::Left && self.screens.ui_input.down {
             self.ui_release();
         }
-        if button == MouseButton::Right && self.rpg_mode() && self.pointer.grabbed {
+        let camera = keys::does(
+            keys::Input::Drag(button),
+            keys::Action::Look,
+            Style::Rpg,
+            self.input.platform(),
+        );
+        if camera && self.rpg_mode() && self.pointer.grabbed {
             self.set_grab(false);
             self.rpg_right_release();
         }
@@ -714,30 +693,14 @@ impl App {
             PhysicalKey::Unidentified(_) => None,
         };
         // The keys the screens act on (CLIENT.md 6).
-        let key = match code {
-            Some(KeyCode::Enter | KeyCode::NumpadEnter) => Some(Key::Enter),
-            Some(KeyCode::Escape) => Some(Key::Escape),
-            Some(KeyCode::Tab) if self.pointer.shift => Some(Key::BackTab),
-            Some(KeyCode::Tab) => Some(Key::Tab),
-            Some(KeyCode::Backspace) => Some(Key::Backspace),
-            Some(KeyCode::Delete) => Some(Key::Delete),
-            Some(KeyCode::ArrowLeft) => Some(Key::Left),
-            Some(KeyCode::ArrowRight) => Some(Key::Right),
-            Some(KeyCode::ArrowUp) => Some(Key::Up),
-            Some(KeyCode::ArrowDown) => Some(Key::Down),
-            Some(KeyCode::Home) => Some(Key::Home),
-            Some(KeyCode::End) => Some(Key::End),
-            Some(KeyCode::PageUp) => Some(Key::PageUp),
-            Some(KeyCode::PageDown) => Some(Key::PageDown),
-            _ => None,
-        };
+        let key = toolkit_key(code, self.pointer.shift);
         if self.capturing() {
             self.screen_key(&event, code, key);
             return;
         }
         let Some(code) = code else { return };
         match event.state {
-            ElementState::Pressed => self.game_key_press(&event, code, key),
+            ElementState::Pressed => self.game_key_press(&event, code),
             ElementState::Released => {
                 self.input.keys.remove(&code);
             }
@@ -786,55 +749,48 @@ impl App {
         }
     }
 
-    /// A letter typed with the inventory up (EQUIPMENT.md 4.3 and 4.6): `I`, `O` and `C`
-    /// are its panels' keys there, where no field takes letters.
+    /// A letter typed with the inventory up (EQUIPMENT.md 4.3 and 4.6): the bag's, the
+    /// gear's and the character's keys are its panels' there, where no field takes letters.
     fn panel_key(&self, text: &str) -> Option<Key> {
         let bag = self.screens.bag.as_ref()?;
         if bag.page != crate::bag::Page::Inventory || self.screens.menu.is_some() {
             return None;
         }
-        match text {
-            "i" | "I" => Some(Key::Inventory),
-            "o" | "O" => Some(Key::Equipment),
-            "c" | "C" => Some(Key::Sheet),
-            _ => None,
-        }
+        let (style, platform) = (self.style(), self.input.platform());
+        use keys::Action::{OpenBag, OpenCharacter, OpenGear};
+        [OpenBag, OpenGear, OpenCharacter]
+            .into_iter()
+            .find(|a| text.eq_ignore_ascii_case(keys::cap(*a, style, platform)))
+            .and_then(keys::screen_key)
     }
 
-    /// A key pressed in the game: held for the input, and the keys that open things
-    /// (the chat line, the menu, the inventory, the stall the body stands at, the people,
-    /// the pages) act once; `V` switches the viewport outside a zone only (the fitting
-    /// room, a replay): in one the character's mode is the camera (MODES.md 2).
-    fn game_key_press(&mut self, event: &winit::event::KeyEvent, code: KeyCode, key: Option<Key>) {
+    /// A key pressed in the game: held for the input, and the keys that open things (the
+    /// chat line, the menu, the pages, the thing the body stands at: `screen_keys`) act
+    /// once; the viewport's key switches it outside a zone only (the fitting room, a
+    /// replay): in one the character's mode is the camera (MODES.md 2).
+    fn game_key_press(&mut self, event: &winit::event::KeyEvent, code: KeyCode) {
         if self.input.keys.insert(code) {
             self.input.just_pressed.insert(code);
-        }
-        if let Some(key @ (Key::Enter | Key::Escape)) = key
-            && !event.repeat
-        {
-            self.ui_key(key);
         }
         if event.repeat {
             return;
         }
-        match code {
-            KeyCode::KeyI => self.ui_key(Key::Inventory),
-            KeyCode::KeyO => self.ui_key(Key::Equipment),
-            KeyCode::KeyE => self.ui_key(Key::Use),
-            KeyCode::KeyP => self.ui_key(Key::People),
-            #[cfg(not(target_arch = "wasm32"))]
-            KeyCode::KeyG => self.ui_key(Key::Gm),
-            KeyCode::KeyK => self.ui_key(Key::Character),
-            KeyCode::KeyC => self.ui_key(Key::Sheet),
-            KeyCode::Tab => self.ui_key(Key::Tab),
-            KeyCode::KeyV if self.online.is_none() => {
-                self.view.viewport = match self.view.viewport {
-                    Viewport::First => Viewport::Third,
-                    Viewport::Third => Viewport::First,
-                };
-                log::info!("viewport: {:?}", self.view.viewport);
-            }
-            _ => {}
+        let (style, platform) = (self.style(), self.input.platform());
+        for key in screen_keys(code, style, platform) {
+            self.ui_key(key);
+        }
+        let viewport = keys::does(
+            keys::Input::Key(code),
+            keys::Action::Viewport,
+            style,
+            platform,
+        );
+        if viewport && self.online.is_none() {
+            self.view.viewport = match self.view.viewport {
+                Viewport::First => Viewport::Third,
+                Viewport::Third => Viewport::First,
+            };
+            log::info!("viewport: {:?}", self.view.viewport);
         }
     }
 

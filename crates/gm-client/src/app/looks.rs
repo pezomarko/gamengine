@@ -153,6 +153,11 @@ pub(super) fn template_prop(
     let active = active?;
     let (gpu, characters) = (&active.gpu, &mut active.renderer.characters);
     let slot = content.prop(&model, |m| Some(characters.add_model(gpu, m)))?;
+    active
+        .avatars
+        .prop_keys
+        .entry(slot)
+        .or_insert(model.clone());
     if content.is_shield(&model) {
         active.avatars.flat.insert(slot);
     }
@@ -206,6 +211,11 @@ pub(super) fn prop_slot(
     let active = active?;
     let (gpu, characters) = (&active.gpu, &mut active.renderer.characters);
     let slot = content.prop(key, |model| Some(characters.add_model(gpu, model)))?;
+    active
+        .avatars
+        .prop_keys
+        .entry(slot)
+        .or_insert_with(|| key.clone());
     if content.is_shield(key) {
         active.avatars.flat.insert(slot);
     }

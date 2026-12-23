@@ -331,7 +331,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     );
     assert_eq!(
         report.trials,
-        ["antechamber", "gate", "hall", "rite", "warden_leader"]
+        ["antechamber", "gate", "hall", "warden", "warden_leader"]
     );
     let (coin, held) = econ.inventory(leader).await.unwrap();
     assert_eq!((coin, held.len()), (30, 3));
@@ -351,7 +351,10 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             ("antechamber", secs_of("antechamber")),
             ("gate", secs_of("gate")),
             ("hall", secs_of("hall")),
+            // Until the rite is an act of its own (START.md 3.2), the hub writes it with
+            // the Warden's fall, as before: the arena opens on it.
             ("rite", warden),
+            ("warden", warden),
             ("warden_leader", warden)
         ]
         .map(|(t, secs)| (t.to_string(), secs))

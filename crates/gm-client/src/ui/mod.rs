@@ -11,8 +11,14 @@ use std::collections::HashMap;
 use crate::font::{self, GLYPH_H};
 pub use crate::hud::FaceId;
 
+mod id;
+pub use id::Id;
 mod layout;
 pub use layout::*;
+mod record;
+pub use record::*;
+mod theme;
+pub use theme::*;
 mod text;
 pub use text::*;
 mod fields;
@@ -86,23 +92,8 @@ pub const LAYER_OVER: usize = 3;
 /// Lines of a tooltip: text and colour.
 pub type TipLines = Vec<(String, [f32; 4])>;
 
-pub const PLATE: [f32; 4] = [0.06, 0.06, 0.08, 0.88];
-pub const EDGE: [f32; 4] = [0.36, 0.36, 0.46, 1.0];
 /// A drag of this many units across the paperdoll turns the body once around.
 pub const TURN_DOTS: f32 = 240.0;
-pub const WELL: [f32; 4] = [0.02, 0.02, 0.03, 0.90];
-pub const BUTTON: [f32; 4] = [0.17, 0.17, 0.24, 1.0];
-pub const BUTTON_HOT: [f32; 4] = [0.26, 0.26, 0.37, 1.0];
-pub const BUTTON_DOWN: [f32; 4] = [0.34, 0.34, 0.48, 1.0];
-pub const PICKED: [f32; 4] = [0.22, 0.26, 0.40, 1.0];
-pub const TEXT: [f32; 4] = [0.92, 0.92, 0.88, 1.0];
-pub const FAINT: [f32; 4] = [0.60, 0.60, 0.62, 1.0];
-pub const OFF: [f32; 4] = [0.40, 0.40, 0.42, 1.0];
-/// A row that cannot be taken (`RowMark::Off`): dimmer than a button that is off, so
-/// that it is told from a plain row's faint cells at a glance.
-pub const OFF_DIM: [f32; 4] = [0.33, 0.33, 0.36, 1.0];
-pub const FOCUS: [f32; 4] = [0.90, 0.75, 0.20, 1.0];
-pub const WARN: [f32; 4] = [0.95, 0.55, 0.15, 1.0];
 
 /// The tallest panel any screen draws, in units (the trade window with its three grids;
 /// the inventory with its grid and equip panel is 335, the new character's 283).
@@ -200,33 +191,17 @@ pub struct UiInput {
     pub time: f32,
 }
 
-/// What a frame showed: a script finds a button by its text, a test asks what was said.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Seen {
-    pub kind: SeenKind,
-    pub text: String,
-    pub rect: Rect,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SeenKind {
-    Label,
-    Button,
-    Field,
-    Row,
-    Check,
-    Slider,
-    /// A picture: its text is the icon's or the piece's key.
-    Image,
-}
-
 /// What the toolkit keeps between frames.
 #[derive(Default)]
 pub struct UiState {
     /// The screen drawn last frame: the focus does not survive a change of screen.
     pub screen: String,
-    /// The widget that has the keyboard.
+    /// The widget that has the keyboard, by its id.
     focus: Option<String>,
+    /// The label of the text field that has the keyboard, if one has it.
+    typing: Option<String>,
+    /// Ids that more than one widget of the last frame had: a test asks that there are none.
+    pub duplicate_ids: Vec<String>,
     /// Caret positions of text fields, in characters.
     carets: HashMap<String, usize>,
     /// First visible row of lists.
@@ -291,52 +266,6 @@ pub struct Paperdoll {
     /// Drawn in the open, over whatever is behind the screen (the selector of CLIENT.md
     /// 4.2): no well under it.
     pub open: bool,
-}
-
-impl UiState {
-    /// Whether a text field has the keyboard.
-    #[cfg(test)]
-    pub fn typing(&self) -> bool {
-        self.typing_in().is_some()
-    }
-
-    /// The label of the text field that has the keyboard, if one has it (a page tells its
-    /// browser, which has the phone's keyboard, WEB.md 3.6).
-    #[cfg_attr(not(any(test, target_arch = "wasm32")), allow(dead_code))]
-    pub fn typing_in(&self) -> Option<&str> {
-        self.focus.as_deref().and_then(|f| f.strip_prefix("field:"))
-    }
-
-    #[cfg(test)]
-    pub fn focus(&self) -> Option<&str> {
-        self.focus.as_deref()
-    }
-
-    /// Something on the screen to click that is called `text`: a button of that name; a
-    /// field, a box or a slider with that label; a row whose first cells are that. (Not
-    /// anything that merely contains it: `Play` is not the row of a character called
-    /// Player while the button is off.)
-    pub fn find(&self, text: &str) -> Option<&Seen> {
-        let clickable = || self.seen.iter().filter(|s| s.kind != SeenKind::Label);
-        clickable().find(|s| s.text == text).or_else(|| {
-            clickable().find(|s| {
-                s.text
-                    .strip_prefix(text)
-                    .is_some_and(|rest| rest.starts_with("  ") || rest.starts_with(':'))
-            })
-        })
-    }
-
-    pub fn shows(&self, text: &str) -> bool {
-        self.seen.iter().any(|s| s.text.contains(text))
-    }
-
-    /// A picture by its key was drawn last frame (an icon in a slot, a portrait).
-    pub fn shows_image(&self, key: &str) -> bool {
-        self.seen
-            .iter()
-            .any(|s| s.kind == SeenKind::Image && s.text == key)
-    }
 }
 
 /// How a text field behaves.
@@ -408,6 +337,9 @@ pub enum RowMark {
 pub struct SlotThing {
     /// What it is picked by (an item's id, a listing's id).
     pub id: i64,
+    /// What the cell's id ends in (`bag.item.<key>`: an item's template); the cell's
+    /// number when empty.
+    pub key: String,
     pub name: String,
     /// What a script finds the cell by (ITEMS.md 6: the row's words, `sword  slash
     /// +2.0%  worn`); the name alone when empty.
@@ -476,6 +408,14 @@ pub struct Ui<'a, C: Canvas> {
     dropped: Option<(String, String)>,
     /// A slot or grid was hovered this frame (the tooltip's clock runs while one is).
     hovered: Option<String>,
+    /// What the words being drawn stand on.
+    ground: Ground,
+    /// The ids the frame's widgets took, in the order drawn.
+    ids: Vec<String>,
+    /// The frame's text fields: id and label.
+    fields: Vec<(String, String)>,
+    /// The keys of the next list's rows (`Ui::row_keys`).
+    keys: Vec<String>,
 }
 
 impl<'a, C: Canvas> Ui<'a, C> {
@@ -504,6 +444,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if state.screen != screen {
             state.screen = screen.to_string();
             state.focus = None;
+            state.typing = None;
             state.pressed_on = None;
             state.carets.clear();
             state.scrolls.clear();
@@ -546,6 +487,10 @@ impl<'a, C: Canvas> Ui<'a, C> {
             tooltip: None,
             dropped: None,
             hovered: None,
+            ground: Ground::Wood,
+            ids: Vec::new(),
+            fields: Vec::new(),
+            keys: Vec::new(),
         }
     }
 
@@ -647,12 +592,86 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.canvas.rect(r.x + r.w - t, r.y, t, r.h, color);
     }
 
+    /// A text or a picture the frame drew, with no id.
     fn note(&mut self, kind: SeenKind, text: &str, rect: Rect) {
+        self.note_in(kind, text, rect, Style::Text);
+    }
+
+    /// The same in a style of its own (a title, small print).
+    fn note_in(&mut self, kind: SeenKind, text: &str, rect: Rect, style: Style) {
         self.seen.push(Seen {
             kind,
             text: text.to_string(),
             rect,
+            style,
+            ground: self.ground,
+            ..Seen::default()
         });
+    }
+
+    /// A widget the frame drew: its id, its words, whether it is off and whether it is the
+    /// one picked.
+    fn note_widget(
+        &mut self,
+        kind: SeenKind,
+        id: &Id,
+        text: &str,
+        rect: Rect,
+        off: bool,
+        picked: bool,
+    ) {
+        self.seen.push(Seen {
+            kind,
+            id: Some(id.clone()),
+            text: text.to_string(),
+            rect,
+            style: Style::Text,
+            ground: self.ground,
+            off,
+            picked,
+        });
+    }
+
+    /// What the rows of the next list are, in its order: a row's id is then
+    /// `<list>.<key>` (`travel.row.town`) and stays the row's own when others come and go;
+    /// without keys it is `<list>.<n>`.
+    pub fn row_keys<'k>(&mut self, keys: impl IntoIterator<Item = &'k str>) {
+        self.keys = keys.into_iter().map(str::to_string).collect();
+    }
+
+    /// The ids of `len` things under `base`: by key where there is one, else by number.
+    /// The second thing of one key is `<base>.<key>.2`, the third `.3`.
+    fn ids_of<'k>(base: &Id, len: usize, key: impl Fn(usize) -> &'k str) -> Vec<Id> {
+        let mut out: Vec<Id> = Vec::with_capacity(len);
+        let mut times: HashMap<Id, usize> = HashMap::new();
+        for i in 0..len {
+            let key = key(i);
+            if key.is_empty() {
+                out.push(Id::n(base, i));
+                continue;
+            }
+            let id = Id::of(base, key);
+            let n = times.entry(id.clone()).or_insert(0);
+            *n += 1;
+            out.push(if *n > 1 { Id::n(&id, *n) } else { id });
+        }
+        out
+    }
+
+    /// Say of something drawn by hand (a cell of the HUD, a mark on a map) what a widget
+    /// says of itself: scripts, tests and the words' lint then find it by its id.
+    #[allow(dead_code)]
+    pub fn saw(&mut self, seen: Seen) {
+        if let Some(id) = &seen.id {
+            self.ids.push(id.as_str().to_string());
+        }
+        self.seen.push(seen);
+    }
+
+    /// A widget takes its id for this frame: two that take the same one are told of at the
+    /// frame's end (`UiState::duplicate_ids`).
+    fn claim(&mut self, id: &Id) {
+        self.ids.push(id.as_str().to_string());
     }
 
     fn focusable(&mut self, id: &str) -> bool {
@@ -661,15 +680,22 @@ impl<'a, C: Canvas> Ui<'a, C> {
     }
 
     /// Give the keyboard to a widget if nothing has it (a screen's first field).
-    pub fn focus_default(&mut self, kind: &str, label: &str) {
+    pub fn focus_default(&mut self, id: &Id) {
         if self.state.focus.is_none() {
-            self.state.focus = Some(format!("{kind}:{label}"));
+            self.state.focus = Some(id.as_str().to_string());
         }
     }
 
     /// Give the keyboard to a widget.
-    pub fn focus(&mut self, kind: &str, label: &str) {
-        self.state.focus = Some(format!("{kind}:{label}"));
+    pub fn focus(&mut self, id: &Id) {
+        self.state.focus = Some(id.as_str().to_string());
+    }
+
+    /// What the words drawn from here on stand on (`Ui::paper` and `Ui::plate` set it; a
+    /// panel is wood). Returns what it was. (The screens' packages are its users.)
+    #[allow(dead_code)]
+    pub fn set_ground(&mut self, ground: Ground) -> Ground {
+        std::mem::replace(&mut self.ground, ground)
     }
 
     /// Press-and-release on `r`: the mouse half of every clickable widget.
@@ -757,6 +783,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 self.canvas
                     .text_in(self.face, x + pad, y + pad + line * i as f32, s, *c, t);
             }
+            self.ground = Ground::Wood;
             let whole: Vec<String> = lines.iter().map(|(t, _)| t.clone()).collect();
             self.note(
                 SeenKind::Label,
@@ -803,6 +830,22 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if self.input.pressed && !self.row_pressed {
             self.state.last_row = None;
         }
+        // The field that has the keyboard, by its label; ids that two widgets took.
+        self.state.typing = self
+            .state
+            .focus
+            .as_ref()
+            .and_then(|f| self.fields.iter().find(|(id, _)| id == f))
+            .map(|(_, label)| label.clone());
+        let mut ids = std::mem::take(&mut self.ids);
+        ids.sort();
+        let mut twice: Vec<String> = ids
+            .windows(2)
+            .filter(|w| w[0] == w[1])
+            .map(|w| w[0].clone())
+            .collect();
+        twice.dedup();
+        self.state.duplicate_ids = twice;
         self.state.order = std::mem::take(&mut self.order);
         self.state.seen = std::mem::take(&mut self.seen);
         self.state.clipped = std::mem::take(&mut self.clipped);

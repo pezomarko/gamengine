@@ -1,14 +1,15 @@
 //! What a person sees while playing when the game itself is not what they are looking at
 //! (CLIENT.md 4.4, 4.5, 5): the game menu and what it opens, and the chat.
 
+use crate::id;
 use std::collections::VecDeque;
 
 use gm_hub_proto::player::{PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{SessionId, ZoneSummary};
 use web_time::Instant;
 
-use crate::app::{CROUCH_KEY, SHIFT_CROUCHES};
 use crate::hub::{Answer, HubApi, Pending};
+use crate::keys::{self, Platform, Style};
 use crate::settings::{SENSITIVITY_RANGE, Settings};
 use crate::ui::{self, Canvas, Column, Field, Key, ListEvent, Rect, Ui};
 
@@ -82,6 +83,10 @@ pub struct Offers {
     pub page_fullscreen: Option<bool>,
     /// Not in a browser: its tab is closed by the browser.
     pub quit: bool,
+    /// Whose keys the Keys page lists (`keys::page`): the control style of the character
+    /// played, and what the hands are on.
+    pub style: Style,
+    pub platform: Platform,
 }
 
 pub struct GameMenu {
@@ -119,7 +124,7 @@ impl GameMenu {
             Page::Main => self.main(ui, hub, offers),
             Page::Travel => self.travel(ui, here),
             Page::Settings => self.settings(ui, offers, settings),
-            Page::Keys => self.keys(ui),
+            Page::Keys => self.keys(ui, offers),
         }
     }
 }

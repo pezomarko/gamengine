@@ -50,6 +50,7 @@ assets/content/
   VERSION                     the content's version: a number, bumped by whoever changes a table
   abilities.toml  builds.toml  creatures.toml  trials.toml  items.toml   (rows; see 3)
   bodies.toml                 the eight bodies a player picks from (BODIES.md 3.1, 2026-10-19)
+  journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
@@ -60,6 +61,9 @@ assets/content/
     armour/<key>_<avatar>.png an armour's patch on that official avatar's atlas (3.3: cuirass_striker_mail)
     armour/<key>_<frame>.glb  an armour's overlay for that frame's body (3.3: cuirass_striker,
                               robe_striker since 2026-10-13)
+  anims.toml                  the shared animation set's clips: which clip, which state and
+                              hold plays it, which props are which hold (MODELS.md 9.1)
+  anims/<key>.gmk             a clip's frames, written by `scripts/art/clips.py` (7)
   icons/<key>.png             32 × 32 pictures that override the baked ones (optional; a
                               key's `/` is `_` in the file name: `status_burn.png`)
   ui/
@@ -74,6 +78,7 @@ assets/built/content/         what `gm-tools content build` writes (committed, 5
   armour/<key>_<frame>.gmm   ingested armour overlays
   armour/<key>_<avatar>.gmp  the cloth patches (3.3, MODELS.md 5.1)
   ui.gma ui2.gma ui3.gma ui4.gma   the atlases, one per UI scale (LOOK.md 2.2)
+  clips.gmk                   the clips of the shared animation set (MODELS.md 9.1)
 ```
 
 A thing's **key** is its table's id (`sword`, `catalyst/ember`, `warden`); file names are the
@@ -319,6 +324,78 @@ cut (`models/armour/<model>_<frame>.glb`) stays in the sources for the icon, whi
 baked from it as an overlay's is, and goes no further. The client composites (LOOK.md
 6.6); a body whose atlas the patch was not baked for wears it unseen.
 
+### 3.4 The journey (2026-12-23)
+
+The start phase is a table, not code (START.md 5; the review board's ARCH-13: "there is no
+data layer for objectives"). `journey.toml` and four keys of `bodies.toml` are compiled
+into the content pack (`ContentPack::stages`, `after`, `start`; `BodyDef::suggested`,
+`element`, `mode`, `start`), which the hub, the zones and every client already share: the
+creation screen, the journey's map, the objective line, the markers and the hub's rewards
+read the one table. None of it is in the built bundle (`manifest.gmc` is the looks).
+
+- **`[[stage]]`**, in the order the stages are walked: `key` (also the `key` of the
+  `gm_goal` entity that marks the stage in the map of `zone`), `name`, `place`, `task`,
+  `lesson` (what a player reads: plain words, printable ASCII, names 32, places 48, a task
+  or a lesson 96 characters at most), `zone` (a map's name), `trial` (the trial of
+  `trials.toml` whose pass completes it: of the same map, and of one stage only), `opens`
+  (`second`, `spell`, `signature`, `arena`: each by one stage at most) and `reward`
+  (`coin` in silver, `kits`, `ammo`: the shot of the firearm in hand filled), paid once by
+  the hub.
+- **`[[after]]`**: `key`, `name`, `text`, `zone`, `needs` (the trial that lights the
+  pointer; none: always).
+- **`[start]`**: `make` (the materials of every made starter thing), `purse`, `kits`,
+  `fps = { weapon, ammo, rounds }`.
+- **A body** (`bodies.toml`): `element` (none: no element), `mode` (the control style the
+  creation screen offers first), `start = { weapon, off, chest, head, legs }` (templates of
+  `items.toml`), `suggest` (five attributes; absent: `gm_core::build::suggested_spread` of
+  the floors, the creation screen's "suggested spread" moved where the hub can call it).
+- **A trial** may name no `encounter` (an act: `arrival`, the first blow a zone reports;
+  `rite`, written by the hub's bind alone) and may ask `own` (per mille of the damage dealt
+  to the encounter, or the last blow).
+
+`gm-content` refuses a stage whose trial is unknown or of another map, a cell opened twice,
+a starter thing or a make `items.toml` does not have, shot or kits past their stack's cap.
+
+Decided by the director on 2026-12-23, on the journey lead's plan:
+
+| Stage | Trial | Opens | Pays once |
+|---|---|---|---|
+| Arrival | `arrival` | nothing: the Attack, the Guard and the Body skill are there from the start | – |
+| The Yard | `yard` | the Second move | 30 silver |
+| The Gate | `gate` | the Weapon skill (the weapon's spell), earned before the Hall's pack | – |
+| The Hall | `hall` | – | 3 kits, 20 silver, the shot filled |
+| The Antechamber | `antechamber` | – (the cleanse lesson) | – |
+| The Warden | `warden` | the rite may be performed | the Warden's loot |
+| The Rite | `rite` | the Signature, the arena | – |
+
+Rejected: "the Gate opens the trick" (the trick is the body skill, `locked::TRICK`, and it
+is no longer earned); the spell at the Hall (it would arrive after the fight it is for).
+
+| Body | Right hand | Left | Element | Offered first |
+|---|---|---|---|---|
+| Brute | `greataxe` | – | ground | action |
+| Veteran | `crossbow` | – | none | action |
+| Soldier | `sword` | `shield` | water | action |
+| Huntress | `bow` | – | air | action |
+| Sorceress | `staff` | – | fire | rpg |
+| Elder | `wand` | `focus` | grass | rpg |
+| Whelp | `spear` | – | none | action |
+| Thief | `dagger` | – | air | action |
+
+Everyone: 3 `kit`, 20 silver, every made thing of `core/tin` and `frame/oak`; in the FPS
+mode a `musket` and 30 `ball` beside it. **No armour** (decided the same day, on the
+characters' plan: a body's clothes are part of its model, not items): `chest`, `head` and
+`legs` of `start` are read and left empty, so a new character's numbers are a bare body's,
+as today. The element is the one the starter weapon's skill needs where it needs one (a
+bow's and a dagger's Air), a caster's first spell, else a defence or none. The purse with
+the Yard's 30 is one iron weapon of another family at the smith (15 + 5 + a fee of 20) and
+change.
+
+As built on 2026-12-23: the table ships and travels; the kit's locks still follow the hub's
+`LADDER` (`yard` the second move, `gate` the body skill, `hall` the spell) and nothing is
+granted or paid yet. The ladder's and the starter kit's own changes read `opens`, `reward`
+and `start`.
+
 ## 4. Kinds and budgets
 
 **Two files a model** (MODELS.md 5.2, 2026-10-15): `content build` writes the ETC2 variant
@@ -436,6 +513,14 @@ SHA-256, the statuses' icon cells, the frames' portrait cells, the font tables, 
 pieces. The manifest is the only thing a client parses besides `.gmm` files and the atlas,
 and the client looks everything up **by key**, never by position, so a bundle older or newer
 than the zone's content resolves what it can and draws nothing for the rest (6).
+
+**The clips** (2026-12-23, MODELS.md 9.1): `anims.toml` is checked (every clip's file, its
+marks inside it, every play's state, hold and clip, every held prop a prop of the bundle)
+and the clips are packed as `clips.gmk`, named in the manifest with its hash
+(`Manifest.clips`, manifest format 7). A client reads it once, after its first frame; a
+bundle without it, or a client that cannot read its version, plays the procedural poses.
+`gm-tools content report` prints the clips, the play table, and every ability whose own
+times stretch the clip it plays past a third or three times its speed.
 
 ### 5.3 Baking icons
 
@@ -627,6 +712,21 @@ which the two bakes are most; all eight with `--jobs 4` in 213 to 269 s, 4 min 5
 the clock from an empty cache with the download (137 MB) and the venv in it; the 22 props
 in 26 s.
 
+**The clips** (2026-12-23, MODELS.md 9.1) have a command of their own beside it, because
+they are made from another kind of source (a library of motion, not a model):
+
+```
+scripts/art/fetch-sources.sh quaternius-ual quaternius-ual2
+scripts/art/clips.py [KEY ...]        every [[clip]] of assets/content/anims.toml with a `source`
+```
+
+It runs `scripts/art/blender-clips.py` through `blender.sh` once a library (and once more
+on the library's root-motion twin, for the strides), retargets each sampled clip to the
+standard rig and writes `assets/content/anims/<key>.gmk`; it prints, per clip, the frame
+where the right hand is fastest, which is where a blow's `strike` mark is set from. Twelve
+clips: about a minute. Run twice on 2026-12-23, through `blender.sh` and before it existed,
+it wrote the same twelve files to the byte.
+
 ### 7.4 The same bytes
 
 `scripts/art/blender.sh` runs Blender 3.3.1 in Docker **by the image's digest**
@@ -736,6 +836,16 @@ sword --out sword.png` draws the mannequin holding the prop in nine stances from
 and from its right (the CPU rasteriser that bakes the icons), which is how the grip and
 the fits of LOOK.md 6.3 were chosen. The orbiting camera and the animation cycling are
 Phase 15's, with the editor.
+
+**Motion** (2026-12-23, MODELS.md 9.1). `gm-tools content look sword --clip slash --out
+x.png` draws the same mannequin in twelve moments of a clip instead of the stances: how a
+prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
+--offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
+one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `cast`, `guard`, `parry`, `hit`,
+`dead`, `sit`), each member `LAG` seconds further into it than the one on its left, so one screenshot
+is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same
+moments. A blow and a cast are stretched to a sword's and a bolt's times, as a zone's
+would be.
 
 ## 10. Why the editor is a text file (deliberately absent)
 

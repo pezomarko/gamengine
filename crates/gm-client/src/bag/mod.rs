@@ -14,6 +14,7 @@
 //! - Nothing is said that the hub did not say: a list that has not been answered is not
 //!   an empty list.
 
+use crate::id;
 use gm_hub_proto::player::{PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{
     CharacterId, HubError, ItemSummary, ListingSummary, PLACE_ACCESSORY, PLACE_ARMOUR, PLACE_HEAD,
@@ -24,7 +25,7 @@ use web_time::{Duration, Instant};
 use crate::font::ADVANCE;
 use crate::front::PANEL_UNITS;
 use crate::hub::{Answer, HubApi, Pending, RpcError};
-use crate::ui::{self, Canvas, Column, Field, Key, NONE, Rect, SlotMark, SlotThing, Ui};
+use crate::ui::{self, Canvas, Column, Field, Id, Key, NONE, Rect, SlotMark, SlotThing, Ui};
 
 mod items;
 pub use items::*;

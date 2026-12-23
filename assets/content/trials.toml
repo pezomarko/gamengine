@@ -41,14 +41,17 @@ max_party_deaths = 0
 max_humans = 1
 role = { healing = 50 }
 
-# The rite (SKILLS.md 4): the Warden falls and the Essence wakes in the weapon in hand.
+# The Warden's fall (START.md 5, 2026-12-23): the journey's sixth step; the rite may then
+# be performed. (Until then this row was `rite`, and its pass woke the Essence.)
 [[trial]]
-key = "rite"
-name = "The rite: the Warden falls"
+key = "warden"
+name = "The Warden"
 map = "dungeon"
 encounter = "warden"
 
-# The ladder (SKILLS.md 5): each step's pass opens a cell of the kit.
+# The ladder (SKILLS.md 5): each step's pass opens a cell of the kit. `own` (per mille of
+# the damage dealt to the encounter, or the last blow; START.md 5) is what a step asks of
+# the player's own hand; none yet.
 [[trial]]
 key = "yard"
 name = "The sparring master"
@@ -72,3 +75,17 @@ key = "antechamber"
 name = "The dungeon's antechamber"
 map = "dungeon"
 encounter = "antechamber"
+
+# Acts (START.md 5): steps of the journey that no encounter's clearing passes. `arrival`
+# is the first blow a new character lands (the zone reports it); `rite` is the rite
+# performed at an altar, which binds the build and opens the arena: only the hub's bind
+# writes it, and a zone that reports it is refused.
+[[trial]]
+key = "arrival"
+name = "The first blow"
+map = "town"
+
+[[trial]]
+key = "rite"
+name = "The rite"
+map = "dungeon"

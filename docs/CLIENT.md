@@ -79,7 +79,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `doll.rs` | the bodies drawn into a screen (`Doll`, LOOK.md 5): their camera, their turn (`DollSpin`), what the selector's and the equipment window's hold and wear |
 | `online.rs` | the zone connection: its events (a handler a message), the travel ticket, the prediction (`Predicted`), where the frame is seen from (`Seen`), the others in sight, what is heard, the stalls, the own stance, launches, marks and view |
 | `view.rs` | the offline `Sim`, the cameras, the facings, the script's fight |
-| `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks |
+| `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks; which key is what it asks the action map (`keys.rs`, 6.1) |
 | `hud_view/` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
 | `looks.rs` | what a body holds and wears, as slots of the renderer (LOOK.md 6) |
 | `window.rs` | the surface, the renderer, the fitting rooms, the pointer grab, the map switch |
@@ -135,7 +135,7 @@ focus, the scroll positions, the carets and the widget the button went down on.
   (rows of columns, one selected; wheel, arrows, Page Up and Down, Home, End; a click
   picks, a double click or Enter activates; a selection made by the screen itself is
   scrolled into view), a checkbox, a slider, a choice (one of a few, in a row). A widget
-  is identified by its label within its screen. Since Phase 11: a list may have **no row
+  is identified by its **id** (below, since 2026-12-23; by its label before). Since Phase 11: a list may have **no row
   picked** (`ui::NONE`: none is lit, the arrows start from an end, nothing can be
   activated), which is what a screen shows when the thing that was picked is gone; a field
   for a **number** (digits only, and a paste with anything else in it is not taken:
@@ -165,6 +165,56 @@ focus, the scroll positions, the carets and the widget the button went down on.
   none. The cells of a list that were cut to their column are recorded apart (a long name
   in the characters' list may be cut; a price may not, and the screens of ITEMS.md 6 are
   tested for none).
+
+**Ids (2026-12-23).** Every widget one can click or type into takes an id as its first
+argument: `ui.button(id!("menu.back"), r, "Resume")`. An id is `<screen>.<part>[.<thing>]`
+in lower-case ASCII letters, digits and `_`; `id!` refuses another shape when the client is
+built. `Id::of("create.body", key)` makes one of several by a key or a word
+(`create.body.elder`: the part is lower-cased, anything else becomes `_`), `Id::n("hud.cell",
+2)` the nth (`hud.cell.2`); both take an id or its text as the base. The focus, the carets,
+the scroll positions, the hover clock and the widget the button went down on are kept under
+the id, so two widgets with the same words are two widgets, and changing the words (a
+rename, another language) changes nothing a script or a test addresses.
+
+What is one of several gets its id from what it is, not where it stands: the options of a
+`choice` are `<id>.<option>`; the rows of a list are `<id>.<key>` when the screen names them
+first (`ui.row_keys(zones.iter().map(|z| z.id.as_str()))` before the list:
+`travel.row.arena`), and the cells of a grid `<id>.<key>` by `SlotThing::key`
+(`bag.item.sword`: an item's template); a second thing of one key is `<id>.<key>.2`, and
+without keys rows and cells are `<id>.<n>`. A grid and a drop slot keep their `name` as
+well: it is what a drag is from and onto and what the cell says. Something drawn by hand
+(a cell of the HUD, a mark on a map) is put on record with `ui.saw(Seen { .. })`.
+
+Two widgets with one id in a frame are a mistake: `UiState::duplicate_ids` names them and
+`tidy` fails every screen's layout test on it. The ids of the screens that existed follow
+the scheme by screen: `login.account`, `login.password`, `login.submit`, `login.other`;
+`roster.play`, `roster.new_character`, `roster.log_out`; `create.body.<key>`,
+`create.name`, `create.next`, `create.begin`, `create.back`; `build.points.<attr>.plus`,
+`build.element.<name>`, `build.mode.<mode>`, `build.suggest`, `build.reset`; `menu.back`,
+`menu.inventory`, `menu.travel`, ...; `travel.row.<zone>`, `travel.go`, `travel.back`;
+`settings.*`; `bag.item.<template>`, `bag.place.<place>`, `bag.quick.<key>`, `bag.wear`,
+`bag.sell`, `bag.store`; `storage.item.*`, `stall.item.*`, `price.gold`; `people.row.<name>`,
+`people.invite`; `trade.*`, `tavern.*`, `smithy.*`, `forge.*`, `gm.*`. `dump` in a UI
+script (9) prints the ids of the screen it is on, and a script line that asked by an id and
+gave up says which ids there were.
+
+**What a frame showed** is one record, `UiState::seen`: for each widget and each text its
+`kind`, its `id` (none for a plain text), its `text` as drawn, its `rect`, the `style` and
+the `ground` it was drawn in and on, whether it is `off` and whether it is `picked`. UI
+scripts, the layout tests and the words' lint read this and nothing else. A button that is
+off for a reason is a label `Wear (off: ...)` with the button's id; one that is off and
+silent is recorded with the kind `Off`, found by its id only.
+
+**Styles, inks, grounds (2026-12-23).** A new screen names what a text is, not a face or a
+colour: `ui.text(Style::Head, Ink::Gold, x, y, "Vesna")`, `ui.measure(style, text)`,
+`ui.line_of(style)`. The styles are `Small`, `Text`, `Head`, `Big`, `Title`, `Display`; the
+inks `Bone`, `Dim`, `Off`, `Gold`, `Good`, `Bad`; the grounds `Wood` (a panel, `ui.plate`)
+and `Paper` (`ui.paper`: where the game speaks). `ui/theme.rs` maps them to what the bundle
+has. Until the skin's package gives each its own: `Small` is the text face at half the
+scale, `Text` and `Head` the text face, `Big`, `Title` and `Display` the title face; both
+grounds take today's colours; `paper` falls back to the panel's piece and `plate` to the
+tooltip's, and either to a flat plate without a bundle. The older calls (`label`, `ink`,
+`heading`, `small`, `paragraph` with a colour) stay until each screen is redone.
 
 **Where the code is (2026-12-23).** The files that had grown past what a reader holds were
 split by what they do (CONTRIBUTING.md), with no change of behaviour and every module path
@@ -288,7 +338,14 @@ The HUD as before, and:
 - **Travel** lists the zones (name, map, how many play there); a zone that cannot be gone
   to says why instead (here, full, not from a browser). Go asks the zone being played to
   travel (`FromClient::Travel`, as the `T` key does for the zone named on the command line).
-- **Keys** says what the keys do: nothing else tells a new player.
+- **Keys** says what the keys do: nothing else tells a new player. Since 2026-12-23 it
+  is the action map's page (6.1, `keys::page`): the keys of the style the character plays
+  (the title says which) on what the hands are on (a keyboard, a browser's keyboard where
+  Shift and Ctrl trade places, or fingers once one has been seen), grouped move, fight,
+  windows, people, in two columns where the frame is 618 dots wide (else one); a key that
+  cannot be pressed there is not listed, `G` is listed for a game master only (and never in a browser, which has no such page), and a
+  window that is not built (`J`) is not. Until then it was one list of 24 rows for
+  everybody, the gun's `R` and the RPG mode's `Tab` beside the action mode's dodge.
 - **Enter** opens the chat line (5).
 - **I** opens the inventory (ITEMS.md 6.1; under its grid the item bar's four cells, LOOK.md
   3.2, arranged by drag), **O** the equipment (EQUIPMENT.md 4: the body with its places,
@@ -391,6 +448,16 @@ Decided once per frame, in this order:
    Phase 12 `P`, and since 2026-10-06 `K`, which open a screen. They are keys only here:
    under rules 1 and 2 they are letters. (`Tab` for the tactical view was removed on 2026-10-06, COMPANIONS.md 6; `V` on 2026-10-07: the camera is the mode's, MODES.md 2. `Space` dodges in the action mode while the kit's dash is ready, `R` reloads in the gun mode; in the RPG mode the pointer is free, a click targets or walks, `Tab` cycles, `1`–`6` are the kit, the right button held turns the camera, MODES.md 5.5.)
 
+### 6.1 The action map (2026-12-23)
+
+Which key of rule 3 does what is one table, `keys.rs` (MODES.md 13 prints it and says who
+reads it): `Action`, `TABLE` (a control does an action in some styles on some platforms),
+`keys::cap(action, style, platform)` for the label of a key cap, `keys::actions(input,
+style, platform)` for the input code, `keys::screen_key(action)` for the screen an action
+opens, `keys::page(style, platform, gm)` for the Keys page. The keys of rules 1 and 2 are
+the toolkit's own and are not in it. A UI script's key names (9) are names of screens'
+keys, not of places on a keyboard, and stay as they are.
+
 `Q` no longer quits (it is a letter one types): Quit
 is in the menu, and closing the window still works. In benchmarks nothing changes: no
 screen is up, so rule 3 is all there is.
@@ -492,6 +559,25 @@ where "Play"                  print `ui-script: where X Y Play`: its middle, in 
 sleep 2
 quit                          print `ui-script: ok` and end the program
 ```
+
+Since 2026-12-23 a widget is addressed by its id (3) wherever a line takes what to act on,
+and the words on it are free to change:
+
+```
+click #menu.travel            the widget of that id (it must be on)
+dclick #travel.row.arena   field #login.account   hover #bag.item.sword   where #menu.quit
+drag #bag.item.sword #bag.place.weapon
+wait #travel.go               until it is drawn and on
+expect #travel.go             it is drawn (on or off)
+expect #bag.sell off          it is drawn and off          (`on`: drawn and on)
+expect #settings.no_sound picked   a ticked box, the lit option, the selected row
+expect #travel.row.arena says "8 playing"   its words contain this (a name, a number: not copy)
+expect no #menu.game_master   nothing of that id is drawn
+dump                          print `ui-script: dump #id kind state "words"` for every widget drawn
+```
+
+The text forms above stay for what has no id of its own or is told by its words: a
+player's name in a list, a line of chat, a price.
 
 (The desktop client has more, for pictures and for the game itself: 9.1.)
 

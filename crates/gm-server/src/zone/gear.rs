@@ -13,7 +13,7 @@ impl Run {
             // refused; a team zone's presets are bodies since BODIES.md 7.5, and a bot's
             // counter-pick from one to another is the body changing.)
             if self.cfg.wild {
-                return Err("a build is set at creation: there is no trainer".into());
+                return Err(words::BUILD_IS_SET.into());
             }
             self.zone.request_respec(id, b).map_err(|e| e.to_string())
         });
@@ -344,6 +344,14 @@ impl Run {
                                 });
                             }
                             slot.essence = reading.essence.clone();
+                            // Where it stands on its journey (START.md 5): told when
+                            // the reading changed it.
+                            if slot.journey != reading.journey {
+                                slot.journey = reading.journey.clone();
+                                if let Some(s) = self.sessions.get(&body) {
+                                    s.send_control(FromZone::Journey(reading.journey.clone()));
+                                }
+                            }
                             let opened = slot.locked & !reading.locked;
                             slot.locked = reading.locked;
                             if opened != 0
