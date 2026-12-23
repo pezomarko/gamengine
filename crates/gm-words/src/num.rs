@@ -22,8 +22,12 @@ pub fn pct(share: f32) -> String {
 /// `1 h 20 min`.
 pub fn secs(ms: u32) -> String {
     let whole = (ms + 500) / 1000;
-    if ms < 10_000 && !ms.is_multiple_of(1000) {
-        format!("{:.1} s", ms as f32 / 1000.0)
+    // Tenths in whole numbers, a half rounding up: 450 ms is `0.5 s` as 453 ms is. (As a
+    // float 0.45 is 0.44999999 and prints `0.4`: the character page said 0.4 s in the 20 Hz
+    // town for the Fists the selector called 0.5 s at 64 Hz, 2026-12-23.)
+    let tenths = (ms + 50) / 100;
+    if ms < 9_950 && !tenths.is_multiple_of(10) {
+        format!("{}.{} s", tenths / 10, tenths % 10)
     } else if whole < 60 {
         format!("{whole} s")
     } else if whole < 600 && !whole.is_multiple_of(60) {
@@ -123,6 +127,15 @@ mod tests {
         assert_eq!(secs(600), "0.6 s");
         assert_eq!(secs(6000), "6 s");
         assert_eq!(secs(1500), "1.5 s");
+        // A half rounds up, in whole numbers: a tick's rounding cannot turn 0.5 into 0.4.
+        assert_eq!(secs(450), "0.5 s");
+        assert_eq!(secs(453), "0.5 s");
+        assert_eq!(secs(449), "0.4 s");
+        assert_eq!(secs(1450), "1.5 s");
+        assert_eq!(secs(950), "1 s");
+        assert_eq!(secs(1040), "1 s");
+        assert_eq!(secs(16), "0 s");
+        assert_eq!(secs(9_960), "10 s");
         assert_eq!(secs(35_000), "35 s");
         assert_eq!(secs(90_000), "1 min 30 s");
         assert_eq!(secs(120_000), "2 min");

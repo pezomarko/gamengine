@@ -18,6 +18,26 @@ use gm_core::vocab::{
 };
 use gm_words::{Arg, P, W, count, fill, find, num, say, w};
 
+/// The rate a description is read at: the rate of the pack the hub serves (gm-hub
+/// `content_rate`), which is the finest there is. A zone compiles the same content at its
+/// own rate, rounding every time up to its tick, so the town's pack (20 Hz, 50 ms a tick)
+/// says a katana's 520 ms is 550 and the arena's (64 Hz) says 531: both true where they
+/// are fought, and two answers on two screens. A screen describes an ability from the
+/// hub's pack at this rate, wherever the character stands.
+pub const RATE: TickRate = TickRate::COMBAT;
+
+/// Ticks as seconds a player reads (`0.5 s`, `6 s`): the one place a screen gets an
+/// ability's time from.
+pub fn seconds(rate: TickRate, ticks: u32) -> String {
+    num::secs(rate.ticks_to_ms(ticks))
+}
+
+/// When an ability is back, alone: `0.5 s`; nothing for one without a cooldown. (The
+/// character page's short list; the rules line says `Cooldown 0.5 s`.)
+pub fn cooldown(def: &AbilityDef, rate: TickRate) -> Option<String> {
+    (def.ability.cooldown.ticks > 0).then(|| seconds(rate, def.ability.cooldown.ticks))
+}
+
 /// The speed every signed percent of "Speed" is against: 10 Agility on a medium build
 /// (`(280 + 2 * 10) * 1.0`, MATRIX.md 6).
 pub const BASE_SPEED: f32 = 300.0;
@@ -50,7 +70,7 @@ fn damage(chips: &mut Vec<String>, d: &DamagePacket) {
 /// second for 6 s`, `Cleanse`.
 fn effect(rate: TickRate, st: &ApplyStatus) -> String {
     let name = find("status", st.status.name(), "name").unwrap_or_default();
-    let secs = num::secs(rate.ticks_to_ms(st.duration));
+    let secs = seconds(rate, st.duration);
     let args = [("effect", Arg::Text(name)), ("secs", Arg::Text(&secs))];
     match st.status {
         Status::Cleanse | Status::Dispel => say(W::RulesEffectNow, &args),
@@ -75,7 +95,7 @@ fn area(chips: &mut Vec<String>, rate: TickRate, ar: &AreaEffect) {
         let pulses = ar.duration > 0 && ar.interval > 0;
         if d.amount > 0 && pulses {
             let every = rate.ticks_to_ms(ar.interval);
-            let secs = num::secs(every);
+            let secs = seconds(rate, ar.interval);
             let args = [
                 ("n", Arg::Int(d.amount as i64)),
                 ("kind", Arg::Text(kind(d.dtype))),
@@ -100,18 +120,18 @@ fn area(chips: &mut Vec<String>, rate: TickRate, ar: &AreaEffect) {
     });
     chips.push(say(key, &[("dist", num::metres(size).as_str().into())]));
     if ar.delay > 0 {
-        let secs = num::secs(rate.ticks_to_ms(ar.delay));
+        let secs = seconds(rate, ar.delay);
         chips.push(say(W::RulesAfter, &[("secs", secs.as_str().into())]));
     }
     if ar.duration > 0 {
-        let secs = num::secs(rate.ticks_to_ms(ar.duration));
+        let secs = seconds(rate, ar.duration);
         chips.push(say(W::RulesLasts, &[("secs", secs.as_str().into())]));
     }
 }
 
 /// One verb of an ability's script as chips.
 fn verb(chips: &mut Vec<String>, rate: TickRate, verb: &Verb) {
-    let secs = |ticks| num::secs(rate.ticks_to_ms(ticks));
+    let secs = |ticks| seconds(rate, ticks);
     match verb {
         Verb::MeleeArc(m) => {
             damage(chips, &m.damage);
@@ -177,7 +197,7 @@ fn verb(chips: &mut Vec<String>, rate: TickRate, verb: &Verb) {
 /// The description above it is the table's `ability.<key>.line`; the two are never merged.
 pub fn rules_line(def: &AbilityDef, rate: TickRate) -> String {
     let a = &def.ability;
-    let secs = |ticks| num::secs(rate.ticks_to_ms(ticks));
+    let secs = |ticks| seconds(rate, ticks);
     let mut chips: Vec<String> = Vec::new();
     for step in &a.steps {
         verb(&mut chips, rate, &step.verb);
@@ -204,8 +224,8 @@ pub fn rules_line(def: &AbilityDef, rate: TickRate) -> String {
             chips.push(say(part_key, &[("pct", share(part).as_str().into())]));
         }
     }
-    if a.cooldown.ticks > 0 {
-        chips.push(say(W::SkillwordCooldown, &[("secs", secs(a.cooldown.ticks).as_str().into())]));
+    if let Some(back) = cooldown(def, rate) {
+        chips.push(say(W::SkillwordCooldown, &[("secs", back.as_str().into())]));
     }
     if let Some(element) = def.aspect {
         let name = find("element", element.name(), "name").unwrap_or_default();
@@ -413,6 +433,44 @@ mod tests {
                 println!("{:16} {line}", def.key);
             }
         }
+    }
+
+    /// The defect of 2026-12-23: the selector (the hub's pack, 64 Hz) said the Fists are
+    /// back in 0.5 s and the character page (the town's pack, 20 Hz) said 0.4 s. The
+    /// content says 450 ms: 29 ticks (453 ms) at 64 Hz, 9 ticks (450 ms) at 20 Hz, and
+    /// `{:.1}` of 0.45 as a float printed 0.4. Both are half a second here.
+    #[test]
+    fn the_fists_are_back_in_half_a_second_whatever_pack_says_it() {
+        for rate in [TickRate::COMBAT, TickRate::TOWN] {
+            let pack = test_content::pack(rate);
+            let fists = pack.abilities.iter().find(|a| a.key == "fists").unwrap();
+            assert_eq!(rate.ticks_to_ms(fists.ability.cooldown.ticks) / 10, 45, "{rate:?}");
+            assert_eq!(cooldown(fists, rate).as_deref(), Some("0.5 s"), "{rate:?}");
+            assert!(rules_line(fists, rate).contains("Cooldown 0.5 s"), "{rate:?}");
+        }
+    }
+
+    /// What a zone's own pack would say against the hub's, for every ability's cooldown:
+    /// where a tick's rounding crosses a tenth they differ, which is why a screen reads
+    /// the hub's pack at [`RATE`] and never the zone's.
+    #[test]
+    fn a_cooldown_is_read_from_the_hub_s_pack_because_a_zone_s_rounds_to_its_tick() {
+        let (hub, town) = (test_content::pack(RATE), test_content::pack(TickRate::TOWN));
+        let mut differ = Vec::new();
+        for (a, b) in hub.abilities.iter().zip(&town.abilities) {
+            assert_eq!(a.key, b.key);
+            let (said, in_town) = (cooldown(a, RATE), cooldown(b, TickRate::TOWN));
+            // A zone never says a cooldown is shorter than the content wrote it.
+            assert!(TickRate::TOWN.ticks_to_ms(b.ability.cooldown.ticks) + 16 > RATE.ticks_to_ms(a.ability.cooldown.ticks));
+            if said != in_town {
+                differ.push(format!("{} {:?} {:?}", a.key, said, in_town));
+            }
+        }
+        if std::env::var("GM_PRINT_RULES").is_ok() {
+            println!("cooldowns the town's pack says otherwise: {differ:#?}");
+        }
+        // Not the Fists, nor any cooldown written in fifties of a millisecond.
+        assert!(!differ.iter().any(|d| d.starts_with("fists ")), "{differ:?}");
     }
 
     #[test]
