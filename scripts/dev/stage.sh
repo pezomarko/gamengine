@@ -90,7 +90,7 @@ slot() {
   mkdir -p "$D/log" "$D/run" || die "cannot make $D"
   # The binaries: named now, or the ones the stack was brought up with, or this checkout's.
   if [[ -n "$BIN" ]]; then BIN="$(cd "$BIN" 2>/dev/null && pwd)" || die "--bin: no such directory"
-  elif [[ -s "$D/bin" ]]; then BIN="$(cat "$D/bin")"
+  elif [[ "$cmd" != up && -s "$D/bin" ]]; then BIN="$(cat "$D/bin")"
   else BIN="$R/target/release"; fi
   # The checkout the binaries belong to: its maps and its content are what they play.
   ASSETS="$R"
