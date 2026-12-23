@@ -1,0 +1,77 @@
+# The first sitting: the login screen, a new account, the creation screens, the list,
+# the first frame in the town. (stage.sh journey fills in {EMAIL} {PASSWORD} {NAME} {MODE}
+# {BODY} {BODY_NAME}; a line that begins @rpg, @fps or @action is that mode's alone.)
+
+step the login screen
+wait screen login
+wait frames 3
+shot 10-login
+
+step a new account
+click "New account"
+expect "password again"
+field email
+type {EMAIL}
+field password
+type {PASSWORD}
+field "password again"
+type {PASSWORD}
+pointer 4 4
+shot 11-new-account
+click "Create account"
+
+# The way through creation is scripts/creation-steps.sh's (the one place the gates know
+# it by): the same lines in the same order, with the pictures between them and, the
+# journey's own, an element told and picked. A change there is a change here.
+step creation: the body
+wait screen new character
+expect "attributes"
+wait frames 3
+shot 12-create-first-body
+field name
+type {NAME}
+click {BODY}
+expect "{BODY_NAME}  |  "
+pointer 4 4
+wait frames 3
+shot 13-create-body
+click Next
+
+step creation: the build
+wait screen new build
+expect "{NAME}, {BODY_NAME}"
+pointer 4 4
+wait frames 3
+shot 14-create-build
+click "mode {MODE}"
+expect "mode {MODE}: on"
+expect "30 points still to place"
+expect "Create (off: place every point first)"
+click "Suggested spread"
+expect "attributes   0 of 30 points to place"
+hover Fire
+sleep 0.6
+shot 15-create-element-told
+click Fire
+pointer 4 4
+wait frames 3
+shot 16-create-build-ready
+click Create
+
+step the list of characters
+wait screen characters
+expect "{NAME}"
+expect "{BODY_NAME}  |  "
+expect "not yet in the world"
+pointer 4 4
+wait frames 3
+shot 17-characters
+click Play
+
+step the first frame in the town
+wait screen game
+expect "town  Esc menu"
+shot 18-town-first-frame
+sleep 3
+shot 19-town-after-3s
+quit

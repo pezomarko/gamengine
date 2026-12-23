@@ -91,7 +91,7 @@ capsule (colossus 18 × 60, striker 14 × 56, caster 13 × 56, infiltrator 12 ×
 
 | Check | Limit | Why |
 |---|---|---|
-| Triangles after merging, without degenerates | ≤ 3,500 | PLAN.md 2.6 |
+| Triangles after merging, without degenerates | ≤ 9,000 (3,500 until 2026-12-23, section 11) | PLAN.md 2.6 |
 | Bones in the ingested model | ≤ 24 by construction (budget 32) | PLAN.md 2.6 |
 | Joints in the source skin | ≤ 128 | sanity; they are folded |
 | Texture after resampling | each axis a power of two, 64..=1024 | PLAN.md 2.6 |
@@ -145,7 +145,7 @@ payload                          one zlib stream to the end of the file:
 
 **An overlay** (2026-10-13, CONTENT.md 3.3) is a body's container with flag bit 3 set
 (`FLAG_OVERLAY`): a frame, the rig, pivots, skinned vertices as a body's, within an
-overlay's budgets (1,500 triangles, 512², 262,144 bytes); never a prop as well. A reader
+overlay's budgets (2,500 triangles, 512², 262,144 bytes); never a prop as well. A reader
 that wants a body refuses it, and a client draws it only over a body of its frame.
 
 ### 5.2 The ETC2 variant (2026-10-15)
@@ -209,7 +209,7 @@ wears it unseen, armour class being carried by the gait and the ring (9), not th
 
 **A prop** (Phase 14, CONTENT.md 4) is the same container with flag bit 2 set
 (`FLAG_PROP`), `frame` 255, `bone_mask` 1, zero pivots, every vertex on bone 0 with weight
-255, at most 1,000 triangles, a 256² texture and 131,072 bytes, and no vertex further than
+255, at most 1,500 triangles, a 256² texture and 131,072 bytes, and no vertex further than
 96 units from the origin (the grip). The reader accepts the combination whole or refuses
 the file; the hub's verification of an upload, which wants a frame, refuses a prop.
 
@@ -392,8 +392,8 @@ API with the same rules (a byte cap of its own that holds at all times, room mad
 write, the own avatar last to go, the hash before the parser, a revoked model gone for the
 session) and async fetches in place of the four threads; models are parsed on the main
 thread, one a frame. `docs/WEB.md` 4 is the contract; measured there: 48 ceiling avatars
-(18.3 MB) under a 16 MiB cap, never above it, 32–37 of them served from the cache on the
-next visit.
+(18.3 MB at the ceiling of 3,500 triangles; 20.0 MB at today's, not measured there yet) under
+a 16 MiB cap, never above it, 32–37 of them served from the cache on the next visit.
 
 ## 9. Drawing and animation
 
@@ -561,12 +561,30 @@ Moderators are accounts with `accounts.moderator`; the first is made with
 ## 11. Budgets and acceptance (PLAN.md 11.8 Phase 6)
 
 `scripts/check-avatars.sh` is the gate; its numbers are `budgets.toml [avatars]`. The avatars
-are generated (`gm-tools model synth`): distinct, at the budget ceiling (3,486 triangles, a
-1024² atlas, 382 KB ingested, 780 KB on the GPU each).
+are generated (`gm-tools model synth`): distinct, just under the budget ceiling (8,364
+triangles of 9,000, a 1024² atlas, on average 416,479 bytes ingested, and 877,752 on the GPU).
+
+**The ceiling, raised on 2026-12-23 by the director** ("we can go with proper models"): a
+character 9,000 triangles (from 3,500), an overlay 2,500 (from 1,500), a prop 1,500 (from
+1,000). The bones, the one 1024² atlas and every byte cap stay. A body of 3,500 keeps a fifth of
+the face its source has (the packs' bodies are 14,000–15,000 triangles, an outfit 13,000–27,000);
+at 9,000 the faces and hands of the dressed prototypes read. A triangle costs 7.1 bytes of file and
+19.6 of GPU memory. The ceiling is **one**: an official body gets no more than a creator does.
+Rejected: a **2048² atlas** (the same body is 1,297,382 bytes of file and 2,974,904 on the GPU,
+3.1 and 3.4 times as much, and only 90 of a hundred fitted the client's 256 MiB; the face gets its
+texels by repacking the sheet instead); a **higher ceiling for the official bodies** (fairness); a
+**second, lighter mesh for phones** (twice the pipeline's outputs and the bundle, for a client
+whose limit is texture memory). A client built before this date refuses a model above the old
+ceiling, so clients ship before such models do.
+
+A generated avatar shares its vertices. One that shares none (flat-shaded, 27,000 vertices) is
+1,401,048 bytes on the GPU at the ceiling, over `max_gpu_bytes_per_model`, which only this gate
+reads; until the ceiling moved, no legal body could be. It fits the container's caps (a unit test
+in `format.rs`), and the client's own cap on GPU memory counts it at its size.
 
 - **Offline crowd** (no arguments; `--gate-fps` on the reference iGPU): the town with 100
   distinct avatars served from a directory, 1280 × 720, with a cache cap of 32 MiB, smaller
-  than the 38.2 MB of models, so the run evicts. Every model must be drawn; the average must
+  than the 41.6 MB of models, so the run evicts. Every model must be drawn; the average must
   be at least 60 fps and the 99th percentile frame under 16 ms; RSS under `[client]`'s 200 MiB;
   the cache directory, sampled every 50 ms while the client runs, never above the cap. CI runs
   `--software`: 48 avatars against a 16 MiB cap under a software Vulkan adapter (no fps, no
@@ -585,7 +603,12 @@ are generated (`gm-tools model synth`): distinct, at the budget ceiling (3,486 t
 - **Zone** (`crates/gm-server/tests/town.rs`): six bots wearing models in the town, two of them
   racing for the same market tile, a takedown in the middle and a late arrival.
 
-**Measured 2026-10-01** on the reference machine (Ryzen 7 4800U, Radeon Vega iGPU, RADV;
+> **PENDING (2026-12-23): the run on the reference machine at the new ceiling.** Every
+> number in the table below is of the **old** ceiling (3,486 triangles). The new one has had only
+> `--software` and runs on a loaded machine, whose frame rates do not belong here. On a quiet
+> reference machine, `scripts/check-avatars.sh --gate-fps` gives the numbers that replace them.
+
+**Measured 2026-10-01, at the ceiling of 3,500 triangles,** on the reference machine (Ryzen 7 4800U, Radeon Vega iGPU, RADV;
 1280 × 720; PLAN.md 11.10 has the full list):
 
 | | Offline, 100 avatars | Online, 100 avatars + viewer |

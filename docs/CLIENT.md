@@ -491,6 +491,8 @@ sleep 2
 quit                          print `ui-script: ok` and end the program
 ```
 
+(The desktop client has more, for pictures and for the game itself: 9.1.)
+
 Screens are named `login`, `characters`, `new character`, `entering`, `game`, `chat`,
 `menu`, `travel`, `settings`, `keys`, `title`, `inventory`, `equipment` (the inventory
 with the bag's grid hidden, EQUIPMENT.md 4), `sheet` (the equipment with the stats beside it, 4.6), `storage`, `price`, `stall` (ITEMS.md 6),
@@ -509,6 +511,82 @@ where to click; in a browser they are printed as `GM-SAY`.
 
 A UI script stays in the production browser build: it is honoured on development sites
 only, and it does nothing a person at the keyboard cannot.
+
+### 9.1 Pictures, and the game under the screens (2026-12-23, the desktop client)
+
+Whoever changes a screen, a map or a model has to *see* it as a player would, and until
+now a capture was a grab of the X display timed by `sleep`: it landed a screen early or
+late unless five seconds stood around every step. The desktop client's scripts have what
+that takes (`script::stage`; `scripts/dev/stage.sh` runs them on a stack and a display of
+one's own, BUILDING.md "A stage per slot"):
+
+```
+shot 21-inventory             the next frame presented, written to DIR/21-inventory.png (--shots DIR)
+wait frames 3                 so many drawn frames
+wait gone "entering"          until nothing on the screen says it (gives up like expect)
+pointer 4 4                   the pointer there, in pixels: off whatever it lit up
+look 270 10                   the view turned: yaw, and pitch (0 when left out), in degrees
+hold W 1.5                    a key of the game held so long: W A S D Space Shift Ctrl X R Z 0-9,
+                              and Mouse1 Mouse2 (in the RPG mode a click where the pointer is)
+step the inventory            a name for the lines that follow: printed as `ui-script: step ...`,
+                              and said by a failure (`ui-script line 41 (step "the inventory"): ...`)
+```
+
+**`shot`** keeps the frame the window showed, world and interface: the surface's own
+texture is copied to a buffer after the frame's passes were submitted and before it is
+presented, then written while the script waits (no line after a `shot` runs before its
+file is whole; it is written beside its name and renamed). The frame is the first one
+drawn after the lines before it took effect (the two frames every line is followed by),
+and not before every model the frame asked for is on the GPU (the cache's pending count,
+waited for at most 20 s). The name is of letters, digits, `-`, `_` and `.`: a file of
+`--shots DIR` and nowhere else. A `shot` without `--shots`, and a picture that cannot be
+written, end the run in an error. The file is a PNG whose pixels are stored, not packed
+(6,222,418 bytes at 1920×1080: no codec is linked for it; `stage.sh` packs them after the
+run): its two checksums are 40 lines of `shot.rs`.
+
+The surface must allow the copy (`COPY_SRC` among its usages, four bytes a pixel): it is
+asked for only under `--shots`, and a surface that cannot give it ends the start in
+words (`--shots: this surface cannot be read back`), not the first picture in a black
+frame. Lavapipe (`--software`, what every gate and `stage.sh` use) gives it; the hardware
+drivers were not tried (2026-12-23), so the fallback for one that refuses is the old one,
+a grab of the display when `ui-script: shot NAME` is printed after the frame.
+
+**How deterministic** (measured 2026-12-23, load average 24 to 31, the software GPU at
+9 to 12 frames a second): ten runs of the journey's twelve panels for one character,
+120 of 120 pictures of the screen asked for; the stats, keys, menu, settings and
+inventory panels, the HUD's frame and the hotbar had not one pixel different in any of
+the ten. What differs between two runs is what moves by the clock: strollers and a
+breathing body behind a panel (0.07 to 1.67% of a frame), the backdrop of the screens
+before the game, which turns (a third of the frame). An offline run (`--offline`, no
+zone, nothing that moves) is the same to the byte: ten runs of four pictures at load
+average 54, forty files of four hashes.
+
+**`look` and `hold`** are the game's side of a script: rule 3 of section 6, which the
+screens' commands never reached (`key` is a screen's key). `hold` puts the key into the
+same set the keyboard does (`App::hold_key`, the fingers' way), so the body walks, dodges
+and strikes by the zone's own rules, and is let go when a screen takes the keyboard. A
+mouse button held is the game's button with the pointer the game's (no first click to
+take it); in the RPG mode it is the click at the pointer (a target, a walk). A walk's end
+is a few units different from run to run (a frame's worth): a place that must be exact is
+`gm-hub --place`'s.
+
+**Not in the browser builds.** All of it is `cfg(not(target_arch = "wasm32"))`: both
+`.wasm` files are the size they were to the byte (1,471,360 and 3,464,316 before
+packing, built before and after on one machine; 21 and 26 of their bytes differ, all in
+12 KB of the data near the end, where the line numbers of the panics' places are: lines
+moved in files both builds share).
+A page's pictures are its driver's: `say shot NAME`, and `scripts/web-run.mjs --shots
+DIR` takes one when it reads the line (a `sleep` before and after: the page does not
+wait). Chromium's software GPU paints WebGL into such a picture and leaves a WebGPU
+canvas white: the WebGPU build is pictured on the machine's GPU. The desktop client
+grew by 37,304 bytes (10,390,792 to 10,428,096, measured on main 76f3ba0);
+`Options::shots` and `Screens::shot` are the only state.
+
+Rejected: a codec for the PNGs (a dependency in the client for a tool's output); the
+frame drawn a second time into a texture of its own (the effects of a frame are uploaded
+and forgotten by the first draw: the second would not be the frame shown); a `shot` that
+waits a fixed time (what the old captures did); conditionals in scripts (a journey that
+meets a refusal should fail, with the refusal in its words).
 
 ## 10. Budgets and acceptance (PLAN.md 11.8 Phase 10)
 

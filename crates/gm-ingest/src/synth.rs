@@ -234,7 +234,7 @@ pub fn paint(seed: u64, side: u32) -> RgbaImage {
     img
 }
 
-/// A generated avatar as an upload: about 3,480 triangles, a painted `side × side` atlas.
+/// A generated avatar as an upload: 8,364 triangles, a painted `side × side` atlas.
 pub fn avatar(seed: u64, frame: ArchetypeFrame, side: u32) -> GlbBuilder {
     let mesh = mannequin::build(frame, &shape(seed));
     let texture = paint(seed, side);

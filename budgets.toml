@@ -2,7 +2,14 @@
 # Sources: PLAN.md 2.6 (assets), 11.8 (phase gates).
 
 [character]
-max_triangles = 3500        # PLAN 2.6: 2,500-3,500 tris. The floor is an art guideline, not a gate.
+# Raised on 2026-12-23 by the director ("we can go with proper models"), from 3,500: a dressed
+# body needs it (the packs' bodies are 14,000-15,000 triangles at source and 3,500 keeps a fifth
+# of a face). One ceiling for the official bodies and a player's upload. Triangles are cheap: 7.1
+# bytes of file and 19.6 of GPU memory each; an avatar of 8,364 is 416,479 bytes ingested (mean) and
+# 877,752 on the GPU (381,594 and 779,628 at 3,486). Texels are not: a 2048 atlas made that body
+# 1,297,382 and 2,974,904 bytes, and 90 of 100 fitted the client's 256 MiB, so the atlas stays.
+# An overlay's ceiling (2,500, from 1,500) is a constant of gm-model's limits alone (CONTENT.md 4).
+max_triangles = 9000        # PLAN 2.6. The floor is an art guideline, not a gate.
 max_bones = 32
 max_texture_size = 1024     # per axis
 max_textures = 1            # one atlas, one draw call
@@ -13,10 +20,10 @@ max_payload_bytes = 1572864 # 1.5 MiB ceiling for the whole .glb
 # (scripts/check-avatars.sh). The cache cap of the gate is smaller than the models on purpose:
 # the run has to evict, and the directory may never be larger than the cap.
 count = 100
-cache_cap_mb = 32               # 100 ceiling avatars are 38.2 MB
+cache_cap_mb = 32               # 100 generated avatars of 8,364 triangles are 41.6 MB (38.2 at 3,486, until 2026-12-23)
 min_fps = 60                    # on the reference iGPU (--gate-fps)
 max_frame_ms_p99 = 16           # no visible hitch: 99 frames in 100 inside one 60 Hz period
-max_gpu_bytes_per_model = 1048576   # vertices + indices + the BC1 mip chain; measured 779,628
+max_gpu_bytes_per_model = 1048576   # vertices + indices + the BC1 mip chain; measured 877,752 at 8,364 triangles (2026-12-23), 779,628 at 3,486
 max_town_bytes_per_player_s = 8192  # zone -> client with 100 players in view at 20 Hz (--online)
 smoke_count = 48                # --software (CI): enough models to overflow the smallest cap
 smoke_cache_cap_mb = 16
@@ -129,16 +136,20 @@ max_steps_db = 35                     # running, and the fight: the loudest 100 
 # The content bundle (docs/CONTENT.md 4 and 5, docs/LOOK.md 8; scripts/check-look.sh): what
 # `gm-tools content build` writes to assets/built/content and a browser may have to fetch.
 [content]
-max_bundle_bytes = 2097152            # the directory but avatars/ and armour/ (EQUIPMENT.md 6 step 4), counted per kind of atlas (the BC1 files, and the ETC2 variants a phone fetches instead, MODELS.md 5.2; 2026-10-15); measured 1,391,599 (9 props, four atlases, the manifest; 2026-10-14), 1,921,838 with the avatars and overlays in it (2026-10-13)
-max_wear_bytes = 8388608              # avatars/ and armour/: what is fetched a file at a time as it is first seen (the browser's model cache is 16 MiB, WEB.md 9); measured 1,340,906 (1 avatar, 8 overlays; 2026-10-14); the cuirass and the trousers are patches (.gmp, CONTENT.md 3.3) since 2026-10-15
-max_atlas_bytes = 786432              # one atlas (50 icons since the second batch of 2026-10-14: 645,096 at 4 texels a dot, which was 98% of the old cap of 655,360; 33 icons since the cape, 2026-10-14: 568,515 at 4 texels a dot; 32 icons since the body places and the trinkets, 2026-10-13: 560,190) (a client fetches ui.gma and the one of its scale); measured 82,847 / 207,092 / 332,624 / 470,976 at 1 to 4 texels a dot (LOOK.md 2.3: the generic character set)
+# max_bundle_bytes raised on 2026-12-23 at the director's word ("Yes we can go
+# past mem cap": art may pass the old caps until code and art have budgets of their own). Measured
+# on main 76f3ba0: the bundle 2,188,832 bytes with the BC1 files and 2,184,975 with the ETC2 ones.
+# It passed the cap with the element wheel's pictures of 2026-10-19 (ab94767: +424,568); the
+# bodies' models (4185d6f) are worn files.
+max_bundle_bytes = 2359296            # 2.25 MiB, from 2 MiB: the directory but avatars/ and armour/ (EQUIPMENT.md 6 step 4), counted per kind of atlas (the BC1 files, and the ETC2 variants a phone fetches instead, MODELS.md 5.2; 2026-10-15); measured 1,391,599 (9 props, four atlases, the manifest; 2026-10-14), 1,921,838 with the avatars and overlays in it (2026-10-13)
+max_wear_bytes = 16777216             # 16 MiB, from 8 MiB on 2026-12-23 by the director, for the dressed bodies and the cast (measured 6,000,132 that day; what a first session may fetch of it is [art]'s): avatars/ and armour/: what is fetched a file at a time as it is first seen (the browser's model cache is 16 MiB, WEB.md 9); measured 1,340,906 (1 avatar, 8 overlays; 2026-10-14); the cuirass and the trousers are patches (.gmp, CONTENT.md 3.3) since 2026-10-15
 max_prop_gmm_bytes = 131072           # one prop, CONTENT.md 4; measured 2,240-15,830
-max_prop_triangles = 1000             # CONTENT.md 4 (gm-model's limits::PROP_MAX_TRIANGLES)
+max_prop_triangles = 1500             # CONTENT.md 4 (gm-model's limits::PROP_MAX_TRIANGLES); from 1,000 on 2026-12-23 by the director, for the first-person guns and the maul
 max_prop_texture = 256                # per axis
 # One atlas of the skin and the faces, by its texels a dot (2026-12-23, LOOK.md 8): a sheet four
 # times as fine is some seven times the bytes, so one cap for all four gated only the finest.
-# These are what check-look.sh reads; max_atlas_bytes above is read by nothing any more. The icon
-# sheets to come (icons*.gma) are art and count in [art], not here.
+# These are what check-look.sh reads; the single max_atlas_bytes is gone. The icon sheets to
+# come (icons*.gma) are art and count in [art], not here.
 max_atlas_bytes_1 = 262144            # ui.gma, before the first screen; measured 130,586
 max_atlas_bytes_2 = 524288            # ui2.gma, 1080p; measured 339,166
 max_atlas_bytes_3 = 917504            # ui3.gma, a phone; measured 606,322
