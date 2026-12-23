@@ -356,6 +356,65 @@ body's skill is the body's alone by construction; the groups (melee, magic, rang
 weapons' spells and the stacking are section 7, the next job.
 
 
+### 6.8 The bodies dressed (2026-12-23)
+
+Until now a new player picked one of eight people standing in painted underwear. Each
+body's model is now a dressed person (CONTENT.md 3.2: the clothes are the model's, not
+items; armour paints over them or replaces them as before), made from its row of
+`scripts/art/people.toml` (CONTENT.md 7), from the free tiers of the two packs: two shirt
+cuts, so the eight differ by sex, build, head, hair, colour and one marker each.
+
+| Body | Base, scale (w, h, d) | Hair, skin | Clothes | Colour | Marker | Triangles |
+|---|---|---|---|---|---|---|
+| Brute | man, 1.25 / 1.07 / 1.22 | buzzed and bearded, dark brown; light | shirt (no sleeves: bare arms), trousers, boots | cream set x rust | one shoulder plate, bracers | 8,899 |
+| Veteran | man, 1.12 / 1.07 / 1.12 | parted and bearded, grey; light, 8% greyed | shirt, long sleeves, trousers, boots | grey set x slate blue | bracers, a short cape | 8,899 |
+| Soldier | man, 1 / 1 / 1 | buzzed, brown; light | shirt, sleeves to the elbow, trousers, boots | cream set x muster red | none: plain | 8,900 |
+| Huntress | woman, 1 / 1 / 1 | long, auburn; light | blouse and bodice, long sleeves, trousers, boots | cream set x forest green | bracers, a quiver on her back | 8,899 |
+| Sorceress | woman, 0.97 / 1.02 / 0.97 | long, black; dark | blouse and bodice, sleeves, trousers, shoes | grey set x violet | a mantle to the knee | 8,465 |
+| Elder | woman, 0.96 / 0.925 / 0.96 | buns, white; light, 25% greyed | blouse and bodice, sleeves, trousers, shoes | grey set x dun | a shawl | 8,692 |
+| Whelp | man, 0.80 / 0.84 / 0.80, head x 1.15 | parted, light brown, no beard; light | shirt a size up, sleeves, trousers, shoes | cream set x pale | his size and his head | 8,900 |
+| Thief | woman, 0.92 / 0.93 / 0.92 | buzzed, black; dark | blouse and bodice, long sleeves, trousers, boots | grey set x charcoal | two belts | 8,473 |
+
+What the captures show, plainly (`shots/ch05` of the campaign: the eight in the town, the
+creation screen of each, each in every piece of armour on its own paperdoll):
+
+- They read as eight dressed people of two sexes and four sizes. The brute (bulk, beard,
+  bare arms), the veteran (grey, cape), the elder (white buns, the smallest woman) and the
+  whelp (the smallest, a large head) can be told as black silhouettes; **the huntress, the
+  sorceress and the thief are one silhouette in three sizes** and are told by colour, hair
+  and the quiver, and the soldier from the whelp by size.
+- **The Whelp is a boy of fourteen on a man's mesh.** He is as young as the free tier
+  allows: the smallest the infiltrator's band takes (head pivot 1.34 m of 1.32 to 1.55),
+  the slightest build, a head 15% larger on it, no beard, a shirt too large, shoes. The
+  face is a grown man's. The Teen base of the paid tier is `base = "teen"` in his row.
+- **The Elder is a small woman with white hair and a young face.** Her skin is greyed a
+  quarter; the shawl is a short grey cloth on her back and shoulders and does not read as
+  a shawl from the front. A stoop is a posture, not a mesh: baked in, it would bend every
+  overlay and the T-pose the rig is checked in; it waits for the clips (`posture`).
+- Kept from the plan and dropped: the men's extra belt (the shirt has one; the ranger's,
+  cut for the jerkin, sat inside it). Added to it: the veteran's set is tinted past 1.0 to
+  reach blue (a multiply could only darken the grey-green).
+- Armour on the dressed bodies: the cuirass and the trousers paint over the clothes on all
+  eight; the hood and the three helms fit all eight (a helm is sized by the skull now,
+  CONTENT.md 3.3); long hair and buns show under an open helm and beside the hood; the
+  robe is the peasant's tunic dyed blue, and on the women its bodice stays dark.
+- On the creation screen's doll (the first thing a player sees, from the front since
+  2026-12-23) the bare bodies showed open seams at the shoulders, the neck and the wrists,
+  the skull between the locks of the hair and a jagged waist with the painted briefs'
+  strap. None of those is left: the torso, the legs and the covered arms are not there to
+  have seams; the ring of skin round a neckline or a cuff is sunk under the cloth; the head
+  under the hair is painted the hair's colour; trousers end inside the boots they are worn
+  with. Checked on each of the eight from the front, both sides and the back at that
+  framing. What a close look still finds: the pack's own buckles and studs at the wrists
+  (small light bits), a slightly ragged collar at the back of the men's necks.
+- Cost: 472,463 to 527,835 bytes a body ingested (about 365,000 bare), 943,829 bytes
+  on the GPU each (cap 1,048,576); the characters' share of the art budget (the clips in it) 4,736,762
+  of 8,388,608 bytes on a desktop and 3,749,729 of 5,242,880 on a phone.
+
+Not done here: the soldier's file is still `striker_mail` (the name is pinned in the tests
+of four crates other packages were editing); no portrait is rendered by the pipeline (the
+bundle bakes each body's face from its model, CONTENT.md 5.3).
+
 ## 7. The groups, the weapons' spells and the stacking (v2, 2026-10-20)
 
 The director, after the skills overview (MATRIX.md 20): "we should change character
