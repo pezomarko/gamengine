@@ -100,7 +100,7 @@ group = "melee"
 floors = { str = 3, agi = 9, con = 5, int = 4, spr = 4 }
 skill = "dash"
 stamina = 115
-blurb = "A lad of barely eighteen. Runs all day on a bigger stamina pool. Does not hit hard."
+blurb = "A boy of fourteen. Runs all day on a bigger stamina pool. Does not hit hard."
 mode = "action"
 start = { weapon = "spear" }
 

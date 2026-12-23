@@ -4336,7 +4336,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             [3, 9, 5, 4, 4],
             "dash",
             115,
-            "A lad of barely eighteen. Runs all day on a bigger stamina pool. Does not hit hard.",
+            "A boy of fourteen. Runs all day on a bigger stamina pool. Does not hit hard.",
         ),
         body(
             "thief",
