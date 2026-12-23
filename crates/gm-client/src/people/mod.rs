@@ -10,6 +10,7 @@
 //! only one that must, and everything on it that the player has not agreed to is marked
 //! until they agree.
 
+use crate::id;
 use gm_hub_proto::player::{
     HireRow, PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse, TavernRow,
 };

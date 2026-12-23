@@ -28,19 +28,22 @@ impl Front {
             },
         );
         let mut col = Column::new(inner, gap);
-        ui.focus_default(
-            "field",
-            if self.email.is_empty() {
-                "email"
-            } else {
-                "password"
-            },
-        );
+        ui.focus_default(&id!("login").of(if self.email.is_empty() {
+            "email"
+        } else {
+            "password"
+        }));
         let email = Field {
             no_spaces: true,
             ..Field::text(254)
         };
-        ui.text_field(col.take(ui.field_height()), "email", &mut self.email, email);
+        ui.text_field(
+            id!("login.email"),
+            col.take(ui.field_height()),
+            "email",
+            &mut self.email,
+            email,
+        );
         // A password is whatever the keyboard gives, drawable or not.
         let secret = Field {
             secret: !self.show,
@@ -49,6 +52,7 @@ impl Front {
             ..Field::text(256)
         };
         ui.text_field(
+            id!("login.password"),
             col.take(ui.field_height()),
             "password",
             &mut self.password,
@@ -56,6 +60,7 @@ impl Front {
         );
         if self.registering {
             ui.text_field(
+                id!("login.password_again"),
                 col.take(ui.field_height()),
                 "password again",
                 &mut self.again,
@@ -68,7 +73,12 @@ impl Front {
                 "The address is only a name: no mail is sent to it, and a lost password stays lost.",
             );
         }
-        ui.checkbox(col.take(tick), "show the password", &mut self.show);
+        ui.checkbox(
+            id!("login.show_the_password"),
+            col.take(tick),
+            "show the password",
+            &mut self.show,
+        );
         let notice = col.take(2.0 * line);
         let free = !self.waiting();
         let (go, other) = if self.registering {
@@ -77,13 +87,13 @@ impl Front {
             ("Log in", "New account")
         };
         let row = ui.buttons(col.take(ui.button_height()), &[go, other, "Quit"]);
-        let mut submit = ui.button_if(row[0], go, free);
-        if ui.button_if(row[1], other, free) {
+        let mut submit = ui.button_if(id!("login.submit"), row[0], go, free);
+        if ui.button_if(id!("login.other"), row[1], other, free) {
             self.registering = !self.registering;
             self.again.clear();
             self.notice.clear();
         }
-        if ui.button(row[2], "Quit") {
+        if ui.button(id!("login.quit"), row[2], "Quit") {
             return Action::Quit;
         }
         submit |= free && ui.key(Key::Enter);

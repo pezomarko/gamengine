@@ -58,7 +58,12 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.canvas
             .text_in(self.title_face, x, r.y, s, color, &shown);
         let h = self.title_line();
-        self.note(SeenKind::Label, text, Rect::new(x, r.y, tw, h));
+        self.note_in(
+            SeenKind::Label,
+            text,
+            Rect::new(x, r.y, tw, h),
+            Style::Title,
+        );
         h
     }
 
@@ -139,10 +144,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let tw = self.canvas.width_in(self.face, s, text);
         self.canvas
             .text_in(self.face, right - tw, y, s, color, text);
-        self.note(
+        self.note_in(
             SeenKind::Label,
             text,
             Rect::new(right - tw, y, tw, self.ascent_dots * s),
+            Style::Small,
         );
     }
 
@@ -239,4 +245,76 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
         lines.push(line);
     }
     lines
+}
+
+// The spine's API (CLIENT.md 3): the screens' packages are its users.
+#[allow(dead_code)]
+impl<'a, C: Canvas> Ui<'a, C> {
+    /// The face a style is drawn in and the scale it is drawn at, with the atlas in use.
+    fn face_of(&self, style: Style) -> (FaceId, f32) {
+        let has_text = self.canvas.has_face(FaceId::Text);
+        let has_title = self.canvas.has_face(FaceId::Title);
+        let (face, part) = theme::face_of(style, has_text, has_title);
+        (face, (self.scale * part).max(1.0))
+    }
+
+    /// A line of text in a style and an ink, the top of its line at `(x, y)`: what a new
+    /// screen writes with, instead of a face and a colour. Returns its width.
+    pub fn text(&mut self, style: Style, ink: Ink, x: f32, y: f32, text: &str) -> f32 {
+        let (face, scale) = self.face_of(style);
+        let color = theme::ink_of(ink, self.ground);
+        self.canvas.layer(LAYER_INK);
+        self.canvas.text_in(face, x, y, scale, color, text);
+        let w = self.canvas.width_in(face, scale, text);
+        let (_, ascent) = self.canvas.metrics(face);
+        self.note_in(
+            SeenKind::Label,
+            text,
+            Rect::new(x, y, w, ascent * scale),
+            style,
+        );
+        w
+    }
+
+    /// The width of `text` in a style.
+    pub fn measure(&self, style: Style, text: &str) -> f32 {
+        let (face, scale) = self.face_of(style);
+        self.canvas.width_in(face, scale, text)
+    }
+
+    /// The height of a line of a style (the face's line and the gap under it).
+    pub fn line_of(&self, style: Style) -> f32 {
+        let (face, scale) = self.face_of(style);
+        let (line, _) = self.canvas.metrics(face);
+        (line + 3.0) * scale
+    }
+
+    /// Paper: where the game speaks (a card, a banner, the tracker). Drawn with the
+    /// skin's `paper` piece; until the skin has one, as a panel. What is written after it
+    /// stands on paper until `set_ground` or the next panel. Returns the room inside.
+    pub fn paper(&mut self, r: Rect) -> Rect {
+        self.ground_plate(r, "paper", "panel", Ground::Paper)
+    }
+
+    /// A plate over the world: the HUD's own ground (wood). Drawn with the skin's `plate`
+    /// piece; until the skin has one, with the tooltip's, else flat.
+    pub fn plate(&mut self, r: Rect) -> Rect {
+        self.ground_plate(r, "plate", "tooltip", Ground::Wood)
+    }
+
+    fn ground_plate(&mut self, r: Rect, piece: &str, else_piece: &str, ground: Ground) -> Rect {
+        let s = self.scale;
+        self.canvas.layer(LAYER_PLATES);
+        if !self.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4])
+            && !self
+                .canvas
+                .frame(r.x, r.y, r.w, r.h, else_piece, s, [1.0; 4])
+        {
+            self.canvas.rect(r.x, r.y, r.w, r.h, PLATE);
+            self.outline(r, EDGE);
+        }
+        self.canvas.layer(LAYER_INK);
+        self.ground = ground;
+        r.inset(8.0 * s)
+    }
 }

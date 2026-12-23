@@ -137,6 +137,7 @@ impl People {
                 .unwrap_or_default()
         };
         ui.grid(
+            id!("trade.yours"),
             col.take(offer_h),
             "yours",
             cols,
@@ -232,6 +233,7 @@ impl People {
                 .unwrap_or_default()
         };
         ui.grid(
+            id!("trade.theirs"),
             col.take(offer_h),
             "theirs",
             cols,
@@ -273,6 +275,7 @@ impl People {
                 .unwrap_or_default()
         };
         ui.grid(
+            id!("trade.carried"),
             col.take(carried_h),
             "carried",
             cols,
@@ -308,7 +311,7 @@ impl People {
         let wide = ui.text_width("Set coin") + 12.0 * s;
         let set = Rect::new(fields.x + fields.w - wide, fields.y + fields.h - h, wide, h);
         let room = Rect::new(fields.x, fields.y, fields.w - wide - gap, fields.h);
-        coin_fields(ui, room, gap, &mut t.coin);
+        coin_fields(ui, &id!("trade.coin"), room, gap, &mut t.coin);
         let coin = silver_of(&t.coin);
 
         // What is said: how it ended; that the other is gone; the hub's last word (about
@@ -372,7 +375,7 @@ impl People {
 
         if over.is_some() {
             let row = ui.buttons(col.take(h), &["Close"]);
-            if ui.button(row[0], "Close") || ui.key(Key::Escape) {
+            if ui.button(id!("trade.close"), row[0], "Close") || ui.key(Key::Escape) {
                 return PeopleAction::Close;
             }
             return PeopleAction::None;
@@ -387,7 +390,8 @@ impl People {
         let offer_by_drag = dropped_to_offer
             .filter(|id| items.iter().any(|i| i.id == *id && !i.worn))
             .filter(|id| !mine.items.iter().any(|o| o.id == *id));
-        let offer_pressed = ui.button_if(row[0], "Offer", may && loose.is_some());
+        let offer_pressed =
+            ui.button_if(id!("trade.offer"), row[0], "Offer", may && loose.is_some());
         if let Some(item) = offer_by_drag
             .filter(|_| may)
             .or(loose.filter(|_| offer_pressed))
@@ -397,7 +401,12 @@ impl People {
         }
         let retract_by_drag =
             dropped_to_retract.filter(|id| mine.items.iter().any(|o| o.id == *id));
-        let retract_pressed = ui.button_if(row[1], "Take back", may && offered.is_some());
+        let retract_pressed = ui.button_if(
+            id!("trade.take_back"),
+            row[1],
+            "Take back",
+            may && offered.is_some(),
+        );
         if let Some(item) = retract_by_drag
             .filter(|_| may)
             .or(offered.filter(|_| retract_pressed))
@@ -405,19 +414,23 @@ impl People {
             let change = PlayerEcon::TradeRetract { trade: id, item };
             op = Some((What::Change("taken back"), change));
         }
-        if ui.button_if(set, "Set coin", may && coin.is_some())
-            && let Some(coin) = coin
+        if ui.button_if(
+            id!("trade.set_coin"),
+            set,
+            "Set coin",
+            may && coin.is_some(),
+        ) && let Some(coin) = coin
         {
             let change = PlayerEcon::TradeCoin { trade: id, coin };
             op = Some((What::Change("the coin is set"), change));
         }
-        if ui.button_if(row[2], "Accept", armed)
+        if ui.button_if(id!("trade.accept"), row[2], "Accept", armed)
             && let Some(version) = version
         {
             let accept = PlayerEcon::TradeAccept { trade: id, version };
             op = Some((What::Accept(theirs.clone()), accept));
         }
-        if ui.button(row[3], "Cancel") || ui.key(Key::Escape) {
+        if ui.button(id!("trade.cancel"), row[3], "Cancel") || ui.key(Key::Escape) {
             // Said and not waited for: the window is gone either way.
             self.ask(hub, What::Change(""), PlayerEcon::TradeCancel { trade: id });
             return PeopleAction::Close;

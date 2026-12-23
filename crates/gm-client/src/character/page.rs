@@ -67,7 +67,7 @@ impl CharacterPage {
             &words,
         );
         let buttons = ui.buttons(Rect::new(row.x, row.y, row.w * 0.4, row.h), &["Close"]);
-        if ui.button(buttons[0], "Close") {
+        if ui.button(id!("sheet.close"), buttons[0], "Close") {
             return CharacterAction::Close;
         }
         CharacterAction::None

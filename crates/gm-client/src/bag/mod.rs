@@ -14,6 +14,7 @@
 //! - Nothing is said that the hub did not say: a list that has not been answered is not
 //!   an empty list.
 
+use crate::id;
 use gm_hub_proto::player::{PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{
     CharacterId, HubError, ItemSummary, ListingSummary, PLACE_ACCESSORY, PLACE_ARMOUR, PLACE_HEAD,

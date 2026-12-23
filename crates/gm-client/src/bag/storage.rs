@@ -33,6 +33,7 @@ impl Bag {
                 .unwrap_or_default()
         };
         ui.grid(
+            id!("storage.stored"),
             area,
             "stored",
             cols,
@@ -63,8 +64,8 @@ impl Bag {
         self.notice_lines(ui, col.take(2.0 * line));
         let may = self.ready() && picked.is_some();
         let row = ui.buttons(col.take(h), &["Take", "Back"]);
-        let take = ui.button_if(row[0], "Take", may);
-        if ui.button(row[1], "Back") || ui.key(Key::Escape) {
+        let take = ui.button_if(id!("storage.take"), row[0], "Take", may);
+        if ui.button(id!("storage.back"), row[1], "Back") || ui.key(Key::Escape) {
             self.page = Page::Inventory;
             self.notice.clear();
             return BagAction::None;
@@ -105,8 +106,8 @@ impl Bag {
         // Gold and silver apart, and the whole said back in words before it is sent: a
         // price is never a row of digits to miscount.
         let fields = col.take(ui.field_height());
-        ui.focus_default("field", "gold");
-        coin_fields(ui, fields, gap, &mut self.price);
+        ui.focus_default(&id!("price.gold"));
+        coin_fields(ui, &id!("price"), fields, gap, &mut self.price);
         let price = self.price();
         let shown = col.take(line);
         match price {
@@ -116,8 +117,8 @@ impl Bag {
         self.notice_lines(ui, col.take(3.0 * line));
         let may = self.ready() && price.is_some() && item.is_some();
         let row = ui.buttons(col.take(h), &["List it", "Back"]);
-        let mut list = ui.button_if(row[0], "List it", may);
-        if ui.button(row[1], "Back") || ui.key(Key::Escape) {
+        let mut list = ui.button_if(id!("price.list_it"), row[0], "List it", may);
+        if ui.button(id!("price.back"), row[1], "Back") || ui.key(Key::Escape) {
             self.page = Page::Inventory;
             self.selling = None;
             self.notice.clear();

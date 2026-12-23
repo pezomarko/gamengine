@@ -55,10 +55,10 @@ impl People {
                 vec![r.name.clone(), r.role.clone(), coin_row(r.price, 12), hired]
             })
             .collect();
-        ui.focus_default("list", "for hire");
+        ui.focus_default(&id!("tavern.for_hire"));
         ui.list(
+            id!("tavern.for_hire"),
             col.take(list),
-            "for hire",
             &[0.0, 0.38, 0.52, 0.8],
             &rows,
             &mut t.picked,
@@ -92,8 +92,8 @@ impl People {
             .map(|r| vec![r.name.clone(), r.role.clone(), until(r.ends_at, unix)])
             .collect();
         ui.list(
+            id!("tavern.hires"),
             col.take(hires),
-            "hires",
             &[0.0, 0.42, 0.62],
             &hired_rows,
             &mut t.hired,
@@ -121,7 +121,7 @@ impl People {
             None => {}
         }
         let fields = col.take(ui.field_height());
-        coin_fields(ui, fields, gap, &mut t.price);
+        coin_fields(ui, &id!("tavern.price"), fields, gap, &mut t.price);
         let price = silver_of(&t.price).filter(|p| *p > 0);
         let listed = t.listed;
         let known = t.list.is_some();
@@ -132,8 +132,12 @@ impl People {
             &["Hire", "Dismiss", "List", "Withdraw", "Back"],
         );
         let mut op: Option<(&'static str, PlayerEcon)> = None;
-        if ui.button_if(row[0], "Hire", ready && picked.is_some())
-            && let Some(row) = &picked
+        if ui.button_if(
+            id!("tavern.hire"),
+            row[0],
+            "Hire",
+            ready && picked.is_some(),
+        ) && let Some(row) = &picked
         {
             // At the price shown: the hub refuses when it is another now.
             let hire = PlayerEcon::Hire {
@@ -145,12 +149,16 @@ impl People {
                 hire,
             ));
         }
-        if ui.button_if(row[1], "Dismiss", ready && hired.is_some())
-            && let Some(hire) = hired
+        if ui.button_if(
+            id!("tavern.dismiss"),
+            row[1],
+            "Dismiss",
+            ready && hired.is_some(),
+        ) && let Some(hire) = hired
         {
             op = Some(("sent away", PlayerEcon::Dismiss { hire }));
         }
-        if ui.button_if(row[2], "List", ready && price.is_some())
+        if ui.button_if(id!("tavern.list"), row[2], "List", ready && price.is_some())
             && let Some(price) = price
         {
             op = Some((
@@ -158,10 +166,15 @@ impl People {
                 PlayerEcon::HireList { price },
             ));
         }
-        if ui.button_if(row[3], "Withdraw", ready && listed.is_some_and(|p| p > 0)) {
+        if ui.button_if(
+            id!("tavern.withdraw"),
+            row[3],
+            "Withdraw",
+            ready && listed.is_some_and(|p| p > 0),
+        ) {
             op = Some(("not for hire any more", PlayerEcon::HireUnlist));
         }
-        if ui.button(row[4], "Back") || ui.key(Key::Escape) {
+        if ui.button(id!("tavern.back"), row[4], "Back") || ui.key(Key::Escape) {
             self.page = Page::People;
             self.notice.clear();
             return PeopleAction::None;

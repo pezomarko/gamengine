@@ -102,8 +102,15 @@ pub(super) fn kit_columns<C: Canvas>(
             None if none => rows.len() - 1,
             None => ui::NONE,
         };
-        let event = ui.list_marked(r, name, &COLS, &rows, &marks, &mut at);
-        if let Some(i) = ui.row_over(name) {
+        let event = ui.list_marked(
+            id!("build.kit.list").of(name),
+            r,
+            &COLS,
+            &rows,
+            &marks,
+            &mut at,
+        );
+        if let Some(i) = ui.row_over(&id!("build.kit.list").of(name)) {
             over = list.get(i).map(|(i, ..)| *i);
             why = reasons.get(i).cloned().flatten();
         }
@@ -233,7 +240,14 @@ pub(super) fn kit_columns<C: Canvas>(
         let name = if n == 0 { "actives" } else { "actives b" };
         let mut at = ui::NONE;
         let r = list_rect(cols[first_active + n], part.len());
-        if ui.list_marked(r, name, &COLS, &rows, &marks, &mut at) != ListEvent::None
+        if ui.list_marked(
+            id!("build.kit.list").of(name),
+            r,
+            &COLS,
+            &rows,
+            &marks,
+            &mut at,
+        ) != ListEvent::None
             && let Some((i, ..)) = part.get(at)
         {
             if b.actives.contains(i) {
@@ -242,7 +256,7 @@ pub(super) fn kit_columns<C: Canvas>(
                 b.actives.push(*i);
             }
         }
-        if let Some(i) = ui.row_over(name) {
+        if let Some(i) = ui.row_over(&id!("build.kit.list").of(name)) {
             over = part.get(i).map(|(i, ..)| *i);
             why = reasons.get(i).cloned().flatten();
         }

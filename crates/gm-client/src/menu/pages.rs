@@ -16,26 +16,45 @@ impl GameMenu {
         let panel = Rect::centred(ui.size(), 160.0 * s, ui.panel_height(inner, true));
         let inner = ui.panel(panel, "menu");
         let mut col = Column::new(inner, gap);
-        if ui.button(col.take(h), "Resume") || ui.key(Key::Escape) {
+        if ui.button(id!("menu.resume"), col.take(h), "Resume") || ui.key(Key::Escape) {
             return MenuAction::Resume;
         }
-        if ui.button_if(col.take(h), "Inventory", offers.inventory) {
+        if ui.button_if(
+            id!("menu.inventory"),
+            col.take(h),
+            "Inventory",
+            offers.inventory,
+        ) {
             return MenuAction::Inventory;
         }
-        if ui.button_if(col.take(h), "Equipment", offers.equipment) {
+        if ui.button_if(
+            id!("menu.equipment"),
+            col.take(h),
+            "Equipment",
+            offers.equipment,
+        ) {
             return MenuAction::Equipment;
         }
-        if ui.button_if(col.take(h), "People", offers.people) {
+        if ui.button_if(id!("menu.people"), col.take(h), "People", offers.people) {
             return MenuAction::People;
         }
-        if ui.button_if(col.take(h), "Character", offers.people) {
+        if ui.button_if(
+            id!("menu.character"),
+            col.take(h),
+            "Character",
+            offers.people,
+        ) {
             return MenuAction::Character;
         }
-        if offers.gm && ui.button(col.take(h), "Game master") {
+        if offers.gm && ui.button(id!("menu.game_master"), col.take(h), "Game master") {
             return MenuAction::Gm;
         }
-        if ui.button_if(col.take(h), "Travel", offers.travel && hub.is_some())
-            && let Some((hub, session)) = hub
+        if ui.button_if(
+            id!("menu.travel"),
+            col.take(h),
+            "Travel",
+            offers.travel && hub.is_some(),
+        ) && let Some((hub, session)) = hub
         {
             self.page = Page::Travel;
             self.notice.clear();
@@ -43,22 +62,23 @@ impl GameMenu {
         }
         if let Some(on) = offers.page_fullscreen
             && ui.button(
+                id!("menu.fullscreen"),
                 col.take(h),
                 if on { "Leave fullscreen" } else { "Fullscreen" },
             )
         {
             return MenuAction::PageFullscreen;
         }
-        if ui.button(col.take(h), "Settings") {
+        if ui.button(id!("menu.settings"), col.take(h), "Settings") {
             self.page = Page::Settings;
         }
-        if ui.button(col.take(h), "Keys") {
+        if ui.button(id!("menu.keys"), col.take(h), "Keys") {
             self.page = Page::Keys;
         }
-        if ui.button_if(col.take(h), "Leave", offers.leave) {
+        if ui.button_if(id!("menu.leave"), col.take(h), "Leave", offers.leave) {
             return MenuAction::Leave;
         }
-        if ui.button_if(col.take(h), "Quit", offers.quit) {
+        if ui.button_if(id!("menu.quit"), col.take(h), "Quit", offers.quit) {
             return MenuAction::Quit;
         }
         // There is no pause in a shared world.
@@ -120,7 +140,7 @@ impl GameMenu {
         let row = col.take(gap + ui.button_height());
         let back = Rect::new(row.x, row.y + gap, row.w, ui.button_height());
         let row = ui.buttons(back, &["Back"]);
-        if ui.button(row[0], "Back") || ui.key(Key::Escape) {
+        if ui.button(id!("keys.back"), row[0], "Back") || ui.key(Key::Escape) {
             self.page = Page::Main;
         }
         MenuAction::None
@@ -174,10 +194,10 @@ impl GameMenu {
                 ]
             })
             .collect();
-        ui.focus_default("list", "zones");
+        ui.focus_default(&id!("travel.zones"));
         let event = ui.list(
+            id!("travel.zones"),
             col.take(list),
-            "zones",
             &[0.0, 0.36, 0.64],
             &rows,
             &mut self.picked,
@@ -190,9 +210,9 @@ impl GameMenu {
         }
         let row = ui.buttons(col.take(ui.button_height()), &["Go", "Back"]);
         let target = self.zones.get(self.picked).filter(|z| closed(z).is_none());
-        let mut go = ui.button_if(row[0], "Go", target.is_some());
+        let mut go = ui.button_if(id!("travel.go"), row[0], "Go", target.is_some());
         go |= target.is_some() && event == ListEvent::Activated;
-        if ui.button(row[1], "Back") || ui.key(Key::Escape) {
+        if ui.button(id!("travel.back"), row[1], "Back") || ui.key(Key::Escape) {
             self.page = Page::Main;
         }
         // Enter that no button took is the page's own: Go.
@@ -218,6 +238,7 @@ impl GameMenu {
         let inner = ui.panel(panel, "settings");
         let mut col = Column::new(inner, gap);
         let mut changed = ui.slider(
+            id!("settings.mouse_sensitivity"),
             col.take(ui.field_height()),
             "mouse sensitivity",
             &mut settings.sensitivity,
@@ -226,6 +247,7 @@ impl GameMenu {
         // The sound (SOUND.md 3.2): how loud, and whether at all.
         let mut volume = settings.volume.min(100) as f32;
         if ui.slider(
+            id!("settings.volume"),
             col.take(ui.field_height()),
             "volume",
             &mut volume,
@@ -234,10 +256,16 @@ impl GameMenu {
             settings.volume = volume.round() as u8;
             changed = true;
         }
-        changed |= ui.checkbox(col.take(h), "no sound", &mut settings.mute);
+        changed |= ui.checkbox(
+            id!("settings.no_sound"),
+            col.take(h),
+            "no sound",
+            &mut settings.mute,
+        );
         // The size of everything drawn here: what the window gives, or one of four.
         let mut size = settings.ui_scale.min(4) as usize;
         if ui.choice(
+            id!("settings.size_of_text"),
             col.take(ui.field_height()),
             "size of text",
             &["by the window", "1", "2", "3", "4"],
@@ -247,15 +275,21 @@ impl GameMenu {
             changed = true;
         }
         changed |= ui.checkbox(
+            id!("settings.invert_the_mouse_s_up_and_down"),
             col.take(h),
             "invert the mouse's up and down",
             &mut settings.invert,
         );
         if offers.fullscreen {
-            changed |= ui.checkbox(col.take(h), "fullscreen", &mut settings.fullscreen);
+            changed |= ui.checkbox(
+                id!("settings.fullscreen"),
+                col.take(h),
+                "fullscreen",
+                &mut settings.fullscreen,
+            );
         }
         let row = ui.buttons(col.take(h), &["Back"]);
-        if ui.button(row[0], "Back") || ui.key(Key::Escape) {
+        if ui.button(id!("settings.back"), row[0], "Back") || ui.key(Key::Escape) {
             self.page = Page::Main;
         }
         if changed {

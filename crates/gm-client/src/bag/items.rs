@@ -130,9 +130,11 @@ pub(crate) fn silver_of(fields: &[String; 2]) -> Option<i64> {
     (0..=MAX_PRICE).contains(&total).then_some(total)
 }
 
-/// The two fields a price is named in (gold, silver: digits only), across `r`.
+/// The two fields a price is named in (gold, silver: digits only), across `r`; their ids
+/// are `<id>.gold` and `<id>.silver`.
 pub(crate) fn coin_fields<C: Canvas>(
     ui: &mut Ui<'_, C>,
+    id: &crate::ui::Id,
     r: Rect,
     gap: f32,
     fields: &mut [String; 2],
@@ -140,7 +142,13 @@ pub(crate) fn coin_fields<C: Canvas>(
     let w = (r.w - gap) / 2.0;
     for (i, (label, digits)) in [("gold", 10), ("silver", 2)].into_iter().enumerate() {
         let at = Rect::new(r.x + i as f32 * (w + gap), r.y, w, r.h);
-        ui.text_field(at, label, &mut fields[i], Field::number(digits));
+        ui.text_field(
+            id.of(label),
+            at,
+            label,
+            &mut fields[i],
+            Field::number(digits),
+        );
     }
 }
 

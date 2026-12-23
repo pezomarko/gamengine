@@ -3,6 +3,7 @@
 //! creation and there is no trainer). The build editor here is the creation screen's
 //! (BODIES.md 6.7) and the game master's (GM.md 4), which wears any build at once.
 
+use crate::id;
 use gm_core::build::{AbilityDef, Build, BuildError, ContentPack, MAX_ACTIVES, Slot, Worn};
 use gm_core::matrix::{Aspects, Attributes, Element};
 use gm_core::tick::TickRate;

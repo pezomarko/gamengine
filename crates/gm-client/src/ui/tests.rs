@@ -1,4 +1,5 @@
 use super::*;
+use crate::id;
 
 /// A canvas that remembers what was drawn on it.
 #[derive(Default)]
@@ -37,6 +38,12 @@ pub fn tidy(canvas: &Recorder, state: &UiState, need: f32) {
 /// As `tidy`; `whole` for a screen laid out across the frame (the selector,
 /// CLIENT.md 4.2): then the frame is its panel and the height rule is the frame's.
 pub fn tidy_in(canvas: &Recorder, state: &UiState, need: f32, whole: bool) {
+    assert!(
+        state.duplicate_ids.is_empty(),
+        "{}: more than one widget has the id {:?}",
+        state.screen,
+        state.duplicate_ids
+    );
     let scale = scale_for(canvas.size, need, 0);
     let (w, h) = canvas.size;
     // The panels: every plate drawn in the panel's colour (the inventory draws two
@@ -99,7 +106,7 @@ pub fn tidy_in(canvas: &Recorder, state: &UiState, need: f32, whole: bool) {
     let clickable: Vec<&Seen> = state
         .seen
         .iter()
-        .filter(|s| s.kind != SeenKind::Label)
+        .filter(|s| s.kind != SeenKind::Label && s.kind != SeenKind::Off)
         .collect();
     for (i, a) in clickable.iter().enumerate() {
         for b in &clickable[..i] {
@@ -147,30 +154,36 @@ fn rows() -> Vec<Vec<String>> {
 fn frame(form: &mut Form, state: &mut UiState, input: &UiInput) {
     let mut canvas = Recorder::new(1280.0, 720.0);
     let mut ui = Ui::begin(&mut canvas, state, input, "form", 200.0);
-    ui.focus_default("field", "name");
+    ui.focus_default(&id!("t.name"));
     ui.text_field(
+        id!("t.name"),
         Rect::new(100.0, 100.0, 200.0, 60.0),
         "name",
         &mut form.name,
         Field::text(8),
     );
     ui.text_field(
+        id!("t.password"),
         Rect::new(100.0, 170.0, 200.0, 60.0),
         "password",
         &mut form.secret,
         Field::secret(64),
     );
     form.event = ui.list(
+        id!("t.rows"),
         Rect::new(100.0, 240.0, 300.0, 5.0 * (ui.line() + 4.0) + 4.0),
-        "rows",
         &[0.0, 0.8],
         &rows(),
         &mut form.picked,
     );
-    if ui.button(Rect::new(100.0, 500.0, 90.0, 34.0), "OK") {
+    if ui.button(id!("t.ok"), Rect::new(100.0, 500.0, 90.0, 34.0), "OK") {
         form.ok += 1;
     }
-    if ui.button(Rect::new(200.0, 500.0, 90.0, 34.0), "Cancel") {
+    if ui.button(
+        id!("t.cancel"),
+        Rect::new(200.0, 500.0, 90.0, 34.0),
+        "Cancel",
+    ) {
         form.cancel += 1;
     }
     ui.end();
@@ -293,7 +306,7 @@ fn a_text_field_takes_characters_up_to_its_length_and_edits_in_the_middle() {
     frame(&mut f, &mut st, &UiInput::default());
     assert_eq!(
         st.focus(),
-        Some("field:name"),
+        Some("t.name"),
         "the first field has the keyboard"
     );
     assert!(st.typing());
@@ -325,11 +338,12 @@ fn a_text_field_takes_characters_up_to_its_length_and_edits_in_the_middle() {
 fn a_secret_is_shown_as_dots_and_not_told_to_scripts() {
     let (mut f, mut st) = form();
     frame(&mut f, &mut st, &keys(&[Key::Tab]));
-    assert_eq!(st.focus(), Some("field:password"));
+    assert_eq!(st.focus(), Some("t.password"));
     let mut canvas = Recorder::new(1280.0, 720.0);
     let input = typed("hunter22");
     let mut ui = Ui::begin(&mut canvas, &mut st, &input, "form", 200.0);
     ui.text_field(
+        id!("t.password"),
         Rect::new(100.0, 170.0, 200.0, 60.0),
         "password",
         &mut f.secret,
@@ -354,18 +368,12 @@ fn tab_walks_the_focus_in_the_order_drawn_and_enter_presses_the_focused_button()
     }
     assert_eq!(
         order,
-        [
-            "field:password",
-            "list:rows",
-            "button:OK",
-            "button:Cancel",
-            "field:name"
-        ]
+        ["t.password", "t.rows", "t.ok", "t.cancel", "t.name"]
     );
     frame(&mut f, &mut st, &keys(&[Key::BackTab, Key::BackTab]));
-    assert_eq!(st.focus(), Some("button:Cancel"), "one step back per frame");
+    assert_eq!(st.focus(), Some("t.cancel"), "one step back per frame");
     frame(&mut f, &mut st, &keys(&[Key::BackTab]));
-    assert_eq!(st.focus(), Some("button:OK"));
+    assert_eq!(st.focus(), Some("t.ok"));
     frame(&mut f, &mut st, &keys(&[Key::Enter]));
     assert_eq!((f.ok, f.cancel), (1, 0));
 }
@@ -375,7 +383,7 @@ fn a_list_selects_scrolls_and_activates() {
     let (mut f, mut st) = form();
     frame(&mut f, &mut st, &keys(&[Key::Tab]));
     frame(&mut f, &mut st, &keys(&[Key::Tab]));
-    assert_eq!(st.focus(), Some("list:rows"));
+    assert_eq!(st.focus(), Some("t.rows"));
     frame(&mut f, &mut st, &keys(&[Key::Down, Key::Down]));
     assert_eq!((f.picked, f.event), (2, ListEvent::Picked));
     // Past the five rows that fit: the window follows the selection.
@@ -475,20 +483,31 @@ fn what_is_clicked_is_found_by_its_name_not_by_a_part_of_it() {
         vec!["Aldric".to_string(), "frostweaver".to_string()],
     ];
     ui.list(
+        id!("t.characters"),
         Rect::new(10.0, 10.0, 400.0, 80.0),
-        "characters",
         &[0.0, 0.5],
         &rows,
         &mut picked,
     );
-    ui.button_if(Rect::new(10.0, 100.0, 80.0, 30.0), "Play", false);
-    ui.button(Rect::new(100.0, 100.0, 120.0, 30.0), "Log out");
+    ui.button_if(
+        id!("t.play"),
+        Rect::new(10.0, 100.0, 80.0, 30.0),
+        "Play",
+        false,
+    );
+    ui.button(
+        id!("t.log_out"),
+        Rect::new(100.0, 100.0, 120.0, 30.0),
+        "Log out",
+    );
     ui.checkbox(
+        id!("t.show_the_password"),
         Rect::new(10.0, 140.0, 300.0, 30.0),
         "show the password",
         &mut on,
     );
     ui.choice(
+        id!("t.size_of_text"),
         Rect::new(10.0, 180.0, 400.0, 60.0),
         "size of text",
         &["by the window", "1", "2", "3", "4"],
@@ -519,6 +538,7 @@ fn what_is_clicked_is_found_by_its_name_not_by_a_part_of_it() {
         let mut canvas = Recorder::new(1280.0, 720.0);
         let mut ui = Ui::begin(&mut canvas, &mut st, &input, "characters", 340.0);
         ui.choice(
+            id!("t.size_of_text"),
             Rect::new(10.0, 180.0, 400.0, 60.0),
             "size of text",
             &["by the window", "1", "2", "3", "4"],
@@ -563,7 +583,7 @@ fn the_focus_does_not_survive_a_change_of_screen() {
     let mut canvas = Recorder::new(1280.0, 720.0);
     let input = UiInput::default();
     let mut ui = Ui::begin(&mut canvas, &mut st, &input, "other", 200.0);
-    assert!(!ui.button(Rect::new(0.0, 0.0, 50.0, 20.0), "Back"));
+    assert!(!ui.button(id!("t.back"), Rect::new(0.0, 0.0, 50.0, 20.0), "Back"));
     ui.end();
     assert_eq!(st.focus(), None);
     assert_eq!(st.screen, "other");
@@ -577,8 +597,19 @@ fn checkboxes_and_sliders_change_by_mouse_and_keys() {
     let run = |st: &mut UiState, input: &UiInput, on: &mut bool, v: &mut f32| {
         let mut canvas = Recorder::new(1280.0, 720.0);
         let mut ui = Ui::begin(&mut canvas, st, input, "settings", 200.0);
-        ui.checkbox(Rect::new(10.0, 10.0, 200.0, 30.0), "invert", on);
-        ui.slider(Rect::new(10.0, 50.0, 200.0, 50.0), "speed", v, (0.0, 2.0));
+        ui.checkbox(
+            id!("t.invert"),
+            Rect::new(10.0, 10.0, 200.0, 30.0),
+            "invert",
+            on,
+        );
+        ui.slider(
+            id!("t.speed"),
+            Rect::new(10.0, 50.0, 200.0, 50.0),
+            "speed",
+            v,
+            (0.0, 2.0),
+        );
         ui.end();
     };
     for input in click((20.0, 25.0)) {
@@ -630,4 +661,150 @@ fn the_scale_grows_with_the_frame_and_keeps_a_panel_inside_it() {
     // A tall narrow window: the panel must still fit.
     assert_eq!(scale_for((700.0, 1200.0), 300.0, 0), 2.0);
     assert_eq!(scale_for((250.0, 1200.0), 300.0, 0), 1.0);
+}
+
+/// One frame of a screen made of what `draw` draws, at 1280×720.
+fn one_frame(state: &mut UiState, input: &UiInput, draw: impl FnOnce(&mut Ui<'_, Recorder>)) {
+    let mut canvas = Recorder::new(1280.0, 720.0);
+    let mut ui = Ui::begin(&mut canvas, state, input, "ids", 300.0);
+    draw(&mut ui);
+    ui.end();
+}
+
+#[test]
+fn an_id_is_made_of_lower_case_parts_and_composes() {
+    assert_eq!(id!("login.submit").as_str(), "login.submit");
+    assert_eq!(id!("create.body").of("Elder").as_str(), "create.body.elder");
+    assert_eq!(id!("bag.quick").of("bar F").as_str(), "bag.quick.bar_f");
+    assert_eq!(id!("hud.cell").n(2).as_str(), "hud.cell.2");
+    assert_eq!(id!("chat").of("").as_str(), "chat._");
+    for good in ["a", "menu.back", "hud.cell.2", "bag.item.great_helm"] {
+        assert!(Id::well_formed(good), "{good}");
+    }
+    for bad in [
+        "",
+        "Menu.back",
+        "menu..back",
+        "menu.",
+        "menu back",
+        "menu:back",
+    ] {
+        assert!(!Id::well_formed(bad), "{bad}");
+    }
+}
+
+#[test]
+fn two_widgets_with_one_id_in_a_frame_are_told_of() {
+    let mut state = UiState::default();
+    let input = UiInput::default();
+    one_frame(&mut state, &input, |ui| {
+        ui.button(id!("t.go"), Rect::new(10.0, 10.0, 80.0, 30.0), "Go");
+        ui.button(id!("t.go"), Rect::new(10.0, 50.0, 80.0, 30.0), "Go on");
+        ui.button(id!("t.back"), Rect::new(10.0, 90.0, 80.0, 30.0), "Back");
+    });
+    assert_eq!(state.duplicate_ids, ["t.go"]);
+    one_frame(&mut state, &input, |ui| {
+        ui.button(id!("t.go"), Rect::new(10.0, 10.0, 80.0, 30.0), "Go");
+        ui.button(id!("t.back"), Rect::new(10.0, 90.0, 80.0, 30.0), "Go");
+    });
+    assert!(
+        state.duplicate_ids.is_empty(),
+        "the same words are not the same widget"
+    );
+}
+
+#[test]
+fn a_widget_keeps_its_focus_and_its_address_when_its_words_change() {
+    let mut state = UiState::default();
+    let at = Rect::new(10.0, 10.0, 120.0, 30.0);
+    one_frame(&mut state, &keys(&[Key::Tab]), |ui| {
+        ui.button(id!("t.go"), at, "Go");
+    });
+    assert_eq!(state.focus(), Some("t.go"));
+    // Another language, a rename: the same widget.
+    let mut pressed = false;
+    one_frame(&mut state, &keys(&[Key::Enter]), |ui| {
+        pressed = ui.button(id!("t.go"), at, "Kreni");
+    });
+    assert!(pressed, "Enter presses the widget that had the keyboard");
+    assert_eq!(state.focus(), Some("t.go"));
+    assert_eq!(state.find("#t.go").map(|s| s.text.as_str()), Some("Kreni"));
+    assert!(state.find("Go").is_none() && state.find("Kreni").is_some());
+}
+
+#[test]
+fn the_record_says_id_words_style_ground_and_state() {
+    let mut state = UiState::default();
+    let input = UiInput::default();
+    let mut ticked = true;
+    let mut which = 1;
+    one_frame(&mut state, &input, |ui| {
+        let inside = ui.panel(Rect::new(0.0, 0.0, 600.0, 400.0), "Things");
+        ui.button_or(
+            id!("t.sell"),
+            Rect::new(inside.x, 60.0, 100.0, 30.0),
+            "Sell",
+            Some("no stall"),
+        );
+        ui.button_if(
+            id!("t.wear"),
+            Rect::new(inside.x, 100.0, 100.0, 30.0),
+            "Wear",
+            false,
+        );
+        ui.checkbox(
+            id!("t.mute"),
+            Rect::new(inside.x, 140.0, 200.0, 30.0),
+            "no sound",
+            &mut ticked,
+        );
+        ui.choice(
+            id!("t.style"),
+            Rect::new(inside.x, 180.0, 400.0, 60.0),
+            "style",
+            &["Action", "Classic"],
+            &mut which,
+        );
+        ui.text(Style::Head, Ink::Gold, inside.x, 250.0, "Vesna");
+        let page = ui.paper(Rect::new(inside.x, 280.0, 300.0, 100.0));
+        ui.text(Style::Small, Ink::Dim, page.x, page.y, "stage 2 of 6");
+    });
+    let sell = state
+        .find_id("t.sell")
+        .expect("an off button is in the record");
+    assert!(sell.off && sell.text == "Sell (off: no stall)");
+    assert!(
+        state.find("#t.sell").is_none(),
+        "what is off is not clicked"
+    );
+    let wear = state.find_id("t.wear").expect("a silent off button too");
+    assert_eq!((wear.kind, wear.off), (SeenKind::Off, true));
+    assert!(
+        !state.shows("Wear"),
+        "found by its id only, as before it was not there"
+    );
+    assert!(state.shows("#t.wear off") && !state.shows("#t.wear on"));
+    assert!(state.shows("#t.mute picked") && state.shows("#t.mute says \"no sound\""));
+    assert!(state.shows("#t.style.classic picked") && !state.shows("#t.style.action picked"));
+    assert!(state.shows("no #t.gone") && !state.shows("no #t.mute") && !state.shows("#t.gone"));
+    let title = state.seen.iter().find(|s| s.text == "Things").unwrap();
+    assert_eq!((title.style, title.ground), (Style::Title, Ground::Wood));
+    let name = state.seen.iter().find(|s| s.text == "Vesna").unwrap();
+    assert_eq!(
+        (name.style, name.ground, name.id.clone()),
+        (Style::Head, Ground::Wood, None)
+    );
+    let small = state
+        .seen
+        .iter()
+        .find(|s| s.text == "stage 2 of 6")
+        .unwrap();
+    assert_eq!((small.style, small.ground), (Style::Small, Ground::Paper));
+    let dump = state.dump();
+    assert!(
+        dump.contains("#t.sell Label off \"Sell (off: no stall)\""),
+        "{dump}"
+    );
+    assert!(dump.contains("#t.style.classic Check picked"), "{dump}");
+    assert!(state.duplicate_ids.is_empty());
 }

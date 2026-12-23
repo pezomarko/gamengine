@@ -15,6 +15,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
     #[allow(clippy::too_many_arguments)]
     pub fn grid(
         &mut self,
+        id: Id,
         r: Rect,
         name: &str,
         cols: usize,
@@ -25,7 +26,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         tooltip: &dyn Fn(&SlotThing) -> TipLines,
     ) -> ListEvent {
         let s = self.scale;
-        let id = format!("grid:{name}");
+        self.claim(&id);
+        let widget = id;
+        let id = widget.as_str().to_string();
         let side = self.slot_side();
         let gap = 2.0 * s;
         let cols = cols.max(1);
@@ -203,7 +206,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
             } else {
                 format!("{}  {}", thing.name, thing.under)
             };
-            self.note(SeenKind::Row, &said, cell);
+            self.note_widget(
+                SeenKind::Row,
+                &widget.n(i),
+                &said,
+                cell,
+                thing.off,
+                *selected == Some(thing.id),
+            );
             let _ = thing_id;
         }
         // The empty slots up to the capacity: wells with nothing in them.
@@ -275,11 +285,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// `Some(id)` when a dragged thing was let go on it this frame.
     pub fn drop_slot(
         &mut self,
+        id: Id,
         r: Rect,
         name: &str,
         thing: Option<&SlotThing>,
         tooltip: &dyn Fn(&SlotThing) -> TipLines,
     ) -> Option<(String, i64)> {
+        self.claim(&id);
         let s = self.scale;
         let over = r.contains(self.input.cursor);
         let dragging = self.state.drag.as_ref().is_some_and(|d| d.live);
@@ -289,7 +301,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             && over
             && let Some(t) = thing
         {
-            self.state.focus = Some(format!("slot:{name}"));
+            self.state.focus = Some(id.as_str().to_string());
             self.state.drag = Some(Drag {
                 grid: name.to_string(),
                 id: t.id,
@@ -335,9 +347,16 @@ impl<'a, C: Canvas> Ui<'a, C> {
                         &initial,
                     );
                 }
-                self.note(SeenKind::Row, &format!("{name}: {}", t.name), r);
+                self.note_widget(
+                    SeenKind::Row,
+                    &id,
+                    &format!("{name}: {}", t.name),
+                    r,
+                    false,
+                    false,
+                );
                 if over {
-                    let key = format!("slot:{name}");
+                    let key = id.as_str().to_string();
                     let since = match &self.state.hover {
                         Some((k, t)) if *k == key => *t,
                         _ => self.input.time,
@@ -377,7 +396,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     OFF,
                     &shown,
                 );
-                self.note(SeenKind::Row, &format!("{name}: nothing"), r);
+                self.note_widget(
+                    SeenKind::Row,
+                    &id,
+                    &format!("{name}: nothing"),
+                    r,
+                    false,
+                    false,
+                );
             }
         }
         let d = self.state.drag_ended.as_ref()?;
