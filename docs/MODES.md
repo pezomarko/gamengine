@@ -1116,7 +1116,9 @@ the Keys page, and does nothing when pressed, as before.
 **What the table is not.** The keys of a screen that has the keyboard (CLIENT.md 6: a
 field's editing keys, Tab, the arrows, Enter and Escape of a screen) are the toolkit's and
 stay a `match` (`toolkit_key`). A replay's keys (ANTICHEAT.md 3.4) are the viewer's, not a
-character's. Where a finger's tap, drag and stick land is geometry (`touch_zone`): the
+character's, and a UI script's `hold W 1.5` (CLIENT.md 9) names a place on the keyboard,
+which the game then reads through the table as it reads a person's. Where a finger's tap,
+drag and stick land is geometry (`touch_zone`): the
 table names those controls for the Keys page and does not move them. `reload` is the
 action style's too because `R` always sent the button there (to no gun); the Keys page
 lists it for FPS only. `quick_skill` is the first skill again on the little finger's key,
@@ -1126,6 +1128,14 @@ its own action because it is held as a button where `skill1` is a press.
 keys in the content pack (they are the client's, not the game's rules, and a browser
 would fetch them); keys by the letter typed (a layout moves W A S D apart: the place on
 the keyboard, as before); a cap for a finger's cell (the cell is the control).
+
+**Review** (Gemini 3.1 Pro on the old and the new input code, asked for any key that
+does something else; four findings, none taken). Tab outside the RPG style no longer
+reaches `ui_key`: it did nothing there (`Key::Tab if self.rpg_mode()`). The jump button
+under a finger does nothing in the RPG style: no such button is drawn there
+(`touch_controls`). A dodge passed to `sim_input` in the FPS style is ignored: the frame
+passes one in the action style only (`online.rs`), and a kit's dash in FPS is the skill's
+key. `R` is not on the action style's Keys page: meant (above).
 
 **Not built.** A player's own bindings (they would be rows laid over `TABLE` behind
 `keys::binds`, the one function every question goes through, kept in the settings); a
