@@ -335,6 +335,8 @@ mod tests {
                 continue;
             }
             let text = std::fs::read_to_string(&path).unwrap();
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            let zone = ["town", "dungeon", "arena"].contains(&stem);
             let (mut class, mut key, mut sign) = (String::new(), None, None);
             for line in text.lines() {
                 if line.trim() == "{" {
@@ -348,14 +350,18 @@ mod tests {
                 } else if line.trim() == "}" {
                     let place = match class.as_str() {
                         "gm_area" => key.take(),
-                        "gm_sign" => sign.take().map(|t| {
+                        // A zone's signs name places; a tool's demonstration map
+                        // (vocab.map) may say what it likes.
+                        "gm_sign" => sign.take().and_then(|t| {
                             let key = t
                                 .strip_prefix("place.")
                                 .and_then(|t| t.strip_suffix(".name"));
-                            key.unwrap_or_else(|| {
-                                panic!("{}: a sign says {t:?}, not place.KEY.name", path.display())
-                            })
-                            .to_string()
+                            assert!(
+                                key.is_some() || !zone,
+                                "{}: a sign says {t:?}, not place.KEY.name",
+                                path.display()
+                            );
+                            key.map(str::to_string)
                         }),
                         _ => None,
                     };
@@ -389,7 +395,8 @@ mod tests {
                 lint::Rule::SnakeCase,
                 lint::Rule::IsKey,
                 lint::Rule::IsKey,
-                lint::Rule::BareMultiplier
+                lint::Rule::BareMultiplier,
+                lint::Rule::FloatNoise,
             ]
         );
     }

@@ -83,17 +83,18 @@ mod tests {
     use super::*;
 
     fn frame(screen: &str, seen: &[(SeenKind, &str)]) -> UiState {
-        let mut state = UiState::default();
-        state.screen = screen.to_string();
-        state.seen = seen
-            .iter()
-            .map(|(kind, text)| Seen {
-                kind: *kind,
-                text: text.to_string(),
-                ..Seen::default()
-            })
-            .collect();
-        state
+        UiState {
+            screen: screen.to_string(),
+            seen: seen
+                .iter()
+                .map(|(kind, text)| Seen {
+                    kind: *kind,
+                    text: text.to_string(),
+                    ..Seen::default()
+                })
+                .collect(),
+            ..UiState::default()
+        }
     }
 
     #[test]
