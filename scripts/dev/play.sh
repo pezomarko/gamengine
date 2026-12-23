@@ -5,7 +5,7 @@
 # Everything lives under $GM_PLAY_DIR (default ~/.local/share/gamengine/play) and keeps
 # its accounts and characters between runs.
 #
-#   scripts/dev/play.sh start [--fresh] [--lan [IP]]   build-free: uses target/release (cargo build --release first)
+#   scripts/dev/play.sh start [--fresh] [--lan [IP]] [--public NAME]   build-free: uses target/release (cargo build --release first)
 #   scripts/dev/play.sh stop
 #   scripts/dev/play.sh status
 #   scripts/dev/play.sh give NAME         coin and a few items for an offline character of yours
@@ -510,6 +510,7 @@ push() {
 # TERM (the supervisor stopping it) is an orderly `stop`. The people come and go by
 # themselves (BOT_SECS): every five minutes whoever has gone is brought back (`revive`).
 run() {
+  [[ -s "$R/target/web/index.html" ]] || { echo "no browser build: scripts/build-web.sh first"; exit 1; }
   trap 'stop; exit 0' TERM INT
   hub_up || start "$@"
   web
@@ -563,5 +564,5 @@ case "${1:-}" in
   client) shift; client "$@" ;;
   web) web ;;
   push) shift; push "$@" ;;
-  *) sed -n '2,20p' "$0"; exit 2 ;;
+  *) sed -n '2,27p' "$0"; exit 2 ;;
 esac
