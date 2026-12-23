@@ -810,3 +810,14 @@ Its verdict on the earlier reviews: sound.
   phase added to the wasm is the synthesis, the cue rules and the graph. Two things of it
   were found with `twiggy` and removed: a stable sort to pick the eight nearest cues (≈7.5 KB
   of sort machinery, now a selection) and a second hash map of fed ticks.
+
+## 17. The words beside the wasm (2026-12-24, docs/WORDS.md 5.3)
+
+The client's strings are not in the wasm: `scripts/build-web.sh` writes
+`assets/words.en.gmw` (`gm-tools words build`) and counts it into the build's stamp;
+`boot.js` fetches it with that stamp while the module loads, leaves the bytes in
+`globalThis.gmWords`, and the client installs them before its first frame. A page that cannot
+fetch the file does not start the client and says so in its status line; a client that finds
+no words, or words of another build, tells the page "This page is out of date. Reload it to
+play." and draws nothing. One more request at start; what it weighs and what the two wasm
+builds gained is in the pull request and in `budgets.toml`'s notes when a cap is next moved.
