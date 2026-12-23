@@ -49,18 +49,23 @@ impl Front {
         let row = showcase::lead_buttons(ui, col.take(ui.button_height()), labels);
         let free = !self.waiting();
         let any = !self.characters.is_empty();
-        let mut play = ui.button_if(row[0], "Play", free && any);
+        let mut play = ui.button_if(id!("roster.play"), row[0], "Play", free && any);
         // An account has room for so many, and none can be deleted yet.
         let room = (self.characters.len() as i64) < MAX_CHARACTERS_PER_ACCOUNT;
-        if ui.button_if(row[1], "New character", free && room) {
+        if ui.button_if(
+            id!("roster.new_character"),
+            row[1],
+            "New character",
+            free && room,
+        ) {
             self.screen = Screen::NewCharacter;
             self.ability_at = 0;
             self.notice.clear();
         }
-        if ui.button_if(row[2], "Log out", free) {
+        if ui.button_if(id!("roster.log_out"), row[2], "Log out", free) {
             return self.log_out();
         }
-        if !web && ui.button(row[3], "Quit") {
+        if !web && ui.button(id!("roster.quit"), row[3], "Quit") {
             return Action::Quit;
         }
         let notice = col.take(ui.line());

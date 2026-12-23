@@ -126,7 +126,13 @@ fn editor_columns<C: Canvas>(
         const MODES: [Mode; 3] = [Mode::Action, Mode::Rpg, Mode::Fps];
         let mut mode = MODES.iter().position(|m| *m == b.mode).unwrap_or(0);
         let modes = Rect::new(row.x + label_w, row.y, row.w - label_w, row.h);
-        if ui.choice(modes, "mode", &["action", "rpg", "fps"], &mut mode) {
+        if ui.choice(
+            id!("build.mode"),
+            modes,
+            "mode",
+            &["action", "rpg", "fps"],
+            &mut mode,
+        ) {
             b.mode = MODES[mode];
         }
         // The bare hands follow the group and the element (BODIES.md 7) while the build
@@ -163,7 +169,7 @@ fn editor_columns<C: Canvas>(
             row
         };
         for (i, r) in ui.buttons(buttons, &options).into_iter().enumerate() {
-            if ui.button(r, options[i])
+            if ui.button(Id::of("build.preset", options[i]), r, options[i])
                 && let Some(nb) = pack.builds.get(i)
             {
                 *b = nb.build.clone();
@@ -280,6 +286,7 @@ pub(super) fn body_column<C: Canvas>(
     } else {
         let mut frame = FRAMES.iter().position(|f| *f == b.frame).unwrap_or(0);
         if ui.choice(
+            id!("build.frame"),
             col.take(fh),
             "frame",
             &["colossus", "striker", "caster", "infiltrator"],
@@ -342,6 +349,7 @@ pub(super) fn body_column<C: Canvas>(
         let minus = Rect::new(row.x + name_w, row.y, button_w, row.h);
         let plus = Rect::new(minus.x + button_w + value_w, row.y, button_w, row.h);
         if ui.button_or(
+            Id::of(Id::of("build.points", NAMES[i]), "minus"),
             minus,
             "-",
             (attrs[i] <= floors[i]).then_some("the body's floor"),
@@ -355,7 +363,12 @@ pub(super) fn body_column<C: Canvas>(
         } else {
             None
         };
-        if ui.button_or(plus, "+", no_plus) {
+        if ui.button_or(
+            Id::of(Id::of("build.points", NAMES[i]), "plus"),
+            plus,
+            "+",
+            no_plus,
+        ) {
             attrs[i] += 1;
         }
         let value = attrs[i].to_string();
@@ -381,10 +394,15 @@ pub(super) fn body_column<C: Canvas>(
         let under = Rect::new(row.x, row.y + line, row.w, row.h - line);
         ui.label(row.x, row.y, row.w, ui::FAINT, "or take");
         let buttons = ui.buttons(under, &["Suggested spread", "Back to the floors"]);
-        if ui.button(buttons[0], "Suggested spread") {
+        if ui.button(id!("build.suggest"), buttons[0], "Suggested spread") {
             attrs = suggested_spread(floors);
         }
-        if ui.button_if(buttons[1], "Back to the floors", spent > 0) {
+        if ui.button_if(
+            id!("build.reset"),
+            buttons[1],
+            "Back to the floors",
+            spent > 0,
+        ) {
             attrs = floors;
         }
     }
@@ -459,7 +477,12 @@ pub(super) fn aspect_boxes<C: Canvas>(ui: &mut Ui<'_, C>, row: Rect, b: &mut Bui
         .collect();
     for (e, r) in Element::ALL.iter().zip(cells) {
         let mut on = b.aspects.contains(*e);
-        if ui.checkbox(r, names[*e as usize], &mut on) {
+        if ui.checkbox(
+            Id::of("build.aspect", names[*e as usize]),
+            r,
+            names[*e as usize],
+            &mut on,
+        ) {
             let bit = Aspects::one(*e).0;
             b.aspects = Aspects(if on {
                 b.aspects.0 | bit
@@ -569,7 +592,15 @@ pub(super) fn element_wheel<C: Canvas>(
         let name = showcase::capitalised(e.name());
         let icon = format!("elem_{}", e.name());
         let tip = || element_words(pack, *e);
-        if ui.picture_box(r, &icon, &name, on, off, &tip) {
+        if ui.picture_box(
+            Id::of("build.element", &name),
+            r,
+            &icon,
+            &name,
+            on,
+            off,
+            &tip,
+        ) {
             let bit = Aspects::one(*e).0;
             b.aspects = Aspects(if on {
                 b.aspects.0 & !bit

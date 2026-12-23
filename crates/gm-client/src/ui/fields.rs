@@ -2,16 +2,26 @@ use super::*;
 
 impl<'a, C: Canvas> Ui<'a, C> {
     /// Put a field's caret at the end of its text (a screen that wrote the text itself).
-    pub fn caret_to_end(&mut self, label: &str) {
+    pub fn caret_to_end(&mut self, id: &Id) {
         self.state
             .carets
-            .insert(format!("field:{label}"), usize::MAX);
+            .insert(id.as_str().to_string(), usize::MAX);
     }
 
     /// One line of text to edit, with its label above it. Returns whether it changed.
-    pub fn text_field(&mut self, r: Rect, label: &str, value: &mut String, how: Field) -> bool {
+    pub fn text_field(
+        &mut self,
+        id: Id,
+        r: Rect,
+        label: &str,
+        value: &mut String,
+        how: Field,
+    ) -> bool {
         let s = self.scale;
-        let id = format!("field:{label}");
+        self.claim(&id);
+        let widget = id;
+        let id = widget.as_str().to_string();
+        self.fields.push((id.clone(), label.to_string()));
         let focused = self.focusable(&id);
         let label_h = self.line();
         self.canvas.layer(LAYER_INK);
@@ -147,7 +157,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         } else {
             format!("{label}: {value}")
         };
-        self.note(SeenKind::Field, &said, well);
+        self.note_widget(SeenKind::Field, &widget, &said, well, false, false);
         changed
     }
 

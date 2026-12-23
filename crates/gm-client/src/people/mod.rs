@@ -10,6 +10,7 @@
 //! only one that must, and everything on it that the player has not agreed to is marked
 //! until they agree.
 
+use crate::id;
 use gm_hub_proto::player::{
     HireRow, PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse, TavernRow,
 };
@@ -24,7 +25,7 @@ use crate::bag::{coin_fields, coin_parts, coin_row, headline, keep, name, silver
 use crate::font::ADVANCE;
 use crate::front::PANEL_UNITS;
 use crate::hub::{Answer, HubApi, Pending, RpcError};
-use crate::ui::{self, Canvas, Column, Key, NONE, Rect, RowMark, SlotMark, SlotThing, Ui};
+use crate::ui::{self, Canvas, Column, Id, Key, NONE, Rect, RowMark, SlotMark, SlotThing, Ui};
 
 mod social;
 use social::*;

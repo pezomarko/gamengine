@@ -4,6 +4,7 @@
 //! nobody clicking (`Auto`), so a gate that enters by command line runs what a person
 //! clicks through.
 
+use crate::id;
 use gm_core::build::{Build, ContentPack};
 use gm_core::tick::TickRate;
 use gm_core::vocab::ArchetypeFrame;
@@ -281,7 +282,7 @@ impl Front {
         let line = col.take(ui.line());
         ui.label(line.x, line.y, line.w, ui::FAINT, "waiting for the zone");
         let row = ui.buttons(col.take(ui.button_height()), &["Cancel"]);
-        if ui.button(row[0], "Cancel") || ui.key(Key::Escape) {
+        if ui.button(id!("front.cancel"), row[0], "Cancel") || ui.key(Key::Escape) {
             // Whoever cancels is a person: from here they choose.
             self.auto = None;
             self.back_to_characters("");
