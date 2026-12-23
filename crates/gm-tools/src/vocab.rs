@@ -38,7 +38,7 @@ const BAKE: Bake = Bake {
 const AIR: Air = Air {
     sky: Some(([58, 112, 190], [232, 200, 160])),
     sun_color: Some([255, 226, 178]),
-    fog: Some((0.0001, [196, 172, 142])),
+    fog: Some((0.00006, [196, 172, 142])),
 };
 
 fn shell(m: &mut Map) {

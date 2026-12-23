@@ -1102,7 +1102,7 @@ WLD-5); the air comes first because it is the largest surface of every frame.
 - **The sun on bodies.** The character shader's key light, fixed at "high, a little front
   and left" since MODELS.md 9, is the pass's: in the world, the direction of the sun the
   lightmap was baked with (never lower than half way up: a body lit from the horizon is a
-  black shape from the other side), and the side it does not reach takes three tenths of
+  black shape from the other side), and the side it does not reach takes a fifth of
   the sky's hue. Its brightness and colour stay what they were, the baked light under the
   body's feet (`light_at`): that already has the sun's colour in the sun and the dome's
   in the shade. The paperdoll's pass has its own light (`Renderer::doll_light`: a key, its
@@ -1132,12 +1132,12 @@ WLD-5); the air comes first because it is the largest surface of every frame.
 | `gm_sky_zenith`, `gm_sky_horizon` | `"r g b"`, sRGB bytes | the sky's two colours; both or neither | sky faces are drawn by their texture |
 | `_sunlight`, `_sunlight_mangle` | ericw-tools' own | the baked sun; its direction is the drawn sun's and the bodies' key | no sun drawn; bodies keep the old key |
 | `gm_sun_color` | `"r g b"` | the drawn sun's disc and glow | `_sunlight_color`, else white |
-| `gm_fog_density` | per world unit | the fog; 0.0001 is a quarter at 2,900 units, 0.0011 is half at 630 | no fog |
-| `gm_fog_color` | `"r g b"` | its colour; under a sky, the horizon's | mid grey |
+| `gm_fog_density` | per world unit | the fog; 0.00006 is a seventh at 2,800 units, 0.0011 is half at 630 | no fog |
+| `gm_fog_color` | `"r g b"` | its colour; under a sky, a notch darker than the horizon | mid grey |
 
 The colour script of the maps there are (the generators' `Air`): the town, a clear
 afternoon, zenith 58 112 190, horizon 232 200 160, sun 255 226 178, a haze of 196 172 142
-at 0.0001; the dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a
+at 0.00006; the dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a
 surface; the arena, no sky, a little dark dust, 96 86 72 at 0.00008. Two rules came out of
 looking at the first values (14.4): under a sky the fog is a notch darker than the horizon,
 not the horizon's own colour (a pale fog doubles the light of every dark wall a street
@@ -1184,6 +1184,11 @@ captures showed, and what was changed for it:
   town every dark wall a street away was washed out, because fog of the horizon's own pale
   colour doubles the light of a dark surface long before it tints a bright one. The two
   rules of 14.2 came of that, and the values there.
+- Then the town was built to its plan, with longer views, and 0.0001 was too much in
+  it: the shadow at the foot of the Yard's wall, 42 of 255 without fog, was 83 from where
+  a new player arrives, and the smithy's dark inside, 28, was 63 from the square. At
+  0.00006 they are 71 and 53, and the far gate still stands in a haze. Any fog lifts a
+  dark thing seen across a sunny yard; a map that wants its far shadows deep goes lower.
 - On a flight of steps the shadow lies over the treads; it does not float past the edge
   of the platform, and it fades as the body jumps. It is still a modest thing seen from
   eye height across a square: it grounds a body, it does not announce it.
