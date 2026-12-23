@@ -250,11 +250,13 @@ const BAKE: Bake = Bake {
     ..Bake::indoors(18, [170, 185, 220])
 };
 
-/// A clear sky warm at the horizon, and a haze of its colour: 30% of it at 2,900 units.
+/// A clear sky warm at the horizon, and a haze a notch darker than it: a quarter of it at
+/// 2,900 units. (The horizon's own colour at 0.00012 washed out every dark wall a street
+/// away: seen in the first captures, LOOK.md 14.4.)
 const AIR: Air = Air {
     sky: Some(([58, 112, 190], [232, 200, 160])),
     sun_color: Some([255, 226, 178]),
-    fog: Some((0.00012, [232, 200, 160])),
+    fog: Some((0.0001, [196, 172, 142])),
 };
 
 /// The town as `.map` text.

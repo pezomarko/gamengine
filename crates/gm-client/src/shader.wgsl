@@ -40,7 +40,7 @@ fn vs_main(in: VsIn) -> VsOut {
 // The sky along a direction: the horizon's colour rising to the zenith's (both given as
 // the screen stores them, their square roots, and blended so), with a grain of less than
 // one step of an 8-bit channel by pixel, so that the slow gradient shows no bands; and the
-// sun, a disc in a glow. Below the horizon it is the horizon's colour, which is the fog's.
+// sun, a disc in a glow. Below the horizon it is the horizon's colour.
 fn sky(dir: vec3<f32>, pixel: vec2<f32>) -> vec3<f32> {
     let up = clamp(dir.z, 0.0, 1.0);
     let n = fract(sin(dot(floor(pixel), vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5;

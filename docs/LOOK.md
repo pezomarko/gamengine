@@ -1089,8 +1089,7 @@ WLD-5); the air comes first because it is the largest surface of every frame.
   in, not by where it is. A map without the sky keys draws its sky faces as before.
 - **Fog.** `1 - exp(-density * distance)` towards the fog's colour: per fragment on the
   world, per vertex on bodies, props in hands, boxes and effects (a shadow far off fades
-  with the ground it lies on). Not on sky faces: in a map under a sky the fog's colour is
-  the horizon's, so the far end of a street meets the sky and does not cut against it.
+  with the ground it lies on). Not on sky faces.
 - **The sun on bodies.** The character shader's key light, fixed at "high, a little front
   and left" since MODELS.md 9, is the pass's: in the world, the direction of the sun the
   lightmap was baked with (never lower than half way up: a body lit from the horizon is a
@@ -1124,15 +1123,18 @@ WLD-5); the air comes first because it is the largest surface of every frame.
 | `gm_sky_zenith`, `gm_sky_horizon` | `"r g b"`, sRGB bytes | the sky's two colours; both or neither | sky faces are drawn by their texture |
 | `_sunlight`, `_sunlight_mangle` | ericw-tools' own | the baked sun; its direction is the drawn sun's and the bodies' key | no sun drawn; bodies keep the old key |
 | `gm_sun_color` | `"r g b"` | the drawn sun's disc and glow | `_sunlight_color`, else white |
-| `gm_fog_density` | per world unit | the fog; 0.00012 is 30% at 2,900 units, 0.0011 is half at 630 | no fog |
+| `gm_fog_density` | per world unit | the fog; 0.0001 is a quarter at 2,900 units, 0.0011 is half at 630 | no fog |
 | `gm_fog_color` | `"r g b"` | its colour; under a sky, the horizon's | mid grey |
 
 The colour script of the maps there are (the generators' `Air`): the town, a clear
-afternoon, zenith 58 112 190, horizon and fog 232 200 160 at 0.00012, sun 255 226 178; the
-dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a surface; the
-arena, no sky, the dust of its floor, 150 135 110 at 0.0003. A room's own fog (`gm_area`'s
-`fog_density`, `fog_color`) is not read yet: `Renderer::air` is public for the change that
-will ease it in when the eye enters the room.
+afternoon, zenith 58 112 190, horizon 232 200 160, sun 255 226 178, a haze of 196 172 142
+at 0.0001; the dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a
+surface; the arena, no sky, a little dark dust, 96 86 72 at 0.00008. Two rules came out of
+looking at the first values (14.4): under a sky the fog is a notch darker than the horizon,
+not the horizon's own colour (a pale fog doubles the light of every dark wall a street
+away); and a hall people fight in gets little fog and a dark one. A room's own fog
+(`gm_area`'s `fog_density`, `fog_color`) is not read yet: `Renderer::air` is public for the
+change that will ease it in when the eye enters the room.
 
 ### 14.3 The code, and the backends
 
@@ -1154,6 +1156,63 @@ feature beyond `downlevel_webgl2_defaults`. What differs by backend is what was 
 before: anisotropy is the sampler's `anisotropy_clamp`, which wgpu drops where a WebGL2
 context has no `EXT_texture_filter_anisotropic`; a CPU adapter (lavapipe, a browser's
 software GPU when it reports one) gets 1 by the client's own choice.
+
+### 14.4 Looked at, and measured (2026-12-23)
+
+Looked at on 1080p captures of the release client, main beside this, the same maps: the
+town from its arrival corner and at the smithy, the dungeon's entry and the Warden's hall,
+the arena, the test room, a crowd in the town and in the dungeon, one at 1280×720, the
+vocabulary's court; and by UI script in the windowed client on the software GPU, the own
+body on a flight of steps, at the top and in the air, and a torch's flame. What the first
+captures showed, and what was changed for it:
+
+- The town's sky was mauve half way up. The two colours are blended as the screen stores
+  them now (14.3). The bodies were lavender: the fill takes a fifth of the sky's hue as
+  the eye sees it, not three tenths of its light.
+- The shadows were drawn and not seen: a quarter of the light beside a foot. They hold
+  0.85 of their middle out to half their radius now, and are 0.66 dark there.
+- The arena was mist: pale dust at 0.0003 made half the far wall's colour fog. And in the
+  town every dark wall a street away was washed out, because fog of the horizon's own pale
+  colour doubles the light of a dark surface long before it tints a bright one. The two
+  rules of 14.2 came of that, and the values there.
+- On a flight of steps the shadow lies over the treads; it does not float past the edge
+  of the platform, and it fades as the body jumps. It is still a modest thing seen from
+  eye height across a square: it grounds a body, it does not announce it.
+- No bands in the town's sky at 1080p with the contrast stretched.
+- A torch's flame is a small yellow tongue: there, and no more than that.
+
+Measured, headless, on the development machine with a dozen other builds running (load
+average 15 to 65: the best median of five runs, which is the run least disturbed). Main is
+the renderer before this section; the maps are the same files.
+
+| Headless, median of five | Main | This | |
+|---|---|---|---|
+| iGPU (RADV Renoir), 1920×1080, town | 0.50 ms | 0.80 ms | sky, fog, anisotropy 8 |
+| dungeon | 0.67 | 0.76 | |
+| arena | 0.78 | 0.80 | |
+| test room (no air keys) | 0.69 | 0.79 | |
+| Software GPU (lavapipe), 1280×720, town | 7.8 and 13.3 | 9.0 and 15.5 | two sittings an hour apart; anisotropy 1 |
+| dungeon | 6.0 and 9.9 | 6.6 and 10.3 | |
+| arena | 7.0 and 10.7 | 7.7 and 11.9 | |
+| test room | 6.1 and 8.9 | 6.5 and 9.9 | what the gate renders |
+
+The shadows alone, the same client with and without the call that lays them (built for
+the measurement): on the iGPU the town with 48 bodies 1.85 → 1.99 ms, with 100 bodies 3.79
+→ 3.80, the dungeon with 16 bodies 0.67 → 0.85; on the software GPU the town with 48
+bodies 25.1 → 26.7 ms, the dungeon with 16 the same (21.3). Nine traces and 72 vertices a
+body within 1,400 units.
+
+Peak RSS did not grow: the town at 1080p on the iGPU 120.5 to 121.1 MB (main's build
+123.4), on the software GPU at 720p 175.1 MB (181.5); `scripts/check-perf.sh --software`
+168.6 to 171.4 MB of the 200 MiB it allows. Size: the native client +18,544 bytes, the
+WebGPU wasm +13,032, the WebGL2 wasm +12,086 (CI's `sizes` job on the first commit against
+main's).
+
+Both browser builds draw it (`scripts/build-web.sh`, the page's offline walk in headless
+Chromium, the town at 1920×1080): WebGL2 on Chromium's software GPU (ANGLE on SwiftShader,
+which reports a CPU adapter, so anisotropy 1) at 192 ms a frame; WebGPU on the iGPU at the
+display's 60 with a 99th percentile of 32 ms. Main's browser frames were not measured
+beside them; the browser gates' own budgets run on GitHub.
 
 ### 14.5 Not done, and rejected
 

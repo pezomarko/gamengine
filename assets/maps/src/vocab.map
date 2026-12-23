@@ -16,8 +16,8 @@
 "gm_sky_zenith" "58 112 190"
 "gm_sky_horizon" "232 200 160"
 "gm_sun_color" "255 226 178"
-"gm_fog_density" "0.00012"
-"gm_fog_color" "232 200 160"
+"gm_fog_density" "0.0001"
+"gm_fog_color" "196 172 142"
 {
 ( 640 640 -16 ) ( 640 -640 -16 ) ( 640 -640 0 ) cobble 0 0 0 1 1
 ( -640 -640 0 ) ( -640 -640 -16 ) ( -640 640 -16 ) cobble 0 0 0 1 1
