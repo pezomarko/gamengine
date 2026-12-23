@@ -286,11 +286,12 @@ impl Chat {
             field.h - label + 4.0 * s,
             ui::PLATE,
         );
-        ui.focus("field", "");
+        ui.focus(&id!("chat.line"));
         if std::mem::take(&mut self.written) {
-            ui.caret_to_end("");
+            ui.caret_to_end(&id!("chat.line"));
         }
         ui.text_field(
+            id!("chat.line"),
             field,
             "",
             &mut self.line,

@@ -43,7 +43,7 @@ impl Front {
         );
         let mut col = Column::new(picked.strip, gap);
         let row = col.take(ui.field_height());
-        ui.focus_default("field", "name");
+        ui.focus_default(&id!("create.name"));
         // The hub counts a name in bytes (24 of them). The field takes the left part of
         // the row, the buttons the rest, level with its box.
         let name = Field {
@@ -52,6 +52,7 @@ impl Front {
         };
         let field_w = (row.w * 0.38).max((160.0 * s).min(row.w * 0.5));
         ui.text_field(
+            id!("create.name"),
             Rect::new(row.x, row.y, field_w, row.h),
             "name",
             &mut self.name,
@@ -76,8 +77,9 @@ impl Front {
         let brow = showcase::lead_buttons(ui, buttons, labels);
         let free = !self.waiting();
         let ready = free && self.draft.is_some();
-        let mut next = ui.button_if(brow[0], "Next", ready);
-        if ui.button_if(brow[1], back, free) || (!empty && ui.key(Key::Escape)) {
+        let mut next = ui.button_if(id!("create.next"), brow[0], "Next", ready);
+        if ui.button_if(id!("create.leave"), brow[1], back, free) || (!empty && ui.key(Key::Escape))
+        {
             if empty {
                 return self.log_out();
             }
@@ -85,7 +87,7 @@ impl Front {
             self.ability_at = 0;
             self.notice.clear();
         }
-        if !web && ui.button(brow[2], "Quit") {
+        if !web && ui.button(id!("create.quit"), brow[2], "Quit") {
             return Action::Quit;
         }
         let notice = col.take(line);
@@ -195,9 +197,9 @@ impl Front {
         } else {
             None
         };
-        let create = ui.button_or(buttons[0], "Create", off)
+        let create = ui.button_or(id!("create.begin"), buttons[0], "Create", off)
             || (valid && left == 0 && free && ui.key(Key::Enter));
-        if ui.button_if(buttons[1], "Back", free) || ui.key(Key::Escape) {
+        if ui.button_if(id!("create.back"), buttons[1], "Back", free) || ui.key(Key::Escape) {
             self.screen = Screen::NewCharacter;
             self.notice.clear();
         }

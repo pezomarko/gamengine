@@ -81,10 +81,11 @@ impl People {
             format!("your party: {}", social.party.join(", "))
         };
         ui.label(top.x, top.y, top.w, ui::FAINT, &party);
-        ui.focus_default("list", "people");
+        ui.focus_default(&id!("people.row"));
+        ui.row_keys(self.rows.iter().map(String::as_str));
         ui.list(
+            id!("people.row"),
             col.take(list),
-            "people",
             &[0.0, 0.36],
             &rows,
             &mut self.picked,
@@ -118,7 +119,7 @@ impl People {
         );
         let second = ui.buttons(col.take(h), &["Trade", "Whisper", "Tavern", "Close"]);
         let mut say: Option<FromClient> = None;
-        if ui.button_if(first[0], "Invite", free && may_invite)
+        if ui.button_if(id!("people.invite"), first[0], "Invite", free && may_invite)
             && let Some(who) = who
         {
             say = Some(FromClient::PartyInvite {
@@ -126,7 +127,7 @@ impl People {
             });
         }
         for (at, label, join) in [(first[1], "Join", true), (first[2], "Decline", false)] {
-            if ui.button_if(at, label, free && invites)
+            if ui.button_if(Id::of("people.answer", label), at, label, free && invites)
                 && let Some(who) = who
             {
                 say = Some(FromClient::PartyAnswer {
@@ -140,32 +141,40 @@ impl People {
                 }
             }
         }
-        if ui.button_if(first[3], "Remove", free && member && i_lead)
-            && let Some(who) = who
+        if ui.button_if(
+            id!("people.remove"),
+            first[3],
+            "Remove",
+            free && member && i_lead,
+        ) && let Some(who) = who
         {
             say = Some(FromClient::PartyRemove {
                 name: who.to_string(),
             });
         }
-        if ui.button_if(first[4], "Leave", free && in_party) {
+        if ui.button_if(id!("people.leave"), first[4], "Leave", free && in_party) {
             say = Some(FromClient::PartyLeave);
         }
         // A trade is asked of somebody who stands near; asking back opens it.
         let near = present.filter(|h| h.near);
-        if ui.button_if(second[0], "Trade", free && near.is_some() && hub.is_some())
-            && let Some(near) = near
+        if ui.button_if(
+            id!("people.trade"),
+            second[0],
+            "Trade",
+            free && near.is_some() && hub.is_some(),
+        ) && let Some(near) = near
         {
             say = Some(FromClient::TradeAsk { with: near.body });
             social.answered(&near.name, true);
         }
         let mut action = PeopleAction::None;
-        if ui.button_if(second[1], "Whisper", who.is_some())
+        if ui.button_if(id!("people.whisper"), second[1], "Whisper", who.is_some())
             && let Some(who) = who
         {
             // (A name is one word after `/w`: what is between its letters is left out.)
             action = PeopleAction::Whisper(who.replace(' ', ""));
         }
-        if ui.button_if(second[2], "Tavern", hub.is_some())
+        if ui.button_if(id!("people.tavern"), second[2], "Tavern", hub.is_some())
             && let Some(hub) = hub
         {
             self.page = Page::Tavern;
@@ -173,7 +182,7 @@ impl People {
             self.tavern = Tavern::default();
             self.read_tavern(hub);
         }
-        if ui.button(second[3], "Close") || ui.key(Key::Escape) {
+        if ui.button(id!("people.close"), second[3], "Close") || ui.key(Key::Escape) {
             return PeopleAction::Close;
         }
         if let Some(say) = say {

@@ -1,6 +1,7 @@
 //! What a person sees while playing when the game itself is not what they are looking at
 //! (CLIENT.md 4.4, 4.5, 5): the game menu and what it opens, and the chat.
 
+use crate::id;
 use std::collections::VecDeque;
 
 use gm_hub_proto::player::{PlayerRequest, PlayerResponse};
