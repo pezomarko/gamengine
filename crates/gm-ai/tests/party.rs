@@ -5,10 +5,10 @@ mod common;
 
 use common::{Ally, Outcome, Setup, content, play, report};
 use glam::Vec3;
-use gm_ai::director::{CompanionSpec, CreatureSpawn, Director};
+use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState};
 use gm_core::build::Sheet;
 use gm_core::collide::BoxWorld;
-use gm_core::sim::{Driver, Spawn, Zone};
+use gm_core::sim::{Driver, HitKind, Spawn, Zone, ZoneEvent};
 
 const SQUAD: [&str; 3] = ["ironclad", "mender", "frostweaver"];
 
@@ -154,4 +154,61 @@ fn a_squad_follows_its_commander_s_party() {
     assert_eq!(party(&zone, a), 0x8000_0001);
     // Nobody has fought: nobody is engaged.
     assert!(!director.engaged(a) && !director.engaged(b));
+}
+
+/// A pull from another room (the people gate, 2026-12-23: a companion's bolt woke the Warden
+/// while the party stood in the antechamber): the ledger is empty at that moment and nobody
+/// is near, and the whole party is told all the same. A stranger as far off is not.
+#[test]
+fn a_party_is_told_of_the_fight_it_pulled_from_afar() {
+    let pack = content();
+    let world = BoxWorld::floor();
+    let far = Vec3::new(-3000.0, 0.0, 24.0);
+    let mut zone = Zone::new(
+        common::RATE,
+        1,
+        vec![Spawn {
+            origin: far,
+            yaw: 0.0,
+            team: 1,
+        }],
+        pack.clone(),
+    );
+    let sheet = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 1);
+    let mut body = |y: f32| {
+        let at = far + Vec3::new(0.0, y, 0.0);
+        zone.add_body(sheet.clone(), at, 0.0, Driver::Mind)
+    };
+    let (a, b, stranger) = (body(0.0), body(96.0), body(-96.0));
+    let mut director = Director::new(&mut zone, &world, "dungeon", &[far], &warden(), 1);
+    let spec = CompanionSpec {
+        name: "frostweaver".into(),
+        build: pack.build("frostweaver").unwrap().clone(),
+        recruit: true,
+        hire: None,
+    };
+    let companion = director.add_companion(&mut zone, &world, a, spec).unwrap();
+    director.set_party(&mut zone, a, 0x8000_0001);
+    director.set_party(&mut zone, b, 0x8000_0001);
+    let boss = director.creatures_of(&zone, "warden")[0].0;
+    let hit = ZoneEvent::Hit {
+        attacker: companion,
+        target: boss,
+        amount: 5,
+        kind: HitKind::Projectile,
+        absorbed: 0,
+        at: Vec3::ZERO,
+    };
+    director.post_step(&mut zone, &world, &[hit]);
+    let told: Vec<_> = director
+        .events
+        .iter()
+        .filter_map(|e| match e {
+            DirectorEvent::Encounter { state, tell, .. } if *state == EncounterState::Engaged => {
+                Some(tell.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(told, [vec![a, b]], "the stranger is {stranger}");
 }
