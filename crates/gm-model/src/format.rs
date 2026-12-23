@@ -77,20 +77,21 @@ pub const FLAG_SCENERY: u16 = 1 << 4;
 
 /// Hard limits of the format (PLAN.md 2.6; a test keeps them equal to `budgets.toml`).
 pub mod limits {
-    pub const MAX_TRIANGLES: usize = 3500;
+    /// One ceiling for the official bodies and a player's upload (3,500 until 2026-12-23).
+    pub const MAX_TRIANGLES: usize = 9000;
     pub const MAX_VERTICES: usize = MAX_TRIANGLES * 3;
     pub const MIN_TEXTURE: u16 = 64;
     pub const MAX_TEXTURE: u16 = 1024;
     /// The whole file.
     pub const MAX_FILE_BYTES: usize = 1_572_864;
     /// A prop's triangles, texture side and file (CONTENT.md 4).
-    pub const PROP_MAX_TRIANGLES: usize = 1000;
+    pub const PROP_MAX_TRIANGLES: usize = 1500;
     pub const PROP_MAX_TEXTURE: u16 = 256;
     pub const PROP_MAX_FILE_BYTES: usize = 131_072;
     /// How far from its grip a prop may reach, in world units (3 m).
     pub const PROP_MAX_EXTENT: f32 = 96.0;
     /// An armour overlay's triangles, texture side and file (CONTENT.md 4).
-    pub const OVERLAY_MAX_TRIANGLES: usize = 1500;
+    pub const OVERLAY_MAX_TRIANGLES: usize = 2500;
     pub const OVERLAY_MAX_TEXTURE: u16 = 512;
     pub const OVERLAY_MAX_FILE_BYTES: usize = 262_144;
     /// A scenery model's triangles, texture side and file (CONTENT.md 14; `[art]` of
@@ -1228,6 +1229,19 @@ pub(crate) mod tests {
             &|m| m.vertices = vec![m.vertices[0]; limits::MAX_VERTICES + 1],
             "too many vertices",
         );
+    }
+
+    /// The largest body the counts allow, no vertex shared and the atlas at its full side,
+    /// still has 16-bit indices and fits the inflation cap and the file cap uncompressed.
+    #[test]
+    fn a_body_at_every_ceiling_fits_the_container() {
+        assert!(limits::MAX_VERTICES <= u16::MAX as usize + 1);
+        let raw = FIXED_BYTES
+            + limits::MAX_VERTICES * std::mem::size_of::<Vertex>()
+            + limits::MAX_TRIANGLES * 3 * 2
+            + texture_bytes(limits::MAX_TEXTURE, limits::MAX_TEXTURE);
+        assert!(raw <= limits::MAX_RAW_BYTES, "{raw} bytes inflated");
+        assert!(raw < limits::MAX_FILE_BYTES, "{raw} bytes stored");
     }
 
     #[test]
