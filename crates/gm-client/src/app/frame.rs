@@ -20,16 +20,16 @@ pub(super) struct ViewModel {
 }
 
 /// What the screens, the menu and the chat line asked for in a frame (`App::screens_frame`).
-struct Actions {
-    front: [Action; 2],
-    menu: MenuAction,
-    said: Option<Said>,
-    bag: BagAction,
-    smithy: SmithyAction,
-    forge: ForgeAction,
-    people: PeopleAction,
-    gm: GmAction,
-    character: CharacterAction,
+pub(super) struct Actions {
+    pub(super) front: [Action; 2],
+    pub(super) menu: MenuAction,
+    pub(super) said: Option<Said>,
+    pub(super) bag: BagAction,
+    pub(super) smithy: SmithyAction,
+    pub(super) forge: ForgeAction,
+    pub(super) people: PeopleAction,
+    pub(super) gm: GmAction,
+    pub(super) character: CharacterAction,
 }
 
 impl Default for Actions {
@@ -317,8 +317,12 @@ impl App {
             }
         } else if walk {
             // A second standing, five seconds forward, standing again (SOUND.md 7):
-            // what the sound gate renders to a file.
-            let t = self.clock.started.elapsed().as_secs_f32();
+            // what the sound gate renders to a file. By the file's own clock where there is
+            // one: a slow first frame put the steps where the gate reads silence.
+            let t = self
+                .sound
+                .rendered_secs()
+                .unwrap_or_else(|| self.clock.started.elapsed().as_secs_f32());
             MoveInput {
                 yaw: self.sim.yaw,
                 forward: if (1.0..6.0).contains(&t) { 1.0 } else { 0.0 },
@@ -722,345 +726,6 @@ impl App {
         }
     }
 
-    /// The screens, the menu and the chat, over the HUD (CLIENT.md 4 to 6): drawn, and
-    /// what they asked for this frame. The renderer and the toolkit's memory are taken
-    /// out of `self` for the drawing, so that the screens can ask the client what they
-    /// need, and put back after.
-    fn screens_frame(&mut self, chosen: u8, returns: bool) -> Actions {
-        let mut actions = Actions::default();
-        let Some(mut a) = self.active.take() else {
-            return actions;
-        };
-        let screen = self.screen_name();
-        let mut state = std::mem::take(&mut self.screens.ui);
-        let mut input = std::mem::take(&mut self.screens.ui_input);
-        input.last_cursor = input.cursor;
-        input.cursor = self.pointer.cursor;
-        input.time = self.clock.started.elapsed().as_secs_f32();
-        state.paperdolls.clear();
-        let mut ui = Ui::begin_at(
-            &mut a.renderer.hud,
-            &mut state,
-            &input,
-            screen,
-            PANEL_UNITS,
-            chosen,
-        );
-        if let Some(title) = &self.screens.title {
-            match crate::menu::title(&mut ui, title) {
-                Some(true) => self.screens.title = None,
-                Some(false) => actions.front[1] = Action::Quit,
-                None => {}
-            }
-        } else if self.screens.front_up {
-            if let Some(front) = &mut self.screens.front {
-                actions.front = front.frame(&mut ui);
-            }
-        } else {
-            self.game_screens(&mut ui, &mut actions, returns);
-        }
-        ui.end();
-        if std::mem::take(&mut state.presses) > 0 {
-            self.sound.play(crate::sound::synth::Cue::Click);
-        }
-        self.screens.ui_drawn = true;
-        self.screens.ui = state;
-        // What happened is used up; a button still held is still held.
-        self.screens.ui_input = UiInput {
-            down: input.down,
-            // The pointer stays where it is: the paperdoll turns by how far it moved
-            // since last frame, not by where it is.
-            cursor: input.cursor,
-            ..Default::default()
-        };
-        self.active = Some(a);
-        actions
-    }
-
-    /// Which screen is up, by name (the UI scripts and the gates read it).
-    fn screen_name(&self) -> &'static str {
-        match (&self.screens.front, &self.screens.menu, &self.screens.bag) {
-            _ if self.screens.title.is_some() => "title",
-            (Some(front), _, _) if self.screens.front_up => front.screen.name(),
-            (_, Some(menu), _) => menu.page.name(),
-            (_, _, Some(bag)) => bag.name(),
-            _ if self.screens.smithy.is_some() => {
-                self.screens.smithy.as_ref().map_or("", |s| s.name())
-            }
-            _ if self.screens.forge.is_some() => {
-                self.screens.forge.as_ref().map_or("", |f| f.name())
-            }
-            _ if self.screens.people.is_some() => {
-                self.screens.people.as_ref().map_or("", |p| p.page.name())
-            }
-            _ if self.screens.gm_page.is_some() => {
-                self.screens.gm_page.as_ref().map_or("", |g| g.name())
-            }
-            _ if self.screens.character_page.is_some() => self
-                .screens
-                .character_page
-                .as_ref()
-                .map_or("", |p| p.name()),
-            _ if self.screens.chat.open => "chat",
-            _ => "game",
-        }
-    }
-
-    /// The screens of the game: the chat line, the inventory or the stall, the people,
-    /// the game master's and the character's pages, the menu, or the corner's hints.
-    fn game_screens<C: ui::Canvas>(
-        &mut self,
-        ui: &mut Ui<'_, C>,
-        actions: &mut Actions,
-        returns: bool,
-    ) {
-        let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
-        if playing {
-            actions.said = self.screens.chat.frame(ui, &mut self.settings.ignored);
-        } else if self.screens.chat.open {
-            // Between two zones nothing is drawn of it: nor does it keep the keys.
-            self.screens.chat.drop_line();
-        }
-        // The game goes away under an open inventory as under the menu; a body that
-        // stopped playing (a travel, the zone gone) has neither.
-        if !playing {
-            self.screens.bag = None;
-            self.screens.smithy = None;
-            self.screens.forge = None;
-            self.screens.people = None;
-            self.screens.gm_page = None;
-        }
-        let me = self.opts.name.clone();
-        self.bag_screen(ui, actions, &me);
-        self.smithy_screen(ui, actions);
-        self.people_screen(ui, actions, &me);
-        self.pages_screen(ui, actions);
-        self.menu_screen(ui, actions, playing, returns);
-    }
-
-    /// The inventory or a stall (ITEMS.md 6), with who wears it for the equipment's
-    /// ribbon (EQUIPMENT.md 4.1): the class the content names, and the build.
-    fn bag_screen<C: ui::Canvas>(&mut self, ui: &mut Ui<'_, C>, actions: &mut Actions, me: &str) {
-        let keeps_stall = self
-            .online
-            .as_ref()
-            .is_some_and(|o| o.stalls.iter().any(|s| s.owner == me));
-        let (class, ribbon) = self
-            .online
-            .as_ref()
-            .and_then(|o| o.client.as_ref().map(|c| (&c.sheet, o.pack.as_ref())))
-            .map(|(sheet, pack)| {
-                let class = crate::showcase::class_name(pack, &sheet.build);
-                let ribbon = crate::showcase::short_ribbon(&class, &sheet.build);
-                (class, ribbon)
-            })
-            .unwrap_or_default();
-        if let (Some(bag), Some(hub)) = (&mut self.screens.bag, &self.session.hub)
-            && self.screens.menu.is_none()
-        {
-            let looks = crate::bag::ItemLooks {
-                manifest: self.content.manifest.as_ref(),
-            };
-            let mut stats = self
-                .online
-                .as_ref()
-                .and_then(|o| o.client.as_ref())
-                .map(|c| crate::character::stat_rows(&c.sheet.build, &c.sheet.derived))
-                .unwrap_or_default();
-            if let Some((name, in_hand)) = self.online.as_ref().and_then(essence_of) {
-                let sits = if in_hand { "in hand" } else { "not in hand" };
-                stats.push(("Essence".into(), format!("{name}, {sits}")));
-            }
-            let wearer = crate::bag::Wearer {
-                name: me,
-                ribbon: &ribbon,
-                class: &class,
-                stats: &stats,
-            };
-            actions.bag = bag.frame_with(ui, hub, keeps_stall, Instant::now(), looks, wearer);
-        }
-    }
-
-    /// The smith's shop or the forge (ITEMS.md 6.6), when one is open and nothing is over it.
-    fn smithy_screen<C: ui::Canvas>(&mut self, ui: &mut Ui<'_, C>, actions: &mut Actions) {
-        if self.screens.menu.is_some() || self.screens.bag.is_some() {
-            return;
-        }
-        let looks = crate::bag::ItemLooks {
-            manifest: self.content.manifest.as_ref(),
-        };
-        let now = Instant::now();
-        let essence = self.online.as_ref().and_then(essence_of);
-        if let (Some(smithy), Some(hub)) = (&mut self.screens.smithy, &self.session.hub) {
-            actions.smithy = smithy.frame(ui, hub, looks, essence, now);
-        } else if let (Some(forge), Some(hub)) = (&mut self.screens.forge, &self.session.hub) {
-            actions.forge = forge.frame(ui, hub, looks, now);
-        }
-    }
-
-    /// The people here and of the party, a trade, the tavern (PARTY.md 8). Who is here:
-    /// the bodies that are people, and whether each stands near enough to trade with
-    /// (the rule the zone decides with).
-    fn people_screen<C: ui::Canvas>(
-        &mut self,
-        ui: &mut Ui<'_, C>,
-        actions: &mut Actions,
-        me: &str,
-    ) {
-        let (Some(people), Some(o), None, None) = (
-            &mut self.screens.people,
-            &mut self.online,
-            &self.screens.menu,
-            &self.screens.bag,
-        ) else {
-            return;
-        };
-        let Some(c) = &o.client else { return };
-        let mine: [f32; 3] = c.mover.mv.origin.into();
-        let others = c.others_at(c.render_tick(0.0));
-        let mut here: Vec<Here> = o
-            .names
-            .iter()
-            .filter(|(id, _)| **id != c.my_id && o.kinds.get(id) == Some(&BodyKind::Human))
-            .map(|(id, (name, _, _))| Here {
-                body: *id,
-                name: name.clone(),
-                near: others
-                    .iter()
-                    .find(|e| e.id == *id)
-                    .is_some_and(|e| gm_net::control::trade_in_reach(mine, e.pos.into())),
-            })
-            .collect();
-        here.sort_by(|a, b| a.name.cmp(&b.name));
-        let hub = self
-            .session
-            .hub
-            .as_ref()
-            .filter(|_| self.session.account.is_some() && self.session.character.is_some())
-            .map(|hub| hub as &dyn HubApi);
-        let unix = web_time::SystemTime::now()
-            .duration_since(web_time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
-        let word = self
-            .screens
-            .chat
-            .zone_said(std::time::Duration::from_secs(8));
-        actions.people = people.frame_with(
-            ui,
-            hub,
-            me,
-            &mut o.social,
-            &here,
-            word,
-            Instant::now(),
-            unix,
-            crate::bag::ItemLooks {
-                manifest: self.content.manifest.as_ref(),
-            },
-        );
-    }
-
-    /// The game master's page (GM.md 4) and the character's page (CLIENT.md 4.5), each
-    /// under nothing else.
-    fn pages_screen<C: ui::Canvas>(&mut self, ui: &mut Ui<'_, C>, actions: &mut Actions) {
-        if let (Some(page), Some(o), None, None, None) = (
-            &mut self.screens.gm_page,
-            &self.online,
-            &self.screens.menu,
-            &self.screens.bag,
-            &self.screens.people,
-        ) && let (Some(c), Some(pack)) = (&o.client, &o.pack)
-        {
-            let view = GmView {
-                pack,
-                own: &c.sheet.build,
-                tuning: &o.tuning,
-                rate: o.rate,
-                note: &o.gm_note,
-            };
-            actions.gm = page.frame(ui, &view);
-        }
-        if let (Some(page), Some(o), None, None, None, None) = (
-            &mut self.screens.character_page,
-            &self.online,
-            &self.screens.menu,
-            &self.screens.bag,
-            &self.screens.people,
-            &self.screens.gm_page,
-        ) && let (Some(c), Some(pack)) = (&o.client, &o.pack)
-        {
-            let view = CharacterView {
-                pack,
-                own: &c.sheet.build,
-                worn: &o.worn,
-                rate: o.rate,
-            };
-            actions.character = page.frame(ui, &view);
-        }
-    }
-
-    /// The menu when it is open and nothing is over it; without one, in the game, the
-    /// corner's hints: where this is, the two keys nothing else tells of, and the stall
-    /// the body stands at, whose it is and the key.
-    fn menu_screen<C: ui::Canvas>(
-        &mut self,
-        ui: &mut Ui<'_, C>,
-        actions: &mut Actions,
-        playing: bool,
-        returns: bool,
-    ) {
-        match &mut self.screens.menu {
-            Some(_) if self.screens.bag.is_some() => {}
-            Some(menu) => {
-                let hub = self
-                    .session
-                    .hub
-                    .as_ref()
-                    .zip(self.session.account.as_ref())
-                    .map(|(hub, account)| (hub as &dyn HubApi, account.session));
-                // A page's tab is closed and made fullscreen by the browser.
-                let offers = Offers {
-                    inventory: playing && hub.is_some() && self.session.character.is_some(),
-                    equipment: playing && hub.is_some() && self.session.character.is_some(),
-                    people: playing,
-                    gm: playing && self.online.as_ref().is_some_and(|o| o.gm),
-                    travel: playing && hub.is_some(),
-                    leave: returns && self.online.is_some(),
-                    fullscreen: cfg!(not(target_arch = "wasm32")),
-                    #[cfg(target_arch = "wasm32")]
-                    page_fullscreen: Some(crate::web::fullscreen_on()),
-                    #[cfg(not(target_arch = "wasm32"))]
-                    page_fullscreen: None,
-                    quit: cfg!(not(target_arch = "wasm32")),
-                };
-                let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
-                actions.menu = menu.frame(ui, hub, offers, here, &mut self.settings);
-            }
-            None if self.screens.bag.is_some()
-                || self.screens.smithy.is_some()
-                || self.screens.forge.is_some()
-                || self.screens.people.is_some()
-                || self.screens.gm_page.is_some()
-                || self.screens.character_page.is_some() => {}
-            None if playing && !self.screens.chat.open => {
-                let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
-                let hint = if here.is_empty() {
-                    "Esc menu  Enter chat".to_string()
-                } else {
-                    format!("{here}  Esc menu  Enter chat")
-                };
-                let (w, h) = ui.size();
-                ui.small(w - 16.0, h - 14.0 * ui.scale, ui::FAINT, &hint);
-                if let Some(look) = self.use_hint() {
-                    ui.small(w - 16.0, h - 24.0 * ui.scale, ui::TEXT, &look);
-                } else if let Some(rest) = self.rest_hint() {
-                    ui.small(w - 16.0, h - 24.0 * ui.scale, ui::TEXT, rest);
-                }
-            }
-            None => {}
-        }
-    }
-
     /// The paperdoll (LOOK.md 5): the own body as the equip panel shows it, idle, turned
     /// by the drag across it, with what it holds, drawn into the panel's rectangle by a
     /// camera of its own; on the selector (CLIENT.md 4.2) the character or the archetype
@@ -1362,7 +1027,7 @@ impl App {
 }
 
 /// The Essence (SKILLS.md 4): its form's name, and whether the weapon in hand holds it.
-fn essence_of(o: &super::online::Online) -> Option<(String, bool)> {
+pub(super) fn essence_of(o: &super::online::Online) -> Option<(String, bool)> {
     let i = o.worn.essence?;
     let name = o
         .pack

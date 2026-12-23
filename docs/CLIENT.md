@@ -23,7 +23,7 @@ of that.
    browser does better than a canvas (filling in and remembering a password) stays the
    page's (4.1).
 2. **The screens drive the same requests the command line did.** A command line that names
-   a character is the screens on **autopilot**: the same state machine (`front.rs`) taking
+   a character is the screens on **autopilot**: the same state machine (`front/`) taking
    the same steps in the same order, with nobody clicking. A gate that enters by command
    line tests what a person clicks through.
 3. **The server decides, the screen shows.** A screen never assumes a request worked. Every
@@ -79,7 +79,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `online.rs` | the zone connection: its events (a handler a message), the travel ticket, the prediction (`Predicted`), where the frame is seen from (`Seen`), the others in sight, what is heard, the stalls, the own stance, launches, marks and view |
 | `view.rs` | the offline `Sim`, the cameras, the facings, the script's fight |
 | `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks |
-| `hud_view.rs` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
+| `hud_view/` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
 | `looks.rs` | what a body holds and wears, as slots of the renderer (LOOK.md 6) |
 | `window.rs` | the surface, the renderer, the fitting rooms, the pointer grab, the map switch |
 | `screens.rs` | opening and acting on the screens, the settings kept, the UI script, the page (a browser) |
@@ -96,7 +96,8 @@ wasm 1,344,799 bytes, and the headless town bench (`--crowd 12 --bench 600`) 0.5
 
 ## 3. The toolkit
 
-`gm-client/src/ui.rs`. Immediate mode: a screen is a function that runs every frame, lays
+`gm-client/src/ui/` (one file, `ui.rs`, until 2026-12-23; the split is listed at the end of
+this section). Immediate mode: a screen is a function that runs every frame, lays
 its widgets out and learns at once what was clicked. Nothing is kept between frames but the
 focus, the scroll positions, the carets and the widget the button went down on.
 
@@ -163,6 +164,21 @@ focus, the scroll positions, the carets and the widget the button went down on.
   none. The cells of a list that were cut to their column are recorded apart (a long name
   in the characters' list may be cut; a price may not, and the screens of ITEMS.md 6 are
   tested for none).
+
+**Where the code is (2026-12-23).** The files that had grown past what a reader holds were
+split by what they do (CONTRIBUTING.md), with no change of behaviour and every module path
+kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as before):
+
+| Module | Its files |
+|---|---|
+| `ui/` | `mod.rs` (the canvas, the colours, the state, a frame's start and end, focus), `layout.rs` (scale, `Rect`, `Column`), `text.rs`, `widgets.rs` (panel, buttons, choice, picture box, checkbox, slider, portrait, bar, paperdoll), `fields.rs`, `lists.rs`, `grid.rs` (slots, drag and drop), `tests.rs` (the recorder, `tidy`) |
+| `front/` | `mod.rs` (the screens' state and frame), `words.rs` (refusals in words), `session.rs` (what is asked of the hub and what it answers), `login.rs`, `roster.rs` (the characters), `create.rs` (the new character and its build), `tests.rs` |
+| `character/` | `mod.rs` (sizes), `editor.rs` (the build editor), `kit.rs` (the kit's lists), `describe.rs` (rules and abilities in words), `page.rs` (the K page, the sheet's rows), `tests.rs` |
+| `bag/` | `mod.rs` (state, the frame, what the pages share), `items.rs` (names, coin, tooltips), `asks.rs` (the hub's answers), `inventory.rs`, `storage.rs` (and the price), `stall.rs`, `tests.rs` |
+| `menu/` | `mod.rs`, `pages.rs` (main, keys, travel, settings), `title.rs`, `chat.rs`, `tests.rs` |
+| `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs`, `tavern.rs`, `answers.rs`, `tests.rs` |
+| `app/hud_view/` | `mod.rs` (the view, `build_hud`, the next step), `cells.rs` (what the hotbar holds), `layout.rs` (rectangles), `own.rs` (own bars, statuses, squad, party), `bar.rs` (the hotbar drawn), `target.rs` (target and messages), `world.rs` (tags, numbers, the crosshair), `fingers.rs` (touch controls), `kit_tests.rs` |
+| `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
 ## 4. Screens
 
@@ -497,7 +513,7 @@ only, and it does nothing a person at the keyboard cannot.
 ## 10. Budgets and acceptance (PLAN.md 11.8 Phase 10)
 
 `budgets.toml`: the browser builds inside WEB.md's budgets, the desktop client inside its
-10 MiB cap, and `[screens]` for the gate below.
+12 MiB cap (10 until 2026-12-23, PLAN.md 2.6), and `[screens]` for the gate below.
 
 `scripts/check-screens.sh`:
 
