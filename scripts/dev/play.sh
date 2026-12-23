@@ -19,6 +19,16 @@
 #   scripts/dev/play.sh web               serve the browser build against this hub on http://127.0.0.1:24510
 #   scripts/dev/play.sh push [USER@HOST]  the native client bundle of this build to a Linux machine's
 #                                         ~/Downloads/gamengine-client over ssh (default pezo@192.168.1.41)
+#   scripts/dev/play.sh run [START ARGS]  start, web, and stay: when a process of the stack dies, stop the rest and
+#                                         exit 1 (a supervisor starts it again: the unit of scripts/dev/cloud.sh)
+#   scripts/dev/play.sh revive            `people`, but whoever is still there is left alone (`run` does it every five minutes)
+#   scripts/dev/play.sh backup DIR [KEEP] a pg_dump of the stack's database into DIR, the newest KEEP (7) kept
+#
+# start --public NAME is for a server on the internet whose page a web server with a real
+# certificate serves at https://NAME/ (scripts/dev/cloud.sh): like --lan, and the hub's and
+# the zones' WebTransport endpoints are named NAME, use that certificate ($GM_PLAY_TLS,
+# default the play directory's tls/: cert.pem and key.pem) and take sessions from that page
+# only, the hub keeps its own login limiter, and `web` serves the page to this machine only.
 #
 # --lan lets other machines of the network in: the hub and the zones listen on every
 # interface and name this machine's address (found from the default route, or the IP given)
@@ -42,8 +52,16 @@ PG="$D/pg"; SOCK="$D/pgsock"; PGPORT="${GM_PLAY_PG:-54330}"
 URL="postgres://gm@localhost:$PGPORT/gm_play?host=$SOCK"
 HUB=127.0.0.1:$P
 B="${GM_PLAY_BIN:-$R/target/release}"
-SECRET=play
+TLS="${GM_PLAY_TLS:-$D/tls}"
 mkdir -p "$D" "$SOCK" "$D/log"
+# The zone secret is the stack's own: made at its first start, read by nobody else, and
+# given to the hub and the zones in their environment (GM_ZONE_SECRET), not on a command
+# line that `ps` shows. (It was the word `play` until 2026-12-23: with --lan anyone on the
+# network could register as the town.)
+secret() {
+  [[ -s "$D/zone-secret" ]] || (umask 077; head -c 32 /dev/urandom | base64 | tr -d '+/=\n' >"$D/zone-secret")
+  cat "$D/zone-secret"
+}
 
 # The stack needs the hub, the zones and the bots; the client only `client` and `push` (a
 # server in the cloud has none: scripts/dev/cloud.sh).
@@ -55,6 +73,10 @@ psql_play() { psql -h "$SOCK" -p "$PGPORT" -U gm -d postgres "$@"; }
 hubctl() { "$B/gm-hub" --database-url "$URL" "$@"; }
 # The address a stack started with --lan gives its clients (nothing: this machine only).
 lan() { [[ -s "$D/lan" ]] && cat "$D/lan"; }
+# The name a stack started with --public is reached by (nothing: not a public one).
+public() { [[ -s "$D/public" ]] && cat "$D/public"; }
+# Whether a process is there (one that died and was not waited for yet is not).
+alive() { kill -0 "$1" 2>/dev/null && [[ "$(ps -o stat= -p "$1" 2>/dev/null)" != Z* ]]; }
 route_ip() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'; }
 
 start_pg() {
@@ -69,42 +91,73 @@ start_pg() {
 # A bot through the hub. The first argument is the name of its log. `spawn` backgrounds the
 # program itself (not a shell function: that would record a subshell's pid and hold the caller's pipe).
 BOT=("$B/gm-bot" --hub "$HUB" --hub-cert "$D/hub.der" --maps-dir "$R/assets/maps/built" --password bots-password)
-bot() { local log=$1; shift; "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1; }
-spawn() { local log=$1; shift; "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1 & echo $! >>"$D/bots"; }
+bot() {
+  local log=$1; shift
+  # `revive`: who was registered since this stack started is not registered again (a
+  # character entering a second time puts out the one that is there).
+  [[ -n "${REVIVE:-}" && "$D/log/$log.log" -nt "$D/pids" ]] && return 0
+  "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1
+}
+spawn() {
+  local log=$1 was; shift
+  # `revive`: a bot of this name that this stack started and that is still there stays.
+  was="$(cat "$D/log/$log.pid" 2>/dev/null)"
+  [[ -n "${REVIVE:-}" && -n "$was" ]] && alive "$was" && tr '\0' ' ' <"/proc/$was/cmdline" 2>/dev/null | /usr/bin/grep -q -- "--hub-cert $D/hub.der " && return 0
+  "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1 & echo $! >>"$D/bots"; echo $! >"$D/log/$log.pid"
+}
 
 start() {
   need; cd "$R"
   if hub_up; then echo "already running (status: $0 status)"; exit 0; fi
-  local wipe=() ip="" bind=127.0.0.1 host=127.0.0.1
+  local wipe=() ip="" bind=127.0.0.1 host=127.0.0.1 name=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --fresh) wipe=(--wipe) ;;
       --lan)
         if [[ "${2:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then ip=$2; shift; else ip="$(route_ip)"; fi
         [[ -n "$ip" ]] || { echo "--lan: no address found from the default route: name one (--lan IP)"; exit 1; } ;;
+      --public)
+        name="${2:?--public: the name the page is served at}"; shift
+        [[ -s "$TLS/cert.pem" && -s "$TLS/key.pem" ]] || { echo "--public: no certificate for $name in $TLS (cert.pem, key.pem)"; exit 1; }
+        [[ -n "$ip" ]] || ip="$(route_ip)"
+        [[ -n "$ip" ]] || { echo "--public: no address found from the default route: name one (--lan IP --public NAME)"; exit 1; } ;;
       *) echo "start: unknown argument $1"; exit 2 ;;
     esac
     shift
   done
   start_pg
-  rm -f "$D/lan"; [[ -n "$ip" ]] && { echo "$ip" >"$D/lan"; bind=0.0.0.0; host=$ip; }
+  rm -f "$D/lan" "$D/public"; [[ -n "$ip" ]] && { echo "$ip" >"$D/lan"; bind=0.0.0.0; host=$ip; }
+  [[ -n "$name" ]] && echo "$name" >"$D/public"
   : >"$D/pids"; : >"$D/bots"; rm -f "$D/hub.der" "$D/hub-web.json"
-  # shellcheck disable=SC2086
-  "$B/gm-hub" --database-url "$URL" "${wipe[@]}" --listen "$bind:$P" --cert-out "$D/hub.der" --key "$D/hub.key" \
-    --zone-secret "$SECRET" --models-dir "$D/models" --start-zone town --auth-per-minute 1000 \
-    --web-listen "$bind:$((P + 1))" ${ip:+--web-url "https://$ip:$((P + 1))"} --web-info-out "$D/hub-web.json" >"$D/log/hub.log" 2>&1 &
+  # What a web listener is told beside its address: on a network the address it gives a
+  # browser (pinned certificates), on a public stack the name, the name's certificate and
+  # the one page whose sessions it takes (WEB.md 2.1, 2.2).
+  local web=()
+  web_flags() { # the listener's port
+    web=(); [[ -n "$ip" ]] || return 0
+    web=(--web-url "https://${name:-$ip}:$1")
+    [[ -z "$name" ]] || web+=(--web-cert "$TLS/cert.pem" --web-key "$TLS/key.pem" --web-origin "https://$name")
+  }
+  # The login limiter: the hub's own (10 a minute an address, HUB.md 2) on a public stack,
+  # out of the way on this machine and on a network of friends at one address.
+  local auth=(--auth-per-minute 1000); [[ -z "$name" ]] || auth=()
+  web_flags $((P + 1))
+  GM_ZONE_SECRET="$(secret)" "$B/gm-hub" --database-url "$URL" "${wipe[@]}" --listen "$bind:$P" --cert-out "$D/hub.der" --key "$D/hub.key" \
+    --models-dir "$D/models" --start-zone town "${auth[@]}" \
+    --web-listen "$bind:$((P + 1))" "${web[@]}" --web-info-out "$D/hub-web.json" >"$D/log/hub.log" 2>&1 &
   echo $! >>"$D/pids"
   for _ in $(seq 1 100); do [[ -s "$D/hub.der" && -s "$D/hub-web.json" ]] && break; sleep 0.1; done
   [[ -s "$D/hub.der" ]] || { tail -5 "$D/log/hub.log"; echo "the hub did not come up"; stop; exit 1; }
   zone() { # name port extra...
-    local name=$1 port=$2; shift 2
+    local zone=$1 port=$2; shift 2
+    web_flags $((port + 1))
     # shellcheck disable=SC2086
     # One tuning file for all three zones (GM.md 3): a game master's numbers set in the
     # town are read by the arena and the dungeon at their next start.
-    "$B/gm-server" --map "assets/maps/built/$name.bsp" --listen "$bind:$port" --cert-out "$D/$name.der" \
-      --hub "$HUB" --hub-cert "$D/hub.der" --zone-id "$name" --zone-secret "$SECRET" --report-secs 30 \
-      --web-listen "$bind:$((port + 1))" ${ip:+--public-addr "$ip:$port" --web-url "https://$ip:$((port + 1))"} \
-      --tuning "$D/tuning.toml" "$@" >"$D/log/$name.log" 2>&1 &
+    GM_ZONE_SECRET="$(secret)" "$B/gm-server" --map "assets/maps/built/$zone.bsp" --listen "$bind:$port" --cert-out "$D/$zone.der" \
+      --hub "$HUB" --hub-cert "$D/hub.der" --zone-id "$zone" --report-secs 30 \
+      --web-listen "$bind:$((port + 1))" ${ip:+--public-addr "$ip:$port"} "${web[@]}" \
+      --tuning "$D/tuning.toml" "$@" >"$D/log/$zone.log" 2>&1 &
     echo $! >>"$D/pids"
   }
   zone town $((P + 2)) --hz 20
@@ -288,7 +341,7 @@ stop() {
 status() {
   pg_up && echo "postgres: up ($PGPORT)" || echo "postgres: down"
   if hub_up; then
-    echo "hub: up ($HUB)$(lan >/dev/null && echo ", open to the network as $(lan)")"
+    echo "hub: up ($HUB)$(lan >/dev/null && echo ", open to the network as $(lan)")$(public >/dev/null && echo ", public as $(public)")"
     for z in town arena dungeon; do
       printf '%-8s %s\n' "$z" "$(/usr/bin/grep -a 'zone report' "$D/log/$z.log" | tail -1 | sed 's/\x1b\[[0-9;]*m//g; s/.*zone report //')"
     done
@@ -356,9 +409,19 @@ web() {
   local url hash
   url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$D/hub-web.json")"
   hash="$(sed -n 's/.*"cert_sha256": "\([^"]*\)".*/\1/p' "$D/hub-web.json")"
-  echo "{\"hub\": \"$url\", \"hub_cert_sha256\": \"$hash\", \"dev\": true}" >"$D/web/config.json"
+  # (A hub with a certificate of a public root has no hash to pin: null.)
+  [[ -n "$hash" ]] && hash="\"$hash\"" || hash=null
+  echo "{\"hub\": \"$url\", \"hub_cert_sha256\": $hash, \"dev\": true}" >"$D/web/config.json"
   (cd "$D/web" && exec python3 -c "$WEB_SERVER" 127.0.0.1 $((P + 10)) >"$D/log/http.log" 2>&1) &
   echo $! >"$D/web.pid"
+  # A public stack's page is the web server's in front of this one (its name, its
+  # certificate): nothing more is served to the network. The hub's certificate is beside
+  # the page for a native client to pin.
+  if public >/dev/null; then
+    ln -s "$D/hub.der" "$D/web/hub.der"
+    echo "http://127.0.0.1:$((P + 10))/  for the web server of https://$(public)/"
+    return 0
+  fi
   echo "http://127.0.0.1:$((P + 10))/  (the page's own form logs in; the pinned hub cert lives 13 days)"
   local ip; ip="$(lan)" || return 0
   # The page's certificate: kept while it names this address and has a day left, so a
@@ -407,10 +470,54 @@ push() {
   echo "on $to:  ~/Downloads/gamengine-client/play"
 }
 
+# The stack under a supervisor (the unit scripts/dev/cloud.sh writes): started with the
+# arguments of `start` unless it runs, its page served, and then watched. When Postgres, the
+# hub, a zone or the page's server is gone, the rest is stopped and this exits 1, for the
+# supervisor to start all of it again: a zone pins the certificate the hub made at its
+# start and cannot return to a hub that started after it, so the stack restarts whole. A
+# TERM (the supervisor stopping it) is an orderly `stop`. The people come and go by
+# themselves (BOT_SECS): every five minutes whoever has gone is brought back (`revive`).
+run() {
+  trap 'stop; exit 0' TERM INT
+  hub_up || start "$@"
+  web
+  local names=(hub town arena dungeon) gone i p n=0
+  while :; do
+    sleep 5 & wait $!
+    gone=""; i=0
+    pg_up || gone=" postgres"
+    while read -r p; do alive "$p" || gone+=" ${names[$i]:-process}"; i=$((i + 1)); done <"$D/pids"
+    while read -r p; do alive "$p" || gone+=" page"; done <"$D/web.pid"
+    if [[ -n "$gone" ]]; then
+      echo "$(date -u +%FT%TZ) gone:$gone; stopping the rest" | tee -a "$D/log/run.log"
+      stop; exit 1
+    fi
+    n=$((n + 1)); [[ $((n % 60)) == 0 ]] && REVIVE=1 people >/dev/null
+  done
+}
+
+# A dump of the stack's database (pg_dump's custom format: pg_restore reads it) into DIR,
+# named by the time, the newest KEEP of them kept. Printed: the file and its size. It
+# protects against a bad deploy or a bad day's edit, not against losing the machine.
+backup() {
+  local dir=${1:?the directory for the dumps} keep=${2:-7} f
+  pg_up || { echo "backup: postgres is down"; exit 1; }
+  mkdir -p "$dir"; f="$dir/gm_play-$(date -u +%Y%m%dT%H%M%SZ).dump"
+  (umask 077; pg_dump -h "$SOCK" -p "$PGPORT" -U gm -Fc -f "$f.part" gm_play) || { rm -f "$f.part"; echo "backup: pg_dump failed"; exit 1; }
+  pg_restore -l "$f.part" | /usr/bin/grep -q "TABLE DATA" || { echo "backup: $f.part lists no table"; exit 1; }
+  mv "$f.part" "$f"
+  # shellcheck disable=SC2012
+  ls -1 "$dir"/gm_play-*.dump | sort | head -n -"$keep" | while read -r old; do rm -f "$old"; done
+  echo "$f $(stat -c %s "$f") bytes"
+}
+
 case "${1:-}" in
   start) shift; start "$@" ;;
   stop) stop ;;
   status) status ;;
+  run) shift; run "$@" ;;
+  revive) REVIVE=1; people ;;
+  backup) shift; backup "$@" ;;
   give) shift; give "$@" ;;
   gm) shift; gm "$@" ;;
   rite) shift; rite "$@" ;;

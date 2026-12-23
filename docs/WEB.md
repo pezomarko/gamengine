@@ -119,10 +119,29 @@ A pinned hash does not make the *page* servable from anywhere: WebTransport need
 context, so the page itself must come from `https://` or from `http://localhost`. A LAN
 party by IP address therefore needs a real certificate for the page's host or a tunnel;
 pinned hashes are for development on one machine and for zones behind a properly served page.
-`scripts/dev/cloud.sh` is the second case for friends over the internet (2026-10-08): the play
-stack of `scripts/dev/play.sh` on the cheapest Hetzner Cloud server (static musl binaries, the
-browser build), the page at a real name over https (Caddy, Let's Encrypt), the hub's and the
-zones' endpoints on their pinned certificates; `up`, `deploy`, `status`, `logs`, `play`, `down`.
+`scripts/dev/cloud.sh` was the second case for friends over the internet from 2026-10-08:
+the play stack of `scripts/dev/play.sh` on the cheapest Hetzner Cloud server (static musl
+binaries, the browser build), the page at a real name over https (Caddy, Let's Encrypt), the
+hub's and the zones' endpoints on their pinned certificates.
+
+**The public instance uses the first way since 2026-12-23.** The pinned certificates of the
+stack started on 2026-10-23 ended on 2026-11-05 and nobody restarted it: for seven weeks the
+page loaded and no browser reached the hub. Now `play.sh start --public NAME` gives the hub
+and every zone `--web-cert`/`--web-key` (the certificate Caddy already holds for the page's
+name: one name, the ports tell the endpoints apart), `--web-url https://NAME:PORT` and
+`--web-origin https://NAME`; `config.json` carries `"hub_cert_sha256": null` and a ticket's
+`web.cert_sha256` is `None`. The processes still read the certificate at start only
+(`wtransport` takes an identity when the endpoint is built; a reload is not built), so the
+server copies Caddy's renewed certificate every night and restarts the stack when it has
+changed, about once in sixty days, at 03:40 UTC (docs/BUILDING.md "The public instance").
+Let's Encrypt's lifetime today is ninety days, renewed by Caddy with thirty left; if the
+lifetime shortens, the nightly look still finds each renewal within a day. Rejected: keeping
+the pinned certificates with a restart every twelve days (a restart every twelve days for
+nothing, and a missed one is the same silent death); a second name for each endpoint (one
+certificate and one name do).
+
+A `--lan` stack and a stack of one machine keep their pinned certificates: thirteen days,
+then `play.sh stop` and `start`.
 
 The QUIC endpoint's certificate is unchanged (long-lived, self-signed, pinned by DER).
 

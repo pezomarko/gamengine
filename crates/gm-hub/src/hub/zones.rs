@@ -101,7 +101,13 @@ pub(super) async fn zone_hello(
         requires,
         max_players,
     } = hello;
-    if secret != hub.cfg.zone_secret || hub.cfg.zone_secret.is_empty() {
+    // A wrong secret is counted against its address, and an address that keeps guessing is
+    // not answered (HUB.md 2); the compare takes the same time whatever the guess.
+    if !hub.zone_hello_allowed(remote.ip()) {
+        return Err(HubError::Busy);
+    }
+    if !super::same_secret(&secret, &hub.cfg.zone_secret) || hub.cfg.zone_secret.is_empty() {
+        hub.zone_secret_wrong(remote.ip());
         warn!(%remote, %zone, "zone hello with a wrong secret");
         return Err(HubError::Unauthorized);
     }
