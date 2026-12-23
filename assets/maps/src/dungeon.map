@@ -1821,7 +1821,7 @@
 {
 "classname" "light"
 "origin" "-1128 -128 46"
-"light" "330"
+"light" "440"
 "_color" "255 170 90"
 }
 {
@@ -1857,7 +1857,7 @@
 {
 "classname" "light"
 "origin" "-1128 128 46"
-"light" "330"
+"light" "440"
 "_color" "255 170 90"
 }
 {
