@@ -65,6 +65,7 @@ fn character(id: i64, name: &str, zone: Option<&str>) -> CharacterSummary {
         play_seconds: 4000,
         model: None,
         worn: Default::default(),
+        journey: Default::default(),
     }
 }
 

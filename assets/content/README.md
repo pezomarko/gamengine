@@ -1,4 +1,4 @@
-# Content v3 (2026-10-09, content version 6: the six elements of MATRIX.md 5; v2 2026-10-06; v1 Phase 3; version 32 on 2026-10-23: the bodies' looks, CONTENT.md 3.2)
+# Content v3 (2026-10-09, content version 6: the six elements of MATRIX.md 5; v2 2026-10-06; v1 Phase 3; version 32 on 2026-10-23: the bodies' looks, CONTENT.md 3.2; version 40 on 2026-12-23: the journey, CONTENT.md 3.4)
 
 Nothing is priced since 2026-10-20 (MATRIX.md 20: no kit points, no trainer; the mode
 `gun` is `fps`). `abilities.toml`, `builds.toml`, `creatures.toml` and `trials.toml` are the shipped content
@@ -9,6 +9,13 @@ to every client after `Welcome`. New abilities go at the end of `abilities.toml`
 builds name abilities by their place in it.
 `gm_core::sim::test_content` mirrors this pack in code for tests; `gm-content`'s tests fail
 when the two drift.
+
+`journey.toml` (2026-12-23, CONTENT.md 3.4) is the start phase as data: what a new character
+starts with, the stages in the order they are walked (each completed by a trial of
+`trials.toml`, with what its pass opens and pays) and what the world offers after the rite.
+`bodies.toml` says what each body starts with: its element, the control style offered
+first, its starter things. Both ride in the pack; the fixture mirrors the bodies and the
+trials, not the stages.
 
 | Key | Slot | Aspect | What it does |
 |---|---|---|---|

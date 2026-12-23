@@ -1,0 +1,24 @@
+//! What the hub says to a player about the start phase (START.md 6): every sentence of
+//! the journey's requests that reaches a screen, in one place, so that the words pass
+//! and the lint of machine language have one file to read. The zone passes them to the
+//! client as they are.
+
+/// A request of the journey this build of the hub does not do yet.
+pub const NOT_BUILT: &str = "that is not built yet";
+/// `SetBuild` for a character the rite has bound: `HubError::Bound`'s own words.
+pub const BOUND: &str = "your build was fixed at the rite";
+/// `SetBuild` that would change the body.
+pub const BODY_FOR_KEEPS: &str = "a body is for keeps: only its points, elements and mode change";
+/// The rite, before the Warden has fallen to the character.
+pub const WARDEN_STANDS: &str = "the Warden still stands: the rite is for those who felled it";
+/// The rite, with a weapon that is not in the character's inventory.
+pub const NOT_CARRIED: &str = "that weapon is not with you";
+/// The rite, with a weapon that takes no form.
+pub const NO_FORM: &str =
+    "that weapon holds no Essence: bind without one, or bring a weapon that does";
+/// The rite, with a weapon listed at a stall or offered in a trade.
+pub const LISTED: &str = "it is listed or offered: take it back first";
+/// The rite, performed already.
+pub const RITE_DONE: &str = "the rite is done: nothing is redone";
+/// A zone reporting the rite as a trial it judged.
+pub const RITE_IS_AN_ACT: &str = "the rite is performed at an altar, not reported";

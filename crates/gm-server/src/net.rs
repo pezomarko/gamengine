@@ -190,6 +190,19 @@ pub enum ClientEvent {
     Shrine {
         id: EntityId,
     },
+    /// The practice ground (START.md 3.3): the locks lifted, a rack's weapon, its form.
+    Practice {
+        id: EntityId,
+        ask: control::PracticeAsk,
+    },
+    /// At an altar (START.md 3.2): the rite's card is asked for, and the rite performed.
+    Altar {
+        id: EntityId,
+    },
+    Bind {
+        id: EntityId,
+        item: Option<i64>,
+    },
     Forge {
         id: EntityId,
         template: String,
@@ -844,6 +857,9 @@ impl Client {
             | FromClient::SmithBuy { .. }
             | FromClient::Infuse { .. }
             | FromClient::Shrine
+            | FromClient::Practice(_)
+            | FromClient::Altar
+            | FromClient::Bind { .. }
             | FromClient::Forge { .. }
             | FromClient::Wear { .. }
             | FromClient::WearIn { .. }
@@ -962,6 +978,9 @@ fn asked(id: EntityId, msg: FromClient) -> ClientEvent {
         },
         FromClient::Infuse { fee } => ClientEvent::Infuse { id, fee },
         FromClient::Shrine => ClientEvent::Shrine { id },
+        FromClient::Practice(ask) => ClientEvent::Practice { id, ask },
+        FromClient::Altar => ClientEvent::Altar { id },
+        FromClient::Bind { item } => ClientEvent::Bind { id, item },
         FromClient::Forge {
             template,
             components,

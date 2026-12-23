@@ -113,6 +113,14 @@ fn the_town_is_walkable_from_the_gateway_to_everything_in_it() {
             );
         }
     }
+    // The sound gate's walk (scripts/check-sound.sh, `--start -480,180,40,0`): five seconds
+    // of running, 1,600 units, against nothing.
+    let (from, to) = (
+        Vec3::new(-480.0, 180.0, 25.0),
+        Vec3::new(1600.0, 180.0, 25.0),
+    );
+    let run = bsp.trace(Hull::Player, from, to);
+    assert!(run.fraction >= 1.0, "the walk stops at {:?}", run.end);
     // Nobody walks into a gate's mouth, or out of the Yard's shut south gate.
     for shut in [
         Vec3::new(0.0, 1328.0, 24.0),

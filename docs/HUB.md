@@ -68,8 +68,8 @@ enum HubRequest {
     // accounts (session: the Login response's session id, 24 h, in-memory)
     Characters { session: SessionId },
     CreateCharacter { session: SessionId, name: String, build: BuildChoice },  // preset name or full build
-    SetBuild { session: SessionId, character: CharacterId, build: BuildChoice },  // an offline character's (NotFound while it plays);
-                                                                                // no screen calls it: a build worn in a zone comes with that zone's Save (3.2)
+    // (The players' `SetBuild` of an offline character went with `HUB_VERSION` 22, MATRIX.md 20;
+    //  since 25 a zone asks `SetBuild { character, build }` for a character playing in it, 3.9.)
     ListZones { session: SessionId },
     Content { session: SessionId },                              // the pack and the presets' blurbs (3.8)
     Trials { session: SessionId, character: CharacterId },       // what it has passed (3.5)
@@ -410,6 +410,39 @@ it does not know goes on to the next: one stream, one notice.
   ladder trial tells the character's zone, which rearms the body. Migration 0021 gives every
   character made before it the three passes.
 
+- **The journey** (START.md 5; `HUB_VERSION` 25, `PLAYER_VERSION` 17, protocol v38,
+  migration 0022, 2026-12-23). Decided by the director that day: **a character is bound
+  when it has the trial `rite`, and nothing else says so** (no flag: the arena's
+  `--requires rite`, the bots' passes and the characters of before need no second truth).
+  The Warden's fall is its own trial, `warden`; `rite` and `arrival` are acts, trials no
+  encounter's clearing passes: a zone that reports `rite` is refused
+  (`the rite is performed at an altar, not reported`).
+  - `Journey { passed, bound }` (every trial the character passed, by key) rides in
+    `GearReading.journey`, read in the reading's transaction, and in
+    `CharacterSummary.journey`. A pass of any stage's trial tells the character's zone a
+    new reading, as a ladder step's did.
+  - On the wire and answered `that is not built yet`: `SetBuild { character, build }` from
+    the zone a character plays in (its points, elements and mode until the rite; never its
+    body; `HubError::Bound` after), `ZoneEconOp::RiteView { character }` (answered
+    `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }` (answered
+    `Gear`). `gm-hub/src/hub/build.rs` and `gm-hub/src/rite.rs` hold them.
+  - **Until the bind is built, the Warden's fall is still the rite**: on a pass of
+    `warden` the hub writes `rite` too and wakes the Essence in the weapon in hand, as
+    SKILLS.md 4 has it. The bind takes this away.
+  - Migration 0022: whoever passed the rite of before gains `warden`, `antechamber` and
+    `arrival`; whoever has played gains `arrival`; `characters.starter_at` and
+    `starter_fps` (the starter kit: when it was given, and whether the FPS firearm came
+    with it), a bound character marked as served.
+  - `gm-hub/src/words.rs` holds every sentence of these requests.
+  - **`NameFree { session, name }`** (in the players' messages too, for the creation
+    screen's name step, before `CreateCharacter`): answered `Name(NameAnswer)`: `Free`,
+    `Taken` (a character has the name or one of its skeleton, 3.8) or
+    `Invalid(NameFault)`, the rule broken as a fact (`TooShort`, `TooLong`,
+    `FirstLetter`, `Characters`, `DoubleJoiner`, `EndsWithJoiner`, `Reserved`;
+    `gm_hub_proto::names::check_name`, whose sentences `character_name` still gives). An
+    account asks about one name a second, eight at once (`NAMES_PER_SEC`, `NAMES_BURST`),
+    and is answered `Busy` past that: the request lists nobody's names.
+
 - **The Essence** (SKILLS.md 4; `HUB_VERSION` 23, protocol v35, migration 0020,
   2026-10-22): `characters.essence_form` and `essence_item`. The first pass of the `rite`
   trial wakes it in the weapon in hand, in the form `essence_of` gives that weapon's prop;
@@ -418,7 +451,7 @@ it does not know goes on to the next: one stream, one notice.
   weapon in hand holds it. An item that leaves the game leaves the Essence sitting nowhere.
 
 - **Bodies** (BODIES.md 3; `HUB_VERSION` 21, `PLAYER_VERSION` 15, protocol v28,
-  2026-10-19): `CreateCharacter` and `SetBuild` take `BuildChoice::Body` beside the
+  2026-10-19): `CreateCharacter` and `SetBuild` (the players', gone with `HUB_VERSION` 22) take `BuildChoice::Body` beside the
   preset and the custom build; the hub makes the build of the body (`Build::of_body`)
   and validates it against the floors. A stored build without a `body` reads as before
   (serde's default) and plays as a preset's would; the director's word was that the
@@ -625,8 +658,8 @@ asset ingestion API lives on the same endpoint, bytes raw on the request's own s
 `gm-hub-proto` (GPL, what clients link): `protocol` (the messages), `token` (ed25519 issue and
 verify with a nonce memory), `client` (the connection zones, bots and the client use). `gm-hub`
 (AGPL): `db` (sqlx, embedded migrations, every move one transaction) and `hub` (the process).
-`CreateCharacter` and `SetBuild` take a preset name or a full build, so clients carry no content
-parser. `gm-server` gains `hub_link` and the zone loop
+`CreateCharacter` and `SetBuild` (the players', gone with `HUB_VERSION` 22) take a preset name or a
+full build, so clients carry no content parser. `gm-server` gains `hub_link` and the zone loop
 does saves every 30 s (staggered), ghosts, travel and notices; `--hub` makes tokens mandatory.
 `gm-bot --hub ...` and `gm-client --hub ...` log in, enter, travel and log out through the hub;
 the client reloads the map of a zone it travels to from `--maps-dir`.

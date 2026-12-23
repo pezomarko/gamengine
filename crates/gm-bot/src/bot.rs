@@ -696,6 +696,16 @@ impl BotRun {
                         .rearm(&was, &self.client.sheet, self.client.tick);
                 }
             }
+            // Where the character stands on its journey (START.md 5): said in the log, so
+            // that a stack's log shows the hub's reading reached a client.
+            FromZone::Journey(journey) => {
+                info!(
+                    entity = self.entity,
+                    passed = ?journey.passed,
+                    bound = journey.bound,
+                    "journey"
+                );
+            }
             // Content tuned under the zone (GM.md 3): the same build on the new numbers;
             // the prediction goes on.
             FromZone::Content {
