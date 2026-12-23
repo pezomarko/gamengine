@@ -200,8 +200,8 @@ and thinned 10% front to back to stay under 150% of the mannequin's side coverag
 writes `avatars/<frame>.gmm`, named in the manifest with its hash. A client loads it from the
 bundle like a prop, the first time it is asked for (natively a read, in a browser a fetch),
 and every body of that frame without a model of its own wears it instead of the mannequin,
-whatever it has on: a player's upload still wins, a refused or missing one still falls back,
-and the mannequin remains for every frame without a row. The look is untinted; auras and
+whatever it has on: a player's upload still wins, a refused or missing one still falls back.
+(The mannequin remained for every frame without a row until 2026-12-23, below.) The look is untinted; auras and
 hits tint it as any model. The frame's portrait (5.3) is baked from it, not from the
 mannequin. (Until 2026-10-17 a row was a frame *in an armour class*, and the look was
 looked up by both: with the class on the worn chest piece since GEAR.md 3, the blade stood
@@ -214,6 +214,15 @@ nodes, unlinks subtrees and scales a `.glb` per axis with its skin kept consiste
 Blender), and `scripts/art/blender-quaternius-warrior.py` is the Blender pass that made the
 first one (bones renamed, the IK feet and the thighs reparented, the face decimated, the sword
 split off as a prop).
+
+**Nobody is a mannequin** (2026-12-23). A body that names no look (a creature, a stall's
+keeper, the offline crowd) wears what **stands in for its frame** (`Manifest::stand_in`):
+the frame's own row, else the first row of a body of that frame, so the Warden and the
+training dummy are the brute, the cutthroat is the whelp and the venomer the sorceress.
+`Manifest::avatar_of` ends in it, so what such a body wears is cut and baked for the look
+it stands in. The mannequin is left for a model that has not loaded. *Rejected:* three more rows
+without a body in `avatars.toml` (a model is one row's). The looks creatures and keepers
+have of their own come with the zone naming the model.
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -356,6 +365,7 @@ measure it. Rejected: everything inside the old caps; one undivided cap (PLAN.md
 | **prop** | **≤ 1,500** | **≤ 256²** | **≤ 131,072** | **≤ 96 u from the grip** (3 m) | none: every vertex on bone 0, weight 255 (LOOK.md 6) |
 | **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 24 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
 | **patch** (3.3, `.gmp`) | none | the body's atlas, its blocks only | **≤ 393,216** | none | none: the official avatar it was baked for, by key (MODELS.md 5.1) |
+| **scenery** (14) | **≤ 1,500** (hero: 3,000) | **≤ 256²** (hero: 512²) | **≤ 196,608** | the format's cube, ±256 u (8 m) | none: every vertex on bone 0 (`FLAG_SCENERY`) |
 
 The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
 creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
@@ -441,9 +451,16 @@ CI. The rule that makes it so is SOUND.md 2's: IEEE basics only (add, multiply, 
 machines. A test pins the icons' hashes as it pins the patches'. The view is orthographic,
 the model's longest axis from bottom-left to top-right (as every RPG draws a sword), lit
 from the top-left, filling 28 of the 32 dots, on transparent. A creature's or avatar's
-portrait is the head and shoulders from the front, the same way. A frame's portrait
-(`portrait/<frame>`, one a frame since 2026-10-17) is its official avatar's where the bundle
-has one, else its mannequin's.
+portrait is the head and shoulders from the front, the same way (from the collarbones to
+the hair since 2026-12-23: at the HUD's 36 dots the face was too small to tell whose it
+was, over a bare chest and the arms of the T-pose). **One portrait a look**
+(2026-12-23): `portrait/<model key>` for every row of `avatars.toml`, baked from that
+model unless `icons/portrait_<model key>.png` is given, and in `Manifest.portraits` under
+the model's key; the four frames' names stay in that list for the face of what stands in
+for the frame (3.2), a second name and not a second picture. The HUD shows the face of the
+look its own body is drawn in (`portrait_key`: the body's look, else its frame's). Until
+then there was one a frame, so six of the eight bodies had the grey mannequin's face and
+the huntress had the striker's, a man's.
 
 ### 5.4 What is committed
 
@@ -870,3 +887,170 @@ starts from an empty directory.
 - Props drawn: 48 avatars in the town, every one holding the sword, cost **0.006 ms a
   frame** on the Radeon iGPU over the same crowd bare (1.336 → 1.342 ms; 745 fps), and
   0.20 ms on the software GPU (39.16 → 39.36 ms).
+
+## 14. Scenery (2026-12-23)
+
+The things that stand in the maps: barrels, stalls, racks, trees, the portcullis. Not content
+in the sense of sections 1 to 6 (no row of the game's tables names one, the hub never sees
+one, no manifest entry): official art that a map names by key (`gm_prop`, `"model" "barrel"`)
+and the client streams from `assets/built/content/world/scenery/`. It is here because it is
+made, checked and committed the way the bundle is.
+
+### 14.1 The files
+
+| What | Where | Made by |
+|---|---|---|
+| the sources' manifest | `scripts/art/sources.toml` (one `[[source]]` a file: key, url, itch upload, file, bytes, sha256, licence, unpack) | hand; shared by every art pipeline |
+| the kits | `$GM_ART_CACHE/<key>/` (never in the repository) | `scripts/art/fetch-sources.sh` |
+| the recipes | `scripts/art/scenery.py` (`recipes()`) | hand |
+| a model, baked | `assets/scenery/src/<key>.glb` (committed) | `scripts/art/scenery.py` (Blender) |
+| the table | `assets/scenery/scenery.toml` (committed) | hand; its measured columns by `gm-tools art build` |
+| a model, as the game reads it | `assets/built/content/world/scenery/<key>.gmm` and `<key>.etc.gmm` (committed) | `gm-tools art build` |
+
+`gm-tools content build` and `content check` leave `world/` alone: the bundle's directory
+holds it, the bundle does not.
+
+### 14.2 One command
+
+```sh
+scripts/art/fetch-sources.sh          # once: the three kits into the cache, by hash
+scripts/art/scenery.py                # every model; or: scripts/art/scenery.py barrel cart
+```
+
+`scenery.py` checks that the table and the recipes agree (source, hero, mount), runs Blender
+(`scripts/art/blender.sh`, the pipelines' one: 3.3.1 in Docker, named by digest, without a
+network; four at a time) over `scripts/art/blender-scenery.py`, copies the `.glb` files into `assets/scenery/src`, then
+runs `gm-tools art build` and `gm-tools art check --built`. For each model the Blender
+script:
+
+1. imports the recipe's kit files (and makes the recipe's own parts: boxes, posts, pointed
+   boards, panels, each textured from a rectangle of a kit sheet), keeps or drops materials
+   where the recipe says, regrades (a tint, a hue shift), places and joins them;
+2. triangulates and, over budget, decimates (collapse) to the recipe's triangles; the faces
+   of a `shared` material (a tree's leaf cards) are set aside and kept whole;
+3. stands the model on its origin (14.4);
+4. unwraps everything to one new atlas (smart projection; `shared` faces keep their own
+   coordinates inside a rectangle of the atlas, so every leaf card shows the one picture);
+5. bakes: ambient occlusion (48 samples, 1 m, a ground plane under a standing thing), then
+   the materials' base colour as an emission (their texture times their vertex colours and
+   factor: unlit, so nothing of Blender's lights is in it), then alpha for a cutout; the
+   atlas is colour × (1 − k + k × occlusion), k = 0.6, in linear light; texels no face
+   covers take the mean colour;
+6. writes the `.glb` itself: one mesh, one material, positions in metres, the atlas as a
+   PNG it encodes itself, at its final side.
+
+**Metals.** The kits' metal sheets are pale and get their weight from a metalness the game
+does not shade with; their base colour is multiplied by (0.56, 0.58, 0.64).
+
+**Why bake occlusion.** The renderer lights a prop with one sample of the map's light and a
+half-lambert (no shadow maps in this campaign): without occlusion in the atlas a stall's
+underside is as bright as its awning.
+
+**Deterministic.** The same kits and recipes give the same bytes, `.glb` and `.gmm`:
+nothing reads a clock or a random source, Cycles' samples come from the scene's fixed seed,
+and the container and the PNG are written by the script, not by Blender's exporter.
+Measured 2026-12-23: two full runs, 45 `.glb`, 45 `.gmm` and the table, every SHA-256 the
+same. The whole command takes about two minutes on the loaded reference machine (65 s of
+Blender, the rest the ingestion in a debug `gm-tools`).
+
+Rejected: Blender's glTF exporter (its PNG and its vertex order are its own business:
+nothing pins them); baking by ray from the undecimated mesh onto the decimated one (thin
+parts miss; the collapse keeps the kit's coordinates well enough, judged on the sheet); a
+diffuse bake (a metallic material bakes black).
+
+### 14.3 The kind
+
+`FLAG_SCENERY` in the `.gmm` (MODELS.md 5): rigid, no frame, no rig. `gm-ingest`'s
+`ingest_scenery` reads the `.glb` as a prop's is read, with no fit (it is already in metres,
++Y up, its front along +Z, as glTF has it; the game's front is +X), and holds it to its
+row's class: 1,500 triangles and a 256² atlas, or 3,000 and 512² for a row marked `hero`;
+the atlas square, a power of two, at its final size; 196,608 bytes a file. The limits are
+`gm_model::limits::SCENERY_*`; a test compares them with `[art]` of `budgets.toml` once
+that section exists. A cutout (the pines, the bush: the kit's leaves are cards) has no ETC2
+variant, as everywhere (4): a GPU without BC decodes its BC1 file.
+
+### 14.4 The table
+
+`assets/scenery/scenery.toml`, one table a model, named by its key (`[barrel]`): the shape
+`gm-tools map check` reads the keys from (docs/BUILDING.md, "Maps"); the kits' short names
+are `[[kit]]` rows. Its header is the reference. A model's space is the map's: units, +Z up, +X its front at yaw 0, +Y its left. `mount` says
+where the origin is: `ground` (the middle of the footprint; a tree's is its trunk's foot),
+`wall` (on the wall's face at the model's lowest point; the model reaches out along +X),
+`drape` (the middle of the top of a block the generator builds; the model hangs below).
+
+Collision and the baked shadow are never the mesh's: `boxes` are hand-fitted boxes in the
+model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::prop`
+(docs/BUILDING.md, "Props") as it is written, `solid` one of `shadowed`, `plain`, `clip`,
+`shadow_only` (the generators' `Solid`). `blocks` says whether any box stops a body.
+
+`gm-tools art check` proves, and CI runs it with `--built`:
+
+- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 64
+  models (`[art] max_scenery_models`);
+- every model is ingested under its row's class; the measured columns (triangles, texture,
+  bytes, etc_bytes, cutout, mins, maxs) are what is measured;
+- a standing or hanging model's lowest point is at its origin; a hanging one is in front of
+  its wall;
+- every box is inside the model's bounds (4 units of give across, for thin things), on or
+  over the ground, not empty; `blocks` is what the boxes say; colliders of one model touch
+  or stand 64 units apart; a `detail` model (dropped on the phone tier) never blocks;
+- every source's kit is in `scripts/art/sources.toml` with the row's licence, and
+  `LICENSES.md` names the file;
+- with `--built`: the committed `.gmm` files are what the sources build, byte for byte.
+
+`gm-tools art look KEY --out x.png` draws one model from six sides with the striker's
+mannequin for height and its boxes as outlines; `art sheet --out x.png` every model;
+`art report` the table as text with the tiers' totals. All of it with the rasteriser the
+previews use (`gm_model::raster`), from the built `.gmm`: what is judged is what is shipped.
+
+### 14.5 The first 45, and what the kits did not have
+
+Quaternius' Fantasy Props, Medieval Village and Stylized Nature MegaKits (CC0; the free
+"Standard" tiers). The free tiers have no well, signpost, portcullis, altar, brazier, hay
+bale, basket, hammer or bedroll. What was done instead:
+
+| Wanted | Made |
+|---|---|
+| a well | `well_roof`: posts, windlass, rope, the kit's bucket and a tiled roof piece scaled, over a ring the generator builds of brushes |
+| a signpost | `signpost`: a post and four pointed boards made by the recipe, kit wood |
+| a portcullis, open and shut | `portcullis`: one bay (64 u) of square bars with points, made by the recipe; raised is the same bay placed higher; `portcullis_chained` adds chains and a lock |
+| a brazier | `brazier`: the kit's cauldron on a made stone foot, a bed of coal; the fire is the map's `gm_flame` |
+| a hay target | `hay_target`: two bales made by the recipe (the kit's straw strip) and the kit's wooden shield as the mark |
+| a hanging sign | `sign_hanging`: the banner's bracket without its cloth, a made board on iron straps |
+| an altar, a shrine | brushes (the plan); `altar_cloth` (a cloth, a chalice, four candles, laid over the block) and `shrine_bowl` dress them |
+| a bedroll | `bedroll`: the kit bed's mattress, blanket and pillow alone, flattened and regraded |
+| a campfire | `campfire_logs`: the nature kit's pebbles in a ring, made logs |
+| baskets, a smith's hammer | none: `sack`, `apple_crate` and `tool_rack` (a peg rack with the kit's pickaxe and axe) stand for them |
+| a lantern post | `lantern_post`: the kit's wall lantern on a made post and stone foot |
+| shed parts | none: the forge's shed is brushes; `chimney` is its kit part |
+| overturned tables | `table_tipped`: the table on its side as its own model (a `gm_prop` has a yaw and no roll) |
+
+Against the plan's list (world lead, 3.4): `peg_rack` became `tool_rack`; `candle_stand`
+(5,738 triangles of wire, which does not survive 1,500), `shutters`, `chest` and `rock_b`
+were left for the next batch; `sack`, `lantern_post`, `table_tipped` and `rubble` were
+added for the market, the square and the dungeon's rooms.
+
+### 14.6 Measured (2026-12-23)
+
+45 models, 49,340 triangles in all; five hero (`weapon_stand`, `stall`, `stall_cart`,
+`cart`, `well_roof`); three cutout (`pine_a`, `pine_b`, `bush`); seven `detail`.
+Desktop: 45 BC1 files, **2,694,504 bytes**. Phone: 38 files (the ETC2 variants, and the
+BC1 file of the three cutouts), **2,223,919 bytes**. The plan's estimate was 2.7 MB and
+2.1 MB of a world budget of 12 MiB and 6 MiB. As `gm-tools budget check` counts the world's
+share today (scenery and five maps, no tiles yet): desktop 3,623,628 of 12,582,912 bytes;
+phone 3,465,762 of 6,291,456, where the gate counts all 45 models (2,536,638 bytes: it does
+not know the `detail` tier yet). The sources in the repository: 45 `.glb`,
+8,153,716 bytes. A file is 21,298 (`signpost`, ETC2) to 183,979 bytes (`weapon_stand`);
+the file cap is 196,608.
+
+### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
+
+Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out
+over several lines (nothing after a model's `boxes` is a column now, and `art build` fails
+if a model's columns could not be written). Not taken: `fetch-sources.sh` asks a file's
+size with GNU's `stat` (true; the script is the one shared with the characters' pipeline,
+kept the same in both, and every machine that runs it is Linux). Not taken: "Blender's `image.pixels` are linear, so the
+atlas is linearised twice and comes out too dark": the bake targets are 8-bit sRGB images,
+whose `pixels` are the stored values; measured on `crate`, the atlas's mean is
+(108, 73, 39) against the source band's (145, 99, 56), the occlusion's darkening and not a
+second curve, which would give (72, 32, 10) before any occlusion.

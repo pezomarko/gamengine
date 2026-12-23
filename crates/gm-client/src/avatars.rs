@@ -7,7 +7,9 @@ use std::collections::{HashMap, HashSet};
 use glam::{Mat4, Vec3};
 use gm_bsp::Bsp;
 use gm_core::sim::anim;
-use gm_core::trace::{CollisionWorld, Hull};
+#[cfg(not(target_arch = "wasm32"))]
+use gm_core::trace::CollisionWorld;
+use gm_core::trace::Hull;
 use gm_core::vocab::Status;
 use gm_model::Model;
 use gm_model::anim::Animator;
@@ -105,6 +107,7 @@ pub struct Body {
 /// Overlays in the body's places in the order given, and the bones they cover between
 /// them: the offline fitting room's `--worn`, where a key is any armour's and the place
 /// does not matter to the drawing.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn places(list: &[(usize, u32)]) -> ([Option<usize>; BODY_PLACES], u32) {
     let mut worn = [None; BODY_PLACES];
     let mut hide = 0;
@@ -140,6 +143,9 @@ struct Composite {
 /// A body slot and the patches worn over it, in the places' order.
 type Outfit = (usize, [Option<usize>; BODY_PLACES]);
 
+/// A body of the offline crowd (`--crowd`): the native client's, for its benches and its
+/// fitting rooms (WEB.md 9).
+#[cfg(not(target_arch = "wasm32"))]
 struct CrowdMember {
     origin: Vec3,
     yaw: f32,
@@ -154,6 +160,7 @@ pub struct Avatars {
     pub cache: Option<ModelCache>,
     /// `--avatar FILE`: the own body's model, loaded from a local file.
     own_slot: Option<usize>,
+    #[cfg(not(target_arch = "wasm32"))]
     crowd: Vec<CrowdMember>,
     pinned: Option<ModelId>,
     pub draws: Vec<CharacterDraw>,
@@ -161,20 +168,26 @@ pub struct Avatars {
     pub with_model: usize,
     /// A prop every member of the offline crowd holds (`--crowd-prop`): the armed town
     /// of the look gate (LOOK.md 8).
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_prop: Option<usize>,
     /// And in its left hand (`--off`).
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_off: Option<usize>,
     /// And on its body (`--worn`): the overlay and what it covers.
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_worn: Vec<(usize, u32)>,
     /// And painted on it (`--worn` with a patch armour): patch ids.
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_patches: Vec<usize>,
     /// And the prop on its back instead of in its fist (`--sheathed`, LOOK.md 6.7).
+    #[cfg(not(target_arch = "wasm32"))]
     pub crowd_sheathed: bool,
     /// The props that hang flat on the back when sheathed (LOOK.md 6.7): the shields,
     /// marked by whoever puts a prop in a slot (the app, from the manifest's kind).
     pub flat: HashSet<usize>,
-    /// The official avatars of the bundle by frame (CONTENT.md 3.2), once loaded: a body
-    /// without a model of its own wears one before it is the mannequin.
+    /// What stands in for each frame (CONTENT.md 3.2, `Manifest::stand_in`), once loaded:
+    /// a body that names no look (a creature, a stall's keeper) wears it, and is the
+    /// mannequin only until then.
     officials: [Option<usize>; 4],
     /// And by body (BODIES.md 3.1, an index into the pack's bodies): a body of one wears
     /// its own before its frame's.
@@ -252,8 +265,6 @@ impl Avatars {
             }
             (_, source) => (source, Vec::new()),
         };
-        #[cfg(target_arch = "wasm32")]
-        let crowd_ids: Vec<ModelId> = Vec::new();
         #[cfg(not(target_arch = "wasm32"))]
         let cache = if source.is_some() {
             let dir = opts.cache_dir.clone().unwrap_or_else(default_cache_dir);
@@ -283,6 +294,10 @@ impl Avatars {
                 opts.vram_mb as usize * 1024 * 1024,
             )
         });
+        // (Only the crowd stands on the map here, and a browser has none.)
+        #[cfg(target_arch = "wasm32")]
+        let _ = bsp;
+        #[cfg(not(target_arch = "wasm32"))]
         let crowd = place_crowd(
             bsp,
             opts.crowd,
@@ -290,6 +305,7 @@ impl Avatars {
             opts.crowd_only,
             &crowd_ids,
         );
+        #[cfg(not(target_arch = "wasm32"))]
         if !crowd.is_empty() {
             log::info!(
                 "crowd: {} bodies, {} distinct models",
@@ -303,14 +319,20 @@ impl Avatars {
             frame: 0,
             cache,
             own_slot,
+            #[cfg(not(target_arch = "wasm32"))]
             crowd,
             pinned: None,
             draws: Vec::new(),
             with_model: 0,
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_prop: None,
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_off: None,
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_worn: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_patches: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             crowd_sheathed: false,
             flat: HashSet::new(),
             officials: [None; 4],
@@ -414,7 +436,7 @@ impl Avatars {
         }
     }
 
-    /// The official avatar of a frame, on the GPU (or not there).
+    /// What stands in for a frame, on the GPU (or not there).
     pub fn set_official(&mut self, frame: u8, slot: Option<usize>) {
         if let Some(cell) = self.officials.get_mut(frame as usize) {
             *cell = slot;
@@ -433,7 +455,8 @@ impl Avatars {
         }
     }
 
-    /// The official look a body wears (CONTENT.md 3.2): its body's, else its frame's.
+    /// The official look a body wears (CONTENT.md 3.2): its body's, else what
+    /// stands in for its frame.
     fn official(&self, body: &Body) -> Option<usize> {
         body.body
             .and_then(|b| self.body_officials.get(&b).copied())
@@ -673,6 +696,7 @@ impl Avatars {
     }
 
     /// The offline crowd: every member stands in place and cycles through the animations.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn push_crowd(
         &mut self,
         time: f32,
@@ -788,6 +812,7 @@ impl Avatars {
         self.cache.as_ref().map(|c| c.stats).unwrap_or_default()
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn crowd_len(&self) -> usize {
         self.crowd.len()
     }
@@ -795,6 +820,7 @@ impl Avatars {
 
 /// Rows of ten, three body widths apart, in front of the map's start, standing on whatever
 /// is under them, facing the start and then turned `turn` degrees (180: their backs).
+#[cfg(not(target_arch = "wasm32"))]
 fn place_crowd(
     bsp: &Bsp,
     count: u32,

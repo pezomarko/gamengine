@@ -7,8 +7,8 @@ use gm_hub_proto::player::{PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{SessionId, ZoneSummary};
 use web_time::Instant;
 
-use crate::app::{CROUCH_KEY, SHIFT_CROUCHES};
 use crate::hub::{Answer, HubApi, Pending};
+use crate::keys::{self, Platform, Style};
 use crate::settings::{SENSITIVITY_RANGE, Settings};
 use crate::ui::{self, Canvas, Column, Field, Key, ListEvent, Rect, Ui};
 
@@ -53,6 +53,7 @@ pub enum MenuAction {
     /// Close the menu and open the character's page (MATRIX.md 9.1).
     Character,
     /// Close the menu and open the game master's page (GM.md 4).
+    #[cfg(not(target_arch = "wasm32"))]
     Gm,
     Travel(String),
     /// Say goodbye to the zone and show the characters.
@@ -71,7 +72,7 @@ pub struct Offers {
     pub inventory: bool,
     pub equipment: bool,
     pub people: bool,
-    /// The zone made this character a game master (GM.md 1).
+    /// The zone made this character a game master (GM.md 1), and this client has the page.
     pub gm: bool,
     pub travel: bool,
     pub leave: bool,
@@ -81,6 +82,10 @@ pub struct Offers {
     pub page_fullscreen: Option<bool>,
     /// Not in a browser: its tab is closed by the browser.
     pub quit: bool,
+    /// Whose keys the Keys page lists (`keys::page`): the control style of the character
+    /// played, and what the hands are on.
+    pub style: Style,
+    pub platform: Platform,
 }
 
 pub struct GameMenu {
@@ -118,7 +123,7 @@ impl GameMenu {
             Page::Main => self.main(ui, hub, offers),
             Page::Travel => self.travel(ui, here),
             Page::Settings => self.settings(ui, offers, settings),
-            Page::Keys => self.keys(ui),
+            Page::Keys => self.keys(ui, offers),
         }
     }
 }

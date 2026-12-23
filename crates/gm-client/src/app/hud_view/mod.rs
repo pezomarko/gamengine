@@ -92,7 +92,10 @@ pub(crate) struct Tag {
 /// One cell of the hotbar (LOOK.md 3.2), as `--report` and the gate read it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HotbarCell {
+    /// The cap of the key that does it (`keys::cap`), as the cell shows it.
     pub key: &'static str,
+    /// What the cell does: what its key is bound to, and what a finger on it holds.
+    pub action: keys::Action,
     pub ability: String,
     /// `ready`, `cooling`, `unaffordable`, `silenced`, `active`.
     pub state: &'static str,
