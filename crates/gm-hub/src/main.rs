@@ -331,7 +331,7 @@ async fn run() -> anyhow::Result<()> {
             info!(%email, "is a moderator now");
             return Ok(());
         }
-        anyhow::bail!("no account with the email {email:?}");
+        anyhow::bail!("no account has the name {email:?}");
     }
     if args.grant_coin.is_some() || args.grant_item.is_some() || args.place.is_some() {
         return operator(db, &args).await;

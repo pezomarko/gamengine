@@ -13,7 +13,7 @@ use gm_content::looks::Looks;
 use gm_core::build::ContentPack;
 use gm_core::sim::anim;
 use gm_model::anim::Act;
-use gm_model::clips::{Clip, ClipSet, Play, hold};
+use gm_model::clips::{self, Clip, ClipSet, Play, hold};
 use serde::Deserialize;
 
 /// The stances a `[[play]]` row may name (VOCABULARY.md 14).
@@ -53,13 +53,27 @@ struct AnimsToml {
     holds: BTreeMap<String, Vec<String>>,
 }
 
+/// A `[[clip]]` row. `source`, `cut`, `mirror`, `turn`, `point`, `pose` and `left_hand` are the
+/// pipeline's (`scripts/art/clips.py`): where the motion is taken from and what is
+/// changed in it; the build reads the file the pipeline wrote.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ClipToml {
     key: String,
-    /// Where the pipeline takes it from; the build reads the file it wrote.
     #[allow(dead_code)]
     source: toml::Value,
+    #[allow(dead_code)]
+    cut: Option<toml::Value>,
+    #[allow(dead_code)]
+    mirror: Option<bool>,
+    #[allow(dead_code)]
+    turn: Option<toml::Value>,
+    #[allow(dead_code)]
+    point: Option<toml::Value>,
+    #[allow(dead_code)]
+    pose: Option<toml::Value>,
+    #[allow(dead_code)]
+    left_hand: Option<toml::Value>,
     #[serde(default, rename = "loop")]
     looped: bool,
     strike: Option<f32>,
@@ -75,6 +89,16 @@ struct PlayToml {
     clip: String,
     #[serde(default)]
     speed: u16,
+    /// The clip whose hips and legs stand under this row's clip.
+    legs: Option<String>,
+    /// The ability whose own row this is.
+    ability: Option<String>,
+    /// Laid over the stance's procedural pose.
+    #[serde(default)]
+    over: bool,
+    /// On an idle row: the arms keep this clip's hold on the move.
+    #[serde(default)]
+    carry: bool,
 }
 
 fn any() -> String {
@@ -88,17 +112,41 @@ pub fn state_name(state: u8) -> &'static str {
         .map_or("?", |(n, _)| n)
 }
 
-pub fn hold_name(h: u8) -> &'static str {
-    hold::NAMES
-        .iter()
-        .find(|(_, id)| *id == h)
-        .map_or("other", |(n, _)| n)
+/// The set, and the names of its holds (a hold's id is its place in them, from 1).
+pub struct Built {
+    pub set: ClipSet,
+    pub holds: Vec<String>,
+}
+
+impl Built {
+    pub fn hold_name(&self, h: u8) -> &str {
+        match h {
+            hold::ANY => "any",
+            hold::EMPTY => "empty",
+            hold::OTHER => "other",
+            h => self.holds.get(h as usize - 1).map_or("?", String::as_str),
+        }
+    }
+
+    /// A hold by the name a row gives it.
+    fn hold(&self, name: &str) -> Option<u8> {
+        match name {
+            "any" => Some(hold::ANY),
+            "empty" => Some(hold::EMPTY),
+            "other" => Some(hold::OTHER),
+            name => self
+                .holds
+                .iter()
+                .position(|h| h == name)
+                .map(|i| i as u8 + 1),
+        }
+    }
 }
 
 /// A mark in seconds as a frame of the clip.
 fn mark(clip: &Clip, seconds: Option<f32>, what: &str, problems: &mut Vec<String>) -> u16 {
     let Some(s) = seconds else {
-        return gm_model::clips::NO_MARK;
+        return clips::NO_MARK;
     };
     let frame = (s * clip.fps as f32).round();
     if !(0.0..clip.frames() as f32).contains(&frame) {
@@ -107,7 +155,7 @@ fn mark(clip: &Clip, seconds: Option<f32>, what: &str, problems: &mut Vec<String
             clip.key,
             clip.seconds()
         ));
-        return gm_model::clips::NO_MARK;
+        return clips::NO_MARK;
     }
     frame as u16
 }
@@ -149,56 +197,109 @@ fn clips_of(dir: &Path, table: &AnimsToml, problems: &mut Vec<String>) -> Result
     Ok(clips)
 }
 
+/// The holds of `[holds]`: their names in the table's order (sorted, as TOML's tables
+/// are read), and each prop's hold.
+fn holds_of(table: &AnimsToml, props: &[&String], built: &mut Built, problems: &mut Vec<String>) {
+    for (name, keys) in &table.holds {
+        if matches!(name.as_str(), "any" | "empty" | "other") || built.holds.len() >= hold::MOST {
+            problems.push(format!("holds: `{name}` is not a hold a prop can be"));
+            continue;
+        }
+        built.holds.push(name.clone());
+        let id = built.holds.len() as u8;
+        for key in keys {
+            if !props.contains(&key) {
+                problems.push(format!("holds.{name}: no prop `{key}`"));
+            } else if built.set.holds.iter().any(|(k, _)| k == key) {
+                problems.push(format!("holds: `{key}` is in two lists"));
+            } else {
+                built.set.holds.push((key.clone(), id));
+            }
+        }
+    }
+}
+
+/// The three stances of a swing, which a row's `state = "blow"` stands for.
+const BLOW: [u8; 3] = [anim::WINDUP, anim::SWING, anim::RECOVER];
+
+/// One `[[play]]` row resolved (a `blow` is three), or what is wrong with it.
+fn play_of(row: &PlayToml, built: &mut Built, abilities: &[&str]) -> Result<Vec<Play>, String> {
+    let clip = |key: &str| built.set.clips.iter().position(|c| c.key == key);
+    let states: &[u8] = match STATES.iter().find(|(n, _)| *n == row.state) {
+        Some((_, state)) => std::slice::from_ref(state),
+        None if row.state == "blow" => &BLOW,
+        None => return Err("no such state".into()),
+    };
+    let (Some(held), Some(at)) = (built.hold(&row.hold), clip(&row.clip)) else {
+        return Err("no such hold or clip".into());
+    };
+    let legs = match &row.legs {
+        Some(key) => clip(key).ok_or(format!("no clip `{key}` for its legs"))? as u16,
+        None => clips::NONE,
+    };
+    let ability = match &row.ability {
+        Some(key) if !abilities.contains(&key.as_str()) => {
+            return Err(format!("no ability `{key}`"));
+        }
+        Some(key) => {
+            let known = built.set.abilities.iter().position(|a| a == key);
+            known.unwrap_or_else(|| {
+                built.set.abilities.push(key.clone());
+                built.set.abilities.len() - 1
+            }) as u16
+        }
+        None => clips::NONE,
+    };
+    if row.carry && states != [anim::IDLE] {
+        return Err("`carry` is an idle row's".into());
+    }
+    let flags = if row.over { clips::play::OVER } else { 0 }
+        | if row.carry { clips::play::CARRY } else { 0 };
+    let play = |state: &u8| Play {
+        state: *state,
+        hold: held,
+        clip: at as u16,
+        speed: row.speed,
+        legs,
+        ability,
+        flags,
+    };
+    Ok(states.iter().map(play).collect())
+}
+
 /// The set `dir/anims.toml` describes, or nothing for a content directory without one.
-/// `props` are the keys the bundle has props for: a hold may name no other.
-pub fn build(dir: &Path, props: &[&String], problems: &mut Vec<String>) -> Result<Option<ClipSet>> {
+/// `props` are the keys the bundle has props for (a hold may name no other), `abilities`
+/// the pack's (a row may be for no other).
+pub fn build(
+    dir: &Path,
+    props: &[&String],
+    abilities: &[&str],
+    problems: &mut Vec<String>,
+) -> Result<Option<Built>> {
     let path = dir.join("anims.toml");
     if !path.is_file() {
         return Ok(None);
     }
     let text = std::fs::read_to_string(&path).with_context(|| path.display().to_string())?;
     let table: AnimsToml = toml::from_str(&text).with_context(|| path.display().to_string())?;
-    let clips = clips_of(dir, &table, problems)?;
-    let mut set = ClipSet {
-        clips,
-        ..Default::default()
+    let mut built = Built {
+        set: ClipSet {
+            clips: clips_of(dir, &table, problems)?,
+            ..Default::default()
+        },
+        holds: Vec::new(),
     };
+    holds_of(&table, props, &mut built, problems);
     for row in &table.play {
-        let state = STATES.iter().find(|(n, _)| *n == row.state);
-        let held = hold::NAMES.iter().find(|(n, _)| *n == row.hold);
-        let clip = set.clips.iter().position(|c| c.key == row.clip);
-        match (state, held, clip) {
-            (Some((_, state)), Some((_, held)), Some(clip)) => set.plays.push(Play {
-                state: *state,
-                hold: *held,
-                clip: clip as u16,
-                speed: row.speed,
-            }),
-            _ => problems.push(format!(
-                "play {} / {} / {}: no such state, hold or clip",
+        match play_of(row, &mut built, abilities) {
+            Ok(plays) => built.set.plays.extend(plays),
+            Err(why) => problems.push(format!(
+                "play {} / {} / {}: {why}",
                 row.state, row.hold, row.clip
             )),
         }
     }
-    for (name, keys) in &table.holds {
-        let Some((_, id)) = hold::NAMES
-            .iter()
-            .find(|(n, id)| n == name && *id != hold::ANY && *id != hold::EMPTY)
-        else {
-            problems.push(format!("holds: `{name}` is not a hold a prop can be"));
-            continue;
-        };
-        for key in keys {
-            if !props.contains(&key) {
-                problems.push(format!("holds.{name}: no prop `{key}`"));
-            } else if set.holds.iter().any(|(k, _)| k == key) {
-                problems.push(format!("holds: `{key}` is in two lists"));
-            } else {
-                set.holds.push((key.clone(), *id));
-            }
-        }
-    }
-    Ok(Some(set))
+    Ok(Some(built))
 }
 
 /// One ability against the clip it would play: how fast the clip's wind-up and its active
@@ -220,7 +321,8 @@ impl Stretch {
 
 /// Every ability of the pack whose stance the set has a clip for, against that clip: the
 /// hold is the one of the ability's own prop (the weapon that swings it), empty hands
-/// for an ability without one.
+/// for an ability without one, and the clip the one the animator would pick (the
+/// ability's own row, else of the hold's rows the one whose wind-up is nearest).
 pub fn stretches(set: &ClipSet, pack: &ContentPack, looks: &Looks, dt: f32) -> Vec<Stretch> {
     let mut out = Vec::new();
     for def in &pack.abilities {
@@ -238,15 +340,19 @@ pub fn stretches(set: &ClipSet, pack: &ContentPack, looks: &Looks, dt: f32) -> V
             })
         );
         let state = if melee { anim::WINDUP } else { anim::CAST };
-        let Some(clip) = set.play(state, held) else {
-            continue;
-        };
-        let (Some(strike), act) = (clip.mark(clip.strike), Act::of(&def.ability, dt)) else {
-            continue;
-        };
+        let act = Act::of(&def.ability, dt);
         if act.windup <= 0.0 {
             continue;
         }
+        let Some(clip) = set
+            .play(state, held, Some(&def.key), Some(act.windup))
+            .and_then(|p| set.clip_of(p))
+        else {
+            continue;
+        };
+        let Some(strike) = clip.mark(clip.strike) else {
+            continue;
+        };
         let rest = clip.mark(clip.rest).unwrap_or(clip.seconds());
         out.push(Stretch {
             ability: def.key.clone(),
@@ -260,41 +366,54 @@ pub fn stretches(set: &ClipSet, pack: &ContentPack, looks: &Looks, dt: f32) -> V
 }
 
 /// The clips' table of `content report`.
-pub fn report(set: &ClipSet, bytes: usize, all: &[Stretch]) {
+pub fn report(built: &Built, bytes: usize, all: &[Stretch]) {
+    let set = &built.set;
     println!(
-        "\n{:<12} {:>6} {:>7} {:>5} {:>7} {:>6} {:>7}",
+        "\n{:<14} {:>6} {:>7} {:>5} {:>7} {:>6} {:>7}",
         "clip", "frames", "seconds", "loop", "strike", "rest", "bytes"
     );
     for c in &set.clips {
         let m = |f: u16| c.mark(f).map_or("-".to_string(), |s| format!("{s:.2}"));
         println!(
-            "{:<12} {:>6} {:>7.2} {:>5} {:>7} {:>6} {:>7}",
+            "{:<14} {:>6} {:>7.2} {:>5} {:>7} {:>6} {:>7}",
             c.key,
             c.frames(),
             c.seconds(),
             if c.looped { "yes" } else { "-" },
             m(c.strike),
             m(c.rest),
-            c.frames() * gm_model::clips::FRAME_BYTES
+            c.frames() * clips::FRAME_BYTES
         );
     }
     println!(
-        "clips.gmk: {} clips, {} plays, {} held props, {bytes} bytes",
+        "clips.gmk: {} clips, {} plays, {} holds of {} props, {bytes} bytes",
         set.clips.len(),
         set.plays.len(),
+        built.holds.len(),
         set.holds.len()
     );
-    println!("\n{:<10} {:<8} {:<12}", "play", "hold", "clip");
+    println!("\n{:<10} {:<10} {:<14}", "play", "hold", "clip");
     for p in &set.plays {
-        let speed = if p.speed > 0 {
-            format!("  at {} u/s", p.speed)
-        } else {
-            String::new()
-        };
+        let mut more = String::new();
+        if p.speed > 0 {
+            more += &format!("  at {} u/s", p.speed);
+        }
+        if let Some(legs) = set.clips.get(p.legs as usize) {
+            more += &format!("  on the legs of {}", legs.key);
+        }
+        if let Some(ability) = set.abilities.get(p.ability as usize) {
+            more += &format!("  for {ability}");
+        }
+        if p.flags & clips::play::OVER != 0 {
+            more += "  laid over the procedural pose";
+        }
+        if p.flags & clips::play::CARRY != 0 {
+            more += "  and carried on the move";
+        }
         println!(
-            "{:<10} {:<8} {:<12}{speed}",
+            "{:<10} {:<10} {:<14}{more}",
             state_name(p.state),
-            hold_name(p.hold),
+            built.hold_name(p.hold),
             set.clips[p.clip as usize].key
         );
     }
@@ -306,15 +425,16 @@ pub fn report(set: &ClipSet, bytes: usize, all: &[Stretch]) {
         STRETCH_LEAST,
         STRETCH_MOST
     );
-    for s in odd {
+    for s in all {
         println!(
-            "  {:<18} {:<6} {:<8} wind-up x{:.2}{}",
+            "  {:<18} {:<8} {:<12} wind-up x{:.2}{}{}",
             s.ability,
-            hold_name(s.hold),
+            built.hold_name(s.hold),
             s.clip,
             s.windup,
             s.active
-                .map_or(String::new(), |a| format!(", active x{a:.2}"))
+                .map_or(String::new(), |a| format!(", active x{a:.2}")),
+            if s.fits() { "" } else { "   <-- outside" }
         );
     }
 }
@@ -324,6 +444,7 @@ mod tests {
     use super::*;
     use gm_core::tick::TickRate;
     use gm_core::vocab::ArchetypeFrame;
+    use gm_model::anim::{Animator, Motion};
     use gm_model::rig::{self, ALL_BONES, bone};
     use gm_model::{Pose, skin_matrices};
 
@@ -338,11 +459,12 @@ mod tests {
         let looks = Looks::load_dir(&dir).expect("the looks");
         let mut problems = Vec::new();
         let props: Vec<&String> = looks.props.iter().collect();
-        let set = build(&dir, &props, &mut problems)
+        let abilities: Vec<&str> = pack.abilities.iter().map(|a| a.key.as_str()).collect();
+        let built = build(&dir, &props, &abilities, &mut problems)
             .expect("anims.toml reads")
             .expect("the official content has clips");
         assert_eq!(problems, Vec::<String>::new());
-        (set, pack, looks)
+        (built.set, pack, looks)
     }
 
     /// Where a bone's pivot is in a pose of a frame's skeleton.
@@ -351,15 +473,36 @@ mod tests {
         skin_matrices(&pivots, ALL_BONES, pose)[b].transform_point3(pivots[b])
     }
 
+    /// The clip an ability plays when its owner holds a prop: the stance is the blow's
+    /// wind-up for a melee ability and the cast for another, as the zone says it.
+    fn played<'a>(
+        set: &'a ClipSet,
+        pack: &ContentPack,
+        prop: Option<&str>,
+        ability: &str,
+    ) -> Option<&'a str> {
+        let def = pack.abilities.iter().find(|a| a.key == ability)?;
+        let melee = matches!(
+            def.ability.steps.first().map(|s| &s.verb),
+            Some(gm_core::vocab::Verb::MeleeArc(_))
+        );
+        let state = if melee { anim::WINDUP } else { anim::CAST };
+        let act = Act::of(&def.ability, TickRate::COMBAT.dt());
+        let held = prop.map_or(hold::EMPTY, |p| set.hold_of(p));
+        let windup = (act.windup > 0.0).then_some(act.windup);
+        set.play(state, held, Some(ability), windup)
+            .and_then(|p| set.clip_of(p))
+            .map(|c| c.key.as_str())
+    }
+
     #[test]
-    fn the_official_set_is_twelve_clips_whose_bytes_read_back() {
-        let (set, _, _) = official();
+    fn the_official_set_reads_back_and_the_starters_blows_have_clips() {
+        let (set, pack, _) = official();
         let keys: Vec<&str> = set.clips.iter().map(|c| c.key.as_str()).collect();
         assert_eq!(
             keys,
             [
                 "idle",
-                "idle_sword",
                 "walk",
                 "jog",
                 "sprint",
@@ -368,51 +511,101 @@ mod tests {
                 "punch",
                 "cast",
                 "block",
+                "block_two",
+                "block_spear",
                 "hit",
-                "death"
+                "death",
+                "smash",
+                "smash_two",
+                "cut",
+                "thrust",
+                "stab",
+                "jab",
+                "shoot",
+                "aim",
+                "bolt",
+                "zap",
+                "shield_up",
+                "bash",
+                "throw",
+                "drink",
+                "kick",
+                "draw",
+                "idle_blade",
+                "idle_heavy",
+                "idle_spear",
             ]
         );
         let bytes = set.encode().expect("a set the writer takes");
         assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
-        assert!(bytes.len() < 65536, "{} bytes", bytes.len());
-        // A sword is a blade, a staff a staff, and what no list names is `other`.
-        assert_eq!(set.hold_of("sword"), hold::BLADE);
-        assert_eq!(set.hold_of("staff"), hold::STAFF);
-        assert_eq!(set.hold_of("tower_shield"), hold::OTHER);
-        // The blade's blow is one clip through its three stances, with both marks.
-        for state in [anim::WINDUP, anim::SWING, anim::RECOVER] {
-            let clip = set.play(state, hold::BLADE).expect("a blade's blow");
-            assert_eq!(clip.key, "slash");
-            assert!(clip.mark(clip.strike).is_some() && clip.mark(clip.rest).is_some());
+        assert!(bytes.len() < 160 * 1024, "{} bytes", bytes.len());
+        // A sword is a blade, a shield a shield, and what no list names is `other`.
+        assert_ne!(set.hold_of("sword"), hold::OTHER);
+        assert_eq!(set.hold_of("sword"), set.hold_of("katana"));
+        assert_ne!(set.hold_of("sword"), set.hold_of("greataxe"));
+        assert_eq!(set.hold_of("shield"), set.hold_of("tower_shield"));
+        assert_eq!(set.hold_of("focus"), hold::OTHER);
+        // What a new character holds and throws in its first half hour (START.md 4): the
+        // eight starter weapons' blows and shots, the musket of First Person, the second
+        // moves (the kick of a weapon without one, the shield's bash, the thrown knife,
+        // the staff's burst), the soldier's body skill, and the two blows a newcomer must
+        // read: the sparring master's drill and the Warden's maul.
+        for (prop, ability, clip) in [
+            (Some("greataxe"), "greataxe", "smash_two"),
+            (Some("crossbow"), "crossbow", "shoot"),
+            (Some("sword"), "sword", "slash"),
+            (Some("sword"), "sword_2", "cut"),
+            (Some("sword"), "sword_3", "smash"),
+            (Some("bow"), "bow", "draw"),
+            (Some("staff"), "firebolt", "bolt"),
+            (Some("staff"), "flame_burst", "bolt"),
+            (Some("staff"), "staff", "slash"),
+            (Some("wand"), "wand", "zap"),
+            (Some("spear"), "spear", "thrust"),
+            (Some("dagger"), "dagger", "jab"),
+            (Some("dagger"), "dagger_2", "stab"),
+            (Some("dagger"), "throwing_knife", "throw"),
+            (Some("musket"), "musket", "shoot"),
+            (Some("greataxe"), "kick", "kick"),
+            (Some("bow"), "kick", "kick"),
+            (Some("sword"), "shield_bash", "bash"),
+            (Some("sword"), "overhead", "smash"),
+            (Some("sword"), "drill", "smash"),
+            (None, "maul", "smash_two"),
+            (None, "fists", "punch"),
+        ] {
+            assert_eq!(
+                played(&set, &pack, prop, ability),
+                Some(clip),
+                "{ability} with {prop:?}"
+            );
         }
-        // A heavy weapon's blow, a bow's and a gun's have no clip yet: procedural.
-        for held in [hold::HEAVY, hold::BOW, hold::GUN, hold::OTHER] {
-            assert!(set.play(anim::WINDUP, held).is_none());
+        // The guard and the parry stand on the idle's legs; a shield's are the shield
+        // arm's; the hit is laid over the stagger.
+        let idle = set.clips.iter().position(|c| c.key == "idle").unwrap() as u16;
+        for state in [anim::GUARD, anim::PARRY] {
+            let p = set.play(state, set.hold_of("sword"), None, None).unwrap();
+            assert_eq!(
+                (set.clip_of(p).unwrap().key.as_str(), p.legs),
+                ("block", idle)
+            );
+            let p = set.play(state, set.hold_of("shield"), None, None).unwrap();
+            assert_eq!(set.clip_of(p).unwrap().key, "shield_up");
         }
-        // Three clips are in the set and played by nothing (anims.toml says why): the
-        // armed idle, the block and the hit; their stances are the procedural ones.
-        assert_eq!(
-            set.play(anim::IDLE, hold::BLADE).map(|c| c.key.as_str()),
-            Some("idle")
-        );
-        for state in [anim::GUARD, anim::PARRY, anim::STAGGER] {
-            assert!(set.play(state, hold::BLADE).is_none());
-        }
-        let played: Vec<u16> = set.plays.iter().map(|p| p.clip).collect();
-        for key in ["idle_sword", "block", "hit"] {
-            let i = set.clips.iter().position(|c| c.key == key).unwrap() as u16;
-            assert!(!played.contains(&i), "{key} is played");
-        }
+        let p = set.play(anim::STAGGER, hold::EMPTY, None, None).unwrap();
+        assert_eq!(p.flags, clips::play::OVER);
     }
 
     /// The head band (MODES.md 3.5) is the top twelve units of the hull, wherever the
-    /// model's head is drawn: a stance a body stays in (standing, striding, in the air)
-    /// keeps its head, on the average of the clip, within half the band of where a
-    /// standing body's is, so that what a gun aims at is where the band is. (A blow, a
-    /// cast and a death pass through; they are not stood in.)
+    /// model's head is drawn: a stance a body stays in (standing, striding, in the air,
+    /// guarding) keeps its head, on the average, within half the band of where a
+    /// standing body's is, so that what a gun aims at is where the band is. Measured on
+    /// the pose the animator draws: the row's clip, its legs, the look. (A blow, a cast
+    /// and a death pass through; they are not stood in.)
     #[test]
     fn a_stance_one_stays_in_keeps_the_head_in_the_head_band() {
         let (set, _, _) = official();
+        let dt = 1.0 / 60.0;
         for frame in rig::FRAMES {
             let pivots = rig::rest_pivots(frame);
             let (hips, standing) = (pivots[bone::HIPS].z, pivots[bone::HEAD].z);
@@ -421,20 +614,43 @@ mod tests {
                 if !matches!(p.state, anim::IDLE | anim::RUN | anim::AIR | anim::GUARD) {
                     continue;
                 }
-                let c = &set.clips[p.clip as usize];
-                let n = c.frames() - 1;
-                let mean = (0..n)
-                    .map(|i| at(frame, &c.sample(i as f32 / c.fps as f32, hips), bone::HEAD).z)
-                    .sum::<f32>()
-                    / n as f32;
+                // The row's hold in the hand its stance goes by.
+                let held = if p.hold == hold::ANY {
+                    hold::EMPTY
+                } else {
+                    p.hold
+                };
+                let shield = p.state == anim::GUARD && Some(held) == shield_of(&set);
+                let motion = Motion {
+                    clips: Some(&set),
+                    hold: if shield { hold::EMPTY } else { held },
+                    off: if shield { held } else { hold::EMPTY },
+                    ..Motion::NONE
+                };
+                let moved = glam::Vec3::X * p.speed as f32 * dt;
+                let mut a = Animator::new(p.state);
+                let (mut sum, mut n) = (0.0, 0);
+                for step in 0..240 {
+                    let pose = a.advance_motion(p.state, false, dt, moved, 0.0, hips, 0.0, &motion);
+                    if step >= 60 {
+                        sum += at(frame, &pose, bone::HEAD).z;
+                        n += 1;
+                    }
+                }
+                let mean = sum / n as f32;
                 assert!(
                     standing - mean <= allowed,
-                    "{frame:?} {}: the head is {:.1} under a standing body's; {allowed:.1} allowed",
-                    c.key,
+                    "{frame:?} {} of hold {}: the head is {:.1} under a standing body's; {allowed:.1} allowed",
+                    set.clips[p.clip as usize].key,
+                    p.hold,
                     standing - mean
                 );
             }
         }
+    }
+
+    fn shield_of(set: &ClipSet) -> Option<u8> {
+        Some(set.hold_of("shield")).filter(|h| *h != hold::OTHER)
     }
 
     /// A loop ends where it began (the library's last key is its first), and the three
@@ -465,6 +681,8 @@ mod tests {
     #[test]
     fn the_clips_keep_every_frame_of_body_on_the_ground() {
         let (set, _, _) = official();
+        // The clips a body leaves the floor in, or goes down in: the rest keep a foot on it.
+        let off_the_floor = ["walk", "jog", "sprint", "air", "death", "hit", "punch"];
         for frame in rig::FRAMES {
             let hips = rig::rest_pivots(frame)[bone::HIPS].z;
             let top = rig::rest_pivots(frame)[bone::HEAD].z;
@@ -480,12 +698,7 @@ mod tests {
                             rig::NAMES[b]
                         );
                     }
-                    // A standing clip keeps a foot near the floor (the death's, the air's
-                    // and a stride's flight leave it).
-                    if matches!(
-                        c.key.as_str(),
-                        "idle" | "idle_sword" | "slash" | "block" | "cast"
-                    ) {
+                    if !off_the_floor.contains(&c.key.as_str()) {
                         let low = at(frame, &p, bone::FOOT_L)
                             .z
                             .min(at(frame, &p, bone::FOOT_R).z);
@@ -503,27 +716,36 @@ mod tests {
         }
     }
 
-    /// The blows the set has clips for fit the abilities that play them: no melee ability
-    /// plays a wind-up or an active part slower than a third or faster than three times
-    /// the clip's own, but the sparring master's drill, which is slow on purpose and is
-    /// CH-13's to give a clip of its own. (The casts are quicker than the one cast clip's
-    /// long raise: reported by `content report`, not gated here.)
+    /// The clips fit the abilities that play them: no ability plays a wind-up or an
+    /// active part slower than a third or faster than three times the clip's own. The
+    /// drill is slow on purpose and fits the smash's long rise; the quick bolts have a
+    /// cast of their own.
     #[test]
-    fn the_blows_fit_the_abilities_own_times() {
+    fn the_clips_fit_the_abilities_own_times() {
         let (set, pack, looks) = official();
         let all = stretches(&set, &pack, &looks, TickRate::COMBAT.dt());
-        let blows: Vec<&Stretch> = all.iter().filter(|s| s.active.is_some()).collect();
+        let blows = all.iter().filter(|s| s.active.is_some()).count();
+        assert!(blows > 20, "{blows} melee abilities play a clip");
         assert!(
-            blows.len() > 20,
-            "{} melee abilities play a clip",
-            blows.len()
+            all.len() - blows > 20,
+            "{} casts play a clip",
+            all.len() - blows
         );
-        let odd: Vec<&str> = blows
+        let odd: Vec<String> = all
             .iter()
             .filter(|s| !s.fits())
-            .map(|s| s.ability.as_str())
+            .map(|s| format!("{} ({} x{:.2})", s.ability, s.clip, s.windup))
             .collect();
-        assert_eq!(odd, ["drill"]);
+        assert_eq!(odd, Vec::<String>::new());
+        let drill = all
+            .iter()
+            .find(|s| s.ability == "drill")
+            .expect("the drill");
+        assert!(
+            drill.clip == "smash" && drill.windup < 1.0,
+            "x{}",
+            drill.windup
+        );
     }
 
     /// The crouch is still the procedural squat over a clip: under the idle clips the head
@@ -531,16 +753,14 @@ mod tests {
     #[test]
     fn a_crouch_over_a_clip_keeps_the_head_at_the_crouched_hitbox() {
         use gm_core::sim::CROUCH_DROP;
-        use gm_model::anim::{Animator, Motion};
         let (set, _, _) = official();
         for frame in rig::FRAMES {
             let hips = rig::rest_pivots(frame)[bone::HIPS].z;
-            for held in [hold::EMPTY, hold::BLADE] {
+            for held in [hold::EMPTY, set.hold_of("sword"), set.hold_of("crossbow")] {
                 let motion = Motion {
                     clips: Some(&set),
                     hold: held,
-                    off: false,
-                    act: None,
+                    ..Motion::NONE
                 };
                 let pose = |crouched: bool| {
                     let mut a = Animator::new(anim::IDLE);
