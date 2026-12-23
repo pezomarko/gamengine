@@ -306,6 +306,59 @@ mod tests {
         }
     }
 
+    /// A map names its places by key (`gm_area`'s `key`, a `gm_sign`'s `text`
+    /// `place.<key>.name`): the corner's label and the signposts take the name from the
+    /// table, so every key a committed map names must be there.
+    #[test]
+    fn every_place_a_committed_map_names_has_its_words() {
+        let maps = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/src"));
+        let value = |line: &str, field: &str| -> Option<String> {
+            let rest = line.trim().strip_prefix(&format!("\"{field}\" \""))?;
+            Some(rest.strip_suffix('"')?.to_string())
+        };
+        let mut named = 0;
+        for entry in std::fs::read_dir(maps).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|e| e != "map") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let (mut class, mut key, mut sign) = (String::new(), None, None);
+            for line in text.lines() {
+                if line.trim() == "{" {
+                    (class, key, sign) = (String::new(), None, None);
+                } else if let Some(c) = value(line, "classname") {
+                    class = c;
+                } else if let Some(k) = value(line, "key") {
+                    key = Some(k);
+                } else if let Some(t) = value(line, "text") {
+                    sign = Some(t);
+                } else if line.trim() == "}" {
+                    let place = match class.as_str() {
+                        "gm_area" => key.take(),
+                        "gm_sign" => sign.take().map(|t| {
+                            let key = t.strip_prefix("place.").and_then(|t| t.strip_suffix(".name"));
+                            key.unwrap_or_else(|| panic!("{}: a sign says {t:?}, not place.KEY.name", path.display()))
+                                .to_string()
+                        }),
+                        _ => None,
+                    };
+                    if let Some(place) = place {
+                        named += 1;
+                        for field in ["name", "the", "line"] {
+                            assert!(
+                                gm_words::find("place", &place, field).is_some(),
+                                "{} names place.{place}: the words table has no place.{place}.{field}",
+                                path.display()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        assert!(named >= 8, "the town alone names eight areas; found {named}");
+    }
+
     #[test]
     fn a_journey_s_log_is_judged_line_by_line() {
         let lists = lint::shipped();

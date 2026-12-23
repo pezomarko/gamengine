@@ -19,7 +19,7 @@ MARKERS = ('part', 'cape', 'rigid')
 # The rig's bones a rigid marker may ride (MODELS.md 2).
 BONES = ('hips', 'spine', 'chest', 'neck', 'head', 'upper_arm_l', 'upper_arm_r', 'forearm_l', 'forearm_r',
          'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'shin_l', 'shin_r')
-MADE = ('obj', 'import', 'split', 'synth')
+MADE = ('obj', 'import', 'split', 'script', 'synth')
 
 
 def cache():
@@ -313,8 +313,8 @@ def check_props(src, bad):
             bad.append(f'{w}: no `files`: which of the pack\'s files it is')
         if p.get('made') not in MADE:
             bad.append(f'{w}: made is one of {MADE}')
-        if (p.get('made') == 'synth') != ('ours' in p):
-            bad.append(f'{w}: what is ours is made by "synth", and nothing else is')
+        if (p.get('made') in ('script', 'synth')) != ('ours' in p):
+            bad.append(f'{w}: what is ours is made by "script" or "synth", and nothing else is')
         if p.get('made') == 'obj' and not all(k in p for k in ('scale', 'axes', 'grip', 'ratio')):
             bad.append(f'{w}: an "obj" prop says its scale, axes, grip and ratio')
         if p.get('made') == 'split' and 'face_ratio' not in p:

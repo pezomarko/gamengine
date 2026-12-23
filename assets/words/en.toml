@@ -1534,6 +1534,16 @@ name = "Training Yard"
 the = "the Yard"
 line = "Dummies, a weapon rack, a range and the Sparring Master. Try anything here."
 
+[place.yard_ring]
+name = "Sparring Ring"
+the = "the Ring"
+line = "The fenced half of the Yard, where the Sparring Master fights you."
+
+[place.range]
+name = "Range"
+the = "the Range"
+line = "Targets at a distance, for arrows, bolts and shot."
+
 [place.square]
 name = "Square"
 the = "the Square"
@@ -1558,6 +1568,11 @@ line = "Companions for hire."
 name = "Dungeon Road"
 the = "the Dungeon Road"
 line = "The road out of the Square to the Dungeon's door."
+
+[place.arena_road]
+name = "Arena Road"
+the = "the Arena Road"
+line = "The road out of the Square to the Arena Gate."
 
 [place.arena_gate]
 name = "Arena Gate"
