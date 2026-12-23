@@ -199,6 +199,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
 
     /// The row of the list `id` the cursor is over, once that list was drawn
     /// this frame (what a line under the lists describes).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn row_over(&self, id: &Id) -> Option<usize> {
         self.row_over
             .as_ref()

@@ -155,7 +155,6 @@ impl Front {
             ui,
             Rect::new(rest.x, rest.y, rest.w, rest.h - gap - h),
             pack,
-            TickRate::COMBAT,
             &mut b,
         );
         let row = Rect::new(rest.x, rest.y + rest.h - h, rest.w, h);

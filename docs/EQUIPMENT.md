@@ -430,7 +430,7 @@ them:
 - **Modular Character Outfits – Fantasy** (Quaternius, free tier: Peasant and Ranger):
   each outfit in parts, `Body`, `Arms`, `Legs`, `Feet`, `Head_Hood`, `Acc_Pauldron(s)`,
   male and female: the six body places of 5.2 as files, for the hero's rig through the
-  existing pipeline (`blender-quaternius-hero.py`). The leather set (Ranger) and the cloth
+  existing pipeline (`blender-soldier.py`). The leather set (Ranger) and the cloth
   set (Peasant); **no mail and no plate** in the free tier. The knight's plate is in the
   paid Source tier (PLAN.md 11.10 noted it).
 - **Knight pack** (`knight/`): `Helmet1–3`, `ShoulderPads`, `ShortSword`, `Katana`,
@@ -549,7 +549,7 @@ Steps 1 to 3 of section 6, in that order, one commit:
    is built round a catalyst and gems with no model, the elements its edge; the hub's
    craft rule knows it. The equipment draws all twelve slots in two columns of six, each
    by its place name. Content: the ranger set cut into one overlay a place by
-   `scripts/dev/places-pipeline.sh` (the cuirass is the jerkin and its belts now; the
+   `scripts/dev/places-pipeline.sh` (since 2026-12 `scripts/art/build.py people`, CONTENT.md 7; the cuirass is the jerkin and its belts now; the
    pauldrons, the bracers, the hood, the trousers and the boots are their own, all
    under 1,500 triangles), every one of them on the striker and seen together in the
    fitting room (`--worn cuirass,hood,bracers,trousers,boots,pauldrons`). The bundle's
@@ -572,7 +572,7 @@ client's 115 unit tests, the content's and the tool's pass; clippy is clean.
    out as the body's back is at that height and 2.5 cm more and never nearer than the
    row above, the edges brought forward round the sides most at the shoulders, skinned
    by height to `chest`, `spine` and `hips`, two-sided, its texture a 64² swatch of red
-   cloth with a gold hem drawn by `scripts/dev/places-pipeline.sh`; the row `cape`
+   cloth with a gold hem drawn by `scripts/dev/places-pipeline.sh` (since 2026-12 `scripts/art/cape-swatch.py`); the row `cape`
    (`place = "back"`, guards the elements, `covers = []`, content v11). **The sheath**:
    `Look.sheathed` (protocol v21, PROTOCOL.md 33), the zone's state of an RPG body: set
    once it has neither dealt nor taken damage nor begun a swing or a cast
@@ -606,7 +606,7 @@ client's 115 unit tests, the content's and the tool's pass; clippy is clean.
    preset takes one; a build whose kit holds the ability wears the weapon (ITEMS.md 2).
    Models: KayKit's `axe_1handed`, `wand` and `spellbook_closed` by `gm-tools content
    import prop`; the LowPoly Medieval Weapons pack's `Spear` and `Bow_Wooden` by
-   `scripts/dev/blender-obj-prop.py` (900 and 728 triangles). Holds: the axe and the wand
+   `scripts/art/blender-obj-prop.py` (900 and 728 triangles). Holds: the axe and the wand
    in the fist like the sword (turned 90° about X, scaled 0.6 and 0.5); the spear along
    the arm like the crossbow (turned 90° about Y, down at rest and a thrust when the arm
    comes up, turned back in the view); the bow the plain hold, so it stands upright when
@@ -635,7 +635,7 @@ client's 115 unit tests, the content's and the tool's pass; clippy is clean.
    at 0.6, 300/80/500 ms, 1.1 s), the last four both hands; no preset's kit changes. **Two
    shields**: the `buckler` and the `tower_shield` (KayKit's round and square, stood with
    the face out: turned −90° about X, where the focus is turned +90°). **The knight's
-   plate**, the first rigid overlays: `scripts/dev/blender-rigid-overlay.py` binds a
+   plate**, the first rigid overlays: `scripts/art/blender-rigid-overlay.py` binds a
    flat-coloured piece whole to one bone of the striker's rig (every vertex weighed 1.0:
    a helmet rides the `head`, the shoulder plates the `chest`), scaled to a ratio of the
    width of the part that bone moves and centred on it, with a 64² swatch texture painted
@@ -687,7 +687,7 @@ client's 115 unit tests, the content's and the tool's pass; clippy is clean.
    (the ranger's trousers end where its boots begin, and the boots had gone with the
    feet's place; `covers` hid the shins, and the shoes, weighted to the shins too, lost
    their tops), so the legs' overlay is now the trousers **and** the boots in one
-   (`blender-quaternius-hero.py`: 451 + 825 = 1,276 triangles at ratios 0.4 and 0.09,
+   (`blender-soldier.py`: 451 + 825 = 1,276 triangles at ratios 0.4 and 0.09,
    covering the thighs, the shins, the feet and the toes); and the buzzed hair came
    through the hood's cloth, at 12 mm and at 20, so the hood alone is pushed out 35 mm.
    Everything else drew as it should: the helm and the barbute over the hair, the great

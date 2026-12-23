@@ -1,0 +1,5 @@
+# What gltf-atlas.py, glb-retarget.py and patch-join.py import: the versions that made the
+# committed models (the PNGs inside them are Pillow's encoding). build.py makes a venv of
+# these in the art cache; nothing else is installed.
+numpy==2.5.4
+Pillow==12.3.0

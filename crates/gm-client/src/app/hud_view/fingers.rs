@@ -17,12 +17,8 @@ pub(super) fn hud_touch(hud: &mut Hud, touch: &TouchHud<'_>, s: f32, cap: f32) {
     }
     for (button, r) in touch.buttons {
         let word = match button {
-            TouchButton::Menu => "menu",
-            TouchButton::Jump => "jump",
-            TouchButton::Sit => "sit",
-            TouchButton::Secondary => "2",
-            TouchButton::Use => "E",
             TouchButton::Hot(_) => continue,
+            other => keys::cap_of(keys::Input::Button(*other)),
         };
         let held = touch.held.contains(button);
         let fill = if held {

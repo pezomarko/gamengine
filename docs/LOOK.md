@@ -166,8 +166,8 @@ Kept: label, button, field, list, check, slider, paragraph. New:
   with the same gate (one change a second, ITEMS.md 5).
 - **Paperdoll**: a rect that a body is drawn into (5): the own frame, armour tint or model,
   the held prop, idle, turning as the pointer drags across it.
-- **Portrait**: a 32-dot icon from the manifest (CONTENT.md 5.3: a frame's mannequin or
-  official avatar, head and shoulders) in a `portrait_frame`.
+- **Portrait**: a 32-dot icon from the manifest (CONTENT.md 5.3: the look the body is
+  drawn in, head and shoulders) in a `portrait_frame`.
 - **Bar** with a frame piece and a tinted fill, numbers inside.
 
 UI scripts (CLIENT.md 9) gain `hover NAME` (the pointer there), `drag NAME TARGET` (a
@@ -482,7 +482,7 @@ rig and a mesh per slot). Here:
   (the bundle has none for it), and a player's own model of that frame wears it as the
   official avatar does (the envelope keeps the bodies alike). The first cut of the
   other places is the ranger's: the hood, the pauldrons, the bracers, the trousers and
-  the boots (`scripts/dev/places-pipeline.sh`), the cuirass the jerkin alone.
+  the boots (`scripts/art/build.py people`, CONTENT.md 7), the cuirass the jerkin alone.
 - **What it covers is not drawn** (`covers` in the row: the standard bones whose part of
   the body is under it, `TemplateEntry.covers` as a mask). The body's draw carries the
   mask in the block's spare number (`scale.w`, 24 bits, exact in a float); the vertex
@@ -522,7 +522,7 @@ the gait and the ring. The mannequin wears it unseen too. The fitting room of a 
 the official avatar: `gm-client --offline --crowd 10 --crowd-only 9 --worn cuirass,trousers`
 (member 9 of a crowd of ten is the striker in mail, alone at the middle of its row, where
 the crowd's recipes frame member 5), `--crowd-turn 180` for its back; a patch is baked
-once from the sources (`scripts/dev/places-pipeline.sh`), not at every build.
+once from the sources (`scripts/art/build.py people`), not at every build.
 
 **The body under the armour is the frame's** (2026-10-17). Since the chest piece said the
 class (GEAR.md 3), a blade in a cuirass was a striker in leather, and the official look was
@@ -539,8 +539,8 @@ ours and not a pack's: a cloth plane hung from the shoulder line down the back t
 knees, as far out as the body's back is at each height and never nearer than the row
 above, its edges brought a little forward round the sides, skinned by height to `chest`,
 `spine` and `hips`, two-sided, 192 triangles, with a 64² swatch (red cloth, a gold hem)
-for its texture (`cape_mesh` in `scripts/dev/blender-quaternius-hero.py`,
-`scripts/dev/places-pipeline.sh`). It covers nothing. The sheathed weapon (6.7) lies over
+for its texture (`cape_mesh` in `scripts/art/blender-soldier.py`,
+`scripts/art/cape-swatch.py`). It covers nothing. The sheathed weapon (6.7) lies over
 it: `prop_back` is further out than the cape.
 
 ### 6.7 The sheathed weapon (2026-10-14)

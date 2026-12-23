@@ -40,6 +40,8 @@ const ALL: Offers = Offers {
     fullscreen: true,
     page_fullscreen: None,
     quit: true,
+    style: Style::Action,
+    platform: Platform::Native,
 };
 
 fn frame(
@@ -217,6 +219,7 @@ fn a_client_that_joined_a_zone_directly_is_offered_less() {
         fullscreen: false,
         page_fullscreen: None,
         quit: true,
+        ..ALL
     };
     frame(
         &mut menu,
@@ -265,6 +268,55 @@ fn a_client_that_joined_a_zone_directly_is_offered_less() {
     assert_eq!((a, set.ui_scale), (MenuAction::Changed, 0));
     click(&mut menu, &mut st, "Back", None, none, &mut set);
     assert_eq!(menu.page, Page::Main);
+}
+
+/// The Keys page is the action map's (`keys::page`) for the style played on what the
+/// hands are on, whole at every size: nothing cut short, nothing outside its panel.
+#[test]
+fn the_keys_page_is_the_styles_on_the_platform() {
+    let platforms = [Platform::Native, Platform::Browser, Platform::Touch];
+    for size in crate::ui::tests::SIZES {
+        for style in Style::ALL {
+            for platform in platforms {
+                for gm in [false, true] {
+                    let offers = Offers {
+                        gm,
+                        style,
+                        platform,
+                        ..ALL
+                    };
+                    let (mut menu, mut st, mut set) =
+                        (GameMenu::default(), UiState::default(), Settings::default());
+                    menu.page = Page::Keys;
+                    let mut canvas = Recorder::new(size.0, size.1);
+                    let input = UiInput::default();
+                    let mut ui = Ui::begin(&mut canvas, &mut st, &input, "keys", 300.0);
+                    menu.frame(&mut ui, None, offers, "town", &mut set);
+                    ui.end();
+                    crate::ui::tests::tidy(&canvas, &st, 300.0);
+                    let at = format!("{style:?} {platform:?} gm {gm} at {size:?}");
+                    assert!(st.clipped.is_empty(), "{at}: {:?}", st.clipped);
+                    // Every line of the map's page is on it, caps and words.
+                    let lines = keys::page(style, platform, gm);
+                    assert!(lines.len() > 8, "{at}");
+                    for line in &lines {
+                        assert!(
+                            st.shows(&line.keys) && st.shows(line.does),
+                            "{at}: {line:?}"
+                        );
+                    }
+                    assert!(st.shows(&format!("keys: {} style", style.name())), "{at}");
+                    let keyboard = platform != Platform::Touch;
+                    let native = platform == Platform::Native;
+                    assert_eq!(st.shows("the game master's page"), gm && native, "{at}");
+                    assert!(!st.shows("the journey map"), "{at}");
+                    // A keyboard's page names no finger's control, and the other way round.
+                    assert_eq!(st.shows("W A S D"), keyboard, "{at}");
+                    assert_eq!(st.shows("reload"), style == Style::Fps && keyboard, "{at}");
+                }
+            }
+        }
+    }
 }
 
 #[test]

@@ -130,7 +130,9 @@ pub enum Key {
     /// And `C`: the character sheet (EQUIPMENT.md 4.6, since 2026-10-22): the equipment
     /// with every stat beside it. (`X` took over what `C` held: the guard, the crouch.)
     Sheet,
-    /// And `G`: the game master's page (GM.md 4), for whom the zone granted it.
+    /// And `G`: the game master's page (GM.md 4), for whom the zone granted it; a browser
+    /// has neither.
+    #[cfg(not(target_arch = "wasm32"))]
     Gm,
     /// And `F`: the kit (MODES.md 11.3), the one key of the game itself a script presses.
     Kit,
@@ -160,6 +162,7 @@ impl Key {
             "K" => Key::Character,
             "O" => Key::Equipment,
             "C" => Key::Sheet,
+            #[cfg(not(target_arch = "wasm32"))]
             "G" => Key::Gm,
             "F" => Key::Kit,
             _ => return None,
