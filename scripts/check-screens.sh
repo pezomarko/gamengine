@@ -28,6 +28,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# The way through the creation screens, one for every gate that makes a character.
+# shellcheck source=scripts/creation-steps.sh
+. scripts/creation-steps.sh
 DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -197,14 +200,11 @@ field "password again"
 type a long password
 click "Create account"
 wait screen new character
-field name
-type Aldric
 click elder
 expect "A small old woman"
-click Next
-click Create
-wait screen characters
-expect "Elder  |  not yet in the world"
+EOF
+    creation_steps Aldric elder Elder action
+    cat <<'EOF'
 click Play
 wait screen game
 say in the town
@@ -260,13 +260,14 @@ click Back
 wait screen menu
 click Leave
 wait screen characters
-expect "frostweaver  |  in arena"
+expect "Elder  |  "
+expect "in arena  |  played"
 say rounds begin
 EOF
     for _ in $(seq 1 "$ROUNDS"); do
       printf 'click Play\nwait screen game\nkey Escape\nwait screen menu\nclick Leave\nwait screen characters\n'
     done
-    printf 'say rounds end\nexpect "frostweaver  |  in arena"\nsleep 1\nquit\n'
+    printf 'say rounds end\nexpect "in arena  |  played"\nsleep 1\nquit\n'
   } > "$tmp/cold.ui"
   crier Crier 90 "$tmp/crier.log"
   local t0 pid t_town t_r0 t_r1
@@ -331,7 +332,8 @@ say paste
 expect "password: a long password"
 say pasted
 wait screen characters
-expect "frostweaver  |  in arena"
+expect "Aldric"
+expect "in arena  |  played"
 where Play
 wait screen game
 say playing
@@ -409,14 +411,12 @@ browser() {
     name="Web$build"
     # The form is the page's (filled below by the browser's own input events); what
     # follows it is drawn on the canvas.
-    script="$(printf '%s\n' \
-      'wait screen new character' 'field name' "type $name" 'click soldier' 'click Next' 'click Create' \
-      'wait screen characters' "expect \"Soldier  |  not yet in the world\"" 'click Play' 'wait screen game' \
+    script="$(creation_steps "$name" soldier Soldier action; printf '%s\n' 'click Play' 'wait screen game' \
       "expect \"Crier$build: hello from a bot\"" 'key Enter' 'wait screen chat' "type hello from $build" 'key Enter' \
       'wait screen game' 'key Escape' 'wait screen menu' 'click Travel' 'wait screen travel' \
       'click "arena  arena"' 'click Go' 'wait screen game' 'expect "arena  Esc menu"' 'key Escape' 'wait screen menu' \
       'click Travel' 'wait screen travel' 'expect "arena  arena  here"' 'click Back' 'wait screen menu' \
-      'click Leave' 'wait screen characters' "expect \"blade  |  in arena\"" 'quit')"
+      'click Leave' 'wait screen characters' 'expect "Soldier  |  "' 'expect "in arena  |  played"' 'quit')"
     local query; query="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$script")"
     local extra=""; [[ "$build" == webgl ]] && extra="&gl=1"
     crier "Crier$build" 150 "$tmp/crier-$build.log"

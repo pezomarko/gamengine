@@ -1,5 +1,7 @@
 //! Asset budgets (PLAN.md 2.6): parse `budgets.toml`, lint models and maps, and the self-test
-//! that proves the gate rejects an over-budget asset.
+//! that proves the gate rejects an over-budget asset. What a session streams is `art`.
+
+mod art;
 
 use std::fs;
 use std::io::Cursor;
@@ -14,6 +16,7 @@ pub struct Budgets {
     pub map: MapBudget,
     #[allow(dead_code)]
     pub client: ClientBudget,
+    pub art: art::ArtBudget,
 }
 
 #[derive(Debug, Deserialize)]
@@ -424,6 +427,8 @@ pub fn check_paths(paths: &[PathBuf], budgets: &Budgets) -> Result<Vec<Report>> 
                 Some("glb") | Some("gltf") if armour => reports.push(check_overlay(p)?),
                 Some("glb") | Some("gltf") if avatar => reports.push(check_avatar(p)?),
                 Some("glb") | Some("gltf") => reports.push(check_model(p, &budgets.character)?),
+                // The world's scenery has limits of its own (`art::check`).
+                Some("gmm") if p.components().any(|c| c.as_os_str() == "world") => {}
                 Some("gmm") => reports.push(check_gmm(p, &budgets.character)?),
                 Some("bsp") => reports.push(check_bsp(p, &budgets.map)?),
                 _ => {}
@@ -435,7 +440,12 @@ pub fn check_paths(paths: &[PathBuf], budgets: &Budgets) -> Result<Vec<Report>> 
 
 pub fn check_cli(paths: &[PathBuf], budgets_path: &Path) -> Result<()> {
     let budgets = load_budgets(budgets_path)?;
-    let reports = check_paths(paths, &budgets)?;
+    let mut reports = check_paths(paths, &budgets)?;
+    let assets = reports.len();
+    // A whole assets directory is also weighed as a session; single files are not one.
+    for root in paths.iter().filter(|p| p.join("built/content").is_dir()) {
+        reports.extend(art::check(root, &budgets.art)?);
+    }
     let mut failed = 0;
     for r in &reports {
         if r.ok() {
@@ -449,8 +459,8 @@ pub fn check_cli(paths: &[PathBuf], budgets_path: &Path) -> Result<()> {
         }
     }
     println!(
-        "budget check: {} assets, {failed} over budget",
-        reports.len()
+        "budget check: {assets} assets, {} lines of [art], {failed} over budget",
+        reports.len() - assets
     );
     if failed > 0 {
         std::process::exit(1);
@@ -458,8 +468,8 @@ pub fn check_cli(paths: &[PathBuf], budgets_path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Generate an over-budget and an in-budget model, run the checker on both, and fail unless the
-/// verdicts are exactly "rejected" and "accepted".
+/// Generate an over-budget and an in-budget model, and an art pack of each kind, run the checker
+/// on all, and fail unless the verdicts are exactly "rejected" and "accepted".
 pub fn self_test(budgets_path: &Path) -> Result<()> {
     let budgets = load_budgets(budgets_path)?;
     let b = &budgets.character;
@@ -510,6 +520,7 @@ pub fn self_test(budgets_path: &Path) -> Result<()> {
                 within_report.violations
             );
         }
+        art::self_test(&dir, &budgets.art)?;
         println!(
             "self-test OK: the over-budget asset fails the gate and the in-budget asset passes"
         );

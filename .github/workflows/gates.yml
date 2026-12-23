@@ -11,8 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "branch or commit to gate (default: main)"
-        default: main
+        # (No default: a run started on a branch gated main instead, and read as the branch's.)
+        description: "branch or commit to gate (default: the branch the run is started on)"
+        default: ""
 
 concurrency:
   group: gates-${{ github.event.inputs.ref || github.ref }}

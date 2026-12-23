@@ -25,6 +25,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# The way through the creation screens, one for every gate that makes a character.
+# shellcheck source=scripts/creation-steps.sh
+. scripts/creation-steps.sh
 DESKTOP=0; BROWSER=0; GATE_FPS=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -81,10 +84,13 @@ fi
 # first seen: EQUIPMENT.md 6 step 4, 8.1 finding 9).
 # A client fetches one kind of atlas (MODELS.md 5.2): the BC1 files, or their ETC2 variants
 # (`*.etc.gmm`) where the GPU has no BC. Each kind is counted on its own against the budget.
-bundle_bytes="$(find assets/built/content -type f -not -path '*/armour/*' -not -path '*/avatars/*' -not -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
+# The world's pack (world/) and the icon sheets are streamed art: budgets.toml [art] counts
+# them, by scripts/check-budgets.sh.
+not_streamed=(-not -path '*/armour/*' -not -path '*/avatars/*' -not -path '*/world/*' -not -name 'icons*.gma')
+bundle_bytes="$(find assets/built/content -type f "${not_streamed[@]}" -not -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
 atmost "$bundle_bytes" "$(budget content max_bundle_bytes)" "bundle bytes (BC1)"
-bundle_etc="$(find assets/built/content -type f -not -path '*/armour/*' -not -path '*/avatars/*' -not -name '*.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
-bundle_etc=$(( bundle_etc + $(find assets/built/content -type f -not -path '*/armour/*' -not -path '*/avatars/*' -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}') ))
+bundle_etc="$(find assets/built/content -type f "${not_streamed[@]}" -not -name '*.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
+bundle_etc=$(( bundle_etc + $(find assets/built/content -type f "${not_streamed[@]}" -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}') ))
 atmost "$bundle_etc" "$(budget content max_bundle_bytes)" "bundle bytes (ETC2)"
 wear_bytes="$(find assets/built/content/armour assets/built/content/avatars -type f -not -name '*.etc.gmm' -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {print s+0}')"
 atmost "$wear_bytes" "$(budget content max_wear_bytes)" "worn bytes (avatars and overlays, BC1)"
@@ -94,7 +100,7 @@ atmost "$wear_etc" "$(budget content max_wear_bytes)" "worn bytes (avatars and o
 for d in 1 2 3 4; do
   f="assets/built/content/ui${d#1}.gma"
   [[ -s "$f" ]] || { fail "no atlas at $d texels a dot ($f)"; continue; }
-  atmost "$(stat -c %s "$f")" "$(budget content max_atlas_bytes)" "atlas bytes at $d texels a dot"
+  atmost "$(stat -c %s "$f")" "$(budget content "max_atlas_bytes_$d")" "atlas bytes at $d texels a dot"
 done
 for f in assets/built/content/props/*.gmm; do
   atmost "$(stat -c %s "$f")" "$(budget content max_prop_gmm_bytes)" "$(basename "$f") bytes"
@@ -195,7 +201,8 @@ started $town_pid "the town" "$tmp/town.log"
 [[ "$running" == 1 ]] || { show "$tmp/town.log"; echo "FAIL: the town did not come up"; exit 1; }
 # A walker with a hammer build: somebody else in the town. (Its hands are bare: since
 # 2026-10-13 a hand holds what is worn in it and nothing else, LOOK.md 6.1, and a bot
-# wears nothing; the character's own sword is the one prop held and loaded.)
+# wears nothing; the props held and loaded are the character's own sword and the hammer of the
+# town's smith.)
 target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-password --register --character Walker \
   --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold --maps-dir assets/maps/built > "$tmp/walker.log" 2>&1 &
 pids+=("$!")
@@ -208,7 +215,9 @@ provide() { # character
   "${hub[@]}" --grant-coin "$1" 150 > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for $1"; return 1; }
 }
 # What the character does once it stands in the game: the inventory as a grid, the sword
-# dragged onto the weapon slot, the tooltip, the equip panel.
+# dragged onto the weapon slot, the tooltip, the equip panel. (An edge of 40 is 40 / 1100 =
+# 3.6% more dealt and 40 / 1140 = 3.5% less taken since MATRIX.md 19, 2026-10-19; both 2.0%
+# before.)
 dressing() {
   cat <<'EOS'
 wait screen game
@@ -219,11 +228,11 @@ expect image item/sword
 click Equipment
 expect "weapon: nothing"
 say inventory
-drag "sword  slash +2.0%" weapon
+drag "sword  slash +3.6%" weapon
 expect "weapon: sword"
-expect "sword  slash +2.0%  worn"
+expect "sword  slash +3.6%  worn"
 say worn
-hover "cuirass  physical -2.0%"
+hover "cuirass  physical -3.5%"
 expect "tooltip: cuirass"
 say tooltip
 key Escape
@@ -242,8 +251,10 @@ reported() { # log, label
   [[ -n "$line" ]] || { fail "$2: no report with a hotbar"; return; }
   local bar; bar="$(field "$line" hotbar)"
   if [[ "$bar" == *"LMB:sword:"* ]]; then ok "$2: the hotbar's first cell is the sword"; else fail "$2: the hotbar: $bar"; fi
-  atleast "$(field "$line" held)" 1 "$2: bodies holding something (the character; the walker's hands are bare)"
-  atleast "$(field "$line" props_loaded)" 1 "$2: props loaded from the bundle"
+  # (Two since the town has a smith with a hammer in hand, ITEMS.md, 2026-10-19: with one the
+  # smith alone would pass this.)
+  atleast "$(field "$line" held)" 2 "$2: bodies holding something (the character and the smith; the walker's hands are bare)"
+  atleast "$(field "$line" props_loaded)" 2 "$2: props loaded from the bundle"
   # The atlas in use is the one made for the UI's scale: a texel is a pixel (LOOK.md 2.2).
   local scale density; scale="$(field "$line" ui_scale)"; density="$(field "$line" atlas_density)"
   if [[ -n "$scale" && "$scale" == "$density" ]]; then
@@ -263,7 +274,7 @@ desktop() {
   local on=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$disp")
   local client=("$ROOT/target/release/gm-client" --software --settings "$tmp/settings.toml" --report)
   printf 'hub = "127.0.0.1:%s"\nhub_cert = "%s"\nmute = true\nthird_person = true\n' "$hp" "$tmp/hub.der" > "$tmp/settings.toml"
-  cat > "$tmp/new.ui" <<'EOS'
+  { cat <<'EOS'
 wait screen login
 click "New account"
 field email
@@ -273,17 +284,8 @@ type a long password
 field "password again"
 type a long password
 click "Create account"
-wait screen new character
-field name
-type Dresser
-click soldier
-click Next
-click Create
-wait screen characters
-expect "Dresser"
-expect "Soldier  |  not yet in the world"
-quit
 EOS
+    creation_steps Dresser soldier Soldier action; echo quit; } > "$tmp/new.ui"
   if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "${client[@]}" --ui-script "$tmp/new.ui") > "$tmp/new.log" 2>&1; then
     ok "a new account and a character called Dresser, by script"
   else
@@ -351,8 +353,7 @@ browser() {
     /usr/bin/grep -aq '^GM-DONE ui-script: ok' "$log"
   }
   build=webgpu; name="Dresser$build"
-  script="$(printf '%s\n' 'wait screen new character' 'field name' "type $name" 'click soldier' 'click Next' 'click Create' \
-    'wait screen characters' "expect \"$name\"" 'expect "Soldier  |  not yet in the world"' 'quit')"
+  script="$(creation_steps "$name" soldier Soldier action; echo quit)"
   if page "$tmp/browser-new.log" "$script" --register; then
     ok "$build: a new account by the page's form and a character called $name"
   else

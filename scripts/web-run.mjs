@@ -63,7 +63,10 @@ const flags = [
   // WebGPU in headless Linux Chromium is behind these; with --use-angle=vulkan it is the
   // machine's GPU, without it SwiftShader (what CI has).
   "--enable-unsafe-webgpu", "--enable-features=Vulkan",
-  ...(software ? [] : ["--use-angle=vulkan"]),
+  // WebGL2 on SwiftShader has to be asked for since Chrome 159 (GitHub's runners took it on
+  // 2026-12-18): without the flag there is no WebGL at all on a machine with no GPU, and the
+  // page finds neither build to run (docs/WEB.md 8).
+  ...(software ? ["--enable-unsafe-swiftshader"] : ["--use-angle=vulkan"]),
   "about:blank",
 ];
 // The browser's last words are kept for a start that fails (the gates' sound job on
@@ -345,7 +348,14 @@ async function main() {
     const held = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
     console.log("GM-CACHE " + (held.result?.value ?? "unreadable"));
   }
-  if (verdict === null) console.error("web-run: no GM-DONE within the time");
+  if (verdict === null) {
+    // The page's own line says what it told the visitor (no GPU, no hub): a client that was
+    // never started logs nothing.
+    const line = await send("Runtime.evaluate", {
+      expression: `document.getElementById("status")?.textContent || ""`, returnByValue: true,
+    }).then((r) => r.result?.value, () => "");
+    console.error(`web-run: no GM-DONE within the time (the page says: ${line || "nothing"})`);
+  }
   finish(verdict ?? 1);
 }
 // Whatever goes wrong on the way ends the browser too.
