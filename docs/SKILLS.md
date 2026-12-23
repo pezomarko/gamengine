@@ -93,6 +93,8 @@ refusals; the kit; rearm.
 
 ## 5. The ladder
 
+**2026-12-23:** START.md 5 changes what each step opens and asks for the player's own share; package J4 rewrites this section.
+
 - The steps are trials: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`
   (dungeon), `rite` (dungeon, `warden`). The hub turns the passes into a stage and sends it
   in the gear reading; it rides in `Worn` (the zone and the client compile the same kit), and
