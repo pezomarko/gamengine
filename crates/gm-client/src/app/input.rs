@@ -380,6 +380,21 @@ impl App {
         }
     }
 
+    /// A key or a button of the game held or let go by a UI script (CLIENT.md 9, `hold`):
+    /// what the keyboard and the mouse would have done with the pointer the game's. (A
+    /// person's first click only takes the pointer; a script has no use for that.)
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn script_hold(&mut self, held: crate::script::stage::Held, down: bool) {
+        use crate::script::stage::Held;
+        match held {
+            Held::Key(code) => self.hold_key(code, down),
+            Held::Mouse(button) if !down => self.mouse_release(button),
+            Held::Mouse(_) if self.screen_up() => {}
+            Held::Mouse(button) if self.rpg_mode() => self.mouse_press(button),
+            Held::Mouse(button) => self.press_in_game(button),
+        }
+    }
+
     /// A control pressed or let go by a finger (MODES.md 5.6).
     pub(super) fn touch_button(&mut self, button: TouchButton, down: bool) {
         match button {

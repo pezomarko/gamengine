@@ -146,6 +146,22 @@ impl App {
             None => wgpu::PresentMode::AutoVsync,
         };
         log::info!("present modes available: {:?}", caps.present_modes);
+        // `--shots DIR` (CLIENT.md 9): the frames presented are read back, which the
+        // surface must be made for. Where it cannot be, that is said now and not found
+        // out at the first picture.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.opts.shots.is_some() {
+            if !caps.usages.contains(wgpu::TextureUsages::COPY_SRC)
+                || !crate::shot::readable(config.format)
+            {
+                return Err(
+                    "--shots: this surface cannot be read back: run with --software, \
+                            or grab the display from outside"
+                        .into(),
+                );
+            }
+            config.usage |= wgpu::TextureUsages::COPY_SRC;
+        }
         config.desired_maximum_frame_latency = 2;
         surface.configure(&gpu.device, &config);
         log::info!(

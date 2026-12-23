@@ -269,6 +269,10 @@ struct Screens {
     /// The last frame drew the screens: a UI script acts on what was drawn, so it waits
     /// through frames that drew nothing (a window that is covered, a surface being made).
     ui_drawn: bool,
+    /// The picture the script asked for (CLIENT.md 9, `shot NAME`) and when: the next
+    /// frame presented with nothing still loading is kept under that name.
+    #[cfg(not(target_arch = "wasm32"))]
+    shot: Option<(String, Instant)>,
 }
 
 /// The game master's page (GM.md 4), asked about by the other screens: a browser never has

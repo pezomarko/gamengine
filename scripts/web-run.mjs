@@ -3,7 +3,11 @@
 //   node scripts/web-run.mjs --url URL [--seconds N] [--screenshot FILE [--at S]] [--software]
 //                            [--chrome BIN] [--size WxH] [--profile DIR] [--cache NAME]
 //                            [--login EMAIL --password PW [--register]] [--click-canvas S]
-//                            [--mobile [WxH@DPR]] [--touch S]
+//                            [--mobile [WxH@DPR]] [--touch S] [--shots DIR]
+// --shots DIR takes a picture of the page whenever its UI script says "shot NAME" (the line
+// `say shot NAME`, printed as "GM-SAY shot NAME") and writes DIR/NAME.png, then prints
+// "web-run: shot NAME". The page does not wait for it: a `sleep` after the line keeps the
+// screen still (docs/CLIENT.md 9.1; the desktop client's own `shot` needs none).
 // --cache NAME reads every entry of that Cache API cache back at the end and prints
 // "GM-CACHE entries=N bytes=M": what the browser holds, whatever the page believes.
 // --login fills the page's own form as a person would (docs/CLIENT.md 4.1): a click into the
@@ -21,7 +25,7 @@
 // GM-ERROR, on a timeout, and on anything that goes wrong on the way (the browser is ended
 // and its files removed in every case). Needs Node 22+ (its built-in WebSocket) and a Chromium.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -49,6 +53,9 @@ const mobile = args.includes("--mobile")
     })()
   : null;
 const touchAt = opt("--touch");
+const shotsDir = opt("--shots");
+// The pictures the page asked for and nobody took yet.
+const shotsAsked = [];
 
 // --profile DIR keeps the browser's storage between runs (the model cache lives there).
 const kept = opt("--profile");
@@ -63,7 +70,10 @@ const flags = [
   // WebGPU in headless Linux Chromium is behind these; with --use-angle=vulkan it is the
   // machine's GPU, without it SwiftShader (what CI has).
   "--enable-unsafe-webgpu", "--enable-features=Vulkan",
-  ...(software ? [] : ["--use-angle=vulkan"]),
+  // WebGL2 on SwiftShader has to be asked for since Chrome 159 (GitHub's runners took it on
+  // 2026-12-18): without the flag there is no WebGL at all on a machine with no GPU, and the
+  // page finds neither build to run (docs/WEB.md 8).
+  ...(software ? ["--enable-unsafe-swiftshader"] : ["--use-angle=vulkan"]),
   "about:blank",
 ];
 // The browser's last words are kept for a start that fails (the gates' sound job on
@@ -150,6 +160,8 @@ async function main() {
     if (msg.method === "Runtime.consoleAPICalled") {
       const line = msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ");
       console.log(line);
+      const asked = /^GM-SAY shot ([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/.exec(line);
+      if (asked && shotsDir) shotsAsked.push(asked[1]);
       if (line.startsWith("GM-DONE")) verdict ??= 0;
       if (line.startsWith("GM-ERROR")) verdict ??= 1;
     } else if (msg.method === "Runtime.exceptionThrown") {
@@ -181,6 +193,12 @@ async function main() {
     });
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     console.log(`web-run: a phone of ${mobile.width}x${mobile.height} CSS pixels at ${mobile.dpr}`);
+  }
+  if (shotsDir && !mobile) {
+    // The pictures are of the size asked for: a headless window keeps part of its height
+    // to itself (1920x1080 left a page of 1920x937).
+    const [width, height] = size.split(",").map(Number);
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   }
   await send("Page.navigate", { url });
   const started = Date.now();
@@ -324,6 +342,15 @@ async function main() {
       })()`, returnByValue: true })).result?.value;
       console.log(`web-run: keyboard ${typed}`);
     }
+    while (shotsAsked.length) {
+      const name = shotsAsked.shift();
+      const png = await send("Page.captureScreenshot", { format: "png" });
+      if (png.data) {
+        mkdirSync(shotsDir, { recursive: true });
+        writeFileSync(join(shotsDir, `${name}.png`), Buffer.from(png.data, "base64"));
+        console.log(`web-run: shot ${name}`);
+      }
+    }
     if (!shot && (Date.now() - started >= shotAt * 1000 || verdict !== null)) {
       shot = true;
       const png = await send("Page.captureScreenshot", { format: "png" });
@@ -345,7 +372,14 @@ async function main() {
     const held = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
     console.log("GM-CACHE " + (held.result?.value ?? "unreadable"));
   }
-  if (verdict === null) console.error("web-run: no GM-DONE within the time");
+  if (verdict === null) {
+    // The page's own line says what it told the visitor (no GPU, no hub): a client that was
+    // never started logs nothing.
+    const line = await send("Runtime.evaluate", {
+      expression: `document.getElementById("status")?.textContent || ""`, returnByValue: true,
+    }).then((r) => r.result?.value, () => "");
+    console.error(`web-run: no GM-DONE within the time (the page says: ${line || "nothing"})`);
+  }
   finish(verdict ?? 1);
 }
 // Whatever goes wrong on the way ends the browser too.

@@ -1,5 +1,7 @@
 // gamengine entity definitions for TrenchBroom (Quake game profile, Standard or Valve map format).
-// Light keys are those of ericw-tools `light`; see docs/BUILDING.md.
+// Light keys are those of ericw-tools `light`; see docs/BUILDING.md, "Maps". The game's maps
+// are generated (`gm-tools map gen-*`): this file is the vocabulary those generators write and
+// `gm-tools map check` holds a compiled map to.
 
 @SolidClass = worldspawn : "World" [
     message(string) : "Map name"
@@ -9,8 +11,19 @@
     _sunlight(integer) : "Sunlight brightness (0 = none)" : 0
     _sunlight_mangle(string) : "Sunlight direction: yaw pitch roll" : "0 -90 0"
     _sunlight_color(color255) : "Sunlight color" : "255 255 255"
+    _sunlight_penumbra(integer) : "Softness of the sun's shadow edges, degrees (0 = hard)" : 0
+    _sunlight2(integer) : "Brightness of the sky dome that fills the sun's shadows (0 = none)" : 0
+    _sunlight2_color(color255) : "Sky dome color" : "255 255 255"
     _dirt(integer) : "Ambient occlusion in the lightmap (1 = on)" : 0
+    _dirtdepth(integer) : "How far a corner's darkening reaches (0 = the compiler's own)" : 0
     _bounce(integer) : "Bounce lighting passes" : 0
+    _bouncescale(float) : "Strength of the bounced light" : 1
+    gm_sky_zenith(color255) : "The drawn sky straight up (with gm_sky_horizon; neither: no sky drawn)"
+    gm_sky_horizon(color255) : "The drawn sky at the horizon"
+    gm_sun_color(color255) : "The drawn sun and the bodies' key light (default: _sunlight_color); its direction is _sunlight_mangle"
+    gm_fog_density(float) : "Fog per world unit: 1 - exp(-density * distance) (0 = none)" : 0
+    gm_fog_color(color255) : "Fog color" : "128 128 128"
+    gm_ambience(string) : "The air's sound: up to two of wind, murmur, drone, comma separated; none for silence (SOUND.md)"
 ]
 
 @baseclass = Targetname [
@@ -45,10 +58,16 @@
     angle(integer) : "Facing yaw" : 0
 ]
 
-@SolidClass = func_detail : "Detail brushes: skipped by vis splitting, still solid" []
-@SolidClass = func_detail_wall : "Detail wall: like func_detail, and seals leaks" []
-@SolidClass = func_illusionary : "Visible, non-solid brushes" []
-@SolidClass base(Targetname) = func_wall : "Solid brush entity compiled as a separate model" []
+// Brush entities. Only these are merged into the world; the game draws, collides with and
+// walks on the world alone, so any other brush class (func_wall, func_illusionary, ...)
+// compiles to a model nothing reads and `gm-tools map check` refuses it.
+@SolidClass = func_group : "A group of world brushes (the editor's convenience; the compiler dissolves it)" []
+@SolidClass = func_detail : "Detail brushes: skipped by vis splitting, still solid. Textured skip they leave a hole in the floor they stand on: use func_detail_wall for an unseen collider" []
+@SolidClass = func_detail_wall : "Detail that does not cut the faces it touches. Textured trigger: an unseen collider that is solid to bodies, crouched bodies and projectiles and casts a baked shadow (a prop's). Textured skip: the same without a shadow" []
+@SolidClass = func_detail_fence : "Detail for fence textures: solid, never cuts world faces" []
+@SolidClass = func_detail_illusionary : "Detail nothing collides with. With _shadow 1 and textured trigger: a baked shadow and nothing else (a banner's, a tree's crown)" [
+    _shadow(integer) : "1: casts a shadow in the bake" : 0
+]
 
 @PointClass size(-16 -16 -24, 16 16 32) color(255 0 0) = gm_spawn : "Player spawn with a team (0 = any)" [
     team(choices) : "Team" : 0 =
@@ -58,11 +77,16 @@
         2 : "Team 2"
     ]
     angle(integer) : "Facing yaw" : 0
+    first(choices) : "A new character's first spawn (START.md 4): where one that has never been anywhere arrives" : 0 =
+    [
+        0 : "No"
+        1 : "Yes"
+    ]
 ]
 
 @PointClass size(-16 -16 -24, 16 16 32) color(255 60 200) = gm_creature : "Creature post (COMPANIONS.md 8): a creature of assets/content/creatures.toml stands here until something hostile comes. Creatures that share an encounter name fight, reset and are cleared together. A map with any of these runs as a wild zone." [
     creature(string) : "Creature key (creatures.toml)" : "sentinel"
-    encounter(string) : "Encounter name (empty: its own)" : ""
+    encounter(string) : "Encounter name (empty: its own). name#2, name#3 are more posts that count for the trial name" : ""
     angle(integer) : "Facing yaw" : 0
 ]
 
@@ -74,13 +98,65 @@
 
 @PointClass size(-16 -16 0, 16 16 16) color(255 150 60) = gm_campfire : "Campfire (SKILLS.md 5): the client draws a fire here and, near it, says that Insert sits to rest." []
 
-@SolidClass base(Targetname) = gm_zone : "Zone volume (Phase 3+): rules inside it" [
-    kind(choices) : "Kind" : 1 =
+@PointClass size(-16 -16 -16, 16 16 16) color(60 140 255) = gm_area : "A place (START.md 3.3): the axis-aligned box of `size` about the origin. Its key names it in the corner of the screen (words: place.<key>.name); with practice 1 it is ground where the zone lets a body try what it has not earned. The fog keys change the air inside it." [
+    key(string) : "Place key (unique in the map)" : ""
+    size(string) : "Full extents: X Y Z" : "256 256 128"
+    practice(choices) : "Practice ground" : 0 =
     [
-        0 : "Safe"
-        1 : "Contested"
-        2 : "Danger"
+        0 : "No"
+        1 : "Yes"
     ]
+    fog_density(float) : "Fog per world unit inside the box (empty: the map's)"
+    fog_color(color255) : "Fog color inside the box"
+]
+
+@PointClass size(-8 -8 -8, 8 8 8) color(255 235 60) = gm_goal : "Where a marker stands (START.md 5). The key is a journey stage's own key (arrival, yard, gate, hall, antechamber, warden, rite), the way to another zone (to:dungeon, to:arena, to:town), or a place of interest (rack, range, well, smith, market, shrine). The client looks for the stage's key, then for to:<the stage's zone>, then for the first creature of the stage's encounter." [
+    key(string) : "Goal key (unique in the map)" : ""
+]
+
+@PointClass size(-24 -24 0, 24 24 40) color(240 240 255) = gm_altar : "Altar (START.md 3.2): where the rite is performed (E). The stone is a brush." []
+
+@PointClass size(-32 -8 0, 32 8 56) color(160 110 60) = gm_rack : "Weapon rack: where a practising body takes a weapon to try (E)." [
+    family(string) : "Only this weapon family (empty: any)" : ""
+]
+
+@PointClass size(-16 -16 0, 16 16 56) color(60 200 90) = gm_travel : "The way to another zone: within `radius` the client offers it (and says why not, when it is locked). The gate behind it is a wall; the travel is the request it always was." [
+    to(string) : "Zone id" : ""
+    radius(integer) : "Reach" : 96
+]
+
+@PointClass size(-8 -8 0, 8 8 72) color(255 255 255) = gm_sign : "A signpost's words: the client shows the words of key `text` near it." [
+    text(string) : "Words key" : ""
+    angle(integer) : "The way the sign faces" : 0
+]
+
+@PointClass size(-8 -8 -8, 8 8 8) color(60 140 255) = gm_camera : "A view of the front screens. `title` behind the title and the lists, `creation` when a body is being made. With `to` and `secs` it eases to that point and back; it never spins." [
+    name(string) : "View name (unique in the map)" : "title"
+    angle(float) : "Yaw" : 0
+    pitch(float) : "Pitch (positive looks down)" : 0
+    to(string) : "Point to drift to: X Y Z"
+    secs(float) : "Seconds there" : 40
+]
+
+@PointClass size(-16 -16 0, 16 16 56) color(255 245 150) = gm_stage : "Where the client stands a body it shows (creation), in the world and lit by it." [
+    name(string) : "Stage name (unique in the map)" : "creation"
+    angle(integer) : "The way the body faces" : 0
+]
+
+@PointClass size(-4 -4 -4, 4 4 12) color(255 150 40) = gm_flame : "A fire the client draws. Its glow on the walls is a light entity beside it; the torch or brazier it burns in is a gm_prop." [
+    size(float) : "Size (a torch's is 1)" : 1
+]
+
+@PointClass size(-16 -16 0, 16 16 48) color(170 130 90) = gm_prop : "A static model (BUILDING.md, Props). The origin is its foot on the ground. What makes it solid and shadows the ground are brushes beside it (func_detail_wall textured trigger), written with it by the generator." [
+    model(string) : "Model key (assets/scenery/scenery.toml)" : ""
+    angle(float) : "Yaw" : 0
+    scale(float) : "Scale" : 1
+    tier(choices) : "Tier" : "" =
+    [
+        "" : "Always drawn"
+        "detail" : "Detail: a lighter client may leave it out"
+    ]
+    when(string) : "Drawn only while open:<zone> or locked:<zone> holds for the character (empty: always)" : ""
 ]
 
 @PointClass size(-64 -64 0, 64 64 8) color(255 200 80) = gm_stall_grid : "Market: a grid of stall tiles (ECONOMY.md 7). The origin is the centre of tile (0, 0) on the ground; columns run along +X, rows along +Y." [
