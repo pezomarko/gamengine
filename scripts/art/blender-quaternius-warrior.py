@@ -2,9 +2,8 @@
 # (https://quaternius.com/packs/rpgcharacters.html, glTF/Warrior.gltf), in Blender 3.3
 # headless; nothing on the machine but Docker:
 #
-#   docker run --rm -v "$PWD:/work" -w /work nytimes/blender:3.3.1-cpu-ubuntu18.04 blender -b \
-#       --python scripts/dev/blender-quaternius-warrior.py -- Warrior.gltf body.glb sword.glb 0.35
-#   scripts/dev/glb-retarget.py body.glb assets/content/models/avatars/striker_mail.glb \
+#   scripts/art/blender.sh scripts/art/blender-quaternius-warrior.py Warrior.gltf body.glb sword.glb 0.35
+#   scripts/art/glb-retarget.py body.glb assets/content/models/avatars/striker_mail.glb \
 #       --scale 0.675 0.675 0.6075
 #   gm-tools content import prop sword sword.glb
 #

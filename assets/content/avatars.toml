@@ -9,7 +9,7 @@
 # The striker: the blade's body. (`striker_mail` is the file's name, the hero in trousers
 # the Blender script made; it means no class.) Quaternius'
 # Universal Base Characters hero in the Fantasy outfits' trousers and boots (CC0;
-# LICENSES.md), made by scripts/dev/blender-quaternius-hero.py and gltf-atlas.py: 3,448
+# LICENSES.md), made by scripts/art/blender-soldier.py and gltf-atlas.py: 3,448
 # triangles, a 1024 atlas, all 24 bones (prop_r, prop_l and prop_back added in the palms
 # and behind the chest). Its armour is an overlay worn over it (items.toml: cuirass, robe;
 # CONTENT.md 3.3), not painted on: bare, it is a man in trousers.
@@ -23,7 +23,7 @@ model = "striker_mail"
 # model is one row's: the soldier has no row). Each is Quaternius' Universal
 # Base Characters superhero (the man or the woman) with a hairstyle, the beard where the
 # body is bearded, and the Fantasy outfits' peasant trousers and shoes of its sex, made by
-# scripts/dev/bodies-pipeline.py (blender-quaternius-body.py, gltf-atlas.py, glb-retarget.py:
+# scripts/art/build.py people (blender-body.py, gltf-atlas.py, glb-retarget.py:
 # the same rig and atlas as the striker, scaled to the body's frame) with its own hood, robe
 # and helms cut for it (`models/armour/<model>_<body>.glb`) and the cuirass and trousers
 # baked onto its atlas (`<model>_<body>.png`), LICENSES.md.

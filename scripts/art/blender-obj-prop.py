@@ -1,8 +1,7 @@
 # A prop (CONTENT.md 3.1) from a flat-coloured .obj of Quaternius' CC0 *LowPoly Medieval
 # Weapons* pack, in Blender 3.3 headless:
 #
-#   docker run --rm -v "$PWD:/work" -w /work nytimes/blender:3.3.1-cpu-ubuntu18.04 blender -b \
-#       --python scripts/dev/blender-obj-prop.py -- IN.obj OUT.glb SCALE AXES GRIP_X GRIP_Y GRIP_Z [RATIO]
+#   scripts/art/blender.sh scripts/art/blender-obj-prop.py IN.obj OUT.glb SCALE AXES GRIP_X GRIP_Y GRIP_Z [RATIO]
 #
 # AXES names the source axes that become glTF's X, Y, Z, each with a sign: `x,-z,y` for a
 # shield modelled flat (its face along +Z, its length along +Y) to stand with its face along
