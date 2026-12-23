@@ -1,0 +1,54 @@
+# After the rite (an operator's: play.sh rite): the character's page, the travel list
+# with the arena open, the arena.
+
+step log in
+wait screen login
+field email
+type {EMAIL}
+field password
+type {PASSWORD}
+click "Log in"
+wait screen characters
+pointer 4 4
+wait frames 3
+shot 70-characters-after-the-rite
+click Play
+wait screen game
+expect "town  Esc menu"
+look 90
+sleep 1
+shot 71-hud-after-the-rite
+
+step the character after the rite
+key K
+wait screen character
+pointer 4 4
+wait frames 3
+shot 72-character-after-the-rite
+key Escape
+wait screen game
+
+step travel to the arena
+key Escape
+wait screen menu
+click Travel
+wait screen travel
+click "arena  arena"
+pointer 4 4
+wait frames 3
+shot 73-travel-arena-open
+click Go
+wait screen game
+expect "arena  Esc menu"
+sleep 2
+shot 74-arena-arrival
+
+step into the hall
+# (Where one arrives is the team's: the view is turned along the hall.)
+@action look 0
+@fps look 0
+@rpg look 0 20
+hold W 1.5
+sleep 2
+shot 75-arena-hall
+quit

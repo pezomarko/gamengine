@@ -30,6 +30,8 @@ mod render;
 mod rpg;
 mod script;
 mod settings;
+#[cfg(not(target_arch = "wasm32"))]
+mod shot;
 mod showcase;
 mod smithy;
 mod sound;
@@ -136,6 +138,9 @@ pub struct Options {
     pub settings: Option<PathBuf>,
     /// A script that plays the person (CLIENT.md 9): its text.
     pub ui_script: Option<String>,
+    /// `--shots DIR`: where the script's `shot NAME` lines keep their pictures (CLIENT.md 9).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub shots: Option<PathBuf>,
     /// Walk around the map offline without being asked (CLIENT.md 2).
     pub offline: bool,
     /// The screen is a touch screen (the page's coarse pointer, WEB.md 3.5): the HUD is a
@@ -153,7 +158,7 @@ const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --c
 [--sound-dump FILE.wav]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
-[--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE]\n\
+[--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]]\n\
        gm-client                         the screens, on the hub the settings name (docs/CLIENT.md); --offline walks the map instead";
 
 impl Default for Options {
@@ -211,6 +216,8 @@ impl Default for Options {
             assets: "assets".into(),
             settings: None,
             ui_script: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            shots: None,
             offline: false,
             touch: false,
             sound_dump: None,
@@ -340,6 +347,7 @@ fn parse_args() -> Result<Options, String> {
                         .map_err(|e| format!("--ui-script {path}: {e}"))?,
                 );
             }
+            "--shots" => o.shots = Some(PathBuf::from(value("--shots")?)),
             "--travel-to" => o.travel_to = Some(value("--travel-to")?),
             "--travel-after" => {
                 o.travel_after = value("--travel-after")?

@@ -63,6 +63,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             ui_script: start.ui_script,
             was_up: false,
             ui_drawn: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            shot: None,
         },
         session: Session {
             hub: start.hub,
