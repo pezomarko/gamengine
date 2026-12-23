@@ -51,7 +51,7 @@ use crate::hud::{self, Hud};
 use crate::menu::{Chat, GameMenu, MenuAction, Offers, Said};
 use crate::net::{NetClient, NetEvent, ZoneAddr};
 use crate::people::{Here, People, PeopleAction, Social};
-use crate::render::{EntityDraw, Gpu, Renderer, view_proj};
+use crate::render::{EntityDraw, Gpu, Renderer};
 use crate::script::UiScript;
 use crate::settings::Settings;
 use crate::smithy::{Forge, ForgeAction, Smithy, SmithyAction};
@@ -66,6 +66,7 @@ use crate::{Error, Options};
 use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
+mod doll;
 mod frame;
 mod hud_view;
 mod input;
@@ -77,6 +78,7 @@ mod start;
 mod view;
 mod window;
 
+use doll::*;
 use frame::*;
 use hud_view::*;
 use input::*;
@@ -97,9 +99,6 @@ const MAX_STEPS_PER_FRAME: u32 = 8;
 
 /// Behind a screen with no zone being played, the camera turns this fast (CLIENT.md 2).
 const BACKDROP_DEG_PER_S: f32 = 4.0;
-
-/// How far the selector's camera stands from the body it shows whole (CLIENT.md 4.2).
-const DOLL_OPEN_DISTANCE: f32 = 46.0;
 
 /// While a zone is played the hub is asked something this often, so that the session is
 /// still there when the zone is left (it ends after a day of silence).
@@ -417,6 +416,7 @@ struct App {
     scene: Scene,
     world: World,
     screens: Screens,
+    doll: DollSpin,
     pointer: Pointer,
     session: Session,
     clock: Clock,

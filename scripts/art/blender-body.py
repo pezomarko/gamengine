@@ -1,29 +1,36 @@
-# A body (BODIES.md 3.1, CONTENT.md 3.2) and the overlays cut for it from Quaternius' CC0
-# packs *Universal Base Characters* (the Superhero male or female full body, a hairstyle,
-# the beard) and *Modular Character Outfits - Fantasy* (the Peasant and Ranger parts of the
-# same sex), in Blender 3.3 headless. blender-quaternius-hero.py made the striker from the
-# male alone; this is that script with the sex, the hair, the beard and the ratios read
-# from a JSON spec, so that the eight bodies come from one file each:
+# A person's body (BODIES.md 3.1, CONTENT.md 3.2) and the armour cut for it from Quaternius'
+# CC0 packs *Universal Base Characters* (the Superhero man or woman, a hairstyle, the beard)
+# and *Modular Character Outfits - Fantasy* (the Peasant and Ranger parts of the same sex),
+# in Blender 3.3 headless. scripts/art/build.py writes the spec from a row of
+# scripts/art/people.toml and runs this (scripts/art/blender.sh):
 #
-#   docker run --rm -v "$HOME:$HOME" -w "$PWD" nytimes/blender:3.3.1-cpu-ubuntu18.04 blender -b \
-#       --python scripts/dev/blender-quaternius-body.py -- SPEC.json
+#   scripts/art/blender.sh scripts/art/blender-body.py SPEC.json
 #
-#   { "base": "Superhero_Female_FullBody.gltf", "sex": "Female", "parts": "parts",
-#     "out": "out/huntress", "hair": "Hair_Long", "beard": false, "ratios": { "sleeves": 0.12 } }
+#   { "base": ".../Superhero_Female_FullBody.gltf", "out": "DIR", "budget": 3450, "hair_share": 420,
+#     "hair": ".../Hair_Long.gltf", "beard": null,
+#     "parts": { "legs": ".../Female_Peasant_Legs.gltf", "feet": ..., "ranger_body": ...,
+#                "peasant_body": ..., "peasant_arms": ..., "hood": ..., "ranger_legs": ...,
+#                "boots": ... },
+#     "clothes": ["legs", "feet"],
+#     "cuts": { "cuirass": ["ranger_body"], "hood": ["hood"],
+#               "trousers": ["ranger_legs", "boots"], "robe": ["peasant_body", "sleeves"] },
+#     "ratios": { "sleeves": 0.12 } }
 #
-# PARTS_DIR holds the outfit parts (<Sex>_Peasant_*, <Sex>_Ranger_*) and the hairstyles
-# rigged to the head bone. Every part of both packs is skinned to one UE-style armature, so
-# the parts are re-bound to the base body's armature and exported with it: the body (the
-# torso and head, the peasant's trousers and shoes, the hair, the beard) and each overlay
-# (the ranger jerkin and belts as `cuirass`, the hood as `hood`, the ranger trousers and
-# boots as `trousers`, the peasant tunic and sleeves as `robe`) share one skeleton and one
-# set of rest pivots. Bones are renamed to MODELS.md 2; `prop_r`, `prop_l` (in the palms)
-# and `prop_back` (behind the chest) are added. The body's legs under the trousers are cut;
-# each object is decimated by its ratio; the head is protected from the body's decimation;
-# the hair's ratio is whatever fills the avatar's 3,500 after the rest. An overlay is pushed
-# 12 mm out along its normals. Everything is exported at the pack's size, without images:
-# scripts/dev/bodies-pipeline.sh packs the atlas (gltf-atlas.py) and scales the files to the
-# body's frame (glb-retarget.py).
+# Every file is read where its pack has it (people.toml [dir]). Every part of both packs is
+# skinned to one UE-style armature, so the parts are re-bound to the base body's armature
+# and exported with it: `body.glb` (the torso and head, the hair, the beard and the
+# `clothes`) and one file a cut (`cuts`: the ranger jerkin and belts as `cuirass`, the hood
+# as `hood`, the ranger trousers and boots as `trousers`, the peasant tunic and sleeves as
+# `robe`) share one skeleton and one set of rest pivots. Bones are renamed to MODELS.md 2;
+# `prop_r`, `prop_l` (in the palms) and `prop_back` (behind the chest) are added. The
+# body's legs under the trousers are cut; each object is decimated by its ratio; the head
+# is protected from the body's decimation; the body's skin and then the hair give way until
+# the body is `budget` triangles. A piece of armour is pushed 12 mm out along its normals.
+# Everything is exported at the pack's size, without images: build.py packs the atlas
+# (gltf-atlas.py) and scales the files to the person's frame (glb-retarget.py).
+#
+# A part is treated by its name here (its ratio, whether it is pushed out, cleared from the
+# skin, its waistband raised): a new part wants its lines below, not only a row.
 import json
 import sys
 import bpy
@@ -32,16 +39,15 @@ from mathutils import Vector
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 spec = json.load(open(argv[0]))
-base, parts, out, sex = spec['base'], spec['parts'], spec['out'], spec['sex']
-hair_name, beard = spec.get('hair'), spec.get('beard', False)
+base, part, out = spec['base'], spec['parts'], spec['out']
 ratios = dict(body=0.215, eyes=0.2, brows=0.1, hair=0.3, beard=0.2, legs=0.5, feet=0.17,
               ranger_body=0.23, belt=0.12, peasant_body=0.28, sleeves=0.3, hood=0.3,
               ranger_legs=0.4, boots=0.09)
 ratios.update(spec.get('ratios', {}))
-# The avatar's triangles (CONTENT.md 4) less a margin for the exporter's seams.
-BUDGET = int(spec.get('budget', 3450))
+# The avatar's triangles (CONTENT.md 4) less a margin for the exporter's seams: people.toml
+# [build] triangles.
+BUDGET = int(spec['budget'])
 INFLATE = 0.012
-pre = sex + '_'
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=base)
@@ -52,10 +58,10 @@ eyes = bpy.data.objects['Eyes']
 brows = bpy.data.objects['Eyebrows']
 
 
-def bring(name):
+def bring(path):
     """Import a part file and bind its meshes to the base armature; the part's own goes."""
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=f'{parts}/{name}.gltf')
+    bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
     meshes = [o for o in new if o.type == 'MESH']
     for o in meshes:
@@ -70,16 +76,17 @@ def bring(name):
     return meshes
 
 
-hair = bring(hair_name) if hair_name else []
-beard_objs = bring('Hair_Beard') if beard else []
-legs = bring(pre + 'Peasant_Legs')
-feet = bring(pre + 'Peasant_Feet')
-ranger_body = bring(pre + 'Ranger_Body')  # the jerkin and two belts
-peasant_body = bring(pre + 'Peasant_Body')
-peasant_arms = bring(pre + 'Peasant_Arms')
-hood = bring(pre + 'Ranger_Head_Hood')
-ranger_legs = bring(pre + 'Ranger_Legs')
-boots = bring('Male_Ranger_Feet_Boots' if sex == 'Male' else 'Female_Ranger_Feet')
+# (The order of the imports is the order Blender numbers what two files both name.)
+hair = bring(spec['hair']) if spec.get('hair') else []
+beard_objs = bring(spec['beard']) if spec.get('beard') else []
+legs = bring(part['legs'])
+feet = bring(part['feet'])
+ranger_body = bring(part['ranger_body'])  # the jerkin and two belts
+peasant_body = bring(part['peasant_body'])
+peasant_arms = bring(part['peasant_arms'])
+hood = bring(part['hood'])
+ranger_legs = bring(part['ranger_legs'])
+boots = bring(part['boots'])
 
 # The peasant arms: the sleeves (MI_Peasant) only; a skin primitive goes.
 sleeves = peasant_arms[0]
@@ -98,6 +105,11 @@ low = [v for v in bm.verts if (body.matrix_world @ v.co).z < 1.0]
 bmesh.ops.delete(bm, geom=low, context='VERTS')
 bm.to_mesh(body.data)
 bm.free()
+
+# What a row's `clothes` and an armour's `parts` name.
+pieces = dict(legs=legs, feet=feet, ranger_body=ranger_body, peasant_body=peasant_body, sleeves=[sleeves],
+              hood=hood, ranger_legs=ranger_legs, boots=boots)
+clothes = [o for name in spec['clothes'] for o in pieces[name]]
 
 
 def tris(o):
@@ -134,8 +146,8 @@ for o in feet:
 # The body takes what the budget leaves after the small parts and the hair's share (the
 # woman's torso cut at the waist is more triangles than the man's), up to its ratio; the
 # hair takes what is then left, up to its own.
-HAIR_SHARE = 420
-small = sum(tris(o) for o in [eyes, brows] + beard_objs + legs + feet)
+HAIR_SHARE = int(spec['hair_share'])
+small = sum(tris(o) for o in [eyes, brows] + beard_objs + clothes)
 hair_share = min(HAIR_SHARE, int(sum(tris(o) for o in hair) * ratios['hair']))
 ratio = min(ratios['body'], (BUDGET - small - hair_share) / max(1, tris(body)))
 print('BODY ratio %.3f of %d' % (ratio, tris(body)))
@@ -254,9 +266,7 @@ def export(name, objs):
     print('TRIS', name, sum(tris(o) for o in objs))
 
 
-export('body', [body, eyes, brows] + hair + beard_objs + legs + feet)
-export('cuirass', ranger_body)
-export('hood', hood)
-export('trousers', ranger_legs + boots)
-export('robe', peasant_body + [sleeves])
+export('body', [body, eyes, brows] + hair + beard_objs + clothes)
+for name, parts in spec['cuts'].items():
+    export(name, [o for p in parts for o in pieces[p]])
 print('DONE')

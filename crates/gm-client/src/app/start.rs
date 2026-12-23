@@ -67,6 +67,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             #[cfg(not(target_arch = "wasm32"))]
             shot: None,
         },
+        doll: DollSpin::default(),
         session: Session {
             hub: start.hub,
             account: None,

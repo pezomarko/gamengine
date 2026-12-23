@@ -1,6 +1,5 @@
 # Render .glb files together, front and side, to a PNG (a fitting room on paper):
-#   docker run --rm -v "$PWD:/work" -w /work nytimes/blender:3.3.1-cpu-ubuntu18.04 blender -b \
-#       --python scripts/dev/blender-preview.py -- OUT.png SIZE FILE.glb [FILE.glb ...]
+#   scripts/art/blender.sh scripts/art/blender-preview.py OUT.png SIZE FILE.glb [FILE.glb ...]
 import sys, math
 import bpy
 from mathutils import Vector

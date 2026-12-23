@@ -218,7 +218,7 @@ margin is 1.2 (one matrix step and a little) where it was 1.5.
   `skill`, `stamina` (default 100), `blurb`. No `avatar` field: a body's look is an
   `[[avatar]]` row of `avatars.toml` naming it (CONTENT.md 3.2; since 2026-10-23 all eight
   have one, seven made from Quaternius' CC0 base characters by
-  `scripts/dev/bodies-pipeline.py`, the soldier's the striker's own; the frame's row stands
+  `scripts/art/build.py people` (a row each in `scripts/art/people.toml`, CONTENT.md 7), the soldier's the striker's own; the frame's row stands
   in for a character from before the bodies). Validated by `ContentPack::validate`: floors in 3..=25 summing to 25, the
   skill a plain active (no aspect, no creature's), stamina above zero, and a build of the
   body in each mode validating with nothing bought. The fixture pack mirrors the eight.

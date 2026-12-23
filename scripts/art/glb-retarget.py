@@ -2,7 +2,7 @@
 """Retarget a .glb for the standard rig (MODELS.md 2) without Blender: rename nodes, unlink
 subtrees, and scale the whole model in world space, per axis, keeping the skin consistent.
 
-    scripts/dev/glb-retarget.py IN.glb OUT.glb [--rename OLD=NEW ...] [--drop NODE ...]
+    scripts/art/glb-retarget.py IN.glb OUT.glb [--rename OLD=NEW ...] [--drop NODE ...]
                                 [--fold PATTERN ...] [--scale S | --scale SX SY SZ] [--keep-anims]
 
 --fold folds the joints whose names match a shell pattern (`index_*`, `ball_leaf_?`), and

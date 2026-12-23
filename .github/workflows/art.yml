@@ -1,0 +1,56 @@
+# The art pipeline rebuilt from its sources and compared with the repository byte for byte
+# (CONTENT.md 7.6). On demand only: it downloads from itch.io's pages, which change without
+# notice, and one source can no longer be downloaded at all, so it is no nightly gate. Run it
+# after a change under scripts/art/. What every pull request checks is ci.yml's `art`.
+#
+# --skip-by-hand leaves out what needs a source only a hand can put in the cache. Today that
+# is EVERY PERSON and the sword: a green run here proves the other 21 props, and says so with
+# a warning. The people are verified on a machine that has the archive:
+#     scripts/art/build.py people --verify
+name: art
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: art-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  rebuild:
+    name: art rebuilt from the sources that can be downloaded, byte for byte
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: gates
+      - name: System packages (ALSA's headers)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev
+      - name: The sources (kept between runs; a changed manifest fetches again)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/gamengine/art
+          key: art-sources-${{ hashFiles('scripts/art/sources.toml', 'scripts/art/requirements.txt') }}
+      - name: gm-tools (the ingest check, the imported and the synthesised props)
+        run: cargo build -p gm-tools --locked
+      - name: The props and the people, rebuilt and compared
+        run: |
+          set -o pipefail
+          export GM_ART_WORK="$RUNNER_TEMP/art-work"
+          scripts/art/build.py props --verify --skip-by-hand | tee "$RUNNER_TEMP/art.log"
+          scripts/art/build.py people --verify --skip-by-hand --jobs 2 | tee -a "$RUNNER_TEMP/art.log"
+          grep '^build: SKIPPED' "$RUNNER_TEMP/art.log" | sed 's/^/::warning title=not rebuilt::/' || true
+      - name: The work directory, when it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: art-work
+          path: ${{ runner.temp }}/art-work
+          if-no-files-found: ignore
