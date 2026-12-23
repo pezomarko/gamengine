@@ -1,0 +1,197 @@
+# The props: every model under assets/content/models/props/, where it came from and how it
+# is made. scripts/art/build.py reads this file:
+#
+#   scripts/art/build.py props [KEY ...] [--verify]
+#
+# and scripts/art/licenses.py writes each row's credit into assets/content/LICENSES.md.
+# items.toml and abilities.toml say who holds a prop and how (`fit`, CONTENT.md 3.1); this
+# file says how the file is made. A row:
+#
+#   key      props/<key>.glb
+#   source   a key of sources.toml, with `files`: the pack's files it is made from (paths
+#            under the source's unpacked/, or the file itself for a source that is one file)
+#   ours     instead of a source: made by this project (CC-BY-SA 4.0 with the content)
+#   made     "obj":    blender-obj-prop.py from a flat-coloured .obj: `scale`, `axes` (the
+#                      source axes that become glTF's X, Y, Z), `grip` (the point, in source
+#                      units, that becomes the origin: where the fist closes), `ratio`
+#                      (decimation). `gm-tools content build` gives it swatches
+#            "import": `gm-tools content import prop`: the pack's .gltf, its .bin and its
+#                      texture packed into one .glb, unchanged otherwise
+#            "split":  blender-quaternius-warrior.py: a mesh split off a character's file
+#            "synth":  `gm-tools content synth <key>`: drawn by the tool's own code
+#   note     what a person should know of it, for the licences' table
+#
+# Rows in the order of the licences' table.
+
+[[prop]]
+key = "sword"
+source = "quaternius-rpg-characters"
+files = ["Warrior.gltf"]
+made = "split"
+face_ratio = 0.35
+note = "the `Warrior_Sword` mesh with `Warrior_Sword_Texture`; until 2026-10-13 the KayKit Adventurers `sword_1handed.gltf`"
+
+[[prop]]
+key = "dagger"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/dagger.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/dagger.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/rogue_texture.png"]
+made = "import"
+
+[[prop]]
+key = "staff"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/staff.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/staff.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/mage_texture.png"]
+made = "import"
+
+[[prop]]
+key = "crossbow"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/crossbow_1handed.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/crossbow_1handed.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/rogue_texture.png"]
+made = "import"
+
+[[prop]]
+key = "axe"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/axe_1handed.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/axe_1handed.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/barbarian_texture.png"]
+made = "import"
+
+[[prop]]
+key = "wand"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/wand.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/wand.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/mage_texture.png"]
+made = "import"
+
+[[prop]]
+key = "focus"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/spellbook_closed.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/spellbook_closed.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/mage_texture.png"]
+made = "import"
+note = "the caster's focus, worn in the left hand"
+
+[[prop]]
+key = "spear"
+source = "quaternius-medieval-weapons"
+files = ["OBJ/Spear.obj"]
+made = "obj"
+scale = 0.206
+axes = "x,-z,y"
+grip = [0, 1.73, 0]
+ratio = 0.75
+note = "the grip two fifths up the shaft, the length along +Z, decimated to three quarters"
+
+[[prop]]
+key = "bow"
+source = "quaternius-medieval-weapons"
+files = ["OBJ/Bow_Wooden.obj"]
+made = "obj"
+scale = 0.28
+axes = "x,-z,y"
+grip = [0, 0, 0]
+ratio = 1.0
+note = "the grip at the handle, the length along +Z"
+
+[[prop]]
+key = "mace"
+source = "quaternius-medieval-weapons"
+files = ["OBJ/Hammer_Small.obj"]
+made = "obj"
+scale = 0.16
+axes = "x,-z,y"
+grip = [0, -0.6, 0]
+ratio = 0.65
+note = "the grip low on the haft, the length along +Z, 958 triangles"
+
+[[prop]]
+key = "warhammer"
+source = "quaternius-medieval-weapons"
+files = ["OBJ/Hammer_Double.obj"]
+made = "obj"
+scale = 0.26
+axes = "x,-z,y"
+grip = [0, -1.0, 0]
+ratio = 0.5
+note = "958 triangles"
+
+[[prop]]
+key = "claymore"
+source = "quaternius-medieval-weapons"
+files = ["OBJ/Sword_Big.obj"]
+made = "obj"
+scale = 0.22
+axes = "x,-z,y"
+grip = [0, 0.4, 0]
+ratio = 1.0
+note = "the pack's `Claymore` is a thin red blade that reads as a line; 830 triangles"
+
+[[prop]]
+key = "scythe"
+source = "quaternius-medieval-weapons"
+files = ["OBJ/Scythe.obj"]
+made = "obj"
+scale = 0.3
+axes = "x,-z,y"
+grip = [0, 0, 0]
+ratio = 0.72
+note = "the grip at the middle of the snath, 941 triangles"
+
+[[prop]]
+key = "katana"
+source = "quaternius-knight"
+files = ["OBJ/Katana.obj"]
+made = "obj"
+scale = 0.27
+axes = "x,-z,y"
+grip = [0, 0.15, 0]
+ratio = 1.0
+note = "512 triangles"
+
+[[prop]]
+key = "greataxe"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/axe_2handed.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/axe_2handed.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/barbarian_texture.png"]
+made = "import"
+
+[[prop]]
+key = "buckler"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/shield_round.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/shield_round.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/knight_texture.png"]
+made = "import"
+
+[[prop]]
+key = "tower_shield"
+source = "kaykit-adventurers"
+files = ["KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/shield_square.gltf", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/shield_square.bin", "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Assets/gltf/knight_texture.png"]
+made = "import"
+
+[[prop]]
+key = "hammer"
+ours = "gm-tools content synth hammer"
+made = "synth"
+
+[[prop]]
+key = "greatsword"
+ours = "gm-tools content synth greatsword"
+made = "synth"
+
+# (The arguments of the shield's cut of 2026-10-13 were not kept; these were found again
+# on 2026-12-23 from the committed file's bounds and normals, and give its bytes.)
+[[prop]]
+key = "shield"
+source = "quaternius-medieval-weapons"
+files = ["OBJ/Shield_Heater.obj"]
+made = "obj"
+scale = 0.25
+axes = "-x,z,y"
+grip = [0, -0.02, -0.26]
+ratio = 0.5
+note = "the grip at the back strap, the face along +Y, 984 triangles; until 2026-10-13 ours, `gm-tools content synth shield`"
+
+[[prop]]
+key = "musket"
+ours = "gm-tools content synth musket"
+made = "synth"
+
+[[prop]]
+key = "pistol"
+ours = "gm-tools content synth pistol"
+made = "synth"

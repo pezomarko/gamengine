@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Join the two bakes of scripts/dev/blender-bake-patch.py into the patch's source PNG
+"""Join the two bakes of scripts/art/blender-bake-patch.py into the patch's source PNG
 (CONTENT.md 3.3): the colour where the mask says cloth hung over the skin, alpha 255 there
 and 0 elsewhere, the colour pulled 4 texels out past the edge (the block's endpoints and
 the bilinear filter at the edge see cloth, not the cleared black). Prints the coverage.
 
-    scripts/dev/patch-join.py PREFIX OUT.png     (reads PREFIX_color.png, PREFIX_mask.png)
+    scripts/art/patch-join.py PREFIX OUT.png     (reads PREFIX_color.png, PREFIX_mask.png)
 """
 import sys
 import numpy as np

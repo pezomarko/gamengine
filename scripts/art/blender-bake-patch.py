@@ -1,12 +1,11 @@
 # Bake a cloth piece onto the body's own atlas (CONTENT.md 3.3, LOOK.md 6.6: a *patch*), in
 # Blender 3.3 headless:
 #
-#   docker run --rm -v "$PWD:/work" -w /work nytimes/blender:3.3.1-cpu-ubuntu18.04 blender -b \
-#       --python scripts/dev/blender-bake-patch.py -- BODY_atlas.glb OUT_PREFIX SIZE \
+#   scripts/art/blender.sh scripts/art/blender-bake-patch.py BODY_atlas.glb OUT_PREFIX SIZE \
 #       PIECE.glb=TEXTURE.png [PIECE.glb=TEXTURE.png ...]
 #
 # BODY_atlas.glb is the official avatar as the repo has it (its UVs already remapped into
-# its one atlas by gltf-atlas.py), the pieces are the overlay cuts of blender-quaternius-hero.py
+# its one atlas by gltf-atlas.py), the pieces are the overlay cuts of blender-soldier.py
 # with their pack texture named beside them (they are exported without images). Both stand
 # in the same rest pose on the same skeleton, so a ray from the body's surface outward meets
 # the cloth that hangs over that bit of skin. Cycles bakes "selected to active": the pieces
@@ -14,7 +13,7 @@
 # texel. Two passes: the colour (a diffuse bake, colour only, no light), and the coverage (the
 # pieces' emission set to white, an emit bake): where no cloth is over the skin the ray finds
 # nothing and the texel stays as the image was cleared. Writes OUT_PREFIX_color.png and
-# OUT_PREFIX_mask.png; scripts/dev/places-pipeline.sh joins them into the patch's RGBA.
+# OUT_PREFIX_mask.png; scripts/art/patch-join.py joins them into the patch's RGBA.
 import os
 import sys
 import bpy
