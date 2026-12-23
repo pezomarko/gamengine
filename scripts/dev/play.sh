@@ -76,7 +76,16 @@ secret() {
 need() { for b in gm-hub gm-ingest-worker gm-server gm-bot; do [[ -x "$B/$b" ]] || { echo "missing $B/$b: run  cargo build --release  first"; exit 1; }; done; }
 need_client() { [[ -x "$B/gm-client" ]] || { echo "missing $B/gm-client: run  cargo build --release  first"; exit 1; }; }
 pg_up() { pg_ctl -D "$PG" status >/dev/null 2>&1; }
-hub_up() { [[ -f "$D/pids" ]] && kill -0 "$(head -1 "$D/pids")" 2>/dev/null; }
+# Whether a process is this stack's: one of its programs, started on this play directory.
+# The files of pids outlive a reboot, and their numbers are then other programs': nothing
+# is signalled, and nothing is believed up, that is not the stack's own (2026-12-23).
+DP="$(cd "$D" && pwd -P)"
+mine() {
+  [[ "$1" =~ ^[0-9]+$ ]] || return 1
+  case "$(cat "/proc/$1/comm" 2>/dev/null)" in gm-hub|gm-server|gm-bot|python*) ;; *) return 1 ;; esac
+  [[ "$(readlink "/proc/$1/cwd" 2>/dev/null)" == "$DP"/* ]] || { tr '\0' ' ' <"/proc/$1/cmdline"; } 2>/dev/null | /usr/bin/grep -q -F -- "$D/"
+}
+hub_up() { [[ -f "$D/pids" ]] && mine "$(head -1 "$D/pids")"; }
 psql_play() { psql -h "$SOCK" -p "$PGPORT" -U gm -d postgres "$@"; }
 hubctl() { "$B/gm-hub" --database-url "$URL" "$@"; }
 # The address a stack started with --lan gives its clients (nothing: this machine only).
@@ -110,7 +119,7 @@ spawn() {
   local log=$1 was; shift
   # `revive`: a bot of this name that this stack started and that is still there stays.
   was="$(cat "$D/log/$log.pid" 2>/dev/null)"
-  [[ -n "${REVIVE:-}" && -n "$was" ]] && alive "$was" && tr '\0' ' ' <"/proc/$was/cmdline" 2>/dev/null | /usr/bin/grep -q -- "--hub-cert $D/hub.der " && return 0
+  [[ -n "${REVIVE:-}" && -n "$was" ]] && alive "$was" && mine "$was" && return 0
   "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1 & echo $! >>"$D/bots"; echo $! >"$D/log/$log.pid"
 }
 
@@ -183,7 +192,12 @@ start() {
     sleep 0.1
   done
   sleep 1.5
-  printf 'hub = "%s"\nhub_cert = "%s"\n' "$host:$P" "$D/hub.der" >"$D/settings.toml"
+  # The client's settings name this stack's hub: those two lines are the script's, every
+  # other (the remembered email and character, the mouse, the sound) is whoever plays'
+  # and stays as it is (it was all rewritten at every start until 2026-12-23).
+  { printf 'hub = "%s"\nhub_cert = "%s"\n' "$host:$P" "$D/hub.der"
+    [[ ! -f "$D/settings.toml" ]] || /usr/bin/grep -v -E '^[[:space:]]*(hub|hub_cert)[[:space:]]*=' "$D/settings.toml" || true
+  } >"$D/settings.toml.new" && mv "$D/settings.toml.new" "$D/settings.toml"
   people
   cat <<EOF
 hub $host:$P (cert $D/hub.der); zones town (20 Hz), arena, dungeon; logs in $D/log
@@ -351,20 +365,20 @@ spar() {
 
 web_down() {
   [[ -f "$D/web.pid" ]] || return 0
-  while read -r p; do kill "$p" 2>/dev/null; done <"$D/web.pid"
+  while read -r p; do mine "$p" && kill "$p" 2>/dev/null; done <"$D/web.pid"
   rm -f "$D/web.pid"
 }
 
 stop() {
   # Bots first (TERM: a program started in the background by a script ignores INT unless it
   # installs a handler; the bots do not), then the zones and the hub (INT: they save).
-  # (Only what is still a bot: the list grows for as long as the stack runs, and a number
-  # in it may be another program's by now.)
-  [[ -f "$D/bots" ]] && { while read -r p; do [[ "$(cat "/proc/$p/comm" 2>/dev/null)" == gm-bot ]] && kill -TERM "$p" 2>/dev/null; done <"$D/bots"; rm -f "$D/bots"; sleep 1; }
+  # (Only what is still the stack's: the list of bots grows for as long as the stack
+  # runs, and after a reboot every number in these files is another program's.)
+  [[ -f "$D/bots" ]] && { while read -r p; do mine "$p" && kill -TERM "$p" 2>/dev/null; done <"$D/bots"; rm -f "$D/bots"; sleep 1; }
   if [[ -f "$D/pids" ]]; then
-    tac "$D/pids" | while read -r p; do kill -INT "$p" 2>/dev/null; done
-    for _ in $(seq 1 50); do alive=0; while read -r p; do kill -0 "$p" 2>/dev/null && alive=1; done <"$D/pids"; [[ $alive == 0 ]] && break; sleep 0.1; done
-    while read -r p; do kill -0 "$p" 2>/dev/null && kill -TERM "$p" 2>/dev/null; done <"$D/pids"
+    tac "$D/pids" | while read -r p; do mine "$p" && kill -INT "$p" 2>/dev/null; done
+    for _ in $(seq 1 50); do alive=0; while read -r p; do mine "$p" && alive=1; done <"$D/pids"; [[ $alive == 0 ]] && break; sleep 0.1; done
+    while read -r p; do mine "$p" && kill -TERM "$p" 2>/dev/null; done <"$D/pids"
     rm -f "$D/pids"
   fi
   web_down
@@ -376,6 +390,13 @@ status() {
   pg_up && echo "postgres: up ($PGPORT)" || echo "postgres: down"
   if hub_up; then
     echo "hub: up ($HUB)$(lan >/dev/null && echo ", open to the network as $(lan)")$(public >/dev/null && echo ", public as $(public)")"
+    # Pinned certificates are the processes' own, made at their start for 13 days less the
+    # hour they are dated back (WEB.md 2.2); nothing renews them but a stop and a start.
+    if /usr/bin/grep -q '"cert_sha256": "' "$D/hub-web.json" 2>/dev/null; then
+      local left=$(( $(stat -c %Y "$D/hub-web.json") + 13 * 86400 - 3600 - $(date +%s) ))
+      if (( left > 0 )); then echo "browsers: the pinned certificates have $((left / 86400)) days and $((left % 86400 / 3600)) hours left (then: stop, start, web)"
+      else echo "browsers: THE PINNED CERTIFICATES ENDED $(( -left / 86400 )) days ago: no browser gets in (stop, start, web)"; fi
+    fi
     for z in town arena dungeon; do
       printf '%-8s %s\n' "$z" "$(/usr/bin/grep -a 'zone report' "$D/log/$z.log" | tail -1 | sed 's/\x1b\[[0-9;]*m//g; s/.*zone report //')"
     done
@@ -458,10 +479,14 @@ web() {
   fi
   echo "http://127.0.0.1:$((P + 10))/  (the page's own form logs in; the pinned hub cert lives 13 days)"
   local ip; ip="$(lan)" || return 0
-  # The page's certificate: kept while it names this address and has a day left, so a
-  # browser that accepted it is not asked again at every start.
+  # The page's certificate: kept while it names this address and has two weeks left (as
+  # long as the pinned certificates of a stack that starts today), so a browser that
+  # accepted it is not asked again at every start. Two questions, asked apart: as one
+  # pipeline the answer was grep's alone, and a certificate that had run out on
+  # 2026-11-02 was served until 2026-12-23.
   local crt="$D/web-cert.pem" key="$D/web-key.pem"
-  if ! openssl x509 -in "$crt" -noout -checkend 86400 -ext subjectAltName 2>/dev/null | /usr/bin/grep -q "IP Address:$ip\$"; then
+  if ! openssl x509 -in "$crt" -noout -checkend $((14 * 86400)) >/dev/null 2>&1 \
+      || ! openssl x509 -in "$crt" -noout -ext subjectAltName 2>/dev/null | /usr/bin/grep -q "IP Address:$ip\$"; then
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 30 -subj "/CN=gamengine play" \
       -addext "subjectAltName=IP:$ip" -keyout "$key" -out "$crt" 2>>"$D/log/https.log" \
       || { echo "openssl made no certificate ($D/log/https.log)"; exit 1; }
