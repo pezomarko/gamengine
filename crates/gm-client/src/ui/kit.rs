@@ -521,14 +521,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.state.focus = Some(key.clone());
         }
         if focused && n > 0 {
-            if self.key(Key::Up) {
+            while self.key(Key::Up) {
                 *selected = if *selected == NONE {
                     n - 1
                 } else {
                     selected.saturating_sub(1)
                 };
             }
-            if self.key(Key::Down) {
+            while self.key(Key::Down) {
                 *selected = if *selected == NONE {
                     0
                 } else {

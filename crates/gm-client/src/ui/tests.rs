@@ -1286,26 +1286,28 @@ fn the_gallery_is_whole_and_legible_at_every_size() {
         if h < 700.0 {
             continue; // the gallery is a page for 640×360 dots and up at scale 2
         }
-        let mut canvas = Recorder::with_bundle(w, h);
-        let mut state = UiState::default();
-        let input = UiInput::default();
-        let mut ui = Ui::begin(&mut canvas, &mut state, &input, "gallery", 600.0);
-        gallery(&mut ui);
-        ui.end();
-        assert!(
-            state.duplicate_ids.is_empty(),
-            "{w}x{h}: {:?}",
-            state.duplicate_ids
-        );
-        assert!(state.clipped.is_empty(), "{w}x{h}: {:?}", state.clipped);
-        for seen in &state.seen {
-            let r = seen.rect;
+        for which in [1, 2] {
+            let mut canvas = Recorder::with_bundle(w, h);
+            let mut state = UiState::default();
+            let input = UiInput::default();
+            let mut ui = Ui::begin(&mut canvas, &mut state, &input, "gallery", 600.0);
+            gallery(&mut ui, which);
+            ui.end();
             assert!(
-                r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= w + 0.5 && r.y + r.h <= h + 0.5,
-                "{w}x{h}: {:?} at {r:?} is outside the frame",
-                seen.text
+                state.duplicate_ids.is_empty(),
+                "{w}x{h}: {:?}",
+                state.duplicate_ids
             );
+            assert!(state.clipped.is_empty(), "{w}x{h}: {:?}", state.clipped);
+            for seen in &state.seen {
+                let r = seen.rect;
+                assert!(
+                    r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= w + 0.5 && r.y + r.h <= h + 0.5,
+                    "{w}x{h}: {:?} at {r:?} is outside the frame",
+                    seen.text
+                );
+            }
+            assert_contrast(&canvas, "gallery", 4.5, &["Off", "Sell", "+", "The Hall"]);
         }
-        assert_contrast(&canvas, "gallery", 4.5, &["Off", "Sell", "The Hall"]);
     }
 }

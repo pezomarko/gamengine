@@ -59,16 +59,16 @@ impl<'a, C: Canvas> Ui<'a, C> {
             let last = things.len() - 1;
             let mut to = at;
             if self.key(Key::Right) {
-                to = Some(at.map_or(0, |i| (i + 1).min(last)));
+                to = Some(to.map_or(0, |i| (i + 1).min(last)));
             }
             if self.key(Key::Left) {
-                to = Some(at.map_or(0, |i| i.saturating_sub(1)));
+                to = Some(to.map_or(0, |i| i.saturating_sub(1)));
             }
             if self.key(Key::Down) {
-                to = Some(at.map_or(0, |i| if i + cols <= last { i + cols } else { i }));
+                to = Some(to.map_or(0, |i| if i + cols <= last { i + cols } else { i }));
             }
             if self.key(Key::Up) {
-                to = Some(at.map_or(0, |i| i.checked_sub(cols).unwrap_or(i)));
+                to = Some(to.map_or(0, |i| i.checked_sub(cols).unwrap_or(i)));
             }
             if to != at
                 && let Some(i) = to

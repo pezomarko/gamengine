@@ -14,8 +14,8 @@ pub struct Title {
 pub fn title<C: Canvas>(ui: &mut Ui<'_, C>, title: &Title) -> Option<bool> {
     // The kit's gallery, a page to look at (CLIENT.md 3): never in a browser.
     #[cfg(not(target_arch = "wasm32"))]
-    if std::env::var_os("GM_UI_GALLERY").is_some() {
-        crate::ui::gallery(ui);
+    if let Some(page) = std::env::var_os("GM_UI_GALLERY") {
+        crate::ui::gallery(ui, if page == "2" { 2 } else { 1 });
         return None;
     }
     let s = ui.scale;
