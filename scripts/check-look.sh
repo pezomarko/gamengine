@@ -81,10 +81,13 @@ fi
 # first seen: EQUIPMENT.md 6 step 4, 8.1 finding 9).
 # A client fetches one kind of atlas (MODELS.md 5.2): the BC1 files, or their ETC2 variants
 # (`*.etc.gmm`) where the GPU has no BC. Each kind is counted on its own against the budget.
-bundle_bytes="$(find assets/built/content -type f -not -path '*/armour/*' -not -path '*/avatars/*' -not -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
+# The world's pack (world/) and the icon sheets are streamed art: budgets.toml [art] counts
+# them, by scripts/check-budgets.sh.
+not_streamed=(-not -path '*/armour/*' -not -path '*/avatars/*' -not -path '*/world/*' -not -name 'icons*.gma')
+bundle_bytes="$(find assets/built/content -type f "${not_streamed[@]}" -not -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
 atmost "$bundle_bytes" "$(budget content max_bundle_bytes)" "bundle bytes (BC1)"
-bundle_etc="$(find assets/built/content -type f -not -path '*/armour/*' -not -path '*/avatars/*' -not -name '*.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
-bundle_etc=$(( bundle_etc + $(find assets/built/content -type f -not -path '*/armour/*' -not -path '*/avatars/*' -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}') ))
+bundle_etc="$(find assets/built/content -type f "${not_streamed[@]}" -not -name '*.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}')"
+bundle_etc=$(( bundle_etc + $(find assets/built/content -type f "${not_streamed[@]}" -name '*.etc.gmm' -printf '%s\n' | awk '{s+=$1} END {print s+0}') ))
 atmost "$bundle_etc" "$(budget content max_bundle_bytes)" "bundle bytes (ETC2)"
 wear_bytes="$(find assets/built/content/armour assets/built/content/avatars -type f -not -name '*.etc.gmm' -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {print s+0}')"
 atmost "$wear_bytes" "$(budget content max_wear_bytes)" "worn bytes (avatars and overlays, BC1)"
@@ -94,7 +97,7 @@ atmost "$wear_etc" "$(budget content max_wear_bytes)" "worn bytes (avatars and o
 for d in 1 2 3 4; do
   f="assets/built/content/ui${d#1}.gma"
   [[ -s "$f" ]] || { fail "no atlas at $d texels a dot ($f)"; continue; }
-  atmost "$(stat -c %s "$f")" "$(budget content max_atlas_bytes)" "atlas bytes at $d texels a dot"
+  atmost "$(stat -c %s "$f")" "$(budget content "max_atlas_bytes_$d")" "atlas bytes at $d texels a dot"
 done
 for f in assets/built/content/props/*.gmm; do
   atmost "$(stat -c %s "$f")" "$(budget content max_prop_gmm_bytes)" "$(basename "$f") bytes"
