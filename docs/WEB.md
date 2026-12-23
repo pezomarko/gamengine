@@ -496,7 +496,8 @@ The page's first map (the `map` link option, offline) has no hash and is fetched
    them so.)
 5. `--browser --hub` (needs `GM_TEST_DATABASE_URL`): a hub with a web listener, a town of 48
    bots wearing uploaded avatars and an arena, the browser logging in through the page's
-   `config.json` with a 16 MiB cache against 18.3 MB of models. Passes when all 48 models
+   `config.json` with a 16 MiB cache against 20.0 MB of models (18.3 before the ceiling of
+   2026-12-23, which is what section 9 measured). Passes when all 48 models
    were fetched, drawn and none failed, the cache never exceeded its cap, a second visit with
    the same browser profile took at least 20 models from the cache, and a travel to the arena
    ended there on a WebTransport session.

@@ -678,7 +678,7 @@ async fn models_from_upload_to_takedown() {
         gm_model::mannequin::build(
             ArchetypeFrame::Striker,
             &gm_model::mannequin::Shape {
-                sides: 30,
+                sides: 40,
                 ..gm_model::mannequin::Shape::detailed()
             },
         ),
@@ -687,7 +687,10 @@ async fn models_from_upload_to_takedown() {
     .build();
     assert!(matches!(
         refused(creator.upload(STRIKER, &fat).await),
-        HubError::Invalid(m) if m.contains("triangles; the budget is 3500")
+        HubError::Invalid(m) if m.contains(&format!(
+            "triangles; the budget is {}",
+            gm_model::limits::MAX_TRIANGLES
+        ))
     ));
     let thin = gm_ingest::write::GlbBuilder::new(
         gm_model::mannequin::build(

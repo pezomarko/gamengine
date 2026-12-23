@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Avatar gate (MODELS.md 11, PLAN.md 11.8 Phase 6): COUNT distinct avatars at the budget
-# ceiling in the town. The client must show every one of them as its own model, hold the frame
-# rate and the RSS budget, and its model cache directory must never exceed the cap it was given
-# (the cap is smaller than the models, so the run evicts).
+# ceiling in the town (8,364 triangles each of the 9,000 allowed since 2026-12-23). The client
+# must show every one of them as its own model, hold the frame rate and the RSS budget, and its
+# model cache directory must never exceed the cap it was given (the cap is smaller than the
+# models, so the run evicts).
 #
 #   scripts/check-avatars.sh              100 avatars from a directory, windowed, real GPU
 #   scripts/check-avatars.sh --gate-fps   also fail below [avatars].min_fps (reference iGPU)
