@@ -29,12 +29,18 @@ cargo test --workspace
 cargo run --release -p gm-client -- --map assets/maps/built/test_room.bsp
 ```
 
-`map build` runs `qbsp -leaktest`, `vis` and `light -threads 1 -extra4 -soft -lit`, then
+`map build` runs `qbsp -leaktest`, `vis -threads 1` and `light -threads 1 -extra4 -soft -lit`, then
 compiles the map once more for Hexen II and merges that game's crouching hull (hull 3,
 32 × 32 × 28) into the Quake map as the crouched hull (MODES.md 12; `map crouch <name>.map
 <name>.bsp` does only that to a built map, and `map info` says whether a map has it: the zone
 refuses one without). The output is `assets/maps/built/<name>.bsp` plus `<name>.lit` (RGB
 lightmaps). Both are committed; the `.prt` portal file is not.
+
+`vis` runs on one thread for the same reason as `light`: it uses what the portals finished
+before already know, so the order threads finish in changes the bytes. The first map with
+real views showed it (the town, 2026-12-23: three runs on sixteen threads, three different
+visibility lumps; GitHub's differed from ours in 12 of 92,034 bytes). One thread takes 27 to
+38 s for the town against 3 s on sixteen; the other four maps are the same bytes either way.
 
 `light` runs on one thread on purpose (2026-12-23). With sixteen it lays the lightmaps out in
 the order its threads finish: two builds of the town on one machine differed in 60,859 of
@@ -682,7 +688,7 @@ nothing by name: `down` ends what the slot started, by its recorded pids.
 ```sh
 cargo build --release                                      # once: the stack runs target/release
 scripts/dev/stage.sh up --slot 6 --fresh                   # Postgres, hub, town, arena, dungeon, a few people: 8 s
-scripts/dev/stage.sh journey --slot 6 --out shots/action-soldier                      # today's game, 42 pictures
+scripts/dev/stage.sh journey --slot 6 --out shots/action-soldier                      # today's game, 43 pictures
 scripts/dev/stage.sh journey --slot 6 --out shots/rpg-huntress --mode rpg --body huntress
 scripts/dev/stage.sh sheet shots/action-soldier            # shots/action-soldier/sheet.png, names under the thumbnails
 scripts/dev/stage.sh diff shots/before shots/after         # how much of each frame differs, and where
@@ -705,7 +711,7 @@ scripts/dev/stage.sh down --slot 6
 edits with it: `10-arrive.ui` (login, new account, the creation screens by the lines of
 `scripts/creation-steps.sh` with the pictures between them, the list, the first frame in
 the town), `20-panels.ui` (inventory, equipment, stats, character, people,
-menu, keys, settings, travel), `30-yard.ui` (the street, the dummies, a blow, the sparring
+menu, keys, settings, travel), `30-yard.ui` (the practice ground, the dummies, a blow), `35-master.ui` (a ring, the sparring
 master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
 (after `play.sh give`: things in the bag, a weapon worn), `70-arena.ui` (after `play.sh
 rite`: the character's page, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
@@ -827,6 +833,13 @@ held by `crates/gm-bsp/tests/vocab.rs`:
 | `Clip` (a low fence, a bush) | world brush, texture `clip` | empty | solid | no |
 | `ShadowOnly` (a banner, a tree's crown) | `func_detail_illusionary` with `_shadow 1`, texture `trigger` | empty | empty | yes |
 
+**A solid prop's core** (2026-12-23). The client draws no scenery until WLD-5, and a light
+client may never draw all of it: nobody may walk into a thing nobody sees. So a generator
+writes a solid model's own box as a plain brush, seen, inside the model and hidden by it,
+*in the place of* the row's `shadowed` box. Written inside that box as well it has no faces
+(solid within solid) and nothing is seen: the town's first captures with props showed
+shadows and no barrels.
+
 Not `func_detail` textured `skip`: it is solid and unseen, and it cuts a hole in the floor
 it stands on. `trigger` faces take no lightmap. Rules of thumb the nav grid sets (32 unit
 cells, an 18 unit step): leave 64 units between two colliders or let them touch; a top of 18
@@ -843,6 +856,49 @@ box turned about the vertical), `convex`, `ramp_x`, `ramp_y`, `gable_x`, `gable_
 written in any order. `gen-vocab` uses every one of them: `assets/maps/src/vocab.map` is a
 small court nobody plays in, compiled and committed so that the tests can read back what the
 compiler made of each.
+
+### The town (2026-12-23)
+
+`town.rs` and `town/` build one plan, drawn to scale before it was built; 32 units a metre,
+north +Y, the well at the origin. What a new character meets lies on one line north from
+where it arrives: the Yard's practice ground, a master's ring, the arch, the well, the
+Dungeon Road and its gate.
+
+| Place (`gm_area`) | Where (x, y) | What is there |
+|---|---|---|
+| `yard` (practice) | -704..704, -1728..-1216 | eight first spawns round (0, -1632); dummies at (-288, -192, -96; -1312); the partner `spar` (-512, -1344); the rack (288, -1328); the crouch course in the south-west corner |
+| `range` (practice) | 448..704, -1216..-704 | the lane runs from the firing line at y -1600; dummies `range` at (496, -1344), (576, -1088), (656, -832), side by side so that none hides the next |
+| `yard_ring` | -704..448, -1216..-640 | the masters `yard` (0, -896), `yard#2` (-336, -896), `yard#3` (320, -896) |
+| `square` | -512..512, -448..448 | the well, 128 spawns, `info_player_start` (-320, -256) facing 30, the altar (-432, 368) under the Bell Tower, the tavern's door at (304, -448) |
+| `smithy` | -960..-512, -224..224 | `gm_forge` (-800, 64) facing east, the smith (-640, -32) |
+| `market` | 576..1600, 224..1056 | the stall grid: 6 by 5, first tile (656, 304), keepers facing south |
+| `dungeon_road` | -288..160, 448..1248 | `gm_travel` to the dungeon at (0, 1184) |
+| `arena_road` | 512..1760, -160..160 | `gm_travel` to the arena at (1696, 0), before the portcullis |
+
+- **A post of a trial stands outside every practice box** (a practising body passes no
+  trial): a test in `town.rs` holds it. A master's sight is 220 units, and the way from the
+  gateway to the arch crosses it; the way along the Yard's west and north walls does not.
+- **Nobody walks through a gate**: a clip closes each mouth and the travel's prompt stands
+  in front. The south gate is shut.
+- **A signpost is a `gm_sign` an arm**, all at the post: `text` the words key of the place
+  (`place.smithy.name`), `angle` the way the arm points.
+- **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
+  one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
+  down) and `open:arena` (raised); until the client draws scenery both gates' mouths look
+  open and dark. What is made of brushes stays so: the well, the signposts (their arms point
+  where the places are), the fence, the long rack, the lanterns, the awnings, the signs.
+- **Surfaces** are one table (`surf` in `town.rs`): new tiles are put in there.
+- **What no eye reaches is `skip`** (`houses.rs`, `BEHIND`; the far slopes marked
+  `unseen`): solid, undrawn, no lightmap. Drawing it cost 0.5 MB. Whoever opens a new view
+  over the roofs looks at those marks first.
+- Windows are flush brushes: a proud box is four more faces for two units of depth.
+
+Rejected: the three range dummies on one line (the plan's: the 8 m target hid the other
+two); a drawn town wall outside the houses (seen from nowhere); a signpost on the axis
+north of the arch (it stood in the first view).
+
+A town that is not one open space needs its bots to find their way: a vendor bot walks to its
+tile by the nav grid (`gm-bot`), and `play.sh` stands its people in the Square.
 
 ### `gm-tools map check <bsp>...`
 
