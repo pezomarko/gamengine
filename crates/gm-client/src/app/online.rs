@@ -1771,9 +1771,8 @@ impl App {
             let swing = acted.and_then(|d| swing_of(&d.ability, predicted.dt));
             // The times of what it acts, for the clip it plays (MODELS.md 9.1).
             if let (Some(d), Some(a)) = (acted, self.active.as_mut()) {
-                a.avatars
-                    .acts
-                    .insert(e.id, gm_model::anim::Act::of(&d.ability, predicted.dt));
+                let act = gm_model::anim::Act::of(&d.ability, predicted.dt);
+                a.avatars.acting(e.id, act, Some(&d.key));
             }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
@@ -1836,7 +1835,7 @@ impl App {
         if anim != e.anim
             && let Some(a) = self.active.as_mut()
         {
-            a.avatars.acts.insert(e.id, SMITHING);
+            a.avatars.acting(e.id, SMITHING, Some("smithing"));
         }
         self.scene.bodies.push(Body {
             key: e.id,
@@ -2205,17 +2204,21 @@ impl App {
     /// The own body's times of what it acts (MODELS.md 9.1): the running script's, as the
     /// prediction has it, a round trip before the zone says so.
     fn own_act(&mut self, dt: f32) {
-        let act = self
-            .online
-            .as_ref()
-            .and_then(|o| o.client.as_ref())
-            .and_then(|c| {
-                let s = c.mover.script?;
-                c.sheet.kit.abilities.get(s.ability as usize)
-            })
-            .map(|ability| gm_model::anim::Act::of(ability, dt));
-        if let (Some(act), Some(a)) = (act, self.active.as_mut()) {
-            a.avatars.acts.insert(OWN, act);
+        let Some(o) = self.online.as_ref() else {
+            return;
+        };
+        let acted = o.client.as_ref().and_then(|c| {
+            let s = c.mover.script?;
+            c.sheet.kit.abilities.get(s.ability as usize)
+        });
+        // The kit's ability is the pack's by its id: its key is the pack's.
+        let key = acted
+            .and_then(|ability| (ability.id.0 as usize).checked_sub(1))
+            .and_then(|i| o.pack.as_ref()?.abilities.get(i))
+            .map(|d| d.key.as_str());
+        if let (Some(ability), Some(a)) = (acted, self.active.as_mut()) {
+            a.avatars
+                .acting(OWN, gm_model::anim::Act::of(ability, dt), key);
         }
     }
 
