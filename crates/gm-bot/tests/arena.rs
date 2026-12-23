@@ -134,7 +134,7 @@ fn play_worn(bsp: &Arc<Bsp>, a: (&str, &Worn), b: (&str, &Worn), seed: u64, secs
         zone.step(bsp.as_ref());
         let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
         for ev in events {
-            if let ZoneEvent::Killed { victim, killer } = ev {
+            if let ZoneEvent::Killed { victim, killer, .. } = ev {
                 let kt = zone.player(killer).map_or(0, |p| p.team()) as usize;
                 let vt = zone.player(victim).map_or(0, |p| p.team()) as usize;
                 if kt != vt {

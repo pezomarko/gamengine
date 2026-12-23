@@ -110,6 +110,10 @@ pub struct Player {
     /// Server tick at which it last dealt or took damage; `None`: never. The zone reads
     /// it (what a body wears does not change in a fight, ITEMS.md 5); the sim does not.
     pub fought_at: Option<Tick>,
+    /// Server tick of the blow that found it at full health, the first of those it has not
+    /// healed from (START.md 5): what `ZoneEvent::Killed` counts `hurt_for` from. The sim
+    /// does not read it otherwise.
+    pub hurt_since: Tick,
     /// In transit to another zone (HUB.md 3.3): the body stays, visible and hittable, but no
     /// frames run.
     pub ghost: bool,
@@ -368,6 +372,13 @@ pub enum ZoneEvent {
         victim: EntityId,
         /// 0 = the world.
         killer: EntityId,
+        /// The blow that did it: how it was delivered, its damage type, and whether it was
+        /// a heavy one (GEAR.md 7).
+        kind: HitKind,
+        dtype: DamageType,
+        heavy: bool,
+        /// Ticks since the victim was last at full health: 0 for one blow out of nowhere.
+        hurt_for: Tick,
     },
     Respawned(EntityId),
     ProjectileSpawned {
@@ -398,7 +409,11 @@ pub enum ZoneEvent {
         defender: EntityId,
         attacker: EntityId,
     },
-    GuardBroken(EntityId),
+    /// The attacker's blow cost the defender more stamina than it had.
+    GuardBroken {
+        defender: EntityId,
+        attacker: EntityId,
+    },
     Staggered(EntityId),
     StatusApplied {
         target: EntityId,
@@ -569,6 +584,7 @@ impl Zone {
             worn: Worn::NONE,
             last_hit_tick: 0,
             fought_at: None,
+            hurt_since: self.tick,
             ghost: false,
             driver,
             gear: Gear::NONE,
@@ -2206,6 +2222,9 @@ impl Zone {
         } else {
             0
         };
+        if t.health >= t.max_health() {
+            t.hurt_since = now;
+        }
         t.health -= amount;
         t.last_hit_tick = now;
         t.fought_at = Some(now);
@@ -2237,13 +2256,17 @@ impl Zone {
             }
         }
         if guard_broke {
-            self.events.push(ZoneEvent::GuardBroken(target));
+            self.events.push(ZoneEvent::GuardBroken {
+                defender: target,
+                attacker,
+            });
         }
         if t.health <= 0 {
             t.health = 0;
             t.alive = false;
             t.deaths += 1;
             t.respawn_at = now.wrapping_add(respawn_ticks);
+            let hurt_for = tick_delta(now, t.hurt_since).max(0) as Tick;
             t.mover.reset_actions();
             t.mover.mv.velocity = Vec3::ZERO;
             t.stagger = 0.0;
@@ -2256,6 +2279,10 @@ impl Zone {
             self.events.push(ZoneEvent::Killed {
                 victim: target,
                 killer: attacker,
+                kind,
+                dtype: packet.dtype,
+                heavy,
+                hurt_for,
             });
             return true;
         }
