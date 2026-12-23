@@ -145,11 +145,11 @@ bolt are the same projectile with different parameters. Genre = camera + control
 ### 2.6 Asset budgets, CI-enforced [DECIDED]
 | Asset | Budget |
 |---|---|
-| Character mesh | 2,500–3,500 tris |
+| Character mesh | ≤ 9,000 tris, for official bodies and uploads alike (2,500–3,500 until 2026-12-23, raised by the director for dressed bodies: MODELS.md 11) |
 | Character texture | one 1024×1024 atlas, hand-painted diffuse, 1 draw call per character |
 | Skeleton | ≤ 32 bones |
-| Per-character payload | ~1–1.5 MB ceiling. Measured in Phase 6 for an avatar at the triangle and atlas ceiling: 382 KB on disk and on the wire (`.gmm`, BC1 + zlib), 780 KB on the GPU |
-| Scene | 200 characters ≈ 400k tris, ≈ 200 MB texture VRAM worst case desktop; mobile cache 500 MB |
+| Per-character payload | ~1–1.5 MB ceiling. Measured in Phase 6 for an avatar at the triangle and atlas ceiling of then: 382 KB on disk and on the wire (`.gmm`, BC1 + zlib), 780 KB on the GPU; 416,479 and 877,752 bytes at 8,364 triangles (2026-12-23) |
+| Scene | 200 characters ≈ 400k tris (up to 1.8 million, all at the ceiling of 2026-12-23), ≈ 200 MB texture VRAM worst case desktop; mobile cache 500 MB |
 | Stalls | instanced, dormant, billboard LOD, grid-snapped |
 
 **Code and art have budgets of their own (2026-12-23, the director).** The numbers are in `budgets.toml`:

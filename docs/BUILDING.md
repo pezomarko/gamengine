@@ -29,18 +29,34 @@ cargo test --workspace
 cargo run --release -p gm-client -- --map assets/maps/built/test_room.bsp
 ```
 
-`map build` runs `qbsp -leaktest`, `vis` and `light -extra -lit`, then compiles the map once
-more for Hexen II and merges that game's crouching hull (hull 3, 32 × 32 × 28) into the
-Quake map as the crouched hull (MODES.md 12; `map crouch <name>.map <name>.bsp` does only that
-to a built map, and `map info` says whether a map has it: the zone refuses one without). The
-output is `assets/maps/built/<name>.bsp` plus `<name>.lit` (RGB lightmaps). Both are
-committed; the `.prt` portal file is not. `map gen-arena` regenerates `assets/maps/src/arena.map`, the 8v8
-arena of Phase 3 (symmetric, two team bases, pillars, low cover, side walkways), and
-`map gen-town` regenerates `assets/maps/src/town.map`, the town of Phase 6 (a square under an
-open sky lit by the sun, houses, a market of 30 stall tiles, 128 spawns), and `map gen-dungeon`
-`assets/maps/src/dungeon.map`, the tutorial dungeon of Phase 7 (an entry hall with a campfire,
-a passage with two turns kept by a shield-bearer, the hall and its pack, a stair held by two
-venomers above a shrine, the Warden's hall: SKILLS.md 5).
+`map build` runs `qbsp -leaktest`, `vis` and `light -threads 1 -extra4 -soft -lit`, then
+compiles the map once more for Hexen II and merges that game's crouching hull (hull 3,
+32 × 32 × 28) into the Quake map as the crouched hull (MODES.md 12; `map crouch <name>.map
+<name>.bsp` does only that to a built map, and `map info` says whether a map has it: the zone
+refuses one without). The output is `assets/maps/built/<name>.bsp` plus `<name>.lit` (RGB
+lightmaps). Both are committed; the `.prt` portal file is not.
+
+`light` runs on one thread on purpose (2026-12-23). With sixteen it lays the lightmaps out in
+the order its threads finish: two builds of the town on one machine differed in 60,859 of
+286,944 bytes. With one, two builds on one machine are the same bytes (measured on all five
+maps, through the whole of `map build`). Between machines the layout is the same and a few
+light samples may not be: one of GitHub's runners baked the test room with 6 of its 4,896
+samples 1 or 2 (of 255) away from the development machine's, and the next run, on another
+runner, baked all five maps to the committed bytes (the ray tracer picks its arithmetic by
+the processor). So CI compares a rebuilt map with the committed
+one by `gm-tools map same --light-drift`: every lump but the lighting byte for byte, and the
+lighting and the `.lit` within what another machine does (at most 1% of the samples, none by
+more than 12). The committed `.bsp` is the map: a zone's hash is of those bytes, and nobody
+needs to rebuild one to play. The cost of one thread is time: 6 to 80 s a map on the loaded
+development machine against 1 to 6 s threaded. `-extra4 -soft` (sixteen samples a luxel, a
+soft filter) replaced `-extra` the same day: a softer shadow edge, the same lightmap size.
+
+The game's maps are generated, and the generator is the source: `map gen-arena`, `gen-town`,
+`gen-dungeon` and `gen-vocab` write `assets/maps/src/<name>.map` (the 8v8 arena of Phase 3;
+the town of Phase 6: a square under an open sky lit by the sun, houses, a market of 30 stall
+tiles, 128 spawns; the tutorial dungeon of Phase 7, SKILLS.md 5; and the vocabulary's proving
+ground, below). Each takes `--check`, which writes nothing and fails unless the committed
+file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 
 ## Client flags
 
@@ -74,6 +90,7 @@ venomers above a shrine, the Warden's hall: SKILLS.md 5).
 | `--settings FILE` | the settings file (default: `settings.toml` in the user's configuration directory, `gamengine/`) |
 | `--offline` | walk the map offline even when the settings name a hub |
 | `--ui-script FILE` | a script that clicks through the screens (docs/CLIENT.md 9): gates use it, a bug report can carry one |
+| `--shots DIR` | with `--ui-script`: where the script's `shot NAME` lines write `NAME.png`, the frame the window showed (docs/CLIENT.md 9; "A stage per slot" below) |
 
 Keys in a zone with a market: `B` opens a stall on the tile you stand on, `N` closes your stall.
 
@@ -528,6 +545,99 @@ explain. The browser builds have caps and no baseline (`[web]`, `SIZES_ONLY=1
 scripts/check-web.sh`); every client pull request reports what it adds to the native client
 and to both of them.
 
+## A stage per slot: the whole game, played by script, in pictures (2026-12-23)
+
+`scripts/dev/stage.sh` is how a change to a screen, a map or a model is **looked at**: a
+private copy of the play stack, the real windowed client driven through it by UI script,
+and a 1920×1080 picture of every beat. It is `scripts/dev/play.sh` under another
+directory and another block of ports (its `GM_PLAY_*` variables), so nothing of the
+stack is written twice.
+
+**The slot rule.** A slot `S` (0 to 99) is one person's or one agent's alone, and it is:
+the directory `$GM_STAGE_ROOT/slot-S` (default `/mnt/nvme/gm-build/stage` where that disk
+is, else `~/.local/share/gamengine/stage`), the ports `26000+20·S` to `26019+20·S` (hub,
+hub's web listener, town, arena, dungeon with theirs, the page's server on the eleventh;
+the stack's Postgres is a Unix socket inside the slot's directory, numbered with the
+block's last port), and the X display `:1SS` (`:100+S`). Slots run side by side and beside
+the play stack (ports 24500–24510, Postgres 54330), which `stage.sh` never names. Kill
+nothing by name: `down` ends what the slot started, by its recorded pids.
+
+```sh
+cargo build --release                                      # once: the stack runs target/release
+scripts/dev/stage.sh up --slot 6 --fresh                   # Postgres, hub, town, arena, dungeon, a few people: 8 s
+scripts/dev/stage.sh journey --slot 6 --out shots/action-soldier                      # today's game, 42 pictures
+scripts/dev/stage.sh journey --slot 6 --out shots/rpg-huntress --mode rpg --body huntress
+scripts/dev/stage.sh sheet shots/action-soldier            # shots/action-soldier/sheet.png, names under the thumbnails
+scripts/dev/stage.sh diff shots/before shots/after         # how much of each frame differs, and where
+scripts/dev/stage.sh run --slot 6 --script mine.ui --out shots/mine   # one script of one's own
+scripts/dev/stage.sh down --slot 6
+```
+
+| Command | What it does |
+|---|---|
+| `up --slot S [--bin DIR] [--fresh] [--people "GROUPS"]` | The stack on the slot. The town gets a stall keeper, Bojan, two strollers, and the arena four duelists (`--people` names other groups of `play.sh`'s `GM_PLAY_PEOPLE`; `""` nobody); the dummies, the smith and the sparring master are the zone's own. `--fresh` wipes the slot's accounts and characters. `--bin DIR`: another checkout's `target/release`; its maps and content are then played too (`DIR/../..`), and later commands on the slot use the same binaries. |
+| `down --slot S`, `status --slot S` | |
+| `run --slot S --script FILE --out DIR [--size WxH] [--settings FILE] [--name NAME] [--timeout SECS] [-- CLIENT ARGS]` | An Xvfb of the run's size on the slot's display, the client on the software GPU with no sound and a settings file of this run alone (the slot's hub in it; `--settings` gives another), playing `FILE` with `--shots DIR`. The pictures are packed after the run (the client stores them, 6 MB each) and each is checked: there, decodable, not one flat colour. The client's log is `DIR/NAME.log`. Exit 0 only when the script reached `quit` and every picture is good; a failure prints the script's line, the step it was in and what the screen showed. `-- --offline --map assets/maps/built/town.bsp` runs without a stack. |
+| `journey --slot S --out DIR [--mode action\|rpg\|fps] [--body KEY] [--only "NN NN"] [--character NAME]` | The parts of `scripts/dev/journey/` in order, with what an operator does between them (below). A new account and character each time (`Sola175513`: body, mode, the time), so it runs again without `--fresh`. `--only "20 30" --character NAME` runs those parts for a character an earlier journey into the same `DIR` made. |
+| `sheet DIR [--out FILE] [--cols N]` | A contact sheet (`DIR/sheet.png`), 480-wide thumbnails, four a row. |
+| `diff DIR DIR...` | Per picture of the first directory: the share of pixels that differ from the same name in the others (a channel more than 8 of 255 apart) and the box around them. |
+| `web --slot S --out DIR [--build webgl\|webgpu]` | The first beats in a browser build (`scripts/build-web.sh` first; Node 22 or later): the page's own form, a body, the build, the list, the town, the menu, in headless Chromium at a 1920×1080 page. `webgl` (the default) runs on Chromium's software GPU; `webgpu` on the machine's GPU, because the software GPU leaves a WebGPU canvas white in a picture of the page. A page's pictures are its driver's: `say shot NAME` in `journey/web.ui`, taken by `web-run.mjs --shots DIR` when it reads the line, so a `sleep` stands on both sides of each. |
+| `place --slot S NAME ZONE X,Y,Z YAW`, `play --slot S ARGS...` | An offline character put somewhere (asked again for six seconds while the zone it left still holds it); `play.sh` on the slot (`give NAME`, `rite NAME FORM`, `gm EMAIL`, `hub ARGS`, `psql ARGS`). |
+
+**The journey** is small scripts, one a sitting of a player, that whoever changes a screen
+edits with it: `10-arrive.ui` (login, new account, the creation screens by the lines of
+`scripts/creation-steps.sh` with the pictures between them, the list, the first frame in
+the town), `20-panels.ui` (inventory, equipment, stats, character, people,
+menu, keys, settings, travel), `30-yard.ui` (the street, the dummies, a blow, the sparring
+master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
+(after `play.sh give`: things in the bag, a weapon worn), `70-arena.ui` (after `play.sh
+rite`: the character's page, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
+{BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
+that mode's alone. `journey.conf` holds what an operator does before a part: `NN place
+NAME ZONE X,Y,Z YAW`, `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
+names its steps (`step the inventory`): a widget that is gone fails the run with the line,
+the step and the screen's words, thirty seconds after it was looked for. Pictures are
+named `NN-what`, the part's tens first, so a sheet reads in the order played.
+
+**Writing a script that does not flake** (CLIENT.md 9 has the commands):
+
+- Wait for what the picture needs, then `shot`: `wait screen NAME`, `expect "text"`,
+  `wait gone "text"`, `wait frames N`. A `sleep` is for the world (a stroller to walk in, a
+  fight to begin), never for a screen. `shot` itself waits for models still loading.
+- `click X` leaves the pointer on `X`: what is under it on the next screen lights up, and
+  after 150 ms shows its tooltip. `pointer 4 4` before a `shot` puts it in the corner.
+- `click` and `hover` find what is *called* that, or a row that begins with it and two
+  spaces: `click sword` finds `sword  slash +3.6%` whatever the number is; `expect` takes
+  any part of a text. `expect "0 of 30 points"` is also true of `30 of 30 points`.
+- Two buttons of one name (the equipment's `Close` and the stats' beside it): the first
+  drawn is clicked. `key Escape` closes whatever is up.
+- The world's own lines (the objective, `yard: engaged`, a name over a head, the bars)
+  are drawn, not *seen*: `expect` finds the screens' widgets, the chat's lines and the
+  corner's hint (`town  Esc menu`), which is how a script knows which zone it stands in.
+- A character is where it quit (the zone saves it then: end with `quit`), and
+  `place` moves it only while it is offline. The camera keeps its own way: `look YAW
+  [PITCH]` after entering. `hold W 0.3` walks about 90 units; a walk's end differs by a
+  few units from run to run, a `place` does not.
+- A zone lets nobody back whose fight there is not over ("the fight you left here is not
+  over"): a part that quits in a fight is followed by `NN sleep 8` in `journey.conf`
+  before the same zone is entered again.
+- An FPS build's hands take only what shoots, the arena asks for the rite, the dungeon's
+  Gate attacks on sight: a journey meets the game's rules as a player does.
+
+Measured on the reference machine (16 threads, a dozen agents building beside it, load
+average 24 to 60; 2026-12-23): `up --fresh` 8.3 and 9.1 s (30.5 s with all of `play.sh`'s
+people); eight journeys of 42 pictures 116 to 179 s, of which the client's seven runs
+took 87 to 120 s (the software GPU draws 9 to 12 frames a second at 1080p
+under that load; the rest is the packing, the eight seconds after the yard and the
+operator's commands); the browser's six pictures 22 to 26 s (WebGPU, the machine's GPU) and
+52 to 79 s (WebGL, software). A picture is 6,222,418 bytes as the client stores it and 0.4 to
+1.3 MB packed; a journey's directory 44 to 52 MB. Ten runs of `20-panels.ui` for one
+character: 120 of 120 pictures of the right screen; the panels, the HUD's frame and the
+hotbar identical to the bit in all ten; what differed was the world behind them (0.07 to
+1.67% of a frame: strollers, a breathing body) and the backdrop of the characters'
+screen, which turns with the clock (32%). Ten offline runs of four pictures: forty files
+of four hashes.
+
 ## Where the long code went (2026-10-15)
 
 The four functions that had grown past a screen are directories or short chains now,
@@ -538,26 +648,103 @@ reader `gm-ingest/src/source.rs` in stages (MODELS.md 4), and a bot's run `gm-bo
 (`BotRun`: `join`, then `tick`, `on_datagram`, `on_message`, `finish`). The longest
 function left in these crates is a dispatcher's match.
 
-## Maps in TrenchBroom
+## Maps
 
-1. New map, game "Quake", map format "Standard" (Valve 220 also works with qbsp).
-2. Replace the entity definitions with `assets/maps/src/gamengine.fgd` (Map > Entity
-   definitions).
-3. Add `assets/textures/base.wad` as the texture collection. TrenchBroom previews WAD
-   textures with Quake's palette; ours is `assets/textures/palette.lmp`, so previews are
-   slightly off-colour in the editor and correct in the game.
-4. Save under `assets/maps/src/` and run `cargo run -p gm-tools -- map build <file>`.
+A map is Quake BSP: brushes for everything a body can touch (collision, the crouched hull,
+the nav grid, visibility and the baked light all come from them) and point entities for
+everything the game puts in it. The game's maps are written by generators in `gm-tools`
+(`crates/gm-tools/src/town.rs`, `dungeon.rs`, `arena.rs`) with the helpers of
+`crates/gm-tools/src/mapgen.rs`; a layout is changed by editing its generator, running
+`gm-tools map gen-<name>` and `gm-tools map build assets/maps/src/<name>.map`, and
+committing the `.map`, the `.bsp` and the `.lit` together. A zone and its clients must hold
+the same `.bsp` (PROTOCOL.md: the zone's hash of it), so a rebuilt map is deployed to
+servers, native clients and the page at once.
 
-Entities: `worldspawn` keys `wad`, `light` (minlight), `_sunlight*`, `_dirt`, `_bounce`;
-`light` (point or spot with `mangle`); `info_player_start` (a spawn for any team);
-`gm_spawn` with `team` 1 or 2 (0 = any) and `angle`; `func_detail`, `func_wall`,
-`func_illusionary`; `gm_zone` is a placeholder for later phases. `gm_creature` posts a
-creature of `assets/content/creatures.toml` (`creature`, `encounter`, `angle`); creatures that
-share an encounter name fight, reset and are cleared together. `gm_stall_grid` is a market:
-`origin` is the centre of the first tile on the ground, `cols` × `rows` tiles of side `tile`
-(128) spaced `pitch` (160) apart along +X and +Y, `angle` the way the keepers face, `base_x`
-and `base_y` the tile numbers of the first tile (distinct per grid of a map; at most 512 tiles
-per map). A brush textured `sky_day` is sky: it lets `_sunlight` in and is not drawn as a wall.
+CI (`assets` job) holds the committed files to that: `map gen-* --check` (the `.map` is its
+generator's output), `map build` into a scratch directory and `map same --light-drift`
+against the committed `.bsp` and `.lit` (above), and `map check` on every built map.
+
+### The vocabulary (2026-12-23)
+
+`assets/maps/src/gamengine.fgd` defines every class; the parser keeps any key
+(`gm-bsp/src/entity.rs`). Who reads what:
+
+| Class | Keys | Read by | For |
+|---|---|---|---|
+| `worldspawn` | `wad`, `light` (the least light), `_minlight_color`, `_sunlight*`, `_dirt`, `_bounce` (ericw-tools `light`); `gm_sky_zenith`, `gm_sky_horizon`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color` (`"r g b"` bytes; density per unit); `gm_ambience` | `light`; `Bsp::atmosphere()` for the client; the client's sound | the bake; the drawn sky, sun and fog (LOOK.md); the air's sound |
+| `light` | ericw-tools' keys | `light` | baked only: pair each with what makes it (`gm_flame`, a torch `gm_prop`) |
+| `info_player_start` | `angle` | zone, client (offline start, the crowd gates' anchor), bots | a spawn for any team |
+| `gm_spawn` | `team` (0 any, 1, 2), `angle`, `first` (1: a new character's first spawn) | zone, bots | spawns |
+| `gm_creature` | `creature`, `encounter` (`name#2` is another post of trial `name`), `angle` | zone, `gm-ai`, bots (`Bsp::creature_posts()`) | posts |
+| `gm_stall_grid` | `cols`, `rows`, `pitch`, `tile`, `angle`, `base_x`, `base_y` | zone, bots (`Bsp::stall_grids()`) | the market: `origin` is the centre of the first tile, at most 512 tiles a map |
+| `gm_forge`, `gm_shrine`, `gm_campfire` | `gm_forge`: `angle` | zone and client (`Bsp::forge_posts()`, `Bsp::points()`) | the smithy; `E` cleanses; rest |
+| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color` | zone (practice), client (the corner's label `place.<key>.name`, the fog) | places |
+| `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go |
+| `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
+| `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::travels()`) | the prompt at a gate |
+| `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |
+| `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
+| `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stages()`) | where a shown body stands |
+| `gm_flame` | `size` (a torch's is 1) | client (`Bsp::flames()`) | a drawn fire |
+| `gm_prop` | `model`, `angle`, `scale`, `tier` (`detail`), `when` (`open:<zone>`, `locked:<zone>`) | client (`Bsp::props()`) | static models: "Props" |
+
+Brush entities: `func_group`, `func_detail`, `func_detail_wall`, `func_detail_fence` and
+`func_detail_illusionary` are merged into the world by the compiler. Nothing else is: the
+game draws, traces and walks BSP model 0 alone, so a `func_wall`, a `func_illusionary` or
+the old `gm_zone` brush compiles to a model nothing reads, and `map check` refuses it. A
+brush textured `sky_day` is sky: it lets `_sunlight` in and is not drawn as a wall. Faces
+textured `clip`, `skip` or `trigger` are never drawn.
+
+### Props: collision and shadow are brushes
+
+A `gm_prop` is drawn and nothing more. What makes it solid, and what shadows the ground
+under it, are brushes the generator writes beside it (`Map::prop` with its `Collider`s), so
+the mover, the crouched hull, projectiles, the camera and the nav grid need no notion of
+props. What each kind compiles to, measured with the pinned ericw-tools 2.0.0-alpha11 and
+held by `crates/gm-bsp/tests/vocab.rs`:
+
+| `Solid` | Brush | Point hull (projectiles, sight) | Standing and crouched hulls | Baked shadow |
+|---|---|---|---|---|
+| `Shadowed` (a barrel, a stall) | `func_detail_wall`, texture `trigger` | solid | solid | yes |
+| `Plain` | `func_detail_wall`, texture `skip` | solid | solid | no |
+| `Clip` (a low fence, a bush) | world brush, texture `clip` | empty | solid | no |
+| `ShadowOnly` (a banner, a tree's crown) | `func_detail_illusionary` with `_shadow 1`, texture `trigger` | empty | empty | yes |
+
+Not `func_detail` textured `skip`: it is solid and unseen, and it cuts a hole in the floor
+it stands on. `trigger` faces take no lightmap. Rules of thumb the nav grid sets (32 unit
+cells, an 18 unit step): leave 64 units between two colliders or let them touch; a top of 18
+or less is walked over; a flight of steps runs at least twice its rise (`Map::stairs_x`
+refuses a steeper one).
+
+### The helpers (`mapgen.rs`)
+
+`Map::new`, `comment`, `worldspawn(name, &Bake, &Air)`, `finish`; brushes `boxb`, `obb` (a
+box turned about the vertical), `convex`, `ramp_x`, `ramp_y`, `gable_x`, `gable_y` (roofs),
+`stairs_x`, `stairs_y`, `tile`; `entity` and `brush_entity`; and one for each class above:
+`light`, `fire` (a light and its flame), `spawn`, `spawn_first`, `area`, `goal`, `altar`,
+`rack`, `travel`, `sign`, `camera`, `stage`, `prop`. World brushes and entities may be
+written in any order. `gen-vocab` uses every one of them: `assets/maps/src/vocab.map` is a
+small court nobody plays in, compiled and committed so that the tests can read back what the
+compiler made of each.
+
+### `gm-tools map check <bsp>...`
+
+Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_prop` without
+`model`, `gm_goal` without `key`, ...); a goal key, an area key, a camera or a stage name
+twice in one map; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
+model that is not a table of `assets/scenery/scenery.toml` (when that file exists); more than
+one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; no
+spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
+or stall grid that a body cannot walk to from the map's first spawn on the nav grid
+(`gm-nav`, flooded from the spawns). It does not measure the gaps between colliders, and it
+does not know what a zone will ask of a key.
+
+### Looking at a map in TrenchBroom
+
+A generated map opens in TrenchBroom like any other (game "Quake", format "Standard", entity
+definitions `assets/maps/src/gamengine.fgd`, texture collection `assets/textures/base.wad`;
+its palette is ours, `assets/textures/palette.lmp`, so the editor's colours are slightly
+off). Hand edits to a generated map are lost at the next `gen-`, and CI fails on them.
 
 ## Development helper: independent reviews
 

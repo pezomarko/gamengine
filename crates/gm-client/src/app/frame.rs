@@ -48,6 +48,11 @@ impl Default for Actions {
     }
 }
 
+/// How long a picture waits for the models of the frame it shows (CLIENT.md 9): after
+/// that it is taken as the frame is.
+#[cfg(not(target_arch = "wasm32"))]
+const SHOT_PATIENCE_SECS: f32 = 20.0;
+
 /// The paperdoll of a frame (LOOK.md 5): the panel's rectangle, its camera, its bodies.
 struct Doll {
     rect: ui::Rect,
@@ -878,8 +883,42 @@ impl App {
             doll,
         );
         a.avatars.end_frame(&a.gpu, &mut a.renderer.characters);
+        // A picture the script asked for (CLIENT.md 9): this frame, copied before it is
+        // the window system's, once nothing it shows is still on its way to the GPU.
+        #[cfg(not(target_arch = "wasm32"))]
+        let grab = match &self.screens.shot {
+            Some((_, since))
+                if a.avatars.cache.as_ref().is_some_and(|c| c.pending() > 0)
+                    && since.elapsed().as_secs_f32() < SHOT_PATIENCE_SECS =>
+            {
+                None
+            }
+            Some(_) => Some(crate::shot::grab(&a.gpu, &frame.texture)),
+            None => None,
+        };
         a.window.pre_present_notify();
         a.gpu.queue.present(frame);
+        #[cfg(not(target_arch = "wasm32"))]
+        // (The name is taken only with the frame: a picture that still waits for its
+        // models stays asked for.)
+        if let Some(grab) = grab
+            && let Some(dir) = &self.opts.shots
+            && let Some((name, _)) = self.screens.shot.take()
+        {
+            let path = dir.join(format!("{name}.png"));
+            match grab.write(&a.gpu, &path) {
+                Ok(()) => {
+                    log::info!("shot {name}: {}", path.display());
+                    println!("ui-script: shot {name}");
+                }
+                // A picture that could not be kept ends the run in an error
+                // (`run_end`): nobody finds a hole in the pictures later.
+                Err(e) => {
+                    log::error!("shot {name}: {e}");
+                    self.clock.exit_requested = true;
+                }
+            }
+        }
         self.clock.acquire_timeouts = 0;
         // A bench counts frames once every model its crowd wears is on the GPU.
         !(bench
@@ -979,6 +1018,11 @@ impl App {
     /// report line told once a second (`--report`, WEB.md 8) and whole at the end in a
     /// browser.
     fn run_end(&mut self, event_loop: &ActiveEventLoop) {
+        // The frame itself failed (a picture that could not be written).
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.clock.exit_requested {
+            event_loop.exit();
+        }
         if let Some(n) = self.opts.bench_frames
             && self.clock.stats.frames() >= n as usize
         {
