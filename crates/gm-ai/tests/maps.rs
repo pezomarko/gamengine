@@ -7,6 +7,7 @@ use std::time::Instant;
 use glam::Vec3;
 use gm_ai::nav::NavGrid;
 use gm_bsp::Bsp;
+use gm_core::trace::{CollisionWorld, Hull};
 
 const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
 
@@ -74,40 +75,75 @@ fn the_town_and_the_test_room_flood_too() {
 }
 
 #[test]
-fn the_dungeon_is_walkable_from_the_entry_to_the_warden() {
+fn the_dungeon_goes_down_room_by_room_from_the_entry_to_the_altar() {
     let (bsp, seeds) = load("dungeon");
     let t0 = Instant::now();
     let grid = NavGrid::build(&bsp, &seeds);
     let took = t0.elapsed();
     println!("dungeon: {} nodes in {took:?}", grid.len());
-    let entry = Vec3::new(-1900.0, 0.0, 24.0);
-    let hall = Vec3::new(96.0, 480.0, 24.0);
-    let warden = Vec3::new(1600.0, 352.0, 88.0);
-    let to_hall = grid.path_between(entry, hall).expect("the passage");
-    let to_warden = grid.path_between(entry, warden).expect("the stair");
-    println!(
-        "entry to the hall {:.0} u, entry to the Warden {:.0} u",
-        length(&to_hall),
-        length(&to_warden)
-    );
-    // Through the passage with its two turns, not through rock: well over the straight line.
-    assert!(length(&to_hall) > 2300.0, "{}", length(&to_hall));
+    // The rooms in the order they are met (`gm-tools`' dungeon.rs): a body on each floor.
+    let entry = Vec3::new(-1920.0, 0.0, 24.0);
+    let gate = Vec3::new(-1152.0, 0.0, -40.0);
+    let hall = Vec3::new(-128.0, 0.0, -136.0);
+    let antechamber = Vec3::new(832.0, 256.0, -232.0);
+    let warden = Vec3::new(1152.0, -960.0, -360.0);
+    let altar = Vec3::new(1152.0, -2032.0, -424.0);
+    let mut walked = 0.0;
+    for (name, from, to) in [
+        ("the gate", entry, gate),
+        ("the hall", gate, hall),
+        ("the antechamber", hall, antechamber),
+        ("the Warden", antechamber, warden),
+        ("the altar", warden, altar),
+    ] {
+        let path = grid.path_between(from, to).expect(name);
+        // Down by the stairs, not over an edge, and there is a way back up them.
+        let steps = path.windows(2).map(|w| w[0].z - w[1].z);
+        let steepest = steps.fold(0.0, f32::max);
+        assert!(steepest <= 18.0, "{name}: a drop of {steepest}");
+        assert!(
+            grid.path_between(to, from).is_some(),
+            "{name}: no way back"
+        );
+        walked += length(&path);
+        println!("{name}: {:.0} u, {walked:.0} from the entry", length(&path));
+    }
+    let to_warden = grid.path_between(entry, warden).expect("the descent");
+    println!("entry to the Warden: {:.0} u", length(&to_warden));
     assert!(
         (3800.0..5200.0).contains(&length(&to_warden)),
         "{}",
         length(&to_warden)
     );
-    // The stair is climbed: the path ends on the hall's raised floor.
-    assert!(to_warden.last().unwrap().z > 80.0);
-    assert!(
-        to_warden.iter().any(|p| p.z > 30.0 && p.z < 80.0),
-        "by the steps"
-    );
-    // The PVS cuts: the entry hall does not see the Warden's hall.
-    let a = bsp.leaf_for_point(entry + Vec3::Z * 22.0);
-    let b = bsp.leaf_for_point(warden + Vec3::Z * 22.0);
-    let row = bsp.decompress_pvs(a);
-    assert!(!Bsp::leaf_in_pvs(&row, b), "the entry hall sees the Warden");
+    // The venomers' gallery is climbed by its steps.
+    let gallery = Vec3::new(992.0, 368.0, -168.0);
+    let up = grid
+        .path_between(antechamber, gallery)
+        .expect("the gallery's steps");
+    assert!(up.last().unwrap().z > -180.0);
+
+    // The PVS cuts: the entry sees neither the Antechamber nor the Warden.
+    let eye = Vec3::Z * 22.0;
+    let row = bsp.decompress_pvs(bsp.leaf_for_point(entry + eye));
+    for (name, at) in [("the Antechamber", antechamber), ("the Warden", warden)] {
+        let leaf = bsp.leaf_for_point(at + eye);
+        assert!(!Bsp::leaf_in_pvs(&row, leaf), "the entry sees {name}");
+    }
+    // Whoever stands at the shrine is out of the sight of both venomers' posts: stepping
+    // back to it is the Antechamber's lesson.
+    let shrine = Vec3::new(832.0, 512.0, -232.0);
+    let posts = bsp.creature_posts();
+    let venomers: Vec<_> = posts
+        .iter()
+        .filter(|p| p.encounter == "antechamber")
+        .collect();
+    assert_eq!(venomers.len(), 2);
+    for v in venomers {
+        for body in [Vec3::ZERO, Vec3::X * 14.0, Vec3::X * -14.0, eye] {
+            let sight = bsp.trace(Hull::Point, v.origin + eye, shrine + body);
+            assert!(sight.fraction < 1.0, "{:?} sees the shrine", v.origin);
+        }
+    }
     #[cfg(not(debug_assertions))]
     assert!(took.as_millis() < 500, "nav build took {took:?}");
 }

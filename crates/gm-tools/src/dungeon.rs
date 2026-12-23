@@ -1,90 +1,250 @@
-//! Generator for the tutorial dungeon (PLAN.md 11.8 Phase 7, COMPANIONS.md 12) and its
-//! steps (SKILLS.md 5): an entry hall with a campfire, a passage with two turns (the PVS
-//! must cut) whose first leg a shield-bearer keeps (the gate), the hall and its pack of three,
-//! a short stair two venomers hold above a shrine (the antechamber), and the Warden's hall.
-//! Rooms are rectangles cut out of rock on a 64-unit grid; everything that is not a room is
-//! solid.
+//! Generator for the tutorial dungeon (COMPANIONS.md 12, SKILLS.md 5, BUILDING.md "Maps"): a
+//! staged descent. Five rooms from west to east, each 2 to 4 m lower than the last and each
+//! built like the lesson it teaches, joined by stairs: the Threshold (the camp), the Gate (a
+//! wall with one portal and a man in it), the Hall (pillars and overturned tables, a pack of
+//! three), the Antechamber (low and green, two venomers on a gallery, the shrine in an alcove
+//! they cannot see into) and the Warden's Chamber; behind its dais a passage goes down to the
+//! altar, out of the Warden's sight and leash.
+//!
+//! The rooms are rectangles cut out of rock on a 32-unit grid (`SPACES`, `ROCK`); what stands
+//! in them is written after. North is +y, and all heights are absolute.
 
-use crate::mapgen::{Air, Bake, Map};
+use crate::mapgen::{Air, Bake, Fire, Map};
 
-/// The grid the rooms are cut on.
-const CELL: f32 = 64.0;
-/// The whole dungeon, in cells.
-const X0: i32 = -32;
-const X1: i32 = 32;
-const Y0: i32 = -16;
-const Y1: i32 = 16;
-const WALL: f32 = 16.0;
-/// Top of the rock; the Warden's hall is this high above the lower floor.
-const TOP: f32 = 384.0;
-/// The Warden's hall stands this much higher than the rest.
-pub const HALL_FLOOR: f32 = 64.0;
-
-/// A room: a rectangle of cells with its ceiling height above the lower floor.
-struct Room {
-    x0: i32,
-    y0: i32,
-    x1: i32,
-    y1: i32,
-    ceiling: f32,
+/// What each surface wears. The textures are today's (`assets/textures/base.wad`): the
+/// true-colour tiles replace them here and nowhere else. The director's art direction for
+/// that remap (2026-12-23): worn flagstones through the whole descent; cracked, glowing
+/// ground around the Warden's dais (`CRACKED`) and nowhere else.
+mod tex {
+    /// Worn flagstones: every floor and every tread.
+    pub const FLAGS: &str = "dungeon_floor";
+    /// The cracked, glowing ground: the dais and the ring round it.
+    pub const CRACKED: &str = "rune_stone";
+    /// Walls: the rough rock of the camp and the Chamber, the gate's dressed blocks, the
+    /// Hall's and the altar room's pale ashlar, the Antechamber's black damp stone.
+    pub const ROUGH: &str = "dungeon_wall";
+    pub const BLOCKS: &str = "cobble";
+    pub const ASHLAR: &str = "floor_stone";
+    pub const DAMP: &str = "soot_stone";
+    pub const CEILING: &str = "dungeon_wall";
+    /// Pillars, the shrine and the altar.
+    pub const CARVED: &str = "rune_stone";
+    /// Door frames, bases, cornices, risers.
+    pub const TRIM: &str = "trim_dark";
+    pub const IRON: &str = "metal_panel";
+    pub const WOOD: &str = "ramp_wood";
+    pub const CLOTH: &str = "roof_tile";
+    pub const COALS: &str = "coals";
+    /// What glows behind a grate: daylight, or the pale light over the altar.
+    pub const GLOW: &str = "light_panel";
 }
 
-const fn room(x0: i32, y0: i32, x1: i32, y1: i32, ceiling: f32) -> Room {
-    Room {
-        x0,
-        y0,
-        x1,
-        y1,
+/// A rectangle on the ground: x0, y0, x1, y1, in units, on the 32 grid.
+type Rect = [i32; 4];
+
+/// A space cut out of the rock: a room, or a stretch of a stair with its own ceiling. The
+/// floor is its lowest; steps and platforms stand on it.
+struct Space {
+    /// The room's `gm_area` key, or nothing for a stair.
+    key: Option<&'static str>,
+    rect: Rect,
+    floor: f32,
+    ceiling: f32,
+    wall: &'static str,
+}
+
+const fn room(
+    key: &'static str,
+    rect: Rect,
+    floor: f32,
+    ceiling: f32,
+    wall: &'static str,
+) -> Space {
+    Space {
+        key: Some(key),
+        rect,
+        floor,
         ceiling,
+        wall,
     }
 }
 
-/// Entry hall, three passage legs, the hall, stair, the Warden's hall (in cells of 64 u).
-const ROOMS: [Room; 7] = [
-    room(-31, -7, -21, 7, 288.0),
-    room(-21, -1, -14, 2, 160.0),
-    room(-17, 2, -14, 10, 160.0),
-    room(-14, 7, -9, 10, 160.0),
-    room(-9, 2, 3, 14, 288.0),
-    room(3, 7, 9, 10, 224.0),
-    room(9, -3, 31, 14, TOP),
-];
-
-fn open(x: i32, y: i32) -> bool {
-    ROOMS
-        .iter()
-        .any(|r| (r.x0..r.x1).contains(&x) && (r.y0..r.y1).contains(&y))
+const fn link(rect: Rect, floor: f32, ceiling: f32, wall: &'static str) -> Space {
+    Space {
+        key: None,
+        rect,
+        floor,
+        ceiling,
+        wall,
+    }
 }
 
-/// Posts of the creatures: `(creature, encounter, x, y, z, yaw)`, the Warden last.
-pub const POSTS: [(&str, &str, f32, f32, f32, i32); 7] = [
-    ("shieldbearer", "gate", -1216.0, 32.0, 25.0, 180),
-    ("cutthroat", "hall", -352.0, 448.0, 25.0, 180),
-    ("cutthroat", "hall", -352.0, 640.0, 25.0, 180),
-    ("cutthroat", "hall", -160.0, 544.0, 25.0, 180),
-    (
-        "venomer",
-        "antechamber",
-        512.0,
-        480.0,
-        HALL_FLOOR + 25.0,
-        180,
-    ),
-    (
-        "venomer",
-        "antechamber",
-        512.0,
-        608.0,
-        HALL_FLOOR + 25.0,
-        180,
-    ),
-    ("warden", "warden", 1600.0, 352.0, HALL_FLOOR + 25.0, 180),
+const THRESHOLD: Space = room(
+    "threshold",
+    [-2048, -320, -1472, 320],
+    0.0,
+    288.0,
+    tex::ROUGH,
+);
+const GATE: Space = room(
+    "gate",
+    [-1472, -256, -832, 256],
+    -64.0,
+    256.0,
+    tex::BLOCKS,
+);
+const HALL: Space = room("hall", [-576, -448, 320, 448], -160.0, 128.0, tex::ASHLAR);
+const ANTECHAMBER: Space = room(
+    "antechamber",
+    [576, -64, 1088, 576],
+    -256.0,
+    -96.0,
+    tex::DAMP,
+);
+const CHAMBER: Space = room(
+    "warden",
+    [576, -1280, 1728, -320],
+    -384.0,
+    0.0,
+    tex::ROUGH,
+);
+const ALTAR_ROOM: Space = room(
+    "altar_room",
+    [832, -2176, 1472, -1664],
+    -448.0,
+    -128.0,
+    tex::ASHLAR,
+);
+
+/// The rooms in the order they are met, then the stairs between them.
+const SPACES: [Space; 13] = [
+    THRESHOLD,
+    GATE,
+    HALL,
+    ANTECHAMBER,
+    CHAMBER,
+    ALTAR_ROOM,
+    // The way out: a stair up to daylight behind the camp.
+    link([-2304, -64, -2048, 64], 0.0, 256.0, tex::ROUGH),
+    // Gate to Hall, its ceiling coming down with it.
+    link([-832, -96, -704, 96], -160.0, 96.0, tex::BLOCKS),
+    link([-704, -96, -576, 96], -160.0, 32.0, tex::BLOCKS),
+    // Hall to Antechamber.
+    link([320, 160, 448, 352], -256.0, 0.0, tex::ASHLAR),
+    link([448, 160, 576, 352], -256.0, -96.0, tex::DAMP),
+    // The broad stair to the Chamber, and the passage behind the dais.
+    link([704, -320, 960, -64], -384.0, -96.0, tex::DAMP),
+    link([1056, -1664, 1248, -1280], -448.0, -176.0, tex::ROUGH),
 ];
 
-/// Where a body stands to use the shrine, before its altar at the stair's foot, out of the
-/// venomers' sight; and the campfire in the entry hall (SKILLS.md 5).
-const SHRINE: (f32, f32) = (112.0, 736.0);
-const CAMPFIRE: (f32, f32) = (-1728.0, 320.0);
+/// Rock left standing inside the rooms, floor to ceiling.
+const ROCK: [Rect; 9] = [
+    // Between the Threshold and the Gate, an opening of 6 m.
+    [-1504, -320, -1472, -96],
+    [-1504, 96, -1472, 320],
+    // The gate's wall, its portal 5 m wide.
+    [-1120, -256, -1056, -80],
+    [-1120, 80, -1056, 256],
+    // The Antechamber's north end is the shrine's alcove: rock west and east of it, and a
+    // screen before the shrine that the gallery cannot see round. It opens to the south-west,
+    // towards whoever comes down the stair.
+    [576, 448, 704, 576],
+    [928, 416, 1088, 576],
+    [800, 416, 928, 448],
+    // The Antechamber's south wall is the rock's own; these two narrow the way out of it.
+    [576, -64, 640, -32],
+    [1024, -64, 1088, -32],
+];
+
+/// The gate's portal: how high it stands, and the opening from the camp.
+const PORTAL_TOP: f32 = 96.0;
+const MOUTH_TOP: f32 = 176.0;
+
+/// The gallery in the Antechamber: 2 m up along its east wall, a flight of steps at its south
+/// end.
+const GALLERY: Rect = [928, 128, 1088, 416];
+const GALLERY_TOP: f32 = ANTECHAMBER.floor + 64.0;
+
+/// The dais the Warden stands before, steps along its whole front.
+const DAIS: Rect = [896, -1280, 1408, -1088];
+const DAIS_TOP: f32 = CHAMBER.floor + 48.0;
+
+/// The middles of the pillars, each 2 m square.
+const HALL_PILLARS: [(f32, f32); 6] = [
+    (-384.0, -256.0),
+    (-384.0, 256.0),
+    (-128.0, -288.0),
+    (-128.0, 288.0),
+    (128.0, -256.0),
+    (128.0, 256.0),
+];
+const CHAMBER_PILLARS: [(f32, f32); 6] = [
+    (832.0, -640.0),
+    (1472.0, -640.0),
+    (832.0, -896.0),
+    (1472.0, -896.0),
+    (832.0, -1088.0),
+    (1472.0, -1088.0),
+];
+
+/// A standing body's origin above its floor.
+const STAND: f32 = 25.0;
+
+/// Posts of the creatures: `(creature, encounter, x, y, z, yaw)`, the Warden last.
+const POSTS: [(&str, &str, f32, f32, f32, i32); 7] = [
+    (
+        "shieldbearer",
+        "gate",
+        -1152.0,
+        0.0,
+        GATE.floor + STAND,
+        180,
+    ),
+    ("cutthroat", "hall", -64.0, -160.0, HALL.floor + STAND, 180),
+    ("cutthroat", "hall", -64.0, 160.0, HALL.floor + STAND, 180),
+    ("cutthroat", "hall", 128.0, 0.0, HALL.floor + STAND, 180),
+    (
+        "venomer",
+        "antechamber",
+        992.0,
+        176.0,
+        GALLERY_TOP + STAND,
+        180,
+    ),
+    (
+        "venomer",
+        "antechamber",
+        992.0,
+        368.0,
+        GALLERY_TOP + STAND,
+        180,
+    ),
+    (
+        "warden",
+        "warden",
+        1152.0,
+        -960.0,
+        CHAMBER.floor + STAND,
+        90,
+    ),
+];
+
+/// Where a body stands to use the fire, the shrine and the altar; the shrine's and the
+/// altar's stones are behind these points.
+const CAMPFIRE: [f32; 3] = [-1856.0, 192.0, THRESHOLD.floor];
+const SHRINE: [f32; 3] = [832.0, 528.0, ANTECHAMBER.floor];
+const ALTAR: [f32; 3] = [1152.0, -2080.0, ALTAR_ROOM.floor];
+
+/// The markers: a stage's own key, the shrine, and the way back to the town.
+const GOALS: [(&str, f32, f32, f32); 7] = [
+    ("to:town", -2000.0, 0.0, THRESHOLD.floor),
+    ("gate", -1152.0, 0.0, GATE.floor),
+    ("hall", -128.0, 0.0, HALL.floor),
+    ("antechamber", 832.0, 256.0, ANTECHAMBER.floor),
+    ("shrine", 832.0, 480.0, ANTECHAMBER.floor),
+    ("warden", 1152.0, -860.0, CHAMBER.floor),
+    ("rite", 1152.0, -2032.0, ALTAR_ROOM.floor),
+];
 
 const BAKE: Bake = Bake::indoors(11, [150, 160, 200]);
 
@@ -94,189 +254,660 @@ const AIR: Air = Air {
     sun_color: None,
     fog: Some((0.0011, [5, 5, 8])),
 };
+/// The Antechamber's own air: a green haze.
+const HAZE: (f32, [u8; 3]) = (0.002, [14, 30, 12]);
 
-/// The dungeon as `.map` text.
-pub fn generate() -> String {
-    let mut m = Map::new();
-    m.comment(&[
-        "gamengine dungeon: the tutorial. Generated by `gm-tools map gen-dungeon`:",
-        "edit the generator (crates/gm-tools/src/dungeon.rs), not this file.",
-    ]);
-    m.worldspawn("dungeon", &BAKE, &AIR);
-    let (ex0, ex1) = (X0 as f32 * CELL, X1 as f32 * CELL);
-    let (ey0, ey1) = (Y0 as f32 * CELL, Y1 as f32 * CELL);
+const WARM: [u8; 3] = [255, 170, 90];
+const EMBER: [u8; 3] = [255, 140, 60];
+const RED: [u8; 3] = [255, 84, 44];
+const COLD: [u8; 3] = [150, 190, 255];
+const PALE: [u8; 3] = [214, 226, 255];
+const GREEN: [u8; 3] = [130, 230, 90];
+const TEAL: [u8; 3] = [90, 235, 215];
 
-    // The shell: floor, ceiling and four walls round the whole extent.
-    m.boxb(
-        [ex0 - WALL, ey0 - WALL, -WALL],
-        [ex1 + WALL, ey1 + WALL, 0.0],
-        "dungeon_floor",
-        "dungeon_floor",
-        "dungeon_floor",
-    );
-    m.boxb(
-        [ex0 - WALL, ey0 - WALL, TOP],
-        [ex1 + WALL, ey1 + WALL, TOP + WALL],
-        "dungeon_wall",
-        "dungeon_wall",
-        "dungeon_wall",
-    );
-    for (x0, y0, x1, y1) in [
-        (ex0 - WALL, ey0 - WALL, ex0, ey1 + WALL),
-        (ex1, ey0 - WALL, ex1 + WALL, ey1 + WALL),
-        (ex0, ey0 - WALL, ex1, ey0),
-        (ex0, ey1, ex1, ey1 + WALL),
-    ] {
-        m.boxb(
-            [x0, y0, 0.0],
-            [x1, y1, TOP],
-            "dungeon_wall",
-            "dungeon_wall",
-            "dungeon_wall",
-        );
-    }
+/// The grid the rock is cut on, and the rock's own bottom and top.
+const CELL: i32 = 32;
+const BOTTOM: f32 = -480.0;
+const TOP: f32 = 320.0;
 
-    // Rock: every cell that is not a room, merged into rows and the rows into slabs.
-    let mut runs: Vec<(i32, i32, i32, i32)> = Vec::new(); // x0, x1, y0, y1
-    for y in Y0..Y1 {
-        let mut x = X0;
-        while x < X1 {
-            if open(x, y) {
-                x += 1;
+fn holds(r: &Rect, x: i32, y: i32) -> bool {
+    (r[0]..r[2]).contains(&x) && (r[1]..r[3]).contains(&y)
+}
+
+/// Whether the cell with its corner at (x, y) is cut out of the rock.
+fn open(x: i32, y: i32) -> bool {
+    SPACES.iter().any(|s| holds(&s.rect, x, y)) && !ROCK.iter().any(|r| holds(r, x, y))
+}
+
+/// The space a cell of rock faces: the nearest within one cell, whose wall it wears. Rock
+/// that faces nothing is left out.
+fn faces(x: i32, y: i32) -> Option<usize> {
+    let gap = |a0: i32, a1: i32, v: i32| (a0 - v - CELL).max(v - a1).max(-CELL);
+    let near = |r: &Rect| {
+        let (dx, dy) = (gap(r[0], r[2], x), gap(r[1], r[3], y));
+        (dx <= 0 && dy <= 0).then_some((dx.max(dy), dx + dy))
+    };
+    (0..SPACES.len())
+        .filter_map(|i| near(&SPACES[i].rect).map(|d| (d, i)))
+        .min()
+        .map(|(_, i)| i)
+}
+
+/// A box of one texture.
+fn solid(m: &mut Map, mins: [f32; 3], maxs: [f32; 3], tex: &str) {
+    m.boxb(mins, maxs, tex, tex, tex);
+}
+
+/// Brushes that stop bodies and arrows, and do not cut the visibility up.
+fn detail(m: &mut Map, brushes: impl FnOnce(&mut Map)) {
+    m.brush_entity(&[("classname", "func_detail".into())], brushes);
+}
+
+/// The rock between the spaces, and each space's floor and ceiling.
+fn rock(m: &mut Map) {
+    let bound = |i: usize, far: fn(i32, i32) -> i32| {
+        SPACES.iter().map(|s| s.rect[i]).reduce(far).unwrap_or(0)
+    };
+    let (x0, y0) = (bound(0, i32::min) - CELL, bound(1, i32::min) - CELL);
+    let (x1, y1) = (bound(2, i32::max) + CELL, bound(3, i32::max) + CELL);
+    // Cells in rows, equal rows into slabs: x0, x1, y0, y1 and the space they face.
+    let mut slabs: Vec<([i32; 4], usize)> = Vec::new();
+    for y in (y0..y1).step_by(CELL as usize) {
+        let at = |x: i32| faces(x, y).filter(|_| !open(x, y));
+        let mut x = x0;
+        while x < x1 {
+            let Some(face) = at(x) else {
+                x += CELL;
                 continue;
-            }
+            };
             let start = x;
-            while x < X1 && !open(x, y) {
-                x += 1;
+            while x < x1 && at(x) == Some(face) {
+                x += CELL;
             }
-            match runs
-                .iter_mut()
-                .find(|r| r.0 == start && r.1 == x && r.3 == y)
-            {
-                Some(r) => r.3 = y + 1,
-                None => runs.push((start, x, y, y + 1)),
+            let grows = |s: &&mut ([i32; 4], usize)| {
+                s.1 == face && s.0[0] == start && s.0[1] == x && s.0[3] == y
+            };
+            match slabs.iter_mut().find(grows) {
+                Some(s) => s.0[3] = y + CELL,
+                None => slabs.push(([start, x, y, y + CELL], face)),
             }
         }
     }
-    for (x0, x1, y0, y1) in runs {
-        m.boxb(
-            [x0 as f32 * CELL, y0 as f32 * CELL, 0.0],
-            [x1 as f32 * CELL, y1 as f32 * CELL, TOP],
-            "dungeon_wall",
-            "dungeon_wall",
-            "dungeon_wall",
+    for ([x0, x1, y0, y1], face) in slabs {
+        solid(
+            m,
+            [x0 as f32, y0 as f32, BOTTOM],
+            [x1 as f32, y1 as f32, TOP],
+            SPACES[face].wall,
         );
     }
-    // Ceilings lower than the rock's top.
-    for r in ROOMS.iter().filter(|r| r.ceiling < TOP) {
+    for s in &SPACES {
+        let [x0, y0, x1, y1] = s.rect.map(|v| v as f32);
         m.boxb(
-            [r.x0 as f32 * CELL, r.y0 as f32 * CELL, r.ceiling],
-            [r.x1 as f32 * CELL, r.y1 as f32 * CELL, TOP],
-            "dungeon_wall",
-            "dungeon_wall",
-            "trim_dark",
+            [x0, y0, BOTTOM],
+            [x1, y1, s.floor],
+            tex::TRIM,
+            tex::FLAGS,
+            tex::TRIM,
+        );
+        m.boxb(
+            [x0, y0, s.ceiling],
+            [x1, y1, TOP],
+            s.wall,
+            tex::TRIM,
+            tex::CEILING,
         );
     }
+}
 
-    // The stair: four steps of 16 up to the hall's floor, which is a slab on the lower one.
-    for i in 0..4 {
-        let x = 240.0 + 48.0 * i as f32;
-        m.boxb(
-            [x, 448.0, 16.0 * i as f32],
-            [576.0, 640.0, 16.0 * (i + 1) as f32],
-            "trim_dark",
-            "dungeon_floor",
-            "trim_dark",
-        );
-    }
-    m.boxb(
-        [576.0, -192.0, 0.0],
-        [1984.0, 896.0, HALL_FLOOR],
-        "trim_dark",
-        "dungeon_floor",
-        "trim_dark",
-    );
-    // The hall: four pillars and the dais the Warden stands before.
-    for (x, y) in [
-        (960.0, 64.0),
-        (960.0, 576.0),
-        (1344.0, 64.0),
-        (1344.0, 576.0),
-    ] {
-        m.boxb(
-            [x, y, HALL_FLOOR],
-            [x + 64.0, y + 64.0, TOP],
-            "rune_stone",
-            "rune_stone",
-            "rune_stone",
-        );
-    }
-    m.boxb(
-        [1728.0, 160.0, HALL_FLOOR],
-        [1984.0, 544.0, HALL_FLOOR + 16.0],
-        "trim_dark",
-        "rune_stone",
-        "trim_dark",
-    );
-    // The hall: two blocks of waist-high cover between its doors; the shrine's altar
-    // against its east wall, beside the stair.
-    m.boxb(
-        [SHRINE.0 + 24.0, SHRINE.1 - 32.0, 0.0],
-        [SHRINE.0 + 80.0, SHRINE.1 + 32.0, 40.0],
-        "rune_stone",
-        "rune_stone",
-        "rune_stone",
-    );
-    for y in [320.0, 640.0] {
-        m.boxb(
-            [-256.0, y, 0.0],
-            [-192.0, y + 64.0, 44.0],
-            "trim_dark",
-            "metal_panel",
-            "trim_dark",
-        );
-    }
+/// The flights: each runs at least twice its rise (`Map::stairs_x`).
+fn stairs(m: &mut Map) {
+    let (side, top) = (tex::TRIM, tex::FLAGS);
+    // The way out, up to a landing in the daylight.
+    m.stairs_x(-2048.0, -2240.0, -64.0, 64.0, 0.0, 96.0, side, top);
+    m.boxb([-2304.0, -64.0, 0.0], [-2240.0, 64.0, 96.0], side, top, side);
+    m.stairs_x(-1344.0, -1472.0, -96.0, 96.0, -64.0, 0.0, side, top);
+    m.stairs_x(-576.0, -832.0, -96.0, 96.0, -160.0, -64.0, side, top);
+    m.stairs_x(576.0, 320.0, 160.0, 352.0, -256.0, -160.0, side, top);
+    m.stairs_y(-320.0, -64.0, 704.0, 960.0, -384.0, -256.0, side, top);
+    m.stairs_y(-1664.0, -1280.0, 1056.0, 1248.0, -448.0, DAIS_TOP, side, top);
+}
 
-    // Torches: warm in the low rooms, cold in the hall, a red glow on the dais.
-    let warm = [255, 170, 90];
-    for (x, y, z, light) in [
-        (-1960.0, -400.0, 170.0, 330),
-        (-1960.0, 400.0, 170.0, 330),
-        (-1380.0, -400.0, 170.0, 290),
-        (-1380.0, 400.0, 170.0, 290),
-        (-1664.0, 0.0, 250.0, 260),
-        (-1150.0, 32.0, 120.0, 250),
-        (-992.0, 384.0, 120.0, 250),
-        (-736.0, 544.0, 120.0, 250),
-        (-540.0, 170.0, 170.0, 300),
-        (-540.0, 860.0, 170.0, 300),
-        (160.0, 170.0, 170.0, 300),
-        (160.0, 860.0, 170.0, 300),
-        (-192.0, 512.0, 250.0, 290),
-        (384.0, 544.0, 170.0, 250),
-    ] {
-        m.light(x, y, z, light, warm);
-    }
-    let cold = [150, 190, 255];
-    for (x, y) in [
-        (800.0, 0.0),
-        (800.0, 700.0),
-        (1180.0, 352.0),
-        (1560.0, 0.0),
-        (1560.0, 700.0),
-        (640.0, 352.0),
-    ] {
-        m.light(x, y, 300.0, 360, cold);
-    }
-    m.light(1856.0, 352.0, 150.0, 400, [255, 90, 50]);
-    m.light(SHRINE.0 + 48.0, SHRINE.1, 120.0, 220, [120, 230, 210]);
-    m.light(CAMPFIRE.0, CAMPFIRE.1, 48.0, 200, [255, 150, 60]);
+/// The wedge that rounds an opening's upper corner: a right triangle in the plane across the
+/// way, `reach` along each leg, its square corner at `corner` (y and z), towards +y or -y,
+/// `x0..x1` thick.
+fn spandrel(m: &mut Map, x0: f32, x1: f32, corner: (f32, f32), reach: f32, tex: &str) {
+    let (y, z) = corner;
+    let (yt, zt) = (y + reach, z - reach.abs());
+    let faces = [
+        ([x0, y, z], [x0, yt, z], [x0, y, zt], tex),
+        ([x1, y, z], [x1, yt, z], [x1, y, zt], tex),
+        ([x0, y, z], [x1, y, z], [x1, yt, z], tex),
+        ([x0, y, z], [x1, y, z], [x1, y, zt], tex),
+        ([x0, yt, z], [x1, yt, z], [x1, y, zt], tex),
+    ];
+    let inside = [(x0 + x1) * 0.5, y + reach * 0.25, z - reach.abs() * 0.25];
+    m.convex(&faces, inside);
+}
 
-    // Arrivals in the entry hall, facing the passage.
+/// A pillar 2 m square from floor to ceiling, with a base and a capital.
+fn pillar(m: &mut Map, (x, y): (f32, f32), room: &Space) {
+    let square = |half: f32, z0: f32, z1: f32| ([x - half, y - half, z0], [x + half, y + half, z1]);
+    let (a, b) = square(32.0, room.floor, room.ceiling);
+    solid(m, a, b, tex::CARVED);
+    detail(m, |m| {
+        let (a, b) = square(40.0, room.floor, room.floor + 16.0);
+        solid(m, a, b, tex::TRIM);
+        let (a, b) = square(40.0, room.ceiling - 24.0, room.ceiling);
+        solid(m, a, b, tex::TRIM);
+    });
+}
+
+/// Pilasters against a room's west or east wall (`x` the wall's face, `out` +1 or -1 into
+/// the room) or, turned, its south or north wall.
+fn pilasters(m: &mut Map, room: &Space, wall: f32, out: f32, turned: bool, along: &[f32]) {
+    detail(m, |m| {
+        for &c in along {
+            let (n0, n1) = (wall.min(wall + 16.0 * out), wall.max(wall + 16.0 * out));
+            let (a0, a1) = (c - 16.0, c + 16.0);
+            let (mins, maxs) = if turned {
+                ([a0, n0, room.floor], [a1, n1, room.ceiling])
+            } else {
+                ([n0, a0, room.floor], [n1, a1, room.ceiling])
+            };
+            solid(m, mins, maxs, tex::TRIM);
+        }
+    });
+}
+
+/// A torch: an iron bracket out of a wall in the direction `out`, the flame on its end.
+fn torch(m: &mut Map, wall: [f32; 3], out: [f32; 2], light: u32) {
+    let [x, y, z] = wall;
+    let (ex, ey) = (x + 12.0 * out[0], y + 12.0 * out[1]);
+    detail(m, |m| {
+        solid(
+            m,
+            [x.min(ex) - 2.0, y.min(ey) - 2.0, z - 4.0],
+            [x.max(ex) + 2.0, y.max(ey) + 2.0, z],
+            tex::IRON,
+        );
+        solid(
+            m,
+            [ex - 3.0, ey - 3.0, z - 12.0],
+            [ex + 3.0, ey + 3.0, z + 6.0],
+            tex::WOOD,
+        );
+    });
+    m.fire(&Fire {
+        at: [ex + 4.0 * out[0], ey + 4.0 * out[1], z + 14.0],
+        light,
+        color: WARM,
+        size: 1.0,
+    });
+}
+
+/// A brazier: a stone foot 1 m square with an iron bowl of coals.
+fn brazier(m: &mut Map, x: f32, y: f32, floor: f32, light: u32, color: [u8; 3]) {
+    detail(m, |m| {
+        let square = |half: f32, z0: f32, z1: f32| {
+            (
+                [x - half, y - half, floor + z0],
+                [x + half, y + half, floor + z1],
+            )
+        };
+        let (a, b) = square(10.0, 0.0, 24.0);
+        solid(m, a, b, tex::TRIM);
+        let (a, b) = square(16.0, 24.0, 36.0);
+        m.boxb(a, b, tex::IRON, tex::COALS, tex::IRON);
+    });
+    m.fire(&Fire {
+        at: [x, y, floor + 48.0],
+        light,
+        color,
+        size: 1.8,
+    });
+}
+
+/// A grate in a ceiling with light behind it: a shaft falls from here.
+fn grate(m: &mut Map, x: f32, y: f32, ceiling: f32, light: u32, color: [u8; 3]) {
+    let (h, z) = (64.0, ceiling);
+    detail(m, |m| {
+        solid(m, [x - h, y - h, z - 2.0], [x + h, y + h, z], tex::GLOW);
+        for (a, b) in [
+            ([-h - 8.0, -h - 8.0], [h + 8.0, -h]),
+            ([-h - 8.0, h], [h + 8.0, h + 8.0]),
+            ([-h - 8.0, -h], [-h, h]),
+            ([h, -h], [h + 8.0, h]),
+        ] {
+            solid(
+                m,
+                [x + a[0], y + a[1], z - 12.0],
+                [x + b[0], y + b[1], z],
+                tex::IRON,
+            );
+        }
+        for i in [-32.0, 0.0, 32.0] {
+            solid(
+                m,
+                [x + i - 3.0, y - h, z - 8.0],
+                [x + i + 3.0, y + h, z - 2.0],
+                tex::IRON,
+            );
+        }
+    });
+    m.light(x, y, z - 24.0, light, color);
+}
+
+/// 1: the camp, a fire in it, and the stair up to the day behind.
+fn threshold(m: &mut Map) {
+    let r = &THRESHOLD;
+    // The opening down to the Gate, framed, and a torch each side of it: the way on.
+    solid(
+        m,
+        [-1504.0, -96.0, MOUTH_TOP],
+        [-1472.0, 96.0, r.ceiling],
+        r.wall,
+    );
+    spandrel(m, -1504.0, -1472.0, (-96.0, MOUTH_TOP), 40.0, r.wall);
+    spandrel(m, -1504.0, -1472.0, (96.0, MOUTH_TOP), -40.0, r.wall);
+    for y in [-136.0, 136.0] {
+        torch(m, [-1504.0, y, 96.0], [-1.0, 0.0], 230);
+    }
+    pilasters(m, r, -2048.0, 1.0, false, &[-200.0, -96.0, 96.0, 200.0]);
+    pilasters(m, r, -1504.0, -1.0, false, &[-200.0, 200.0]);
+    // Three timbers hold the roof.
+    detail(m, |m| {
+        for x in [-1952.0, -1760.0, -1568.0] {
+            solid(
+                m,
+                [x - 12.0, -320.0, r.ceiling - 28.0],
+                [x + 12.0, 320.0, r.ceiling],
+                tex::WOOD,
+            );
+        }
+    });
+    // Daylight at the head of the way out.
+    detail(m, |m| {
+        solid(m, [-2304.0, -48.0, 96.0], [-2300.0, 48.0, 224.0], tex::GLOW);
+        for y in [-32.0, 0.0, 32.0] {
+            solid(
+                m,
+                [-2300.0, y - 3.0, 96.0],
+                [-2292.0, y + 3.0, 224.0],
+                tex::IRON,
+            );
+        }
+    });
+    m.light(-2264.0, 0.0, 200.0, 420, COLD);
+    m.light(-1984.0, 0.0, 200.0, 230, COLD);
+
+    // The fire: a ring of stones and two logs, low enough to walk over.
+    let [x, y, z] = CAMPFIRE;
+    detail(m, |m| {
+        for i in 0..8 {
+            let turn = 45.0 * i as f32;
+            let (sin, cos) = [(0.0, 1.0), (0.7, 0.7), (1.0, 0.0), (0.7, -0.7)][i % 4];
+            let side = if i < 4 { 1.0 } else { -1.0 };
+            let at = [x + 22.0 * cos * side, y + 22.0 * sin * side, z];
+            m.obb(at, [5.0, 6.0], 7.0, turn, tex::DAMP, tex::DAMP, tex::DAMP);
+        }
+        for turn in [30.0, 120.0] {
+            m.obb(
+                [x, y, z],
+                [15.0, 3.0],
+                8.0,
+                turn,
+                tex::WOOD,
+                tex::COALS,
+                tex::WOOD,
+            );
+        }
+    });
+    m.fire(&Fire {
+        at: [x, y, z + 20.0],
+        light: 400,
+        color: EMBER,
+        size: 2.0,
+    });
+    camp(m);
+}
+
+/// The camp's things, until models stand for them: bedrolls round the fire, crates by the
+/// wall.
+fn camp(m: &mut Map) {
+    detail(m, |m| {
+        for (bx, by, turn) in [
+            (-1936.0, 240.0, 60.0),
+            (-1776.0, 240.0, 120.0),
+            (-1856.0, 276.0, 90.0),
+        ] {
+            m.obb(
+                [bx, by, 0.0],
+                [30.0, 12.0],
+                5.0,
+                turn,
+                tex::CLOTH,
+                tex::CLOTH,
+                tex::CLOTH,
+            );
+        }
+        for (cx, cy, cz, half, turn) in [
+            (-1600.0, 272.0, 0.0, 20.0, 0.0),
+            (-1560.0, 280.0, 0.0, 18.0, 15.0),
+            (-1592.0, 276.0, 40.0, 14.0, 30.0),
+            (-1960.0, -272.0, 0.0, 20.0, 10.0),
+            (-1920.0, -280.0, 0.0, 16.0, 0.0),
+        ] {
+            m.obb(
+                [cx, cy, cz],
+                [half, half],
+                half * 2.0,
+                turn,
+                tex::WOOD,
+                tex::WOOD,
+                tex::WOOD,
+            );
+        }
+    });
+}
+
+/// 2: a wall across the room with one portal, a torch each side of it, the portcullis up.
+fn gate(m: &mut Map) {
+    let r = &GATE;
+    solid(
+        m,
+        [-1120.0, -80.0, PORTAL_TOP],
+        [-1056.0, 80.0, r.ceiling],
+        r.wall,
+    );
+    spandrel(m, -1120.0, -1056.0, (-80.0, PORTAL_TOP), 48.0, r.wall);
+    spandrel(m, -1120.0, -1056.0, (80.0, PORTAL_TOP), -48.0, r.wall);
+    detail(m, |m| {
+        // Jambs and a head stand out of the wall on the side one comes from.
+        for (y0, y1) in [(-104.0, -80.0), (80.0, 104.0)] {
+            solid(
+                m,
+                [-1132.0, y0, r.floor],
+                [-1120.0, y1, PORTAL_TOP + 24.0],
+                tex::TRIM,
+            );
+        }
+        solid(
+            m,
+            [-1132.0, -80.0, PORTAL_TOP],
+            [-1120.0, 80.0, PORTAL_TOP + 24.0],
+            tex::TRIM,
+        );
+        // The portcullis: its teeth show under the head of the arch.
+        for i in -2..=2 {
+            let y = 28.0 * i as f32;
+            solid(
+                m,
+                [-1092.0, y - 3.0, PORTAL_TOP - 32.0],
+                [-1084.0, y + 3.0, PORTAL_TOP],
+                tex::IRON,
+            );
+        }
+        solid(
+            m,
+            [-1091.0, -72.0, PORTAL_TOP - 16.0],
+            [-1085.0, 72.0, PORTAL_TOP - 10.0],
+            tex::IRON,
+        );
+    });
+    for y in [-128.0, 128.0] {
+        torch(m, [-1120.0, y, 24.0], [-1.0, 0.0], 330);
+    }
+    pilasters(m, r, -256.0, 1.0, true, &[-1296.0, -944.0]);
+    pilasters(m, r, 256.0, -1.0, true, &[-1296.0, -944.0]);
+    // Beyond it is dark but for one torch down the stair.
+    torch(m, [-720.0, 96.0, -8.0], [0.0, -1.0], 230);
+}
+
+/// An overturned table: its top on edge, looking `face` (+1 or -1) along x, its legs behind.
+fn overturned(m: &mut Map, x: f32, y: f32, floor: f32, face: f32) {
+    let wood = tex::WOOD;
+    let edge = |a: f32, b: f32| (x + a * face).min(x + b * face)..(x + a * face).max(x + b * face);
+    let top = edge(0.0, 8.0);
+    solid(
+        m,
+        [top.start, y - 48.0, floor],
+        [top.end, y + 48.0, floor + 44.0],
+        wood,
+    );
+    let legs = edge(-24.0, 0.0);
+    for (dy, dz) in [(-42.0, 4.0), (-42.0, 34.0), (36.0, 4.0), (36.0, 34.0)] {
+        solid(
+            m,
+            [legs.start, y + dy, floor + dz],
+            [legs.end, y + dy + 6.0, floor + dz + 6.0],
+            wood,
+        );
+    }
+}
+
+/// 3: six pillars, a brazier in each corner, a cold grate overhead, and what the pack threw
+/// over to stand behind.
+fn hall(m: &mut Map) {
+    let r = &HALL;
+    for at in HALL_PILLARS {
+        pillar(m, at, r);
+    }
+    for x in [-448.0, 192.0] {
+        for y in [-384.0, 384.0] {
+            brazier(m, x, y, r.floor, 420, EMBER);
+        }
+    }
+    grate(m, -128.0, 0.0, r.ceiling, 400, COLD);
+    pilasters(m, r, -448.0, 1.0, true, &[-256.0, 0.0]);
+    pilasters(m, r, 448.0, -1.0, true, &[-256.0, 0.0]);
+    pilasters(m, r, -576.0, 1.0, false, &[-120.0, 120.0]);
+    pilasters(m, r, 320.0, -1.0, false, &[-256.0, 0.0, 136.0, 376.0]);
+    detail(m, |m| {
+        overturned(m, -160.0, -160.0, r.floor, -1.0);
+        overturned(m, -160.0, 160.0, r.floor, -1.0);
+        for (x, y, half, turn) in [
+            (32.0, -96.0, 22.0, 0.0),
+            (240.0, -176.0, 20.0, 20.0),
+            (-480.0, -208.0, 20.0, 35.0),
+        ] {
+            m.obb(
+                [x, y, r.floor],
+                [half, half],
+                half * 2.0,
+                turn,
+                tex::WOOD,
+                tex::WOOD,
+                tex::WOOD,
+            );
+        }
+    });
+}
+
+/// 4: low and green; the gallery along the east wall; the shrine behind its screen.
+fn antechamber(m: &mut Map) {
+    let r = &ANTECHAMBER;
+    let [x0, y0, x1, y1] = GALLERY.map(|v| v as f32);
+    m.boxb(
+        [x0, y0, r.floor],
+        [x1, y1, GALLERY_TOP],
+        r.wall,
+        tex::FLAGS,
+        tex::TRIM,
+    );
+    m.stairs_y(
+        y0 - 128.0,
+        y0,
+        x0,
+        x1,
+        r.floor,
+        GALLERY_TOP,
+        tex::TRIM,
+        tex::FLAGS,
+    );
+    detail(m, |m| {
+        // A lip along the gallery's edge, and the two posts that carry the ceiling over it.
+        solid(
+            m,
+            [x0 - 4.0, y0, GALLERY_TOP - 8.0],
+            [x0, y1, GALLERY_TOP],
+            tex::TRIM,
+        );
+        for y in [y0, 272.0, y1 - 16.0] {
+            solid(
+                m,
+                [x0 - 4.0, y, r.floor],
+                [x0 + 12.0, y + 16.0, r.ceiling],
+                tex::TRIM,
+            );
+        }
+        // Two basins the haze rises from.
+        for (x, y) in [(656.0, 32.0), (672.0, 400.0)] {
+            m.boxb(
+                [x - 24.0, y - 24.0, r.floor],
+                [x + 24.0, y + 24.0, r.floor + 14.0],
+                tex::TRIM,
+                tex::DAMP,
+                tex::TRIM,
+            );
+        }
+    });
+    m.light(656.0, 32.0, r.floor + 56.0, 330, GREEN);
+    m.light(672.0, 400.0, r.floor + 56.0, 230, GREEN);
+    m.light(1008.0, 272.0, r.ceiling - 24.0, 330, GREEN);
+    // The shrine: a stone against the alcove's back wall, a bowl of clean light on it.
+    let [x, y, z] = SHRINE;
+    solid(
+        m,
+        [x - 32.0, y + 16.0, z],
+        [x + 32.0, y + 48.0, z + 40.0],
+        tex::CARVED,
+    );
+    detail(m, |m| {
+        solid(
+            m,
+            [x - 10.0, y + 22.0, z + 40.0],
+            [x + 10.0, y + 42.0, z + 50.0],
+            tex::GLOW,
+        );
+    });
+    m.light(x, y + 8.0, z + 84.0, 330, TEAL);
+    // Torches in the way down to the Chamber: the only warm light here is the way on.
+    for (wall, out) in [(704.0, 1.0), (960.0, -1.0)] {
+        torch(m, [wall, -112.0, -176.0], [out, 0.0], 240);
+    }
+}
+
+/// 5: six pillars, the dais on cracked ground, red fires at its corners, and behind it the
+/// doorway to the altar with pale light at its end.
+fn chamber(m: &mut Map) {
+    let r = &CHAMBER;
+    for at in CHAMBER_PILLARS {
+        pillar(m, at, r);
+    }
+    let [x0, y0, x1, y1] = DAIS.map(|v| v as f32);
+    m.boxb(
+        [x0, y0, r.floor],
+        [x1, y1, DAIS_TOP],
+        tex::TRIM,
+        tex::CRACKED,
+        tex::TRIM,
+    );
+    m.stairs_y(
+        y1 + 96.0,
+        y1,
+        x0,
+        x1,
+        r.floor,
+        DAIS_TOP,
+        tex::TRIM,
+        tex::CRACKED,
+    );
+    // The ring of cracked ground the Warden stands on: a sheet the feet do not notice.
+    m.boxb(
+        [x0, y1 + 96.0, r.floor],
+        [x1, y1 + 320.0, r.floor + 1.0],
+        tex::CRACKED,
+        tex::CRACKED,
+        tex::CRACKED,
+    );
+    for x in [704.0, 1600.0] {
+        brazier(m, x, -1232.0, r.floor, 520, RED);
+        brazier(m, x, -768.0, r.floor, 460, RED);
+    }
+    for x in [640.0, 1024.0] {
+        torch(m, [x, -320.0, r.floor + 104.0], [0.0, -1.0], 420);
+    }
+    torch(m, [1408.0, -320.0, r.floor + 104.0], [0.0, -1.0], 420);
+    // The glow of the cracked ground.
+    m.light(1152.0, -1184.0, DAIS_TOP + 40.0, 380, RED);
+    // The way to the altar, framed.
+    detail(m, |m| {
+        for (a, b) in [(1032.0, 1056.0), (1248.0, 1272.0)] {
+            solid(
+                m,
+                [a, -1280.0, DAIS_TOP],
+                [b, -1264.0, -152.0],
+                tex::CARVED,
+            );
+        }
+        solid(
+            m,
+            [1056.0, -1280.0, -176.0],
+            [1248.0, -1264.0, -152.0],
+            tex::CARVED,
+        );
+    });
+    pilasters(m, r, 576.0, 1.0, false, &[-1088.0, -896.0, -640.0]);
+    pilasters(m, r, 1728.0, -1.0, false, &[-1088.0, -896.0, -640.0]);
+    pilasters(m, r, -1280.0, 1.0, true, &[832.0, 1472.0]);
+}
+
+/// 6: small and still; one pale shaft on the altar.
+fn altar_room(m: &mut Map) {
+    let r = &ALTAR_ROOM;
+    let [x, y, z] = ALTAR;
+    m.light(1152.0, -1500.0, -232.0, 260, PALE);
+    grate(m, x, y, r.ceiling, 520, PALE);
+    m.boxb(
+        [x - 48.0, y - 64.0, z],
+        [x + 48.0, y - 16.0, z + 40.0],
+        tex::CARVED,
+        tex::CARVED,
+        tex::CARVED,
+    );
+    detail(m, |m| {
+        solid(
+            m,
+            [x - 54.0, y - 70.0, z + 40.0],
+            [x + 54.0, y - 16.0, z + 46.0],
+            tex::TRIM,
+        );
+        // Four slim posts at the corners of the ground it stands on.
+        for (dx, dy) in [(-160.0, -48.0), (160.0, -48.0), (-160.0, 176.0), (160.0, 176.0)] {
+            solid(
+                m,
+                [x + dx - 12.0, y + dy - 12.0, z],
+                [x + dx + 12.0, y + dy + 12.0, r.ceiling],
+                tex::CARVED,
+            );
+        }
+    });
+    pilasters(m, r, 832.0, 1.0, false, &[-2048.0, -1792.0]);
+    pilasters(m, r, 1472.0, -1.0, false, &[-2048.0, -1792.0]);
+}
+
+/// Where people arrive, who stands where, the places' names and the markers.
+fn entities(m: &mut Map) {
+    m.entity(&[
+        ("classname", "info_player_start".into()),
+        ("origin", "-1920 0 40".into()),
+        ("angle", "0".into()),
+    ]);
     for iy in 0..3 {
         for ix in 0..3 {
             m.spawn(
-                -1856.0 + ix as f32 * 96.0,
+                -1872.0 + ix as f32 * 96.0,
                 -96.0 + iy as f32 * 96.0,
                 40.0,
                 0,
@@ -284,11 +915,6 @@ pub fn generate() -> String {
             );
         }
     }
-    m.entity(&[
-        ("classname", "info_player_start".into()),
-        ("origin", "-1900 0 40".into()),
-        ("angle", "0".into()),
-    ]);
     for (creature, encounter, x, y, z, yaw) in POSTS {
         m.entity(&[
             ("classname", "gm_creature".into()),
@@ -298,12 +924,64 @@ pub fn generate() -> String {
             ("encounter", encounter.into()),
         ]);
     }
-    for (class, (x, y)) in [("gm_shrine", SHRINE), ("gm_campfire", CAMPFIRE)] {
+    for (class, [x, y, z]) in [("gm_campfire", CAMPFIRE), ("gm_shrine", SHRINE)] {
         m.entity(&[
             ("classname", class.into()),
-            ("origin", format!("{x} {y} 0")),
+            ("origin", format!("{x} {y} {z}")),
         ]);
     }
+    m.altar(ALTAR);
+    for (key, x, y, floor) in GOALS {
+        m.goal(key, [x, y, floor + 24.0]);
+    }
+    for s in &SPACES {
+        let Some(key) = s.key else { continue };
+        let [x0, y0, x1, y1] = s.rect.map(|v| v as f32);
+        let (mins, maxs) = ([x0, y0, s.floor], [x1, y1, s.ceiling]);
+        if key == ANTECHAMBER.key.unwrap_or_default() {
+            // The one place with an air of its own (`Map::area` writes no fog).
+            let mid = [0, 1, 2].map(|i| (mins[i] + maxs[i]) * 0.5);
+            let (density, [r, g, b]) = HAZE;
+            m.entity(&[
+                ("classname", "gm_area".into()),
+                ("origin", format!("{} {} {}", mid[0], mid[1], mid[2])),
+                ("key", key.into()),
+                (
+                    "size",
+                    format!(
+                        "{} {} {}",
+                        maxs[0] - mins[0],
+                        maxs[1] - mins[1],
+                        maxs[2] - mins[2]
+                    ),
+                ),
+                ("fog_density", density.to_string()),
+                ("fog_color", format!("{r} {g} {b}")),
+            ]);
+        } else {
+            m.area(key, mins, maxs, false);
+        }
+    }
+}
+
+/// The dungeon as `.map` text.
+pub fn generate() -> String {
+    let mut m = Map::new();
+    m.comment(&[
+        "gamengine dungeon: the tutorial, a staged descent. Generated by",
+        "`gm-tools map gen-dungeon`: edit the generator (crates/gm-tools/src/dungeon.rs),",
+        "not this file.",
+    ]);
+    m.worldspawn("dungeon", &BAKE, &AIR);
+    rock(&mut m);
+    stairs(&mut m);
+    threshold(&mut m);
+    gate(&mut m);
+    hall(&mut m);
+    antechamber(&mut m);
+    chamber(&mut m);
+    altar_room(&mut m);
+    entities(&mut m);
     m.finish()
 }
 
@@ -312,50 +990,71 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_dungeon_has_its_rooms_its_posts_and_balanced_blocks() {
+    fn the_dungeon_has_its_posts_its_places_and_balanced_blocks() {
         let text = generate();
         assert_eq!(text.matches("{\n").count(), text.matches("}\n").count());
-        assert_eq!(text.matches("\"gm_creature\"").count(), 7);
-        for (creature, n) in [
-            ("shieldbearer", 1),
-            ("cutthroat", 3),
-            ("venomer", 2),
-            ("warden", 1),
+        for (key, n) in [
+            ("\"creature\" \"shieldbearer\"", 1),
+            ("\"creature\" \"cutthroat\"", 3),
+            ("\"creature\" \"venomer\"", 2),
+            ("\"creature\" \"warden\"", 1),
+            ("\"gm_creature\"", 7),
+            ("\"gm_shrine\"", 1),
+            ("\"gm_campfire\"", 1),
+            ("\"gm_altar\"", 1),
+            ("\"gm_spawn\"", 9),
+            ("\"info_player_start\"", 1),
+            ("\"gm_area\"", 6),
+            ("\"gm_goal\"", 7),
+            // Nothing is practised here.
+            ("\"practice\"", 0),
         ] {
-            let key = format!("\"creature\" \"{creature}\"");
-            assert_eq!(text.matches(&key).count(), n, "{creature}");
+            assert_eq!(text.matches(key).count(), n, "{key}");
         }
-        assert_eq!(text.matches("\"gm_shrine\"").count(), 1);
-        assert_eq!(text.matches("\"gm_campfire\"").count(), 1);
-        assert_eq!(text.matches("\"gm_spawn\"").count(), 9);
-        assert_eq!(text.matches("\"info_player_start\"").count(), 1);
-        let ws = text.find("\"classname\" \"worldspawn\"").unwrap();
-        let first = text.find("\"classname\" \"light\"").unwrap();
-        assert!(ws < first);
         assert_eq!(text, generate(), "the generator is deterministic");
     }
 
     #[test]
-    fn the_rooms_connect_in_a_chain_and_every_post_and_spawn_is_in_one() {
-        // Each room shares an edge of at least three cells (a doorway) with the next.
-        for pair in ROOMS.windows(2) {
-            let (a, b) = (&pair[0], &pair[1]);
-            let overlap = |a0: i32, a1: i32, b0: i32, b1: i32| a1.min(b1) - a0.max(b0);
-            let touch_x = (a.x1 == b.x0 || b.x1 == a.x0) && overlap(a.y0, a.y1, b.y0, b.y1) >= 3;
-            let touch_y = (a.y1 == b.y0 || b.y1 == a.y0) && overlap(a.x0, a.x1, b.x0, b.x1) >= 3;
-            assert!(touch_x || touch_y, "rooms do not connect");
+    fn everything_a_body_walks_to_is_in_the_open_and_the_rock_closes_round_it() {
+        let cell = |v: f32| (v as i32).div_euclid(CELL) * CELL;
+        let marks = POSTS
+            .iter()
+            .map(|p| (p.2, p.3))
+            .chain(GOALS.iter().map(|g| (g.1, g.2)))
+            .chain([CAMPFIRE, SHRINE, ALTAR].map(|p| (p[0], p[1])));
+        for (x, y) in marks {
+            assert!(open(cell(x), cell(y)), "in rock: {x} {y}");
         }
-        let cell = |v: f32| (v / CELL).floor() as i32;
-        for (_, _, x, y, _, _) in POSTS {
-            assert!(open(cell(x), cell(y)), "a post is in rock: {x} {y}");
+        // Every open cell's neighbours are open or rock that is written, so nothing leaks.
+        let mut cells = 0;
+        for x in (-2400..1824).step_by(CELL as usize) {
+            for y in (-2272..672).step_by(CELL as usize) {
+                if !open(x, y) {
+                    continue;
+                }
+                cells += 1;
+                for (dx, dy) in [(CELL, 0), (-CELL, 0), (0, CELL), (0, -CELL)] {
+                    let (nx, ny) = (x + dx, y + dy);
+                    assert!(open(nx, ny) || faces(nx, ny).is_some(), "a hole: {nx} {ny}");
+                }
+            }
         }
-        for (x, y) in [SHRINE, CAMPFIRE] {
-            assert!(open(cell(x), cell(y)), "a point is in rock: {x} {y}");
+        assert!(cells > 2000, "{cells} open cells");
+    }
+
+    #[test]
+    fn each_room_is_lower_than_the_last_by_two_to_four_metres() {
+        for pair in SPACES[..6].windows(2) {
+            let down = pair[0].floor - pair[1].floor;
+            assert!((64.0..=128.0).contains(&down), "{:?}: {down}", pair[1].key);
         }
-        assert!(open(cell(-1900.0), cell(0.0)));
-        // Nothing but the first and the last room touches the outside of the grid.
-        for r in &ROOMS {
-            assert!(r.x0 > X0 && r.x1 < X1 && r.y0 > Y0 && r.y1 < Y1);
-        }
+    }
+
+    #[test]
+    fn the_altar_is_outside_the_wardens_leash_and_sight() {
+        // creatures.toml: his sight is 900, his leash 1,100.
+        let warden = POSTS[6];
+        let away = ((warden.2 - ALTAR[0]).powi(2) + (warden.3 - ALTAR[1]).powi(2)).sqrt();
+        assert!(away > 1100.0, "{away}");
     }
 }
