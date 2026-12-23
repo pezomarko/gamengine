@@ -490,14 +490,14 @@ everything out. Furnace+anvil is also interactive and gives dialog for crafting.
 crafting fee." Built (`smithy.rs`, two screens named `smithy` and `forge`):
 
 - **The smith** is a creature of the town (`creatures.toml`: `smith`, `still`, `npc`,
-  `role = "smith"`, a striker with the hammer as his primary), standing on the square at
-  the mouth of the dummies' street, north-east of his anvil, with the hammer in his hand
+  `role = "smith"`, a striker with the hammer as his primary), standing before the
+  smithy on the Square's west side, facing the Square (2026-12-23), with the hammer in his hand
   (an npc holds its primary's prop, LOOK.md 6.1) and hammering on the client's clock (a
   blow every two seconds; the zone says he stands still). `role` names what an npc is
   for: the trainer's is `trainer`, and a build is worn beside the trainer alone, not
   beside any body nothing hurts (MATRIX.md 9.1; the zone and the client read the word).
 - **The forge** is brushes of the town map (`town.rs`: a sooted stone hearth with a bed
-  of coals and a chimney, its mouth opening north with a baked orange light inside; the
+  of coals and a chimney in an open-fronted shed, its mouth opening east with a baked orange light inside; the
   anvil on its oak stump before it; the quench trough at its side) and one `gm_forge`
   entity at the hearth's mouth (`Bsp::forge_posts`), within `FORGE_REACH` (the stall's
   120 u) of which the forge is used. The client draws the fire there every frame (the
