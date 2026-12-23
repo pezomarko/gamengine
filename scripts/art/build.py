@@ -100,7 +100,7 @@ class Run:
         ratio = self.p['ratios'].get(name, t['ratio'])
         part = {'role': name, 'file': pp.path(t[base]), 'objects': t.get('objects'), 'material': t.get('material'),
                 'ratio': ratio[base] if isinstance(ratio, dict) else ratio, 'widen': widen}
-        for field in ('inflate', 'clear', 'raise', 'on_head'):
+        for field in ('inflate', 'clear', 'raise', 'on_head', 'under'):
             if field in t:
                 part[field] = t[field]
         return part

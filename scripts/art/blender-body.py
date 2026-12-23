@@ -64,6 +64,7 @@ HEAD = float(spec.get('head', 1.0))
 # (the base is broader than the body the outfits were cut for: its chest stood proud of
 # the shirt).
 COVER, UNDER = 0.09, 0.035
+TUCK = 0.03                # metres under the top of what it is worn under a part ends
 SUNK = 0.015               # metres the ring of covered skin round an opening sinks under the cloth
 SPECK = 0.006              # square metres: less bare skin than this in one patch is no opening
 FACE_SPARED = 0.3          # the face's share of the skin's decimation (0 untouched, 1 as any)
@@ -211,6 +212,20 @@ cuts = {}                          # name -> [(part, meshes)]
 for name, cut in spec['cuts'].items():
     cuts[name] = [(part, bring(part)) for part in cut.get('parts', [])]
 cloth = [o for _, ms in clothes + worn for o in ms]
+# A part worn under another ends inside it (`under`): the peasant's trousers are gathered
+# at the knee and wider than the ranger's boot, and came through its shaft in notches.
+for part, ms in clothes:
+    over = [o for p, os in clothes if p['role'] == part.get('under') for o in os]
+    if not over:
+        continue
+    top = max((o.matrix_world @ v.co).z for o in over for v in o.data.vertices) - TUCK
+    for o in ms:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        gone = [f for f in bm.faces if all((o.matrix_world @ v.co).z < top for v in f.verts)]
+        bmesh.ops.delete(bm, geom=gone, context='FACES')
+        bm.to_mesh(o.data)
+        bm.free()
 # The clothes are decimated before the skin is cut: what covers the skin is the cloth as it
 # will be drawn, not the pack's finer one (skin came through the coarser sleeve in specks).
 for part, ms in clothes + worn:

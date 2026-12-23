@@ -100,6 +100,7 @@ skin = { light = "skins/T_Superhero_Female_Light_BaseColor.png", dark = "skins/T
 # them. Each: the file for each base; `objects`, the meshes of the file taken (name
 # endings; all of them unless said); `material`, the faces taken (the pack's own skin
 # always goes); `ratio`, its decimation (a number, or one a base).
+# `under` names the part this one ends inside (trousers in boots).
 # `clear` lays a part over the clothes instead of in them (pushed out of them to this
 # margin, in metres). An armour's part also says `inflate` (metres out along its normals,
 # in steps), `raise` (a waistband stretched up) and `on_head` (it follows the head's size
@@ -114,14 +115,14 @@ ratio = { man = 0.32, woman = 0.55 }
 man = "parts/Male_Peasant_Arms.gltf"
 woman = "parts/Female_Peasant_Arms.gltf"
 material = "MI_Peasant"
-ratio = { man = 0.5, woman = 0.2 }
+ratio = { man = 0.8, woman = 0.2 }     # the man's are short: at half, their cuffs were ragged
 
 [part.long_sleeves]   # the ranger's sleeves and gloves
 man = "parts/Male_Ranger_Arms.gltf"
 woman = "parts/Female_Ranger_Arms.gltf"
 objects = ["Ranger_Arms"]
 material = "MI_Ranger"
-ratio = 0.3
+ratio = 0.5           # at 0.3 the gloves' fingers were spikes
 
 [part.bracers]        # the ranger's (the man's are in no part file: the whole outfit's)
 man = "outfits/Male_Ranger.gltf"
@@ -133,6 +134,7 @@ ratio = 0.3           # at 0.1 its buckles were shards standing off the wrist
 man = "parts/Male_Peasant_Legs.gltf"
 woman = "parts/Female_Peasant_Legs.gltf"
 ratio = { man = 0.5, woman = 0.4 }
+under = "boots"       # tucked into them where a row wears both
 
 [part.shoes]          # the peasant's
 man = "parts/Male_Peasant_Feet.gltf"
@@ -142,7 +144,7 @@ ratio = 0.22
 [part.boots]          # the ranger's
 man = "parts/Male_Ranger_Feet_Boots.gltf"
 woman = "parts/Female_Ranger_Feet.gltf"
-ratio = 0.13
+ratio = 0.18
 
 [part.belt]           # one of the ranger's two
 man = "parts/Male_Ranger_Body.gltf"
