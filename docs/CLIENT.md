@@ -167,18 +167,35 @@ focus, the scroll positions, the carets and the widget the button went down on.
 
 **Ids (2026-12-23).** Every widget one can click or type into takes an id as its first
 argument: `ui.button(id!("menu.back"), r, "Resume")`. An id is `<screen>.<part>[.<thing>]`
-in lower-case ASCII letters, digits and `_`; `id!("create.body").of(key)` makes one of
-several by a key or a word (`create.body.elder`), `id!("hud.cell").n(2)` the nth
-(`hud.cell.2`). The focus, the carets, the scroll positions, the hover clock and the widget
-the button went down on are kept under the id, so two widgets with the same words are two
-widgets, and changing the words (a rename, another language) changes nothing a script or a
-test addresses. The options of a `choice` are `<id>.<option>`, the rows of a list and the
-cells of a grid `<id>.<n>`. Two widgets with one id in a frame are a mistake:
-`UiState::duplicate_ids` names them and `tidy` fails every screen's layout test on it. (A
-grid and a drop slot keep their `name` as well: it is what a drag is from and onto and
-what the cell says.) The ids of the screens that existed were derived from their labels at
-the time (`login.submit`, `create.next`, `menu.resume`, `travel.go`, `bag.wear`,
-`people.invite`, ...); `dump` in a UI script (9) prints the ids of the screen it is on.
+in lower-case ASCII letters, digits and `_`; `id!` refuses another shape when the client is
+built. `Id::of("create.body", key)` makes one of several by a key or a word
+(`create.body.elder`: the part is lower-cased, anything else becomes `_`), `Id::n("hud.cell",
+2)` the nth (`hud.cell.2`); both take an id or its text as the base. The focus, the carets,
+the scroll positions, the hover clock and the widget the button went down on are kept under
+the id, so two widgets with the same words are two widgets, and changing the words (a
+rename, another language) changes nothing a script or a test addresses.
+
+What is one of several gets its id from what it is, not where it stands: the options of a
+`choice` are `<id>.<option>`; the rows of a list are `<id>.<key>` when the screen names them
+first (`ui.row_keys(zones.iter().map(|z| z.id.as_str()))` before the list:
+`travel.row.arena`), and the cells of a grid `<id>.<key>` by `SlotThing::key`
+(`bag.item.sword`: an item's template); a second thing of one key is `<id>.<key>.2`, and
+without keys rows and cells are `<id>.<n>`. A grid and a drop slot keep their `name` as
+well: it is what a drag is from and onto and what the cell says. Something drawn by hand
+(a cell of the HUD, a mark on a map) is put on record with `ui.saw(Seen { .. })`.
+
+Two widgets with one id in a frame are a mistake: `UiState::duplicate_ids` names them and
+`tidy` fails every screen's layout test on it. The ids of the screens that existed follow
+the scheme by screen: `login.account`, `login.password`, `login.submit`, `login.other`;
+`roster.play`, `roster.new_character`, `roster.log_out`; `create.body.<key>`,
+`create.name`, `create.next`, `create.begin`, `create.back`; `build.points.<attr>.plus`,
+`build.element.<name>`, `build.mode.<mode>`, `build.suggest`, `build.reset`; `menu.back`,
+`menu.inventory`, `menu.travel`, ...; `travel.row.<zone>`, `travel.go`, `travel.back`;
+`settings.*`; `bag.item.<template>`, `bag.place.<place>`, `bag.quick.<key>`, `bag.wear`,
+`bag.sell`, `bag.store`; `storage.item.*`, `stall.item.*`, `price.gold`; `people.row.<name>`,
+`people.invite`; `trade.*`, `tavern.*`, `smithy.*`, `forge.*`, `gm.*`. `dump` in a UI
+script (9) prints the ids of the screen it is on, and a script line that asked by an id and
+gave up says which ids there were.
 
 **What a frame showed** is one record, `UiState::seen`: for each widget and each text its
 `kind`, its `id` (none for a plain text), its `text` as drawn, its `rect`, the `style` and
@@ -529,13 +546,13 @@ and the words on it are free to change:
 
 ```
 click #menu.travel            the widget of that id (it must be on)
-dclick #travel.zones.0   field #login.email   hover #bag.items.0   where #menu.quit
-drag #bag.items.0 #bag.place.weapon
+dclick #travel.row.arena   field #login.account   hover #bag.item.sword   where #menu.quit
+drag #bag.item.sword #bag.place.weapon
 wait #travel.go               until it is drawn and on
 expect #travel.go             it is drawn (on or off)
 expect #bag.sell off          it is drawn and off          (`on`: drawn and on)
 expect #settings.no_sound picked   a ticked box, the lit option, the selected row
-expect #travel.zones.0 says "arena"   its words contain this (a name, a number: not copy)
+expect #travel.row.arena says "8 playing"   its words contain this (a name, a number: not copy)
 expect no #menu.game_master   nothing of that id is drawn
 dump                          print `ui-script: dump #id kind state "words"` for every widget drawn
 ```
