@@ -10,15 +10,24 @@ pub(super) fn hud_target_and_messages(
     w: f32,
 ) {
     let mut y = 16.0;
+    // A line stands in the middle, or right of the own plate where the middle would lie
+    // under it (a narrow frame: 640 dots at 1280 x 720).
+    let left = if hud.skinned {
+        16.0 + (OWN_PLATE_DOTS + 8.0) * s
+    } else {
+        20.0
+    };
+    let room = w - left - 20.0;
+    let mid = |tw: f32| ((w - tw) * 0.5).max(left).round();
     if let Some(next) = next_step(o) {
-        let shown = fit(hud, s, next, w - 40.0);
+        let shown = fit(hud, s, next, room);
         let tw = hud.width(s, &shown);
-        hud.label((w - tw) * 0.5, y, s, hud::DIM, &shown);
+        hud.label(mid(tw), y, s, hud::DIM, &shown);
         y += line;
     }
     if let Some((name, health, max)) = target {
         let tw = hud.width(s, name);
-        hud.label((w - tw) * 0.5, y, s, hud::WHITE, name);
+        hud.label(mid(tw), y, s, hud::WHITE, name);
         y += line;
         let bw = (w * 0.34).min(520.0);
         // The bar, and its numbers after it on a plate of their own: never on the fill.
@@ -26,7 +35,7 @@ pub(super) fn hud_target_and_messages(
         let small = hud.small();
         let (_, small_cap) = hud.metrics(small);
         let cw = hud.width_in(small, s, &count) + 8.0 * s;
-        let x = ((w - bw - cw) * 0.5).round();
+        let x = mid(bw + cw);
         hud.frame(x, y, bw, 9.0 * s, "bar_track", s, hud::PLAIN);
         let fill =
             ((bw - 2.0 * s) * (*health as f32 / (*max).max(1) as f32).clamp(0.0, 1.0)).round();
@@ -50,9 +59,9 @@ pub(super) fn hud_target_and_messages(
             continue;
         }
         // A long line is cut to the screen: the log has the whole of it.
-        let shown = fit(hud, s, text, w - 40.0);
+        let shown = fit(hud, s, text, room);
         let tw = hud.width(s, &shown);
-        hud.label((w - tw) * 0.5, y, s, *colour, &shown);
+        hud.label(mid(tw), y, s, *colour, &shown);
         y += line;
     }
 }

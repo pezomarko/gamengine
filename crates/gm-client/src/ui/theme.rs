@@ -303,7 +303,7 @@ mod tests {
             assert!(c >= 4.5, "{what}: {c:.2} to 1");
         }
         assert!(
-            least >= 4.5 && least < 5.0,
+            (4.5..5.0).contains(&least),
             "the least pair is {least:.2} to 1"
         );
     }

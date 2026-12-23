@@ -1,5 +1,9 @@
 use super::*;
 
+/// The own plate's width in dots: the padding, the portrait, a gap, a bar's label, its
+/// track and its numbers, the padding. What stands in the top middle keeps right of it.
+pub(super) const OWN_PLATE_DOTS: f32 = 5.0 + 48.0 + 6.0 + 17.0 + 80.0 + 40.0 + 5.0;
+
 /// The own body, top left (LOOK.md 3.1): a portrait in its frame, the name, the three
 /// bars; without a skin, the bars alone as before, bottom left. Returns where the
 /// squad's lines begin under it.
@@ -79,7 +83,7 @@ pub(super) fn hud_own(
     let (_, small_cap) = hud.metrics(small);
     let row = 13.0 * s;
     let inner_h = side.max(name_line * s + 2.0 * s + row * rows.len() as f32);
-    let plate_w = pad + side + 6.0 * s + label_w + track_w + count_w + pad;
+    let plate_w = OWN_PLATE_DOTS * s;
     hud.frame(
         16.0,
         y,
