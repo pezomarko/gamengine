@@ -14,12 +14,13 @@ expect "town  Esc menu"
 
 step the keeper's stall
 look 90
-expect "Keeper's stall  E look"
+# (Whoever keeps it: "Weapon Seller Mara" on a fresh stack, "Keeper" on one from before the names.)
+expect "'s stall  E look"
 sleep 1
 shot 40-stall-counter
 key E
 wait screen stall
-expect "Keeper's stall"
+expect "'s stall"
 pointer 4 4
 wait frames 3
 shot 41-stall
