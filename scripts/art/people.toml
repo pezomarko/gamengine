@@ -74,6 +74,7 @@ MI_Eyes       = { image = "skins/T_Eye_Brown.png", at = [512, 768, 128, 128] }
 MI_Hair_1     = { image = "skins/T_Hair_1_BaseColor.png", tint = "hair", at = [640, 768, 128, 128] }
 MI_Hair_2     = { image = "skins/T_Hair_2_BaseColor.png", tint = "hair", at = [768, 768, 128, 128] }
 MI_Cape       = { swatch = true, at = [896, 768, 128, 128] }
+skin_scalp    = { skin = true, crop = true, tint = "hair", at = [640, 896, 128, 128] }   # the head under the hair, in its colour
 rogue_texture = { image = "kaykit/rogue_texture.png", crop = true, tint = [0.62, 0.50, 0.40], at = [512, 896, 128, 128] }   # the quiver, its leather browned
 
 # The clothes' colourways: the pack's two paintings of the peasant's set.

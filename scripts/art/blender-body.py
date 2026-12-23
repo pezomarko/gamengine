@@ -29,8 +29,9 @@
 # goes when cloth lies along its normal (COVER) or just under it, except the ring of faces
 # round an opening (a neckline, a cuff), which stays so that no hole shows. What is left of
 # the skin is three materials for the atlas (gltf-atlas.py --crop): `skin_face` (the face's
-# own island of the pack's texture), `skin_head` (the rest of the head and the neck) and
-# `skin_arms` (hands, arms, a neckline). `head` scales the head, its hair and its face
+# own island of the pack's texture), `skin_head` (the rest of the head and the neck),
+# `skin_arms` (hands, arms, a neckline) and `skin_scalp` (the head under the hair, which
+# the atlas paints in the hair's colour). `head` scales the head, its hair and its face
 # about the neck (a boy's head is big for his body).
 #
 # Markers are what names a person at a glance: a part of the packs worn as it is (a
@@ -69,6 +70,7 @@ SUNK = 0.015               # metres the ring of covered skin round an opening si
 SPECK = 0.006              # square metres: less bare skin than this in one patch is no opening
 FACE_SPARED = 0.3          # the face's share of the skin's decimation (0 untouched, 1 as any)
 FINGERS = ('index_', 'middle_', 'pinky_', 'ring_', 'thumb_')
+SKINS = ('skin_face', 'skin_head', 'skin_arms', 'skin_scalp')     # the skin's materials, for the atlas
 # The rig's names (MODELS.md 2) for the pack's; the bones are renamed at the end.
 REN = {'pelvis': 'hips', 'spine_01': 'spine', 'spine_02': 'chest', 'neck_01': 'neck', 'Head': 'head'}
 for _s in 'lr':
@@ -359,21 +361,32 @@ def cut_skin():
     face_island = max(forward, key=forward.get)
     skin = body.data.materials[0]
     mats = {}
-    for key in ('skin_face', 'skin_head', 'skin_arms'):
+    for key in SKINS:
         mats[key] = skin.copy()
         mats[key].name = key
+    # The scalp: what of the head, out of the face, lies under the hair. The atlas paints
+    # it in the hair's colour, so that what shows between two locks is hair's shadow and
+    # not a pale skull.
+    locks = [(BVHTree.FromObject(o, deps), o.matrix_world.inverted()) for o in hair]
+
+    def under_hair(f):
+        c = world @ f.calc_center_median()
+        n = (world.to_3x3() @ f.normal).normalized()
+        return any(tree.ray_cast(m @ (c + n * 0.001), (m.to_3x3() @ n).normalized(), 0.06)[0] is not None
+                   for tree, m in locks)
+
     slot = {}
     head_set = set(head_faces)
     for f in bm.faces:
         if f in head_set:
             root = find((f.loops[0].vert.index, round(f.loops[0][uv].uv.x, 5), round(f.loops[0][uv].uv.y, 5)))
-            slot[f.index] = 0 if root == face_island else 1
+            slot[f.index] = 0 if root == face_island else 3 if under_hair(f) else 1
         else:
             slot[f.index] = 2
     for f in bm.faces:
         f.material_index = slot[f.index]
     body.data.materials.clear()
-    for key in ('skin_face', 'skin_head', 'skin_arms'):
+    for key in SKINS:
         body.data.materials.append(mats[key])
     bm.to_mesh(body.data)
     bm.free()
