@@ -446,7 +446,7 @@ fn death_and_respawn() {
             0,
         );
         if killed_at.is_none()
-            && zone.events.iter().any(|e| matches!(e, ZoneEvent::Killed { victim, killer } if *victim == b && *killer == a))
+            && zone.events.iter().any(|e| matches!(e, ZoneEvent::Killed { victim, killer, .. } if *victim == b && *killer == a))
         {
             killed_at = Some(zone.tick);
             assert!(!zone.player(b).unwrap().alive);
@@ -580,7 +580,7 @@ fn shield_wall_blocks_from_the_front_costs_stamina_and_breaks() {
     assert!(
         zone.events
             .iter()
-            .any(|e| matches!(e, ZoneEvent::GuardBroken(id) if *id == b))
+            .any(|e| matches!(e, ZoneEvent::GuardBroken { defender, attacker } if *defender == b && *attacker == a))
     );
 }
 
@@ -832,9 +832,79 @@ fn burn_ticks_once_a_second_and_kills_are_attributed() {
         150,
     );
     assert!(zone.events.iter().any(
-        |e| matches!(e, ZoneEvent::Killed { victim, killer } if *victim == b && *killer == a)
+        |e| matches!(e, ZoneEvent::Killed { victim, killer, .. } if *victim == b && *killer == a)
     ));
     assert_eq!(zone.player(a).unwrap().kills, 1);
+}
+
+/// What a death says of itself (START.md 5): the last blow's kind, type and weight, and
+/// how long the victim had been hurt; full health in between starts that count again.
+#[test]
+fn a_death_says_how_it_came_and_how_long_it_took() {
+    let duel = |heavy: bool, healed: bool| {
+        let (world, mut zone, ids) = arena_builds(&[
+            ("ironclad_hammer", Vec3::new(0.0, 0.0, REST_Z), 0.0),
+            ("blade", Vec3::new(50.0, 0.0, REST_Z), 180.0),
+        ]);
+        let (a, b) = (ids[0], ids[1]);
+        let hammer = zone.player(a).unwrap().sheet.kit.primary.unwrap() as usize;
+        zone.player_mut(a).unwrap().sheet.kit.abilities[hammer].heavy = heavy;
+        let idle = input(180.0, 0.0, 0);
+        // A first blow, four seconds, and the blow that kills.
+        let blow = |zone: &mut Zone| {
+            let press = input(0.0, 0.0, buttons::PRIMARY);
+            tick(zone, &world, &[(a, press), (b, idle)], 0);
+            run(zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 40);
+            // Back where it stood: the blow pushed it.
+            zone.player_mut(b).unwrap().mover.mv.origin = Vec3::new(50.0, 0.0, REST_Z);
+        };
+        blow(&mut zone);
+        assert_eq!(hits(&zone, HitKind::Melee), 1);
+        run(
+            &mut zone,
+            &world,
+            &[(a, input(0.0, 0.0, 0)), (b, idle)],
+            256,
+        );
+        if healed {
+            zone.make_whole(b);
+        } else {
+            zone.player_mut(b).unwrap().health = 1;
+        }
+        blow(&mut zone);
+        if healed {
+            assert!(zone.player(b).unwrap().alive);
+            zone.player_mut(b).unwrap().health = 1;
+            run(
+                &mut zone,
+                &world,
+                &[(a, input(0.0, 0.0, 0)), (b, idle)],
+                100,
+            );
+            blow(&mut zone);
+        }
+        let killed = zone.events.iter().find_map(|e| match e {
+            ZoneEvent::Killed {
+                victim,
+                killer,
+                kind,
+                dtype,
+                heavy,
+                hurt_for,
+            } => Some((*victim, *killer, *kind, *dtype, *heavy, *hurt_for)),
+            _ => None,
+        });
+        let (victim, killer, kind, dtype, was_heavy, hurt_for) = killed.expect("it died");
+        assert_eq!((victim, killer), (b, a));
+        assert_eq!((kind, dtype), (HitKind::Melee, DamageType::Blunt));
+        assert_eq!(was_heavy, heavy);
+        hurt_for
+    };
+    // The two blows are one blow's length and the wait apart: 41 + 256 ticks.
+    assert_eq!(duel(false, false), 297);
+    assert_eq!(duel(true, false), 297);
+    // Made whole in between, only what came after counts: 41 + 100.
+    assert_eq!(duel(false, true), 141);
 }
 
 #[test]
