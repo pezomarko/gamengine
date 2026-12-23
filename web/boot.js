@@ -71,7 +71,7 @@ function registering(on) {
   field("again-row").hidden = !on;
   field("again").required = on;
   field("password").autocomplete = on ? "new-password" : "current-password";
-  field("enter").textContent = on ? "create account" : "log in";
+  field("enter").textContent = on ? "Create account" : "Log in";
 }
 field("register").addEventListener("change", (e) => registering(e.target.checked));
 
@@ -82,7 +82,7 @@ panel.addEventListener("submit", (e) => {
   const again = field("again");
   const register = field("register").checked;
   if (register && password.value !== again.value) {
-    notice.textContent = "the two passwords differ";
+    notice.textContent = "The two passwords are not the same.";
     return;
   }
   globalThis.gmLogin = { user: field("user").value.trim(), password: password.value, register };
@@ -100,7 +100,7 @@ field("offline").addEventListener("click", () => {
 
 async function start(options, build) {
   panel.hidden = true;
-  say("loading the client");
+  say("Loading the game...");
   // A coarse pointer (a phone, a tablet): the client draws for a finger from its first
   // frame, not from the first tap (docs/WEB.md 3.5).
   options.touch = matchMedia("(pointer: coarse)").matches;
@@ -118,7 +118,7 @@ async function start(options, build) {
     if (kind === "done") {
       console.log("GM-DONE " + text);
       running = false;
-      say("finished");
+      say("The game has ended. Reload the page to play again.");
       return;
     }
     if (kind === "login") {
@@ -293,7 +293,8 @@ async function enterFullscreen() {
     if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock();
     canvas.focus();
   } catch (e) {
-    say("fullscreen refused: " + e.message, true);
+    console.warn("fullscreen refused: " + e.message);
+    say("This browser refused fullscreen.", true);
     return;
   }
   try {
@@ -306,12 +307,13 @@ async function leaveFullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
   } catch (e) {
-    say("leaving fullscreen refused: " + e.message, true);
+    console.warn("leaving fullscreen refused: " + e.message);
+    say("This browser would not leave fullscreen. Press Escape.", true);
   }
   canvas.focus();
 }
 fullscreen.addEventListener("click", enterFullscreen);
-if (coarse) fullscreen.textContent = "tap here for fullscreen";
+if (coarse) fullscreen.textContent = "Tap here for fullscreen";
 
 (async () => {
   if (typeof WebTransport === "undefined") {
@@ -320,7 +322,8 @@ if (coarse) fullscreen.textContent = "tap here for fullscreen";
   }
   const build = await pickBuild();
   if (!build) {
-    say("This browser has neither WebGPU nor WebGL2; the client cannot draw here.", true);
+    console.warn("neither WebGPU nor WebGL2");
+    say("This browser cannot draw the game. Use a current Chrome, Edge or Firefox.", true);
     return;
   }
   const cfg = await config();
@@ -341,8 +344,8 @@ if (coarse) fullscreen.textContent = "tap here for fullscreen";
     panel.hidden = false;
     for (const el of panel.querySelectorAll("input, #enter")) el.disabled = true;
     notice.textContent = options.hub
-      ? "This browser has no WebTransport: only the offline walk is available here."
-      : "config.json names no hub: only the offline walk is available here.";
+      ? "This browser cannot connect to the game. Use a current Chrome or Edge. Only the offline walk works here."
+      : "No game server is set up, so only the offline walk works here.";
     return;
   }
   takesLogin = true;

@@ -1,0 +1,654 @@
+//! Authored clips for the shared animation set (MODELS.md 9.1): `clips.gmk` of the content
+//! bundle, its strict reader, and the sampler. A clip is frames of 21 bone rotations and the
+//! body's offset on the standard rig; like a procedural pose it drives any model, because a
+//! bone is its pivot and a rotation is in model axes relative to the T-pose. The set is the
+//! game's: an upload still carries none, and what a clip plays is decided by the snapshot's
+//! stance and timed by the server's ticks ([`crate::anim::Animator`]), so no art can hide or
+//! shorten a wind-up.
+
+use glam::{Quat, Vec3};
+
+use crate::pose::Pose;
+
+/// Bones a clip drives: the rig's first 21 (the three prop bones follow their parents).
+pub const DRIVEN: usize = 21;
+/// One frame: three 16-bit words a bone, and the offset's three.
+pub const FRAME_BYTES: usize = DRIVEN * 6 + 6;
+/// An offset of one hips' height, as stored: a body multiplies by its own hips' height.
+pub const OFFSET_ONE: f32 = 8192.0;
+/// No mark.
+pub const NO_MARK: u16 = u16::MAX;
+
+pub const SET_MAGIC: [u8; 4] = *b"GMK1";
+pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
+/// The set's own version: a client plays the procedural poses under a set of another.
+pub const SET_VERSION: u16 = 1;
+
+/// Bounds a reader holds before it allocates.
+pub mod limits {
+    pub const MAX_CLIPS: usize = 256;
+    pub const MAX_FRAMES: usize = 600;
+    pub const MAX_PLAYS: usize = 1024;
+    pub const MAX_HOLDS: usize = 512;
+    pub const MAX_KEY: usize = 48;
+    pub const MAX_FILE_BYTES: usize = 2 * 1024 * 1024;
+    pub const MAX_RAW_BYTES: usize = 8 * 1024 * 1024;
+}
+
+/// What the right hand holds, as far as motion cares (`anims.toml` `[holds]`).
+pub mod hold {
+    /// A play row for every hold; never a body's.
+    pub const ANY: u8 = 255;
+    pub const EMPTY: u8 = 0;
+    /// A one-handed blade or club.
+    pub const BLADE: u8 = 1;
+    /// A two-handed blade, axe or hammer.
+    pub const HEAVY: u8 = 2;
+    pub const STAFF: u8 = 3;
+    pub const BOW: u8 = 4;
+    pub const GUN: u8 = 5;
+    /// A prop no list names.
+    pub const OTHER: u8 = 6;
+
+    pub const NAMES: [(&str, u8); 7] = [
+        ("any", ANY),
+        ("empty", EMPTY),
+        ("blade", BLADE),
+        ("heavy", HEAVY),
+        ("staff", STAFF),
+        ("bow", BOW),
+        ("gun", GUN),
+    ];
+}
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum ClipError {
+    #[error("not a clip file")]
+    Magic,
+    #[error("clip format {0}; this build reads {SET_VERSION}")]
+    Version(u16),
+    #[error("the file ends early or runs on")]
+    Length,
+    #[error("{0} out of range")]
+    Range(&'static str),
+    #[error("{0} bytes; at most {1}")]
+    TooLarge(usize, usize),
+    #[error("the payload does not inflate")]
+    Inflate,
+}
+
+/// One clip: its frames as stored (`FRAME_BYTES` each), decoded when sampled.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Clip {
+    pub key: String,
+    pub fps: u8,
+    pub looped: bool,
+    /// The frame where the wind-up ends (the blow lands, the bolt leaves, the guard is up),
+    /// and the frame where the active part ends; `NO_MARK` without one.
+    pub strike: u16,
+    pub rest: u16,
+    /// Ground a loop covers, in hips' heights (0 for a clip that stands).
+    pub stride: f32,
+    data: Vec<u8>,
+}
+
+/// A row of the play table: the clip a stance plays for a hold; for the run, the ground
+/// speed (units a second) at which it is played pure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Play {
+    pub state: u8,
+    pub hold: u8,
+    pub clip: u16,
+    pub speed: u16,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ClipSet {
+    pub clips: Vec<Clip>,
+    pub plays: Vec<Play>,
+    /// A prop's hold, by prop key.
+    pub holds: Vec<(String, u8)>,
+}
+
+fn unpack_quat(b: &[u8]) -> Quat {
+    let w = [
+        u16::from_le_bytes([b[0], b[1]]),
+        u16::from_le_bytes([b[2], b[3]]),
+        u16::from_le_bytes([b[4], b[5]]),
+    ];
+    let dropped = ((w[0] >> 15) | ((w[1] >> 15) << 1)) as usize;
+    let part = |v: u16| ((v & 0x7fff) as f32 - 16384.0) / (16383.0 * std::f32::consts::SQRT_2);
+    let three = [part(w[0]), part(w[1]), part(w[2])];
+    let last = (1.0 - three.iter().map(|c| c * c).sum::<f32>())
+        .max(0.0)
+        .sqrt();
+    let mut q = [0.0f32; 4];
+    let mut k = 0;
+    for (i, c) in q.iter_mut().enumerate() {
+        if i == dropped {
+            *c = last;
+        } else {
+            *c = three[k];
+            k += 1;
+        }
+    }
+    Quat::from_xyzw(q[0], q[1], q[2], q[3]).normalize()
+}
+
+/// A rotation as a frame stores it: the largest component dropped (and made positive), the
+/// other three in 15 bits each of ±1/√2, the dropped one's index in the two top bits.
+pub fn pack_quat(q: Quat) -> [u8; 6] {
+    let q = q.normalize();
+    let mut c = [q.x, q.y, q.z, q.w];
+    let mut dropped = 0;
+    for i in 1..4 {
+        if c[i].abs() > c[dropped].abs() {
+            dropped = i;
+        }
+    }
+    if c[dropped] < 0.0 {
+        c = c.map(|v| -v);
+    }
+    let mut words = [0u16; 3];
+    let mut k = 0;
+    for (i, v) in c.iter().enumerate() {
+        if i != dropped {
+            let n = (v * std::f32::consts::SQRT_2 * 16383.0).round() as i32 + 16384;
+            words[k] = n.clamp(1, 32767) as u16;
+            k += 1;
+        }
+    }
+    words[0] |= ((dropped & 1) as u16) << 15;
+    words[1] |= ((dropped >> 1) as u16) << 15;
+    let mut out = [0u8; 6];
+    for (i, w) in words.iter().enumerate() {
+        out[i * 2..i * 2 + 2].copy_from_slice(&w.to_le_bytes());
+    }
+    out
+}
+
+/// A pose as one frame's bytes (the tools' and the tests' writer).
+pub fn pack_frame(rot: &[Quat; DRIVEN], offset: Vec3) -> [u8; FRAME_BYTES] {
+    let mut out = [0u8; FRAME_BYTES];
+    for (i, q) in rot.iter().enumerate() {
+        out[i * 6..i * 6 + 6].copy_from_slice(&pack_quat(*q));
+    }
+    for (i, v) in offset.to_array().iter().enumerate() {
+        let n = (v * OFFSET_ONE).round().clamp(-32767.0, 32767.0) as i16;
+        out[DRIVEN * 6 + i * 2..DRIVEN * 6 + i * 2 + 2].copy_from_slice(&n.to_le_bytes());
+    }
+    out
+}
+
+struct Reader<'a> {
+    bytes: &'a [u8],
+    at: usize,
+}
+
+impl<'a> Reader<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], ClipError> {
+        let end = self.at.checked_add(n).ok_or(ClipError::Length)?;
+        let out = self.bytes.get(self.at..end).ok_or(ClipError::Length)?;
+        self.at = end;
+        Ok(out)
+    }
+
+    fn u8(&mut self) -> Result<u8, ClipError> {
+        Ok(self.take(1)?[0])
+    }
+
+    fn u16(&mut self) -> Result<u16, ClipError> {
+        let b = self.take(2)?;
+        Ok(u16::from_le_bytes([b[0], b[1]]))
+    }
+
+    fn f32(&mut self) -> Result<f32, ClipError> {
+        let b = self.take(4)?;
+        Ok(f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    }
+
+    fn key(&mut self) -> Result<String, ClipError> {
+        let n = self.u8()? as usize;
+        if n == 0 || n > limits::MAX_KEY {
+            return Err(ClipError::Range("a key's length"));
+        }
+        let s = std::str::from_utf8(self.take(n)?).map_err(|_| ClipError::Range("a key"))?;
+        Ok(s.to_string())
+    }
+}
+
+fn write_key(out: &mut Vec<u8>, key: &str) {
+    out.push(key.len() as u8);
+    out.extend_from_slice(key.as_bytes());
+}
+
+impl Clip {
+    /// A clip of frames as stored. `data` is `FRAME_BYTES` a frame.
+    pub fn new(key: &str, fps: u8, looped: bool, stride: f32, data: Vec<u8>) -> Clip {
+        Clip {
+            key: key.to_string(),
+            fps,
+            looped,
+            strike: NO_MARK,
+            rest: NO_MARK,
+            stride,
+            data,
+        }
+    }
+
+    /// A clip's source file (`assets/content/anims/<key>.gmk`, written by
+    /// `scripts/art/clips.py`): `GMKC`, version 1, the rate, the frame count, the stride,
+    /// the frames. The key, the loop and the marks are `anims.toml`'s.
+    pub fn from_source(key: &str, file: &[u8]) -> Result<Clip, ClipError> {
+        let mut r = Reader { bytes: file, at: 0 };
+        if r.take(4)? != CLIP_MAGIC {
+            return Err(ClipError::Magic);
+        }
+        let version = r.u8()?;
+        if version != 1 {
+            return Err(ClipError::Version(version as u16));
+        }
+        let fps = r.u8()?;
+        let frames = r.u16()? as usize;
+        let stride = r.f32()?;
+        let data = r.take(frames * FRAME_BYTES)?.to_vec();
+        if r.at != file.len() {
+            return Err(ClipError::Length);
+        }
+        let clip = Clip::new(key, fps, false, stride, data);
+        clip.validate()?;
+        Ok(clip)
+    }
+
+    fn validate(&self) -> Result<(), ClipError> {
+        let frames = self.frames();
+        if self.key.is_empty() || self.key.len() > limits::MAX_KEY {
+            return Err(ClipError::Range("a key's length"));
+        }
+        if !(1..=120).contains(&self.fps) {
+            return Err(ClipError::Range("a clip's rate"));
+        }
+        if !(2..=limits::MAX_FRAMES).contains(&frames) || self.data.len() != frames * FRAME_BYTES {
+            return Err(ClipError::Range("a clip's frames"));
+        }
+        if !self.stride.is_finite() || !(0.0..=64.0).contains(&self.stride) {
+            return Err(ClipError::Range("a clip's stride"));
+        }
+        let marked = |m: u16| m == NO_MARK || (m as usize) < frames;
+        if !marked(self.strike) || !marked(self.rest) {
+            return Err(ClipError::Range("a mark"));
+        }
+        if self.strike != NO_MARK && self.rest != NO_MARK && self.rest <= self.strike {
+            return Err(ClipError::Range("the marks' order"));
+        }
+        Ok(())
+    }
+
+    pub fn frames(&self) -> usize {
+        self.data.len() / FRAME_BYTES
+    }
+
+    /// The clip's own length in seconds: its last frame's time.
+    pub fn seconds(&self) -> f32 {
+        (self.frames().saturating_sub(1)) as f32 / self.fps.max(1) as f32
+    }
+
+    /// A mark in seconds, when the clip has it.
+    pub fn mark(&self, frame: u16) -> Option<f32> {
+        (frame != NO_MARK).then(|| frame as f32 / self.fps.max(1) as f32)
+    }
+
+    fn frame(&self, i: usize) -> ([Quat; DRIVEN], Vec3) {
+        let b = &self.data[i * FRAME_BYTES..(i + 1) * FRAME_BYTES];
+        let mut rot = [Quat::IDENTITY; DRIVEN];
+        for (k, q) in rot.iter_mut().enumerate() {
+            *q = unpack_quat(&b[k * 6..k * 6 + 6]);
+        }
+        let at = DRIVEN * 6;
+        let part = |k: usize| i16::from_le_bytes([b[at + k * 2], b[at + k * 2 + 1]]) as f32;
+        (rot, Vec3::new(part(0), part(1), part(2)) / OFFSET_ONE)
+    }
+
+    /// The pose `seconds` into the clip for a body whose hips stand `hips_z` high: between
+    /// the two frames around that time. A loop wraps (its last frame is its first); a clip
+    /// that ends holds its last frame.
+    pub fn sample(&self, seconds: f32, hips_z: f32) -> Pose {
+        let last = (self.frames() - 1) as f32;
+        let mut f = seconds.max(0.0) * self.fps as f32;
+        f = if self.looped {
+            f.rem_euclid(last.max(1.0))
+        } else {
+            f.min(last)
+        };
+        let i = (f.floor() as usize).min(self.frames() - 1);
+        let j = (i + 1).min(self.frames() - 1);
+        let t = f - i as f32;
+        let (a, ao) = self.frame(i);
+        let (b, bo) = self.frame(j);
+        let mut pose = Pose::REST;
+        for k in 0..DRIVEN {
+            pose.rot[k] = a[k].lerp(b[k], t);
+        }
+        pose.offset = ao.lerp(bo, t) * hips_z;
+        pose
+    }
+}
+
+impl ClipSet {
+    pub fn clip(&self, key: &str) -> Option<&Clip> {
+        self.clips.iter().find(|c| c.key == key)
+    }
+
+    /// The hold of a prop by its key: `OTHER` for one no list names.
+    pub fn hold_of(&self, prop: &str) -> u8 {
+        self.holds
+            .iter()
+            .find(|(k, _)| k == prop)
+            .map_or(hold::OTHER, |(_, h)| *h)
+    }
+
+    /// The rows a stance plays for a hold: the hold's own, else the rows for any hold.
+    pub fn plays(&self, state: u8, held: u8) -> impl Iterator<Item = &Play> {
+        let own = self
+            .plays
+            .iter()
+            .any(|p| p.state == state && p.hold == held);
+        let want = if own { held } else { hold::ANY };
+        self.plays
+            .iter()
+            .filter(move |p| p.state == state && p.hold == want)
+    }
+
+    /// The one clip a stance plays for a hold (the first row), when it has one.
+    pub fn play(&self, state: u8, held: u8) -> Option<&Clip> {
+        self.plays(state, held)
+            .next()
+            .and_then(|p| self.clips.get(p.clip as usize))
+    }
+
+    fn validate(&self) -> Result<(), ClipError> {
+        if self.clips.len() > limits::MAX_CLIPS {
+            return Err(ClipError::Range("the clips' count"));
+        }
+        if self.plays.len() > limits::MAX_PLAYS || self.holds.len() > limits::MAX_HOLDS {
+            return Err(ClipError::Range("a table's length"));
+        }
+        for c in &self.clips {
+            c.validate()?;
+        }
+        if self
+            .plays
+            .iter()
+            .any(|p| p.clip as usize >= self.clips.len())
+        {
+            return Err(ClipError::Range("a play's clip"));
+        }
+        if self
+            .holds
+            .iter()
+            .any(|(k, _)| k.is_empty() || k.len() > limits::MAX_KEY)
+        {
+            return Err(ClipError::Range("a key's length"));
+        }
+        Ok(())
+    }
+
+    /// `clips.gmk` (MODELS.md 9.1). Deterministic: the same set is the same bytes.
+    pub fn encode(&self) -> Result<Vec<u8>, ClipError> {
+        self.validate()?;
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&(self.clips.len() as u16).to_le_bytes());
+        raw.extend_from_slice(&(self.plays.len() as u16).to_le_bytes());
+        raw.extend_from_slice(&(self.holds.len() as u16).to_le_bytes());
+        raw.extend_from_slice(&[0, 0]);
+        for c in &self.clips {
+            write_key(&mut raw, &c.key);
+            raw.push(c.fps);
+            raw.push(c.looped as u8);
+            raw.extend_from_slice(&(c.frames() as u16).to_le_bytes());
+            raw.extend_from_slice(&c.strike.to_le_bytes());
+            raw.extend_from_slice(&c.rest.to_le_bytes());
+            raw.extend_from_slice(&c.stride.to_le_bytes());
+            raw.extend_from_slice(&c.data);
+        }
+        for p in &self.plays {
+            raw.push(p.state);
+            raw.push(p.hold);
+            raw.extend_from_slice(&p.clip.to_le_bytes());
+            raw.extend_from_slice(&p.speed.to_le_bytes());
+        }
+        for (key, h) in &self.holds {
+            raw.push(*h);
+            write_key(&mut raw, key);
+        }
+        if raw.len() > limits::MAX_RAW_BYTES {
+            return Err(ClipError::TooLarge(raw.len(), limits::MAX_RAW_BYTES));
+        }
+        let mut out = Vec::with_capacity(12 + raw.len() / 2);
+        out.extend_from_slice(&SET_MAGIC);
+        out.extend_from_slice(&SET_VERSION.to_le_bytes());
+        out.extend_from_slice(&[0, 0]);
+        out.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+        out.extend_from_slice(&miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6));
+        if out.len() > limits::MAX_FILE_BYTES {
+            return Err(ClipError::TooLarge(out.len(), limits::MAX_FILE_BYTES));
+        }
+        Ok(out)
+    }
+
+    pub fn decode(file: &[u8]) -> Result<ClipSet, ClipError> {
+        if file.len() > limits::MAX_FILE_BYTES {
+            return Err(ClipError::TooLarge(file.len(), limits::MAX_FILE_BYTES));
+        }
+        if file.len() < 12 || file[..4] != SET_MAGIC {
+            return Err(ClipError::Magic);
+        }
+        let version = u16::from_le_bytes([file[4], file[5]]);
+        if version != SET_VERSION {
+            return Err(ClipError::Version(version));
+        }
+        let raw_len = u32::from_le_bytes([file[8], file[9], file[10], file[11]]) as usize;
+        if raw_len > limits::MAX_RAW_BYTES {
+            return Err(ClipError::TooLarge(raw_len, limits::MAX_RAW_BYTES));
+        }
+        let raw = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&file[12..], raw_len)
+            .map_err(|_| ClipError::Inflate)?;
+        if raw.len() != raw_len {
+            return Err(ClipError::Length);
+        }
+        let mut r = Reader { bytes: &raw, at: 0 };
+        let (clips, plays, holds) = (r.u16()? as usize, r.u16()? as usize, r.u16()? as usize);
+        r.take(2)?;
+        if clips > limits::MAX_CLIPS || plays > limits::MAX_PLAYS || holds > limits::MAX_HOLDS {
+            return Err(ClipError::Range("a table's length"));
+        }
+        let mut set = ClipSet::default();
+        for _ in 0..clips {
+            let key = r.key()?;
+            let (fps, looped) = (r.u8()?, r.u8()?);
+            let frames = r.u16()? as usize;
+            let (strike, rest) = (r.u16()?, r.u16()?);
+            let stride = r.f32()?;
+            if looped > 1 || frames > limits::MAX_FRAMES {
+                return Err(ClipError::Range("a clip's header"));
+            }
+            let data = r.take(frames * FRAME_BYTES)?.to_vec();
+            set.clips.push(Clip {
+                key,
+                fps,
+                looped: looped == 1,
+                strike,
+                rest,
+                stride,
+                data,
+            });
+        }
+        for _ in 0..plays {
+            set.plays.push(Play {
+                state: r.u8()?,
+                hold: r.u8()?,
+                clip: r.u16()?,
+                speed: r.u16()?,
+            });
+        }
+        for _ in 0..holds {
+            let h = r.u8()?;
+            set.holds.push((r.key()?, h));
+        }
+        if r.at != raw.len() {
+            return Err(ClipError::Length);
+        }
+        set.validate()?;
+        Ok(set)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn turning(frames: usize) -> Clip {
+        let mut data = Vec::new();
+        for f in 0..frames {
+            let mut rot = [Quat::IDENTITY; DRIVEN];
+            for (k, q) in rot.iter_mut().enumerate() {
+                *q = Quat::from_rotation_y((f as f32 * 7.0 + k as f32 * 3.0).to_radians())
+                    * Quat::from_rotation_x((k as f32 * 11.0 - f as f32).to_radians());
+            }
+            data.extend_from_slice(&pack_frame(&rot, Vec3::new(0.0, 0.01 * f as f32, -0.1)));
+        }
+        Clip::new("turning", 30, false, 0.0, data)
+    }
+
+    #[test]
+    fn a_rotation_survives_its_six_bytes_within_a_tenth_of_a_degree() {
+        let mut worst = 0.0f32;
+        for i in 0..2000 {
+            let a = i as f32 * 0.731;
+            let q = Quat::from_euler(glam::EulerRot::ZYX, a, a * 1.7 + 0.3, a * 0.37 - 1.0);
+            let back = unpack_quat(&pack_quat(q));
+            worst = worst.max(q.angle_between(back).to_degrees());
+        }
+        // (Most of this is f32's own noise in an angle so near none: the 15 bits a
+        // component give 0.005 degrees.)
+        assert!(worst < 0.1, "worst error {worst} degrees");
+        // The dropped component may be any of the four.
+        for q in [
+            Quat::from_xyzw(1.0, 0.0, 0.0, 0.0),
+            Quat::IDENTITY,
+            -Quat::IDENTITY,
+        ] {
+            assert!(q.angle_between(unpack_quat(&pack_quat(q))).to_degrees() < 0.1);
+        }
+    }
+
+    #[test]
+    fn a_set_is_its_bytes_and_a_reader_refuses_what_is_not_one() {
+        let mut clip = turning(12);
+        clip.strike = 4;
+        clip.rest = 8;
+        let set = ClipSet {
+            clips: vec![
+                clip,
+                Clip {
+                    looped: true,
+                    stride: 6.0,
+                    key: "run".into(),
+                    ..turning(9)
+                },
+            ],
+            plays: vec![
+                Play {
+                    state: 3,
+                    hold: hold::BLADE,
+                    clip: 0,
+                    speed: 0,
+                },
+                Play {
+                    state: 1,
+                    hold: hold::ANY,
+                    clip: 1,
+                    speed: 264,
+                },
+            ],
+            holds: vec![("sword".into(), hold::BLADE)],
+        };
+        let bytes = set.encode().unwrap();
+        assert_eq!(ClipSet::decode(&bytes).unwrap(), set);
+        assert_eq!(set.encode().unwrap(), bytes, "the same set, the same bytes");
+        assert_eq!(set.hold_of("sword"), hold::BLADE);
+        assert_eq!(set.hold_of("spoon"), hold::OTHER);
+        assert_eq!(
+            set.play(3, hold::BLADE).map(|c| c.key.as_str()),
+            Some("turning")
+        );
+        assert!(
+            set.play(3, hold::STAFF).is_none(),
+            "no row for any hold in that stance"
+        );
+        assert_eq!(
+            set.play(1, hold::STAFF).map(|c| c.key.as_str()),
+            Some("run")
+        );
+        // Not one: another magic, another version, a file cut short.
+        let mut other = bytes.clone();
+        other[0] = b'X';
+        assert_eq!(ClipSet::decode(&other), Err(ClipError::Magic));
+        let mut newer = bytes.clone();
+        newer[4] = 9;
+        assert_eq!(ClipSet::decode(&newer), Err(ClipError::Version(9)));
+        assert!(ClipSet::decode(&bytes[..bytes.len() - 9]).is_err());
+        // A play that names no clip, and marks out of order, are refused by the writer too.
+        let mut bad = set.clone();
+        bad.plays[0].clip = 7;
+        assert!(bad.encode().is_err());
+        let mut bad = set.clone();
+        bad.clips[0].rest = 2;
+        assert!(bad.encode().is_err());
+    }
+
+    #[test]
+    fn a_sample_is_between_its_frames_holds_the_end_and_a_loop_wraps() {
+        let clip = turning(10);
+        let hips = 30.0;
+        let (rot, off) = clip.frame(3);
+        let at = clip.sample(3.0 / 30.0, hips);
+        assert!(at.rot[5].angle_between(rot[5]).to_degrees() < 0.05);
+        assert!((at.offset - off * hips).length() < 1e-3);
+        // Half way between two frames is half way between their offsets.
+        let mid = clip.sample(3.5 / 30.0, hips);
+        let next = clip.frame(4).1;
+        assert!((mid.offset - (off + next) * 0.5 * hips).length() < 1e-3);
+        // Past its end a clip holds its last frame; a loop is back at its start.
+        let end = clip.sample(99.0, hips);
+        assert!(end.rot[2].angle_between(clip.frame(9).0[2]).to_degrees() < 0.05);
+        let looped = Clip {
+            looped: true,
+            ..clip.clone()
+        };
+        let again = looped.sample(looped.seconds() + 2.0 / 30.0, hips);
+        assert!(again.rot[2].angle_between(clip.frame(2).0[2]).to_degrees() < 0.05);
+        // The prop bones are left to follow their parents.
+        assert_eq!(at.rot[crate::rig::bone::PROP_R], Quat::IDENTITY);
+        assert_eq!(clip.mark(4), Some(4.0 / 30.0));
+        assert_eq!(clip.mark(NO_MARK), None);
+    }
+
+    #[test]
+    fn a_source_file_is_read_whole_or_not_at_all() {
+        let clip = turning(5);
+        let mut file = Vec::new();
+        file.extend_from_slice(&CLIP_MAGIC);
+        file.extend_from_slice(&[1, 30]);
+        file.extend_from_slice(&5u16.to_le_bytes());
+        file.extend_from_slice(&1.5f32.to_le_bytes());
+        file.extend_from_slice(&clip.data);
+        let read = Clip::from_source("turning", &file).unwrap();
+        assert_eq!(read.frames(), 5);
+        assert_eq!(read.stride, 1.5);
+        assert_eq!(read.data, clip.data);
+        assert!(Clip::from_source("turning", &file[..file.len() - 3]).is_err());
+        file.push(0);
+        assert!(Clip::from_source("turning", &file).is_err());
+    }
+}

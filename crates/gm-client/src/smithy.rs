@@ -12,6 +12,7 @@
 //! layer, dragged it goes where it is dropped, dragged back out it is a part again; the
 //! words of what the slots would make and the fee, as the hub reads them; **Forge**.
 
+use crate::id;
 use gm_hub_proto::player::{PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{
     CharacterId, CraftTemplate, ItemSummary, PLACE_NONE, SessionId, Ware,
@@ -22,7 +23,7 @@ use crate::bag::{Asked, Bag, ItemLooks, coin_row, material, name, tooltip_lines}
 use crate::font::ADVANCE;
 use crate::front::PANEL_UNITS;
 use crate::hub::{Answer, HubApi, Pending};
-use crate::ui::{self, Canvas, Column, Key, ListEvent, NONE, Rect, SlotThing, Ui};
+use crate::ui::{self, Canvas, Column, Id, Key, ListEvent, NONE, Rect, SlotThing, Ui};
 
 /// The shop's layers, in the order of the rows, and what each row is called.
 const SHELVES: [(&str, &str); 4] = [
@@ -325,6 +326,7 @@ impl Smithy {
                 SHELF_CELLS
             };
             if ui.grid(
+                Id::of("smithy.shelf", shelf),
                 grid,
                 shelf,
                 SHELF_CELLS,
@@ -387,7 +389,7 @@ impl Smithy {
             (_, _, true) => Some("not enough coin"),
             _ => None,
         };
-        let pressed = ui.button_or(row[0], "Buy", off);
+        let pressed = ui.button_or(id!("smithy.buy"), row[0], "Buy", off);
         // The Essence (SKILLS.md 4): into the weapon in hand, for the fee.
         let fee = gm_hub_proto::protocol::ESSENCE_FEE;
         let essence_off = match &essence {
@@ -397,14 +399,14 @@ impl Smithy {
             Some(_) if self.coin.is_some_and(|c| c < fee) => Some("not enough coin"),
             Some(_) => None,
         };
-        if ui.button_or(row[1], "Essence", essence_off) {
+        if ui.button_or(id!("smithy.essence"), row[1], "Essence", essence_off) {
             self.notice = format!(
                 "the Essence into the weapon in hand, {fee} silver: {}",
                 essence.map_or(String::new(), |(name, _)| name)
             );
             return SmithyAction::Infuse { fee };
         }
-        if ui.button(row[2], "Close") || ui.key(Key::Escape) {
+        if ui.button(id!("smithy.close"), row[2], "Close") || ui.key(Key::Escape) {
             return SmithyAction::Close;
         }
         self.answers();
@@ -752,7 +754,8 @@ impl Forge {
             .collect();
         let mut sel = self.template;
         let list = col.take(list_h);
-        ui.list(list, "templates", &[0.0, 0.62], &rows, &mut sel);
+        ui.row_keys(templates.iter().map(|t| t.template.as_str()));
+        ui.list(id!("forge.template"), list, &[0.0, 0.62], &rows, &mut sel);
         if sel != self.template && sel != NONE && sel < templates.len() {
             self.pick_template(sel);
         }
@@ -786,7 +789,13 @@ impl Forge {
             let x = slots_row.x + i as f32 * (pitch + gap);
             let cell = Rect::new(x, slots_row.y, side, side);
             let thing = in_it.and_then(part_of).map(|p| looks.thing(p));
-            let dropped = ui.drop_slot(cell, &names[i], thing.as_ref(), &slot_tip);
+            let dropped = ui.drop_slot(
+                Id::of("forge.slot", &names[i]),
+                cell,
+                &names[i],
+                thing.as_ref(),
+                &slot_tip,
+            );
             dropped_on.push((i, dropped));
             ui.label(x, slots_row.y + side, pitch, ui::FAINT, &names[i]);
         }
@@ -853,9 +862,9 @@ impl Forge {
             (_, _, true) => Some("not enough coin for the fee"),
             _ => None,
         };
-        let forge_pressed = ui.button_or(row[0], "Forge", off);
-        let clear_pressed = ui.button_if(row[1], "Clear", !slotted.is_empty());
-        let close = ui.button(row[2], "Close") || ui.key(Key::Escape);
+        let forge_pressed = ui.button_or(id!("forge.make"), row[0], "Forge", off);
+        let clear_pressed = ui.button_if(id!("forge.clear"), row[1], "Clear", !slotted.is_empty());
+        let close = ui.button(id!("forge.close"), row[2], "Close") || ui.key(Key::Escape);
 
         // The parts: the purse, the loose components of the inventory that are not in a
         // slot, the picked one in words, and how the slots are filled.
@@ -879,6 +888,7 @@ impl Forge {
                 .unwrap_or_default()
         };
         let event = ui.grid(
+            id!("forge.part"),
             grid,
             "parts",
             cols,

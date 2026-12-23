@@ -408,8 +408,8 @@ creation screen of each, each in every piece of armour on its own paperdoll):
   framing. What a close look still finds: the pack's own buckles and studs at the wrists
   (small light bits), a slightly ragged collar at the back of the men's necks.
 - Cost: 472,463 to 527,835 bytes a body ingested (about 365,000 bare), 943,829 bytes
-  on the GPU each (cap 1,048,576); the characters' share of the art budget 4,690,859 of
-  8,388,608 bytes on a desktop and 3,703,826 of 5,242,880 on a phone.
+  on the GPU each (cap 1,048,576); the characters' share of the art budget (the clips in it) 4,736,762
+  of 8,388,608 bytes on a desktop and 3,749,729 of 5,242,880 on a phone.
 
 Not done here: the soldier's file is still `striker_mail` (the name is pinned in the tests
 of four crates other packages were editing); no portrait is rendered by the pipeline (the
