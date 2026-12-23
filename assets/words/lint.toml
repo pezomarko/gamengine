@@ -43,10 +43,10 @@ terms = [
 # key patterns exempt from lower_start: forms read inside a sentence or after a name
 lower = [
     "creature.*.a", "person.*.a", "place.*.the", "binding.the_act", "order.*", "build.base",
-    "unit.arms_length", "unit.long_reach",
+    "unit.arms_length", "unit.long_reach", "rules.*",
 ]
 # key patterns that are formats, not sentences: only the characters and placeholders are checked
-formats = ["stat.*.format"]
+formats = ["stat.*.format", "rules.join"]
 
 # 4. Characters: printable ASCII and these.
 [charset]

@@ -55,6 +55,13 @@ pub fn reach(units: f32) -> String {
     }
 }
 
+/// A length of the engine in whole metres, one at least: `5 m`. For a radius or a distance
+/// travelled, where a word like "arm's length" would be no measure.
+pub fn metres(units: f32) -> String {
+    let n = (units / 32.0).round().max(1.0) as i64;
+    say(W::UnitMetres, &[("n", Arg::Int(n))])
+}
+
 /// Coin, held in silver, a hundred to the gold: `3 gold 20 silver`, `20 silver`, `No coin`.
 pub fn coin(silver: i64) -> String {
     let (gold, rest) = (silver / 100, silver % 100);
@@ -130,6 +137,8 @@ mod tests {
         assert_eq!(reach(84.0), "a long reach");
         assert_eq!(reach(384.0), "12 m");
         assert_eq!(reach(700.0), "22 m");
+        assert_eq!(metres(160.0), "5 m");
+        assert_eq!(metres(10.0), "1 m");
     }
 
     #[test]
