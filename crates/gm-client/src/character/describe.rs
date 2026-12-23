@@ -80,6 +80,7 @@ pub(super) fn name_of(pack: &ContentPack, i: u16) -> String {
 /// the kit that it would double or share a cooldown with, the actives' count, the
 /// budget. `None` where it can, or already is there. The rules are `Build::validate`'s
 /// (MATRIX.md 9), asked one ability at a time.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn why_not(pack: &ContentPack, b: &Build, slot: Slot, i: u16) -> Option<String> {
     let def = pack.abilities.get(i as usize)?;
     let there = match slot {

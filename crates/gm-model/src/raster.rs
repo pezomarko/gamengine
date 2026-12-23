@@ -335,9 +335,11 @@ pub fn icon(model: &Model, side: usize) -> Vec<u8> {
 pub fn portrait(model: &Model, side: usize) -> Vec<u8> {
     let head = model.pivot(crate::rig::bone::HEAD);
     let chest = model.pivot(crate::rig::bone::CHEST);
-    // From the chest to a little over the head, as wide as it is tall.
-    let z1 = head.z + (head.z - chest.z) * 0.9;
-    let z0 = chest.z - (head.z - chest.z) * 0.2;
+    // From the collarbones to a little over the hair, as wide as it is tall: the face
+    // fills half the picture (until 2026-12-23 it was a quarter, over a bare chest and the
+    // arms of the T-pose).
+    let z1 = head.z + (head.z - chest.z) * 0.75;
+    let z0 = head.z - (head.z - chest.z) * 0.5;
     let half = (z1 - z0) * 0.5;
     let big = side * ICON_OVER;
     let window = Window {

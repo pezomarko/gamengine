@@ -61,7 +61,11 @@ numbers are decided on, they go into `assets/content/abilities.toml` and the fil
 
 ## 4. The page
 
-`G` in the game, or **Game master** in the menu (both only for whom the zone granted it):
+`G` in the game, or **Game master** in the menu (both only for whom the zone granted it), in
+the **native client only since 2026-12-23**: the browser builds hold neither the page nor the
+editor of its Build tab (WEB.md 9, the browser diet), and say nothing of it: no key, no row in
+the menu or on its Keys page, no word at the grant. The zone still grants a game master who
+plays in a browser, and tuned content reaches them as it reaches everybody.
 
 - **Timing**: the tempo (a slider, `Set tempo`), `Reset all tuning`; every ability with
   its cast, windup/active/recovery and cooldown as the zone's ticks make them (at 20 Hz a
