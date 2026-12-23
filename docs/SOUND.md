@@ -280,7 +280,8 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    across a clear).
 3. **A session rendered to a file** (`--sound-dump FILE`, the frame clock driving the
    mixer at 22,050 Hz, no device needed; the client windowed on an Xvfb of the gate's own,
-   on the software GPU): an offline walk (`--offline --script walk`: a second standing,
+   on the software GPU): an offline walk (`--offline --script walk` from a
+   start the gate names, on a line of the town a test holds clear: a second standing,
    five seconds running, a second standing, counted on the WAV's own clock since
    2026-12-23) whose WAV the gate reads in 100 ms windows
    (`scripts/dev/wav-windows.py`): standing (0.4–1.0 s, after the spawn's landing, and

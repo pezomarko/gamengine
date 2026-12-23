@@ -16,6 +16,7 @@ pub struct Budgets {
     pub map: MapBudget,
     #[allow(dead_code)]
     pub client: ClientBudget,
+    pub content: ContentBudget,
     pub art: art::ArtBudget,
 }
 
@@ -41,6 +42,14 @@ pub struct ClientBudget {
     pub max_regression_bytes: u64,
     pub max_rss_bytes: u64,
     pub min_fps: u32,
+}
+
+/// What `[content]` says of the bundle as a whole; `check-look.sh` reads the caps of one file.
+#[derive(Debug, Deserialize)]
+pub struct ContentBudget {
+    /// The interface's share (`art::Share::Interface`): the one definition of what this cap
+    /// holds. The look gate reads this tool's verdict.
+    pub max_bundle_bytes: u64,
 }
 
 pub fn load_budgets(path: &Path) -> Result<Budgets> {
@@ -444,7 +453,7 @@ pub fn check_cli(paths: &[PathBuf], budgets_path: &Path) -> Result<()> {
     let assets = reports.len();
     // A whole assets directory is also weighed as a session; single files are not one.
     for root in paths.iter().filter(|p| p.join("built/content").is_dir()) {
-        reports.extend(art::check(root, &budgets.art)?);
+        reports.extend(art::check(root, &budgets)?);
     }
     let mut failed = 0;
     for r in &reports {
@@ -520,7 +529,7 @@ pub fn self_test(budgets_path: &Path) -> Result<()> {
                 within_report.violations
             );
         }
-        art::self_test(&dir, &budgets.art)?;
+        art::self_test(&dir, &budgets)?;
         println!(
             "self-test OK: the over-budget asset fails the gate and the in-budget asset passes"
         );
