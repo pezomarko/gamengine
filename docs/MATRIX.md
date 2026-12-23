@@ -706,6 +706,8 @@ it). The director's numbers, from the review "Gear and Body Redesign": the eleme
 
 ## 20. v9 (2026-10-20): no kit points, no trainer
 
+**2026-12-23:** START.md 3.1 reopens the build for a character that has not performed the rite; package J2 rewrites this section.
+
 The director, after the skills overview (the doc "Skills and Abilities Overview", with
 Gemini 3.1 Pro as judge): "get rid of that NPC and KIT stuff, no kit for skills or such,
 was idiotic in the first place, just wanted to do some tests with it." Decided with it:

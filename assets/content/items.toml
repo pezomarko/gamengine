@@ -74,7 +74,7 @@ fit = { move = [0.0, 0.0, 0.3], turn = [90, -20, 0], scale = 0.6 }
 
 # The weapons of EQUIPMENT.md 5.6 (2026-10-14). The axe and the wand are KayKit's, along
 # +Y as they come (LICENSES.md); the spear and the bow are the LowPoly Medieval Weapons
-# pack's, cut into hand space by scripts/dev/blender-obj-prop.py (the grip at the origin,
+# pack's, cut into hand space by scripts/art/blender-obj-prop.py (the grip at the origin,
 # the length along +Z). The spear lies along the arm like the crossbow, down at rest and
 # levelled into a thrust when the arm comes up, and is turned back to the look in the
 # view; the bow takes the plain hold, so it stands upright when the arm is raised to aim.
@@ -116,7 +116,7 @@ fit = { turn = [90, 0, 0], scale = 0.5 }
 # The second batch (EQUIPMENT.md 10.7, 2026-10-14; the director: "we need more content
 # anyway"), a custom build's like the four above. The mace, the warhammer, the claymore
 # and the scythe are the LowPoly Medieval Weapons pack's, the katana the LowPoly Animated
-# Knight pack's, all cut into hand space by scripts/dev/blender-obj-prop.py (the grip at
+# Knight pack's, all cut into hand space by scripts/art/blender-obj-prop.py (the grip at
 # the origin, the length along +Z: the plain hold, as the bow); the greataxe is KayKit's
 # two-handed axe, along +Y as it comes, turned like the axe.
 [[template]]
@@ -237,7 +237,7 @@ model = "trousers"                           # the ranger's trousers and boots i
 look = "patch"
 
 # The knight's plate (EQUIPMENT.md 10.7, 2026-10-14): rigid pieces of the LowPoly
-# Animated Knight pack bound whole to one bone by scripts/dev/blender-rigid-overlay.py
+# Animated Knight pack bound whole to one bone by scripts/art/blender-rigid-overlay.py
 # (a helmet rides the head). The helm and the barbute leave the face open, so they cover
 # nothing, like the hood; the great helm is a bucket with a cross slit and hides the
 # head. (The shoulder plates went with the shoulders' place, 10.8.)
