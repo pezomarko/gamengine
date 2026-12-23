@@ -251,6 +251,7 @@ As today: the primary on the left button, the secondary on the right, the guard 
 active on `Shift` and the actives on `1`–`4`, the dodge on `Space` when the build has a
 dash (jump is the dash without one, and Space with Ctrl held), the crouch on Ctrl. The HUD keeps the hotbar with its cooldowns and gets a combo counter at the
 right of the crosshair (hits in the current chain, fading two seconds after the last).
+(The keys as they are now, per platform: the table of section 13.)
 
 ## 5. RPG: third person, mouse driven, target-actions (Ether Saga, Tales of Pirates)
 
@@ -326,8 +327,8 @@ the sight the zone's trace.
 Left button: target or move, and on the target the primary at it (the first click picks,
 the next attacks, as in Tales of Pirates and Ether Saga: the cursor is a crosshair over the
 target, a hand over another body, the cell while a key waits for its click, 5.3); right
-drag: the camera, a right tap on the target the secondary at it; wheel: 120–400 u; `Tab`, `Esc`; the hotbar on `1`–`8` (the primary and secondary join it: the root's bar is one bar); `Shift`
-guards; `Space` jumps; Ctrl crouches (section 12). A ground marker where the body is going; the target frame top
+drag: the camera, a right tap on the target the secondary at it; wheel: 120–400 u; `Tab`, `Esc`; the hotbar on `1`–`6` (the primary on `1` and the secondary on `2` join it: the root's bar is one bar; this line said `1`–`8` until 2026-12-23, which the code never did: `8` is an item cell's); `Shift`
+guards; `Space` jumps; Ctrl crouches (section 12). The keys per platform: section 13. A ground marker where the body is going; the target frame top
 centre; a ring under the target (LOOK.md 13).
 
 ### 5.6 On a phone (2026-10-08)
@@ -341,7 +342,7 @@ screen plays every mode now, with the RPG mode the one made for it:
 | camera | a drag anywhere; two fingers for the distance | a drag on the right |
 | target / primary | a tap on a body, then on the target | a tap on the right: one blow, one shot |
 | secondary | a long press on the target, or the `2` button bottom right | the `2` button bottom right, held |
-| jump, guard, abilities | the hotbar's cells, as their keys; Shift's cell guards while held | `jump` bottom right; the hotbar's cells (`C` guards, `LMB`/`RMB` fire) |
+| jump, guard, abilities | the hotbar's cells, as their keys; Shift's cell guards while held; no jump | `jump` bottom right; the hotbar's cells (`X` guards, `LMB`/`RMB` fire) |
 | menu, Tab | `menu` top right (Escape); no Tab: tap the next body | `menu` top right |
 
 The HUD and the screens are drawn larger on a touch screen (WEB.md 3.5: the device's pixel
@@ -1007,3 +1008,128 @@ down 22 with the feet where they were, for every frame.
 Not built: a crouch button on a phone; a remote body's bob at a tuck smoothed away; the RPG
 mode's click-to-walk through a passage only a crouch fits (the nav grid is the standing
 hull's); the root's third of a pace (ours stays a half).
+
+## 13. The keys, by style and platform (2026-12-23)
+
+The keys of 3.7, 4.6, 5.5, 5.6 and 12 were written down where each was built, and the
+client had them the same way: 62 `KeyCode` matches across `app/input.rs` and
+`app/online.rs`, the hotbar's labels as strings of their own (a finger on a cell found its
+key by reading the label), two constants that swapped Shift and Ctrl in a browser, and a
+Keys page that told every player every style's keys.
+
+Now there is one table, `crates/gm-client/src/keys.rs`: `Action` is what the hands can do,
+and a row of `TABLE` says that a control (a key by its place on the keyboard, a mouse
+button, the mouse's move, a drag, the wheel, or a finger's control) does an action in
+some of the three styles on some of three platforms: a keyboard natively, a keyboard in a
+browser (Shift and Ctrl trade places, WEB.md 3.4), fingers (5.6). Who reads it:
+
+- **The input code**: `Input::holds`, `pressed` and `take` ask whether a key of an action
+  is down; a key pressed in the game is `keys::actions(key, style, platform)`, and what an
+  action opens is `keys::screen_key` (one line an action).
+- **The hotbar**: a cell is an action (`cell_actions`), its cap `keys::cap(action, style,
+  platform)`, and a finger on it holds the first key of that action.
+- **The Keys page** of the menu (CLIENT.md 4.5): `keys::page(style, platform, gm)`, the
+  rows of the style played on what the hands are on.
+- Later: the teaching lines (`{key:name}`, the names of `keys::ACTIONS`) and the creation
+  cards.
+
+The table, printed from the code: `keys::tests::the_modes_doc_prints_the_table` fails when
+this block and `TABLE` differ (`GM_WRITE_KEYS_DOC=1 cargo test -p gm-client the_modes_doc`
+writes it). A cell lists every control of the action there, the one a key cap shows first;
+`bar` is the action's own cell of the hotbar under a finger, the other finger's words are
+the controls of 5.6. Where an older section of this document disagrees, this is right.
+
+<!-- keys:begin -->
+| action | action keys | action in a browser | action fingers | rpg keys | rpg in a browser | rpg fingers | fps keys | fps in a browser | fps fingers |
+|---|---|---|---|---|---|---|---|---|---|
+| `forward` | W, Up | W, Up | stick | W, Up | W, Up |  | W, Up | W, Up | stick |
+| `back` | S, Down | S, Down | stick | S, Down | S, Down |  | S, Down | S, Down | stick |
+| `left` | A, Left | A, Left | stick | A, Left | A, Left |  | A, Left | A, Left | stick |
+| `right` | D, Right | D, Right | stick | D, Right | D, Right |  | D, Right | D, Right | stick |
+| `look` | Mouse | Mouse | drag | Right drag | Right drag | drag | Mouse | Mouse | drag |
+| `zoom` |  |  |  | Wheel | Wheel | pinch |  |  |  |
+| `pick` |  |  |  | LMB | LMB | tap |  |  |  |
+| `jump` | Space | Space | jump | Space | Space |  | Space | Space | jump |
+| `dodge` | Space | Space | jump |  |  |  |  |  |  |
+| `crouch` | Ctrl | Shift |  | Ctrl | Shift |  | Ctrl, X | Shift, X |  |
+| `walk` |  |  |  |  |  |  | Shift | Ctrl |  |
+| `sit` | Z, Insert | Z, Insert | sit | Z, Insert | Z, Insert | sit | Z, Insert | Z, Insert | sit |
+| `attack` | LMB | LMB | tap, bar | 1 | 1 | bar | LMB | LMB | tap |
+| `second` | RMB | RMB | 2, bar | 2, RMB | 2, RMB | 2, hold, bar |  |  |  |
+| `scope` |  |  |  |  |  |  | RMB | RMB | 2 |
+| `guard` | X | X | bar | Shift | Ctrl | bar |  |  |  |
+| `quick_skill` | Shift | Ctrl |  |  |  |  |  |  |  |
+| `skill1` | 1 | 1 | bar | 3 | 3 | bar | 4 | 4 | bar |
+| `skill2` | 2 | 2 | bar | 4 | 4 | bar | 5 | 5 | bar |
+| `skill3` | 3 | 3 | bar | 5 | 5 | bar | 6 | 6 | bar |
+| `skill4` | 4 | 4 | bar | 6 | 6 | bar | 7 | 7 | bar |
+| `item1` | F | F | bar | F | F | bar | F | F | bar |
+| `item2` | 8 | 8 | bar | 8 | 8 | bar | 8 | 8 | bar |
+| `item3` | 9 | 9 | bar | 9 | 9 | bar | 9 | 9 | bar |
+| `item4` | 0 | 0 | bar | 0 | 0 | bar | 0 | 0 | bar |
+| `weapon1` |  |  |  |  |  |  | 1 | 1 | bar |
+| `weapon2` |  |  |  |  |  |  | 2 | 2 | bar |
+| `weapon3` |  |  |  |  |  |  | 3 | 3 | bar |
+| `reload` | R | R |  |  |  |  | R | R |  |
+| `next_target` |  |  |  | Tab | Tab |  |  |  |  |
+| `use` | E | E | E | E | E | E | E | E | E |
+| `character` | C | C |  | C | C |  | C | C |  |
+| `gear` | O | O |  | O | O |  | O | O |  |
+| `skills` | K | K |  | K | K |  | K | K |  |
+| `bag` | I | I |  | I | I |  | I | I |  |
+| `journey` | J | J |  | J | J |  | J | J |  |
+| `people` | P | P |  | P | P |  | P | P |  |
+| `gm` | G | G |  | G | G |  | G | G |  |
+| `menu` | Esc | Esc | menu | Esc | Esc | menu | Esc | Esc | menu |
+| `chat` | Enter | Enter |  | Enter | Enter |  | Enter | Enter |  |
+| `report` | F9 | F9 |  | F9 | F9 |  | F9 | F9 |  |
+| `stall_open` | B | B |  | B | B |  | B | B |  |
+| `stall_close` | N | N |  | N | N |  | N | N |  |
+| `travel` | T | T |  | T | T |  | T | T |  |
+| `preset1` | F1 | F1 |  | F1 | F1 |  | F1 | F1 |  |
+| `preset2` | F2 | F2 |  | F2 | F2 |  | F2 | F2 |  |
+| `preset3` | F3 | F3 |  | F3 | F3 |  | F3 | F3 |  |
+| `preset4` | F4 | F4 |  | F4 | F4 |  | F4 | F4 |  |
+| `viewport` | V | V |  | V | V |  | V | V |  |
+<!-- keys:end -->
+
+**No binding changed.** `app/keys_pin.rs` lists every pair of (style, platform, control)
+and action as it was on 2026-12-23 before the table: 358 pairs (294 of a keyboard and
+mouse on the two keyboards, 64 of fingers). It was written against the old input code
+and passed there: `every_key_does_what_it_did` presses each of 79 keys and three mouse
+buttons alone in each style on each keyboard (492 askings) and reads what the frame's
+input, the RPG style's keys and the screens' keys make of it, which answers 226 of the
+pairs; the other 132 (the mouse in the RPG style, the scope's toggle, the stall, report
+and developer's keys, everything of fingers) are in methods of `App` that need a window,
+and were pinned by reading. The same test passes on the code that reads the table, with
+one helper of the test changed (the screens' keys are asked of `screen_keys`, where they
+were asked of the two `match`es it replaced), and `keys::tests::the_table_is_the_pinned_pairs`
+holds the table to all 358 and to nothing else but the one new key.
+
+**New** (leads/ui.md Q4, decided): `C` is "my character", `O` its gear, `K` its skills,
+`I` the bag, `J` the journey map, `P` people, `G` the game master's page for a game
+master. The one window and the map are not built, so `screen_key` sends `C` to the stats
+sheet, `O` to the equipment, `K` to the character's page, `I` to the inventory, `P` to the
+people (each what it opened before), and `J` to nothing: it is in the table, on no row of
+the Keys page, and does nothing when pressed, as before.
+
+**What the table is not.** The keys of a screen that has the keyboard (CLIENT.md 6: a
+field's editing keys, Tab, the arrows, Enter and Escape of a screen) are the toolkit's and
+stay a `match` (`toolkit_key`). A replay's keys (ANTICHEAT.md 3.4) are the viewer's, not a
+character's. Where a finger's tap, drag and stick land is geometry (`touch_zone`): the
+table names those controls for the Keys page and does not move them. `reload` is the
+action style's too because `R` always sent the button there (to no gun); the Keys page
+lists it for FPS only. `quick_skill` is the first skill again on the little finger's key,
+its own action because it is held as a button where `skill1` is a press.
+
+**Rejected.** A table per style (three copies of the forty rows that are every style's);
+keys in the content pack (they are the client's, not the game's rules, and a browser
+would fetch them); keys by the letter typed (a layout moves W A S D apart: the place on
+the keyboard, as before); a cap for a finger's cell (the cell is the control).
+
+**Not built.** A player's own bindings (they would be rows laid over `TABLE` behind
+`keys::binds`, the one function every question goes through, kept in the settings); a
+gamepad; the squad's commands (the wire has the command stance, `buttons::COMMAND`, and
+no key of the client ever set it); a crouch, a reload and the chat under a finger (5.6);
+the corner's hints and the `E` prompts still spell their keys themselves
+(`app/screens.rs`).

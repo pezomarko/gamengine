@@ -211,8 +211,10 @@ then) while `W` runs forward. So in a browser Shift and Ctrl trade places (the d
 word of 2026-10-22, after a held `Ctrl+W` closed his tab: the page's question before
 unloading has "Leave" focused, and his next Space left): Shift crouches in every mode, and
 Space after it is the action mode's crouch-jump; Ctrl does what Shift does natively, the gun
-mode's walk, the action mode's first ability, the RPG mode's guard (`SHIFT_CROUCHES` in
-`app/input.rs`; the RPG hotbar's guard cell and the Keys page name the key). A `W` pressed
+mode's walk, the action mode's first ability, the RPG mode's guard (the rows of
+`Platform::Browser` in the action map, `keys.rs`, MODES.md 13, since 2026-12-23;
+`SHIFT_CROUCHES` in `app/input.rs` before; the RPG hotbar's guard cell and the Keys page
+name the key from the same rows). A `W` pressed
 while Ctrl is held for one of those still closes the tab, and `Ctrl+Tab`, the RPG mode's
 guard with its next enemy, changes tabs. Also: the FPS mode's crouch is on `X` beside the
 crouch's key, and the action mode's guard is on `X` alone, on every platform (`C` until

@@ -436,7 +436,10 @@ impl App {
             // A script's `F` (CLIENT.md 9): the first item cell, the kit's, as a person's
             // key is (MODES.md 11.3); a frame's press, let go the same frame.
             Key::Kit if self.online.is_some() => {
-                self.input.just_pressed.insert(KeyCode::KeyF);
+                let key = keys::first(keys::Action::Item(1), self.style(), self.input.platform());
+                if let Some(keys::Input::Key(code)) = key {
+                    self.input.just_pressed.insert(code);
+                }
             }
             _ => {}
         }
@@ -1132,6 +1135,13 @@ impl App {
         playing: bool,
         returns: bool,
     ) {
+        // Whose keys the Keys page lists: the style played, on what the hands are on.
+        let style = self.style();
+        let platform = if self.pointer.fingers.seen {
+            Platform::Touch
+        } else {
+            self.input.platform()
+        };
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
             Some(menu) => {
@@ -1155,6 +1165,8 @@ impl App {
                     #[cfg(not(target_arch = "wasm32"))]
                     page_fullscreen: None,
                     quit: cfg!(not(target_arch = "wasm32")),
+                    style,
+                    platform,
                 };
                 let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
                 actions.menu = menu.frame(ui, hub, offers, here, &mut self.settings);

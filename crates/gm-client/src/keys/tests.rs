@@ -1,0 +1,332 @@
+use std::collections::BTreeSet;
+
+use super::*;
+use crate::app::keys_pin::{self, In};
+
+const PLATFORMS: [(char, Platform); 3] = [
+    ('N', Platform::Native),
+    ('B', Platform::Browser),
+    ('T', Platform::Touch),
+];
+
+fn pinned(input: Input) -> In {
+    match input {
+        Input::Key(code) => In::K(code),
+        Input::Mouse(button) => In::M(button),
+        Input::Move => In::Move,
+        Input::Drag(button) => In::Drag(button),
+        Input::Wheel => In::Wheel,
+        Input::Stick => In::T("stick"),
+        Input::Swipe => In::T("drag"),
+        Input::Tap => In::T("tap"),
+        Input::LongPress => In::T("long press"),
+        Input::Pinch => In::T("pinch"),
+        Input::Button(Button::Menu) => In::T("button menu"),
+        Input::Button(Button::Jump) => In::T("button jump"),
+        Input::Button(Button::Sit) => In::T("button sit"),
+        Input::Button(Button::Secondary) => In::T("button second"),
+        Input::Button(Button::Use) => In::T("button use"),
+        Input::Button(Button::Hot(_)) => panic!("a cell is `Input::Cell` in the table"),
+        Input::Cell => In::T("cell"),
+    }
+}
+
+/// The table is every binding as it was before the table (`app/keys_pin.rs`, written
+/// against the old input code), and the keys of Q4 that are new; nothing else.
+#[test]
+fn the_table_is_the_pinned_pairs() {
+    let mut table = BTreeSet::new();
+    for (s, style) in keys_pin::STYLES {
+        for (p, platform) in PLATFORMS {
+            for b in binds(style, platform) {
+                let pair = (s, p, pinned(b.input), format!("{:?}", b.action));
+                assert!(table.insert(pair.clone()), "{pair:?} is in the table twice");
+            }
+        }
+    }
+    let old = keys_pin::expand(keys_pin::PAIRS);
+    let new = keys_pin::expand(keys_pin::NEW);
+    assert_eq!(old.len(), keys_pin::PAIR_COUNT);
+    let gone: Vec<_> = old.difference(&table).collect();
+    assert!(gone.is_empty(), "the table lost {gone:?}");
+    let added: Vec<_> = table.difference(&old).collect();
+    assert_eq!(
+        added,
+        new.iter().collect::<Vec<_>>(),
+        "the table's new pairs"
+    );
+    // And the lookup the input code uses gives them back.
+    for (s, p, input, action) in &table {
+        let style = keys_pin::STYLES.iter().find(|(c, _)| c == s).unwrap().1;
+        let platform = PLATFORMS.iter().find(|(c, _)| c == p).unwrap().1;
+        let found = TABLE
+            .iter()
+            .map(|b| b.input)
+            .find(|i| pinned(*i) == *input)
+            .expect("an input of the table");
+        assert!(
+            actions(found, style, platform).any(|a| format!("{a:?}") == *action),
+            "{input:?} is not {action} in {style:?} on {platform:?}"
+        );
+    }
+}
+
+#[test]
+fn every_action_has_a_name_and_every_bound_control_a_cap() {
+    for (i, (action, name)) in ACTIONS.iter().enumerate() {
+        assert_eq!(Action::named(name), Some(*action));
+        assert_eq!(action.name(), *name);
+        assert!(
+            ACTIONS[..i].iter().all(|(a, n)| a != action && n != name),
+            "{name} is there twice"
+        );
+        assert!(
+            TABLE.iter().any(|b| b.action == *action),
+            "{name} is bound nowhere"
+        );
+    }
+    for b in TABLE {
+        assert!(!b.action.name().is_empty(), "{:?} has no name", b.action);
+        assert_ne!(cap_of(b.input), "?", "{:?} has no cap", b.input);
+        assert!(b.styles != 0 && b.styles & !ALL == 0 && b.platforms != 0);
+        // A keyboard's row is not a finger's, nor the other way round.
+        let fingers = !matches!(
+            b.input,
+            Input::Key(_) | Input::Mouse(_) | Input::Move | Input::Drag(_) | Input::Wheel
+        );
+        assert_eq!(b.platforms, if fingers { T } else { b.platforms & KB });
+    }
+}
+
+#[test]
+fn a_cap_is_the_first_key_of_the_action_there() {
+    use Platform::{Browser, Native, Touch};
+    for (action, style, platform, want) in [
+        (Action::Attack, Style::Action, Native, "LMB"),
+        (Action::Attack, Style::Rpg, Native, "1"),
+        (Action::Attack, Style::Fps, Touch, "tap"),
+        (Action::Second, Style::Action, Browser, "RMB"),
+        (Action::Second, Style::Rpg, Native, "2"),
+        (Action::Second, Style::Fps, Native, ""),
+        (Action::Guard, Style::Action, Native, "X"),
+        (Action::Guard, Style::Rpg, Native, "Shift"),
+        (Action::Guard, Style::Rpg, Browser, "Ctrl"),
+        (Action::Guard, Style::Rpg, Touch, "bar"),
+        (Action::Crouch, Style::Rpg, Native, "Ctrl"),
+        (Action::Crouch, Style::Rpg, Browser, "Shift"),
+        (Action::Crouch, Style::Rpg, Touch, ""),
+        (Action::Skill(1), Style::Action, Native, "1"),
+        (Action::Skill(1), Style::Rpg, Native, "3"),
+        (Action::Skill(1), Style::Fps, Native, "4"),
+        (Action::Item(1), Style::Fps, Browser, "F"),
+        (Action::Sit, Style::Action, Native, "Z"),
+        (Action::Sit, Style::Action, Touch, "sit"),
+        (Action::Use, Style::Rpg, Native, "E"),
+        (Action::OpenJourney, Style::Rpg, Native, "J"),
+        (Action::Menu, Style::Fps, Native, "Esc"),
+        (Action::Menu, Style::Fps, Touch, "menu"),
+    ] {
+        assert_eq!(
+            cap(action, style, platform),
+            want,
+            "{action:?} {style:?} {platform:?}"
+        );
+    }
+}
+
+/// What opens what today (leads/ui.md Q4): `C` the stats sheet, `O` the equipment, `K`
+/// the character's page, `I` the inventory, `P` the people, and `J` nothing yet.
+#[test]
+fn the_windows_keys_open_the_nearest_page_there_is() {
+    for (action, opens) in [
+        (Action::OpenCharacter, Some(Key::Sheet)),
+        (Action::OpenGear, Some(Key::Equipment)),
+        (Action::OpenSkills, Some(Key::Character)),
+        (Action::OpenBag, Some(Key::Inventory)),
+        (Action::OpenPeople, Some(Key::People)),
+        (Action::OpenGm, Some(Key::Gm)),
+        (Action::OpenJourney, None),
+        (Action::Jump, None),
+    ] {
+        assert_eq!(screen_key(action), opens, "{action:?}");
+    }
+}
+
+fn line<'a>(lines: &'a [Line], does: &str) -> Option<&'a str> {
+    lines
+        .iter()
+        .find(|l| l.does == does)
+        .map(|l| l.keys.as_str())
+}
+
+#[test]
+fn the_keys_page_is_the_styles_and_the_platforms() {
+    use Platform::{Browser, Native, Touch};
+    let action = page(Style::Action, Native, false);
+    assert_eq!(line(&action, "walk"), Some("W A S D"));
+    assert_eq!(line(&action, "look and aim"), Some("Mouse"));
+    assert_eq!(line(&action, "attack"), Some("LMB"));
+    assert_eq!(line(&action, "the second move"), Some("RMB"));
+    assert_eq!(line(&action, "guard, while held"), Some("X"));
+    assert_eq!(line(&action, "your skills"), Some("1 2 3 4"));
+    assert_eq!(line(&action, "your first skill, too"), Some("Shift"));
+    assert_eq!(line(&action, "dodge, with the dash ready"), Some("Space"));
+    assert_eq!(line(&action, "crouch, and the crouch-jump"), Some("Ctrl"));
+    assert_eq!(
+        line(&action, "sit to rest; again to stand"),
+        Some("Z or Insert")
+    );
+    assert_eq!(line(&action, "quick items from the bag"), Some("F 8 9 0"));
+    assert_eq!(line(&action, "open, close a market stall"), Some("B N"));
+    assert_eq!(line(&action, "say something"), Some("Enter"));
+    // Not this style's.
+    for does in [
+        "reload",
+        "the next enemy in sight",
+        "turn the camera",
+        "fire",
+    ] {
+        assert_eq!(line(&action, does), None, "{does}");
+    }
+    // A browser: Shift and Ctrl trade places.
+    let web = page(Style::Action, Browser, false);
+    assert_eq!(line(&web, "your first skill, too"), Some("Ctrl"));
+    assert_eq!(line(&web, "crouch, and the crouch-jump"), Some("Shift"));
+    let rpg = page(Style::Rpg, Native, false);
+    assert_eq!(line(&rpg, "walk there, pick a target"), Some("LMB"));
+    assert_eq!(line(&rpg, "turn the camera"), Some("Right drag"));
+    assert_eq!(line(&rpg, "camera nearer or farther"), Some("Wheel"));
+    assert_eq!(line(&rpg, "attack"), Some("1"));
+    assert_eq!(line(&rpg, "the second move"), Some("2 or RMB"));
+    assert_eq!(line(&rpg, "guard, while held"), Some("Shift"));
+    assert_eq!(line(&rpg, "your skills"), Some("3 4 5 6"));
+    assert_eq!(line(&rpg, "the next enemy in sight"), Some("Tab"));
+    assert_eq!(line(&rpg, "look and aim"), None);
+    assert_eq!(
+        line(&page(Style::Rpg, Browser, false), "guard, while held"),
+        Some("Ctrl")
+    );
+    let fps = page(Style::Fps, Native, false);
+    assert_eq!(line(&fps, "fire"), Some("LMB"));
+    assert_eq!(line(&fps, "the gun's scope"), Some("RMB"));
+    assert_eq!(line(&fps, "long gun, pistol, knife"), Some("1 2 3"));
+    assert_eq!(line(&fps, "your skills"), Some("4 5 6 7"));
+    assert_eq!(line(&fps, "crouch, and the crouch-jump"), Some("Ctrl or X"));
+    assert_eq!(line(&fps, "walk softly, at half speed"), Some("Shift"));
+    assert_eq!(line(&fps, "reload"), Some("R"));
+    assert_eq!(line(&fps, "guard, while held"), None);
+    // The game master's key is a game master's; the journey map is not built.
+    for style in Style::ALL {
+        for platform in [Native, Browser] {
+            let plain = page(style, platform, false);
+            assert_eq!(line(&plain, "the game master's page"), None);
+            assert_eq!(line(&plain, "the journey map"), None);
+            assert_eq!(line(&plain, "the inventory"), Some("I"));
+            assert_eq!(line(&plain, "the character sheet"), Some("C"));
+            assert_eq!(line(&plain, "the equipment"), Some("O"));
+            assert_eq!(line(&plain, "your points and your kit"), Some("K"));
+            assert_eq!(line(&plain, "this menu"), Some("Esc"));
+            let gm = page(style, platform, true);
+            assert_eq!(line(&gm, "the game master's page"), Some("G"));
+            assert_eq!(gm.len(), plain.len() + 1);
+        }
+    }
+    // Fingers: what is on the glass, and no key.
+    let touch = page(Style::Rpg, Touch, true);
+    assert_eq!(line(&touch, "walk there, pick a target"), Some("tap"));
+    assert_eq!(line(&touch, "turn the camera"), Some("drag"));
+    assert_eq!(line(&touch, "the second move"), Some("2 or hold or bar"));
+    assert_eq!(line(&touch, "your skills"), Some("bar"));
+    assert_eq!(line(&touch, "this menu"), Some("menu"));
+    for does in [
+        "walk",
+        "jump",
+        "say something",
+        "the inventory",
+        "the game master's page",
+    ] {
+        assert_eq!(line(&touch, does), None, "{does}");
+    }
+    let touch = page(Style::Action, Touch, false);
+    assert_eq!(line(&touch, "walk"), Some("stick"));
+    assert_eq!(line(&touch, "attack"), Some("tap or bar"));
+    assert_eq!(line(&touch, "jump"), Some("jump"));
+}
+
+/// Whatever a style binds on a platform is on its page, but a developer's keys, a window
+/// not built, and the reload the action style's `R` sends to no gun.
+#[test]
+fn nothing_bound_is_missing_from_the_page() {
+    for style in Style::ALL {
+        for (_, platform) in PLATFORMS {
+            let shown: Vec<Action> = PAGE
+                .iter()
+                .filter(|r| r.styles & style_bit(style) != 0)
+                .flat_map(|r| r.actions.iter().copied())
+                .collect();
+            for b in binds(style, platform) {
+                let left_out = matches!(
+                    b.action,
+                    Action::Travel | Action::Preset(_) | Action::Viewport
+                ) || (b.action == Action::Reload && style == Style::Action);
+                assert!(
+                    left_out || shown.contains(&b.action),
+                    "{:?} is bound in {style:?} on {platform:?} and on no row",
+                    b.action
+                );
+            }
+        }
+    }
+}
+
+/// The table as docs/MODES.md 13 prints it: a row an action, a column a style on a
+/// platform, every control of the action there.
+fn doc_table() -> String {
+    let mut out = String::from("| action |");
+    let mut rule = String::from("|---|");
+    for style in [Style::Action, Style::Rpg, Style::Fps] {
+        for platform in ["keys", "in a browser", "fingers"] {
+            out.push_str(&format!(" {} {platform} |", style.name()));
+            rule.push_str("---|");
+        }
+    }
+    out.push('\n');
+    out.push_str(&rule);
+    out.push('\n');
+    for (action, name) in ACTIONS {
+        out.push_str(&format!("| `{name}` |"));
+        for style in [Style::Action, Style::Rpg, Style::Fps] {
+            for (_, platform) in PLATFORMS {
+                let mut caps: Vec<&str> = Vec::new();
+                for input in inputs(*action, style, platform) {
+                    if !caps.contains(&cap_of(input)) {
+                        caps.push(cap_of(input));
+                    }
+                }
+                out.push_str(&format!(" {} |", caps.join(", ")));
+            }
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// docs/MODES.md 13 is the table: the block between its two marks is `doc_table`'s text.
+/// `GM_WRITE_KEYS_DOC=1 cargo test -p gm-client the_modes_doc` writes it there.
+#[test]
+fn the_modes_doc_prints_the_table() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/MODES.md");
+    let doc = std::fs::read_to_string(path).expect("docs/MODES.md");
+    let (begin, end) = ("<!-- keys:begin -->\n", "<!-- keys:end -->");
+    let from = doc.find(begin).expect("the table's first mark") + begin.len();
+    let to = doc.find(end).expect("the table's last mark");
+    let want = doc_table();
+    if std::env::var_os("GM_WRITE_KEYS_DOC").is_some() {
+        std::fs::write(path, format!("{}{want}{}", &doc[..from], &doc[to..])).unwrap();
+        return;
+    }
+    assert!(
+        doc[from..to] == want,
+        "docs/MODES.md 13 is not the action map's table; it should read:\n{want}"
+    );
+}

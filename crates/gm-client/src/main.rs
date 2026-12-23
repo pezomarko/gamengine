@@ -21,6 +21,7 @@ mod gm;
 mod headless;
 mod hub;
 mod hud;
+mod keys;
 mod menu;
 mod net;
 mod people;

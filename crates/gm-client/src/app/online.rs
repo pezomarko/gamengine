@@ -297,11 +297,15 @@ impl App {
             return;
         };
         let Some(pack) = &o.pack else { return };
+        let style = o
+            .client
+            .as_ref()
+            .map_or(Style::default(), |c| c.sheet.kit.mode);
         // T asks to travel to the zone named on the command line; a scripted run asks by
         // itself, once, after `travel_after` seconds.
         let timed = self.opts.travel_after > 0.0
             && self.clock.started.elapsed().as_secs_f32() >= self.opts.travel_after;
-        if (self.input.just_pressed.remove(&KeyCode::KeyT) || timed)
+        if (self.input.take(style, keys::Action::Travel) || timed)
             && let Some(target) = self.opts.travel_to.clone()
         {
             if timed {
@@ -313,7 +317,7 @@ impl App {
         }
         // F9 reports the player nearest the crosshair (ANTICHEAT.md 5): the zone keeps the
         // last half minute and the next ten seconds for a moderator.
-        if self.input.just_pressed.remove(&KeyCode::F9)
+        if self.input.take(style, keys::Action::Report)
             && let Some(c) = &o.client
         {
             let eye = c.mover.eye();
@@ -339,17 +343,16 @@ impl App {
             }
         }
         // B opens a stall on the market tile underfoot, N closes the own stall.
-        if self.input.just_pressed.remove(&KeyCode::KeyB) {
+        if self.input.take(style, keys::Action::StallOpen) {
             o.net.send_control(FromClient::StallOpen);
             o.respec_note = "stall requested".into();
         }
-        if self.input.just_pressed.remove(&KeyCode::KeyN) {
+        if self.input.take(style, keys::Action::StallClose) {
             o.net.send_control(FromClient::StallClose);
             o.respec_note = "closing the stall".into();
         }
-        let keys = [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4];
-        for (i, k) in keys.iter().enumerate() {
-            if self.input.just_pressed.remove(k)
+        for i in 0..4 {
+            if self.input.take(style, keys::Action::Preset(i as u8 + 1))
                 && let Some(b) = pack.builds.get(i)
             {
                 o.net
@@ -1473,15 +1476,15 @@ impl App {
         let present = |id: u32| rpg_bodies.iter().any(|b| b.id == id);
         rpg.lost(present);
         let asks = [
-            (KeyCode::Digit1, Act::Primary),
-            (KeyCode::Digit2, Act::Secondary),
-            (KeyCode::Digit3, Act::Active(1)),
-            (KeyCode::Digit4, Act::Active(2)),
-            (KeyCode::Digit5, Act::Active(3)),
-            (KeyCode::Digit6, Act::Active(4)),
+            (keys::Action::Attack, Act::Primary),
+            (keys::Action::Second, Act::Secondary),
+            (keys::Action::Skill(1), Act::Active(1)),
+            (keys::Action::Skill(2), Act::Active(2)),
+            (keys::Action::Skill(3), Act::Active(3)),
+            (keys::Action::Skill(4), Act::Active(4)),
         ];
-        for (key, act) in asks {
-            if !input.just_pressed.remove(&key) {
+        for (action, act) in asks {
+            if !input.take(Style::Rpg, action) {
                 continue;
             }
             if rpg.target.is_some() {

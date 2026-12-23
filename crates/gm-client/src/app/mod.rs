@@ -47,6 +47,7 @@ use crate::front::{Action, Auto, Front, PANEL_UNITS};
 use crate::gm::{GmAction, GmPage, GmView};
 use crate::hub::{Account, Hub, HubApi, ticket_addr};
 use crate::hud::{self, Hud};
+use crate::keys::{self, Platform, Style};
 use crate::menu::{Chat, GameMenu, MenuAction, Offers, Said};
 use crate::net::{NetClient, NetEvent, ZoneAddr};
 use crate::people::{Here, People, PeopleAction, Social};
@@ -78,8 +79,8 @@ mod window;
 
 use frame::*;
 use hud_view::*;
+pub(crate) use input::BAR_KEYS;
 use input::*;
-pub(crate) use input::{BAR_KEYS, CROUCH_KEY, SHIFT_CROUCHES};
 use looks::*;
 use online::*;
 #[cfg(target_arch = "wasm32")]

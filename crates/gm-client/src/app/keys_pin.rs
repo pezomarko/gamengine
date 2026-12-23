@@ -162,10 +162,13 @@ pub(crate) const NEW: &[(&str, &str, In, &str)] = &[("ARF", "NB", K(KeyJ), "Open
 /// How many (style, platform, input, action) pairs the rows of `PAIRS` are.
 pub(crate) const PAIR_COUNT: usize = 358;
 
+/// A cell of the hotbar: its cap, what it does, the key a finger on it holds.
+pub(crate) type Cell = (&'static str, &'static str, In);
+
 /// The hotbar's ability cells per style and platform, in the bar's order, and the item
 /// cells after them in every style: the cap a cell shows, what it does, and the key a
 /// finger on it holds.
-pub(crate) const CELLS: &[(&str, &str, [(&str, &str, In); 7])] = &[
+pub(crate) const CELLS: &[(&str, &str, [Cell; 7])] = &[
     (
         "A",
         "NB",
@@ -220,7 +223,7 @@ pub(crate) const CELLS: &[(&str, &str, [(&str, &str, In); 7])] = &[
     ),
 ];
 
-pub(crate) const ITEM_CELLS: [(&str, &str, In); 4] = [
+pub(crate) const ITEM_CELLS: [Cell; 4] = [
     ("F", "Item(1)", K(KeyF)),
     ("8", "Item(2)", K(Digit8)),
     ("9", "Item(3)", K(Digit9)),
@@ -467,16 +470,16 @@ fn probe(mode: Mode, browser: bool, input: In) -> BTreeSet<String> {
     out
 }
 
-/// The keys of the screens that a key pressed in the game is (`game_key_press`): Enter
-/// and Escape as the toolkit names them, and the keys that open things; Tab acts in the
-/// RPG style only (`ui_key`).
-fn screen_keys_of(code: KeyCode, mode: Mode, _browser: bool) -> Vec<Key> {
-    toolkit_key(Some(code), false)
-        .filter(|k| matches!(k, Key::Enter | Key::Escape))
-        .into_iter()
-        .chain(opens(code))
-        .filter(|k| *k != Key::Tab || mode == Mode::Rpg)
-        .collect()
+/// The keys of the screens that a key pressed in the game is (`game_key_press`). (Before
+/// the action map: Enter and Escape as `toolkit_key` named them and what `opens` gave,
+/// Tab in the RPG style only, as `ui_key` acts on it.)
+fn screen_keys_of(code: KeyCode, mode: Mode, browser: bool) -> Vec<Key> {
+    let platform = if browser {
+        Platform::Browser
+    } else {
+        Platform::Native
+    };
+    screen_keys(code, mode, platform).collect()
 }
 
 #[test]
@@ -522,28 +525,40 @@ fn every_key_does_what_it_did() {
     }
 }
 
+/// (Before the action map this read the labels of `cell_keys` and the key `cell_press`
+/// found by a label, on the platform of the build alone.)
 #[test]
 fn every_cell_shows_and_holds_what_it_did() {
-    let here = if cfg!(target_arch = "wasm32") {
-        'B'
-    } else {
-        'N'
-    };
     for (s, mode) in STYLES {
-        let (_, _, want) = CELLS
-            .iter()
-            .find(|(styles, platforms, _)| styles.contains(s) && platforms.contains(here))
-            .expect("a row for the style");
-        let caps = cell_keys(mode);
-        for (i, (cap, _, input)) in want.iter().chain(&ITEM_CELLS).enumerate() {
-            let shown = if i < 7 { caps[i] } else { BAR_KEYS[i - 7] };
-            assert_eq!(shown, *cap, "{mode:?} cell {i}");
-            let press = match cell_press(shown) {
-                Some(CellPress::Key(code)) => K(code),
-                Some(CellPress::Mouse(button)) => M(button),
-                None => panic!("{mode:?} cell {i} holds nothing"),
-            };
-            assert_eq!(press, *input, "{mode:?} cell {i}");
+        for (p, platform) in [('N', Platform::Native), ('B', Platform::Browser)] {
+            let (_, _, want) = CELLS
+                .iter()
+                .find(|(styles, platforms, _)| styles.contains(s) && platforms.contains(p))
+                .expect("a row for the style");
+            let items = (1..=4).map(keys::Action::Item);
+            let cells = cell_actions(mode).into_iter().chain(items);
+            for (i, (action, (cap, does, input))) in
+                cells.zip(want.iter().chain(&ITEM_CELLS)).enumerate()
+            {
+                assert_eq!(format!("{action:?}"), *does, "{mode:?} cell {i}");
+                assert_eq!(keys::cap(action, mode, platform), *cap, "{mode:?} cell {i}");
+                let press = match keys::first(action, mode, platform) {
+                    Some(keys::Input::Key(code)) => K(code),
+                    Some(keys::Input::Mouse(button)) => M(button),
+                    other => panic!("{mode:?} cell {i} holds {other:?}"),
+                };
+                assert_eq!(press, *input, "{mode:?} cell {i}");
+            }
+        }
+    }
+    // The bag names its item cells by these (`BAR_KEYS`), and the old key codes are the
+    // table's.
+    for (i, cap) in BAR_KEYS.iter().enumerate() {
+        let action = keys::Action::Item(i as u8 + 1);
+        for (_, mode) in STYLES {
+            assert_eq!(keys::cap(action, mode, Platform::HERE), *cap);
+            let first = keys::first(action, mode, Platform::HERE);
+            assert_eq!(first, Some(keys::Input::Key(BAR_KEY_CODES[i])));
         }
     }
 }
