@@ -222,11 +222,11 @@ else
     atleast "$n" 1 "$who: components from the Warden"
     c="$(field "$raid" coin)"; number "$c" || c=0
     drops=$((drops + n)); coins=$((coins + c))
-    # The ladder's steps and the rite are trials with no conditions, passed by everyone who
-    # was there (SKILLS.md 4 and 5; gm-ai/tests/party.rs says the same of the rite). The
+    # The ladder's steps and the Warden's fall are trials with no conditions, passed by
+    # everyone who was there (SKILLS.md 5; gm-ai/tests/party.rs says the same). The
     # Warden's four role trials are for one player and a squad (COMPANIONS.md 11, PARTY.md 2):
     # a `warden_*` in this list is a party that passed one.
-    equal "$(field "$raid" trials_passed)" "[gate,hall,antechamber,rite]" "$who: trials passed (the ladder's and the rite; no role trial, those are for one player and a squad)"
+    equal "$(field "$raid" trials_passed)" "[gate,hall,antechamber,warden]" "$who: trials passed (the ladder's and the Warden's fall; no role trial, those are for one player and a squad)"
     if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -aq "a party of people passes no role trial"; then
       both=$((both + 1))
     fi

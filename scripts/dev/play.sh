@@ -255,15 +255,42 @@ people() {
   brings quartermaster && quartermaster
   brings sellers && sellers
   # Bojan: joins a party when asked (P → Invite), answers a party line and a whisper, trades.
+  if brings bojan; then
+    bot bojan-reg --bots 1 --user bojan@bots.test --register --character Bojan --builds blade --zone town --secs 0
+    in_the_square Bojan 120,-200,40 180
+  fi
   brings bojan && spawn bojan --bots 1 --user bojan@bots.test --register --character Bojan --builds blade --zone town \
     --secs $BOT_SECS --behaviour hold --sociable --trade-for 300
   # Four strollers on the square, and eight duelists keeping the arena warm.
+  if brings walkers; then
+    local spots=("-220,120,40 0" "200,220,40 180" "-160,-300,40 90" "300,-160,40 90") names=() i
+    IFS=, read -ra names <<<"${WALKERS[1]:-}"
+    bot walkers-reg --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' "${WALKERS[@]}" \
+      --builds ironclad,blade,frostweaver,shade --zone town --secs 0
+    for i in $(seq 0 $((walkers - 1))); do
+      # shellcheck disable=SC2086
+      in_the_square "${names[$i]:-Walker$i}" ${spots[$((i % 4))]}
+    done
+  fi
   brings walkers && spawn walkers --bots "$walkers" --user 'walker-{i}@bots.test' --register --character 'Walker{i}' "${WALKERS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone town --secs $BOT_SECS --behaviour stroll
   brings duelists && spawn duelists --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone arena --secs $BOT_SECS --behaviour duelist
   # The bots made just now: their passes count from their next entry.
   pass_bots
+}
+
+# A bot's character, made just before (--secs 0), stood in the Square: one that has never
+# been anywhere arrives in the Yard's gateway, where a stroller would keep the newcomers
+# company. (One that plays already is not moved: the hub refuses, and that is fine. The
+# zone puts a character away a moment after it left: hence the tries.)
+in_the_square() { # CHARACTER X,Y,Z YAW
+  local n
+  for n in 1 2 3 4 5; do
+    hubctl --place "$1" town "$2" "$3" >>"$D/log/places.log" 2>&1 && return 0
+    sleep 0.2
+  done
+  return 0
 }
 
 keeper() {

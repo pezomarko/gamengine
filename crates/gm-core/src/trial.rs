@@ -31,6 +31,10 @@ pub struct TrialDef {
     /// Humans in the candidate's party; 0 = any number.
     pub max_humans: u8,
     pub lens: Lens,
+    /// The candidate's own share (START.md 5, 2026-12-23), per mille of all damage dealt
+    /// to the encounter: this much, or the last blow, so that a squad cannot pass a step
+    /// for its commander; 0 = not asked.
+    pub own: u16,
 }
 
 /// What a trial sees of one candidate (`gm_core::encounter::Ledger::standing`).
@@ -44,6 +48,8 @@ pub struct Standing {
     pub tank: u32,
     pub healing: u32,
     pub command: u32,
+    /// The candidate struck the blow that felled the encounter's last creature.
+    pub last_blow: bool,
 }
 
 impl core::fmt::Display for Standing {
@@ -65,13 +71,39 @@ impl core::fmt::Display for Standing {
 /// The first condition a candidate failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Failure {
-    TooSlow { secs: u32, limit: u32 },
-    Deaths { deaths: u32, limit: u32 },
-    Humans { humans: u32, limit: u32 },
-    Damage { have: u32, need: u32 },
-    Tank { have: u32, need: u32 },
-    Healing { have: u32, need: u32 },
-    Command { have: u32, need: u32 },
+    TooSlow {
+        secs: u32,
+        limit: u32,
+    },
+    Deaths {
+        deaths: u32,
+        limit: u32,
+    },
+    Humans {
+        humans: u32,
+        limit: u32,
+    },
+    Damage {
+        have: u32,
+        need: u32,
+    },
+    Tank {
+        have: u32,
+        need: u32,
+    },
+    Healing {
+        have: u32,
+        need: u32,
+    },
+    Command {
+        have: u32,
+        need: u32,
+    },
+    /// Neither the own share of the damage nor the last blow.
+    OwnShare {
+        have: u32,
+        need: u32,
+    },
 }
 
 impl core::fmt::Display for Failure {
@@ -109,6 +141,12 @@ impl core::fmt::Display for Failure {
                 pc(have),
                 pc(need)
             ),
+            Failure::OwnShare { have, need } => write!(
+                f,
+                "you dealt {:.1}% of the damage and not the last blow: {:.1}%, or the last blow, is asked",
+                pc(have),
+                pc(need)
+            ),
         }
     }
 }
@@ -133,6 +171,12 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
         return Err(Failure::Humans {
             humans: s.humans,
             limit: def.max_humans as u32,
+        });
+    }
+    if def.own > 0 && s.damage < def.own as u32 && !s.last_blow {
+        return Err(Failure::OwnShare {
+            have: s.damage,
+            need: def.own as u32,
         });
     }
     let l = &def.lens;
@@ -177,6 +221,7 @@ mod tests {
             max_party_deaths: Some(1),
             max_humans: 1,
             lens,
+            own: 0,
         }
     }
 
@@ -194,6 +239,7 @@ mod tests {
             tank: 100,
             healing: 0,
             command: 640,
+            last_blow: false,
         };
         assert_eq!(judge(&def, &good), Ok(()));
         assert_eq!(
@@ -286,5 +332,52 @@ mod tests {
             };
             assert_eq!(judge(&def, &s), Err(expect));
         }
+    }
+
+    /// START.md 5: a quarter of the damage, or the last blow; a bystander whose squad
+    /// did the work has neither.
+    #[test]
+    fn a_candidate_with_its_share_or_the_last_blow_passes_and_a_bystander_does_not() {
+        let def = TrialDef {
+            time_limit_s: 0,
+            max_party_deaths: None,
+            max_humans: 0,
+            own: 250,
+            ..trial(Lens::default())
+        };
+        let bystander = Standing {
+            damage: 0,
+            ..Standing::default()
+        };
+        let f = judge(&def, &bystander).unwrap_err();
+        assert_eq!(f, Failure::OwnShare { have: 0, need: 250 });
+        assert!(f.to_string().contains("last blow"), "{f}");
+        let share = Standing {
+            damage: 250,
+            ..bystander
+        };
+        assert_eq!(judge(&def, &share), Ok(()));
+        let finisher = Standing {
+            damage: 40,
+            last_blow: true,
+            ..bystander
+        };
+        assert_eq!(judge(&def, &finisher), Ok(()));
+        assert_eq!(
+            judge(
+                &def,
+                &Standing {
+                    damage: 249,
+                    ..bystander
+                }
+            ),
+            Err(Failure::OwnShare {
+                have: 249,
+                need: 250
+            })
+        );
+        // Not asked: as before.
+        let open = TrialDef { own: 0, ..def };
+        assert_eq!(judge(&open, &bystander), Ok(()));
     }
 }

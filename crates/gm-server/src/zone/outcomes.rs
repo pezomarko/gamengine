@@ -147,7 +147,7 @@ impl Run {
         let templates = self
             .hub_slots
             .get(&id)
-            .map(|h| h.worn.clone())
+            .map(|h| h.templates().clone())
             .unwrap_or_default();
         self.refit(id, &templates);
     }

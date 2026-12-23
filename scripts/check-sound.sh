@@ -91,7 +91,11 @@ client=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$(head -1 "$tmp/displ
 #     seconds more on the wall's: a slow machine's first frames stall, and the WAV leaves the
 #     stall out. On GitHub one run in five read the steps as noise while standing, or found
 #     the file short: 2026-12-23.)
-if ! timeout 120 "${client[@]}" --offline --map assets/maps/built/town.bsp --script walk --seconds 9 \
+#     The start is the gate's own: from the Square's west side eastwards, past the well and
+#     down the north side of the Arena Road, 2,190 units clear where five seconds take 1,600
+#     (gm-ai/tests/maps.rs holds the line clear). The map's start looks at the well, and the
+#     walk ran into it after six steps (2026-12-23).
+if ! timeout 120 "${client[@]}" --offline --map assets/maps/built/town.bsp --start -480,180,40,0 --script walk --seconds 9 \
      --sound-dump "$tmp/walk.wav" > "$tmp/walk.log" 2>&1; then
   tail -10 "$tmp/walk.log"; echo "FAIL: the offline walk did not run"; status=1
 fi

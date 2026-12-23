@@ -50,6 +50,7 @@ assets/content/
   VERSION                     the content's version: a number, bumped by whoever changes a table
   abilities.toml  builds.toml  creatures.toml  trials.toml  items.toml   (rows; see 3)
   bodies.toml                 the eight bodies a player picks from (BODIES.md 3.1, 2026-10-19)
+  journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
@@ -176,7 +177,7 @@ A pack's file without a texture (flat colours per material, or `COLOR_0` per ver
 way the low-poly packs come) gets a texture made for it: every flat colour becomes an
 8 × 8 swatch of a small atlas and the vertices point at their swatch (at most 256 colours;
 a file with some textured and some flat primitives is refused: it must be one or the
-other). Our own hammer, musket and pistol are made this way (`gm-tools content synth`).
+other).
 
 **Both hands** (content v10, 2026-10-13, EQUIPMENT.md 3): `held = "two"` on a weapon
 (the staff; the spear and the bow since content v12, 2026-10-14) says that worn it takes the left hand too (ITEMS.md 2); the manifest carries
@@ -291,8 +292,8 @@ as its own file); the back's `cape` (2026-10-14) is ours, a cloth plane the same
 shoulders and skins to the chest, the spine and the hips, with a 64² swatch for its
 texture (LOOK.md 6.6, LICENSES.md). The overlays and the avatars are fetched a file at a time as they are first
 seen, so they are counted apart from the bundle (`budgets.toml [content]
-max_wear_bytes`, LOOK.md 8) and the bundle's own cap holds the manifest, the atlases
-and the props. The first two are the Fantasy outfits' leather jerkin with its pauldrons and
+max_wear_bytes`, LOOK.md 8); the bundle's own cap holds the manifest and the atlases
+(4), and with them the props until 2026-12-23. The first two are the Fantasy outfits' leather jerkin with its pauldrons and
 bracers (the cuirass) and cloth tunic (the robe) on the striker, cut by
 `scripts/art/blender-soldier.py` (the same pass that makes the body: one armature,
 every part decimated to its budget, each outfit pushed 12 mm out so the body does not
@@ -326,20 +327,90 @@ cut (`models/armour/<model>_<frame>.glb`) stays in the sources for the icon, whi
 baked from it as an overlay's is, and goes no further. The client composites (LOOK.md
 6.6); a body whose atlas the patch was not baked for wears it unseen.
 
+### 3.4 The journey (2026-12-23)
+
+The start phase is a table, not code (START.md 5; the review board's ARCH-13: "there is no
+data layer for objectives"). `journey.toml` and four keys of `bodies.toml` are compiled
+into the content pack (`ContentPack::stages`, `after`, `start`; `BodyDef::suggested`,
+`element`, `mode`, `start`), which the hub, the zones and every client already share: the
+creation screen, the journey's map, the objective line, the markers and the hub's rewards
+read the one table. None of it is in the built bundle (`manifest.gmc` is the looks).
+
+- **`[[stage]]`**, in the order the stages are walked: `key` (also the `key` of the
+  `gm_goal` entity that marks the stage in the map of `zone`), `name`, `place`, `task`,
+  `lesson` (what a player reads: plain words, printable ASCII, names 32, places 48, a task
+  or a lesson 96 characters at most), `zone` (a map's name), `trial` (the trial of
+  `trials.toml` whose pass completes it: of the same map, and of one stage only), `opens`
+  (`second`, `spell`, `signature`, `arena`: each by one stage at most) and `reward`
+  (`coin` in silver, `kits`, `ammo`: the shot of the firearm in hand filled), paid once by
+  the hub.
+- **`[[after]]`**: `key`, `name`, `text`, `zone`, `needs` (the trial that lights the
+  pointer; none: always).
+- **`[start]`**: `make` (the materials of every made starter thing), `purse`, `kits`,
+  `fps = { weapon, ammo, rounds }`.
+- **A body** (`bodies.toml`): `element` (none: no element), `mode` (the control style the
+  creation screen offers first), `start = { weapon, off, chest, head, legs }` (templates of
+  `items.toml`), `suggest` (five attributes; absent: `gm_core::build::suggested_spread` of
+  the floors, the creation screen's "suggested spread" moved where the hub can call it).
+- **A trial** may name no `encounter` (an act: `arrival`, the first blow a zone reports;
+  `rite`, written by the hub's bind alone) and may ask `own` (per mille of the damage dealt
+  to the encounter, or the last blow).
+
+`gm-content` refuses a stage whose trial is unknown or of another map, a cell opened twice,
+a starter thing or a make `items.toml` does not have, shot or kits past their stack's cap.
+
+Decided by the director on 2026-12-23, on the journey lead's plan:
+
+| Stage | Trial | Opens | Pays once |
+|---|---|---|---|
+| Arrival | `arrival` | nothing: the Attack, the Guard and the Body skill are there from the start | – |
+| The Yard | `yard` | the Second move | 30 silver |
+| The Gate | `gate` | the Weapon skill (the weapon's spell), earned before the Hall's pack | – |
+| The Hall | `hall` | – | 3 kits, 20 silver, the shot filled |
+| The Antechamber | `antechamber` | – (the cleanse lesson) | – |
+| The Warden | `warden` | the rite may be performed | the Warden's loot |
+| The Rite | `rite` | the Signature, the arena | – |
+
+Rejected: "the Gate opens the trick" (the trick is the body skill, `locked::TRICK`, and it
+is no longer earned); the spell at the Hall (it would arrive after the fight it is for).
+
+| Body | Right hand | Left | Element | Offered first |
+|---|---|---|---|---|
+| Brute | `greataxe` | – | ground | action |
+| Veteran | `crossbow` | – | none | action |
+| Soldier | `sword` | `shield` | water | action |
+| Huntress | `bow` | – | air | action |
+| Sorceress | `staff` | – | fire | rpg |
+| Elder | `wand` | `focus` | grass | rpg |
+| Whelp | `spear` | – | none | action |
+| Thief | `dagger` | – | air | action |
+
+Everyone: 3 `kit`, 20 silver, every made thing of `core/tin` and `frame/oak`; in the FPS
+mode a `musket` and 30 `ball` beside it. **No armour** (decided the same day, on the
+characters' plan: a body's clothes are part of its model, not items): `chest`, `head` and
+`legs` of `start` are read and left empty, so a new character's numbers are a bare body's,
+as today. The element is the one the starter weapon's skill needs where it needs one (a
+bow's and a dagger's Air), a caster's first spell, else a defence or none. The purse with
+the Yard's 30 is one iron weapon of another family at the smith (15 + 5 + a fee of 20) and
+change.
+
+As built on 2026-12-23: the table ships and travels; the kit's locks still follow the hub's
+`LADDER` (`yard` the second move, `gate` the body skill, `hall` the spell) and nothing is
+granted or paid yet. The ladder's and the starter kit's own changes read `opens`, `reward`
+and `start`.
+
 ## 4. Kinds and budgets
 
 **Two files a model** (MODELS.md 5.2, 2026-10-15): `content build` writes the ETC2 variant
 beside every prop, avatar and overlay it ingests (`x.gmm` and `x.etc.gmm`; a cutout has
 none) and the manifest names both hashes (`etc2` on the entry); a client fetches one kind
 for its GPU and checks it as it checks the original. The patches (`.gmp`) are BC1 alone.
-The bundle budgets count what one client fetches: the BC1 files, and the variants, each on
-its own (`scripts/check-look.sh`).
+The budgets count what one client fetches: the BC1 files, or the variants.
 
 **The bundle and the art (2026-12-23, PLAN.md 2.6).** Two budgets hold what is under
-`assets/built/content`. `[content]` in `budgets.toml` is the bundle: the manifest, the
-skin's atlases (each density with a cap of its own, LOOK.md 8) and the props, and apart
-from them what is worn; `check-look.sh` gates it and leaves out `world/` and the icon
-sheets (`icons*.gma`). `[art]` is the whole of what a first session streams, for the
+`assets/built/content`. `[content] max_bundle_bytes` in `budgets.toml` is the interface's
+part, below; beside it `[content]` caps each atlas (LOOK.md 8), one prop, and what is worn
+as a whole, which `check-look.sh` gates. `[art]` is the whole of what a first session streams, for the
 desktop (40 MiB) and for the phone (15 MiB), and `gm-tools budget check` gates it on every
 pull request, a line a share:
 
@@ -348,7 +419,7 @@ pull request, a line a share:
 | world | `world/` (tiles, scenery), `assets/maps/built` but the maps `[art]` names as not in a first session | 12 MiB | 6 MiB |
 | characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes | 5 MiB; 2,519,557 |
 | icons | `icons*.gma` | not set; none yet | not set; none yet |
-| interface | everything else: the manifest, `ui.gma` and the largest other atlas | capped by `[content]`; 1,005,900 | the same |
+| interface | everything else: the manifest, `ui.gma` and the largest other atlas | 1.375 MiB (`[content] max_bundle_bytes`); 1,149,418 | the same |
 
 A desktop is charged the BC1 files with every tile's finest level (`*.hi.gmt`); a phone the
 ETC2 variants (the original where there is none) without it, and the icons at two texels a
@@ -361,6 +432,20 @@ leaves it; a share gets its number by the two keys `max_<share>_bytes_desktop` a
 and the caps of a tier may not promise more than its session. What the files cannot tell
 (a zone's texture memory, the title's stream, frames) is in `[art]` for the gates that will
 measure it. Rejected: everything inside the old caps; one undivided cap (PLAN.md 2.6).
+
+**The bundle's cap is the interface's (2026-12-23, the acting director).** Before its first
+screen a client reads two files of the bundle, `manifest.gmc` and `ui.gma` (the faces are in it;
+the words table is no file of the bundle, 5.5): 154,360 bytes. The atlas of its UI scale follows, and until it is there
+the screens are drawn with the first; the clips are asked for once frames are drawn, and
+props, bodies and what is worn a file at a time. So `max_bundle_bytes` holds the first two
+and the largest other atlas, and every other file is charged to its share of `[art]` and
+nowhere else. Until then `check-look.sh` had a list of its own that also counted all four
+atlases, the props and the clips: 2,618,390 bytes of 2,621,440, so the next prop would have
+failed it while the characters' share had megabytes free. Which file is whose is said once, in `Share::of`
+(`crates/gm-tools/src/budget/art.rs`); the look gate reads the tool's verdict, and a test
+refuses a file of the committed bundle that no share names. Rejected: raising the one cap
+again (the next branch meets it again, and art spends what the interface needs); leaving art
+counted twice (the smaller of two caps is the only one that holds).
 
 | Kind | Triangles | Texture | `.gmm` bytes | Extent | Rig |
 |---|---|---|---|---|---|
@@ -625,8 +710,25 @@ committed with what they wrote. Work files go to `$GM_ART_WORK` (a temporary dir
 default), one directory a row with its `log.txt`; nothing else is written anywhere.
 `props` makes `scripts/art/props.toml`'s rows the same way: a flat-coloured `.obj` cut
 into hand space (`blender-obj-prop.py`), a pack's `.gltf` packed (`gm-tools content
-import`), a mesh split off a character (`blender-quaternius-warrior.py`), or the tool's own
-(`gm-tools content synth`).
+import`), a mesh split off a character (`blender-quaternius-warrior.py`), or one of our own
+(`made-prop.py`; `gm-tools content synth`, of which no row is left).
+
+**The props of our own (2026-12-23).** `made-prop.py` models what no pack in the cache has,
+from swept and lofted sections with one painted atlas (wood, iron, brass, leather, stone;
+256 texels for the guns and the maul, 128 for the other three, which `[content]
+max_bundle_bytes`, which counted props that day, had no room for at 256), straight into hand space: the first-person guns (`musket` 994 triangles, `pistol`
+814), the smith's `hammer` (288), and what three creatures are to hold, named by the `prop`
+of their primary (**not drawn yet**: the zone gives a creature that can be hurt empty hands,
+`look_of`, until it names the model and the props itself): the Warden's `maul` (602), the sparring master's `practice_sword` (300) and
+the venomers' `thorn_staff` (900). An ability's `prop` has no `fit`, so these are built as
+they are held. The `greatsword` is now KayKit's two-handed sword. Beside them two fits
+moved: the `greataxe` from 0.9 to 0.75 (its head was as wide as the brute's chest), and the
+`staff`, which passed 10 cm beside the fist and now runs through it. Rejected: the plan's
+pack meshes for the maul, the hammer and the greatsword (`Hammer_Double`, `Hammer_Small` and
+`Sword_Big` are already the warhammer, the mace and the claymore: the same model twice under
+two names), a recoloured pack sword for the waster and a recoloured KayKit staff for the
+venomers (flat swatches; no thorns). Known: the `mace`, which the shield-bearer holds, is
+`Hammer_Small` and looks a hammer.
 
 **The spec.** `people.toml` is the whole of what a person is to the pipeline: `[build]`
 (the triangle target, **8,900** since the dressed bodies, 3,450 before: the one number to
@@ -679,7 +781,8 @@ What is proven, and where (2026-12-23):
 | What | Where | Result |
 |---|---|---|
 | The eight people: 67 files (8 models, 18 overlays, 24 helms, the cape, 16 patches) | the reference machine, the one that made them; a new venv and a new cache (the base characters and the knight downloaded by the script, the outfits' archive put in by hand, 7.2) | **67 of 67 byte for byte as committed** (`build.py people`, which then wrote nothing; again with `--verify`) |
-| The 22 props | the same machine | **22 of 22** (`build.py props --verify`) |
+| The 22 props of that day | the same machine | **22 of 22** (`build.py props --verify`) |
+| The 25 props since `made-prop.py` | the same machine | **25 of 25**; its six use the C library's sine, rounded to 0.01 mm, and are not proven on another machine |
 | 21 props (all but the sword, whose source is by hand) | a hosted GitHub runner, an empty cache, the image pulled by digest | **21 of 21** (`art.yml`'s job, run once in the pull request that brought the pipeline) |
 | The people on any other machine | nowhere | **not proven** |
 
@@ -736,8 +839,8 @@ pipeline adds to `sources.toml` is credited by running the script.
   ran): the props and the people rebuilt with `--verify`; one differing byte fails.
   `--skip-by-hand` leaves out, and says so in a warning on the run, what needs a source
   only a hand can put in the cache (7.2): on a hosted runner that is **every person** and
-  the sword until the archives have a mirror (7.4), so **a green run there proves 21 props
-  and no body**. It is not in every pull request (four minutes and three downloads for a
+  the sword until the archives have a mirror (7.4), so **a green run there proves every
+  prop but it and no body**. It is not in every pull request (four minutes and three downloads for a
   change that touches no art) and not in the nightly gates (it downloads from itch.io's
   pages, which change without notice: a red night that is nobody's bug). With the mirror
   it can have a weekly schedule.
