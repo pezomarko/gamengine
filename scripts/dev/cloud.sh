@@ -184,8 +184,7 @@ cat >/etc/systemd/system/gamengine-play.service <<UNIT
 Description=gamengine play stack (scripts/dev/play.sh run)
 After=network-online.target
 Wants=network-online.target
-StartLimitIntervalSec=900
-StartLimitBurst=10
+StartLimitIntervalSec=0
 
 [Service]
 # play.sh run starts the stack and stays: it exits 1 when a process of the stack died
@@ -197,6 +196,8 @@ Environment=PATH=/usr/lib/postgresql/17/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=$PLAY run --public $NAME
 Restart=on-failure
 RestartSec=10
+RestartSteps=5
+RestartMaxDelaySec=300
 KillMode=mixed
 TimeoutStopSec=120
 
@@ -353,6 +354,8 @@ deploy() {
   for f in index.html boot.js gm-client-webgpu.js gm-client-webgpu_bg.wasm gm-client-webgl.js gm-client-webgl_bg.wasm; do cp "$R/target/web/$f" "$T/target/web/"; done
   cp -r "$R/target/web/assets" "$T/target/web/assets"
   echo "$(git -C "$R" describe --always --dirty --abbrev=10 2>/dev/null) deployed $(date -u +%FT%TZ)" >"$T/BUILD"
+  # The build that runs is kept beside the new one, with its unit (the way back: docs/BUILDING.md).
+  ssh_root 'cd /home/gm && { [ ! -d gamengine/target ] || { rsync -a --delete gamengine/ gamengine.prev/ && cp /etc/systemd/system/gamengine-play.service gamengine.prev/; }; }' || { echo "the running build could not be kept: nothing changed"; exit 1; }
   rsync -az --delete -e "ssh -o StrictHostKeyChecking=accept-new" "$T/" "root@$ip:/home/gm/gamengine/" || exit 1
   echo "== the firewall =="
   firewall

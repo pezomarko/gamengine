@@ -524,11 +524,11 @@ What a public start differs in from `--lan` (play.sh `start --public NAME`):
 - **Staying up.** `gamengine-play.service` runs `play.sh run`, which starts the stack,
   serves the page and then watches Postgres, the hub, the three zones and the page's
   server every five seconds. When one is gone it stops the rest and exits 1, and systemd
-  (`Restart=on-failure`, ten tries in fifteen minutes) starts all of it again: the stack
-  restarts **whole**, because a zone pins the certificate the hub made at its start and
-  cannot return to a hub that started after it. What died is in the play directory's
-  `log/run.log`. Every five minutes the same loop brings back whoever of the town's
-  people has gone (`play.sh revive`: the vendors and strollers live 23 hours, a session's
+  (`Restart=on-failure`, after 10 s, then at growing pauses up to five minutes, without
+  end) starts all of it again: the stack restarts **whole**, because a zone pins the
+  certificate the hub made at its start and cannot return to a hub that started after it.
+  What died is in the play directory's `log/run.log`, with the last forty lines of its
+  log. Every five minutes the same loop brings back whoever of the town's people has gone (`play.sh revive`: the vendors and strollers live 23 hours, a session's
   day); they are the supervisor's children, stopped with the stack. Rejected: a unit a
   process (the zones cannot outlive the hub, above) and a timer for the people (bots
   started by a oneshot unit are either killed with it or left outside the stack).
@@ -555,6 +555,19 @@ systemctl start gamengine-play
 A dump copied to this machine goes back with `scp FILE root@game.nimbus-development.hr:/home/gm/backups/`
 first. The dump is of the hub's schema at its build: restore it under the build that made
 it, or a newer one (the hub migrates at start).
+
+The way back from a deploy that does not come up: the build before it is in
+`/home/gm/gamengine.prev`, with the unit it ran under.
+
+```sh
+systemctl stop gamengine-play
+rsync -a --delete /home/gm/gamengine.prev/ /home/gm/gamengine/
+cp /home/gm/gamengine.prev/gamengine-play.service /etc/systemd/system/ && systemctl daemon-reload
+systemctl start gamengine-play
+```
+
+A hub refuses a database that a newer build has migrated: when the deploy brought a
+migration, put back the dump it took (`backups/deploy`) as above before the last line.
 
 Not there: an uptime probe from outside that tells somebody, metrics, log rotation (the
 logs start empty at every start of the stack; two months of running wrote 429 MB). The

@@ -521,10 +521,12 @@ run() {
     while read -r p; do alive "$p" || gone+=" ${names[$i]:-process}"; i=$((i + 1)); done <"$D/pids"
     while read -r p; do alive "$p" || gone+=" page"; done <"$D/web.pid"
     if [[ -n "$gone" ]]; then
+      # (The next start empties the logs: the end of the dead one's is kept here.)
       echo "$(date -u +%FT%TZ) gone:$gone; stopping the rest" | tee -a "$D/log/run.log"
+      for p in $gone; do tail -n 40 "$D/log/${p/page/http}.log" 2>/dev/null; done >>"$D/log/run.log"
       stop; exit 1
     fi
-    n=$((n + 1)); [[ $((n % 60)) == 0 ]] && REVIVE=1 people >/dev/null
+    n=$((n + 1)); [[ $((n % 60)) == 0 ]] && (REVIVE=1; people) >/dev/null
   done
 }
 
