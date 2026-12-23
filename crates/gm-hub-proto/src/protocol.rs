@@ -859,6 +859,9 @@ pub struct StallSummary {
     /// The keeper's frame, and its avatar model while that is active.
     pub frame: u8,
     pub model: Option<ModelRef>,
+    /// The body the keeper is (BODIES.md 3.1), and the templates it wears by place.
+    pub body: Option<u16>,
+    pub worn: [String; PLACES],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]

@@ -333,8 +333,16 @@ no sword") and since then **what is not in the inventory is not in the hand**: a
 holds and wears what the hub's gear reading names (6.2) and nothing else, bots included
 (the arena's duelists fight bare-handed until something hands them swords). The ability's
 `prop` is drawn in one place only: the gun mode's hand (6.4: a firearm is no item yet).
-The selector draws the same (CLIENT.md 4.2): the hub's list says what is worn. A stall
-keeper holds nothing in v1.
+The selector draws the same (CLIENT.md 4.2): the hub's list says what is worn. A stall's
+keeper is drawn as who it is since 2026-12-23: its body, what it wears, and its weapon on
+its back (it held nothing and stood as its frame before).
+
+**A body the director drives has no hub to dress it**, so its row does (2026-12-23): a
+creature holds what its `holds` and `off` name, else the prop of its primary; a companion
+lent by the zone what its preset's name. Until then only somebody nothing could hurt (the
+smith) held anything: the shield-bearer had no shield and the lent squad stood
+empty-handed. A hired character, whose build is no preset's, holds its primary's prop: the
+zone is not told what it wears. None of them is ever sheathed.
 
 ### 6.2 On the wire (protocol v8, hub v1.9)
 
@@ -349,6 +357,9 @@ keeper holds nothing in v1.
   `worn` was always `NONE` until 2026-10-13 and is the armour overlay since (6.6).
   **`FromZone::Look { id, look }`**, appended at the end of the enum (ITEMS.md's lesson),
   when a body's look changes.
+- **`Look.body: u16`** (2026-12-23, PROTOCOL.md's last section): the key of the official
+  look the body's row names, by the same list, whose tail holds those keys; `NONE` for a
+  character and for a row that names none (CONTENT.md 3.2).
 - `GearReading` (hub → zone) gains **`templates: [String; 2]`** (three since hub protocol
   13: weapon, off hand, armour), the **keys** of the templates worn by place (empty when
   nothing is worn): a hub and a zone on different

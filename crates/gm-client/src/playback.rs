@@ -247,6 +247,7 @@ impl Playback {
                         frame,
                         aspects,
                         body: None,
+                        named: None,
                         status: e.status,
                         model: None,
                         distance: (e.pos - eye).length(),

@@ -9,9 +9,13 @@
 # The range is the weapon's (2026-10-06): a melee primary has no bolt, a ranged primary is
 # the whole of its damage at range. `blurb` is what the archetype is, in a line or two of
 # plain words (CLIENT.md 4.3): at most 160 characters of ASCII.
+# `model`, `holds` and `off` are a creature's (creatures.toml): what a companion lent of it is
+# drawn as and holds, since no hub dresses it.
 
 [[build]]
 name = "ironclad"
+holds = "greatsword"
+off = "tower_shield"
 mode = "action"
 body = "brute"
 blurb = "A wall of plate behind a shield, with a sword too big for anyone else. Bellows, and every enemy in earshot turns to it."
@@ -66,6 +70,8 @@ actives = ["blink", "vanish", "poison_cloud"]                        # 10 + 8 + 
 
 [[build]]
 name = "mender"
+holds = "wand"
+off = "focus"
 mode = "rpg"
 body = "elder"
 blurb = "Keeps the others standing: mends wounds, hallows ground, hurries allies. The one a party cannot do without."

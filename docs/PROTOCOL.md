@@ -1061,3 +1061,19 @@ carry `body`, the body the character is as an index into the pack's `bodies` (`N
 a companion, a creature, a bot and a character from before the bodies), so that a client
 draws the body's official look before its frame's and the overlays and patches cut and
 baked for that look. Nothing else on the wire changes.
+
+## @SEC@. Changes in v@PV@ (the zone names the look, 2026-12-23)
+
+- **`Look` gains `body: u16`**, last: the official look the body is drawn in, an index into
+  the pack's `props` list like `held`; `NONE` for none named (CONTENT.md 3.2). The list ends
+  with the `model` keys of the creatures and the presets.
+- **`StallEntry` gains `body: Option<u16>` and `look: Look`**: the keeper as a `PlayerEntry`
+  says a body. A market of 512 stalls, each with a model and a look, is @MB@ bytes in one
+  message (limit 65,536).
+- Creatures and companions are sent with what they hold (LOOK.md 6.1); the layout does not
+  change for it.
+- *Rejected:* the client looking a creature's `def` up in its own manifest. It would do for
+  creatures and leave companions and keepers out, and two contents would draw two people.
+
+The hub's `StallSummary` gains `body` and `worn` (the templates by place) for it: hub
+protocol @HV@.

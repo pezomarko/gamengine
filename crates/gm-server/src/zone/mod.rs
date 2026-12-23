@@ -4,6 +4,8 @@ mod arrivals;
 mod conduct;
 mod events;
 mod gear;
+#[cfg(test)]
+mod look_tests;
 mod market;
 mod minds;
 mod outcomes;
@@ -322,7 +324,6 @@ fn look_of(
     hub_slots: &std::collections::BTreeMap<u32, HubSlot>,
     sheaths: &HashMap<EntityId, bool>,
     body: u32,
-    wears: Option<&[String; 3]>,
 ) -> Look {
     let player = zone.player(body);
     if let Some(p) = player
@@ -338,44 +339,76 @@ fn look_of(
             worn: [Look::NONE; gm_net::control::BODY_PLACES],
             off: Look::NONE,
             sheathed: false,
+            body: Look::NONE,
         };
     }
-    // Somebody of the town nothing hurts (the smith: ITEMS.md 6.6) wears
-    // nothing of the hub's and holds the prop of its primary, so the smith has his hammer.
-    if let Some(p) = player
-        && p.unhurt
-        && !hub_slots.contains_key(&body)
-    {
-        let primary = p
-            .sheet
-            .kit
-            .abilities
-            .first()
-            .map(|a| a.id.0.saturating_sub(1) as usize);
-        let wear = |i: usize| wears.map(|w| w[i].as_str()).filter(|t| !t.is_empty());
-        return Look {
-            held: looks.held(None, primary),
-            worn: std::array::from_fn(|i| looks.worn(wear(i))),
-            off: Look::NONE,
-            sheathed: false,
-        };
-    }
-    let worn = |place: usize| {
-        hub_slots
-            .get(&body)
-            .map(|s| s.worn[place].as_str())
-            .filter(|t| !t.is_empty())
-    };
-    // The hands hold what is worn in them and nothing else (LOOK.md 6.1, 6.5): no sword
-    // in the inventory, no sword in the hand. The body (LOOK.md 6.6, EQUIPMENT.md 5.2):
-    // an overlay a place, in the order the wire lists them.
     // Out of a fight the weapon rests on the back (LOOK.md 6.7): the sheath pass of the
     // tick loop keeps the state; a body it has not judged yet stands as it entered, armed.
+    let sheathed = sheaths.get(&body).copied().unwrap_or(false);
+    match hub_slots.get(&body) {
+        Some(slot) => worn_look(looks, &slot.worn, sheathed),
+        None => Look {
+            sheathed,
+            ..Look::EMPTY
+        },
+    }
+}
+
+/// The look of a character by the templates it wears. The hands hold what is worn in them
+/// and nothing else (LOOK.md 6.1, 6.5): no sword in the inventory, no sword in the hand.
+/// The body (LOOK.md 6.6, EQUIPMENT.md 5.2): an overlay a place, in the wire's order.
+fn worn_look(
+    looks: &gm_content::looks::Looks,
+    worn: &[String; gm_hub_proto::protocol::PLACES],
+    sheathed: bool,
+) -> Look {
+    let at = |place: usize| Some(worn[place].as_str()).filter(|t| !t.is_empty());
     Look {
-        held: looks.held(worn(0), None),
-        worn: std::array::from_fn(|i| looks.worn(worn(gm_hub_proto::protocol::BODY_INDICES[i]))),
-        off: looks.off(worn(1)),
-        sheathed: sheaths.get(&body).copied().unwrap_or(false),
+        held: looks.held(at(0), None),
+        worn: std::array::from_fn(|i| looks.worn(at(gm_hub_proto::protocol::BODY_INDICES[i]))),
+        off: looks.off(at(1)),
+        sheathed,
+        body: Look::NONE,
+    }
+}
+
+/// The look of a body the director drives, which no hub dresses (CONTENT.md 3.2): its
+/// creature's row, or the preset a companion's build is, says who it is drawn as and what
+/// its hands hold; without a word there it holds the prop of its primary. Never sheathed:
+/// it stands ready.
+fn directed_look(
+    looks: &gm_content::looks::Looks,
+    pack: &ContentPack,
+    zone: &Zone,
+    body: u32,
+    kind: gm_ai::BodyKind,
+) -> Look {
+    let Some(p) = zone.player(body) else {
+        return Look::EMPTY;
+    };
+    let (named, wears) = match kind {
+        gm_ai::BodyKind::Creature { def } => {
+            let def = pack.creatures.get(def as usize);
+            let row = def.and_then(|d| looks.creatures.iter().find(|c| c.key == d.key));
+            (row.map(|c| &c.worn), def.map(|d| &d.wears))
+        }
+        _ => {
+            let preset = pack.builds.iter().find(|b| b.build == p.sheet.build);
+            let row = preset.and_then(|n| looks.builds.iter().find(|b| b.name == n.name));
+            (row.map(|b| &b.worn), None)
+        }
+    };
+    let primary = p.sheet.kit.abilities.first();
+    let primary = primary.map(|a| a.id.0.saturating_sub(1) as usize);
+    let wear = |i: usize| wears.map(|w| w[i].as_str()).filter(|t| !t.is_empty());
+    Look {
+        held: looks.held(named.and_then(|n| n.holds.as_deref()), primary),
+        worn: std::array::from_fn(|i| looks.worn(wear(i))),
+        off: looks.off(named.and_then(|n| n.off.as_deref())),
+        sheathed: false,
+        body: named
+            .and_then(|n| n.model.as_deref())
+            .map_or(Look::NONE, |m| looks.prop_index(m)),
     }
 }
 
@@ -499,15 +532,6 @@ const HUB_SILENT: &str = "the hub did not answer: try again";
 use gm_net::control::NPC_REACH;
 
 /// A line of the zone itself to one client (a refusal, a notice): it is not lost.
-/// What a body of the director's wears for its look (ITEMS.md 6.6): a creature's
-/// `wears`; nothing for anybody else.
-fn npc_wears(pack: &ContentPack, kind: gm_ai::BodyKind) -> Option<&[String; 3]> {
-    match kind {
-        gm_ai::BodyKind::Creature { def } => pack.creatures.get(def as usize).map(|d| &d.wears),
-        _ => None,
-    }
-}
-
 fn zone_line(session: &Session, text: impl Into<String>) {
     session.send_control(FromZone::ChatFrom {
         from: 0,
@@ -562,6 +586,7 @@ fn party_news(
 /// A stall as clients see it: the tile's centre, the keeper's looks. `None` when the tile is
 /// not on this map (a stall left over from another build of it).
 fn stall_entry(
+    looks: &gm_content::looks::Looks,
     world: &ZoneWorld,
     s: &StallSummary,
     revoked: &[(ModelId, Instant)],
@@ -580,6 +605,9 @@ fn stall_entry(
             .model
             .filter(|m| m.frame == s.frame && !revoked.iter().any(|(id, _)| *id == m.id))
             .map(|m| m.id),
+        body: s.body,
+        // Minding a stall and in no fight: what it is armed with is on its back.
+        look: worn_look(looks, &s.worn, true),
     })
 }
 

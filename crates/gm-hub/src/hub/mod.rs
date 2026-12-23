@@ -2062,23 +2062,27 @@ async fn stall_summaries(
 ) -> Result<Vec<StallSummary>, HubError> {
     let rows = hub.econ.stalls_in(zone, only).await.map_err(econ_err)?;
     rows.into_iter()
-        .map(|(id, tile_x, tile_y, owner, owner_name, build, model)| {
-            let build: Build = serde_json::from_value(build).map_err(|_| HubError::Internal)?;
-            Ok(StallSummary {
-                id,
-                tile_x,
-                tile_y,
-                owner,
-                owner_name,
-                frame: gm_model::rig::frame_index(build.frame),
-                model: model.and_then(|(hash, frame)| {
-                    Some(ModelRef {
-                        id: hash.try_into().ok()?,
-                        frame: frame as u8,
-                    })
-                }),
-            })
-        })
+        .map(
+            |(id, tile_x, tile_y, owner, owner_name, build, model, worn)| {
+                let build: Build = serde_json::from_value(build).map_err(|_| HubError::Internal)?;
+                Ok(StallSummary {
+                    id,
+                    tile_x,
+                    tile_y,
+                    owner,
+                    owner_name,
+                    frame: gm_model::rig::frame_index(build.frame),
+                    model: model.and_then(|(hash, frame)| {
+                        Some(ModelRef {
+                            id: hash.try_into().ok()?,
+                            frame: frame as u8,
+                        })
+                    }),
+                    body: build.body,
+                    worn,
+                })
+            },
+        )
         .collect()
 }
 

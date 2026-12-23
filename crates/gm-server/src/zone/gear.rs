@@ -325,7 +325,6 @@ impl Run {
                             &self.hub_slots,
                             &self.sheaths,
                             body,
-                            None,
                         );
                         if let Some(slot) = self.hub_slots.get_mut(&body) {
                             slot.gear_seq = reading.seq;
@@ -373,7 +372,6 @@ impl Run {
                             &self.hub_slots,
                             &self.sheaths,
                             body,
-                            None,
                         );
                         if look != before {
                             info!(character, body, held = look.held, "look");
