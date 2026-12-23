@@ -155,7 +155,7 @@ start() {
     --web-listen "$bind:$((P + 1))" "${web[@]}" --web-info-out "$D/hub-web.json" >"$D/log/hub.log" 2>&1 &
   echo $! >>"$D/pids"
   for _ in $(seq 1 100); do [[ -s "$D/hub.der" && -s "$D/hub-web.json" ]] && break; sleep 0.1; done
-  [[ -s "$D/hub.der" ]] || { tail -5 "$D/log/hub.log"; echo "the hub did not come up"; stop; exit 1; }
+  [[ -s "$D/hub.der" && -s "$D/hub-web.json" ]] || { tail -5 "$D/log/hub.log"; echo "the hub did not come up"; stop; exit 1; }
   zone() { # name port extra...
     local zone=$1 port=$2; shift 2
     web_flags $((port + 1))
@@ -358,7 +358,9 @@ web_down() {
 stop() {
   # Bots first (TERM: a program started in the background by a script ignores INT unless it
   # installs a handler; the bots do not), then the zones and the hub (INT: they save).
-  [[ -f "$D/bots" ]] && { while read -r p; do kill -TERM "$p" 2>/dev/null; done <"$D/bots"; rm -f "$D/bots"; sleep 1; }
+  # (Only what is still a bot: the list grows for as long as the stack runs, and a number
+  # in it may be another program's by now.)
+  [[ -f "$D/bots" ]] && { while read -r p; do [[ "$(cat "/proc/$p/comm" 2>/dev/null)" == gm-bot ]] && kill -TERM "$p" 2>/dev/null; done <"$D/bots"; rm -f "$D/bots"; sleep 1; }
   if [[ -f "$D/pids" ]]; then
     tac "$D/pids" | while read -r p; do kill -INT "$p" 2>/dev/null; done
     for _ in $(seq 1 50); do alive=0; while read -r p; do kill -0 "$p" 2>/dev/null && alive=1; done <"$D/pids"; [[ $alive == 0 ]] && break; sleep 0.1; done
@@ -539,7 +541,7 @@ backup() {
   pg_up || { echo "backup: postgres is down"; exit 1; }
   mkdir -p "$dir"; f="$dir/gm_play-$(date -u +%Y%m%dT%H%M%SZ).dump"
   (umask 077; pg_dump -h "$SOCK" -p "$PGPORT" -U gm -Fc -f "$f.part" gm_play) || { rm -f "$f.part"; echo "backup: pg_dump failed"; exit 1; }
-  pg_restore -l "$f.part" | /usr/bin/grep -q "TABLE DATA" || { echo "backup: $f.part lists no table"; exit 1; }
+  pg_restore -l "$f.part" | /usr/bin/grep -q "TABLE DATA" || { rm -f "$f.part"; echo "backup: the dump lists no table"; exit 1; }
   mv "$f.part" "$f"
   # shellcheck disable=SC2012
   ls -1 "$dir"/gm_play-*.dump | sort | head -n -"$keep" | while read -r old; do rm -f "$old"; done
