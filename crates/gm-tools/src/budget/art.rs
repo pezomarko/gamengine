@@ -3,7 +3,7 @@
 //! for the phone. A file that does not exist yet weighs nothing; it is counted from the day it
 //! is committed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -23,10 +23,13 @@ pub struct ArtBudget {
     pub max_session_bytes_phone: u64,
     pub max_world_bytes_desktop: u64,
     pub max_world_bytes_phone: u64,
-    // The shares whose numbers their areas have not set yet: until then the session's cap is
-    // what holds them.
-    pub max_characters_bytes_desktop: Option<u64>,
-    pub max_characters_bytes_phone: Option<u64>,
+    pub max_characters_bytes_desktop: u64,
+    pub max_characters_bytes_phone: u64,
+    /// Bodies a first session meets, and how many of them are seen in all they can wear.
+    pub first_session_bodies: usize,
+    pub first_session_wardrobes: usize,
+    // A share whose number its area has not set yet: until then the session's cap is what
+    // holds it.
     pub max_icons_bytes_desktop: Option<u64>,
     pub max_icons_bytes_phone: Option<u64>,
     pub max_title_bytes_desktop: u64,
@@ -77,7 +80,7 @@ impl Tier {
 enum Share {
     /// Tiles, scenery and maps.
     World,
-    /// Bodies, what they wear and what they hold.
+    /// Bodies, what they wear and what they hold, and the clips that move them.
     Characters,
     /// The icon sheets, `icons*.gma`.
     Icons,
@@ -108,6 +111,7 @@ impl Share {
         match rel.split_once('/') {
             Some(("world", _)) => Share::World,
             Some(("avatars" | "armour" | "props", _)) => Share::Characters,
+            None if rel == "clips.gmk" => Share::Characters,
             None if atlas(rel, "icons").is_some() => Share::Icons,
             _ => Share::Interface,
         }
@@ -119,7 +123,10 @@ impl Share {
                 Some(b.max_world_bytes_desktop),
                 Some(b.max_world_bytes_phone),
             ),
-            Share::Characters => (b.max_characters_bytes_desktop, b.max_characters_bytes_phone),
+            Share::Characters => (
+                Some(b.max_characters_bytes_desktop),
+                Some(b.max_characters_bytes_phone),
+            ),
             Share::Icons => (b.max_icons_bytes_desktop, b.max_icons_bytes_phone),
             Share::Interface => (None, None),
         };
@@ -204,6 +211,34 @@ fn atlas_bytes(content: &[File], stem: &str, tier: Tier) -> u64 {
     }
 }
 
+fn is_worn(rel: &str) -> bool {
+    rel.starts_with("avatars/") || rel.starts_with("armour/")
+}
+
+/// The most a first session fetches of `avatars/` and `armour/`: nobody meets every body, or
+/// every body in every armour, so the heaviest bodies of a session are charged and the
+/// heaviest wardrobes (`armour/<model>_<body>.*`, all that one body can wear).
+fn worn_bytes(worn: &[File], b: &ArtBudget) -> u64 {
+    let heaviest = |mut bytes: Vec<u64>, n: usize| -> u64 {
+        bytes.sort_unstable_by(|a, b| b.cmp(a));
+        bytes.iter().take(n).sum()
+    };
+    let mut bodies = Vec::new();
+    let mut wardrobes: BTreeMap<&str, u64> = BTreeMap::new();
+    for (rel, n) in worn {
+        match rel.strip_prefix("armour/") {
+            None => bodies.push(*n),
+            Some(name) => {
+                let stem = name.split('.').next().unwrap_or(name);
+                let body = stem.rsplit_once('_').map_or(stem, |(_, body)| body);
+                *wardrobes.entry(body).or_default() += n;
+            }
+        }
+    }
+    heaviest(bodies, b.first_session_bodies)
+        + heaviest(wardrobes.into_values().collect(), b.first_session_wardrobes)
+}
+
 /// `.bsp` + `.lit` of every built map, by name.
 fn maps(built: &Path) -> Result<Vec<File>> {
     let all = files(built)?;
@@ -239,10 +274,16 @@ fn check_tier(content: &[File], maps: &[File], b: &ArtBudget, tier: Tier) -> Vec
         content
             .iter()
             .filter(|(rel, _)| atlas(rel, "ui").is_none() && atlas(rel, "icons").is_none())
+            .filter(|(rel, _)| !is_worn(rel))
             .filter(|(rel, _)| wanted(rel) && fetched(rel, tier, &names))
             .map(|f| f.1)
             .sum()
     };
+    let worn: Vec<File> = content
+        .iter()
+        .filter(|(rel, _)| is_worn(rel) && fetched(rel, tier, &names))
+        .cloned()
+        .collect();
     let visited: u64 = maps
         .iter()
         .filter(|m| !b.maps_not_in_first_session.contains(&m.0))
@@ -252,7 +293,7 @@ fn check_tier(content: &[File], maps: &[File], b: &ArtBudget, tier: Tier) -> Vec
         sum(&|rel| Share::of(rel) == share)
             + match share {
                 Share::World => visited,
-                Share::Characters => 0,
+                Share::Characters => worn_bytes(&worn, b),
                 Share::Icons => atlas_bytes(content, "icons", tier),
                 Share::Interface => atlas_bytes(content, "ui", tier),
             }
@@ -459,8 +500,10 @@ pub fn self_test(dir: &Path, b: &ArtBudget) -> Result<()> {
     println!("over-budget pack:   fails {}", failed.join(", "));
     for name in [
         "desktop world",
+        "desktop characters",
         "desktop session",
         "phone world",
+        "phone characters",
         "phone session",
         "pack",
         "maps",
@@ -508,8 +551,8 @@ mod tests {
             ("icons4.gma", 400),
             ("avatars/a.gmm", 1_000),
             ("avatars/a.etc.gmm", 700),
-            ("armour/cutout.gmm", 2_000),
-            ("armour/p.gmp", 4_000),
+            ("armour/hood_a.gmm", 2_000),
+            ("armour/cuirass_a.gmp", 4_000),
             ("props/sword.gmm", 8_000),
             ("props/sword.etc.gmm", 5_000),
             ("world/brick.gmt", 10_000),
@@ -540,10 +583,27 @@ mod tests {
     }
 
     #[test]
-    fn a_share_set_later_is_held_and_too_many_promises_fail() {
-        let content = [("avatars/a.gmm".to_owned(), 11)];
+    fn a_session_is_charged_its_heaviest_bodies_and_wardrobes() {
+        let worn = [
+            ("avatars/a.gmm", 5),
+            ("avatars/b.gmm", 7),
+            ("avatars/c.gmm", 6),
+            ("armour/hood_a.gmm", 100),
+            ("armour/robe_a.gmm", 100),
+            ("armour/hood_b.gmm", 150),
+        ]
+        .map(|(n, b)| (n.to_owned(), b));
         let mut b = budget();
-        b.max_characters_bytes_desktop = Some(10);
+        b.first_session_bodies = 2;
+        b.first_session_wardrobes = 1;
+        assert_eq!(worn_bytes(&worn, &b), 213);
+    }
+
+    #[test]
+    fn a_share_set_later_is_held_and_too_many_promises_fail() {
+        let content = [("icons2.gma".to_owned(), 11)];
+        let mut b = budget();
+        b.max_icons_bytes_desktop = Some(10);
         let failed = |b: &ArtBudget| -> Vec<PathBuf> {
             check_tier(&content, &[], b, Tier::Desktop)
                 .into_iter()
@@ -551,8 +611,8 @@ mod tests {
                 .map(|r| r.path)
                 .collect()
         };
-        assert_eq!(failed(&b), [PathBuf::from("[art] desktop characters")]);
-        b.max_characters_bytes_desktop = Some(b.max_session_bytes_desktop);
+        assert_eq!(failed(&b), [PathBuf::from("[art] desktop icons")]);
+        b.max_icons_bytes_desktop = Some(b.max_session_bytes_desktop);
         assert_eq!(failed(&b), [PathBuf::from("[art] desktop session")]);
     }
 

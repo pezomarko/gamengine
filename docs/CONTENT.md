@@ -314,13 +314,16 @@ pull request, a line a share:
 | Share | Files | Desktop | Phone |
 |---|---|---|---|
 | world | `world/` (tiles, scenery), `assets/maps/built` but the maps `[art]` names as not in a first session | 12 MiB | 6 MiB |
-| characters | `avatars/`, `armour/`, `props/` | not set; measured 6,237,576 bytes | not set; 4,897,985 |
+| characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes | 5 MiB; 2,519,557 |
 | icons | `icons*.gma` | not set; none yet | not set; none yet |
 | interface | everything else: the manifest, `ui.gma` and the largest other atlas | capped by `[content]`; 1,005,900 | the same |
 
 A desktop is charged the BC1 files with every tile's finest level (`*.hi.gmt`); a phone the
 ETC2 variants (the original where there is none) without it, and the icons at two texels a
-dot. The bytes are all that a client could fetch, an upper bound on what one player does. A
+dot. Of `avatars/` and `armour/` a newcomer meets a part (their own body, the three lent
+looks, ten people), so the characters' share is charged the heaviest `first_session_bodies`
+(14) and the whole wardrobe of the heaviest `first_session_wardrobes` (1), not the
+directories: those together are `max_wear_bytes`. Everything else is charged whole. A
 share without a number is held by the session's cap, and the check prints how much that
 leaves it; a share gets its number by the two keys `max_<share>_bytes_desktop` and `_phone`,
 and the caps of a tier may not promise more than its session. What the files cannot tell

@@ -158,18 +158,24 @@ max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party
 # when the setting says so; otherwise it is on the desktop tier. Bytes are the built files' own
 # (they are compressed already), and a file that does not exist yet counts zero.
 [art]
-# A first session, from the title to the rite, every area together: all that a client of the tier
-# could fetch in it, which is more than one player does (nobody meets every body in every hood).
-max_session_bytes_desktop = 41943040  # 40 MiB; measured 7,995,100
-max_session_bytes_phone = 15728640    # 15 MiB; measured 6,655,509
+# A first session, from the title to the rite, every area together, as a client of the tier
+# would fetch it.
+max_session_bytes_desktop = 41943040  # 40 MiB; measured 5,297,268
+max_session_bytes_phone = 15728640    # 15 MiB; measured 4,277,081
 # The shares. The world's is tiles, scenery and maps.
 max_world_bytes_desktop = 12582912    # 12 MiB; measured 751,624 (two maps); planned 8.7 MB: tiles 4.2, scenery 2.7, maps 1.8
 max_world_bytes_phone = 6291456       # 6 MiB; measured the same; planned 4.9 MB: tiles 1.0, scenery 2.1, maps 1.8
-# The characters' share (avatars/, armour/, props/) and the icon sheets' (icons*.gma) have no
-# numbers yet: their areas add them here, and until then the check says what the session leaves
-# them. The caps of a tier may not add up to more than its session.
-#   max_characters_bytes_desktop    measured 6,237,576
-#   max_characters_bytes_phone      measured 4,897,985
+# The characters' (the director, 2026-12-23): the bodies and the cast, overlays and patches,
+# props, clips. (Portraits are in the skin's atlases, which [content] caps.) A newcomer meets
+# some of avatars/ and armour/ and never all of it: their own body, the three lent looks and ten
+# people, so the heaviest 14 bodies are charged, and all that the heaviest one can wear.
+max_characters_bytes_desktop = 8388608  # 8 MiB; measured 3,539,744
+max_characters_bytes_phone = 5242880    # 5 MiB; measured 2,519,557
+first_session_bodies = 14
+first_session_wardrobes = 1
+# The icon sheets' share (icons*.gma) has no number yet: its area adds the two keys here, and
+# until then the check says what the session leaves it. The caps of a tier may not add up to more
+# than its session.
 #   max_icons_bytes_desktop         none yet
 #   max_icons_bytes_phone           none yet
 # What the title scene needs to look finished; the browser's stream measures it (check-art.sh).
