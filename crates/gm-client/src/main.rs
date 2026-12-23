@@ -13,6 +13,7 @@ mod cache;
 mod character;
 mod characters;
 mod content;
+mod describe;
 mod font;
 mod front;
 mod fx;

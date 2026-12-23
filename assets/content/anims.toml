@@ -591,11 +591,11 @@ state = "use"
 clip = "drink"
 
 [holds]
-blade = ["sword", "katana", "axe", "mace", "hammer"]
+blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
 dagger = ["dagger"]
-heavy = ["greatsword", "claymore", "greataxe", "warhammer", "scythe"]
+heavy = ["greatsword", "claymore", "greataxe", "warhammer", "scythe", "maul"]
 spear = ["spear"]
-staff = ["staff"]
+staff = ["staff", "thorn_staff"]
 wand = ["wand"]
 bow = ["bow"]
 gun = ["crossbow", "musket", "pistol"]

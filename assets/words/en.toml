@@ -227,6 +227,50 @@ needs_element = "Needs {element}"
 you_hold_still = "You stand still while it lasts."
 you_slow = "Speed {pct} while it lasts."
 
+# ---------- the rules line (docs/WORDS.md 3.6): the numbers under an ability's description ----------
+# Chips, joined by " · " in this order: what it deals, what it puts on whom, how far it
+# reaches, what it costs, when it is back, what it does to you. gm-client describe.rs fills
+# them from the content's numbers; nothing here is a sentence, so a chip may start in lower case.
+[rules]
+join = " · "
+damage = "{n} {kind} damage"
+damage_each = "{n} {kind} damage a second"
+damage_every = "{n} {kind} damage every {secs}"
+stagger = "Stagger {n}"
+effect = "{effect} {secs}"
+effect_now = "{effect}"
+effect_pct = "{effect} {pct} for {secs}"
+effect_rate = "{effect}: {n} a second for {secs}"
+effect_rate_while = "{effect}: {n} a second"
+hits_up_to = "hits up to {n}"
+passes_through = "passes through {n}"
+at_once = "{n} at once"
+range = "range {dist}"
+around_you = "{dist} around you"
+around_aim = "{dist} around where you aim"
+around_impact = "{dist} around where it lands"
+around_ahead = "{dist} around a spot in front of you"
+then_area = "then {dist} around where it lands"
+cone = "{dist} in front of you"
+across = "{dist} across"
+after = "after {secs}"
+lasts = "lasts {secs}"
+dash = "Dash {dist}"
+charge = "Charge {dist}"
+blink = "Blink {dist}"
+leap = "Leap"
+untouchable = "untouchable {secs}"
+block = "Blocks {pct} from the front"
+block_cost = "{n} ST a blocked hit"
+block_arrows = "stops arrows"
+guard_move = "you move at {pct}"
+parry = "Parry window {secs}"
+magazine = { one = "{n} shot", other = "{n} shots" }
+reload = "Reload {secs}"
+head = "Head ×{n}"
+stand_still = "you stand still"
+you_move = "you move at {pct}"
+
 # ---------- the three control styles (gm-core Mode::name: fps, action, rpg; character.rs:145) ----------
 #   name   the button            line   one sentence (at most 100)
 #   hands  what the hands do, three short facts (each at most 44)

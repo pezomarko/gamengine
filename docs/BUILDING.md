@@ -29,12 +29,18 @@ cargo test --workspace
 cargo run --release -p gm-client -- --map assets/maps/built/test_room.bsp
 ```
 
-`map build` runs `qbsp -leaktest`, `vis` and `light -threads 1 -extra4 -soft -lit`, then
+`map build` runs `qbsp -leaktest`, `vis -threads 1` and `light -threads 1 -extra4 -soft -lit`, then
 compiles the map once more for Hexen II and merges that game's crouching hull (hull 3,
 32 × 32 × 28) into the Quake map as the crouched hull (MODES.md 12; `map crouch <name>.map
 <name>.bsp` does only that to a built map, and `map info` says whether a map has it: the zone
 refuses one without). The output is `assets/maps/built/<name>.bsp` plus `<name>.lit` (RGB
 lightmaps). Both are committed; the `.prt` portal file is not.
+
+`vis` runs on one thread for the same reason as `light`: it uses what the portals finished
+before already know, so the order threads finish in changes the bytes. The first map with
+real views showed it (the town, 2026-12-23: three runs on sixteen threads, three different
+visibility lumps; GitHub's differed from ours in 12 of 92,034 bytes). One thread takes 27 to
+38 s for the town against 3 s on sixteen; the other four maps are the same bytes either way.
 
 `light` runs on one thread on purpose (2026-12-23). With sixteen it lays the lightmaps out in
 the order its threads finish: two builds of the town on one machine differed in 60,859 of
@@ -209,7 +215,11 @@ cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --
 Zones started without `--hub` still run open (empty tokens, builds live for the session), which
 is what the netcode tests use. `--public-addr` tells the hub where clients should connect when
 the listen address is not routable. The zone secret (`--zone-secret` or `GM_ZONE_SECRET`) is
-shared by the hub and its zones.
+shared by the hub and its zones. Give it in the environment where others can list the
+machine's processes (a command line is theirs to read); `scripts/dev/play.sh` makes a random
+one per stack at its first start (`zone-secret` in the play directory, mode 0600) and passes it
+so. A hub that listens beyond loopback does not count this machine's own programs (its zones
+and bots, on loopback) in its login and zone-secret limiters (HUB.md 2).
 
 Tests: `crates/gm-server/tests/handoff.rs` runs the whole trip (register → enter → travel →
 logout) against a database named by `GM_TEST_DATABASE_URL`, which it **wipes**; without the
@@ -478,6 +488,119 @@ cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --
 
 In a UI script the key is `key P`, and the pages are called `people`, `trade` and `tavern`.
 
+## The public instance (2026-12-23)
+
+`scripts/dev/cloud.sh` keeps one play stack on the internet for friends: the cheapest
+Hetzner Cloud server (cx23, Debian 13), the page at `https://game.nimbus-development.hr/`.
+It is `scripts/dev/play.sh` under another start: `play.sh run --public NAME`, as the user
+`gm` from `/home/gm/gamengine`, the play directory in `/home/gm/.local/share/gamengine/play`
+(the database, the hub's key, the zone secret, the logs). **Every account and character is in
+that directory's Postgres: nothing in the scripts wipes it, and `--fresh` is never passed
+there.**
+
+```sh
+scripts/dev/cloud.sh status       # the server, the firewall, the units, the certificate, the last dump, the zones, the accounts
+scripts/dev/cloud.sh deploy       # build here (static musl binaries, the browser build), copy, dump, restart; the database is kept
+scripts/dev/cloud.sh restart      # the stack stopped in order (zones save) and started again: about half a minute
+scripts/dev/cloud.sh backup       # a dump now, copied to ~/.local/share/gamengine/cloud-backups on this machine
+scripts/dev/cloud.sh logs town    # hub, town, arena, dungeon, http, run (what the supervisor saw die), keeper ...
+scripts/dev/cloud.sh play give NAME   # play.sh on the server
+```
+
+What a public start differs in from `--lan` (play.sh `start --public NAME`):
+
+- **Certificates.** Caddy serves the page and holds the name's Let's Encrypt certificate.
+  The hub's and the zones' WebTransport endpoints use the same one (`--web-cert`, `--web-key`,
+  `--web-url https://NAME:PORT`, WEB.md 2.2), so a browser needs no pinned hash and nothing
+  ends after thirteen days. Caddy's files are readable by `caddy` only and the stack runs as
+  `gm`: root's `/usr/local/sbin/gamengine-cert` copies certificate and key into the play
+  directory's `tls/` (the key 0600 `gm`). The hub and the zones read their certificate at
+  start and cannot reload it, so `gamengine-cert.timer` runs the copier every night at
+  03:40 UTC and, **only when Caddy has renewed** (about every sixty days, thirty before
+  the end), restarts the stack on the new one. `status` says until when the stack's
+  certificate is good, whether the stack started after it, and what the hub's port answers
+  with from outside.
+- **Who gets in.** `--web-origin https://NAME`: sessions from that page only. The hub's own
+  login limiter (10 a minute an address; `--lan` and a local stack pass 1000). The zone
+  secret is the stack's random one. `web` serves the page to Caddy on loopback and nothing
+  else to the network (no page by address, no self-signed certificate). sshd takes keys only.
+  A Hetzner Cloud Firewall (`cloud.sh firewall`, free) lets in 22, 80, 443/tcp, 443/udp, the
+  game's eight UDP ports (24500 to 24507: the hub's QUIC and WebTransport, two a zone) and
+  ping; ssh is not limited by address because the director's is not fixed.
+- **Staying up.** `gamengine-play.service` runs `play.sh run`, which starts the stack,
+  serves the page and then watches Postgres, the hub, the three zones and the page's
+  server every five seconds. When one is gone it stops the rest and exits 1, and systemd
+  (`Restart=on-failure`, after 10 s, then at growing pauses up to five minutes, without
+  end) starts all of it again: the stack restarts **whole**, because a zone pins the
+  certificate the hub made at its start and cannot return to a hub that started after it.
+  What died is in the play directory's `log/run.log`, with the last forty lines of its
+  log. Every five minutes the same loop brings back whoever of the town's people has
+  gone (`play.sh revive`: the vendors and strollers live 23 hours, a session's day); they
+  run in the stack's unit and stop with it. **A stop is in order**: the bots, then the
+  zones, which get ten seconds to send their last saves, then the hub, then Postgres
+  (`play.sh stop`; until 2026-12-23 the hub went with the zones and refused the saves of
+  everybody online). systemd's stop is a TERM to `play.sh run`, which does exactly that
+  and exits 0; a `play.sh stop` run by hand beside it leaves a mark, and `run` then ends
+  well too, so nothing starts the stack again under a hub that is being stopped
+  (`cloud.sh restart` starts it). A hub that dies takes the zones' unsaved half minute
+  with it: they have nobody to save to. Rejected: a unit a
+  process (the zones cannot outlive the hub, above) and a timer for the people (bots
+  started by a oneshot unit are either killed with it or left outside the stack).
+- **Dumps.** `gamengine-backup.timer`: `pg_dump` (custom format) at 03:10 UTC into
+  `/home/gm/backups/nightly`, seven kept; every deploy dumps first into `backups/deploy`
+  (three kept); `cloud.sh backup` dumps into `backups/manual` and copies the file to this
+  machine. **The dumps on the server protect against a bad deploy or a bad day, not against
+  losing the server**: only a copy fetched with `cloud.sh backup` survives that (`cloud.sh
+  down` refuses to delete the server until it has fetched one). Hetzner's own backups (a
+  fifth of the server's price) and a storage box are not bought.
+
+Restoring a dump (on the server, `cloud.sh ssh`; the stack is down while it runs, and
+everything since the dump is lost):
+
+```sh
+D=/home/gm/.local/share/gamengine/play; export PATH=/usr/lib/postgresql/17/bin:$PATH
+systemctl stop gamengine-play
+runuser -u gm -- pg_ctl -D $D/pg -l $D/log/postgres.log -o "-k $D/pgsock -p 54330 -c listen_addresses=''" start
+runuser -u gm -- pg_restore -h $D/pgsock -p 54330 -U gm -d gm_play --clean --if-exists /home/gm/backups/nightly/gm_play-DATE.dump
+runuser -u gm -- pg_ctl -D $D/pg stop -m fast
+systemctl start gamengine-play
+```
+
+A dump copied to this machine goes back with `scp FILE root@game.nimbus-development.hr:/home/gm/backups/`
+first. The dump is of the hub's schema at its build: restore it under the build that made
+it, or a newer one (the hub migrates at start).
+
+The way back from a deploy that does not come up: the build before it is in
+`/home/gm/gamengine.prev`, with the unit it ran under.
+
+```sh
+systemctl stop gamengine-play
+rsync -a --delete /home/gm/gamengine.prev/ /home/gm/gamengine/
+cp /home/gm/gamengine.prev/gamengine-play.service /etc/systemd/system/ && systemctl daemon-reload
+systemctl start gamengine-play
+```
+
+A hub refuses a database that a newer build has migrated: when the deploy brought a
+migration, put back the dump it took (`backups/deploy`) as above before the last line.
+
+Measured on the server on 2026-12-23, nobody but the bots in the zones: a zone killed with
+`kill -9` was noticed in 3 s, the rest stopped in 6 s more, systemd started the stack 10 s
+later and it was up 6 s after that (25 s in all); a stop on purpose took 1.4 s with ten
+bots in the town and eight in the arena, their saves all taken (the zones' last reports
+0.1 s before the hub's); a dump is 115 kB. From outside: a password
+login over ssh is refused, TCP 24500, 24510 and 5432 do not answer, the four WebTransport
+ports answer with the name's certificate, and a headless Chromium registered through the
+page, entered the town and took 587 snapshots in 30 s with no gap.
+
+Not there: an uptime probe from outside that tells somebody, metrics, log rotation (the
+logs start empty at every start of the stack; two months of running wrote 429 MB). The
+people of the town are still bots with a session's lifetime; they become zone entities in
+a later package. The public page's `config.json` still says `"dev": true`, as every play
+stack's does: a link may carry a login, `connect=` or a UI script (WEB.md 5), which a site
+for strangers must not allow. It is left because the probe above and the web gate's link
+are that flow; turning it off wants a probe that fills the form and makes a character on
+the canvas.
+
 ## CI gates locally
 
 ```sh
@@ -565,7 +688,7 @@ nothing by name: `down` ends what the slot started, by its recorded pids.
 ```sh
 cargo build --release                                      # once: the stack runs target/release
 scripts/dev/stage.sh up --slot 6 --fresh                   # Postgres, hub, town, arena, dungeon, a few people: 8 s
-scripts/dev/stage.sh journey --slot 6 --out shots/action-soldier                      # today's game, 42 pictures
+scripts/dev/stage.sh journey --slot 6 --out shots/action-soldier                      # today's game, 43 pictures
 scripts/dev/stage.sh journey --slot 6 --out shots/rpg-huntress --mode rpg --body huntress
 scripts/dev/stage.sh sheet shots/action-soldier            # shots/action-soldier/sheet.png, names under the thumbnails
 scripts/dev/stage.sh diff shots/before shots/after         # how much of each frame differs, and where
@@ -588,7 +711,7 @@ scripts/dev/stage.sh down --slot 6
 edits with it: `10-arrive.ui` (login, new account, the creation screens by the lines of
 `scripts/creation-steps.sh` with the pictures between them, the list, the first frame in
 the town), `20-panels.ui` (inventory, equipment, stats, character, people,
-menu, keys, settings, travel), `30-yard.ui` (the street, the dummies, a blow, the sparring
+menu, keys, settings, travel), `30-yard.ui` (the practice ground, the dummies, a blow), `35-master.ui` (a ring, the sparring
 master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `60-geared.ui`
 (after `play.sh give`: things in the bag, a weapon worn), `70-arena.ui` (after `play.sh
 rite`: the character's page, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
@@ -710,6 +833,13 @@ held by `crates/gm-bsp/tests/vocab.rs`:
 | `Clip` (a low fence, a bush) | world brush, texture `clip` | empty | solid | no |
 | `ShadowOnly` (a banner, a tree's crown) | `func_detail_illusionary` with `_shadow 1`, texture `trigger` | empty | empty | yes |
 
+**A solid prop's core** (2026-12-23). The client draws no scenery until WLD-5, and a light
+client may never draw all of it: nobody may walk into a thing nobody sees. So a generator
+writes a solid model's own box as a plain brush, seen, inside the model and hidden by it,
+*in the place of* the row's `shadowed` box. Written inside that box as well it has no faces
+(solid within solid) and nothing is seen: the town's first captures with props showed
+shadows and no barrels.
+
 Not `func_detail` textured `skip`: it is solid and unseen, and it cuts a hole in the floor
 it stands on. `trigger` faces take no lightmap. Rules of thumb the nav grid sets (32 unit
 cells, an 18 unit step): leave 64 units between two colliders or let them touch; a top of 18
@@ -726,6 +856,49 @@ box turned about the vertical), `convex`, `ramp_x`, `ramp_y`, `gable_x`, `gable_
 written in any order. `gen-vocab` uses every one of them: `assets/maps/src/vocab.map` is a
 small court nobody plays in, compiled and committed so that the tests can read back what the
 compiler made of each.
+
+### The town (2026-12-23)
+
+`town.rs` and `town/` build one plan, drawn to scale before it was built; 32 units a metre,
+north +Y, the well at the origin. What a new character meets lies on one line north from
+where it arrives: the Yard's practice ground, a master's ring, the arch, the well, the
+Dungeon Road and its gate.
+
+| Place (`gm_area`) | Where (x, y) | What is there |
+|---|---|---|
+| `yard` (practice) | -704..704, -1728..-1216 | eight first spawns round (0, -1632); dummies at (-288, -192, -96; -1312); the partner `spar` (-512, -1344); the rack (288, -1328); the crouch course in the south-west corner |
+| `range` (practice) | 448..704, -1216..-704 | the lane runs from the firing line at y -1600; dummies `range` at (496, -1344), (576, -1088), (656, -832), side by side so that none hides the next |
+| `yard_ring` | -704..448, -1216..-640 | the masters `yard` (0, -896), `yard#2` (-336, -896), `yard#3` (320, -896) |
+| `square` | -512..512, -448..448 | the well, 128 spawns, `info_player_start` (-320, -256) facing 30, the altar (-432, 368) under the Bell Tower, the tavern's door at (304, -448) |
+| `smithy` | -960..-512, -224..224 | `gm_forge` (-800, 64) facing east, the smith (-640, -32) |
+| `market` | 576..1600, 224..1056 | the stall grid: 6 by 5, first tile (656, 304), keepers facing south |
+| `dungeon_road` | -288..160, 448..1248 | `gm_travel` to the dungeon at (0, 1184) |
+| `arena_road` | 512..1760, -160..160 | `gm_travel` to the arena at (1696, 0), before the portcullis |
+
+- **A post of a trial stands outside every practice box** (a practising body passes no
+  trial): a test in `town.rs` holds it. A master's sight is 220 units, and the way from the
+  gateway to the arch crosses it; the way along the Yard's west and north walls does not.
+- **Nobody walks through a gate**: a clip closes each mouth and the travel's prompt stands
+  in front. The south gate is shut.
+- **A signpost is a `gm_sign` an arm**, all at the post: `text` the words key of the place
+  (`place.smithy.name`), `angle` the way the arm points.
+- **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
+  one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
+  down) and `open:arena` (raised); until the client draws scenery both gates' mouths look
+  open and dark. What is made of brushes stays so: the well, the signposts (their arms point
+  where the places are), the fence, the long rack, the lanterns, the awnings, the signs.
+- **Surfaces** are one table (`surf` in `town.rs`): new tiles are put in there.
+- **What no eye reaches is `skip`** (`houses.rs`, `BEHIND`; the far slopes marked
+  `unseen`): solid, undrawn, no lightmap. Drawing it cost 0.5 MB. Whoever opens a new view
+  over the roofs looks at those marks first.
+- Windows are flush brushes: a proud box is four more faces for two units of depth.
+
+Rejected: the three range dummies on one line (the plan's: the 8 m target hid the other
+two); a drawn town wall outside the houses (seen from nowhere); a signpost on the axis
+north of the arch (it stood in the first view).
+
+A town that is not one open space needs its bots to find their way: a vendor bot walks to its
+tile by the nav grid (`gm-bot`), and `play.sh` stands its people in the Square.
 
 ### `gm-tools map check <bsp>...`
 

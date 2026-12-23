@@ -1019,7 +1019,7 @@ Three faults, one cause each:
   mode the ability in hand, whatever is worn) and says a `Look` when it changes, once a
   switch (`crates/gm-server/tests/items.rs`: the watcher hears the pistol, the knife, the
   musket again, once each); the own view model reads the hand from the predicted mover
-  the same frame. The pistol has a model of its own (`gm-tools content synth pistol`:
+  the same frame. The pistol has a model of its own (`gm-tools content synth pistol`, since 2026-12-23 `scripts/art/made-prop.py pistol`:
   a flintlock, 17 KB of glb, 1.0 KB of gmm); the knife is the dagger the content already
   had. The carbine is still drawn as the musket.
 - **No reload to see.** The view model is lowered, rolled over and worked while the own

@@ -4,6 +4,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// A plate with an edge and a title; returns the room inside it.
     pub fn panel(&mut self, r: Rect, title: &str) -> Rect {
         let s = self.scale;
+        self.ground = Ground::Wood;
         self.canvas.layer(LAYER_PLATES);
         if !self.canvas.frame(r.x, r.y, r.w, r.h, "panel", s, [1.0; 4]) {
             self.canvas.rect(r.x, r.y, r.w, r.h, PLATE);
@@ -43,10 +44,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
             FOCUS,
             &shown,
         );
-        self.note(
+        self.note_in(
             SeenKind::Label,
             title,
             Rect::new(r.x + pad, r.y + pad * 0.75, tw, title_h),
+            Style::Title,
         );
         let top = pad * 0.75 + title_h + pad * 0.75;
         if !framed {
@@ -70,22 +72,24 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.outline(r.inset(t), FOCUS);
     }
 
-    pub fn button(&mut self, r: Rect, text: &str) -> bool {
-        self.button_if(r, text, true)
+    pub fn button(&mut self, id: Id, r: Rect, text: &str) -> bool {
+        self.button_if(id, r, text, true)
     }
 
     /// A button that can be off: drawn faint, takes no click and no focus.
-    pub fn button_if(&mut self, r: Rect, text: &str, enabled: bool) -> bool {
-        self.button_or(r, text, if enabled { None } else { Some("") })
+    pub fn button_if(&mut self, id: Id, r: Rect, text: &str, enabled: bool) -> bool {
+        self.button_or(id, r, text, if enabled { None } else { Some("") })
     }
 
     /// A button that is off for a reason (`Some(why)`), else on: off, it says why beside
     /// the pointer while the pointer rests on it (after the tooltip's 150 ms) and for two
     /// seconds after a press on it (a tap on a phone), so that a click on a grey button
     /// never looks like a click that did nothing. An empty reason says nothing.
-    pub fn button_or(&mut self, r: Rect, text: &str, off: Option<&str>) -> bool {
+    pub fn button_or(&mut self, id: Id, r: Rect, text: &str, off: Option<&str>) -> bool {
         let s = self.scale;
-        let id = format!("button:{text}");
+        self.claim(&id);
+        let widget = id;
+        let id = widget.as_str().to_string();
         let enabled = off.is_none();
         if let Some(why) = off.filter(|why| !why.is_empty()) {
             let hot = r.contains(self.input.cursor);
@@ -158,10 +162,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
             text,
         );
         if enabled {
-            self.note(SeenKind::Button, text, r);
+            self.note_widget(SeenKind::Button, &widget, text, r, false, false);
         } else if let Some(why) = off.filter(|why| !why.is_empty()) {
             // Off, and the reason it would give: a label, so that no script finds it.
-            self.note(SeenKind::Label, &format!("{text} (off: {why})"), r);
+            self.note_widget(
+                SeenKind::Label,
+                &widget,
+                &format!("{text} (off: {why})"),
+                r,
+                true,
+                false,
+            );
+        } else {
+            // Off and silent: there for whoever asks by its id, not by its words.
+            self.note_widget(SeenKind::Off, &widget, text, r, true, false);
         }
         pressed
     }
@@ -169,7 +183,15 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// One of a few, in a row under its label: the one picked is lit. Returns whether
     /// another was picked. (A slider would do for a number; for a choice it jumps about
     /// under the hand when what it sets moves the slider itself.)
-    pub fn choice(&mut self, r: Rect, label: &str, options: &[&str], picked: &mut usize) -> bool {
+    pub fn choice(
+        &mut self,
+        id: Id,
+        r: Rect,
+        label: &str,
+        options: &[&str],
+        picked: &mut usize,
+    ) -> bool {
+        let widget = id;
         let s = self.scale;
         let label_h = self.line();
         self.canvas.layer(LAYER_INK);
@@ -177,7 +199,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let row = Rect::new(r.x, r.y + label_h, r.w, (r.h - label_h).max(0.0));
         let before = *picked;
         for (i, (option, at)) in options.iter().zip(self.buttons(row, options)).enumerate() {
-            let id = format!("choice:{label}:{option}");
+            let option_id = Id::of(&widget, option);
+            self.claim(&option_id);
+            let id = option_id.as_str().to_string();
             let focused = self.focusable(&id);
             let (hot, down, click) = self.clicked(&id, at);
             if click || (focused && self.key(Key::Enter)) {
@@ -216,7 +240,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 option,
             );
             let lit = if i == *picked { ": on" } else { "" };
-            self.note(SeenKind::Check, &format!("{label} {option}{lit}"), at);
+            self.note_widget(
+                SeenKind::Check,
+                &option_id,
+                &format!("{label} {option}{lit}"),
+                at,
+                false,
+                i == *picked,
+            );
         }
         *picked != before
     }
@@ -228,8 +259,10 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// takes no click and says why beside the pointer; the lines of `tip` are said
     /// beside the pointer once it rests there. Returns whether it was clicked. Seen as
     /// a check, `label: on|off`, so a script clicks it by its word.
+    #[allow(clippy::too_many_arguments)]
     pub fn picture_box(
         &mut self,
+        id: Id,
         r: Rect,
         icon: &str,
         label: &str,
@@ -239,7 +272,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
     ) -> bool {
         let s = self.scale;
         let line = self.line();
-        let id = format!("picture:{label}");
+        self.claim(&id);
+        let widget = id;
+        let id = widget.as_str().to_string();
         let hot = r.contains(self.input.cursor);
         let (_, down, click) = self.clicked(&id, r);
         // The box over the label: a square as wide as the rect allows, the word under it.
@@ -295,10 +330,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
             ink,
             label,
         );
-        self.note(
+        self.note_widget(
             SeenKind::Check,
+            &widget,
             &format!("{label}: {}", if picked { "on" } else { "off" }),
             r,
+            off.is_some(),
+            picked,
         );
         if hot {
             let time = self.input.time;
@@ -322,9 +360,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
         click && off.is_none()
     }
 
-    pub fn checkbox(&mut self, r: Rect, label: &str, value: &mut bool) -> bool {
+    pub fn checkbox(&mut self, id: Id, r: Rect, label: &str, value: &mut bool) -> bool {
         let s = self.scale;
-        let id = format!("check:{label}");
+        self.claim(&id);
+        let widget = id;
+        let id = widget.as_str().to_string();
         let focused = self.focusable(&id);
         let (hot, _, click) = self.clicked(&id, r);
         let changed = click || (focused && self.key(Key::Enter));
@@ -356,14 +396,23 @@ impl<'a, C: Canvas> Ui<'a, C> {
             label,
         );
         let said = format!("{label}: {}", if *value { "on" } else { "off" });
-        self.note(SeenKind::Check, &said, r);
+        self.note_widget(SeenKind::Check, &widget, &said, r, false, *value);
         changed
     }
 
     /// A value between two ends, with its label above. Returns whether it changed.
-    pub fn slider(&mut self, r: Rect, label: &str, value: &mut f32, range: (f32, f32)) -> bool {
+    pub fn slider(
+        &mut self,
+        id: Id,
+        r: Rect,
+        label: &str,
+        value: &mut f32,
+        range: (f32, f32),
+    ) -> bool {
         let s = self.scale;
-        let id = format!("slider:{label}");
+        self.claim(&id);
+        let widget = id;
+        let id = widget.as_str().to_string();
         let focused = self.focusable(&id);
         let label_h = self.line();
         let track = Rect::new(r.x, r.y + label_h, r.w, (r.h - label_h).max(0.0));
@@ -426,7 +475,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.outline(Rect::new(kx - s, ky, knob + 2.0 * s, kh), FOCUS);
         }
         self.canvas.layer(LAYER_INK);
-        self.note(SeenKind::Slider, &format!("{label}: {value:.2}"), track);
+        self.note_widget(
+            SeenKind::Slider,
+            &widget,
+            &format!("{label}: {value:.2}"),
+            track,
+            false,
+            false,
+        );
         *value != before
     }
 

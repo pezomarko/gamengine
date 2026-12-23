@@ -69,6 +69,11 @@ pub(super) fn kit_columns<C: Canvas>(
         }
         rows
     };
+    let keys_of = |list: &[(u16, String, String)]| {
+        let at: Vec<usize> = list.iter().map(|(i, ..)| *i as usize).collect();
+        at.into_iter()
+            .map(|i| pack.abilities.get(i).map_or("", |a| a.key.as_str()))
+    };
     let mut over: Option<u16> = None;
     let mut why: Option<String> = None;
     // A list of one slot: the rows that cannot be taken are off, and the cursor over
@@ -102,8 +107,9 @@ pub(super) fn kit_columns<C: Canvas>(
             None if none => rows.len() - 1,
             None => ui::NONE,
         };
-        let event = ui.list_marked(r, name, &COLS, &rows, &marks, &mut at);
-        if let Some(i) = ui.row_over(name) {
+        ui.row_keys(keys_of(list).chain(none.then_some("none")));
+        let event = ui.list_marked(Id::of("build.kit", name), r, &COLS, &rows, &marks, &mut at);
+        if let Some(i) = ui.row_over(&Id::of("build.kit", name)) {
             over = list.get(i).map(|(i, ..)| *i);
             why = reasons.get(i).cloned().flatten();
         }
@@ -233,7 +239,9 @@ pub(super) fn kit_columns<C: Canvas>(
         let name = if n == 0 { "actives" } else { "actives b" };
         let mut at = ui::NONE;
         let r = list_rect(cols[first_active + n], part.len());
-        if ui.list_marked(r, name, &COLS, &rows, &marks, &mut at) != ListEvent::None
+        ui.row_keys(keys_of(part));
+        if ui.list_marked(Id::of("build.kit", name), r, &COLS, &rows, &marks, &mut at)
+            != ListEvent::None
             && let Some((i, ..)) = part.get(at)
         {
             if b.actives.contains(i) {
@@ -242,7 +250,7 @@ pub(super) fn kit_columns<C: Canvas>(
                 b.actives.push(*i);
             }
         }
-        if let Some(i) = ui.row_over(name) {
+        if let Some(i) = ui.row_over(&Id::of("build.kit", name)) {
             over = part.get(i).map(|(i, ..)| *i);
             why = reasons.get(i).cloned().flatten();
         }

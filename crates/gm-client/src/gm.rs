@@ -3,6 +3,7 @@
 //! the menu); what it asks goes to the zone as `FromClient::Gm`, and the zone's answer
 //! (a new `Content`, a `GmNews`) is what the page shows: nothing here is decided here.
 
+use crate::id;
 use gm_core::build::{Build, ContentPack};
 use gm_core::tick::TickRate;
 use gm_core::tuning::{AbilityTuning, TEMPO_RANGE, Tuning};
@@ -10,7 +11,7 @@ use gm_core::vocab::Verb;
 use gm_net::control::GmOp;
 
 use crate::character::{self, columns};
-use crate::ui::{self, Canvas, Column, Key, ListEvent, Rect, Ui};
+use crate::ui::{self, Canvas, Column, Id, Key, ListEvent, Rect, Ui};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
@@ -176,7 +177,7 @@ impl GmPage {
         let row = col.take(h);
         let tabs = Rect::new(row.x, row.y, row.w * 0.45, row.h);
         let close = Rect::new(row.x + row.w * 0.85, row.y, row.w * 0.15, row.h);
-        if ui.button(close, "Close") {
+        if ui.button(id!("gm.close"), close, "Close") {
             return GmAction::Close;
         }
         for (tab, r) in Tab::ALL
@@ -188,7 +189,7 @@ impl GmPage {
             } else {
                 tab.label().to_string()
             };
-            if ui.button(r, &text) {
+            if ui.button(Id::of("gm.tab", &text), r, &text) {
                 self.tab = *tab;
                 self.sure = false;
             }
@@ -223,6 +224,7 @@ impl GmPage {
         }
         let label = "tempo  (every windup, window and cast time; 1 = as authored)";
         ui.slider(
+            id!("gm.tempo"),
             col.take(ui.field_height()),
             label,
             &mut self.tempo,
@@ -231,13 +233,19 @@ impl GmPage {
         self.tempo = (self.tempo * 20.0).round() / 20.0;
         let row = ui.buttons(col.take(h), &["Set tempo", "Reset all tuning"]);
         if ui.button_if(
+            id!("gm.set_tempo"),
             row[0],
             "Set tempo",
             (self.tempo - v.tuning.tempo).abs() > 1e-3,
         ) {
             return GmAction::Send(GmOp::Tempo(self.tempo));
         }
-        if ui.button_if(row[1], "Reset all tuning", !v.tuning.is_default()) {
+        if ui.button_if(
+            id!("gm.reset_all_tuning"),
+            row[1],
+            "Reset all tuning",
+            !v.tuning.is_default(),
+        ) {
             self.draft = None;
             return GmAction::Send(GmOp::ResetTuning);
         }
@@ -268,10 +276,11 @@ impl GmPage {
         ] {
             ui.label(head.x + head.w * x, head.y, head.w * 0.3, ui::FAINT, text);
         }
-        ui.focus_default("list", "abilities");
+        ui.focus_default(&id!("gm.ability"));
+        ui.row_keys(v.pack.abilities.iter().map(|d| d.key.as_str()));
         let event = ui.list(
+            id!("gm.ability"),
             col.take(ui.list_height(LIST_ROWS)),
-            "abilities",
             &[0.0, 0.40, 0.54, 0.86],
             &rows,
             &mut self.picked,
@@ -290,7 +299,7 @@ impl GmPage {
         let fh = ui.field_height();
         // Two rows of sliders: the cast time and the cooldown, then a swing's three windows.
         let slider = |ui: &mut Ui<'_, C>, r: Rect, what: &str, value: &mut f32, range| {
-            ui.slider(r, what, value, range);
+            ui.slider(Id::of("gm.slider", what), r, what, value, range);
             *value = (*value / 10.0).round() * 10.0;
         };
         let top = columns(col.take(fh), 2, gap);
@@ -306,7 +315,7 @@ impl GmPage {
         }
         let row = ui.buttons(col.take(h), &["Set ability", "Forget ability"]);
         let changed = Self::draft_of(v, self.picked) != *d;
-        if ui.button_if(row[0], "Set ability", changed) {
+        if ui.button_if(id!("gm.set_ability"), row[0], "Set ability", changed) {
             let same = |a: Option<u32>, b: f32| a.is_some_and(|a| a == b.round() as u32);
             let set =
                 |a: Option<u32>, b: f32| (a.is_some() && !same(a, b)).then_some(b.round() as u32);
@@ -323,6 +332,7 @@ impl GmPage {
             return GmAction::Send(GmOp::Ability(a));
         }
         if ui.button_if(
+            id!("gm.forget_ability"),
             row[1],
             "Forget ability",
             v.tuning.ability(&def.key).is_some(),
@@ -386,10 +396,15 @@ impl GmPage {
             );
         }
         let row = ui.buttons(buttons, &["Wear it now", "Back to worn"]);
-        if ui.button_if(row[0], "Wear it now", valid && b != v.own) {
+        if ui.button_if(
+            id!("gm.wear_it_now"),
+            row[0],
+            "Wear it now",
+            valid && b != v.own,
+        ) {
             return GmAction::Send(GmOp::Respec(b.clone()));
         }
-        if ui.button_if(row[1], "Back to worn", b != v.own) {
+        if ui.button_if(id!("gm.back_to_worn"), row[1], "Back to worn", b != v.own) {
             *b = v.own.clone();
         }
         GmAction::None
@@ -403,7 +418,7 @@ impl GmPage {
             "Full health, stamina and focus, every cooldown ready, every status gone. \
              A dead body respawns as it does.",
         );
-        if ui.button(col.take(h), "Heal me") {
+        if ui.button(id!("gm.heal_me"), col.take(h), "Heal me") {
             return GmAction::Send(GmOp::Heal { everyone: false });
         }
         let label = if self.sure {
@@ -411,7 +426,7 @@ impl GmPage {
         } else {
             "Heal everyone here"
         };
-        if ui.button(col.take(h), label) {
+        if ui.button(id!("gm.heal_everyone"), col.take(h), label) {
             if self.sure {
                 self.sure = false;
                 return GmAction::Send(GmOp::Heal { everyone: true });

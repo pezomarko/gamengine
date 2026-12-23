@@ -471,7 +471,7 @@ The reader checks every count and length against its bounds before it allocates,
 mark inside its clip, every play's clip, legs and ability, and refuses a set of another
 version (the client then plays the procedural poses and says so once: a client of before
 CH-13 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
-raw, **81,869 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903).
+raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903).
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
 and `[holds]`.
