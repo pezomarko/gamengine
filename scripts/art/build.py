@@ -345,7 +345,7 @@ def prop_file(src, p, f):
     return os.path.join(artspec.cache(), p['source'], 'unpacked' if row['unpack'] else '', f)
 
 
-def prop(src, p, work, tools):
+def prop(src, p, work, python, tools):
     """One prop made in its work directory."""
     out = os.path.join(work, 'props', p['key'])
     os.makedirs(out, exist_ok=True)
@@ -354,6 +354,8 @@ def prop(src, p, work, tools):
     blender = os.path.join(ART, 'blender.sh')
     if p['made'] == 'synth':
         cmds = [[*tools, 'content', 'synth', p['key'], '--out', glb]]
+    elif p['made'] == 'script':
+        cmds = [[python, '-I', os.path.join(ART, 'made-prop.py'), p['key'], glb]]
     elif p['made'] == 'import':
         cmds, glb = [[*tools, 'content', 'import', 'prop', p['key'], prop_file(src, p, p['files'][0]), '--dir',
                       os.path.join(out, 'content')]], imported
@@ -397,9 +399,10 @@ def props(args):
         fetch([k for k in need if k not in away])
     work = work_dir()
     tools, start, changed = gm_tools(), time.time(), 0
+    python = venv(artspec.cache()) if any(p['made'] == 'script' for p in rows) else None
     print(f'{"prop":<14} {"bytes":>8}  {"sha256":<12}  against the repository')
     for p in rows:
-        glb = prop(src, p, work, tools)
+        glb = prop(src, p, work, python, tools)
         dst = os.path.join(MODELS, 'props', f'{p["key"]}.glb')
         same = os.path.exists(dst) and sha(dst) == sha(glb)
         print(f'{p["key"]:<14} {os.path.getsize(glb):>8}  {sha(glb)[:12]}  {"identical" if same else "DIFFERS"}')

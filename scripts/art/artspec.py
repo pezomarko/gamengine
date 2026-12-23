@@ -16,7 +16,7 @@ LICENCES = {'CC0-1.0': 'CC0 1.0', 'CC-BY-4.0': 'CC BY 4.0', 'CC-BY-3.0': 'CC BY 
 FRAMES = ('colossus', 'striker', 'caster', 'infiltrator')
 KINDS = ('overlay', 'patch', 'helm', 'cape')
 RECIPES = ('body', 'soldier')
-MADE = ('obj', 'import', 'split', 'synth')
+MADE = ('obj', 'import', 'split', 'script', 'synth')
 
 
 def cache():
@@ -258,8 +258,8 @@ def check_props(src, bad):
             bad.append(f'{w}: no `files`: which of the pack\'s files it is')
         if p.get('made') not in MADE:
             bad.append(f'{w}: made is one of {MADE}')
-        if (p.get('made') == 'synth') != ('ours' in p):
-            bad.append(f'{w}: what is ours is made by "synth", and nothing else is')
+        if (p.get('made') in ('script', 'synth')) != ('ours' in p):
+            bad.append(f'{w}: what is ours is made by "script" or "synth", and nothing else is')
         if p.get('made') == 'obj' and not all(k in p for k in ('scale', 'axes', 'grip', 'ratio')):
             bad.append(f'{w}: an "obj" prop says its scale, axes, grip and ratio')
         if p.get('made') == 'split' and 'face_ratio' not in p:

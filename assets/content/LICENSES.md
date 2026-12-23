@@ -122,11 +122,14 @@ One row a file under `models/` (`scripts/art/people.toml`, `scripts/art/props.to
 | `props/greataxe.glb` | `axe_2handed.gltf`, `axe_2handed.bin`, `barbarian_texture.png` of *KayKit Adventurers 1.0* (Kay Lousberg); `gm-tools content import prop` (the files packed into one `.glb`, unchanged otherwise) | CC0 1.0 |
 | `props/buckler.glb` | `shield_round.gltf`, `shield_round.bin`, `knight_texture.png` of *KayKit Adventurers 1.0* (Kay Lousberg); `gm-tools content import prop` (the files packed into one `.glb`, unchanged otherwise) | CC0 1.0 |
 | `props/tower_shield.glb` | `shield_square.gltf`, `shield_square.bin`, `knight_texture.png` of *KayKit Adventurers 1.0* (Kay Lousberg); `gm-tools content import prop` (the files packed into one `.glb`, unchanged otherwise) | CC0 1.0 |
-| `props/hammer.glb` | ours: `gm-tools content synth hammer` | CC-BY-SA 4.0 |
-| `props/greatsword.glb` | ours: `gm-tools content synth greatsword` | CC-BY-SA 4.0 |
+| `props/hammer.glb` | ours: `scripts/art/made-prop.py hammer` (until 2026-12-23 `gm-tools content synth hammer`) | CC-BY-SA 4.0 |
+| `props/greatsword.glb` | `sword_2handed.gltf`, `sword_2handed.bin`, `knight_texture.png` of *KayKit Adventurers 1.0* (Kay Lousberg); `gm-tools content import prop` (the files packed into one `.glb`, unchanged otherwise) (until 2026-12-23 ours, `gm-tools content synth greatsword`; the medieval pack's `Sword_Big` is the claymore) | CC0 1.0 |
 | `props/shield.glb` | `Shield_Heater.obj` of *LowPoly Medieval Weapons* (Quaternius); `blender-obj-prop.py` (flat colours, so `gm-tools content build` gives it swatches) (the grip at the back strap, the face along +Y, 984 triangles; until 2026-10-13 ours, `gm-tools content synth shield`) | CC0 1.0 |
-| `props/musket.glb` | ours: `gm-tools content synth musket` | CC-BY-SA 4.0 |
-| `props/pistol.glb` | ours: `gm-tools content synth pistol` | CC-BY-SA 4.0 |
+| `props/musket.glb` | ours: `scripts/art/made-prop.py musket` (until 2026-12-23 `gm-tools content synth musket`) | CC-BY-SA 4.0 |
+| `props/pistol.glb` | ours: `scripts/art/made-prop.py pistol` (until 2026-12-23 `gm-tools content synth pistol`) | CC-BY-SA 4.0 |
+| `props/maul.glb` | ours: `scripts/art/made-prop.py maul` (the Warden's) | CC-BY-SA 4.0 |
+| `props/practice_sword.glb` | ours: `scripts/art/made-prop.py practice_sword` (the sparring master's) | CC-BY-SA 4.0 |
+| `props/thorn_staff.glb` | ours: `scripts/art/made-prop.py thorn_staff` (the venomers') | CC-BY-SA 4.0 |
 
 <!-- art:end -->
 
