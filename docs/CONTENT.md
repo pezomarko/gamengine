@@ -200,8 +200,8 @@ and thinned 10% front to back to stay under 150% of the mannequin's side coverag
 writes `avatars/<frame>.gmm`, named in the manifest with its hash. A client loads it from the
 bundle like a prop, the first time it is asked for (natively a read, in a browser a fetch),
 and every body of that frame without a model of its own wears it instead of the mannequin,
-whatever it has on: a player's upload still wins, a refused or missing one still falls back,
-and the mannequin remains for every frame without a row. The look is untinted; auras and
+whatever it has on: a player's upload still wins, a refused or missing one still falls back.
+(The mannequin remained for every frame without a row until 2026-12-23, below.) The look is untinted; auras and
 hits tint it as any model. The frame's portrait (5.3) is baked from it, not from the
 mannequin. (Until 2026-10-17 a row was a frame *in an armour class*, and the look was
 looked up by both: with the class on the worn chest piece since GEAR.md 3, the blade stood
@@ -214,6 +214,15 @@ nodes, unlinks subtrees and scales a `.glb` per axis with its skin kept consiste
 Blender), and `scripts/art/blender-quaternius-warrior.py` is the Blender pass that made the
 first one (bones renamed, the IK feet and the thighs reparented, the face decimated, the sword
 split off as a prop).
+
+**Nobody is a mannequin** (2026-12-23). A body that names no look (a creature, a stall's
+keeper, the offline crowd) wears what **stands in for its frame** (`Manifest::stand_in`):
+the frame's own row, else the first row of a body of that frame, so the Warden and the
+training dummy are the brute, the cutthroat is the whelp and the venomer the sorceress.
+`Manifest::avatar_of` ends in it, so what such a body wears is cut and baked for the look
+it stands in. The mannequin is left for a model that has not loaded. *Rejected:* three more rows
+without a body in `avatars.toml` (a model is one row's). The looks creatures and keepers
+have of their own come with the zone naming the model.
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -424,9 +433,16 @@ CI. The rule that makes it so is SOUND.md 2's: IEEE basics only (add, multiply, 
 machines. A test pins the icons' hashes as it pins the patches'. The view is orthographic,
 the model's longest axis from bottom-left to top-right (as every RPG draws a sword), lit
 from the top-left, filling 28 of the 32 dots, on transparent. A creature's or avatar's
-portrait is the head and shoulders from the front, the same way. A frame's portrait
-(`portrait/<frame>`, one a frame since 2026-10-17) is its official avatar's where the bundle
-has one, else its mannequin's.
+portrait is the head and shoulders from the front, the same way (from the collarbones to
+the hair since 2026-12-23: at the HUD's 36 dots the face was too small to tell whose it
+was, over a bare chest and the arms of the T-pose). **One portrait a look**
+(2026-12-23): `portrait/<model key>` for every row of `avatars.toml`, baked from that
+model unless `icons/portrait_<model key>.png` is given, and in `Manifest.portraits` under
+the model's key; the four frames' names stay in that list for the face of what stands in
+for the frame (3.2), a second name and not a second picture. The HUD shows the face of the
+look its own body is drawn in (`portrait_key`: the body's look, else its frame's). Until
+then there was one a frame, so six of the eight bodies had the grey mannequin's face and
+the huntress had the striker's, a man's.
 
 ### 5.4 What is committed
 
