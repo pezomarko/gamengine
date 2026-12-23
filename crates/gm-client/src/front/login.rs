@@ -1,0 +1,112 @@
+use super::*;
+
+impl Front {
+    pub(super) fn login<C: Canvas>(&mut self, ui: &mut Ui<'_, C>) -> Action {
+        // In a browser the page's own form takes the email and the password, so that the
+        // browser can fill and remember them (CLIENT.md 4.1): nothing is drawn here, and
+        // the app hands over what the form sent (`page_login`).
+        if cfg!(target_arch = "wasm32") {
+            return Action::None;
+        }
+        let s = ui.scale;
+        let gap = 6.0 * s;
+        let (field, line, tick) = (ui.field_height(), ui.line(), ui.line() + 2.0 * s);
+        // Two fields, the box, the notice and the buttons; a new account has a third
+        // field and a word about the address.
+        let mut inner =
+            2.0 * (field + gap) + (tick + gap) + (2.0 * line + gap) + ui.button_height();
+        if self.registering {
+            inner += field + gap + 2.0 * line + gap;
+        }
+        let panel = Rect::centred(ui.size(), PANEL_UNITS * s, ui.panel_height(inner, true));
+        let inner = ui.panel(
+            panel,
+            if self.registering {
+                "gamengine: a new account"
+            } else {
+                "gamengine"
+            },
+        );
+        let mut col = Column::new(inner, gap);
+        ui.focus_default(
+            "field",
+            if self.email.is_empty() {
+                "email"
+            } else {
+                "password"
+            },
+        );
+        let email = Field {
+            no_spaces: true,
+            ..Field::text(254)
+        };
+        ui.text_field(col.take(ui.field_height()), "email", &mut self.email, email);
+        // A password is whatever the keyboard gives, drawable or not.
+        let secret = Field {
+            secret: !self.show,
+            any: true,
+            max_bytes: 256,
+            ..Field::text(256)
+        };
+        ui.text_field(
+            col.take(ui.field_height()),
+            "password",
+            &mut self.password,
+            secret,
+        );
+        if self.registering {
+            ui.text_field(
+                col.take(ui.field_height()),
+                "password again",
+                &mut self.again,
+                secret,
+            );
+            // Nobody checks the address, and nothing can be sent to it.
+            ui.paragraph(
+                col.take(2.0 * ui.line()),
+                ui::FAINT,
+                "The address is only a name: no mail is sent to it, and a lost password stays lost.",
+            );
+        }
+        ui.checkbox(col.take(tick), "show the password", &mut self.show);
+        let notice = col.take(2.0 * line);
+        let free = !self.waiting();
+        let (go, other) = if self.registering {
+            ("Create account", "Back")
+        } else {
+            ("Log in", "New account")
+        };
+        let row = ui.buttons(col.take(ui.button_height()), &[go, other, "Quit"]);
+        let mut submit = ui.button_if(row[0], go, free);
+        if ui.button_if(row[1], other, free) {
+            self.registering = !self.registering;
+            self.again.clear();
+            self.notice.clear();
+        }
+        if ui.button(row[2], "Quit") {
+            return Action::Quit;
+        }
+        submit |= free && ui.key(Key::Enter);
+        if self.registering && ui.key(Key::Escape) {
+            self.registering = false;
+        }
+        if submit {
+            let email = self.email.trim();
+            if !email.contains('@') || email.len() < 3 {
+                self.notice = "an email address, please".into();
+            } else if self.password.chars().count() < 8 {
+                self.notice = "a password is 8 characters or more".into();
+            } else if self.registering && self.password != self.again {
+                self.notice = "the two passwords differ".into();
+            } else {
+                self.sign_in(if self.registering {
+                    Step::Register
+                } else {
+                    Step::Login
+                });
+            }
+        }
+        self.notice_line(ui, notice);
+        Action::None
+    }
+}

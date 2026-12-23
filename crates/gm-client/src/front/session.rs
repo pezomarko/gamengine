@@ -1,0 +1,341 @@
+use super::*;
+
+impl Front {
+    pub(super) fn send(&mut self, step: Step, req: PlayerRequest) {
+        self.wait = Some((step, self.hub.call(req)));
+    }
+
+    /// The same request again in a moment, `left` more times after this one.
+    pub(super) fn again_later(&mut self, step: Step, req: PlayerRequest, left: u32) {
+        self.retry = Some((Instant::now() + RETRY_EVERY, step, req, left));
+    }
+
+    /// The notice the login screen shows (a browser's page shows it by its own form).
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    pub fn notice(&self) -> &str {
+        &self.notice
+    }
+
+    /// Whether the hub is being asked something.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    pub fn busy(&self) -> bool {
+        self.wait.is_some() || self.retry.is_some()
+    }
+
+    /// The page's form was sent (CLIENT.md 4.1): what the login screen's button does.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    pub fn page_login(&mut self, email: String, password: String, register: bool) {
+        if self.screen != Screen::Login || self.busy() {
+            return;
+        }
+        self.email = email;
+        self.password = password;
+        self.sign_in(if register {
+            Step::Register
+        } else {
+            Step::Login
+        });
+    }
+
+    /// A request a person waits for: the last refusal goes, the screen says it is asking.
+    pub(super) fn ask(&mut self, busy: &'static str) {
+        self.notice.clear();
+        self.busy = busy;
+    }
+
+    pub(super) fn sign_in(&mut self, step: Step) {
+        let (email, password) = (self.email.trim().to_string(), self.password.clone());
+        // Nothing of an earlier session is asked again under this one.
+        self.retry = None;
+        self.ask("asking the hub");
+        self.send(
+            step,
+            match step {
+                Step::Register => PlayerRequest::Register { email, password },
+                _ => PlayerRequest::Login { email, password },
+            },
+        );
+    }
+
+    /// The session requests are made on. (Asked without one, the hub refuses, and that
+    /// refusal leads back to the login.)
+    pub(super) fn session(&self) -> SessionId {
+        self.account
+            .as_ref()
+            .map_or(SessionId([0; 16]), |a| a.session)
+    }
+
+    pub(super) fn enter(&mut self, character: CharacterId, zone: String) {
+        self.ask("asking the hub for a way in");
+        let session = self.session();
+        let req = PlayerRequest::Enter {
+            session,
+            character,
+            zone,
+        };
+        // A person's entry is tried again while the zone left is still saving.
+        if self.auto.is_none() {
+            self.retry = Some((Instant::now(), Step::Enter, req, RETRIES));
+            self.retry_now();
+        } else {
+            self.send(Step::Enter, req);
+        }
+    }
+
+    /// Make the retry that is due.
+    pub(super) fn retry_now(&mut self) {
+        if self.wait.is_none()
+            && let Some((at, step, req, left)) = self.retry.take()
+        {
+            if Instant::now() < at {
+                self.retry = Some((at, step, req, left));
+                return;
+            }
+            // Kept, one try shorter, until its answer says whether it is needed again.
+            self.retry = Some((at, step, req.clone(), left));
+            self.send(step, req);
+        }
+    }
+
+    pub(super) fn create(&mut self, name: String, build: BuildChoice) {
+        self.ask("asking the hub");
+        let session = self.session();
+        self.send(
+            Step::Create,
+            PlayerRequest::CreateCharacter {
+                session,
+                name,
+                build,
+            },
+        );
+    }
+
+    /// The draft of body `i` (BODIES.md 3.5): the body's floors with the thirty points
+    /// spread evenly over them, no element, no spell; the action mode. Kept while the
+    /// body stays the one picked, so what is edited is not lost to a redraw.
+    pub(super) fn draft_of(&mut self, i: usize) -> Option<&Build> {
+        let pack = self.content.as_ref()?;
+        let body = pack.bodies.get(i)?;
+        if self.draft.as_ref().is_none_or(|d| d.body != Some(i as u16)) {
+            // At the floors, the thirty points in hand (BODIES.md 6.7): the player
+            // places them on the next screen.
+            self.draft = Build::of_body(
+                pack,
+                i as u16,
+                Mode::Action,
+                body.floors,
+                Default::default(),
+                Vec::new(),
+            )
+            .ok();
+        }
+        self.draft.as_ref()
+    }
+
+    /// The zone would not have the character, or the connection to it ended: back to the
+    /// characters, with the reason.
+    pub fn back_to_characters(&mut self, why: &str) {
+        self.notice = why.to_string();
+        self.entering.clear();
+        self.retry = None;
+        if self.account.is_some() {
+            self.screen = Screen::Characters;
+            // Where the character is and how long it played have changed, once the zone
+            // has saved it: the list is asked for until nobody is in a zone any more.
+            let session = self.session();
+            let req = PlayerRequest::Characters { session };
+            self.retry = Some((Instant::now(), Step::Characters, req, RETRIES));
+            self.retry_now();
+        } else {
+            self.screen = Screen::Login;
+        }
+    }
+
+    /// A refusal: on autopilot it ends the program; a person reads it and tries again.
+    pub(super) fn refused(&mut self, step: Step, e: RpcError) -> Action {
+        let text = words(step, &e);
+        if self.auto.is_some() {
+            return Action::Failed(text);
+        }
+        self.notice = text;
+        if e == RpcError::Refused(HubError::Unauthorized) && self.account.take().is_some() {
+            // The session ended: whatever else was asked or queued under it is void.
+            self.wait = None;
+            self.retry = None;
+            self.busy = "";
+            self.screen = Screen::Login;
+            self.characters.clear();
+            return Action::Session(None);
+        }
+        // (An answer that outlived its session changes no screen.)
+        if step == Step::Enter && self.account.is_some() {
+            self.screen = Screen::Characters;
+        }
+        // In a browser the page's form holds what was typed; here nothing keeps a
+        // password that was refused.
+        if cfg!(target_arch = "wasm32") && matches!(step, Step::Register | Step::Login) {
+            self.password.clear();
+            self.again.clear();
+        }
+        Action::None
+    }
+
+    /// The hub's answer to the request the machine waited on, if it has come.
+    pub(super) fn poll(&mut self) -> Action {
+        self.retry_now();
+        let Some((step, pending)) = &self.wait else {
+            return Action::None;
+        };
+        let step = *step;
+        let Some(answer) = pending.take() else {
+            return Action::None;
+        };
+        self.wait = None;
+        // What was asked may have to be asked again (see `RETRY_EVERY`).
+        let retry = if self.retry.as_ref().is_some_and(|r| r.1 == step) {
+            self.retry.take()
+        } else {
+            None
+        };
+        let again = match (&retry, &answer) {
+            (Some((_, Step::Enter, _, left)), Err(RpcError::Refused(HubError::Busy))) => *left > 0,
+            (Some((_, Step::Characters, _, left)), Ok(PlayerResponse::Characters(list))) => {
+                *left > 0 && list.iter().any(|c| c.location != LocationSummary::Offline)
+            }
+            _ => false,
+        };
+        if again && let Some((_, step, req, left)) = retry {
+            if step == Step::Enter {
+                self.busy = "the zone it left is still putting the character away";
+            }
+            self.again_later(step, req, left - 1);
+            if step == Step::Enter {
+                return Action::None;
+            }
+        } else if !matches!(self.retry, Some((_, Step::Enter, _, _))) {
+            // (An entry asked for while the list was on its way is still to be made.)
+            self.busy = "";
+        }
+        match (step, answer) {
+            // On autopilot `--register` means "make the account if it is not there".
+            (Step::Register, Err(RpcError::Refused(HubError::Taken))) if self.auto.is_some() => {
+                self.sign_in(Step::Login);
+                Action::None
+            }
+            (Step::Register | Step::Login, Ok(PlayerResponse::Session { session, .. })) => {
+                let account = Account {
+                    session,
+                    email: self.email.trim().to_string(),
+                };
+                // The password has done its work; nothing keeps it.
+                self.password.clear();
+                self.again.clear();
+                if let Some(auto) = &mut self.auto {
+                    auto.password.clear();
+                }
+                self.registering = false;
+                self.account = Some(account.clone());
+                self.retry = None;
+                self.send(Step::Characters, PlayerRequest::Characters { session });
+                Action::Session(Some(account))
+            }
+            (Step::Characters, Ok(PlayerResponse::Characters(list))) => {
+                // The row that was picked stays picked when the list comes again; the
+                // first list picks the character played last.
+                let was = self.characters.get(self.picked).map(|c| c.id);
+                self.characters = list;
+                let at = |found: Option<usize>| found.filter(|_| was.is_some());
+                self.picked = at(self.characters.iter().position(|c| Some(c.id) == was))
+                    .or_else(|| self.characters.iter().position(|c| c.name == self.prefer))
+                    .unwrap_or(0);
+                let session = self.session();
+                match self.auto.clone() {
+                    Some(auto) if !auto.character.is_empty() => {
+                        let found = self
+                            .characters
+                            .iter()
+                            .find(|c| c.name == auto.character)
+                            .map(|c| c.id);
+                        match found {
+                            Some(id) => self.enter(id, auto.zone),
+                            None => match auto.preset {
+                                Some(preset) => {
+                                    self.create(auto.character, BuildChoice::Preset(preset))
+                                }
+                                None => {
+                                    return Action::Failed(
+                                        "no such character; name a build to create it".into(),
+                                    );
+                                }
+                            },
+                        }
+                    }
+                    _ => {
+                        // From here a person chooses. The first list after the login
+                        // decides the screen; a list that was asked for again changes none
+                        // (the person may be naming a new character by then).
+                        self.auto = None;
+                        if self.screen == Screen::Login {
+                            self.screen = if self.characters.is_empty() {
+                                Screen::NewCharacter
+                            } else {
+                                Screen::Characters
+                            };
+                        }
+                        let _ = session;
+                        self.ask_content();
+                    }
+                }
+                Action::None
+            }
+            (Step::Content, Ok(PlayerResponse::Content { pack, blurbs })) => {
+                self.content = Some(pack);
+                self.blurbs = blurbs;
+                Action::None
+            }
+            (Step::Create, Ok(PlayerResponse::Character(c))) => {
+                let (id, zone) = (c.id, self.auto.as_ref().map(|a| a.zone.clone()));
+                self.characters.push(c);
+                self.picked = self.characters.len() - 1;
+                self.name.clear();
+                match zone {
+                    Some(zone) => self.enter(id, zone),
+                    None => self.screen = Screen::Characters,
+                }
+                Action::None
+            }
+            (Step::Enter, Ok(PlayerResponse::Ticket(ticket))) => {
+                self.entering = ticket.zone.clone();
+                self.screen = Screen::Entering;
+                self.prefer = self
+                    .characters
+                    .iter()
+                    .find(|c| c.id == ticket.token.payload.character)
+                    .map_or_else(String::new, |c| c.name.clone());
+                Action::Enter {
+                    name: self.prefer.clone(),
+                    ticket: Box::new(ticket),
+                }
+            }
+            (step, Ok(_)) => self.refused(
+                step,
+                RpcError::Other("the hub answered something else".into()),
+            ),
+            (step, Err(e)) => self.refused(step, e),
+        }
+    }
+
+    /// Ask for the content while it is missing: once a second, when nothing else is being
+    /// asked (the first request may have been lost, and without the archetypes nobody
+    /// can make a character).
+    pub(super) fn ask_content(&mut self) {
+        let due = self
+            .content_asked
+            .is_none_or(|at| at.elapsed() >= RETRY_EVERY);
+        if self.content.is_none() && self.wait.is_none() && self.account.is_some() && due {
+            self.content_asked = Some(Instant::now());
+            let session = self.session();
+            self.send(Step::Content, PlayerRequest::Content { session });
+        }
+    }
+}

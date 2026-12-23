@@ -1,0 +1,321 @@
+use super::*;
+
+/// How long a chat line stays on the screen, how many are shown, and how many while the
+/// line is open (CLIENT.md 5).
+pub(super) const CHAT_SECS: f32 = 12.0;
+pub(super) const CHAT_SHOWN: usize = 8;
+pub(super) const CHAT_SHOWN_OPEN: usize = 30;
+pub(super) const CHAT_KEPT: usize = 60;
+/// Rows one message may take on the screen.
+pub(super) const CHAT_ROWS: usize = 4;
+
+/// Where a line of the log came from (PARTY.md 5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Voice {
+    /// The zone itself: a refusal, a notice.
+    Zone,
+    /// Somebody, to everybody in the zone.
+    Say,
+    /// A member of the party, to the party.
+    Party,
+    /// Somebody, to this player alone.
+    Whisper,
+    /// This player's own whisper, as it went out (the name is whom it went to).
+    Whispered,
+}
+
+/// A colour for the party's lines and one for whispers.
+pub(super) const PARTY_INK: [f32; 4] = [0.55, 0.85, 0.60, 1.0];
+pub(super) const WHISPER_INK: [f32; 4] = [0.80, 0.65, 0.95, 1.0];
+
+/// What the line that was typed asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    /// To everybody in the zone.
+    Say(String),
+    Party(String),
+    Whisper {
+        to: String,
+        text: String,
+    },
+    Invite(String),
+    Leave,
+}
+
+/// The chat: what was said, and the line being typed.
+#[derive(Default)]
+pub struct Chat {
+    pub open: bool,
+    pub(super) line: String,
+    /// When, whose voice, who (for the zone's own lines nobody), what.
+    pub(super) log: VecDeque<(Instant, Voice, String, String)>,
+    /// Who whispered last: whom `/r` answers.
+    reply_to: Option<String>,
+    /// The line was written by a page or a rewrite, not typed: the caret goes to its end.
+    written: bool,
+}
+
+pub(super) fn ignores(ignored: &[String], who: &str) -> bool {
+    use gm_hub_proto::names::skeleton;
+    ignored.iter().any(|i| skeleton(i) == skeleton(who))
+}
+
+impl Chat {
+    pub(super) fn keep(&mut self, voice: Voice, who: String, text: String) {
+        self.log.push_back((Instant::now(), voice, who, text));
+        while self.log.len() > CHAT_KEPT {
+            self.log.pop_front();
+        }
+    }
+
+    /// A line arrived. Lines of players on the `ignored` list are not kept. Whether the
+    /// line was kept (what is not shown is not heard either, SOUND.md 3).
+    pub fn heard(&mut self, who: Option<String>, text: String, ignored: &[String]) -> bool {
+        match who {
+            Some(who) if ignores(ignored, &who) => false,
+            Some(who) => {
+                self.keep(Voice::Say, who, text);
+                true
+            }
+            None => {
+                self.keep(Voice::Zone, String::new(), text);
+                true
+            }
+        }
+    }
+
+    /// A line that came through the hub (PARTY.md 5): the party's, a whisper, or this
+    /// player's own whisper as it went out. Somebody who is not heard is not heard here.
+    /// Whether the line was kept.
+    pub fn heard_on(
+        &mut self,
+        channel: u8,
+        from: String,
+        text: String,
+        ignored: &[String],
+    ) -> bool {
+        use gm_net::control::{CHANNEL_PARTY, CHANNEL_WHISPER, CHANNEL_WHISPERED};
+        let voice = match channel {
+            CHANNEL_PARTY => Voice::Party,
+            CHANNEL_WHISPER => Voice::Whisper,
+            CHANNEL_WHISPERED => Voice::Whispered,
+            _ => return false,
+        };
+        if voice != Voice::Whispered && ignores(ignored, &from) {
+            return false;
+        }
+        if voice == Voice::Whisper {
+            self.reply_to = Some(from.clone());
+        }
+        self.keep(voice, from, text);
+        true
+    }
+
+    /// The zone's own last line, when it is not older than `within`: a page whose button
+    /// the line answers shows it too (the page may lie over the log).
+    pub fn zone_said(&self, within: std::time::Duration) -> Option<&str> {
+        self.log
+            .iter()
+            .rev()
+            .find(|l| l.1 == Voice::Zone)
+            .filter(|l| l.0.elapsed() < within)
+            .map(|l| l.3.as_str())
+    }
+
+    /// Open the line with something already on it (a whisper to somebody picked on a
+    /// page).
+    pub fn open_with(&mut self, line: String) {
+        self.open = true;
+        self.line = line;
+        self.written = true;
+    }
+
+    /// Everything of this character's (a leave, another character): nothing of it is
+    /// kept for the next.
+    pub fn clear(&mut self) {
+        self.open = false;
+        self.line.clear();
+        self.log.clear();
+        self.reply_to = None;
+    }
+
+    /// Close the line without sending it (what Escape does).
+    pub fn drop_line(&mut self) {
+        self.open = false;
+        self.line.clear();
+    }
+
+    /// What a line that begins with `/` asks for. `/ignore NAME` and `/unignore NAME` are
+    /// the client's own (speech cannot be reported, ANTICHEAT.md 5: not hearing somebody
+    /// is what there is); the rest are said to the zone (PARTY.md 5). A name after `/w`
+    /// is one word: a name with a space in it is written without.
+    pub(super) fn command(&mut self, rest: &str, ignored: &mut Vec<String>) -> Option<Said> {
+        use gm_hub_proto::names::{character_name, skeleton};
+        let (word, rest) = rest.split_once(' ').unwrap_or((rest, ""));
+        let rest = rest.trim();
+        let line = |text: &str| gm_net::control::valid_chat(text);
+        let said = match (word, rest.is_empty()) {
+            ("p", false) => return line(rest).map(Said::Party),
+            ("w", false) => {
+                let (to, text) = rest.split_once(' ').unwrap_or((rest, ""));
+                match (character_name(to), line(text)) {
+                    (Ok(to), Some(text)) => return Some(Said::Whisper { to, text }),
+                    (Err(_), _) => format!("nobody is called {to}"),
+                    (_, None) => "a whisper is /w NAME and what to say".to_string(),
+                }
+            }
+            ("r", false) => match (&self.reply_to, line(rest)) {
+                (Some(to), Some(text)) => {
+                    // (Names are told apart without what is between their letters.)
+                    let to = to.replace(' ', "");
+                    return Some(Said::Whisper { to, text });
+                }
+                (None, _) => "nobody has whispered to you".to_string(),
+                (_, None) => return None,
+            },
+            ("leave", true) => return Some(Said::Leave),
+            ("invite" | "ignore" | "unignore", false) if character_name(rest).is_err() => {
+                format!("nobody is called {rest}")
+            }
+            ("invite", false) => return Some(Said::Invite(rest.to_string())),
+            ("ignore", false) => {
+                if !ignores(ignored, rest) {
+                    ignored.push(rest.to_string());
+                }
+                format!("not hearing {rest} any more")
+            }
+            ("unignore", false) => {
+                ignored.retain(|i| skeleton(i) != skeleton(rest));
+                format!("hearing {rest} again")
+            }
+            ("ignore", true) if ignored.is_empty() => "nobody is ignored".to_string(),
+            ("ignore", true) => format!("ignored: {}", ignored.join(", ")),
+            _ => {
+                "/p TEXT, /w NAME TEXT, /r TEXT, /invite NAME, /leave, /ignore NAME, /unignore NAME"
+                    .to_string()
+            }
+        };
+        self.keep(Voice::Zone, String::new(), said);
+        None
+    }
+
+    /// One frame of the chat, bottom left above the own bars: the log, and the line when it
+    /// is open. Returns what the line that was sent asks for.
+    pub fn frame<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        ignored: &mut Vec<String>,
+    ) -> Option<Said> {
+        let s = ui.scale;
+        let (w, h) = ui.size();
+        let line = ui.line();
+        let width = (w * 0.45).min(120.0 * crate::font::ADVANCE * s);
+        // Above the three bars of the HUD and the command stance line.
+        let bottom = h - 16.0 - line * 5.0;
+        let show = if self.open {
+            CHAT_SHOWN_OPEN
+        } else {
+            CHAT_SHOWN
+        };
+        let fit = ui.fit(width).max(8);
+        let mut lines: Vec<(String, [f32; 4])> = Vec::new();
+        for (at, voice, who, text) in self.log.iter().rev() {
+            if !self.open && at.elapsed().as_secs_f32() > CHAT_SECS {
+                break;
+            }
+            // The zone's own lines, the party's and the whispers are marked with what no
+            // name can begin with (a star, a bracket), and drawn in colours of their own:
+            // nothing somebody says aloud can look like one of them.
+            let (said, ink) = match voice {
+                Voice::Zone => (format!("* {text}"), ui::WARN),
+                Voice::Say => (format!("{who}: {text}"), ui::TEXT),
+                Voice::Party => (format!("[party] {who}: {text}"), PARTY_INK),
+                Voice::Whisper => (format!("[whisper] {who}: {text}"), WHISPER_INK),
+                Voice::Whispered => (format!("[to {who}] {text}"), WHISPER_INK),
+            };
+            // A long line wraps (runs of spaces are one space): at most `CHAT_ROWS` rows,
+            // and every row after the first is indented, so that nothing a person types
+            // can begin a row the way somebody else's line would.
+            let mut rows = ui::wrap(&said, fit.saturating_sub(2).max(6));
+            if rows.len() > CHAT_ROWS {
+                rows.truncate(CHAT_ROWS);
+                if let Some(last) = rows.last_mut() {
+                    last.push_str("...");
+                }
+            }
+            // The newest at the bottom, each message's rows in order.
+            for (i, part) in rows.into_iter().enumerate().rev() {
+                let part = if i == 0 { part } else { format!("  {part}") };
+                lines.push((part, ink));
+            }
+            if lines.len() >= show {
+                break;
+            }
+        }
+        lines.truncate(show);
+        let field_h = if self.open {
+            ui.button_height() + 4.0 * s
+        } else {
+            0.0
+        };
+        for (i, (text, ink)) in lines.iter().enumerate() {
+            let y = bottom - field_h - line * (i as f32 + 1.0);
+            if y < 0.0 {
+                break;
+            }
+            let tw = ui.text_width(text);
+            ui.canvas
+                .rect(14.0, y - 2.0 * s, tw + 4.0 * s, line, ui::PLATE);
+            ui.label(16.0, y, 0.0, *ink, text);
+        }
+        if !self.open {
+            return None;
+        }
+        // The line: a field without its label row.
+        let label = ui.line();
+        let field = Rect::new(
+            16.0,
+            bottom - field_h - label + 2.0 * s,
+            width,
+            field_h + label - 4.0 * s,
+        );
+        ui.canvas.rect(
+            field.x - 2.0,
+            field.y + label - 2.0 * s,
+            field.w + 4.0,
+            field.h - label + 4.0 * s,
+            ui::PLATE,
+        );
+        ui.focus("field", "");
+        if std::mem::take(&mut self.written) {
+            ui.caret_to_end("");
+        }
+        ui.text_field(
+            field,
+            "",
+            &mut self.line,
+            Field::text(gm_net::control::MAX_CHAT_CHARS),
+        );
+        // `/r ` becomes `/w NAME ` as it is typed: whom the answer goes to is on the
+        // screen before it is sent, whatever whisper arrives meanwhile.
+        if self.line == "/r "
+            && let Some(to) = &self.reply_to
+        {
+            self.line = format!("/w {} ", to.replace(' ', ""));
+            self.written = true;
+        }
+        if ui.key(Key::Escape) {
+            self.drop_line();
+            return None;
+        }
+        if ui.key(Key::Enter) {
+            self.open = false;
+            let said = std::mem::take(&mut self.line);
+            return match said.trim().strip_prefix('/') {
+                Some(rest) => self.command(rest, ignored),
+                None => gm_net::control::valid_chat(&said).map(Said::Say),
+            };
+        }
+        None
+    }
+}
