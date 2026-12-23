@@ -222,8 +222,22 @@ started $town_pid "the town" "$tmp/town.log"
 target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-password --register --character Walker \
   --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold --maps-dir assets/maps/built > "$tmp/walker.log" 2>&1 &
 pids+=("$!")
-# What the operator does for a character made by a client: a sword, a cuirass, coin.
+# What the operator does for a character made by a client: a place before the smith, facing
+# him, a sword, a cuirass, coin. (A new character arrives in the Yard's gateway since
+# 2026-12-23, START.md 4, out of sight of the smith: a prop is loaded when it is drawn, so
+# his hammer never was and the gate counted one prop of two. The smith stands at -640 -32:
+# gm-tools town.rs; the script below expects his hint.)
+BY_SMITH="-580,-32,25 180"
 provide() { # character
+  local out="" placed=0
+  for _ in $(seq 1 50); do
+    # The zone puts a character away a moment after its client left; until then the hub
+    # refuses to move it.
+    # shellcheck disable=SC2086
+    if out="$("${hub[@]}" --place "$1" town ${BY_SMITH% *} "${BY_SMITH#* }" 2>&1)"; then placed=1; break; fi
+    sleep 0.2
+  done
+  [[ "$placed" == 1 ]] || { echo "$out" | tail -3; fail "$1 was not placed by the smith"; return 1; }
   for item in "sword core/iron,frame/oak" "dagger core/iron,frame/oak" "cuirass core/iron,frame/oak"; do
     # shellcheck disable=SC2086
     "${hub[@]}" --grant-item "$1" $item > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "an item for $1"; return 1; }
@@ -237,6 +251,7 @@ provide() { # character
 dressing() {
   cat <<'EOS'
 wait screen game
+expect "Blacksmith  E talk"
 say in the town
 key I
 wait screen inventory
