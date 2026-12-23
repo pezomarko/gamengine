@@ -173,8 +173,9 @@ pub struct Avatars {
     /// The props that hang flat on the back when sheathed (LOOK.md 6.7): the shields,
     /// marked by whoever puts a prop in a slot (the app, from the manifest's kind).
     pub flat: HashSet<usize>,
-    /// The official avatars of the bundle by frame (CONTENT.md 3.2), once loaded: a body
-    /// without a model of its own wears one before it is the mannequin.
+    /// What stands in for each frame (CONTENT.md 3.2, `Manifest::stand_in`), once loaded:
+    /// a body that names no look (a creature, a stall's keeper) wears it, and is the
+    /// mannequin only until then.
     officials: [Option<usize>; 4],
     /// And by body (BODIES.md 3.1, an index into the pack's bodies): a body of one wears
     /// its own before its frame's.
@@ -414,7 +415,7 @@ impl Avatars {
         }
     }
 
-    /// The official avatar of a frame, on the GPU (or not there).
+    /// What stands in for a frame, on the GPU (or not there).
     pub fn set_official(&mut self, frame: u8, slot: Option<usize>) {
         if let Some(cell) = self.officials.get_mut(frame as usize) {
             *cell = slot;
@@ -433,7 +434,8 @@ impl Avatars {
         }
     }
 
-    /// The official look a body wears (CONTENT.md 3.2): its body's, else its frame's.
+    /// The official look a body wears (CONTENT.md 3.2): its body's, else what
+    /// stands in for its frame.
     fn official(&self, body: &Body) -> Option<usize> {
         body.body
             .and_then(|b| self.body_officials.get(&b).copied())

@@ -951,35 +951,39 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             });
         }
     }
-    // Portraits of every frame (CONTENT.md 5.3): from the official avatar where there is
-    // one, else from the mannequin, unless a file is given. (One a frame and armour class
-    // until GEAR.md 12, 2026-10-17.)
-    for frame in rig::FRAMES {
-        let name = rig::frame_name(frame).to_string();
-        let key = format!("portrait/{name}");
-        let icon = if icon_file(&key).is_file() {
-            take_icon(
-                icon_file(&key),
-                &key,
-                "a portrait",
-                &mut icons,
-                &mut problems,
-            )
-        } else {
-            let source = if avatars.contains_key(&name) {
-                IconSource::Avatar(name.clone())
-            } else {
-                IconSource::Portrait(frame, mannequin::MANNEQUIN_TINT)
-            };
-            icons.insert(key.clone(), source);
-            baked.push(key.clone());
-            Some(key.clone())
-        };
-        if let Some(icon) = icon {
-            manifest.portraits.push(IconEntry { key: name, icon });
+    manifest.avatars = avatar_entries;
+    // Portraits (CONTENT.md 5.3): one a look, under its model's key, baked from the model
+    // unless a file is given; and each frame's name for the face of what stands in for it
+    // (no picture of its own), the mannequin's where nothing does.
+    let mut face = |key: &str, source: IconSource| {
+        let icon = format!("portrait/{key}");
+        if icon_file(&icon).is_file() {
+            let file = icon_file(&icon);
+            return take_icon(file, &icon, "a portrait", &mut icons, &mut problems);
+        }
+        icons.insert(icon.clone(), source);
+        baked.push(icon.clone());
+        Some(icon)
+    };
+    for a in &looks.avatars {
+        let name = avatar_name(a);
+        if avatars.contains_key(&name)
+            && let Some(icon) = face(&a.model, IconSource::Avatar(name))
+        {
+            let key = a.model.clone();
+            manifest.portraits.push(IconEntry { key, icon });
         }
     }
-    manifest.avatars = avatar_entries;
+    for frame in rig::FRAMES {
+        let key = rig::frame_name(frame).to_string();
+        let icon = match manifest.stand_in(rig::frame_index(frame)) {
+            Some(a) => manifest.portrait(&a.key).map(str::to_string),
+            None => face(&key, IconSource::Portrait(frame, mannequin::MANNEQUIN_TINT)),
+        };
+        if let Some(icon) = icon {
+            manifest.portraits.push(IconEntry { key, icon });
+        }
+    }
     manifest.overlays = overlay_entries;
     manifest.patches = patch_entries;
     for (key, model) in &props {
@@ -1971,16 +1975,48 @@ mod tests {
         assert_eq!(model.triangles() as u32, a.triangles);
         assert!(model.triangles() <= gm_model::limits::MAX_TRIANGLES);
         assert!(bundle.avatars.contains_key("striker"));
-        assert!(bundle.baked.contains(&"portrait/striker".to_string()));
+        assert!(bundle.baked.contains(&"portrait/striker_mail".to_string()));
         assert_eq!(
             bundle.manifest.portrait("striker"),
-            Some("portrait/striker")
+            Some("portrait/striker_mail")
         );
-        // A frame without a row keeps the mannequin: nothing is in the bundle for it, and
-        // its portrait is the mannequin's.
-        let caster = rig::frame_index(gm_core::vocab::ArchetypeFrame::Caster);
-        assert!(bundle.manifest.avatar(caster).is_none());
-        assert_eq!(bundle.manifest.portrait("caster"), Some("portrait/caster"));
+    }
+
+    /// CONTENT.md 3.2, 5.3: nobody is a mannequin. Every frame has a look standing in for
+    /// it and every body one of its own or its frame's, each with a face baked from that
+    /// very model: the huntress's is not the striker's.
+    #[test]
+    fn every_frame_and_every_body_has_a_look_and_a_face_of_its_own_model() {
+        let bundle = build(&sources()).expect("the content builds");
+        let m = &bundle.manifest;
+        for frame in rig::FRAMES {
+            let a = m.stand_in(rig::frame_index(frame)).expect("a look");
+            assert_eq!(a.frame, rig::frame_index(frame));
+            let face = format!("portrait/{}", a.key);
+            assert_eq!(m.portrait(rig::frame_name(frame)), Some(face.as_str()));
+        }
+        let pack = gm_content::load_dir(&sources(), TickRate::COMBAT).expect("the pack");
+        let mut faces = BTreeMap::new();
+        let atlas = &bundle.atlases[0];
+        for body in &pack.bodies {
+            let a = m
+                .avatar_of(Some(&body.key), rig::frame_index(body.frame))
+                .expect("a look");
+            let icon = m.portrait(&a.key).expect("a face");
+            assert_eq!(icon, format!("portrait/{}", a.key));
+            let cell = atlas.icon(icon).expect("in the atlas");
+            let mut picture = Vec::new();
+            for y in cell.y..cell.y + cell.h {
+                let at = (y as usize * atlas.w as usize + cell.x as usize) * 4;
+                picture.extend_from_slice(&atlas.texels[at..at + cell.w as usize * 4]);
+            }
+            assert!(
+                faces.insert(picture, &body.key).is_none(),
+                "{} has another's face",
+                body.key
+            );
+        }
+        assert_eq!(faces.len(), 8);
     }
 
     /// CONTENT.md 3.3: an armour's overlay is in the bundle as an overlay of the frame it

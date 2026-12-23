@@ -412,8 +412,9 @@ The mannequin is generated from the rig (jointed segments, 784 triangles), one g
 (`MANNEQUIN_TINT`; tinted by armour class, cloth pale to plate dark iron, until 2026-10-17,
 GEAR.md 12). Since 2026-10-13 a body without a model of its own wears the **official
 avatar** of its frame when the content bundle has one (CONTENT.md 3.2: `avatars.toml`, the
-striker first), untinted, whatever it has on; the mannequin stands for the frames without
-one and for whatever is refused. The
+striker first), untinted, whatever it has on; since 2026-12-23 a frame without one of its
+own wears its first body's look (`Manifest::stand_in`), so the mannequin stands only for
+an official look that has not loaded. The
 armour a character **wears** is drawn over the body as an overlay with the body's pose
 (LOOK.md 6.6), and the parts of the body it covers are not drawn (a mask of bones in the
 block's spare number; the shader drops the triangle whole).

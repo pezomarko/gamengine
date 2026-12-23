@@ -166,8 +166,8 @@ Kept: label, button, field, list, check, slider, paragraph. New:
   with the same gate (one change a second, ITEMS.md 5).
 - **Paperdoll**: a rect that a body is drawn into (5): the own frame, armour tint or model,
   the held prop, idle, turning as the pointer drags across it.
-- **Portrait**: a 32-dot icon from the manifest (CONTENT.md 5.3: a frame's mannequin or
-  official avatar, head and shoulders) in a `portrait_frame`.
+- **Portrait**: a 32-dot icon from the manifest (CONTENT.md 5.3: the look the body is
+  drawn in, head and shoulders) in a `portrait_frame`.
 - **Bar** with a frame piece and a tinted fill, numbers inside.
 
 UI scripts (CLIENT.md 9) gain `hover NAME` (the pointer there), `drag NAME TARGET` (a

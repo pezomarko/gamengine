@@ -561,39 +561,25 @@ impl App {
         // of their frame: natively a file is read the first time it is asked for, in a
         // browser it is fetched like a prop and lands through `poll`.
         // A body's look (BODIES.md 3.1) goes under the body's index in the pack the zone
-        // or the hub sent; one the client has no pack for yet waits for the next frame.
-        // (Whose a row is stands in its own enum, not an `Option<Option<u16>>`: the
-        // wasm32 build of 1.97 matched the frame's row as a body's with a garbage index,
-        // and the striker's look never reached its frame's cell, 2026-10-23.)
+        // or the hub sent; one the client has no pack for yet waits for the next frame,
+        // unless it is also what stands in for its frame (CONTENT.md 3.2): that one needs
+        // no pack, and an offline crowd has none.
         {
-            enum RowOf {
-                Frame,
-                Body(u16),
-                Unknown,
-            }
             let packs = [
                 self.online.as_ref().and_then(|o| o.pack.as_ref()),
                 self.screens.front.as_ref().and_then(|f| f.pack()),
             ];
-            let row_of = |body: Option<String>| -> RowOf {
-                let Some(key) = body else {
-                    return RowOf::Frame;
-                };
+            let index_of = |key: &str| -> Option<u16> {
                 packs
                     .into_iter()
                     .flatten()
                     .find_map(|p| p.bodies.iter().position(|b| b.key == key))
-                    .map_or(RowOf::Unknown, |i| RowOf::Body(i as u16))
+                    .map(|i| i as u16)
             };
-            let entries: Vec<(u8, String, RowOf)> = self
-                .content
-                .avatar_entries()
-                .into_iter()
-                .map(|(frame, key, body)| (frame, key, row_of(body)))
-                .collect();
             let (gpu, characters, avatars) = (&a.gpu, &mut a.renderer.characters, &mut a.avatars);
-            for (frame, key, row) in entries {
-                if matches!(row, RowOf::Unknown) {
+            for (frame, key, body, stands_in) in self.content.avatar_entries() {
+                let index = body.as_deref().and_then(index_of);
+                if index.is_none() && !stands_in {
                     continue;
                 }
                 let slot = self.content.avatar_by_key(&key, |model| {
@@ -603,9 +589,11 @@ impl App {
                     avatars.keep_body(slot, &key, model);
                     Some(slot)
                 });
-                match row {
-                    RowOf::Body(index) => avatars.set_body_official(index, slot),
-                    RowOf::Frame | RowOf::Unknown => avatars.set_official(frame, slot),
+                if let Some(index) = index {
+                    avatars.set_body_official(index, slot);
+                }
+                if stands_in {
+                    avatars.set_official(frame, slot);
                 }
             }
         }
