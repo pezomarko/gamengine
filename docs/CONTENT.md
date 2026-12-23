@@ -307,8 +307,8 @@ as its own file); the back's `cape` (2026-10-14) is ours, a cloth plane the same
 shoulders and skins to the chest, the spine and the hips, with a 64² swatch for its
 texture (LOOK.md 6.6, LICENSES.md). The overlays and the avatars are fetched a file at a time as they are first
 seen, so they are counted apart from the bundle (`budgets.toml [content]
-max_wear_bytes`, LOOK.md 8) and the bundle's own cap holds the manifest, the atlases
-and the props. The first two are the Fantasy outfits' leather jerkin with its pauldrons and
+max_wear_bytes`, LOOK.md 8); the bundle's own cap holds the manifest and the atlases
+(4), and with them the props until 2026-12-23. The first two are the Fantasy outfits' leather jerkin with its pauldrons and
 bracers (the cuirass) and cloth tunic (the robe) on the striker, cut by
 `scripts/art/blender-soldier.py` (the same pass that makes the body: one armature,
 every part decimated to its budget, each outfit pushed 12 mm out so the body does not
@@ -420,14 +420,12 @@ and `start`.
 beside every prop, avatar and overlay it ingests (`x.gmm` and `x.etc.gmm`; a cutout has
 none) and the manifest names both hashes (`etc2` on the entry); a client fetches one kind
 for its GPU and checks it as it checks the original. The patches (`.gmp`) are BC1 alone.
-The bundle budgets count what one client fetches: the BC1 files, and the variants, each on
-its own (`scripts/check-look.sh`).
+The budgets count what one client fetches: the BC1 files, or the variants.
 
 **The bundle and the art (2026-12-23, PLAN.md 2.6).** Two budgets hold what is under
-`assets/built/content`. `[content]` in `budgets.toml` is the bundle: the manifest, the
-skin's atlases (each density with a cap of its own, LOOK.md 8) and the props, and apart
-from them what is worn; `check-look.sh` gates it and leaves out `world/` and the icon
-sheets (`icons*.gma`). `[art]` is the whole of what a first session streams, for the
+`assets/built/content`. `[content] max_bundle_bytes` in `budgets.toml` is the interface's
+part, below; beside it `[content]` caps each atlas (LOOK.md 8), one prop, and what is worn
+as a whole, which `check-look.sh` gates. `[art]` is the whole of what a first session streams, for the
 desktop (40 MiB) and for the phone (15 MiB), and `gm-tools budget check` gates it on every
 pull request, a line a share:
 
@@ -436,7 +434,7 @@ pull request, a line a share:
 | world | `world/` (tiles, scenery), `assets/maps/built` but the maps `[art]` names as not in a first session | 12 MiB | 6 MiB |
 | characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes | 5 MiB; 2,519,557 |
 | icons | `icons*.gma` | not set; none yet | not set; none yet |
-| interface | everything else: the manifest, `ui.gma` and the largest other atlas | capped by `[content]`; 1,005,900 | the same |
+| interface | everything else: the manifest, `ui.gma` and the largest other atlas | 1.375 MiB (`[content] max_bundle_bytes`); 1,149,418 | the same |
 
 A desktop is charged the BC1 files with every tile's finest level (`*.hi.gmt`); a phone the
 ETC2 variants (the original where there is none) without it, and the icons at two texels a
@@ -449,6 +447,20 @@ leaves it; a share gets its number by the two keys `max_<share>_bytes_desktop` a
 and the caps of a tier may not promise more than its session. What the files cannot tell
 (a zone's texture memory, the title's stream, frames) is in `[art]` for the gates that will
 measure it. Rejected: everything inside the old caps; one undivided cap (PLAN.md 2.6).
+
+**The bundle's cap is the interface's (2026-12-23, the acting director).** Before its first
+screen a client reads two files of the bundle, `manifest.gmc` and `ui.gma` (the faces are in it;
+the words table is no file of the bundle, 5.5): 154,360 bytes. The atlas of its UI scale follows, and until it is there
+the screens are drawn with the first; the clips are asked for once frames are drawn, and
+props, bodies and what is worn a file at a time. So `max_bundle_bytes` holds the first two
+and the largest other atlas, and every other file is charged to its share of `[art]` and
+nowhere else. Until then `check-look.sh` had a list of its own that also counted all four
+atlases, the props and the clips: 2,618,390 bytes of 2,621,440, so the next prop would have
+failed it while the characters' share had megabytes free. Which file is whose is said once, in `Share::of`
+(`crates/gm-tools/src/budget/art.rs`); the look gate reads the tool's verdict, and a test
+refuses a file of the committed bundle that no share names. Rejected: raising the one cap
+again (the next branch meets it again, and art spends what the interface needs); leaving art
+counted twice (the smaller of two caps is the only one that holds).
 
 | Kind | Triangles | Texture | `.gmm` bytes | Extent | Rig |
 |---|---|---|---|---|---|
@@ -719,7 +731,7 @@ import`), a mesh split off a character (`blender-quaternius-warrior.py`), or one
 **The props of our own (2026-12-23).** `made-prop.py` models what no pack in the cache has,
 from swept and lofted sections with one painted atlas (wood, iron, brass, leather, stone;
 256 texels for the guns and the maul, 128 for the other three, which `[content]
-max_bundle_bytes` had no room for at 256), straight into hand space: the first-person guns (`musket` 994 triangles, `pistol`
+max_bundle_bytes`, which counted props that day, had no room for at 256), straight into hand space: the first-person guns (`musket` 994 triangles, `pistol`
 814), the smith's `hammer` (288), and what three creatures are to hold, named by the `prop`
 of their primary (**not drawn yet**: the zone gives a creature that can be hurt empty hands,
 `look_of`, until it names the model and the props itself): the Warden's `maul` (602), the sparring master's `practice_sword` (300) and

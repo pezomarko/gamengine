@@ -7,6 +7,7 @@ use std::time::Instant;
 use glam::Vec3;
 use gm_ai::nav::NavGrid;
 use gm_bsp::Bsp;
+use gm_core::trace::{CollisionWorld, Contents, Hull};
 
 const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
 
@@ -70,6 +71,67 @@ fn the_town_and_the_test_room_flood_too() {
         let grid = NavGrid::build(&bsp, &seeds);
         println!("{name}: {} nodes in {:?}", grid.len(), t0.elapsed());
         assert!(grid.len() >= min_nodes, "{name}: {} nodes", grid.len());
+    }
+}
+
+/// The first hour of a journey, walked: from the Yard's gateway past the masters, through
+/// the arch and by the well to each gate; and to the smith, the market and the altar.
+#[test]
+fn the_town_is_walkable_from_the_gateway_to_everything_in_it() {
+    let (bsp, seeds) = load("town");
+    let grid = NavGrid::build(&bsp, &seeds);
+    let arrival = Vec3::new(0.0, -1632.0, 24.0);
+    for (what, to, most) in [
+        ("the first ring", Vec3::new(0.0, -1040.0, 24.0), 700.0),
+        ("the firing line", Vec3::new(560.0, -1600.0, 24.0), 800.0),
+        ("the well", Vec3::new(0.0, -96.0, 24.0), 1700.0),
+        ("the smith", Vec3::new(-576.0, -32.0, 24.0), 2000.0),
+        ("the altar", Vec3::new(-432.0, 320.0, 24.0), 2300.0),
+        ("the market", Vec3::new(560.0, 336.0, 24.0), 2400.0),
+        ("the Dungeon Gate", Vec3::new(0.0, 1152.0, 24.0), 3000.0),
+        ("the Arena Gate", Vec3::new(1664.0, 0.0, 24.0), 3300.0),
+    ] {
+        let path = grid
+            .path_between(arrival, to)
+            .unwrap_or_else(|| panic!("{what}"));
+        let len = length(&path);
+        println!("the gateway to {what}: {len:.0} u");
+        assert!(len < most, "{what}: {len:.0} u");
+    }
+    // At every tile of the market a keeper stands, and before each its buyers.
+    let grid_of = &bsp.stall_grids()[0];
+    let (sin, cos) = grid_of.yaw.to_radians().sin_cos();
+    for (x, y) in (0..grid_of.cols).flat_map(|x| (0..grid_of.rows).map(move |y| (x, y))) {
+        let tile = grid_of.centre(grid_of.base_x + x, grid_of.base_y + y);
+        for ahead in [0.0, 52.0, 72.0, 100.0] {
+            let at = tile.expect("a tile") + Vec3::new(cos * ahead, sin * ahead, 25.0);
+            let there = bsp.point_contents(Hull::Player, at);
+            assert_eq!(
+                there,
+                Contents::Empty,
+                "tile {x} {y}, {ahead} before it: {at:?}"
+            );
+        }
+    }
+    // The sound gate's walk (scripts/check-sound.sh, `--start -480,180,40,0`): five seconds
+    // of running, 1,600 units, against nothing.
+    let (from, to) = (
+        Vec3::new(-480.0, 180.0, 25.0),
+        Vec3::new(1600.0, 180.0, 25.0),
+    );
+    let run = bsp.trace(Hull::Player, from, to);
+    assert!(run.fraction >= 1.0, "the walk stops at {:?}", run.end);
+    // Nobody walks into a gate's mouth, or out of the Yard's shut south gate.
+    for shut in [
+        Vec3::new(0.0, 1328.0, 24.0),
+        Vec3::new(1840.0, 0.0, 24.0),
+        Vec3::new(0.0, -1840.0, 24.0),
+    ] {
+        let near = grid.nearest(shut).map(|n| (grid.pos(n) - shut).length());
+        assert!(
+            near.is_none_or(|d| d > 40.0),
+            "{shut:?} is walked: {near:?}"
+        );
     }
 }
 

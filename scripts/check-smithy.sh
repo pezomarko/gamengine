@@ -106,10 +106,10 @@ done
 started $hub_pid "the hub" "$tmp/hub.log"
 started $town_pid "the town" "$tmp/town.log"
 [[ "$running" == 1 ]] || { show "$tmp/town.log"; echo "FAIL: the town did not come up"; exit 1; }
-# Where a buyer stands (town.rs: the smith at 376 -616, the hearth's mouth at 268 -692):
-# by the smith, out of the forge's reach; and at the forge, east of the anvil.
-BY_SMITH="400,-580,25 225"
-AT_FORGE="300,-664,25 200"
+# Where a buyer stands (town.rs: the smith at -640 -32, the forge at -800 64):
+# by the smith, out of the forge's reach; and at the forge, before the hearth's mouth.
+BY_SMITH="-580,-32,25 180"
+AT_FORGE="-780,64,25 180"
 PURSE=300
 # The operator's hand: a place for a character made by a client, and coin.
 place() { # character, spot
