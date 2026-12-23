@@ -1,6 +1,7 @@
 use super::*;
 
 /// `n` columns across `r` with `gap` between them.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn columns(r: Rect, n: usize, gap: f32) -> Vec<Rect> {
     let w = (r.w - gap * (n as f32 - 1.0)) / n as f32;
     (0..n)
@@ -52,7 +53,9 @@ pub fn editor_height<C: Canvas>(ui: &Ui<'_, C>, pack: &ContentPack, w: f32) -> f
 /// on the left (frame, armour, aspects, the five attributes with what each buys); the
 /// kit on the right (every list whole where the room allows); and under them a line
 /// that reads the ability under the cursor. `b` is the draft; what the caller does
-/// with it is the caller's business.
+/// with it is the caller's business. The game master's page is the one that has it, so the
+/// browser builds do not (WEB.md 9).
+#[cfg(not(target_arch = "wasm32"))]
 pub fn build_editor<C: Canvas>(
     ui: &mut Ui<'_, C>,
     area: Rect,
@@ -60,7 +63,9 @@ pub fn build_editor<C: Canvas>(
     rate: TickRate,
     b: &mut Build,
 ) {
-    build_editor_wearing(ui, area, pack, rate, b, &Worn::NONE, true)
+    let (kit, read, read_lines) = editor_columns(ui, area, pack, b, true);
+    let (over, why) = kit_columns(ui, kit, pack, b, &Worn::NONE);
+    read_ability(ui, read, read_lines, pack, rate, over, why);
 }
 
 /// The creation screen's editor (BODIES.md 6.7): the body's attributes with the thirty
@@ -70,24 +75,30 @@ pub fn creation_editor<C: Canvas>(
     ui: &mut Ui<'_, C>,
     area: Rect,
     pack: &ContentPack,
-    rate: TickRate,
     b: &mut Build,
 ) {
-    build_editor_wearing(ui, area, pack, rate, b, &Worn::NONE, false)
+    let (kit, read, _) = editor_columns(ui, area, pack, b, false);
+    creation_column(ui, kit, pack, b);
+    ui.label(
+        read.x,
+        read.y,
+        read.w,
+        ui::FAINT,
+        "point at an element to read what it does, what it allows and what it is weak to",
+    );
 }
 
-/// `build_editor` with what the hands bring (BODIES.md 3.8): a body's editor offers the
-/// weapon's techniques where it holds more than one. Without `spells` it is the creation
-/// screen's (BODIES.md 6.7): the element wheel in place of the kit.
-pub fn build_editor_wearing<C: Canvas>(
+/// What the two editors share: the top row (a body's mode, or the presets) and the body's
+/// column. Returns where the right column goes (the kit's lists with `spells`, the element
+/// wheel of the creation screen without), and where the lines to read in do and how many
+/// there are.
+fn editor_columns<C: Canvas>(
     ui: &mut Ui<'_, C>,
     area: Rect,
     pack: &ContentPack,
-    rate: TickRate,
     b: &mut Build,
-    worn: &Worn,
     spells: bool,
-) {
+) -> (Rect, Rect, usize) {
     let s = ui.scale;
     let gap = 5.0 * s;
     let (h, line) = (ui.button_height(), ui.line());
@@ -126,7 +137,7 @@ pub fn build_editor_wearing<C: Canvas>(
             b.secondary = secondary;
             b.guard = guard;
         }
-    } else {
+    } else if cfg!(not(target_arch = "wasm32")) {
         // A preset to start from: a row of them, the one the draft is lit, "custom" when
         // it is none; a word before them where the row is wide.
         let names: Vec<&str> = pack.builds.iter().map(|nb| nb.name.as_str()).collect();
@@ -187,15 +198,22 @@ pub fn build_editor_wearing<C: Canvas>(
         both.h,
     );
     body_column(ui, body, pack, b, !spells);
-    let (over, why) = if spells {
-        kit_columns(ui, kit, pack, b, worn)
-    } else {
-        creation_column(ui, kit, pack, b);
-        (None, None)
-    };
-    // What the ability under the cursor does, in the lines there are (the last cut if
-    // it must be), after why it cannot be taken where it cannot; else what the lines
-    // are for.
+    (kit, read, read_lines)
+}
+
+/// What the ability under the cursor does, in the lines there are (the last cut if it must
+/// be), after why it cannot be taken where it cannot; else what the lines are for.
+#[cfg(not(target_arch = "wasm32"))]
+fn read_ability<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    read: Rect,
+    read_lines: usize,
+    pack: &ContentPack,
+    rate: TickRate,
+    over: Option<u16>,
+    why: Option<String>,
+) {
+    let line = ui.line();
     match over.and_then(|i| pack.abilities.get(i as usize)) {
         Some(def) => {
             let words = words_of(def, rate);
@@ -224,11 +242,7 @@ pub fn build_editor_wearing<C: Canvas>(
             read.y,
             read.w,
             ui::FAINT,
-            if spells {
-                "point at an ability to read what it does"
-            } else {
-                "point at an element to read what it does, what it allows and what it is weak to"
-            },
+            "point at an ability to read what it does",
         ),
     }
 }

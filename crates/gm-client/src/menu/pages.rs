@@ -31,6 +31,7 @@ impl GameMenu {
         if ui.button_if(col.take(h), "Character", offers.people) {
             return MenuAction::Character;
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if offers.gm && ui.button(col.take(h), "Game master") {
             return MenuAction::Gm;
         }

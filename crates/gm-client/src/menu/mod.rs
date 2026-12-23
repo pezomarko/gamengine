@@ -53,6 +53,7 @@ pub enum MenuAction {
     /// Close the menu and open the character's page (MATRIX.md 9.1).
     Character,
     /// Close the menu and open the game master's page (GM.md 4).
+    #[cfg(not(target_arch = "wasm32"))]
     Gm,
     Travel(String),
     /// Say goodbye to the zone and show the characters.
@@ -71,7 +72,7 @@ pub struct Offers {
     pub inventory: bool,
     pub equipment: bool,
     pub people: bool,
-    /// The zone made this character a game master (GM.md 1).
+    /// The zone made this character a game master (GM.md 1), and this client has the page.
     pub gm: bool,
     pub travel: bool,
     pub leave: bool,

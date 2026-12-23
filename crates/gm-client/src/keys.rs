@@ -86,7 +86,9 @@ pub enum Action {
     /// The journey map.
     OpenJourney,
     OpenPeople,
-    /// The game master's page (GM.md 4), for whom the zone granted it.
+    /// The game master's page (GM.md 4), for whom the zone granted it. A browser has
+    /// neither the page nor the action (the browser diet, 2026-12-23).
+    #[cfg(not(target_arch = "wasm32"))]
     OpenGm,
     Menu,
     Chat,
@@ -283,7 +285,8 @@ pub const TABLE: &[Bind] = &[
     key(Action::OpenBag, ALL, KB, KeyCode::KeyI),
     key(Action::OpenJourney, ALL, KB, KeyCode::KeyJ),
     key(Action::OpenPeople, ALL, KB, KeyCode::KeyP),
-    key(Action::OpenGm, ALL, KB, KeyCode::KeyG),
+    #[cfg(not(target_arch = "wasm32"))]
+    key(Action::OpenGm, ALL, N, KeyCode::KeyG),
     key(Action::Menu, ALL, KB, KeyCode::Escape),
     bind(Action::Menu, ALL, T, Input::Button(Button::Menu)),
     // People.
@@ -437,6 +440,7 @@ pub const fn screen_key(action: Action) -> Option<Key> {
         Action::OpenSkills => Some(Key::Character),
         Action::OpenBag => Some(Key::Inventory),
         Action::OpenPeople => Some(Key::People),
+        #[cfg(not(target_arch = "wasm32"))]
         Action::OpenGm => Some(Key::Gm),
         // `J`: no journey map yet.
         Action::OpenJourney => None,
@@ -485,6 +489,7 @@ pub const ACTIONS: &[(Action, &str)] = &[
     (Action::OpenBag, "bag"),
     (Action::OpenJourney, "journey"),
     (Action::OpenPeople, "people"),
+    #[cfg(not(target_arch = "wasm32"))]
     (Action::OpenGm, "gm"),
     (Action::Menu, "menu"),
     (Action::Chat, "chat"),
@@ -664,6 +669,7 @@ pub const PAGE: &[Row] = &[
         &[Action::OpenPeople],
         "people, the party, a trade",
     ),
+    #[cfg(not(target_arch = "wasm32"))]
     row(
         Group::Windows,
         ALL,
@@ -702,7 +708,14 @@ pub fn page(style: Style, platform: Platform, gm: bool) -> Vec<Line> {
     for row in PAGE {
         let unbuilt =
             row.group == Group::Windows && row.actions.iter().all(|a| screen_key(*a).is_none());
+        #[cfg(not(target_arch = "wasm32"))]
         let hidden = !gm && row.actions.contains(&Action::OpenGm);
+        // (A browser's table has no game master's row to hide.)
+        #[cfg(target_arch = "wasm32")]
+        let hidden = {
+            let _ = gm;
+            false
+        };
         if row.styles & style_bit(style) == 0 || unbuilt || hidden {
             continue;
         }

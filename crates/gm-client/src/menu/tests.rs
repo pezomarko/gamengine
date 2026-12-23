@@ -307,7 +307,8 @@ fn the_keys_page_is_the_styles_on_the_platform() {
                     }
                     assert!(st.shows(&format!("keys: {} style", style.name())), "{at}");
                     let keyboard = platform != Platform::Touch;
-                    assert_eq!(st.shows("the game master's page"), gm && keyboard, "{at}");
+                    let native = platform == Platform::Native;
+                    assert_eq!(st.shows("the game master's page"), gm && native, "{at}");
                     assert!(!st.shows("the journey map"), "{at}");
                     // A keyboard's page names no finger's control, and the other way round.
                     assert_eq!(st.shows("W A S D"), keyboard, "{at}");

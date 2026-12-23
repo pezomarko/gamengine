@@ -1,0 +1,146 @@
+# The art pipelines' sources: every third-party archive a script under scripts/art/ reads.
+# One row a file. scripts/art/fetch-sources.sh fetches each into the cache (never into the
+# repository), checks its size and SHA-256, and unpacks it. What the pipelines make of
+# these is committed (assets/scenery/src, assets/content/models) and credited in
+# assets/content/LICENSES.md; the archives themselves are not.
+#
+#   key      the cache directory: $GM_ART_CACHE/<key>/<file>, unpacked to .../<key>/unpacked/
+#   url      the file itself (fetched with curl), or the page it is downloaded from
+#   itch     set when `url` is an itch.io page: the upload's id there (the free download
+#            flow is walked without a browser; if itch.io changes it, the script says which
+#            file to put in the cache by hand)
+#   hand     set when no script can fetch the file from `url`: how a person gets it, in a
+#            line the script prints. The file is put in the cache by hand, once; the script
+#            says where and checks it
+#   file     the archive's name
+#   bytes, sha256   what the file must be
+#   licence  SPDX id; the full credit is the row in assets/content/LICENSES.md
+#   unpack   "zip", or "" for a file used as it is
+#
+# Append rows; keep them sorted by key.
+
+[[source]]
+key = "kaykit-adventurers"
+name = "KayKit Adventurers 1.0, by Kay Lousberg"
+url = "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/archive/672074b73ba276876a19e8816ecdc5241817ab47.zip"
+file = "KayKit-Character-Pack-Adventures-1.0-672074b.zip"
+bytes = 6147593
+sha256 = "00777a7b9811a7c7f8dd3fda4e56604f6a93b33673d64557153f354d677b47af"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-base-characters"
+name = "Universal Base Characters (Standard), by Quaternius"
+url = "https://quaternius.itch.io/universal-base-characters"
+itch = 15861669
+file = "Universal Base Characters[Standard].zip"
+bytes = 128968391
+sha256 = "fdbf1804c90dfc1ea03e992bff7da2dfd1a79318e13270a660180f9308455f40"
+licence = "CC0-1.0"
+unpack = "zip"
+
+# The file of 2026-01-29 (itch upload 16289385), which every committed body, robe and patch
+# was cut from. The publisher replaced it on 2026-12-13 (upload 21360543, 268,858,174 bytes,
+# sha256 d7d1196601ddeadedfb7288f8e5624c35ad1a7287fc68de97c223b6e8ce2b926: new meshes, a
+# repainted T_Peasant_BaseColor.png, the old meshes kept under Legacy/ without their
+# textures), so the page no longer gives this file: it is put in the cache by hand from a
+# copy (CONTENT.md 7.2), until the archive has a mirror whose address becomes `url`.
+[[source]]
+key = "quaternius-fantasy-outfits"
+name = "Modular Character Outfits - Fantasy (Standard), by Quaternius"
+url = "https://quaternius.itch.io/modular-character-outfits-fantasy"
+hand = "the page gives a newer file since 2026-12-13: copy this one from a machine that has it (docs/CONTENT.md 7.2)"
+file = "Modular Character Outfits - Fantasy[Standard].zip"
+bytes = 294347394
+sha256 = "c3468b18871cc8c8f05ab14df7712baf22cb9f389cbd870babf130e595187f70"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-fantasy-props"
+name = "Fantasy Props MegaKit (Standard), by Quaternius"
+url = "https://quaternius.itch.io/fantasy-props-megakit"
+itch = 13887750
+file = "Fantasy_Props_MegaKit_Standard.zip"
+bytes = 150213360
+sha256 = "8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-knight"
+name = "LowPoly Animated Knight, by Quaternius"
+url = "https://quaternius.itch.io/lowpoly-animated-knight"
+itch = 1126141
+file = "Knight Character Animated by Quaternius.zip"
+bytes = 8491964
+sha256 = "94ff0550d0a593aaf2f2d102ec90d4b63a1c0c1da77fcef892b72c8af81dc38d"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-medieval-village"
+name = "Medieval Village MegaKit (Standard), by Quaternius"
+url = "https://quaternius.itch.io/medieval-village-megakit"
+itch = 12563480
+file = "Medieval_Village_MegaKit_Standard.zip"
+bytes = 161003471
+sha256 = "e60dea67c10f30dccccfbff92a7933f5ea5cfe99be0e2a0fa5118cceabeec5c4"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-medieval-weapons"
+name = "LowPoly Medieval Weapons, by Quaternius"
+url = "https://quaternius.itch.io/lowpoly-medieval-weapons"
+itch = 1126108
+file = "Medieval Weapons Pack by Quaternius.zip"
+bytes = 3734480
+sha256 = "546d6e168d71cc3ea0c5d388a7834658619ac2ace8be960050e5fb1dbd344a2a"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-rpg-characters"
+name = "RPG Characters, by Quaternius"
+url = "https://quaternius.com/packs/rpgcharacters.html"
+hand = "the page links a shared folder: take glTF/Warrior.gltf from it"
+file = "Warrior.gltf"
+bytes = 3035392
+sha256 = "2bab905ce12d279e1d099c2a8de0b1ef31c9f5e8d1959b41d24470b4f4181add"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "quaternius-stylized-nature"
+name = "Stylized Nature MegaKit (Standard), by Quaternius"
+url = "https://quaternius.itch.io/stylized-nature-megakit"
+itch = 11055123
+file = "Stylized_Nature_MegaKit_Standard.zip"
+bytes = 104088529
+sha256 = "298f6732b872e4cf7b30e6e7abf9641c7f6dc6b326df37ac089533ed7e3d58c9"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-ual"
+name = "Universal Animation Library (Standard) 3.0, by Quaternius"
+url = "https://quaternius.itch.io/universal-animation-library"
+itch = 17958403
+file = "Universal Animation Library[Standard].zip"
+bytes = 15904933
+sha256 = "cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724"
+licence = "CC0-1.0"
+unpack = "zip"
+
+[[source]]
+key = "quaternius-ual2"
+name = "Universal Animation Library 2 (Standard), by Quaternius"
+url = "https://quaternius.itch.io/universal-animation-library-2"
+itch = 17958478
+file = "Universal Animation Library 2[Standard].zip"
+bytes = 18735003
+sha256 = "4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68"
+licence = "CC0-1.0"
+unpack = "zip"

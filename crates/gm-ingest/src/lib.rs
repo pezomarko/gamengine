@@ -4,6 +4,7 @@
 //!
 //! - [`source`]: the upload, bounds-checked, merged onto the standard rig in model space.
 //! - [`texture`]: the atlas: resampled, mipped in linear light, encoded as BC1.
+//! - [`scenery`]: a model that stands in a map (CONTENT.md 14), from the tools' pipeline.
 //! - [`envelope`], [`raster`], [`verify`]: re-exported from gm-model, where the hub reads them
 //!   without linking a parser of uploads.
 //! - [`write`], [`synth`]: writing `.glb` files: the creator's template and generated avatars.
@@ -13,6 +14,7 @@
 //! upload and no more; the hub's tests run [`in_process`] instead.
 #![forbid(unsafe_code)]
 
+pub mod scenery;
 pub mod source;
 pub mod synth;
 pub mod texture;

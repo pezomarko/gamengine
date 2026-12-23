@@ -65,15 +65,10 @@ pub(super) fn hud_own(
         return 16.0;
     }
     let side = 48.0 * s;
-    let build = &c.sheet.build;
-    // The frame's portrait (CONTENT.md 5.3): the official avatar's where the bundle has
-    // one, else the mannequin's.
-    let portrait = manifest.and_then(|m| {
-        m.portrait(gm_model::rig::frame_name(build.frame))
-            .map(str::to_string)
-    });
+    // The face of the look the own body is drawn in (CONTENT.md 5.3).
+    let portrait = manifest.and_then(|m| portrait_key(m, o.pack.as_ref(), &c.sheet.build));
     hud.frame(16.0, y, side, side, "portrait_frame", s, hud::PLAIN);
-    if let Some(key) = &portrait {
+    if let Some(key) = portrait {
         hud.icon(
             16.0 + 6.0 * s,
             y + 6.0 * s,

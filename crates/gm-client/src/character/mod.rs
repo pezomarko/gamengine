@@ -3,17 +3,24 @@
 //! creation and there is no trainer). The build editor here is the creation screen's
 //! (BODIES.md 6.7) and the game master's (GM.md 4), which wears any build at once.
 
-use gm_core::build::{AbilityDef, Build, BuildError, ContentPack, MAX_ACTIVES, Slot, Worn};
+#[cfg(not(target_arch = "wasm32"))]
+use gm_core::build::MAX_ACTIVES;
+use gm_core::build::{AbilityDef, Build, BuildError, ContentPack, Slot, Worn};
 use gm_core::matrix::{Aspects, Attributes, Element};
 use gm_core::tick::TickRate;
 use gm_core::vocab::{ArchetypeFrame, Guard, Mode, MoveKind, Origin, Shape, Trigger, Verb};
 
 use crate::showcase;
-use crate::ui::{self, Canvas, Column, Key, ListEvent, Rect, RowMark, Ui};
+use crate::ui::{self, Canvas, Column, Key, Rect, Ui};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ui::{ListEvent, RowMark};
 
 mod editor;
 pub use editor::*;
+/// The kit's lists of the game master's page (GM.md 4), which a browser has not (WEB.md 9).
+#[cfg(not(target_arch = "wasm32"))]
 mod kit;
+#[cfg(not(target_arch = "wasm32"))]
 use kit::*;
 mod describe;
 pub use describe::*;

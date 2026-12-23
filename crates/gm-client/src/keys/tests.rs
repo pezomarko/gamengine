@@ -215,7 +215,8 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     assert_eq!(line(&fps, "walk softly, at half speed"), Some("Shift"));
     assert_eq!(line(&fps, "reload"), Some("R"));
     assert_eq!(line(&fps, "guard, while held"), None);
-    // The game master's key is a game master's; the journey map is not built.
+    // The game master's key is a game master's, on a keyboard that is no browser's; the
+    // journey map is not built.
     for style in Style::ALL {
         for platform in [Native, Browser] {
             let plain = page(style, platform, false);
@@ -227,8 +228,9 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
             assert_eq!(line(&plain, "your points and your kit"), Some("K"));
             assert_eq!(line(&plain, "this menu"), Some("Esc"));
             let gm = page(style, platform, true);
-            assert_eq!(line(&gm, "the game master's page"), Some("G"));
-            assert_eq!(gm.len(), plain.len() + 1);
+            let listed = (platform == Native).then_some("G");
+            assert_eq!(line(&gm, "the game master's page"), listed);
+            assert_eq!(gm.len(), plain.len() + listed.iter().count());
         }
     }
     // Fingers: what is on the glass, and no key.

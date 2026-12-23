@@ -108,7 +108,9 @@ pub(crate) const PAIRS: &[(&str, &str, In, &str)] = &[
     ("ARF", "NB", K(KeyK), "OpenSkills"),
     ("ARF", "NB", K(KeyI), "OpenBag"),
     ("ARF", "NB", K(KeyP), "OpenPeople"),
-    ("ARF", "NB", K(KeyG), "OpenGm"),
+    // (Both keyboards' until the browser diet took the game master's page, and so its
+    // key, out of the browser builds the same day: three pairs fewer, 358 before.)
+    ("ARF", "N", K(KeyG), "OpenGm"),
     ("ARF", "NB", K(Escape), "Menu"),
     ("ARF", "NB", K(Enter), "Chat"),
     ("ARF", "NB", K(NumpadEnter), "Chat"),
@@ -160,7 +162,7 @@ pub(crate) const PAIRS: &[(&str, &str, In, &str)] = &[
 pub(crate) const NEW: &[(&str, &str, In, &str)] = &[("ARF", "NB", K(KeyJ), "OpenJourney")];
 
 /// How many (style, platform, input, action) pairs the rows of `PAIRS` are.
-pub(crate) const PAIR_COUNT: usize = 358;
+pub(crate) const PAIR_COUNT: usize = 355;
 
 /// A cell of the hotbar: its cap, what it does, the key a finger on it holds.
 pub(crate) type Cell = (&'static str, &'static str, In);
@@ -515,9 +517,9 @@ fn every_key_does_what_it_did() {
         }
     }
     // 82 inputs (79 keys, three mouse buttons) in three styles on two keyboards, and the
-    // pairs the code itself answered: 226 of the 294 a keyboard and a mouse have (the
+    // pairs the code itself answered: 223 of the 291 a keyboard and a mouse have (the
     // other 68, and the fingers' 64, are `by_reading`).
-    assert_eq!((asked, found), (492, 226));
+    assert_eq!((asked, found), (492, 223));
     // The keys that are new did nothing, and do nothing yet.
     for (s, p, input, _) in expand(NEW) {
         let mode = STYLES.iter().find(|(c, _)| *c == s).expect("a style").1;

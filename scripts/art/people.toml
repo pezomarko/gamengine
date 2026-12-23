@@ -1,0 +1,354 @@
+# The people: every model of a person in the game, and everything cut for it.
+# scripts/art/build.py reads this file and nothing else about a person:
+#
+#   scripts/art/build.py people [KEY ...]      makes the rows named (all of them by default)
+#                                              from the sources of scripts/art/sources.toml
+#   scripts/art/build.py check                 this file against the repository, no Blender
+#
+# A row makes, under assets/content/models/:
+#   avatars/<model>.glb               the person, on the standard rig, one atlas (MODELS.md 2, 3)
+#   armour/<piece>_<armour_as>.glb    an overlay or a helm cut for this person (CONTENT.md 3.3)
+#   armour/<piece>_<model>.png        a patch baked onto this person's atlas (LOOK.md 6.6)
+# and the rows of assets/content/LICENSES.md that credit them (scripts/art/licenses.py).
+# assets/content/avatars.toml says who wears a model; this file says how it is made.
+#
+# To add a person: a row here (and its row in avatars.toml or creatures.toml), run the
+# command, look at the result, commit what it wrote. CONTENT.md 7.
+
+# ---------------------------------------------------------------------------------------
+# What every row shares.
+
+[build]
+# The triangles a body is fitted to: the body's own skin gives way first, then the hair
+# (blender-body.py). THE number to change when the bodies are cut again, and the only
+# place it is written. Every committed body was cut at 3,450: the avatar's ceiling of
+# October (3,500) less a margin for the seams the exporter splits. The ceiling is 9,000
+# since 2026-12-23 (CONTENT.md 4, budgets.toml [character] max_triangles, which `build.py
+# check` holds this under); the number stays until the dressed bodies (CH-05) so that
+# what is committed comes out byte for byte.
+triangles = 3450
+# Of those, what the hair is promised before the body's skin is fitted (it gets less if its
+# own ratio gives less, and whatever is left in the end). A row may say its own.
+hair_share = 420
+# The sides of the textures: a person's atlas, an overlay's, a patch (the atlas's own).
+atlas = 1024
+overlay_atlas = 512
+
+# Directories inside the unpacked sources, by a short name: "<key of sources.toml>:<path>".
+# Every file below is "<short name>/<file>". Nothing is copied out of a pack by hand: the
+# pipeline reads each file where the pack has it.
+[dir]
+bases   = "quaternius-base-characters:Universal Base Characters[Standard]/Base Characters/Godot - UE"
+skins   = "quaternius-base-characters:Universal Base Characters[Standard]/Base Characters/Textures"
+hair    = "quaternius-base-characters:Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)"
+parts   = "quaternius-fantasy-outfits:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts"
+outfits = "quaternius-fantasy-outfits:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits"
+cloth   = "quaternius-fantasy-outfits:Modular Character Outfits - Fantasy[Standard]/Textures"
+helms   = "quaternius-knight:OBJ"
+
+# The atlas of a person (MODELS.md 3): a material's image scaled into a rectangle of it
+# (x, y, width, height in texels, the origin at the top left). `skin` is the base's
+# material with the person's skin; a region with `tint = "hair"` is multiplied by the
+# person's hair colour (the pack's hair is a grey mask). A row's `regions` names the ones
+# it has.
+[atlas]
+skin      = { at = [0, 0, 1024, 640] }
+MI_Peasant = { image = "cloth/Peasant/T_Peasant_BaseColor.png", at = [0, 640, 512, 384] }
+MI_Eyes   = { image = "skins/T_Eye_Brown.png", at = [512, 640, 128, 128] }
+MI_Hair_1 = { image = "skins/T_Hair_1_BaseColor.png", at = [640, 640, 128, 128], tint = "hair" }
+MI_Hair_2 = { image = "skins/T_Hair_2_BaseColor.png", at = [768, 640, 128, 128], tint = "hair" }
+
+# ---------------------------------------------------------------------------------------
+# The base bodies. `part` names the pack's pieces cut for this base by the name the
+# Blender step treats each by (blender-body.py: which are decimated at which ratio, pushed
+# out past the skin, cleared from it); a row's `clothes` and an armour's `parts` are lists
+# of these names.
+
+[base.man]
+file = "bases/Superhero_Male_FullBody.gltf"
+material = "MI_Superhero_Male"
+skin = { light = "skins/T_Superhero_Male_Ligh.png", dark = "skins/T_Superhero_Male_Dark.png" }
+beard = "hair/Hair_Beard.gltf"
+[base.man.part]
+legs         = "parts/Male_Peasant_Legs.gltf"        # the peasant's trousers
+feet         = "parts/Male_Peasant_Feet.gltf"        # and shoes
+peasant_body = "parts/Male_Peasant_Body.gltf"        # the tunic
+peasant_arms = "parts/Male_Peasant_Arms.gltf"        # its sleeves (the skin under them is dropped)
+ranger_body  = "parts/Male_Ranger_Body.gltf"         # the jerkin and its two belts
+ranger_legs  = "parts/Male_Ranger_Legs.gltf"
+boots        = "parts/Male_Ranger_Feet_Boots.gltf"
+hood         = "parts/Male_Ranger_Head_Hood.gltf"
+pauldron     = "parts/Male_Ranger_Acc_Pauldron.gltf" # cut by the soldier's recipe, worn by nobody
+ranger       = "outfits/Male_Ranger.gltf"            # the whole outfit: its bracers, the same
+
+[base.woman]
+file = "bases/Superhero_Female_FullBody.gltf"
+material = "MI_Superhero_Female"
+skin = { light = "skins/T_Superhero_Female_Light_BaseColor.png", dark = "skins/T_Superhero_Female_Dark_BaseColor.png" }
+[base.woman.part]
+legs         = "parts/Female_Peasant_Legs.gltf"
+feet         = "parts/Female_Peasant_Feet.gltf"
+peasant_body = "parts/Female_Peasant_Body.gltf"
+peasant_arms = "parts/Female_Peasant_Arms.gltf"
+ranger_body  = "parts/Female_Ranger_Body.gltf"
+ranger_legs  = "parts/Female_Ranger_Legs.gltf"
+boots        = "parts/Female_Ranger_Feet.gltf"
+hood         = "parts/Female_Ranger_Head_Hood.gltf"
+
+# ---------------------------------------------------------------------------------------
+# The armour cut for a person (items.toml names the piece; CONTENT.md 3.3). A row's
+# `armour` lists the pieces it gets. `file` is the piece's name in its file's (the
+# table's own name unless said).
+#   kind = "overlay"   the parts, cut and scaled as the body is, with their texture in an
+#                      atlas of their own: armour/<piece>_<armour_as>.glb
+#   kind = "patch"     the parts baked onto the person's own atlas where they hang over the
+#                      skin: armour/<piece>_<model>.png
+#   kind = "helm"      a rigid piece of the knight pack bound whole to a bone, `width`
+#                      times as wide as what the bone moves, `lift` metres up:
+#                      armour/<piece>_<armour_as>.glb
+#   kind = "cape"      ours: a cloth plane the soldier's recipe hangs from the shoulders,
+#                      with a 64 texel swatch build.py draws
+
+[armour.hood]
+kind = "overlay"
+parts = ["hood"]
+material = "MI_Ranger"
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.robe]
+kind = "overlay"
+parts = ["peasant_body", "sleeves"]
+material = "MI_Peasant"
+image = "cloth/Peasant/T_Peasant_BaseColor.png"
+
+[armour.cuirass]
+kind = "patch"
+parts = ["ranger_body"]
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.trousers]
+kind = "patch"
+parts = ["ranger_legs", "boots"]
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.helm]             # the open helm
+kind = "helm"
+obj = "helms/Helmet2.obj"
+bone = "head"
+width = 1.4
+lift = 0.03
+
+[armour.barbute]          # the helm with cheek guards
+kind = "helm"
+obj = "helms/Helmet1.obj"
+bone = "head"
+width = 1.45
+lift = 0.03
+
+[armour.great_helm]       # the closed helm with the cross slit
+kind = "helm"
+obj = "helms/Helmet3.obj"
+bone = "head"
+width = 1.4
+lift = 0.03
+
+# The soldier's alone (the older recipe): the same cuts as overlays, with the names his
+# files have had since October, and the cape.
+[armour.cuirass_overlay]
+kind = "overlay"
+file = "cuirass"
+parts = ["ranger_body"]
+material = "MI_Ranger"
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.trousers_overlay]
+kind = "overlay"
+file = "trousers"
+parts = ["ranger_legs", "boots"]
+material = "MI_Ranger"
+image = "cloth/Ranger/T_Ranger_BaseColor.png"
+
+[armour.cape]
+kind = "cape"
+material = "MI_Cape"
+
+# ---------------------------------------------------------------------------------------
+# The rows. A row is a person:
+#
+#   key       its name here and on the command line
+#   model     the file's name under avatars/ (the key unless said)
+#   armour_as what its overlays and helms are named after (the model unless said)
+#   frame     the frame it is ingested as (MODELS.md 4): the check every build ends with
+#   recipe    "body": blender-body.py, fitted to [build] triangles (every row but one);
+#             "soldier": blender-soldier.py, the first body's own script, kept so that he
+#             comes out as he is committed until CH-05 gives him a row like the others
+#   base      [base.<name>]: the body under it
+#   skin      which of the base's skins
+#   head      the head's scale against the base's (1.0: only that is built today)
+#   hair      a hairstyle of [dir] hair, without the extension; beard = true adds the base's
+#   hair_tint the colour the hair's grey mask is multiplied by (r, g, b in 0..1)
+#   scale     width, height, depth against the pack's body (the man 1.81 m with his head
+#             pivot at 1.60, the woman 1.77 and 1.55): the frame's band is the mannequin's
+#             head pivot +-8% (MODELS.md 4: colossus 1.66 m, striker and caster 1.55,
+#             infiltrator 1.44). A row without `scale` is not passed through the scaling
+#             step at all (the soldier)
+#   clothes   the base's parts that are part of the person's model
+#   regions   the regions of [atlas] its texture has
+#   ratios    decimation ratios that differ from blender-body.py's (the Blender step's
+#             names: body, hair, beard, legs, feet, sleeves, ...)
+#   hair_share  this row's own [build] hair_share
+#   armour    the [armour.*] pieces cut for it, in the order they are cut
+#   markers   what else is bound to the body as part of it (a quiver, a shoulder plate):
+#             none today, and build.py refuses a row that names one until CH-05 builds them
+#   holds     the prop in its hand in its portrait (CH-02, CH-05): none today, refused
+#             the same way
+
+[[person]]
+key = "soldier"
+model = "striker_mail"    # the file's name since October; it means no armour
+armour_as = "striker"
+frame = "striker"
+recipe = "soldier"
+base = "man"
+skin = "light"
+head = 1.0
+hair = "Hair_Buzzed"
+beard = false
+hair_tint = [0.42, 0.30, 0.20]
+clothes = ["legs", "feet"]
+regions = ["skin", "MI_Peasant", "MI_Eyes", "MI_Hair_1"]
+# All fifteen ratios of his script, as places-pipeline.sh gave them on 2026-10-14.
+ratios = { body = 0.215, eyes = 0.2, brows = 0.1, hair = 0.3, legs = 0.5, feet = 0.17, ranger_body = 0.23, belt = 0.12, pauldron = 0.11, bracer = 0.08, peasant_body = 0.28, sleeves = 0.3, hood = 0.3, ranger_legs = 0.4, boots = 0.09 }
+armour = ["cuirass_overlay", "hood", "trousers_overlay", "robe", "cape", "cuirass", "trousers", "helm", "barbute", "great_helm"]
+markers = []
+holds = ""
+
+[[person]]
+key = "brute"             # the man, bearded, buzzed, a quarter wider and 7% taller
+frame = "colossus"
+recipe = "body"
+base = "man"
+skin = "light"
+head = 1.0
+hair = "Hair_Buzzed"
+beard = true
+hair_tint = [0.25, 0.17, 0.11]
+scale = [1.25, 1.07, 1.22]
+clothes = ["legs", "feet"]
+regions = ["skin", "MI_Peasant", "MI_Eyes", "MI_Hair_1", "MI_Hair_2"]
+ratios = { body = 0.19 }
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+markers = []
+holds = ""
+
+[[person]]
+key = "veteran"           # the man, grey, bearded, parted hair, an eighth wider and 7% taller
+frame = "colossus"
+recipe = "body"
+base = "man"
+skin = "light"
+head = 1.0
+hair = "Hair_SimpleParted"
+beard = true
+hair_tint = [0.72, 0.72, 0.70]
+scale = [1.12, 1.07, 1.12]
+clothes = ["legs", "feet"]
+regions = ["skin", "MI_Peasant", "MI_Eyes", "MI_Hair_1", "MI_Hair_2"]
+ratios = { body = 0.19 }
+# He was cut on 2026-10-23 a few minutes before the hair had a share (the women's torsos
+# brought it): his skin at its whole 0.19, his hair what that left, 272 triangles. With the
+# share his skin would give 118 triangles to his hair; 0 keeps him as he is committed.
+hair_share = 0
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+markers = []
+holds = ""
+
+[[person]]
+key = "huntress"          # the woman, long auburn hair, as the pack has her
+frame = "striker"
+recipe = "body"
+base = "woman"
+skin = "light"
+head = 1.0
+hair = "Hair_Long"
+beard = false
+hair_tint = [0.45, 0.20, 0.10]
+scale = [1.0, 1.0, 1.0]
+clothes = ["legs", "feet"]
+regions = ["skin", "MI_Peasant", "MI_Eyes", "MI_Hair_1", "MI_Hair_2"]
+ratios = { sleeves = 0.12 }
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+markers = []
+holds = ""
+
+[[person]]
+key = "sorceress"         # the woman, dark skin, long black hair, 2% taller and thinner
+frame = "caster"
+recipe = "body"
+base = "woman"
+skin = "dark"
+head = 1.0
+hair = "Hair_Long"
+beard = false
+hair_tint = [0.10, 0.08, 0.08]
+scale = [0.97, 1.02, 0.97]
+clothes = ["legs", "feet"]
+regions = ["skin", "MI_Peasant", "MI_Eyes", "MI_Hair_1", "MI_Hair_2"]
+ratios = { sleeves = 0.12 }
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+markers = []
+holds = ""
+
+[[person]]
+key = "elder"             # the woman, white hair in buns, 6% shorter
+frame = "caster"
+recipe = "body"
+base = "woman"
+skin = "light"
+head = 1.0
+hair = "Hair_Buns"
+beard = false
+hair_tint = [0.82, 0.82, 0.80]
+scale = [1.0, 0.94, 1.0]
+clothes = ["legs", "feet"]
+regions = ["skin", "MI_Peasant", "MI_Eyes", "MI_Hair_1", "MI_Hair_2"]
+ratios = { sleeves = 0.12 }
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+markers = []
+holds = ""
+
+[[person]]
+key = "whelp"             # the man, parted light brown hair, a tenth shorter and thinner
+frame = "infiltrator"
+recipe = "body"
+base = "man"
+skin = "light"
+head = 1.0
+hair = "Hair_SimpleParted"
+beard = false
+hair_tint = [0.50, 0.34, 0.18]
+scale = [0.86, 0.90, 0.86]
+clothes = ["legs", "feet"]
+regions = ["skin", "MI_Peasant", "MI_Eyes", "MI_Hair_1", "MI_Hair_2"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+markers = []
+holds = ""
+
+[[person]]
+key = "thief"             # the woman, dark skin, buzzed black hair, 7% shorter and thinner
+frame = "infiltrator"
+recipe = "body"
+base = "woman"
+skin = "dark"
+head = 1.0
+hair = "Hair_BuzzedFemale"
+beard = false
+hair_tint = [0.10, 0.08, 0.08]
+scale = [0.92, 0.93, 0.92]
+clothes = ["legs", "feet"]
+regions = ["skin", "MI_Peasant", "MI_Eyes", "MI_Hair_1", "MI_Hair_2"]
+ratios = { sleeves = 0.12 }
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+markers = []
+holds = ""

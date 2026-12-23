@@ -1,0 +1,456 @@
+#!/usr/bin/env python3
+"""The scenery pipeline (docs/CONTENT.md 14): every model of the world's scenery, from the
+CC0 kits of scripts/art/sources.toml to the files the game reads.
+
+    scripts/art/scenery.py [KEY ...]      every model, or the ones named
+    scripts/art/scenery.py --list         the recipes
+    scripts/art/scenery.py --row KEY      a row for a new model, to paste into the table
+
+For each model: Blender (scripts/art/blender.sh: 3.3.1 in Docker, by digest) joins the kit parts
+of its recipe below, decimates to the triangle budget, stands the model on the origin, bakes
+one atlas, and writes assets/scenery/src/<key>.glb (scripts/art/blender-scenery.py). Then
+`gm-tools art build` ingests every .glb into assets/built/content/world/scenery/ and writes
+the measured columns of assets/scenery/scenery.toml, and `gm-tools art check` proves the
+table. The same sources and recipes give the same bytes: nothing here or in Blender's
+script reads a clock or a random source.
+
+Needs the kits in the cache (scripts/art/fetch-sources.sh; $GM_ART_CACHE), Docker (or
+GM_BLENDER, as blender.sh says), and cargo (or GM_TOOLS=path/to/gm-tools).
+
+Recipes are in Blender's axes: metres, +Z up, the front of a thing is -Y (the game's +X),
++X is the thing's left (the game's +Y). A kit file keeps the kit's size unless the recipe
+scales it: the kits are in metres and a man-sized dummy in them is 1.86 m.
+"""
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import tomllib
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CACHE = os.environ.get('GM_ART_CACHE') or os.path.join(
+    os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'gamengine', 'art')
+WORK = os.environ.get('GM_ART_WORK') or os.path.join(ROOT, 'target', 'scenery')
+OUT = os.path.join(ROOT, 'assets', 'scenery', 'src')
+JOBS = int(os.environ.get('GM_ART_JOBS', '4'))
+
+# The kits by the short names the recipes use: the source's key in sources.toml and where
+# its .gltf files (with their textures beside them) are once unpacked.
+KITS = {
+    'fp': ('quaternius-fantasy-props', 'Exports/glTF'),
+    'mv': ('quaternius-medieval-village', 'Medieval Village MegaKit[Standard]/glTF'),
+    'sn': ('quaternius-stylized-nature', 'glTF'),
+}
+
+# Rectangles of the kits' sheets the made parts are textured from: x0, y0, x1, y1 as a
+# picture is read (0 to 1, y down), and how many metres the rectangle's long and short
+# sides stand for (a face smaller than that takes that much of it; a larger one is
+# stretched over all of it).
+WOOD = ('mv:T_WoodTrim_BaseColor.png', (0.0, 0.01, 1.0, 0.14), (3.0, 0.4))
+WOOD_DARK = ('mv:T_WoodTrim_BaseColor.png', (0.0, 0.33, 1.0, 0.45), (3.0, 0.4))
+PLANK = ('fp:T_Trim_Furniture_BaseColor.png', (0.0, 0.14, 1.0, 0.24), (3.0, 0.3))
+IRON = ('fp:T_Trim_Metal_BaseColor.png', (0.02, 0.02, 0.6, 0.1), (2.0, 0.25))
+STONE = ('mv:T_RockTrim_BaseColor.png', (0.0, 0.34, 1.0, 0.56), (3.0, 0.6))
+ROPE = ('fp:T_Trim_Furniture_BaseColor.png', (0.0, 0.915, 1.0, 0.985), (1.2, 0.08))
+CLOTH = ('fp:T_Trim_Cloth_BaseColor.png', (0.035, 0.05, 0.19, 0.47), (1.6, 0.6))
+STRAW = ('fp:T_Trim_Props_BaseColor.png', (0.0, 0.005, 1.0, 0.055), (2.0, 0.2))
+COAL = ('fp:T_Trim_Metal_BaseColor.png', (0.62, 0.74, 0.72, 0.84), (0.5, 0.5))
+BARK = ('sn:Bark_NormalTree.png', (0.0, 0.0, 1.0, 0.5), (1.0, 0.5))
+
+
+def _face_uv(a, b, sheet):
+    """Corners (0,0) (1,0) (1,1) (0,1) of a face `a` by `b` metres into the sheet's
+    rectangle: the face's long side along the rectangle's long side."""
+    _, (x0, y0, x1, y1), (long_m, short_m) = sheet
+    w, h = x1 - x0, y1 - y0
+    wide = w >= h
+    fa = min(1.0, max(a, b) / long_m)
+    fb = min(1.0, min(a, b) / short_m)
+    fu, fv = (fa, fb) if wide else (fb, fa)
+    along_u = (a >= b) == wide
+    out = []
+    for s, t in ((0, 0), (1, 0), (1, 1), (0, 1)):
+        p, q = (s, t) if along_u else (t, s)
+        out.append((x0 + p * fu * w, y0 + q * fv * h))
+    return out
+
+
+def box(lo, hi, sheet, **kw):
+    """An axis-aligned box of a sheet's material; `kw` places it (turn, move, tint)."""
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+         (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    dx, dy, dz = x1 - x0, y1 - y0, z1 - z0
+    dims = [(dy, dx), (dx, dy), (dx, dz), (dy, dz), (dx, dz), (dy, dz)]
+    return dict(verts=v, faces=faces, uvs=[_face_uv(a, b, sheet) for a, b in dims], tex=sheet[0], **kw)
+
+
+def prism(points, z0, z1, sheet, **kw):
+    """A convex outline in the XY plane (counter-clockwise, seen from above) raised from
+    z0 to z1: a post of any section, a pointed board laid flat."""
+    n = len(points)
+    v = [(x, y, z0) for x, y in points] + [(x, y, z1) for x, y in points]
+    faces = [tuple(reversed(range(n))), tuple(range(n, 2 * n))]
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    w, d = max(xs) - min(xs), max(ys) - min(ys)
+    cap = _face_uv(w, d, sheet)
+    (ax, ay), (bx, by), (cx, cy), (ex, ey) = cap
+
+    def at(x, y):
+        s, t = (x - min(xs)) / (w or 1.0), (y - min(ys)) / (d or 1.0)
+        return (ax + s * (bx - ax) + t * (ex - ax), ay + s * (by - ay) + t * (ey - ay))
+    uvs = [[at(*points[i]) for i in reversed(range(n))], [at(*p) for p in points]]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, n + j, n + i))
+        side = math.hypot(points[j][0] - points[i][0], points[j][1] - points[i][1])
+        uvs.append(_face_uv(side, z1 - z0, sheet))
+    return dict(verts=v, faces=faces, uvs=uvs, tex=sheet[0], **kw)
+
+
+def cylinder(r, z0, z1, sheet, n=8, at=(0.0, 0.0), r1=None, **kw):
+    """An upright n-gon post (r1: the radius at the top, for a taper)."""
+    r1 = r if r1 is None else r1
+    ring = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
+    v = [(at[0] + r * c, at[1] + r * s, z0) for c, s in ring] + [(at[0] + r1 * c, at[1] + r1 * s, z1) for c, s in ring]
+    faces = [tuple(reversed(range(n))), tuple(range(n, 2 * n))]
+    _, (x0, y0, x1, y1), _ = sheet
+    cu, cv, rad = (x0 + x1) / 2, (y0 + y1) / 2, min(x1 - x0, y1 - y0) / 2
+    disc = [(cu + rad * c, cv + rad * s) for c, s in ring]
+    uvs = [list(reversed(disc)), disc]
+    side = 2 * r * math.sin(math.pi / n)
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, n + j, n + i))
+        uvs.append(_face_uv(side, z1 - z0, sheet))
+    return dict(verts=v, faces=faces, uvs=uvs, tex=sheet[0], smooth=n >= 8, **kw)
+
+
+def kit(name, **kw):
+    return dict(file=name, **kw)
+
+
+def panel(points, sheet, across=0, up=2, **kw):
+    """A flat many-cornered face (a cloth's hang with its point) showing the sheet's
+    rectangle: `across` and `up` are the axes of the face the picture is laid along."""
+    _, (x0, y0, x1, y1), _ = sheet
+    a = [p[across] for p in points]
+    b = [p[up] for p in points]
+    wa, wb = (max(a) - min(a)) or 1.0, (max(b) - min(b)) or 1.0
+    uvs = [(x0 + (p[across] - min(a)) / wa * (x1 - x0), y1 - (p[up] - min(b)) / wb * (y1 - y0)) for p in points]
+    return dict(verts=list(points), faces=[tuple(range(len(points)))], uvs=[uvs], tex=sheet[0], **kw)
+
+
+IRON_DARK = (0.34, 0.35, 0.40)
+
+
+def portcullis(chained):
+    """One bay of a portcullis, 2 m wide and 5 m high: four square bars with points, flat
+    bars across every half metre. Bays stand side by side at 64 units; raised, a bay is
+    put higher. Chained: two chains corner to corner and a lock where they cross."""
+    parts = []
+    for i in range(4):
+        x = -0.75 + 0.5 * i
+        parts.append(box((x - 0.035, -0.035, 0.22), (x + 0.035, 0.035, 5.0), IRON, tint=IRON_DARK))
+        parts.append(cylinder(0.006, 0.0, 0.22, IRON, n=4, at=(x, 0.0), r1=0.05, tint=IRON_DARK))
+    for k in range(1, 11):
+        z = 0.5 * k
+        parts.append(box((-1.0, -0.02, z - 0.045), (1.0, 0.02, z + 0.045), IRON, tint=IRON_DARK))
+    if chained:
+        # Links: small bars end to end along each diagonal, every other one turned on edge.
+        (x0, z0), (x1, z1) = (-0.92, 0.75), (0.92, 2.75)
+        for sx in (1, -1):
+            n = 26
+            angle = math.degrees(math.atan2(z1 - z0, (x1 - x0) * sx))
+            for i in range(n):
+                t = (i + 0.5) / n
+                thin = (0.022, 0.045) if i % 2 else (0.045, 0.022)
+                parts.append(box((-0.06, -thin[0], -thin[1]), (0.06, thin[0], thin[1]), IRON,
+                                 tint=(0.5, 0.5, 0.54), turn=(0, -angle, 0),
+                                 move=(sx * (x0 + (x1 - x0) * t), -0.075, z0 + (z1 - z0) * t)))
+        parts.append(box((-0.19, -0.17, 1.50), (0.19, -0.07, 1.88), IRON, tint=(0.66, 0.52, 0.24)))
+        parts.append(box((-0.13, -0.14, 1.88), (-0.08, -0.09, 2.06), IRON, tint=(0.5, 0.5, 0.54)))
+        parts.append(box((0.08, -0.14, 1.88), (0.13, -0.09, 2.06), IRON, tint=(0.5, 0.5, 0.54)))
+        parts.append(box((-0.13, -0.14, 2.01), (0.13, -0.09, 2.06), IRON, tint=(0.5, 0.5, 0.54)))
+    return parts
+
+
+def signpost():
+    """A post with four pointed arms, one to each side: the square's, and the road's."""
+    parts = [box((-0.07, -0.07, 0.0), (0.07, 0.07, 2.75), WOOD_DARK),
+             cylinder(0.11, 2.75, 2.83, WOOD_DARK, n=4, r1=0.02, turn=(0, 0, 45))]
+    outline = [(0.0, -0.13), (0.78, -0.13), (0.98, 0.0), (0.78, 0.13), (0.0, 0.13)]
+    for k, height in enumerate((2.42, 2.12, 2.27, 1.97)):
+        # The board stands on edge, its point away from the post, a hand off the post's face.
+        a = math.radians(90 * k)
+        parts.append(prism(outline, -0.025, 0.025, WOOD, turn=(90, 0, 90 * k),
+                           move=(0.10 * math.cos(a), 0.10 * math.sin(a), height)))
+    return parts
+
+
+def campfire():
+    """A ring of stones, a bed of ash and five logs leaning together. The fire is the
+    map's (`gm_flame`)."""
+    parts = [cylinder(0.5, 0.0, 0.025, COAL, n=10, tint=(0.35, 0.32, 0.3))]
+    stones = ('sn:Pebble_Square_1', 'sn:Pebble_Round_3', 'sn:Pebble_Square_1', 'sn:Pebble_Round_1')
+    for i in range(9):
+        a = 2 * math.pi * i / 9
+        parts.append(kit(stones[i % 4], centre=True, scale=(0.62, 0.62, 1.9), turn=(0, 0, 40 * i + 15),
+                         move=(0.6 * math.cos(a), 0.6 * math.sin(a), 0.0)))
+    for i in range(5):
+        a = math.radians(72 * i + 10)
+        # Leaning 32 degrees towards the middle from a foot 0.34 m out.
+        parts.append(cylinder(0.065, 0.0, 0.72, BARK, n=7, turn=(32, 0, math.degrees(a)),
+                              move=(-0.34 * math.sin(a), 0.34 * math.cos(a), 0.06)))
+    return parts
+
+
+def rubble():
+    """Fallen blocks at a pillar's foot."""
+    spots = [(0.0, 0.0, 0.0, 15, 0), (0.44, 0.10, 0.0, 80, 0), (-0.40, 0.24, 0.0, -30, 0),
+             (0.12, -0.42, 0.0, 50, 0), (-0.32, -0.30, 0.0, 110, 0), (0.22, 0.06, 0.26, -20, 8),
+             (0.60, -0.38, 0.0, 10, 0), (-0.66, -0.10, 0.03, 70, 20), (-0.12, 0.52, 0.0, 140, 0)]
+    return [kit('mv:Prop_Brick%d' % (1 + i % 4), centre=True, scale=1.3, turn=(tilt, 0, yaw), move=(x, y, z))
+            for i, (x, y, z, yaw, tilt) in enumerate(spots)]
+
+
+def recipes():
+    """Every model: its parts, its triangle budget and atlas side, how it stands."""
+    r = {}
+
+    def model(key, parts, triangles=1500, texture=256, **kw):
+        if isinstance(parts, (str, dict)):
+            parts = [parts]
+        parts = [kit(p) if isinstance(p, str) else p for p in parts]
+        r[key] = dict(key=key, parts=parts, triangles=triangles, texture=texture, **kw)
+
+    # The Yard.
+    model('barrel', 'fp:Barrel')
+    model('crate', kit('mv:Prop_Crate', scale=0.8))
+    model('crate_big', kit('fp:Crate_Wooden', scale=1.25))
+    model('weapon_stand', [
+        'fp:WeaponStand',
+        # Two swords point down and an axe head up, leaning on the top bar.
+        kit('fp:Sword_Bronze', turn=(163, 0, 0), move=(-0.42, -0.10, 0.92)),
+        kit('fp:Sword_Bronze', turn=(163, 0, 0), move=(-0.06, -0.10, 0.92)),
+        kit('fp:Axe_Bronze', scale=1.3, turn=(-17, 0, 0), move=(0.40, -0.256, 0.50)),
+    ], triangles=3000, texture=512, hero=True)
+    model('tool_rack', [
+        'fp:Peg_Rack',
+        kit('fp:Pickaxe_Bronze', move=(-0.26, -0.10, -0.30)),
+        kit('fp:Axe_Bronze', move=(0.32, -0.07, -0.20)),
+    ], mount='wall')
+    model('dummy', 'fp:Dummy')
+    model('hay_target', [
+        box((-0.65, -0.28, 0.0), (0.65, 0.28, 0.55), STRAW),
+        box((-0.62, -0.26, 0.55), (0.62, 0.26, 1.1), STRAW),
+        kit('fp:Shield_Wooden', scale=1.35, move=(0.0, -0.25, 0.62)),
+    ])
+    model('bench', 'fp:Bench')
+    # Post centres 2 m apart: lengths stand end to end at 64 units, sharing a post.
+    model('fence', kit('mv:Prop_WoodenFence_Single', scale=(2.0 / 1.94, 1.0, 1.0)))
+    model('banner_yard', kit('fp:Banner_1', turn=(0, 0, -90), hsv=(0.62, 0.95, 1.75), regrade_only=['MI_Banner']),
+          mount='wall')
+    # The square.
+    model('well_roof', [
+        box((-1.07, -0.07, 0.0), (-0.93, 0.07, 2.3), WOOD_DARK),
+        box((0.93, -0.07, 0.0), (1.07, 0.07, 2.3), WOOD_DARK),
+        cylinder(0.06, -1.0, 1.0, WOOD, n=8, turn=(0, 90, 0), move=(0.0, 0.0, 1.45)),
+        cylinder(0.014, 0.96, 1.45, ROPE, n=5),
+        kit('fp:Bucket_Wooden_1', move=(0.0, 0.0, 0.68)),
+        kit('mv:Roof_RoundTile_2x1', centre=True, scale=(0.56, 1.36, 0.4), turn=(0, 0, 90), move=(0.0, 0.0, 2.16)),
+    ], origin=(0.0, 0.0, 0.0), triangles=3000, texture=512, hero=True)
+    model('signpost', signpost(), origin=(0.0, 0.0, 0.0))
+    model('cart', 'mv:Prop_Wagon', triangles=3000, texture=512, hero=True)
+    model('lantern_post', [
+        box((-0.07, -0.07, 0.0), (0.07, 0.07, 3.16), WOOD_DARK),
+        box((-0.17, -0.17, 0.0), (0.17, 0.17, 0.32), STONE),
+        kit('fp:Lantern_Wall', move=(0.0, -0.07, 1.72)),
+    ], origin=(0.0, 0.0, 0.0))
+    model('bucket', 'fp:Bucket_Wooden_1')
+    # The smithy.
+    model('anvil', 'fp:Anvil')
+    model('anvil_log', 'fp:Anvil_Log')
+    model('workbench', 'fp:Workbench')
+    model('chimney', 'mv:Prop_Chimney')
+    # The market.
+    model('stall', 'fp:Stall_Empty', triangles=3000, texture=512, hero=True)
+    model('stall_cart', 'fp:Stall_Cart_Empty', triangles=3000, texture=512, hero=True)
+    model('sack', 'fp:Bag')
+    model('apple_crate', kit('fp:FarmCrate_Apple', scale=1.3))
+    model('table', 'fp:Table_Large')
+    # Gates and walls.
+    model('portcullis', portcullis(False))
+    model('portcullis_chained', portcullis(True))
+    model('torch', 'fp:Torch_Metal', mount='wall')
+    model('lantern', 'fp:Lantern_Wall', mount='wall')
+    model('brazier', [
+        prism([(0.46 * math.cos(math.radians(45 * i + 22.5)), 0.46 * math.sin(math.radians(45 * i + 22.5)))
+               for i in range(8)], 0.0, 0.34, STONE),
+        kit('fp:Cauldron', scale=0.9, move=(0.0, 0.0, 0.34)),
+        cylinder(0.36, 0.86, 0.9, COAL, n=10, tint=(0.3, 0.26, 0.25)),
+    ])
+    model('banner_red', kit('fp:Banner_1', turn=(0, 0, -90)), mount='wall')
+    model('banner_blue', kit('fp:Banner_2', turn=(0, 0, -90)), mount='wall')
+    model('sign_hanging', [
+        kit('fp:Banner_1', drop=['MI_Banner'], turn=(0, 0, -90)),
+        # A board on two iron straps under the arm, edge on to the wall.
+        box((0.56, -0.025, -0.32), (1.46, 0.025, 0.30), PLANK, turn=(0, 0, -90)),
+        box((0.70, -0.012, 0.30), (0.74, 0.012, 0.50), IRON, tint=IRON_DARK, turn=(0, 0, -90)),
+        box((1.28, -0.012, 0.30), (1.32, 0.012, 0.50), IRON, tint=IRON_DARK, turn=(0, 0, -90)),
+    ], mount='wall')
+    model('door', 'mv:Door_4_Round', mount='wall')
+    model('fence_iron', 'mv:Prop_MetalFence_Simple')
+    # Trees, a bush, a rock.
+    leaf = {'Leaves_Pine': (0.5, 0.0, 1.0, 1.0)}
+    model('pine_a', kit('sn:Pine_5', scale=0.9), cutout=True, shared=leaf, rest=(0.0, 0.0, 0.5, 1.0), foot=(0.0, 0.0))
+    model('pine_b', 'sn:Pine_1', cutout=True, shared=leaf, rest=(0.0, 0.0, 0.5, 1.0), foot=(0.0, 0.0))
+    model('tree_bare', kit('sn:DeadTree_1', scale=0.8), foot=(0.0, 0.0))
+    model('bush', kit('sn:Bush_Common', hsv=(0.83, 0.75, 0.62)), cutout=True,
+          shared={'Leaves_TwistedTree': (0.0, 0.0, 1.0, 1.0)})
+    model('rock_a', kit('sn:Rock_Medium_1', scale=0.5))
+    # The dungeon.
+    model('bedroll', kit('fp:Bed_Twin1', keep=['MI_Trim_Cloth'], centre=True, scale=(0.65, 0.85, 0.5),
+                         hsv=(0.08, 0.85, 0.8), tint=(0.92, 0.82, 0.66)))
+    model('campfire_logs', campfire(), origin=(0.0, 0.0, 0.0))
+    red = (0.5, 0.07, 0.07)
+    model('altar_cloth', [
+        # Over a block 2 m wide and 1 m deep, the origin the middle of its top: across the
+        # top, down the front to a point, a hand down the back.
+        panel([(-0.45, -0.5, 0.012), (0.45, -0.5, 0.012), (0.45, 0.5, 0.012), (-0.45, 0.5, 0.012)], CLOTH, 0, 1, tint=red),
+        panel([(-0.45, -0.512, 0.012), (-0.45, -0.512, -0.5), (0.0, -0.512, -0.72), (0.45, -0.512, -0.5),
+               (0.45, -0.512, 0.012)], CLOTH, 0, 2, tint=red),
+        panel([(0.45, 0.512, 0.012), (0.45, 0.512, -0.3), (-0.45, 0.512, -0.3), (-0.45, 0.512, 0.012)], CLOTH, 0, 2, tint=red),
+        kit('fp:Chalice', scale=1.6, move=(0.0, 0.0, 0.012)),
+        kit('fp:Candle_1', scale=2.2, move=(-0.33, -0.3, 0.012)),
+        kit('fp:Candle_1', scale=2.2, turn=(0, 0, 90), move=(0.33, -0.3, 0.012)),
+        kit('fp:Candle_1', scale=2.6, turn=(0, 0, 180), move=(-0.33, 0.3, 0.012)),
+        kit('fp:Candle_1', scale=2.6, turn=(0, 0, 270), move=(0.33, 0.3, 0.012)),
+    ], mount='drape', origin=(0.0, 0.0, 0.0), ground=False)
+    model('shrine_bowl', kit('fp:Pot_1', scale=1.3))
+    model('table_tipped', kit('fp:Table_Large', turn=(90, 0, 0)))
+    model('rubble', rubble())
+    return r
+
+
+def sources_of(m):
+    """What a recipe is made of, as the table's `source` column lists it."""
+    return sorted({p.get('file') or p['tex'].rsplit('.', 1)[0] for p in m['parts']})
+
+
+def table():
+    with open(os.path.join(ROOT, 'assets', 'scenery', 'scenery.toml'), 'rb') as f:
+        return {key: row for key, row in tomllib.load(f).items() if key != 'kit'}
+
+
+def starter_row(m):
+    """A table to paste into scenery.toml for a new model: the columns the recipe knows,
+    the measured ones at zero for `gm-tools art build` to write, no boxes yet."""
+    lines = [f'[{m["key"]}]',
+             'source = [' + ', '.join(f'"{s}"' for s in sources_of(m)) + ']',
+             'licence = "CC0-1.0"', 'place = ""']
+    if m.get('hero'):
+        lines.append('hero = true')
+    if m.get('mount'):
+        lines.append(f'mount = "{m["mount"]}"')
+    lines += ['triangles = 0', 'texture = 0', 'bytes = 0', 'etc_bytes = 0', 'cutout = false',
+              'mins = [0, 0, 0]', 'maxs = [0, 0, 0]', 'blocks = false', 'boxes = []', '']
+    return '\n'.join(lines)
+
+
+def agree(wanted, all_recipes):
+    """The table's hand-written columns that repeat a recipe must say what it says."""
+    rows = table()
+    wrong = []
+    for k in wanted:
+        m, row = all_recipes[k], rows.get(k)
+        if row is None:
+            wrong.append(f'{k}: no row in assets/scenery/scenery.toml (scripts/art/scenery.py --row {k} prints one to start from)')
+            continue
+        if row['source'] != sources_of(m):
+            wrong.append(f'{k}: the table\'s source is {row["source"]}; the recipe\'s is {sources_of(m)}')
+        if bool(row.get('hero')) != bool(m.get('hero')):
+            wrong.append(f'{k}: the table and the recipe disagree on `hero`')
+        if row.get('mount', 'ground') != m.get('mount', 'ground'):
+            wrong.append(f'{k}: the table and the recipe disagree on `mount`')
+    if wrong:
+        sys.exit('scenery: ' + '\nscenery: '.join(wrong))
+
+
+def kit_dirs():
+    with open(os.path.join(ROOT, 'scripts', 'art', 'sources.toml'), 'rb') as f:
+        keys = {s['key'] for s in tomllib.load(f)['source']}
+    dirs = {}
+    for short, (key, sub) in KITS.items():
+        d = os.path.join(CACHE, key, 'unpacked', sub)
+        if key not in keys or not os.path.isdir(d):
+            sys.exit(f'scenery: the kit `{key}` is not in the cache ({d}); run scripts/art/fetch-sources.sh')
+        dirs[short] = d
+    return dirs
+
+
+def bake(models, kits):
+    """Blender over the models, split over JOBS containers; the .glb files land in WORK."""
+    os.makedirs(WORK, exist_ok=True)
+    shares = [models[i::JOBS] for i in range(JOBS) if models[i::JOBS]]
+    procs = []
+    for n, share in enumerate(shares):
+        spec = os.path.join(WORK, f'spec{n}.json')
+        with open(spec, 'w') as f:
+            json.dump({'kits': kits, 'out': WORK, 'models': share}, f, indent=1, sort_keys=True)
+        # The pipelines' one Blender (scripts/art/blender.sh: the image by its digest, no
+        # network, the scripts and the cache read-only).
+        cmd = [os.path.join(ROOT, 'scripts', 'art', 'blender.sh'),
+               os.path.join(ROOT, 'scripts', 'art', 'blender-scenery.py'), spec]
+        log = open(os.path.join(WORK, f'blender{n}.log'), 'w')
+        env = dict(os.environ, GM_ART_WORK=WORK, GM_ART_CACHE=CACHE)
+        procs.append((subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env), log))
+    failed = False
+    for n, (p, log) in enumerate(procs):
+        failed |= p.wait() != 0
+        log.close()
+        for line in open(os.path.join(WORK, f'blender{n}.log'), errors='replace'):
+            if line.startswith('SCENERY') or 'Traceback' in line or line.startswith(('  File', 'Error')):
+                print('   ', line.rstrip())
+    if failed:
+        sys.exit(f'scenery: Blender failed; the logs are in {WORK}')
+
+
+def main():
+    args = sys.argv[1:]
+    all_recipes = recipes()
+    if args == ['--list']:
+        for key, m in all_recipes.items():
+            parts = ', '.join(p.get('file', 'made') for p in m['parts'])
+            print(f'{key:20} {m["triangles"]:5} {m["texture"]:4}  {parts}')
+        return
+    if args[:1] == ['--row']:
+        for k in args[1:] or list(all_recipes):
+            print(starter_row(all_recipes[k]))
+        return
+    bake_only = '--bake-only' in args
+    wanted = [a for a in args if not a.startswith('--')] or list(all_recipes)
+    unknown = [k for k in wanted if k not in all_recipes]
+    if unknown:
+        sys.exit(f'scenery: no recipe for {", ".join(unknown)}')
+    if not bake_only:
+        agree(wanted, all_recipes)
+    print(f'== scenery: {len(wanted)} models through Blender ({JOBS} at a time)')
+    bake([all_recipes[k] for k in wanted], kit_dirs())
+    os.makedirs(OUT, exist_ok=True)
+    for k in wanted:
+        shutil.copyfile(os.path.join(WORK, k + '.glb'), os.path.join(OUT, k + '.glb'))
+    if bake_only:
+        return
+    tools = [os.environ['GM_TOOLS']] if os.environ.get('GM_TOOLS') else ['cargo', 'run', '-q', '-p', 'gm-tools', '--locked', '--']
+    print('== scenery: gm-tools art build')
+    for step in (['art', 'build'], ['art', 'check', '--built', 'assets/built/content/world']):
+        if subprocess.run(tools + step, cwd=ROOT).returncode != 0:
+            sys.exit(f'scenery: gm-tools {" ".join(step)} failed')
+
+
+if __name__ == '__main__':
+    main()

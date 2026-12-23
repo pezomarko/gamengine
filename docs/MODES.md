@@ -1079,7 +1079,7 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `bag` | I | I |  | I | I |  | I | I |  |
 | `journey` | J | J |  | J | J |  | J | J |  |
 | `people` | P | P |  | P | P |  | P | P |  |
-| `gm` | G | G |  | G | G |  | G | G |  |
+| `gm` | G |  |  | G |  |  | G |  |  |
 | `menu` | Esc | Esc | menu | Esc | Esc | menu | Esc | Esc | menu |
 | `chat` | Enter | Enter |  | Enter | Enter |  | Enter | Enter |  |
 | `report` | F9 | F9 |  | F9 | F9 |  | F9 | F9 |  |
@@ -1094,21 +1094,24 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 <!-- keys:end -->
 
 **No binding changed.** `app/keys_pin.rs` lists every pair of (style, platform, control)
-and action as it was on 2026-12-23 before the table: 358 pairs (294 of a keyboard and
+and action as it was on 2026-12-23 before the table: 355 pairs (291 of a keyboard and
 mouse on the two keyboards, 64 of fingers). It was written against the old input code
 and passed there: `every_key_does_what_it_did` presses each of 79 keys and three mouse
 buttons alone in each style on each keyboard (492 askings) and reads what the frame's
-input, the RPG style's keys and the screens' keys make of it, which answers 226 of the
+input, the RPG style's keys and the screens' keys make of it, which answers 223 of the
 pairs; the other 132 (the mouse in the RPG style, the scope's toggle, the stall, report
 and developer's keys, everything of fingers) are in methods of `App` that need a window,
 and were pinned by reading. The same test passes on the code that reads the table, with
 one helper of the test changed (the screens' keys are asked of `screen_keys`, where they
 were asked of the two `match`es it replaced), and `keys::tests::the_table_is_the_pinned_pairs`
-holds the table to all 358 and to nothing else but the one new key.
+holds the table to all 355 and to nothing else but the one new key. (358 and 226 when
+it was written: the browser diet, merged the same day, took the game master's page out of
+the browser builds, so `G` is a native keyboard's alone here and a browser's table, built
+without `Action::OpenGm`, has no row for it.)
 
 **New** (leads/ui.md Q4, decided): `C` is "my character", `O` its gear, `K` its skills,
 `I` the bag, `J` the journey map, `P` people, `G` the game master's page for a game
-master. The one window and the map are not built, so `screen_key` sends `C` to the stats
+master (natively: a browser build has neither the page nor the key). The one window and the map are not built, so `screen_key` sends `C` to the stats
 sheet, `O` to the equipment, `K` to the character's page, `I` to the inventory, `P` to the
 people (each what it opened before), and `J` to nothing: it is in the table, on no row of
 the Keys page, and does nothing when pressed, as before.
