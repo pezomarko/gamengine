@@ -51,6 +51,256 @@ impl BodyChoice {
     }
 }
 
+/// Where a character stands on its journey (START.md 5): the keys of the trials it has
+/// passed (`ContentPack::stages` name the ones that are stages; the role trials are
+/// among them too), and whether the rite has bound its build. The hub reads it, the zone
+/// carries it, the client draws it; `ContentPack::current_stage` says what is next.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct Journey {
+    pub passed: Vec<String>,
+    /// The rite is done (the trial `RITE` is among `passed`): the build is fixed.
+    pub bound: bool,
+}
+
+/// The trial that is the rite (START.md 5): a character that has it is bound, and the
+/// arena asks for it.
+pub const RITE: &str = "rite";
+/// The trial that lets the rite be performed: the Warden's fall.
+pub const WARDEN: &str = "warden";
+/// The trial that is a new character's first blow.
+pub const ARRIVAL: &str = "arrival";
+
+impl Journey {
+    pub fn has(&self, trial: &str) -> bool {
+        self.passed.iter().any(|p| p == trial)
+    }
+
+    /// The Warden has fallen and the rite is not done: the character may bind, and may
+    /// still change its build.
+    pub fn rite_pending(&self) -> bool {
+        self.has(WARDEN) && !self.bound
+    }
+}
+
+/// What a client asks in the practice ground (START.md 3.3).
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum PracticeAsk {
+    /// Lift the ladder's locks: every cell the weapon and the body would have.
+    Begin,
+    /// Take a weapon from the rack in reach (template keys; `off` empty for none),
+    /// in place of what the hands hold. An empty `weapon`: the own again.
+    Take {
+        weapon: String,
+        off: String,
+    },
+    /// Show the Essence form of the weapon in hand as the signature, or stop.
+    Form(bool),
+    End,
+}
+
+/// The practice state of the own body, as the zone holds it (START.md 3.3).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct PracticeState {
+    /// The rack's weapon in the right hand and the left, template keys; empty: the own.
+    pub weapon: String,
+    pub off: String,
+    /// The form shown as the signature, an index into the pack's abilities.
+    pub form: Option<u16>,
+    /// What the rack in reach lends this body, template keys; empty away from a rack.
+    pub rack: Vec<String>,
+}
+
+/// A weapon the character carries that takes an Essence form (START.md 3.2).
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct RiteForm {
+    pub item: i64,
+    pub template: String,
+    /// The form: the key of an ability of the pack.
+    pub form: String,
+    pub in_hand: bool,
+}
+
+/// What the rite's card shows (START.md 3.2), from the hub: whether the rite may be
+/// performed, what it will fix, and the forms the Essence may take.
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct RiteCard {
+    /// The Warden has fallen to this character.
+    pub ready: bool,
+    pub bound: bool,
+    /// The build the rite fixes: the hub's copy.
+    pub build: Build,
+    /// The weapons carried that take a form, the one in hand first.
+    pub forms: Vec<RiteForm>,
+    /// The weapon in hand takes none (a firearm), or the hand is empty.
+    pub in_hand_takes_none: bool,
+    /// A bound character's form, when it has one: an ability key.
+    pub essence: Option<String>,
+}
+
+/// One who fought beside the candidate of a trial (START.md 5): its share of the damage
+/// dealt to the encounter and of the credited healing, per mille.
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct Helper {
+    pub name: String,
+    /// A companion (lent or hired), not a player.
+    pub companion: bool,
+    pub damage: u16,
+    pub healing: u16,
+}
+
+/// Which share of a role trial was short (`TrialFailure::Role`), in `Lens`'s order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum RoleLens {
+    Damage,
+    Tank,
+    Healing,
+    Command,
+}
+
+/// The first condition of a trial its candidate failed (`gm_core::trial::Failure`, and
+/// the zone's own `Practised`): a code, with its numbers, that the client words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum TrialFailure {
+    /// Neither the own share of the damage (per mille) nor the last blow.
+    OwnShare {
+        have: u16,
+        need: u16,
+    },
+    TooSlow {
+        secs: u32,
+        limit: u32,
+    },
+    Deaths {
+        deaths: u8,
+        limit: u8,
+    },
+    Humans {
+        humans: u8,
+        limit: u8,
+    },
+    Role {
+        lens: RoleLens,
+        have: u16,
+        need: u16,
+    },
+    /// Fought with the practice ground's open kit.
+    Practised,
+}
+
+impl From<gm_core::trial::Failure> for TrialFailure {
+    fn from(f: gm_core::trial::Failure) -> TrialFailure {
+        use gm_core::trial::Failure as F;
+        let pm = |v: u32| v.min(1000) as u16;
+        let small = |v: u32| v.min(u8::MAX as u32) as u8;
+        let role = |lens, have, need| TrialFailure::Role {
+            lens,
+            have: pm(have),
+            need: pm(need),
+        };
+        match f {
+            F::TooSlow { secs, limit } => TrialFailure::TooSlow { secs, limit },
+            F::Deaths { deaths, limit } => TrialFailure::Deaths {
+                deaths: small(deaths),
+                limit: small(limit),
+            },
+            F::Humans { humans, limit } => TrialFailure::Humans {
+                humans: small(humans),
+                limit: small(limit),
+            },
+            F::Damage { have, need } => role(RoleLens::Damage, have, need),
+            F::Tank { have, need } => role(RoleLens::Tank, have, need),
+            F::Healing { have, need } => role(RoleLens::Healing, have, need),
+            F::Command { have, need } => role(RoleLens::Command, have, need),
+            F::OwnShare { have, need } => TrialFailure::OwnShare {
+                have: pm(have),
+                need: pm(need),
+            },
+        }
+    }
+}
+
+/// A trial's verdict on this client, with what a result card shows (START.md 5).
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct TrialResult {
+    /// The trial's key; the stage is the one whose `trial` it is
+    /// (`ContentPack::stage_of`).
+    pub key: String,
+    pub passed: bool,
+    /// Not passed before: the stage's reward and what it opens follow.
+    pub first: bool,
+    /// Seconds from engaging to clearing.
+    pub secs: u32,
+    /// The candidate's own damage, per mille of all damage dealt to the encounter.
+    pub own_damage: u16,
+    pub last_blow: bool,
+    /// Deaths among the candidate and its companions.
+    pub party_deaths: u8,
+    /// Who fought beside it, by damage, at most `MAX_HELPERS`.
+    pub helpers: Vec<Helper>,
+    pub failure: Option<TrialFailure>,
+}
+
+/// The most helpers a `TrialResult` names.
+pub const MAX_HELPERS: usize = 5;
+
+/// How a blow was delivered (`gm_core::sim::HitKind`), on the wire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum Delivery {
+    Melee,
+    Projectile,
+    Area,
+    /// Damage over time (a bleed, a burn, a poison).
+    Dot,
+}
+
+/// What a death card advises (START.md 5): the zone picks one from how the body died.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub enum Advice {
+    #[default]
+    None,
+    /// A kit was on the bar, unused.
+    UseKit,
+    /// A plain blow, unguarded.
+    Guard,
+    /// A heavy blow: it breaks a guard.
+    DodgeHeavy,
+    /// An area: step out of it.
+    StepOut,
+    /// Damage over time: the shrine, or a cleanse.
+    Cleanse,
+    /// Shot from afar: close in, or raise a shield.
+    CloseIn,
+}
+
+/// How the own body died (START.md 5), to the one who died.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct Death {
+    /// 0 = the world.
+    pub killer: u32,
+    pub by: Delivery,
+    pub dtype: gm_core::vocab::DamageType,
+    pub heavy: bool,
+    pub advice: Advice,
+    /// Kits left on the item bar.
+    pub kits_left: u8,
+}
+
+/// A moment of a fight worth a word the first time (START.md 5): told to the two
+/// bodies involved, `other` being the one that is not the client's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum MomentKind {
+    /// The own parry turned `other`'s blow.
+    Parried,
+    /// `other` parried the own blow.
+    WasParried,
+    /// The own guard broke under `other`'s blow.
+    GuardBroke,
+    /// The own blow broke `other`'s guard.
+    BrokeGuard,
+    /// The own body was staggered.
+    Staggered,
+}
+
 /// Who drives a body (COMPANIONS.md 2.1), as a zone announces it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
 pub enum BodyKind {
@@ -347,6 +597,17 @@ pub enum FromClient {
     /// Kneel at the shrine the player stands at: every harmful status is washed off the body;
     /// answered by a line, always (SKILLS.md 5). v36.
     Shrine,
+    // v38 (START.md 3.2, 3.3).
+    /// In the practice ground: lift the locks, take a rack's weapon, try its form, or
+    /// end it; answered by `Practice`, always.
+    Practice(PracticeAsk),
+    /// At an altar: ask for the rite's card; answered by `Rite`, always.
+    Altar,
+    /// At an altar: perform the rite, the Essence waking in the carried weapon `item`
+    /// (none: bind without an Essence); answered by `Bound`, or by `Rite(Err)`.
+    Bind {
+        item: Option<i64>,
+    },
 }
 
 /// What a game master may do to a running zone (GM.md 2): tune its timings, make a body
@@ -381,6 +642,9 @@ pub enum GmNews {
 /// What a zone says to a client (PROTOCOL.md 8). `Reject` is number 14 and `Kick` number
 /// 25, as they were to v6 (see [`FromClient`]): the eight messages before `Welcome` stand
 /// where the client's eight stood then.
+// (`Content` holds the whole pack by value: sent once a session, and boxing it would be
+// paid for at every other use of the pack.)
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub enum FromZone {
     /// To a commander: its squad, in slot order, whenever a member or an order changes.
@@ -572,6 +836,40 @@ pub enum FromZone {
     },
     /// The answer to `Forge`: the new item's id, or why not, in words for the crafter.
     ForgeResult(Result<i64, String>),
+    // v38 (START.md 5).
+    /// Where the own character stands on its journey: after `Content` at a join, and
+    /// whenever the hub's reading changes it.
+    Journey(Journey),
+    /// A stage's pass opened something: a cell of the kit (`cell`: bits of
+    /// `gm_core::build::opens`), with the ability that now sits in it, an index into the
+    /// pack (`None`: the weapon in hand and the body's element bring nothing there). The
+    /// key is the client's to name: it knows its mode and its bindings.
+    Unlocked {
+        stage: String,
+        cell: u8,
+        ability: Option<u16>,
+    },
+    /// A trial's verdict on this client, as data (the sentence of `Trial` goes with the
+    /// client's old handler).
+    TrialResult(TrialResult),
+    /// How the own body died.
+    Death(Death),
+    /// A moment of the own body's fight.
+    Moment {
+        kind: MomentKind,
+        other: u32,
+    },
+    /// The own body's practice state (`None`: not practising), or why an ask was not
+    /// done, in words for the player.
+    Practice(Result<Option<PracticeState>, String>),
+    /// The answer to `Altar`, and to a `Bind` that was refused, in words for the player.
+    Rite(Result<RiteCard, String>),
+    /// The rite is done: the build is fixed, and the Essence woke in this form (an index
+    /// into the pack's abilities; `None`: bound without one). `Journey`, `Worn` and
+    /// `Unlocked` follow.
+    Bound {
+        form: Option<u16>,
+    },
 }
 
 pub const MAX_MESSAGE_BYTES: usize = u16::MAX as usize;
@@ -879,6 +1177,71 @@ mod tests {
                 at: [100.0, 200.0, 50.0],
                 normal: [0.0, 0.0, 1.0],
             },
+            FromZone::Journey(Journey {
+                passed: vec![ARRIVAL.into(), "yard".into(), WARDEN.into()],
+                bound: false,
+            }),
+            FromZone::Unlocked {
+                stage: "yard".into(),
+                cell: gm_core::build::opens::SECOND,
+                ability: pack.find("kick"),
+            },
+            FromZone::TrialResult(TrialResult {
+                key: "gate".into(),
+                passed: false,
+                first: true,
+                secs: 35,
+                own_damage: 120,
+                last_blow: false,
+                party_deaths: 0,
+                helpers: vec![Helper {
+                    name: "Ironclad".into(),
+                    companion: true,
+                    damage: 610,
+                    healing: 0,
+                }],
+                failure: Some(
+                    gm_core::trial::Failure::OwnShare {
+                        have: 120,
+                        need: 250,
+                    }
+                    .into(),
+                ),
+            }),
+            FromZone::Death(Death {
+                killer: 9,
+                by: Delivery::Dot,
+                dtype: gm_core::vocab::DamageType::Pierce,
+                heavy: false,
+                advice: Advice::Cleanse,
+                kits_left: 2,
+            }),
+            FromZone::Moment {
+                kind: MomentKind::Parried,
+                other: 9,
+            },
+            FromZone::Practice(Ok(Some(PracticeState {
+                weapon: "greatsword".into(),
+                off: String::new(),
+                form: pack.find("dash"),
+                rack: vec!["sword".into(), "greatsword".into()],
+            }))),
+            FromZone::Practice(Err("walk up to the rack first".into())),
+            FromZone::Rite(Ok(RiteCard {
+                ready: true,
+                bound: false,
+                build: pack.build("blade").unwrap().clone(),
+                forms: vec![RiteForm {
+                    item: 41,
+                    template: "sword".into(),
+                    form: "break_armor".into(),
+                    in_hand: true,
+                }],
+                in_hand_takes_none: false,
+                essence: None,
+            })),
+            FromZone::Rite(Err("the Warden still stands".into())),
+            FromZone::Bound { form: None },
         ];
         let mut buf = Vec::new();
         for m in &msgs {

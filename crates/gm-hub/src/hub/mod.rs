@@ -4,6 +4,7 @@
 
 mod accounts;
 mod avatars;
+mod build;
 mod characters;
 mod market;
 mod moderation;
@@ -131,6 +132,11 @@ struct ZoneEntry {
 /// The most trials a zone may name as its key.
 const MAX_ZONE_REQUIRES: usize = 16;
 
+/// `NameFree` (CLIENT.md 7): an account may ask about one name a second, eight at once
+/// (a name typed and corrected), so that the request cannot list the names in use.
+pub const NAMES_PER_SEC: f64 = 1.0;
+pub const NAMES_BURST: f64 = 8.0;
+
 struct Bucket {
     tokens: f64,
     last: Instant,
@@ -157,6 +163,7 @@ struct State {
     zones: HashMap<ZoneId, ZoneEntry>,
     buckets: HashMap<IpAddr, Bucket>,
     econ_buckets: HashMap<AccountId, Bucket>,
+    name_buckets: HashMap<AccountId, Bucket>,
     last_sweep: Option<Instant>,
 }
 
@@ -170,6 +177,7 @@ impl State {
             let fresh = |b: &Bucket| now.duration_since(b.last) < Duration::from_secs(600);
             self.buckets.retain(|_, b| fresh(b));
             self.econ_buckets.retain(|_, b| fresh(b));
+            self.name_buckets.retain(|_, b| fresh(b));
             self.last_sweep = Some(now);
         }
     }
@@ -696,6 +704,19 @@ impl Hub {
         b.take(now, per_sec, burst)
     }
 
+    /// Token bucket per account for `NameFree`: what a person typing a name asks, and
+    /// not what a program listing the names in use would (`NAMES_PER_SEC`, `NAMES_BURST`).
+    fn name_allowed(&self, account: AccountId) -> bool {
+        let mut st = self.state.lock().unwrap();
+        let now = Instant::now();
+        st.sweep_buckets(now);
+        let b = st.name_buckets.entry(account).or_insert(Bucket {
+            tokens: NAMES_BURST,
+            last: now,
+        });
+        b.take(now, NAMES_PER_SEC, NAMES_BURST)
+    }
+
     /// A preset name or a full build, validated against the hub's content (MATRIX.md 9).
     fn resolve_build(&self, choice: BuildChoice) -> Result<Build, HubError> {
         let build = match choice {
@@ -1002,6 +1023,7 @@ async fn handle(
             zone,
         } => characters::enter(hub, conn, session, character, zone).await,
         HubRequest::Logout { session } => accounts::logout(hub, session).await,
+        HubRequest::NameFree { session, name } => characters::name_free(hub, session, name).await,
         HubRequest::Trials { session, character } => {
             characters::trials(hub, session, character).await
         }
@@ -1010,6 +1032,9 @@ async fn handle(
             trial,
             secs,
         } => zones::trial(hub, auth, character, trial, secs).await,
+        HubRequest::SetBuild { character, build } => {
+            build::set_build(hub, auth, character, build).await
+        }
         HubRequest::ZoneHello {
             secret,
             zone,
@@ -1367,6 +1392,7 @@ fn reading(r: crate::economy::Reading) -> GearReading {
         bar,
         essence,
         locked,
+        journey,
     } = r;
     GearReading {
         seq,
@@ -1375,6 +1401,7 @@ fn reading(r: crate::economy::Reading) -> GearReading {
         bar,
         essence,
         locked,
+        journey,
         stacks: stacks
             .into_iter()
             .map(|s| StackReading {
@@ -1885,6 +1912,28 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
                 return Err(HubError::Unauthorized);
             }
             e.infuse(character, fee, |t| form_of(hub, t))
+                .await
+                .map_err(econ_err)?;
+            e.gear(character, &hub.cfg.items)
+                .await
+                .map(|r| EconReply::Gear(reading(r)))
+                .map_err(econ_err)
+        }
+        // The rite (START.md 3.2): the zone saw the body at an altar.
+        ZoneEconOp::RiteView { character } => {
+            if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
+                return Err(HubError::Unauthorized);
+            }
+            e.rite_view(character, |t| form_of(hub, t))
+                .await
+                .map(EconReply::Rite)
+                .map_err(econ_err)
+        }
+        ZoneEconOp::Bind { character, item } => {
+            if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
+                return Err(HubError::Unauthorized);
+            }
+            e.bind(character, item, |t| form_of(hub, t))
                 .await
                 .map_err(econ_err)?;
             e.gear(character, &hub.cfg.items)

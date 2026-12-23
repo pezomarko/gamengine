@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v28 (bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v38 (the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1061,3 +1061,80 @@ carry `body`, the body the character is as an index into the pack's `bodies` (`N
 a companion, a creature, a bot and a character from before the bodies), so that a client
 draws the body's official look before its frame's and the overlays and patches cut and
 baked for that look. Nothing else on the wire changes.
+
+## 44. Changes in v38 (the journey, 2026-12-23)
+
+`PROTOCOL_VERSION` 38 (START.md 5; the director's intent of 2026-12-23: the build is
+played before it is fixed, the rite is an act, the Yard is a practice ground, and the
+journey is data). This version lands every shape of it at once, so that the screens and the
+zones are built against one wire; what a message does is built behind it, and until then
+the zone answers `that is not built yet`.
+
+**The content pack** carries the journey: `stages` (`StageDef { key, name, place, task,
+lesson, zone, trial, opens, reward }`, in the order they are walked), `after` (`AfterDef {
+key, name, text, zone, needs }`: what the world offers once the rite is done) and `start`
+(`StartDef`: what the starter things are made of, the purse, the kits, the FPS firearm and
+its shot). A body carries `suggested` (a spread of thirty points), `element`, `mode` and
+`start` (`BodyStart`: the templates it holds and wears). A trial carries `own` (per mille of
+the damage dealt to its encounter that the candidate itself must have dealt, or the last
+blow; 0: not asked) and may name no encounter (an act: the first blow, the rite). The
+shipped pack is 10,947 bytes on the wire (`MAX_MESSAGE_BYTES` is 65,535).
+
+**Where a character stands**: `Journey { passed: Vec<String>, bound: bool }`, the keys of
+the trials it passed and whether the rite (`RITE`, the trial `rite`) is among them. A stage
+is done when its `trial` is in `passed`; the current one is the first that is not
+(`ContentPack::current_stage`). `rite_pending()`: the Warden has fallen (`WARDEN`) and the
+character is not bound.
+
+Appended to `FromClient`:
+
+| Message | Meaning | Answered by |
+|---|---|---|
+| `Practice(PracticeAsk)` | in the practice ground: `Begin` (the ladder's locks lifted), `Take { weapon, off }` (a rack's weapon in place of the own, template keys), `Form(bool)` (its Essence form as the signature), `End` | `Practice` |
+| `Altar` | at an altar: the rite's card is asked for | `Rite` |
+| `Bind { item: Option<i64> }` | at an altar: the rite, the Essence waking in that carried weapon (none: bound without one) | `Bound`, or `Rite(Err)` |
+
+A change of build by an unbound character needs no new message: it is
+`Respec(BuildChoice::Body(..))`, answered by `RespecResult` (refused in the world until it
+is built, as since v29).
+
+Appended to `FromZone`:
+
+| Message | Meaning |
+|---|---|
+| `Journey(Journey)` | after `Content` at a join (to a character of a hub), and whenever a reading of the hub changes it |
+| `Unlocked { stage, cell, ability }` | a stage's pass opened `cell` (bits of `gm_core::build::opens`: second 1, spell 4, signature 8, arena 16); `ability` is what now sits in it, an index into the pack (`None`: the weapon in hand and the body's element bring nothing there). The key is the client's to name |
+| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_damage` (per mille), `last_blow`, `party_deaths`, `helpers` (at most 5: `name`, `companion`, `damage`, `healing` per mille), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
+| `Death(Death)` | to the one who died: `killer` (0 the world), `by` (`Delivery`: melee, projectile, area, over time), `dtype`, `heavy`, `advice` (`Advice`: none, use a kit, guard, dodge the heavy blow, step out, cleanse, close in), `kits_left` |
+| `Moment { kind, other }` | to the two bodies of a moment: `Parried`, `WasParried`, `GuardBroke`, `BrokeGuard`, `Staggered` |
+| `Practice(Result<Option<PracticeState>, String>)` | the own practice state (`weapon`, `off`, `form`, `rack`: what the rack in reach lends), or why not |
+| `Rite(Result<RiteCard, String>)` | the card: `ready`, `bound`, `build` (the hub's copy: what is fixed), `forms` (`RiteForm { item, template, form, in_hand }`: the carried weapons that take a form, the one in hand first), `in_hand_takes_none`, `essence`; or why not |
+| `Bound { form }` | the rite is done; `Journey`, `Worn` and `Unlocked` follow |
+
+Facts and sentences: `TrialResult`, `Death`, `Moment` and `Unlocked` carry facts and never
+a sentence (the client words them); a refusal (`Practice`, `Rite`, `RespecResult`) is a
+sentence, as every refusal of the zone is, kept in `gm-server/src/zone/words.rs` and
+`gm-hub/src/words.rs` until the words table takes them. Rejected for now: refusal codes
+(decided 2026-12-23: the servers keep sentences for this campaign).
+
+The hub's messages moved with it (HUB.md 3.9: `HUB_VERSION` 25, `PLAYER_VERSION` 17).
+
+**The map's entities** the journey reads (one vocabulary for the zone, the client and the
+map tools, agreed with the world's plan on 2026-12-23; `gm-bsp/src/areas.rs`):
+
+| Entity | Keys | Read by | Meaning |
+|---|---|---|---|
+| `gm_area` | `origin` (the centre), `size "X Y Z"`, `key`, `practice "1"` | zone, client | a place: `key` is the place's key (`yard`, `square`); `practice` marks a practice ground |
+| `gm_goal` | `origin`, `key` | client | the mark of the stage `key` (`arrival`, `yard`, `gate`, `hall`, `antechamber`, `warden`, `rite`), or of the way to another zone (`to:<zone>`) |
+| `gm_rack` | `origin`, `family` (optional) | zone, client | where a practising body takes a weapon |
+| `gm_altar` | `origin` | zone, client | where the rite is performed |
+| `gm_spawn` | + `first "1"` | zone | where a character that has never landed a blow arrives when it has no place of its own in the zone |
+| `gm_creature` | `encounter "yard#2"` | zone | a second post of the trial `yard` (the part before `#`; not read so yet) |
+
+A stage's marker: the `gm_goal` of the stage's key in this map; if the stage's zone is
+another, `gm_goal` `to:<zone>`; else the first `gm_creature` whose `encounter` is the
+stage's trial's; else none.
+
+As built in v38: `Journey` is sent and kept true; `Practice`, `Altar` and `Bind` are
+answered `that is not built yet`; `Unlocked`, `TrialResult`, `Death`, `Moment` and `Bound`
+are not sent yet (the old `Trial` and the lines of the zone still say what they said).

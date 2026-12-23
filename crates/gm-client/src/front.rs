@@ -1196,6 +1196,7 @@ mod tests {
             play_seconds: 4000,
             model: None,
             worn: Default::default(),
+            journey: Default::default(),
         }
     }
 

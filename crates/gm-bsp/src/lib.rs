@@ -9,6 +9,7 @@
 //! nothing here touches the GPU or the network.
 #![forbid(unsafe_code)]
 
+pub mod areas;
 pub mod entity;
 mod forges;
 pub mod format;
@@ -22,6 +23,7 @@ use std::path::Path;
 
 use glam::Vec3;
 
+pub use areas::{Area, Goal, Rack};
 pub use entity::Entity;
 pub use forges::{ForgePost, MAX_FORGE_POSTS};
 pub use format::{

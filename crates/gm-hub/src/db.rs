@@ -38,6 +38,8 @@ pub struct CharacterRow {
     pub model: Option<Vec<u8>>,
     /// The templates worn in its three places (ITEMS.md 2), empty for nothing.
     pub worn: [String; PLACES],
+    /// The trials it has passed, by key (START.md 5): its journey.
+    pub passed: Vec<String>,
 }
 
 impl CharacterRow {
@@ -62,7 +64,21 @@ impl CharacterRow {
             play_seconds: self.play_seconds.max(0) as u32,
             model: self.model.clone().and_then(|m| m.try_into().ok()),
             worn: self.worn.clone(),
+            journey: self.journey(),
         }
+    }
+
+    /// Where it stands on its journey (START.md 5): bound when the rite is passed.
+    pub fn journey(&self) -> gm_hub_proto::protocol::Journey {
+        gm_hub_proto::protocol::Journey {
+            bound: self.bound(),
+            passed: self.passed.clone(),
+        }
+    }
+
+    /// The rite has fixed its build (MATRIX.md 25).
+    pub fn bound(&self) -> bool {
+        self.passed.iter().any(|t| t == gm_net::control::RITE)
     }
 
     pub fn state(&self) -> CharacterState {
@@ -118,6 +134,7 @@ fn row_to_character(r: &sqlx::postgres::PgRow) -> Result<CharacterRow, HubError>
             }
             worn
         },
+        passed: r.try_get("passed").map_err(internal)?,
     })
 }
 
@@ -127,7 +144,9 @@ fn character_columns() -> String {
     let mut cols = String::from(
         "id, account_id, name, build, location_kind, location_zone, transit_to, \
          extract(epoch from (now() - transit_since))::float8 as transit_age_secs, \
-         pos_zone, pos_x, pos_y, pos_z, yaw, viewport, play_seconds, model",
+         pos_zone, pos_x, pos_y, pos_z, yaw, viewport, play_seconds, model, \
+         array(select t.trial from trials t where t.character_id = characters.id \
+         order by t.trial) as passed",
     );
     for name in PLACE_NAMES {
         cols.push_str(&format!(
@@ -368,6 +387,19 @@ impl Db {
         };
         tx.commit().await.map_err(internal)?;
         Ok(row)
+    }
+
+    /// Whether a character has this name or one that looks like it at a glance (its
+    /// skeleton, `name_key`): what `create_character` would answer `Taken` to.
+    pub async fn name_taken(&self, name: &str, name_key: &str) -> Result<bool, HubError> {
+        sqlx::query_scalar(
+            "select exists (select 1 from characters where name_key = $1 or lower(name) = lower($2))",
+        )
+        .bind(name_key)
+        .bind(name)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(internal)
     }
 
     /// Change the build of an offline character (builds in a zone change through the zone).

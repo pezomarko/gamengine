@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use glam::Vec3;
-use gm_bsp::{Bsp, CreaturePost, ForgePost, StallGrid};
+use gm_bsp::{Area, Bsp, CreaturePost, ForgePost, Rack, StallGrid};
 use gm_core::sim::Spawn;
 use gm_net::transport::fnv1a64;
 
@@ -23,6 +23,16 @@ pub struct ZoneWorld {
     pub forges: Vec<ForgePost>,
     /// Where `E` washes a body clean (SKILLS.md 5).
     pub shrines: Vec<Vec3>,
+    /// The `gm_area`s (START.md 3.3): the places of the map; a practice ground is one
+    /// with `practice` set.
+    pub areas: Vec<Area>,
+    /// The `gm_rack`s: where a practising body takes a weapon.
+    pub racks: Vec<Rack>,
+    /// The `gm_altar`s (START.md 3.2): where the rite is performed.
+    pub altars: Vec<Vec3>,
+    /// The `gm_spawn`s keyed `first` (START.md 4): where a character that has never
+    /// landed a blow arrives when it has no place of its own here.
+    pub first_spawns: Vec<Spawn>,
 }
 
 impl ZoneWorld {
@@ -49,19 +59,30 @@ impl ZoneWorld {
     }
 
     pub fn from_bsp(bsp: Bsp, name: &str, hash: u64) -> ZoneWorld {
+        let spawn = |e: &gm_bsp::Entity| {
+            Some(Spawn {
+                origin: e.origin()?,
+                yaw: e.f32("angle").unwrap_or(0.0),
+                team: e.f32("team").unwrap_or(0.0) as u8,
+            })
+        };
         let spawns = bsp
             .entities
             .iter()
             .filter(|e| matches!(e.classname(), "info_player_start" | "gm_spawn"))
-            .filter_map(|e| {
-                Some(Spawn {
-                    origin: e.origin()?,
-                    yaw: e.f32("angle").unwrap_or(0.0),
-                    team: e.f32("team").unwrap_or(0.0) as u8,
-                })
-            })
+            .filter_map(spawn)
+            .collect();
+        let first_spawns = bsp
+            .entities
+            .iter()
+            .filter(|e| e.classname() == "gm_spawn" && e.f32("first").unwrap_or(0.0) != 0.0)
+            .filter_map(spawn)
             .collect();
         ZoneWorld {
+            areas: bsp.areas(),
+            racks: bsp.racks(),
+            altars: bsp.points("gm_altar"),
+            first_spawns,
             stall_grids: bsp.stall_grids(),
             creature_posts: bsp.creature_posts(),
             forges: bsp.forge_posts(),
