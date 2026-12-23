@@ -1510,6 +1510,7 @@ dependencies = [
 name = "gm-content"
 version = "0.1.0"
 dependencies = [
+ "glam",
  "gm-core",
  "gm-model",
  "serde",
@@ -1679,6 +1680,7 @@ dependencies = [
  "gm-hub-proto",
  "gm-ingest",
  "gm-model",
+ "gm-nav",
  "gm-replay",
  "image",
  "serde",

@@ -23,7 +23,7 @@ of that.
    browser does better than a canvas (filling in and remembering a password) stays the
    page's (4.1).
 2. **The screens drive the same requests the command line did.** A command line that names
-   a character is the screens on **autopilot**: the same state machine (`front.rs`) taking
+   a character is the screens on **autopilot**: the same state machine (`front/`) taking
    the same steps in the same order, with nobody clicking. A gate that enters by command
    line tests what a person clicks through.
 3. **The server decides, the screen shows.** A screen never assumes a request worked. Every
@@ -79,7 +79,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `online.rs` | the zone connection: its events (a handler a message), the travel ticket, the prediction (`Predicted`), where the frame is seen from (`Seen`), the others in sight, what is heard, the stalls, the own stance, launches, marks and view |
 | `view.rs` | the offline `Sim`, the cameras, the facings, the script's fight |
 | `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks |
-| `hud_view.rs` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
+| `hud_view/` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
 | `looks.rs` | what a body holds and wears, as slots of the renderer (LOOK.md 6) |
 | `window.rs` | the surface, the renderer, the fitting rooms, the pointer grab, the map switch |
 | `screens.rs` | opening and acting on the screens, the settings kept, the UI script, the page (a browser) |
@@ -96,7 +96,8 @@ wasm 1,344,799 bytes, and the headless town bench (`--crowd 12 --bench 600`) 0.5
 
 ## 3. The toolkit
 
-`gm-client/src/ui.rs`. Immediate mode: a screen is a function that runs every frame, lays
+`gm-client/src/ui/` (one file, `ui.rs`, until 2026-12-23; the split is listed at the end of
+this section). Immediate mode: a screen is a function that runs every frame, lays
 its widgets out and learns at once what was clicked. Nothing is kept between frames but the
 focus, the scroll positions, the carets and the widget the button went down on.
 
@@ -163,6 +164,21 @@ focus, the scroll positions, the carets and the widget the button went down on.
   none. The cells of a list that were cut to their column are recorded apart (a long name
   in the characters' list may be cut; a price may not, and the screens of ITEMS.md 6 are
   tested for none).
+
+**Where the code is (2026-12-23).** The files that had grown past what a reader holds were
+split by what they do (CONTRIBUTING.md), with no change of behaviour and every module path
+kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as before):
+
+| Module | Its files |
+|---|---|
+| `ui/` | `mod.rs` (the canvas, the colours, the state, a frame's start and end, focus), `layout.rs` (scale, `Rect`, `Column`), `text.rs`, `widgets.rs` (panel, buttons, choice, picture box, checkbox, slider, portrait, bar, paperdoll), `fields.rs`, `lists.rs`, `grid.rs` (slots, drag and drop), `tests.rs` (the recorder, `tidy`) |
+| `front/` | `mod.rs` (the screens' state and frame), `words.rs` (refusals in words), `session.rs` (what is asked of the hub and what it answers), `login.rs`, `roster.rs` (the characters), `create.rs` (the new character and its build), `tests.rs` |
+| `character/` | `mod.rs` (sizes), `editor.rs` (the build editor), `kit.rs` (the kit's lists), `describe.rs` (rules and abilities in words), `page.rs` (the K page, the sheet's rows), `tests.rs` |
+| `bag/` | `mod.rs` (state, the frame, what the pages share), `items.rs` (names, coin, tooltips), `asks.rs` (the hub's answers), `inventory.rs`, `storage.rs` (and the price), `stall.rs`, `tests.rs` |
+| `menu/` | `mod.rs`, `pages.rs` (main, keys, travel, settings), `title.rs`, `chat.rs`, `tests.rs` |
+| `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs`, `tavern.rs`, `answers.rs`, `tests.rs` |
+| `app/hud_view/` | `mod.rs` (the view, `build_hud`, the next step), `cells.rs` (what the hotbar holds), `layout.rs` (rectangles), `own.rs` (own bars, statuses, squad, party), `bar.rs` (the hotbar drawn), `target.rs` (target and messages), `world.rs` (tags, numbers, the crosshair), `fingers.rs` (touch controls), `kit_tests.rs` |
+| `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
 ## 4. Screens
 
@@ -475,6 +491,8 @@ sleep 2
 quit                          print `ui-script: ok` and end the program
 ```
 
+(The desktop client has more, for pictures and for the game itself: 9.1.)
+
 Screens are named `login`, `characters`, `new character`, `entering`, `game`, `chat`,
 `menu`, `travel`, `settings`, `keys`, `title`, `inventory`, `equipment` (the inventory
 with the bag's grid hidden, EQUIPMENT.md 4), `sheet` (the equipment with the stats beside it, 4.6), `storage`, `price`, `stall` (ITEMS.md 6),
@@ -494,10 +512,86 @@ where to click; in a browser they are printed as `GM-SAY`.
 A UI script stays in the production browser build: it is honoured on development sites
 only, and it does nothing a person at the keyboard cannot.
 
+### 9.1 Pictures, and the game under the screens (2026-12-23, the desktop client)
+
+Whoever changes a screen, a map or a model has to *see* it as a player would, and until
+now a capture was a grab of the X display timed by `sleep`: it landed a screen early or
+late unless five seconds stood around every step. The desktop client's scripts have what
+that takes (`script::stage`; `scripts/dev/stage.sh` runs them on a stack and a display of
+one's own, BUILDING.md "A stage per slot"):
+
+```
+shot 21-inventory             the next frame presented, written to DIR/21-inventory.png (--shots DIR)
+wait frames 3                 so many drawn frames
+wait gone "entering"          until nothing on the screen says it (gives up like expect)
+pointer 4 4                   the pointer there, in pixels: off whatever it lit up
+look 270 10                   the view turned: yaw, and pitch (0 when left out), in degrees
+hold W 1.5                    a key of the game held so long: W A S D Space Shift Ctrl X R Z 0-9,
+                              and Mouse1 Mouse2 (in the RPG mode a click where the pointer is)
+step the inventory            a name for the lines that follow: printed as `ui-script: step ...`,
+                              and said by a failure (`ui-script line 41 (step "the inventory"): ...`)
+```
+
+**`shot`** keeps the frame the window showed, world and interface: the surface's own
+texture is copied to a buffer after the frame's passes were submitted and before it is
+presented, then written while the script waits (no line after a `shot` runs before its
+file is whole; it is written beside its name and renamed). The frame is the first one
+drawn after the lines before it took effect (the two frames every line is followed by),
+and not before every model the frame asked for is on the GPU (the cache's pending count,
+waited for at most 20 s). The name is of letters, digits, `-`, `_` and `.`: a file of
+`--shots DIR` and nowhere else. A `shot` without `--shots`, and a picture that cannot be
+written, end the run in an error. The file is a PNG whose pixels are stored, not packed
+(6,222,418 bytes at 1920×1080: no codec is linked for it; `stage.sh` packs them after the
+run): its two checksums are 40 lines of `shot.rs`.
+
+The surface must allow the copy (`COPY_SRC` among its usages, four bytes a pixel): it is
+asked for only under `--shots`, and a surface that cannot give it ends the start in
+words (`--shots: this surface cannot be read back`), not the first picture in a black
+frame. Lavapipe (`--software`, what every gate and `stage.sh` use) gives it; the hardware
+drivers were not tried (2026-12-23), so the fallback for one that refuses is the old one,
+a grab of the display when `ui-script: shot NAME` is printed after the frame.
+
+**How deterministic** (measured 2026-12-23, load average 24 to 31, the software GPU at
+9 to 12 frames a second): ten runs of the journey's twelve panels for one character,
+120 of 120 pictures of the screen asked for; the stats, keys, menu, settings and
+inventory panels, the HUD's frame and the hotbar had not one pixel different in any of
+the ten. What differs between two runs is what moves by the clock: strollers and a
+breathing body behind a panel (0.07 to 1.67% of a frame), the backdrop of the screens
+before the game, which turns (a third of the frame). An offline run (`--offline`, no
+zone, nothing that moves) is the same to the byte: ten runs of four pictures at load
+average 54, forty files of four hashes.
+
+**`look` and `hold`** are the game's side of a script: rule 3 of section 6, which the
+screens' commands never reached (`key` is a screen's key). `hold` puts the key into the
+same set the keyboard does (`App::hold_key`, the fingers' way), so the body walks, dodges
+and strikes by the zone's own rules, and is let go when a screen takes the keyboard. A
+mouse button held is the game's button with the pointer the game's (no first click to
+take it); in the RPG mode it is the click at the pointer (a target, a walk). A walk's end
+is a few units different from run to run (a frame's worth): a place that must be exact is
+`gm-hub --place`'s.
+
+**Not in the browser builds.** All of it is `cfg(not(target_arch = "wasm32"))`: both
+`.wasm` files are the size they were to the byte (1,471,360 and 3,464,316 before
+packing, built before and after on one machine; 21 and 26 of their bytes differ, all in
+12 KB of the data near the end, where the line numbers of the panics' places are: lines
+moved in files both builds share).
+A page's pictures are its driver's: `say shot NAME`, and `scripts/web-run.mjs --shots
+DIR` takes one when it reads the line (a `sleep` before and after: the page does not
+wait). Chromium's software GPU paints WebGL into such a picture and leaves a WebGPU
+canvas white: the WebGPU build is pictured on the machine's GPU. The desktop client
+grew by 37,304 bytes (10,390,792 to 10,428,096, measured on main 76f3ba0);
+`Options::shots` and `Screens::shot` are the only state.
+
+Rejected: a codec for the PNGs (a dependency in the client for a tool's output); the
+frame drawn a second time into a texture of its own (the effects of a frame are uploaded
+and forgotten by the first draw: the second would not be the frame shown); a `shot` that
+waits a fixed time (what the old captures did); conditionals in scripts (a journey that
+meets a refusal should fail, with the refusal in its words).
+
 ## 10. Budgets and acceptance (PLAN.md 11.8 Phase 10)
 
 `budgets.toml`: the browser builds inside WEB.md's budgets, the desktop client inside its
-10 MiB cap, and `[screens]` for the gate below.
+12 MiB cap (10 until 2026-12-23, PLAN.md 2.6), and `[screens]` for the gate below.
 
 `scripts/check-screens.sh`:
 

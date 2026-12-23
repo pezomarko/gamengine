@@ -9,11 +9,13 @@ mod dungeon;
 mod glb;
 mod hubcli;
 mod mapbuild;
+mod mapcheck;
 mod mapgen;
 mod model;
 mod replay;
 mod scenery;
 mod town;
+mod vocab;
 mod wad;
 
 use std::path::PathBuf;
@@ -162,16 +164,52 @@ enum MapCmd {
     GenArena {
         #[arg(long, default_value = "assets/maps/src/arena.map")]
         out: PathBuf,
+        /// Write nothing: fail unless the file is what the generator writes.
+        #[arg(long)]
+        check: bool,
     },
     /// Write the generated town source map: the market square of Phase 6.
     GenTown {
         #[arg(long, default_value = "assets/maps/src/town.map")]
         out: PathBuf,
+        #[arg(long)]
+        check: bool,
     },
     /// Write the generated tutorial dungeon source map (Phase 7).
     GenDungeon {
         #[arg(long, default_value = "assets/maps/src/dungeon.map")]
         out: PathBuf,
+        #[arg(long)]
+        check: bool,
+    },
+    /// Write the vocabulary's proving ground: one of everything a generator can write,
+    /// compiled for the tests (docs/BUILDING.md, "Maps").
+    GenVocab {
+        #[arg(long, default_value = "assets/maps/src/vocab.map")]
+        out: PathBuf,
+        #[arg(long)]
+        check: bool,
+    },
+    /// Check compiled maps: every entity is of the vocabulary and has its keys, goals and
+    /// places are named once, props name models of the scenery list, every place a body is
+    /// meant to reach is on the nav grid, the lightmaps fit the client's atlas.
+    Check {
+        #[arg(required = true)]
+        maps: Vec<PathBuf>,
+        /// The scenery list (its tables are the model keys); props go unchecked without it.
+        #[arg(long, default_value = "assets/scenery/scenery.toml")]
+        scenery: PathBuf,
+    },
+    /// Fail, saying what differs, unless two compiled maps (and their .lit) are byte for
+    /// byte the same: a committed map against its rebuild.
+    Same {
+        a: PathBuf,
+        b: PathBuf,
+        /// Let the baked light differ as far as another machine's `light` would (at most
+        /// 1% of the samples, by 12 of 255 at most); everything else must still be the
+        /// same bytes.
+        #[arg(long)]
+        light_drift: bool,
     },
     /// Merge the crouched hull (MODES.md 3.5) into a compiled .bsp: its source compiled
     /// for Hexen II, whose hull 3 is the crouching player (`map build` does this itself).
@@ -203,6 +241,73 @@ enum BudgetCmd {
     },
 }
 
+/// Write a generated map source to `out`, or with `check` fail unless `out` already is it.
+fn generated(name: &str, text: &str, out: &std::path::Path, check: bool) -> Result<()> {
+    if check {
+        let committed = std::fs::read_to_string(out)
+            .map_err(|e| anyhow::anyhow!("reading {}: {e}", out.display()))?;
+        if committed != text {
+            anyhow::bail!(
+                "{} is not what `gm-tools map gen-{name}` writes: regenerate it, rebuild the \
+                 map and commit both",
+                out.display()
+            );
+        }
+        println!("gen-{name}: {} is the generator's output", out.display());
+        return Ok(());
+    }
+    if let Some(dir) = out.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(out, text)?;
+    println!("gen-{name}: {} bytes -> {}", text.len(), out.display());
+    Ok(())
+}
+
+fn map(cmd: MapCmd) -> Result<()> {
+    match cmd {
+        MapCmd::Build {
+            map,
+            out,
+            wad_dir,
+            tools_dir,
+            bsp2,
+            fast,
+            no_light,
+        } => {
+            let tools = mapbuild::find_tools(tools_dir.as_deref())?;
+            let opts = mapbuild::BuildOptions {
+                out_dir: out,
+                wad_dir,
+                bsp2,
+                fast,
+                no_light,
+            };
+            let bsp = mapbuild::build(&map, &opts, &tools)?;
+            mapbuild::info(&bsp)
+        }
+        MapCmd::Crouch {
+            map,
+            bsp,
+            wad_dir,
+            tools_dir,
+        } => {
+            let tools = mapbuild::find_tools(tools_dir.as_deref())?;
+            crouch::add(&map, &bsp, &wad_dir, &tools)?;
+            mapbuild::info(&bsp)
+        }
+        MapCmd::Info { bsp } => mapbuild::info(&bsp),
+        MapCmd::GenArena { out, check } => generated("arena", &arena::generate(), &out, check),
+        MapCmd::GenTown { out, check } => generated("town", &town::generate(), &out, check),
+        MapCmd::GenDungeon { out, check } => {
+            generated("dungeon", &dungeon::generate(), &out, check)
+        }
+        MapCmd::GenVocab { out, check } => generated("vocab", &vocab::generate(), &out, check),
+        MapCmd::Check { maps, scenery } => mapcheck::check_cli(&maps, &scenery),
+        MapCmd::Same { a, b, light_drift } => mapcheck::same_cli(&a, &b, light_drift),
+    }
+}
+
 fn main() -> Result<()> {
     // A reader that closes the pipe (`gm-tools replay aim F --shots all | head`) has read
     // what it wanted: that is not a panic worth a message.
@@ -229,78 +334,7 @@ fn main() -> Result<()> {
         Cmd::Wad {
             cmd: WadCmd::List { wad },
         } => wad::list(&wad),
-        Cmd::Map {
-            cmd:
-                MapCmd::Build {
-                    map,
-                    out,
-                    wad_dir,
-                    tools_dir,
-                    bsp2,
-                    fast,
-                    no_light,
-                },
-        } => {
-            let tools = mapbuild::find_tools(tools_dir.as_deref())?;
-            let opts = mapbuild::BuildOptions {
-                out_dir: out,
-                wad_dir,
-                bsp2,
-                fast,
-                no_light,
-            };
-            let bsp = mapbuild::build(&map, &opts, &tools)?;
-            mapbuild::info(&bsp)
-        }
-        Cmd::Map {
-            cmd:
-                MapCmd::Crouch {
-                    map,
-                    bsp,
-                    wad_dir,
-                    tools_dir,
-                },
-        } => {
-            let tools = mapbuild::find_tools(tools_dir.as_deref())?;
-            crouch::add(&map, &bsp, &wad_dir, &tools)?;
-            mapbuild::info(&bsp)
-        }
-        Cmd::Map {
-            cmd: MapCmd::Info { bsp },
-        } => mapbuild::info(&bsp),
-        Cmd::Map {
-            cmd: MapCmd::GenArena { out },
-        } => {
-            if let Some(dir) = out.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            let text = arena::generate();
-            std::fs::write(&out, &text)?;
-            println!("gen-arena: {} bytes -> {}", text.len(), out.display());
-            Ok(())
-        }
-        Cmd::Map {
-            cmd: MapCmd::GenTown { out },
-        } => {
-            if let Some(dir) = out.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            let text = town::generate();
-            std::fs::write(&out, &text)?;
-            println!("gen-town: {} bytes -> {}", text.len(), out.display());
-            Ok(())
-        }
-        Cmd::Map {
-            cmd: MapCmd::GenDungeon { out },
-        } => {
-            if let Some(dir) = out.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            let text = dungeon::generate();
-            std::fs::write(&out, &text)?;
-            println!("gen-dungeon: {} bytes -> {}", text.len(), out.display());
-            Ok(())
-        }
+        Cmd::Map { cmd } => map(cmd),
         Cmd::Budget {
             cmd: BudgetCmd::Check { paths, budgets },
         } => budget::check_cli(&paths, &budgets),
