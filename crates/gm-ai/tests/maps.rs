@@ -7,6 +7,7 @@ use std::time::Instant;
 use glam::Vec3;
 use gm_ai::nav::NavGrid;
 use gm_bsp::Bsp;
+use gm_core::trace::{CollisionWorld, Contents, Hull};
 
 const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
 
@@ -96,6 +97,21 @@ fn the_town_is_walkable_from_the_gateway_to_everything_in_it() {
         let len = length(&path);
         println!("the gateway to {what}: {len:.0} u");
         assert!(len < most, "{what}: {len:.0} u");
+    }
+    // At every tile of the market a keeper stands, and before each its buyers.
+    let grid_of = &bsp.stall_grids()[0];
+    let (sin, cos) = grid_of.yaw.to_radians().sin_cos();
+    for (x, y) in (0..grid_of.cols).flat_map(|x| (0..grid_of.rows).map(move |y| (x, y))) {
+        let tile = grid_of.centre(grid_of.base_x + x, grid_of.base_y + y);
+        for ahead in [0.0, 52.0, 72.0, 100.0] {
+            let at = tile.expect("a tile") + Vec3::new(cos * ahead, sin * ahead, 25.0);
+            let there = bsp.point_contents(Hull::Player, at);
+            assert_eq!(
+                there,
+                Contents::Empty,
+                "tile {x} {y}, {ahead} before it: {at:?}"
+            );
+        }
     }
     // Nobody walks into a gate's mouth, or out of the Yard's shut south gate.
     for shut in [

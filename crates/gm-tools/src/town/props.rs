@@ -138,8 +138,9 @@ fn square(t: &Things, m: &mut Map) {
     // The smithy.
     t.cored(m, "workbench", [-940.0, -128.0, 0.0], 0.0, &WORKBENCH);
     t.put(m, "bucket", [-900.0, 192.0, 0.0], 0.0);
-    // The market's edges: its first houses' wall, and a cart by the road.
-    t.cored(m, "cart", [640.0, 192.0, 0.0], 8.0, &CART);
+    // The market's edges; nothing stands before the first row, where the buyers do. The
+    // cart is by the house wall in the lane between the Square and the market.
+    t.cored(m, "cart", [420.0, 604.0, 0.0], 0.0, &CART);
     t.cored(m, "barrel", [604.0, 1036.0, 0.0], 0.0, &BARREL);
     t.cored(m, "crate", [632.0, 1036.0, 0.0], 0.0, &CRATE);
     t.cored(m, "crate_big", [528.0, 700.0, 0.0], 0.0, &CRATE_BIG);
