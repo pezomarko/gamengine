@@ -1,0 +1,146 @@
+//! How a number is written for a player (docs/WORDS.md 3.5). Nothing else in the game formats
+//! a number a player reads.
+
+use crate::{Arg, P, W, count as counted, say, w};
+
+/// A multiplier as a change against its baseline: 1.16 is `+16%`, 0.84 is `−16%`.
+pub fn signed_pct(multiplier: f32) -> String {
+    let change = ((multiplier - 1.0) * 100.0).round() as i32;
+    if change < 0 {
+        format!("\u{2212}{}%", -change)
+    } else {
+        format!("+{change}%")
+    }
+}
+
+/// A share as a whole per cent: 0.13 is `13%`.
+pub fn pct(share: f32) -> String {
+    format!("{}%", (share * 100.0).round() as i32)
+}
+
+/// Milliseconds as a person says them: `0.6 s`, `6 s`, `35 s`, `1 min 30 s`, `2 min`,
+/// `1 h 20 min`.
+pub fn secs(ms: u32) -> String {
+    let whole = (ms + 500) / 1000;
+    if ms < 10_000 && !ms.is_multiple_of(1000) {
+        format!("{:.1} s", ms as f32 / 1000.0)
+    } else if whole < 60 {
+        format!("{whole} s")
+    } else if whole < 600 && !whole.is_multiple_of(60) {
+        format!("{} min {} s", whole / 60, whole % 60)
+    } else if whole < 3600 {
+        format!("{} min", whole / 60)
+    } else if (whole / 60).is_multiple_of(60) {
+        format!("{} h", whole / 3600)
+    } else {
+        format!("{} h {} min", whole / 3600, (whole / 60) % 60)
+    }
+}
+
+/// A rate a second: `+1.4/s`.
+pub fn rate(per_second: f32) -> String {
+    format!("+{per_second:.1}/s")
+}
+
+/// A length of the engine (32 units to the metre) in words where a word is true, else in
+/// whole metres: `arm's length`, `a long reach`, `12 m`.
+pub fn reach(units: f32) -> String {
+    let metres = units / 32.0;
+    if metres <= 2.0 {
+        w(W::UnitArmsLength).to_string()
+    } else if metres <= 3.0 {
+        w(W::UnitLongReach).to_string()
+    } else {
+        say(W::UnitMetres, &[("n", Arg::Int(metres.round() as i64))])
+    }
+}
+
+/// Coin, held in silver, a hundred to the gold: `3 gold 20 silver`, `20 silver`, `No coin`.
+pub fn coin(silver: i64) -> String {
+    let (gold, rest) = (silver / 100, silver % 100);
+    let (gold_text, rest_text) = (grouped(gold), rest.to_string());
+    match (gold, rest) {
+        (0, 0) => w(W::CoinNone).to_string(),
+        (0, _) => say(W::CoinSilver, &[("n", Arg::Text(&rest_text))]),
+        (_, 0) => say(W::CoinGold, &[("n", Arg::Text(&gold_text))]),
+        _ => say(
+            W::CoinBoth,
+            &[
+                ("gold", Arg::Text(&gold_text)),
+                ("silver", Arg::Text(&rest_text)),
+            ],
+        ),
+    }
+}
+
+/// How many of a thing after its name: `×3`.
+pub fn times(n: u32) -> String {
+    say(W::UnitTimes, &[("n", Arg::Int(n as i64))])
+}
+
+/// Paces, counted: `1 pace`, `12 paces`.
+pub fn paces(n: u32) -> String {
+    counted(P::UnitPaces, n as i64, &[])
+}
+
+/// A whole number with its thousands apart: `100,000`.
+fn grouped(n: i64) -> String {
+    let digits = n.abs().to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    if n < 0 { format!("\u{2212}{out}") } else { out }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_multiplier_is_a_signed_percent_against_its_baseline() {
+        assert_eq!(signed_pct(1.16), "+16%");
+        assert_eq!(signed_pct(0.84), "\u{2212}16%");
+        assert_eq!(signed_pct(0.88), "\u{2212}12%");
+        assert_eq!(signed_pct(1.0), "+0%");
+        assert_eq!(signed_pct(280.32 / 300.0), "\u{2212}7%");
+        assert_eq!(pct(0.13), "13%");
+        assert_eq!(pct(0.5), "50%");
+    }
+
+    #[test]
+    fn time_is_said_in_seconds_minutes_and_hours() {
+        assert_eq!(secs(600), "0.6 s");
+        assert_eq!(secs(6000), "6 s");
+        assert_eq!(secs(1500), "1.5 s");
+        assert_eq!(secs(35_000), "35 s");
+        assert_eq!(secs(90_000), "1 min 30 s");
+        assert_eq!(secs(120_000), "2 min");
+        assert_eq!(secs(4_800_000), "1 h 20 min");
+        assert_eq!(secs(7_200_000), "2 h");
+        assert_eq!(rate(1.4), "+1.4/s");
+    }
+
+    #[test]
+    fn a_length_is_a_word_or_whole_metres_and_never_units() {
+        assert_eq!(reach(48.0), "arm's length");
+        assert_eq!(reach(84.0), "a long reach");
+        assert_eq!(reach(384.0), "12 m");
+        assert_eq!(reach(700.0), "22 m");
+    }
+
+    #[test]
+    fn coin_is_gold_and_silver_in_words() {
+        assert_eq!(coin(320), "3 gold 20 silver");
+        assert_eq!(coin(20), "20 silver");
+        assert_eq!(coin(100), "1 gold");
+        assert_eq!(coin(0), "No coin");
+        assert_eq!(coin(10_000_005), "100,000 gold 5 silver");
+        assert_eq!(times(3), "\u{d7}3");
+        assert_eq!(paces(1), "1 pace");
+        assert_eq!(paces(12), "12 paces");
+    }
+}
