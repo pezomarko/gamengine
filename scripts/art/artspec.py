@@ -118,7 +118,9 @@ def check_sources(src, bad):
             bad.append(f'{w}: unpack is "zip" or ""')
         if not str(s.get('url', '')).startswith('https://'):
             bad.append(f'{w}: url is not https')
-        if 'itch' in s and s.get('hand'):
+        if 'hand' in s and not (isinstance(s['hand'], str) and s['hand'].strip() and '\t' not in s['hand']):
+            bad.append(f'{w}: `hand` is a line that says how a person gets the file')
+        if 'itch' in s and 'hand' in s:
             bad.append(f'{w}: `itch` and `hand` are two ways to get one file')
 
 

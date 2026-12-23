@@ -9,8 +9,9 @@
 #   itch     set when `url` is an itch.io page: the upload's id there (the free download
 #            flow is walked without a browser; if itch.io changes it, the script says which
 #            file to put in the cache by hand)
-#   hand     true when `url` is a page no script can walk (a shared folder): the file is
-#            put in the cache by hand, once; the script says where and checks it
+#   hand     set when no script can fetch the file from `url`: how a person gets it, in a
+#            line the script prints. The file is put in the cache by hand, once; the script
+#            says where and checks it
 #   file     the archive's name
 #   bytes, sha256   what the file must be
 #   licence  SPDX id; the full credit is the row in assets/content/LICENSES.md
@@ -49,7 +50,7 @@ unpack = "zip"
 key = "quaternius-fantasy-outfits"
 name = "Modular Character Outfits - Fantasy (Standard), by Quaternius"
 url = "https://quaternius.itch.io/modular-character-outfits-fantasy"
-hand = true
+hand = "the page gives a newer file since 2026-12-13: copy this one from a machine that has it (docs/CONTENT.md 7.2)"
 file = "Modular Character Outfits - Fantasy[Standard].zip"
 bytes = 294347394
 sha256 = "c3468b18871cc8c8f05ab14df7712baf22cb9f389cbd870babf130e595187f70"
@@ -82,7 +83,7 @@ unpack = "zip"
 key = "quaternius-rpg-characters"
 name = "RPG Characters, by Quaternius"
 url = "https://quaternius.com/packs/rpgcharacters.html"
-hand = true
+hand = "the page links a shared folder: take glTF/Warrior.gltf from it"
 file = "Warrior.gltf"
 bytes = 3035392
 sha256 = "2bab905ce12d279e1d099c2a8de0b1ef31c9f5e8d1959b41d24470b4f4181add"

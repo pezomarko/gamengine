@@ -507,14 +507,15 @@ One `[[source]]` row a third-party file: `key` (its directory in the cache), `na
 `file`, `bytes`, `sha256`, `licence` (an SPDX id: CC0-1.0 or CC-BY only, CONTENT.md 2),
 `unpack` (`"zip"`, or `""` for a file used as it is), and how it is got: `itch = <upload
 id>` when `url` is an itch.io page (the free download is walked without a browser), `hand
-= true` when no script can get it, neither when `url` is the file. Rows are sorted by key;
+= "<how a person gets it>"` when no script can, neither when `url` is the file. Rows are sorted by key;
 the scenery's kits and the animation libraries are rows of the same file.
 
 `scripts/art/fetch-sources.sh [KEY ...]` puts each in the cache, **outside the
 repository**: `$GM_ART_CACHE/<key>/<file>`, unpacked to `<key>/unpacked/` (default
 `~/.cache/gamengine/art`; a machine whose home is small sets the variable). A file already
 there with the right size and hash is not fetched again; any other bytes are refused, with
-the page, the file's name and the hash it must have, and where to put it: **a download
+the page, the file's name and the hash it must have, where to put it, and for a `hand` row
+its line: **a download
 that cannot be automated is done once by hand** and the script takes it from there.
 `--list` says what is present.
 
