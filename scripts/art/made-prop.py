@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The props this project models itself (CONTENT.md 3.1, 7.3): what no CC0 pack has, drawn
-from swept and lofted sections with one painted 256 texel atlas, straight into hand space.
+from swept and lofted sections with one painted atlas (256 texels, 128 for what is never
+seen closer than an arm away), straight into hand space.
 
     made-prop.py KEY OUT.glb        KEY: hammer, maul, practice_sword, thorn_staff,
                                     musket, pistol
@@ -110,12 +111,16 @@ def paint(name, w, h):
     return mix(shade((86, 78, 44), np.ones((h, w))), shade((216, 204, 158), np.ones((h, w))), y / h)
 
 
-def atlas(used):
-    """The cells a prop uses, painted; the rest stay one flat grey, which costs nothing."""
+def atlas(used, side):
+    """The cells a prop uses, painted; the rest stay one flat grey, which costs nothing. A
+    prop nobody sees closer than an arm away has the picture at half its side (`far`)."""
     img = np.full((SIDE, SIDE, 3), 96.0)
     for name in used:
         x, y, w, h = CELLS[name]
         img[y:y + h, x:x + w] = paint(name, w, h)
+    if side < SIDE:
+        n = SIDE // side
+        img = img.reshape(side, n, side, n, 3).mean(axis=(1, 3))
     out = io.BytesIO()
     Image.fromarray(np.floor(img + 0.5).astype(np.uint8), 'RGB').save(out, 'PNG', optimize=False, compress_level=9)
     return out.getvalue()
@@ -127,6 +132,7 @@ class Prop:
     def __init__(self):
         self.pos, self.nrm, self.uv, self.idx, self.used = [], [], [], [], []
         self.triangles = 0
+        self.side = SIDE
 
     def part(self, faces, cell):
         """Triangles of ((x, y, z), (u, v)) corners, u and v 0 to 1 over the cell: normals
@@ -260,6 +266,9 @@ class Prop:
             for r in rows:
                 r[0], r[2] = round(r[0] * c + r[2] * s, places), round(-r[0] * s + r[2] * c, places)
 
+    def far(self):
+        self.side = SIDE // 2
+
     def scaled(self, s):
         for p in self.pos:
             p[:] = [round(c * s, 5) for c in p]
@@ -267,7 +276,7 @@ class Prop:
     def glb(self, name):
         pos, nrm, uv = (np.array(a, dtype='<f4') for a in (self.pos, self.nrm, self.uv))
         nrm = (nrm / np.linalg.norm(nrm, axis=1)[:, None]).astype('<f4')
-        blobs = [pos.tobytes(), nrm.tobytes(), uv.tobytes(), np.array(self.idx, dtype='<u2').tobytes(), atlas(self.used)]
+        blobs = [pos.tobytes(), nrm.tobytes(), uv.tobytes(), np.array(self.idx, dtype='<u2').tobytes(), atlas(self.used, self.side)]
         views, data = [], b''
         for b in blobs:
             views.append({'buffer': 0, 'byteOffset': len(data), 'byteLength': len(b)})
@@ -312,6 +321,7 @@ def hammer(k):
     k.loft(rings, 'iron')
     k.sweep(straight(0.485, 0.50), [(.026, .021)] * 2, 'dark', 8)
     k.scaled(1.25)
+    k.far()
 
 
 def maul(k):
@@ -354,6 +364,7 @@ def practice_sword(k):
     k.sweep(straight(-0.115, 0.04, -0.04), [(.014, .012), (.017, .014), (.015, .013)], 'leather', 8)
     k.sweep(straight(-0.155, -0.11, -0.145, -0.12), [.012, .022, .022, .013], 'wood', 8)
     k.sweep(straight(0.30, 0.335), [(.0325, .0155)] * 2, 'leather', 8)        # a split bound with a thong
+    k.far()
 
 
 def thorn_staff(k):
@@ -386,6 +397,7 @@ def thorn_staff(k):
         k.spike(path[2], way + np.array([0, 0, 0.3]), 0.055, 0.012, 'bone', 4)
     k.sweep([top + np.array([0, 0, z]) for z in (0.014, 0.065, 0.11, 0.155, 0.225)], [.008, .052, .063, .043, .003], 'venom', 7)
     k.turned(-20)                                                             # as the staff's own fit stands it
+    k.far()
 
 
 def lock(k, z, y, s, x):

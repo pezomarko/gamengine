@@ -15,7 +15,10 @@ MODELS = os.path.join(CONTENT, 'models')
 LICENCES = {'CC0-1.0': 'CC0 1.0', 'CC-BY-4.0': 'CC BY 4.0', 'CC-BY-3.0': 'CC BY 3.0'}
 FRAMES = ('colossus', 'striker', 'caster', 'infiltrator')
 KINDS = ('overlay', 'patch', 'helm', 'cape')
-RECIPES = ('body', 'soldier')
+MARKERS = ('part', 'cape', 'rigid')
+# The rig's bones a rigid marker may ride (MODELS.md 2).
+BONES = ('hips', 'spine', 'chest', 'neck', 'head', 'upper_arm_l', 'upper_arm_r', 'forearm_l', 'forearm_r',
+         'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'shin_l', 'shin_r')
 MADE = ('obj', 'import', 'split', 'script', 'synth')
 
 
@@ -42,6 +45,7 @@ class People:
         t = load('people.toml')
         self.build, self.dir, self.atlas = t['build'], t['dir'], t['atlas']
         self.base, self.armour = t['base'], t['armour']
+        self.part, self.marker, self.cloth = t['part'], t['marker'], t['cloth']
         self.rows = []
         for p in t['person']:
             p = dict(p)
@@ -69,6 +73,33 @@ class People:
 
     def piece_file(self, name):
         return self.armour[name].get('file', name)
+
+    def worn(self, p):
+        """A row's clothes as (part name, widen)."""
+        out = []
+        for c in p['clothes']:
+            name, _, by = c.partition('*')
+            out.append((name, float(by) if by else 1.0))
+        return out
+
+    def part_ref(self, p, name):
+        """The file of a part for a row's base, as '<dir>/<file>'."""
+        return self.part[name][p['base']]
+
+    def part_refs(self, p):
+        """Every pack file a row's model is made of, as '<dir>/<file>' references."""
+        base = self.base[p['base']]
+        refs = [base['file']] + ([f'hair/{p["hair"]}.gltf'] if p['hair'] else [])
+        refs += [base['beard']] if p['beard'] else []
+        refs += [base['skin'][p['skin']], self.cloth[p['cloth']]['image']]
+        refs += [self.part_ref(p, name) for name, _ in self.worn(p)]
+        for m in p['markers']:
+            mk = self.marker[m]
+            if mk['kind'] == 'part':
+                refs.append(self.part_ref(p, mk['part']))
+            elif mk['kind'] == 'rigid':
+                refs += [mk['file'], self.atlas[mk['texture']]['image']]
+        return refs
 
     def outputs(self, p):
         """What a row makes, as (path under assets/content/models, kind, piece or None)."""
@@ -136,30 +167,55 @@ def check_refs(pp, src, bad):
     for name, a in pp.atlas.items():
         if 'image' in a:
             ref(f'[atlas] {name}', a['image'])
+        elif not (a.get('skin') or a.get('cloth') or a.get('swatch')):
+            bad.append(f'people.toml [atlas] {name}: an image, or skin, cloth or swatch')
         if len(a.get('at', [])) != 4:
             bad.append(f'people.toml [atlas] {name}: `at` is x, y, width, height')
+    for name, c in pp.cloth.items():
+        ref(f'[cloth.{name}]', c['image'])
     for name, b in pp.base.items():
-        for r in [b['file'], *b['skin'].values(), *b['part'].values(), *([b['beard']] if 'beard' in b else [])]:
+        for r in [b['file'], *b['skin'].values(), *([b['beard']] if 'beard' in b else [])]:
             ref(f'[base.{name}]', r)
+    for name, part in pp.part.items():
+        for base in pp.base:
+            if base not in part:
+                bad.append(f'people.toml [part.{name}]: no file for the base {base!r}')
+            else:
+                ref(f'[part.{name}]', part[base])
+        r = part.get('ratio')
+        if not (isinstance(r, (int, float)) or (isinstance(r, dict) and all(b in r for b in pp.base))):
+            bad.append(f'people.toml [part.{name}]: ratio is a number, or one for each base')
+    for name, m in pp.marker.items():
+        if m.get('kind') not in MARKERS:
+            bad.append(f'people.toml [marker.{name}]: kind is one of {MARKERS}')
+        elif m['kind'] == 'part' and m.get('part') not in pp.part:
+            bad.append(f'people.toml [marker.{name}]: no [part.{m.get("part")}]')
+        elif m['kind'] == 'rigid':
+            ref(f'[marker.{name}]', m['file'])
+            if m.get('texture') not in pp.atlas:
+                bad.append(f'people.toml [marker.{name}]: texture names its region of [atlas]')
+            if m.get('bone') not in BONES:
+                bad.append(f'people.toml [marker.{name}]: bone {m.get("bone")!r} is not a bone of the rig (MODELS.md 2)')
     for name, a in pp.armour.items():
         if a.get('kind') not in KINDS:
             bad.append(f'people.toml [armour.{name}]: kind is one of {KINDS}')
         for field in ('image', 'obj'):
             if field in a:
                 ref(f'[armour.{name}]', a[field])
+        for part in a.get('parts', []):
+            if part not in pp.part:
+                bad.append(f'people.toml [armour.{name}]: no [part.{part}]')
 
 
 def check_row(pp, p, bad):
     w = f'people.toml [[person]] {p["key"]}'
-    for field in ('frame', 'recipe', 'base', 'skin', 'head', 'hair', 'beard', 'hair_tint', 'clothes', 'regions',
-                  'ratios', 'armour', 'markers', 'holds'):
+    for field in ('frame', 'base', 'skin', 'skin_grey', 'head', 'hair', 'beard', 'hair_tint', 'scale', 'clothes',
+                  'cloth', 'cloth_tint', 'markers', 'ratios', 'armour', 'holds'):
         if field not in p:
             bad.append(f'{w}: no `{field}`')
             return
     if p['frame'] not in FRAMES:
         bad.append(f'{w}: frame {p["frame"]!r} is not one of {FRAMES}')
-    if p['recipe'] not in RECIPES:
-        bad.append(f'{w}: recipe {p["recipe"]!r} is not one of {RECIPES}')
     base = pp.base.get(p['base'])
     if base is None:
         bad.append(f'{w}: no [base.{p["base"]}]')
@@ -168,36 +224,35 @@ def check_row(pp, p, bad):
         bad.append(f'{w}: [base.{p["base"]}] has no {p["skin"]!r} skin')
     if p['beard'] and 'beard' not in base:
         bad.append(f'{w}: [base.{p["base"]}] has no beard')
-    if 'scale' in p and len(p['scale']) != 3:
+    if len(p['scale']) != 3:
         bad.append(f'{w}: scale is width, height, depth')
-    if (p['recipe'] == 'body') != ('scale' in p):
-        bad.append(f'{w}: a "body" row has a scale, the soldier none')
-    if len(p['hair_tint']) != 3:
-        bad.append(f'{w}: hair_tint is r, g, b')
-    parts = set(base['part']) | {'sleeves'}
-    for c in p['clothes']:
-        if c not in parts:
-            bad.append(f'{w}: clothes: [base.{p["base"]}.part] has no {c!r}')
-    for r in p['regions']:
-        if r not in pp.atlas:
-            bad.append(f'{w}: regions: [atlas] has no {r!r}')
+    if len(p['hair_tint']) != 3 or len(p['cloth_tint']) != 3:
+        bad.append(f'{w}: hair_tint and cloth_tint are r, g, b')
+    if not 0.8 <= p['head'] <= 1.25:
+        bad.append(f'{w}: head = {p["head"]}: a head between 0.8 and 1.25 of the base\'s')
+    if not 0.0 <= p['skin_grey'] <= 1.0:
+        bad.append(f'{w}: skin_grey is 0 (as painted) to 1 (grey)')
+    if p['cloth'] not in pp.cloth:
+        bad.append(f'{w}: no [cloth.{p["cloth"]}]')
+    for name, widen in pp.worn(p):
+        if name not in pp.part:
+            bad.append(f'{w}: clothes: no [part.{name}]')
+        if not 0.9 <= widen <= 1.2:
+            bad.append(f'{w}: clothes: {name}*{widen}: a size is 0.9 to 1.2')
+    if not any(name in ('legs',) for name, _ in pp.worn(p)):
+        bad.append(f'{w}: clothes: nobody goes without `legs` (the skin under them is cut)')
+    capes = [m for m in p['markers'] if pp.marker.get(m, {}).get('kind') == 'cape']
+    for m in p['markers']:
+        if m not in pp.marker:
+            bad.append(f'{w}: no [marker.{m}]')
+    if len(capes) > 1:
+        bad.append(f'{w}: one cape a person (the atlas has one swatch)')
     for name in p['armour']:
-        a = pp.armour.get(name)
-        if a is None:
+        if name not in pp.armour:
             bad.append(f'{w}: no [armour.{name}]')
-            continue
-        for part in a.get('parts', []):
-            if part not in parts:
-                bad.append(f'{w}: [armour.{name}] wants the part {part!r}, which [base.{p["base"]}.part] has not')
-        if a['kind'] == 'cape' and p['recipe'] != 'soldier':
-            bad.append(f'{w}: the cape is cut by the soldier\'s recipe only')
-    # What the spec has a place for and no step builds yet: say so instead of ignoring it.
-    if p['head'] != 1.0:
-        bad.append(f'{w}: head = {p["head"]}: a head\'s own scale is not built yet (CH-05)')
-    if p['markers']:
-        bad.append(f'{w}: markers {p["markers"]}: not built yet (CH-05)')
+    # What the spec has a place for and no step builds: say so instead of ignoring it.
     if p['holds']:
-        bad.append(f'{w}: holds {p["holds"]!r}: portraits are not built yet (CH-02, CH-05)')
+        bad.append(f'{w}: holds {p["holds"]!r}: no portrait is rendered with a prop (CONTENT.md 5.3 bakes the face)')
 
 
 def ceiling():
