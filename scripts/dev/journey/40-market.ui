@@ -1,0 +1,28 @@
+# The market and the smith (the operator put the character at the keeper's counter).
+
+step log in
+wait screen login
+field email
+type {EMAIL}
+field password
+type {PASSWORD}
+click "Log in"
+wait screen characters
+click Play
+wait screen game
+expect "town  Esc menu"
+
+step the keeper's stall
+look 0
+expect "Keeper's stall  E look"
+sleep 1
+shot 40-stall-counter
+key E
+wait screen stall
+expect "Keeper's stall"
+pointer 4 4
+wait frames 3
+shot 41-stall
+key Escape
+wait screen game
+quit

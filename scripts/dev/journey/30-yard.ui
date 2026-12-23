@@ -1,0 +1,42 @@
+# The walk to the yard and the sparring master (the operator put the character at the
+# mouth of the south street, looking down it: journey.conf).
+
+step log in
+wait screen login
+field email
+type {EMAIL}
+field password
+type {PASSWORD}
+click "Log in"
+wait screen characters
+click Play
+wait screen game
+expect "town  Esc menu"
+sleep 1.5
+
+step the street to the yard
+# (The camera keeps its own way when a character is placed: it is turned here.)
+@action look 270
+@fps look 270
+@rpg look 270 20
+wait frames 3
+shot 32-yard-street
+@action hold W 0.3
+@rpg hold W 0.3
+@fps hold W 0.12
+sleep 0.5
+shot 33-yard-dummies
+
+step a blow on a dummy
+@action hold Mouse1 0.15
+@fps hold Mouse1 0.15
+@rpg key Tab
+@rpg hold 1 0.15
+sleep 0.5
+shot 34-yard-blow
+sleep 1.5
+
+step the sparring master
+# He comes at whoever struck in his yard.
+shot 35-yard-master
+quit
