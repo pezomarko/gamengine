@@ -367,13 +367,13 @@ cuts, so the eight differ by sex, build, head, hair, colour and one marker each.
 | Body | Base, scale (w, h, d) | Hair, skin | Clothes | Colour | Marker | Triangles |
 |---|---|---|---|---|---|---|
 | Brute | man, 1.25 / 1.07 / 1.22 | buzzed and bearded, dark brown; light | shirt (no sleeves: bare arms), trousers, boots | cream set x rust | one shoulder plate, bracers | 8,899 |
-| Veteran | man, 1.12 / 1.07 / 1.12 | parted and bearded, grey; light, 8% greyed | shirt, long sleeves, trousers, boots | grey set x slate blue | bracers, a short cape | 8,629 |
+| Veteran | man, 1.12 / 1.07 / 1.12 | parted and bearded, grey; light, 8% greyed | shirt, long sleeves, trousers, boots | grey set x slate blue | bracers, a short cape | 8,899 |
 | Soldier | man, 1 / 1 / 1 | buzzed, brown; light | shirt, sleeves to the elbow, trousers, boots | cream set x muster red | none: plain | 8,900 |
-| Huntress | woman, 1 / 1 / 1 | long, auburn; light | blouse and bodice, long sleeves, trousers, boots | cream set x forest green | bracers, a quiver on her back | 8,900 |
+| Huntress | woman, 1 / 1 / 1 | long, auburn; light | blouse and bodice, long sleeves, trousers, boots | cream set x forest green | bracers, a quiver on her back | 8,899 |
 | Sorceress | woman, 0.97 / 1.02 / 0.97 | long, black; dark | blouse and bodice, sleeves, trousers, shoes | grey set x violet | a mantle to the knee | 8,465 |
 | Elder | woman, 0.96 / 0.925 / 0.96 | buns, white; light, 25% greyed | blouse and bodice, sleeves, trousers, shoes | grey set x dun | a shawl | 8,692 |
-| Whelp | man, 0.80 / 0.84 / 0.80, head x 1.15 | parted, light brown, no beard; light | shirt a size up, sleeves, trousers, shoes | cream set x pale | his size and his head | 8,842 |
-| Thief | woman, 0.92 / 0.93 / 0.92 | buzzed, black; dark | blouse and bodice, long sleeves, trousers, boots | grey set x charcoal | two belts | 7,586 |
+| Whelp | man, 0.80 / 0.84 / 0.80, head x 1.15 | parted, light brown, no beard; light | shirt a size up, sleeves, trousers, shoes | cream set x pale | his size and his head | 8,900 |
+| Thief | woman, 0.92 / 0.93 / 0.92 | buzzed, black; dark | blouse and bodice, long sleeves, trousers, boots | grey set x charcoal | two belts | 8,473 |
 
 What the captures show, plainly (`shots/ch05` of the campaign: the eight in the town, the
 creation screen of each, each in every piece of armour on its own paperdoll):
@@ -398,9 +398,18 @@ creation screen of each, each in every piece of armour on its own paperdoll):
   eight; the hood and the three helms fit all eight (a helm is sized by the skull now,
   CONTENT.md 3.3); long hair and buns show under an open helm and beside the hood; the
   robe is the peasant's tunic dyed blue, and on the women its bodice stays dark.
-- Cost: 456,012 to 511,504 bytes a body ingested (about 365,000 bare), 927,706 bytes
-  on the GPU each (cap 1,048,576); the characters' share of the art budget 4.6 of 8 MiB on
-  a desktop and 3.6 of 5 MiB on a phone.
+- On the creation screen's doll (the first thing a player sees, from the front since
+  2026-12-23) the bare bodies showed open seams at the shoulders, the neck and the wrists,
+  the skull between the locks of the hair and a jagged waist with the painted briefs'
+  strap. None of those is left: the torso, the legs and the covered arms are not there to
+  have seams; the ring of skin round a neckline or a cuff is sunk under the cloth; the head
+  under the hair is painted the hair's colour; trousers end inside the boots they are worn
+  with. Checked on each of the eight from the front, both sides and the back at that
+  framing. What a close look still finds: the pack's own buckles and studs at the wrists
+  (small light bits), a slightly ragged collar at the back of the men's necks.
+- Cost: 472,463 to 527,835 bytes a body ingested (about 365,000 bare), 943,829 bytes
+  on the GPU each (cap 1,048,576); the characters' share of the art budget 4,690,859 of
+  8,388,608 bytes on a desktop and 3,703,826 of 5,242,880 on a phone.
 
 Not done here: the soldier's file is still `striker_mail` (the name is pinned in the tests
 of four crates other packages were editing); no portrait is rendered by the pipeline (the
