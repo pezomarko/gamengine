@@ -10,6 +10,7 @@ pub(in crate::app) fn item_cells(o: &Online, c: &ClientState) -> Vec<HotbarCell>
         .map(|i| {
             let template = o.bar.get(i).cloned().flatten();
             let count = c.mover.bar[i];
+            let action = keys::Action::Item(i as u8 + 1);
             let (state, ready) = if using == Some(i as u8) {
                 ("using", progress)
             } else if template.is_some() && count > 0 {
@@ -18,7 +19,8 @@ pub(in crate::app) fn item_cells(o: &Online, c: &ClientState) -> Vec<HotbarCell>
                 ("empty", 1.0)
             };
             HotbarCell {
-                key: BAR_KEYS[i],
+                key: keys::cap(action, c.sheet.kit.mode, Platform::HERE),
+                action,
                 ability: template.unwrap_or_else(|| "-".to_string()),
                 state,
                 ready,
@@ -43,52 +45,64 @@ pub(crate) fn hotbar(o: &Online) -> Vec<HotbarCell> {
     // 2026-10-19).
     let kit = &c.sheet.kit;
     let mut cells = Vec::new();
-    let mut cell = |key: &'static str, slot: Option<u8>| {
-        cells.extend(hotbar_cell(c, pack, key, slot));
-    };
-    if kit.mode == gm_core::vocab::Mode::Fps {
-        // The FPS mode (MODES.md 3.7): the three weapons, the one in hand lit, then the
-        // actives on 4 to 7.
-        cell("1", kit.primary);
-        cell("2", kit.secondary);
-        cell("3", kit.knife);
-        for (i, key) in ["4", "5", "6", "7"].into_iter().enumerate() {
-            cell(key, kit.actives.get(i).copied().flatten());
-        }
-        if let Some(held) = cells.get_mut(c.mover.held as usize)
-            && held.state == "ready"
-        {
-            held.state = "active";
-        }
-        cells.extend(item_cells(o, c));
-        return cells;
+    for action in cell_actions(kit.mode) {
+        use keys::Action;
+        let slot = match action {
+            Action::Attack | Action::Weapon(1) => kit.primary,
+            Action::Second | Action::Weapon(2) => kit.secondary,
+            Action::Weapon(_) => kit.knife,
+            Action::Guard => kit.guard,
+            Action::Skill(n) => kit.actives.get(n as usize - 1).copied().flatten(),
+            _ => None,
+        };
+        cells.extend(hotbar_cell(c, pack, action, slot));
     }
-    // The RPG mode's keys (MODES.md 5.5): the kit on 1 to 6, the guard on Shift (Ctrl in
-    // a browser, WEB.md 3.4).
-    let rpg = kit.mode == gm_core::vocab::Mode::Rpg;
-    let keys: [&'static str; 7] = if rpg {
-        ["1", "2", SHIFT_PART_KEY, "3", "4", "5", "6"]
-    } else {
-        ["LMB", "RMB", "X", "1", "2", "3", "4"]
-    };
-    cell(keys[0], kit.primary);
-    cell(keys[1], kit.secondary);
-    cell(keys[2], kit.guard);
-    for (i, key) in keys[3..].iter().enumerate() {
-        cell(key, kit.actives.get(i).copied().flatten());
+    // The FPS mode (MODES.md 3.7): the weapon in hand is lit.
+    if kit.mode == gm_core::vocab::Mode::Fps
+        && let Some(held) = cells.get_mut(c.mover.held as usize)
+        && held.state == "ready"
+    {
+        held.state = "active";
     }
     cells.extend(item_cells(o, c));
     cells
 }
 
-/// One cell of an ability: the key, the ability on the slot (the next stage's in a
-/// chain's window, MODES.md 4.3), and its state from the predicted mover. Nothing for
-/// an empty slot. The ability's definition is the slot's own (`AbilityId` is the pack's
-/// index plus one).
+/// What the seven ability cells do, in the bar's order; the key each shows is the action
+/// map's (`keys::cap`). The FPS mode (MODES.md 3.7): the three weapons, then the actives.
+/// The other two: the weapon's blow, its second move, the guard, the actives.
+pub(in crate::app) const fn cell_actions(mode: gm_core::vocab::Mode) -> [keys::Action; 7] {
+    use keys::Action::{Attack, Guard, Second, Skill, Weapon};
+    match mode {
+        gm_core::vocab::Mode::Fps => [
+            Weapon(1),
+            Weapon(2),
+            Weapon(3),
+            Skill(1),
+            Skill(2),
+            Skill(3),
+            Skill(4),
+        ],
+        _ => [
+            Attack,
+            Second,
+            Guard,
+            Skill(1),
+            Skill(2),
+            Skill(3),
+            Skill(4),
+        ],
+    }
+}
+
+/// One cell of an ability: its key (the action map's for what the cell does), the ability
+/// on the slot (the next stage's in a chain's window, MODES.md 4.3), and its state from
+/// the predicted mover. Nothing for an empty slot. The ability's definition is the slot's
+/// own (`AbilityId` is the pack's index plus one).
 pub(super) fn hotbar_cell(
     c: &ClientState,
     pack: &ContentPack,
-    key: &'static str,
+    action: keys::Action,
     slot: Option<u8>,
 ) -> Option<HotbarCell> {
     let kit = &c.sheet.kit;
@@ -126,7 +140,11 @@ pub(super) fn hotbar_cell(
         .script
         .as_ref()
         .is_some_and(|s| s.ability as usize == slot)
-        || (key == "X" && c.mover.guard != gm_core::sim::GuardState::None);
+        // (The action mode's guard cell alone, as it was when the cell was told by its
+        // `X`: the RPG mode's has never lit.)
+        || (action == keys::Action::Guard
+            && kit.mode == gm_core::vocab::Mode::Action
+            && c.mover.guard != gm_core::sim::GuardState::None);
     let state = if running {
         "active"
     } else if elemental && c.mover.statuses.silenced() {
@@ -139,7 +157,8 @@ pub(super) fn hotbar_cell(
         "ready"
     };
     Some(HotbarCell {
-        key,
+        key: keys::cap(action, kit.mode, Platform::HERE),
+        action,
         ability: d.key.clone(),
         state,
         ready,

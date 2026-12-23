@@ -79,7 +79,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `doll.rs` | the bodies drawn into a screen (`Doll`, LOOK.md 5): their camera, their turn (`DollSpin`), what the selector's and the equipment window's hold and wear |
 | `online.rs` | the zone connection: its events (a handler a message), the travel ticket, the prediction (`Predicted`), where the frame is seen from (`Seen`), the others in sight, what is heard, the stalls, the own stance, launches, marks and view |
 | `view.rs` | the offline `Sim`, the cameras, the facings, the script's fight |
-| `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks |
+| `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks; which key is what it asks the action map (`keys.rs`, 6.1) |
 | `hud_view/` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
 | `looks.rs` | what a body holds and wears, as slots of the renderer (LOOK.md 6) |
 | `window.rs` | the surface, the renderer, the fitting rooms, the pointer grab, the map switch |
@@ -288,7 +288,14 @@ The HUD as before, and:
 - **Travel** lists the zones (name, map, how many play there); a zone that cannot be gone
   to says why instead (here, full, not from a browser). Go asks the zone being played to
   travel (`FromClient::Travel`, as the `T` key does for the zone named on the command line).
-- **Keys** says what the keys do: nothing else tells a new player.
+- **Keys** says what the keys do: nothing else tells a new player. Since 2026-12-23 it
+  is the action map's page (6.1, `keys::page`): the keys of the style the character plays
+  (the title says which) on what the hands are on (a keyboard, a browser's keyboard where
+  Shift and Ctrl trade places, or fingers once one has been seen), grouped move, fight,
+  windows, people, in two columns where the frame is 618 dots wide (else one); a key that
+  cannot be pressed there is not listed, `G` is listed for a game master only (and never in a browser, which has no such page), and a
+  window that is not built (`J`) is not. Until then it was one list of 24 rows for
+  everybody, the gun's `R` and the RPG mode's `Tab` beside the action mode's dodge.
 - **Enter** opens the chat line (5).
 - **I** opens the inventory (ITEMS.md 6.1; under its grid the item bar's four cells, LOOK.md
   3.2, arranged by drag), **O** the equipment (EQUIPMENT.md 4: the body with its places,
@@ -390,6 +397,16 @@ Decided once per frame, in this order:
    of the Keys page), plus `Enter` and `Escape`, and since Phase 11 `I` and `E`, and since
    Phase 12 `P`, and since 2026-10-06 `K`, which open a screen. They are keys only here:
    under rules 1 and 2 they are letters. (`Tab` for the tactical view was removed on 2026-10-06, COMPANIONS.md 6; `V` on 2026-10-07: the camera is the mode's, MODES.md 2. `Space` dodges in the action mode while the kit's dash is ready, `R` reloads in the gun mode; in the RPG mode the pointer is free, a click targets or walks, `Tab` cycles, `1`–`6` are the kit, the right button held turns the camera, MODES.md 5.5.)
+
+### 6.1 The action map (2026-12-23)
+
+Which key of rule 3 does what is one table, `keys.rs` (MODES.md 13 prints it and says who
+reads it): `Action`, `TABLE` (a control does an action in some styles on some platforms),
+`keys::cap(action, style, platform)` for the label of a key cap, `keys::actions(input,
+style, platform)` for the input code, `keys::screen_key(action)` for the screen an action
+opens, `keys::page(style, platform, gm)` for the Keys page. The keys of rules 1 and 2 are
+the toolkit's own and are not in it. A UI script's key names (9) are names of screens'
+keys, not of places on a keyboard, and stay as they are.
 
 `Q` no longer quits (it is a letter one types): Quit
 is in the menu, and closing the window still works. In benchmarks nothing changes: no
