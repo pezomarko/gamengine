@@ -450,30 +450,70 @@ three: the largest component dropped and made positive, the other three in 15 bi
 ±1/√2, the dropped one's index in the top bits of the first two words; under 0.01° of
 error) and the offset as three `i16` of 1/8192 of a hips' height. The bundle's
 `clips.gmk` (`gm_model::clips::ClipSet`, named with its hash in the manifest's `clips`,
-manifest format 7):
+manifest format 7; the set's own version is 2 since 2026-12-23, CH-13):
 
 ```
-magic "GMK1" | version u16 (1) | flags u16 (0) | raw_len u32
+magic "GMK1" | version u16 (2) | flags u16 (0) | raw_len u32
 payload, one zlib stream:
-  clip_count u16, play_count u16, hold_count u16, 2 zero bytes
-  per clip:  key (u8 length + bytes), rate u8, loop u8, frames u16,
-             strike u16, rest u16 (frames; 0xffff for none), stride f32,
-             frames × 132 B
-  per play:  state u8, hold u8 (255 any, 0 empty, 1 blade, 2 heavy, 3 staff, 4 bow,
-             5 gun, 6 other), clip u16, speed u16
-  per hold:  hold u8, prop key (u8 length + bytes)
+  clip_count u16, play_count u16, hold_count u16, ability_count u16
+  per clip:    key (u8 length + bytes), rate u8, loop u8, frames u16,
+               strike u16, rest u16 (frames; 0xffff for none), stride f32,
+               frames × 132 B
+  per play:    state u8, hold u8 (255 any, 0 empty, 254 other, 1.. the holds of the
+               table in its order), clip u16, speed u16, legs u16 (a clip; 0xffff none),
+               ability u16 (an index into the abilities; 0xffff any), flags u8
+               (1 laid over the procedural pose, 2 carried on the move), 1 zero byte
+  per hold:    hold u8, prop key (u8 length + bytes)
+  per ability: key (u8 length + bytes)
 ```
 
 The reader checks every count and length against its bounds before it allocates, every
-mark inside its clip, every play's clip, and refuses a set of another version (the client
-then plays the procedural poses and says so once). The twelve clips of 2026-12-23 are 535
-frames, 70,620 bytes raw, **45,903 bytes** as `clips.gmk`.
+mark inside its clip, every play's clip, legs and ability, and refuses a set of another
+version (the client then plays the procedural poses and says so once: a client of before
+CH-13 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
+raw, **81,869 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903).
 
-**What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows (key, source,
-`loop`, and the two marks in seconds), `[[play]]` rows (the state, the hold, the clip; for
-the run the ground speed the clip was recorded at) and `[holds]` (which props are a blade,
-a heavy weapon, a staff, a bow, a gun). A body's hold is its right hand's prop, or empty
-when the hand is empty or the weapon is sheathed; the hold's own row wins over `any`.
+**What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
+and `[holds]`.
+
+- **A hold** is a name and the props that are it: blade, dagger, heavy, spear, staff, wand,
+  bow, gun, shield. The names are the table's; the code knows only *empty*, *other* (a
+  prop in no list) and *any*. A body's hold is its right hand's prop, or empty when the
+  hand is empty or the weapon is sheathed. A guard and a parry go by the **left** hand's
+  hold when it holds something (a shield's guard is the shield arm's); a left hand's prop
+  with no row of its own (a focus) keeps the procedural shield arm.
+- **A play row** names a state (`blow` stands for the three stances of a swing), a hold and
+  a clip. The hold's own rows win over `any`. A row with `ability = "drill"` is that
+  ability's own, whatever is held, and wins over both: the zone names the ability a body
+  acts (`acting`), the client knows its key from the pack.
+- **Of several rows** a stance could play, the animator takes the one whose clip's own
+  wind-up (`strike`) is nearest the ability's, by ratio: a bolt that leaves in a fifth of a
+  second plays the short `bolt`, a fireball the long `cast`.
+- **`legs = "idle"`**: the hips, the legs and the body's offset are that other clip's,
+  looped, and the row's own clip gives the body from the spine up, which keeps the lean
+  and the turn it was authored with (`spine' = hips_legs⁻¹ · hips_clip · spine_clip`). This
+  is how the library's crouched block is a guard that stands.
+- **`over = true`**: what the clip has moved since its first frame is laid, bone by bone,
+  over the stance's procedural pose. The library's hit is a third of a second; the
+  procedural stagger reels for as long as the stagger lasts; together they flinch and reel.
+- **`carry = true`**, on an idle row: the arms (clavicles to hands) keep that idle's pose
+  while the body strides or is in the air. A two-hander stays in two hands and a crossbow
+  stays levelled on the run; the stride's own torso and legs carry them.
+
+**What a clip is made of** is in its `[[clip]]` row too, for the pipeline
+(`scripts/art/clips.py`, CONTENT.md 7.3): a `source` (a clip of a library, or several one
+after the other), then, in this order, `cut` (one span in seconds, or several joined),
+`mirror` (left and right exchanged: the library's jab is left-handed), `turn` (a bone
+turned in its own frame in every frame), `pose` (keys on the rig: bones set outright at
+times and eased between, written as the procedural poses are, `ry(-82) rx(90)`), `point`
+(the right wrist turned, the same in every frame, so that at one moment what the hand
+holds points forward, or where `to` says, turned about itself by `roll`) and `left_hand`
+(the left arm's two bones solved so that the hand reaches a point on the prop in the right
+hand, so many units along it from the grip, on the striker's skeleton: a two-hander held
+in two hands, a bowstring drawn). A prop lies `across` the forearm (a blade, an axe, a
+bow) or `along` it (a spear, a crossbow, a musket: ITEMS' `fit`), and `point` and
+`left_hand` are told which. **What the free library has no clip for is keyed this way on
+the library's idle**: the kick, the bow's draw and loose, the armed idles.
 
 **The server owns the time** (`gm_model::anim::Animator::advance_motion`):
 
@@ -486,52 +526,96 @@ when the hand is empty or the weapon is sheathed; the hold's own row wins over `
   by construction, and no clip can hide or shorten a wind-up**. The recovery is the clip's
   own, sped up to twice at most; a short recovery is cut off by the next state's fade.
   `gm-tools content report` lists every ability whose times play a clip's part slower than
-  a third or faster than three times its own speed, and a test holds the blows to it.
+  a third or faster than three times its own speed, and a test holds **every** ability to
+  it: none is outside since CH-13 (the casts were, 3.6 to 5.2 times fast, until the quick
+  bolt had its own clip).
 - **A cast.** `[0, strike)` over the ticks to the script's first step (the bolt leaves at
-  the mark), then the clip's own speed.
+  the mark), then the clip's own speed. A projectile's script ends at its bolt
+  (`script_duration`), so what follows the mark is seen only through the fade back to the
+  idle: a shot's clip is its raise, and the kick of a crossbow is not seen.
 - **A stride.** The phase of the loop advances by the ground covered over the stride
   (`stride × the body's hips' height`), not by time, so feet do not slide and the speed is
   the simulation's. The clips whose speeds lie round the body's (smoothed over 150 ms) are
   blended at the same phase: walk at 31 u/s, jog at 172, sprint at 264 (the library's
   root motion: 1.3 m, 5.0 m and 5.5 m a loop).
-- **A guard**, where a row gives it a clip (none does yet, below), is raised at the clip's
-  speed to `strike` and held by drifting to and fro inside `[strike, rest)`; a parry is up
-  at three times the speed. With a shield in the left hand the guard is the procedural
-  shield arm whatever the rows say.
-- **Idle, air** loop on the client's clock; a clip without marks (a death) plays once and
-  holds its last frame.
+- **Legs under a blow.** A body that covers ground while it winds up, swings, recovers,
+  casts, guards, parries, reloads or uses something has the stride's hips and legs under
+  the stance's upper body (a clip's or the procedural pose's): none of it under 40 u/s,
+  all of it from 100. It no longer slides.
+- **A guard** is raised at the clip's speed to `strike` and held by drifting to and fro
+  inside `[strike, rest)`; a parry is up at three times the speed.
+- **Idle, air** loop on the client's clock; a clip without marks (a death, a kit drunk)
+  plays once and holds its last frame.
 - Over a clip's pose, as over a procedural one: the **crouch** (the procedural squat, on
   hips set level, so the head stays at the crouched hitbox; a test holds it) and the look's
   pitch on chest and head. The cross-fades between states are as before.
 
-**The clips of 2026-12-23** (all from the free tiers of the library, CC0, LICENSES.md).
-Twelve are in the set; **nine are played**: `idle`, `walk`, `jog`, `sprint`, `air`, `slash`
-(a one-handed blade's blow and its recovery: a rising cut from a low coil), `punch` (empty
-hands), `cast` (one hand raised, empty hands and a staff), `death`. **Three are in the set
-and played by no row**, after they were judged on captures of the eight bodies in the
-game's renderer: `idle_sword` (the armed stance stands 7.6 units lower than a standing
-striker, half a crouch), `block` (held in a crouch, 7 to 11 units down) and `hit` (a third
-of a second's flinch, then a body standing as if nothing had happened, where the procedural
-stagger reels for as long as the stagger lasts). Their stances are the procedural ones.
+**The clips, and how each was judged.** All are from the free tiers of the library (CC0,
+LICENSES.md) or keyed on its idle. Each was looked at on captures in the game's renderer,
+on the body that owns the weapon at creation (START.md 4) holding it, beside the
+procedural pose for the same moments.
 
-**The rule the first two broke** is the simulation's, not taste: the head band (MODES.md
-3.5) is the top twelve units of the hull wherever the head is drawn, and a crouch means a
-shorter hitbox. So a stance a body *stays in* (standing, striding, in the air) keeps its
-head, on the average of the clip, within half the band (6 units on a striker) of a standing
-body's, and a test holds every played row to it (measured on a striker: idle 1.8 down, walk
-1.3, air 3.1, jog 4.9, sprint 5.9: the sprint's lean is at the edge). A blow, a cast and a
-death pass through lower (the slash's coil is 17 units down for the length of the wind-up).
+| Clip | From | Plays | Judged |
+|---|---|---|---|
+| `idle`, `walk`, `jog`, `sprint`, `air`, `death` | library | standing, the stride, the air, dying | CH-12: a different game from the poses |
+| `slash` | library | a one-handed blade's blow, a staff swung | CH-12; with a staff it is a stick swung from a low coil |
+| `punch` | library | empty hands, the pommel | CH-12 |
+| `cast` | library | a spell with a long raise (the fireball) | CH-12; cast with the left hand, so what the right holds stays at the side |
+| `bolt` | `cast`, 0.37 to 0.83 s | every quick spell and body skill | the left palm thrust out; reads as a spell where both arms out read as a sleepwalker |
+| `zap` | `bolt` mirrored, wrist pointed | the wand's | the Elder points the wand at what she casts at |
+| `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul | the Brute's greataxe goes up over the head and into the ground with the whole body; the strongest change of the package |
+| `smash` | the same, one hand | the sword's third stroke, the soldier's overhead, **the drill**, the hammers' slam | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
+| `cut` | the library's sword attack | the sword's second stroke | a cut down across the body with a step; unlike the first |
+| `thrust` | the cross punch, left hand on the shaft | the spear | the spear lies along the arm, so the punch is the thrust: up at the shoulder, then level and out, in both hands |
+| `jab` | the jab, mirrored, wrist pointed | the dagger | side on, the blade running on from the arm |
+| `stab` | the cross punch, wrist pointed | the sword's `thrust`, the dagger's second | as the jab with the hips in it |
+| `kick` | keyed | the kick: the second move of the greataxe, the spear, the bow and the crossbow | the knee up, the leg out level, the body back; plainly a kick |
+| `bash` | library | the shield's bash | the shield punched forward |
+| `throw` | the overhand throw, to its release | the thrown knife | the arm back and the throw; the library's follow-through bends double to the ground and is cut off |
+| `shoot`, `aim` | the pistol's aim and shot, wrist levelled | what is aimed: the shot, and the idle (carried) | the Veteran stands and runs with the crossbow levelled in both hands, where it was two straight arms |
+| `draw` | keyed | the bow | the body side on, the bow upright on a straight arm, the left hand at the cheek; the string does not bend (the bow is a rigid prop) |
+| `block`, `block_two`, `block_spear` | the library's block from the spine up, on the idle's legs | the guard and the parry of a blade, of a two-hander, of a spear | the weapon across the body where the procedural guard raised an empty forearm; the block's own left arm, thrown out behind for its crouch, is keyed to the side |
+| `shield_up` | library | a shield's guard and parry | the shield before the chest, standing; the procedural one held it edge on beside the head |
+| `hit` | library, laid over | the stagger | a nod of the head over the procedural reel; a small gain |
+| `drink` | library | using an item | the left hand to the mouth, the weapon kept |
+| `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run |
 
-Still procedural beside those: a heavy weapon's blow, a bow's, a gun's; the guard, the
-parry and the stagger; the dash, the knockdown, the reload, the use, the command stance and
-sitting (the library's sit is on a chair); legs that walk under a blow (a body that moves
-while it swings slides, as before); a two-handed hold. Those are the next package's.
+**Tried and not shipped** (the clips are not in the set): the library's armed idle on
+standing legs (bowed forward with the arms spread: its lean belongs to its crouch), the
+library's shield dash for the brute's charge (a dive to the ground), its two sword lunges
+for the spear (the arm ends behind the body: they are passing cuts), its call for the
+bellow (leant on a rail).
+
+**The rule the stances are held to** is the simulation's, not taste: the head band
+(MODES.md 3.5) is the top twelve units of the hull wherever the head is drawn, and a
+crouch means a shorter hitbox. So a stance a body *stays in* (standing, striding, in the
+air, guarding) keeps its head, on the average, within half the band (6 units on a striker)
+of a standing body's, and a test holds every such row to it, on the pose the animator
+draws (the row's clip on its legs). A blow, a cast and a death pass through lower
+(the smash ends with the blade on the ground and the head at the knees).
+
+**Still procedural**, and why:
+
+- **The dash and the brute's charge, the leap's take-off, the knockdown, the reload, the
+  command stance, sitting**: the free tiers have a roll, a slide, a dive and a chair, none
+  of which is these.
+- **A guard with empty hands, a bow or something aimed**: the block is a weapon's.
+- **Strafing and walking backwards**: the stride's legs are the forward loops whichever
+  way the body moves (the free tiers have no strafe); under a blow they are those too.
+- **A musket's shot**: its script is one tick long (the bolt at 0 ms), so no stance shows;
+  what is seen of a gunman is the aim he stands and runs in.
+- **Town idles** (arms folded, talking) and **the dummy's rigid set**: a row is chosen by
+  state, hold and ability, and a townsman or a dummy is none of those. They need the
+  zone to name what a body is (`Look.body`, CH-07) and a row to go by it.
+- **The left hand on a two-hander during another hold's ability clip** (a kick with a
+  greataxe is the idle's one-handed arm), and **fingers**, of which the rig has none.
 
 **Looking at them**: `gm-tools content look sword --clip slash --out x.png` (the fitting
 room in twelve moments of the clip), and `gm-client --offline --headless --crowd 8
 --crowd-dir DIR --crowd-state blow,0.08 --prop sword --screenshot x.ppm` (the game's own
 renderer: the crowd plays one motion, each member a moment further into it than the one on its left; `--no-clips`
-for the procedural poses beside it). CONTENT.md 9.
+for the procedural poses beside it; `--crowd-act 0.7,0.08,0.5,drill` for an ability's own
+times and its own row). CONTENT.md 9.
 
 The mannequin is generated from the rig (jointed segments, 784 triangles), one grey
 (`MANNEQUIN_TINT`; tinted by armour class, cloth pale to plate dark iron, until 2026-10-17,
