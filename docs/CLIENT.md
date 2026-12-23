@@ -210,11 +210,15 @@ colour: `ui.text(Style::Head, Ink::Gold, x, y, "Vesna")`, `ui.measure(style, tex
 `ui.line_of(style)`. The styles are `Small`, `Text`, `Head`, `Big`, `Title`, `Display`; the
 inks `Bone`, `Dim`, `Off`, `Gold`, `Good`, `Bad`; the grounds `Wood` (a panel, `ui.plate`)
 and `Paper` (`ui.paper`: where the game speaks). `ui/theme.rs` maps them to what the bundle
-has. Until the skin's package gives each its own: `Small` is the text face at half the
-scale, `Text` and `Head` the text face, `Big`, `Title` and `Display` the title face; both
-grounds take today's colours; `paper` falls back to the panel's piece and `plate` to the
-tooltip's, and either to a flat plate without a bundle. The older calls (`label`, `ink`,
-`heading`, `small`, `paragraph` with a colour) stay until each screen is redone.
+has. Since the skin (LOOK.md 2.3 and 2.5, the same evening) each style is a face of its
+own, drawn at the whole scale (`Small` 18 px at 1080p, `Text` 22, `Head` 28, `Big` 40,
+`Title` 35 and `Display` 60 in the title face, for fixed strings only); an ink is a colour
+of the palette **by its ground** (bone on wood is ink on paper, gold on wood the red ink),
+every pair at 4.5 to 1 or better; `paper` and `plate` are pieces of the skin, flat without
+a bundle. The words on a piece stand on the piece (`theme::ground_on`: a key cap on wood is
+paper). The older calls (`label`, `ink`, `paragraph` with a colour) stay until each screen
+is redone; `small` draws in the small face and `heading` (a name over a body) in the head
+face.
 
 **Where the code is (2026-12-23).** The files that had grown past what a reader holds were
 split by what they do (CONTRIBUTING.md), with no change of behaviour and every module path

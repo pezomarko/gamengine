@@ -2538,11 +2538,13 @@ mod tests {
         assert_eq!(&big.rgba[..8], &[1, 2, 3, 255, 1, 2, 3, 255]);
         assert_eq!(&big.rgba[24..], &[9, 8, 7, 255, 9, 8, 7, 255]);
         let dir = sources().join("ui");
-        let panel = dir.join("panel.png");
-        assert_eq!(dense_path(&panel, 3), dir.join("panel@3x.png"));
-        // The panel has finer pictures of its own; asked for against a base of another
-        // size they are refused.
-        assert!(dense_picture(&panel, &base, 2).is_err());
+        let lock = dir.join("lock.png");
+        assert_eq!(dense_path(&lock, 3), dir.join("lock@3x.png"));
+        // The padlock has finer pictures of its own (a piece with a curve: LOOK.md 2.2);
+        // asked for against a base of another size they are refused.
+        assert!(dense_picture(&lock, &base, 2).is_err());
+        // A piece of straight lines has the one picture, and is enlarged.
+        assert!(!dense_path(&dir.join("window.png"), 2).is_file());
         let missing = dir.join("no_such_piece.png");
         assert_eq!(dense_picture(&missing, &base, 3).unwrap().w, 6);
     }
