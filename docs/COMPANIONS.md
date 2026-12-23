@@ -472,7 +472,7 @@ generator). Rejected: the altar on the dais
 (the Warden would respawn on whoever performs the rite); a flight up to the middle of the
 gallery (it reads as the way on, which is the stair to the south, lit warm); its steps at the
 south end (whoever backed away from the venomers went down the stair and woke the Warden: 5
-of 32 offline runs; since, 1 of 32, in the last half second of the fight). Run
+of 32 offline runs; since, 2 of 32, in the last three seconds of the fight). Run
 as a wild zone at 64 Hz with `--squads --recruits ironclad,mender,frostweaver
 --arrive-at-entry`. The first three encounters are steps of the ladder (SKILLS.md 5): each
 passes a trial, none drops loot, and all respawn after 600 s, so a party's first attempts
