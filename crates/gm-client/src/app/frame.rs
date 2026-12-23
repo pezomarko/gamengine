@@ -322,8 +322,12 @@ impl App {
             }
         } else if walk {
             // A second standing, five seconds forward, standing again (SOUND.md 7):
-            // what the sound gate renders to a file.
-            let t = self.clock.started.elapsed().as_secs_f32();
+            // what the sound gate renders to a file. By the file's own clock where there is
+            // one: a slow first frame put the steps where the gate reads silence.
+            let t = self
+                .sound
+                .rendered_secs()
+                .unwrap_or_else(|| self.clock.started.elapsed().as_secs_f32());
             MoveInput {
                 yaw: self.sim.yaw,
                 forward: if (1.0..6.0).contains(&t) { 1.0 } else { 0.0 },

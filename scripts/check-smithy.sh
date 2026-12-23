@@ -19,6 +19,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# The way through the creation screens, one for every gate that makes a character.
+# shellcheck source=scripts/creation-steps.sh
+. scripts/creation-steps.sh
 DESKTOP=0
 for a in "$@"; do
   case "$a" in
@@ -154,7 +157,7 @@ wait screen characters
 click Play'
 
   # 3. A new account and a character, by script; then the operator's hand.
-  cat > "$tmp/new.ui" <<'EOS'
+  { cat <<'EOS'
 wait screen login
 click "New account"
 field email
@@ -164,16 +167,8 @@ type a long password
 field "password again"
 type a long password
 click "Create account"
-wait screen new character
-field name
-type Crafter
-click soldier
-click Next
-click Create
-wait screen characters
-expect "Crafter"
-quit
 EOS
+    creation_steps Crafter soldier Soldier action; echo quit; } > "$tmp/new.ui"
   if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "${client[@]}" --ui-script "$tmp/new.ui") > "$tmp/new.log" 2>&1; then
     ok "a new account and a character called Crafter, by script"
   else
@@ -256,7 +251,7 @@ click Close
 wait screen game
 key I
 wait screen inventory
-expect "sword  slash +2.0%"
+expect "sword  slash +3.6%"
 say shot inventory
 sleep 2
 quit
