@@ -152,9 +152,11 @@ const ROCK: [Rect; 9] = [
 const PORTAL_TOP: f32 = 96.0;
 const MOUTH_TOP: f32 = 176.0;
 
-/// The gallery in the Antechamber: 2 m up along its east wall, a flight of steps at its south
-/// end.
-const GALLERY: Rect = [928, 128, 1088, 416];
+/// The gallery in the Antechamber: 2 m up along its east wall beside the way out, its flight
+/// of steps at the NORTH end. With the steps to the south (built first) whoever keeps his
+/// distance from the venomers backed down the stair and woke the Warden in the middle of
+/// this fight: on 5 of 32 offline runs.
+const GALLERY: Rect = [928, 0, 1088, 256];
 const GALLERY_TOP: f32 = ANTECHAMBER.floor + 64.0;
 
 /// The dais the Warden stands before, steps along its whole front.
@@ -199,7 +201,7 @@ const POSTS: [(&str, &str, f32, f32, f32, i32); 7] = [
         "venomer",
         "antechamber",
         992.0,
-        176.0,
+        64.0,
         GALLERY_TOP + STAND,
         180,
     ),
@@ -207,7 +209,7 @@ const POSTS: [(&str, &str, f32, f32, f32, i32); 7] = [
         "venomer",
         "antechamber",
         992.0,
-        368.0,
+        192.0,
         GALLERY_TOP + STAND,
         180,
     ),
@@ -786,8 +788,8 @@ fn antechamber(m: &mut Map, things: &Things) {
         tex::TRIM,
     );
     m.stairs_y(
-        y0 - 128.0,
-        y0,
+        y1 + 128.0,
+        y1,
         x0,
         x1,
         r.floor,
@@ -803,7 +805,7 @@ fn antechamber(m: &mut Map, things: &Things) {
             [x0, y1, GALLERY_TOP],
             tex::TRIM,
         );
-        for y in [y0, 272.0, y1 - 16.0] {
+        for y in [y0, 120.0, y1 - 16.0] {
             solid(
                 m,
                 [x0 - 4.0, y, r.floor],
@@ -824,7 +826,7 @@ fn antechamber(m: &mut Map, things: &Things) {
     });
     m.light(656.0, 32.0, r.floor + 56.0, 330, GREEN);
     m.light(672.0, 400.0, r.floor + 56.0, 230, GREEN);
-    m.light(1008.0, 272.0, r.ceiling - 24.0, 420, GREEN);
+    m.light(1008.0, 128.0, r.ceiling - 24.0, 420, GREEN);
     // The shrine: a stone against the alcove's back wall, a bowl of clean light on it.
     let [x, y, z] = SHRINE;
     solid(

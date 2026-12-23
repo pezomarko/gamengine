@@ -113,7 +113,7 @@ fn the_dungeon_goes_down_room_by_room_from_the_entry_to_the_altar() {
         length(&to_warden)
     );
     // The venomers' gallery is climbed by its steps.
-    let gallery = Vec3::new(992.0, 368.0, -168.0);
+    let gallery = Vec3::new(992.0, 64.0, -168.0);
     let up = grid
         .path_between(antechamber, gallery)
         .expect("the gallery's steps");
