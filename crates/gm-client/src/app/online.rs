@@ -36,6 +36,7 @@ pub(crate) struct Online {
     pub(super) stalls: Vec<StallEntry>,
     /// The zone granted the game master's page (GM.md 1), and its tuning as last told.
     pub(super) gm: bool,
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) tuning: gm_core::tuning::Tuning,
     pub(super) gm_note: String,
     /// The party as the hub has it, and who asked what (PARTY.md 4).
@@ -154,6 +155,7 @@ pub(super) fn online(
         messages: VecDeque::new(),
         stalls: Vec::new(),
         gm: false,
+        #[cfg(not(target_arch = "wasm32"))]
         tuning: Default::default(),
         gm_note: String::new(),
         kills: 0,
@@ -213,7 +215,7 @@ impl App {
         self.screens.menu = None;
         self.screens.bag = None;
         self.screens.people = None;
-        self.screens.gm_page = None;
+        self.screens.close_gm();
         self.session.character = None;
         self.screens.chat.clear();
         self.scene.entities.clear();
@@ -619,7 +621,11 @@ impl App {
                 props,
                 worn,
             } => self.on_content(pack, own, team, props, worn),
+            #[cfg(not(target_arch = "wasm32"))]
             FromZone::Gm(news) => self.on_gm_news(news),
+            // A browser has no game master's page (GM.md 4) and says nothing of one.
+            #[cfg(target_arch = "wasm32")]
+            FromZone::Gm(_) => {}
             FromZone::BuildApplied(build) => self.on_build_applied(build),
             FromZone::Worn(worn) => self.on_worn(worn),
             FromZone::RespecResult(result) => self.on_respec_result(result),
@@ -920,6 +926,7 @@ impl App {
     }
 
     /// What the zone says to its game master (GM.md).
+    #[cfg(not(target_arch = "wasm32"))]
     fn on_gm_news(&mut self, news: GmNews) {
         let Some(o) = self.online.as_mut() else {
             return;
@@ -1320,7 +1327,7 @@ impl App {
                 o.social = Social::default();
                 self.screens.bag = None;
                 self.screens.people = None;
-                self.screens.gm_page = None;
+                self.screens.close_gm();
                 self.scene.entities.clear();
                 self.scene.bodies.clear();
             }

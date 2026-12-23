@@ -56,6 +56,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             smithy: None,
             forge: None,
             people: None,
+            #[cfg(not(target_arch = "wasm32"))]
             gm_page: None,
             character_page: None,
             ui: UiState::default(),
@@ -129,6 +130,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             last_frame: now,
             last_title: now,
             started: now,
+            #[cfg(not(target_arch = "wasm32"))]
             title_frame: 0,
             last_report: now,
             report_frame: 0,
@@ -152,10 +154,15 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             script_stuck: ScriptStuck::default(),
         },
         offline: Offline {
+            #[cfg(not(target_arch = "wasm32"))]
             prop: None,
+            #[cfg(not(target_arch = "wasm32"))]
             worn: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             patches: Vec::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             off: None,
+            #[cfg(not(target_arch = "wasm32"))]
             sheathed: false,
             sound_from: None,
         },

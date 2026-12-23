@@ -31,6 +31,7 @@ impl GameMenu {
         if ui.button_if(col.take(h), "Character", offers.people) {
             return MenuAction::Character;
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if offers.gm && ui.button(col.take(h), "Game master") {
             return MenuAction::Gm;
         }
@@ -100,6 +101,7 @@ impl GameMenu {
             ("O", "the equipment"),
             ("K", "the character: points and kit"),
             ("P", "people, the party, a trade"),
+            #[cfg(not(target_arch = "wasm32"))]
             ("G", "the game master's page"),
             ("E", "look at the stall you stand at"),
             ("B and N", "open, close a stall on a tile"),

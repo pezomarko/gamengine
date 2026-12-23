@@ -113,6 +113,8 @@ jobs:
         run: cargo run -q -p gm-tools --locked -- content check --built assets/built/content
       - name: The words table against its lint and the content's rows (WORDS.md 6)
         run: cargo run -q -p gm-tools --locked -- words check
+      - name: The scenery table, and the committed scenery reproduced byte for byte (CONTENT.md 14)
+        run: cargo run -q -p gm-tools --locked -- art check --built assets/built/content/world
 
   size:
     name: sizes (the native client, both browser builds)
@@ -138,3 +140,17 @@ jobs:
         run: scripts/fetch-web-tools.sh
       - name: Browser builds and their size gate
         run: SIZES_ONLY=1 scripts/check-web.sh
+
+  art:
+    name: art tables (sources, people, props, the licences' section)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # No Blender and no sources here: the tables parse, every model a row names is
+      # committed and every committed model is a row's, the generated section of
+      # LICENSES.md is current (CONTENT.md 7.6). The rebuild itself is art.yml's.
+      - name: The art pipeline's tables against the repository
+        run: python3 scripts/art/build.py check
+      - name: Self-test (a missing file, an orphan, a licence we may not ship, a stale credit must fail)
+        run: python3 scripts/art/build.py check --self-test
