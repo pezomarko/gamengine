@@ -84,7 +84,9 @@ pub enum ArtCmd {
 /// `gm-tools map check` reads the keys from), and the `[[kit]]` rows.
 #[derive(Debug)]
 pub struct Table {
-    /// The short names `source` uses, each a key of `scripts/art/sources.toml`.
+    /// The short names `source` uses, each a key of `scripts/art/sources.toml`, or
+    /// `ours:<directory of the repository>` for what this project made itself (the
+    /// generated models, CONTENT.md 7.8).
     pub kits: BTreeMap<String, String>,
     /// By key.
     pub model: Vec<Row>,
@@ -505,6 +507,11 @@ fn check_boxes(row: &Row, p: &mut Vec<String>) {
     }
 }
 
+/// A kit that is no source's but this project's own work: `ours:<directory>`, whose models
+/// carry the content's licence.
+const OURS: &str = "ours:";
+const OUR_LICENCE: &str = "CC-BY-SA-4.0";
+
 /// The table against the models, the sources' manifest and the licences.
 fn check_all(
     table: &Table,
@@ -546,6 +553,14 @@ fn check_all(
     let manifest: Sources =
         toml::from_str(&text).with_context(|| format!("parsing {}", sources.display()))?;
     for (short, key) in &table.kits {
+        if let Some(dir) = key.strip_prefix(OURS) {
+            if !Path::new(dir).is_dir() {
+                p.push(format!(
+                    "kit `{short}`: `{dir}` is not a directory of the repository"
+                ));
+            }
+            continue;
+        }
         if !manifest.source.iter().any(|s| &s.key == key) {
             p.push(format!(
                 "kit `{short}`: `{key}` is not a source of {}",
@@ -567,7 +582,10 @@ fn check_all(
         for s in &row.source {
             let kit = s.split_once(':').and_then(|(k, _)| table.kits.get(k));
             let theirs = manifest.source.iter().find(|m| Some(&m.key) == kit);
-            if theirs.is_some_and(|m| m.licence != row.licence) {
+            let ours = kit.is_some_and(|k| k.starts_with(OURS));
+            if theirs.is_some_and(|m| m.licence != row.licence)
+                || (ours && row.licence != OUR_LICENCE)
+            {
                 p.push(format!(
                     "{}: licence `{}`, but its source's is another",
                     row.key, row.licence

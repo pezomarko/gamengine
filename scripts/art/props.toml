@@ -22,6 +22,10 @@
 #                      texture, straight into hand space
 #            "synth":  `gm-tools content synth <key>`: drawn by the tool's own code (no row
 #                      since 2026-12-23)
+#            "gen3d":  generated: a row of scripts/art/gen3d/pieces.toml (a concept picture,
+#                      an image-to-3D model's raw mesh, blender-gen3d.py), made by
+#                      scripts/art/gen3d/finish.py where the raw mesh is and kept as
+#                      committed by build.py (CONTENT.md 7.8)
 #   note     what a person should know of it, for the licences' table
 #
 # Rows in the order of the licences' table.
@@ -208,9 +212,9 @@ note = "until 2026-12-23 `gm-tools content synth pistol`"
 # has no `fit`: made in hand space).
 [[prop]]
 key = "maul"
-ours = "scripts/art/made-prop.py maul"
-made = "script"
-note = "the Warden's"
+ours = "scripts/art/gen3d/pieces.toml maul"
+made = "gen3d"
+note = "the Warden's; generated (CONTENT.md 7.8); until 2026-12-24 `made-prop.py maul`"
 
 [[prop]]
 key = "practice_sword"
@@ -220,6 +224,6 @@ note = "the sparring master's"
 
 [[prop]]
 key = "thorn_staff"
-ours = "scripts/art/made-prop.py thorn_staff"
-made = "script"
-note = "the venomers'"
+ours = "scripts/art/gen3d/pieces.toml thorn_staff"
+made = "gen3d"
+note = "the venomers'; generated (CONTENT.md 7.8); until 2026-12-24 `made-prop.py thorn_staff`"
