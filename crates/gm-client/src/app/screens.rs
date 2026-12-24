@@ -545,6 +545,8 @@ impl App {
     pub(super) fn apply_settings(&mut self) {
         self.sound
             .set_volume(self.settings.volume, self.settings.mute);
+        // The world's detail holds from the next map that is built (CONTENT.md 15.2).
+        crate::art::set_quality(crate::art::Quality::of(self.settings.world_detail));
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(a) = &self.active {
             let wanted = self

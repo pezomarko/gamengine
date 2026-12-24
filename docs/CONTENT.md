@@ -1448,14 +1448,20 @@ format** (`render::ArrayPlan`):
 | a GPU with ETC2 and no BC | 512 | ETC2 | the `.etc.` pair |
 | a GPU with neither, or `--texture-format rgba` | 256 | RGBA8, decoded on the CPU | `<name>.gmt` |
 | a CPU adapter (the gates' software GPU, a browser's) | 256 | RGBA8, decoded on the CPU (it samples a compressed texel through a decoder: 15.6) | the base chain alone |
-| a browser, today | 256 | BC1 where the GPU takes it, else decoded | `<name>.gmt`, fetched after the map and before it is built |
+| a phone or a tablet (the page's coarse pointer; `--touch`) | 256 | by its GPU, as above | the base chain alone, always: its art budget is counted without the level above |
+| the player's "the world's detail: low" | 256 | by the GPU | the base chain alone |
+
+"The world's detail" in the settings (`world_detail`: by the device, low, high) is the
+player's word and holds from the next map that is built; "high" gives a CPU adapter the
+512 level too, and never a phone. A browser reads the same files by the same rules, from
+the site and behind the frames (WEB.md 4.1): the base chains first, each tile's average
+colour until then, and the array is looked at from its second level until every tile's
+first has come.
 
 Every layer is first its tile's average colour at every level, then each level of its
 files that is there: a file that is missing leaves a flat colour, not a hole.
-`--texture-tier base|hi` forces the side. The browser's row is the whole of its path
-today: fetching by the GPU's format, the level above the base, streaming behind the first
-frame, a store and a tier setting are the package after this one (WEB.md will say; the
-seam is `gm-client` `art.rs`: `fetch_for`, `tier`, `progress`).
+`--texture-tier base|hi` (the page's `texture-tier`) forces the side, for the gates.
+`art::progress()` is what an interface shows of it: files and bytes asked for and here.
 
 ### 15.3 Where the pictures come from
 
@@ -1554,7 +1560,6 @@ above it cost another 2 to 5 ms and nobody looks at a software GPU's picture.
 - **The level above the base chain is a file of its own** holding that level alone, so a
   desktop reads two files a tile and a phone one, and nothing is stored twice.
 
-**Not done**: the browser's streaming, formats and tiers (the package after this one);
-a second, larger-scale layer over the big ground planes against repetition (LOOK.md
+**Not done**: a second, larger-scale layer over the big ground planes against repetition (LOOK.md
 15.4: not needed at these spans); normal maps (the kit has them; the renderer has no
 light to use them with); the arena's own choice of tiles (its package's).
