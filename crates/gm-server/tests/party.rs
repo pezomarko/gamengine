@@ -855,7 +855,10 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         (TRADE_OPEN, "Bojan", true)
     );
     assert_eq!((mine.coin, theirs.items.len()), (300, 1));
-    assert_eq!(theirs.items[0].what, "a weapon, 40 of 250");
+    assert_eq!(
+        (theirs.items[0].what.as_str(), theirs.items[0].does.last()),
+        ("Weapon", Some(&"Quality 40 of 250".to_string()))
+    );
     assert!(wait_ms > 2000 && wait_ms <= 3000, "{wait_ms}");
     assert_eq!(
         ana.econ(EconOp::TradeAccept { trade, version }).await,
@@ -895,10 +898,10 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     let trade = second;
     let (state, version, _, _, together, ..) = ana.view(trade).await;
     assert_eq!((state, together), (TRADE_CANCELLED, false));
-    // (An accept of a trade that is over is answered with its state.)
+    // (An accept of a trade that is over is told so.)
     assert_eq!(
         ana.econ(EconOp::TradeAccept { trade, version }).await,
-        Err(HubError::Invalid("cancelled".into()))
+        Err(HubError::Invalid(w(W::UiTradeOff).into()))
     );
 
     // --- Leaving: the one who leaves and the one who is left are both told, each by its

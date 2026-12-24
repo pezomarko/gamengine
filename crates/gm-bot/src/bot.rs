@@ -19,6 +19,7 @@ use gm_net::control::WebAddr;
 use gm_net::control::{self, BodyKind, BuildChoice, EncounterState, FromClient, FromZone};
 use gm_net::link::{Link, LinkError, SendHalf, web_connect};
 use gm_net::transport::{SERVER_NAME, web_transport_config};
+use gm_words::{W, w};
 use tokio::time::Instant;
 use tracing::{debug, info};
 
@@ -982,7 +983,7 @@ impl BotRun {
                 self.report.stall_opened = true;
                 info!(name = %self.cfg.name, "stall opened");
             }
-            Err(why) if why.contains("already have a stall") => {
+            Err(why) if why == w(W::SaidStallHaveOneText) => {
                 self.report.stall_opened = true;
                 info!(name = %self.cfg.name, "stall stands from before");
             }

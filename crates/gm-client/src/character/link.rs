@@ -5,7 +5,7 @@
 //!
 //! The zone takes one ask of the kind in a second and answers each exactly once
 //! (MATRIX.md 25.1): presses that come faster are gathered into the next ask. An answer
-//! that is late (`no answer yet: ...`) is pending, not refused: nothing more is asked
+//! that is late (`said.build_late`) is pending, not refused: nothing more is asked
 //! until the build arrives.
 
 use gm_core::build::{Build, ContentPack};
@@ -67,45 +67,16 @@ impl Choice {
     }
 }
 
-/// What the zone says when a change is refused, in its own old voice (gm-server
-/// `zone/words.rs`), and the table's sentence for each (`said.*`: the servers' sweep
-/// makes them one). A sentence that is not here is shown as the zone said it.
-const ZONE_SAYS: &[(&str, W)] = &[
-    ("not in a fight: wait a moment", W::SaidNotInFightText),
-    (
-        "not while the fight goes on: you or your squad are in it",
-        W::SaidBuildFightGoesOnText,
-    ),
-    (
-        "one thing at a time: try again in a moment",
-        W::SaidOneAtATimeText,
-    ),
-    ("not now", W::SaidNotNowText),
-    (
-        "your build was bound at the rite and cannot change",
-        W::SaidBuildBoundText,
-    ),
-];
-
 /// The zone's patience with the hub is over: the change is pending, not refused.
 fn is_late(said: &str) -> bool {
-    said.starts_with("no answer yet") || said == w(W::SaidBuildLateText)
+    said == w(W::SaidBuildLateText)
 }
 
 /// A refusal for a fight: the own body's or its squad's.
 fn is_fight(said: &str) -> bool {
-    [ZONE_SAYS[0], ZONE_SAYS[1]]
+    [W::SaidNotInFightText, W::SaidBuildFightGoesOnText]
         .iter()
-        .any(|(zone, table)| said == *zone || said == w(*table))
-}
-
-/// A refusal as the page says it: the table's sentence where the zone's is known, else
-/// the zone's own as every server's is said (`goods::heard`).
-fn said_of(said: &str) -> String {
-    match ZONE_SAYS.iter().find(|(zone, _)| *zone == said) {
-        Some((_, table)) => w(*table).to_string(),
-        None => crate::goods::heard(said),
-    }
+        .any(|fight| said == w(*fight))
 }
 
 /// The live build between a page and its zone.
@@ -205,7 +176,7 @@ impl BuildLink {
                 if is_fight(why) {
                     self.held = Some(now + REFUSED_HOLD);
                 }
-                self.said = Some((said_of(why), true));
+                self.said = Some((why.clone(), true));
             }
         }
         true
@@ -346,7 +317,7 @@ mod tests {
         let t0 = Instant::now();
         link.change(more(Choice::of(&zone)), &zone);
         link.poll("brute", t0).expect("asked");
-        let refusal = Err("not while the fight goes on: you or your squad are in it".to_string());
+        let refusal = Err(w(W::SaidBuildFightGoesOnText).to_string());
         assert!(link.answered(&refusal, &zone, t0));
         assert_eq!(link.shown(&zone), Choice::of(&zone));
         assert_eq!(link.said(), Some((w(W::SaidBuildFightGoesOnText), true)));
@@ -368,7 +339,7 @@ mod tests {
         let wish = more(Choice::of(&zone));
         link.change(wish, &zone);
         link.poll("brute", t0).expect("asked");
-        let late = Err("no answer yet: your build changes when it comes".to_string());
+        let late = Err(w(W::SaidBuildLateText).to_string());
         assert!(link.answered(&late, &zone, t0 + Duration::from_secs(10)));
         assert_eq!(link.shown(&zone), wish);
         assert_eq!(

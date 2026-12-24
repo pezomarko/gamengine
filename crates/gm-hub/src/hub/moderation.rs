@@ -125,7 +125,7 @@ async fn ban(
             &k.zone,
             HubNotice::Kick {
                 character: k.character,
-                reason: format!("banned: {reason}"),
+                reason: say(W::SaidKickedBannedText, &[("reason", (&reason).into())]),
             },
         )
         .await;
