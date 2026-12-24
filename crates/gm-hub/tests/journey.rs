@@ -706,6 +706,80 @@ async fn a_set_build_keeps_the_body() {
     );
 }
 
+/// What the hub saved it answers as saved (the review's J-02): a reading that fails after
+/// the build is written does not make an error of it, or the zone would tell its player
+/// "refused" of a build the character now has. And the build a character has already is
+/// taken without a write (J-09).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_build_that_was_saved_is_answered_as_saved() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town").await;
+    let (client, session, c) = newcomer(&stand, "Bran", "soldier").await;
+    let (state, _) = enter(&client, session, c.id, &town, "town").await;
+    let was = state.build.clone();
+    let pool = stand.db.pool();
+    let written = async || -> String {
+        sqlx::query_scalar("select updated::text from characters where id = $1")
+            .bind(c.id)
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    };
+
+    // The build it has: answered with a reading, and the row is not touched.
+    let before = written().await;
+    set_build(&town, c.id, &was).await.unwrap();
+    assert_eq!(written().await, before, "nothing was written");
+
+    // Another build, and no reading to be had after it: the readings' numbers have run
+    // out. (Put right again before anything is asserted: the database is shared.)
+    let mut wanted = was.clone();
+    wanted.attributes.str_ -= 2;
+    wanted.attributes.spr += 2;
+    sqlx::query("select setval('gear_seq', nextval('gear_seq'))")
+        .execute(pool)
+        .await
+        .unwrap();
+    let last: i64 = sqlx::query_scalar("select last_value from gear_seq")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "alter sequence gear_seq maxvalue {last}"
+    )))
+    .execute(pool)
+    .await
+    .unwrap();
+    let req = HubRequest::SetBuild {
+        character: c.id,
+        build: wanted.clone(),
+    };
+    let answer = town.request(&req).await;
+    let same = town.request(&req).await;
+    sqlx::query("alter sequence gear_seq no maxvalue")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        answer.map_err(|e| e.to_string()),
+        Ok(HubResponse::Econ(EconReply::Done)),
+        "saved, and said so, with nothing read"
+    );
+    let now = summary(&client, session, c.id).await.build;
+    assert_eq!(now.attributes, wanted.attributes, "the hub holds it");
+    assert_ne!(written().await, before);
+    // Asked again for what it has now, the reading failing still: saved all the same.
+    assert_eq!(
+        same.map_err(|e| e.to_string()),
+        Ok(HubResponse::Econ(EconReply::Done))
+    );
+    // With the readings back, the answer is the reading.
+    set_build(&town, c.id, &now).await.unwrap();
+}
+
 /// A save and a handoff write where a character stands and how long it has played, and
 /// not its build: what a body wore in a team zone is never the character's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -33,7 +33,9 @@ impl Run {
                 character,
                 build,
                 result,
-            } => self.on_build_set(id, character, build, result),
+                tell,
+            } => self.on_build_set(id, character, build, result, tell),
+            ClientEvent::BuildLate { id } => self.on_build_late(id),
             ClientEvent::TrialAnswered {
                 character,
                 trial,

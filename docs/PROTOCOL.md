@@ -1100,6 +1100,16 @@ MATRIX.md 25, with no change of the wire: on `Ok` the zone has put the build int
 where it stands, and `BuildApplied(build)` follows, then `Worn` when the kit changed and
 `Look` when what it holds did; the mode changes with it, live. In a team zone the same
 message is a costume for the visit, worn at the next respawn and never saved).
+Since 2026-12-24 (MATRIX.md 25.1, still no change of the wire): each `Respec` is answered
+by exactly one `RespecResult`. `Err("no answer yet: your build changes when it comes")`
+means the hub is slow, not that the change is refused: the client asks nothing again; if
+the hub takes the build, `BuildApplied` follows without another `RespecResult`, and if it
+refuses, a line of the zone says so (`ChatFrom` from 0, `your build did not change: ...`).
+Until that answer every `Respec` and `Wear` of the session is answered `one thing at a
+time: try again in a moment`. A `Respec` for the build the character has is answered `Ok`
+and no `BuildApplied` follows. A `BuildApplied` may also come much later than its
+`RespecResult(Ok)`: a body that was dead when the hub answered wears the build at its
+respawn.
 
 Appended to `FromZone`:
 

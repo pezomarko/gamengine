@@ -226,6 +226,7 @@ impl Run {
                 locked: reading.locked,
                 journey: reading.journey.clone(),
                 arrival_reported: false,
+                rounds: Vec::new(),
                 character: h.character,
                 joined: Instant::now(),
                 play_seconds_before: h.play_seconds,

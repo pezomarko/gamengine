@@ -827,6 +827,44 @@ impl Zone {
         Ok(())
     }
 
+    /// A living body's own build from now on, where it stands (MATRIX.md 25): the sheet is
+    /// compiled again with what it wears, and the body is rearmed for the new kit as at a
+    /// change of gear (`Mover::rearm`): nothing running, no statuses, and a cooldown goes
+    /// with its ability to wherever that now sits; one that leaves the kit while cooling
+    /// is set aside until it comes back, and what is new is ready. The place, the item
+    /// bar and the guns stand (by hand, with no more rounds than the hand had: a change is
+    /// no reload), and the health, the stamina and the focus within the new maxima: no
+    /// heal and no rest. Told as a `Respawned`, so that the client's prediction and
+    /// everybody's picture switch. A dead body takes a build at its respawn
+    /// (`request_respec`); nothing is done to one here. `Ok(false)`: nothing was done (it
+    /// is the build the body has, or the body is down or not there).
+    pub fn set_build(&mut self, id: EntityId, build: Build) -> Result<bool, BuildError> {
+        build.validate(&self.content)?;
+        let content = &self.content;
+        let Some(p) = self.players.get_mut(&id).filter(|p| p.alive) else {
+            return Ok(false);
+        };
+        // This is the newer word: a build that waited for the respawn waits no more.
+        p.pending_build = None;
+        if p.sheet.build == build {
+            return Ok(false);
+        }
+        let sheet = Sheet::wearing(build, p.worn.clone(), content, p.team());
+        let was = std::mem::replace(&mut p.sheet, sheet);
+        let guns = p.mover.guns;
+        p.mover.rearm(&was.kit, &p.sheet, p.last_input_tick);
+        for (g, had) in p.mover.guns.iter_mut().zip(guns) {
+            g.magazine = had.magazine.min(g.magazine);
+            g.reserve = had.reserve;
+        }
+        p.health = p.health.min(p.sheet.derived.health);
+        p.mover.stamina = p.mover.stamina.min(p.sheet.derived.stamina);
+        p.mover.focus = p.mover.focus.min(p.sheet.derived.focus);
+        self.swings.retain(|s| s.attacker != id);
+        self.events.push(ZoneEvent::Respawned(id));
+        Ok(true)
+    }
+
     /// A game master's healing (GM.md 2): full health, stamina and focus, every cooldown
     /// ready, every status gone; where the body stands. Nothing for a dead body: that is
     /// what a respawn is for.
