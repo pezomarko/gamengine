@@ -327,12 +327,18 @@ async fn a_joiner_is_told_its_journey() {
             _ => None,
         })
         .await;
-    // (The practice ground is built, START.md 3.3: this one arrived in the Square, and is
-    // told where to go; `tests/practice.rs` has the rest.)
-    assert_eq!(
-        practice,
-        Err(gm_words::w(gm_words::W::SaidPracticeOutsideText).to_string())
-    );
+    // (The practice ground is built, START.md 3.3, and the journey's first spawn is in
+    // it: the practice begins, nothing lent and no rack near, and ends when asked;
+    // `tests/practice.rs` has the rest.)
+    assert_eq!(practice, Ok(Some(Default::default())));
+    wire.say(FromClient::Practice(PracticeAsk::End)).await;
+    let ended = wire
+        .next("the practice's end", |m| match m {
+            FromZone::Practice(r) => Some(r),
+            _ => None,
+        })
+        .await;
+    assert_eq!(ended, Ok(None));
     // The hub's books move (its first blow and the sparring master, as a zone would have
     // reported them), and the next reading the zone is told carries it to the client.
     for trial in [ARRIVAL, "yard"] {
@@ -1027,10 +1033,11 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
     let off = (journey.arrived - stand.first.origin).truncate().length();
     assert!(off <= 128.0, "arrived {off} units from the first spawn");
     assert!(journey.blow_s.is_some() && journey.done, "{journey:?}");
-    assert_eq!(
-        journey.practice,
-        gm_bot::journey::Asked::Refused(words::NOT_BUILT.into())
-    );
+    // At the rack (START.md 3.3): a weapon lent, every cell open with it in hand, and
+    // put back before the master (the Yard below is passed with its own).
+    assert_eq!(journey.practice, gm_bot::journey::Asked::Done);
+    assert!(!journey.lent.is_empty(), "{journey:?}");
+    assert_eq!(journey.locked_there, Some(0));
     let stage = |key: &str| journey.stages.iter().find(|s| s.stage == key);
     assert!(stage(ARRIVAL).is_some_and(|s| s.booked), "{journey:?}");
     let yard = stage("yard").expect("the Yard");
