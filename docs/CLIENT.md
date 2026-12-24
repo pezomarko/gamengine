@@ -434,21 +434,32 @@ character looked at the gateway's wall and not up the line from the Yard to the 
 
 The HUD as before, and:
 
-- **Escape** opens the **menu**: Resume, Inventory, People, Travel, Settings, Keys, Leave, Quit. While it is
-  up the body stands (the frames sent to the zone hold no keys) and can be hit: there is no
-  pause in a shared world, and the menu says so. A replay and an offline walk have the
-  menu too: it is where Quit and the settings are.
-- **Travel** lists the zones (name, map, how many play there); a zone that cannot be gone
-  to says why instead (here, full, not from a browser). Go asks the zone being played to
-  travel (`FromClient::Travel`, as the `T` key does for the zone named on the command line).
-- **Keys** says what the keys do: nothing else tells a new player. Since 2026-12-23 it
-  is the action map's page (6.1, `keys::page`): the keys of the style the character plays
-  (the title says which) on what the hands are on (a keyboard, a browser's keyboard where
-  Shift and Ctrl trade places, or fingers once one has been seen), grouped move, fight,
-  windows, people, in two columns where the frame is 618 dots wide (else one); a key that
-  cannot be pressed there is not listed, `G` is listed for a game master only (and never in a browser, which has no such page), and a
-  window that is not built (`J`) is not. Until then it was one list of 24 rows for
-  everybody, the gun's `R` and the RPG mode's `Tab` beside the action mode's dodge.
+- **Escape** opens the **menu** (2026-12-24, mockup 16): a window, its rows in groups with
+  a rule between. *Resume*; then what the character has, each row with the cap of the key
+  that does the same from the game (`keys::cap`: none under fingers): *My character* (what
+  `C` opens, `keys::screen_key`), *Inventory*, *Journey* once the map's screen is behind
+  its key (until then there is no row), *People*, *Travel*, and natively *Game master* for
+  one; then *Settings*, *Controls*, and in a browser *Fullscreen*; then *Change character*
+  and, natively, *Quit game*. A row that cannot work is not drawn (a client that joined a
+  zone directly has no hub to ask: no character's rows, no travel, nothing to leave to),
+  so no row is ever grey. The bar says where this is. While it is up the body stands (the
+  frames sent to the zone hold no keys) and can be hit: there is no pause in a shared
+  world, and the menu says so. A replay and an offline walk have the menu too: it is where
+  Quit and the settings are. The rows are words on the left of a button and its key on
+  the right; the equipment and the character's page are `O` and `K` until "my character"
+  is one window (they were rows of the menu until 2026-12-24).
+- **Travel**, and `E` at a signpost or a door: 4.7.
+- **Controls** (the Keys page) says what the keys do: nothing else tells a new player. It
+  is the action map's page (6.1, `keys::PAGE`) in the table's words (`ui.controls`): the
+  keys of the style the character plays (the bar says "Control style: Classic", and
+  follows a change of style made while the page is up) on what the hands are on (a
+  keyboard, a browser's keyboard where Shift and Ctrl trade places, or fingers once one
+  has been seen), grouped Moving, Fighting, Windows, People, each key drawn as a key cap,
+  in two columns where the frame is 620 dots wide (else one); a key that cannot be
+  pressed there is not listed, `G` is listed for a game master only (and never in a
+  browser, which has no such page), and a window that is not built (`J`) is not. The
+  window's close button and Escape go back to the menu. (Until 2026-12-23 it was one list
+  of 24 rows for everybody; until 2026-12-24 lines of text on a panel.)
 - **Enter** opens the chat line (5).
 - **I** opens the inventory (ITEMS.md 6.1; under its grid the item bar's four cells, LOOK.md
   3.2, arranged by drag), **O** the equipment (EQUIPMENT.md 4: the body with its places,
@@ -486,12 +497,64 @@ day past its last use, 7) is still there when the zone is left.
 
 ### 4.6 Settings
 
-Mouse sensitivity (a slider, 0.01 to 0.20 degrees per count), the sound's volume (a
-slider, 0 to 100) and "no sound" (a box; SOUND.md 3.2), the size of text (by the window,
-or one of 1 to 4; a size the window has no room for gives way, 3), invert the mouse's up
-and down, fullscreen (not in a browser: the page has its own
-button). Applied at once and saved within a second. Every button pressed on any screen
-clicks (SOUND.md 3).
+A window (2026-12-24). *Volume*: 0 to 100% in steps of ten between a minus and a plus,
+said as "70%" (a volume written by hand lands on the steps), and a box, *No sound*
+(SOUND.md 3.2). *Mouse speed*: 1 to 10 between a minus and a plus, the ten steps of
+`SENSITIVITY_RANGE` (0.01 to 0.20 degrees per count; a sensitivity written by hand is said
+as the nearest step and stays what it was until a step is taken), and a box, *Invert mouse
+up and down*. A minus or a plus at its end is off and says so. *Text size*: one of four
+side by side, *Fits the window* or *Small*, *Medium*, *Large* (the scales 1 to 3; a file
+that says 4 is shown as the largest; a size the window has no room for gives way, 3).
+*Fullscreen*, a box (not in a browser: there it is a row of the menu, which asks the
+page). Applied at once and saved within a second. Every button pressed on any screen
+clicks (SOUND.md 3). The window's close button and Escape go back to the menu.
+
+Rejected: the toolkit's slider for the two numbers (it prints its value itself, as
+`0.07` and `70.00`: asked of the kit, `progress/toolkit-asks.md`); a switch of control
+style here (the style is a build change of the character's window, live for an unbound
+character since PR 118, and not a setting of the program).
+
+### 4.7 The ways out: travel, the signpost, the doors
+
+One card on paper (mockup 17) for three ways in: *Travel* in the menu, `E` at a signpost
+(a post the map's `gm_sign` boards hang on, within the stall's reach: the corner says
+"Read the sign") and `E` at a door (a `gm_travel` of the map, within its radius: "Enter
+the Dungeon", "Enter the Arena"). Opening asks the hub two things: the zones
+(`ListZones`) and the account's characters (`Characters`), whose journey says what this
+one has passed.
+
+- **Rows**, a zone each (`travel.row.<zone>`): the place's name and what it is for, both
+  from the words table (`place.<zone>`); at the right "You are here", "Your next stage",
+  "Full", or who is there ("7 players", "Nobody there").
+- **A lock is what the hub enforces.** A zone asks for trials (`ZoneSummary::requires`)
+  and the hub lets in a character that has passed any one of them (`Hub::gate`). The card
+  applies the same rule to the same two lists, so a row is locked exactly when the hub
+  would refuse; it reads no second source (the journey's table says the arena `needs`
+  the rite, and the hub has opened it on the Warden or the rite since PR 125). A locked
+  row is dim, with a padlock and when it opens, in the stages' names: "Opens after the
+  Rite.", and for two "Opens after the Warden or the Rite." (`ui.travel.lock_stage`,
+  `lock_either`; three would read "a, b or c"). A trial the journey has no stage for is
+  "Locked" and never shown as its key. Until the hub has said what the character passed,
+  a zone that asks for anything is locked.
+- **What is picked as it opens**: the place of the journey's next stage when that is not
+  here; else the zone the door leads to; else the first place one can go to. Never a row
+  that is shut (here, locked, full, not from a browser); none at all when every row is.
+- **Beside the list**: the picked place's name and line, why it is shut if it is, and two
+  buttons: *Go* (Enter, a double click on the row) and *Close* (*Back* when it was opened
+  from the menu; Escape). Go is off for a shut place and for none, and says the same
+  sentence the row does.
+- **Going**: Go asks the zone being played (`FromClient::Travel`) and the card stays,
+  saying "Travelling to the Dungeon..."; when the place changes under it, it closes. **A
+  refusal is said in the card** (`FromZone::TravelRefused` goes to `Travel::refused`
+  while a card waits for it; only with no card does it go to the HUD's lines): in the
+  table's words by what the zone's own were about (`said.travel_full`, `_same`,
+  `_no_browser`, `_lost`, `_in_fight`, else `_closed`), a lock as the row says it. Go is
+  on again after one.
+
+Not built: a picture of the place and the walk to it ("140 m on foot") of the mockup
+(there is no picture and no route in the data); a mark of its own for each place (the
+skin has a padlock and the "here" mark; the others have none); the doors of the dungeon
+and the arena back to the town (their maps have no `gm_travel`).
 
 ## 5. Chat
 
