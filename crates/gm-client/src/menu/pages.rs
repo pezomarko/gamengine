@@ -310,7 +310,13 @@ fn number_row<C: Canvas>(
     (lowest, highest): (bool, bool),
 ) -> i32 {
     let s = ui.scale;
-    ui.text(Style::Text, Ink::Bone, r.x, mid(ui, Style::Text, r), w(name));
+    ui.text(
+        Style::Text,
+        Ink::Bone,
+        r.x,
+        mid(ui, Style::Text, r),
+        w(name),
+    );
     let at = Rect::new(r.x + r.w - 120.0 * s, r.y, 120.0 * s, r.h);
     ui.stepper(
         id,

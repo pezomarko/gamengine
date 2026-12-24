@@ -78,13 +78,13 @@ fn lock_words(requires: &[String], stages: &[StageDef]) -> String {
         .collect();
     match names.as_deref() {
         Some([one]) => say(W::UiTravelLockStage, &[("stage", one.as_str().into())]),
-        Some([first @ .., last]) if !first.is_empty() => say(
-            W::UiTravelLockEither,
-            &[
-                ("a", first.join(", ").into()),
-                ("b", last.as_str().into()),
-            ],
-        ),
+        Some([first @ .., last]) if !first.is_empty() => {
+            let first = first.join(", ");
+            say(
+                W::UiTravelLockEither,
+                &[("a", first.as_str().into()), ("b", last.as_str().into())],
+            )
+        }
         _ => w(W::UiTravelLocked).to_string(),
     }
 }
@@ -92,7 +92,13 @@ fn lock_words(requires: &[String], stages: &[StageDef]) -> String {
 impl Travel {
     /// Ask the hub for the zones and for this account's characters (whose journeys say
     /// what is open to each), and start from nothing.
-    pub fn open(&mut self, hub: &dyn HubApi, session: SessionId, want: Option<String>, at_sign: bool) {
+    pub fn open(
+        &mut self,
+        hub: &dyn HubApi,
+        session: SessionId,
+        want: Option<String>,
+        at_sign: bool,
+    ) {
         *self = Travel {
             picked: ui::NONE,
             asked: [
@@ -288,10 +294,9 @@ impl Travel {
             return ListEvent::None;
         }
         let next = self.next(place).map(|z| z.id.clone());
-        ui.focus_default(&id!("travel.row"));
-        ui.row_keys(self.zones.iter().map(|z| z.id.as_str()));
+        ui.focus_default(&id!("travel.rows"));
         let n = self.zones.len();
-        let (rows, event) = ui.rows(&id!("travel.row"), r, n, ROW * s, &mut self.picked);
+        let (rows, event) = ui.rows(&id!("travel.rows"), r, n, ROW * s, &mut self.picked);
         // Another place picked: what the zone said of the last one is of the last one.
         if event == ListEvent::Picked {
             self.refusal = None;
@@ -301,6 +306,18 @@ impl Travel {
             let shut = self.shut(zone, place);
             let is_next = next.as_deref() == Some(zone.id.as_str());
             row(ui, at, zone, shut.as_ref(), is_next);
+            // A row by its zone (`travel.row.town`), whatever its place in the list:
+            // `Ui::rows` numbers its own.
+            ui.saw(ui::Seen {
+                kind: ui::SeenKind::Label,
+                id: Some(Id::of("travel.row", &zone.id)),
+                text: crate::words::place(&zone.id).0.to_string(),
+                rect: at,
+                style: Style::Head,
+                ground: ui::Ground::Paper,
+                off: shut.is_some(),
+                picked: self.picked == i,
+            });
         }
         event
     }
@@ -347,7 +364,10 @@ impl Travel {
         let off = match (&self.going, picked) {
             (Some(_), _) => self.status(None, place).map(|(words, _)| words),
             (None, None) => Some(w(W::UiTravelPick).to_string()),
-            (None, Some(_)) => self.status(shut.as_ref(), place).filter(|_| shut.is_some()),
+            (None, Some(_)) => shut
+                .as_ref()
+                .and_then(|shut| self.status(Some(shut), place))
+                .map(|(words, _)| words),
         };
         let go_at = buttons.rest();
         let go = ui.button_or(id!("travel.go"), go_at, w(W::UiTravelGo), off.as_deref());
@@ -380,7 +400,13 @@ fn para<C: Canvas>(
 
 /// A row of the list in `at`: the place's mark and name; under it what it is for, or the
 /// padlock and when it opens; at the right who is there.
-fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, zone: &ZoneSummary, shut: Option<&Shut>, next: bool) {
+fn row<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    at: Rect,
+    zone: &ZoneSummary,
+    shut: Option<&Shut>,
+    next: bool,
+) {
     let s = ui.scale;
     let locked = matches!(shut, Some(Shut::Locked(_)));
     let ink = if locked { Ink::Off } else { Ink::Bone };
@@ -397,18 +423,33 @@ fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, zone: &ZoneSummary, shut: Option
         ui.canvas.layer(ui::LAYER_INK);
         ui.canvas.image(mx.round(), my, side, side, piece, [1.0; 4]);
     }
-    ui.text(Style::Head, ink, x, at.y + 4.0 * s, crate::words::place(&zone.id).0);
+    ui.text(
+        Style::Head,
+        ink,
+        x,
+        at.y + 4.0 * s,
+        crate::words::place(&zone.id).0,
+    );
     // At the right: where one is, the journey's next place, or who is there.
     let note = match shut {
         Some(Shut::Here) => (w(W::UiTravelHere).to_string(), Ink::Bone),
         Some(Shut::Full) => (w(W::UiTravelFull).to_string(), Ink::Bad),
         _ if next => (w(W::UiTravelNext).to_string(), Ink::Bad),
         _ if zone.players == 0 => (w(W::UiTravelEmpty).to_string(), Ink::Dim),
-        _ => (count(P::UiTravelPlayers, zone.players as i64, &[]), Ink::Dim),
+        _ => (
+            count(P::UiTravelPlayers, zone.players as i64, &[]),
+            Ink::Dim,
+        ),
     };
     let note_w = ui.measure(Style::Small, &note.0);
     let note_x = at.x + at.w - 6.0 * s - note_w;
-    ui.text(Style::Small, note.1, note_x.round(), mid(ui, Style::Small, at), &note.0);
+    ui.text(
+        Style::Small,
+        note.1,
+        note_x.round(),
+        mid(ui, Style::Small, at),
+        &note.0,
+    );
     let room = (x, at.y + 18.0 * s, note_x - 8.0 * s - x);
     match shut {
         Some(Shut::Locked(when)) => {

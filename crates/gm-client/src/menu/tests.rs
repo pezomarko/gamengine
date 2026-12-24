@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::net::SocketAddr;
 
 use super::*;
-use crate::ui::tests::{Recorder, SIZES, tidy};
+use crate::ui::tests::{Recorder, SIZES, tidy, tidy_in};
 use crate::ui::{SeenKind, UiInput, UiState};
 use gm_core::sim::test_content;
 use gm_core::tick::TickRate;
@@ -135,9 +135,13 @@ impl Bench {
             character: Some(5),
             stages: &self.stages,
         };
-        let action = self
-            .menu
-            .frame(&mut ui, hub.map(|h| (h, S)), self.offers, place, &mut self.set);
+        let action = self.menu.frame(
+            &mut ui,
+            hub.map(|h| (h, S)),
+            self.offers,
+            place,
+            &mut self.set,
+        );
         ui.end();
         self.drawn = Some(canvas);
         action
@@ -184,10 +188,43 @@ impl Bench {
         self.st.find_id(id).is_some()
     }
 
-    /// Everything the last frame drew is where it may be, in words the table knows.
+    /// Everything the last frame drew is where it may be, in words the table knows:
+    /// the window or the card (what is drawn first over the shade) is no larger than
+    /// 620 by 352 dots and inside the frame, everything seen is inside it, nothing is cut
+    /// short, no two things to press overlap, and every text can be read on its ground.
     fn tidy(&self, what: &str) {
-        tidy(self.drawn.as_ref().expect("a frame"), &self.st, 620.0);
+        let canvas = self.drawn.as_ref().expect("a frame");
+        // (The shade is the frame's: the toolkit's own rule would take it for the panel.)
+        tidy_in(canvas, &self.st, 620.0, true);
+        let scale = crate::ui::scale_for(self.size, 620.0, 0);
+        let window = canvas.rects[1].0;
+        assert!(
+            window.w <= 620.0 * scale + 0.5 && window.h <= 352.0 * scale + 0.5,
+            "{what}: {} by {} dots",
+            window.w / scale,
+            window.h / scale
+        );
+        let inside = |r: &Rect| {
+            r.x >= window.x - 0.5
+                && r.y >= window.y - 0.5
+                && r.x + r.w <= window.x + window.w + 0.5
+                && r.y + r.h <= window.y + window.h + 0.5
+        };
+        assert!(inside(&Rect::new(0.0, 0.0, 0.0, 0.0)) || window.x >= 0.0 && window.y >= 0.0);
+        assert!(
+            window.x + window.w <= self.size.0 && window.y + window.h <= self.size.1,
+            "{what}: {window:?} leaves the frame"
+        );
+        for seen in &self.st.seen {
+            assert!(
+                inside(&seen.rect),
+                "{what}: {:?} at {:?} is outside {window:?}",
+                seen.text,
+                seen.rect
+            );
+        }
         assert!(self.st.clipped.is_empty(), "{what}: {:?}", self.st.clipped);
+        crate::ui::tests::assert_contrast(canvas, what, 4.5, &[]);
     }
 }
 
@@ -207,13 +244,12 @@ fn the_menu_goes_back_opens_leaves_and_quits() {
     ] {
         assert_eq!(b.click(id, Some(&hub)), MenuAction::Open(action), "{id}");
         let row = b.st.find_id(id).unwrap().rect;
-        let caps: Vec<&str> = b
-            .st
-            .seen
-            .iter()
-            .filter(|s| s.style == Style::Small && row.contains(s.rect.centre()))
-            .map(|s| s.text.as_str())
-            .collect();
+        let caps: Vec<&str> =
+            b.st.seen
+                .iter()
+                .filter(|s| s.style == Style::Small && row.contains(s.rect.centre()))
+                .map(|s| s.text.as_str())
+                .collect();
         assert_eq!(caps, [cap], "{id}");
     }
     assert_eq!(b.click("menu.leave", Some(&hub)), MenuAction::Leave);
@@ -246,7 +282,12 @@ fn a_client_that_joined_a_zone_directly_is_offered_less() {
         ..ALL
     };
     b.idle(None);
-    for id in ["menu.travel", "menu.leave", "menu.inventory", "menu.character"] {
+    for id in [
+        "menu.travel",
+        "menu.leave",
+        "menu.inventory",
+        "menu.character",
+    ] {
         assert!(!b.has(id), "{id}: nothing to ask and nobody to ask it of");
     }
     assert!(b.has("menu.back") && b.has("menu.quit") && b.has("menu.settings"));
@@ -345,7 +386,11 @@ fn the_controls_are_the_styles_on_the_platform() {
                     assert_eq!(lines.len(), map.len(), "{at}");
                     for (line, of_map) in lines.iter().zip(&map) {
                         assert_eq!(line.group, of_map.group, "{at}");
-                        let between = if of_map.keys.contains(" or ") { " or " } else { " " };
+                        let between = if of_map.keys.contains(" or ") {
+                            " or "
+                        } else {
+                            " "
+                        };
                         assert_eq!(line.caps.join(between), of_map.keys, "{at}");
                         assert!(b.st.shows(line.words), "{at}: {}", line.words);
                         for cap in &line.caps {
@@ -366,12 +411,11 @@ fn the_controls_are_the_styles_on_the_platform() {
                         "{at}"
                     );
                     // No two texts of the page overlap (a long line and the next column).
-                    let texts: Vec<_> = b
-                        .st
-                        .seen
-                        .iter()
-                        .filter(|s| s.kind == SeenKind::Label && !s.text.is_empty())
-                        .collect();
+                    let texts: Vec<_> =
+                        b.st.seen
+                            .iter()
+                            .filter(|s| s.kind == SeenKind::Label && !s.text.is_empty())
+                            .collect();
                     for (i, a) in texts.iter().enumerate() {
                         for other in &texts[i + 1..] {
                             let (p, q) = (a.rect, other.rect);
@@ -423,7 +467,10 @@ fn travel_picks_the_next_stages_place_and_never_a_locked_one() {
     b.idle(Some(&hub));
     b.tidy("travel");
     let row = |b: &Bench, zone: &str| b.st.find_id(&format!("travel.row.{zone}")).unwrap().clone();
-    assert!(row(&b, "dungeon").picked, "the next stage's place is picked");
+    assert!(
+        row(&b, "dungeon").picked,
+        "the next stage's place is picked"
+    );
     assert!(b.st.shows("Your next stage") && b.st.shows("You are here"));
     assert!(b.st.shows("7 players") && b.st.shows("Dungeon"));
     // The arena asks for the Warden or the Rite: the row says when it opens.
@@ -465,7 +512,8 @@ fn a_locked_place_says_when_it_opens_and_cannot_be_gone_to() {
     b.idle(Some(&hub));
     b.idle(Some(&hub));
     b.tidy("the card at a door");
-    let picked = |b: &Bench, zone: &str| b.st.find_id(&format!("travel.row.{zone}")).unwrap().picked;
+    let picked =
+        |b: &Bench, zone: &str| b.st.find_id(&format!("travel.row.{zone}")).unwrap().picked;
     assert!(!picked(&b, "arena") && picked(&b, "dungeon"));
     // Picked by hand: Go is off and says the lock's sentence, as the row and the card do.
     b.click("travel.row.arena", Some(&hub));
@@ -575,7 +623,7 @@ fn every_page_is_whole_at_every_size() {
             ui.end();
             tidy(&canvas, &st, 340.0);
             // A player's words; the paths and the certificate's trouble are the log's.
-            assert!(st.shows("only the offline walk works here."));
+            assert!(st.shows("No game server is set up"));
             assert!(!st.shows("hub") && !st.shows("certificate"));
             assert!(st.find_id("title.walk_around_offline").is_some());
             assert!(st.clipped.is_empty(), "{:?}", st.clipped);

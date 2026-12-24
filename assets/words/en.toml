@@ -2305,6 +2305,10 @@ pick = "Pick a place to go to."
 asking = "Reading the sign..."
 no_answer = "The sign could not be read. Close it and try again."
 
+# ---------- the screen of a client with no game server named (menu/title.rs) ----------
+[ui.offline]
+title = "No game server"
+
 # ---------- settings (menu.rs:333-373; ui.rs:1681 prints sliders as {value:.2}) ----------
 [ui.settings]
 title = "Settings"

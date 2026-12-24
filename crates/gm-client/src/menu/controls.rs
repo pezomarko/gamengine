@@ -63,25 +63,22 @@ fn group_words(group: keys::Group) -> W {
     }
 }
 
-/// The page's lines for a style on a platform, by the rules of `keys::page` (a test
-/// holds the two to each other): nothing that cannot be pressed there, no window that is
-/// not built, the game master's key for a game master; a row of one action shows every
-/// key of it, a row of several the first key of each.
+/// The page's lines for a style on a platform: the action map's own (`keys::page`:
+/// nothing that cannot be pressed there, no window that is not built, the game master's
+/// key for a game master), each with its keys one by one, to be drawn as caps (a row of
+/// one action shows every key of it, a row of several the first key of each: a test holds
+/// them to the map's own string), and with the table's words for what they do.
 pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool) -> Vec<Line> {
     let mut out = Vec::new();
-    for row in keys::PAGE {
-        let unbuilt = row.group == keys::Group::Windows
-            && row.actions.iter().all(|a| keys::screen_key(*a).is_none());
-        #[cfg(not(target_arch = "wasm32"))]
-        let hidden = !gm && row.actions.contains(&keys::Action::OpenGm);
-        #[cfg(target_arch = "wasm32")]
-        let hidden = {
-            let _ = gm;
-            false
-        };
-        if row.styles & keys::style_bit(style) == 0 || unbuilt || hidden {
+    for line in keys::page(style, platform, gm) {
+        // The row of the map the line was made from: the one that says the same.
+        let Some(row) = keys::PAGE.iter().find(|row| {
+            row.styles & keys::style_bit(style) != 0
+                && row.group == line.group
+                && row.does == line.does
+        }) else {
             continue;
-        }
+        };
         let take = if row.actions.len() > 1 { 1 } else { usize::MAX };
         let mut caps: Vec<&'static str> = Vec::new();
         for action in row.actions {
@@ -92,7 +89,7 @@ pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool) -> Vec<Lin
                 }
             }
         }
-        if let (false, Some(words)) = (caps.is_empty(), does(row.actions[0], style)) {
+        if let Some(words) = does(row.actions[0], style) {
             out.push(Line {
                 group: row.group,
                 caps,
@@ -103,10 +100,14 @@ pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool) -> Vec<Lin
     out
 }
 
-/// The lines in columns: a group's heading (no caps), then its lines. Two columns where
-/// the frame has the room (the hands, then the windows and the people), else one.
-fn columns(lines: &[Line], two: bool) -> Vec<Vec<(&[&'static str], &'static str)>> {
-    let mut cols: Vec<Vec<(&[&'static str], &'static str)>> = vec![Vec::new()];
+/// A row as it is drawn: a group's heading (the group, and no caps), or the caps of a
+/// line and what they do.
+type Drawn<'l> = (Option<keys::Group>, &'l [&'static str], &'static str);
+
+/// The lines in columns: a group's heading, then its lines. Two columns where the frame
+/// has the room (the hands, then the windows and the people), else one.
+fn columns(lines: &[Line], two: bool) -> Vec<Vec<Drawn<'_>>> {
+    let mut cols: Vec<Vec<Drawn<'_>>> = vec![Vec::new()];
     let mut group = None;
     for l in lines {
         if group != Some(l.group) {
@@ -114,10 +115,12 @@ fn columns(lines: &[Line], two: bool) -> Vec<Vec<(&[&'static str], &'static str)
             if two && l.group == keys::Group::Windows {
                 cols.push(Vec::new());
             }
-            let heading: (&[&'static str], _) = (&[], w(group_words(l.group)));
+            let heading: Drawn<'_> = (Some(l.group), &[], w(group_words(l.group)));
             cols.last_mut().expect("a column").push(heading);
         }
-        cols.last_mut().expect("a column").push((&l.caps, l.words));
+        cols.last_mut()
+            .expect("a column")
+            .push((None, &l.caps, l.words));
     }
     cols
 }
@@ -127,26 +130,40 @@ const LINE: f32 = 17.0;
 const COLUMN: (f32, f32) = (290.0, 12.0);
 
 /// The columns from the top left of `area`: the caps of every row first, then the words
-/// of all of them one column's breadth of caps to the right.
-fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<(&[&'static str], &str)>]) {
+/// of all of them one column's breadth of caps to the right. A group's heading is on the
+/// record under `keys.group.<group>`, for a script that asks whether a group is there.
+fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<Drawn<'_>>]) {
     let s = ui.scale;
     for (i, rows) in cols.iter().enumerate() {
         let x = area.x + i as f32 * (COLUMN.0 + COLUMN.1) * s;
         let mut reach: f32 = 0.0;
-        for (n, (caps, _)) in rows.iter().enumerate() {
+        for (n, (_, caps, _)) in rows.iter().enumerate() {
             let mut at = x;
             for cap in caps.iter() {
                 at += ui.keycap(at, area.y + n as f32 * LINE * s, cap) + 3.0 * s;
             }
             reach = reach.max(at - x);
         }
-        for (n, (caps, words)) in rows.iter().enumerate() {
+        for (n, (group, _, words)) in rows.iter().enumerate() {
             let row = Rect::new(x, area.y + n as f32 * LINE * s, COLUMN.0 * s, 16.0 * s);
             let y = super::pages::mid(ui, Style::Text, row);
-            if caps.is_empty() {
-                ui.text(Style::Text, Ink::Gold, x, y, words);
-            } else {
-                ui.text(Style::Text, Ink::Bone, x + reach + 5.0 * s, y, words);
+            match group {
+                Some(group) => {
+                    let wide = ui.text(Style::Text, Ink::Gold, x, y, words);
+                    ui.saw(ui::Seen {
+                        kind: ui::SeenKind::Label,
+                        id: Some(Id::of("keys.group", group.name())),
+                        text: words.to_string(),
+                        rect: Rect::new(x, y, wide, ui.ascent()),
+                        style: Style::Text,
+                        ground: ui::Ground::Wood,
+                        off: false,
+                        picked: false,
+                    });
+                }
+                None => {
+                    ui.text(Style::Text, Ink::Bone, x + reach + 5.0 * s, y, words);
+                }
             }
         }
     }
@@ -162,10 +179,7 @@ impl GameMenu {
         let cols = columns(&lines, two);
         let rows = cols.iter().map(Vec::len).max().unwrap_or(0) as f32;
         let n = cols.len() as f32;
-        let content = (
-            (n * COLUMN.0 + (n - 1.0) * COLUMN.1) * s,
-            rows * LINE * s,
-        );
+        let content = ((n * COLUMN.0 + (n - 1.0) * COLUMN.1) * s, rows * LINE * s);
         ui.dim();
         let win = window_for(ui, &id!("keys"), W::UiControlsTitle, content);
         let style = say(

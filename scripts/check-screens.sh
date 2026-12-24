@@ -386,7 +386,7 @@ EOF
     echo "note: this build ships a client.toml (a hub of its own): the screen for no hub was not run"
   else
     : > "$tmp/nohub.toml"
-    printf 'wait screen title\nexpect "only the offline walk works here"\nclick #title.walk_around_offline\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.quit\nsleep 30\n' > "$tmp/nohub.ui"
+    printf 'wait screen title\nexpect "No game server"\nclick #title.walk_around_offline\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.quit\nsleep 30\n' > "$tmp/nohub.ui"
     if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "$ROOT/target/release/gm-client" --software \
          --settings "$tmp/nohub.toml" --ui-script "$tmp/nohub.ui") > "$tmp/nohub.log" 2>&1; then
       ok "with no hub named: the screen that says so, the offline walk, the menu, Quit"

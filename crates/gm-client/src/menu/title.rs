@@ -35,7 +35,7 @@ pub fn title<C: Canvas>(ui: &mut Ui<'_, C>, title: &Title) -> Option<bool> {
     let tall = lines.len() as f32 * line + 8.0 * s + ui.button_height();
     let frame = Rect::centred(ui.size(), wide + 24.0 * s, tall + 52.0 * s);
     let mut tab = 0;
-    let title = (Style::Title, w(W::GameName));
+    let title = (Style::Title, w(W::UiOfflineTitle));
     let win = ui.window(&id!("title"), frame, title, &[], &mut tab);
     let mut col = Column::new(win.inner, 0.0);
     for text in &lines {
