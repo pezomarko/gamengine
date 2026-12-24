@@ -1,0 +1,16 @@
+# pauldron: scripts/art/blender-gen3d.py
+
+newmtl pauldron_0
+Kd 0.280954 0.297487 0.308727
+d 1.000000
+illum 1
+
+newmtl pauldron_1
+Kd 0.474149 0.502582 0.511953
+d 1.000000
+illum 1
+
+newmtl pauldron_2
+Kd 0.114568 0.123841 0.131944
+d 1.000000
+illum 1

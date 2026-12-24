@@ -19,7 +19,9 @@ MARKERS = ('part', 'cape', 'rigid', 'plate', 'crest')
 # The rig's bones a rigid marker may ride (MODELS.md 2).
 BONES = ('hips', 'spine', 'chest', 'neck', 'head', 'upper_arm_l', 'upper_arm_r', 'forearm_l', 'forearm_r',
          'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'shin_l', 'shin_r')
-MADE = ('obj', 'import', 'split', 'script', 'synth')
+MADE = ('obj', 'import', 'split', 'script', 'synth', 'gen3d')
+# A [dir] of people.toml that is this repository's own and no source's: `ours:<path>`.
+OURS = 'ours'
 
 
 def cache():
@@ -82,13 +84,17 @@ class People:
         return key, f'{sub}/{rest}'
 
     def path(self, ref):
-        """'<dir>/<file>' as the file's absolute path in the cache."""
+        """'<dir>/<file>' as the file's absolute path: in the cache, or for a directory of
+        this repository's own (`ours:<path under the repository>`: the generated plates,
+        CONTENT.md 7.8) in the repository."""
         key, sub = self.split(ref)
+        if key == OURS:
+            return os.path.join(ROOT, sub)
         return os.path.join(cache(), key, 'unpacked', sub)
 
     def needs(self):
         """The sources.toml keys the people are made from."""
-        return sorted({v.partition(':')[0] for v in self.dir.values()})
+        return sorted({v.partition(':')[0] for v in self.dir.values()} - {OURS})
 
     def piece_file(self, name):
         return self.armour[name].get('file', name)
@@ -179,7 +185,10 @@ def check_sources(src, bad):
 
 def check_refs(pp, src, bad):
     for name, v in pp.dir.items():
-        if v.partition(':')[0] not in src:
+        if v.partition(':')[0] == OURS:
+            if not os.path.isdir(os.path.join(ROOT, v.partition(':')[2])):
+                bad.append(f'people.toml [dir] {name}: {v.partition(":")[2]!r} is not a directory of the repository')
+        elif v.partition(':')[0] not in src:
             bad.append(f'people.toml [dir] {name}: {v.partition(":")[0]!r} is not a key of sources.toml')
 
     def ref(where, r):
@@ -371,6 +380,12 @@ def check_avatars(pp, bad):
             bad.append(f'people.toml makes {model!r}, which no row of avatars.toml wears')
 
 
+def gen3d_pieces(kind):
+    """The keys of scripts/art/gen3d/pieces.toml's rows of a kind (CONTENT.md 7.8)."""
+    with open(os.path.join(ART, 'gen3d', 'pieces.toml'), 'rb') as f:
+        return [r['key'] for r in tomllib.load(f)['piece'] if r['kind'] == kind]
+
+
 def check_props(src, bad):
     seen = set()
     for p in props():
@@ -386,8 +401,10 @@ def check_props(src, bad):
             bad.append(f'{w}: no `files`: which of the pack\'s files it is')
         if p.get('made') not in MADE:
             bad.append(f'{w}: made is one of {MADE}')
-        if (p.get('made') in ('script', 'synth')) != ('ours' in p):
-            bad.append(f'{w}: what is ours is made by "script" or "synth", and nothing else is')
+        if (p.get('made') in ('script', 'synth', 'gen3d')) != ('ours' in p):
+            bad.append(f'{w}: what is ours is made by "script", "synth" or "gen3d", and nothing else is')
+        if p.get('made') == 'gen3d' and p.get('key') not in gen3d_pieces('prop'):
+            bad.append(f'{w}: a "gen3d" prop is a `kind = "prop"` row of scripts/art/gen3d/pieces.toml')
         if p.get('made') == 'obj' and not all(k in p for k in ('scale', 'axes', 'grip', 'ratio')):
             bad.append(f'{w}: an "obj" prop says its scale, axes, grip and ratio')
         if p.get('made') == 'split' and 'face_ratio' not in p:

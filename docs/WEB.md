@@ -658,8 +658,8 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 
 | What | Budget | Measured |
 |---|---|---|
-| `gm-client-webgpu_bg.wasm` | 1 MiB; **2 MiB from Phase 14** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1) |
-| the same, brotli -q 11 | 384 KiB; **768 KiB from Phase 14** | 298,756 bytes |
+| `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1) |
+| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24** | 298,756 bytes |
 | `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
 | the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23** | 871,977 bytes |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
@@ -713,6 +713,13 @@ the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every 
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
 
+**The WebGPU build, raised (2026-12-24).** A day later the WebGPU caps followed. With the
+notices and the HUD the build measured 1,789,960 bytes of 2,097,152, and the inventory, the
+character window, the cards, the journey map and the teaching prompts were still to come at
+25 to 90 KiB each. The director raised the two once, to **3 MiB** and **1 MiB** packed, rather
+than have each screen's builder trade readability for bytes. What a phone downloads is the
+packed number; every client pull request still reports what it adds to both builds.
+
 **The browser diet (2026-12-23).** What no browser player can reach left both browser builds;
 the native client keeps all of it. Measured on one tree, step by step, bytes of the `.wasm`
 after `wasm-opt` (packed: brotli -q 11):
@@ -747,6 +754,48 @@ letter is drawn), 38,958 bytes as they lie. With the glue the JavaScript is 144,
 (WebGPU) and 197,469 (WebGL2) of the 262,144 allowed. Hinting kept would have cost the text
 face its `fpgm`, `prep` and `cvt` and the programs in every glyph; the canvas draws the same
 outlines unhinted.
+
+### 9.1 The stages before the first frame (2026-12-24)
+
+The sixth deploy read 36 and 42 seconds on "entering town" in a browser on a CPU adapter,
+against 1.5 and 2.2 on a GPU. That was the build before the tiles' stream (4.1), on a
+machine at a load of 140 to 420. What it is now, and where it goes:
+
+- On the nightly lane's runner (quiet; Chromium's software GL): **612 ms** from navigation
+  to the town's first frame on a first visit (23 files of tiles, 1,005,008 bytes, behind
+  it), **283 ms** on the second.
+- The client marks the end of each stage (`marks.rs`) and the report line carries them:
+  `marks=wasm:..,map:..,content:..,mesh:..,gpu:..,pipelines:..,world_gpu:..,renderer:..,
+  scenery:..,window:..,first_frame:..`, milliseconds from navigation; entering a zone adds
+  `welcome`, `zone_map`, `zone_mesh`, `zone_world`, `zone_scenery`, `in_zone`.
+  `scripts/check-web.sh` prints them beside the town's first frame, which it holds to
+  `[web] max_town_first_frame_ms` (2,000) on both visits.
+
+The town's offline walk on the development machine at a load of 160 (two runs each; every
+figure several times a quiet machine's; a stage's own time, ms):
+
+| Stage | WebGL2, software GPU | WebGL2, iGPU | WebGPU, iGPU |
+|---|---|---|---|
+| until the wasm runs | 938, 694 | 1,633, 945 | 860, 2,444 |
+| the map and the pack's index | 284, 170 | 189, 175 | 224, 206 |
+| the content bundle | 253, 290 | 225, 190 | 295, 186 |
+| the map's mesh and lightmaps | 74, 60 | 81, 94 | 73, 54 |
+| the adapter and the device | 1,543, 2,001 | 730, 577 | 990, 667 |
+| shaders and pipelines | 912, 1,042 | 1,037, 433 | 70, 103 |
+| the world on the GPU (the tiles' array in its average colours, the lightmaps) | 66, 101 | 44, 30 | 71, 147 |
+| scenery (19 models) | 71, 56 | 38, 25 | 62, 89 |
+| the rest of the window | 37, 50 | 60, 26 | 45, 51 |
+| the first frame itself | 324, 302 | 314, 259 | 41, 19 |
+| **navigation to the first frame** | **4,503, 4,766** | 4,352, 2,757 | 2,732, 3,966 |
+
+What a CPU adapter pays more than a GPU is the browser's own: making the device (1.5 to 2
+seconds there against 0.6 to 1) and the first frame through freshly compiled shaders
+(0.3 s; WebGPU 0.03). What is the world's (the mesh, the array, the scenery) is under a
+quarter of a second on either, and nothing on that path was found to cut: the tiles are
+not fetched, decoded or uploaded before the first frame since 4.1, and a CPU adapter is
+sent the base chain alone. Without scenery (`no-scenery=1`) the software run is 3,902 and
+3,916 ms: about 0.6 s less, of which 0.06 is the stage itself and the rest the first
+frame's draw.
 
 ## 10. Deliberately absent
 

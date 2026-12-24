@@ -822,7 +822,7 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 | `max_bundle_bytes` | 1,441,792 (2026-12-23; 2.5 MiB for the props and the clips too until then) | the interface's part of the bundle as one client fetches it: the manifest, `ui.gma` and the largest other atlas; measured 1,149,418, and 1,242,436 with the skin's six faces (2.3). The art of the bundle is `[art]`'s alone (CONTENT.md 4) |
 | `max_prop_gmm_bytes` | 131,072 | CONTENT.md 4 |
 | `max_atlas_bytes_1` to `_4` (2026-12-23) | 262,144 / 524,288 / 917,504 / 1,310,720 | one atlas at one to four texels a dot, in place of the single `max_atlas_bytes` (917,504 at the end, 524,288 here at first), which gated only the finest and was removed the same day: a client fetches `ui.gma` before the first screen and the one of its scale after; measured 130,586 / 339,166 / 606,322 / 863,359. The skin and the faces; icon sheets of their own (`icons*.gma`) are art (`[art]`, CONTENT.md 4) |
-| `max_webgpu_wasm_bytes` (WEB.md 9) | 2,097,152 | raised from 1 MiB by the director (9); the phase reports what it added |
+| `max_webgpu_wasm_bytes` (WEB.md 9) | 3,145,728 | raised from 1 MiB, then from 2 MiB on 2026-12-24, by the director (WEB.md 9); the phase reports what it added |
 | `max_native_added_bytes` | 262,144 | the native client |
 | `max_page_ms` | 0.8 | inventory with the paperdoll, a frame on the iGPU (today 0.36–0.47 ms for a page) |
 | `max_hud_ms` | 0.15 | the hotbar, statuses, portrait and party frames, a frame on the iGPU |
@@ -1588,8 +1588,8 @@ the eye's room that decides, not the body's, and the whole view takes it: a room
 through a door from outside is in the outside's fog. The sky, the sun and the light on
 bodies stay the map's. The first room with such fog that holds the eye wins.
 
-The dungeon's Antechamber is the one today: a green haze, 14 30 12 at 0.002, in a map
-whose own fog is 5 5 8 at 0.0007.
+The dungeon's Antechamber is the one today: a green haze, 14 30 12 at 0.0012 (0.002 at
+first: below), in a map whose own fog is 5 5 8 at 0.0007.
 
 Looked at on 1080p captures of the release client beside main's (2026-12-24): from inside
 the Antechamber the far end is in the haze, greener and dimmer, and the room has a depth
@@ -1599,6 +1599,12 @@ to the Warden's Chamber, 600 units off, the door stays a shape and the red room 
 it is veiled: at 0.002 the haze takes about seven tenths of what lies that far. If the way
 on should read through it, the room's density is the number to lower (about 0.0012 leaves
 half), in the dungeon's generator (`HAZE`).
+
+The director's word on it (2026-12-24): the way on must read through the haze. It is
+0.0012 since. Looked at from the room's entry and from its middle looking back: the far
+end and the alcove are plain from the entry, still green and still deeper than the map's
+own air; from the middle the Chamber's red brick shows through its door, where it was a
+dark green shape.
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
