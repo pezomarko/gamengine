@@ -1475,6 +1475,7 @@ impl App {
         if rpg {
             Self::rpg_keys(&mut self.rpg, &mut self.input, &rpg_bodies);
         }
+        let mut no_way = None;
         while o.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let (yaw, pitch) = match viewport {
                 Viewport::First => (self.sim.yaw, self.sim.pitch),
@@ -1504,6 +1505,7 @@ impl App {
                     o.rate.hz(),
                 )
             });
+            no_way = no_way.or(rpg_frame.and_then(|f| f.no_way));
             let input = if scripted {
                 let target = self
                     .scene
@@ -1557,6 +1559,18 @@ impl App {
         }
         if steps == MAX_STEPS_PER_FRAME {
             o.accumulator = 0.0;
+        }
+        // An action let go because no path leads near enough is said, by its name.
+        let named = no_way
+            .and_then(|act| crate::rpg::Rpg::slot_of(&c.sheet.kit, act))
+            .and_then(|slot| {
+                let index = c.sheet.kit.abilities[slot as usize].id.0.checked_sub(1)?;
+                let def = o.pack.as_ref()?.abilities.get(index as usize)?;
+                Some(crate::words::ability_name(&def.key, &def.ability.name))
+            });
+        if let Some(name) = named {
+            let what = [("ability", name.as_str().into())];
+            self.toast("no_path", Tone::Bad, say(W::SaidCastNoPathText, &what));
         }
         Some(Predicted {
             own_actions,

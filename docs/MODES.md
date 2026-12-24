@@ -295,8 +295,23 @@ An action pressed with a target:
 - **the primary** is an action like the others: one press, one shot. It repeated every
   cooldown on the target until 2026-10-08; the director plays the spam himself.
 
-Range is the ability's: a melee arc's `reach`, a bolt's `range` (new, content: the musket
-600, the crossbow 900, a knife 300), an area's `origin: Aim` radius.
+Range is the ability's: a melee arc's `reach`, a bolt's `range`, an area's `origin: Aim`
+radius. Content names a bolt's range where a weapon has one of its own (the musket 1500, the
+carbine 1200, the pistol 700); else it is 600, **or the bolt's flight when that is less**
+(speed over lifetime, less its drag; since 2026-12-24). Until then it was 600 flat: Illusion
+Slash flies 450 and a throwing knife 300, so from 538 units the owner's slash was aimed at a
+sparring master, flew straight at him and ended in the air. The flight is the length of the
+path, so for a bolt that falls it is an upper bound: over level ground it reaches a little
+less, which the 95% below and the bolt's own and the target's thickness more than cover. A
+`range` longer than the flight is refused when content loads, by the ability's name.
+
+**What a press beyond the range does** (2026-12-24, the first point above made exact): the
+body walks until it is within range and in sight, then acts, for every action alike, skills
+and the weapon's attack. It is refused in one case: no path leads to the target, or to the
+point a cast was placed on. The action is let go and a toast says so ("No path leads close
+enough for Illusion Slash. Walk closer yourself."); until then it was dropped without a word.
+Rejected: refusing every far press with "too far" (the genre walks, and the primary did), and
+the zone refusing it (it does not judge range, below).
 
 **Without a target** (2026-10-19; until then an action fired where the body faced, as in
 the action mode without the magnet) a key is a **cast waiting for a click**: the cursor
