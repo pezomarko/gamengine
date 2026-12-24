@@ -49,8 +49,14 @@ once at start:
   same every time);
 - a pitch: a frequency, with an optional **sweep** to another frequency over the part's
   length (exponential: a multiply a sample), and an optional vibrato (rate, depth);
-- an envelope: attack, hold, decay to −60 dB, in milliseconds; a patch is as long as its
-  longest part;
+- an envelope: attack, hold, decay to −60 dB, in milliseconds, from the part's **start**
+  (since 2026-12-24, FEEL.md 9's AP7a: when the part begins after the patch does, in
+  milliseconds, 0 when a part does not say; a fire's crackle is short bursts laid over its
+  roar). Everything of a part runs on its own clock from its start, its sweeps, vibrato and
+  filter too, so a part with a start is the same part moved, sample for sample (a test holds
+  it). A one-shot is as long as its latest part's start and envelope, each a whole number
+  of samples; a loop's parts begin with it. Rejected: a patch format of its own for bursts
+  (a start on a part says it in one field);
 - a filter: a two-pole state-variable low-, band- or high-pass with a resonance and a
   cutoff that may sweep too;
 - a gain per part; the sum is normalised to a peak of **0.8 times the patch's level**

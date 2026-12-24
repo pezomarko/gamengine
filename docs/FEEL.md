@@ -518,6 +518,16 @@ that is not marked "by design, because".
      the second flies. By the last shot's rule the first end played the second's set; now
      each plays its own. Nothing of today's sound changes (no row names a set; the scripted
      fight's hash holds). `App::own_bolts` and the strike test hand the pair on unchanged.
+  2. A part may start later than its patch (`Part::start_ms`, SOUND.md 2): it runs its own
+     clock from its start, so it is the same part moved, to the bit (gm-model's
+     `a_part_with_a_start_renders_as_the_same_part_moved`, every source, starts of 0.5 to
+     290 ms; `a_late_part_is_laid_over_the_others`); a one-shot is as long as its latest
+     part's start and envelope, each rounded to a whole sample, which for today's twenty
+     (every start 0) is the length they had: their pinned hashes hold. Decided by the coder:
+     a loop's parts begin with the loop (no loop has a start; a test holds it); the length is
+     the sum of the two rounded lengths, not the rounded sum the designers' port takes (it can
+     cut a part's last sample and change its sweep's step): for the seventeen it is the same
+     length (5 below).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
