@@ -1501,6 +1501,7 @@ impl App {
     /// not called before the body is in it (`in_zone`).
     fn predict(&mut self, frame_dt: f32) -> Option<Predicted> {
         let viewport = self.view.viewport;
+        let lens = self.lens();
         let scripted = self.opts.script.as_deref() == Some("fight");
         let bsp = &self.bsp;
         let o = self.online.as_mut()?;
@@ -1542,8 +1543,18 @@ impl App {
                     .aim_from(c.mover.eye())
                     .unwrap_or((self.sim.yaw, 0.0)),
                 Viewport::Third => {
+                    // From where the frame is seen: the shot goes where its middle shows.
                     let eye = c.mover.eye();
-                    let camera = third_person_camera(bsp, eye, self.sim.yaw, self.sim.pitch);
+                    let seat = Seat {
+                        centre: c.mover.mv.origin,
+                        head: eye,
+                        crown: crate::camera::crown(c.sheet.build.frame),
+                        yaw: self.sim.yaw,
+                        pitch: self.sim.pitch,
+                        follow: Follow::Shoulder,
+                        lens,
+                    };
+                    let camera = self.view.rig.eye(bsp, &seat);
                     re_aim(bsp, &bodies, camera, self.sim.yaw, self.sim.pitch, eye)
                 }
             };
@@ -1675,8 +1686,8 @@ impl App {
     /// viewport, and the other entities at the interpolation time (PROTOCOL.md 7.3).
     fn seen(&mut self, frame_dt: f32, predicted: &Predicted) -> Seen {
         let scope = self.gun_scope();
+        let lens = self.lens();
         let viewport = self.view.viewport;
-        let bsp = &self.bsp;
         let o = self.online.as_mut().expect("predicted");
         let c = o.client.as_mut().expect("predicted");
         let dt = predicted.dt;
@@ -1722,21 +1733,35 @@ impl App {
         } else {
             1.0
         };
-        let camera = match viewport {
-            Viewport::First => eye,
-            Viewport::Third if predicted.rpg => {
-                crate::rpg::orbit_camera(bsp, centre, self.sim.yaw, self.sim.pitch, self.rpg.dist)
-            }
-            Viewport::Third => third_person_camera(bsp, eye, self.sim.yaw, self.sim.pitch),
+        let seat = Seat {
+            centre,
+            head: eye,
+            crown: crate::camera::crown(c.sheet.build.frame),
+            yaw: self.sim.yaw,
+            pitch: self.sim.pitch,
+            follow: if predicted.rpg {
+                Follow::Orbit(self.rpg.dist)
+            } else {
+                Follow::Shoulder
+            },
+            lens,
         };
         let others = c.others_at(t);
+        let my_team = o.team;
+        let camera = match viewport {
+            Viewport::First => {
+                self.view.rig.forget();
+                eye
+            }
+            Viewport::Third => self.outside(&seat, frame_dt),
+        };
         Seen {
             centre,
             eye,
             camera,
             t,
             others,
-            my_team: o.team,
+            my_team,
             viewport,
         }
     }
