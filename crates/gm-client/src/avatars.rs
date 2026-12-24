@@ -180,6 +180,10 @@ pub struct Avatars {
     /// And in its left hand (`--off`).
     #[cfg(not(target_arch = "wasm32"))]
     pub crowd_off: Option<usize>,
+    /// `--crowd-props`, `--crowd-offs`: what each member holds, by its place in the row;
+    /// an outer `None` (and a member past the list) holds `crowd_prop` and `crowd_off`.
+    pub crowd_props: Vec<Option<Option<usize>>>,
+    pub crowd_offs: Vec<Option<Option<usize>>>,
     /// And on its body (`--worn`): the overlay and what it covers.
     #[cfg(not(target_arch = "wasm32"))]
     pub crowd_worn: Vec<(usize, u32)>,
@@ -201,6 +205,8 @@ pub struct Avatars {
     body_officials: HashMap<u16, usize>,
     /// Their atlases on the CPU, by slot (`keep_body`): what the composites start from.
     bodies: HashMap<usize, BodyAtlas>,
+    /// The slots of the looks that are things (`keep_rigid`).
+    rigid: std::collections::HashSet<usize>,
     /// The cloth patches the content has loaded (`add_patch`), by id.
     patches: Vec<Patch>,
     /// The dressed bodies on the GPU, by body slot and outfit.
@@ -326,6 +332,7 @@ impl Avatars {
             bsp,
             opts.crowd,
             opts.crowd_turn,
+            opts.crowd_at,
             opts.crowd_only,
             &crowd_ids,
         );
@@ -353,6 +360,8 @@ impl Avatars {
             crowd_prop: None,
             #[cfg(not(target_arch = "wasm32"))]
             crowd_off: None,
+            crowd_props: Vec::new(),
+            crowd_offs: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             crowd_worn: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -363,6 +372,7 @@ impl Avatars {
             officials: [None; 4],
             body_officials: HashMap::new(),
             bodies: HashMap::new(),
+            rigid: Default::default(),
             patches: Vec::new(),
             composites: HashMap::new(),
             wanted: Vec::new(),
@@ -397,6 +407,12 @@ impl Avatars {
 
     /// An official avatar's atlas, kept on the CPU under its slot (LOOK.md 6.6): the
     /// patches baked for `key` are laid into a copy of it when a body wears them.
+    /// The look in a slot is a thing and no person (a creature's `rigid`): the animator
+    /// leaves it standing as it was made (MODELS.md 9.1).
+    pub fn keep_rigid(&mut self, slot: usize) {
+        self.rigid.insert(slot);
+    }
+
     pub fn keep_body(&mut self, slot: usize, key: &str, model: &Model) {
         self.bodies.insert(
             slot,
@@ -570,6 +586,7 @@ impl Avatars {
             off: self.hold_of(body.off, body.sheathed),
             act: self.acts.get(&body.key).map(|a| a.0),
             ability: self.acts.get(&body.key).and_then(|a| a.1.as_deref()),
+            rigid: body.named.is_some_and(|slot| self.rigid.contains(&slot)),
         };
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
             animator: Animator::new(body.anim),
@@ -810,8 +827,8 @@ impl Avatars {
                 model,
                 distance: (origin - camera).length(),
                 lit: 0.0,
-                prop: self.crowd_prop,
-                off: self.crowd_off,
+                prop: held(&self.crowd_props, i, self.crowd_prop),
+                off: held(&self.crowd_offs, i, self.crowd_off),
                 // The overlay was cut for the striker (`--worn`, LOOK.md 6.6): the
                 // crowd's strikers wear it, the other frames stand bare.
                 worn: if frame == 1 {
@@ -947,21 +964,28 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
     }
 }
 
-/// Rows of ten, three body widths apart, in front of the map's start, standing on whatever
+/// What a member of the crowd holds: its own entry of the list, else the crowd's.
+#[cfg(not(target_arch = "wasm32"))]
+fn held(list: &[Option<Option<usize>>], i: usize, all: Option<usize>) -> Option<usize> {
+    list.get(i).copied().flatten().unwrap_or(all)
+}
+
+/// Rows of ten, three body widths apart, in front of the map's start (or `at`), standing on whatever
 /// is under them, facing the start and then turned `turn` degrees (180: their backs).
 #[cfg(not(target_arch = "wasm32"))]
 fn place_crowd(
     bsp: &Bsp,
     count: u32,
     turn: f32,
+    at: Option<(Vec3, f32)>,
     only: Option<u32>,
     ids: &[ModelId],
 ) -> Vec<CrowdMember> {
     if count == 0 {
         return Vec::new();
     }
-    let (start, yaw) = bsp
-        .player_start()
+    let (start, yaw) = at
+        .or_else(|| bsp.player_start())
         .unwrap_or((Vec3::new(0.0, 0.0, 64.0), 0.0));
     let (sin, cos) = yaw.to_radians().sin_cos();
     let (forward, right) = (Vec3::new(cos, sin, 0.0), Vec3::new(sin, -cos, 0.0));

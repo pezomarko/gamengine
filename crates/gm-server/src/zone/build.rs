@@ -4,6 +4,11 @@
 //! the body takes it where it stands, at once, with the pools it had. In a team zone a
 //! build is worn at the next respawn and is a costume for the visit: nothing of it is
 //! saved, whoever wears it.
+//!
+//! What the hub has taken is the character's build, whenever its answer comes: an answer
+//! that is late is waited for and applied all the same, a body that died meanwhile wears
+//! it when it stands up, and nothing else is asked for the character until the answer is
+//! in, so that the zone and the hub do not come to hold two builds.
 
 use super::*;
 
@@ -39,30 +44,45 @@ impl Run {
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
-        if !session.begin_gear_request() {
+        // One ask at a time, of the session (the gate it shares with wearing) and of the
+        // character: an ask the hub has not answered holds both, however long it takes.
+        if self.build_asks.contains(&character) || !session.begin_gear_request() {
             session.send_control(FromZone::RespecResult(Err(words::BUSY.into())));
             return;
         }
+        self.build_asks.insert(character);
         let tx = self.event_tx.clone();
+        let patience = self.cfg.build_patience;
         tokio::spawn(async move {
+            let set = |result, tell| ClientEvent::BuildSet {
+                id,
+                character,
+                build: build.clone(),
+                result,
+                tell,
+            };
             let asked = link.set_build(character, build.clone());
-            let result = tokio::time::timeout(HUB_PATIENCE, asked)
-                .await
-                .unwrap_or_else(|_| Err(HUB_SILENT.to_string()));
-            let _ = tx
-                .send(ClientEvent::BuildSet {
-                    id,
-                    character,
-                    build,
-                    result,
-                })
-                .await;
+            tokio::pin!(asked);
+            match tokio::time::timeout(patience, &mut asked).await {
+                Ok(result) => {
+                    let _ = tx.send(set(result, true)).await;
+                }
+                Err(_) => {
+                    // The player is told, once. The hub may have taken the build or may
+                    // take it yet: what it answers in the end is the character's build,
+                    // and is applied when it comes.
+                    let _ = tx.send(ClientEvent::BuildLate { id }).await;
+                    let late = asked.await;
+                    let _ = tx.send(set(late, false)).await;
+                }
+            }
         });
     }
 
     /// What a body of the world may ask for, and of whom: its own body's build, alive,
-    /// in person and out of a fight; of the hub, when it is a hub's character (and then
-    /// not once the rite has bound it). `Err`: the words for the player.
+    /// in person and out of a fight, its own and its squad's; of the hub, when it is a
+    /// hub's character (and then not once the rite has bound it). `Err`: the words for
+    /// the player.
     #[allow(clippy::type_complexity)]
     fn world_build(
         &self,
@@ -83,6 +103,12 @@ impl Run {
             .ms_to_ticks(self.cfg.gear_after_fight.as_millis() as u32);
         if p.fought_within(self.zone.tick, fight) {
             return Err(words::IN_FIGHT.into());
+        }
+        // The fight lock is damage dealt or taken. Whoever stands back in an encounter
+        // that is engaged, or commands a squad that is in one, has neither and is in
+        // the fight all the same.
+        if self.director.engaged(id) {
+            return Err(words::ENGAGED.into());
         }
         let hub = match (&self.cfg.hub, self.hub_slots.get(&id)) {
             (Some(link), Some(slot)) => {
@@ -107,37 +133,122 @@ impl Run {
         Ok((build, hub))
     }
 
-    /// The build into the body where it stands (`Zone::respec_now`: the client's
-    /// prediction and everybody's picture switch as at a respawn), with the health, the
-    /// stamina, the focus and the rounds it had: a change of build is no rest and no
-    /// reload. The cooldowns start ready, as the kit is another.
-    fn apply_build(&mut self, id: EntityId, build: Build) -> Result<(), String> {
-        let before = self
-            .zone
-            .player(id)
-            .map(|p| (p.health, p.mover.stamina, p.mover.focus, p.mover.guns));
-        self.zone.respec_now(id, build).map_err(|e| e.to_string())?;
-        if let (Some((health, stamina, focus, guns)), Some(p)) = (before, self.zone.player_mut(id))
-        {
-            p.health = health.min(p.max_health()).max(1);
-            p.mover.stamina = stamina.min(p.sheet.derived.stamina);
-            p.mover.focus = focus.min(p.sheet.derived.focus);
-            for (g, had) in p.mover.guns.iter_mut().zip(guns) {
-                g.magazine = had.magazine.min(g.magazine);
-            }
+    /// The build into the body, as the body is now. Standing: where it stands, at once
+    /// (`Zone::set_build`: the client's prediction and everybody's picture switch as at a
+    /// respawn), with the health, the stamina, the focus, the item bar, the reserve and
+    /// the rounds it had, and each cooldown running on with its ability: a change of
+    /// build is no rest, no reload and no reset. The build it has already: nothing at
+    /// all. Down, or on its way to another zone: the build waits in the body
+    /// (`pending_build`), which wears it when it stands up (`Zone::respawn`, `revive`) or
+    /// comes back (`wear_waiting`); nobody is raised by a change of build.
+    pub(super) fn apply_build(&mut self, id: EntityId, build: Build) -> Result<(), String> {
+        let Some(p) = self.zone.player(id) else {
+            return Ok(());
+        };
+        if !p.alive || p.ghost {
+            return self
+                .zone
+                .request_respec(id, build)
+                .map_err(|e| e.to_string());
         }
+        self.note_rounds(id);
+        if !self.zone.set_build(id, build).map_err(|e| e.to_string())? {
+            return Ok(());
+        }
+        // The kit its worn things bring to this build (GEAR.md 2: another mode's hands
+        // hold other things), now and not when the respawn's event is read, so that the
+        // stacks are counted for the guns it ends with, and no gun it held before has
+        // more rounds in it than it had.
+        let templates = self
+            .hub_slots
+            .get(&id)
+            .map(|h| h.templates().clone())
+            .unwrap_or_default();
+        self.refit(id, &templates);
+        self.restock(id);
+        self.keep_rounds(id);
         Ok(())
     }
 
-    /// `ClientEvent::BuildSet`: the hub's answer to a change of build. Taken: the build
-    /// goes into the body the character has now, and the reading that came with it.
+    /// Before a change of build: the rounds in the firearms the body holds are
+    /// remembered, by ability (`HubSlot::rounds`).
+    fn note_rounds(&mut self, body: EntityId) {
+        let (Some(p), Some(slot)) = (self.zone.player(body), self.hub_slots.get_mut(&body)) else {
+            return;
+        };
+        let kit = &p.sheet.kit;
+        for (g, hand) in p.mover.guns.iter().zip([kit.primary, kit.secondary]) {
+            let Some(a) = hand.map(|i| &kit.abilities[i as usize]) else {
+                continue;
+            };
+            if a.firearm.is_none() {
+                continue;
+            }
+            match slot.rounds.iter_mut().find(|(id, _)| *id == a.id.0) {
+                Some(known) => known.1 = g.magazine,
+                None => slot.rounds.push((a.id.0, g.magazine)),
+            }
+        }
+    }
+
+    /// After a change of build: no firearm the body holds has more rounds in it than it
+    /// had when a change last found it in a hand (`note_rounds`): a change of build is no
+    /// reload, through however many builds the gun was away. One the body never held
+    /// through a change comes as the refit left it: loaded, as a gun is issued.
+    fn keep_rounds(&mut self, body: EntityId) {
+        let (Some(p), Some(slot)) = (self.zone.player_mut(body), self.hub_slots.get(&body)) else {
+            return;
+        };
+        let kit = &p.sheet.kit;
+        for (g, hand) in p.mover.guns.iter_mut().zip([kit.primary, kit.secondary]) {
+            let Some(a) = hand.map(|i| &kit.abilities[i as usize]) else {
+                continue;
+            };
+            if let Some((_, had)) = slot.rounds.iter().find(|(id, _)| *id == a.id.0) {
+                g.magazine = g.magazine.min(*had);
+            }
+        }
+    }
+
+    /// A body is in play again without having respawned (its travel came to nothing): a
+    /// build the hub took meanwhile is worn now.
+    pub(super) fn wear_waiting(&mut self, id: EntityId) {
+        if !self.cfg.wild {
+            return;
+        }
+        let waiting = self
+            .zone
+            .player_mut(id)
+            .filter(|p| p.alive && !p.ghost)
+            .and_then(|p| p.pending_build.take());
+        if let Some(build) = waiting
+            && let Err(why) = self.apply_build(id, build)
+        {
+            warn!(body = id, %why, "a build that waited was not applied");
+        }
+    }
+
+    /// `ClientEvent::BuildLate`: the zone's patience with the hub is over. The player is
+    /// told; the gates stay shut until the answer is in (`on_build_set`).
+    pub(super) fn on_build_late(&mut self, id: EntityId) {
+        if let Some(s) = self.sessions.get(&id) {
+            s.send_control(FromZone::RespecResult(Err(words::LATE.into())));
+        }
+    }
+
+    /// `ClientEvent::BuildSet`: the hub's answer to a change of build, in time (`tell`)
+    /// or after the player was told that it is late. Taken: the build goes into the body
+    /// the character has now, and the reading that came with it. Late: applied without
+    /// a `RespecResult` (the one of this ask was `LATE`), a refusal said in a line.
     pub(super) fn on_build_set(
         &mut self,
         id: EntityId,
         character: CharacterId,
         build: Build,
-        result: Result<GearReading, String>,
+        result: Result<Option<GearReading>, String>,
+        tell: bool,
     ) {
+        self.build_asks.remove(&character);
         let result = result.and_then(|reading| {
             let Some(body) = self.body_of(character) else {
                 // Gone meanwhile: the hub holds the build, and the next claim brings it.
@@ -145,20 +256,210 @@ impl Run {
             };
             let mode = build.mode;
             self.apply_build(body, build)?;
-            info!(character, body, mode = mode.name(), "build set");
-            let newer = self
-                .hub_slots
-                .get(&body)
-                .is_some_and(|slot| reading.seq > slot.gear_seq);
-            if newer {
+            info!(
+                character,
+                body,
+                mode = mode.name(),
+                late = !tell,
+                "build set"
+            );
+            // The reading after the change, unless the body has a newer one (it keeps
+            // what it carries either way: `apply_build` wiped nothing). What the
+            // reading puts into the hands is no reload either.
+            if let Some(reading) = reading
+                && self
+                    .hub_slots
+                    .get(&body)
+                    .is_some_and(|slot| reading.seq > slot.gear_seq)
+            {
                 self.take_reading(body, character, &reading);
+                self.keep_rounds(body);
             }
             Ok(())
         });
-        if let Some(s) = self.sessions.get_mut(&id)
-            && s.end_gear_request()
-        {
-            s.send_control(FromZone::RespecResult(result));
+        let Some(s) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        if !s.end_gear_request() {
+            return;
         }
+        match (tell, result) {
+            (true, result) => {
+                s.send_control(FromZone::RespecResult(result));
+            }
+            // Applied without a word: `BuildApplied` says it. A refusal that came late is
+            // said in a line, since the player was told the build would change.
+            (false, Ok(())) => {}
+            (false, Err(why)) => zone_line(s, format!("{}: {why}", words::LATE_REFUSED)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_hub_proto::protocol::StackReading;
+    use gm_net::transport::{Identity, server_config};
+
+    const ROOM: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/maps/built/test_room.bsp"
+    );
+    /// The character the tests' body is.
+    const WHO: CharacterId = 7;
+
+    /// A wild zone of the test room with no hub behind it and nobody connected, and in it
+    /// a musketeer of the test content with a hub's slot (thirty balls and three kits in
+    /// its last reading, number 10): what the hub's answers to a change of build meet.
+    fn a_zone() -> (Run, EntityId, Build) {
+        let world = ZoneWorld::load(std::path::Path::new(ROOM)).expect("the test room is built");
+        let identity = Identity::generate(&["localhost"]).unwrap();
+        let endpoint = quinn::Endpoint::server(
+            server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let cfg = ZoneConfig {
+            wild: true,
+            ..ZoneConfig::default()
+        };
+        let mut run = Run::start(cfg, Arc::new(world), endpoint, None);
+        let build = run.zone.content.build("musketeer").unwrap().clone();
+        let spawn = run.world.spawns[0];
+        let id = run
+            .zone
+            .add_player_at(build.clone(), 1, spawn.origin, spawn.yaw);
+        let stack = |item, template: &str, quantity, heals| StackReading {
+            item,
+            template: template.into(),
+            quantity,
+            heals,
+        };
+        run.hub_slots.insert(
+            id,
+            HubSlot {
+                character: WHO,
+                joined: Instant::now(),
+                play_seconds_before: 0,
+                last_save: Instant::now(),
+                ghost_since: None,
+                claimed_elsewhere: false,
+                gear_seq: 10,
+                worn: Default::default(),
+                stacks: vec![stack(1, "ball", 30, None), stack(2, "kit", 3, Some(50))],
+                bar: vec![Some("kit".into()), None, None, None],
+                essence: None,
+                locked: 0,
+                journey: Default::default(),
+                rounds: Vec::new(),
+            },
+        );
+        run.restock(id);
+        (run, id, build)
+    }
+
+    /// Two points from agility to constitution: eight more health to have.
+    fn sturdier(build: &Build) -> Build {
+        let mut wanted = build.clone();
+        wanted.attributes.agi -= 2;
+        wanted.attributes.con += 2;
+        wanted
+    }
+
+    /// J-08: the hub's answer finds a body that fell after it asked. Nobody is raised by
+    /// a change of build, and no health is made of none: the build waits in the body,
+    /// which wears it when it stands up.
+    #[tokio::test]
+    async fn a_build_answered_for_a_body_that_fell_waits_until_it_stands_up() {
+        let (mut run, id, was) = a_zone();
+        let wanted = sturdier(&was);
+        let p = run.zone.player_mut(id).unwrap();
+        (p.alive, p.health) = (false, 0);
+        run.zone.events.clear();
+        run.build_asks.insert(WHO);
+
+        run.on_build_set(id, WHO, wanted.clone(), Ok(None), false);
+        let p = run.zone.player(id).unwrap();
+        assert!(!p.alive, "nobody is raised by a change of build");
+        assert_eq!(p.health, 0);
+        assert_eq!(p.sheet.build, was);
+        assert_eq!(p.pending_build.as_ref(), Some(&wanted));
+        assert!(run.zone.events.is_empty(), "nobody is told it stood up");
+        assert!(run.build_asks.is_empty(), "the answer is in");
+
+        // It stands up (so an encounter raises its dead; the timed respawn takes a
+        // pending build the same way).
+        let (origin, yaw) = (p.mover.mv.origin, p.mover.yaw);
+        run.zone.revive(id, origin, yaw, false);
+        assert_eq!(run.zone.player(id).unwrap().mover.bar[0], 0, "a new body");
+        run.happened_respawned(id);
+        let p = run.zone.player(id).unwrap();
+        assert!(p.alive);
+        assert_eq!(p.sheet.build, wanted);
+        assert_eq!(p.pending_build, None);
+        // And it carries what it carried: the body that was raised is a new one, and
+        // its kits and the balls behind its musket are counted again from the hub's
+        // last reading (until 2026-12-24 a raised body had neither until the next one).
+        assert_eq!((p.mover.bar[0], p.mover.guns[0].reserve), (3, 30));
+    }
+
+    /// The same for a body on its way to another zone: it takes nothing while it is a
+    /// ghost (a claim there brings the build from the hub), and wears the build if it
+    /// comes back unclaimed, with the pools it had.
+    #[tokio::test]
+    async fn a_build_answered_for_a_body_on_its_way_is_worn_if_it_comes_back() {
+        let (mut run, id, was) = a_zone();
+        let wanted = sturdier(&was);
+        run.zone.set_ghost(id, true);
+        run.zone.player_mut(id).unwrap().health = 31;
+
+        run.on_build_set(id, WHO, wanted.clone(), Ok(None), false);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!(p.sheet.build, was);
+        assert_eq!(p.pending_build.as_ref(), Some(&wanted));
+        run.wear_waiting(id);
+        assert_eq!(
+            run.zone.player(id).unwrap().sheet.build,
+            was,
+            "a ghost still"
+        );
+
+        run.zone.set_ghost(id, false);
+        run.wear_waiting(id);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!(p.sheet.build, wanted);
+        assert_eq!((p.pending_build.as_ref(), p.health), (None, 31));
+    }
+
+    /// J-05: the reading that comes with the answer is skipped when the body has a newer
+    /// one, and the body carries what it carried all the same: its kits on the bar, the
+    /// balls behind its musket, the rounds in it. (Until 2026-12-24 the change made a
+    /// new body of it and only a reading put the bar and the reserve back.)
+    #[tokio::test]
+    async fn a_build_set_without_its_reading_leaves_the_bar_and_the_reserve() {
+        let (mut run, id, was) = a_zone();
+        let wanted = sturdier(&was);
+        let p = run.zone.player_mut(id).unwrap();
+        p.mover.guns[0].magazine = 0;
+        let carried = (p.mover.guns, p.mover.bar);
+        assert_eq!((carried.0[0].reserve, carried.1[0]), (30, 3));
+        // The reading of the answer: older than the body's (5 before 10), and of a
+        // character that carries nothing.
+        let older = GearReading {
+            seq: 5,
+            gear: p.gear,
+            templates: Default::default(),
+            stacks: Vec::new(),
+            bar: vec![None; 4],
+            essence: None,
+            locked: 0,
+            journey: Default::default(),
+        };
+
+        run.on_build_set(id, WHO, wanted.clone(), Ok(Some(older)), true);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!(p.sheet.build, wanted);
+        assert_eq!((p.mover.guns, p.mover.bar), carried);
+        assert_eq!(run.hub_slots[&id].gear_seq, 10);
     }
 }

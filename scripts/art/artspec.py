@@ -15,7 +15,7 @@ MODELS = os.path.join(CONTENT, 'models')
 LICENCES = {'CC0-1.0': 'CC0 1.0', 'CC-BY-4.0': 'CC BY 4.0', 'CC-BY-3.0': 'CC BY 3.0'}
 FRAMES = ('colossus', 'striker', 'caster', 'infiltrator')
 KINDS = ('overlay', 'patch', 'helm', 'cape')
-MARKERS = ('part', 'cape', 'rigid')
+MARKERS = ('part', 'cape', 'rigid', 'plate', 'crest')
 # The rig's bones a rigid marker may ride (MODELS.md 2).
 BONES = ('hips', 'spine', 'chest', 'neck', 'head', 'upper_arm_l', 'upper_arm_r', 'forearm_l', 'forearm_r',
          'hand_l', 'hand_r', 'thigh_l', 'thigh_r', 'shin_l', 'shin_r')
@@ -46,12 +46,31 @@ class People:
         self.build, self.dir, self.atlas = t['build'], t['dir'], t['atlas']
         self.base, self.armour = t['base'], t['armour']
         self.part, self.marker, self.cloth = t['part'], t['marker'], t['cloth']
+        self.cast, self.things = t.get('cast', {}), [dict(x) for x in t.get('thing', [])]
+        for x in self.things:
+            x.update(thing=True, model=x.get('key'))
+            x.setdefault('scale', [1.0, 1.0, 1.0])
         self.rows = []
         for p in t['person']:
             p = dict(p)
             p.setdefault('model', p['key'])
             p.setdefault('armour_as', p['model'])
+            # One of the cast ([cast]): somebody the zone drives, drawn by a `model =` of
+            # creatures.toml or builds.toml; lighter than a body a player may be.
+            p.setdefault('cast', False)
+            p.setdefault('tints', {})
+            p.setdefault('greys', {})
+            p.setdefault('images', {})
             self.rows.append(p)
+
+    def numbers(self, p):
+        """A row's triangles, hair share and atlas side: [cast]'s for the cast, [build]'s."""
+        return {k: (self.cast if p['cast'] else self.build).get(k, self.build[k])
+                for k in ('triangles', 'hair_share', 'atlas')}
+
+    def home(self, p):
+        """The directory under models/ a row's model is written to."""
+        return 'creatures' if p['cast'] else 'avatars'
 
     def row(self, key):
         return next(p for p in self.rows if p['key'] == key)
@@ -99,11 +118,14 @@ class People:
                 refs.append(self.part_ref(p, mk['part']))
             elif mk['kind'] == 'rigid':
                 refs += [mk['file'], self.atlas[mk['texture']]['image']]
+            elif mk['kind'] == 'plate':
+                refs.append(mk['obj'])
+        refs += list(p['images'].values())
         return refs
 
     def outputs(self, p):
         """What a row makes, as (path under assets/content/models, kind, piece or None)."""
-        out = [(f'avatars/{p["model"]}.glb', 'avatar', None)]
+        out = [(f'{self.home(p)}/{p["model"]}.glb', 'avatar', None)]
         for name in p['armour']:
             a = self.armour[name]
             if a['kind'] == 'patch':
@@ -167,8 +189,8 @@ def check_refs(pp, src, bad):
     for name, a in pp.atlas.items():
         if 'image' in a:
             ref(f'[atlas] {name}', a['image'])
-        elif not (a.get('skin') or a.get('cloth') or a.get('swatch')):
-            bad.append(f'people.toml [atlas] {name}: an image, or skin, cloth or swatch')
+        elif not (a.get('skin') or a.get('cloth') or a.get('swatch') or a.get('palette') or a.get('crest')):
+            bad.append(f'people.toml [atlas] {name}: an image, or skin, cloth, swatch, palette or crest')
         if len(a.get('at', [])) != 4:
             bad.append(f'people.toml [atlas] {name}: `at` is x, y, width, height')
     for name, c in pp.cloth.items():
@@ -196,6 +218,15 @@ def check_refs(pp, src, bad):
                 bad.append(f'people.toml [marker.{name}]: texture names its region of [atlas]')
             if m.get('bone') not in BONES:
                 bad.append(f'people.toml [marker.{name}]: bone {m.get("bone")!r} is not a bone of the rig (MODELS.md 2)')
+        elif m['kind'] == 'plate':
+            ref(f'[marker.{name}]', m.get('obj', ''))
+            if m.get('bone') not in BONES:
+                bad.append(f'people.toml [marker.{name}]: bone {m.get("bone")!r} is not a bone of the rig (MODELS.md 2)')
+            if not isinstance(m.get('width'), (int, float)):
+                bad.append(f'people.toml [marker.{name}]: a plate says its `width` against what its bone moves')
+        elif m['kind'] == 'crest':
+            if not all(isinstance(m.get(k), (int, float)) for k in ('height', 'length')) or len(m.get('colour', [])) != 3:
+                bad.append(f'people.toml [marker.{name}]: a crest says its height, its length and its colour')
     for name, a in pp.armour.items():
         if a.get('kind') not in KINDS:
             bad.append(f'people.toml [armour.{name}]: kind is one of {KINDS}')
@@ -239,7 +270,7 @@ def check_row(pp, p, bad):
             bad.append(f'{w}: clothes: no [part.{name}]')
         if not 0.9 <= widen <= 1.2:
             bad.append(f'{w}: clothes: {name}*{widen}: a size is 0.9 to 1.2')
-    if not any(name in ('legs',) for name, _ in pp.worn(p)):
+    if not any(name in ('legs', 'hose') for name, _ in pp.worn(p)):
         bad.append(f'{w}: clothes: nobody goes without `legs` (the skin under them is cut)')
     capes = [m for m in p['markers'] if pp.marker.get(m, {}).get('kind') == 'cape']
     for m in p['markers']:
@@ -250,9 +281,48 @@ def check_row(pp, p, bad):
     for name in p['armour']:
         if name not in pp.armour:
             bad.append(f'{w}: no [armour.{name}]')
+    if p['cast'] and p['armour']:
+        bad.append(f'{w}: one of the cast wears what its model has: no armour is cut for it')
+    for field in ('tints', 'greys', 'images'):
+        for material in p[field]:
+            if material not in pp.atlas:
+                bad.append(f'{w}: {field}: {material!r} is no region of [atlas]')
+    for material, r in p['images'].items():
+        if r.partition('/')[0] not in pp.dir:
+            bad.append(f'{w}: images: {r!r} does not start with a [dir] name')
+    if any(len(t) != 3 for t in p['tints'].values()):
+        bad.append(f'{w}: tints are r, g, b')
+    crests = [m for m in p['markers'] if pp.marker.get(m, {}).get('kind') == 'crest']
+    if crests and not any(pp.marker.get(m, {}).get('kind') == 'plate' for m in p['markers']):
+        bad.append(f'{w}: a crest stands on a helm (a plate on the head)')
     # What the spec has a place for and no step builds: say so instead of ignoring it.
     if p['holds']:
         bad.append(f'{w}: holds {p["holds"]!r}: no portrait is rendered with a prop (CONTENT.md 5.3 bakes the face)')
+
+
+def check_thing(pp, t, bad):
+    """A [[thing]]: a model of ours or a kit's bound to the rig in rigid pieces."""
+    w = f'people.toml [[thing]] {t.get("key")}'
+    for field in ('key', 'frame', 'base', 'file', 'height', 'bands', 'credit', 'licence'):
+        if field not in t:
+            bad.append(f'{w}: no `{field}`')
+            return
+    if t['base'] not in pp.base:
+        bad.append(f'{w}: no [base.{t["base"]}] (whose skeleton it is given)')
+    if t['frame'] not in FRAMES:
+        bad.append(f'{w}: frame {t["frame"]!r} is not one of {FRAMES}')
+    if not os.path.isfile(os.path.join(ROOT, t['file'])):
+        bad.append(f'{w}: {t["file"]} is not in the repository')
+    if t['licence'] not in LICENCES:
+        bad.append(f'{w}: licence {t["licence"]!r} is not one of {sorted(LICENCES)} (INTENT 3.7)')
+    last = 0.0
+    for b in t['bands']:
+        if len(b) != 2 or b[0] not in BONES or not last < b[1] <= 1.0:
+            bad.append(f'{w}: bands are [bone, up to this share of its height], rising to 1')
+            return
+        last = b[1]
+    if last != 1.0:
+        bad.append(f'{w}: the last band ends at 1')
 
 
 def ceiling():
@@ -271,10 +341,12 @@ def check_files(pp, bad):
             named[path] = p['key']
     for path in prop_outputs():
         named[path] = 'props.toml'
+    for t in pp.things:
+        named[f'creatures/{t["key"]}.glb'] = t['key']
     for path in sorted(named):
         if not os.path.isfile(os.path.join(MODELS, path)):
             bad.append(f'assets/content/models/{path} is named by a row ({named[path]}) and is not in the repository')
-    for sub in ('avatars', 'armour', 'props'):
+    for sub in ('avatars', 'armour', 'props', 'creatures'):
         if not os.path.isdir(os.path.join(MODELS, sub)):
             continue
         for f in sorted(os.listdir(os.path.join(MODELS, sub))):
@@ -287,7 +359,8 @@ def check_avatars(pp, bad):
     """avatars.toml says who wears a model; a model it names is a row here, of that frame."""
     with open(os.path.join(CONTENT, 'avatars.toml'), 'rb') as f:
         worn = {a['model']: a['frame'] for a in tomllib.load(f)['avatar']}
-    made = {p['model']: p['frame'] for p in pp.rows}
+    # (The cast's models are named by rows of creatures.toml and builds.toml, not here.)
+    made = {p['model']: p['frame'] for p in pp.rows if not p['cast']}
     for model, frame in worn.items():
         if model not in made:
             bad.append(f'avatars.toml wears {model!r}, which no row of people.toml makes')
@@ -333,11 +406,17 @@ def problems():
         bad.append('people.toml: two rows with one key')
     for p in pp.rows:
         check_row(pp, p, bad)
+    models = [p['model'] for p in pp.rows] + [t.get('key') for t in pp.things]
+    if len(set(models)) != len(models):
+        bad.append('people.toml: two rows make one model')
+    for t in pp.things:
+        check_thing(pp, t, bad)
     if bad:
         return bad
-    if pp.build['triangles'] > ceiling():
-        bad.append(f'people.toml [build] triangles = {pp.build["triangles"]} is over budgets.toml [character] '
-                   f'max_triangles = {ceiling()}')
+    for name, table in (('build', pp.build), ('cast', pp.cast)):
+        if table.get('triangles', 0) > ceiling():
+            bad.append(f'people.toml [{name}] triangles = {table["triangles"]} is over budgets.toml [character] '
+                       f'max_triangles = {ceiling()}')
     check_props(src, bad)
     check_files(pp, bad)
     check_avatars(pp, bad)
