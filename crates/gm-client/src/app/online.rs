@@ -100,8 +100,9 @@ pub(super) struct Impulse {
     jolts: Vec<(f32, f32, f32)>,
 }
 
-/// The largest jolt the view takes, in degrees, however many are summed.
+/// The largest jolt the view takes, in degrees, however many are summed; and the least kept.
 const JOLT_MOST: f32 = 3.0;
+const JOLT_LEAST: f32 = 0.02;
 
 /// The jolts by what made them (SOLDIER-KIT.md 2.5): (yaw to the left, pitch down, the time
 /// to a third). A heavy blow of the own hand nods the view down with the blade; a heavy blow
@@ -119,15 +120,17 @@ impl Impulse {
         self.jolts.push((yaw, pitch, third.max(1e-3)));
     }
 
-    /// A frame of `dt` seconds has gone: every jolt returns by its own time, and one that is
-    /// nothing any more is let go.
+    /// A frame of `dt` seconds has gone: every jolt returns by its own time, and one under
+    /// `JOLT_LEAST` is let go (a fiftieth of a degree is a third of a pixel at 1080 lines:
+    /// smaller, it only stirred the picture's edges for half a second more).
     pub(super) fn step(&mut self, dt: f32) {
         for (yaw, pitch, third) in &mut self.jolts {
             let k = (-dt.max(0.0) / *third).exp();
             *yaw *= k;
             *pitch *= k;
         }
-        self.jolts.retain(|(y, p, _)| y.abs() + p.abs() > 1e-3);
+        self.jolts
+            .retain(|(y, p, _)| y.abs() + p.abs() > JOLT_LEAST);
     }
 
     /// The view's turn this frame, `(yaw, pitch)` degrees: the jolts summed, no larger than
