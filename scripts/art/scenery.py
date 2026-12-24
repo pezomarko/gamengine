@@ -308,7 +308,11 @@ def recipes():
     leaf = {'Leaves_Pine': (0.5, 0.0, 1.0, 1.0)}
     model('pine_a', kit('sn:Pine_5', scale=0.9), cutout=True, shared=leaf, rest=(0.0, 0.0, 0.5, 1.0), foot=(0.0, 0.0))
     model('pine_b', 'sn:Pine_1', cutout=True, shared=leaf, rest=(0.0, 0.0, 0.5, 1.0), foot=(0.0, 0.0))
-    model('tree_bare', kit('sn:DeadTree_1', scale=0.8), foot=(0.0, 0.0))
+    # A dead tree is thin limbs: at 1,500 triangles they were shards from close by (seen in
+    # the town, 2026-12-24), so it has a hero's 3,000; its bark a notch lighter and warmer
+    # than the kit's charcoal, which read as burnt.
+    model('tree_bare', kit('sn:DeadTree_1', scale=0.8, tint=(1.6, 1.42, 1.25)), foot=(0.0, 0.0),
+          triangles=3000, hero=True, ao=0.45, fill='near')
     model('bush', kit('sn:Bush_Common', hsv=(0.83, 0.75, 0.62)), cutout=True,
           shared={'Leaves_TwistedTree': (0.0, 0.0, 1.0, 1.0)})
     model('rock_a', kit('sn:Rock_Medium_1', scale=0.5))

@@ -64,6 +64,11 @@ tiles, 128 spawns; the tutorial dungeon of Phase 7, SKILLS.md 5; and the vocabul
 ground, below). Each takes `--check`, which writes nothing and fails unless the committed
 file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 
+`map gen-props [--out PATH]` (default `target/maps/props.map`) writes a court with every
+model of the scenery table standing in it with its row's colliders (LOOK.md 16.5): for
+looking at the pack in the client and for the bench, not a game map and never committed.
+`map build` it with `--out` beside it.
+
 ## Client flags
 
 | Flag | Effect |
@@ -78,6 +83,7 @@ file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 | `--max-fps N` | CPU-side frame cap in normal play (default 250, 0 = uncapped) |
 | `--headless` | render offscreen, no window; used by CI |
 | `--software` | force the software Vulkan adapter (lavapipe) |
+| `--no-scenery` | the map's props are not drawn (LOOK.md 16): what they cost, by difference. A page of a dev build takes `?no-scenery=1` |
 | `--size WxH` | window or offscreen size (default 1280x720) |
 | `--screenshot out.ppm` | headless only: write the last frame as a binary PPM |
 | `--connect ADDR` | join a zone instead of playing offline (see Multiplayer) |
@@ -907,12 +913,17 @@ held by `crates/gm-bsp/tests/vocab.rs`:
 | `Clip` (a low fence, a bush) | world brush, texture `clip` | empty | solid | no |
 | `ShadowOnly` (a banner, a tree's crown) | `func_detail_illusionary` with `_shadow 1`, texture `trigger` | empty | empty | yes |
 
-**A solid prop's core** (2026-12-23). The client draws no scenery until WLD-5, and a light
-client may never draw all of it: nobody may walk into a thing nobody sees. So a generator
-writes a solid model's own box as a plain brush, seen, inside the model and hidden by it,
-*in the place of* the row's `shadowed` box. Written inside that box as well it has no faces
-(solid within solid) and nothing is seen: the town's first captures with props showed
-shadows and no barrels.
+**A solid prop's core** (2026-12-23; unseen since 2026-12-24). While no client drew
+scenery, nobody was to walk into a thing nobody saw: a generator wrote a solid model's own
+box as a plain brush, seen, inside the model, *in the place of* the row's `shadowed` box
+(written inside that box as well it has no faces, solid within solid, and nothing is
+seen: the town's first captures with props showed shadows and no barrels). The client
+draws the models now (LOOK.md 16), and an open thing (a rack, a table, a cart) showed its
+core between its legs: both generators have a switch, `SCENERY_IS_DRAWN`
+(`dungeon.rs`, `town/props.rs`), and with it on a core and a stand-in wear `trigger`:
+the same brushes, unseen, as solid and as shadowing as before. Turning it changed no nav
+node of either map (`map check`). A `detail` prop is not drawn by every client (a phone,
+LOOK.md 16.3) and has no collider for that reason (CONTENT.md 14.4).
 
 Not `func_detail` textured `skip`: it is solid and unseen, and it cuts a hole in the floor
 it stands on. `trigger` faces take no lightmap. Rules of thumb the nav grid sets (32 unit
@@ -958,8 +969,8 @@ Dungeon Road and its gate.
   (`place.smithy.name`), `angle` the way the arm points.
 - **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
   one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
-  down) and `open:arena` (raised); until the client draws scenery both gates' mouths look
-  open and dark. What is made of brushes stays so: the well, the signposts (their arms point
+  down) and `open:arena` (raised): the client draws the one the character's journey says
+  (LOOK.md 16.1). What is made of brushes stays so: the well, the signposts (their arms point
   where the places are), the fence, the long rack, the lanterns, the awnings, the signs.
 - **Surfaces** are one table (`surf` in `town.rs`): new tiles are put in there.
 - **What no eye reaches is `skip`** (`houses.rs`, `BEHIND`; the far slopes marked
