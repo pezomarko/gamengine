@@ -716,6 +716,16 @@ the machine and its load.
 valley, the five closed ways out, each with its character, its landmark, its roads and
 borders, and what closes the world's edge there.)
 
+**The plan's data in the repository (2026-12-24, package WL3).** The plan's own files, as
+the designer's package W3 wrote them, are inputs of the land's generator (15), copied
+unchanged into `assets/land/pair/`: `world-plan.json` (every outline, road, river, gate,
+house and landmark of the drawn map, with its control points), `world-curves.json` (every
+line and outline sampled about every 6 m, each sample in metres and in whole units) and
+`elevation-64m.csv` (the elevation concept's heights every 64 m over the sheet). Their
+SHA-256 and the drafts they were copied from are in section 15. They are the whole
+country's, not the pair's: when the next zones come, they move to a directory of their own
+that every zone's inputs share.
+
 ## 13. Decisions and review log
 
 - 2026-12-24. v0 written from two studies of the engine at `main` 01c8fb99 (W1: the land;
@@ -915,3 +925,66 @@ identity: two equal solids in one place are one solid); a hash of all the files 
 together (a client fetching tiles one by one could check none of them); the plane lists
 stored (2.2).
 
+
+## 15. The land's generator (`gm-tools land`)
+
+**As built (2026-12-24, package WL3).** A land is written by a generator, as a map is (1.4):
+`gm-tools land build pair --out DIR` writes the test pair, Quarry Hills and the City of
+study W5 (`/home/jrakic/Documents/gamengine-teams/drafts/world/W5-test-pair-spec.md` and
+its reference implementation), as a land's directory (14). The same inputs give the same
+bytes on every run. The land itself is not committed (the architect's decision of
+2026-12-24: megabytes of tiles on every change of a rule); the generator, its inputs and a
+pin are.
+
+**The inputs** (`assets/land/pair/`, copied from the designer's drafts as they are, nothing
+edited by hand afterwards; SHA-256 of 2026-12-24):
+
+| File | From | What | SHA-256 |
+|---|---|---|---|
+| `params.toml` | `drafts/world/test-pair/` | every constant, seed and rule of W5 | `e2efa5ad…3024486` |
+| `palette.csv` | `drafts/world/test-pair/` | the 39 flat colours | `7e36a352…6fd38` |
+| `check-heights.csv` | `drafts/world/test-pair/` | 1,374 heights of the reference, for the test | `c48693b6…74d6` |
+| `world-plan.json` | `drafts/world/plan/` | the plan (12) | `0bf5f09b…9600` |
+| `world-curves.json` | `drafts/world/plan/` | the plan's lines, sampled | `3ddadd92…a78f79` |
+| `elevation-64m.csv` | `drafts/world/plan/` | the concept's heights every 64 m | `915e3e5c…4d5b9` |
+
+What `params.toml` gives as a number is read from it; what it gives as words (a heap's
+sides "1 in 0.7", a pit filled back "12 m times...", the spine's top "the profile + 1 m")
+is a constant beside the rule in the code, named so.
+
+**The sheet and the pair.** The land is every tile whose corners lie on the concept's grid:
+38 columns (-19 to 18) by 39 rows (-20 to 18), 1,482 tiles of 8,192 units of 64 cells.
+The pair is the 301 of them that touch Quarry Hills or the City (found as the reference
+finds them, a node every 16 m); the rest is bare land (W5 1.2): the natural ground, the
+relief and the river's channel, in one colour a zone. Measured: 35 tiles of the sheet rise
+more than 512 m and are of half units (2.1), 7 of them in the pair's window, the very seven
+W5 2.14 names, all in row 16 under the mountain face.
+
+**The ground** follows W5 section 2 in its order (2.9), rule for rule as the reference's
+`ground.mjs` runs it: the concept's 64 m heights with the pits filled back in, Catmull-Rom
+to every 4 m node, the relief outside the City, the pits with the North Road's spine, the
+spoil heaps, the roads of Quarry Hills, the tunnel's notch, the river's channel along the
+whole lower river, the square, the markets and the castle's court, the four main streets,
+the North Gate's pad; each node rounded once to its tile's step (half units on a tile that
+needs them, its edges included, repeated until no tile changes). Every line is the polyline
+of its whole-unit samples (W5 1.1). The ground kinds are the reference's `kindAt` (W5 3),
+a byte a cell, but for the river's bed: under the water by its reach's level, as the
+specification's table says, where the reference paints bed below its designed surface less
+1.5 m.
+
+Measured against the reference (`cargo test -p gm-tools land`, logs in
+`/home/jrakic/.cache/gamengine/logs/WL3/` 05 to 09): the natural ground and the relief are
+the reference's to the bit at every node probed. Of the 1,374 heights of
+`check-heights.csv`, 1,362 agree within a quarter unit; 12 differ by 2 to 4 quarter units,
+each listed in the test with its reason: the reference read the plan's lines at their
+centimetre samples where W5 1.1 says the whole-unit ones (the curve rounded to 1/32 m, up to
+1.6 cm from the centimetres, which a face of 3 in 1 and a bank of 1 in 1.5 turn into 1 to 4
+quarter units: ten pit faces and banks of the Main Quarry and its spine, two nodes of North
+Street's bank), and it pulls the North Road from the pad to 466 m where its control point is
+at 465.64 m (one node). Proof both ways: given the centimetre samples and 466 m, the
+generator gives all 1,374 of the file's heights (the node at the pad's pull to the bit); a
+scratch copy of the reference given the whole-unit samples and the true length gives the
+generator's heights at all 1,374 nodes. Rejected: reading the centimetre samples to match
+the file (W5 1.1 names the whole units, the exact form; the reference is the one to change:
+W8's reference reads the centimetres too, `six-zones/reference/lib.mjs` line 6, so its
+1,575 check heights will show the same kind of difference).

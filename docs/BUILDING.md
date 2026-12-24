@@ -1426,6 +1426,21 @@ definitions `assets/maps/src/gamengine.fgd`, texture collection `assets/textures
 its palette is ours, `assets/textures/palette.lmp`, so the editor's colours are slightly
 off). Hand edits to a generated map are lost at the next `gen-`, and CI fails on them.
 
+## Land (2026-12-24)
+
+Land is the second kind of world beside maps (docs/WORLD.md): tiles of ground with solids
+on them and BSP pieces placed on them, written by a generator. The test pair, Quarry Hills
+and the City, is generated from its inputs in `assets/land/pair/` (WORLD.md 15); the land
+itself is not committed.
+
+```sh
+# the pair's land's directory: 1,482 tiles, about 6 s
+cargo run --release -p gm-tools -- land build pair --out target/land/pair
+```
+
+The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
+the reference's check heights (WORLD.md 15).
+
 ## Development helper: independent reviews
 
 `scripts/dev/gemini-review.py --prompt "..." --file docs/PROTOCOL.md --file crates/...` sends a

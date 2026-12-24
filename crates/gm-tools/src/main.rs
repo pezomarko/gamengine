@@ -9,6 +9,7 @@ mod crouch;
 mod dungeon;
 mod glb;
 mod hubcli;
+mod land;
 mod mapbuild;
 mod mapcheck;
 mod mapgen;
@@ -46,6 +47,11 @@ enum Cmd {
     Wad {
         #[command(subcommand)]
         cmd: WadCmd,
+    },
+    /// Land (docs/WORLD.md 15): build a land's directory from its inputs, check it, draw it.
+    Land {
+        #[command(subcommand)]
+        cmd: land::LandCmd,
     },
     /// Map compilation (ericw-tools wrapper) and inspection.
     Map {
@@ -393,6 +399,7 @@ fn main() -> Result<()> {
             cmd: WadCmd::List { wad },
         } => wad::list(&wad),
         Cmd::Map { cmd } => map(cmd),
+        Cmd::Land { cmd } => land::run(cmd),
         Cmd::Budget {
             cmd: BudgetCmd::Check { paths, budgets },
         } => budget::check_cli(&paths, &budgets),
