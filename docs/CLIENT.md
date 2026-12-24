@@ -739,11 +739,11 @@ one has passed.
 - **A lock is what the hub enforces.** A zone asks for trials (`ZoneSummary::requires`)
   and the hub lets in a character that has passed any one of them (`Hub::gate`). The card
   applies the same rule to the same two lists, so a row is locked exactly when the hub
-  would refuse; it reads no second source (the journey's table says the arena `needs`
-  the rite, and the hub has opened it on the Warden or the rite since PR 125). A locked
+  would refuse; it reads no second source (the journey's table says what the arena
+  `needs`; the two agree since the rite alone opens it, 2026-12-24). A locked
   row is dim, with a padlock and when it opens, in the stages' names: "Opens after the
-  Rite.", and for two "Opens after the Warden or the Rite." (`ui.travel.lock_stage`,
-  `lock_either`; three would read "a, b or c"). A trial the journey has no stage for is
+  Rite.", and for a zone that asked for either of two "Opens after the Warden or the
+  Rite." (`ui.travel.lock_stage`, the names joined; three would read "a, b or c"). A trial the journey has no stage for is
   "Locked" and never shown as its key. Until the hub has said what the character passed,
   a zone that asks for anything is locked.
 - **What is picked as it opens**: the place of the journey's next stage when that is not
