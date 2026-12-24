@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! wait screen characters        until that screen is up
-//! field email                   give the field with that label the keyboard
+//! field "Account name"          give the field with that label the keyboard
 //! type someone@example.com      characters, as if typed
 //! key Enter                     Enter | Escape | Tab | Backspace | Up | Down ...
 //! click "New character"         the button, row or box with that text: pressed and let

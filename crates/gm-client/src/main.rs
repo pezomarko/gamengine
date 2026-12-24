@@ -114,10 +114,16 @@ pub struct Options {
     /// official avatar, LOOK.md 6.6).
     pub crowd_only: Option<u32>,
     /// `--crowd-state NAME[,LAG]`: offline, what the crowd plays instead of its round of
-    /// stances (idle, walk, jog, run, air, blow, cast, guard, parry, hit, dead, sit), each
+    /// stances (idle, walk, jog, run, air, blow, blow-running, cast, guard, parry, hit,
+    /// dash, use, dead, sit), each
     /// member `LAG` seconds further into it than the one before: a motion laid out in a
     /// row, read left to right from where `--start` stands (CONTENT.md 9).
     pub crowd_state: Option<(String, f32)>,
+    /// `--crowd-act W,A,R[,KEY]`: the wind-up, active and recovery seconds of the blow
+    /// the shown crowd acts (for a cast: the seconds to the bolt, nothing, and how long
+    /// the stance lasts after it), and the ability's key when a row of its own is to be
+    /// seen (CONTENT.md 9).
+    pub crowd_act: Option<(gm_model::anim::Act, Option<String>)>,
     /// `--no-clips`: the procedural poses only, as a client without the bundle's clips
     /// draws (MODELS.md 9.1): the other half of a comparison.
     pub no_clips: bool,
@@ -164,7 +170,7 @@ pub struct Options {
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--texture-format auto|bc1|etc2|rgba] \
-[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-state NAME[,LAG]]] [--no-clips] \
+[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
@@ -212,6 +218,7 @@ impl Default for Options {
             crowd_turn: 0.0,
             crowd_only: None,
             crowd_state: None,
+            crowd_act: None,
             no_clips: false,
             cache_dir: None,
             cache_mb: 2048,
@@ -332,6 +339,22 @@ fn parse_args() -> Result<Options, String> {
                     .parse()
                     .map_err(|e| format!("--crowd-state {v}: the lag: {e}"))?;
                 o.crowd_state = Some((name.to_string(), lag));
+            }
+            "--crowd-act" => {
+                let v = value("--crowd-act")?;
+                let mut parts = v.split(',');
+                let mut secs = || -> Result<f32, String> {
+                    parts
+                        .next()
+                        .and_then(|p| p.parse().ok())
+                        .ok_or(format!("--crowd-act {v}: wants W,A,R[,KEY] in seconds"))
+                };
+                let act = gm_model::anim::Act {
+                    windup: secs()?,
+                    active: secs()?,
+                    recover: secs()?,
+                };
+                o.crowd_act = Some((act, parts.next().map(str::to_string)));
             }
             "--no-clips" => o.no_clips = true,
             "--crowd-turn" => {

@@ -316,7 +316,7 @@ desktop() {
   local client=("$ROOT/target/release/gm-client" --software --settings "$tmp/settings.toml")
   printf 'hub = "127.0.0.1:%s"\nhub_cert = "%s"\n' "$hp" "$tmp/hub.der" > "$tmp/settings.toml"
   local login='wait screen login
-expect "email: buyer@gm.test"
+expect "Account name: buyer@gm.test"
 field password
 type a long password
 key Enter
@@ -327,7 +327,7 @@ click Play'
   { cat <<'EOS'
 wait screen login
 click "New account"
-field email
+field #login.account
 type buyer@gm.test
 field password
 type a long password

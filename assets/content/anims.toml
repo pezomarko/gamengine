@@ -4,31 +4,52 @@
 # client that has not (yet) the bundle's clips.gmk.
 #
 # [[clip]]  one clip: `key` names assets/content/anims/<key>.gmk, written by
-#           scripts/art/clips.py from `source` (a clip of a library of
-#           scripts/art/sources.toml, or several played one after the other; the pipeline
-#           reads it, the build does not). `loop` for a cycle. `strike` and `rest` are
-#           seconds into the clip: where the wind-up ends (the blow lands, the bolt leaves,
-#           the guard is up) and where the active part ends. The client stretches
-#           [0, strike) over the ability's own wind-up and [strike, rest) over its active
-#           ticks, so the timing is the server's whatever the clip's is.
-# [[play]]  which clip a state plays: `state` (the snapshot's stance, VOCABULARY.md 14),
-#           `hold` (what the right hand holds: any, empty, blade, heavy, staff, bow, gun;
-#           the exact hold wins over `any`), `clip`. For `run`, `speed` is the ground speed
-#           in units a second at which the clip is played pure; between two rows' speeds the
-#           two are blended, and the stride follows the distance covered.
+#           scripts/art/clips.py (the pipeline reads these fields, the build does not):
+#             source     a clip of a library of scripts/art/sources.toml, or several played
+#                        one after the other
+#             cut        the span of it that is kept, in seconds, or several spans joined
+#             mirror     left and right exchanged
+#             turn       { bone = "rz(20) ry(-10)" }: a bone turned in its own frame, in
+#                        every frame
+#             pose       keys on the rig: { at = seconds, bone = "rx(..) ry(..)", .. }, the
+#                        bones named set outright and eased from key to key (a kick and a
+#                        bow's draw, which no free library has, are keyed on the idle)
+#             point      { on = "across" | "along", at = seconds, to = [x, y, z], roll =
+#                        degrees }: the right wrist turned so that at that moment what it
+#                        holds (across the forearm as a blade, or along it as a spear)
+#                        points forward, or `to`, and is turned about itself by `roll`
+#             left_hand  { on, at = units | [[seconds, units], ..], elbow = [x, y, z] }: the
+#                        left hand brought to the prop in the right, so far along it from
+#                        the grip: a two-hander held in two hands, a string drawn
+#           and the build's: `loop` for a cycle; `strike` and `rest`, seconds into the clip:
+#           where the wind-up ends (the blow lands, the bolt leaves, the guard is up) and
+#           where the active part ends. The client stretches [0, strike) over the ability's
+#           own wind-up and [strike, rest) over its active ticks, so the timing is the
+#           server's whatever the clip's is.
+# [[play]]  which clip a state plays: `state` (the snapshot's stance, VOCABULARY.md 14;
+#           `blow` is the three of a swing: windup, swing, recover), `hold` (what the right
+#           hand holds: any, empty, other, or a name of [holds]; the exact hold wins over
+#           `any`; a guard and a parry go by the left hand's when it holds something),
+#           `clip`. More:
+#             ability  the row is this ability's own, whatever is held (the sparring
+#                      master's drill, a kick); it wins over the hold's rows
+#             legs     the hips and the legs are this other clip's, looped: a guard that
+#                      stands on the idle's legs
+#             over     the clip's motion from its first frame is laid over the stance's
+#                      procedural pose (a flinch over the stagger)
+#             carry    on an idle row: the arms keep this clip's hold while the body
+#                      strides or is in the air
+#             speed    for `run`: the ground speed in units a second at which the clip is
+#                      played pure; between two rows' speeds the two are blended, and the
+#                      stride follows the distance covered
+#           Of several rows a stance could play, the one whose clip's own wind-up is
+#           nearest the ability's (a quick bolt plays the short cast). Under a blow, a cast
+#           or a guard of a body that covers ground, the legs are the stride's.
 # [holds]   the props of each hold, by prop key; a prop in no list is `other`.
 
 [[clip]]
 key = "idle"
 source = "ual1:Idle_Loop"
-loop = true
-
-# In the set and played by no row (2026-12-23, judged on captures, MODELS.md 9.1): the stance
-# stands 7.6 units lower than a standing body's, half a crouch, with the head half out of
-# the head band a gun aims for.
-[[clip]]
-key = "idle_sword"
-source = "ual1:Sword_Idle"
 loop = true
 
 [[clip]]
@@ -69,16 +90,36 @@ source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simp
 strike = 0.57
 rest = 0.70
 
-# Played by no row: the block is held in a crouch (the head 7 to 11 units down), which
-# reads as the crouch that it is not; the guard stays the procedural one.
+# The block, played from the spine up on the idle's legs (its own crouch put the head 7 to
+# 11 units down, MODELS.md 9.1). The library's left arm is thrown out behind for the
+# crouch's balance: it is keyed to hang at the side.
 [[clip]]
 key = "block"
 source = "ual2:Sword_Block"
 strike = 0.17
 rest = 0.67
+pose = [{ at = 0.0, upper_arm_l = "rx(-76)", forearm_l = "rz(-20)", hand_l = "rx(0)" }]
 
-# Played by no row: a third of a second's flinch and then a body standing as if nothing
-# had happened, where the procedural stagger reels for as long as the stagger lasts.
+# The same with the left hand on the haft: the guard of what is held in two hands.
+[[clip]]
+key = "block_two"
+source = "ual2:Sword_Block"
+strike = 0.17
+rest = 0.67
+left_hand = { on = "across", at = 10 }
+
+# A spear's: the shaft turned up across the body (it lies along the arm, and the block's
+# raised forearm would point it at the ground ahead).
+[[clip]]
+key = "block_spear"
+source = "ual2:Sword_Block"
+strike = 0.17
+rest = 0.67
+point = { on = "along", at = 0.40, to = [0.3, 0.55, 0.75] }
+left_hand = { on = "along", at = 10 }
+
+# Laid over the procedural stagger (which reels for as long as the stagger lasts): alone
+# it was a third of a second's flinch and then a body standing as if nothing had happened.
 [[clip]]
 key = "hit"
 source = "ual1:Hit_Chest"
@@ -86,6 +127,185 @@ source = "ual1:Hit_Chest"
 [[clip]]
 key = "death"
 source = "ual1:Death01"
+
+# ---- CH-13: the blows of the starter weapons, the second moves, the stances that stand ----
+
+# The heavy blow: the overhead rise and the smash of the library's heavy combo, the part
+# where the blade lies on the ground left out. One-handed as recorded: the soldier's
+# overhead, the third stroke of the sword, the sparring master's drill, the hammers' slam.
+[[clip]]
+key = "smash"
+source = "ual2:Sword_Heavy_Combo"
+cut = [[2.10, 2.73], [3.40, 4.33]]
+strike = 0.47
+rest = 0.57
+
+# The same in two hands (the left brought to the haft): every two-handed swinger's blow,
+# and the Warden's maul.
+[[clip]]
+key = "smash_two"
+source = "ual2:Sword_Heavy_Combo"
+cut = [[2.10, 2.73], [3.40, 4.33]]
+left_hand = { on = "across", at = 9 }
+strike = 0.47
+rest = 0.57
+
+# The sword's second stroke: the library's own sword attack, a cut down across the body
+# from the shoulder with a step into it.
+[[clip]]
+key = "cut"
+source = "ual1:Sword_Attack"
+cut = [0.13, 1.53]
+strike = 0.27
+rest = 0.37
+
+# The spear's thrust: the cross punch (the spear lies along the arm, so the punch is the
+# thrust), the left hand on the shaft behind the right. The free tiers have no spear.
+[[clip]]
+key = "thrust"
+source = "ual1:Punch_Cross"
+left_hand = { on = "along", at = -9 }
+strike = 0.20
+rest = 0.30
+
+# A blade's thrust (the sword's own `thrust`, the dagger's second): the cross punch with
+# the wrist turned so that the blade runs on from the arm.
+[[clip]]
+key = "stab"
+source = "ual1:Punch_Cross"
+point = { on = "across", at = 0.33 }
+strike = 0.20
+rest = 0.30
+
+# The dagger's stab: the library's jab is the left hand's, so it is mirrored, the wrist
+# turned as the stab's.
+[[clip]]
+key = "jab"
+source = "ual1:Punch_Jab"
+mirror = true
+point = { on = "across", at = 0.27 }
+strike = 0.17
+rest = 0.27
+
+# What is aimed (a crossbow, a musket, a pistol): both hands forward and the shot's kick.
+# The wrist is turned so that what lies along the arm points level.
+[[clip]]
+key = "shoot"
+source = ["ual1:Pistol_Aim_Neutral", "ual1:Pistol_Shoot"]
+point = { on = "along", at = 0.0 }
+strike = 0.17
+
+[[clip]]
+key = "aim"
+source = "ual1:Pistol_Idle_Loop"
+point = { on = "along", at = 0.0 }
+loop = true
+
+# The quick bolt: the end of the cast's raise, the shot and the start of the lowering,
+# for a spell that leaves in a fifth of a second (the whole `cast` played 3.6 to 5.2 times
+# fast for them).
+[[clip]]
+key = "bolt"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+strike = 0.20
+
+# The wand's: the same mirrored (the library casts with the left hand, the wand is in the
+# right), the wrist turned so that the wand points at what it is cast at.
+[[clip]]
+key = "zap"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+mirror = true
+point = { on = "across", at = 0.20 }
+strike = 0.20
+
+# The shield arm's guard, standing.
+[[clip]]
+key = "shield_up"
+source = "ual2:Idle_Shield_Loop"
+loop = true
+strike = 0.0
+rest = 2.47
+
+# The shield's bash: the left arm's punch.
+[[clip]]
+key = "bash"
+source = "ual2:Shield_OneShot"
+strike = 0.13
+rest = 0.27
+
+# The thrown knife: the arm back and the release of the library's overhand throw. Its
+# follow-through, bent double to the ground, is left out.
+[[clip]]
+key = "throw"
+source = "ual2:OverhandThrow"
+cut = [0.10, 0.40]
+strike = 0.20
+
+# A kit drunk, with the left hand: what is held stays in the right.
+[[clip]]
+key = "drink"
+source = "ual2:Consume"
+
+# The kick, the second move of every weapon without one of its own (BODIES.md 3.6): keyed
+# on the idle, the free tiers have none. The right knee up, the leg out, and back.
+[[clip]]
+key = "kick"
+source = "ual1:Idle_Loop"
+cut = [0.0, 0.67]
+strike = 0.20
+rest = 0.27
+pose = [
+    { at = 0.00, thigh_r = "ry(0)", shin_r = "ry(0)", foot_r = "ry(0)", spine = "ry(0)", chest = "ry(0)" },
+    { at = 0.12, thigh_r = "ry(-75)", shin_r = "ry(100)", foot_r = "ry(0)", spine = "ry(-5)", chest = "ry(-4)" },
+    { at = 0.20, thigh_r = "ry(-82)", shin_r = "ry(6)", foot_r = "ry(-25)", spine = "ry(-10)", chest = "ry(-8)" },
+    { at = 0.27, thigh_r = "ry(-82)", shin_r = "ry(6)", foot_r = "ry(-25)", spine = "ry(-10)", chest = "ry(-8)" },
+    { at = 0.42, thigh_r = "ry(-55)", shin_r = "ry(80)", foot_r = "ry(0)", spine = "ry(-4)", chest = "ry(-3)" },
+    { at = 0.63, thigh_r = "ry(0)", shin_r = "ry(0)", foot_r = "ry(0)", spine = "ry(0)", chest = "ry(0)" },
+]
+
+# The bow's draw and loose, keyed on the idle (the free tiers have no bow): the body
+# turned side on, the bow arm out and the bow upright, the left hand drawing the string to
+# the cheek and letting go.
+[[clip]]
+key = "draw"
+source = "ual1:Idle_Loop"
+cut = [0.0, 0.60]
+strike = 0.20
+pose = [
+    { at = 0.00, spine = "rz(10)", chest = "rz(10)", neck = "rz(-5)", head = "rz(-12)", upper_arm_r = "rz(-20) ry(-60) rx(90)", forearm_r = "rz(30)" },
+    { at = 0.20, spine = "rz(30)", chest = "rz(35)", neck = "rz(-22)", head = "rz(-40)", upper_arm_r = "rz(-65) ry(-88) rx(90)", forearm_r = "rz(4)" },
+    { at = 0.60, spine = "rz(30)", chest = "rz(35)", neck = "rz(-22)", head = "rz(-40)", upper_arm_r = "rz(-65) ry(-84) rx(90)", forearm_r = "rz(4)" },
+]
+point = { on = "across", at = 0.20, to = [0.0, 0.0, 1.0], roll = 180 }
+left_hand = { on = "along", at = [[0.0, -3], [0.20, -19], [0.24, -19], [0.33, -26]], elbow = [-0.4, 0.9, 0.2] }
+
+# The armed idles, keyed on the idle (the library's own armed stance is half a crouch,
+# MODELS.md 9.1). A blade at the ready: the forearm raised, the point up and forward.
+[[clip]]
+key = "idle_blade"
+source = "ual1:Idle_Loop"
+loop = true
+pose = [{ at = 0.0, upper_arm_r = "ry(-12) rx(74)", forearm_r = "rz(55)" }]
+
+# A two-hander carried across the body in both hands, its head over the left shoulder.
+[[clip]]
+key = "idle_heavy"
+source = "ual1:Idle_Loop"
+loop = true
+pose = [{ at = 0.0, upper_arm_r = "ry(-10) rx(80)", forearm_r = "rz(70)" }]
+point = { on = "across", at = 0.0, to = [0.25, 0.75, 0.6] }
+left_hand = { on = "across", at = 11 }
+
+# A spear in both hands, its point up and forward.
+[[clip]]
+key = "idle_spear"
+source = "ual1:Idle_Loop"
+loop = true
+pose = [{ at = 0.0, upper_arm_r = "ry(-10) rx(80)", forearm_r = "rz(60)" }]
+point = { on = "along", at = 0.0, to = [0.6, 0.35, 0.7] }
+left_hand = { on = "along", at = 10 }
 
 # The stride: the three loops at the ground speeds they were recorded at (the library's
 # root motion: 1.3 m, 5.0 m and 5.5 m a loop), in units a second.
@@ -112,55 +332,271 @@ clip = "idle"
 state = "air"
 clip = "air"
 
-# A one-handed blade's blow: the three stances of a swing play the parts of one clip.
-[[play]]
-state = "windup"
-hold = "blade"
-clip = "slash"
-
-[[play]]
-state = "swing"
-hold = "blade"
-clip = "slash"
-
-[[play]]
-state = "recover"
-hold = "blade"
-clip = "slash"
-
-# Empty hands: the fists, the kick, and every creature until it is given what it holds.
-[[play]]
-state = "windup"
-hold = "empty"
-clip = "punch"
-
-[[play]]
-state = "swing"
-hold = "empty"
-clip = "punch"
-
-[[play]]
-state = "recover"
-hold = "empty"
-clip = "punch"
-
-[[play]]
-state = "cast"
-hold = "empty"
-clip = "cast"
-
-[[play]]
-state = "cast"
-hold = "staff"
-clip = "cast"
-
 [[play]]
 state = "dead"
 clip = "death"
 
+# ---- the blows, by what is held ----
+
+# A one-handed blade or hammer, and a staff swung as a stick.
+[[play]]
+state = "blow"
+hold = "blade"
+clip = "slash"
+
+[[play]]
+state = "blow"
+hold = "staff"
+clip = "slash"
+
+# A two-handed swinger: the greataxe, the greatsword, the claymore, the warhammer, the scythe.
+[[play]]
+state = "blow"
+hold = "heavy"
+clip = "smash_two"
+
+[[play]]
+state = "blow"
+hold = "spear"
+clip = "thrust"
+
+[[play]]
+state = "blow"
+hold = "dagger"
+clip = "jab"
+
+# Empty hands: the fists, and every creature until it is given what it holds.
+[[play]]
+state = "blow"
+hold = "empty"
+clip = "punch"
+
+# ---- the blows that are an ability's own, whatever is held ----
+
+[[play]]
+state = "blow"
+ability = "sword_2"
+clip = "cut"
+
+[[play]]
+state = "blow"
+ability = "sword_3"
+clip = "smash"
+
+[[play]]
+state = "blow"
+ability = "overhead"
+clip = "smash"
+
+# The sparring master's drill, the first blow a newcomer must read and parry: the long
+# rise of the smash over its 0.7 s of wind-up, slower than the clip's own.
+[[play]]
+state = "blow"
+ability = "drill"
+clip = "smash"
+
+# The Warden's maul, in two hands.
+[[play]]
+state = "blow"
+ability = "maul"
+clip = "smash_two"
+
+[[play]]
+state = "blow"
+ability = "thrust"
+clip = "stab"
+
+[[play]]
+state = "blow"
+ability = "dagger_2"
+clip = "stab"
+
+[[play]]
+state = "blow"
+ability = "backstab"
+clip = "stab"
+
+[[play]]
+state = "blow"
+ability = "kick"
+clip = "kick"
+
+[[play]]
+state = "blow"
+ability = "shield_bash"
+clip = "bash"
+
+# The pommel and a gun build's fists strike with the hand that holds the weapon.
+[[play]]
+state = "blow"
+ability = "pommel"
+clip = "punch"
+
+[[play]]
+state = "blow"
+ability = "fists"
+clip = "punch"
+
+[[play]]
+state = "blow"
+ability = "fists_2"
+clip = "punch"
+
+# ---- the casts: the long raise or the quick bolt, whichever is nearer the spell's time ----
+
+# The library casts with the left hand, so whatever the right holds stays at the side: the
+# staff's spells, the body skills and the weapon spells of every hold.
+[[play]]
+state = "cast"
+clip = "cast"
+
+[[play]]
+state = "cast"
+clip = "bolt"
+
+[[play]]
+state = "cast"
+hold = "wand"
+clip = "zap"
+
+[[play]]
+state = "cast"
+hold = "bow"
+clip = "draw"
+
+[[play]]
+state = "cast"
+hold = "gun"
+clip = "shoot"
+
+[[play]]
+state = "cast"
+ability = "throwing_knife"
+clip = "throw"
+
+# The hammers' slam is the smash brought down on the ground.
+[[play]]
+state = "cast"
+ability = "slam"
+clip = "smash"
+
+# ---- the stances that stand ----
+
+# The guard and the parry of a weapon: the library's block from the spine up, on the
+# idle's legs. Empty hands, a bow and what is aimed keep the procedural guard.
+[[play]]
+state = "guard"
+hold = "blade"
+clip = "block"
+legs = "idle"
+
+[[play]]
+state = "parry"
+hold = "blade"
+clip = "block"
+legs = "idle"
+
+[[play]]
+state = "guard"
+hold = "dagger"
+clip = "block"
+legs = "idle"
+
+[[play]]
+state = "parry"
+hold = "dagger"
+clip = "block"
+legs = "idle"
+
+[[play]]
+state = "guard"
+hold = "heavy"
+clip = "block_two"
+legs = "idle"
+
+[[play]]
+state = "parry"
+hold = "heavy"
+clip = "block_two"
+legs = "idle"
+
+[[play]]
+state = "guard"
+hold = "staff"
+clip = "block_two"
+legs = "idle"
+
+[[play]]
+state = "parry"
+hold = "staff"
+clip = "block_two"
+legs = "idle"
+
+[[play]]
+state = "guard"
+hold = "spear"
+clip = "block_spear"
+legs = "idle"
+
+[[play]]
+state = "parry"
+hold = "spear"
+clip = "block_spear"
+legs = "idle"
+
+# The shield arm's, when the left hand holds one.
+[[play]]
+state = "guard"
+hold = "shield"
+clip = "shield_up"
+
+[[play]]
+state = "parry"
+hold = "shield"
+clip = "shield_up"
+
+# The armed idles. `carry`: the arms keep the hold while the body strides or jumps, so a
+# two-hander stays in two hands and what is aimed stays levelled.
+[[play]]
+state = "idle"
+hold = "blade"
+clip = "idle_blade"
+
+[[play]]
+state = "idle"
+hold = "heavy"
+clip = "idle_heavy"
+carry = true
+
+[[play]]
+state = "idle"
+hold = "spear"
+clip = "idle_spear"
+carry = true
+
+[[play]]
+state = "idle"
+hold = "gun"
+clip = "aim"
+carry = true
+
+# The flinch laid over the procedural stagger, which reels for as long as the stagger lasts.
+[[play]]
+state = "stagger"
+clip = "hit"
+over = true
+
+[[play]]
+state = "use"
+clip = "drink"
+
 [holds]
-blade = ["sword", "katana", "axe", "mace", "dagger", "hammer", "practice_sword"]
-heavy = ["greatsword", "claymore", "greataxe", "warhammer", "scythe", "spear", "maul"]
-staff = ["staff", "wand", "thorn_staff"]
-bow = ["bow", "crossbow"]
-gun = ["musket", "pistol"]
+blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
+dagger = ["dagger"]
+heavy = ["greatsword", "claymore", "greataxe", "warhammer", "scythe", "maul"]
+spear = ["spear"]
+staff = ["staff", "thorn_staff"]
+wand = ["wand"]
+bow = ["bow"]
+gun = ["crossbow", "musket", "pistol"]
+shield = ["shield", "buckler", "tower_shield"]
