@@ -80,6 +80,8 @@ sleep 0.35
 @fps hold Mouse1 0.12
 @rpg hold 1 0.12
 sleep 0.35
+# (The banner stands eight seconds, longer than all these blows take.)
+expect #notice.banner says "Second move unlocked"
 expect #hud.tracker says "The Gate"
 wait frames 2
 shot 37-yard-won
