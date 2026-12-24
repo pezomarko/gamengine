@@ -172,7 +172,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: web-${{ github.event.pull_request.head.sha || github.sha }}
-          path: target/web
+          # (Cargo puts the `web` profile's own build scripts beside the page: 114 MB of no page.)
+          path: |
+            target/web
+            !target/web/build/**
+            !target/web/deps/**
+            !target/web/examples/**
+            !target/web/incremental/**
           retention-days: 3
           overwrite: true
 
