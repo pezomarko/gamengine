@@ -11,8 +11,8 @@ use gm_core::matrix::{Aspects, Element};
 use gm_core::tick::TickRate;
 use gm_core::vocab::Mode;
 use gm_hub::protocol::{
-    BodyChoice, BuildChoice, CharacterId, CharacterState, CharacterSummary, EconReply, GearReading,
-    HubError, HubRequest, HubResponse, Journey, SessionId, TrialPass, ZoneEconOp,
+    BodyChoice, BuildChoice, CharacterId, CharacterState, CharacterSummary, GearReading, HubError,
+    HubRequest, HubResponse, Journey, SessionId, TrialPass, ZoneEconOp,
 };
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::control::{ARRIVAL, RITE, WARDEN};
@@ -574,7 +574,10 @@ async fn set_build(
         build: build.clone(),
     };
     match zone_conn.request(&req).await {
-        Ok(HubResponse::Econ(EconReply::Gear(reading))) => Ok(reading),
+        Ok(HubResponse::Build {
+            reading: Some(reading),
+            ..
+        }) => Ok(reading),
         Err(HubClientError::Refused(e)) => Err(e),
         other => panic!("unexpected {other:?}"),
     }
@@ -763,19 +766,20 @@ async fn a_build_that_was_saved_is_answered_as_saved() {
         .execute(pool)
         .await
         .unwrap();
-    assert_eq!(
-        answer.map_err(|e| e.to_string()),
-        Ok(HubResponse::Econ(EconReply::Done)),
-        "saved, and said so, with nothing read"
-    );
+    let unread = |answer: Result<HubResponse, HubClientError>| match answer {
+        Ok(HubResponse::Build {
+            build,
+            reading: None,
+            ..
+        }) => build,
+        other => panic!("saved, and said so, with nothing read: {other:?}"),
+    };
+    assert_eq!(unread(answer).attributes, wanted.attributes);
     let now = summary(&client, session, c.id).await.build;
     assert_eq!(now.attributes, wanted.attributes, "the hub holds it");
     assert_ne!(written().await, before);
     // Asked again for what it has now, the reading failing still: saved all the same.
-    assert_eq!(
-        same.map_err(|e| e.to_string()),
-        Ok(HubResponse::Econ(EconReply::Done))
-    );
+    assert_eq!(unread(same), now);
     // With the readings back, the answer is the reading.
     set_build(&town, c.id, &now).await.unwrap();
 }

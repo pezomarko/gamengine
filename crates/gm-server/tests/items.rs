@@ -1989,6 +1989,223 @@ async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
     .await;
 }
 
+// ---------- the hands follow the style, and the build's number (MATRIX.md 25.2) ----------
+
+/// What a client heard since its last asking, of the messages a change of build is made
+/// of, in the order they came: `R` its `RespecResult`, `B` a `BuildApplied`, `W` a `Worn`,
+/// `L` a `Look` of its own body.
+fn told(hand: &Hand) -> String {
+    let s = hand.shared.lock().unwrap();
+    s.heard
+        .iter()
+        .filter_map(|m| match m {
+            FromZone::RespecResult(_) => Some('R'),
+            FromZone::BuildApplied(_) => Some('B'),
+            FromZone::Worn(_) => Some('W'),
+            FromZone::Look { id, .. } if *id == s.id => Some('L'),
+            _ => None,
+        })
+        .collect()
+}
+
+/// What the zone last said the own body holds in its right hand and its left (`Look`).
+fn holds(hand: &Hand) -> Option<(u16, u16)> {
+    let s = hand.shared.lock().unwrap();
+    s.heard.iter().rev().find_map(|m| match m {
+        FromZone::Look { id, look } if *id == s.id => Some((look.held, look.off)),
+        _ => None,
+    })
+}
+
+/// The hands follow the style, through the zone and on the client's connection. A
+/// Soldier with the starter's sword and shield changes to the first-person style: the
+/// build is told first, then the kit of the hands it ends with, once, then what
+/// everybody sees it hold, the musket, loaded as issued, its balls behind it. Fired
+/// empty and back in the action style: the sword is in the hand again and swings. The
+/// first-person style again: the same musket, as empty as it was left, and the balls
+/// as many. And where the hub finds nothing to put into the hand (the sword is in
+/// storage), the player is told in a line what to do.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let town = stand_up(&url, true).await;
+    let looks = gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks");
+    let (sword, musket, shield) = (
+        looks.prop_index("sword"),
+        looks.prop_index("musket"),
+        looks.prop_index("shield"),
+    );
+    let (bran, choice) = newcomer(&town, "Bran", "soldier").await;
+    let (at, _) = before_the_lone_dummy(&town);
+    let away = a_clear_way(&town, at);
+    put(&town, &bran, "town", at, away).await;
+    let hand = Hand::join(&bran.ticket().await, "Bran", away, town.map.clone()).await;
+    let ask = |mode: Mode| {
+        FromClient::Respec(BuildChoice::Body(BodyChoice {
+            mode,
+            ..choice.clone()
+        }))
+    };
+    let worn = async || -> Vec<String> {
+        let (_, has) = bran.inventory().await;
+        let mut worn: Vec<String> = has
+            .iter()
+            .filter(|i| i.worn)
+            .map(|i| i.template.clone())
+            .collect();
+        worn.sort();
+        worn
+    };
+    assert_eq!(worn().await, ["shield", "sword"], "the starter's own");
+
+    // There. The build first, the kit of its new hands once, what it holds, the answer.
+    assert_eq!(hand.ask(ask(Mode::Fps)).await, Ok(()));
+    assert_eq!(applied(&hand).await.mode, Mode::Fps);
+    let balls = carried(&bran, "ball").await as u16;
+    assert_eq!(balls, 30, "the starter's shot");
+    hand.until("the musket, loaded, and its balls", |s| {
+        s.guns[0] == (1, balls)
+    })
+    .await;
+    hand.pools_after_the_change().await;
+    let order = told(&hand);
+    assert!(
+        order.starts_with("BWL") && order.matches('W').count() == 1 && order.contains('R'),
+        "the build, then the kit once, then the look: {order}"
+    );
+    assert_eq!(holds(&hand).map(|h| h.0), Some(musket));
+    assert_eq!(worn().await, ["musket", "shield"]);
+
+    // One shot at nothing, and the knife in hand before the musket loads itself.
+    hand.shared.lock().unwrap().buttons = buttons::PRIMARY;
+    hand.until("the shot", |s| s.guns[0].0 == 0).await;
+    {
+        let mut s = hand.shared.lock().unwrap();
+        s.buttons = 0;
+        s.held = 2;
+    }
+
+    // And back: the sword and the shield, in the hands they were in.
+    assert_eq!(hand.ask_when_calm(ask(Mode::Action)).await, Ok(()));
+    assert_eq!(applied(&hand).await.mode, Mode::Action);
+    hand.pools_after_the_change().await;
+    assert_eq!(holds(&hand), Some((sword, shield)));
+    assert_eq!(worn().await, ["shield", "sword"]);
+
+    // There again: the same musket, as empty as it was left, its balls as many.
+    assert_eq!(hand.ask_when_calm(ask(Mode::Fps)).await, Ok(()));
+    assert_eq!(applied(&hand).await.mode, Mode::Fps);
+    let back = hand.pools_after_the_change().await;
+    assert_eq!(back.guns[0], (0, balls), "no free load, and no ball lost");
+    // (The knife is still the weapon in hand, of the three a gun build switches between.)
+    hand.shared.lock().unwrap().held = 0;
+    hand.until("the musket in hand", |s| {
+        let own = s.id;
+        s.heard.iter().rev().find_map(|m| match m {
+            FromZone::Look { id, look } if *id == own => Some(look.held == musket),
+            _ => None,
+        }) == Some(true)
+    })
+    .await;
+    assert_eq!(worn().await, ["musket", "shield"]);
+    assert_eq!(carried(&bran, "musket").await, 1, "no second musket");
+
+    // The sword put away meanwhile: the hub finds nothing for the hand, and the zone
+    // says what to do about it, after the change.
+    let (_, has) = bran.inventory().await;
+    let blade = has.iter().find(|i| i.template == "sword").unwrap().id;
+    let direct = Economy::new(town.db.pool().clone());
+    direct.storage_deposit(bran.character, blade).await.unwrap();
+    assert_eq!(hand.ask_when_calm(ask(Mode::Action)).await, Ok(()));
+    hand.until("the line about empty hands", |s| {
+        s.heard.iter().any(
+            |m| matches!(m, FromZone::ChatFrom { from: 0, text } if text == words::HANDS_EMPTY),
+        )
+    })
+    .await;
+    assert_eq!(worn().await, ["shield"]);
+    assert_eq!(direct.audit().await, Ok(0));
+}
+
+/// The first switch to the first-person style brings two new things, and a bag with no
+/// room for them refuses the whole change in a sentence: the body is what it was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_full_bag_refuses_the_first_switch_in_a_sentence() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let town = stand_up(&url, true).await;
+    let (bran, choice) = newcomer(&town, "Bran", "soldier").await;
+    let was = bran.stored_build(&town.db).await;
+    let direct = Economy::new(town.db.pool().clone());
+    let room = gm_hub::economy::INVENTORY_SLOTS as usize - bran.inventory().await.1.len();
+    let parts = vec![(bran.character, "gem/quartz".to_string()); room];
+    direct.grant_components("town", &parts, 0).await.unwrap();
+    let hand = Hand::join(&bran.ticket().await, "Bran", 0.0, town.map.clone()).await;
+    let fps = FromClient::Respec(BuildChoice::Body(BodyChoice {
+        mode: Mode::Fps,
+        ..choice.clone()
+    }));
+    assert_eq!(hand.ask(fps).await, Err(words::NO_ROOM.into()));
+    assert_eq!(bran.stored_build(&town.db).await, was);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(told(&hand), "R", "nothing was applied, worn or shown");
+}
+
+/// A build's number (MATRIX.md 25.2). The hub's build changes behind the zone's back (no
+/// request of the zone's: an operator's statement here, a lost answer in life); the next
+/// reading the zone is given names the newer number, the zone asks the hub for the
+/// build, and the body wears it: the two hold one build again with no further claim.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_reading_that_names_a_newer_build_brings_it() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let town = stand_up(&url, true).await;
+    let (mage, _) = newcomer(&town, "Mage", "sorceress").await;
+    let hand = Hand::join(&mage.ticket().await, "Mage", 0.0, town.map.clone()).await;
+    let was = hand.shared.lock().unwrap().own.clone().unwrap();
+
+    // Two points from the spirit to the body, written where the zone does not see it.
+    let points = "update characters set build = jsonb_set(jsonb_set(build, \
+         '{attributes,spr}', to_jsonb((build->'attributes'->>'spr')::int - 2)), \
+         '{attributes,con}', to_jsonb((build->'attributes'->>'con')::int + 2)) where id = $1";
+    sqlx::query(points)
+        .bind(mage.character)
+        .execute(town.db.pool())
+        .await
+        .unwrap();
+    let hub_s = mage.stored_build(&town.db).await;
+    assert_eq!(hub_s.attributes.con, was.attributes.con + 2);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!told(&hand).contains('B'), "nobody told the zone");
+
+    // Any reading: the item bar arranged at the hub, of which the zone is told.
+    hand.shared.lock().unwrap().heard.clear();
+    assert_eq!(
+        mage.econ(EconOp::SetBar {
+            cells: vec![None, Some("kit".to_string()), None, None]
+        })
+        .await,
+        EconReply::Done
+    );
+    assert_eq!(
+        applied(&hand).await,
+        hub_s,
+        "the body wears the hub's build"
+    );
+    hand.until("the bar of that reading", |s| s.bar[1] > 0)
+        .await;
+}
+
 /// A zone whose hub is gone ends, and not well: nothing it did from then on would be
 /// saved or reported to anybody, and no hub that starts again knows it. Whoever played
 /// there is sent away; what runs the stack starts it again whole.

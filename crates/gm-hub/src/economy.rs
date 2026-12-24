@@ -185,6 +185,8 @@ pub struct Reading {
     pub locked: u8,
     /// Where the character stands on its journey (START.md 5).
     pub journey: Journey,
+    /// The number of its build (MATRIX.md 25.2).
+    pub build_seq: u64,
 }
 
 /// A stack in a character's inventory, as a zone reads it (MODES.md 11.2).
@@ -1048,7 +1050,7 @@ pub(crate) async fn create_item_n(
 /// An item leaves every open trade it is offered in, and those trades lose their accepts:
 /// nobody commits to an offer that silently shrank. What finished trades wrote down of it
 /// stays written.
-async fn leave_open_offers(tx: &mut Tx<'_>, item: i64) -> Result<(), EconError> {
+pub(crate) async fn leave_open_offers(tx: &mut Tx<'_>, item: i64) -> Result<(), EconError> {
     sqlx::query(
         "update trades set a_accepted = false, b_accepted = false, changed_at = now(), version = version + 1 \
          where state = 'open' and id in (select trade_id from trade_items where item_id = $1)",
@@ -1420,6 +1422,12 @@ impl Economy {
         let essence = essence_in(&mut tx, character).await?;
         let locked = crate::ladder::locked_in(&mut tx, character, &self.ladder).await?;
         let journey = journey_in(&mut tx, character).await?;
+        let build_seq: Option<i64> =
+            sqlx::query_scalar("select build_seq from characters where id = $1")
+                .bind(character)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
         Ok(Reading {
             seq: seq as u64,
@@ -1430,6 +1438,7 @@ impl Economy {
             essence,
             locked,
             journey,
+            build_seq: build_seq.unwrap_or(0).max(0) as u64,
         })
     }
 

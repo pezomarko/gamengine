@@ -591,14 +591,23 @@ pub enum HubRequest {
     /// A character playing in this zone changes its build (MATRIX.md 25, START.md 3.1):
     /// its points, its elements, its mode; never its body. The zone vouches that it
     /// stands alive and out of a fight; the hub validates the build, keeps the body, and
-    /// refuses a character the rite has bound (`HubError::Bound`). Answered `Gear`: the
-    /// reading after the change. v25. (The players' `SetBuild` of an offline character
+    /// refuses a character the rite has bound (`HubError::Bound`). Answered `Build` since
+    /// v27 (`Gear` before): the build as saved, its number, the reading after the change.
+    /// With the build its hands change when the style's class does (MATRIX.md 25.2);
+    /// `HubError::Full`: the new style's first weapon has no room in the bag, and nothing
+    /// was changed. v25. (The players' `SetBuild` of an offline character
     /// went with `HUB_VERSION` 22. A zone's `Save` and `Handoff` still carry a build in
     /// their state, and the hub no longer takes it: this is the only way a build changes
     /// while a character plays.)
     SetBuild {
         character: CharacterId,
         build: Build,
+    },
+    /// The build of a character playing in this zone, as the hub holds it now, with its
+    /// number and a reading (MATRIX.md 25.2): asked by a zone that a reading told of a
+    /// newer build than its body wears. Answered `Build`. v27.
+    Build {
+        character: CharacterId,
     },
     /// Whether a new character could be called `name` (CLIENT.md 7): asked by the
     /// creation screen before `CreateCharacter`, by the same rules. Answered `Name`. A
@@ -1026,6 +1035,10 @@ pub struct GearReading {
     /// Where the character stands on its journey (START.md 5), read in the same
     /// transaction. v25.
     pub journey: Journey,
+    /// The number of the character's build as the hub holds it (MATRIX.md 25.2), read in
+    /// the same transaction: every write of the build raises it. A zone whose body wears
+    /// a build of a smaller number asks for the build (`HubRequest::Build`). v27.
+    pub build_seq: u64,
 }
 
 /// What the smith takes to move an Essence into another weapon of its form, in silver
@@ -1322,6 +1335,18 @@ pub enum HubResponse {
         /// v10: the account is a moderator, so the character is a game master in the zone
         /// (GM.md 1).
         gm: bool,
+        /// v27: the number of the build in `state` (MATRIX.md 25.2).
+        build_seq: u64,
+    },
+    /// The answer to `SetBuild` and to `Build` (MATRIX.md 25.2): the character's build as
+    /// the hub holds it, its number, and the reading made after (none: it could not be
+    /// read, and the build is the character's all the same). For `SetBuild` this is the
+    /// build as the hub made and saved it, which the zone applies in place of what it
+    /// sent. v27.
+    Build {
+        seq: u64,
+        build: Build,
+        reading: Option<GearReading>,
     },
     Registered {
         public_key: [u8; 32],

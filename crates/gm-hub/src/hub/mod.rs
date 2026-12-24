@@ -1101,6 +1101,7 @@ async fn handle(
         HubRequest::SetBuild { character, build } => {
             build::set_build(hub, auth, character, build).await
         }
+        HubRequest::Build { character } => build::build(hub, auth, character).await,
         HubRequest::ZoneHello {
             secret,
             zone,
@@ -1459,6 +1460,7 @@ fn reading(r: crate::economy::Reading) -> GearReading {
         essence,
         locked,
         journey,
+        build_seq,
     } = r;
     GearReading {
         seq,
@@ -1468,6 +1470,7 @@ fn reading(r: crate::economy::Reading) -> GearReading {
         essence,
         locked,
         journey,
+        build_seq,
         stacks: stacks
             .into_iter()
             .map(|s| StackReading {
