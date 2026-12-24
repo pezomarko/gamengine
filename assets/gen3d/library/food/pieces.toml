@@ -34,11 +34,13 @@ grade = "holds"
 key = "ham"
 height = 0.22
 motif = "a big smoked ham leg lying on a round wooden board: dark pink meat with a golden brown crust and a white bone end."
+grade = "holds"
 
 [[piece]]
 key = "chicken_roast"
 height = 0.20
 motif = "a whole roast chicken, golden brown and shiny, on a round pewter plate with green leaves round it."
+grade = "holds"
 
 [[piece]]
 key = "meat_raw"

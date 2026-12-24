@@ -36,11 +36,13 @@ grade = "holds"
 key = "axe_stone"
 height = 0.80
 motif = "a primitive stone axe: a big chipped grey flint head lashed with thick rope and hide to a crooked thick branch."
+grade = "holds"
 
 [[piece]]
 key = "axe_wood"
 height = 0.85
 motif = "a woodcutter's felling axe: a plain wedge-shaped steel head painted red with a bright edge, a long gently curved thick pale wooden haft."
+grade = "holds"
 
 [[piece]]
 key = "axe_double"

@@ -33,11 +33,13 @@ grade = "holds"
 key = "stool_round"
 height = 0.48
 motif = "a small round wooden stool: a very thick round seat on three thick short legs."
+grade = "holds"
 
 [[piece]]
 key = "chair_wood"
 height = 1.0
 motif = "a chunky tavern chair: a thick square seat, four thick legs, a solid high back board with a heart-shaped hole."
+grade = "holds"
 
 [[piece]]
 key = "chair_elven"
@@ -51,6 +53,7 @@ motif = "a soft old armchair: thick deep red padded cloth with big buttons, chun
 
 [[piece]]
 key = "throne"
+hero = true
 height = 1.9
 motif = "a king's throne: a tall back and wide arms of gold with a red velvet seat and back, two golden lion heads at the arms, a crown on top, a stone step under it."
 
@@ -76,6 +79,7 @@ motif = "a bench made of half a thick log, flat side up, lying on two short roun
 
 [[piece]]
 key = "bookcase"
+hero = true
 back = "side"
 height = 1.9
 motif = "a tall solid dark wooden bookcase with a closed back and four shelves packed full of thick red, blue, green and brown books, a few scrolls."

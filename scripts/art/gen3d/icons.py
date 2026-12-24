@@ -40,7 +40,8 @@ def read_glb(path):
     def view(i):
         v = doc["bufferViews"][i]
         return body[v["byteOffset"]:v["byteOffset"] + v["byteLength"]]
-    pos, nrm, uv = (np.frombuffer(view(i), "<f4").reshape(-1, n).astype(np.float64) for i, n in ((0, 3), (1, 3), (2, 2)))
+    pos, nrm = (np.frombuffer(view(i), "<f4").reshape(-1, 3).astype(np.float64) for i in (0, 1))
+    uv = np.frombuffer(view(2), "<u2").reshape(-1, 2) / 65535
     tris = np.frombuffer(view(3), "<u2").reshape(-1, 3).astype(np.int64)
     return pos, nrm, uv, tris, np.asarray(Image.open(io.BytesIO(view(4))).convert("RGB")).astype(np.float64) / 255
 

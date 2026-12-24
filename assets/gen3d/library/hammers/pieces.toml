@@ -36,11 +36,13 @@ grade = "holds"
 key = "hammer_smith"
 height = 0.45
 motif = "a blacksmith's hammer: a stout square dark steel head with one round face and one wedge face, a short thick pale wooden handle."
+grade = "holds"
 
 [[piece]]
 key = "hammer_rune"
 height = 0.85
 motif = "a dwarven rune hammer: a big block of blue-grey stone for a head with three glowing light blue runes on its side, gold bands, a short thick haft wrapped in brown leather."
+grade = "holds"
 
 [[piece]]
 key = "great_hammer"

@@ -37,6 +37,8 @@ note = "the same dark gaps behind"
 key = "coin_heap"
 height = 0.35
 motif = "a big smooth heap of gold coins with a golden crown, a red gem and a silver goblet half buried in it."
+grade = "weak"
+note = "the coins melt into a lump at a metre"
 
 [[piece]]
 key = "gem_ruby"

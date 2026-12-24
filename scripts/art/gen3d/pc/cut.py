@@ -80,7 +80,7 @@ def outline(img, tolerance=16):
         ids = np.arange(1, m + 1)
         area = ndimage.sum(np.ones_like(off), tight, ids)
         rough = ndimage.standard_deviation(rgb.mean(axis=2), tight, ids)
-        for i in ids[(area > 0.0012 * h * w) & (rough < 2.2)]:
+        for i in ids[(area > 0.0005 * h * w) & (rough < 2.2)]:
             ground |= tight == i
     thing = ndimage.binary_opening(~ground, iterations=1)
     parts, n = ndimage.label(thing)

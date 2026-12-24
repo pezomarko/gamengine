@@ -29,11 +29,14 @@ grade = "holds"
 key = "sign_bow"
 height = 0.75
 motif = "a hanging bowyer's sign: a thick round wooden board with a big yellow bow and arrow carved on it, a dark green rim, two short iron straps at its top edge."
+grade = "holds"
 
 [[piece]]
 key = "sign_bread"
 height = 0.75
 motif = "a hanging baker's sign: a thick wooden board shaped like a big golden brown pretzel on a round red plate, two short iron straps at its top edge."
+grade = "weak"
+note = "it stands on its plate and does not hang"
 
 [[piece]]
 key = "sign_coin"
@@ -65,6 +68,7 @@ motif = "a warning sign: a crooked wooden post with a rough board with a big whi
 
 [[piece]]
 key = "notice_board"
+hero = true
 height = 1.9
 motif = "a town notice board: a wide thick wooden board under a small shingled roof on two thick posts, six cream and yellow papers pinned on it."
 

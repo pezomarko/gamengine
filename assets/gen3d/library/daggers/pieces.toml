@@ -31,16 +31,19 @@ key = "dagger_dragonbone"
 height = 0.50
 motif = "a dagger whose blade is one big wide ivory-white dragon tooth with a notched edge, a plain thick dark iron crossguard, a thick grip wrapped in dark red leather, a round iron pommel."
 seed = 2
+grade = "holds"
 
 [[piece]]
 key = "dagger_curved"
 height = 0.45
 motif = "a curved desert dagger: a broad hooked steel blade, a guard and pommel of ornate gold, a white bone grip with a red stone."
+grade = "holds"
 
 [[piece]]
 key = "dagger_poison"
 height = 0.48
 motif = "an assassin's dagger: a wide wavy black blade with glowing green poison along both edges, a guard like bat wings, a dark purple grip, a green stone pommel."
+grade = "holds"
 
 [[piece]]
 key = "dagger_ritual"

@@ -35,11 +35,14 @@ note = "its flame came out twice"
 key = "ale_keg"
 height = 0.75
 motif = "an ale keg lying on its side on a low sturdy wooden cradle, its round end to the front: warm oak staves, dark iron hoops, a big brass tap in the round end."
+grade = "weak"
+note = "its iron hoops lose their way on the far side"
 
 [[piece]]
 key = "rain_barrel"
 height = 0.95
 motif = "an open oak barrel standing upright, filled to the brim with still blue water: brown staves, dark iron hoops, a wooden ladle hanging over the rim."
+grade = "holds"
 
 [[piece]]
 key = "apple_barrel"

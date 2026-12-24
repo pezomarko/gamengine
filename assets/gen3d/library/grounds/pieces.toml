@@ -7,18 +7,21 @@ beside = "well_roof"
 
 [[piece]]
 key = "well_stone"
+hero = true
 height = 2.2
 motif = "a village well: a round wall of big grey stones, two thick wooden posts, a small red shingled pointed roof, a wooden bucket hanging on a thick rope."
 grade = "holds"
 
 [[piece]]
 key = "well_elven"
+hero = true
 height = 2.2
 motif = "an elven well: a round wall of pale carved stones with moss, two thick twisted living trunks that meet over it in a roof of big green leaves, a silver bucket."
 grade = "holds"
 
 [[piece]]
 key = "cart_hand"
+hero = true
 height = 1.1
 motif = "a two-wheeled wooden hand cart standing level: a deep box of thick planks full of yellow hay, two big solid wooden wheels, two thick handles."
 grade = "holds"
@@ -31,21 +34,27 @@ grade = "holds"
 
 [[piece]]
 key = "wagon_covered"
+hero = true
 height = 2.3
 motif = "a covered traveller's wagon: a high rounded cream canvas top over a thick wooden box, four big solid wooden wheels."
+grade = "weak"
+note = "behind, the canvas and the box run into one another"
 
 [[piece]]
 key = "wheelbarrow"
 height = 0.75
 motif = "a wooden wheelbarrow full of brown earth with a shovel stuck in it: thick planks, one big solid wheel in front, two thick handles and legs."
+grade = "holds"
 
 [[piece]]
 key = "tent_small"
+hero = true
 height = 1.7
 motif = "a small traveller's tent: a simple ridge tent of thick tan canvas with patches, its front flap open and dark inside, thick wooden poles."
 
 [[piece]]
 key = "tent_round"
+hero = true
 height = 2.8
 motif = "a round pavilion tent with a pointed roof: broad red and white stripes, a golden ball on top, its door flap open."
 
@@ -61,6 +70,7 @@ motif = "a big dark iron anvil with a bright worn top standing on a thick round 
 
 [[piece]]
 key = "forge_small"
+hero = true
 height = 1.5
 motif = "a smith's forge: a heavy block of grey stones with glowing orange coals in its open hearth, a brick hood and short chimney above it."
 
@@ -101,21 +111,25 @@ motif = "a horse trough made of one thick hollowed log full of blue water on two
 
 [[piece]]
 key = "market_stand"
+hero = true
 height = 2.0
 motif = "a small market stand: a closed wooden counter with crates of red apples and green cabbages, a thick green and white striped cloth roof on four thick posts."
 
 [[piece]]
 key = "bridge_wood"
+hero = true
 height = 1.0
 motif = "a short arched wooden footbridge of thick planks with solid low side boards and thick corner posts."
 
 [[piece]]
 key = "gate_dungeon"
+hero = true
 height = 3.2
 motif = "a dungeon entrance: a heavy stone arch with a carved horned skull on its top stone, a closed door of thick dark planks with iron bands inside it."
 
 [[piece]]
 key = "portal_stone"
+hero = true
 height = 3.2
 motif = "a magic portal: a thick round ring of grey stones with glowing runes standing upright on a stone step, filled with a flat swirling light blue glow."
 

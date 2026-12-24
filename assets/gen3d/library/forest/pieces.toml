@@ -26,6 +26,7 @@ grade = "holds"
 
 [[piece]]
 key = "stump_hollow"
+hero = true
 height = 1.1
 motif = "a tall broken hollow tree stump with a jagged top, a dark hole in its front like a little cave, thick roots, green moss."
 grade = "holds"
@@ -34,11 +35,13 @@ grade = "holds"
 key = "log_fallen"
 height = 0.60
 motif = "a thick fallen tree trunk lying on its side, broken jagged ends, brown bark with big patches of bright green moss and a few white mushrooms."
+grade = "holds"
 
 [[piece]]
 key = "log_hollow"
 height = 0.75
 motif = "a thick hollow log lying on its side, its open round end showing a dark hole, brown bark, green moss on top."
+grade = "holds"
 
 [[piece]]
 key = "log_pile"
@@ -57,6 +60,7 @@ motif = "a thick crooked broken branch lying on the ground with three short stub
 
 [[piece]]
 key = "roots_arch"
+hero = true
 height = 1.6
 motif = "a low natural arch made of thick twisted brown tree roots growing out of the ground, green moss on top."
 
@@ -87,6 +91,7 @@ motif = "three wide flat grey stone slabs lying on each other like steps, moss o
 
 [[piece]]
 key = "rock_pillar"
+hero = true
 height = 2.6
 motif = "a tall natural stone pillar of stacked brown-grey rock layers, wider at the top than in the middle, moss and small ferns on its ledges."
 
@@ -107,6 +112,7 @@ motif = "a group of tall glowing light blue mushrooms with round caps and thick 
 
 [[piece]]
 key = "mushroom_giant"
+hero = true
 height = 2.8
 motif = "one giant fairy-tale mushroom as tall as a house: a very thick cream stem with a skirt ring, a huge wide purple domed cap with pale spots."
 
@@ -147,6 +153,7 @@ motif = "a round golden straw beehive of thick stacked rings on a small wooden s
 
 [[piece]]
 key = "elven_arch"
+hero = true
 height = 3.2
 motif = "an elven garden gate: a tall pointed arch grown of two thick pale tree trunks that twist together at the top round a big green gem, leaves along them."
 
@@ -157,11 +164,13 @@ motif = "an elven garden bench: a wide thick pale wooden seat and high solid bac
 
 [[piece]]
 key = "elven_house_small"
+hero = true
 height = 3.4
 motif = "a tiny elven house grown inside one huge fat tree stump: a round green door, two round glowing yellow windows, a pointed roof of big overlapping leaves, a crooked chimney."
 
 [[piece]]
 key = "elven_fountain"
+hero = true
 height = 1.6
 motif = "an elven fountain: a wide pale stone basin shaped like an open flower full of light blue water, a thick stone stem in its middle with a smaller flower bowl on top."
 
@@ -172,5 +181,6 @@ motif = "a big pale stone flower pot carved with leaves, full of a round ball of
 
 [[piece]]
 key = "elven_pillar"
+hero = true
 height = 2.6
 motif = "an elven pillar: a thick white stone column with golden vines wound round it, leaf-shaped carving at its top and foot, a round glowing pale green stone on top."

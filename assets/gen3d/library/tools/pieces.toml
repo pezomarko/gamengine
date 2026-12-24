@@ -29,12 +29,14 @@ key = "key_skull"
 height = 0.18
 pose = "standing upright, its head at the top, seen flat from the front"
 motif = "a dungeon key of yellowed bone: a skull for its bow, a thick shaft, three jagged teeth."
+grade = "holds"
 
 [[piece]]
 key = "key_crystal"
 height = 0.18
 pose = "standing upright, its head at the top, seen flat from the front"
 motif = "a magic key cut from thick light blue crystal with a silver heart-shaped bow and two square teeth."
+grade = "holds"
 
 [[piece]]
 key = "key_ring"

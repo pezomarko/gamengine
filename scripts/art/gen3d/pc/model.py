@@ -35,7 +35,7 @@ from scipy.spatial import cKDTree
 TILE = 512              # a clay view's side
 GROUND = 200            # the sheet's ground, 0..255: what the painter leaves plain
 CLAY = 0.80
-TEXTURE, FINE = 256, 2
+TEXTURE, HERO, FINE = 256, 512, 2         # an atlas's side, a `hero` piece's, and how much finer it is painted
 CRUMB = 0.01            # a loose part under this share of the faces is dropped
 AO_RAYS, AO = 40, 0.35
 
@@ -456,7 +456,8 @@ def glb(key, pos, nrm, tex, tris, image):
     """One mesh, one material, one picture: as the scenery pipeline writes them."""
     def pad(b, fill):
         return b + fill * ((4 - len(b) % 4) % 4)
-    p, n, t = (np.asarray(a, "<f4") for a in (pos, nrm, tex))
+    p, n = (np.asarray(a, "<f4") for a in (pos, nrm))
+    t = np.rint(np.clip(np.asarray(tex), 0, 1) * 65535).astype("<u2")
     i = np.asarray(tris, "<u2").reshape(-1)
     parts = [p.tobytes(), n.tobytes(), t.tobytes(), pad(i.tobytes(), b"\0"), pad(image, b"\0")]
     sizes = [len(parts[0]), len(parts[1]), len(parts[2]), i.nbytes, len(image)]
@@ -480,7 +481,7 @@ def glb(key, pos, nrm, tex, tris, image):
             {"bufferView": 0, "componentType": 5126, "count": len(p), "type": "VEC3",
              "min": [float(x) for x in p.min(0)], "max": [float(x) for x in p.max(0)]},
             {"bufferView": 1, "componentType": 5126, "count": len(p), "type": "VEC3"},
-            {"bufferView": 2, "componentType": 5126, "count": len(p), "type": "VEC2"},
+            {"bufferView": 2, "componentType": 5123, "normalized": True, "count": len(p), "type": "VEC2"},
             {"bufferView": 3, "componentType": 5123, "count": int(i.size), "type": "SCALAR"}],
         "bufferViews": views, "buffers": [{"byteLength": at}],
     }
@@ -505,7 +506,7 @@ def clay(work, piece):
     lv, lf = cut_down(v, f, piece["triangles"])
     if volume(lv, lf) < 0:
         lf = lf[:, ::-1]
-    from_, faces, uv, texels, charts = unwrap(lv, lf, TEXTURE)
+    from_, faces, uv, texels, charts = unwrap(lv, lf, HERO if piece.get("hero") else TEXTURE)
     normals = corner_normals(lv, from_[faces], piece.get("smooth", 40))
     rays = Rays(hv, hf)
     views = views_of(piece)
@@ -810,7 +811,8 @@ def bake(work, piece):
         eye, numbers, fitted = find_eye(rays, picture, piece)
         kept.write_text(json.dumps({"eye": [float(x) for x in numbers], "box": [int(x) for x in picture.box], "fit": [float(x) for x in fitted]}))
     # Painted at twice the atlas's side and averaged down: an edge of the picture is an edge.
-    owner, w = covered(uv, uf, TEXTURE * FINE)
+    wide = HERO if piece.get("hero") else TEXTURE
+    owner, w = covered(uv, uf, wide * FINE)
     ty, tx = np.nonzero(owner >= 0)
     face, ww = owner[ty, tx], w[ty, tx]
     at = (lv[lf[face]] * ww[:, :, None]).sum(1)
@@ -850,15 +852,16 @@ def bake(work, piece):
     lies = open_[ty - ty % FINE, tx - tx % FINE]
     lab, how = filled(lab, sure, where, normal, dent, lies, rays.size, piece)
     if str(piece.get("back", "")).startswith("#"):
-        # A shield's back, a sign's: what faces away from the front and was not seen is plain.
+        # A shield's back, a sign's: what does not face the front and was not seen is plain, its
+        # straps and all.
         plain = to_lab(np.array([[int(piece["back"][i:i + 2], 16) / 255 for i in (1, 3, 5)]]))[0]
-        away = np.clip((normal[:, 1] - 0.25) / 0.3, 0, 1) * (~seen)
+        away = np.clip((normal[:, 1] + 0.1) / 0.3, 0, 1) * (~seen)
         lab = lab * (1 - away[:, None]) + plain * away[:, None]
     dark = piece.get("ao", AO)
     lab[:, 1:] *= piece.get("vivid", 1.0)
     page = np.zeros(owner.shape + (3,))
     page[ty, tx] = to_linear(from_lab(lab))
-    side = (TEXTURE, FINE, TEXTURE, FINE)
+    side = (wide, FINE, wide, FINE)
     have = (owner >= 0).reshape(side).sum((1, 3))
     page = page.reshape(side + (3,)).sum((1, 3)) / np.maximum(have, 1)[:, :, None]
     # Half a texel at the least: a sliver at a chart's rim is its neighbour's.
@@ -1080,7 +1083,7 @@ def preview(work, piece, lv, lf, uv, uf, normals, rgb, picture, eye, full, side=
         hit = face >= 0
         tri = face[hit]
         w = weights(where[hit], *(lv[lf[tri, k]] for k in range(3)))
-        t = (uv[uf[tri]] * w[:, :, None]).sum(1) * TEXTURE
+        t = (uv[uf[tri]] * w[:, :, None]).sum(1) * len(rgb)
         nn = (normals[tri] * w[:, :, None]).sum(1)
         nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-9)[:, None]
         colour = to_linear(sampled(rgb.astype(float) / 255, t[:, 0], t[:, 1])) * (lit(nn, back, right, up) * 1.15)[:, None]

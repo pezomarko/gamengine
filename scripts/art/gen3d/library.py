@@ -46,8 +46,8 @@ REPAINT = (
 FAMILY = {"kind": "scenery", "triangles": 1200, "steps": 20, "tokens": 1024, "smooth": 40}
 # What a piece has of its own, its base's or its family's, in that order.
 KNOWN = {"key", "of", "motif", "change", "height", "pose", "kind", "beside", "grip", "girth", "triangles", "seed", "shape_seed", "steps",
-         "tokens", "turn", "relax", "smooth", "flat", "views", "ao", "unlit", "vivid", "side", "back", "shaft", "neck", "head", "note", "grade"}
-SHAPING = ("height", "kind", "grip", "girth", "triangles", "turn", "relax", "smooth", "flat", "views", "steps", "tokens", "shape_seed", "beside", "back", "shaft", "neck", "head")
+         "tokens", "hero", "turn", "relax", "smooth", "flat", "views", "ao", "unlit", "vivid", "side", "back", "shaft", "neck", "head", "note", "grade"}
+SHAPING = ("height", "kind", "hero", "grip", "girth", "triangles", "turn", "relax", "smooth", "flat", "views", "steps", "tokens", "shape_seed", "beside", "back", "shaft", "neck", "head")
 
 
 def families():
@@ -90,6 +90,8 @@ def plan(only=()):
             else:
                 motif = row["motif"]
                 whole["prompt"] = STYLE.format(motif=motif, pose=whole.get("pose", POSE))
+            if whole.get("hero") and "triangles" not in row:
+                whole["triangles"] = 2800
             whole.setdefault("seed", 1)
             whole["family"] = name
             for k in ("motif", "change", "pose", "note", "grade"):

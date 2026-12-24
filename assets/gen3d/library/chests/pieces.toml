@@ -44,11 +44,13 @@ grade = "holds"
 key = "chest_open"
 height = 0.85
 motif = "an open wooden treasure chest, its rounded lid thrown back upright behind it, empty inside: thick warm brown oak planks, three wide dark iron bands with big round studs, iron corner caps, dark inside."
+grade = "holds"
 
 [[piece]]
 key = "chest_open_worn"
 of = "chest_open"
 change = "old and neglected: grey weathered splintered planks, the iron bands rusted orange brown, cobwebs and dust inside"
+grade = "holds"
 
 [[piece]]
 key = "chest_hoard"

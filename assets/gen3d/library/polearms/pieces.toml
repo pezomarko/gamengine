@@ -38,11 +38,13 @@ grade = "holds"
 key = "halberd"
 height = 2.1
 motif = "a guard's halberd: a big steel head with an axe blade on one side, a hook on the other and a broad spike on top, a thick dark wooden shaft with iron bands."
+grade = "holds"
 
 [[piece]]
 key = "halberd_gold"
 of = "halberd"
 change = "a palace guard's: the head of gilded bright metal with a blue enamel sun, a thick white shaft with golden bands, a blue tassel"
+grade = "holds"
 
 [[piece]]
 key = "trident"

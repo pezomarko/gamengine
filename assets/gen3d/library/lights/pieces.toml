@@ -31,8 +31,11 @@ grade = "holds"
 
 [[piece]]
 key = "lantern_elven_post"
+hero = true
 height = 2.4
 motif = "an elven lamp post: a thick living twisted pale tree trunk that curls over at the top like a shepherd's crook, a big teardrop-shaped glowing pale green lantern hanging close under the curl, roots at its foot."
+grade = "weak"
+note = "a second, dull lantern grew on its other side"
 
 [[piece]]
 key = "lantern_mushroom"

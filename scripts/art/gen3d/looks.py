@@ -116,7 +116,8 @@ def shoot(keys):
                 stood.append(tmp / f"{k}.glb")
                 stood[-1].write_bytes(standing((STORE / "done" / f"{k}.glb").read_bytes()))
             (tmp / "hand").mkdir()
-            got = ingest([STORE / "done" / f"{k}.glb" for k in still] + stood, gmm)
+            got = ingest([STORE / "done" / f"{k}.glb" for k in still if not rows[k].get("hero")] + stood, gmm)
+            got.update(ingest([STORE / "done" / f"{k}.glb" for k in still if rows[k].get("hero")], gmm, "--hero"))
             hand = ingest([STORE / "done" / f"{k}.glb" for k in held], tmp / "hand", "--prop")
             book, plan = [], {}
             for k in some:
@@ -258,7 +259,7 @@ def file():
                 pic = Image.open(STORE / "cut" / f"{k}.png").convert("RGBA")
                 bed = Image.new("RGBA", pic.size, (200, 200, 200, 255))
                 bed.alpha_composite(pic)
-                bed.convert("RGB").resize((224, 224), Image.LANCZOS).save(home / f"{k}.jpg", quality=80, optimize=True)
+                bed.convert("RGB").resize((176, 176), Image.LANCZOS).save(home / f"{k}.jpg", quality=78, optimize=True)
                 kept += 1
                 size += (home / f"{k}.glb").stat().st_size + (home / f"{k}.jpg").stat().st_size
     (library.LIBRARY / "sources.json").write_text(json.dumps(told, indent=0, sort_keys=True) + "\n")

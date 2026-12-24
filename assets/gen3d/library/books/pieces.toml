@@ -30,6 +30,7 @@ back = "#1a1a1d"
 height = 0.32
 pose = "standing upright, its front cover to the viewer"
 motif = "a necromancer's thick spell book: black leather cover with a white skull with glowing green eyes in the middle, iron corners with spikes, two iron clasps."
+grade = "holds"
 
 [[piece]]
 key = "book_fire"
@@ -37,11 +38,13 @@ back = "#3a241a"
 height = 0.32
 pose = "standing upright, its front cover to the viewer"
 motif = "a fire mage's thick spell book: charred dark brown cover with a glowing orange flame in the middle, copper corners, orange page edges."
+grade = "holds"
 
 [[piece]]
 key = "book_open"
 height = 0.12
 motif = "a big thick book lying open: cream pages with lines of brown writing and one simple red drawing, a brown leather cover, a red ribbon."
+grade = "holds"
 
 [[piece]]
 key = "book_stack"

@@ -25,16 +25,22 @@ grade = "holds"
 
 [[piece]]
 key = "shrine_road"
+hero = true
 height = 1.8
 motif = "a small roadside shrine: a thick stone pillar with a little shingled wooden roof on top and under it a niche with a small golden figure and two lit candles, flowers at its foot."
+grade = "holds"
 
 [[piece]]
 key = "statue_knight"
+hero = true
 height = 2.4
 motif = "a grey stone statue of a knight in full armour standing with both hands on the pommel of a big sword pointing down before him, on a square stone foot."
+grade = "weak"
+note = "grey on grey: the armour melts at two metres"
 
 [[piece]]
 key = "statue_elf"
+hero = true
 height = 2.4
 motif = "a pale stone statue of an elven lady in a long smooth robe holding a round bowl before her with both hands, long hair, on a round stone foot with moss."
 
@@ -45,6 +51,7 @@ change = "of green patinated bronze with golden hair, golden bowl and golden hem
 
 [[piece]]
 key = "statue_stag"
+hero = true
 height = 2.2
 motif = "a pale stone statue of a standing stag with thick short antlers and its legs in thick carved grass, on a flat stone foot with moss."
 
@@ -60,6 +67,7 @@ motif = "a dark grey stone gargoyle crouching on a square block: folded thick wi
 
 [[piece]]
 key = "statue_dragon"
+hero = true
 height = 1.8
 motif = "a stone statue of a small sitting dragon with folded thick wings and its tail round its feet, on a round stone foot."
 
@@ -70,6 +78,7 @@ motif = "a broken old stone statue: only the legs and foot stand on a square cra
 
 [[piece]]
 key = "fountain_small"
+hero = true
 height = 1.3
 motif = "a small round stone fountain: a wide basin full of light blue water, a thick pillar in the middle with a smaller bowl on top."
 
@@ -110,6 +119,7 @@ change = "the stone nearly black, the runes glowing deep red, no moss"
 
 [[piece]]
 key = "totem_wood"
+hero = true
 height = 2.4
 motif = "a carved wooden totem pole of three big painted animal heads on each other: a bear, a wolf and an eagle with short thick wings on top; red, white and blue paint."
 

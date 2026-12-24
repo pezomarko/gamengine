@@ -36,6 +36,7 @@ grade = "holds"
 key = "sword_dragonbone"
 height = 1.05
 motif = "a sword of dragonbone: a wide ivory-white bone blade with a jagged back edge of small teeth and a dark red vein down the middle, a guard of two curved horns, a grip wrapped in dark red leather, a small claw for a pommel."
+grade = "holds"
 
 [[piece]]
 key = "sword_rusty"

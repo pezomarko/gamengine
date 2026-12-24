@@ -30,11 +30,13 @@ grade = "holds"
 key = "staff_thunder"
 height = 1.75
 motif = "a storm mage's staff: a thick dark blue shaft, at the top a round yellow glowing stone between two thick golden prongs shaped like lightning bolts, golden rings below it."
+grade = "holds"
 
 [[piece]]
 key = "staff_umbra"
 height = 1.75
 motif = "a dark mage's staff: a thick black twisted shaft, at the top a purple glowing orb held in a black claw hand with four thick fingers, a ragged violet ribbon tied under it."
+grade = "holds"
 
 [[piece]]
 key = "staff_basalt"
