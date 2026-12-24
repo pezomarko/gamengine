@@ -39,7 +39,8 @@
 #       everything after the form is a finger's (journey/phone.ui, docs/WEB.md 3.5).
 #   scripts/dev/stage.sh place --slot S NAME ZONE X,Y,Z YAW     an offline character, put there
 #   scripts/dev/stage.sh play --slot S ARGS...                  play.sh on the slot (give NAME,
-#                                                               rite NAME FORM, gm EMAIL, hub ..., psql ...)
+#                                                               pass NAME STAGE, rite NAME FORM, gm EMAIL, hub ...,
+#                                                               psql ...)
 #
 # A slot S (0 to 99) is: the directory $GM_STAGE_ROOT/slot-S (default
 # /mnt/nvme/gm-build/stage where that disk is, else ~/.local/share/gamengine/stage), the
@@ -56,7 +57,7 @@ if [[ -z "${GM_STAGE_ROOT:-}" ]]; then
 fi
 
 die() { echo "stage: $*" >&2; exit 2; }
-usage() { sed -n '2,49p' "$0"; exit 2; }
+usage() { sed -n '2,50p' "$0"; exit 2; }
 
 cmd="${1:-}"; [[ -n "$cmd" ]] || usage; shift
 SLOT=""; BIN=""; FRESH=0; SCRIPT=""; OUT=""; SIZE=1920x1080; SETTINGS=""; NAME=""; TIMEOUT=300
@@ -258,6 +259,15 @@ counter() { # NAME KEEPER
   place_ "$1" town $spot
 }
 
+# A character put in front of something of a map, facing it, by what that is and not by where
+# (a new map moves it): `before NAME ZONE CLASS KEY=VALUE DIST [UP]` (scripts/dev/spot.py).
+before() { # NAME ZONE CLASS KEY=VALUE DIST [UP]
+  local spot
+  spot="$(python3 "$R/scripts/dev/spot.py" "$ASSETS/assets/maps/built/$2.bsp" "${@:3}")" || return 1
+  # shellcheck disable=SC2086
+  place_ "$1" "$2" $spot
+}
+
 # The name the screens give the body picked (bodies.toml: `key = "soldier"`, `name = "Soldier"`).
 body_name_of() {
   awk -v k="\"$BODY\"" '$1=="key" && $3==k {f=1} f && $1=="name" {gsub(/"/,"",$3); print $3; exit}' "$ASSETS/assets/content/bodies.toml"
@@ -266,7 +276,7 @@ body_name_of() {
 # The journey: every part of scripts/dev/journey in order. A part is NN-name.ui, with
 # {EMAIL} {PASSWORD} {NAME} {MODE} {BODY} {BODY_NAME} filled in; before it runs, the lines
 # of journey.conf that begin with its number are done (what an operator does between two
-# sittings of a player: `place`, `counter`, `play give`, `play rite`, `sleep`).
+# sittings of a player: `place`, `before`, `counter`, `play give`, `play rite`, `sleep`).
 journey() {
   slot
   [[ -n "$OUT" ]] || die "journey needs --out DIR"
@@ -299,9 +309,10 @@ journey() {
       case "$line" in
         place\ *) place_ ${line#place } >>"$OUT/operator.log" 2>&1 || { echo "FAIL: $n: $line (see $OUT/operator.log)"; failed=1; } ;;
         counter\ *) counter ${line#counter } >>"$OUT/operator.log" 2>&1 || { echo "FAIL: $n: $line (see $OUT/operator.log)"; failed=1; } ;;
+        before\ *) before ${line#before } >>"$OUT/operator.log" 2>&1 || { echo "FAIL: $n: $line (see $OUT/operator.log)"; failed=1; } ;;
         play\ *) "$PLAY" ${line#play } >>"$OUT/operator.log" 2>&1 || { echo "FAIL: $n: $line (see $OUT/operator.log)"; failed=1; } ;;
         sleep\ *) sleep "${line#sleep }" ;;
-        *) die "journey.conf: $n $line: not place, counter, play or sleep" ;;
+        *) die "journey.conf: $n $line: not place, before, counter, play or sleep" ;;
       esac
     done < <(/usr/bin/grep -v '^#' "$JOURNEY/journey.conf")
     sed -e "s/{EMAIL}/$email/g; s/{PASSWORD}/a stage password/g; s/{NAME}/$name/g; s/{MODE}/$MODE/g" \

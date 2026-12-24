@@ -343,8 +343,10 @@ impl App {
         self.forges = bsp.forge_posts();
         self.shrines = bsp.points("gm_shrine");
         self.campfires = bsp.points("gm_campfire");
+        self.altars = bsp.points("gm_altar");
         self.hud_kept.marks = HudMarks::of(&bsp);
         self.bsp = bsp;
+        self.keep_order();
         log::info!(
             "switched map ({} faces, {} leaves)",
             self.bsp.faces.len(),

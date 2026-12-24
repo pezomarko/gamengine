@@ -266,7 +266,8 @@ carries bone even on a card (`theme::ground_on`).
 - the journey's map (white, tinted by the client; 2026-12-24): `tick` (16 dots, larger than
   `mark_done`), `medal_cut` (what lies outside a round of 44 dots, laid in the card's colour
   over a square picture's corners), `medal_ring`, `medal_halo` (a second line, 48 across);
-- marks: `lock`, `mark_done`, `mark_here` (white, tinted), `mark_new`, `mark_taken`,
+- marks: `lock`, `mark_done`, `mark_here` (white, tinted), `card_done` and `card_dead` (32 dots,
+  white, tinted: a card's head, CLIENT.md 4.8), `mark_new`, `mark_taken`,
   `mark_worn`, `waypoint`, `edge_arrow` (`_down`, `_left`, `_up`), `ring_self` (solid),
   `ring_ally` (dashed), `ring_foe` (double: shape as well as colour), `coin_gold`,
   `coin_silver`, `cursor`, `cursor_drag`.
@@ -504,6 +505,19 @@ Until then the tracker drew the threshold ("0% of your party's work, or the last
 it yours") under the part of the *last* verdict, which stood there until the zone was left:
 the review build's player read it through the whole of the Warden's fight. The client had no
 arm for `FromZone::Part` at all.
+
+**What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
+task, in the red ink, a line each while it is true: in the room of its own stage while that room's
+enemies are on their way back for it, "Its enemies are back in 4 s.", counted down here from the
+zone's one word (`Returning`); within 3 m of a room that is shut to this character, "The Hall is
+shut to you until the Gate is yours.". One who ran through the empty room to its door reads both. Both are said once as a toast as well: the first when
+the body comes up against the edge, the second when it begins ("The Hall is empty. Its enemies come
+back for you."; to the others in the room "The enemies of the Hall come back for Ana.").
+**The edge itself is drawn** (`fx::ward`): a pale blue sheet on the faces of the shut room's box
+the body stands before, from 8 m off, brightest where the body would meet it, 6 m to either side
+and 4 m up, faintly moving. It is depth-tested, so of a box as wide as its room only the opening
+shows. Nobody else sees it. Rejected: the wall unseen (the owner's first question would be what
+stopped him); a door model (the map's, and one state for everybody).
 
 **The way.** The objective's place is the map's `gm_goal` of the stage's key, else `to:<the
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the

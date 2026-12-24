@@ -9,10 +9,12 @@ mod crouch;
 mod dungeon;
 mod glb;
 mod hubcli;
+mod land;
 mod mapbuild;
 mod mapcheck;
 mod mapgen;
 mod model;
+mod northgate;
 mod propsmap;
 mod replay;
 mod scenery;
@@ -46,6 +48,11 @@ enum Cmd {
     Wad {
         #[command(subcommand)]
         cmd: WadCmd,
+    },
+    /// Land (docs/WORLD.md 15): build a land's directory from its inputs, check it, draw it.
+    Land {
+        #[command(subcommand)]
+        cmd: land::LandCmd,
     },
     /// Map compilation (ericw-tools wrapper) and inspection.
     Map {
@@ -218,6 +225,14 @@ enum MapCmd {
         #[arg(long)]
         check: bool,
     },
+    /// Write the North Gate, a piece of the land (docs/WORLD.md 15): the gatehouse the land
+    /// places at the City's wall and holes itself under.
+    GenNorthGate {
+        #[arg(long, default_value = "assets/maps/src/north_gate.map")]
+        out: PathBuf,
+        #[arg(long)]
+        check: bool,
+    },
     /// Write the vocabulary's proving ground: one of everything a generator can write,
     /// compiled for the tests (docs/BUILDING.md, "Maps").
     GenVocab {
@@ -349,6 +364,9 @@ fn map(cmd: MapCmd) -> Result<()> {
         }
         MapCmd::GenTitle { out, check } => generated("title", &title::generate(), &out, check),
         MapCmd::GenVocab { out, check } => generated("vocab", &vocab::generate(), &out, check),
+        MapCmd::GenNorthGate { out, check } => {
+            generated("north-gate", &northgate::generate(), &out, check)
+        }
         MapCmd::GenProps { out } => generated("props", &propsmap::generate(), &out, false),
         MapCmd::Check {
             maps,
@@ -393,6 +411,7 @@ fn main() -> Result<()> {
             cmd: WadCmd::List { wad },
         } => wad::list(&wad),
         Cmd::Map { cmd } => map(cmd),
+        Cmd::Land { cmd } => land::run(cmd),
         Cmd::Budget {
             cmd: BudgetCmd::Check { paths, budgets },
         } => budget::check_cli(&paths, &budgets),

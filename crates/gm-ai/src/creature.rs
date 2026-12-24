@@ -42,6 +42,9 @@ pub struct Creature {
     /// commander has not come at it yet, and who beat it, for a sparring partner. The
     /// director says who, before every frame.
     pub(crate) overlooks: Vec<EntityId>,
+    /// Whom its room is shut to (START.md 5, "In order"): nobody is there, for it. The
+    /// director says who, before every frame.
+    pub(crate) shut_out: Vec<EntityId>,
     next_pick: Tick,
 }
 
@@ -64,6 +67,7 @@ impl Creature {
             target: None,
             taunted_by: None,
             overlooks: Vec::new(),
+            shut_out: Vec::new(),
             next_pick: 0,
         }
     }
@@ -142,8 +146,11 @@ impl Creature {
         for (_, t) in &mut self.threat {
             *t *= keep;
         }
-        self.threat
-            .retain(|(id, _)| s.body(*id).is_some_and(|b| b.alive));
+        let shut_out = &self.shut_out;
+        self.threat.retain(|(id, _)| {
+            s.body(*id)
+                .is_some_and(|b| b.alive && !shut_out.contains(id))
+        });
 
         if tick_delta(s.tick, self.next_pick) >= 0 {
             self.next_pick = s.tick.wrapping_add(PICK_EVERY);
@@ -153,7 +160,7 @@ impl Creature {
                 .bodies
                 .iter()
                 .filter(|b| b.alive && b.creature.is_none() && !self.knows(b.id))
-                .filter(|b| !self.overlooks.contains(&b.id))
+                .filter(|b| !self.overlooks.contains(&b.id) && !self.shut_out.contains(&b.id))
                 .map(|b| (s.dist(b), b))
                 .filter(|(d, _)| *d <= self.sight)
                 .collect();
@@ -270,7 +277,8 @@ impl Creature {
         };
         let my_id = s.id;
         let ally = move |b: &Body| b.creature.is_some() && b.id != my_id;
-        let hostile = |b: &Body| b.creature.is_none();
+        let shut_out = &self.shut_out;
+        let hostile = |b: &Body| b.creature.is_none() && !shut_out.contains(&b.id);
         self.fighter.fight(
             s,
             &Engage {

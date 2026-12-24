@@ -1,0 +1,104 @@
+# The Gate with the lent squad, to the end: the card of a stage's result (CLIENT.md 4.8), and
+# who did what behind its button.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Dungeon"
+sleep 1
+
+# Round the tank, which stands before its commander and is not walked through.
+step fight beside the squad
+hold D 0.5
+hold W 1.6
+hold A 0.6
+hold W 1.6
+@rpg key Tab
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+# (The squad ends it; a wait of a script's own gives up after thirty seconds.)
+sleep 15
+
+step the card
+wait screen result
+expect #result.go on
+pointer 4 4
+wait frames 3
+shot 54-gate-result
+click #result.who
+wait frames 3
+pointer 4 4
+wait frames 2
+shot 55-gate-who-did-what
+key Enter
+wait screen game
+quit

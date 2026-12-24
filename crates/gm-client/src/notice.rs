@@ -3,7 +3,7 @@
 //! | Lane | Where | Shows | Life |
 //! |---|---|---|---|
 //! | card | the middle, the world dimmed | a card its owner draws in the slot | until answered |
-//! | banner | upper middle | one at a time, four waiting | 5 s; a place's name 3 s |
+//! | banner | upper middle | one at a time, four waiting | 5 s; a place's name 3 s, an unlock 8 s |
 //! | teaching | over the hotbar | one lesson | until done, or 20 s |
 //! | prompt | under the aim | the thing in reach: key, name, what it does | while set |
 //! | toast | the right edge, under the tracker | three lines | 5 s; the same id is counted |
@@ -23,12 +23,14 @@ mod layout;
 #[cfg(test)]
 pub(crate) mod tests;
 
-pub(crate) use draw::Frame;
+pub(crate) use draw::{Frame, Piece, cap_width, drop_in, pieces};
 pub(crate) use layout::HudLayout;
 
-/// How long a banner stays, and one that only names a place.
+/// How long a banner stays, one that only names a place, and one that tells of a new
+/// skill: its name, its key, what it does and what is next are some thirty words.
 pub(crate) const BANNER_SECS: f32 = 5.0;
 pub(crate) const PLACE_SECS: f32 = 3.0;
+pub(crate) const UNLOCK_SECS: f32 = 8.0;
 /// How long a lesson stays when nothing ends it.
 pub(crate) const TEACH_SECS: f32 = 20.0;
 pub(crate) const TOAST_SECS: f32 = 5.0;
@@ -41,11 +43,8 @@ const WAITING: usize = 8;
 /// An everyday notice. A higher number goes first among those that wait.
 pub(crate) const NORMAL: u8 = 100;
 /// The cards, in the order the plan gives them: the rite over death over a trial's result.
-#[allow(dead_code)]
 pub(crate) const CARD_RESULT: u8 = 100;
-#[allow(dead_code)]
 pub(crate) const CARD_DEATH: u8 = 150;
-#[allow(dead_code)]
 pub(crate) const CARD_RITE: u8 = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,11 +138,11 @@ pub(crate) struct Banner {
     /// place, a stage); else it is drawn as a name from data (`Style::Head`).
     pub name: String,
     pub fixed: bool,
-    /// One sentence under the name (two rows at most).
+    /// One sentence under the name.
     pub line: String,
     /// A picture on the left: the atlas key, if any, and the kind whose glyph stands in.
     pub icon: Option<(Option<String>, String)>,
-    /// A key on the right with a word under it ("its key").
+    /// A key on the right, with a word under it where the key alone does not say it.
     pub cap: Option<(Action, String)>,
     /// Under a rule: what is done, and what is next.
     pub done: String,
@@ -164,7 +163,18 @@ impl Banner {
         }
     }
 
+    /// A line of the words table in the title's face, and one sentence.
+    pub(crate) fn news(name: impl Into<String>, line: impl Into<String>) -> Banner {
+        Banner {
+            name: name.into(),
+            fixed: true,
+            line: line.into(),
+            ..Banner::default()
+        }
+    }
+
     /// A name from data and one sentence.
+    #[cfg(test)]
     pub(crate) fn line(name: impl Into<String>, line: impl Into<String>) -> Banner {
         Banner {
             name: name.into(),
@@ -293,6 +303,13 @@ impl Notices {
         self.serial
     }
 
+    /// A banner that is moot (what it said is on a card now): it goes, up or waiting.
+    pub(crate) fn withdraw(&mut self, id: &str) {
+        let q = self.queue(Lane::Banner);
+        q.shown.retain(|e| e.notice.id != id);
+        q.waiting.retain(|e| e.notice.id != id);
+    }
+
     /// A toast: one line, by what it is about.
     pub(crate) fn toast(&mut self, id: &str, tone: Tone, text: impl Into<String>) {
         self.toast_from(id, tone, text, "");
@@ -327,13 +344,22 @@ impl Notices {
         self.said.truncate(logged);
     }
 
-    /// A banner for five seconds (a place's name: `place`).
+    /// A banner for five seconds (a place's name: `place`; a new skill's: `unlock`).
     pub(crate) fn banner(&mut self, id: &str, banner: Banner) {
+        self.banner_for(id, banner, BANNER_SECS);
+    }
+
+    /// The banner of a new skill, long enough to be read whole.
+    pub(crate) fn unlock(&mut self, id: &str, banner: Banner) {
+        self.banner_for(id, banner, UNLOCK_SECS);
+    }
+
+    fn banner_for(&mut self, id: &str, banner: Banner, ttl: f32) {
         self.put(Notice {
             lane: Lane::Banner,
             priority: NORMAL,
             id: id.to_string(),
-            ttl: BANNER_SECS,
+            ttl,
             payload: Payload::Banner(banner),
         });
     }
@@ -419,7 +445,6 @@ impl Notices {
     /// Ask for the card slot: the card is up when `card_up` names it (at once when the
     /// lane is free; behind a card of a higher or the same priority until that one is
     /// answered). Asked again by the same id while it is there, the same card comes back.
-    #[allow(dead_code)]
     pub(crate) fn card(&mut self, id: &str, priority: u8, said: impl Into<String>) -> Card {
         let serial = self.put(Notice {
             lane: Lane::Card,
@@ -442,7 +467,6 @@ impl Notices {
 
     /// The card was answered (or is moot): it leaves, up or still waiting, and the next
     /// one takes the slot.
-    #[allow(dead_code)]
     pub(crate) fn answer(&mut self, card: Card) {
         let q = self.queue(Lane::Card);
         q.shown.retain(|e| e.serial != card.0);

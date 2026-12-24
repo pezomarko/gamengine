@@ -501,6 +501,8 @@ pub const PIECES: &[&str] = &[
     // Marks.
     "lock",
     "mark_done",
+    "card_done",
+    "card_dead",
     "mark_here",
     "mark_new",
     "mark_taken",
