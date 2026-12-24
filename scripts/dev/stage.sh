@@ -392,7 +392,8 @@ web() {
   [[ -n "$node" ]] || die "web needs Node 22 or later (NODE=/path/to/node)"
   [[ -s "$R/target/web/gm-client-${BUILD}_bg.wasm" ]] || die "no browser build in $R/target/web: scripts/build-web.sh first"
   mkdir -p "$OUT" || die "cannot make $OUT"
-  "$PLAY" web >"$D/log/web.log" 2>&1 || { tail -5 "$D/log/web.log"; die "the page's server did not start"; }
+  # (The page is this checkout's build, whoever's binaries the slot's servers are.)
+  GM_PLAY_WEB="$R/target/web" "$PLAY" web >"$D/log/web.log" 2>&1 || { tail -5 "$D/log/web.log"; die "the page's server did not start"; }
   local tag name script query extra="" rc=0 t0; tag="$(date +%H%M%S)"; name="Web$tag"; t0="$(now)"
   local body_name; body_name="$(body_name_of)"
   [[ -n "$body_name" ]] || die "--body $BODY: no such body in assets/content/bodies.toml"

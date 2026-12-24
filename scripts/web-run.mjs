@@ -235,8 +235,8 @@ async function main() {
     let shown = false;
     for (let i = 0; i < 300 && !shown && verdict === null; i++) {
       shown = await evaluate(`(() => {
-        const panel = document.getElementById("panel"), user = document.getElementById("user");
-        return !!panel && !panel.hidden && !!user && !user.disabled;
+        const front = document.getElementById("front"), account = document.getElementById("login.account");
+        return !!front && !front.hidden && !!account && !account.disabled;
       })()`);
       if (!shown) await new Promise((r) => setTimeout(r, 100));
     }
@@ -245,9 +245,10 @@ async function main() {
     } else {
       const password = opt("--password", "");
       const register = args.includes("--register");
-      // A new account ticks its box first: the form then asks for the password twice.
-      if (register) await click("register");
-      await click("user");
+      // A new account takes its tab first: the form then asks for the password twice.
+      // (The ids are the native login's, docs/WEB.md 5.)
+      if (register) await click("login.tab.new_account");
+      await click("login.account");
       await send("Input.insertText", { text: login });
       await key("Tab", 9);
       await send("Input.insertText", { text: password });
