@@ -468,17 +468,12 @@ pub fn sentence_start(text: &str) -> String {
 pub fn heard(text: &str) -> String {
     let known = match text {
         "not enough coin" | "not enough coin for the fee" => W::SaidNoCoinPlainText,
-        "the inventory is full" => W::SaidBagFullText,
         "the price changed: look again" | "the fee changed: look again" => W::SaidPriceChangedText,
         "the smith does not sell that" => W::SaidNotSoldHereText,
         "a craft needs exactly one core and one frame" => W::SaidForgeNeedsText,
         "a trinket needs exactly one catalyst" => W::SaidForgeRingNeedsText,
         "a part is no longer in the inventory" => W::SaidForgePartGoneText,
         "that is not made at a forge" => W::SaidForgeNotMadeText,
-        "one thing at a time: try again in a moment" => W::SaidOneAtATimeText,
-        "not now" => W::SaidNotNowText,
-        "you are between zones: try again in a moment" => W::SaidBetweenPlacesText,
-        "the hub is busy: try again" => W::SaidTryAgainText,
         "the hub could not be asked: try again" => W::SaidNoAnswerText,
         "you cannot hire your own character" => W::SaidHireOwnText,
         "that character is not for hire now: its owner must list it again"

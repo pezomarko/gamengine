@@ -194,6 +194,20 @@ fn fetched(rel: &str, tier: Tier, names: &BTreeSet<&str>) -> bool {
     }
 }
 
+/// The bundle as a phone has it: without the scenery its tier never draws and so never
+/// fetches (`tier = "detail"` of `assets/scenery/scenery.toml`, CONTENT.md 14.4).
+fn without_detail(content: &[File], detail: &BTreeSet<String>) -> Vec<File> {
+    content
+        .iter()
+        .filter(|(rel, _)| {
+            rel.strip_prefix("world/scenery/")
+                .and_then(|name| name.split('.').next())
+                .is_none_or(|key| !detail.contains(key))
+        })
+        .cloned()
+        .collect()
+}
+
 /// The atlas bytes one client fetches at the most: of the skin the thinnest and the one of
 /// its scale, of the icons the one of its scale, which on a phone is always the second.
 fn atlas_bytes(content: &[File], stem: &str, tier: Tier) -> u64 {
@@ -446,7 +460,18 @@ pub fn check(assets: &Path, budgets: &Budgets) -> Result<Vec<Report>> {
     let content = files(&content_dir)?;
     let maps = maps(&assets.join("maps/built"))?;
     let mut reports = check_tier(&content, &maps, budgets, Tier::Desktop);
-    reports.extend(check_tier(&content, &maps, budgets, Tier::Phone));
+    let table = assets.join("scenery");
+    let detail: BTreeSet<String> = if table.join("scenery.toml").is_file() {
+        let rows = crate::scenery::load(&table)?.model;
+        rows.into_iter()
+            .filter(|r| r.tier == crate::scenery::Tier::Detail)
+            .map(|r| r.key)
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
+    let phone = without_detail(&content, &detail);
+    reports.extend(check_tier(&phone, &maps, budgets, Tier::Phone));
     reports.push(check_pack(&content_dir, &content, b)?);
     let mut v = Vec::new();
     for (name, n) in &maps {
@@ -620,6 +645,26 @@ mod tests {
         b.first_session_bodies = 2;
         b.first_session_wardrobes = 1;
         assert_eq!(worn_bytes(&worn, &b), 213);
+    }
+
+    #[test]
+    fn a_phone_is_not_charged_for_detail_scenery() {
+        let content: Vec<File> = [
+            ("world/scenery/barrel.etc.gmm", 90),
+            ("world/scenery/bread_basket.gmm", 70),
+            ("world/scenery/bread_basket.etc.gmm", 60),
+            ("props/bread_basket.gmm", 5),
+        ]
+        .map(|(n, b)| (n.to_owned(), b))
+        .into();
+        let detail = BTreeSet::from(["bread_basket".to_owned()]);
+        let left = without_detail(&content, &detail);
+        let left: Vec<&str> = left.iter().map(|f| f.0.as_str()).collect();
+        assert_eq!(
+            left,
+            ["world/scenery/barrel.etc.gmm", "props/bread_basket.gmm"]
+        );
+        assert_eq!(without_detail(&content, &BTreeSet::new()).len(), 4);
     }
 
     #[test]
