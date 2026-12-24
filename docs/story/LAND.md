@@ -5,7 +5,8 @@ who lives there, where its stone is and why it is silent, and what there is to d
 is the table; WORLD.md is the land's engineering. This chapter gives the world plan of
 WORLD.md 12 its content and takes nothing from its numbers: a land here is a zone there.
 
-Status (2026-12-24): v0, the director's. The compass points are proposals but for Pomer and
+Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
+instruction (STORY.md 1). The compass points are proposals but for Pomer and
 Quarry Hills (STORY.md 11). A place named here is a place to build later, not a promise of
 when.
 
@@ -26,9 +27,9 @@ when.
 
   An unsworn character may walk anywhere a gate lets it; nothing there counts for it.
 - **A stone, a Hand, a deep place.** Six lands have a silent stone to make speak (act II).
-  Five lands hide one of the Five Hands, the men who struck the king (HOSTS.md 3); each
-  Hand's death opens one church door at the field (act III). Most lands have a way down to
-  the Deep.
+  Five lands hide one of the Five Hands, the men who set their hands to Zvonimir's bargain
+  (HOSTS.md 3); each Hand's death opens one church door at the field (act III). Most lands
+  have a way down to the Deep.
 
 ## 2. Pomer
 
@@ -42,8 +43,8 @@ tree. (The real Pomer is a village in Istria beside the quarry that built the Pu
 and its name is most likely the orchard's: `research/02-realm.md` 1.8. It was never a
 royal seat. This one is the city of the game's map and stands for all of them.)
 
-**Landmark.** The Bell Tower, the tallest thing in the country. Zvonimir raised it; the bell
-has not rung since he died.
+**Landmark.** The Bell Tower, the tallest thing in the country. Zvonimir raised it and the
+bell is his. The people have refused to ring it since 1089.
 
 **What stands, and what it is** (the built town, START.md 8.3):
 
@@ -155,8 +156,8 @@ did not come and is still waiting. One of the Five Hands serves him.
 **Who.** The Green Court (HOSTS.md 8); the old faith's last priests; griffins on the cliffs;
 shipwrights' gangs, cutting; on the far shoulder, the Horde.
 
-**Stone.** Kosenc's. *It will not speak to men*: the vile keep it since the kings' axes came
-for the oaks to build a fleet.
+**Stone.** Kosenc's. *It will not speak to men*: the vilas keep it since the kings' axes
+came for the oaks to build a fleet.
 
 **Places.** Drvar, the woodcutters' camp (a hub the forest hates); the Grove (the Court's
 ground: a hub by leave); the Griffin Cliffs; the Thunder Stair; the Ring.
@@ -210,10 +211,12 @@ tower. Fog that does not lift. The King's Road runs straight across it.
 
 **Landmark.** The five towers, and at night the lights of a camp nobody has pitched.
 
-**Who.** The Dead Host; the masters of the Black School; the king's own watch at the field's
-edge, who are relieved every week because of what they hear.
+**Who.** The Traitor King; the Dead Host, which is his retinue; the masters of the Black
+School; King Petar's watch at the field's edge, who are relieved every week because of what
+they hear.
 
-**Stone.** Tuga's. *Defiled*: the king died against it.
+**Stone.** Tuga's. *Defiled*: the traitor died against it, cursing, and his shade has not
+left it.
 
 **Places.** The Watch (a hub); the five churches, each shut until its Hand is dead; the
 Assembly Mound; the School, which has no door by day.
@@ -241,6 +244,10 @@ One trace in each land (`FLOOD.md` 3). The director's, provisional; the content 
 
 ## 11. Rejected
 
+- **The Five Churches as the place where a good king was murdered.** The director's first
+  reading, and the legend's. Josip rejected it on 2026-12-24: the field is where the
+  people killed a traitor, and what stands there is his shade, his dead retinue and the
+  doors of the five who set their hands to his bargain (COSMOLOGY.md 6).
 - **Real towns inside the nine lands.** Nin, Knin, Biograd, Solin, Split and Zadar lie
   beyond the closed ways; their people, goods and news reach Pomer. Putting them a walk from
   each other would make a map every Croat knows into a wrong one.

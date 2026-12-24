@@ -4,7 +4,8 @@ The first book: what happens, in what order, to whom, and how it ends. STORY.md 
 four acts in a table; this chapter is the spine every quest hangs on. A quest line that
 contradicts it is wrong; one that is merely not in it is welcome.
 
-Status (2026-12-24): v0, the director's. Personal names are provisional until the lexicon
+Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
+instruction (STORY.md 1). Personal names are provisional until the lexicon
 (`research/06-lexicon.md`) has checked them. Nothing here is built but act I.
 
 ## 1. What a book is
@@ -45,23 +46,27 @@ And against them:
 
 | Who | What | Where |
 |---|---|---|
-| **The Warden** | Keeper of the vault, who opened it. The earth will not take him. | The Undercroft |
-| **The Five Hands** | The five who struck the king. Each ran to a different master to get his face back. | below |
-| **Nemir**\*, the Voice | He struck no blow: he gave the word. A pupil of the Black School, and its next master. | The Five Churches |
+| **Zvonimir**, the Traitor King | The dead king's shade, at the stone he died against, still saying the curse. The enemy of the story, and the last one of act III. | The Five Churches |
+| **The Warden** | Zvonimir's keeper of the vault, who opened it to his men. The earth will not take him. | The Undercroft |
+| **The Five Hands** | The five who set their hands to the king's bargain, each for a price. Each ran to a different master to get his face back. | below |
+| **Nemir**\*, the Voice | He set no hand to the bargain: he spoke it. A pupil of the Black School, and its next master. | The Five Churches |
 | **The Thirteenth** | Master of the Black School: the pupil who did not come out, twelve times over. | The School |
 | **The Khagan** | Asleep under the Ring since the Seven beat him. The Horde is trying to wake him. | Perun's Brow |
 | **The Lame One** | Arch-devil of the Pit. He bargains, and he has the crown. | The Pit's Mouth |
-| **Zvonimir** | The dead king, at the stone he died against. Not an enemy. The worst thing on the field. | The Five Churches |
 
 ### The Five Hands
 
-| Hand | What he did | Where he ran | What he became |
+Five men set their hands to the king's bargain, each for a price. It was sworn at the Five
+Churches, on a sword as an oath is but behind a shut door, and struck as a bargain is, hand
+on hand.
+
+| Hand | What his hand did | Where he ran | What he became |
 |---|---|---|---|
-| **The Bar**\* | Shut the church door | Queen's Vale, the Black Mill | A vukodlak, miller by day |
-| **The Grip**\* | Held the king's arms | The Saltmarsh, the Sunken Court | A man who cannot drown and cannot leave the water |
-| **The First Blow**\* | Struck first | Mirine, the Prefect's House | Steward to a dead governor |
-| **The Last Blow**\* | Struck last | The Unsworn Shore, the Brass Caves | A genie's property |
-| **The Witness**\* | Watched, and took the crown | The Ponor, the Pit's Mouth | Whatever the Lame One made of him |
+| **The Bar**\* | Shut the church door while it was sworn | Queen's Vale, the Black Mill | A vukodlak, miller by day |
+| **The Grip**\* | Held the sword it was sworn on | The Saltmarsh, the Sunken Court | A man who cannot drown and cannot leave the water |
+| **The First Blow**\* | Struck hands on it first | Mirine, the Prefect's House | Steward to a dead governor |
+| **The Last Blow**\* | Struck hands on it last, which closed it | The Unsworn Shore, the Brass Caves | A genie's property |
+| **The Witness**\* | Watched, and took the crown when the king fell | The Ponor, the Pit's Mouth | Whatever the Lame One made of him |
 
 ## 3. Act I: the Yard and the Stone (built)
 
@@ -91,8 +96,9 @@ speak, and it is never only a fight.
 | Tuga's | The Five Churches | Defiled | Act III. |
 
 Beside each stone's line run the land's own troubles (the quests), and in five lands the
-hunt for a Hand. A Hand is found by what he left behind: each took something from the
-church that day, and each thing is a proof that opens one door at the field.
+hunt for a Hand. A Hand is found by what he left behind: each took something from one of
+the five churches on the day the bargain was sworn, and each thing is a proof that opens
+that church's door at the field.
 
 **What the elder peoples decide.** The Stonefolk and the Green Court are judging the people
 all through act II. Their judgement is the act's second ending: if the dwarves are paid and
@@ -102,18 +108,21 @@ the Vila's test is passed on a server, both send something to Gvozd.
 
 The Five Churches open when the five Hands are dead and five stones speak.
 
-- **The field by day**: the king's watch, the fog, the churches shut. Each proof opens its
-  door, and behind each door is what that Hand did, still happening.
-- **The field by night**: the Dead Host musters. It is the kingdom's own army, every man who
-  fell for it since the Coming, and it cannot tell friend from enemy any more.
-- **The School**: no door by day. Twelve go in. Nemir is found there, at his lesson: the
-  Unsaying of the whole Knot, a people's oath said backwards.
-- **The stone**: Zvonimir, against it, still saying the curse. He cannot be fought, healed
-  or fled. Twelve of the sworn answer him, as twelve oath-helpers stood by a king's oath: in
-  their own tongue, on their own weapons, the oath he heard broken. He stops. The bell in
-  Pomer rings once.
+- **The field by day**: King Petar's watch, the fog, the churches shut. Each proof opens its
+  door, and behind each door is what that Hand did for the bargain, still happening.
+- **The field by night**: the Dead Host musters. It is the Traitor King's retinue, dead as
+  he is and still under arms.
+- **The School**: no door by day. Twelve go in. Nemir, who spoke the bargain, is found
+  there at his lesson: the Unsaying of the whole Knot, a people's oath said backwards.
+- **The stone**: the Traitor King, against it, still saying the curse. Twelve of the sworn
+  speak the people's oath against him, in their own tongue, on their own weapons: twelve
+  oath-helpers, as a king's oath takes (REALM.md 2). This time they stand by the people's
+  oath, and it clears the people of the name he died calling them. Then he is fought, and
+  put down. The bell in Pomer rings once.
 
-That is all the victory there is: the curse is not lifted, it is heard to its end.
+That is the victory: the traitor is answered and beaten. The curse is not lifted by it
+(COSMOLOGY.md 6). The earth will not take him, and what he cursed away is paid back strand
+by strand, by people who keep their word.
 
 ## 6. Act IV: Gvozd
 
@@ -121,18 +130,20 @@ The King's Road opens on the calendar, not on a kill. The foreign king's host cr
 river in the north, and Petar rides to meet it at the wooded mountain, as he did.
 
 - **The cross-bearers.** In the winter before Gvozd a foreign army bound for the Holy
-  Sepulchre crosses the land, starving and lost in fog: the very war the legend's king was
-  killed for, come in the flesh, six years late. It is nobody's friend and nobody's enemy,
+  Sepulchre crosses the land, starving and lost in fog: the very war Zvonimir called the
+  people to, come in the flesh, seven years late. It is nobody's friend and nobody's enemy,
   and what the people do with it is remembered.
 - **The crown.** The Lame One has it. The Pit's Mouth is the book's hardest descent, and
-  what is brought up is Zvonimir's crown. The king wears it to Gvozd.
+  what is brought up is Zvonimir's crown, the one he took from a foreign hand. The king
+  wears it to Gvozd.
 - **The ride.** Everyone sworn may ride. What the server did in acts II and III rides too:
   the stones that speak, the dwarves' guns, the Vila's archers, or none of them.
 - **The battle is lost.** The king dies on the mountain that is named for him afterwards.
 - **What is kept.** The king's strand ends there. If enough are sworn, the Knot holds on
   two strands and the people are the third (COSMOLOGY.md 4). The crown goes north to the
-  foreign king, who is crowned with it: the curse spent on a crown. The people keep their
-  tongue, their law and their land, and the next stone cut in the people's letters says so.
+  foreign king, who is crowned with it: a crown that came from a foreign hand goes back to
+  one, and the bargain and the curse are spent on it. The people keep their tongue, their
+  law and their land, and the next stone cut in the people's letters says so.
 
 After Gvozd, Pomer has no king. A council of the twelve kindreds holds the city, the bishop
 from the north has stopped waiting, and the hosts of act II are all still there.
@@ -141,7 +152,7 @@ from the north has stopped waiting, and the hosts of act II are all still there.
 
 The world keeps the people's feasts, and each is something to do: the drowning of the White
 Lady when winter ends; the Green Rider's day, when the wolves' mouths are shut; the fires of
-midsummer, when the vile dance and may be watched for once; the Thunderer's day in the heat;
+midsummer, when the vilas dance and may be watched for once; the Thunderer's day in the heat;
 the night the dead are fed; the turn of the year, when masked singers go from door to door
 and not all of them are people.
 
@@ -149,7 +160,7 @@ and not all of them are people.
 
 | Way | Book | What is there |
 |---|---|---|
-| The King's Road | **The Pact** | Gvozd and the north after the king: the foreign crown, the twelve kindreds' bargain, 1097 to 1102. |
+| The King's Road | **The Pact** | Gvozd and the north after the king: the foreign crown, the twelve kindreds' terms with it, 1097 to 1102. |
 | The sea-lane west | **The Islands** | The Glagolites' islands, the griffin cliffs, the lagoon city and its winged lions. |
 | The Imperial Road | **The Palace** | The towns of the eastern emperor and the palace of the old one, whose cellars nobody has reached the end of. |
 | The south sea | **The Pirate Coast** | The unbaptised river, the Saracen sea, the city that buys everybody off. |
@@ -158,8 +169,13 @@ and not all of them are people.
 ## 9. Rejected
 
 - **Saving the king.** It would be another people's story.
-- **Killing the curse's speaker as the last boss.** A good king turned into a monster to be
-  beaten is the cheapest thing this story could do with him.
+- **Zvonimir the good king, murdered, and his shade not an enemy.** The director's first
+  reading, and the legend's. In it the curse's speaker could only be answered, never
+  fought: a good king turned into a monster to be beaten would have been the cheapest
+  thing to do with him. Josip rejected the reading on 2026-12-24: Zvonimir "was a traitor
+  of croatians, he was the enemy in this story". He is answered, and then he is fought.
+- **Lifting the curse by beating him.** The game needs everyone to get up again, and the
+  book needs Gvozd. His fall ends act III, not the curse (COSMOLOGY.md 6).
 - **A traitor among the named friends.** The Faithless are traitors enough, and the story's
   subject is people who keep their word.
 - **A different ending for a server that does everything.** The date holds. What differs is

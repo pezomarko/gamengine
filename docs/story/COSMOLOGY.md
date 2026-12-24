@@ -6,11 +6,14 @@ story's own design on top of what the Slavs of the time believed. What is attest
 what is scholars' reconstruction and what is ours is sorted in the research dossier
 (`research/03-myth-and-folk.md`); where that file corrects this one, this one changes.
 
-Status (2026-12-24): v0, the director's. Nothing in the game changes with it.
+Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
+instruction (STORY.md 1). Nothing in the game changes with it.
 
-**Read `FLOOD.md` first.** The Making is God's (Josip, 2026-12-24): he made men and the
-Giants, and buried the vile in the Mudflood. The old faith tells the same making and does
-not say the name; its seven powers hold the world, they did not make it.
+**Read `FLOOD.md` first.** The Making is God's (Josip, 2026-12-24). God, the Creator, made
+everything that is: men and the Giants, every people of HOSTS.md, and the seven powers of
+section 2 as well. He buried the vile in the Mudflood, and most of every other kind went
+under with them. The old faith tells the same making and does not say the name; its seven
+powers hold the world, they did not make it, and none of them is older than he is.
 
 ## 1. The Tree
 
@@ -29,7 +32,8 @@ Roots, and Pomer stands on the Trunk, in the middle.
 
 ## 2. The powers
 
-Seven are older than the kingdom. The people brought their names with them.
+Seven are older than the kingdom, and none is older than God, who made them as he made
+everything. The people brought their names with them.
 
 | Power | Called | Keeps | Its sign | Its element |
 |---|---|---|---|---|
@@ -54,8 +58,9 @@ host; the hosts of STORY.md 8 are peoples, and each of them stands in some power
 saints who took the old seats: Elijah thunders, Blaise keeps the herds, George rides in
 green, Mary keeps the wells. Monks say the old seven are saints misnamed, or demons. The old
 faith's last priests say the saints are the seven in borrowed clothes. The story does not
-settle it (STORY.md 3, law 7). In play both work: a shrine washes a harm off whoever kneels
-at it, and it may be a saint's spring or the Spinner's well, by who is asked.
+settle it (STORY.md 3, law 7); it settles only that God made them, whichever they are. In
+play both work: a shrine washes a harm off whoever kneels at it, and it may be a saint's
+spring or the Spinner's well, by who is asked.
 
 ## 3. The Oath
 
@@ -81,10 +86,12 @@ is the mark set on the Faithless, and it is twelve again (REALM.md 2).
 
 Each of the three is in the game already. The Warden's men hide their faces (START.md 9).
 The Essence they once had is turned against them, which is why they wear no sign and why
-their iron rusts. And the Warden gets up two minutes after he is killed.
+their iron rusts. And the Warden gets up two minutes after he is killed. They are the men
+who swore the kingdom away with Zvonimir (section 6).
 
-The Rite of START.md 3.2 is this oath. It was always for ever: "nothing is redone" is not a
-rule added to the story, it is what an oath is.
+The Rite of START.md 3.2 is this oath: the people's oath, sworn again by one person against
+the traitor and his curse. It was always for ever: "nothing is redone" is not a rule added
+to the story, it is what an oath is.
 
 ## 4. The Knot
 
@@ -96,7 +103,8 @@ are **the king, the people and the land**.
 - The stones of the kingdom's churches carry the Knot so that it can be seen to hold. Where
   a carved knot is broken or filled with rust, something is wrong at that place, and a
   player can learn to read it.
-- In 1089 the king's strand was cut. Two strands hold what three were made to hold.
+- In 1089 the king's strand was cut, and a king cut it: Zvonimir had sworn it away, and his
+  dying curse went through it (section 6). Two strands hold what three were made to hold.
 
 This is where the story is going (STORY.md 6, act IV). The last king cannot mend his own
 strand. When he dies at Gvozd, either the Knot comes apart, or the sworn have by then become
@@ -120,17 +128,27 @@ which land). A stone is what the game calls an altar.
 
 ## 6. The Curse
 
-The legend's king had called the people to a war over the sea. Their first covenant forbade
-it and their oath to him demanded it. They kept the one by breaking the other, with their
-hands. The books say only that he died; the people say he was killed, and the world is as
-the people say.
+Zvonimir is the traitor of this story, and its enemy (Josip, 2026-12-24). He took his crown
+from a foreign hand and swore fealty for the kingdom. He had married Jelena, the sister of
+the foreign king in the north, and through her that king's house has its claim to the crown.
+And he swore the people's kingdom away to it: that is the bargain. His own men swore it
+with him and took the gold. The king was one strand of the Knot, and he sold it.
 
-The legend gives the king's dying words: that the faithless Croats shall never again have a
-lord of their own tongue, and shall always be subject to a foreign one. In the world it did
-three things.
+In 1089 he called the people to the Five Churches, and to a war over the sea. Their first
+covenant forbade it, and they owed nothing to a king who had sworn them away. They killed
+him, with their hands, and they say so without shame. The oath's old words had it already:
+the breaker is cut by his own weapon, and a king's weapon is his people. Those who did it
+are no villains of this story, and none of them hides his face. The books say only that he
+died; the people say they killed him, and the world is as the people say. (STORY.md 2 sorts
+what is attested, what is legend and what is the story's own.)
+
+The legend gives his dying words: that the faithless Croats shall never again have a lord
+of their own tongue, and shall always be subject to a foreign one. The faithless were his
+own men, and the name has stayed on them (HOSTS.md 3). The curse was his last treason: what
+he had sworn away living, he cursed away dying. In the world it did three things.
 
 1. **It cut the king's strand.** No king after Zvonimir is whole. The last of the old line
-   lived two years. Petar is brave and it will not be enough.
+   lived two years. Petar Svačić is brave and it will not be enough.
 2. **It shut Nav.** The dead of this land cannot cross. They lie restless where they fell,
    and whoever knows how can make them stand. The living who fall wake again where they last
    rested, which looks like a mercy and is the same curse. This is why nobody in the game
@@ -139,8 +157,10 @@ three things.
    cut, whoever held the land before them, whoever was promised something in it, and whoever
    is merely strong may come and take: the hosts of STORY.md 8.
 
-The curse cannot be lifted by killing anyone. It is paid, strand by strand, by people who
-swear and then keep their word.
+The curse cannot be lifted by killing anyone, its speaker included. The earth will not take
+him: his shade stands at the stone he died against, still saying it, and there it can be
+answered and put down (CAMPAIGN.md 5). The curse itself is paid, strand by strand, by
+people who swear and then keep their word. That is what the Rite is for.
 
 ## 7. The Tongue and the letters
 
@@ -156,15 +176,27 @@ keeping, and writing it down is a way of keeping it.
 - The Elder's spellbook is a breviary in the people's letters.
 - A ward is an inscription. A curse is one too.
 - **The Unsaying** is the art of the Black School: scraping letters off, saying an oath
-  backwards, taking a name out of the book of the living. It is how the Faithless were made,
-  and how a master of the school becomes a thing that cannot die.
+  backwards, taking a name out of the book of the living. It is how the Faithless were made
+  (a pupil of the school spoke the bargain: HOSTS.md 3), and how a master of the school
+  becomes a thing that cannot die.
 
 ## 8. Rejected
 
+- **Zvonimir the good king, murdered.** The director's first reading, and the legend's: a
+  good king killed by faithless men, his curse a grief, and his shade not an enemy. Josip
+  rejected it on 2026-12-24: Zvonimir "was a traitor of croatians, he was the enemy in this
+  story", "because he introduced hungary to craoatia". What the curse did stands; who is to
+  blame for it has changed sides.
 - **One dark lord behind everything.** The models never had one either: their worlds are
-  several powers each wanting the same land. It is also what PLAN.md 0 asks for.
+  several powers each wanting the same land. It is also what PLAN.md 0 asks for. The
+  Traitor King is the story's enemy and the Faithless are his, but no other host answers
+  to him: his curse let them in, and each came for itself.
+- **Powers that made the world, or anything older than its Maker.** Josip, 2026-12-24: God,
+  the Creator, made everything that is. The seven keep the world, and are made things.
 - **The old gods as the enemy**, or the Church as the enemy. Either would make half of what
-  the people were into a villain.
+  the people were into a villain. Zvonimir's treason does not change it: the guilt is his,
+  for swearing away what was the people's, and neither the legate who crowned him nor the
+  foreign king he swore to is a monster for it.
 - **An invented pantheon.** The real names are better and they are the people's own.
 - **A cure for death that is only a rule.** The game needs everyone to get up again; the
   story makes that the worst thing that happened to the land.

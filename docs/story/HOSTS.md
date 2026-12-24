@@ -5,12 +5,18 @@ reason to be here, what it wants, its seven ranks and its great names. It is the
 between "the whole fantasy repertoire" (Josip, 2026-12-24) and this land: every archetype of
 the genre has a place in a host, and every host has a root in the land's history or folklore.
 
-Status (2026-12-24): v0, the director's. Names marked * are provisional until the research
+Status (2026-12-24): v0, the director's, rewritten the same day to Josip's fifth
+instruction (STORY.md 1). Names marked * are provisional until the research
 dossier (`research/03-myth-and-folk.md`, `research/04-archetypes.md`) has checked them.
 Croatian words are given with their marks; the words table gets the plain-letter form
 (Škrat is Skrat there). The folklore names come from collections of the last two centuries and
 are used as the land's own fantasy, not as what anyone in 1097 is recorded to have believed
 (`research/03-myth-and-folk.md` gives each one's date).
+
+**Read `FLOOD.md` first.** God, the Creator, made everything that is (Josip, 2026-12-24):
+every host of this chapter, from the Horde to the dragons, the elder peoples and the Pit.
+No host made itself, and none is older than he is. The Mudflood took most of each, and
+those alive now come from the few left.
 
 ## 1. The rules of a host
 
@@ -35,8 +41,12 @@ are used as the land's own fantasy, not as what anyone in 1097 is recorded to ha
    drawn larger. What a rank means in health and might is the content's to set and measure.
 4. **A name says what one sees** (WORDS.md 2.13.8): the ordinary word for the archetype.
    The land's own word for it is its lore, used by the people who live beside it.
-5. **Nobody else's names** (STORY.md 3, law 4). An orc is an orc because the word is a
-   thousand years old; no host, hero or place takes a name another game or book invented.
+5. **Nobody else's property; an echo is allowed** (STORY.md 3, law 4). An orc is an orc
+   because the word is a thousand years old. A great name may echo a famous one of the
+   model games with its letters changed (Josip, 2026-12-24: "Ragnaros can be Rangaros"),
+   where its bearer stays this world's own in story, look and lines. Never the original
+   spelling, never a quote, a look or a place of theirs. This chapter gives no echo names:
+   they are the content's to choose (`docs/story/content/`).
 
 ## 2. The Crown's people (friendly)
 
@@ -54,11 +64,14 @@ The kingdom. Chapter 5 (the realm) has its offices, kindreds and clergy.
 
 ## 3. The Faithless
 
-*Nevjerni.* The men who killed the king, those who stood by, and everyone who has since
-found it easier to follow them than to swear. The oath turned on them: yellow as gold, their
-own Essence against them, and the earth will not take them. They hide their faces, and they
-take the stones so that nobody else can swear either. **Want:** that nobody be bound, so
-that nobody can judge them. **Where:** under Pomer, and a camp in every land.
+*Nevjerni.* Zvonimir's men: those who swore the people's kingdom away with him to the
+foreign king and took the gold, and everyone who has since found it easier to follow them
+than to swear. The oath turned on them: yellow as gold, their own Essence against them, and
+the earth will not take them. They hide their faces, and they take the stones so that
+nobody else can swear either. The people who killed the king are not of this host: they
+kept their covenant, and they show their faces (COSMOLOGY.md 6). **Want:** that nobody be
+bound: every oath sworn again is a judgment on theirs. **Where:** under Pomer, and a camp
+in every land.
 
 | Rank | Archetype | Here |
 |---|---|---|
@@ -66,9 +79,9 @@ that nobody can judge them. **Where:** under Pomer, and a camp in every land.
 | II | sentinel | in the game |
 | III | shield-bearer; venomer | in the game |
 | IV | renegade captain | a **Gilded**: an oathbreaker who has stopped hiding it |
-| V | keeper | **the Warden**, in the game |
-| VI | traitor lord | one of **the Five Hands**: five men struck the king, one at each church's door |
-| VII | arch-traitor | **Nemir**\*, the Voice: he struck no blow, he gave the word. His name is the unmaking of the king's: *mir* is peace. |
+| V | keeper | **the Warden**, in the game: Zvonimir's keeper of the vault, who opened it |
+| VI | traitor lord | one of **the Five Hands**: the five who set their hands to the king's bargain, each for a price. Each has a church door at the field |
+| VII | arch-traitor; the Traitor King | **Nemir**\*, the Voice: he set no hand to the bargain, he spoke it. His name is the king's peace undone: *mir* is peace, *nemir* unrest. **Zvonimir**, the Traitor King: his shade at the stone he died against, the enemy of the story (CAMPAIGN.md 5). |
 
 ## 4. The Khagan's Horde
 
@@ -91,9 +104,9 @@ ground of the north and a ruined ring-fort; raiding parties everywhere.
 
 The land's own dead since Nav was shut, and those who learned to command them. The Black
 School was a rumour before 1089: twelve go in, eleven come out. Now it has a field full of
-soldiers who cannot lie down. **Want:** the Knot undone altogether: a land with no oath has
-no dead and no living, only what its masters hold. **Where:** the Five Churches; every
-graveyard; the dead city.
+soldiers who cannot lie down: the Traitor King's own retinue. **Want:** the Knot undone
+altogether: a land with no oath has no dead and no living, only what its masters hold.
+**Where:** the Five Churches; every graveyard; the dead city.
 
 | Rank | Archetype | Here |
 |---|---|---|
@@ -101,9 +114,9 @@ graveyard; the dead city.
 | II | walking dead | a *nemirnik*, one of the restless |
 | III | barrow-dead | the old kings of the hill-forts, older than the empire |
 | IV | vampire, werewolf | the *vukodlak*, who is both, as the word always meant |
-| V | wraith; dread rider | a *mora* that sits on sleepers; a dead horseman of the royal guard |
+| V | wraith; dread rider | a *mora* that sits on sleepers; a dead horseman of Zvonimir's guard |
 | VI | lich | a master of the Black School, his name scraped out of the book of the living |
-| VII | bone dragon; the Dead Host | a dragon's bones made to fly; the army that musters on the field at night |
+| VII | bone dragon; the Dead Host | a dragon's bones made to fly; the Traitor King's dead retinue, which musters on the field at night |
 
 ## 6. The Pit
 
@@ -124,9 +137,10 @@ wherever a master of the school has worked.
 ## 7. Dragonkind
 
 *Zmajevi.* The Deep One's own shape is a serpent, and the dragons are his kin. They keep
-accounts: every broken oath is a debt, and since 1089 a whole people is in debt. They are
-not the Black School's and they despise it. **Want:** what is owed. **Where:** the caves of
-the Ponor, the peaks, a lair in most lands.
+accounts: every broken oath is a debt, a king's oath binds his kingdom, and since Zvonimir
+broke his a whole people is in debt for it. They are not the Black School's and they
+despise it. **Want:** what is owed. **Where:** the caves of the Ponor, the peaks, a lair in
+most lands.
 
 | Rank | Archetype | Here |
 |---|---|---|
@@ -140,11 +154,13 @@ the Ponor, the peaks, a lair in most lands.
 
 ## 8. The Green Court
 
-*Vile.* The fairy ladies of mountain, wood, water and cloud, and their people: the land's
-elves, who were here before any empire. They heal heroes, build towns in a night, and kill a
-man for seeing them dance. **Want:** to see whether men keep their word. Until then they
-help and harm by their own lights: the quest-givers a player trusts least and needs most.
-**Where:** Perun's Brow; a grove, a spring or a ring of stones in every land.
+*Vilas* (one is a *vila*). The fairy ladies of mountain, wood, water and cloud, and their
+people: the land's elves, who were here before any empire. They heal heroes, build towns in
+a night, and kill a man for seeing them dance. **Want:** to see whether men keep their
+word. Until then they help and harm by their own lights: the quest-givers a player trusts
+least and needs most. **Where:** Perun's Brow; a grove, a spring or a ring of stones in
+every land. (The chapters write vilas, an English plural. The people's own plural is
+spelled as the world's worst word is, FLOOD.md 2, and no chapter writes it.)
 
 | Rank | Archetype | Here |
 |---|---|---|
@@ -207,7 +223,7 @@ the Ponor is their gate.
 | III | evil eye | *urok*: the look that harms, grown a body |
 | IV | medusa | a snake-haired daughter of the old serpent-kings of this coast |
 | V | minotaur | *bikoglav* |
-| VI | manticore; dark elf lord | a lord of the vile who went under |
+| VI | manticore; dark elf lord | a lord of the vilas' people who went under |
 | VII | the Lord of the Maze | the first bull-head, at the middle of the labyrinth |
 
 ## 12. The Marsh-kin
@@ -287,10 +303,24 @@ for the lands and the bosses to use.
 
 ## 17. Rejected
 
+- **The Faithless as the men who killed a good king.** The director's first reading, and
+  the legend's. Josip rejected it on 2026-12-24: Zvonimir was the traitor and is the
+  enemy. The Faithless are his men, the Five Hands set their hands to his bargain, and the
+  people who killed him are the Crown's people, not this host (COSMOLOGY.md 6).
 - **Croatian folklore only.** It was the director's first plan; Josip widened it the same
   day. The folklore stays as the local face and as creatures of its own.
+- **No name of the model games in any form.** It was rule 5 until Josip allowed an echo on
+  2026-12-24. What stays rejected is in the rule: the original spelling, quotes, looks and
+  places.
+- **A host that made itself, or one older than its Maker.** Josip, 2026-12-24: God, the
+  Creator, made everything that is. A host may be older than the kingdom or the empire;
+  none is older than the Making.
+- **The fairies' own plural.** It is spelled as the world's worst word is (FLOOD.md 2). The
+  chapters write vilas.
 - **The neighbours as monster races.** Franks, Venetians, Greeks, Magyars and Saracens are
   people, and their kings and envoys are met as people. Only the Avars became a host,
-  because other Slavic tongues themselves remember them as giants.
+  because other Slavic tongues themselves remember them as giants. Zvonimir's treason does
+  not change this: the foreign king he swore to and Jelena, the queen he married, are
+  people and never monsters. The guilt is his and his men's.
 - **Levels on creatures.** Ranks say what a fight asks for, and a rank I pack kills a
   careless veteran.

@@ -46,53 +46,74 @@ A fifth, later the same day, settles four things. God the Creator made everythin
 and what the vileness was stays unknown (`docs/story/FLOOD.md` 1). A borrowed name may be
 used with its letters changed ("Ragnaros can be Rangaros"). Zvonimir "was a traitor of
 croatians, he was the enemy in this story", "because he introduced hungary to craoatia".
-And "the last king is Petar Svačić", on the throne from 1093 to 1097. The chapters are
-being rewritten to it; until that lands, this paragraph wins over anything that says
-otherwise.
+And "the last king is Petar Svačić", on the throne from 1093 to 1097. The chapters were
+rewritten to it the same day, and say under Rejected what they said before.
 
 ## 2. The story in one page
 
 **Before all of it** (Josip, 2026-12-24; `docs/story/FLOOD.md`). Ten thousand years ago God
-made men, and Giants fifty metres tall to help them build the world. The Giants and most
-men turned vile, and God buried them in a flood of mud over the whole earth. One man in a
-hundred lived. Everything below is the history of their children, on ground that is that
-mud, among hills that are Giants.
+made men, and Giants fifty metres tall to help them build the world. God, the Creator, made
+everything that is: every other people of section 8 is his work too. The Giants and most
+men turned vile, and God buried them in a flood of mud over the whole earth, which took
+most of every other kind with them. One man in a hundred lived. Everything below is the
+history of their children, on ground that is that mud, among hills that are Giants.
 
 The Croats came to a ruined land and took it by an oath. Seven led them, five brothers and
 two sisters, and where each of them swore, a stone was set. For four hundred years the oath
 held the people together: under dukes, then under kings, between an empire in the west and
 an empire in the east, against the horde that had owned the land before them.
 
-In 1089 the good king Zvonimir called the people to a war beyond the sea. Their first
-covenant, sworn on Saint Peter after the baptism, was never to carry war into a foreign
-land. One oath stood against the other, and his own men killed him at the assembly, at the
-Five Churches. Dying, he cursed them: they would never again have a lord of their own tongue. The
-oath broke with him. The men who did it could not show their faces again, and since that day
-the dead of the land do not rest, the old enemies come back to what was theirs, and every
-power that ever wanted the land has a claim on it.
+Then one of their own kings sold the kingdom. Zvonimir took his crown from a foreign hand
+and swore fealty for it. He had married Jelena, the sister of the foreign king in the
+north, and through her that king's house has its claim to the crown. He swore the people's
+kingdom away, and his own men swore with him and took the gold. He is the traitor of this
+story, and its enemy.
 
-The game begins in the reign of Petar, the last king of the people's blood, who holds Pomer
-and little else. (The sources call him only Petar; the schoolbooks and the streets say
-Svačić, the historians Snačić, after his kindred: section 11.) A new character walks in through the gate, learns to fight in the
-Yard, goes down under the city to the first stone and the thing that guards it, and swears.
-That is the Rite: one person, tied back into the oath of the whole people. The story of the
-game is that work done over and over, land by land and stone by stone, while the king's time
-runs out.
+In 1089 he called the people to a war beyond the sea. Their first covenant, sworn on Saint
+Peter after the baptism, was never to carry war into a foreign land. One oath stood against
+the other, and the people killed him at the assembly, at the Five Churches. They say so
+without shame. Dying, he cursed them: they would never again have a lord of their own
+tongue. That was his last treason, and the king's part of the oath broke with him. His men
+could not show their faces again, and since that day the dead of the land do not rest, the
+old enemies come back to what was theirs, and every power that ever wanted the land has a
+claim on it.
+
+The game begins in the reign of Petar Svačić, king since 1093 and the last king of the
+people's blood, who holds Pomer and little else. (Some books write his name Snačić, and
+`research/01-chronicle.md` 3.23 has the argument. The story writes Svačić, as Josip set it
+and as the people know him.) A new character walks in through the gate, learns to fight in
+the Yard, goes down under the city to the first stone and the thing that guards it, and
+swears. That is the Rite: one person, tied back into the oath of the whole people, against
+the traitor and his curse. The story of the game is that work done over and over, land by
+land and stone by stone, while the king's time runs out.
 
 History is not changed. The king rides to Gvozd in 1097 and dies there, and the crown goes
-to a foreign king. What the players decide is what the chronicles did not write down: that
-the curse was spent on the crown and not on the people, who kept their tongue, their law and
-their land.
+to the foreign king. What the players decide is what the chronicles did not write down:
+that the traitor's bargain and his curse were spent on the crown and not on the people, who
+kept their tongue, their law and their land.
 
-(The killing and the curse are the legend's, written down long after; the sober reading is
-that Zvonimir died in his bed. The world is built on the legend, and says so: law 1.)
+(Law 1 wants this sorted, and it is sorted once, here. Attested: Zvonimir was crowned at
+Solin in 1075 or 1076 by the pope's legate and swore fealty to the pope for the kingdom;
+his queen Jelena was the sister of the king of Hungary; that king took Slavonia in 1091,
+and the next king of his house was crowned king of Croatia in 1102. A later writer adds
+that the widow called her brother in. Legend, written down long after: the call to a war
+beyond the sea, the killing at the Five Churches and the curse. The sober reading is that
+he died a natural death, and the legend itself takes the king's side against the people.
+The story's own: Zvonimir is the traitor and the enemy, by Josip's word of 2026-12-24
+("because he introduced hungary to craoatia"); the bargain, the gold and the men who swore
+with him are the director's working-out of it. No source calls him a traitor: what is left
+from his own days is a coronation oath and gifts to churches. Rejected the same day: the
+director's first reading, which was the legend's, of a good king murdered by faithless
+men.)
 
 ## 3. The laws of the story
 
 1. **History is the spine.** Rulers, dates, places, offices and events of Croatia from about
    600 to 1102 are used as the sources give them, and what is legend is called legend. The
-   fantasy is put where the sources are silent, not over what they say. The research
-   dossier (`docs/story/research/`) marks every claim as attested, traditional or disputed.
+   fantasy is put where the sources are silent, not over what they say. A reading that is
+   the story's own, as its reading of Zvonimir is, is called that too (section 2). The
+   research dossier (`docs/story/research/`) marks every claim as attested, traditional or
+   disputed.
 2. **One friendly people.** Players are humans of the Croatian kingdom, and no other side
    can be chosen. Every other race is met as an enemy, a boss, or a stranger who has
    something to ask or to give. People of the kingdom can be enemies too: the Faithless are.
@@ -101,10 +122,14 @@ that Zvonimir died in his bed. The world is built on the legend, and says so: la
    elementals and the rest are all here. Each has a reason to be in this land that comes
    from its history or its folklore (section 7), and the land's own creatures stand beside
    them.
-4. **Nobody else's property.** Archetypes, structures and public myth are free; names,
-   characters, places and factions invented by other games and books are not ours. Nothing
-   in the story takes a proper noun from the games it is modelled on. The content is CC
-   BY-SA (LICENSE.md), which those names could never be.
+4. **Nobody else's property; an echo is allowed.** Archetypes, structures and public myth
+   are free. Characters, places, factions, looks and lines invented by other games and
+   books are not ours, and nothing in the story takes one. A famous name from the model
+   games may be echoed with its letters changed (Josip, 2026-12-24: "Ragnaros can be
+   Rangaros"), on a character that stays this world's own in story, look and lines. Never
+   the original spelling, never a quote, a look or a place. The content is CC BY-SA
+   (LICENSE.md), which the originals could never be. Rejected by that word of Josip's: the
+   first form of this law, which let no name of theirs in, changed or not.
 5. **The game's laws hold** (PLAN.md 0). No levels and no level bands: a land is harder
    because of who lives there, and it opens by what a character has proved (PLAN.md 3.5).
    No trash mobs: every creature stands somewhere for a reason. No junk loot, small coin,
@@ -128,9 +153,10 @@ that Zvonimir died in his bed. The world is built on the legend, and says so: la
   pleter cut into every stone of the kingdom. Each sworn person is a strand of it. To be
   bound is to be woven in.
 - **The Stones.** Seven stones stand where the Seven swore. The first is under Pomer.
-- **The Curse.** The king's dying word cut the Knot. Since then Nav is shut to the people of
-  this land: their dead walk, and the living who fall get up again. The game's rule that
-  nobody stays dead is the curse at work, and so is every enemy that stands again.
+- **The Curse.** The traitor's dying word cut the Knot. Since then Nav is shut to the
+  people of this land: their dead walk, and the living who fall get up again. The game's
+  rule that nobody stays dead is the curse at work, and so is every enemy that stands
+  again.
 - **The Tongue.** The curse names a foreign tongue. The people's own tongue, and the letters
   made for it, are therefore worth fighting for: a word written in them holds.
 - **The six elements** each have a power behind them, older than the kingdom: fire of the
@@ -148,8 +174,8 @@ the Mudflood (`docs/story/FLOOD.md`).
 | The Coming | c. 600–800 | The Seven lead the people in; war with the horde; the stones; the baptism and the first covenant. | The seven stones; the oldest graves. |
 | The Dukes | c. 800–910 | Between the Franks and the Greeks: Borna and Ljudevit, Mislav, Trpimir, Domagoj, Branimir. | The first churches, the first charters, the first name of the people cut in stone. |
 | The Crown | 910–1058 | Tomislav and the kingdom; the wars with the Magyars and the Bulgars; the quarrel over the liturgy; brothers at war. | The royal towns, the fleet, the councils' wounds. |
-| The Summit | 1058–1089 | Petar Krešimir IV and "our Dalmatian sea"; Zvonimir crowned at Solin; peace. | The bell, the crown, the best years anyone remembers. |
-| The Curse | 1089–1102 | The king killed; the last of the old line dead within two years; Slavonia lost; Petar Svačić chosen; Gvozd; the pact. | The present. |
+| The Summit | 1058–1089 | Petar Krešimir IV and "our Dalmatian sea"; then Zvonimir, crowned at Solin by a foreign hand, and his bargain. | The best years anyone remembers; then the bell, the crown and the bargain. |
+| The Curse | 1089–1102 | The traitor killed by the people; his curse; the last of the old line dead within two years; Slavonia lost; Petar Svačić chosen in 1093; Gvozd; the pact. | The present. |
 
 The dossier has every ruler and war with its sources (`research/01-chronicle.md`). What a
 player can still find of each age is in the lands (`docs/story/LAND.md`) and in the quests.
@@ -161,7 +187,7 @@ bound for the Holy Sepulchre crosses the land in fog, and it ends at Gvozd in th
 1097. Petar holds court in Pomer. History seats him
 at Knin; the game seats him in the city of its map, which stands for all the royal towns at
 once (Nin, Knin, Biograd, Solin). The kingdom beyond the five closed ways is half lost: the
-north has a foreign king already.
+north has a foreign king already, of the house Zvonimir married into.
 
 The story of the first book runs in four acts.
 
@@ -169,7 +195,7 @@ The story of the first book runs in four acts.
 |---|---|---|---|
 | I | The Yard and the Stone | Pomer, the Yard, the Undercroft | **Built**: it is the start phase, START.md, with new meaning and no new rule. |
 | II | The Seven Stones | The eight lands round Pomer | Each land has a stone gone silent, a people in trouble and an enemy at home there. |
-| III | The Faithless | The Five Churches, and under them | Who killed the king, what they sold, and what stands at the field at night. |
+| III | The Faithless | The Five Churches, and under them | What the traitor sold, who swore it with him, and what stands at the field at night. |
 | IV | Gvozd | The King's Road, when it opens | The last ride. It ends as it ended. |
 
 Rejected: a present after the king's death (the players would arrive when the story is
@@ -184,10 +210,10 @@ real map decides where each land lies, and a name is one row to change.
 
 | Where | Land | What it is | Who is at home there | Stone |
 |---|---|---|---|---|
-| Middle | **Pomer** | The walled royal city: a colony of the old empire inside its sacred furrow, the *pomerium*, found empty by the people and kept. The Bell Tower is Zvonimir's. | The king, the twelve kindreds, the Church, traders of every people; under it, the Faithless. | Hrvat's, the first |
+| Middle | **Pomer** | The walled royal city: a colony of the old empire inside its sacred furrow, the *pomerium*, found empty by the people and kept. The Bell Tower is Zvonimir's, and nobody rings its bell. | The king, the twelve kindreds, the Church, traders of every people; under it, the Faithless. | Hrvat's, the first |
 | North | **Quarry Hills** | White stone, terraces, pines. Every stone of Pomer and of the Arena was cut here. | Dwarves and their small kin under the hills; stonecutters above. | Klukas's |
-| North-west | **Perun's Brow** | An oak forest climbing to a bare summit where the lightning lands. | The Green Court: vile, elves, centaurs, the old faith's last priests; griffins on the cliffs. | Kosenc's |
-| North-east | **Five Churches** | A grey field under the mountain wall, five ruined churches, fog. The King's Road crosses it. | The dead, who do not rest; the Black School. | Tuga's |
+| North-west | **Perun's Brow** | An oak forest climbing to a bare summit where the lightning lands. | The Green Court: vilas, elves, centaurs, the old faith's last priests; griffins on the cliffs. | Kosenc's |
+| North-east | **Five Churches** | A grey field under the mountain wall, five ruined churches, fog. The King's Road crosses it. | The Traitor King and his dead retinue, who do not rest; the Black School. | Tuga's |
 | West | **The Saltmarsh** | A lagoon, salt pans, reeds, wrecks of old ships, a royal grave on an islet. | Dog-headed raiders, lizard-folk, fish-folk, a hydra. | Lobel's |
 | East | **Mirine** | The dead city of the old empire: marble, an aqueduct, a street of tombs, and the Arena at its near edge. | Statues that walk, the empire's ghosts, harpies; envoys of the eastern emperor. | None: it has the empire's boundary stones |
 | South-west | **The Unsworn Shore** | Cliffs, coves, sea caves. Its people never took the oath or the baptism. | Corsairs and their bound genies, sirens, a sea giant. | None: nobody swore here |
@@ -203,17 +229,18 @@ emperor; the south sea from the Unsworn Shore to the pirate coast and the Sarace
 ## 8. Who lives in the world
 
 The hosts, in the manner of the strategy games: each a people with its ranks from the
-smallest to the greatest, its heroes and its place. Only the first is friendly.
+smallest to the greatest, its heroes and its place. God made every one of them
+(`docs/story/FLOOD.md` 2). Only the first is friendly.
 
 | Host | The archetypes in it | Its face in this world |
 |---|---|---|
 | **The Crown's people** | spearmen, archers, swordsmen, horsemen, monks, griffin riders | The kingdom: the king's host, the twelve kindreds, Latin monks and Glagolite priests, the cliff griffins. |
-| **The Faithless** | renegade men | The oathbreakers of 1089 and all who joined them. Faces hidden, black iron and rust: already in the game. |
+| **The Faithless** | renegade men | Zvonimir's men, who swore the kingdom away with him and took the gold, and all who joined them. Faces hidden, black iron and rust: already in the game. |
 | **The Khagan's Horde** | orcs, goblins, wolf riders, ogres, cyclopes, trolls, a behemoth | The Avar horde that held the land before the Coming, remembered as giants. It wants the land back. |
 | **Nav, the Unresting** | skeletons, the walking dead, wights, vampires, werewolves, liches, dread riders, a bone dragon | The land's own dead since the curse, and the masters of the Black School who command them. |
 | **The Pit** | imps, hell-hounds, demons, pit lords, devils | What the Black School called up through the abyss and cannot send back. |
 | **Dragonkind** | drakes, wyverns, hydras, basilisks, the great dragons | Six great dragons for six elements, and their spawn in the caves; the creditors of every broken oath. |
-| **The Green Court** | elves, fairy queens, centaurs, satyrs, unicorns, winged horses, tree-wardens | The vile and their people. Older than the kingdom, bound to no one, judging whether men are worth the land. |
+| **The Green Court** | elves, fairy queens, centaurs, satyrs, unicorns, winged horses, tree-wardens | The vilas and their people. Older than the kingdom, bound to no one, judging whether men are worth the land. |
 | **The Stonefolk** | dwarves, gnomes, kobolds, golems, gargoyles | The miners and makers under Quarry Hills; the makers of the thunder weapons. |
 | **The Tower and the East** | wizards, alchemists, constructs, genies, efreet, nagas, titans | The wandering wizards of the thirteenth school; the eastern empire's artificers; the Saracen binders; the old empire's bronze giants. |
 | **The Deep** | cave-folk, harpies, evil eyes, medusas, minotaurs, manticores, dark elves | The lords of the karst's caves, under every land. |
@@ -221,7 +248,9 @@ smallest to the greatest, its heroes and its place. Only the first is friendly.
 | **The Elements** | six kinds of elemental, sprites, the firebird | The six powers' own servants, where an element runs wild. |
 | **The Tide** | fish-folk, sirens, sea serpents, sea giants, the drowned | Everything the sea sends, and the corsairs who sail on it. |
 
-No host is the one enemy. The Black School wants the Knot undone, the Horde wants its land
+The enemy of the story is Zvonimir, the Traitor King, and the Faithless are his. No host is
+the one enemy, and none of the others is his: his curse opened the door, and each came
+through it for itself. The Black School wants the Knot undone, the Horde wants its land
 back, the dragons want their due, the Deep and the Tide take what is weak, and the Green
 Court and the Stonefolk have not decided about men. A foreign king waits beyond Gvozd. That
 is the unforgiving ecosystem of PLAN.md 0, as a story.
@@ -231,14 +260,14 @@ is the unforgiving ecosystem of PLAN.md 0, as a story.
 | In the game today | In the story |
 |---|---|
 | The Town | Pomer, as much of it as stands on the map yet. |
-| The Bell Tower, the altar under it | Zvonimir's tower. His name is a bell's: *zvon* and *mir*, the sound and the peace. The bell has not rung since 1089. |
+| The Bell Tower, the altar under it | Zvonimir's tower. His name is a bell's: *zvon* and *mir*, the sound and the peace. The people have refused to ring his bell since 1089. |
 | An altar | An oath-stone, or a stone that answers to one. |
-| The Rite | The oath, sworn again by one person. |
+| The Rite | The people's oath, sworn again by one person, against the traitor and his curse. |
 | Bound | Woven into the Knot. It cannot be undone, and never could. |
 | The Essence, the Signature | The oath living in the sworn weapon, and the mark it lets its bearer make. |
 | The Dungeon | The Undercroft: the old empire's vaults under Pomer, where the first stone stands. |
-| The Warden | The keeper who opened the vault to the Faithless. The earth will not take him: he stands again. |
-| The Warden's men, faces hidden | The Faithless: yellow as gold, as the oath said. |
+| The Warden | Zvonimir's keeper of the vault, who opened it to the Faithless. The earth will not take him: he stands again. |
+| The Warden's men, faces hidden | The Faithless, Zvonimir's men: yellow as gold, as the oath said. |
 | The Yard, its masters | Where the king's host makes fighters of whoever comes. |
 | The Arena | The old empire's ring of stone outside the east gate. Only the sworn may shed blood there without guilt. |
 | The Tavern's hires, the squad | The *družina*: the band a leader feeds and leads. |
@@ -251,9 +280,9 @@ is the unforgiving ecosystem of PLAN.md 0, as a story.
 | Part | Where | State |
 |---|---|---|
 | The foundation | this file | v0, 2026-12-24 |
-| The research dossier: the Chronicle, the realm, myth and folklore, the fantasy archetypes and their local anchors, the genre's structure, names, seeds | `docs/story/research/` | written: seven files, 2026-12-24 |
+| The research dossier: the Chronicle, the realm, myth and folklore, the fantasy archetypes and their local anchors, the genre's structure, names, seeds | `docs/story/research/` | written: seven files, 2026-12-24, before the fifth instruction. Its facts stand. Where its game-use notes read Zvonimir as the legend does, or name the king otherwise, section 2 wins. |
 | The Making, the Giants and the Mudflood | `docs/story/FLOOD.md` | v0, 2026-12-24 |
-| The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24 |
+| The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24; rewritten the same day to the fifth instruction (section 1) |
 | Creatures, bosses, people, quests | `docs/story/content/` | being written |
 
 ## 11. Open with Josip
@@ -266,10 +295,5 @@ Nothing waits for these.
 - **Where each land lies on the real map.** Only Pomer and Quarry Hills are fixed; section 7
   assumes the starting valley is south, because the Yard's gateway faces south.
 - **Whether the king is met in person**, and where his hall stands in Pomer.
-- **The Giants.** Whether one still lives under the mud, what the vileness was, and who
-  made the elder peoples (`docs/story/FLOOD.md` 6).
-- **The king's name.** Josip wrote Svačić, as every street does. The dossier
-  (`research/01-chronicle.md` 3.23) shows it is a nineteenth-century misreading of Snačić,
-  his kindred, and that the sources call him Petar and nothing more. Proposed: in the world
-  he is King Petar, of the Snačić kindred; the chapters say Svačić only where they speak of
-  the name people know.
+- **The Giants.** Whether one still lives under the mud, and whether the game ever shows
+  one whole (`docs/story/FLOOD.md` 6).
