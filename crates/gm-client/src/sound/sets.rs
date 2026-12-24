@@ -266,6 +266,23 @@ impl Book {
         Some(line)
     }
 
+    /// The committed bundle's manifest with no row naming a set: every ability heard by the
+    /// verbs' sets, today's sound (what the scripted fight is pinned on: FEEL.md 9).
+    #[cfg(test)]
+    pub fn unnamed() -> Manifest {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/built/content/manifest.gmc"
+        );
+        let mut m =
+            Manifest::decode(&std::fs::read(path).expect("the committed bundle's manifest"))
+                .expect("a manifest this client reads");
+        for a in &mut m.abilities {
+            a.sound = None;
+        }
+        m
+    }
+
     /// The sets of the committed bundle, for tests: what a client reads at start.
     #[cfg(test)]
     pub fn shipped(pack: Option<&ContentPack>) -> Book {
@@ -307,11 +324,7 @@ mod tests {
     /// is the parry's clang at 1.5 and 0.6, the Firebolt's one whose cast is a charge and
     /// whose release is a chime at 0.75 and 0.4 with a dash under it, and the Hammer's none.
     fn own_sets() -> Manifest {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../assets/built/content/manifest.gmc"
-        );
-        let mut m = Manifest::decode(&std::fs::read(path).unwrap()).unwrap();
+        let mut m = Book::unnamed();
         m.sounds.push(SoundSetEntry {
             key: "test/blade".into(),
             lines: vec![line("strike", "parry", 1.5, 0.6)],
@@ -920,6 +933,8 @@ mod tests {
     /// bolt's flight stopped where it ends.
     fn beat_sets() -> Manifest {
         let mut m = cast_sets(&[]);
+        // (The bundle's own status sets give way to the test's.)
+        m.sounds.retain(|s| !s.key.starts_with("status/"));
         let set = |key: &str, lines: Vec<SoundLine>| SoundSetEntry {
             key: key.into(),
             lines,

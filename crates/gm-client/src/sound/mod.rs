@@ -7,6 +7,8 @@ pub mod cues;
 pub mod device;
 #[cfg(test)]
 mod fight;
+#[cfg(test)]
+mod kit;
 pub mod mixer;
 pub mod sets;
 pub mod synth;

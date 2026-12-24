@@ -99,7 +99,8 @@ over the whole loop (a gust, a swell) with whole numbers of periods so that they
 The first two kits' seventeen (2026-12-24, FEEL.md 9's AP7a) are families a sound set names
 by kind (fire, a blunt blow, a blade, a point, a shield, a gun, armour broken, a boon and a
 bane lifting), written part for part, field for field, from their designers' tables (the
-team's `SORCERESS-KIT.md` 3 and `SOLDIER-KIT.md` 3). No set names them yet: a kit's sets come
+team's `SORCERESS-KIT.md` 3 and `SOLDIER-KIT.md` 3). The Sorceress's sets name hers (since
+AP6a); the Soldier's come with his kit's cues. A kit's sets come
 with the cues that play them.
 
 | Patch | Level | Made of | Length |
@@ -481,8 +482,10 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
   2026-12-24 it is MUSIC.md's, a sequencer of its own on a bank of recorded notes, with
   voices, a volume and a budget line of its own.)
 - Sound for abilities by name (every cast sounds alike; every swing; every hit): since
-  2026-12-24 a row may name a sound set (2.1) and none does yet, so every cast still sounds
-  alike, every swing and every hit.
+  2026-12-24 a row may name a sound set (2.1); the first kit's nine rows (the Sorceress's:
+  Firebolt, Flame Burst, the Parry, Quickening, the Fireball, the Seal of Silence, Ember
+  Flick, the staff's blow, the Kick) name theirs since AP6a, and every other row is heard
+  alike by its verbs' sets as before.
 - Blocks: a hit that lands on a raised guard is not seen by a client (the body does not
   stagger, and a stranger's health is not on the wire), so it makes no sound. A parry
   does. A hit on a body whose health the wire does not carry (a stranger, an enemy) is

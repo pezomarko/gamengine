@@ -359,10 +359,13 @@ fn keep(wav: &[u8], trace: &str) {
     }
 }
 
-/// The sets a client with the committed bundle knows, for the test pack and its kit.
+/// The sets a client with the committed bundle knows, for the test pack and its kit, with
+/// no row naming a set of its own: every ability by the verbs' sets (since AP6a the first
+/// kit's rows name theirs; the fight is the proof that a row without one sounds as before).
 fn shipped(sound: &mut Sound) {
     let pack = test_content::pack(TickRate::COMBAT);
-    sound.scene.book = super::sets::Book::shipped(Some(&pack));
+    let unnamed = super::sets::Book::unnamed();
+    sound.scene.book = super::sets::Book::new(Some(&unnamed), Some(&pack));
     sound.kit(&test_content::phase2_sheet(TickRate::COMBAT).kit);
 }
 

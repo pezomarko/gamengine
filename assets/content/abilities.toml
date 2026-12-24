@@ -38,6 +38,7 @@ melee_arc = { reach = 76, arc = 80, half_height = 40, windup_ms = 300, active_ms
 
 [[ability]]
 key = "staff"
+sound = "staff"
 name = "Staff"
 icon = "ab_staff"
 slot = "primary"
@@ -81,6 +82,7 @@ projectile = { speed = 1800, gravity = 0.3, radius = 2, lifetime_ms = 3000, dama
 
 [[ability]]
 key = "firebolt"
+sound = "firebolt"
 name = "Firebolt"
 icon = "ab_firebolt"
 slot = "primary"
@@ -186,6 +188,7 @@ guard = { block = { arc = 150, mitigation = 0.8, stamina_per_hit = 1, stops_proj
 
 [[ability]]
 key = "parry"
+sound = "parry"
 name = "Parry"
 icon = "ab_parry"
 slot = "guard"
@@ -340,6 +343,7 @@ exclude_actor = true
 
 [[ability]]
 key = "haste"
+sound = "haste"
 name = "Quickening"
 icon = "ab_haste"
 slot = "active"
@@ -422,6 +426,7 @@ exclude_actor = false
 
 [[ability]]
 key = "fireball"
+sound = "fireball"
 name = "Fireball"
 icon = "ab_fireball"
 slot = "active"
@@ -587,6 +592,7 @@ projectile = { speed = 20000, gravity = 0.02, radius = 2, lifetime_ms = 400, dam
 
 [[ability]]
 key = "kick"
+sound = "kick"
 name = "Kick"
 icon = "ab_kick"
 slot = "secondary"
@@ -1056,6 +1062,7 @@ on_hit = [ { status = { status = "bleed", duration_ms = 6000, magnitude = 1, max
 # The flame burst: Fire's blast, a cone of fire from the staff that burns.
 [[ability]]
 key = "flame_burst"
+sound = "flame_burst"
 name = "Flame Burst"
 icon = "ab_flame_burst"
 slot = "secondary"
@@ -1281,6 +1288,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 
 [[ability]]
 key = "fire_blow"
+sound = "fire_blow"
 name = "Fire blow"
 icon = "ab_fire_blow"
 slot = "primary"
@@ -1686,6 +1694,7 @@ on_hit = [
 
 [[ability]]
 key = "seal_of_silence"
+sound = "seal_of_silence"
 name = "Seal of Silence"
 icon = "ab_seal_of_silence"
 slot = "active"
