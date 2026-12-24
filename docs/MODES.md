@@ -697,8 +697,8 @@ A firearm names its stack: `firearm = { ammo = "ball", ... }` replaces `reserve`
 
 The hub (ECONOMY.md, ITEMS.md 4) gets one column, `items.quantity` (1–1,000, default 1).
 A stack is one row and one slot; `move_item` into a holder that already carries a stack
-of the template **merges** up to the cap and refuses the rest in words ("you carry all
-the balls you can"): that is the strict limit, and it holds for a stall's sale, a trade
+of the template **merges** up to the cap and refuses the rest in words ("That is too many. The
+most one can carry is Musket Ball ×30."): that is the strict limit, and it holds for a stall's sale, a trade
 and a grant alike. A stack never splits in v1 (one drag moves it whole). Gear keeps
 `quantity = 1` and never merges. The same column answers ECONOMY.md 9's open question on
 stacking materials, if the director wants it answered the same way; nothing here needs it.
@@ -732,10 +732,14 @@ stagger or a knockdown interrupts it and keeps the kit; it ends with a `Healed` 
 the hub). Refused at full health and in the air, and while the hands are busy (a script, a
 dash, a reload, the command stance), staggered or down, or with no kit carried. **A press
 is a press** (`USE` is edge-triggered): one that is refused is not kept for when it would
-be allowed; the player presses again. So **a refusal is said**: the HUD shows why, in
-yellow, for a second, over the item cells: `at full health`, `not in the air`, `hands
-busy`, `staggered`, `nothing to use` (an empty cell) (2026-10-08: the co-owner pressed
-`F` after a hit and nothing happened, and nothing said why). The kits carried show in
+be allowed; the player presses again. So **a refusal is said** (2026-10-08: the co-owner
+pressed `F` after a hit and nothing happened, and nothing said why), as a toast in the words
+table's sentences (`said.item_*`, `NotUsed::said`, 2026-12-24): what is in the way, and when to
+press again. "Your hands are busy with a move. Use it when the move is over."; "You are
+reloading. ..."; "You are using one already."; "Not in the air. ..."; "You are staggered. ...";
+"You are at full health."; "You have no Bandage left."; for a key with nothing set on it, how
+to set something. (Until that day the four words of the code stood there: `hands busy`, one word
+for a blow, a reload and a use under way.) The kits carried show in
 their cell, `×3`, in every mode. No regeneration still (3.1).
 
 ### 11.4 The quartermaster
@@ -782,8 +786,8 @@ Built as 11.1–11.5 say, with these readings:
   not a stack of items.toml). The musket got `scope = 2` the same day.
 - **Hub v11**: migration 0011 (`items.quantity`, 1–1,000). The one item mover
   (`move_item_stacking`) merges a stack arriving in a `character` or `storage` holder
-  onto the row of its template there and refuses past the cap in words ("you carry all
-  the balls you can"), **before** anything moves; the trade commit does the same once
+  onto the row of its template there and refuses past the cap in words (`said.stack_full`),
+  **before** anything moves; the trade commit does the same once
   both sides' things have changed hands (since 2026-12-24, ECONOMY.md 6) and refuses the
   trade whole; the spent row lets go of whatever still names it (a
   listing just sold, a trade just committed). A stack arriving where no stack of its
@@ -816,9 +820,9 @@ Built as 11.1–11.5 say, with these readings:
   `Input::sim_input` reads them first now, and a client test presses each in the three
   modes). `Mover.bar` (`BAR_CELLS` 4 counts), `use_until`, `use_cell` and `used`;
   `item_step` begins a use on the press when `item_refusal` finds nothing against the
-  cell (`ItemRefusal`: `Empty`, `InTheAir`, `HandsBusy` for a script, a dash, a reload,
-  the command stance or a use under way, `Staggered` for a stagger or a knockdown; each
-  has its HUD word); `kit_use_ticks(dt)` is `KIT_USE_MS` 1,500 at the zone's rate (it was
+  cell (`ItemRefusal`: `Empty`, `InTheAir`, `Moving` for a script, a dash or the command
+  stance, `Reloading`, `Using` for a use under way, `Staggered` for a stagger or a knockdown;
+  its `word` is the log's, the player's sentence is the client's: 11.3); `kit_use_ticks(dt)` is `KIT_USE_MS` 1,500 at the zone's rate (it was
   96 ticks of the combat rate, which a town at 20 Hz played as 4.8 s); a stagger or a
   knockdown drops it with the item kept; it ends with one fewer in the cell and `used`
   naming the cell, on which the zone applies what the cell's template does
@@ -837,8 +841,8 @@ Built as 11.1–11.5 say, with these readings:
   next hit. `Zone::set_stacks(id, stacks, bar)` counts each cell's stack from the reading
   and its bar (`GearReading.bar`, ITEMS.md 4).
 - **The HUD**: the item cells of the hotbar (LOOK.md 3.2): the kit's icon or name, `×N`,
-  the sweep while the hands are at it, bare at none; and for a second after a press that
-  used nothing, why (11.3), in yellow over the cells: the client tells it from its
+  the sweep while the hands are at it, bare at none; and a toast after a press that
+  used nothing, why (11.3): the client tells it from its
   predicted body (`item_refusal`) or from its health (`at full health`), logs `item F:
   <why>`, and `--report` says `items=F:kit:3,...` and `item_refused=<words>` with dashes
   for spaces. The inventory names a stack `ball ×25` and arranges the bar (ITEMS.md
@@ -858,7 +862,7 @@ Built as 11.1–11.5 say, with these readings:
   use and its heal at 64 and at 20 Hz, cleared at full health, refused with no kit, in
   the air and with the hands busy, the refused press not kept); `gm-client`
   `f_is_the_kit_in_every_mode` (the four item keys, the three modes),
-  `the_hud_says_why_a_kit_was_refused_for_a_second`,
+  `a_kit_that_is_refused_says_what_is_in_the_way`,
   `the_item_cells_follow_the_abilities_a_gap_apart` and `bag::tests`
   `a_stack_is_set_on_the_bar_by_a_drag_and_the_hub_keeps_it`; `gm-hub` `tests/items.rs`
   (the bar's default, `SetBar`, `Bar`, gear refused, kept when emptied);

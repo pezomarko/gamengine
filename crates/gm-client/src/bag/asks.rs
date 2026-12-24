@@ -58,14 +58,14 @@ impl Bag {
             Ok(()) => self.say(w(W::UiStallBought), false),
             Err(why) => {
                 let said = self.short_of(listing, &why);
-                self.say(said.unwrap_or_else(|| goods::heard(&why)), true);
+                self.say(said.unwrap_or(why), true);
             }
         }
         self.refresh(hub);
         None
     }
 
-    /// The zone's "not enough coin" with what this screen knows of it (WORDS.md 3.7: what
+    /// The zone's plain "You do not have enough coin." with what this screen knows of it (WORDS.md 3.7: what
     /// it costs and what one has): the listing's price and the purse.
     fn short_of(&self, listing: i64, why: &str) -> Option<String> {
         let price = self
@@ -76,10 +76,9 @@ impl Bag {
             .iter()
             .find(|l| l.id == listing)?
             .price;
-        // (The zone's own words for it, or the table's once the zone says it from there.)
-        let short = why.trim().to_lowercase().starts_with("not enough coin");
+        let short = why == w(W::SaidNoCoinPlainText);
         let have = self.coin.filter(|_| short)?;
-        let (coin, have) = (crate::describe::coin(price), crate::describe::coin(have));
+        let (coin, have) = (crate::describe::coin(price), gm_words::num::coin_in(have));
         Some(say(
             W::SaidNoCoinText,
             &[("coin", (&coin).into()), ("have", (&have).into())],
@@ -121,7 +120,7 @@ impl Bag {
                     .as_ref()
                     .and_then(|l| l.iter().position(|i| i.id == item));
                 self.picked = at.unwrap_or(self.picked);
-                self.say(goods::heard(&why), true);
+                self.say(why, true);
             }
         }
         self.refresh(hub);
@@ -279,19 +278,12 @@ impl Bag {
         true
     }
 
-    /// A refusal in a person's words: the table's for what the hub says in a code, and
-    /// for its own sentence `goods::heard` (the table's where it has one for it, else the
-    /// hub's as a sentence, until the servers take theirs from the table, WORDS.md 7.4).
+    /// A refusal in a person's words (`goods::refusal`). Nobody but the session's own
+    /// character is asked for here: who may not ask is logged out.
     pub(crate) fn words(e: &RpcError) -> String {
-        w(match e {
-            RpcError::Refused(HubError::Invalid(why)) => return goods::heard(why),
-            RpcError::Refused(HubError::Full) => W::SaidBagFullText,
-            RpcError::Refused(HubError::Busy) => W::SaidTryAgainText,
-            RpcError::Refused(HubError::Unauthorized) => W::UiLoginErrorSessionOver,
-            RpcError::Refused(HubError::Internal) => W::SaidServerTroubleText,
-            RpcError::Refused(other) => return goods::heard(&other.to_string()),
-            RpcError::Other(_) => W::SaidNoAnswerText,
-        })
-        .to_string()
+        match e {
+            RpcError::Refused(HubError::Unauthorized) => w(W::UiLoginErrorSessionOver).to_string(),
+            e => goods::refusal(e),
+        }
     }
 }

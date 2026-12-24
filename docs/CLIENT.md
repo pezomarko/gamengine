@@ -619,9 +619,7 @@ sooner than 1.1 s after the last; presses that come faster are gathered into the
 build the page's (the sheet is compiled then and again at the `Worn` that follows a change
 of style, the prediction rearmed by ability each time, and an open inventory asks for its
 list again). A refusal puts the page back on the zone's build and is said under the strip
-in red, in the table's sentence (`said.build_*`; a sentence the client does not know is
-shown as the zone wrote it, `goods::heard`: so is "make room", whose wording is the
-zone's to correct), until the next press; where the answer finds the window closed, the
+in red, as the zone said it (a sentence of the table, `said.build_*`), until the next press; where the answer finds the window closed, the
 refusal is a notice (`App::toast`, 4.7). "No answer yet" is
 pending, not refused: the controls are off ("Wait for the answer to your last change.")
 until the build arrives. A body that is down wears what the zone took when it stands up.
@@ -733,10 +731,10 @@ one has passed.
 - **Going**: Go asks the zone being played (`FromClient::Travel`) and the card stays,
   saying "Travelling to the Dungeon..."; when the place changes under it, it closes. **A
   refusal is said in the card** (`FromZone::TravelRefused` goes to `Travel::refused`
-  while a card waits for it; only with no card does it go to the HUD's lines): in the
-  table's words by what the zone's own were about (`said.travel_full`, `_same`,
-  `_no_browser`, `_lost`, `_in_fight`, else `_closed`), a lock as the row says it. Go is
-  on again after one.
+  while a card waits for it; only with no card does it go to the HUD's lines), as the zone
+  says it: the zone words what the hub answered (gm-server `zone/words.rs` `travel`:
+  `said.travel_full`, `_locked_stage`, `_same`, `_no_browser`, `_closed`). Go is on again
+  after one.
 
 Not built: a picture of the place and the walk to it ("140 m on foot") of the mockup
 (there is no picture and no route in the data); a mark of its own for each place (the

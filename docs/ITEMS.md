@@ -60,8 +60,8 @@ the armour as an overlay over the body).
   nothing. An item on offer in a trade leaves the offer (both accepts are cleared and the
   offer's version moves on, as when an offered item is destroyed). **Wear in** a named
   place (`WearIn { item, place }`): the same, into the right hand, the left hand or the
-  body as asked; an item that does not go there is refused in words ("a cuirass does not
-  go on the left hand"), and a sword worn in the right hand and asked into the left moves
+  body as asked; an item that does not go there is refused in words ("That is not worn in
+  the off hand. It goes on the chest."), and a sword worn in the right hand and asked into the left moves
   there (it is one item: it leaves the place it was in).
 - **The empty hand** (EQUIPMENT.md 4.4, 2026-10-13): a plain **Wear** of a one-handed
   weapon (`held = "either"`) goes into the **left hand** when another one-hander is in
@@ -97,10 +97,10 @@ the armour as an overlay over the body).
   `shield` by kind that guards the elements: worn in the left hand by anyone, like a
   shield. A weapon nobody in the build swings would sharpen a kind of blow the body
   never deals and put the wrong prop in its hand (LOOK.md 6.1 prefers the worn weapon's
-  model), so the hub refuses it in words, "this build's hands are for the musket, the
-  pistol and the dagger: not a staff", and says the same of the item wherever it is shown
-  (`ItemSummary.fits` false, the words last in `does`: the inventory, the storage, a stall's
-  listing, a trade), so the bag offers no Wear for it and takes no drop of it on the weapon
+  model), so the hub refuses it in words ("First Person has no use for Staff. It takes bows
+  and guns."), and says so of the item wherever it is shown (`ItemSummary.fits` false: the
+  inventory, the storage, a stall's listing, a trade; the screen says the same sentence of the
+  table beside its button), so the bag offers no Wear for it and takes no drop of it on the weapon
   slot. Armour, shields, parts and stacks fit everyone; a weapon in the left hand wants
   the hands as a weapon in the right does. The rule is the build's, not the item's: the
   item stays unbound, sells to whoever holds one, and the same sword fits every build whose
@@ -211,24 +211,31 @@ opals 60):
 | robe, rime catalyst | 250 | water −11.1%, other elements −9.9% |
 | sword of iron and oak ("standard") | 40 | slash +2.0% |
 
-A craft, and an operator's grant, take only parts of layers the template has room for ("a
-cuirass takes no catalyst"); `craft` checked only the counts before. A part an older item
+A craft, and an operator's grant, take only parts of layers the template has room for ("No
+Element Stone fits into Jerkin."); `craft` checked only the counts before. A part an older item
 has of a layer its template has no room for counts for nothing.
 
-The hub says an item in words as well as in numbers (`ItemSummary.what`, `.does`:
-`a weapon, 250 of 250`; `slash +11.0%`, `fire +9.5%`), composed by `gm-content` from the
-same numbers the zone is given, with the scale of 3.1: a weapon's edge `e` is said as
-`e / 20` per cent more, an armour's as `100 × e / (2000 + e)` per cent less, to a tenth.
-Kinds of one group that share an edge are said together (`physical`, `elements`, or `other
-elements` beside one that stands out). The `N of 250` is the item's whole edge: its budget,
-whatever it is called and however it is drawn (PLAN.md 6).
+The hub says an item in words as well as in numbers (`ItemSummary.what`, `.does`), composed
+by `gm-content` (`item_words.rs`) from the same numbers the zone is given, every line a row
+of the words table (`kind.*`, `itemfact.*`, `damage.*`; WORDS.md 2.11): `Weapon`; `Slash
+damage +15%`, `One blow in 5 leaves the target Burning for 2 s`, `Quality 195 of 250`. A
+weapon's edge `e` is said as what 3.1 makes of it, more dealt, an armour's as less taken, in
+whole per cents. Kinds of one group that share an edge are said together (`Weapon damage`,
+`Spell damage`, or `Other spell damage` beside one that stands out). The `N of 250` is the
+item's whole edge: its budget, whatever it is called and however it is drawn (PLAN.md 6). A
+part says what it would do (`Adds 30 to an item's quality`, ...) wherever it lies: in the
+inventory, on a stall and in a trade as at the smith's. **One wording** (2026-12-24): until
+then the hub said `a weapon, 250 of 250` and `slash +11.0%`, the client parsed these and said
+them over again (`goods.rs`), a line of a shape it did not know went through as it came
+(`Loads the Musket: carried is loaded, R reloads`), and a part said what it does at the
+smith's only. No type of the wire changed.
 
 **Deviations to confirm** (9): PLAN.md 5.3 gives the frame "speed, stamina, crit", the shard
 "a passive trait" and gems "counter-meta modifiers"; in v1 all three are plain edge on the
 item's own kinds. PLAN.md 3.4 has gear "balanced by weight/cast/stamina penalties"; v1 gear
 has no penalty at all. Both because speed, stamina and cast times are numbers a client
-predicts with (principle 4). The notes in `items.toml` say what the materials are meant to
-become, not what they do.
+predicts with (principle 4). (The `note` of a material in `items.toml` said what it was meant
+to become; it went on 2026-12-24: the table's `material.*.line` says what a thing is like.)
 
 ### 3.3 Where the numbers travel
 
@@ -371,25 +378,26 @@ the content's looks beside the pack
   not read why a v6 zone turned it away).
 - A refusal is in words for the person:
 
-| What the zone or the hub found | Words |
+| What the zone or the hub found | Words (rows of the table, `said.*` but where named) |
 |---|---|
-| the gate | one thing at a time: try again in a moment |
-| dead, or a ghost | you cannot buy now / not now |
-| not an open stall of this zone | that stall has closed |
-| not standing at it | walk up to the stall to buy |
-| the listing is gone, or is another stall's | it is no longer for sale here |
-| the price is not the listing's | the price changed |
-| the keeper's own | that is your own stall |
-| the purse | not enough coin |
-| no room | the inventory is full |
-| in a fight | not in a fight: wait a moment |
-| not the wearer's item | that is not in the inventory |
-| a part, or what the content does not know | that cannot be worn |
-| no such item | there is no such item |
-| the hub does not have the character in this zone (a ghost just back, a handoff under way) | you are between zones: try again in a moment |
-| the hub is past its limit | the hub is busy: try again |
-| the hub did not answer in ten seconds | the hub did not answer: try again |
-| anything else the hub said, or its connection | the hub could not be asked: try again (the reason goes to the zone's log) |
+| the gate | One thing at a time. Try again in a moment. |
+| dead, or a ghost | Not right now. |
+| not an open stall of this zone | This stall has closed. |
+| not standing at it | Walk up to the stall first. |
+| the listing is gone, or is another stall's | That is no longer for sale. |
+| the price is not the listing's | The price just changed. Look again. |
+| the keeper's own | That is your own stall. |
+| the purse | You do not have enough coin. (On the stall's screen: what it costs and what one has.) |
+| no room | Your inventory is full. Put something in storage or sell it first. |
+| past the cap of a stack | That is too many. The most one can carry is Bandage ×5. |
+| in a fight | Not during a fight. Wait until it is over. |
+| not the wearer's item, or no such item | That item is no longer in your inventory. |
+| a place that is not the item's | That is not worn on the head. It goes on the legs. |
+| a part; a stack | A crafting part is not worn. Take it to the forge.; Bandage is used, not worn. (`ui.inventory.wear_part`, `.wear_supplies`: what the button says) |
+| the hub does not have the character in this zone (a ghost just back, a handoff under way) | You are on your way somewhere. Try again when you arrive. |
+| the hub is past its limit | That did not go through. Try again. |
+| a request that is none (a zero, a template nobody knows): no screen sends one | That is not possible. (`EconError::Malformed`: what is wrong with it is the hub's log's) |
+| the hub did not answer in ten seconds, or anything else | The game server did not answer. Try again. (the reason goes to the zone's log) |
 | a zone without a hub | this zone has no market / nothing is worn in this zone |
 
   (A listing's price never changes today: the price check is for a client that shows a
@@ -426,13 +434,10 @@ What every page shares:
   WORDS.md 2.11): an item is called by its template's name in `assets/words/en.toml`
   (`Sword`, `Bandage ×3`; a part by its material's, `Iron`), never by its id; its kind is
   `Weapon`, `Armour`, `Off hand`, `Accessory`, `Supplies`, or a part's layer (`Core`,
-  `Element Stone`); coin is `2 gold 15 silver`. The hub still words what an item does
-  itself (`ItemSummary::what` and `does`: `a weapon, 40 of 250`, `slash +3.6%`, `heals 30,
-  used with F`); until the servers take those sentences from the table (WORDS.md 7.4),
-  `goods::facts` says each of today's shapes in the table's words (`Slash damage +4%`,
-  `Quality 40 of 250`, `Heals 30 health`) and lets a line of any other shape through as the
-  hub wrote it, with a capital; a server's refusal goes through `goods::heard` the same
-  way, and a purchase refused for coin says what it costs and what one has.
+  `Element Stone`); coin is `2 gold 15 silver`. What a thing is and does is the hub's to say,
+  in the table's sentences (`ItemSummary::what` and `does`, 3.2: `Slash damage +4%`,
+  `Quality 40 of 250`, `Heals 30 health`), and is drawn as it comes; so is a server's refusal.
+  A purchase refused for coin says what it costs and what one has.
   `hands: Blade, Ironclad` is gone: a weapon the hub says these hands cannot use
   (`fits`) says why **for this character**, in a sentence picked by its control style
   (`First Person has no use for Dagger. It takes bows and guns.`; in the other two
@@ -609,8 +614,7 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   Smith  Talk to the smith`, `[E] Look at Keeper's stall`: CLIENT.md 4.7). The smith stands out of the forge's reach so that
   each has its spot.
 - **On the new window (2026-12-24)**: both are drawn with the kit (CLIENT.md 3), their words are
-  the table's (`ui.smith`, `ui.forge`, `itemfact`; `goods.rs` says the content's sentences over
-  again: `edge 30 of 250` is "Adds 30 to an item's quality"), and every button that is off says
+  the table's (`ui.smith`, `ui.forge`, `itemfact`), and every button that is off says
   why. A layer is called by its name for a player: Core, Mount, Element Stone, Gem.
 - **The shop**: a shelf a layer, every priced material of `items.toml` as a cell
   (`smithy.shelf.<layer>.<material>`) with its price under it (`price`, in silver: GEAR.md 8's

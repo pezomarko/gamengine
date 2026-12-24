@@ -19,6 +19,7 @@ use gm_hub::protocol::{
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::control::{ARRIVAL, RITE, WARDEN};
 use gm_net::transport::{Identity, hub_server_config};
+use gm_words::{W, w};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "journey-test-secret";
@@ -822,14 +823,14 @@ async fn a_set_build_keeps_the_body() {
     .unwrap();
     assert_eq!(
         set_build(&town, c.id, &other).await.unwrap_err(),
-        invalid(gm_hub::words::BODY_FOR_KEEPS)
+        invalid(w(W::SaidBuildBodyKeptText))
     );
     // An ability slotted by hand: refused (MATRIX.md 20).
     let mut bought = was.clone();
     bought.actives = vec![stand.content.find("blink").unwrap()];
     assert_eq!(
         set_build(&town, c.id, &bought).await.unwrap_err(),
-        invalid(gm_hub::words::NOTHING_BOUGHT)
+        invalid(w(W::SaidBuildNothingBoughtText))
     );
     assert_eq!(summary(&client, session, c.id).await.build, was);
 

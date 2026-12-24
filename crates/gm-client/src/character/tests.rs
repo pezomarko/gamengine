@@ -533,17 +533,15 @@ fn a_refusal_is_said_under_the_strip() {
     let mut bench = Bench::new(Scene::of("elder"), Tab::Me);
     bench.click("sheet.style.fps");
     bench.link.poll("elder", bench.scene.now).expect("asked");
-    // (A sentence the table has no line for is the zone's own, as a sentence.)
-    let zone = "your inventory is full: make room for two things and change again";
-    let said = crate::goods::heard(zone);
-    let full = Err(zone.to_string());
+    let said = w(W::SaidBuildNoRoomText);
+    let full = Err(said.to_string());
     assert!(
         bench
             .link
             .answered(&full, &bench.scene.build, bench.scene.now)
     );
     bench.look();
-    assert!(bench.st.shows(&said), "{}", bench.st.dump());
+    assert!(bench.st.shows(said), "{}", bench.st.dump());
     assert!(!bench.st.shows("#sheet.style.fps picked"));
     assert!(!bench.st.shows(w(W::UiMeToBind)));
     bench.click("sheet.points.str.minus");

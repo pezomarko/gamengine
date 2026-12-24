@@ -56,6 +56,37 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
+/// `text` with its first letter a capital: a form of the table's that is read inside a
+/// sentence (`the Arena`), at the beginning of one.
+pub fn capital(text: &str) -> String {
+    let mut letters = text.chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => String::new(),
+    }
+}
+
+/// A name inside a sentence: one of a kind keeps its capital, its article does not
+/// (docs/WORDS.md 3.4: "after the Warden").
+pub fn in_sentence(name: &str) -> String {
+    match name.strip_prefix("The ") {
+        Some(rest) => format!("the {rest}"),
+        None => name.to_string(),
+    }
+}
+
+/// Several names in one sentence: `the Warden`, `the Warden or the Rite`; `join` is the
+/// table's word between two ([`W::ListOr`], [`W::ListAnd`]).
+pub fn joined(names: &[String], join: W) -> String {
+    let mut names = names.iter();
+    let Some(first) = names.next() else {
+        return String::new();
+    };
+    names.fold(first.clone(), |a, b| {
+        say(join, &[("a", (&a).into()), ("b", b.into())])
+    })
+}
+
 /// How a language counts (docs/WORDS.md 5.5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Counting {
@@ -365,6 +396,25 @@ mod tests {
                 assert_eq!(find(family, row, field), Some(text.as_str()), "{key}");
             }
         }
+    }
+
+    #[test]
+    fn a_name_stands_in_a_sentence_and_several_are_joined() {
+        assert_eq!(capital("the Arena"), "The Arena");
+        assert_eq!(capital(""), "");
+        assert_eq!(in_sentence("The Warden"), "the Warden");
+        assert_eq!(in_sentence("Arrival"), "Arrival");
+        let names = |n: &[&str]| n.iter().map(|n| in_sentence(n)).collect::<Vec<_>>();
+        assert_eq!(joined(&[], W::ListOr), "");
+        assert_eq!(joined(&names(&["The Yard"]), W::ListOr), "the Yard");
+        assert_eq!(
+            joined(&names(&["The Warden", "The Rite"]), W::ListOr),
+            "the Warden or the Rite"
+        );
+        assert_eq!(
+            joined(&names(&["Musket", "Pistol"]), W::ListAnd),
+            "Musket and Pistol"
+        );
     }
 
     #[test]

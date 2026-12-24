@@ -11,7 +11,7 @@ use std::time::Duration;
 use gm_core::matrix::Gear;
 use gm_core::tick::TickRate;
 use gm_core::vocab::DamageType;
-use gm_hub::economy::{EconError, Economy, INVENTORY_SLOTS, MAX_PARTS, NOT_CARRIED, WORN};
+use gm_hub::economy::{EconError, Economy, INVENTORY_SLOTS, MAX_PARTS};
 use gm_hub::protocol::{
     BuildChoice, CharacterId, CharacterState, EconOp, EconReply, GearReading, HubError, HubRequest,
     HubResponse, ItemSummary, ListingSummary, PLACE_ARMOUR, PLACE_NONE, PLACE_OFF, PLACE_WEAPON,
@@ -20,9 +20,13 @@ use gm_hub::protocol::{
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_hub_proto::player::{PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse};
 use gm_net::transport::{Identity, hub_server_config};
+use gm_words::{W, w};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "items-test-secret";
+/// What the hub says of a stone in a jerkin, and of a request that is none.
+const NO_STONE: &str = "No Element Stone fits into Jerkin.";
+const NOT_POSSIBLE: &str = "That is not possible.";
 
 async fn zone(addr: std::net::SocketAddr, cert: &[u8], id: &str) -> HubClient {
     let client = HubClient::connect_with_cert(addr, cert.to_vec())
@@ -333,7 +337,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         direct
             .grant_item(smith, "cuirass", &best, room("cuirass").as_deref())
             .await,
-        Err(EconError::Invalid("a cuirass takes no catalyst".into()))
+        Err(EconError::Invalid(NO_STONE.into()))
     );
     assert_eq!(
         direct.grant_item(smith + 99, "sword", &iron, None).await,
@@ -368,7 +372,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     };
     assert_eq!(
         forge("cuirass", parts.clone()).await,
-        Err(HubError::Invalid("a cuirass takes no catalyst".into()))
+        Err(HubError::Invalid(NO_STONE.into()))
     );
 
     // More parts than an item has places for: refused before the hub looks at any of them
@@ -376,7 +380,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     let many = (1..=MAX_PARTS as i64 + 1).map(|i| 1_000_000 + i).collect();
     assert_eq!(
         forge("sword", many).await,
-        Err(HubError::Invalid("too many components".into()))
+        Err(HubError::Invalid(NOT_POSSIBLE.into()))
     );
 
     // What an item is and does is the hub's to say (ITEMS.md 3.2), numbers and words: no
@@ -394,15 +398,16 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     assert_eq!(have.len(), 6);
     let shown = find(&have, sword);
     assert_eq!((shown.place, shown.edge), (PLACE_WEAPON, sword_edge));
-    assert_eq!(shown.what, "a weapon, 195 of 250");
+    assert_eq!(shown.what, "Weapon");
     assert_eq!(
         shown.does,
         [
-            "slash +15.0%",
-            "fire +12.3%",
-            "burns one blow in five for 2.0 s",
-            "its burns last 200% as long",
-            "blows cost 75% of their stamina"
+            "Slash damage +15%",
+            "Fire damage +12%",
+            "One blow in 5 leaves the target Burning for 2 s",
+            "Burning from your blows lasts 100% longer",
+            "Blows cost \u{2212}25% stamina",
+            "Quality 195 of 250",
         ]
     );
     // Whose hands it is for (EQUIPMENT.md 2): the presets whose kits hold a sword, by
@@ -413,17 +418,22 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         (shown.place, shown.edge),
         (PLACE_ARMOUR, [165, 165, 165, 0, 0, 0, 0, 0, 0])
     );
-    assert_eq!(shown.what, "an armour, 165 of 250");
+    assert_eq!(shown.what, "Armour");
     assert_eq!(
         shown.does,
-        ["physical -13.0%", "blocks cost 75% of their stamina"]
+        [
+            "Weapon damage taken \u{2212}13%",
+            "Blocks cost \u{2212}25% stamina",
+            "Quality 165 of 250",
+        ]
     );
     assert_eq!(shown.hands, "");
     assert_eq!(find(&have, plain).edge, plain_edge);
     let shown = find(&have, ember);
     assert_eq!((shown.place, shown.edge), (PLACE_NONE, [0; 9]));
-    assert_eq!(shown.what, "a catalyst, for crafting");
-    assert!(shown.does.is_empty());
+    assert_eq!(shown.what, "Element Stone");
+    // A part in the inventory says what it does, as the smith's ware does.
+    assert_eq!(shown.does, items.material_words("catalyst/ember"));
     assert!(have.iter().all(|i| !i.worn));
 
     // Wearing is asked for by the zone the character plays in (ITEMS.md 2), and answered
@@ -463,12 +473,12 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     );
 
     // Worn is not for sale (ITEMS.md 1): everything that moves or destroys an item refuses.
-    let worn = || Err(HubError::Invalid(WORN.into()));
+    let worn = || Err(HubError::Invalid(w(W::UiInventoryWornFirst).into()));
     let smiths = |op: EconOp| econ(&smith_conn, smith_s, smith, op);
     assert_eq!(smiths(EconOp::StorageDeposit { item: sword }).await, worn());
     assert_eq!(
         direct.decompose(smith, sword).await,
-        Err(EconError::State(WORN.into()))
+        Err(EconError::State(w(W::UiInventoryWornFirst).into()))
     );
     let open = ZoneEconOp::TradeOpen { a: smith, b: other };
     let EconReply::Id(trade) = zone_econ(&town, open).await.unwrap() else {
@@ -536,11 +546,11 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     // What cannot be worn, and whose.
     assert_eq!(
         wear(&town, smith, ember).await,
-        Err(HubError::Invalid("that cannot be worn".into()))
+        Err(HubError::Invalid(w(W::UiInventoryWearPart).into()))
     );
     assert_eq!(
         wear(&town, smith, theirs).await,
-        Err(HubError::Invalid(NOT_CARRIED.into()))
+        Err(HubError::Invalid(w(W::SaidWearNotThereText).into()))
     );
     assert_eq!(
         wear(&town, smith, sword + 1_000).await,
@@ -548,7 +558,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     );
     assert_eq!(
         wear(&town, other, sword).await,
-        Err(HubError::Invalid(NOT_CARRIED.into()))
+        Err(HubError::Invalid(w(W::SaidWearNotThereText).into()))
     );
 
     // A weapon is the mode's business and nobody else's (GEAR.md 2 and 5): the blade may
@@ -563,7 +573,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         .grant_item(smith, "musket", &iron, room("musket").as_deref())
         .await
         .unwrap();
-    let words = "a musket is a firearm: only a gun build holds one";
+    let words = w(W::SaidBuildGunStyleText);
     assert_eq!(
         wear(&town, smith, musket).await,
         Err(HubError::Invalid(words.into()))
@@ -571,7 +581,6 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     let have = inventory(&smith_conn, smith_s, smith).await;
     let shown = find(&have, musket);
     assert!(!shown.fits && !shown.worn, "{shown:?}");
-    assert_eq!(shown.does.last().map(String::as_str), Some(words));
     assert_eq!(shown.hands, "Musketeer");
     let shown = find(&have, staff);
     assert!(shown.fits && !shown.worn, "{shown:?}");
@@ -648,7 +657,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
             }
         )
         .await,
-        Err(HubError::Invalid("the offer changed".into()))
+        Err(HubError::Invalid(w(W::SaidTradeChangedText).into()))
     );
 
     // Taking off: by the item, and taking off what is not worn changes nothing.
@@ -687,13 +696,13 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     assert_eq!(
         wear_in(&town, smith, cuirass, PLACE_OFF).await,
         Err(HubError::Invalid(
-            "a cuirass does not go on the left hand".into()
+            "That is not worn in the off hand. It goes on the chest.".into()
         ))
     );
     assert_eq!(
         wear_in(&town, smith, staff, PLACE_OFF).await,
         Err(HubError::Invalid(
-            "a staff does not go on the left hand".into()
+            "That is not worn in the off hand. It goes in the main hand.".into()
         ))
     );
     let pistol = direct
@@ -702,9 +711,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         .unwrap();
     assert_eq!(
         wear(&town, smith, pistol).await,
-        Err(HubError::Invalid(
-            "a pistol is a firearm: only a gun build holds one".into()
-        ))
+        Err(HubError::Invalid(words.into()))
     );
     let dagger = direct
         .grant_item(smith, "dagger", &iron, room("dagger").as_deref())
@@ -718,7 +725,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     );
     assert_eq!(
         wear_in(&town, smith, plain, 99).await,
-        Err(HubError::Invalid("no such place".into()))
+        Err(HubError::Invalid(NOT_POSSIBLE.into()))
     );
     // A shield goes into the left hand by nature, takes the plain sword's place there,
     // and guards beside the cuirass for half of itself: 99 + 40 / 2 of a blow is 119.
@@ -735,8 +742,11 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         (shown.place, shown.worn_in, shown.off),
         (PLACE_OFF, PLACE_OFF, false)
     );
-    assert_eq!(shown.what, "a shield, 40 of 250");
-    assert_eq!(shown.does, ["physical -3.5%"]);
+    assert_eq!(shown.what, "Off hand");
+    assert_eq!(
+        shown.does,
+        ["Weapon damage taken \u{2212}4%", "Quality 40 of 250"]
+    );
     assert!(!find(&have, plain).worn, "the shield took the left hand");
 
     // The body's places and the accessory (EQUIPMENT.md 10.8): each counts for its share
@@ -783,7 +793,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
             gm_hub::protocol::PLACE_ACCESSORY
         ]
     );
-    assert_eq!(find(&have, ring).what, "a trinket, 40 of 250");
+    assert_eq!(find(&have, ring).what, "Accessory");
     assert_eq!(gear.dealt, [165, 0, 0, 155, 5, 5, 5, 5, 5]);
     assert_eq!(
         gear.taken,
@@ -798,7 +808,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     assert_eq!(
         wear_in(&town, smith, trousers, gm_hub::protocol::PLACE_HEAD).await,
         Err(HubError::Invalid(
-            "a trousers does not go on the head".into()
+            "That is not worn on the head. It goes on the legs.".into()
         ))
     );
     let reading = wear_in(&town, smith, ring, gm_hub::protocol::PLACE_ACCESSORY)
@@ -813,7 +823,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     assert_eq!(
         wear_in(&town, smith, shield, PLACE_WEAPON).await,
         Err(HubError::Invalid(
-            "a shield does not go on the right hand".into()
+            "That is not worn in the main hand. It goes in the off hand.".into()
         ))
     );
     // The one sword asked into the left hand moves there: the right hand is empty, and
@@ -1199,12 +1209,14 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     assert_eq!(direct.grant_stack(smith, "ball", 15).await.unwrap(), balls);
     assert_eq!(
         direct.grant_stack(smith, "ball", 10).await,
-        Err(EconError::Invalid(gm_hub::economy::at_the_cap("ball")))
+        Err(EconError::Invalid(
+            "That is too many. The most one can carry is Musket Ball \u{d7}30.".into()
+        ))
     );
     let kits = direct.grant_stack(smith, "kit", 2).await.unwrap();
     assert!(matches!(
         direct.grant_stack(smith, "sword", 1).await,
-        Err(EconError::Invalid(_))
+        Err(EconError::Malformed(_))
     ));
     let EconReply::Holder { items: carried, .. } =
         econ(&smith_conn, smith_s, smith, EconOp::Inventory)
@@ -1216,14 +1228,14 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     assert_eq!(carried.len(), 2, "one row a stack: {carried:?}");
     let ball = carried.iter().find(|i| i.id == balls).unwrap();
     assert_eq!((ball.quantity, ball.cap), (25, 30));
-    assert_eq!(ball.what, "ball ×25 of 30");
+    assert_eq!(ball.what, "Supplies");
     assert_eq!(ball.place, PLACE_NONE);
     let kit = carried.iter().find(|i| i.id == kits).unwrap();
     assert_eq!((kit.quantity, kit.cap), (2, 5));
-    assert_eq!(kit.does, vec!["heals 30, used with F".to_string()]);
+    assert_eq!(kit.does, ["Heals 30 health"]);
     assert_eq!(
         ball.does,
-        vec!["loads the Musket: carried is loaded, R reloads".to_string()],
+        ["Goes into the Musket by itself from your inventory"],
         "a stack of rounds says which gun it loads (MODES.md 10.2)"
     );
 
@@ -1453,7 +1465,8 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     assert_eq!(
         buy(listing2).await,
         Err(HubError::Invalid(gm_hub::economy::at_the_cap(
-            "pistol_round"
+            "pistol_round",
+            64
         ))),
         "56 + 16 is past 64"
     );

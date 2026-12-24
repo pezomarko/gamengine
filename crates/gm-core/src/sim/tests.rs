@@ -4491,7 +4491,7 @@ fn a_kit_heals_when_pressed_with_free_hands_and_a_refused_press_says_why() {
     );
     assert_eq!(
         refusal(&zone, a, 0),
-        Some(ItemRefusal::HandsBusy),
+        Some(ItemRefusal::Using),
         "a second press during the use"
     );
     assert_eq!(p.health, before, "the heal comes at the end");
@@ -4527,8 +4527,8 @@ fn a_kit_heals_when_pressed_with_free_hands_and_a_refused_press_says_why() {
     run(&mut zone, &world, &pistol(0), 1);
     let p = zone.player(a).unwrap();
     assert!(p.mover.reloading(p.last_input_tick), "the pistol reloads");
-    assert_eq!(refusal(&zone, a, 0), Some(ItemRefusal::HandsBusy));
-    assert_eq!(ItemRefusal::HandsBusy.word(), "hands busy");
+    assert_eq!(refusal(&zone, a, 0), Some(ItemRefusal::Reloading));
+    assert_eq!(ItemRefusal::Reloading.word(), "reloading");
     assert!(
         p.mover.use_until.is_none(),
         "nothing begun with the hands busy"
@@ -4544,6 +4544,13 @@ fn a_kit_heals_when_pressed_with_free_hands_and_a_refused_press_says_why() {
         "the refused press was not kept"
     );
     assert_eq!(p.mover.bar[0], 1);
+    // In a move of the body's (the command stance is the shortest to stand in).
+    let mut m = p.mover.clone();
+    m.command_until = p.last_input_tick.wrapping_add(3);
+    assert_eq!(
+        item_refusal(&m, 0, p.last_input_tick, false),
+        Some(ItemRefusal::Moving)
+    );
     run(&mut zone, &world, &quiet, 2);
 
     // In the air: a jump, then the press.

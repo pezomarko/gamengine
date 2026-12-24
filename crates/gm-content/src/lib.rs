@@ -4,6 +4,7 @@
 //! compiled pack over the wire.
 #![forbid(unsafe_code)]
 
+pub mod item_words;
 pub mod items;
 pub mod looks;
 pub mod tuning;

@@ -2422,7 +2422,7 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
             assert_eq!((i.quantity, i.cap), (3, 5));
             i.does
                 .iter()
-                .find_map(|d| d.strip_prefix("heals ").and_then(|r| r.split(',').next()))
+                .find_map(|d| d.strip_prefix("Heals ")?.strip_suffix(" health"))
                 .and_then(|n| n.parse::<i32>().ok())
                 .expect("what a kit heals, in its words")
         })

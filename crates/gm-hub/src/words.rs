@@ -3,7 +3,9 @@
 //! and the lint of machine language have one file to read. The zone passes them to the
 //! client as they are.
 
-use gm_hub_proto::names::{ACCOUNT_LEAST, AccountFault};
+use gm_core::build::{Build, BuildError, ContentPack};
+use gm_hub_proto::names::{ACCOUNT_LEAST, AccountFault, NameFault};
+use gm_hub_proto::protocol::HubError;
 use gm_words::{W, say, w};
 
 /// What is wrong with a new account's name (HUB.md 4), in the words table's sentences.
@@ -24,18 +26,37 @@ pub fn account(fault: AccountFault) -> String {
     }
 }
 
+/// What is wrong with a new character's name (HUB.md 4), as the screen that asked says it
+/// while it is typed.
+pub fn name(fault: NameFault) -> &'static str {
+    w(match fault {
+        NameFault::TooShort => W::UiNameErrorTooShort,
+        NameFault::TooLong => W::UiNameErrorTooLong,
+        NameFault::FirstLetter => W::UiNameErrorFirstLetter,
+        NameFault::Characters | NameFault::DoubleJoiner | NameFault::EndsWithJoiner => {
+            W::UiNameErrorLetters
+        }
+        NameFault::Reserved => W::UiNameErrorReserved,
+    })
+}
+
+/// A request no screen of the game sends (a template nobody knows, a quantity of nothing).
+/// Whoever sent it is told that it is not possible; what is wrong with it is the log's.
+pub fn malformed(what: impl std::fmt::Display) -> HubError {
+    tracing::debug!("a request that is none: {what}");
+    HubError::Invalid(w(W::SaidNotPossibleText).into())
+}
+
+/// Why the rules refuse a build, in the player's words, and in the rules' own for the log.
+pub fn build(pack: &ContentPack, build: &Build, why: &BuildError) -> HubError {
+    tracing::debug!("a build refused: {why}");
+    HubError::Invalid(gm_content::words::build_refused(pack, build, why))
+}
+
 /// A request of the journey this build of the hub does not do yet.
 pub const NOT_BUILT: &str = "that is not built yet";
 /// `SetBuild` for a character the rite has bound: `HubError::Bound`'s own words.
 pub const BOUND: &str = "your build was bound at the rite and cannot change";
-/// `SetBuild` that would change the body.
-pub const BODY_FOR_KEEPS: &str = "a body is for keeps: only its points, elements and mode change";
-/// `SetBuild` or a new character with abilities slotted by hand (MATRIX.md 20), or a
-/// preset for an account that is no bot's.
-pub const NOTHING_BOUGHT: &str =
-    "nothing is bought: a build is its points, its elements and its mode";
-/// `SetBuild` for a character made of a preset (a bot's): it has no body.
-pub const NO_BODY: &str = "this character has no body of its own: its build is a preset's";
 /// The rite, before the Warden has fallen to the character.
 pub const WARDEN_STANDS: &str = "the Warden still stands: the rite is for those who felled it";
 /// The rite, with a weapon that is not in the character's inventory.
@@ -52,37 +73,142 @@ pub const RITE_IS_AN_ACT: &str = "the rite is performed at an altar, not reporte
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// Every fault of a name and of an account has its sentence, and none breaks the
+    /// lint's lists.
+    #[test]
+    fn every_fault_is_a_sentence_of_the_table() {
+        use gm_words::lint;
+        let lists = lint::shipped();
+        let mut said: Vec<String> = [
+            NameFault::TooShort,
+            NameFault::TooLong,
+            NameFault::FirstLetter,
+            NameFault::Characters,
+            NameFault::DoubleJoiner,
+            NameFault::EndsWithJoiner,
+            NameFault::Reserved,
+        ]
+        .map(|fault| name(fault).to_string())
+        .into();
+        said.extend(
+            [
+                AccountFault::TooShort,
+                AccountFault::TooLong(32),
+                AccountFault::Space,
+                AccountFault::Character('+'),
+            ]
+            .map(account),
+        );
+        for text in said {
+            assert!(lint::drawn(&text, &lists).is_empty(), "{text:?}");
+        }
+    }
+
+    /// The source without what a player never reads: comments, and what is inside a call
+    /// that tells a log or the operator (`malformed`, `Malformed`: `said.not_possible` is
+    /// what the asker hears).
+    fn spoken(source: &str) -> String {
+        let code: String = source
+            .lines()
+            .map(|line| line.split("//").next().unwrap_or(""))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let quiet = [
+            "info!(",
+            "warn!(",
+            "debug!(",
+            "error!(",
+            ".expect(",
+            "ensure!(",
+            "anyhow!(",
+            "#[error(",
+            "malformed(",
+            "Malformed(",
+            ".log(",
+        ];
+        let mut out = String::new();
+        let mut rest = code.as_str();
+        while let Some((at, mark)) = quiet
+            .iter()
+            .filter_map(|m| rest.find(m).map(|at| (at, m)))
+            .min()
+        {
+            out.push_str(&rest[..at]);
+            let mut depth = 0;
+            let mut end = rest.len();
+            for (i, c) in rest[at + mark.len() - 1..].char_indices() {
+                match c {
+                    '(' => depth += 1,
+                    ')' => depth -= 1,
+                    _ => {}
+                }
+                if depth == 0 {
+                    end = at + mark.len() + i;
+                    break;
+                }
+            }
+            rest = &rest[end..];
+        }
+        out + rest
+    }
+
     /// The files the servers' sweep has been through say nothing of their own (WORDS.md
-    /// 5.4): no string of three words is left in them but what the database is asked
-    /// and what a log is told. A file joins the list when its sentences have moved to
-    /// the table; the list only grows.
+    /// 5.4): no string of three words is left in them but what the database is asked,
+    /// what a log or the operator is told, and what a zone's own requests are refused
+    /// with (`TO_A_ZONE`: read in the zone's log). A file joins the list when its
+    /// sentences have moved to the table; the list only grows. `rite.rs` is the rite's
+    /// builder's.
     #[test]
     fn the_swept_files_say_only_what_the_table_says() {
+        const TO_A_ZONE: [&str; 11] = [
+            "the replay was cut short",
+            "the upload was cut short: {e}",
+            "the upload took too long",
+            "that is not a line",
+            "too many grants",
+            "coin drops are tiny",
+            "a zone takes one client at least",
+            "the zone requires an unknown trial",
+            "{trial:?} is not a trial of the map {map:?}",
+            "replaced by a new zone process",
+            "trust tier {min_trust}",
+        ];
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let sql = ["select ", "insert ", "update ", "delete ", "with "];
-        for file in ["party.rs"] {
+        let sql = [
+            "select ", "insert ", "update ", "delete ", "with ", "lock ", "from ", "and ", "or ",
+            "order ", "where ",
+        ];
+        for file in [
+            "party.rs",
+            "economy.rs",
+            "db.rs",
+            "ladder.rs",
+            "hands.rs",
+            "starter.rs",
+            "hub/mod.rs",
+            "hub/accounts.rs",
+            "hub/build.rs",
+            "hub/characters.rs",
+            "hub/market.rs",
+            "hub/moderation.rs",
+            "hub/zones.rs",
+        ] {
             let source = std::fs::read_to_string(src.join(file)).unwrap();
-            let code: String = source
-                .lines()
-                .map(|line| line.split("//").next().unwrap_or(""))
-                .filter(|line| {
-                    let line = line.trim_start();
-                    !["info!(", "warn!(", "debug!(", "error!("]
-                        .iter()
-                        .any(|log| line.starts_with(log))
-                })
-                .collect::<Vec<_>>()
-                .join("\n");
-            for quoted in code.split('"').skip(1).step_by(2) {
-                let words = quoted.split_whitespace().filter(|w| w.len() > 1).count();
+            // (A file's own tests say what they like.)
+            let source = source.split("#[cfg(test)]").next().unwrap();
+            for quoted in spoken(source).split('"').skip(1).step_by(2) {
+                let quoted = quoted.trim();
+                let words = quoted
+                    .split_whitespace()
+                    .filter(|w| w.len() > 1 && w.chars().any(char::is_alphabetic))
+                    .count();
                 let asked_of_the_database = sql.iter().any(|verb| quoted.starts_with(verb))
                     || quoted.contains("$1")
                     || quoted.contains(" = ");
-                // (A log's line that carries an error: `"...: {e}"`, on a line of its own
-                // under the macro's name.)
-                let told_to_the_log = quoted.contains("{e}") || quoted.contains("{e:?}");
                 assert!(
-                    words < 3 || asked_of_the_database || told_to_the_log,
+                    words < 3 || asked_of_the_database || TO_A_ZONE.contains(&quoted),
                     "{file} still says {quoted:?} itself"
                 );
             }

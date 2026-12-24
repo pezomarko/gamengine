@@ -15,7 +15,7 @@ impl Run {
         }
         // The zone's own part (PARTY.md 4): the asker is a body in person,
         // and a name is one a character can have. The rest is the hub's.
-        let named = |name: &str| gm_hub_proto::names::character_name(name).is_ok();
+        let named = |name: &str| gm_hub_proto::names::check_name(name).is_ok();
         let request = (|| {
             let link = self.cfg.hub.clone().ok_or(w(W::SaidNotHereText))?;
             let character = self

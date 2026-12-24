@@ -218,29 +218,32 @@ New in v7:
   name is one a character can have (CLIENT.md 7).
 - **At a join** the body takes the larger of its claim's reading and what the zone already
   has for the character (news kept two minutes for a character without a body, as gear).
-- **Refusals in words** (the hub's reason goes to the zone's log):
+- **Refusals in words** (rows of the table, `said.*`; the hub's reason goes to the zone's log):
 
 | Case | Words |
 |---|---|
-| nobody of that name / not in the game | nobody called NAME is in the game |
-| inviting oneself | that is you |
-| the inviter does not lead | only the party's leader invites |
-| the party is full | the party is full |
-| invited already | NAME has been asked already |
-| too many invitations wait for that character | NAME has too many invitations waiting |
-| no such invitation | that invitation is gone |
-| the answerer is in a party | leave your party first |
-| in no party | you are in no party |
-| removing somebody who is not in it | nobody called NAME is in the party |
-| a zone without a hub | this zone has no parties |
-| a name no character can have | nobody can be called that |
-| the asker is a ghost (on its way to another zone) | not now |
-| a trade with a body that is not a person here | there is nobody there to trade with |
-| a trade with somebody out of reach | walk up to them to trade |
-| the hub would not open the trade | the trade did not open: WHY |
-| the party is in a fight here, the joiner is not | your party is in a fight: you are of it when the fight is over |
-| removed, or leaving, in the middle of a fight | the party changes for you when this fight is over |
-| entering a zone whose fight one left | the fight you left here is not over: come back when it is |
+| nobody of that name / not in the game | Nobody called NAME is in the game. |
+| inviting oneself | You cannot invite yourself. |
+| the inviter does not lead | Only the party's leader invites. |
+| the party is full | The party is full. |
+| invited already | NAME has been asked already. |
+| too many invitations wait for that character | NAME has too many invitations waiting. |
+| no such invitation | That invitation is gone. |
+| the answerer is in a party | Leave your party first. |
+| in no party | You are in no party. |
+| removing somebody who is not in it | Nobody called NAME is in the party. |
+| a zone without a hub | That cannot be done here. |
+| a name no character can have | Nobody can be called that. |
+| the asker is a ghost (on its way to another zone) | Not right now. |
+| a trade with a body that is not a person here | There is nobody there to trade with. |
+| a trade with somebody out of reach | Walk up to them to trade. |
+| the hub would not open the trade | The trade did not open. WHY |
+| an accept of an offer that has changed | The offer just changed. Look at it first. |
+| an accept when the other has gone elsewhere | The other one is not here any more. The trade was called off. |
+| the coin or the room is not there when both accepted (whoever it is of: the one who is told may be the other) | One of you has less coin than was offered. Look at the offer again.; One of you has no room for what was offered. Make room, then accept again. |
+| the party is in a fight here, the joiner is not | Your party is in a fight. You join it when the fight is over. |
+| removed, or leaving, in the middle of a fight | Your party changes when this fight is over. |
+| entering a zone whose fight one left | The fight you left here is not over. Come back when it is. |
 | a party of people begins a fight that has role trials | a party of people passes no role trial: those are for one player and a squad |
 | the hub is past its limit / silent / anything else | as ITEMS.md 5 |
 

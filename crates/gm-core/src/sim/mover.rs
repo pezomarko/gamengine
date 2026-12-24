@@ -951,28 +951,36 @@ fn reload_step(sheet: &Sheet, m: &mut Mover, pressed: u16, now: Tick, staggered:
     }
 }
 
-/// Why a press of `USE` begins no item's use (MODES.md 11.3), in the words the HUD says.
-/// The zone's own refusal, at full health, is not the mover's to know: it clears the use
-/// the same tick (`Zone::step`).
+/// Why a press of `USE` begins no item's use (MODES.md 11.3); the client words each for
+/// the player. The zone's own refusal, at full health, is not the mover's to know: it
+/// clears the use the same tick (`Zone::step`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemRefusal {
     /// The cell is empty: nothing of its stack is carried, or nothing is set on it.
     Empty,
     /// The body is in the air.
     InTheAir,
-    /// A script, a dash, a reload, the command stance or another use has the hands.
-    HandsBusy,
+    /// A move has the hands: a script (a blow, a cast, a skill), a dash, the command
+    /// stance.
+    Moving,
+    /// The gun is being loaded.
+    Reloading,
+    /// Another use is under way.
+    Using,
     /// Staggered or down.
     Staggered,
 }
 
 impl ItemRefusal {
-    /// The word the HUD shows for a second (MODES.md 11.3).
+    /// The word the log and the report say (MODES.md 11.7); a player reads a sentence of
+    /// the words table (`said.item_*`), which this crate does not have.
     pub fn word(self) -> &'static str {
         match self {
             ItemRefusal::Empty => "nothing to use",
             ItemRefusal::InTheAir => "not in the air",
-            ItemRefusal::HandsBusy => "hands busy",
+            ItemRefusal::Moving => "in a move",
+            ItemRefusal::Reloading => "reloading",
+            ItemRefusal::Using => "using one already",
             ItemRefusal::Staggered => "staggered",
         }
     }
@@ -996,13 +1004,12 @@ pub fn item_refusal(m: &Mover, cell: usize, now: Tick, staggered: bool) -> Optio
         Some(ItemRefusal::Staggered)
     } else if !m.mv.on_ground {
         Some(ItemRefusal::InTheAir)
-    } else if m.script.is_some()
-        || m.dash.is_some()
-        || m.reloading(now)
-        || m.commanding(now)
-        || m.using_item(now).is_some()
-    {
-        Some(ItemRefusal::HandsBusy)
+    } else if m.using_item(now).is_some() {
+        Some(ItemRefusal::Using)
+    } else if m.reloading(now) {
+        Some(ItemRefusal::Reloading)
+    } else if m.script.is_some() || m.dash.is_some() || m.commanding(now) {
+        Some(ItemRefusal::Moving)
     } else {
         None
     }
