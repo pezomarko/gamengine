@@ -1,5 +1,6 @@
 //! Reports and malformed datagrams (ANTICHEAT.md 5).
 
+use super::words::{W, w};
 use super::*;
 
 impl Run {
@@ -28,7 +29,7 @@ impl Run {
             s.send_control(FromZone::ReportResult(Err(why.to_string())));
         };
         let Some(rec) = &mut self.recorder else {
-            refuse(s, "this zone keeps no replays");
+            refuse(s, w(W::SaidReportNoRecordText));
             return;
         };
         // A client's body here now, or one that left within two minutes.
@@ -45,15 +46,15 @@ impl Run {
                     .map(|(_, character, _)| *character)
             });
         if target_character.is_none() {
-            refuse(s, "nobody to report by that id");
+            refuse(s, w(W::SaidReportNobodyText));
             return;
         }
         if !s.may_report() {
-            refuse(s, "one report in thirty seconds");
+            refuse(s, w(W::SaidReportWaitText));
             return;
         }
         if !rec.may_report() {
-            refuse(s, "too many reports in this zone this hour");
+            refuse(s, w(W::SaidReportZoneFullText));
             return;
         }
         match (&self.cfg.hub, target_character, self.hub_slots.get(&id)) {
@@ -71,7 +72,7 @@ impl Run {
                     let _ = tx.send(ClientEvent::ReportOpened { id, result }).await;
                 });
             }
-            _ => refuse(s, "nobody to report by that id"),
+            _ => refuse(s, w(W::SaidReportNobodyText)),
         }
     }
 
@@ -83,7 +84,7 @@ impl Run {
                 info!(reporter = id, opened, "report opened");
                 Ok(())
             }
-            (Ok(_), None) => Err("this zone keeps no replays".to_string()),
+            (Ok(_), None) => Err(w(W::SaidReportNoRecordText).to_string()),
             (Err(why), _) => Err(why),
         };
         if let Some(s) = self.sessions.get(&id) {

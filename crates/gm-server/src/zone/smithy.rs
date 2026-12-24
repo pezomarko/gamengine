@@ -5,6 +5,7 @@
 //! the coin, the room and the parts. A request is always answered: somebody is looking
 //! at a screen.
 
+use super::words::{W, w};
 use super::*;
 
 impl Run {
@@ -31,15 +32,15 @@ impl Run {
     /// `ClientEvent::SmithBuy`.
     pub(super) fn on_smith_buy(&mut self, id: EntityId, material: String, price: i64) {
         let request = (|| {
-            let link = self.cfg.hub.clone().ok_or("this zone has no smith")?;
-            let slot = self.hub_slots.get(&id).ok_or("this zone has no smith")?;
+            let link = self.cfg.hub.clone().ok_or(w(W::SaidNotHereText))?;
+            let slot = self.hub_slots.get(&id).ok_or(w(W::SaidNotHereText))?;
             let p = self
                 .zone
                 .player(id)
                 .filter(|p| p.alive && !p.ghost)
-                .ok_or("you cannot buy now")?;
+                .ok_or(w(W::SaidNotNowText))?;
             if !self.npc_near(p.mover.mv.origin, "smith", NPC_REACH) {
-                return Err("walk up to the smith to buy");
+                return Err(w(W::SaidSmithFarText));
             }
             Ok((link, slot.character))
         })();
@@ -53,11 +54,7 @@ impl Run {
             });
         };
         if !session.begin_stall_request() {
-            refuse(
-                session,
-                &material,
-                "one thing at a time: try again in a moment",
-            );
+            refuse(session, &material, w(W::SaidOneAtATimeText));
             return;
         }
         match request {
@@ -88,15 +85,15 @@ impl Run {
     /// checks the rest.
     pub(super) fn on_infuse(&mut self, id: EntityId, fee: i64) {
         let request = (|| {
-            let link = self.cfg.hub.clone().ok_or("this zone has no smith")?;
-            let slot = self.hub_slots.get(&id).ok_or("this zone has no smith")?;
+            let link = self.cfg.hub.clone().ok_or(w(W::SaidNotHereText))?;
+            let slot = self.hub_slots.get(&id).ok_or(w(W::SaidNotHereText))?;
             let p = self
                 .zone
                 .player(id)
                 .filter(|p| p.alive && !p.ghost)
-                .ok_or("not now")?;
+                .ok_or(w(W::SaidNotNowText))?;
             if !self.npc_near(p.mover.mv.origin, "smith", NPC_REACH) {
-                return Err("walk up to the smith first");
+                return Err(w(W::SaidSmithFarText));
             }
             Ok((link, slot.character))
         })();
@@ -110,7 +107,7 @@ impl Run {
             });
         };
         if !session.begin_stall_request() {
-            say(session, "one thing at a time: try again in a moment");
+            say(session, w(W::SaidOneAtATimeText));
             return;
         }
         match request {
@@ -144,8 +141,8 @@ impl Run {
         result: Result<GearReading, String>,
     ) {
         let line = match &result {
-            Ok(_) => "The Essence moves into your weapon.".to_string(),
-            Err(why) => format!("the smith: {why}"),
+            Ok(_) => w(W::SaidEssenceMovedText).to_string(),
+            Err(why) => words::sentence(why),
         };
         if let Some(s) = self.sessions.get_mut(&id)
             && s.end_stall_request()
@@ -181,16 +178,16 @@ impl Run {
         fee: i64,
     ) {
         let request = (|| {
-            let link = self.cfg.hub.clone().ok_or("this zone has no forge")?;
-            let slot = self.hub_slots.get(&id).ok_or("this zone has no forge")?;
+            let link = self.cfg.hub.clone().ok_or(w(W::SaidNotHereText))?;
+            let slot = self.hub_slots.get(&id).ok_or(w(W::SaidNotHereText))?;
             let p = self
                 .zone
                 .player(id)
                 .filter(|p| p.alive && !p.ghost)
-                .ok_or("you cannot craft now")?;
+                .ok_or(w(W::SaidNotNowText))?;
             let feet = p.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
             if !self.forge_near(feet) {
-                return Err("stand at the forge to craft");
+                return Err(w(W::SaidForgeFarText));
             }
             Ok((link, slot.character))
         })();
@@ -201,7 +198,7 @@ impl Run {
             session.send_control(FromZone::ForgeResult(Err(why.to_string())));
         };
         if !session.begin_stall_request() {
-            refuse(session, "one thing at a time: try again in a moment");
+            refuse(session, w(W::SaidOneAtATimeText));
             return;
         }
         match request {
