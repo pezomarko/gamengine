@@ -14,6 +14,9 @@ impl App {
         self.report_models(&mut line);
         self.report_zone(&mut line);
         self.report_ui(&mut line);
+        // The HUD's own cost on the CPU: reading its facts and laying it out, a frame
+        // (LOOK.md 3; `[look].max_hud_ms` is the whole of it on the reference GPU).
+        line.push_str(&format!(" hud_ms={:.3}", self.hud_kept.take_cost_ms()));
         // What was heard, in the same line (the gates read it as `GM-DONE ... sound: ...`).
         line.push(' ');
         line.push_str(&self.sound.report());
