@@ -1492,6 +1492,7 @@ dependencies = [
  "gm-content",
  "gm-core",
  "gm-hub-proto",
+ "gm-land",
  "gm-model",
  "gm-nav",
  "gm-net",
