@@ -20,6 +20,8 @@
 //   say page upright              the phone turned: its two sides change places
 //   say page keyboard N           the phone's keyboard up, N CSS pixels high (0: away)
 //   say page elements             where the page's own elements lie, one line each
+// --hand reads the same lines from the standard input, without the `say` ("finger press 0.5
+// 0.4", "shot NAME"): a hand led by whoever reads the page's reports.
 // --cache NAME reads every entry of that Cache API cache back at the end and prints
 // "GM-CACHE entries=N bytes=M": what the browser holds, whatever the page believes.
 // --login fills the page's own form as a person would (docs/CLIENT.md 4.1): a click into the
@@ -247,6 +249,15 @@ async function main() {
 
   const evaluate = async (expression) =>
     (await send("Runtime.evaluate", { expression, returnByValue: true })).result?.value;
+  // The browser's bars go when the page is fullscreen, and come back when it is not.
+  const barsGo = async () => {
+    if (!phone || !bars) return;
+    const full = await evaluate("!!document.fullscreenElement");
+    if (full === phone.full) return;
+    phone.full = full;
+    await holdPhone();
+    console.log(`web-run: the page is ${full ? "" : "not "}fullscreen`);
+  };
   const middle = (id) => evaluate(`(() => {
     const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect();
     return [r.left + r.width / 2, r.top + r.height / 2];
@@ -393,7 +404,9 @@ async function main() {
         while (taps < 4 && !(await waits())) {
           await click("login.submit");
           taps++;
-          await new Promise((r) => setTimeout(r, 600));
+          await new Promise((r) => setTimeout(r, 300));
+          await barsGo();
+          await new Promise((r) => setTimeout(r, 300));
         }
         console.log(`web-run: the form's button took ${taps} tap${taps === 1 ? "" : "s"}`);
       } else {
@@ -484,15 +497,7 @@ async function main() {
       console.log(`web-run: keyboard ${typed}`);
       verdict ??= 0;
     }
-    if (phone && bars) {
-      // The bars go when the page is fullscreen, and come back when it is not.
-      const full = await evaluate("!!document.fullscreenElement");
-      if (full !== phone.full) {
-        phone.full = full;
-        await holdPhone();
-        console.log(`web-run: the page is ${full ? "" : "not "}fullscreen`);
-      }
-    }
+    await barsGo();
     while (asked.length && !finished) {
       const [what, ...rest] = asked.shift();
       if (what === "shot") await picture(rest[0]);
@@ -528,6 +533,14 @@ async function main() {
     console.error(`web-run: no GM-DONE within the time (the page says: ${line || "nothing"})`);
   }
   finish(verdict ?? 1);
+}
+if (args.includes("--hand")) {
+  let rest = "";
+  process.stdin.on("data", (chunk) => {
+    const lines = (rest + chunk).split("\n");
+    rest = lines.pop();
+    for (const line of lines) if (line.trim()) asked.push(line.trim().split(" "));
+  });
 }
 // Whatever goes wrong on the way ends the browser too.
 main().catch((e) => fail(String(e && e.stack ? e.stack : e)));

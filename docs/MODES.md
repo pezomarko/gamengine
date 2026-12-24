@@ -1095,8 +1095,8 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `walk` |  |  |  |  |  |  | Shift | Ctrl |  |
 | `sit` | Z, Insert | Z, Insert | sit | Z, Insert | Z, Insert | sit | Z, Insert | Z, Insert | sit |
 | `attack` | LMB | LMB | tap, bar | 1 | 1 | bar | LMB | LMB | tap |
-| `second` | RMB | RMB | 2, bar | 2, RMB | 2, RMB | 2, hold, bar |  |  |  |
-| `scope` |  |  |  |  |  |  | RMB | RMB | 2 |
+| `second` | RMB | RMB | second, bar | 2, RMB | 2, RMB | second, hold, bar |  |  |  |
+| `scope` |  |  |  |  |  |  | RMB | RMB | sights |
 | `guard` | X | X | bar | Shift | Ctrl | bar |  |  |  |
 | `quick_skill` | Shift | Ctrl |  |  |  |  |  |  |  |
 | `skill1` | 1 | 1 | bar | 3 | 3 | bar | 4 | 4 | bar |
@@ -1112,7 +1112,7 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `weapon3` |  |  |  |  |  |  | 3 | 3 | bar |
 | `reload` | R | R |  |  |  |  | R | R |  |
 | `next_target` |  |  |  | Tab | Tab |  |  |  |  |
-| `use` | E | E | E | E | E | E | E | E | E |
+| `use` | E | E | use | E | E | use | E | E | use |
 | `character` | C | C |  | C | C |  | C | C |  |
 | `gear` | O | O |  | O | O |  | O | O |  |
 | `skills` | K | K |  | K | K |  | K | K |  |

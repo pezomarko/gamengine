@@ -287,7 +287,7 @@ pub(super) const BAR: &str = "";
 /// How far a cell of the bar stands under the top of its row when the keys' caps are
 /// drawn over the cells, and when there are none (fingers), in dots.
 const UNDER_CAPS: f32 = 14.0;
-const NO_CAPS: f32 = 5.0;
+const NO_CAPS: f32 = 3.0;
 
 /// What a docked window is filled with: rows from the top down. `rows` says how tall each
 /// is, the window is sized by them, and `body` draws into the rectangles they then are: one

@@ -69,7 +69,8 @@ pub(super) fn hud_touch<C: HudCanvas>(ui: &mut Ui<'_, C>, touch: &TouchHud<'_>, 
         ui.canvas.wedge(centre, radius - s, 0.0, 1.0, ui::PLATE);
         ui.set_ground(ui::Ground::Wood);
         ui.saw(ui::Seen {
-            kind: ui::SeenKind::Button,
+            // (As a cell of the bar is: its word is not held to the disc's width.)
+            kind: ui::SeenKind::Cell,
             id: Some(Id::of("hud.touch", touch_key(*button))),
             text: word.to_string(),
             rect: *r,
