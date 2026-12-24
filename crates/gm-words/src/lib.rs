@@ -20,6 +20,7 @@ use std::sync::OnceLock;
 pub mod lint;
 pub mod lists;
 pub mod num;
+pub mod part;
 #[cfg(any(test, feature = "source"))]
 pub mod source;
 

@@ -713,18 +713,20 @@ impl App {
             FromZone::OrderRefused(why) => self.refused("order", &why),
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
             FromZone::Unlocked { cell, .. } => self.hud_unlocked(cell),
-            FromZone::TrialResult(result) => self.hud_trial_result(&result),
+            FromZone::Part(part) => self.hud_part(part),
+            FromZone::TrialResult(result) => self.stage_not_passed(&result),
             FromZone::Loot {
                 encounter,
                 items,
                 coin,
             } => self.on_loot(encounter, items, coin),
             FromZone::Trial {
+                key,
                 name,
                 passed,
                 detail,
                 ..
-            } => self.on_trial(name, passed, detail),
+            } => self.on_trial(&key, name, passed, detail),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
             // What the world shows of it (the arena's gate), then what the HUD does.
             FromZone::Journey(journey) => {
@@ -918,9 +920,14 @@ impl App {
     }
 
     /// A trial's verdict in one sentence, until its card says the whole of it: a banner
-    /// for a pass, a toast for the other; the ledger's own words are the log's.
-    fn on_trial(&mut self, name: String, passed: bool, detail: String) {
+    /// for a pass, a toast for a role trial that was not; the ledger's own words are the
+    /// log's. (A stage not passed has said more by now: `stage_not_passed`.)
+    fn on_trial(&mut self, key: &str, name: String, passed: bool, detail: String) {
         log::info!("trial {name}: passed {passed}: {detail}");
+        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        if !passed && pack.is_some_and(|p| p.stage_of(key).is_some()) {
+            return;
+        }
         let trial = [("trial", name.as_str().into())];
         if passed {
             let line = say(W::TrialcardPassed, &trial);

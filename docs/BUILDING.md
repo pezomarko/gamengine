@@ -330,13 +330,16 @@ gm-bot --hub ADDR --hub-cert hub.der --user new@example.test --password '...' --
 ```
 
 At the end it prints a `journey` line a zone and a `stage` line a stage: `passed`, `secs` (the
-fight), `at` (since it came), `tries`, `own` (its part, per mille), `last_blow`, `opened` (the
+fight), `at` (since it came), `tries`, `own` (its part, per mille), `last_blow`, `wash`
+(whether the pass asked for the wash, and had it), `opened` (the
 cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits`, `shot`
 (what it was paid), `booked` (the hub has it), `why`.
 
 `scripts/check-journey.sh` is the gate. It starts a hub, the town, the arena with the door
 `play.sh` gives it and a dungeon a character; a Soldier, a Huntress and an Elder play side by
-side (`--bodies all`: the eight); each step is judged on the hub's books and on those lines,
+side (`--bodies all`: the eight), and as a player does: they give their squads no orders
+(nobody has a key for one; until 2026-12-24 they did, and a squad sent in at sight cleared the
+Antechamber before its Huntress had landed an arrow), and wash at the shrine; each step is judged on the hub's books and on those lines,
 and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
 minutes and a fresh dungeon each (100 runs a body offline: 91 Soldiers are through by
 then, 97 Huntresses, 98 Elders): what it passed stays passed, as a person's would. **A step whose package
