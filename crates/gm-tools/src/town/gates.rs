@@ -112,13 +112,12 @@ impl Gatehouse {
         }
     }
 
-    /// A banner on each tower's face.
-    fn banners(&self, m: &mut Map) {
-        for v in [-224.0f32, 224.0] {
+    /// A banner on each tower's face, each in its team's colour (the arena's own).
+    fn banners(&self, m: &mut Map, colours: [&str; 2]) {
+        for (v, colour) in [(-224.0f32, colours[0]), (224.0, colours[1])] {
             m.cloth(|m| {
-                for (z0, z1, tex) in super::BANNER {
-                    let z = [120.0 + 160.0 * z0, 120.0 + 160.0 * z1];
-                    self.put(m, [-6.0, -4.0], [v - 28.0, v + 28.0], z, tex);
+                for (z0, z1, tex) in [(120.0, 140.0, surf::CLOTH), (140.0, 280.0, colour)] {
+                    self.put(m, [-6.0, -4.0], [v - 28.0, v + 28.0], [z0, z1], tex);
                 }
             });
             m.detail(|m| {
@@ -145,7 +144,7 @@ pub fn build(m: &mut Map) {
     };
     arena.walls(m);
     arena.barred(m);
-    arena.banners(m);
+    arena.banners(m, surf::TEAMS);
     south_gate(m);
     bell_tower(m);
 }
