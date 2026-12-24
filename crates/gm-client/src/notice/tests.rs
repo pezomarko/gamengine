@@ -309,7 +309,10 @@ fn nothing_is_said_before_the_body_is_in_the_world() {
     let drawn: Vec<_> = state.seen.iter().filter(|s| !s.text.is_empty()).collect();
     // (Where the body is stays on the record under a window: it is not drawn.)
     assert_eq!(drawn.len(), 1, "{drawn:?}");
-    assert_eq!(state.find_id("game.zone").map(|z| z.text.as_str()), Some("Town"));
+    assert_eq!(
+        state.find_id("game.zone").map(|z| z.text.as_str()),
+        Some("Town")
+    );
     let typing = Frame {
         typing: true,
         ..open(60.3)
@@ -370,11 +373,10 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
                 assert!(apart(&lane.rect, &other.rect), "{size:?}: {id} is over {b}");
             }
             for (name, plate) in &plates {
-                // (A frame of 640 by 360 pixels is one dot a pixel: no HUD of the
-                // mockups fits it, and the lanes only have to fit the frame.)
-                let whole = size.0 >= 640.0 * s && size.1 >= 360.0 * s && s >= 2.0;
-                let banner_at_narrow = id.as_str() == "notice.banner" && size.0 < 760.0 * s;
-                if whole && !banner_at_narrow {
+                // (A frame of fewer than 640 by 360 dots, 1024 by 600 pixels at two a
+                // dot, holds no HUD of the mockups: there the lanes only fit the frame.)
+                let whole = size.0 >= 640.0 * s && size.1 >= 360.0 * s;
+                if whole {
                     assert!(
                         apart(&lane.rect, plate),
                         "{size:?}: {id} at {:?} is over {name} at {plate:?}",

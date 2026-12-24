@@ -219,9 +219,9 @@ fn run<C: Canvas>(
     x - gap
 }
 
-/// A rect `w` by `h` with its middle at `cx`, kept `margin` inside the frame's sides.
-fn held(cx: f32, y: f32, w: f32, h: f32, frame_w: f32, margin: f32) -> Rect {
-    let x = (cx - w * 0.5).min(frame_w - margin - w).max(margin).round();
+/// A rect `w` by `h` with its middle at `cx`, slid to stay between `left` and `right`.
+fn held(cx: f32, y: f32, w: f32, h: f32, left: f32, right: f32) -> Rect {
+    let x = (cx - w * 0.5).min(right - w).max(left).round();
     Rect::new(x, y.round(), w.round(), h.round())
 }
 
@@ -249,11 +249,12 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
         .into_iter()
         .filter(|(_, text)| !text.is_empty())
         .collect();
-    let mut w = 2.0 * pad + cap.map_or(0.0, |cap| cap_width(ui, cap) + gap);
+    let mut wide = 2.0 * pad + cap.map_or(0.0, |cap| cap_width(ui, cap) + gap);
     for (_, text) in &words {
-        w += ui.measure(Style::Text, text) + gap;
+        wide += ui.measure(Style::Text, text) + gap;
     }
-    let r = held(at.prompt.0, at.prompt.1, w - gap, h, at.size.0, 10.0 * s);
+    let (cx, top) = at.prompt;
+    let r = held(cx, top, wide - gap, h, 10.0 * s, at.prompt_right);
     ui.plate(r);
     let mut x = r.x + pad;
     if let Some(cap) = cap {
@@ -285,8 +286,8 @@ fn lesson<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, sentence: &[Piece]) {
         room.y + room.h - h,
         w,
         h,
-        at.size.0,
         10.0 * s,
+        at.size.0 - 10.0 * s,
     );
     ui.paper(r);
     run(ui, Style::Text, Ink::Bone, sentence, r.x + pad, r.y, h, gap);
@@ -300,8 +301,7 @@ fn lesson<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, sentence: &[Piece]) {
     ui.set_ground(ui::Ground::Wood);
 }
 
-/// One toast, its top at `y`, against the right edge of `room`: a plate with a bronze
-/// line down its left. Returns its height.
+/// One toast, its top at `y`, against the right edge of `room`. Returns its height.
 fn toast<C: Canvas>(
     ui: &mut Ui<'_, C>,
     room: Rect,
@@ -342,8 +342,13 @@ fn toast<C: Canvas>(
         rows.len() as f32 * row + 4.0 * s,
     );
     let r = Rect::new((room.x + room.w - w).round(), y.round(), w.round(), h);
-    ui.plate(r);
+    // Flat and opaque, a bronze line down its left (mockup 06). Opaque: a refusal's red
+    // is 3.8 to 1 on the HUD's see-through plate over the brightest sky, 6 to 1 on this.
+    ui.canvas.layer(ui::LAYER_PLATES);
+    ui.canvas.rect(r.x, r.y, r.w, r.h, palette::TOOLTIP);
     ui.canvas.rect(r.x, r.y, 2.0 * s, r.h, palette::BRONZE);
+    ui.canvas.layer(ui::LAYER_INK);
+    ui.set_ground(ui::Ground::Wood);
     let mut said = Vec::new();
     for (i, parts) in rows.iter().enumerate() {
         let mut x = r.x + 2.0 * s + pad;
@@ -510,7 +515,8 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
         p.text_w + 2.0 * pad_x
     };
     let h = 2.0 * pad_y + body_h + foot_h;
-    let r = held(room.x + room.w * 0.5, room.y, w, h, at.size.0, 10.0 * s);
+    let sides = (10.0 * s, at.size.0 - 10.0 * s);
+    let r = held(room.x + room.w * 0.5, room.y, w, h, sides.0, sides.1);
     ui.paper(r);
     let mut x = r.x + pad_x;
     let top = r.y + pad_y;

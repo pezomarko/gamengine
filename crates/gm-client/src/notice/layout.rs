@@ -24,8 +24,10 @@ pub(crate) struct HudLayout {
     /// The teaching lane: the strip stands on the foot of this room, in its middle.
     pub teach: Rect,
     /// The prompt lane: the middle of the plate's upper edge (under the aim; right of the
-    /// own body in third person).
+    /// own body in third person), and how far right the plate may reach: one too wide
+    /// for that slides left.
     pub prompt: (f32, f32),
+    pub prompt_right: f32,
     /// The toast lane: toasts hang from the top of this room, against its right edge.
     /// `None`: not drawn (a phone has the buttons there; the chat plate has the line).
     pub toasts: Option<Rect>,
@@ -44,13 +46,31 @@ impl HudLayout {
         let narrow = w < NARROW_DOTS * s;
         let low = narrow || h < LOW_DOTS * s;
         let margin = 10.0 * s;
-        let banner_w = (460.0 * s).min(w - 2.0 * margin);
-        // In a wide frame a banner hangs between the own plate and the tracker; a narrow
-        // one has no room between them, and it hangs under them.
-        let banner_y = if narrow { (h * 0.30).round() } else { 75.0 * s };
         let teach_foot = h - 98.0 * s;
         let toast_top = if narrow { 160.0 * s } else { 150.0 * s };
-        let toast_w = (300.0 * s).min(w * 0.5).round();
+        // In a narrow frame the toasts keep to the tracker's column and the prompt to the
+        // left of it: there the two lanes reach the same height.
+        let toast_w = if narrow { 190.0 * s } else { 300.0 * s }
+            .min(w * 0.5)
+            .round();
+        let toast_x = w - margin - toast_w;
+        // A banner hangs between the own plate and the tracker where the frame has that
+        // room (960 dots: 1080p). Where it has not, under the own plate and left of the
+        // tracker's column (over the squad's plate, where there is one, for its seconds).
+        let column = w - margin - if narrow { 190.0 * s } else { 200.0 * s };
+        let banner_w = 460.0 * s;
+        let banner = if w >= 930.0 * s {
+            Rect::new(
+                ((w - banner_w) * 0.5).round(),
+                75.0 * s,
+                banner_w,
+                130.0 * s,
+            )
+        } else {
+            let room = column - 6.0 * s - margin;
+            Rect::new(margin, 86.0 * s, banner_w.min(room), 100.0 * s)
+        };
+        let banner_y = banner.y;
         let chat_w = if narrow { 200.0 * s } else { 215.0 * s };
         let chat_foot = if low { h - 90.0 * s } else { h - 12.0 * s };
         HudLayout {
@@ -61,22 +81,20 @@ impl HudLayout {
                 (620.0 * s).min(w - 2.0 * margin),
                 (352.0 * s).min(h - 8.0 * s),
             ),
-            banner: Rect::new(
-                ((w - banner_w) * 0.5).round(),
-                banner_y,
-                banner_w,
-                h * 0.62 - banner_y,
-            ),
+            banner,
             teach: Rect::new(margin, banner_y, w - 2.0 * margin, teach_foot - banner_y),
-            prompt: ((w * 0.61).round(), (h * 0.59).round()),
-            toasts: (!touch).then(|| {
-                Rect::new(
-                    w - margin - toast_w,
-                    toast_top,
-                    toast_w,
-                    teach_foot - toast_top,
-                )
-            }),
+            // (Over the lesson's strip, where a low frame brings the two together.)
+            prompt: (
+                (w * 0.61).round(),
+                (h * 0.59).round().min(teach_foot - 52.0 * s),
+            ),
+            prompt_right: if narrow && !touch {
+                toast_x - 6.0 * s
+            } else {
+                w - margin
+            },
+            toasts: (!touch)
+                .then(|| Rect::new(toast_x, toast_top, toast_w, teach_foot - toast_top)),
             chat: Rect::new(margin, toast_top, chat_w, chat_foot - toast_top),
             corner: (!low && !touch).then_some((w - margin, h - margin)),
         }
