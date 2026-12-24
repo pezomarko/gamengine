@@ -1136,9 +1136,9 @@ const WARD_REACH: f32 = 192.0;
 const WARD_HEIGHT: f32 = 128.0;
 /// The side of the squares it is made of.
 const WARD_CELL: f32 = 16.0;
-/// How much of it there is at its brightest: seen, and seen through (at 0.55 the room
+/// How much of it there is at its brightest: seen, and seen through (at 0.55 and 0.32 the room
 /// behind it was a fog, on a capture of 2026-12-24).
-const WARD_INK: f32 = 0.32;
+const WARD_INK: f32 = 0.22;
 
 /// The edge of a room that is shut to the own body (START.md 5, "In order"): a pale sheet
 /// on the faces of its box the body stands before, brightest where the body would meet it

@@ -32,8 +32,9 @@ struct Stand {
 
 /// A wiped database, a hub on it and the dungeon as the play stack runs it, but for what
 /// `change` does to its map, and that every creature falls in a few blows (this is no test
-/// of the fights). `None` without `GM_TEST_DATABASE_URL`.
-async fn stand_up(change: impl Fn(&mut ZoneWorld)) -> Option<Stand> {
+/// of the fights). `squads`: it lends its three companions. `None` without
+/// `GM_TEST_DATABASE_URL`.
+async fn stand_up(squads: bool, change: impl Fn(&mut ZoneWorld)) -> Option<Stand> {
     let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
         eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
         return None;
@@ -117,7 +118,7 @@ async fn stand_up(change: impl Fn(&mut ZoneWorld)) -> Option<Stand> {
             hub: Some(link),
             wild: true,
             arrive_at_entry: true,
-            squads: true,
+            squads,
             recruits: vec!["ironclad".into(), "mender".into(), "frostweaver".into()],
             ..ZoneConfig::default()
         },
@@ -215,7 +216,7 @@ impl Stand {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn nobody_reaches_the_warden_through_rooms_somebody_else_emptied() {
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up(two_rooms_emptied).await else {
+    let Some(stand) = stand_up(true, two_rooms_emptied).await else {
         return;
     };
     let hasty = stand.made("Hasty", &["arrival", "yard", "gate"]).await;
@@ -236,21 +237,30 @@ async fn nobody_reaches_the_warden_through_rooms_somebody_else_emptied() {
     assert_eq!(ran.coin, 0);
 }
 
-/// The backstop: on a map that marks no rooms nobody is held, he does fell the Warden, and
-/// the hub writes nothing of it. He is told what comes first, and that he has not passed.
+/// The backstop: he came in with the whole way behind him, and the hub's books lost the Hall
+/// and the Antechamber under him (nobody honest gets there: the zone holds him before the
+/// room). He fells the Warden, the hub writes nothing of it, and he is told what comes
+/// first, and that he has not passed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_pass_before_its_turn_is_refused_and_said_so() {
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up(|world| {
-        two_rooms_emptied(world);
-        world.areas.clear();
-    })
-    .await
-    else {
+    let Some(stand) = stand_up(true, two_rooms_emptied).await else {
         return;
     };
-    let hasty = stand.made("Hasty", &["arrival", "yard", "gate"]).await;
-    let ran = stand.play("Hasty", Behaviour::Dash, 60).await;
+    let whole = ["arrival", "yard", "gate", "hall", "antechamber"];
+    let hasty = stand.made("Hasty", &whole).await;
+    let lost = async {
+        // (Once the zone has read his journey: a second after the hub says he plays there.)
+        while stand.db.zone_of(hasty).await.unwrap().is_none() {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let gone = "delete from trials where character_id = $1 and trial = any($2)";
+        let two = ["hall", "antechamber"].map(String::from);
+        let done = sqlx::query(gone).bind(hasty).bind(two);
+        done.execute(stand.db.pool()).await.unwrap();
+    };
+    let (ran, ()) = tokio::join!(stand.play("Hasty", Behaviour::Dash, 90), lost);
     let b = &ran.reports[0];
     println!(
         "{:.1} s, cleared {:?}, results {:?}, heard {:?}",
@@ -283,11 +293,12 @@ async fn a_pass_before_its_turn_is_refused_and_said_so() {
 
 /// A room somebody else has cleared stands again for one who needs it, and he is told: the
 /// Gate falls to one who has the whole journey behind him; a newcomer comes in after him,
-/// finds nobody there, and passes the Gate all the same.
+/// finds nobody there, and passes the Gate all the same. (Alone, both: what falls falls to
+/// him.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_newcomer_does_not_wait_for_a_room_somebody_else_cleared() {
     let _database = DATABASE.lock().await;
-    let Some(stand) = stand_up(|_| {}).await else {
+    let Some(stand) = stand_up(false, |_| {}).await else {
         return;
     };
     let whole = ["arrival", "yard", "gate", "hall", "antechamber", "warden"];
@@ -308,10 +319,9 @@ async fn a_newcomer_does_not_wait_for_a_room_somebody_else_cleared() {
     let first = b.returning.first().cloned().flatten();
     let first = first.expect("he is told that they come back");
     assert_eq!((first.stage.as_str(), first.who.as_str()), ("gate", ""));
-    assert!(
-        (1..=5_000).contains(&first.in_ms) && !first.bare,
-        "{first:?}"
-    );
+    // (Up to twenty seconds, when the first one has only just cleared it.)
+    assert!((1..=20_000).contains(&first.in_ms), "{first:?}");
+    assert!(!first.bare, "the Gate drops nothing anyway");
     assert!(
         after.trials.iter().any(|t| t == "gate"),
         "{:?}",
