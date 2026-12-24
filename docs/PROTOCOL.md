@@ -369,7 +369,12 @@ World: BSP hull traces (gm-bsp). Players against players: axis-aligned box sweep
 players exactly as against walls. One exception, the same on both sides: a body whose own box,
 as its step begins, is inside another's by more than a unit on every axis is not held by that
 body for that step (two bodies that ended up in each other, at a crowded spawn or after a
-blink, walk apart instead of being stuck for good). Hitboxes for damage are the archetype capsules
+blink, walk apart instead of being stuck for good). And since 2026-12-24 **a commander and its
+companions do not collide, either way** (`Player::commander` in the zone); everybody else
+collides with both, and so do two companions of one squad. A client knows its own by `Squad`
+(section 8), which it is told already, and leaves them out of the boxes it predicts against
+(`ClientState::set_squad`): no wire change. A client of before that date is corrected as it walks
+into one. Hitboxes for damage are the archetype capsules
 (VOCABULARY.md 3). Projectiles are swept as spheres against the world (point hull) and against
 capsules.
 
@@ -1110,6 +1115,18 @@ time: try again in a moment`. A `Respec` for the build the character has is answ
 and no `BuildApplied` follows. A `BuildApplied` may also come much later than its
 `RespecResult(Ok)`: a body that was dead when the hub answered wears the build at its
 respawn.
+Since the hands follow the style (MATRIX.md 25.2, the same day, still no change of this
+wire): a change that is taken reaches the asking client as **`BuildApplied(build)` first**
+(the build as the hub saved it), then **one `Worn`** when the kit changed (the hands the
+body ends with: a change of style changes them at the hub), then the `Look` everybody is
+told, then `RespecResult(Ok)`; a second, equal `BuildApplied` and `Look` follow within
+the tick (the respawn's own) and change nothing. A client compiles its sheet at
+`BuildApplied` and again at `Worn`, and shows the change as pending from its `Respec` to
+the `RespecResult`. After the `RespecResult(Ok)` of a change of style a line of the zone
+may follow (`ChatFrom` from 0: `your hands are empty: put on ...`) when the character
+carries nothing for the new style's hands. New refusal: `your inventory is full: make
+room for two things and change again` (the first switch to the first-person style brings
+a musket and its shot).
 
 Appended to `FromZone`:
 

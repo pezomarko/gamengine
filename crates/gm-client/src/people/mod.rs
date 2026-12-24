@@ -15,17 +15,20 @@ use gm_hub_proto::player::{
     HireRow, PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse, TavernRow,
 };
 use gm_hub_proto::protocol::{
-    CharacterId, HubError, ItemSummary, PLACE_NONE, SessionId, TRADE_CANCELLED, TRADE_COMMITTED,
-    TRADE_OPEN, TradeOffer,
+    CharacterId, HubError, ItemSummary, SessionId, TRADE_CANCELLED, TRADE_COMMITTED, TRADE_OPEN,
+    TradeOffer,
 };
 use gm_net::control::FromClient;
+use gm_words::{P, W, count, num, say, w};
 use web_time::{Duration, Instant};
 
-use crate::bag::{coin_fields, coin_parts, coin_row, headline, keep, name, silver_of};
-use crate::font::ADVANCE;
-use crate::front::PANEL_UNITS;
+use crate::bag::{coin_fields, silver_of};
+use crate::goods::{self, around, endless};
 use crate::hub::{Answer, HubApi, Pending, RpcError};
-use crate::ui::{self, Canvas, Column, Id, Key, NONE, Rect, RowMark, SlotMark, SlotThing, Ui};
+use crate::ui::{
+    self, Canvas, Column, Ink, Key, ListEvent, NONE, Rect, Row, RowMark, SlotMark, SlotThing,
+    Style, Ui,
+};
 
 mod social;
 use social::*;
@@ -33,6 +36,7 @@ mod answers;
 mod page;
 mod tavern;
 mod trade;
+mod trade_view;
 
 /// The zone takes one request about the party from a player in a second.
 const ZONE_GAP: Duration = Duration::from_millis(1100);
@@ -101,6 +105,8 @@ pub struct Here {
     pub name: String,
     /// Within reach for a trade (the rule the zone decides with).
     pub near: bool,
+    /// Keeps an open stall: a merchant, not somebody to list among the players (8.1).
+    pub sells: bool,
 }
 
 /// What the hub was asked.
@@ -108,15 +114,15 @@ pub struct Here {
 enum What {
     View,
     Inventory,
-    /// A change of the trade; what to say when it is done.
-    Change(&'static str),
+    /// A change of the trade; what to say when it is done (nothing, of a cancel).
+    Change(Option<W>),
     /// An accept of this version, and the other's offer as it was shown then.
     Accept(TradeOffer),
     Tavern,
     Hires,
     Listed,
     /// A hire, a listing, a dismissal; what to say when it is done.
-    Tavernly(&'static str),
+    Tavernly(W),
 }
 
 /// A trade as the hub last showed it.
@@ -151,13 +157,11 @@ struct Trade {
     /// be seen: that version does not clear it (the one after it does).
     own_word: bool,
     inventory: Option<Vec<ItemSummary>>,
-    /// Picked in: this player's offer, the other's, the inventory.
-    picked: [usize; 3],
-    /// The list a row was last picked in: what the line under the lists tells of.
-    told: usize,
+    /// Picked, by the thing's id, in: this player's offer, the other's, the inventory.
+    picked: [Option<i64>; 3],
     coin: [String; 2],
     /// How it ended, when it has.
-    over: Option<&'static str>,
+    over: Option<W>,
 }
 
 #[derive(Default)]
@@ -166,8 +170,9 @@ struct Tavern {
     hires: Option<Vec<HireRow>>,
     /// The price this character is listed at (`Some(0)`: it is not).
     listed: Option<i64>,
-    picked: usize,
-    hired: usize,
+    /// The companion picked in the list, and the hire: by whose and which it is.
+    picked: Option<CharacterId>,
+    hired: Option<i64>,
     price: [String; 2],
 }
 
@@ -175,9 +180,10 @@ pub struct People {
     pub page: Page,
     session: SessionId,
     character: CharacterId,
-    /// The rows of the people page, in the places they keep while it is up.
+    /// The players here, in the places their rows keep while the page is up.
     rows: Vec<String>,
-    picked: usize,
+    /// The name picked, in either list.
+    picked: Option<String>,
     trade: Option<Trade>,
     tavern: Tavern,
     asks: Vec<(What, Pending<Answer>)>,
@@ -194,34 +200,6 @@ fn nothing_offered() -> TradeOffer {
     }
 }
 
-/// A refusal in a person's words.
-fn words(e: &RpcError) -> String {
-    match e {
-        RpcError::Refused(HubError::Invalid(why)) => why.clone(),
-        RpcError::Refused(HubError::Cooldown) => {
-            "the offer has just changed: look at it first".to_string()
-        }
-        RpcError::Refused(HubError::Insufficient) => "not enough coin".to_string(),
-        RpcError::Refused(HubError::Full) => "there is no room for it".to_string(),
-        RpcError::Refused(HubError::Busy) => "the hub is busy: try again".to_string(),
-        RpcError::Refused(HubError::NotFound) => "it is not there any more".to_string(),
-        RpcError::Refused(HubError::Unauthorized) => {
-            "that is not yours to do from here".to_string()
-        }
-        other => other.to_string(),
-    }
-}
-
-/// How long until a unix time, in words.
-fn until(ends_at: u64, unix: u64) -> String {
-    let secs = ends_at.saturating_sub(unix);
-    match secs {
-        0 => "ending".to_string(),
-        s if s < 3600 => format!("{} min", (s / 60).max(1)),
-        s => format!("{} h {} min", s / 3600, s % 3600 / 60),
-    }
-}
-
 impl People {
     fn new(page: Page, session: SessionId, character: CharacterId, now: Instant) -> People {
         People {
@@ -229,7 +207,7 @@ impl People {
             session,
             character,
             rows: Vec::new(),
-            picked: NONE,
+            picked: None,
             trade: None,
             tavern: Tavern::default(),
             asks: Vec::new(),
@@ -271,8 +249,7 @@ impl People {
             looked: None,
             own_word: false,
             inventory: None,
-            picked: [NONE; 3],
-            told: 2,
+            picked: [None; 3],
             coin: Default::default(),
             over: None,
         });
@@ -289,7 +266,7 @@ impl People {
         self.asks.push((what, hub.call(req)));
     }
 
-    fn say(&mut self, text: impl Into<String>, bad: bool) {
+    fn tell(&mut self, text: impl Into<String>, bad: bool) {
         self.notice = text.into();
         self.bad = bad;
     }
@@ -303,8 +280,8 @@ impl People {
     /// `me`: the player's own name. `here`: the other people of the zone. `word`: what the
     /// zone last said to this player, a moment ago (its answer to this page's buttons).
     /// `unix`: the wall clock, in seconds.
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments, dead_code)]
     pub fn frame<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -359,21 +336,22 @@ impl People {
         action
     }
 
-    /// The two lines under the lists: what is being waited for, or the last thing said.
-    fn notice_lines<C: Canvas>(&self, ui: &mut Ui<'_, C>, r: Rect) {
-        let (text, color) = if self.busy() {
-            ("asking the hub", ui::FAINT)
+    /// What the lines over the buttons say: what is being waited for, or the last thing
+    /// said.
+    fn said(&self) -> (String, [f32; 4]) {
+        if self.busy() {
+            (w(W::UiPeopleAsking).to_string(), ui::FAINT)
         } else if self.bad {
-            (self.notice.as_str(), ui::WARN)
+            (self.notice.clone(), ui::WARN)
         } else {
-            (self.notice.as_str(), ui::TEXT)
-        };
-        if !text.is_empty() {
-            ui.paragraph(r, color, text);
+            (self.notice.clone(), ui::TEXT)
         }
     }
+}
 
-    // ---------- the people of the zone and of the party ----------
+/// A heading over a list or a grid; returns nothing: it takes a line of its own.
+fn heading<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, text: &str) {
+    ui.text(Style::Text, Ink::Gold, r.x, r.y, text);
 }
 
 #[cfg(test)]

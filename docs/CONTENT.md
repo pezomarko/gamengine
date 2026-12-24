@@ -495,8 +495,10 @@ says so; `bone_mask` is 1 and the pivots are zero. The strict reader (MODELS.md 
 prop only with that combination, and a zone or hub asked to treat a prop as an avatar refuses
 it (the hub's `verify` requires an avatar frame).
 
-The elements' pictures, `icons/elem_<element>.png` (BODIES.md 6.7), are icons of no row:
-the build takes them when the files are there and the creation screen draws them by key.
+The elements' pictures, `icons/elem_<element>.png` (BODIES.md 6.7), are icons of no row
+of the items' table: the build takes them when the files are there and the creation screen
+draws them by key. Since 2026-12-24 they are written by `icons-gen.py build` from their
+masters (section 8.2, a `given` row), without the frames their maker drew.
 
 Pictures: an icon is **32 × 32** dots, RGBA, straight alpha, and is in each atlas at that
 atlas's density (LOOK.md 2.2): 32 to 128 texels, baked from its model at that size, or
@@ -958,7 +960,7 @@ retired backstab and the creatures' four.
 ### 8.2 The table and the script
 
 `assets/content/icons/PROMPTS.toml` has **one row a picture**: its key (`ab_<ability>`,
-`it_<template>`, `status_<name>`), its kind, and either
+`it_<template>`, `status_<name>`, `elem_<element>`), its kind, and one of
 
 - `motif` and `seed`: **painted**. `scripts/art/icons-gen.py paint KEY` sends the image
   model the table names (`gemini-3.1-flash-image`, Google AI Studio) the table's one style
@@ -967,10 +969,20 @@ retired backstab and the creatures' four.
   nothing else. What comes back is cut to the largest square whose edge is dark all round
   (a picture on a light ground is refused and the row is painted again with another seed),
   its edge is drawn into the ground's colour, and it is filed as a **master** of 128 pixels,
-  `icons/src/<key>.png`; or
+  `icons/src/<key>.png`. `place = 0.9` on such a row draws what came back at that share
+  of the square in its lower right, on its own ground (the bow, whose string would not
+  keep out of the upper left corner, where a cell writes its key);
 - `shapes`: **flat**, drawn by the script from SVG paths in a 24-unit square
   (`scripts/art/glyphs.py`, the skin's own drawing): the statuses, bone on the cell's dark
-  ground, because at the 24 dots of a status a painted picture is mud.
+  ground, because at the 24 dots of a status a painted picture is mud. The shapes are drawn
+  in the table's order: a `cut` takes away what lies under it, and a mark after a cut
+  stands in the hole;
+- `given = true`: a picture made elsewhere, kept as it came in `icons/src/<key>.png`: the
+  six element pictures (made on 2026-10-19 by the same model, before this table; their
+  prompts were not kept). The build cuts off the frame its maker drew round it (the largest
+  square whose edge and corners are dark) and draws its edge into the ground's colour as a
+  painted master's is (`fade`, pixels of the master, 10 unless the row says). These six stay
+  in the skin's atlas, not in the icon sheets (8.3), and are the painter's references.
 
 `icons-gen.py build` writes every row at 32, 64, 96 and 128 pixels beside the table
 (`<key>.png`, `@2x`, `@3x`, `@4x`): a painted one from its master with **the element's colour
@@ -988,6 +1000,30 @@ The pictures are this project's (LICENSES.md).
 
 `abilities.toml` names a picture with `icon = "ab_<key>"`, `items.toml` with `icon =
 "it_<key>"`; a status takes `icons/status_<name>.png` when the file is there.
+
+**The polish of 2026-12-24** (after the first sheets were played): twelve painted again,
+the bow placed, two statuses drawn again and the six elements unframed, each judged at 38
+dots beside its neighbours.
+
+- *Tail Wind* is a white wing with speed lines (it was a spear in ribbons of wind, mistaken
+  for *Gust*'s curl). *Pommel Strike* is a sword with the star of the blow at its pommel (it
+  read as a mallet). *Block* is two crossed forearms in bracers (it was a hand in a bubble).
+  *Knife* is a fist with a bright straight blade; *Stealth* (the spell) a cloud of pale
+  smoke with a hooded head's eyes in it; *Stomp* a bright steel boot on yellow cracks: the
+  three were too dim.
+- The six element blows have a hand of their own each, told apart without colour: a
+  burning fist (fire), a cupped hand under a wave (water), a hand flicking a looped vine
+  (grass), a pointing finger with a bolt (electric), a rock held overhead (ground), an open
+  palm pushing three crescents (air). Before, all six were one open hand throwing a ball.
+- The bow is the picture of the first pass at nine tenths of the square, lower right
+  (`place`). *Rejected*: two more tries of the painter for a bow that keeps out of the
+  upper left corner (one came small and dim, one with its limb in that very corner), and a
+  flat bow, which beside seven painted attacks reads as a picture missing.
+- `status_weaken` is a sword broken in two (it was a down arrow: the knockdown's arrow
+  without its floor); `status_stealth` an eye struck through (it was a hood with a hole
+  for the face, which read as an arch).
+- The six element pictures lost the frames in their own art (the fire's white one doubled
+  a cell's frame; the lightning's faint one is faded out with `fade = 16`).
 
 ### 8.3 The sheets
 
