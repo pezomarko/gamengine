@@ -55,9 +55,16 @@ pub fn flood(world: &Bsp) -> NavGrid {
 
 impl Raid {
     pub fn new(world: &Bsp, seed: u64) -> Raid {
+        Raid::of(world, seed, None)
+    }
+
+    /// A raid on the posts of one encounter alone (`only`: its name before any `#`, as a
+    /// trial names it): the Yard's masters, say, among a town's dummies and people.
+    pub fn of(world: &Bsp, seed: u64, only: Option<&str>) -> Raid {
         let posts: Vec<(String, Vec3)> = world
             .creature_posts()
             .into_iter()
+            .filter(|p| only.is_none_or(|name| gm_ai::encounter_base(&p.encounter) == name))
             .map(|p| (p.encounter, p.origin))
             .collect();
         Raid {

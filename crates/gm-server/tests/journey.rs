@@ -100,11 +100,25 @@ impl Wire {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_joiner_is_told_its_journey() {
+/// The tests that wipe the database run one at a time.
+static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// A wiped database, a hub on it and the town as the play stack runs it, registered as
+/// the zone `town`.
+struct Stand {
+    db: Db,
+    hub_addr: std::net::SocketAddr,
+    hub_cert: Vec<u8>,
+    content: ContentPack,
+    /// The spawn that was made the journey's first, and no one else's.
+    first: gm_core::sim::Spawn,
+}
+
+/// `None` without `GM_TEST_DATABASE_URL`.
+async fn stand_up() -> Option<Stand> {
     let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
         eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return;
+        return None;
     };
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
@@ -191,6 +205,28 @@ async fn a_joiner_is_told_its_journey() {
         std::future::pending(),
     ));
 
+    Some(Stand {
+        db,
+        hub_addr,
+        hub_cert,
+        content,
+        first,
+    })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_joiner_is_told_its_journey() {
+    let _database = DATABASE.lock().await;
+    let Some(Stand {
+        db,
+        hub_addr,
+        hub_cert,
+        content,
+        first,
+    }) = stand_up().await
+    else {
+        return;
+    };
     // A new character, made as the creation screen will make it: the body's suggestion.
     let client = HubClient::connect_with_cert(hub_addr, hub_cert)
         .await
@@ -330,6 +366,28 @@ async fn a_joiner_is_told_its_journey() {
         })
         .await;
     assert_eq!(worn.locked, gm_core::build::locked::SPELL);
+    // And what the reading opened is told as a fact, after the kit that holds it
+    // (START.md 5): the Yard's cell, with the ability that sits in it now (an Elder's
+    // second move is her focus's mend).
+    let (stage, cell, ability) = wire
+        .next("what the Yard opened", |m| match m {
+            FromZone::Unlocked {
+                stage,
+                cell,
+                ability,
+            } => Some((stage, cell, ability)),
+            _ => None,
+        })
+        .await;
+    assert_eq!(
+        (stage.as_str(), cell),
+        ("yard", gm_core::build::opens::SECOND)
+    );
+    let second = ability.expect("the second move of a wand and a focus");
+    assert_eq!(
+        wire.pack.abilities[second as usize].slot,
+        gm_core::build::Slot::Secondary
+    );
 
     // It arrived at the journey's first spawn and has not walked: where it is saved on
     // leaving. (The nearest ordinary spawn is 80 units off.)
@@ -398,6 +456,90 @@ async fn a_joiner_is_told_its_journey() {
     let at = saved.expect("the zone saves a leaver's place");
     let off = glam::Vec2::new(at[0], at[1]).distance(first.origin.truncate());
     assert!(off > 60.0, "arrived {off} units from the first spawn");
+}
+
+/// START.md 5, end to end over the real protocol: a new character walks from the Yard's
+/// gateway to a sparring master and beats him with its own hand. Its first blow is the
+/// trial `arrival`; the master's fall is the trial `yard`, told once the hub has it, as
+/// facts (`TrialResult`: the first pass, all of the work its own, the 30 silver the hub
+/// paid), and then what it opened (`Unlocked`: the second move). The other masters are
+/// the same trial again: passed, not the first, nothing paid.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
+    use gm_bot::{Behaviour, BotConfig, HubFlowConfig, run_hub_flow};
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let flow = HubFlowConfig {
+        hub: stand.hub_addr,
+        hub_cert_der: stand.hub_cert.clone(),
+        email: "newcomer@example.test".into(),
+        password: "correct horse battery".into(),
+        register: true,
+        character: "Novak".into(),
+        preset: "blade".into(),
+        zone: "town".into(),
+        travel_after: None,
+        travel_to: None,
+        maps_dir: Path::new(TOWN).parent().unwrap().into(),
+        bot: BotConfig {
+            name: String::new(),
+            seed: 7,
+            behaviour: Behaviour::Yard,
+            rate: TickRate::COMBAT,
+            run_ticks: 0,
+            build: None,
+            team: 0,
+            counter_pick: false,
+            travel_to: None,
+            travel_after_ticks: 0,
+            stall_tile: None,
+            aim: Default::default(),
+            report_after_ticks: 0,
+            say: None,
+            social: Default::default(),
+        },
+        play: Duration::from_secs(75),
+        list_for_hire: None,
+        sell_at: None,
+        trade_for: None,
+        hire: 0,
+    };
+    let report = run_hub_flow(flow).await.expect("the newcomer plays");
+    let b = &report.reports[0];
+    println!(
+        "newcomer: {:.1} s, cleared {:?}, results {:?}, unlocked {:?}; left with {} silver, trials {:?}",
+        b.secs, b.cleared, b.results, b.unlocked, report.coin, report.trials
+    );
+    // On the hub's books: the first blow and the Yard, and the Yard's pay, once.
+    assert_eq!(report.trials, [ARRIVAL, "yard"]);
+    assert_eq!(report.coin, 30);
+    // Told as facts, the first pass first.
+    let yards: Vec<_> = b.results.iter().filter(|r| r.key == "yard").collect();
+    let first = yards.first().expect("a verdict on the Yard");
+    assert!(first.passed && first.first, "{first:?}");
+    assert_eq!(first.reward.coin, 30);
+    assert_eq!((first.own_part, first.last_blow), (1000, true));
+    assert!(first.helpers.is_empty() && first.failure.is_none());
+    for again in &yards[1..] {
+        assert!(again.passed && !again.first, "{again:?}");
+        assert_eq!(again.reward, Default::default());
+    }
+    // And what it opened, once, after the verdict: the second move.
+    assert_eq!(b.unlocked.len(), 1, "{:?}", b.unlocked);
+    let (stage, cell, ability) = &b.unlocked[0];
+    assert_eq!(
+        (stage.as_str(), *cell),
+        ("yard", gm_core::build::opens::SECOND)
+    );
+    assert!(ability.is_some());
+    // A client is never told a post's number, and never of the dummies' encounters.
+    assert!(
+        b.cleared.iter().all(|(name, _)| name == "yard"),
+        "{:?}",
+        b.cleared
+    );
 }
 
 /// The whole shipped content, the journey in it, is one control message with room to
