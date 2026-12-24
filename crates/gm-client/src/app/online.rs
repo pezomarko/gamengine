@@ -355,10 +355,11 @@ struct Seen {
     eye: Vec3,
     camera: Vec3,
     /// The render tick, and the whole one it has reached: a sample's state takes effect at
-    /// its own tick, for the picture and for the sound alike, and a single holds a whole
-    /// tick for days where it has no room left for its parts.
+    /// its own tick, for the picture and for the sound alike. Each in a type that holds it
+    /// however long the zone has been up (FEEL.md 3.1): a single holds every whole tick
+    /// only to 2^24, three days of a combat zone.
     at: f64,
-    t: f32,
+    t: u32,
     others: Vec<gm_net::client::RenderEntity>,
     my_team: u8,
     viewport: Viewport,
@@ -633,7 +634,7 @@ impl App {
                 .map(|e| e.id)
         });
         self.scene.script_seen = crate::script::stage::Game {
-            render_tick: Some(seen.t),
+            render_tick: Some(seen.t as f32),
             predicted_tick: Some(c.tick),
             own: Some(Drawn {
                 id: c.my_id,
@@ -2052,7 +2053,7 @@ impl App {
             eye,
             camera,
             at: t,
-            t: t.floor() as f32,
+            t: t.floor() as u32,
             others,
             my_team,
             viewport,

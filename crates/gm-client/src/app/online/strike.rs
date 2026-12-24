@@ -51,6 +51,17 @@ const LATENCY: f32 = 0.040;
 const BLOWS: [&str; 2] = ["sword", "dagger"];
 /// The tick the other body's wind-up begins at; the own body presses at this local tick.
 const WINDUP_AT: u32 = 40;
+/// How long the zone has been up when another body's blow begins, in ticks (a zone's ticks
+/// count from its start, PROTOCOL.md 7.1): a new zone, and the ages from which a single
+/// holds only every second whole tick, and only every fourth.
+const AGES: [(u32, &str); 3] = [
+    (0, "a new zone"),
+    (1 << 24, "2^24 ticks (72.8 h at 64 Hz, 9.7 days at 20 Hz)"),
+    (
+        1 << 25,
+        "2^25 ticks (6.1 days at 64 Hz, 19.4 days at 20 Hz)",
+    ),
+];
 const OWN_ID: u32 = 1;
 /// The body a blow lands on, when it is not the own one; and what the blow takes.
 const TARGET_ID: u32 = 90;
@@ -281,7 +292,7 @@ type Combo = (u32, Option<Instant>);
 #[allow(clippy::too_many_arguments)]
 fn told_step(
     told: &mut Told,
-    t: f32,
+    t: u32,
     rate: TickRate,
     others: &[RenderEntity],
     own: OwnSpot,
@@ -326,6 +337,9 @@ struct Other<'a> {
     fps: f32,
     phase: f32,
     hit: Option<Hit>,
+    /// The zone's tick the case begins at (how long the zone has been up: `AGES`); the
+    /// case's own ticks are counted from it.
+    base: u32,
 }
 
 /// What a case of another body found: when its strike fell and its hit was shown, whether
@@ -345,6 +359,7 @@ struct Found {
 /// lands on its target on the swing's tick and the zone says so then.
 fn other_case(o: &Other) -> Found {
     let (rate, pack, dist, id, fps) = (o.rate, o.pack, o.dist, o.id, o.fps);
+    let base = o.base;
     let world = BoxWorld::floor();
     let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
     let index = pack.find(o.blow).expect("in the pack") as usize;
@@ -361,7 +376,7 @@ fn other_case(o: &Other) -> Found {
         k if k < idle_at => anim::RECOVER,
         _ => anim::IDLE,
     };
-    let listed = |k: u32, who: u32| k == 1 || band_scheduled(rate, k, who, dist);
+    let listed = |k: u32, who: u32| k == 1 || band_scheduled(rate, base + k, who, dist);
     // The strike's sample: the first the band lists from the swing's tick on.
     let strike = (swing_at..)
         .find(|&k| listed(k, id))
@@ -423,7 +438,7 @@ fn other_case(o: &Other) -> Found {
             } else {
                 100
             };
-            c.on_snapshot(&world, &snapshot(&c, next, Some(own), &others))
+            c.on_snapshot(&world, &snapshot(&c, base + next, Some(own), &others))
                 .expect("a snapshot");
             if word_now.is_some_and(|h| !h.before) {
                 said(&c, &mut told);
@@ -437,9 +452,12 @@ fn other_case(o: &Other) -> Found {
         // The frame, in the client's order (`online_frame`): the render tick from the
         // time since the newest snapshot came, the words due, the bodies and their
         // effects, the sound, the own body.
-        let t = c.render_tick((now - arrived) / dt);
+        // The tick is handed on as `App::seen` hands it on: the picture at the render
+        // tick, the words and the sound at the whole tick it has reached.
+        let at = c.wanted_tick((now - arrived) / dt);
+        let t = at.floor() as u32;
         effects.begin(frame_dt);
-        let others = c.others_at(t);
+        let others = c.others_at(at);
         let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
         let own = OwnSpot::of(feet, false);
         told_step(
@@ -516,8 +534,8 @@ fn other_case(o: &Other) -> Found {
         if o.hit.is_some() {
             shown.mark(frame, &effects, key, &heard, cue);
         }
-        mark(&mut moments.reached, frame, t >= strike as f32);
-        c.prune(t);
+        mark(&mut moments.reached, frame, at >= (base + strike) as f64);
+        c.prune(at);
     }
     // The test's own model of the wire, checked against what the client kept: the
     // sample that ends the wind-up is the strike's.
@@ -535,7 +553,7 @@ fn other_case(o: &Other) -> Found {
     } else {
         anim::SWING
     };
-    assert_eq!(ends, Some((strike, shown_as)), "{samples:?}");
+    assert_eq!(ends, Some((base + strike, shown_as)), "{samples:?}");
     Found {
         moments,
         shown,
@@ -750,9 +768,10 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
             accumulator -= dt;
             steps += 1;
         }
-        let t = c.render_tick((now - arrived) / dt);
+        let at = c.wanted_tick((now - arrived) / dt);
+        let t = at.floor() as u32;
         effects.begin(frame_dt);
-        let others = c.others_at(t);
+        let others = c.others_at(at);
         let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
         told_step(
             &mut told,
@@ -981,9 +1000,10 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
             arrived = next as f32 * dt + LATENCY;
             next += 1;
         }
-        let t = c.render_tick((now - arrived) / dt);
+        let at = c.wanted_tick((now - arrived) / dt);
+        let t = at.floor() as u32;
         effects.begin(frame_dt);
-        let seen = c.others_at(t);
+        let seen = c.others_at(at);
         // `App::own_bolts`, then `App::told`.
         if effects.flying() {
             heard_own_bolts(&c, &mut effects, dt);
@@ -1027,7 +1047,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
             // The zone runs the shot when the input comes, and steps it forward to the
             // tick the client was looking at as it let go.
             let spawned = ((now + LATENCY) / dt).ceil() as u32;
-            zone = Some((spawned, t));
+            zone = Some((spawned, at as f32));
         }
         let me = OwnNow {
             id: OWN_ID,
@@ -1063,7 +1083,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         if effects.bolts_drawn() > 0 {
             found.ended = Some(frame);
         }
-        c.prune(t);
+        c.prune(at);
     }
     assert!(fired, "let go");
     found.combo = combo.0;
@@ -1094,7 +1114,12 @@ fn verdict(who: &str, counted: usize, wrong: &[String], more: &str) {
 /// Every case of another body's blow: every band at both rates, every phase of the band's
 /// schedule (one body each), both blows, every frame rate and offset; with `hit`, the
 /// blow lands as it says.
-fn every_other_case(hit: Option<Hit>, mut each: impl FnMut(String, &Found)) {
+fn every_other_case(hit: Option<Hit>, each: impl FnMut(String, &Found)) {
+    every_other_case_from(0, hit, each)
+}
+
+/// The same cases in a zone that has been up for `base` ticks.
+fn every_other_case_from(base: u32, hit: Option<Hit>, mut each: impl FnMut(String, &Found)) {
     for rate in [TickRate::COMBAT, TickRate::TOWN] {
         let hz = rate.hz();
         let pack = test_content::pack(rate);
@@ -1115,6 +1140,7 @@ fn every_other_case(hit: Option<Hit>, mut each: impl FnMut(String, &Found)) {
                                 fps,
                                 phase,
                                 hit,
+                                base,
                             };
                             let found = other_case(&o);
                             let which = format!(
@@ -1338,4 +1364,49 @@ fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
         early.len()
     );
     verdict("the own bolt", counted, &wrong, "");
+}
+
+/// FEEL.md 3.1, however long the zone has been up (the first review's F1, 2026-12-24):
+/// the cases of another body's strike, and of its hit on a body whose health the wire
+/// carries, in a zone of every age of `AGES`. The picture takes the render tick as a
+/// double (`others_at(seen.at)`); the words and the sound took the whole tick as a single
+/// (`Seen::t`, `Told::due`, `read_tracks`), which holds every whole tick only to 2^24:
+/// from there the swing was heard and its hit shown a tick, then up to three, before the
+/// frame that drew it.
+#[test]
+fn a_zone_days_old_strikes_in_one_frame() {
+    let mut failed = 0;
+    for (base, age) in AGES {
+        let (mut counted, mut wrong) = (0, Vec::new());
+        every_other_case_from(base, None, |which, found| {
+            counted += 1;
+            if let Some(why) = found.moments.wrong() {
+                wrong.push(format!("{which}; {why}"));
+            }
+        });
+        let shown = &wrong[..wrong.len().min(6)];
+        say(&format!("another body's strike, {age}"), counted, shown, "");
+        println!("  ({} of {counted} wrong)", wrong.len());
+        failed += wrong.len();
+        let (mut counted, mut wrong) = (0, Vec::new());
+        let hit = Hit {
+            target: Target::Known,
+            before: true,
+        };
+        every_other_case_from(base, Some(hit), |which, found| {
+            counted += 1;
+            let why = found.shown.wrong(Target::Known, found.moments.reached);
+            if let Some(why) = why.or(found.moments.wrong()) {
+                wrong.push(format!("{which}; {why}"));
+            }
+        });
+        let shown = &wrong[..wrong.len().min(6)];
+        say(&format!("a hit on a known body, {age}"), counted, shown, "");
+        println!("  ({} of {counted} wrong)", wrong.len());
+        failed += wrong.len();
+    }
+    assert_eq!(
+        failed, 0,
+        "{failed} cases wrong in a zone that has been up for days"
+    );
 }

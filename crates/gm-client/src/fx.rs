@@ -702,7 +702,8 @@ impl Told {
         self.words.clear();
     }
 
-    /// The words due at render tick `t`, taken out in the order they came (FEEL.md 3.5):
+    /// The words due at `t`, the whole tick the render tick has reached (as a whole number:
+    /// a single holds every tick only to 2^24), in the order they came (FEEL.md 3.5):
     /// a word is due when the render tick has reached its stamp, and a blow of another's
     /// hand no sooner than its striker's drawn strike: while `stance` (the drawn stance
     /// of a body in the frame, by its id) has its striker winding up, it waits, at most
@@ -712,7 +713,7 @@ impl Told {
     /// drawn still `inbound` to where it landed.
     pub fn due(
         &mut self,
-        t: f32,
+        t: u32,
         me: u32,
         hold: u32,
         stance: impl Fn(u32) -> Option<u8>,
@@ -723,9 +724,9 @@ impl Told {
             let now = match w.said {
                 Said::Hit { at, .. } if w.by == me => !inbound(at),
                 _ => {
-                    let winding = stance(w.by) == Some(anim::WINDUP)
-                        && t < w.stamp.saturating_add(hold) as f32;
-                    t >= w.stamp as f32 && !winding
+                    let winding =
+                        stance(w.by) == Some(anim::WINDUP) && t < w.stamp.saturating_add(hold);
+                    t >= w.stamp && !winding
                 }
             };
             if now {
@@ -2151,7 +2152,7 @@ mod tests {
         let due = |told: &mut Told, t: f32, winding: bool, inbound: bool| {
             let stance =
                 |id: u32| (id == 4).then_some(if winding { anim::WINDUP } else { anim::SWING });
-            told.due(t, me, 6, stance, |_| inbound).len()
+            told.due(t.floor() as u32, me, 6, stance, |_| inbound).len()
         };
         let mut told = Told::default();
         told.push(hit(100, 4));
@@ -2200,7 +2201,7 @@ mod tests {
             said: Said::Parried,
         });
         assert_eq!(due(&mut told, 99.0, false, false), 0);
-        let both = told.due(101.0, me, 6, |_| None, |_| false);
+        let both = told.due(101, me, 6, |_| None, |_| false);
         assert!(matches!(
             both[..],
             [
@@ -2219,7 +2220,7 @@ mod tests {
         told.push(hit(111, 4));
         told.killed(5);
         let killed: Vec<bool> = told
-            .due(120.0, me, 6, |_| None, |_| false)
+            .due(120, me, 6, |_| None, |_| false)
             .iter()
             .map(|w| matches!(w.said, Said::Hit { killed: true, .. }))
             .collect();
@@ -2465,7 +2466,7 @@ mod tests {
             }
             fx.begin(1.0 / 60.0);
             fx.fly(&world, &[]);
-            for w in told.due(0.0, 1, 6, |_| None, |at| fx.inbound(at)) {
+            for w in told.due(0, 1, 6, |_| None, |at| fx.inbound(at)) {
                 if let Said::Hit { at, amount, .. } = w.said {
                     fx.hit(at, 5, amount, 0, None);
                 }

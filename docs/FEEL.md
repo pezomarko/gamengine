@@ -64,7 +64,10 @@ A picture and a sound belong together when they are made from the same moment. T
    alike. Its place and its angles still glide between the two samples around the render
    tick (PROTOCOL.md 7.3). (Before this contract the picture took the nearer of two
    samples, half an interval early, and the sound waited for the tick: up to 47 ms apart
-   for a far body at 64 Hz.)
+   for a far body at 64 Hz.) The clock is one however long the zone has been up: the
+   render tick is handed on as a double, and the whole tick it has reached, which the
+   words and the sound compare with a sample's tick and a word's stamp, as a whole number
+   (a single holds every whole tick only to 2^24, 72.8 hours of a zone at 64 Hz; 9).
 2. **The strike is the swing's first tick.** For another body it is the tick of the
    sample that turns its stance to the swing, or, for a blow shorter than its band's
    interval, whose wind-up's next sample is its recovery's, the tick of that sample. For
@@ -186,6 +189,15 @@ that is not marked "by design, because".
   its time up; both rates, every frame rate and offset: 168 cases. The impact falls on
   the last frame the bolt is drawn, once (the air: never), and the hit on a body on that
   frame too. 118 failed before (9).
+
+  `a_zone_days_old_strikes_in_one_frame` (2026-12-24, the first review's F1): the 546
+  cases of another body's strike, and the 546 of its hit on a body whose health the wire
+  carries (the word before its tick's snapshot), in a zone that has been up for 0, 2^24
+  and 2^25 ticks when the blow begins (the case's ticks are counted from there, the
+  bands' schedule with them): 3,276 cases. The picture is drawn at the render tick as a
+  double, the words and the sound at the whole tick it has reached, as `App::seen` hands
+  them on. While that whole tick was a single, 279 of the 1,092 cases at 2^24 ticks
+  failed and 717 of those at 2^25 (9).
 - **The reel**: for every ability a contact sheet of 1920x1080 frames (wind-up, strike,
   impact) and a line in a script that plays all of them in order for a person.
 
@@ -578,6 +590,27 @@ that is not marked "by design, because".
        (2,114 packed) to the WebGPU build and 4,053 raw (2,620 packed) to the WebGL build,
        whose packed line has 85,883 bytes left (88,503 on 681b6f0c); the seventeen patches'
        tables are most of it (3,851 raw).
+- 2026-12-24. One clock in a zone days old (package RAF1, a coder seat; the first
+  review's F1; rule 1). The frame handed its render tick on twice: to the picture as a
+  double, and the whole tick it has reached to the words and the sound as a single
+  (`Seen::t`), which holds every whole number only to 2^24: 72.8 hours of a zone at
+  64 Hz, 9.7 days of a town at 20 Hz (a zone's ticks count from its start, PROTOCOL.md
+  7.1). From there the sound read a sample, and a word was due, a tick before the
+  picture took that sample; from 2^25, up to three. Measured by the strike test's cases
+  of another body in a zone of that age (8), before: in a new zone 0 of 546 strikes and
+  0 of 546 hits wrong; at 2^24 ticks 129 and 150, the strike's sound and the hit's forms
+  a tick before the slash and the clip; at 2^25 ticks 348 and 369, up to three ticks
+  (the sword at 30 frames a second: heard two frames, 67 ms, before it is drawn). After:
+  none at any of the three ages. The whole tick is
+  handed on as a `u32` and compared with the samples' ticks and the words' stamps as
+  whole numbers (`Told::due`, `read_tracks`, `Sound::feed`); a render tick before the
+  zone's first tick is tick 0, which no sample and no stamp has. Rejected: handing the
+  double to the words and the sound too and comparing doubles (the same frames; a whole
+  number says what is compared, and a single cannot be handed to it without a cast that
+  shows). Not in this package: the scene's own times, seconds since the zone began as
+  singles (`sound/cues.rs`: the gap between steps, the parry's 0.25 s, the landing's
+  0.15 s, a hit's 0.3 s), lose their milliseconds at the same age (steps of 31 ms at
+  2^24 ticks of 64 Hz; the review's N3); they are the sound's files.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
