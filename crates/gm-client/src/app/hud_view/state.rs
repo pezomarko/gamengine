@@ -33,6 +33,12 @@ pub(crate) struct HudState {
 }
 
 impl HudState {
+    /// A pass opened these cells: lit from now on for `NEW_SECS`, beside what is lit still
+    /// (the rite tells of the signature and, in the same breath, of the arena).
+    pub(crate) fn light(&mut self, cells: u8) {
+        self.fresh = Some((self.fresh_cells() | cells, Instant::now()));
+    }
+
     /// The cells lit as just earned (bits of `opens`), for `NEW_SECS` after their pass.
     pub(crate) fn fresh_cells(&self) -> u8 {
         match self.fresh {
@@ -107,7 +113,7 @@ impl App {
     /// `FromZone::Unlocked`: a pass opened cells of the kit: lit for a moment.
     pub(in crate::app) fn hud_unlocked(&mut self, cell: u8) {
         if let Some(o) = self.online.as_mut() {
-            o.hud.fresh = Some((cell, Instant::now()));
+            o.hud.light(cell);
         }
     }
 

@@ -428,12 +428,13 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
     lines(ui);
     y += high + 2.0 * pad_y + 2.0 * s;
     y = rule(ui, r, y);
-    // Where, and when.
-    let x = r.x + ui.text(Style::Text, Ink::Bone, r.x, y, facts.place()) + 5.0 * s;
-    let ink = match facts.rise {
-        Rise::Up => Ink::Good,
-        _ => Ink::Dim,
-    };
+    // Where, and when; once up, that.
+    let mut x = r.x;
+    let mut ink = Ink::Good;
+    if facts.rise != Rise::Up {
+        x += ui.text(Style::Text, Ink::Bone, x, y, facts.place()) + 5.0 * s;
+        ink = Ink::Dim;
+    }
     ui.text(Style::Text, ink, x, y, &facts.rise.when());
     y + ui.line_of(Style::Text) - r.y
 }
@@ -453,7 +454,7 @@ fn row<C: Canvas>(row: &Row, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
     let line = ui.line_of(Style::Text);
     // Who and with what on two lines; who alone stands in the middle of the picture.
     let (top, under) = if row.what.is_empty() {
-        (r.y + ((side - line) * 0.5).round(), None)
+        (r.y + crate::notice::drop_in(ui, Style::Text, side), None)
     } else {
         (r.y, Some(r.y + line - 2.0 * s))
     };
@@ -461,7 +462,7 @@ fn row<C: Canvas>(row: &Row, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
     if let Some(under) = under {
         ui.text(Style::Small, Ink::Dim, x, under, &row.what);
     }
-    let mid = r.y + ((side - line) * 0.5).round();
+    let mid = r.y + crate::notice::drop_in(ui, Style::Text, side);
     let right = r.x + r.w - ui.measure(Style::Text, &row.amount);
     ui.text(Style::Text, Ink::Bone, right.round(), mid, &row.amount);
     if row.last {

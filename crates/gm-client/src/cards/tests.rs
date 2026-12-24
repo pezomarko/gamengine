@@ -1028,8 +1028,8 @@ fn the_rite_s_card_says_the_build_and_the_forms() {
         f.rows[2].value
     );
     assert!(
-        f.rows[2].under.contains("Weapon damage "),
-        "{}",
+        f.rows[2].under[0].contains("Weapon damage "),
+        "{:?}",
         f.rows[2].under
     );
     let weapons: Vec<_> = f

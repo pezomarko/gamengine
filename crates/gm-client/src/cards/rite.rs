@@ -40,7 +40,7 @@ pub(crate) struct Form {
 pub(crate) struct Row {
     pub label: &'static str,
     pub value: String,
-    pub under: String,
+    pub under: Vec<String>,
     /// Pictures before the value (the elements').
     pub icons: Vec<String>,
 }
@@ -157,13 +157,15 @@ fn rows(build: &Build, pack: &ContentPack, in_hand: &str) -> Vec<Row> {
         .iter()
         .map(|row| format!("{} {}", row.name, row.value))
         .collect();
-    // What tells two builds apart: the pools, the two damages, the two defences.
+    // What tells two builds apart, on two lines: the pools and the two damages, then the two
+    // defences and how it moves.
     let comes_to: Vec<String> = crate::describe::build_rows(&build.derived_in(pack))
         .iter()
-        .take(7)
         .filter(|row| row.name != w(W::StatStaminaName))
+        .take(8)
         .map(|row| format!("{} {}", row.name, row.value))
         .collect();
+    let comes_to: Vec<String> = comes_to.chunks(4).map(|four| four.join(join)).collect();
     vec![
         Row {
             label: w(W::RiteRowStyle),
@@ -186,7 +188,7 @@ fn rows(build: &Build, pack: &ContentPack, in_hand: &str) -> Vec<Row> {
         Row {
             label: w(W::RiteRowPoints),
             value: points.join(join),
-            under: comes_to.join(join),
+            under: comes_to,
             ..Row::default()
         },
         Row {
@@ -359,9 +361,9 @@ fn build<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
             Rect::new(vx, y, room, 0.0),
             &row.value,
         );
-        if !row.under.is_empty() {
+        for under in &row.under {
             let at = Rect::new(vx, y - s, room, 0.0);
-            y += ui.words(Style::Small, Ink::Dim, at, &row.under);
+            y += ui.words(Style::Small, Ink::Dim, at, under);
         }
     }
     (y - r.y).max(face.h)
