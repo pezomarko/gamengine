@@ -417,6 +417,8 @@ struct App {
     forges: Vec<gm_bsp::ForgePost>,
     shrines: Vec<Vec3>,
     campfires: Vec<Vec3>,
+    /// The map's altars (START.md 3.2).
+    altars: Vec<Vec3>,
     /// What the HUD keeps beside the zone's state (LOOK.md 3): its frame's memory, where
     /// the last frame put everything, and the map's goals and signs.
     hud_kept: HudKept,

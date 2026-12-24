@@ -45,7 +45,6 @@ pub(crate) const NORMAL: u8 = 100;
 /// The cards, in the order the plan gives them: the rite over death over a trial's result.
 pub(crate) const CARD_RESULT: u8 = 100;
 pub(crate) const CARD_DEATH: u8 = 150;
-#[allow(dead_code)]
 pub(crate) const CARD_RITE: u8 = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

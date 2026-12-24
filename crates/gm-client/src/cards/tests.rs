@@ -214,7 +214,88 @@ fn every_card(pack: &ContentPack) -> Vec<(String, Body)> {
     ] {
         out.push((name.to_string(), Body::Death(Box::new(facts))));
     }
+    let mut refused = rite_facts(pack, "elder", &["wand", "staff"], None, false);
+    refused.refuse(w(W::SaidRiteWeaponGoneText).to_string());
+    let all = ["staff", "greataxe", "greatsword", "warhammer"];
+    for (name, facts) in [
+        (
+            "the rite",
+            rite_facts(pack, "elder", &["wand"], None, false),
+        ),
+        (
+            "the rite, of four weapons",
+            rite_facts(pack, "sorceress", &all, None, false),
+        ),
+        ("the rite, refused", refused),
+        (
+            "the rite of a gun",
+            rite_facts(pack, "veteran", &[], None, false),
+        ),
+        (
+            "the rite of one awake",
+            rite_facts(pack, "soldier", &[], Some("earthshaker"), false),
+        ),
+        (
+            "the late waking",
+            rite_facts(pack, "veteran", &["crossbow", "sword"], None, true),
+        ),
+    ] {
+        out.push((name.to_string(), Body::Rite(Box::new(facts))));
+    }
     out
+}
+
+/// The hub's card for a new character of `body` with its suggested build, carrying these
+/// weapons.
+fn rite_facts(
+    pack: &ContentPack,
+    body: &str,
+    weapons: &[&str],
+    essence: Option<&str>,
+    bound: bool,
+) -> rite::Facts {
+    let n = pack
+        .bodies
+        .iter()
+        .position(|b| b.key == body)
+        .expect("a body");
+    let two = gm_core::matrix::Aspects::two(
+        gm_core::matrix::Element::Electric,
+        gm_core::matrix::Element::Ground,
+    );
+    let build = Build::of_body(
+        pack,
+        n as u16,
+        Mode::Fps,
+        pack.bodies[n].floors,
+        two,
+        Vec::new(),
+    );
+    let card = gm_net::control::RiteCard {
+        ready: true,
+        bound,
+        build: build.expect("a build"),
+        forms: weapons
+            .iter()
+            .enumerate()
+            .map(|(i, weapon)| gm_net::control::RiteForm {
+                item: 100 + i as i64,
+                template: weapon.to_string(),
+                form: "seal_of_silence".to_string(),
+                in_hand: i == 0,
+            })
+            .collect(),
+        in_hand_takes_none: weapons.is_empty(),
+        essence: essence.map(str::to_string),
+    };
+    let around = rite::Around {
+        pack,
+        name: "Vesna",
+        portrait: None,
+        in_hand: "Wand".to_string(),
+        key: Some(keys::Action::Skill(3)),
+    };
+    rite::Facts::of(&card, &around, |key| Some(format!("ability/{key}")))
 }
 
 #[test]
@@ -517,6 +598,8 @@ fn who_did_what_unfolds_and_folds_and_moves_nothing() {
     );
     assert!(!said.contains(&"Firebolt"));
     assert_eq!(state.find_id("result.go").expect("the button").rect, go);
+    // Enter is still what the gold button says it is.
+    assert_eq!(state.focus(), Some("result.go"));
     let press = click(&state, "result.who");
     one_frame(&mut cards, card, 2.3, press, &mut state);
     one_frame(&mut cards, card, 2.4, UiInput::default(), &mut state);
@@ -747,4 +830,132 @@ fn get_up_is_off_with_its_reason_until_one_is_up() {
     cards.death().expect("the card").unbound = false;
     one_frame(&mut cards, card, 1.7, UiInput::default(), &mut state);
     assert!(state.find_id("death.build").is_none());
+}
+
+// ---------- the rite ----------
+
+/// "Bind this build" is off until the box is ticked, and then asks for the weapon picked;
+/// the card stays until the altar has answered.
+#[test]
+fn binding_is_off_until_the_box_is_ticked() {
+    let pack = pack();
+    let facts = rite_facts(&pack, "elder", &["wand", "staff"], None, false);
+    let (mut cards, card, _notices) = hold(Body::Rite(Box::new(facts)));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 0.0, UiInput::default(), &mut state);
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    let bind = state.find_id("rite.bind").expect("the button");
+    assert!(
+        bind.off && bind.text.contains(w(W::RiteTickFirst)),
+        "{}",
+        bind.text
+    );
+    assert!(state.find_id("rite.tick").is_some_and(|b| !b.picked));
+    let press = click(&state, "rite.bind");
+    assert_eq!(
+        one_frame(&mut cards, card, 1.1, press, &mut state),
+        CardAction::None
+    );
+    // Another weapon, the box, the button.
+    let press = click(&state, "rite.weapon.staff");
+    one_frame(&mut cards, card, 1.2, press, &mut state);
+    one_frame(&mut cards, card, 1.3, UiInput::default(), &mut state);
+    let press = click(&state, "rite.tick");
+    one_frame(&mut cards, card, 1.4, press, &mut state);
+    one_frame(&mut cards, card, 1.5, UiInput::default(), &mut state);
+    assert!(state.find_id("rite.bind").is_some_and(|b| !b.off));
+    assert!(state.find_id("rite.tick").is_some_and(|b| b.picked));
+    let press = click(&state, "rite.bind");
+    assert_eq!(
+        one_frame(&mut cards, card, 1.6, press, &mut state),
+        CardAction::Bind(Some(101))
+    );
+    // Asked: neither button does anything until the answer, and the card is still there.
+    one_frame(&mut cards, card, 1.7, UiInput::default(), &mut state);
+    for id in ["rite.bind", "rite.not_yet"] {
+        let b = state.find_id(id).expect("the button");
+        assert!(b.off && b.text.contains(w(W::RiteAsking)), "{}", b.text);
+    }
+    assert_eq!(
+        one_frame(&mut cards, card, 1.8, pressed(Key::Escape), &mut state),
+        CardAction::None
+    );
+    // Refused: said on the card, and the box is to be ticked again.
+    let why = w(W::SaidRiteWeaponGoneText);
+    cards.rite().expect("the card").1.refuse(why.to_string());
+    one_frame(&mut cards, card, 1.9, UiInput::default(), &mut state);
+    assert!(state.shows(why));
+    assert!(state.find_id("rite.bind").is_some_and(|b| b.off));
+}
+
+/// The keyboard starts on "Not yet": Enter and Escape both put the card away and ask for
+/// nothing, ticked or not.
+#[test]
+fn not_yet_changes_nothing_and_is_where_the_keyboard_starts() {
+    let pack = pack();
+    for (ticked, answer) in [
+        (false, Key::Enter),
+        (false, Key::Escape),
+        (true, Key::Enter),
+        (true, Key::Escape),
+    ] {
+        let mut facts = rite_facts(&pack, "elder", &["wand"], None, false);
+        facts.ticked = ticked;
+        let (mut cards, card, _notices) = hold(Body::Rite(Box::new(facts)));
+        let mut state = UiState::default();
+        one_frame(&mut cards, card, 0.0, UiInput::default(), &mut state);
+        one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+        assert_eq!(state.focus(), Some("rite.not_yet"));
+        assert_eq!(
+            one_frame(&mut cards, card, 1.1, pressed(answer), &mut state),
+            CardAction::Done,
+            "{answer:?}, ticked: {ticked}"
+        );
+    }
+}
+
+/// What is bound is said in plain words, from the hub's copy of the build; two weapons of a
+/// kind are one choice, and a hand that holds none binds without.
+#[test]
+fn the_rite_s_card_says_the_build_and_the_forms() {
+    let pack = pack();
+    let f = rite_facts(&pack, "elder", &["wand", "wand", "staff"], None, false);
+    let n = pack.stages.len();
+    assert_eq!(f.over, format!("Stage {n} of {n}"));
+    assert_eq!((f.name.as_str(), f.body.as_str()), ("Vesna", "Elder"));
+    assert_eq!(f.rows[0].value, "First Person");
+    assert_eq!(f.rows[1].value, "Electric \u{b7} Ground");
+    assert!(
+        f.rows[2].value.starts_with("Strength "),
+        "{}",
+        f.rows[2].value
+    );
+    assert!(
+        f.rows[2].under.contains("Weapon damage "),
+        "{}",
+        f.rows[2].under
+    );
+    let weapons: Vec<_> = f
+        .forms
+        .iter()
+        .map(|f| (f.item, f.weapon.as_str()))
+        .collect();
+    assert_eq!(weapons, [(100, "Wand"), (102, "Staff")]);
+    assert_eq!(f.forms[0].name, "Seal of Silence");
+    let mut gun = rite_facts(&pack, "veteran", &[], None, false);
+    gun.ticked = true;
+    let (mut cards, card, _notices) = hold(Body::Rite(Box::new(gun)));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 0.0, UiInput::default(), &mut state);
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    assert!(
+        texts(&state)
+            .iter()
+            .any(|t| t.starts_with("A gun holds no Essence"))
+    );
+    let press = click(&state, "rite.bind");
+    assert_eq!(
+        one_frame(&mut cards, card, 1.1, press, &mut state),
+        CardAction::Bind(None)
+    );
 }

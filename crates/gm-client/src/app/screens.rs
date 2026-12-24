@@ -70,7 +70,7 @@ impl App {
     }
 
     /// One of `points` of the map is in the own body's reach, by the stall's rule.
-    fn in_reach(&self, mut points: impl Iterator<Item = Vec3>) -> bool {
+    pub(super) fn in_reach(&self, mut points: impl Iterator<Item = Vec3>) -> bool {
         let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
             return false;
         };
@@ -106,6 +106,9 @@ impl App {
             return Some(at(name, w(W::UseShrine).to_string()));
         }
         self.session.hub.as_ref()?;
+        if let Some(does) = self.altar_does() {
+            return Some(at("", w(does).to_string()));
+        }
         if self.forge_in_reach() {
             let does = w(W::PersonForgePrompt).to_string();
             return Some(at(w(W::PersonForgeName), does));
@@ -181,6 +184,8 @@ impl App {
             if let Some(o) = &mut self.online {
                 o.net.send_control(FromClient::Shrine);
             }
+        } else if self.altar_does().is_some() {
+            self.ask_altar();
         } else if self.forge_in_reach() {
             self.open_forge();
         } else if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {

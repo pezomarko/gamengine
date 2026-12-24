@@ -339,6 +339,8 @@ fn buttons<C: Canvas>(
         };
         if plain(ui, &id!("result.who"), foot, true, w(words), "", off) {
             facts.open = !facts.open;
+            // Enter stays what the gold button says it is.
+            ui.focus(&go);
         }
     }
     if armed {
@@ -354,13 +356,6 @@ fn buttons<C: Canvas>(
 /// The head, the facts of the fight and whether it counts. Returns the height.
 fn summary<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
     let s = ui.scale;
-    // The mark of a stage done, the size the skin has it.
-    if facts.passed {
-        let side = 10.0 * s;
-        let x = r.x + r.w - side;
-        ui.canvas
-            .image(x, r.y + 3.0 * s, side, side, "mark_done", [1.0; 4]);
-    }
     let mut y = r.y + super::head(ui, r, &facts.over, &facts.title) + 5.0 * s;
     let gap = 6.0 * s;
     let n = facts.tiles.len().max(1) as f32;
@@ -377,8 +372,18 @@ fn summary<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
     }
     y += high + 5.0 * s;
     if !facts.why.is_empty() {
+        let mut at = Rect::new(r.x, y, r.w, 0.0);
         let ink = if facts.passed { Ink::Good } else { Ink::Bad };
-        y += ui.words(Style::Text, ink, Rect::new(r.x, y, r.w, 0.0), &facts.why);
+        if facts.passed {
+            // The skin's tick, at its own size, before the words.
+            let side = 10.0 * s;
+            let green = crate::ui::ink_of(ink, crate::ui::Ground::Paper);
+            ui.canvas
+                .image(r.x, y + 2.0 * s, side, side, "mark_done", green);
+            at.x += side + 5.0 * s;
+            at.w -= side + 5.0 * s;
+        }
+        y += ui.words(Style::Text, ink, at, &facts.why);
     }
     y - r.y
 }

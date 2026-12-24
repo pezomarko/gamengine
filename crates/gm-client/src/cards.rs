@@ -20,6 +20,7 @@ use crate::ui::{self, Canvas, Ink, Rect, Style, Ui};
 
 pub(crate) mod death;
 pub(crate) mod result;
+pub(crate) mod rite;
 #[cfg(test)]
 mod tests;
 pub(crate) mod unlock;
@@ -47,12 +48,16 @@ pub(crate) enum CardAction {
     Done,
     /// It was answered, and the window this action opens is wanted.
     Open(keys::Action),
+    /// The rite is to be performed, the Essence waking in this item (`None`: in none). The
+    /// card stays for the zone's answer.
+    Bind(Option<i64>),
 }
 
 /// A card's facts.
 pub(crate) enum Body {
     Result(Box<result::Facts>),
     Death(Box<death::Facts>),
+    Rite(Box<rite::Facts>),
 }
 
 impl Body {
@@ -61,6 +66,7 @@ impl Body {
         match self {
             Body::Result(_) => "result",
             Body::Death(_) => "death",
+            Body::Rite(_) => "rite",
         }
     }
 }
@@ -105,8 +111,16 @@ impl Cards {
         let held = self.held.iter().find(|h| h.card == card)?;
         match &held.body {
             Body::Result(facts) => facts.unlock.as_ref().map(|u| u.cell),
-            Body::Death(_) => None,
+            Body::Death(_) | Body::Rite(_) => None,
         }
+    }
+
+    /// The rite's card, with its handle.
+    pub(crate) fn rite(&mut self) -> Option<(Card, &mut rite::Facts)> {
+        self.held.iter_mut().find_map(|h| match &mut h.body {
+            Body::Rite(facts) => Some((h.card, &mut **facts)),
+            _ => None,
+        })
     }
 
     /// The death card, up or waiting.
@@ -162,6 +176,7 @@ impl Cards {
         match &mut held.body {
             Body::Result(facts) => result::draw(facts, ui, slot, f, armed),
             Body::Death(facts) => death::draw(facts, ui, slot, f, armed),
+            Body::Rite(facts) => rite::draw(facts, ui, slot, f, armed),
         }
     }
 }
