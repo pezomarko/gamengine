@@ -83,16 +83,12 @@ fn sixteen_players_at_150ms_and_3_percent_loss() {
         server_ticks_with_players
     );
 
-    // 3. Snapshots: the wire may lose them, the game may not. Every one the zone built left it
-    // (the last one may still wait where a session was open to the end), and every one that
-    // reached a client was used: shown, or late, a newer one having come. (A few may come as
-    // the bot hangs up.)
+    // 3. Snapshots: the wire may lose them, the game may not. Every one the zone built left it,
+    // and every one that reached a client was used: shown, or late, a newer one having come.
+    // (But for the last of a session, built as its bot hung up, and the few that came then.)
     let r = &o.server;
     let kept = r.snapshots_built - r.snapshots_left - r.send_failures;
-    assert!(
-        kept <= r.joins - r.leaves,
-        "{kept} snapshots never left the zone\n{text}"
-    );
+    assert!(kept <= r.joins, "{kept} never left the zone\n{text}");
     for b in &o.bots {
         let used = b.client.snapshots + b.client.stale_snapshots;
         assert!(

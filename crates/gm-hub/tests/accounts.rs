@@ -275,6 +275,8 @@ fn own_address() -> Option<std::net::IpAddr> {
 /// A hub that listens on every address, a peer on loopback and one that is not.
 async fn at_home_and_away() -> Option<(Stand, HubClient, HubClient)> {
     let Some(own) = own_address() else {
+        // (At a desk without a network; a lane that skipped it would say it passed.)
+        assert!(std::env::var_os("CI").is_none(), "no address but loopback");
         eprintln!("SKIPPED: this machine has no address but loopback");
         return None;
     };
