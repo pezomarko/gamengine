@@ -4,15 +4,15 @@ step log in
 wait screen login
 field #login.account
 type {EMAIL}
-field password
+field #login.password
 type {PASSWORD}
-click "Log in"
+click #login.submit
 wait screen characters
-expect "in town"
+expect "Last seen in the Town."
 pointer 4 4
 wait frames 3
 shot 20-characters-in-town
-click Play
+click #roster.play
 wait screen game
 expect "Town · Esc"
 sleep 1
