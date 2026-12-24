@@ -189,8 +189,13 @@ impl MyCharacter {
         if room >= w {
             return (Rect::new(((room - w) * 0.5).round(), y, w, h), None);
         }
+        // (Cut at the inventory's very edge: its window lies on this one, with nothing
+        // of the world between them.)
         let rect = Rect::new(((fw - w) * 0.5).round().max(0.0), y, w, h);
-        (rect, Some(Rect::new(0.0, 0.0, room.max(0.0), fh)))
+        (
+            rect,
+            Some(Rect::new(0.0, 0.0, dock.unwrap_or(fw).max(0.0), fh)),
+        )
     }
 
     /// One frame. `ui` was fitted to the window (`Ui::fit_window(WIDE, HIGH)`) by whoever

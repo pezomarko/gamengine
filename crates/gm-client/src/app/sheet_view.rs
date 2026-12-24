@@ -117,6 +117,13 @@ fn skill_cells(
             Some(o.worn.secondary.unwrap_or(build.secondary)),
             opens::SECOND,
         ),
+        // (The body's own skill, while a zone older than the ladder still locks it.)
+        (
+            o.worn.locked & locked::TRICK != 0,
+            "skill",
+            build.body_skill(pack),
+            locked::TRICK,
+        ),
         (
             o.worn.locked & locked::SPELL != 0 && o.worn.spell.is_some(),
             "spell",
@@ -153,6 +160,7 @@ fn skill_cells(
         let def = index.and_then(|i| pack.abilities.get(i as usize));
         let slot = match kind {
             "second" => "secondary",
+            "skill" => "body",
             "spell" => "weapon",
             other => other,
         };
