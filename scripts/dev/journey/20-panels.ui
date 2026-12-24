@@ -80,7 +80,7 @@ wait screen menu
 step the travel list
 click #menu.travel
 wait screen travel
-wait #travel.row.arena
+expect #travel.row.arena
 pointer 4 4
 wait frames 3
 shot 30-travel

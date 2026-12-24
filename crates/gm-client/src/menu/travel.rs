@@ -243,12 +243,18 @@ impl Travel {
         }
         let s = ui.scale;
         let rows = self.zones.len().clamp(3, MOST) as f32;
-        let tall = (16.0 + 30.0 + rows * ROW + 12.0) * s;
+        let tall = (16.0 + 40.0 + rows * ROW + 12.0) * s;
         ui.dim();
         let card = Rect::centred(ui.size(), CARD * s, tall);
         let mut inner = ui.paper(card).inset(4.0 * s);
-        let head = inner.cut_top(30.0 * s);
-        ui.text(Style::Title, Ink::Bone, head.x, head.y, w(W::UiTravelTitle));
+        let head = inner.cut_top(40.0 * s);
+        ui.text(
+            Style::Display,
+            Ink::Bone,
+            head.x,
+            head.y,
+            w(W::UiTravelTitle),
+        );
         let list = inner.cut_left(LIST * s);
         inner.cut_left(12.0 * s);
         let event = self.list(ui, list, answered, place);
@@ -305,17 +311,18 @@ impl Travel {
             let zone = &self.zones[i];
             let shut = self.shut(zone, place);
             let is_next = next.as_deref() == Some(zone.id.as_str());
-            row(ui, at, zone, shut.as_ref(), is_next);
-            // A row by its zone (`travel.row.town`), whatever its place in the list:
-            // `Ui::rows` numbers its own.
+            let says = row(ui, at, zone, shut.as_ref(), is_next);
+            // A row by its zone (`travel.row.town`), whatever its place in the list
+            // (`Ui::rows` numbers its own): its name and what the row says of it. A shut
+            // row is pressed like any other; that it is shut is in what it says.
             ui.saw(ui::Seen {
                 kind: ui::SeenKind::Label,
                 id: Some(Id::of("travel.row", &zone.id)),
-                text: crate::words::place(&zone.id).0.to_string(),
+                text: [crate::words::place(&zone.id).0, &says].join(w(W::RulesJoin)),
                 rect: at,
                 style: Style::Head,
                 ground: ui::Ground::Paper,
-                off: shut.is_some(),
+                off: false,
                 picked: self.picked == i,
             });
         }
@@ -399,14 +406,15 @@ fn para<C: Canvas>(
 }
 
 /// A row of the list in `at`: the place's mark and name; under it what it is for, or the
-/// padlock and when it opens; at the right who is there.
+/// padlock and when it opens; at the right who is there. Returns what the row says of the
+/// place's state: when it opens for a locked one, else the words at the right.
 fn row<C: Canvas>(
     ui: &mut Ui<'_, C>,
     at: Rect,
     zone: &ZoneSummary,
     shut: Option<&Shut>,
     next: bool,
-) {
+) -> String {
     let s = ui.scale;
     let locked = matches!(shut, Some(Shut::Locked(_)));
     let ink = if locked { Ink::Off } else { Ink::Bone };
@@ -454,10 +462,12 @@ fn row<C: Canvas>(
     match shut {
         Some(Shut::Locked(when)) => {
             para(ui, Style::Small, Ink::Bad, room, when);
+            when.clone()
         }
         _ => {
             let line = find("place", &zone.id, "line").unwrap_or_default();
             para(ui, Style::Small, Ink::Dim, room, line);
+            note.0
         }
     }
 }
