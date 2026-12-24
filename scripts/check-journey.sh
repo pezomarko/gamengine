@@ -216,7 +216,10 @@ knock() { # BODY LOG [ZONE]: does the arena (or ZONE) let it in? prints 1, 0 (lo
 cost() { [[ -s "$tmp/$1.pid" ]] && kill "$(cat "$tmp/$1.pid")" 2>/dev/null || true; }
 
 # ---- one body's journey ----
-dungeon() { zone "dungeon-$1" dungeon "$2" --requires "$DOOR" --squads --recruits "$RECRUITS" --arrive-at-entry; }
+dungeon() { # NAME PORT EXTRA...
+  local name=$1 port=$2; shift 2
+  zone "dungeon-$name" dungeon "$port" --requires "$DOOR" --squads --recruits "$RECRUITS" --arrive-at-entry "$@"
+}
 
 play() { # BODY DUNGEON-PORT: until the Warden has fallen to it, TRIES times at most
   local body=$1 port=$2 n
@@ -388,11 +391,16 @@ dasher() { # DUNGEON-PORT
 # made a tank of it). The squad wins the fight; the Gate is not its, and it is told why.
 # (Offline the same is measured for four manners and all the rooms: gm-ai dungeon.rs.)
 bystander() { # stands | sips, DUNGEON-PORT
-  local body=$1 why kits
+  local body=$1 why kits easy="$tmp/easy-$1"
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
-  dungeon "$body" "$2" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
+  # A squad whose commander does nothing loses the Gate's fight as often as not and begins it
+  # again, for minutes: the creatures of this one dungeon have half their health. What is
+  # asked here is whose fight it was, not who wins it.
+  mkdir "$easy"; ln -s "$ROOT"/assets/content/* "$easy"/; rm "$easy/creatures.toml"
+  awk '$1 == "health" { $3 = int($3 / 2) } { print }' assets/content/creatures.toml >"$easy/creatures.toml"
+  dungeon "$body" "$2" --content "$easy" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
   made "$body" soldier "$body" || { closed "$body"; return; }
-  # (It leaves when it is judged. A squad alone loses that fight now and then, and begins it again.)
+  # (It leaves when it is judged.)
   enter "$body" gate --zone "dungeon-$body" --secs "$BYSTANDER_LIMIT" --behaviour "$body" --seed "$SEED" || true
   check "$body" "its squad wins the Gate's fight" "" "$(among gate "$(field "$(raid "$body" gate)" cleared)")" "cleared $(field "$(raid "$body" gate)" cleared)"
   check "$body" "the Gate is not its" "" "$(is "$(passes "$body")" yard)" "on the books: $(passes "$body")"
