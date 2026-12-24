@@ -20,7 +20,7 @@ fn now_ms() -> f64 {
 #[cfg(not(target_arch = "wasm32"))]
 fn now_ms() -> f64 {
     thread_local! {
-        static START: std::time::Instant = std::time::Instant::now();
+        static START: web_time::Instant = web_time::Instant::now();
     }
     START.with(|s| s.elapsed().as_secs_f64() * 1000.0)
 }
