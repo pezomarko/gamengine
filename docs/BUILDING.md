@@ -84,7 +84,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--headless` | render offscreen, no window; used by CI |
 | `--software` | force the software Vulkan adapter (lavapipe) |
 | `--no-scenery` | the map's props are not drawn (LOOK.md 16): what they cost, by difference. A page of a dev build takes `?no-scenery=1` |
-| `--stalls N` | headless and offline: N stalls open on the first tiles of the map's market, as a zone would tell them (LOOK.md 17.3): a market street to look at and to measure. With `--no-scenery` they are the boxes a stall was |
+| `--stalls N` | headless and offline: N stalls open on the first tiles of the map's market, as a zone would tell them (LOOK.md 17.3): a market street to look at and to measure. With `--stall-boxes` (or `--no-scenery`) they are the boxes a stall was; `--stall-boxes` does the same to a zone's stalls |
 | `--size WxH` | window or offscreen size (default 1280x720) |
 | `--screenshot out.ppm` | headless only: write the last frame as a binary PPM |
 | `--connect ADDR` | join a zone instead of playing offline (see Multiplayer) |

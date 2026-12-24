@@ -240,7 +240,8 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         for stall in &stalls {
             let stand = crate::avatars::stall_stand(stall);
             let scenery = &mut renderer.scenery;
-            if scenery.shows(stand.model, stand.at, stand.scale, camera) {
+            let model = !opts.stall_boxes;
+            if model && scenery.shows(stand.model, stand.at, stand.scale, camera) {
                 scenery.extras.push(stand);
             } else {
                 crate::avatars::stall_boxes(stall, &mut boxes);
@@ -301,6 +302,7 @@ fn clone_for_replay(o: &Options) -> Options {
         software: o.software,
         no_scenery: o.no_scenery,
         stalls: o.stalls,
+        stall_boxes: o.stall_boxes,
         width: o.width,
         height: o.height,
         screenshot: o.screenshot.clone(),

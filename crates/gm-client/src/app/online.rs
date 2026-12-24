@@ -2058,7 +2058,10 @@ impl App {
             // The pack's model where the adapter draws it; else the boxes.
             let stand = stall_stand(stall);
             let scenery = self.active.as_ref().map(|a| &a.renderer.scenery);
-            if scenery.is_some_and(|s| s.shows(stand.model, stand.at, stand.scale, seen.camera)) {
+            let model = !self.opts.stall_boxes;
+            if model
+                && scenery.is_some_and(|s| s.shows(stand.model, stand.at, stand.scale, seen.camera))
+            {
                 stands.push(stand);
             } else {
                 stall_boxes(stall, &mut self.scene.entities);

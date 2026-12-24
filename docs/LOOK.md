@@ -1910,7 +1910,7 @@ and the keeper walks to its middle.
   read when the map is loaded, as a prop's is.
 
 `--stalls N` (headless, offline) opens N stalls on the market's first tiles, to look
-at a market street and to measure it; with `--no-scenery` they are the boxes.
+at a market street and to measure it; with `--stall-boxes` they are the boxes.
 
 ### 17.4 A signpost, and where its words go
 
