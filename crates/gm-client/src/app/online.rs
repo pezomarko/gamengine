@@ -1215,8 +1215,9 @@ impl App {
         } else if o.social.invited(from.clone(), Instant::now()) {
             log::info!("{from} invites to a party");
             self.sound.play(crate::sound::synth::Cue::Chime);
-            let line = format!("{from} invites you to a party: P");
-            self.screens.chat.heard(None, line, &[]);
+            let who = [("who", from.as_str().into())];
+            let id = format!("invited.{from}");
+            self.toast(&id, Tone::Plain, say(W::SaidPartyInvitedText, &who));
         }
     }
 
@@ -1248,8 +1249,9 @@ impl App {
         if !unheard && o.social.trade_asked(from, name.clone(), Instant::now()) {
             log::info!("{name} asks to trade");
             self.sound.play(crate::sound::synth::Cue::Chime);
-            let line = format!("{name} asks to trade: P");
-            self.screens.chat.heard(None, line, &[]);
+            let who = [("who", name.as_str().into())];
+            let id = format!("trade.{name}");
+            self.toast(&id, Tone::Plain, say(W::SaidTradeAsksText, &who));
         }
     }
 
