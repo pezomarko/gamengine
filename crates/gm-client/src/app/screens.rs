@@ -180,6 +180,7 @@ impl App {
             if let Some(o) = &mut self.online {
                 o.net.send_control(FromClient::Shrine);
             }
+            self.screens.lessons.washed();
         } else if self.forge_in_reach() {
             self.open_forge();
         } else if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
@@ -1102,12 +1103,16 @@ impl App {
     ) {
         let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
         if playing {
-            let ignored = &mut self.settings.ignored;
-            match Self::chat_under_window(&self.screens, ui) {
-                None => actions.said = self.screens.chat.frame(ui, ignored),
-                Some(Some(room)) => actions.said = self.screens.chat.frame_in(ui, ignored, room),
-                // (Not a row of the log is left in sight: nothing of it is drawn.)
-                Some(None) => {}
+            // Where the HUD leaves the log its room; under my character's window what is
+            // left of it; none at all while a lesson needs the height (`chat_folds`).
+            let lanes = self.lanes_at(ui);
+            let room = match Self::chat_under_window(&self.screens, ui, lanes.chat) {
+                None => Some(lanes.chat),
+                Some(part) => part,
+            };
+            if let Some(room) = room.filter(|_| !self.chat_folds(&lanes)) {
+                let ignored = &mut self.settings.ignored;
+                actions.said = self.screens.chat.frame_in(ui, ignored, room);
             }
         } else if self.screens.chat.open {
             // Between two zones nothing is drawn of it: nor does it keep the keys.
@@ -1141,11 +1146,11 @@ impl App {
     fn chat_under_window<C: ui::Canvas>(
         screens: &Screens,
         ui: &Ui<'_, C>,
+        room: ui::Rect,
     ) -> Option<Option<ui::Rect>> {
         if screens.character_page.is_none() || screens.chat.open {
             return None;
         }
-        let room = HudLayout::of(ui.size(), ui.scale, ui.touch).chat;
         let s = ui.scale;
         let (fw, fh) = ui.size();
         let (w, h) = (
@@ -1168,6 +1173,19 @@ impl App {
         Some((rest >= 20.0 * s).then(|| ui::Rect::new(room.x, top, room.w, rest)))
     }
 
+    /// Where the lanes and the chat stand this frame: the HUD, drawn before them, knows
+    /// where its plates really are (the tracker's foot, the bar).
+    fn lanes_at<C: ui::Canvas>(&self, ui: &Ui<'_, C>) -> HudLayout {
+        let mut at = HudLayout::of(ui.size(), ui.scale, ui.touch);
+        if let Some(places) = &self.hud_kept.layout {
+            places.lanes(&mut at);
+        }
+        if self.view.viewport == Viewport::First {
+            at = at.first_person();
+        }
+        at
+    }
+
     /// What the game says, in its lanes (CLIENT.md 4.7), drawn last: the prompt at the
     /// thing in reach, toasts, a banner, a lesson and the corner plate while nothing is
     /// over the game; with a window up, only a card. Nothing before the body is in the
@@ -1185,31 +1203,22 @@ impl App {
             .then(|| self.use_prompt().or_else(|| self.rest_prompt()))
             .flatten();
         self.screens.notices.prompt(prompt);
+        self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
         if playing {
             self.screens.notices.arrive(here);
             #[cfg(not(target_arch = "wasm32"))]
             self.screens.notices.demo_once();
         }
-        let mut at = HudLayout::of(ui.size(), ui.scale, ui.touch);
-        // The HUD knows where its plates really are (the tracker's foot, the bar).
-        if let Some(places) = &self.hud_kept.layout {
-            places.lanes(&mut at);
-        }
-        if self.view.viewport == Viewport::First {
-            at = at.first_person();
-        }
+        let at = self.lanes_at(ui);
         let frame = crate::notice::Frame {
             time: self.clock.started.elapsed().as_secs_f32(),
             keys: self.style(),
-            platform: if self.pointer.fingers.seen {
-                Platform::Touch
-            } else {
-                self.input.platform()
-            },
+            platform: self.hands().platform,
             playing,
             covered,
             typing: self.screens.chat.open,
+            idle: self.screens.lessons.idle(),
             here,
         };
         // (The card's owner draws it in the slot handed back: `cards.rs`, when it lands.)

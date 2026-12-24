@@ -859,6 +859,7 @@ impl App {
 
     /// A message of the zone's on the control stream, by what it is about.
     fn on_zone_message(&mut self, msg: FromZone) {
+        self.lessons_heard(&msg);
         match msg {
             FromZone::Content {
                 pack,

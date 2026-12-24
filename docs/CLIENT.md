@@ -792,10 +792,10 @@ The rules, each held by a test of `notice/tests.rs`:
 - **A lane's clock runs only while the lane is drawn.** With a window up (the menu, the
   bag, a page) only a card is drawn; under a card, only the card; before the body is in the
   world (4.4: the first snapshot) nothing. What was not drawn has its whole time when it is.
-- **Everything shown is in the chat log too** (5), once, as the game's own line
-  (`Chat::told`): a toast and a banner when they are said, a lesson when it is first drawn
-  (with the keys of who plays), a card by the line its owner gives it. A prompt is of the
-  moment and is not. The other way round, a line the zone itself says in the chat (an
+- **What happened is in the chat log too** (5), once, as the game's own line
+  (`Chat::told`): a toast and a banner when they are said, a card by the line its owner
+  gives it. A prompt is of the moment and is not; nor is a lesson (4.10), which is no event
+  and stood beside its own copy in the log. The other way round, a line the zone itself says in the chat (an
   answer, a refusal: `ChatFrom` from nobody) is a toast as well (`Notices::echo`: the log
   has it already, as the zone said it).
 - **Words.** A notice is a sentence of the words table or a server's own, which
@@ -819,7 +819,17 @@ with a smaller picture; toasts keep to the tracker's column (190 dots) from 152 
 to the lesson's top, and one that would pass that foot is not drawn (the chat plate has its
 line); the chat plate stands over the lesson's strip in the left column, two rows while its
 line is closed; the prompt keeps between the chat plate and the toasts' column and never
-under the lesson; the lesson has the frame's width to itself.
+under the lesson; the lesson has the frame's width to itself. While a lesson is up there the
+chat plate folds away (`Chat::folds`), unless the line is open or a person has spoken in the
+last twelve seconds: the game's own lines can wait, somebody who speaks cannot. Where the
+HUD lifts the strip over the statuses' row, the prompt, the log and the toasts' foot rise by
+as much (`HudPlaces::lanes`; "Read the sign" had lain on the strip on a phone).
+
+The chat plate itself is drawn in the room these lanes give it once the HUD has moved them
+(`App::lanes_at`, `HudPlaces::lanes`): beside the hotbar, as wide as the bar's first name
+leaves it (down to 150 dots, under which it stands over the bar). Until 2026-12-24 it was
+drawn in the mockup's 215 dots whatever the bar did, and at 2560×1440 (853 dots) lay on the
+first cell's name.
 
 **What goes where today.** Toasts: a refusal of the zone's (an order, a build, a report,
 a wearing; a travel only when no card asked for it: 4.6 says it in the card), the zone's
@@ -846,6 +856,74 @@ pressed, and a refusal is never only a toast: START.md 13); a notice that cuts i
 replaced after one second is read by nobody); the lanes on the HUD's own canvas calls (they
 would not be on the record: no script and no words' lint would see them); clocks on the
 wall's time (a banner would run out behind the bag).
+
+### 4.10 The lessons (2026-12-24)
+
+What a newcomer is told while playing: one sentence with its key, the first time a thing
+matters, one at a time, in the teaching lane (4.7), and never again for that character
+(START.md 7.3). There is no tutorial mode, no window and no stop: a lesson is a strip of
+paper over the hotbar, and the game goes on under it.
+
+`teach.rs` is a table, `LESSONS`: a row a lesson, with what makes it due, what ends it and its
+rows of the words table (`[teach.*]`; a row for each style and for a finger where the hands
+differ). The first that is due is shown. What they are judged by is `Facts`, read from the
+client's state each frame (`app/lessons.rs`): kinds of things (a creature that only stands,
+one that fights and how far it sees), the bar's cells, the pools, the journey. **Nothing
+names a place of a map**, and a test holds the rows to it: a new town is taught by the same
+table.
+
+| Lesson | Due | Ends | Says (Action, a keyboard) |
+|---|---|---|---|
+| `look`, `move` | the first frame | the view turned 30°; walked 3 m | Move the mouse to look around. / `W A S D` to walk. `Space` to jump. |
+| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a Training Dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to the Training Dummy, then `Left click` again.) |
+| `body_skill` | after the first blow, out of a fight | the skill was used | `1` to try Mighty Strike, your body's skill. Use it up close. |
+| `objective` | after it, the goal further than 8 m | read; at the goal | What to do next is at the top right. The gold marker shows where. |
+| `weak` | a blow's number said "Weak!" or "Resisted" | read | "Weak!" means your element hurts this foe more. The icons at the top say which. |
+| `guard` (urgent) | one that fights would see the body two metres nearer | a blow blocked, or the guard held 2 s; a parry, where the guard is one; read, with no guard | Hold `X` to block, or step out of the red shape before the blow lands. / Tap `X` just before the blow lands to parry ... |
+| `kit` (urgent) | in a fight, under 60% health, a kit on the bar | the kit was used | You are hurt. `F` to use a Bandage. It gives health (HP) back. |
+| `second`, `weapon_skill`, `signature` | the cell is open and its banner was read | it was used | `Right click` to try Shield Bash, your second move. Use it up close. |
+| `build` | a stage that opened something was passed, unbound, calm | my character's window was opened | You are unbound: until the Rite, `C` changes your points and elements. |
+| `rest` | calm, health under 75% or mana under 40% | sat down | `Z` to sit down. Stay seated, and health and mana come back. |
+| `cleanse` | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
+| `harm` | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
+| `stamina`, `mana` | under 30%; under 60% | read | The yellow bar is stamina (ST). It fills again when you pause. |
+| `squad` | companions follow, calm | read | Your squad follows you. They wait for your first blow, then fight beside you. (COMPANIONS.md: in a room its commander has not passed, which the first one is.) |
+| `reload`, `next_target` | First Person: the gun reloads; Classic: two that fight see the body | read; another target chosen | The gun reloads itself after its last shot. ... / `Tab` chooses the next enemy in sight. |
+| `journey_map` | as `build`, once `J` opens the map | read | `J` opens your journey: every stage and what it gives. |
+
+- **Who does the thing before being told is not told.**
+- "Read" is ten seconds of the strip on the screen, with nothing to do. Every lesson leaves
+  after twenty (`TEACH_SECS`), done or not, and is had. Neither clock runs while nobody touches anything
+  for five seconds, or while a window or a card covers the lane.
+- **The walk and the first blow are not had by their twenty seconds**: they come back fifteen
+  seconds later until they are done. Filmed as a newcomer plays it (a frame a second, the
+  same day): he walks to three metres from the dummy, where the tracker says "Here", strikes
+  the air, and the only sentence with the key was gone for good after twenty seconds.
+- Calm is a second without a fight and without a banner: a lesson that waited for it flashed
+  up for a frame between two blows.
+- A lesson is up a second at least, and a second passes between two. One whose moment goes
+  before it was up five seconds comes back with the next such moment.
+- The urgent two take the lane from the others (a blow is coming), the bandage from the guard;
+  so the guard's is over with its fight (nobody sees the body, no blow for four seconds): it
+  had hidden the second move's from a Sorceress who stood still beside the beaten master.
+- **What each character has had** is the settings' `taught` (8), by the character's name,
+  thirty characters, in the browser's store too; a server that began again is noticed (the
+  journey says no blow was ever landed, the marks say otherwise) and the marks of that name
+  are dropped. A client that plays by itself (a script without the hub, `--autopilot`) has
+  no lessons.
+- A sentence says "Left click" where the bar has room for `LMB` (`words::cap`).
+
+Rejected: the guard's lesson in one sentence for all ("Hold X to guard" is true of a shield
+and a focus alone: every other weapon a body begins with parries, a tap of 150 ms); a lesson
+that repeats the tracker on the way to the next zone, the unlock's banner or the prompt at a
+thing; a lesson's line in the chat log; the marks on the hub (START.md 7.3: the client's).
+An outside review of the table (Gemini 3.1 Pro, 2026-12-24, ten findings) gave the bandage
+its place before the guard, the end of `cleanse` by the thing done, `stamina` and `mana` that
+stay readable while the bar fills, and three sentences; not taken: a rest lesson for one who
+sat before he was hurt, a shorter scope sentence (it fits), a lesson ended by the fight's end.
+
+Waiting for what they teach: `teach.rack` and `teach.styles` (the practice ground is built in
+the zone and no client asks for it yet), `teach.altar` (the rite).
 
 ## 5. Chat
 
@@ -989,6 +1067,7 @@ client itself:
 | `sensitivity`, `invert`, `fullscreen`, `ui_scale`, `world_detail` | 4.6 (`third_person` is read and dropped since 2026-10-07: the camera is the character's mode's, MODES.md 2) |
 | `volume`, `mute` | the sound (4.6, SOUND.md 3.2): 0 to 100 (70 to begin with), and off altogether |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
+| `taught` | the lessons each character has had (4.10): `Ana: look move; Brann: look` |
 
 No password, no session. A value is a text in double quotes (`\"` and `\\` inside), in
 single quotes, or a bare word, and may be followed by a `#` comment. A line whose key this

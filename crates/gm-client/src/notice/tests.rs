@@ -17,6 +17,7 @@ pub(crate) fn open(time: f32) -> Frame<'static> {
         playing: true,
         covered: false,
         typing: false,
+        idle: false,
         here: "town",
     }
 }
@@ -274,14 +275,11 @@ fn what_is_shown_is_written_to_the_chat_log_once() {
     lanes_on(&mut canvas, &mut n, &open(0.0), false);
     lanes_on(&mut canvas, &mut n, &open(0.1), false);
     let said = n.take_said();
-    assert_eq!(said.len(), 5, "{said:?}");
+    assert_eq!(said.len(), 4, "{said:?}");
     assert!(said.iter().any(|l| l == w(W::UiStallBought)));
     assert!(said.iter().any(|l| l == "+12 Mender"));
-    // A lesson's line has the keys of who plays; a prompt is of the moment and has none.
-    assert!(
-        said.iter().any(|l| l.contains("Tap X just before")),
-        "{said:?}"
-    );
+    // A lesson is no event and a prompt is of the moment: neither has a line.
+    assert!(!said.iter().any(|l| l.contains("Tap ")), "{said:?}");
     assert!(!said.iter().any(|l| l.contains(w(W::PersonSmithPrompt))));
     assert!(said.iter().any(|l| l.starts_with("Sweep")), "{said:?}");
 }

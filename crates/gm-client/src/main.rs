@@ -44,6 +44,7 @@ mod shot;
 mod smithy;
 mod sound;
 mod stats;
+mod teach;
 mod touch;
 mod ui;
 #[cfg(target_arch = "wasm32")]
