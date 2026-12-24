@@ -137,6 +137,14 @@ inset = [1, 1, 1, 1]
 file = "seg_on.png"
 inset = [1, 1, 1, 1]
 
+[piece.seg_paper]
+file = "seg_paper.png"
+inset = [1, 1, 1, 1]
+
+[piece.seg_on_paper]
+file = "seg_on_paper.png"
+inset = [2, 2, 2, 2]
+
 [piece.step]
 file = "step.png"
 inset = [1, 1, 1, 1]
@@ -198,6 +206,14 @@ inset = [1, 1, 1, 1]
 [piece.scroll_knob]
 file = "scroll_knob.png"
 inset = [2, 2, 2, 2]
+
+[piece.scroll_rail_paper]
+file = "scroll_rail_paper.png"
+inset = [1, 1, 1, 1]
+
+[piece.scroll_knob_paper]
+file = "scroll_knob_paper.png"
+inset = [1, 1, 1, 1]
 
 [piece.bar_track]
 file = "bar_track.png"

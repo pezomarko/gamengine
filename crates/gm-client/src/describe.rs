@@ -81,11 +81,14 @@ fn effect(rate: TickRate, st: &ApplyStatus) -> String {
         _ if rate.ticks_to_ms(st.duration) < 100 => say(W::RulesEffectNow, &args),
         Status::Burn | Status::Bleed | Status::Regen => {
             let n = st.magnitude.round() as i64;
-            fill(&say(W::RulesEffectRate, &args), &[("n", Arg::Int(n))])
+            fill(&fill(w(W::RulesEffectRate), &args), &[("n", Arg::Int(n))])
         }
         Status::Slow | Status::Haste | Status::Fortify | Status::Weaken | Status::Fury => {
             let pct = num::pct(st.magnitude);
-            fill(&say(W::RulesEffectPct, &args), &[("pct", Arg::Text(&pct))])
+            fill(
+                &fill(w(W::RulesEffectPct), &args),
+                &[("pct", Arg::Text(&pct))],
+            )
         }
         _ => say(W::RulesEffect, &args),
     }

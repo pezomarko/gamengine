@@ -1,5 +1,6 @@
 //! The market mirror (ECONOMY.md 7): stalls, buys, trades between two bodies here.
 
+use super::words::{W, w};
 use super::*;
 
 impl Run {
@@ -36,27 +37,27 @@ impl Run {
         // Only the zone knows where the player stands: it must be alive, on a
         // tile of the market, and the tile must be free (ECONOMY.md 7).
         let request = (|| {
-            let link = self.cfg.hub.clone().ok_or("this zone has no market")?;
-            let slot = self.hub_slots.get(&id).ok_or("this zone has no market")?;
+            let link = self.cfg.hub.clone().ok_or(w(W::SaidNotHereText))?;
+            let slot = self.hub_slots.get(&id).ok_or(w(W::SaidNotHereText))?;
             let p = self
                 .zone
                 .player(id)
                 .filter(|p| p.alive && !p.ghost)
-                .ok_or("you cannot open a stall now")?;
+                .ok_or(w(W::SaidNotNowText))?;
             let (x, y) = self
                 .world
                 .stall_grids
                 .iter()
                 .find_map(|g| g.tile_at(p.mover.mv.origin))
-                .ok_or("stand on a market tile to open a stall")?;
+                .ok_or(w(W::SaidStallNoTileText))?;
             // One stall per character (ECONOMY.md 7): a keeper back after a
             // restart finds its stall standing, and is told so here rather
             // than by the hub's constraint on every ask.
             if self.stalls.values().any(|s| s.owner == slot.character) {
-                return Err("you already have a stall");
+                return Err(w(W::SaidStallHaveOneText));
             }
             if self.stalls.values().any(|s| (s.tile_x, s.tile_y) == (x, y)) {
-                return Err("that tile is taken");
+                return Err(w(W::SaidStallTileTakenText));
             }
             Ok((link, slot.character, x, y))
         })();
@@ -120,7 +121,9 @@ impl Run {
             }
             _ => {
                 session.end_stall_request();
-                session.send_control(FromZone::StallResult(Err("this zone has no market".into())));
+                session.send_control(FromZone::StallResult(Err(
+                    w(W::SaidStallNoMarketText).into()
+                )));
             }
         }
     }
@@ -156,19 +159,19 @@ impl Run {
             });
         };
         if !session.begin_stall_request() {
-            refuse(session, "one thing at a time: try again in a moment");
+            refuse(session, w(W::SaidOneAtATimeText));
             return;
         }
         // Only the zone knows where the buyer stands: alive, in person, and at
         // that stall (ITEMS.md 5). The rest is the hub's to check.
         let request = (|| {
-            let link = self.cfg.hub.clone().ok_or("this zone has no market")?;
-            let slot = self.hub_slots.get(&id).ok_or("this zone has no market")?;
+            let link = self.cfg.hub.clone().ok_or(w(W::SaidNotHereText))?;
+            let slot = self.hub_slots.get(&id).ok_or(w(W::SaidNotHereText))?;
             let p = self
                 .zone
                 .player(id)
                 .filter(|p| p.alive && !p.ghost)
-                .ok_or("you cannot buy now")?;
+                .ok_or(w(W::SaidNotNowText))?;
             let at = self
                 .stalls
                 .get(&stall)
@@ -178,10 +181,10 @@ impl Run {
                         .iter()
                         .find_map(|g| g.centre(s.tile_x, s.tile_y))
                 })
-                .ok_or("that stall has closed")?;
+                .ok_or(w(W::SaidStallClosedText))?;
             let feet = p.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
             if !stall_in_reach(at.into(), feet.into()) {
-                return Err("walk up to the stall to buy");
+                return Err(w(W::SaidStallFarText));
             }
             Ok((link, slot.character))
         })();
@@ -244,7 +247,7 @@ impl Run {
             return;
         };
         if !session.begin_party_request() {
-            zone_line(session, "one thing at a time: try again in a moment");
+            zone_line(session, w(W::SaidOneAtATimeText));
             return;
         }
         let now = Instant::now();
@@ -280,7 +283,10 @@ impl Run {
                 .map_or_else(String::new, |s| s.name.clone())
         };
         if let Some(s) = self.sessions.get(&id) {
-            zone_line(s, format!("you asked {} to trade", name(with)));
+            zone_line(
+                s,
+                words::said(W::SaidTradeAskedText, &[("who", (&name(with)).into())]),
+            );
         }
         // The other is told once per pair in the time a request waits: asking A, then B,
         // then A again tells nobody twice.
@@ -302,20 +308,20 @@ impl Run {
         with: EntityId,
         other_here: bool,
     ) -> Result<(Arc<HubLink>, CharacterId, CharacterId), &'static str> {
-        let link = self.cfg.hub.clone().ok_or("this zone has no market")?;
+        let link = self.cfg.hub.clone().ok_or(w(W::SaidNotHereText))?;
         let mine = self
             .hub_slots
             .get(&id)
-            .ok_or("this zone has no market")?
+            .ok_or(w(W::SaidNotHereText))?
             .character;
         if with == id {
-            return Err("that is you");
+            return Err(w(W::SaidTradeSelfText));
         }
         let theirs = self
             .hub_slots
             .get(&with)
             .filter(|_| other_here)
-            .ok_or("there is nobody there to trade with")?
+            .ok_or(w(W::SaidTradeNobodyText))?
             .character;
         let feet = |body: EntityId| {
             self.zone
@@ -324,10 +330,10 @@ impl Run {
                 .map(|p| p.mover.mv.origin + Vec3::Z * Hull::Player.mins().z)
         };
         let (Some(a), Some(b)) = (feet(id), feet(with)) else {
-            return Err("not now");
+            return Err(w(W::SaidNotNowText));
         };
         if !trade_in_reach(a.into(), b.into()) {
-            return Err("walk up to them to trade");
+            return Err(w(W::SaidTradeFarText));
         }
         Ok((link, mine, theirs))
     }
@@ -406,7 +412,7 @@ impl Run {
             Err(why) => {
                 for to in [a, b] {
                     if let Some(s) = self.sessions.get(&to) {
-                        zone_line(s, format!("the trade did not open: {why}"));
+                        zone_line(s, words::because(W::SaidTradeNotOpenedText, &why));
                     }
                 }
             }
