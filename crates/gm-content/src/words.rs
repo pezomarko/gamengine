@@ -5,8 +5,10 @@
 
 use std::path::Path;
 
-use gm_core::build::ContentPack;
+use gm_core::build::{Build, BuildError, ContentPack};
+use gm_core::matrix::Attributes;
 use gm_core::tick::TickRate;
+use gm_words::{P, W, count, find, say, w};
 
 use crate::ContentError;
 
@@ -51,6 +53,85 @@ pub fn load_named(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentErro
     let mut pack = crate::load_dir(dir, rate)?;
     name(&mut pack);
     Ok(pack)
+}
+
+/// What a thing is called (WORDS.md 2.11): its template's name in the table; the
+/// template's id with its underscores as spaces for one the table does not know.
+pub fn item(template: &str) -> String {
+    match find("item", template, "name") {
+        Some(name) => name.to_string(),
+        None => template.replace('_', " "),
+    }
+}
+
+/// A layer of a craft by its name (`catalyst` is `Element Stone`).
+pub fn layer(layer: &str) -> &str {
+    find("layer", layer, "name").unwrap_or(layer)
+}
+
+/// A zone at the beginning of a sentence: `The Arena`.
+pub fn place(zone: &str) -> String {
+    gm_words::capital(find("place", zone, "the").unwrap_or(zone))
+}
+
+/// Why the rules of `pack` refuse `build`, as the player reads it: what is wrong and what
+/// to do (WORDS.md 3.7). The screens offer nothing that is refused here, so what is left
+/// (a body or an ability nobody has, a kit slotted by hand) is told in one sentence and is
+/// the log's in full: the caller writes `why` there.
+pub fn build_refused(pack: &ContentPack, build: &Build, why: &BuildError) -> String {
+    let key = match why {
+        BuildError::AttributePoints { spent } => {
+            let over = spent.saturating_sub(Attributes::FREE_POINTS);
+            return count(P::SaidBuildPointsOverText, over.into(), &[]);
+        }
+        BuildError::AttributeUnderFloor => {
+            const KEYS: [&str; 5] = ["str", "agi", "con", "int", "spr"];
+            let low = build.body_def(pack).and_then(|body| {
+                let floors = body.floors.as_array();
+                let i = (0..5).find(|&i| build.attributes.as_array()[i] < floors[i])?;
+                Some((find("attribute", KEYS[i], "name")?, body, floors[i]))
+            });
+            match low {
+                Some((attribute, body, floor)) => {
+                    let args = [
+                        ("attribute", attribute.into()),
+                        ("body", (&body.name).into()),
+                        ("n", u32::from(floor).into()),
+                    ];
+                    return say(W::SaidBuildTooLowText, &args);
+                }
+                None => W::SaidNotPossibleText,
+            }
+        }
+        BuildError::MissingAspect { index, needs } => {
+            let ability = pack.abilities.get(*index as usize);
+            match (ability, find("element", needs.name(), "name")) {
+                (Some(def), Some(element)) => {
+                    let args = [
+                        ("ability", (&def.ability.name).into()),
+                        ("element", element.into()),
+                    ];
+                    return say(W::SaidBuildNeedsElementText, &args);
+                }
+                _ => W::SaidNotPossibleText,
+            }
+        }
+        BuildError::TooManyAspects => W::SaidBuildTwoElementsText,
+        BuildError::GunNeedsRanged => W::SaidBuildStyleWeaponText,
+        BuildError::GunHasNoGuard => W::SaidBuildStyleGuardText,
+        BuildError::FirearmNeedsGun(_) => W::SaidBuildGunStyleText,
+        BuildError::AttributeOutOfRange
+        | BuildError::UnknownAbility(_)
+        | BuildError::WrongSlot { .. }
+        | BuildError::DuplicateAbility(_)
+        | BuildError::SharedCooldownGroup(_)
+        | BuildError::TooManyActives
+        | BuildError::CreatureOnly(_)
+        | BuildError::NotSlottable(_)
+        | BuildError::UnknownBody(_)
+        | BuildError::BodyFrame => W::SaidNotPossibleText,
+    };
+    w(key).to_string()
 }
 
 #[cfg(test)]
@@ -124,5 +205,50 @@ mod tests {
         // Nothing but words moved: the builds (the squad's presets are asked for by key).
         assert_eq!(raw.builds, named.builds);
         assert_eq!(raw.abilities.len(), named.abilities.len());
+    }
+
+    /// Every reason the rules have against a build is a sentence for the player, with the
+    /// table's names in it, and says more than "not possible" where a page could be wrong.
+    #[test]
+    fn a_build_refused_is_told_why() {
+        use gm_core::matrix::Element;
+        let pack = load_named(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let brute = pack.body("brute").expect("the Brute");
+        let floors = pack.bodies[brute as usize].floors;
+        let mut build = Build::of_body(
+            &pack,
+            brute,
+            gm_core::vocab::Mode::Action,
+            floors,
+            Default::default(),
+            Vec::new(),
+        )
+        .expect("a build of its floors");
+        let firebolt = pack.find("firebolt").expect("Firebolt");
+        build.attributes.con = floors.con - 1;
+        let told = |why: BuildError| build_refused(&pack, &build, &why);
+        assert_eq!(
+            told(BuildError::AttributePoints { spent: 31 }),
+            "That is 1 point more than you have. Take one back first."
+        );
+        assert_eq!(
+            told(BuildError::AttributePoints { spent: 35 }),
+            "That is 5 points more than you have. Take some back first."
+        );
+        assert_eq!(
+            told(BuildError::AttributeUnderFloor),
+            format!(
+                "Constitution cannot go under Brute's base of {}.",
+                floors.con
+            )
+        );
+        assert_eq!(
+            told(BuildError::MissingAspect {
+                index: firebolt,
+                needs: Element::Fire
+            }),
+            "Firebolt needs Fire. Choose Fire as one of your elements."
+        );
+        assert_eq!(told(BuildError::UnknownBody(99)), w(W::SaidNotPossibleText));
     }
 }

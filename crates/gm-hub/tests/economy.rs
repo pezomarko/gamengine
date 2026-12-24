@@ -8,9 +8,10 @@ use std::time::Duration;
 use gm_core::loot;
 use gm_hub::Db;
 use gm_hub::economy::{
-    EconError, Economy, HIRE_BURN_PER_CENT, INVENTORY_SLOTS, NOT_FOR_HIRE, NOT_HERE, Outcome,
-    PRICE_CHANGED, STALL_SLOTS, STORAGE_SLOTS, TradeState, TradeStatus, salvage_indices,
+    EconError, Economy, HIRE_BURN_PER_CENT, INVENTORY_SLOTS, Outcome, STALL_SLOTS, STORAGE_SLOTS,
+    TradeState, TradeStatus, salvage_indices,
 };
+use gm_words::{W, w};
 use sqlx::Row;
 
 static WIPED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
@@ -317,13 +318,13 @@ async fn stalls_snap_to_the_grid_and_sell_exactly_once() {
     // The stall-blocking scam: the tile is taken, by constraint.
     assert!(matches!(
         econ.stall_open(rival, "stall_town", 4, 7).await,
-        Err(EconError::State(_))
+        Err(EconError::Taken)
     ));
     // One stall per character, said before the insert (a keeper asking again after a
     // restart must not leave a constraint violation in the database log each second).
     assert!(matches!(
         econ.stall_open(seller, "stall_town", 5, 7).await,
-        Err(EconError::State(why)) if why == "you already have a stall"
+        Err(EconError::State(why)) if why == w(W::SaidStallHaveOneText)
     ));
     let rivals = econ.stall_open(rival, "stall_town", 5, 7).await.unwrap();
 
@@ -369,7 +370,7 @@ async fn stalls_snap_to_the_grid_and_sell_exactly_once() {
     assert_eq!(
         econ.stall_buy(seller, "stall_town", stall, listing, 300)
             .await,
-        Err(EconError::Invalid("that is your own stall".into()))
+        Err(EconError::Invalid(w(W::SaidOwnStallText).into()))
     );
 
     // Eight buyers race for one listing: one wins, nobody else pays.
@@ -469,7 +470,7 @@ async fn buy_orders_escrow_the_coin_and_pay_on_delivery() {
     assert!(matches!(
         econ.buy_order_post(owner, "core/iron", i64::MAX / 2, 1000)
             .await,
-        Err(EconError::Invalid(_))
+        Err(EconError::Malformed(_))
     ));
     let order = econ
         .buy_order_post(owner, "core/iron", 200, 3)
@@ -485,7 +486,7 @@ async fn buy_orders_escrow_the_coin_and_pay_on_delivery() {
     let right = component(&econ, seller, "core/iron").await;
     assert!(matches!(
         econ.buy_order_fill(seller, order, wrong).await,
-        Err(EconError::Invalid(_))
+        Err(EconError::Malformed(_))
     ));
     econ.buy_order_fill(seller, order, right).await.unwrap();
     assert_eq!(coin(&econ, seller).await, 200);
@@ -567,7 +568,7 @@ async fn carry_escrow_pays_only_on_completion() {
         .unwrap();
     assert!(matches!(
         econ.contract_accept(leader, c, &[leader, buyer]).await,
-        Err(EconError::Invalid(_))
+        Err(EconError::Malformed(_))
     ));
     econ.contract_accept(leader, c, &[leader, s2, s3])
         .await
@@ -580,7 +581,7 @@ async fn carry_escrow_pays_only_on_completion() {
     assert!(econ.contract_cancel(buyer, c).await.is_err());
     assert!(matches!(
         econ.contract_accept(s2, c, &[s2]).await,
-        Err(EconError::State(_))
+        Err(EconError::Malformed(_))
     ));
 
     assert!(econ.contract_report(c, Outcome::Completed).await.unwrap());
@@ -784,7 +785,9 @@ async fn crafting_and_decomposition_never_create_anything() {
     assert_eq!(
         econ.craft(p, "cuirass", &[core2, frame2, ember], Some(&room))
             .await,
-        Err(EconError::Invalid("a cuirass takes no catalyst".into()))
+        Err(EconError::Invalid(
+            "No Element Stone fits into Jerkin.".into()
+        ))
     );
     assert!(has(&econ, p, ember).await && has(&econ, p, core2).await);
     let cuirass = econ
@@ -1066,7 +1069,7 @@ async fn a_hire_buys_what_was_listed_and_a_trade_ends_when_its_two_part() {
     // The price shown was another: nothing is hired, nothing moves.
     assert_eq!(
         econ.hire(hirer, avatar, 3, Some(900), |_| true).await,
-        Err(EconError::State(PRICE_CHANGED.into()))
+        Err(EconError::State(w(W::SaidPriceChangedText).into()))
     );
     assert_eq!(coin(&econ, hirer).await, 10_000);
     // The owner makes something else of the character after listing it: the listing,
@@ -1089,7 +1092,7 @@ async fn a_hire_buys_what_was_listed_and_a_trade_ends_when_its_two_part() {
     // A listing whose build cannot be played sells nothing, and nothing is paid.
     assert_eq!(
         econ.hire(hirer, avatar, 3, Some(1_000), |_| false).await,
-        Err(EconError::State(NOT_FOR_HIRE.into()))
+        Err(EconError::State(w(W::SaidHireGoneText).into()))
     );
     assert_eq!(coin(&econ, hirer).await, 10_000);
     let (hire, _) = econ
@@ -1136,7 +1139,7 @@ async fn a_hire_buys_what_was_listed_and_a_trade_ends_when_its_two_part() {
     let second = player(&econ, 10_000).await;
     assert_eq!(
         econ.hire(second, avatar, 3, Some(1_000), |_| true).await,
-        Err(EconError::State(NOT_FOR_HIRE.into()))
+        Err(EconError::State(w(W::SaidHireGoneText).into()))
     );
 
     // Trades. Two in one zone, a stranger, and the ends a trade comes to.
@@ -1185,7 +1188,7 @@ async fn a_hire_buys_what_was_listed_and_a_trade_ends_when_its_two_part() {
     assert!(!strict.trade_view(t, a).await.unwrap().together);
     assert_eq!(
         strict.trade_accept(t, a, v).await,
-        Err(EconError::State(NOT_HERE.into()))
+        Err(EconError::State(w(W::SaidTradeLeftText).into()))
     );
     assert_eq!(
         strict.trade_view(t, a).await.unwrap().state,
@@ -1485,7 +1488,7 @@ async fn the_smith_sells_and_the_forge_charges() {
     assert!(has(&econ, p, iron).await && has(&econ, p, oak).await);
     assert!(matches!(
         econ.smith_buy(p, "nothing", 5).await,
-        Err(EconError::Invalid(_))
+        Err(EconError::Malformed(_))
     ));
     // Without the coin nothing is made. (One silver: under the cheapest part and under
     // the forge's fee, which is two at the owner's scale of 2026-12-24, ECONOMY.md 12.)
@@ -1506,9 +1509,7 @@ async fn the_smith_sells_and_the_forge_charges() {
     assert_eq!(
         econ.craft_parts(p, "cuirass", &[iron], items.layers("cuirass"))
             .await,
-        Err(EconError::Invalid(
-            "a craft needs exactly one core and one frame".into()
-        ))
+        Err(EconError::Invalid(w(W::SaidForgeNeedsText).into()))
     );
     // The fee is the content's, by the made thing's tier: 40 of edge, the standard, 2
     // silver (it was 20 by a rule in the code); one not seen is refused.
@@ -2037,7 +2038,7 @@ async fn two_stacks_of_one_kind_cross() {
     let one = econ.grant_stack(a, "kit", 1).await.unwrap();
     assert_eq!(
         give(one).await,
-        Err(EconError::Invalid(gm_hub::economy::at_the_cap("kit")))
+        Err(EconError::Invalid(gm_hub::economy::at_the_cap("kit", 5)))
     );
     assert_eq!(carries(&econ, a, "kit").await, (1, 1));
     assert_eq!(carries(&econ, b, "kit").await, (5, 1));

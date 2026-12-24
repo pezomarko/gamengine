@@ -480,10 +480,11 @@ fn travel_picks_the_next_stages_place_and_never_a_locked_one() {
     assert!(b.st.shows("Travelling to the Dungeon..."));
     assert!(b.st.find_id("travel.go").unwrap().off);
     assert_eq!(b.key(Key::Enter, Some(&hub)), MenuAction::None);
-    // The zone refuses: the card says so in the table's words, and Go is on again.
-    assert!(b.menu.travel.refused("that zone is full"));
+    // The zone refuses: the card says so in the zone's words, and Go is on again.
+    let full = "The Dungeon is full. Try again in a moment.";
+    assert!(b.menu.travel.refused(full));
     b.idle(Some(&hub));
-    assert!(b.st.shows("The Dungeon is full. Try again in a moment."));
+    assert!(b.st.shows(full));
     assert!(!b.st.find_id("travel.go").unwrap().off);
     assert!(!b.menu.travel.refused("late"), "nothing was waiting");
     // Asked again and let in: the place changes under the card, which closes.
@@ -738,13 +739,13 @@ fn the_chat_shows_what_was_said_and_sends_what_is_typed() {
     );
     // A line that begins with a slash is the client's own: it is not sent.
     for (line, says) in [
-        ("/ignore Mallory", "* not hearing Mallory any more"),
-        ("/ignore", "* ignored: Mallory"),
-        ("/dance", "* /p TEXT, /w NAME TEXT, /r TEXT"),
-        ("/r hello", "* nobody has whispered to you"),
-        ("/w x hello", "* nobody is called x"),
-        ("/w Brena", "* a whisper is /w NAME and what to say"),
-        ("/invite 9", "* nobody is called 9"),
+        ("/ignore Mallory", "* You no longer hear Mallory."),
+        ("/ignore", "* You do not hear Mallory."),
+        ("/dance", "* /p to your party \u{b7} /w NAME"),
+        ("/r hello", "* Nobody has whispered to you."),
+        ("/w x hello", "* Nobody can be called that."),
+        ("/w Brena", "* Type /w, a name and your words"),
+        ("/invite 9", "* Nobody can be called that."),
     ] {
         chat.open = true;
         let typed = UiInput {
@@ -805,9 +806,9 @@ fn the_chat_shows_what_was_said_and_sends_what_is_typed() {
     chat.open = true;
     run(&mut chat, &mut st, &mut ignored, &UiInput::default());
     for says in [
-        "[party] Brena: pull",
-        "[whisper] De Vil: psst",
-        "[to Brena] soon",
+        "[Party] Brena: pull",
+        "[Whisper] De Vil: psst",
+        "[To Brena] soon",
         "Brena whispers: psst",
     ] {
         assert!(st.shows(says), "{says:?} not shown");
