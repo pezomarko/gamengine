@@ -22,9 +22,9 @@ const ORDER_AT_MS: u32 = 350;
 const SECOND_ORDER_MS: u32 = 200;
 /// A post counts as cleared when nothing lives near it for this long.
 const CLEAR_MS: u32 = 1500;
-/// And for this long when it stands near the post and has no view of it: the Antechamber's
-/// is a gallery, and a leader below its edge walked about there till the creatures came back,
-/// in one run of six (2026-12-24, 100 seeds a body).
+/// And for this long when it is near the post and has it in view now and then at most: the
+/// Antechamber's is a gallery, and a leader below its edge walked round and round there till
+/// the creatures came back, in one run of six (2026-12-24, 100 seeds a body).
 const BLIND_CLEAR_MS: u32 = 6000;
 /// The raider judges a post from this near, with the post in view.
 const POST_RADIUS: f32 = 640.0;
@@ -121,8 +121,9 @@ pub struct Raider {
     /// Where it came from: the way back out of trouble.
     home: Option<Vec3>,
     target: Option<EntityId>,
-    /// Since when nothing has lived at the post, and whether it was in view.
-    clear_since: Option<(Tick, bool)>,
+    /// Since when nothing has lived at the post, seen from before it; and from near it.
+    clear_since: Option<Tick>,
+    empty_since: Option<Tick>,
     last_order: Tick,
     /// Fight with its own kit after ordering, instead of staying back.
     pub fights: bool,
@@ -147,6 +148,7 @@ impl Raider {
             home: None,
             target: None,
             clear_since: None,
+            empty_since: None,
             last_order: 0,
             fights: false,
             stands: false,
@@ -282,22 +284,21 @@ impl Raider {
                 )
                 .fraction
                 >= 1.0;
-        if living.is_empty() && near {
-            let since = match self.clear_since {
-                Some((since, view)) if view == in_view => since,
-                _ => s.tick,
-            };
-            self.clear_since = Some((since, in_view));
-            let long = if in_view { CLEAR_MS } else { BLIND_CLEAR_MS };
-            if tick_delta(s.tick, since) >= s.ticks(long) as i32 {
-                self.at += 1;
-                self.clear_since = None;
-                self.target = None;
-                self.phase = Phase::Rest { since: s.tick };
-                self.home = Some(me);
+        let nobody = living.is_empty();
+        let lasts = |since: &mut Option<Tick>, holds: bool, ms: u32| {
+            if !holds {
+                *since = None;
+                return false;
             }
-        } else {
-            self.clear_since = None;
+            tick_delta(s.tick, *since.get_or_insert(s.tick)) >= s.ticks(ms) as i32
+        };
+        let seen_empty = lasts(&mut self.clear_since, nobody && in_view, CLEAR_MS);
+        if lasts(&mut self.empty_since, nobody && near, BLIND_CLEAR_MS) || seen_empty {
+            self.at += 1;
+            (self.clear_since, self.empty_since) = (None, None);
+            self.target = None;
+            self.phase = Phase::Rest { since: s.tick };
+            self.home = Some(me);
         }
 
         match self.phase {
