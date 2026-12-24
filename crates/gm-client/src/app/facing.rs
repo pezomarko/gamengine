@@ -22,6 +22,11 @@ const BACKPEDAL_MORE_DEG: f32 = 25.0;
 /// is drawn this much short of its travel, so that nothing jumps at the line.
 const AHEAD_DEG: f32 = 6.0;
 
+/// Whoever has just struck, cast or guarded goes on facing whom it did that at for so long
+/// before it turns to a side-step: in a fight one blow follows on another, and the body was
+/// turned to its travel and back between any two.
+const FACES_ON_SECS: f32 = 0.3;
+
 /// Ground speed under which there is no way of travel to face.
 const STILL: f32 = 10.0;
 
@@ -60,6 +65,8 @@ pub(crate) struct Facing {
     yaw: f32,
     /// How far from the look its travel has it turned.
     aside: f32,
+    /// How long it has done nothing but stand and go.
+    at_ease: f32,
     /// Drawn running last frame, and for how long the zone has said otherwise.
     ran: bool,
     settling: f32,
@@ -89,6 +96,7 @@ impl Facing {
         Facing {
             yaw: yaw.rem_euclid(360.0),
             aside: 0.0,
+            at_ease: FACES_ON_SECS,
             ran: false,
             settling: 0.0,
         }
@@ -123,6 +131,11 @@ impl Facing {
     pub(crate) fn turn(&mut self, look: f32, travel: Vec3, anim: u8, free: bool, dt: f32) -> f32 {
         let dt = dt.max(0.0);
         let running = matches!(anim, anim::RUN | anim::AIR);
+        if running || anim == anim::IDLE {
+            self.at_ease += dt;
+        } else {
+            self.at_ease = 0.0;
+        }
         let flat = travel.truncate();
         let way = (running && flat.length() > STILL).then(|| flat.y.atan2(flat.x).to_degrees());
         let step = if free {
@@ -136,6 +149,7 @@ impl Facing {
             // (A runner that is not getting on is one whose frames the zone has not got yet:
             // it goes on as it went.)
             let want = match way {
+                _ if self.at_ease < FACES_ON_SECS => 0.0,
                 Some(way) => self.sidestep(between(look, way)),
                 None if running => self.aside,
                 None => 0.0,
@@ -284,6 +298,23 @@ mod tests {
             45.0,
             0.1
         ));
+    }
+
+    #[test]
+    fn who_strikes_as_it_steps_aside_faces_whom_it_strikes_between_the_blows() {
+        let side = Vec3::new(0.0, 180.0, 0.0);
+        let mut f = Facing::placed(0.0);
+        let mut go = |anim: u8, secs: f32| {
+            (0..(secs * 100.0) as u32).for_each(|_| drop(f.turn(0.0, side, anim, false, 0.01)));
+            f.yaw
+        };
+        assert!(near(go(anim::RUN, 1.0), 90.0, AHEAD_DEG + 1.0));
+        for _ in 0..4 {
+            assert!(near(go(anim::SWING, 0.2), 0.0, 0.1));
+            assert!(near(go(anim::RUN, 0.25), 0.0, 0.1));
+        }
+        // The fight over, it runs to the side again.
+        assert!(near(go(anim::RUN, 1.0), 90.0, AHEAD_DEG + 1.0));
     }
 
     #[test]
