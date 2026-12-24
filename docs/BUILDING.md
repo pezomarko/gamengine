@@ -826,8 +826,8 @@ scripts/dev/reference-pc.sh table DIR                     # the table again from
 ```
 
 **How a bench runs there without a window.** `gm-client --headless` renders into a texture
-of its own on whatever adapter wgpu gives it, and has done so since Phase 1: `--software`
-only chooses the adapter. With no surface there is no window, no X connection, no settings
+of its own on whatever adapter wgpu gives it; `--software` only chooses the adapter, so
+nothing had to be untied. With no surface there is no window, no X connection, no settings
 file read, no sound device opened and no log beside his settings. On the PC the only Vulkan
 driver is NVIDIA's, which renders offscreen with no display server at all, so the adapter
 is the 1060 (`bench: mode=headless adapter="NVIDIA GeForce GTX 1060 6GB" backend=Vulkan
@@ -842,10 +842,10 @@ server of ours, which gets no GPU beside his: neither is done.
 **What the script does.** From the build machine it copies the release client, `assets/built`,
 `assets/maps/built`, `assets/textures`, a hundred generated avatars at the triangle ceiling
 (`gm-tools model synth`, made here, kept in `target/avatars/100` as `check-avatars.sh` keeps
-them) and itself to `~/gm-reference/` on the PC (`rsync` over SSH; about 105 MB; `--delete`
-only inside `build/` and `avatars/` there), then runs its other half there. The standard
-set, at 1920×1080 and at the size of his screen (read from `/var/log/Xorg.0.log`, a file
-anyone may read; his display is never asked):
+them) and itself to `~/gm-reference/` on the PC (`rsync` over SSH; the directory was 124 MB
+after a morning's runs; `--delete` only inside `build/` and `avatars/` there), then runs its
+other half there. The standard set, at 1920×1080 and at the size of his screen (read from
+`/var/log/Xorg.0.log`, a file anyone may read; his display is never asked):
 
 | Scene | What it is |
 |---|---|
@@ -883,11 +883,23 @@ pictures).
 - One campaign job on that GPU at a time: an exclusive `flock` on
   `~/gm-reference/gpu.lock`, held for one scene at one size (seconds) and released between
   scenes, so that another job can take its turn (`flock -w 3600
-  ~/gm-reference/gpu.lock nice -n 19 COMMAND` is all it needs).
+  ~/gm-reference/gpu.lock nice -n 19 COMMAND` is all it needs). One reference run at a time:
+  `~/gm-reference/run.lock`.
 - Everything at `nice 19`. A client that does not end is killed after five minutes; when
   the run ends, however it ends, nothing of ours is left running (`status` says so: it
-  lists every process whose program is under `~/gm-reference/`).
-- Removal: `rm -r ~/gm-reference` on the PC, by hand. Nothing else was written.
+  lists every process whose program is under `~/gm-reference/`). The half on the PC says a
+  word a second to the half that started it, so a lost connection ends it and its client
+  within seconds (tried with `kill -9` of the local `ssh` in the middle of the hundred
+  bodies: client gone, lock free, cache empty 3 s later).
+- Removal: `rm -r ~/gm-reference` on the PC, by hand. The script writes nowhere else.
+
+Reviewed by Gemini (2026-12-24, the script alone): eight findings. Taken: what is left at
+the end is found by its program's path and ended, then killed; a client past its five
+minutes is killed if asking does not end it; temporary files go to `~/gm-reference/tmp`
+(`TMPDIR`); the table's Python does not fall over a run without frame times or an empty
+field; the cache's cap is checked before it is sent as an argument. Answered another way:
+"emptying the cache at the end races another run" by `run.lock`, since the cache is emptied
+for the next scene too.
 
 **Reading the numbers.** He works on that machine (builds, a camera's stream, a browser), so
 its four threads are seldom free, and at `nice 19` the client is the first to be put aside:
