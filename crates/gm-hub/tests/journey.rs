@@ -488,10 +488,7 @@ async fn a_first_journey_leaves_five_silver_and_none_of_it_before_a_fight() {
     .await
     .unwrap();
     let ledger: Vec<(&str, i64)> = ledger.iter().map(|(r, a)| (r.as_str(), *a)).collect();
-    assert_eq!(
-        ledger,
-        [("journey", 1), ("journey", 2), ("drop", 2)]
-    );
+    assert_eq!(ledger, [("journey", 1), ("journey", 2), ("drop", 2)]);
     let econ = gm_hub::economy::Economy::new(stand.db.pool().clone());
     assert_eq!(econ.audit().await.unwrap(), 0);
     let supply = econ.supply().await.unwrap();
