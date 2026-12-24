@@ -122,11 +122,24 @@ fn own_script_of(c: &ClientState) -> Option<(&gm_core::vocab::Ability, u32)> {
 /// predicted tick (`own_script_of`): its swing on the tick the blow becomes active.
 fn own_anim_of(c: &ClientState) -> u8 {
     use gm_core::sim::anim;
+    use gm_core::vocab::Verb;
     let said = c.own_anim;
+    // A blow or a cast the prediction runs once its dash, guard or parry is over is drawn
+    // before the zone's word of that, which is a round trip old: else a blow pressed as a
+    // dash ends is heard at its strike and drawn late or never (FEEL.md 9; review RA1, F6).
+    // (A dash's or a guard's own script is the zone's word's: it is not drawn over it.)
+    let over = c.mover.dash.is_none() && c.mover.guard == gm_core::sim::GuardState::None;
+    let runs = own_script_of(c).is_some_and(|(a, _)| {
+        !matches!(
+            a.steps.first().map(|s| &s.verb),
+            Some(Verb::MoveSelf(_) | Verb::Guard(_)) | None
+        )
+    });
+    let drawn_over = over && runs && matches!(said, anim::DASH | anim::GUARD | anim::PARRY);
     if !c.synced() {
         anim::IDLE
     } else if !c.own_alive
-        || !(anim::acts(said) || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
+        || !(anim::acts(said) || drawn_over || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
     {
         // Dead, staggered, commanding, dashing, guarding: the zone's word.
         said

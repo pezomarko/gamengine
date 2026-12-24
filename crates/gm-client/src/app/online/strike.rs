@@ -1559,3 +1559,181 @@ fn ra1_a_blow_on_the_own_body_is_one_moment() {
         "{apart} of {counted} blows on the own body shown at two moments"
     );
 }
+
+/// RA1 (review, finding F6): the own blow pressed as a dash (a guard, a parry) ends. The
+/// zone's word on the own body's stance is a round trip old, and `own_anim_of` draws that
+/// word over the predicted script while it says `DASH` (`GUARD`, `PARRY`); the strike's
+/// sound goes by the prediction alone (`Scene::predicted`). The primary is pressed at
+/// local tick `WINDUP_AT`; every local tick the snapshot that acknowledges the tick `rtt`
+/// ticks before comes, saying what the zone's body did on that tick: the dash until the
+/// press, then the blow's own stances.
+fn own_after_dash_case(rate: TickRate, fps: f32, phase: f32, rtt: u32) -> (Moments, u32, u32) {
+    let world = BoxWorld::floor();
+    let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+    c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[]))
+        .expect("a snapshot");
+    let dt = rate.dt();
+    let frame_dt = 1.0 / fps;
+    let set = made_up_set();
+    let mut animator = Animator::new(anim::IDLE);
+    let mut effects = Effects::default();
+    let mut scene = heard_scene(dt);
+    let mut mesh = FxMesh::default();
+    let mut moments = Moments::default();
+    let mut accumulator = phase * dt;
+    let mut strike: Option<u32> = None;
+    // The tick the blow's script began on, and its ability.
+    let mut began: Option<(u32, u8)> = None;
+    let mut cues = 0;
+    let mut zone_tick = 1;
+    for frame in 0..(4.0 * fps) as usize {
+        let now = frame as f32 * frame_dt;
+        accumulator += frame_dt.min(0.25);
+        let mut steps = 0;
+        let mut actions: Vec<(u32, Action)> = Vec::new();
+        while accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
+            let tick = c.tick + 1;
+            let held = (WINDUP_AT..WINDUP_AT + 6).contains(&tick);
+            let input = Input {
+                buttons: if held { buttons::PRIMARY } else { 0 },
+                ..Input::default()
+            };
+            c.local_tick(&world, input);
+            actions.extend(c.actions.iter().map(|a| (c.tick, *a)));
+            for a in &c.actions {
+                if let Action::Swing {
+                    ability,
+                    active_from,
+                    ..
+                } = a
+                {
+                    strike = strike.or(Some(*active_from));
+                    began = began.or(Some((c.tick, *ability)));
+                }
+            }
+            // The zone's word on the tick it has run by now: a round trip old.
+            let acked = c.tick.saturating_sub(rtt);
+            let script = began.and_then(|(at, ability)| {
+                let elapsed = acked.checked_sub(at)?;
+                let ab = &c.sheet.kit.abilities[ability as usize];
+                let (to_swing, active, _) = blow_ticks(ab);
+                // (To the end of its swing: the test asks nothing of what comes after.)
+                (elapsed < to_swing + active).then(|| gm_core::sim::script_anim(ab, elapsed))
+            });
+            let over = began.is_some_and(|(at, _)| acked >= at) && script.is_none();
+            if acked >= 1 && !over {
+                zone_tick += 1;
+                let mut s = Snapshot::new(zone_tick);
+                s.last_input_tick = acked;
+                // (The zone's body has paid for the blow from the tick it began on.)
+                let paid = script.is_some();
+                s.own = OwnState {
+                    stamina: if paid {
+                        c.mover.stamina
+                    } else {
+                        c.sheet.derived.stamina
+                    } as u16,
+                    focus: c.sheet.derived.focus as u16,
+                    ..OwnState::default()
+                };
+                let mut own = EntityState {
+                    health: Some(100),
+                    ..record(OWN_ID, 1, 0.0, script.unwrap_or(anim::DASH), 0)
+                };
+                if script.is_some() {
+                    own.flags |= flags::SCRIPT;
+                }
+                s.entities = vec![own];
+                s.normalize(None);
+                c.on_snapshot(&world, &s.encode(None)).expect("a snapshot");
+            }
+            accumulator -= dt;
+            steps += 1;
+        }
+        effects.begin(frame_dt);
+        let own_anim = own_anim_of(&c);
+        let script = own_script_of(&c);
+        effects.fighter(
+            &Fighter {
+                key: OWN,
+                feet: c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z,
+                chest: crate::fx::chest_of(false),
+                yaw: c.mover.yaw,
+                anim: own_anim,
+                swing: script.and_then(|(ability, _)| swing_of(ability, dt)),
+                side: Side::Own,
+                health: Some(100),
+            },
+            &mut mesh,
+        );
+        mark(&mut moments.slash, frame, effects.slashed > 0);
+        effects.end();
+        let me = OwnNow {
+            id: OWN_ID,
+            pos: c.mover.mv.origin,
+            on_ground: true,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        };
+        let anims = std::mem::take(&mut c.own_anims);
+        scene.own(now, me, &anims, &actions);
+        scene.predicted(c.tick, c.mover.script.map(|s| s.ability));
+        let heard = scene.take(Vec3::ZERO);
+        let swings = heard.iter().filter(|h| h.cue == Cue::Swing).count() as u32;
+        mark(&mut moments.cue, frame, swings > 0);
+        cues += swings;
+        let reached = strike.is_some_and(|s| gm_core::sim::tick_delta(c.tick, s) >= 0);
+        mark(&mut moments.reached, frame, reached);
+        let _ = (&set, &mut animator);
+    }
+    assert!(strike.is_some(), "the press swung");
+    (moments, effects.slashed, cues)
+}
+
+#[test]
+fn ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard() {
+    let mut wrong = 0;
+    let mut counted = 0;
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        let hz = rate.hz();
+        let dt = rate.dt();
+        let pack = test_content::pack(rate);
+        let index = pack.find("sword").expect("in the pack") as usize;
+        let (windup, _, _) = blow_ticks(&pack.abilities[index].ability);
+        for rtt_ms in [40.0_f32, 80.0, 120.0, 160.0, 200.0, 250.0] {
+            let rtt = (rtt_ms / 1000.0 / dt).round().max(1.0) as u32;
+            let (mut cases, mut late, mut never, mut worst) = (0, 0, 0, 0.0_f32);
+            for fps in FPS {
+                for p in 0..PHASES {
+                    let (m, slashes, cues) =
+                        own_after_dash_case(rate, fps, p as f32 / PHASES as f32, rtt);
+                    cases += 1;
+                    assert_eq!(cues, 1, "the strike is heard once");
+                    assert_eq!(m.cue, m.reached, "on the frame its tick is reached");
+                    match (m.slash, m.cue) {
+                        (Some(s), Some(c)) if s == c && slashes == 1 => {}
+                        (Some(s), Some(c)) => {
+                            late += 1;
+                            worst = worst.max((s as f32 - c as f32) * 1000.0 / fps);
+                        }
+                        _ => never += 1,
+                    }
+                }
+            }
+            println!(
+                "{hz} Hz, the sword (wind-up {windup} ticks, {:.0} ms), a round trip of {rtt} \
+                 ticks ({:.0} ms): of {cases} blows heard at their strike, the slash a frame or \
+                 more after its sound in {late} (up to {worst:.0} ms), never made in {never}",
+                windup as f32 * dt * 1000.0,
+                rtt as f32 * dt * 1000.0
+            );
+            counted += cases;
+            wrong += late + never;
+        }
+    }
+    assert_eq!(
+        wrong, 0,
+        "{wrong} of {counted} own blows heard without their slash on the frame"
+    );
+}

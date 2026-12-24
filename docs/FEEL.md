@@ -641,6 +641,18 @@ that is not marked "by design, because".
   sight): 210 cases, 0 wrong; heard as a meeting, its 42 were wrong. Not kept: a bolt seen
   by a squad member's eye only (the zone sends those too), which this client would take for
   gone from sight; a party's eyes are not the client's to know.
+- 2026-12-24. An own blow pressed as a dash, a guard or a parry ends is drawn as it is
+  heard (package AP6a, part 0; review RA1, F6; report AP3 7 had seen it). The own body was
+  drawn by the zone's word while that said `DASH`, `GUARD` or `PARRY`, a round trip old,
+  whatever the prediction ran, and its strike was heard by the prediction alone: with a
+  round trip longer than the wind-up the slash came late or never (the reviewer's test, the
+  sword, 21 blows a line: at 203 ms at 64 Hz 18 late by up to 50 ms and 3 never; at 200 ms
+  at 20 Hz 21 late by up to 67 ms; at 250 ms 21 of 21 never at both rates; 84 of 252). Now a
+  script the prediction runs, once its own dash and guard are over (`Mover::dash`,
+  `Mover::guard`), is drawn over the zone's `DASH`, `GUARD` and `PARRY` (`own_anim_of`); a
+  dash's or a guard's own script is not, and `STAGGER`, `DEAD`, `DOWN` and the command
+  stance stay the zone's (a script the zone stopped leaves the prediction by the same
+  snapshot). 0 of 252 now (`ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard`).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
