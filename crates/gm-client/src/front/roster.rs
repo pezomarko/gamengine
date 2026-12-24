@@ -143,7 +143,8 @@ impl Front {
         let pack = self.content.as_ref();
         // The row leaves the button that leads on its room at the right.
         let room = Rect::new(row.x, row.y, row.w - 130.0 * s, row.h);
-        let cells = stage::row_of(room, self.characters.len(), side, ui.line(), 4.0 * s);
+        let widths = vec![side; self.characters.len()];
+        let cells = stage::row_of(room, &widths, side + ui.line(), 4.0 * s);
         let mut clicked = None;
         for (i, (c, cell)) in self.characters.iter().zip(cells).enumerate() {
             let body = pack.and_then(|p| c.build.body_def(p));

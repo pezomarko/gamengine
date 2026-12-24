@@ -138,7 +138,15 @@ fn faces<C: Canvas>(
     at: usize,
     looks: Looks<'_>,
 ) -> Option<usize> {
-    let cells = stage::row_of(row, pack.bodies.len(), side, ui.line(), 4.0 * ui.scale);
+    // A cell is as wide as its face or its name, whichever is wider: no name runs into
+    // its neighbour's.
+    let s = ui.scale;
+    let widths: Vec<f32> = pack
+        .bodies
+        .iter()
+        .map(|b| side.max(ui.text_width(&b.name) + 4.0 * s))
+        .collect();
+    let cells = stage::row_of(row, &widths, side + ui.line(), 3.0 * s);
     let mut picked = None;
     for (i, (body, cell)) in pack.bodies.iter().zip(cells).enumerate() {
         let face = looks.portrait(Some(&body.key), body.frame);

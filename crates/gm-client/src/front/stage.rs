@@ -108,13 +108,18 @@ pub fn most_that_fits(most: u8, room_h: f32, mut high_at: impl FnMut(u8) -> f32)
     last
 }
 
-/// A row of pictures to pick one from, in the middle of `r`: cells `side` wide with the
-/// name under each. Returns the cells.
-pub fn row_of(r: Rect, n: usize, side: f32, line: f32, gap: f32) -> Vec<Rect> {
-    let total = n as f32 * side + n.saturating_sub(1) as f32 * gap;
-    let x = (r.x + (r.w - total) * 0.5).round();
-    (0..n)
-        .map(|i| Rect::new(x + i as f32 * (side + gap), r.y, side, side + line))
+/// A row of pictures to pick one from, in the middle of `r`: a cell for each of `widths`
+/// (a face with its name under it: as wide as the wider of the two), `high` tall.
+pub fn row_of(r: Rect, widths: &[f32], high: f32, gap: f32) -> Vec<Rect> {
+    let total: f32 = widths.iter().sum::<f32>() + widths.len().saturating_sub(1) as f32 * gap;
+    let mut x = (r.x + (r.w - total) * 0.5).round();
+    widths
+        .iter()
+        .map(|w| {
+            let cell = Rect::new(x, r.y, *w, high);
+            x += w + gap;
+            cell
+        })
         .collect()
 }
 
