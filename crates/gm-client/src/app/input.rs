@@ -302,15 +302,25 @@ impl App {
 
     /// A left click in the RPG mode (MODES.md 5.2, 5.5): a target, the primary at the
     /// target, or a walk.
-    pub(super) fn rpg_click(&mut self) {
+    pub(super) fn rpg_click(&mut self, finger: bool) {
         let Some((vp, size)) = self.view.last_vp else {
             return;
         };
         let Some((from, dir)) = crate::rpg::Rpg::ray(vp, size, self.pointer.cursor) else {
             return;
         };
-        let bodies = self.rpg_bodies();
-        self.rpg.click(&self.bsp, from, dir, &bodies);
+        let on = self.rpg_on(self.pointer.cursor, finger);
+        self.rpg.press_on(&self.bsp, from, dir, on);
+    }
+
+    /// The body a press at a pixel is on: the one under it, or under a finger the enemy
+    /// it landed beside (`Rpg::near`).
+    fn rpg_on(&self, at: (f32, f32), finger: bool) -> Option<u32> {
+        self.rpg_under(at).or_else(|| {
+            let (vp, size) = self.view.last_vp.filter(|_| finger)?;
+            let glass = (vp, size, self.ui_scale());
+            crate::rpg::Rpg::near(&self.bsp, glass, at, &self.rpg_bodies())
+        })
     }
 
     /// The body under a pixel in the RPG mode, by the last frame's view.
@@ -545,7 +555,7 @@ impl App {
                 TouchEvent::Press(..) | TouchEvent::Move(..) | TouchEvent::Release(..) => {}
                 TouchEvent::Tap(Zone::World, at) if !up => {
                     self.pointer.cursor = at;
-                    self.rpg_click();
+                    self.rpg_click(true);
                 }
                 TouchEvent::Tap(Zone::Look, _) if !up => {
                     self.input.mouse.insert(MouseButton::Left);
@@ -553,7 +563,7 @@ impl App {
                 }
                 TouchEvent::Tap(..) => {}
                 TouchEvent::LongPress(Zone::World, at) if !up => {
-                    if self.rpg.hover(self.rpg_under(at)) == crate::rpg::Hover::Attack {
+                    if self.rpg.hover(self.rpg_on(at, true)) == crate::rpg::Hover::Attack {
                         self.rpg.ask(crate::rpg::Act::Secondary);
                     }
                 }
@@ -713,7 +723,7 @@ impl App {
             let platform = self.input.platform();
             let is = |input, action| keys::does(input, action, Style::Rpg, platform);
             if is(keys::Input::Mouse(button), keys::Action::Pick) {
-                self.rpg_click();
+                self.rpg_click(false);
             } else if is(keys::Input::Drag(button), keys::Action::Look) {
                 self.pointer.rpg_right = Some((
                     Instant::now(),

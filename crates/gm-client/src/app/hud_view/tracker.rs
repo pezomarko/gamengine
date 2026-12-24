@@ -351,8 +351,10 @@ pub(super) fn hud_goal<C: HudCanvas>(
     let arrow = 16.0 * s;
     let w = nw.max(dw) + 8.0 * s + arrow + 10.0 * s;
     let h = 32.0 * s;
+    // (Under fingers the right edge is their buttons': the plate ends beside them.)
+    let edge = if layout.touch { CELL + 8.0 } else { 0.0 };
     let x = if to_right {
-        fw - MARGIN * s - w
+        fw - (MARGIN + edge) * s - w
     } else {
         MARGIN * s
     };

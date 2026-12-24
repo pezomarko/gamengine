@@ -203,6 +203,53 @@ impl Rpg {
         best.map(|(_, id)| id)
     }
 
+    /// The enemy a finger is for that landed beside one (MODES.md 5.6): the nearest on
+    /// the glass whose body, or whose name over it, is within `REACH` dots of `at` and in
+    /// sight. A body across the Yard is ten dots wide on a phone and a finger is forty:
+    /// without this a tap at it was a walk to the ground behind it.
+    pub fn near(
+        world: &dyn CollisionWorld,
+        (vp, size, dot): (Mat4, (f32, f32), f32),
+        at: (f32, f32),
+        bodies: &[Body],
+    ) -> Option<u32> {
+        // (A name's plate stands over the head: 24 dots high with its gap, some 80 wide.)
+        const REACH: f32 = 16.0;
+        const NAME: (f32, f32) = (40.0, 24.0);
+        let (from, _) = Rpg::ray(vp, size, at)?;
+        let on_glass = |p: Vec3| {
+            let clip = vp * p.extend(1.0);
+            (clip.w > 1.0).then(|| {
+                let (x, y) = (clip.x / clip.w, clip.y / clip.w);
+                ((x + 1.0) * 0.5 * size.0, (1.0 - y) * 0.5 * size.1)
+            })
+        };
+        let mut best: Option<(f32, u32)> = None;
+        for b in bodies.iter().filter(|b| b.enemy) {
+            let cap = b.capsule();
+            let up = Vec3::Z * cap.radius;
+            let ends = (
+                on_glass(cap.a.max(cap.b) + up),
+                on_glass(cap.a.min(cap.b) - up),
+            );
+            let (Some(head), Some(feet)) = ends else {
+                continue;
+            };
+            let across = |x: f32, half: f32| ((at.0 - x).abs() - half).max(0.0);
+            let along = |top: f32, foot: f32| (top - at.1).max(at.1 - foot).max(0.0);
+            let body = across((head.0 + feet.0) * 0.5, 0.0).hypot(along(head.1, feet.1));
+            let name = across(head.0, NAME.0 * dot).hypot(along(head.1 - NAME.1 * dot, head.1));
+            let far = body.min(name);
+            if far > REACH * dot || best.is_some_and(|(d, _)| d <= far) {
+                continue;
+            }
+            if world.trace(Hull::Point, from, cap.center()).fraction >= 1.0 {
+                best = Some((far, b.id));
+            }
+        }
+        best.map(|(_, id)| id)
+    }
+
     /// What the pointer would do where it is (MODES.md 5.5): the cursor says so.
     pub fn hover(&self, under: Option<u32>) -> Hover {
         if self.cast.is_some() {
@@ -219,10 +266,11 @@ impl Rpg {
     /// on the target, the primary at it (Tales of Pirates, Ether Saga: the first click
     /// picks, the next attacks; the director, 2026-10-08); on the ground, a walk there.
     /// With a cast waiting (MODES.md 5.3), the click is where it goes: a body is targeted
-    /// and the cast asked at it, the ground has it placed there.
-    pub fn click(&mut self, world: &dyn CollisionWorld, from: Vec3, dir: Vec3, bodies: &[Body]) {
+    /// and the cast asked at it, the ground has it placed there. `on` is the body the press
+    /// is on (`pick`; a finger's is not always the ray's: `near`).
+    pub fn press_on(&mut self, world: &dyn CollisionWorld, from: Vec3, dir: Vec3, on: Option<u32>) {
         let cast = self.cast.take();
-        if let Some(id) = Self::pick(world, from, dir, bodies) {
+        if let Some(id) = on {
             if let Some(act) = cast {
                 self.clear_target();
                 self.target = Some(id);
@@ -462,6 +510,13 @@ mod tests {
     use super::*;
     use gm_core::collide::BoxWorld;
 
+    impl Rpg {
+        /// A mouse's click: on the body the ray meets.
+        fn click(&mut self, world: &dyn CollisionWorld, from: Vec3, dir: Vec3, bodies: &[Body]) {
+            self.press_on(world, from, dir, Rpg::pick(world, from, dir, bodies));
+        }
+    }
+
     fn dummy(id: u32, x: f32, y: f32) -> Body {
         Body {
             id,
@@ -470,6 +525,35 @@ mod tests {
             crouched: false,
             enemy: true,
         }
+    }
+
+    /// MODES.md 5.6: a tap beside an enemy, or on its name, is at it; one well clear of it
+    /// is the ground's; a friend is no reason not to walk; and a wall is a wall.
+    #[test]
+    fn a_finger_beside_an_enemy_is_at_it() {
+        let world = BoxWorld::floor();
+        let size = (2340.0, 1080.0);
+        let (eye, dot) = (Vec3::new(0.0, 0.0, 200.0), 3.0);
+        let mut far = dummy(7, 900.0, 0.0);
+        let vp = glam::camera::rh::proj::directx::perspective(1.0, size.0 / size.1, 4.0, 8192.0)
+            * glam::camera::rh::view::look_at_mat4(eye, far.centre(), Vec3::Z);
+        let near = |at, bodies: &[Body]| Rpg::near(&world, (vp, size, dot), at, bodies);
+        // The body is in the middle of the frame.
+        let mid = (size.0 * 0.5, size.1 * 0.5);
+        assert_eq!(near(mid, &[far]), Some(7));
+        assert_eq!(near((mid.0 + 40.0, mid.1), &[far]), Some(7), "beside it");
+        assert_eq!(
+            near((mid.0 + 90.0, mid.1 + 90.0), &[far]),
+            None,
+            "clear of it"
+        );
+        // Over its head stands its name, forty dots to either side.
+        let head = (0..400)
+            .map(|up| mid.1 - up as f32)
+            .find(|y| near((mid.0 + 150.0, *y), &[far]).is_some());
+        assert!(head.is_some(), "a tap on the end of its name is at it");
+        far.enemy = false;
+        assert_eq!(near(mid, &[far]), None);
     }
 
     #[test]
