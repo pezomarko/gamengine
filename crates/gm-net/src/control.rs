@@ -162,7 +162,7 @@ pub enum RoleLens {
 /// the zone's own `Practised`): a code, with its numbers, that the client words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
 pub enum TrialFailure {
-    /// Neither the own share of the damage (per mille) nor the last blow.
+    /// Neither the own part of the party's work (per mille) nor the last blow.
     OwnShare {
         have: u16,
         need: u16,
@@ -231,9 +231,11 @@ pub struct TrialResult {
     pub first: bool,
     /// Seconds from engaging to clearing.
     pub secs: u32,
-    /// The candidate's own damage, per mille of the damage its party dealt to the
-    /// encounter (its companions' and its party's people's with its own).
-    pub own_damage: u16,
+    /// The candidate's own part: its own work (the damage it dealt, the healing it is
+    /// credited for, the blows the creatures aimed at it), per mille of the work of its
+    /// whole party (itself, its party's people, their companions): what the trial's
+    /// `own` asks of. (`own_damage` until 2026-12-24; the same place on the wire.)
+    pub own_part: u16,
     pub last_blow: bool,
     /// Deaths among the candidate and its companions.
     pub party_deaths: u8,
@@ -1203,7 +1205,7 @@ mod tests {
                 passed: false,
                 first: true,
                 secs: 35,
-                own_damage: 120,
+                own_part: 120,
                 last_blow: false,
                 party_deaths: 0,
                 helpers: vec![Helper {

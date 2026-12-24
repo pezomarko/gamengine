@@ -253,7 +253,7 @@ impl Run {
             // The hub's to say, with what it paid.
             first: false,
             secs,
-            own_damage: pm(standing.own),
+            own_part: pm(standing.own),
             last_blow: standing.last_blow,
             party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
             helpers,

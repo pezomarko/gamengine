@@ -26,7 +26,9 @@ pub struct Raid {
     bodies: Vec<Body>,
     areas: Vec<AreaSight>,
     seed: u64,
-    /// Fight beside the squad instead of leading from the back.
+    /// Fight beside the squad instead of leading from the back. A raid's leader does
+    /// (START.md 5: a step is not cleared for somebody who does nothing: a leader that
+    /// never acts passes none, and the gates measure a party whose leader takes part).
     pub fights: bool,
 }
 
@@ -67,7 +69,7 @@ impl Raid {
             bodies: Vec::new(),
             areas: Vec::new(),
             seed,
-            fights: false,
+            fights: true,
         }
     }
 

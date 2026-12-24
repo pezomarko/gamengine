@@ -229,7 +229,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         objectives(&director.nav, spawn, &posts),
     );
     raider.fights = setup.fights;
-        raider.stands = setup.stands;
+    raider.stands = setup.stands;
     raider.split = setup.split;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {

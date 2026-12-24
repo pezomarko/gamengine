@@ -1107,7 +1107,7 @@ Appended to `FromZone`:
 |---|---|
 | `Journey(Journey)` | after `Content` at a join (to a character of a hub), and whenever a reading of the hub changes it |
 | `Unlocked { stage, cell, ability }` | a stage's pass opened `cell` (bits of `gm_core::build::opens`: second 1, spell 4, signature 8, arena 16); `ability` is what now sits in it, an index into the pack (`None`: the weapon in hand and the body's element bring nothing there). The key is the client's to name |
-| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_damage` (per mille), `last_blow`, `party_deaths`, `helpers` (at most 5: `name`, `companion`, `damage`, `healing` per mille), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
+| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_part` (per mille), `last_blow`, `party_deaths`, `helpers` (at most 5: `name`, `companion`, `damage`, `healing` per mille), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
 | `Death(Death)` | to the one who died: `killer` (0 the world), `by` (`Delivery`: melee, projectile, area, over time), `dtype`, `heavy`, `advice` (`Advice`: none, use a kit, guard, dodge the heavy blow, step out, cleanse, close in), `kits_left` |
 | `Moment { kind, other }` | to the two bodies of a moment: `Parried`, `WasParried`, `GuardBroke`, `BrokeGuard`, `Staggered` |
 | `Practice(Result<Option<PracticeState>, String>)` | the own practice state (`weapon`, `off`, `form`, `rack`: what the rack in reach lends), or why not |
@@ -1156,14 +1156,16 @@ to the client of the character they are about, and to nobody else.
   right before the old `Trial { key, name, passed, detail, secs }`, which is still sent
   (its sentence is what the client prints today; it goes when a client draws the result).
   `first`: the hub's answer: this report wrote the pass (always false for a failure and
-  for a body without a hub). `own_damage`: the candidate's own damage, per mille of the
-  damage its party dealt to the encounter (its companions' and its party's people's with
-  its own; another party's is not counted). `last_blow`:
-  its own hand felled the last creature of the encounter to fall. `party_deaths`: deaths
-  among it and its companions. `helpers`: the other bodies of its party on the ledger
-  (companions, and the people of its party), the most damage first, five at most, each
-  with its share of the party's damage and of the party's credited healing (with
-  `own_damage` they are the whole); other parties are not named. `reward`: what the hub paid for this pass: the stage's reward at its first
+  for a body without a hub). `own_part` (called `own_damage` until 2026-12-24; the same place on the
+  wire): the candidate's own part: its own work (the damage it dealt, the healing it is
+  credited for, the blows the creatures aimed at it: what the loot's split counts), per
+  mille of the work of its whole party (itself, its party's people, their companions;
+  another party's is not counted). It is what the trial's `own` asks of, the same number
+  of each of a party's people. `last_blow`: its own hand felled the last creature of the
+  encounter to fall. `party_deaths`: deaths among it and its companions. `helpers`: the
+  other bodies of its party on the ledger (companions, and the people of its party), the
+  most damage first, five at most, each with its share of the party's damage and of the
+  party's credited healing; other parties are not named. `reward`: what the hub paid for this pass: the stage's reward at its first
   pass, less what found no room (kits over the stack's cap, shot with no firearm in
   hand); else empty. The reading that follows carries the coin and the stacks. `failure`:
   the first condition that failed (`OwnShare { have, need }` for a step whose candidate

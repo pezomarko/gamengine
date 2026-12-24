@@ -54,6 +54,10 @@ fail() { echo "FAIL: $*"; status=1; }
 atmost()  { if (( $(echo "$1 $2" | awk '{print ($1 > $2)}') )); then fail "$3 $1 exceeds $2"; else ok "$3 $1 within $2"; fi; }
 atleast() { if (( $(echo "$1 $2" | awk '{print ($1 < $2)}') )); then fail "$3 $1 below $2"; else ok "$3 $1 at or above $2"; fi; }
 equal()   { if [[ "$1" != "$2" ]]; then fail "$3 is $1, expected $2"; else ok "$3 is $1"; fi; }
+# holds LIST WHAT ITEM...: every ITEM is in the bracketed, comma-separated LIST.
+holds()   { local list=",${1//[\[\]]/}," what="$2" i; shift 2
+  for i in "$@"; do [[ "$list" == *",$i,"* ]] || { fail "$what lack $i: ${list:1:-1}"; return; }; done
+  ok "$what hold $*"; }
 # field LINE KEY: the value of `KEY=value` on a report line (to the next space).
 field() { echo "$1" | sed -n "s/.*[ :]$2=\([^ ]*\).*/\1/p"; }
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
@@ -72,11 +76,12 @@ raid_checks() {
   atmost "$warden" "$MAX_CLEAR" "seconds the Warden took"
   equal "$(field "$line" loot)" "[$DROP]" "the drop"
   equal "$(field "$line" coin)" 30 "the coin"
-  # The ladder's three steps on the way, then at the kill the leader's role trial and the
-  # Warden's fall (`rite` until 2026-12-23; gm-server/tests/dungeon.rs pins the same). The
-  # hub writes no `rite` with it: the rite is an act at the altar (HUB.md 3.9).
-  # The other three role trials are not a leader's who stood back (COMPANIONS.md 11).
-  equal "$(field "$line" trials_passed)" "[gate,hall,antechamber,warden_leader,warden]" "trials passed"
+  # The ladder's three steps on the way and the Warden's fall: the leader fights, so each
+  # is its own (START.md 5; gm-server/tests/dungeon.rs pins the same). Which role's trial
+  # a fighting leader passes with them (the leader's, the striker's, none) is the fight's
+  # to say (COMPANIONS.md 11). The hub writes no `rite` with the Warden's fall: the rite
+  # is an act at the altar (HUB.md 3.9).
+  holds "$(field "$line" trials_passed)" "trials passed" gate hall antechamber warden
   atmost "$(field "$line" rx_bytes_per_s)" "$MAX_BPS" "bytes/s down"
   # The netcode budget (PROTOCOL.md 9): fewer than one unexplained correction per 10 s.
   local secs; secs="$(field "$line" secs)"
@@ -165,7 +170,7 @@ start_dungeon() {
 start_dungeon 1
 target/release/gm-server --map assets/maps/built/arena.bsp --listen 127.0.0.1:$keep_port \
   --cert-out "$tmp/keep.der" --hub 127.0.0.1:$hub_port --hub-cert "$tmp/hub.der" --zone-id keep \
-  --zone-secret "$tmp" --requires warden_leader --report-secs 5 > "$tmp/keep.log" 2>&1 &
+  --zone-secret "$tmp" --requires warden --report-secs 5 > "$tmp/keep.log" 2>&1 &
 pids+=("$!")
 sleep 1.5
 
@@ -178,9 +183,9 @@ equal "$(plain "$tmp/owners.log" | sed -n 's/^hub bots=3 completed=\([0-9]*\).*/
 leader=("${hub[@]}" --user leader@bots.test --password leader-password --character Leader --builds blade)
 # The keep is locked to a character without the trial.
 if target/release/gm-bot "${leader[@]}" --register --zone keep --secs 2 --behaviour hold > "$tmp/keep-before.log" 2>&1; then
-  fail "the keep let in a character without the leader's trial"
-elif grep -q "locked: pass one of warden_leader" "$tmp/keep-before.log"; then
-  ok "the keep is locked until the leader's trial is passed"
+  fail "the keep let in a character that has not felled the Warden"
+elif grep -q "locked: pass one of warden" "$tmp/keep-before.log"; then
+  ok "the keep is locked until the Warden has fallen"
 else
   tail -3 "$tmp/keep-before.log"; fail "the keep refused for another reason"
 fi
@@ -191,9 +196,10 @@ target/release/gm-bot "${leader[@]}" --zone dungeon --secs 420 --behaviour raid 
 raid_checks "$(plain "$tmp/run1.log" | grep '^raid ' | tail -1)" 0
 after1="$(plain "$tmp/run1.log" | grep '^character ' | tail -1)"
 echo "$after1"
-equal "$(field "$after1" coin)" 30 "silver in the inventory after the first kill"
+equal "$(field "$after1" coin)" 50 "silver in the inventory after the first kill (30 dropped, 20 the Hall's pay)"
 equal "$(field "$after1" items)" "[$DROP]" "components in the inventory"
-equal "$(field "$after1" trials)" "[antechamber,gate,hall,warden,warden_leader]" "trials on the character (in the alphabet's order)"
+holds "$(field "$after1" trials)" "trials on the character" antechamber gate hall warden
+if [[ ",$(field "$after1" trials | tr -d '[]')," == *",rite,"* ]]; then fail "the Warden's fall wrote the rite"; else ok "no rite with the Warden's fall"; fi
 zone_checks "$tmp/zone-1.log" 1
 
 # Run 2: a fresh dungeon; the three avatars hired with the coin of that kill.
@@ -205,12 +211,12 @@ raid_checks "$(plain "$tmp/run2.log" | grep '^raid ' | tail -1)" 3
 after2="$(plain "$tmp/run2.log" | grep '^character ' | tail -1)"
 echo "$after2"
 equal "$(field "$after2" squad)" "[Avatar000,Avatar001,Avatar002]" "the squad, by name"
-equal "$(field "$after2" coin)" 30 "silver after three hires of $PRICE and a second kill"
+equal "$(field "$after2" coin)" 50 "silver after three hires of $PRICE and a second kill"
 equal "$(echo "$(field "$after2" items)" | tr ',' '\n' | wc -l)" 6 "components after two kills"
 
 # The trial opens the keep.
 if target/release/gm-bot "${leader[@]}" --zone keep --secs 2 --behaviour hold > "$tmp/keep-after.log" 2>&1; then
-  ok "the keep opens to a character that passed the leader's trial"
+  ok "the keep opens to a character that felled the Warden"
 else
   tail -3 "$tmp/keep-after.log"; fail "the keep stayed locked"
 fi

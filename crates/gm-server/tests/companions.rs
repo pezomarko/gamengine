@@ -201,7 +201,9 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             map: "arena",
             squads: false,
             recruits: Vec::new(),
-            requires: vec!["warden_leader".into()],
+            // The Warden's fall opens it: a trial a leader who fights passes for sure
+            // (which role's trial it passes with it is the fight's to say).
+            requires: vec!["warden".into()],
             seconds: 760,
         },
         hub_addr,
@@ -255,7 +257,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     };
     match client.request(&enter_keep).await {
         Err(HubClientError::Refused(HubError::Locked(trials))) => {
-            assert_eq!(trials, "warden_leader")
+            assert_eq!(trials, "warden")
         }
         other => panic!("the keep should be locked: {other:?}"),
     }
@@ -317,7 +319,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     assert!((45..=300).contains(&warden), "the Warden took {warden} s");
     assert_eq!(b.loot, ["core/iron", "frame/ash", "catalyst/basalt"]);
     assert_eq!(b.coin, 30);
-    assert!(b.trials.iter().any(|t| t.0 == "warden_leader" && t.1));
+    assert!(b.trials.iter().any(|t| t.0 == "warden" && t.1));
 
     // The database agrees: the drop is in the leader's inventory (first use of drops through
     // `ZoneEcon`), the hires were paid and burned, the avatars got flat coin and no loot,
@@ -326,15 +328,16 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     items.sort();
     assert_eq!(items, ["catalyst/basalt", "core/iron", "frame/ash"]);
     assert_eq!(
-        report.coin, 30,
-        "300 granted, 300 paid for hires, 30 dropped"
+        report.coin, 50,
+        "300 granted, 300 paid for hires, 30 dropped, 20 the Hall's pay (START.md 5)"
     );
-    assert_eq!(
-        report.trials,
-        ["antechamber", "gate", "hall", "warden", "warden_leader"]
-    );
+    for step in ["antechamber", "gate", "hall", "warden"] {
+        assert!(report.trials.iter().any(|t| t == step), "{step}");
+    }
+    // The drop's three parts and the Hall's kits in one stack.
     let (coin, held) = econ.inventory(leader).await.unwrap();
-    assert_eq!((coin, held.len()), (30, 3));
+    assert_eq!((coin, held.len()), (50, 4));
+    assert!(held.iter().any(|i| i.template == "kit"));
     for &avatar in &avatars {
         let (coin, held) = econ.inventory(avatar).await.unwrap();
         assert_eq!(coin, PRICE * (100 - HIRE_BURN_PER_CENT) / 100);
@@ -342,22 +345,25 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     }
     let supply = econ.supply().await.unwrap();
     assert_eq!(supply.burned, 3 * PRICE * HIRE_BURN_PER_CENT / 100);
-    assert_eq!(supply.created, 3 * PRICE + 30);
+    assert_eq!(supply.created, 3 * PRICE + 30 + 20);
     assert_eq!(econ.audit().await.unwrap(), 0, "the ledger is sound");
     let secs_of = |name: &str| b.cleared.iter().find(|c| c.0 == name).unwrap().1;
-    assert_eq!(
-        db.trials_of(leader).await.unwrap(),
-        [
-            ("antechamber", secs_of("antechamber")),
-            ("gate", secs_of("gate")),
-            ("hall", secs_of("hall")),
-            // The Warden's fall and nothing with it: no `rite` (START.md 3.2: the rite
-            // is an act, and nobody is bound unasked).
-            ("warden", warden),
-            ("warden_leader", warden)
-        ]
-        .map(|(t, secs)| (t.to_string(), secs))
-    );
+    // The steps and the Warden's fall, each with its time, and no `rite` with them
+    // (START.md 3.2: the rite is an act, and nobody is bound unasked); a role's trial
+    // beside them if the fight gave one.
+    let on_the_books = db.trials_of(leader).await.unwrap();
+    for (trial, secs) in [
+        ("antechamber", secs_of("antechamber")),
+        ("gate", secs_of("gate")),
+        ("hall", secs_of("hall")),
+        ("warden", warden),
+    ] {
+        assert!(
+            on_the_books.contains(&(trial.to_string(), secs)),
+            "{trial} in {secs} s: {on_the_books:?}"
+        );
+    }
+    assert!(!on_the_books.iter().any(|(t, _)| t == "rite"));
 
     // The trial opens the keep.
     match client.request(&enter_keep).await {
