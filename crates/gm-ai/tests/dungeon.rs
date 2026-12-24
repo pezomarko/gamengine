@@ -204,6 +204,29 @@ fn own_part_of_a_starter_beside_three_recruits() {
     }
 }
 
+/// A new character of every body, played by the raider brain, passes what the Gate and the
+/// Warden ask of its own hand (START.md 5) in at least seven runs of eight. A few seconds a
+/// body in release, minutes in debug: the journey gate runs it (`scripts/check-journey.sh`).
+#[test]
+#[ignore]
+fn every_starter_passes_the_gate_and_the_warden() {
+    let mut short = Vec::new();
+    for body in BODIES.split(',') {
+        let (mut gate, mut warden) = (0, 0);
+        for seed in 1..=8 {
+            let who = format!("body:{body}");
+            let o = run_as(&REFERENCE, &who, Leader::Fights, seed, 900);
+            gate += o.passed("gate") as u32;
+            warden += o.passed("warden") as u32;
+        }
+        println!("{body}: the Gate {gate} of 8, the Warden {warden} of 8");
+        if gate < 7 || warden < 7 {
+            short.push(body);
+        }
+    }
+    assert!(short.is_empty(), "under seven of eight: {short:?}");
+}
+
 #[test]
 fn a_lone_player_with_three_companions_clears_the_dungeon() {
     let seeds: Vec<u64> = match std::env::var("GM_SEED").ok().and_then(|v| v.parse().ok()) {
