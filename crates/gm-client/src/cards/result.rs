@@ -3,7 +3,7 @@
 //! (`TrialResult`).
 
 use gm_core::build::{ContentPack, Reward, StageDef};
-use gm_net::control::{RoleLens, TrialFailure, TrialResult};
+use gm_net::control::{ARRIVAL, RoleLens, TrialFailure, TrialResult};
 use gm_words::{P, W, count, find, num, say, w};
 
 use super::{CardAction, height, lead, middle, plain, rule, unarmed};
@@ -136,7 +136,9 @@ pub(crate) fn next_stage(
     here: &str,
 ) -> Option<(String, String)> {
     let mut done = passed.to_vec();
-    done.push(just.to_string());
+    // (Who has passed a fight has landed a blow: the zone's word of the first one may be a
+    // round trip behind.)
+    done.extend([just, ARRIVAL].map(str::to_string));
     let (_, stage) = pack.current_stage(&done)?;
     let name = find("stage", &stage.key, "name").unwrap_or(&stage.name);
     let todo = crate::words::objective(&stage.key, &stage.zone, here)

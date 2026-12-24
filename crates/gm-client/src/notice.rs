@@ -165,6 +165,7 @@ impl Banner {
     }
 
     /// A name from data and one sentence.
+    #[cfg(test)]
     pub(crate) fn line(name: impl Into<String>, line: impl Into<String>) -> Banner {
         Banner {
             name: name.into(),

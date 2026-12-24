@@ -15,6 +15,8 @@ const ICON: f32 = 48.0;
 /// A cell a pass opened and what sits in it now.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Facts {
+    /// The cell, a bit of `opens`.
+    pub cell: u8,
     /// "Second move unlocked": the kind of news, with the cell's name.
     pub over: String,
     /// The ability's name; empty where the weapon in hand brings nothing there.
@@ -66,6 +68,7 @@ impl Facts {
         let def = ability.and_then(|i| pack.abilities.get(i as usize));
         Some(match (def, ability) {
             (Some(def), Some(index)) => Facts {
+                cell,
                 over,
                 name: crate::words::ability_name(&def.key, &def.ability.name),
                 line: find("ability", &def.key, "line")
@@ -75,6 +78,7 @@ impl Facts {
                 action: Some(pressed_by(kit, index).unwrap_or(action)),
             },
             _ => Facts {
+                cell,
                 over,
                 name: String::new(),
                 line: w(W::UnlockNothing).to_string(),

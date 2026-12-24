@@ -29,8 +29,6 @@ struct Fallen {
 /// What the moments keep of a zone between messages.
 #[derive(Default)]
 pub(super) struct Moments {
-    /// Where the character stands on its journey, as the zone last said.
-    journey: Option<Journey>,
     /// The last blows on the own body.
     blows: Blows,
     /// A pass fought alone whose cell is told of next: its banner says both.
@@ -75,6 +73,11 @@ impl App {
             CardAction::Done => None,
             CardAction::Open(action) => keys::screen_key(action),
         };
+        // The cell a stage opened was lit as the word came, behind the card that told of it:
+        // it is lit for its seconds from here on, when it can be seen.
+        if let Some(cell) = self.screens.cards.opened(card) {
+            self.hud_unlocked(cell);
+        }
         self.screens.notices.answer(card);
         self.screens.cards.forget(card);
         // (With another card behind it the window waits to be asked for again.)
@@ -85,18 +88,14 @@ impl App {
 
     // ---------- the journey ----------
 
-    /// `FromZone::Journey`: what the next stage is reckoned from.
-    pub(super) fn journey_told(&mut self, journey: Journey) {
-        self.screens.moments.journey = Some(journey);
+    /// Where the character stands on its journey, as the zone last said.
+    fn journey(&self) -> Option<&Journey> {
+        self.online.as_ref()?.hud.journey.as_ref()
     }
 
     /// The trials the character has passed.
     fn passed(&self) -> &[String] {
-        self.screens
-            .moments
-            .journey
-            .as_ref()
-            .map_or(&[], |j| j.passed.as_slice())
+        self.journey().map_or(&[], |j| j.passed.as_slice())
     }
 
     /// `FromZone::TrialResult`: a stage passed or not, for the first time, is a card; one
@@ -134,13 +133,7 @@ impl App {
     /// A role's trial against the Warden (COMPANIONS.md 11): for the bound, and one line. A
     /// newcomer who has just felled him is not told of four tests nobody spoke of.
     fn on_role_trial(&mut self, r: &TrialResult) {
-        let bound = self
-            .screens
-            .moments
-            .journey
-            .as_ref()
-            .is_some_and(|j| j.bound);
-        if !bound {
+        if !self.journey().is_some_and(|j| j.bound) {
             return;
         }
         let name = find("trial", &r.key, "name").unwrap_or_default();
@@ -411,13 +404,7 @@ impl App {
                 .map(|o| o.zone_name.clone())
                 .unwrap_or_default(),
             rise: Rise::In(RESPAWN_MS as f32 / 1000.0),
-            unbound: self.owner().is_some()
-                && self
-                    .screens
-                    .moments
-                    .journey
-                    .as_ref()
-                    .is_some_and(|j| !j.bound),
+            unbound: self.owner().is_some() && self.journey().is_some_and(|j| !j.bound),
         }
     }
 

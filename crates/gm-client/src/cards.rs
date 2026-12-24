@@ -105,6 +105,15 @@ impl Cards {
         })
     }
 
+    /// The cell of the bar (a bit of `opens`) that `card` told of.
+    pub(crate) fn opened(&self, card: Card) -> Option<u8> {
+        let held = self.held.iter().find(|h| h.card == card)?;
+        match &held.body {
+            Body::Result(facts) => facts.unlock.as_ref().map(|u| u.cell),
+            Body::Death(_) => None,
+        }
+    }
+
     /// The death card, up or waiting.
     pub(crate) fn death(&mut self) -> Option<&mut death::Facts> {
         self.held.iter_mut().find_map(|h| match &mut h.body {

@@ -401,10 +401,7 @@ fn the_pay_is_the_zone_s_word_and_nothing_is_no_number() {
     for (_, body) in every_card(&pack) {
         let Body::Result(f) = body else { continue };
         for line in &f.gets {
-            assert!(
-                !line.contains(" 0 ") && !line.contains("No coin"),
-                "{line}"
-            );
+            assert!(!line.contains(" 0 ") && !line.contains("No coin"), "{line}");
         }
     }
 }
