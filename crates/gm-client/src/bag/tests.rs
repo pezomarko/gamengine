@@ -1726,6 +1726,7 @@ fn every_thing_the_content_defines_has_its_picture_in_a_cell() {
     let sheet = gm_model::atlas::Atlas::decode(&read("icons.gma")).expect("the icon sheet");
     let looks = ItemLooks {
         manifest: Some(&manifest),
+        pack: None,
     };
     let mut lacking = Vec::new();
     let mut seen = 0;

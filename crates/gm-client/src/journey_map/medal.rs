@@ -21,7 +21,12 @@ pub(super) const MET: &[(&str, &str)] = &[
 /// A stage's picture: its key in the atlas, and the kind whose glyph stands in for it.
 pub(super) fn picture<'a>(v: &MapView<'a>, stage: &StageDef) -> (Option<&'a str>, &'static str) {
     let met = MET.iter().find(|(key, _)| *key == stage.key);
-    let face = met.and_then(|(_, who)| v.manifest?.portrait(who));
+    let face = met.and_then(|(_, who)| {
+        v.manifest?.face(gm_model::manifest::Who {
+            creature: Some(who),
+            ..Default::default()
+        })
+    });
     let opens = v.walk.opens(stage);
     let ability = || {
         let (_, _, def) = opens?;

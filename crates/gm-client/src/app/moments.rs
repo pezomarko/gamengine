@@ -218,6 +218,7 @@ impl App {
         });
         let looks = crate::bag::ItemLooks {
             manifest: self.content.manifest.as_ref(),
+            ..Default::default()
         };
         let around = result::Around {
             pack,

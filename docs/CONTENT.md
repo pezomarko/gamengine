@@ -249,7 +249,10 @@ names it, standing in for no frame, with a portrait like any other. The keys are
 of the pack's prop list, and `Look.body` is an index into it (LOOK.md 6.2). A client draws,
 in this order: a player's uploaded model, the look named, the body's, what stands in for the
 frame, the mannequin while none has loaded. An older bundle without the look falls through
-to the next. What `holds` and `off` name is only drawn: the shield in the shield-bearer's
+to the next. A preset's `model` is for the companion the zone **lends**: somebody hired is
+a character with a face of their own, and is announced without it, drawn as the body they are
+(2026-12-24, `driven_look`: until then a hire whose build was the Ironclad's came as the lent
+Ironclad, in another man's helm). What `holds` and `off` name is only drawn: the shield in the shield-bearer's
 hand is not what blocks.
 
 **A boss is larger than its frame** (2026-12-24, CH-11; the director, 2026-12-23: "bosses
@@ -728,9 +731,44 @@ was, over a bare chest and the arms of the T-pose). **One portrait a look**
 model unless `icons/portrait_<model key>.png` is given, and in `Manifest.portraits` under
 the model's key; the four frames' names stay in that list for the face of what stands in
 for the frame (3.2), a second name and not a second picture. The HUD shows the face of the
-look its own body is drawn in (`portrait_key`: the body's look, else its frame's). Until
+look its own body is drawn in (the body's look, else its frame's). Until
 then there was one a frame, so six of the eight bodies had the grey mannequin's face and
 the huntress had the striker's, a man's.
+
+**Every face is its own** (2026-12-24, FACE-1). The owner's review showed the Warden with
+the brute's face, the sparring master, the smith and the shield-bearer with the soldier's,
+and a trader with none: the bundle had had the cast's faces since that morning and the HUD
+asked by the body alone, which a creature has not. Now there is **one rule**,
+`Manifest::face(Who { look, creature, body, frame })`: the picture a creature's row gives
+(`icon`); the look the zone names (`Look.body`); the creature's own model; the look of the
+body; what stands in for the frame. It is the order a body is drawn in (3.2), so a face is
+the face of what stands there, and a key the bundle does not know falls through to the next
+as the drawing does. In the client **one function** says who somebody is
+(`app/faces.rs`: `face_of(online, manifest, entity)`, and `face_of_keeper` for a stall whose
+keeper may be away), and the one fought, the squad's and the party's rows, the people's
+page, a trade's, a stall's and the smith's window, and the tavern's rows all ask it. A
+player in an uploaded model of their own has the frame alone: no bundle has their picture,
+and another's face is worse than none (baking it in the client, which has the rasteriser,
+is not done).
+
+**Every look has a portrait**, a trader's too (`[[look]]`), by the build and by no hand: a
+new row gets one with the next `content build`. The eight bodies' stay in the skin's
+atlas, since creation and the account's characters show them before anything else is
+fetched; **a named look's goes to the icon sheets** (8.3), as art met in the world alone.
+That took the cast's eight out of the interface's part of the bundle (128,711 bytes of
+its densest atlas) and put thirteen into the sheets (the bytes are in 8.3).
+
+**The picture** keeps what stands on a head: where a model has something over the frame
+of the picture (the Warden's crest), the picture is taken from further off, 3% of air above
+it. It is lit from the front and a little above (`(0.85, 0.4, 0.5)`; the icons' light from
+the top left kept a face in its own shade) and exposed a quarter brighter than the
+half-lambert light gives, because a head stands at 16 to 52 dots on the interface's dark
+ground. A face in shadow is still a face: when the head (the middle half of the upper three
+fifths) is darker than 64 of 255 on the mean after that, the whole picture is exposed for it,
+twice at the most (the cutthroat's hood, the shield-bearer's barbute).
+
+`gm-tools content faces --out DIR` writes every look of the built bundle as its portrait and
+the body it is of, to look at.
 
 ### 5.4 What is committed
 
@@ -1360,7 +1398,16 @@ edge repeated a texel outward, because a sheet's picture is drawn larger and sma
 was painted (32 dots in today's cell, 38 in the mockups') through a smooth sampler.
 `Manifest.icons` names them (format 9). What stays in the atlas is what must be drawn
 before a sheet arrives: the kinds' glyphs, the elements' pictures, the materials', and what
-is baked from a model (items, portraits).
+is baked from a model (items, the eight bodies' portraits).
+
+**And the faces of the cast** (2026-12-24, 5.3): the portraits of the named looks, the
+creatures', the lent Ironclad's and the five traders', are baked and go here too: they are
+met in the world alone, where the sheet has long arrived. Measured: the
+atlases of 1 to 4 texels a dot went from 177,370 / 459,796 / 828,850 / 1,208,650 bytes to
+164,311 / 415,734 / 745,910 / 1,079,939 with eight portraits fewer, and the sheets from
+174,307 / 592,301 / 1,236,015 / 1,952,832 to 197,112 / 671,734 / 1,380,373 / 2,169,809 with
+thirteen more (1.8 / 6.1 / 11.1 / 16.7 KB a face): the phone's share of the icons is 671,734
+of 1,572,864, the desktop's 2,169,809 of 5,242,880.
 
 The client asks for the sheet of its UI scale after the atlas, on its own
 (`Content::want_icons`; **a phone asks for the second whatever its scale**), and the HUD
