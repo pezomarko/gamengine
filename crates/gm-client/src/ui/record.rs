@@ -144,6 +144,43 @@ impl UiState {
             .any(|s| s.kind == SeenKind::Image && s.text == key)
     }
 
+    /// The whole record of the last frame as a table, a line a thing drawn, tabs between:
+    /// `kind id x y w h style ground off picked text` (pixels; the text last, its tabs and
+    /// line ends as spaces). A `shot NAME` keeps it beside the picture as `NAME.seen.tsv`:
+    /// what `scripts/dev/contrast-probe.py` reads the picture by.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn table(&self) -> String {
+        let mut out = String::from("kind\tid\tx\ty\tw\th\tstyle\tground\toff\tpicked\ttext\n");
+        for s in &self.seen {
+            let text: String = s
+                .text
+                .chars()
+                .map(|c| {
+                    if c == '\t' || c == '\n' || c == '\r' {
+                        ' '
+                    } else {
+                        c
+                    }
+                })
+                .collect();
+            out.push_str(&format!(
+                "{:?}\t{}\t{}\t{}\t{}\t{}\t{:?}\t{:?}\t{}\t{}\t{}\n",
+                s.kind,
+                s.id.as_ref().map_or("", |i| i.as_str()),
+                s.rect.x,
+                s.rect.y,
+                s.rect.w,
+                s.rect.h,
+                s.style,
+                s.ground,
+                s.off as u8,
+                s.picked as u8,
+                text
+            ));
+        }
+        out
+    }
+
     /// Every widget the last frame drew, a line each: `#id kind state "words"`, and
     /// `key "Esc"` after it where a key cap stands inside the widget (a script's `dump`,
     /// a gate's failure message). A widget that is off says so, with its reason in its

@@ -927,6 +927,13 @@ impl App {
             let path = dir.join(format!("{name}.png"));
             match grab.write(&a.gpu, &path) {
                 Ok(()) => {
+                    // The frame's record beside its picture: what the interface drew and
+                    // where (the contrast probe reads the picture by it). A picture
+                    // without one is still a picture.
+                    let record = dir.join(format!("{name}.seen.tsv"));
+                    if let Err(e) = std::fs::write(&record, self.screens.ui.table()) {
+                        log::warn!("shot {name}: the record was not kept: {e}");
+                    }
                     log::info!("shot {name}: {}", path.display());
                     println!("ui-script: shot {name}");
                 }
