@@ -405,3 +405,84 @@ fn point_contents_is_the_ground_s_a_solid_s_or_the_piece_s_everywhere_a_body_can
     }
     assert!(solid_points > 10_000, "{solid_points}");
 }
+
+/// The land as a world that does not ask for the slide's step off, as before it could: every
+/// sweep and contents forwarded, the answer left false.
+struct Plain<'a>(&'a LandWorld);
+
+impl CollisionWorld for Plain<'_> {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        self.0.trace(hull, start, end)
+    }
+
+    fn point_contents(&self, hull: Hull, point: Vec3) -> Contents {
+        self.0.point_contents(hull, point)
+    }
+}
+
+/// Every tick of a walk of `walk_through`'s, through `w`.
+fn ticks_of<W: CollisionWorld>(
+    w: &W,
+    from: [f32; 2],
+    yaw: f32,
+    secs: f32,
+    dt: f32,
+) -> Vec<PlayerState> {
+    let mut st = PlayerState::new(Vec3::new(from[0], from[1], 40.0) + offset());
+    let mut out = Vec::new();
+    for _ in 0..(0.5 / dt) as usize {
+        player_move(w, &MoveVars::QUAKE, &mut st, &MoveInput::default(), dt);
+        out.push(st);
+    }
+    for facing in [yaw, yaw + 180.0] {
+        let input = MoveInput {
+            yaw: facing,
+            forward: 1.0,
+            ..Default::default()
+        };
+        for _ in 0..(secs / dt) as usize {
+            player_move(w, &MoveVars::QUAKE, &mut st, &input, dt);
+            out.push(st);
+        }
+    }
+    out
+}
+
+#[test]
+fn the_walks_onto_the_room_s_floor_and_back_are_as_before_the_step_off() {
+    // The walks of `a_body_walks_from_the_land_through_the_hole_s_edge_onto_the_floor_and_back`
+    // through the land, which asks for the slide's step off, and through it as a world that
+    // does not: the same every tick, to the bit.
+    let plain_walks = [
+        ([-430.0f32, 8.0f32], 0.0f32, 2.6f32),
+        ([430.0, 8.0], 180.0, 2.6),
+        ([-160.0, -370.0], 90.0, 2.25),
+        ([-160.0, 370.0], 270.0, 2.25),
+        ([-400.0, -340.0], 45.0, 1.2),
+    ];
+    let sill_walks = [([-430.0f32, 8.0f32], 0.0f32, 2.6f32)];
+    let mut same = 0;
+    for (sill, list) in [(0, &plain_walks[..]), (8, &sill_walks[..])] {
+        let w = world(sill, Vec::new());
+        for dt in [1.0 / 64.0, 1.0 / 20.0] {
+            for &(from, yaw, secs) in list {
+                let (a, b) = (
+                    ticks_of(&w, from, yaw, secs, dt),
+                    ticks_of(&Plain(&w), from, yaw, secs, dt),
+                );
+                let apart = a
+                    .iter()
+                    .zip(&b)
+                    .map(|(p, q)| (p.origin - q.origin).length())
+                    .fold(0.0f32, f32::max);
+                println!(
+                    "sill {sill}, {dt}, from {from:?} at {yaw}: {} ticks, apart at most {apart}",
+                    a.len()
+                );
+                assert_eq!(a, b, "sill {sill}, {dt}, from {from:?} at {yaw}");
+                same += 1;
+            }
+        }
+    }
+    assert_eq!(same, 12);
+}

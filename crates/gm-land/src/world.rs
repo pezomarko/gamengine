@@ -343,6 +343,13 @@ impl CollisionWorld for LandWorld {
             self.liquid(hull, point)
         }
     }
+
+    /// Yes: a body pressing along a face at a slant would otherwise come to rest a hair from
+    /// it and be held there by the rounding of its next position (docs/WORLD.md 4, "held by
+    /// rounding"), far sooner far from the origin.
+    fn slide_steps_off(&self) -> bool {
+        true
+    }
 }
 
 impl LandWorld {

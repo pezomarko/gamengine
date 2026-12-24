@@ -305,13 +305,20 @@ bit, ends within 1/128: section 4). But a body pressing along a wall that is not
 axis is held by it, far sooner far from the origin: at 30 degrees after 1.2 to 1.4 s at
 49,152 and at 147,456 units out, after about 25 s at the origin, in four walks of four. At 1
 and 45 degrees and along the axes no walk was held in 30 s at any distance. Why, and what
-it asks for: section 4, "held by rounding". Until that is decided the frame of one process
-holds for walking on the ground, not for sliding along walls at a slant.
+it asks for: section 4, "held by rounding".
+
+**Cured (2026-12-24, package WL2b).** On land gm-core's slide steps a body off a face it is
+held on (section 4). The brief's walks along walls turned 0, 1, 15, 30, 45, 60, 75 and 90
+degrees, at the origin, 49,152 and 147,456 units out, pressing at 5, 20, 45 and 70 degrees,
+at both rates, 30 s each, four walks a case: none of the 768 is held (before the step, 70 of
+them were, in 35 of the 192 cases), and none slides slower than 99.85% of the speed its
+slide settles at. So the frame of one process holds for sliding along walls at a slant too.
 
 ## 4. Collision: what a land collider keeps
 
 Land answers `gm_core::trace::CollisionWorld`, the one seam every mover, bolt, sight line,
-camera, shadow and nav query already goes through; gm-core does not change. A land collider
+camera, shadow and nav query already goes through; gm-core does not change, but for the
+one thing land asks of its slide (`slide_steps_off`, "held by rounding" below). A land collider
 keeps the hull tracer's contract to the letter:
 
 1. `Trace` as today: `fraction` in 0..=1; `end` pulled back `DIST_EPSILON` (1/32) along
@@ -502,7 +509,7 @@ one of 20 never, at 0, 1 and 45 degrees, from 40 places a tick can end. The curv
 the origin, 984 walks: no joint holds a body (the slowest quarter second of the others 323
 u/s); one walk was held mid-face, by rounding.
 
-**Held by rounding (open, section 13).** A body pressing along a face that is not along an
+**Held by rounding (cured on land: the next paragraph).** A body pressing along a face that is not along an
 axis is held by it at times, until it turns away. The hull tracer lets a sweep end anywhere
 in front of a face; a body pressing at 20 degrees steps into the face by about
 `DIST_EPSILON` a tick, so it comes to rest nearer than `DIST_EPSILON` to it, at times a
@@ -530,6 +537,60 @@ one change (when a bump of its slide stops at once against a plane, the body ste
 of 96 walks (six yaws, the four distances, four walks), none was held and every one slid
 at the full speed, and on the cliffs the same; without the change the same copy held the
 same 12 walks as gm-core does (`/home/jrakic/.cache/gamengine/logs/WL2/39-nudge-experiment.txt`).
+
+**As built: the slide steps off, where the world asks (2026-12-24, package WL2b).** The
+architect's decision of 2026-12-24: the cure is gm-core's, asked for by the world.
+`CollisionWorld::slide_steps_off` says whether the slide steps a body off a face it is held
+on; it is false unless a world says otherwise, and a world that wraps another answers as the
+other does (the trait's `&W`, `Composite` for the client's prediction, `EntityWorld` for the
+zone). `LandWorld` says yes; the zone, the client's prediction and the bots all walk one. A
+bare `Ground` is a test's world and does not step off (a cliff of ground holds nobody); nor
+does any map. The rule, in gm-core's slide (`fly_move`): when a bump stops at once (fraction
+0) against a plane and the slide goes on along it (the velocity clipped to the face and not
+stopped dead), the body is moved `DIST_EPSILON` off the plane along its normal, if a sweep
+from where it stands to there meets nothing. A body pushed straight at a wall, whose clipped
+velocity is nothing, is not moved: it stands still as before. Measured (`cargo test -p
+gm-land`; logs in `/home/jrakic/.cache/gamengine/logs/WL2b/`, 03 before, 05 after):
+
+- The brief's 768 walks (section 3): none held, before 70. A slide settles where friction (4
+  a second, doubled by gm-core's edge friction, whose trace starts in the floor: 13) meets
+  the acceleration toward a wish the face clips: pressed at 5 degrees 320.9 u/s at 64 ticks
+  a second and 320.2 at 20; at 20 degrees 335.0 and 323.4; at 45 degrees 282.8; at 70
+  degrees 136.8. Every walk's slowest half second from 4 s on is at least 99.85% of it.
+  The step is taken 0.1 to 78 times a second of a walk, by the case (58 to 63 a second at
+  64 ticks a second along the axes, where nothing rounds across the face and a body rests
+  exactly `DIST_EPSILON` from it; 0.1 along a face at 1 degree 147,456 units out), and
+  moves the body 0.027 to 0.035 units: `DIST_EPSILON` along the normal, rounded. No tick
+  ends in anything, by the oracle.
+- Pressed straight into a wall turned 0 to 75 degrees for 60 s, at the origin and 147,456
+  units out, at both rates, four walks a case: from 2 s on the body moves exactly as before
+  the step, to the bit, in all 28 cases. It does not move at all in 27 of them; in one (75
+  degrees, 147,456 units, 20 a second) it moves 0.0017 units along the face in 171 ticks,
+  without a step and as before: under one rounding of its place (half the f32 grid's step,
+  1/128 there).
+- Unchanged: a body walked into a corner of 60, 90 or 120 degrees stays there and walks out
+  at the full speed; a kerb of 16 is stepped 40 times of 40, one of 20 never; the 246 joints
+  of the mitred wall, 984 walks, hold nobody and pass nobody, and now no walk is held
+  mid-face (one was); W5's overlapping boxes still hold 29 walks at the outside of their
+  turns (a notch 2 units deep, which a step of 1/32 does not free). The walks from the land
+  onto the test room's floor and back are the same to the bit with and without the step.
+  Every committed map moves a body to the same bits as before the step existed
+  (`tests/map_movement.rs`, pinned before the change); through a map that asked, every
+  map's walks would move otherwise (296 to 6,082 steps in them).
+- Cost, a tick of walking (`cargo bench -p gm-land --bench trace`, `walk/`, the commits
+  before and after built and run alternately twice, Ryzen 9 9950X, load 11.3 to 4.9, log 10):
+  beside the wall 924 and 933 ns before, 1,060 and 1,090 after (14 to 18% more: a short sweep
+  for each step, and both of the slide's tries in a tick may take one); in the street 459
+  and 462 before, 458 and 481 after, within the noise; the room, the town, level land and
+  hills within the noise.
+
+Rejected: the experiment's rule as it was, the step taken whenever a bump stops at once. A
+body pushed straight at a wall is then stepped off it and walks back about every tick (60 a
+second at 64 ticks a second, 19 at 20, along the axes too): it moves away by 1/32 and creeps
+along the face, 0.0033 units in 58 s at the origin, where one rounding is 0.000004 (log 04).
+The cure in the collider (package WL2: Quake III's rule holds more, not less); a frame per
+tile for the mover (the hold comes at the origin too); the cure for maps in the same step
+(it moves every map's movement: see the pin above; 13).
 
 **The world with pieces (2026-12-24, package WL2).** Pieces join the world's order after
 the solids, by name. A sweep that meets the ground, a solid and a piece stops at the one of
@@ -700,6 +761,27 @@ borders, and what closes the world's edge there.)
      process (3) holds only for the ground.
   2. The City's wall as mitred stretches (`make::wall`) instead of study W5's boxes that
      overlap 32 units past each joint, which hold a body outside 29 of 246 joints.
+- 2026-12-24, the architect (under Josip's delegation), on WL2's open point 1: cured in
+  gm-core's slide, asked for by the world (`CollisionWorld::slide_steps_off`, false unless a
+  world says otherwise; land says yes), so that every map's movement keeps its bits. Rejected:
+  the cure in the collider (measured worse); a frame per tile for the mover (the hold comes
+  at the origin too); the cure for maps in the same step (it moves the bits the arena's
+  balance gates, the bots' walks and the dungeon's tests pin). On the coder's two points: a
+  bare `Ground` answers no, `LandWorld` yes; whether the step is taken also by a body that
+  stops is decided by measuring the drift of a body pushed straight at a wall.
+- 2026-12-24, package WL2b, the slide's step off (team World, coder seat). Built as 4 says.
+  Every committed map's movement pinned first, on the branch as it was
+  (`tests/map_movement.rs`), and the same bits after. The step's rule chosen by that
+  measurement: the experiment's rule (a step whenever a bump stops at once) moves a body
+  pushed straight at a wall 1/32 away and back about every tick and lets it creep along the
+  face, so the step is taken only when the slide goes on along the face, and such a body
+  stands still as before, to the bit. Held by rounding is gone on land (3, 4). Open, for the
+  architect:
+  1. Maps keep the old slide. Before a map asks too, measure the hold on a map's faces at a
+     slant (the town's well and posts are such faces near the ground); through a map that
+     asks, its walks take a step 296 to 6,082 times (the test room's), so its pins, the
+     arena's gates, the bots' walks and the dungeon's tests would all move.
+  2. The cost beside a wall, 14 to 18% more a tick of walking (4).
 - 2026-12-24, package WL2, pieces (team World, coder seat). Built as 2.2 and 4 say, the
   bounds clipping the hull's origin as the hull tracer's clip hulls are made. A piece must
   have its crouched hull, be sealed 48 units outside its bounds, and continue as the land's

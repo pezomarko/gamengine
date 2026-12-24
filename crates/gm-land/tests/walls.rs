@@ -6,8 +6,11 @@ mod common;
 
 use common::{Shape, highest_under, shape, world_depth};
 use glam::Vec3;
+use std::cell::Cell;
+
+use gm_core::collide::DIST_EPSILON;
 use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
-use gm_core::trace::{CollisionWorld, Contents, Hull};
+use gm_core::trace::{CollisionWorld, Contents, Hull, Trace};
 use gm_land::{Ground, LandWorld, Solid, Tile, make};
 
 const TOUCH: f64 = 2e-3;
@@ -409,7 +412,7 @@ fn a_curved_wall_of_mitred_stretches_has_no_gap_and_no_joint_that_holds_a_body()
         "{walks} walks past the 246 joints: none held by a joint; the slowest quarter second of \
          the others {slowest:.1} u/s; held mid-face by rounding: {by_rounding:?}"
     );
-    assert!(by_rounding.len() <= walks / 200, "{by_rounding:?}");
+    assert!(by_rounding.is_empty(), "{by_rounding:?}");
 }
 
 #[test]
@@ -563,65 +566,350 @@ fn a_body_steps_onto_a_kerb_of_16_units_and_not_onto_one_of_20() {
     }
 }
 
+/// The land as a world that does not ask for the slide's step off (as every map): every
+/// sweep and contents forwarded, the answer left false. The mover then moves as it did before
+/// land asked (the maps' pin, tests/map_movement.rs).
+struct Plain<'a>(&'a LandWorld);
+
+impl CollisionWorld for Plain<'_> {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        self.0.trace(hull, start, end)
+    }
+
+    fn point_contents(&self, hull: Hull, point: Vec3) -> Contents {
+        self.0.point_contents(hull, point)
+    }
+}
+
 #[test]
-fn far_from_the_origin_a_body_pressing_along_a_face_at_a_slant_is_held_sooner() {
-    // A measurement for docs/WORLD.md 3 and 4: a body pressing into a straight wall at 20
-    // degrees and sliding along it, for up to 30 s, with the wall's middle at a distance
-    // from the origin. Where the face is not along an axis, the rounding of each new position
-    // moves the body to and from the face by up to half a step of the f32 there; the hull
-    // tracer lets a sweep end anywhere in front of a face, and once a body is within that
-    // step of it, its next move along the face rounds into it and every sweep stops at once:
-    // it is held until it turns away. Along an axis the clipped velocity runs exactly along
-    // the face and nothing rounds across it. Asserted: along the axes, never held at any
-    // distance; the rest is printed, as the time to the first hold (s).
-    let mut report = Vec::new();
-    for distance in [0.0f64, 16_384.0, 49_152.0, 147_456.0] {
-        let column = (distance / 8192.0).floor() as i32;
-        let tiles = (column - 1..=column + 1)
-            .flat_map(|x| (-1..=0).map(move |y| Tile::flat([x, y], 8192, 128, 0).unwrap()))
-            .collect();
-        let ground = Ground::new(tiles).unwrap();
-        for yaw in [0.0f64, 90.0, 1.0, 30.0, 45.0] {
-            let wall = make::block([distance, 0.0], [5000.0, 64.0], yaw, -32.0, 384.0).unwrap();
-            let (w, s) = world(ground.clone(), vec![wall]);
-            let (u, v) = (unit(yaw), unit(yaw + 90.0));
-            let middle = Vec3::new(distance as f32, 0.0, 0.0);
-            let dt = 1.0 / 64.0;
-            // Four walks a case, from four places a tick can start.
-            let mut held = Vec::new();
-            for k in 0..4 {
-                let from = middle - u * (4500.0 - 13.0 * k as f32) - v * (150.0 + 0.37 * k as f32);
-                let mut st = settle(&w, from.x, from.y, 40.0, dt);
-                let (mut best, mut since) = (f32::MIN, 0usize);
-                for n in 0..(30.0 / dt) as usize {
-                    tick(&w, &s, &mut st, &go(yaw + 20.0), dt);
-                    let along = (st.origin - middle).dot(u);
-                    since = if along > best + 1.0 { 0 } else { since + 1 };
-                    best = best.max(along);
-                    if since > (2.0 / dt) as usize {
-                        held.push(n as f32 * dt - 2.0);
-                        break;
-                    }
-                    if along > 4500.0 {
-                        break;
-                    }
-                }
-            }
-            if yaw == 0.0 || yaw == 90.0 {
-                assert!(
-                    held.is_empty(),
-                    "{distance} {yaw}: an axis held a body: {held:?}"
-                );
-            }
-            report.push((distance, yaw, held));
+fn without_the_step_off_a_body_pressing_along_a_far_face_at_a_slant_is_held() {
+    // What land asks the slide's step off for (docs/WORLD.md 4, "held by rounding"): the same
+    // walks through the land as a world that does not ask are held by the face, 147,456 units
+    // out, pressing at 20 degrees into a wall turned 30, at both rates (four walks of four
+    // before the step existed, package WL2b's log 03); through the land itself none is.
+    for dt in RATES {
+        let (w, s) = far_wall(147_456.0, 30.0);
+        let (mut held, mut slid) = (0, 0);
+        for k in 0..4 {
+            let plain = press_along(&Plain(&w), (&w, &s), (147_456.0, 30.0, 20.0), k, dt);
+            held += usize::from(plain.0.is_some());
+            let land = press_along(&w, (&w, &s), (147_456.0, 30.0, 20.0), k, dt);
+            slid += usize::from(land.0.is_none());
+        }
+        println!("{dt}: without the step {held} of 4 held; with it {slid} of 4 slid");
+        assert!(
+            held > 0,
+            "{dt}: nothing held without the step: is it still needed?"
+        );
+        assert_eq!(slid, 4, "{dt}");
+    }
+}
+
+#[test]
+fn a_land_world_wrapped_as_the_zone_and_the_client_wrap_it_still_asks_for_the_step() {
+    use gm_core::collide::{Aabb, Composite, EntityWorld};
+    let (w, _) = far_wall(0.0, 30.0);
+    let bodies = [Aabb::around(Vec3::new(0.0, 500.0, 24.0), Hull::Player)];
+    let tagged = [(7, bodies[0])];
+    let dynamic: &dyn CollisionWorld = &w;
+    let client = Composite {
+        world: dynamic,
+        solids: &bodies,
+        own: None,
+    };
+    let zone = EntityWorld {
+        world: dynamic,
+        solids: &tagged,
+        ignore: 7,
+        passes: &[],
+        own: None,
+        grid: None,
+    };
+    // Through the trait's `&W` too, as `step_mover` passes its world on.
+    fn asks(world: impl CollisionWorld) -> bool {
+        world.slide_steps_off()
+    }
+    assert!(w.slide_steps_off() && asks(&w) && asks(dynamic));
+    assert!(client.slide_steps_off() && asks(&client));
+    assert!(zone.slide_steps_off() && asks(&zone));
+    // A bare ground is a test's world and does not step off; nor does a world that does not
+    // say it does.
+    assert!(!w.ground().slide_steps_off() && !Plain(&w).slide_steps_off());
+}
+
+/// The speed in u/s a body settles at sliding along a wall it presses into at `angle` degrees,
+/// `dt` a tick: gm-core's friction (4 a second, doubled by its edge friction, whose trace
+/// starts in the floor: docs/WORLD.md 13) against its acceleration (10 times the 320 u/s
+/// wished, a second) toward a wish the wall clips each tick. It is the lesser of two fixed
+/// points: where a tick's acceleration is all the wish lacks, and where it is the most a tick
+/// gives.
+fn slide_speed(angle: f64, dt: f64) -> f64 {
+    let (s, c) = angle.to_radians().sin_cos();
+    let k = 2.0 * 4.0 * dt;
+    let most = 10.0 * dt * 320.0;
+    (320.0 * c / (1.0 - (1.0 - k) * s * s)).min(most * c / k)
+}
+
+/// The land, counted: every sweep forwarded unchanged; the slide's steps off a face counted
+/// (a sweep from where the sweep before it stopped at once, `DIST_EPSILON` along that one's
+/// normal), with those taken (it met nothing) and the least and most they moved the body.
+struct Counted<'a> {
+    w: &'a LandWorld,
+    last: Cell<Option<(Vec3, Vec3)>>,
+    asked: Cell<u32>,
+    taken: Cell<u32>,
+    moved: Cell<(f32, f32)>,
+}
+
+impl<'a> Counted<'a> {
+    fn new(w: &'a LandWorld) -> Counted<'a> {
+        Counted {
+            w,
+            last: Cell::new(None),
+            asked: Cell::new(0),
+            taken: Cell::new(0),
+            moved: Cell::new((f32::MAX, 0.0)),
         }
     }
-    for (distance, yaw, held) in &report {
-        let times: Vec<String> = held.iter().map(|t| format!("{t:.2}")).collect();
-        println!(
-            "{distance:>9} units out, yaw {yaw:>4}: {} of 4 walks held, after {} s",
-            held.len(),
-            times.join(", ")
-        );
+}
+
+impl CollisionWorld for Counted<'_> {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        let t = self.w.trace(hull, start, end);
+        if let Some((from, normal)) = self.last.get()
+            && start == from
+            && end == from + normal * DIST_EPSILON
+        {
+            self.asked.set(self.asked.get() + 1);
+            if !t.start_solid && !t.all_solid && !t.hit() {
+                self.taken.set(self.taken.get() + 1);
+                let (lo, hi) = self.moved.get();
+                let d = (end - start).length();
+                self.moved.set((lo.min(d), hi.max(d)));
+            }
+        }
+        let stopped = t.hit() && t.fraction == 0.0 && !t.start_solid;
+        self.last.set(stopped.then_some((start, t.plane_normal)));
+        t
     }
+
+    fn point_contents(&self, hull: Hull, point: Vec3) -> Contents {
+        self.w.point_contents(hull, point)
+    }
+
+    fn slide_steps_off(&self) -> bool {
+        self.w.slide_steps_off()
+    }
+}
+
+/// Half the f32 grid's step at `p`, the most one rounding of its x or y moves it.
+fn half_step(p: Vec3) -> f32 {
+    let a = p.x.abs().max(p.y.abs());
+    (f32::from_bits(a.to_bits() + 1) - a) / 2.0
+}
+
+/// A straight wall 11,000 units long and 128 thick, its middle `distance` units out along x,
+/// turned `yaw` degrees, on level ground that holds it.
+fn far_wall(distance: f64, yaw: f64) -> (LandWorld, Vec<Shape>) {
+    let column = (distance / 8192.0).floor() as i32;
+    let tiles = (column - 1..=column + 1)
+        .flat_map(|x| (-1..=0).map(move |y| Tile::flat([x, y], 8192, 128, 0).unwrap()))
+        .collect();
+    let wall = make::block([distance, 0.0], [5500.0, 64.0], yaw, -32.0, 384.0).unwrap();
+    world(Ground::new(tiles).unwrap(), vec![wall])
+}
+
+/// One tick of gm-core's movement through `mover` (the world `w`, or a wrapper of it),
+/// checked against `w` as `tick` checks.
+fn checked<W: CollisionWorld>(
+    mover: &W,
+    w: &LandWorld,
+    s: &[Shape],
+    st: &mut PlayerState,
+    input: &MoveInput,
+    dt: f32,
+) {
+    player_move(mover, &MoveVars::QUAKE, st, input, dt);
+    assert_eq!(
+        w.point_contents(Hull::Player, st.origin),
+        Contents::Empty,
+        "{st:?}"
+    );
+    let d = world_depth(w.ground(), s, Hull::Player, st.origin, TOUCH);
+    assert!(d <= 0.0, "in something by {d}: {st:?}");
+}
+
+/// The face a body at `p` meets walking along `v` (the face's normal, near enough): its
+/// normal, and where the sweep stopped, `DIST_EPSILON` in front of it.
+fn face(w: &LandWorld, p: Vec3, v: Vec3) -> (Vec3, Vec3) {
+    let t = w.trace(Hull::Player, p, p + v * 400.0);
+    assert!(t.hit() && !t.start_solid, "{t:?}");
+    (t.plane_normal, t.end)
+}
+
+/// A walk of up to 30 s along a far wall, pressing into it at `angle` degrees, from the
+/// `k`th of four places: when it was held (no unit of progress for 2 s), the slowest half
+/// second along the wall from 4 s on, and the nearest its box came to the wall's face (in
+/// front of the plane the collider reports).
+fn press_along<W: CollisionWorld>(
+    mover: &W,
+    (w, s): (&LandWorld, &[Shape]),
+    (distance, yaw, angle): (f64, f64, f64),
+    k: usize,
+    dt: f32,
+) -> (Option<f32>, f32, f32) {
+    let (u, v) = (unit(yaw), unit(yaw + 90.0));
+    let middle = Vec3::new(distance as f32, 0.0, 0.0);
+    let from = middle - u * (5300.0 - 13.0 * k as f32) - v * (150.0 + 0.37 * k as f32);
+    let mut st = settle(w, from.x, from.y, 40.0, dt);
+    let (normal, stop) = face(w, st.origin, v);
+    let input = go(yaw + angle);
+    let (mut best, mut since, mut trail) = (f32::MIN, 0usize, Vec::new());
+    let mut nearest = f32::MAX;
+    for n in 0..(30.0 / dt).round() as usize {
+        checked(mover, w, s, &mut st, &input, dt);
+        let off = normal.dot(st.origin - stop) + DIST_EPSILON;
+        assert!(
+            off > -0.01,
+            "{distance} {yaw} {angle}: through the wall: {st:?}"
+        );
+        nearest = nearest.min(off);
+        let along = (st.origin - middle).dot(u);
+        trail.push(along);
+        since = if along > best + 1.0 { 0 } else { since + 1 };
+        best = best.max(along);
+        if since > (2.0 / dt) as usize {
+            return (Some(n as f32 * dt - 2.0), 0.0, nearest);
+        }
+    }
+    let half = (0.5 / dt).round() as usize;
+    let first = (4.0 / dt).round() as usize;
+    let slowest = (first..trail.len())
+        .map(|n| (trail[n] - trail[n - half]) / (half as f32 * dt))
+        .fold(f32::MAX, f32::min);
+    (None, slowest, nearest)
+}
+
+/// A body pressing straight into a far wall for 60 s, from the `k`th of four places near
+/// its middle: from 2 s on, the most it moved along the face and away from the face, how far
+/// along it ended, and in how many ticks it moved at all.
+fn press_straight<W: CollisionWorld>(
+    mover: &W,
+    (w, s): (&LandWorld, &[Shape]),
+    (distance, yaw): (f64, f64),
+    k: usize,
+    dt: f32,
+) -> (f32, f32, f32, usize, f32) {
+    let (u, v) = (unit(yaw), unit(yaw + 90.0));
+    let middle = Vec3::new(distance as f32, 0.0, 0.0);
+    let from = middle + u * (13.0 * k as f32) - v * (150.0 + 0.37 * k as f32);
+    let mut st = settle(w, from.x, from.y, 40.0, dt);
+    let input = go(yaw + 90.0);
+    let settled = (2.0 / dt).round() as usize;
+    let (mut at, mut along, mut away, mut moved) = (Vec3::ZERO, 0.0f32, 0.0f32, 0usize);
+    for n in 0..(60.0 / dt).round() as usize {
+        let before = st.origin;
+        checked(mover, w, s, &mut st, &input, dt);
+        if n == settled {
+            at = st.origin;
+        } else if n > settled {
+            along = along.max((st.origin - at).dot(u).abs());
+            away = away.max(-(st.origin - at).dot(v));
+            moved += usize::from(st.origin != before);
+        }
+    }
+    (along, away, (st.origin - at).dot(u), moved, half_step(at))
+}
+
+#[test]
+fn far_from_the_origin_a_body_slides_along_a_face_at_any_yaw_at_its_slide_s_speed() {
+    // The brief's walks (package WL2b): walls turned 1 to 75 degrees and the axes, at the
+    // origin, 49,152 and 147,456 units out, pressed into at 5, 20, 45 and 70 degrees, at 64
+    // and 20 ticks a second, 30 s each from four places; every tick checked by the oracle.
+    let mut lines = Vec::new();
+    let mut failures = Vec::new();
+    for distance in [0.0f64, 49_152.0, 147_456.0] {
+        for yaw in [0.0f64, 1.0, 15.0, 30.0, 45.0, 60.0, 75.0, 90.0] {
+            let (w, s) = far_wall(distance, yaw);
+            for angle in [5.0f64, 20.0, 45.0, 70.0] {
+                for dt in RATES {
+                    let want = slide_speed(angle, f64::from(dt)) as f32;
+                    let (mut held, mut slowest, mut nearest) = (Vec::new(), f32::MAX, f32::MAX);
+                    let c = Counted::new(&w);
+                    for k in 0..4 {
+                        let (h, least, near) =
+                            press_along(&c, (&w, &s), (distance, yaw, angle), k, dt);
+                        if let Some(t) = h {
+                            held.push(t);
+                        } else {
+                            slowest = slowest.min(least);
+                        }
+                        nearest = nearest.min(near);
+                    }
+                    let (lo, hi) = c.moved.get();
+                    let line = format!(
+                        "{distance:>7} out, wall {yaw:>2}, pressed at {angle:>2}, {:>2}/s: \
+                         held {} of 4 {held:.2?}; slowest half second {slowest:.1} u/s of \
+                         {want:.1}; nearest {nearest:.4}; steps {:.1} a second, {:.5} to {:.5}",
+                        (1.0 / dt).round(),
+                        held.len(),
+                        c.taken.get() as f32 / 120.0,
+                        if c.taken.get() > 0 { lo } else { 0.0 },
+                        hi
+                    );
+                    if !held.is_empty() || slowest < want * 0.99 {
+                        failures.push(line.clone());
+                    }
+                    lines.push(line);
+                }
+            }
+        }
+    }
+    println!("{}", lines.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "held or slow:\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn a_body_pushed_straight_at_a_wall_at_a_slant_stands_still() {
+    // Pressing straight into a wall for 60 s, at the origin and 147,456 units out, at 64 and
+    // 20 ticks a second: from 2 s on it moves neither along the face nor away from it by more
+    // than one rounding of its place (half a step of the f32 grid there).
+    let mut lines = Vec::new();
+    let mut failures = Vec::new();
+    for distance in [0.0f64, 147_456.0] {
+        for yaw in [0.0f64, 1.0, 15.0, 30.0, 45.0, 60.0, 75.0] {
+            let (w, s) = far_wall(distance, yaw);
+            for dt in RATES {
+                let (mut along, mut away, mut drift, mut moved, mut half) =
+                    (0.0f32, 0.0f32, 0.0f32, 0usize, 0.0f32);
+                let counted = Counted::new(&w);
+                for k in 0..4 {
+                    let (a, b, c, m, h) =
+                        press_straight(&counted, (&w, &s), (distance, yaw), k, dt);
+                    along = along.max(a);
+                    away = away.max(b);
+                    drift = if c.abs() > drift.abs() { c } else { drift };
+                    moved += m;
+                    half = half.max(h);
+                }
+                let line = format!(
+                    "{distance:>7} out, wall {yaw:>2}, {:>2}/s: along at most {along:.6}, away at \
+                     most {away:.6}, ended {drift:+.6} along; moved in {moved} ticks of 4 walks; \
+                     one rounding {half:.6}; steps {:.1} a second",
+                    (1.0 / dt).round(),
+                    counted.taken.get() as f32 / 240.0
+                );
+                if along > half || away > half {
+                    failures.push(line.clone());
+                }
+                lines.push(line);
+            }
+        }
+    }
+    println!("{}", lines.join("\n"));
+    assert!(failures.is_empty(), "moved:\n{}", failures.join("\n"));
 }

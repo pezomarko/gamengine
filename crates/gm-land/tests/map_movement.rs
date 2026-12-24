@@ -614,3 +614,79 @@ fn every_committed_map_moves_a_body_to_the_same_bits() {
     );
     assert!(failed.is_empty(), "pins:\n{}", failed.join("\n"));
 }
+
+/// A map that asks for the slide's step off, as land does (docs/WORLD.md 4): every sweep
+/// forwarded unchanged, the steps the slide takes counted (a sweep from where the sweep
+/// before it stopped at once, `DIST_EPSILON` along that one's normal, that meets nothing).
+struct Asking<'a> {
+    world: &'a dyn CollisionWorld,
+    last: Cell<Option<(Vec3, Vec3)>>,
+    steps: Cell<u32>,
+}
+
+impl CollisionWorld for Asking<'_> {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        let t = self.world.trace(hull, start, end);
+        if let Some((from, normal)) = self.last.get()
+            && start == from
+            && end == from + normal * gm_core::collide::DIST_EPSILON
+            && !t.start_solid
+            && !t.hit()
+        {
+            self.steps.set(self.steps.get() + 1);
+        }
+        let stopped = t.hit() && t.fraction == 0.0 && !t.start_solid;
+        self.last.set(stopped.then_some((start, t.plane_normal)));
+        t
+    }
+
+    fn point_contents(&self, hull: Hull, point: Vec3) -> Contents {
+        self.world.point_contents(hull, point)
+    }
+
+    fn slide_steps_off(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn the_same_walks_through_a_map_that_asks_for_the_step_off_move_otherwise() {
+    // The pins are not blind to the step: were a map to ask for it, every map's walks would
+    // hash to another value (the step is taken there, through `Composite` and `EntityWorld`
+    // too, which pass the map's answer on).
+    for (name, _, walk_pin) in PINS {
+        let (bsp, _) = load(name);
+        let solids = bodies();
+        let tagged: Vec<(u32, Aabb)> = solids
+            .iter()
+            .enumerate()
+            .map(|(i, b)| (i as u32 + 1, *b))
+            .collect();
+        let asking = Asking {
+            world: &bsp,
+            last: Cell::new(None),
+            steps: Cell::new(0),
+        };
+        let mut h = Fnv::new();
+        let mut ticks = 0;
+        for (w, kind) in walks(name, &bsp) {
+            let among = match kind {
+                Kind::Map => Among::Map,
+                Kind::Bodies => Among::Bodies(&solids),
+                Kind::Entities => Among::Entities(&tagged),
+            };
+            for dt in RATES {
+                let mut mine = Fnv::new();
+                ticks += walk(&asking, among, &w, dt, &mut mine).ticks;
+                h.bytes(&mine.0.to_le_bytes());
+            }
+        }
+        println!(
+            "{name:>9}: asking, walks {:#018x} (pinned {walk_pin:#018x}); {} steps off in {ticks} ticks",
+            h.0,
+            asking.steps.get()
+        );
+        assert!(asking.steps.get() > 0, "{name}: no step taken");
+        assert_ne!(h.0, walk_pin, "{name}: the step changed nothing");
+    }
+}
