@@ -364,7 +364,7 @@ mod tests {
             assert!((70.0..110.0).contains(&yaw), "{yaw}");
         }
         // Along a wall it goes the wall's way, whatever its look does before it.
-        let mut last = f.turn(0.0, start, anim::RUN, false, 0.01);
+        let mut last = go(&mut f, 0.0, start, anim::RUN, false, 2.0);
         for i in 0..400 {
             let look = (i / 5) as f32;
             let yaw = f.turn(look, start, anim::RUN, false, 0.01);
