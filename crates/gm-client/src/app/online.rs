@@ -699,6 +699,9 @@ impl App {
             }
             FromZone::Squad(entries) => {
                 if let Some(o) = self.online.as_mut() {
+                    if let Some(c) = &mut o.client {
+                        c.set_squad(entries.iter().map(|e| e.id));
+                    }
                     o.squad = entries;
                 }
             }
@@ -959,11 +962,14 @@ impl App {
                     pack.builds.len(),
                     o.build_name
                 );
-                o.client = Some(ClientState::new(
+                let mut client = ClientState::new(
                     entity,
                     o.rate,
                     Sheet::wearing(own, o.worn.clone(), &pack, team),
-                ));
+                );
+                // (The squad may have been told before the content.)
+                client.set_squad(o.squad.iter().map(|e| e.id));
+                o.client = Some(client);
             }
         }
         o.pack = Some(pack);
