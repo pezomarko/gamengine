@@ -124,7 +124,7 @@ fn shrink(rgb: &[u8], from: u32, to: u32) -> Vec<[u8; 3]> {
 /// A stand-in from its colours at full size: the four levels a WAD keeps, in the palette.
 pub fn stand_in(name: &str, side: u32, level: Vec<[u8; 3]>, pal: &Palette) -> Texture {
     assert!(
-        side % 16 == 0,
+        side.is_multiple_of(16),
         "{name}: a WAD texture's side is a multiple of 16"
     );
     let flat: Vec<u8> = level.iter().flatten().copied().collect();
