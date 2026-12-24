@@ -152,6 +152,8 @@ pub enum Key {
     /// And `C`: the character sheet (EQUIPMENT.md 4.6, since 2026-10-22): the equipment
     /// with every stat beside it. (`X` took over what `C` held: the guard, the crouch.)
     Sheet,
+    /// And `J`: the journey's map (CLIENT.md 4.5.2).
+    Journey,
     /// And `G`: the game master's page (GM.md 4), for whom the zone granted it; a browser
     /// has neither.
     #[cfg(not(target_arch = "wasm32"))]
@@ -184,6 +186,7 @@ impl Key {
             "K" => Key::Character,
             "O" => Key::Equipment,
             "C" => Key::Sheet,
+            "J" => Key::Journey,
             #[cfg(not(target_arch = "wasm32"))]
             "G" => Key::Gm,
             "F" => Key::Kit,

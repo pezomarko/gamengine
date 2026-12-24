@@ -243,6 +243,23 @@ def ring(k, c, kind):
     return down(img, k)
 
 
+def medal(k, what):
+    """The journey map's medallion, in white for the client to tint: `cut`, what lies
+    outside its round (laid in the card's own colour over a square picture's corners);
+    `ring`, the line on the round, 44 dots across; `halo`, a second one round it, 48."""
+    side = 48 if what == "halo" else 44
+    img = canvas(side, side, k)
+    d = ImageDraw.Draw(img)
+    u = k * SS
+    if what == "cut":
+        d.rectangle([0, 0, side * u, side * u], fill=WHITE)
+        # Its edge lies under the ring's middle.
+        d.ellipse([u, u, (side - 1) * u - 1, (side - 1) * u - 1], fill=CLEAR)
+    else:
+        d.ellipse([0, 0, side * u - 1, side * u - 1], outline=WHITE, width=2 * u)
+    return down(img, k)
+
+
 def tip(k):
     """The pointer of a tooltip, upward: a bronze line round the tooltip's own ground."""
     img = canvas(6, 5, k)
@@ -365,6 +382,11 @@ PIECES = {
     "card_done": (mark("check", 32, WHITE, 2.0), [0, 0, 0, 0]),
     "card_dead": (skull, [0, 0, 0, 0]),
     "mark_here": (mark("pin", 10, WHITE), [0, 0, 0, 0]),
+    # White, for the client to tint: a tick larger than `mark_done`, and the medallion.
+    "tick": (mark("check", 16, WHITE), [0, 0, 0, 0]),
+    "medal_cut": (lambda k: medal(k, "cut"), [0, 0, 0, 0]),
+    "medal_ring": (lambda k: medal(k, "ring"), [0, 0, 0, 0]),
+    "medal_halo": (lambda k: medal(k, "halo"), [0, 0, 0, 0]),
     "mark_new": (lambda k: disc(k, 12, C["bronze_lo"], C["gold"], GLYPHS["star"], C["bronze_lo"], 2.4), [0, 0, 0, 0]),
     "mark_taken": (lambda k: disc(k, 12, C["foe_lo"], C["bad"], GLYPHS["x"], C["bone"], 3.0), [0, 0, 0, 0]),
     "mark_worn": (lambda k: disc(k, 12, C["good_lo"], C["good"], GLYPHS["check"], C["oak_deep"], 2.6), [0, 0, 0, 0]),

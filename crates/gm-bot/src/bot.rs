@@ -568,7 +568,9 @@ impl BotRun {
                 && self.client.own_alive
             {
                 let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
-                self.brain.toward = stroll.toward(&self.world, me, tick, self.rate.hz());
+                let yaw = self.brain.yaw();
+                let step = stroll.step(self.world.as_ref(), me, yaw, tick, self.rate.hz());
+                self.brain.stride = Some(step);
             }
             return self.brain.think(&View {
                 me: &self.client.mover,

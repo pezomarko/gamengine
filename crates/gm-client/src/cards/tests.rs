@@ -26,6 +26,7 @@ pub(super) fn hands(time: f32, keys: Keys, platform: Platform) -> Frame<'static>
         playing: true,
         covered: false,
         typing: false,
+        idle: false,
         here: "dungeon",
     }
 }
@@ -799,6 +800,24 @@ fn who_did_what_unfolds_and_folds_and_moves_nothing() {
     one_frame(&mut cards, card, 2.3, press, &mut state);
     one_frame(&mut cards, card, 2.4, UiInput::default(), &mut state);
     assert!(texts(&state).contains(&"Firebolt"));
+}
+
+/// "Journey" beside the gold button opens the map, on the stage the card is about
+/// (`App::card_act`).
+#[test]
+fn a_result_s_card_opens_the_journey_on_its_stage() {
+    let pack = pack();
+    let body = Body::Result(Box::new(facts(&pack, &result("gate", true), None)));
+    let (mut cards, card, _notices) = hold(body);
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    one_frame(&mut cards, card, 2.0, UiInput::default(), &mut state);
+    let press = click(&state, "result.journey");
+    let asked = one_frame(&mut cards, card, 2.1, press, &mut state);
+    assert_eq!(asked, CardAction::Open(crate::keys::Action::OpenJourney));
+    assert_eq!(cards.stage_of(card), Some("gate"));
+    let (dead, card, _notices) = hold(Body::Death(Box::new(death_facts())));
+    assert_eq!(dead.stage_of(card), None);
 }
 
 /// The key of a new skill is the one its cell has: the actives are packed, so a body

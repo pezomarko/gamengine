@@ -49,6 +49,7 @@ use crate::front::{Action, Auto, Front, PANEL_UNITS};
 use crate::gm::{GmAction, GmPage, GmView};
 use crate::hub::{Account, Hub, HubApi, ticket_addr};
 use crate::hud::Hud;
+use crate::journey_map::{JourneyMap, MapAction};
 use crate::keys::{self, Platform, Style};
 use crate::menu::{Chat, GameMenu, MenuAction, Offers, Said};
 use crate::net::{NetClient, NetEvent, ZoneAddr};
@@ -70,11 +71,14 @@ use gm_net::control::NPC_REACH;
 
 mod backdrop;
 mod doll;
+mod facing;
 mod frame;
 mod hud_view;
 mod input;
+mod journey_view;
 #[cfg(test)]
 pub(crate) mod keys_pin;
+mod lessons;
 mod looks;
 mod moments;
 mod online;
@@ -170,7 +174,11 @@ struct View {
     /// unprojected through.
     last_vp: Option<(glam::Mat4, (f32, f32))>,
     /// The yaw each body was drawn facing last frame (LOOK.md 13.9), by its key.
-    facings: HashMap<u32, f32>,
+    facings: HashMap<u32, facing::Facing>,
+    /// The way the own body is steered, in the world, as the last tick was sent; and what
+    /// its drawing makes of it.
+    wish: Vec3,
+    course: facing::Course,
 }
 
 /// The fitting rooms of the command line (CONTENT.md 9), and where the own body was at
@@ -262,6 +270,8 @@ struct Screens {
     /// the zone for them.
     cards: crate::cards::Cards,
     moments: Moments,
+    /// What a newcomer is told once, in the teaching lane (CLIENT.md 4.10).
+    lessons: crate::teach::Lessons,
     /// The inventory or a stall, when one is open (ITEMS.md 6).
     bag: Option<Bag>,
     /// The smith's shop and the forge (ITEMS.md 6.6), when one is open.
@@ -274,6 +284,8 @@ struct Screens {
     gm_page: Option<GmPage>,
     /// My character's window (CLIENT.md 4.5): `C`, `O` or `K`, each on its tab.
     character_page: Option<MyCharacter>,
+    /// The journey's map (CLIENT.md 4.5.2): `J`.
+    journey: Option<JourneyMap>,
     /// The toolkit's memory, and what happened since the last frame for it.
     ui: UiState,
     ui_input: UiInput,

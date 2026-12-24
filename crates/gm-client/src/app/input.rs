@@ -335,8 +335,12 @@ impl App {
     }
 
     /// A left click in the RPG mode (MODES.md 5.2, 5.5): a target, the primary at the
-    /// target, or a walk.
+    /// target, or a walk; on the objective's paper, the journey's map.
     pub(super) fn rpg_click(&mut self, finger: bool) {
+        if self.on_tracker(self.pointer.cursor) {
+            self.open_journey_map(None);
+            return;
+        }
         let Some((vp, size)) = self.view.last_vp else {
             return;
         };
@@ -624,6 +628,9 @@ impl App {
     /// the arrow elsewhere; the arrow everywhere else.
     pub(super) fn show_cursor(&mut self) {
         let want = if self.rpg_mode() && !self.pointer.grabbed && !self.screen_up() {
+            if self.on_tracker(self.pointer.cursor) {
+                return self.set_cursor(CursorIcon::Pointer);
+            }
             match self.rpg.hover(self.rpg_under(self.pointer.cursor)) {
                 crate::rpg::Hover::Cast => CursorIcon::Cell,
                 crate::rpg::Hover::Attack => CursorIcon::Crosshair,
@@ -633,6 +640,10 @@ impl App {
         } else {
             CursorIcon::Default
         };
+        self.set_cursor(want);
+    }
+
+    fn set_cursor(&mut self, want: CursorIcon) {
         if want != self.pointer.cursor_icon {
             self.pointer.cursor_icon = want;
             if let Some(a) = self.active.as_ref() {
@@ -857,16 +868,22 @@ impl App {
         }
     }
 
-    /// A letter typed with the inventory up (EQUIPMENT.md 4.3 and 4.6): the bag's, the
-    /// gear's and the character's keys are its panels' there, where no field takes letters.
+    /// A letter typed with the inventory, my character's window or the journey's map up
+    /// (CLIENT.md 4.5): the windows' own keys turn from one to another and put them away
+    /// there, where no field takes letters.
     fn panel_key(&self, text: &str) -> Option<Key> {
-        let bag = self.screens.bag.as_ref()?;
-        if bag.page != crate::bag::Page::Inventory || self.screens.menu.is_some() {
+        let up = &self.screens;
+        let inventory = up
+            .bag
+            .as_ref()
+            .is_some_and(|bag| bag.page == crate::bag::Page::Inventory);
+        let windows = inventory || up.character_page.is_some() || up.journey.is_some();
+        if !windows || up.menu.is_some() {
             return None;
         }
         let (style, platform) = (self.style(), self.input.platform());
-        use keys::Action::{OpenBag, OpenCharacter, OpenGear};
-        [OpenBag, OpenGear, OpenCharacter]
+        use keys::Action::{OpenBag, OpenCharacter, OpenGear, OpenJourney, OpenSkills};
+        [OpenBag, OpenGear, OpenCharacter, OpenSkills, OpenJourney]
             .into_iter()
             .find(|a| text.eq_ignore_ascii_case(keys::cap(*a, style, platform)))
             .and_then(keys::screen_key)

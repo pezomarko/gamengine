@@ -868,7 +868,7 @@ scripts/dev/stage.sh down --slot 6
 | `up --slot S [--bin DIR] [--fresh] [--people "GROUPS"]` | The stack on the slot. The town gets a stall keeper, Bojan, two strollers, and the arena four duelists (`--people` names other groups of `play.sh`'s `GM_PLAY_PEOPLE`; `""` nobody); the dummies, the smith and the sparring master are the zone's own. `--fresh` wipes the slot's accounts and characters. `--bin DIR`: another checkout's `target/release`; its maps and content are then played too (`DIR/../..`), and later commands on the slot use the same binaries. A directory `scripts/dev/ci-bin.sh` filled is one too ("CI's binaries" above). |
 | `down --slot S`, `status --slot S` | |
 | `run --slot S --script FILE --out DIR [--size WxH] [--settings FILE] [--name NAME] [--timeout SECS] [-- CLIENT ARGS]` | An Xvfb of the run's size on the slot's display, the client on the software GPU with no sound and a settings file of this run alone (the slot's hub in it; `--settings` gives another), playing `FILE` with `--shots DIR`. The pictures are packed after the run (the client stores them, 6 MB each) and each is checked: there, decodable, not one flat colour. The client's log is `DIR/NAME.log`. Exit 0 only when the script reached `quit` and every picture is good; a failure prints the script's line, the step it was in and what the screen showed. `-- --offline --map assets/maps/built/town.bsp` runs without a stack. |
-| `journey --slot S --out DIR [--mode action\|rpg\|fps] [--body KEY] [--only "NN NN"] [--character NAME]` | The parts of `scripts/dev/journey/` in order, with what an operator does between them (below). A new account and character each time (`Sola175513`: body, mode, the time), so it runs again without `--fresh`. `--only "20 30" --character NAME` runs those parts for a character an earlier journey into the same `DIR` made. |
+| `journey --slot S --out DIR [--mode action\|rpg\|fps] [--body KEY] [--only "NN NN"] [--character NAME]` | The parts of `scripts/dev/journey/` in order, with what an operator does between them (below). A new account and character each time (`Sola175513`: body, mode, the time), so it runs again without `--fresh`. `--only "20 30" --character NAME` runs those parts for a character an earlier journey into the same `DIR` made. The lessons it has had (CLIENT.md 4.10) go with it from part to part (`DIR/scripts/taught`); a `run` of one script has none of them, so the first lessons are on its pictures. |
 | `sheet DIR [--out FILE] [--cols N]` | A contact sheet (`DIR/sheet.png`), 480-wide thumbnails, four a row. |
 | `diff DIR DIR...` | Per picture of the first directory: the share of pixels that differ from the same name in the others (a channel more than 8 of 255 apart) and the box around them. |
 | `web --slot S --out DIR [--build webgl\|webgpu] [--bin DIR]` | The first beats in a browser build (`scripts/build-web.sh` first, or `--bin DIR` with a `web/` in it from `scripts/dev/ci-bin.sh`; Node 22 or later): the page's own form, a body, the build, the list, the town, the menu, in headless Chromium at a 1920×1080 page. `webgl` (the default) runs on Chromium's software GPU; `webgpu` on the machine's GPU, because the software GPU leaves a WebGPU canvas white in a picture of the page. A page's pictures are its driver's: `say shot NAME` in `journey/web.ui`, taken by `web-run.mjs --shots DIR` when it reads the line, so a `sleep` stands on both sides of each. |
@@ -1344,9 +1344,15 @@ The banners and awnings are plain cloth and a dark band: `base.wad` has no red o
 A town that is not one open space needs its bots to find their way (`gm-bot`): a vendor
 walks to its tile by the nav grid; a stroller walks legs of it within 420 units of where it
 first stood, and never a way that comes within a fighting creature's sight and 64 units
-more (`stroll.rs`). It walks: a fifth of its speed (`stroll::PACE`, some 60 units a
-second, which the stride draws as a walk; until 2026-12-24 three fifths, and the town
-jogged), and a leg may take 36 seconds. It never jumps, steps on nothing higher than 12
+more (`stroll.rs`). It walks: a push of a fifth of its speed (`stroll::PACE`; 26 to 30 units
+a second, measured in the town, which the stride draws as a walk; until 2026-12-24 three
+fifths, and the town jogged), and a leg may take 36 seconds. A leg is laid out when it begins, as
+few straight lines with the corners bent and ten units kept from the walls where there is room,
+and the body looks at a point 32 units ahead on it, turning at 150° a second at most and never
+back within 0.35 s of a turn; the next leg begins straight on, so that the walk is one walk
+(`tests/gait.rs`: twelve strollers, three minutes each, no turn taken back. Until the evening
+of 2026-12-24 it aimed at the next node of the grid every tick and stood for a tick between
+any two legs). It never jumps, steps on nothing higher than 12
 units, and turns to go elsewhere when somebody is in its way: the grid knows of walls, not
 of people. `play.sh` stands its people in the Square: a character that has never
 been anywhere arrives in the Yard.

@@ -61,7 +61,7 @@ usage() { sed -n '2,50p' "$0"; exit 2; }
 
 cmd="${1:-}"; [[ -n "$cmd" ]] || usage; shift
 SLOT=""; BIN=""; FRESH=0; SCRIPT=""; OUT=""; SIZE=1920x1080; SETTINGS=""; NAME=""; TIMEOUT=300
-MODE=action; BODY=soldier; ONLY=""; CHARACTER=""; COLS=4; BUILD=webgl; PEOPLE_SET=0; PEOPLE=""; PHONE=0
+MODE=action; BODY=soldier; ONLY=""; CHARACTER=""; TAUGHT=""; COLS=4; BUILD=webgl; PEOPLE_SET=0; PEOPLE=""; PHONE=0
 REST=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -206,6 +206,8 @@ run_one() { # script, out, name
   elif [[ -s "$D/settings.toml" ]]; then cp "$D/settings.toml" "$settings"
   else : >"$settings"; fi
   /usr/bin/grep -q '^mute' "$settings" || echo 'mute = true' >>"$settings"
+  # The lessons the character has had (CLIENT.md 4.10), from the journey's earlier parts.
+  [[ -s "$TAUGHT" ]] && cat "$TAUGHT" >>"$settings"
   xvfb_up "$SIZE"
   t0="$(now)"
   (cd "$ASSETS" && exec env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET DISPLAY="$DISP" timeout "$TIMEOUT" \
@@ -213,6 +215,9 @@ run_one() { # script, out, name
     "${REST[@]}") >"$out/$name.log" 2>&1 || rc=$?
   RUN_SECS="$(since "$t0")"
   xvfb_down
+  if [[ -n "$TAUGHT" ]] && /usr/bin/grep -q '^taught' "$settings"; then
+    /usr/bin/grep '^taught' "$settings" >"$TAUGHT"
+  fi
   local shots=() s
   while read -r s; do shots+=("$out/$s.png"); done < <(sed -n 's/^ui-script: shot //p' "$out/$name.log")
   if [[ ${#shots[@]} -gt 0 ]]; then python3 -c "$PACK" "${shots[@]}" || rc=1; fi
@@ -286,6 +291,8 @@ journey() {
   # A part that begins a character that exists already (--only) is told its name.
   [[ -n "$CHARACTER" && -s "$OUT/scripts/account" ]] && email="$(cat "$OUT/scripts/account")"
   echo "$email" >"$OUT/scripts/account"
+  # What the character learned in one part it knows in the next, as with a player's own file.
+  TAUGHT="$OUT/scripts/taught"; [[ -n "$CHARACTER" ]] || : >"$TAUGHT"
   echo "journey: $MODE, $BODY ($body_name), character $name, account $email, into $OUT"
   local t0 part n failed=0; t0="$(now)"
   for part in "$JOURNEY"/[0-9][0-9]-*.ui; do

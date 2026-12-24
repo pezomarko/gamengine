@@ -227,6 +227,7 @@ fn the_menu_goes_back_opens_leaves_and_quits() {
     for (id, action, cap) in [
         ("menu.character", keys::Action::OpenCharacter, "C"),
         ("menu.inventory", keys::Action::OpenBag, "I"),
+        ("menu.journey", keys::Action::OpenJourney, "J"),
         ("menu.people", keys::Action::OpenPeople, "P"),
     ] {
         assert_eq!(b.click(id, Some(&hub)), MenuAction::Open(action), "{id}");
@@ -244,8 +245,8 @@ fn the_menu_goes_back_opens_leaves_and_quits() {
     // Escape and the window's own button are the way back out of the menu.
     assert_eq!(b.key(Key::Escape, Some(&hub)), MenuAction::Resume);
     assert_eq!(b.click("menu.close", Some(&hub)), MenuAction::Resume);
-    // The journey map has no screen yet: no row for it; the game master's is hers.
-    assert!(!b.has("menu.journey") && !b.has("menu.game_master"));
+    // The game master's row is hers.
+    assert!(!b.has("menu.game_master"));
     b.offers.gm = true;
     assert_eq!(
         b.click("menu.game_master", Some(&hub)),
@@ -451,7 +452,7 @@ fn the_controls_are_the_styles_on_the_platform() {
                     assert!(b.st.shows(&style_words), "{at}: {}", b.st.dump());
                     let native = platform == Platform::Native;
                     assert_eq!(b.st.shows("Game master"), gm && native, "{at}");
-                    assert!(!b.st.shows("Journey map"), "{at}");
+                    assert!(b.st.shows("Journey map"), "{at}");
                     let keyboard = platform != Platform::Touch;
                     assert_eq!(b.st.seen.iter().any(|s| s.text == "W"), keyboard, "{at}");
                     assert_eq!(

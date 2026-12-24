@@ -32,6 +32,17 @@ pub struct Window {
     pub escaped: bool,
 }
 
+/// What the pointer and the keyboard do to a thing a screen draws itself (`Ui::spot`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Spot {
+    /// The pointer is on it.
+    pub hot: bool,
+    /// A click, a tap, or Enter with the keyboard on it.
+    pub pressed: bool,
+    /// It has the keyboard.
+    pub focused: bool,
+}
+
 /// What a cell of the hotbar shows (`Ui::cell`).
 #[derive(Clone, Copy, Debug)]
 pub struct CellView<'v> {
@@ -138,6 +149,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.state.presses += 1;
         }
         (hot, down, pressed, focused)
+    }
+
+    /// The pressing half of a thing a screen draws itself (a medallion of the journey's
+    /// map): nothing is drawn; `r` is pressed by the pointer, a finger, and Enter once Tab
+    /// has come to it, and is on the record under `id` with `words`, picked or not. Draw
+    /// the thing after it, by what it says.
+    pub fn spot(&mut self, id: &Id, r: Rect, words: &str, picked: bool) -> Spot {
+        let (hot, _, pressed, focused) = self.press(id, r);
+        self.note_widget(SeenKind::Cell, id, words, r, false, picked);
+        Spot {
+            hot,
+            pressed,
+            focused,
+        }
     }
 
     /// A window: its frame, a bar with its title, tabs (`(key, words)`: a tab's id is

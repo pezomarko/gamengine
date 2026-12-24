@@ -3,68 +3,27 @@
 //! what they open are the pack's (`journey.toml`), where the character stands is the
 //! zone's word (`Journey`): the same two things the HUD's tracker reads.
 
-use gm_core::build::{StageDef, opens};
+use gm_core::build::StageDef;
 use gm_words::{Arg, W, find, num, say, w};
 
 use super::window::{MyCharacter, SheetAction, SheetView};
 use crate::id;
+use crate::journey_map::{State, Walk, stage_name};
 use crate::keys::{self, Action};
 use crate::ui::{self, Canvas, Column, IconState, Ink, ListEvent, Rect, Row, Style, Ui};
 
 /// A stage's row, in dots.
 const ROW: f32 = 30.0;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum State {
-    Done,
-    Now,
-    Later,
-}
-
 impl SheetView<'_> {
-    /// A stage is passed: the zone said so, or it is the first blow and the own hand has
-    /// landed one here (the zone's word of it may be a moment behind).
-    fn passed(&self, stage: &StageDef) -> bool {
-        self.journey
-            .is_some_and(|j| j.passed.contains(&stage.trial))
-            || (self.struck && stage.trial == gm_net::control::ARRIVAL)
-    }
-
-    /// Where the character stands: the first stage not passed.
-    fn stage_now(&self) -> Option<usize> {
-        self.pack.stages.iter().position(|s| !self.passed(s))
-    }
-
-    /// The name of an ability of the pack, as the table has it.
-    fn ability(&self, index: Option<u16>) -> Option<String> {
-        let def = self.pack.abilities.get(index? as usize)?;
-        Some(crate::words::ability_name(&def.key, &def.ability.name))
-    }
-
-    /// What a stage gives, in the table's line for it (`stage.<key>.gives`), with the
-    /// cell it opens and the ability that will stand there, for this character's hands;
-    /// the cell's name alone while the ability is not known (the signature before the Rite).
-    fn gives(&self, stage: &StageDef) -> String {
-        let line = find("stage", &stage.key, "gives").unwrap_or("");
-        if !line.contains('{') {
-            return line.to_string();
-        }
-        let (cell, unlock) = if stage.opens & opens::SECOND != 0 {
-            let second = self.worn.secondary.unwrap_or(self.build.secondary);
-            ("secondary", self.ability(Some(second)))
-        } else if stage.opens & opens::SPELL != 0 {
-            ("weapon", self.ability(self.worn.spell))
-        } else {
-            ("signature", self.ability(self.worn.essence))
-        };
-        let cell = find("cell", cell, "name").unwrap_or("");
-        // (An ability not known yet is not named: `Signature. The Arena opens.`)
-        match unlock {
-            Some(unlock) => gm_words::fill(
-                line,
-                &[("cell", cell.into()), ("unlock", unlock.as_str().into())],
-            ),
-            None => gm_words::fill(&line.replace(": {unlock}", ""), &[("cell", cell.into())]),
+    /// The journey as the map says it too (`journey_map::Walk`).
+    fn walk(&self) -> Walk<'_> {
+        Walk {
+            pack: self.pack,
+            journey: self.journey,
+            struck: self.struck,
+            build: self.build,
+            worn: self.worn,
         }
     }
 }
@@ -78,7 +37,8 @@ impl MyCharacter {
     ) -> SheetAction {
         let s = ui.scale;
         let stages = &v.pack.stages;
-        let now = v.stage_now();
+        let walk = v.walk();
+        let now = walk.now();
         let mut col = Column::new(inner, 0.0);
         head(ui, col.take(ui.line_of(Style::Text) + 5.0 * s), v);
         let foot = col.take_bottom(ui.button_height() + ui.line_of(Style::Small) + 10.0 * s);
@@ -94,15 +54,10 @@ impl MyCharacter {
             self.stage = Some(picked);
         }
         for (i, at) in rows {
-            let state = match (v.passed(&stages[i]), now == Some(i)) {
-                (true, _) => State::Done,
-                (false, true) => State::Now,
-                _ => State::Later,
-            };
-            row(ui, at, &stages[i], state, v);
+            row(ui, at, &stages[i], walk.state(i), v);
         }
         match stages.get(picked) {
-            Some(stage) => self.foot(ui, foot, stage, v),
+            Some(stage) => self.foot(ui, foot, (picked, stage), v),
             None => SheetAction::None,
         }
     }
@@ -113,10 +68,11 @@ impl MyCharacter {
         &mut self,
         ui: &mut Ui<'_, C>,
         at: Rect,
-        stage: &StageDef,
+        (index, stage): (usize, &StageDef),
         v: &SheetView<'_>,
     ) -> SheetAction {
         let s = ui.scale;
+        let walk = v.walk();
         ui.rule(Rect::new(at.x, at.y, at.w, s));
         let line = Rect::new(
             at.x,
@@ -127,6 +83,8 @@ impl MyCharacter {
         let mut row = Row::new(line, 6.0 * s);
         let mut action = SheetAction::None;
         let (style, platform) = (v.hands.style, v.hands.platform);
+        // Half a button under the inventory's window is no button.
+        let cut = |r: Rect| v.dock.is_some_and(|x| r.x < x && r.x + r.w > x);
         if keys::screen_key(Action::OpenJourney).is_some() {
             let words = w(W::UiMeMap);
             let cap = keys::cap(Action::OpenJourney, style, platform);
@@ -136,7 +94,7 @@ impl MyCharacter {
             };
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s + cap_w);
             let r = r.centre_in(r.w, ui.button_height());
-            if ui.button_key(&id!("sheet.map"), r, words, cap, None) {
+            if !cut(r) && ui.button_key(&id!("sheet.map"), r, words, cap, None) {
                 action = SheetAction::Open(Action::OpenJourney);
             }
         }
@@ -144,21 +102,16 @@ impl MyCharacter {
             let words = w(W::UiMeShowWay);
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s);
             let r = r.centre_in(r.w, ui.button_height());
-            let done = v
-                .passed(stage)
-                .then(|| find("stage", &stage.key, "done").unwrap_or(""));
-            if ui.button_or(id!("sheet.way"), r, words, done) {
+            let off = walk.way_off(index);
+            if !cut(r) && ui.button_or(id!("sheet.way"), r, words, off.as_deref()) {
                 action = SheetAction::ShowWay(stage.key.clone());
             }
         }
-        let trial = v.pack.trials.iter().find(|t| t.key == stage.trial);
         // What makes it one's own, in words: what the trial asks is no number of the
         // player's (START.md 5).
-        let said = match (v.stage_now(), trial) {
-            (None, _) => w(W::JourneyNothingLeft),
-            (_, Some(t)) if t.wash => w(W::StagecardWash),
-            (_, Some(t)) if t.own > 0 => w(W::StagecardPartHow),
-            _ => "",
+        let said = match walk.now() {
+            None => w(W::JourneyNothingLeft),
+            Some(_) => walk.part_rule(stage).unwrap_or(""),
         };
         // What the picked stage asks, with the place when it is elsewhere, and under it
         // how it is won.
@@ -166,7 +119,11 @@ impl MyCharacter {
         let task = crate::words::objective(&stage.key, &stage.zone, v.zone);
         let task = task.as_deref().unwrap_or(&stage.task);
         let y = rest.y + 3.0 * s;
-        let ink = if v.passed(stage) { Ink::Dim } else { Ink::Bone };
+        let ink = if walk.passed(stage) {
+            Ink::Dim
+        } else {
+            Ink::Bone
+        };
         ui.text(Style::Small, ink, rest.x, y, task);
         ui.text(
             Style::Small,
@@ -187,7 +144,7 @@ fn head<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>) {
     if stages.is_empty() {
         return;
     }
-    let done = stages.iter().filter(|stage| v.passed(stage)).count();
+    let done = v.walk().done();
     let said = say(
         W::UiMeJourneyDone,
         &[
@@ -239,13 +196,12 @@ fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, stage: &StageDef, state: State, 
     let x = at.x + 32.0 * s;
     let (head, small) = (ui.line_of(Style::Head), ui.line_of(Style::Small));
     let top = mid(head + small);
-    let name = find("stage", &stage.key, "name").unwrap_or(&stage.name);
-    ui.text(Style::Head, name_ink, x, top, name);
+    ui.text(Style::Head, name_ink, x, top, stage_name(stage));
     // (What it asks, as the table says it; where it is done is said under the list
     // for the picked one: a row has no room for the place before the longest task.)
     let task = find("stage", &stage.key, "do").unwrap_or(&stage.task);
     ui.text(Style::Small, ink, x, top + head, task);
-    let gives = v.gives(stage);
+    let gives = v.walk().gives(stage);
     ui.text(
         Style::Small,
         ink,

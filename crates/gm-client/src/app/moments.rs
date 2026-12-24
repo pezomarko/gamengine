@@ -108,11 +108,15 @@ impl App {
         if let Some(cell) = self.screens.cards.opened(card) {
             self.hud_unlocked(cell);
         }
+        let stage = self.screens.cards.stage_of(card).map(str::to_string);
         self.screens.notices.answer(card);
         self.screens.cards.forget(card);
         // (With another card behind it the window waits to be asked for again.)
-        if let Some(key) = open.filter(|_| !self.capturing()) {
-            self.ui_key(key);
+        match open.filter(|_| !self.capturing()) {
+            // The journey's map, on the stage the card was about.
+            Some(Key::Journey) => self.open_journey_map(stage.as_deref()),
+            Some(key) => self.ui_key(key),
+            None => {}
         }
     }
 

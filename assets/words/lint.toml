@@ -78,6 +78,12 @@ also = "×·…→−"
 "stage.*.away" = 64
 "stage.*.teaches" = 48
 "stage.*.gives" = 48
+"stage.*.short" = 26
+"stage.*.win" = 90
+"stage.after.arena" = 26
+"stage.after.smith" = 26
+"stage.after.hire" = 26
+"stage.after.*_do" = 64
 "stage.*.done" = 32
 "stage.*.said" = 80
 "status.*.line" = 80
@@ -102,5 +108,5 @@ names = [
     "the", "do", "done", "game", "str", "agi", "con", "int", "spr", "why", "where", "route",
     "kinds", "ability", "body_skill", "second", "weapon_skill", "signature", "unlock", "item",
     "slot", "layer", "kind", "effect", "element", "elements", "attribute", "body", "style",
-    "binding", "cell", "stage", "place", "trial", "role", "order", "line"
+    "binding", "cell", "guard", "stage", "place", "trial", "role", "order", "line"
 ]
