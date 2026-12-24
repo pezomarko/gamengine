@@ -922,6 +922,18 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     let dane = Someone::of(hub_addr, &hub_cert, "Dane", "ironclad").await;
     let ema = Someone::of(hub_addr, &hub_cert, "Ema", "ironclad").await;
     let filip = Someone::new(hub_addr, &hub_cert, "Filip").await;
+    // The Hall is their stage: the Yard and the Gate are behind them (START.md 5, "In
+    // order": it would be shut to them otherwise).
+    let before_the_hall = async |character: i64| {
+        for trial in ["yard", "gate"] {
+            db.trial_pass(character, trial, &"dungeon".to_string(), 1)
+                .await
+                .unwrap();
+        }
+    };
+    for who in [&dane, &ema, &filip] {
+        before_the_hall(who.character).await;
+    }
     // On the stair from the Gate down to the Hall, side by side and facing the Hall, out of
     // the shield-bearer's sight (400) and the pack's (520) for as long as it takes to make a
     // party; the third stays behind them. The heights are those of the steps under them.
@@ -1033,6 +1045,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     // a blow, and loses the connection: the zone does not let that character in again
     // until the fight it left is over.
     let gita = Someone::of(hub_addr, &hub_cert, "Gita", "ironclad").await;
+    before_the_hall(gita.character).await;
     let before_them = Vec3::new(-300.0, 0.0, -160.0);
     assert_eq!(
         dungeon

@@ -144,6 +144,10 @@ pub struct BotReport {
     /// Every word of the zone's about the own part (`FromZone::Part`), in the order told:
     /// the live measure while a trial asks for one, `None` when the fight is over.
     pub parts: Vec<Option<gm_net::control::TakingPart>>,
+    /// The shut rooms it stood at the edge of (START.md 5, "In order"), by place, each
+    /// once; and every word of the zone's about creatures on their way back.
+    pub held_at: Vec<String>,
+    pub returning: Vec<Option<gm_net::control::Returning>>,
     pub raid_done: bool,
     /// The zone took this bot's report (ANTICHEAT.md 5).
     pub report_accepted: bool,
@@ -291,6 +295,8 @@ struct BotRun {
     reported: bool,
     /// A raid leader thinks with `gm_ai` instead: the nav grid is flooded here, once.
     raid: Option<Raid>,
+    /// The places of the rooms shut to it, in the order of the prediction's walls.
+    wards: Vec<String>,
     /// The tick the raid was finished at: the loop runs two seconds more, for the last
     /// kill's loot and verdicts to arrive.
     raid_done_at: Option<u32>,
@@ -443,6 +449,7 @@ impl BotRun {
             aimer,
             reported: false,
             raid,
+            wards: Vec::new(),
             raid_done_at: None,
             newcomer,
             tiles,
@@ -681,6 +688,15 @@ impl BotRun {
     fn step(&mut self, t: f32, input: Input) {
         let before = self.client.mover.mv.origin;
         let datagram = self.client.local_tick(self.world.as_ref(), input);
+        // At the edge of a room that is shut to it.
+        if let Some((i, gap)) = self.client.nearest_ward()
+            && gap <= 1.5
+            && self.client.synced()
+            && let Some(place) = self.wards.get(i)
+            && !self.report.held_at.contains(place)
+        {
+            self.report.held_at.push(place.clone());
+        }
         let step = (self.client.mover.mv.origin - before).truncate().length();
         // A correction or a respawn is not walking.
         if step < 32.0 {
@@ -698,6 +714,14 @@ impl BotRun {
         let now = Instant::now();
         if now.saturating_duration_since(self.next) > Duration::from_secs(1) {
             self.next = now;
+        }
+    }
+
+    /// The raid it leads: its own, or the newcomer's.
+    fn raid_mut(&mut self) -> Option<&mut Raid> {
+        match self.newcomer.as_mut() {
+            Some(newcomer) => newcomer.raid_mut(),
+            None => self.raid.as_mut(),
         }
     }
 
@@ -774,6 +798,33 @@ impl BotRun {
                     bound = journey.bound,
                     "journey"
                 );
+                // The rooms that are shut to it: walls to its prediction as to the zone.
+                let order =
+                    crate::raid::Order::of(&self.world, &self.map_name, &self.pack, &journey);
+                self.client
+                    .set_wards(order.wards.iter().map(|(b, _)| *b).collect());
+                self.wards = order.wards.iter().map(|(_, place)| place.clone()).collect();
+                if let Some(raid) = self.raid_mut() {
+                    raid.order = order;
+                }
+            }
+            FromZone::Returning(news) => {
+                // For itself, or for one of its party: it stays and fights them again.
+                let ours = news
+                    .as_ref()
+                    .filter(|r| r.who.is_empty() || self.report.party.contains(&r.who));
+                let encounter = ours.and_then(|r| {
+                    let stage = self.pack.stages.iter().find(|s| s.key == r.stage)?;
+                    let trial = self.pack.trials.iter().find(|t| t.key == stage.trial)?;
+                    Some(trial.encounter.clone())
+                });
+                let tick = self.client.tick;
+                if (encounter.is_some() || news.is_none())
+                    && let Some(raid) = self.raid_mut()
+                {
+                    raid.called(encounter, tick);
+                }
+                self.report.returning.push(news);
             }
             // Content tuned under the zone (GM.md 3): the same build on the new numbers;
             // the prediction goes on.
@@ -890,6 +941,9 @@ impl BotRun {
             }
             FromZone::Encounter { name, state } => {
                 info!(name = %self.cfg.name, encounter = %name, ?state, "encounter");
+                if let Some(raid) = self.raid_mut() {
+                    raid.news(&name, state);
+                }
                 match state {
                     EncounterState::Cleared { secs } => self.report.cleared.push((name, secs)),
                     EncounterState::Reset => self.report.resets += 1,

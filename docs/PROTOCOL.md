@@ -1339,3 +1339,25 @@ zone tells it.
   passes it); the mix as four raw numbers of health (the client would need the party's
   total to make anything of them).
 
+## 47. Changes in v41 (the dungeon in order, 2026-12-24)
+
+`PROTOCOL_VERSION` 41 (START.md 5, "In order").
+
+- **The rooms that are shut are not on the wire.** Both sides work them out from what they
+  have: the map's `gm_area`s and `gm_goal`s, the pack's stages and trials, and `Journey`
+  (`gm_bsp::rooms`, `shut_rooms`). They are walls to the own body alone, in the mover
+  (`collide::sweep_ward`), so a client that did not predict them (`ClientState::set_wards`)
+  would run on and be corrected at every step: that, and not a changed message, is why an
+  older client is refused. Between the zone's reading of a new `Journey` and the client's a room
+  may be open here and shut there for a round trip; a pass is never taken back, so it is never
+  the other way round.
+- **`FromZone::Returning(Option<Returning>)`**, appended: `Returning { stage, in_ms, who, bare }`:
+  the creatures of the room this body stands in (the stage's key) stand there again in so many
+  milliseconds, for `who` (empty: for this one), and would have carried something and do not
+  (`bare`). Once when it begins, again when anything of it changes, and to whoever comes into the
+  room meanwhile; `None` when they stand there, when nobody who needs them is left, or when this
+  body has left the room. The zone looks four times a second.
+- **`TrialFailure::OutOfTurn { first }`**, appended: the hub has not written the pass; the pack's
+  stage at that index comes first. With `passed: false`, whatever the zone's own verdict was.
+- The hub's `TrialPass` gains `waits_for` (HUB.md 3.9, `HUB_VERSION` 31).
+

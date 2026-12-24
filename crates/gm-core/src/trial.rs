@@ -16,7 +16,7 @@ pub struct Lens {
     pub command: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
 pub struct TrialDef {
     /// What is recorded on the character.

@@ -408,7 +408,25 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   cooldowns, threat); the ledger is discarded; the dead are released.
 - **Cleared**: loot (section 10), trial verdicts (section 11), the dead are released.
   Creatures with `respawn_s` return to their posts that much later (not onto a body: a post
-  that is stood on waits) and the encounter is idle again.
+  that is stood on waits) and the encounter is idle again. Sooner, for somebody who needs
+  them:
+- **Walked in order** (9.3, 2026-12-24; START.md 5 has the rule and why;
+  `gm-ai/src/director/order.rs`). `Director::set_rooms` is told which encounter is fought in which
+  room of the journey, `set_order` which rooms are shut to a human and which one it needs.
+  - A creature and a human (or a companion of one) its room is shut to are nothing to each other:
+    no sight, no threat, no blow and no status either way (`gm_core::sim::Player::apart`; a blow
+    that lands for nothing is `ZoneEvent::Shut`), no `Told`; an `Attack` order on it is refused;
+    healing or a boon given to somebody who fights in there puts nobody on the ledger; and a squad
+    does not go to a fight its commander is shut out of, its party's or not.
+  - **Called back**: a cleared encounter whose ordinary return is 60 s or more is called by a human
+    who needs its stage and stands in its room, alive and in person: its creatures stand on their
+    posts 5 s after that began, and no sooner than 20 s after the clearing. The call ends when
+    nobody who needs it is left in the room. A post that is stood on waits 10 s at most.
+  - What stands before its time is **lent**: its clearing drops nothing, and does not move the
+    ordinary return, which stays where the last kill that paid had put it. Once that time has come
+    and nobody fights them, they are the ordinary ones.
+  - Bots do as a player has to: the raider turns back to the stage that opens the room before it,
+    and stays in a room that is coming back for one of its party (`gm-bot/src/raid.rs`).
 
 Clients are told `Encounter { name, state }` (engaged, reset, cleared with the time) so the
 HUD can say so; only participants and bodies in sight of a creature of the encounter are told.
@@ -863,6 +881,9 @@ back a body at a time, walks into him again within seconds, and seldom recovers.
 (`crates/gm-tools/src/dungeon.rs`). Since 2026-12-23 a staged descent: five
 rooms from west to east, each 2 to 4 m lower than the last, joined by stairs, and a sixth for
 the rite. The keys are the `gm_area`s'; every step has a `gm_goal` of its stage's key.
+Since 2026-12-24 a room's area is also where a character whose stage it is not yet is held
+(START.md 5, "In order"); the stairs between two rooms belong to none, so he is stopped at the foot
+of the stair and sees into the room.
 
 | Room | Floor | What it is |
 |---|---|---|

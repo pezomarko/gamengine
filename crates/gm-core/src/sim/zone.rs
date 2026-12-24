@@ -133,6 +133,14 @@ pub struct Player {
     /// Nothing hurts it (COMPANIONS.md 8.1 `npc`): a packet lands for nothing, not even
     /// its triggers. The town's smith.
     pub unhurt: bool,
+    /// The rooms of the map shut to this body (START.md 5, "In order"): the boxes that are
+    /// walls to it alone (`collide::sweep_ward`).
+    pub wards: Vec<Aabb>,
+    /// The same rooms as bits, and the room a creature is posted in as its bit (0: none):
+    /// a creature and somebody its room is shut to are nothing to each other
+    /// ([`Player::apart`]).
+    pub shut: u32,
+    pub room: u32,
     /// A mind's frame for the next tick.
     next: Option<Input>,
     /// Diminishing returns on controls (MODES.md 4.5), per kind (knockdown, launched,
@@ -180,6 +188,12 @@ impl Player {
 
     pub fn queued_frames(&self) -> usize {
         self.queue.len()
+    }
+
+    /// Whether the room one of the two is posted in is shut to the other (START.md 5, "In
+    /// order"): neither can hurt the other or put anything on it.
+    pub fn apart(&self, other: &Player) -> bool {
+        self.shut & other.room != 0 || other.shut & self.room != 0
     }
 
     pub fn max_health(&self) -> i32 {
@@ -424,6 +438,12 @@ pub enum ZoneEvent {
         /// defender's work in full (COMPANIONS.md 11).
         raw: i32,
     },
+    /// A blow that landed for nothing: the target is posted in a room that is shut to the
+    /// attacker, or the other way round (START.md 5, "In order").
+    Shut {
+        attacker: EntityId,
+        target: EntityId,
+    },
     /// The attacker's blow cost the defender more stamina than it had.
     GuardBroken {
         defender: EntityId,
@@ -613,6 +633,9 @@ impl Zone {
             commander: 0,
             hold: false,
             unhurt: false,
+            wards: Vec::new(),
+            shut: 0,
+            room: 0,
             next: None,
             controls: [(0, 0); 4],
             target: 0,
@@ -710,8 +733,6 @@ impl Zone {
         }
     }
 
-    /// Hold a body's respawn (or release it): a held body stays down until [`Zone::revive`].
-    /// Releasing a dead body lets the timed respawn run from now.
     /// Whether anything hurts the body (the town's people: never).
     pub fn set_unhurt(&mut self, id: EntityId, unhurt: bool) {
         if let Some(p) = self.players.get_mut(&id) {
@@ -719,6 +740,41 @@ impl Zone {
         }
     }
 
+    /// The rooms shut to a body (START.md 5, "In order"): their bits, and the boxes it
+    /// cannot walk into. (A companion has its commander's bits and no boxes: it follows.)
+    pub fn set_shut(&mut self, id: EntityId, shut: u32, wards: Vec<Aabb>) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.shut = shut;
+            p.wards = wards;
+        }
+    }
+
+    /// The room a creature is posted in, as a bit.
+    pub fn set_room(&mut self, id: EntityId, room: u32) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.room = room;
+        }
+    }
+
+    /// A body put down somewhere else, standing still, and nothing else of it changed
+    /// (START.md 5, "In order": one that is found in a room shut to it): at `origin`, or
+    /// where one that comes new stands.
+    pub fn put(&mut self, world: &dyn CollisionWorld, id: EntityId, origin: Option<Vec3>) {
+        let team = self.players.get(&id).map_or(0, |p| p.team());
+        let to = match origin {
+            Some(origin) => origin,
+            None if self.spawns.is_empty() => return,
+            None => self.free_spawn(world, Hull::Player, team).0,
+        };
+        if let Some(p) = self.players.get_mut(&id) {
+            p.mover.mv.origin = to;
+            p.mover.mv.velocity = Vec3::ZERO;
+            p.mover.dash = None;
+        }
+    }
+
+    /// Hold a body's respawn (or release it): a held body stays down until [`Zone::revive`].
+    /// Releasing a dead body lets the timed respawn run from now.
     pub fn set_hold(&mut self, id: EntityId, hold: bool) {
         let now = self.tick;
         let respawn_ticks = self.respawn_ticks;
@@ -1050,6 +1106,7 @@ impl Zone {
                             passes,
                             own: Some(p.mover.aabb()),
                             grid: grid.as_ref(),
+                            wards: &p.wards,
                         };
                         let company = Company {
                             bodies: &nearby,
@@ -1091,6 +1148,7 @@ impl Zone {
                         passes,
                         own: Some(p.mover.aabb()),
                         grid: grid.as_ref(),
+                        wards: &p.wards,
                     };
                     let company = Company {
                         bodies: &nearby,
@@ -2037,6 +2095,9 @@ impl Zone {
                 return;
             }
         }
+        if self.apart(source, target) {
+            return;
+        }
         // The worn things (GEAR.md 6): the source's weapon gems lengthen its element's
         // status, the target's armour catalysts and gems shorten it; a status of no
         // element, or of a fixed duration, is moved by neither.
@@ -2138,6 +2199,14 @@ impl Zone {
         });
     }
 
+    /// [`Player::apart`], by the two bodies' ids; one that is gone is apart from nobody.
+    fn apart(&self, a: EntityId, b: EntityId) -> bool {
+        match (self.players.get(&a), self.players.get(&b)) {
+            (Some(a), Some(b)) => a.apart(b),
+            _ => false,
+        }
+    }
+
     /// The damage pipeline of MATRIX.md 7 for one packet. `parryable` is `Some` for melee
     /// (whether the swing can be parried); projectiles pass `None` (never parried, blocked only
     /// by shields); areas and DoTs ignore guards. Returns whether the packet landed.
@@ -2157,6 +2226,14 @@ impl Zone {
     ) -> bool {
         let now = self.tick;
         let respawn_ticks = self.respawn_ticks;
+        if self.apart(attacker, target) {
+            // Somebody who strikes into a room that is shut to him is told so (whoever
+            // reads the events says it); the creatures there do not strike at him.
+            if self.players.get(&target).is_some_and(|t| t.alive) && packet.amount != 0 {
+                self.events.push(ZoneEvent::Shut { attacker, target });
+            }
+            return false;
+        }
         let attacker_origin = self.players.get(&attacker).map(|a| a.mover.mv.origin);
         let Some(t) = self.players.get_mut(&target) else {
             return false;

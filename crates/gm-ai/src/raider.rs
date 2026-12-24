@@ -193,6 +193,23 @@ impl Raider {
         self.at
     }
 
+    /// Turn to another objective: the one it was on is behind a room that is shut to it
+    /// (START.md 5, "In order"), and this is the one that opens it. (It rests out first,
+    /// after a fight: the pass may still be on its way to the books.)
+    pub fn turn_to(&mut self, at: usize) {
+        if at != self.at && !matches!(self.phase, Phase::Rest { .. }) {
+            self.at = at;
+            self.phase = Phase::Advance;
+            self.target = None;
+            (self.clear_since, self.empty_since) = (None, None);
+        }
+    }
+
+    /// The objectives, in the order it takes them.
+    pub fn objectives(&self) -> &[Vec3] {
+        &self.objectives
+    }
+
     /// What it is doing, for logs.
     pub fn describe(&self) -> String {
         format!(

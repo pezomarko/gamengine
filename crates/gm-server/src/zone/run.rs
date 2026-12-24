@@ -51,6 +51,8 @@ pub(super) struct Run {
     pub(super) left_fights: HashMap<CharacterId, EntityId>,
     /// The fights a practising body took part in (START.md 3.3): they pass it no trial.
     pub(super) practised: practice::Marks,
+    /// The journey's rooms on this map, and what was told of them (START.md 5, "In order").
+    pub(super) order: order::Order,
     /// The content as loaded, and as a game master tuned it (GM.md 3).
     pub(super) tuning: Tuning,
     pub(super) pack: Arc<ContentPack>,
@@ -118,7 +120,8 @@ impl Run {
         load_stalls(&cfg, &world, &event_tx);
         let (tuning, pack) = tuned_content(&cfg, rate);
         let mut zone = Zone::new(rate, cfg.seed, world.spawns.clone(), (*pack).clone());
-        let director = minds(&cfg, &world, &mut zone);
+        let mut director = minds(&cfg, &world, &mut zone);
+        let order = order::Order::of(&cfg, &world, &pack, &mut zone, &mut director);
         let recorder = recorder_of(&cfg, &world, rate);
         let (written_tx, written_rx) = mpsc::unbounded_channel::<Written>();
         upload_leftovers(&cfg);
@@ -149,6 +152,7 @@ impl Run {
             invites_kept: Vec::new(),
             left_fights: HashMap::new(),
             practised: Default::default(),
+            order,
             tuning,
             pack,
             zone,

@@ -1130,6 +1130,65 @@ pub fn side_ring(mesh: &mut FxMesh, feet: Vec3, ring: Ring) {
     }
 }
 
+/// How near to a shut room its edge is seen, how far along it, and how high.
+const WARD_SEEN: f32 = 256.0;
+const WARD_REACH: f32 = 192.0;
+const WARD_HEIGHT: f32 = 128.0;
+/// The side of the squares it is made of.
+const WARD_CELL: f32 = 16.0;
+
+/// The edge of a room that is shut to the own body (START.md 5, "In order"): a pale sheet
+/// on the faces of its box the body stands before, brightest where the body would meet it
+/// and gone a few steps to either side, so that a wall nobody else sees is seen by the one
+/// it stops. What the map has before it (the walls beside a doorway) hides it.
+pub fn ward(mesh: &mut FxMesh, room: &gm_core::collide::Aabb, feet: Vec3, time: f32) {
+    let (lo, hi) = (room.mins, room.maxs);
+    for (across, along) in [(0usize, 1usize), (1, 0)] {
+        for (plane, before) in [
+            (lo[across], lo[across] - feet[across]),
+            (hi[across], feet[across] - hi[across]),
+        ] {
+            // Before this face, near it, and opposite some of it.
+            let beside = (lo[along] - feet[along]).max(feet[along] - hi[along]);
+            if !(0.0..WARD_SEEN).contains(&before) || beside > WARD_REACH {
+                continue;
+            }
+            let near = 1.0 - before / WARD_SEEN;
+            let at = |a: f32, z: f32| {
+                let mut p = Vec3::ZERO;
+                (p[across], p[along], p.z) = (plane, a, z);
+                p
+            };
+            let ink = |a: f32, z: f32| {
+                let off = (a - feet[along]).hypot((z - feet.z - 40.0) * 1.5) / WARD_REACH;
+                let wave = 0.75 + 0.25 * (z * 0.09 - time * 2.4 + (a * 0.05).sin() * 1.6).sin();
+                let light = (1.0 - off).max(0.0) * near * near * wave;
+                [0.62, 0.80, 1.0, 0.55 * light]
+            };
+            let (a0, a1) = (
+                lo[along].max(feet[along] - WARD_REACH),
+                hi[along].min(feet[along] + WARD_REACH),
+            );
+            let (z0, z1) = (lo.z.max(feet.z - 24.0), hi.z.min(feet.z + WARD_HEIGHT));
+            let steps = |from: f32, to: f32| ((to - from) / WARD_CELL).ceil().max(0.0) as usize;
+            for i in 0..steps(a0, a1) {
+                let a = a0 + i as f32 * WARD_CELL;
+                let b = (a + WARD_CELL).min(a1);
+                for k in 0..steps(z0, z1) {
+                    let z = z0 + k as f32 * WARD_CELL;
+                    let up = (z + WARD_CELL).min(z1);
+                    mesh.quad(
+                        (at(a, z), ink(a, z)),
+                        (at(b, z), ink(b, z)),
+                        (at(b, up), ink(b, up)),
+                        (at(a, up), ink(a, up)),
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// The ring at a body's feet in the colours of its aspects (MODELS.md 9: whatever a body
 /// wears, its elements are read at a glance): one aspect the whole ring, two a half each,
 /// none (neutral, MATRIX.md 5) no ring.

@@ -1,0 +1,79 @@
+//! What a player is told of the journey's order (START.md 5, "In order"): the sentences the
+//! zone and the client both say, each from one place, so that the wall a player meets and
+//! the server's own word for it read the same.
+
+use crate::{W, find, say, w};
+
+/// A place inside a sentence (`the Hall`): the table's `the` of a room or a stage, by its
+/// key; the stage's name for one that is no place.
+pub fn the(key: &str) -> &str {
+    find("place", key, "the")
+        .or_else(|| find("stage", key, "name"))
+        .unwrap_or(key)
+}
+
+/// The same at a sentence's start (`The Hall`).
+fn begins(key: &str) -> String {
+    let mut letters = the(key).chars();
+    let first = letters.next().map(|c| c.to_uppercase().to_string());
+    first.unwrap_or_default() + letters.as_str()
+}
+
+/// At the edge of `room`: `stage` is what opens it.
+pub fn shut(room: &str, stage: &str) -> String {
+    let args = [("room", begins(room)), ("stage", the(stage).to_string())];
+    let args = args.each_ref().map(|(k, v)| (*k, v.as_str().into()));
+    say(W::SaidRoomShutText, &args)
+}
+
+/// A fight was won before its turn: `stage` comes first.
+pub fn out_of_turn(stage: &str) -> String {
+    let stage = begins(stage);
+    say(W::SaidOutOfTurnText, &[("stage", stage.as_str().into())])
+}
+
+/// A room's creatures are on their way back: for whoever is told (`who` empty), or for
+/// somebody else. `bare`: they would have carried something, and do not.
+pub fn returns(room: &str, who: &str, bare: bool) -> String {
+    let said = if who.is_empty() {
+        let room = begins(room);
+        say(W::SaidRoomEmptyText, &[("room", room.as_str().into())])
+    } else {
+        let args = [("room", the(room).into()), ("who", who.into())];
+        say(W::SaidRoomReturnsForText, &args)
+    };
+    if bare {
+        format!("{said} {}", w(W::SaidRoomBareText))
+    } else {
+        said
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_order_is_said_in_plain_sentences() {
+        assert_eq!(
+            shut("hall", "gate"),
+            "The Hall is shut to you until the Gate is yours."
+        );
+        assert_eq!(
+            shut("altar_room", "warden"),
+            "The Altar Room is shut to you until the Warden's Chamber is yours."
+        );
+        assert_eq!(
+            out_of_turn("yard"),
+            "The Yard comes first. This fight counts for you once that is yours."
+        );
+        assert_eq!(
+            returns("hall", "", false),
+            "The Hall is empty. Its enemies come back for you."
+        );
+        assert_eq!(
+            returns("warden", "Ana", true),
+            "The enemies of the Warden's Chamber come back for Ana. So soon they carry nothing."
+        );
+    }
+}

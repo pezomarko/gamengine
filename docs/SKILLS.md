@@ -106,10 +106,15 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   constant `LADDER` is gone) and sends what is still locked in the gear reading; it rides
   in `Worn` (the zone and the client compile the same kit), and `Build::kit_slots_in` drops
   what is not earned. The signature needs the Essence.
-- **In order.** A cell opens once its stage's trial and the trial of every *fought* stage
-  before it have passed: a character carried through the Gate has no Weapon skill until
-  it has beaten the Yard. A stage no fight passes (the first blow, the rite) holds
-  nothing back, so a character from before 2026-12-24 keeps its cells.
+- **In order.** A pass is written once every *fought* stage before it is behind the
+  character, and not before (START.md 5, "In order"; since the afternoon of 2026-12-24:
+  until then the hub took any pass at any time and only the cells waited). One that comes
+  early opens nothing, pays nothing and wakes nothing (`gm_hub::ladder::first_comes`,
+  `Passed::waits_for`); the role trials of a fight wait with its stage. The cells' own
+  rule stands under it (`locked_by`): a cell opens once its stage's trial and that of
+  every fought stage before it have passed, whatever an operator's hand has written. A
+  stage no fight passes (the first blow, the rite) holds nothing back. The rooms of the
+  dungeon are shut the same way (`gm_bsp::shut_rooms`), so the hub's word is the backstop.
 - **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
   `warden` (dungeon). They ask for **the player's own part** (`own` in trials.toml,
   per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; 1 at the Hall

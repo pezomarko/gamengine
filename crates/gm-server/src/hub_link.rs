@@ -33,8 +33,12 @@ const KILL_REPORT_TRIES: u32 = 6;
 /// The hub's answer to a pass reported for `reporting` long, as this pass's own. The hub
 /// says what the first pass paid and how long ago it was written: one written since the
 /// reporting began was written by it, and the answer that said so was lost; an older one
-/// is another fight's, and this pass is not the first and was paid nothing.
+/// is another fight's, and this pass is not the first and was paid nothing. (One that came
+/// before its turn was not written at all.)
 fn this_pass(mut pass: TrialPass, reporting: Duration) -> TrialPass {
+    if pass.waits_for.is_some() {
+        return pass;
+    }
     pass.first |= u128::from(pass.age_ms) <= reporting.as_millis();
     if !pass.first {
         pass.paid = Default::default();

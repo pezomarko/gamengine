@@ -149,6 +149,9 @@ pub struct ClientState {
     synced: bool,
     /// The own companions (`FromZone::Squad`): bodies the own one walks through.
     squad: Vec<EntityId>,
+    /// The rooms shut to the own body (START.md 5, "In order"): walls to it alone, here as
+    /// in the zone.
+    wards: Vec<Aabb>,
     /// The yaw the zone last put the own body down with, until it is taken.
     placed_yaw: Option<f32>,
     /// Server tick until which corrections count as explained by a hit, death or respawn.
@@ -191,6 +194,7 @@ impl ClientState {
             stats: ClientStats::default(),
             synced: false,
             squad: Vec::new(),
+            wards: Vec::new(),
             placed_yaw: None,
             explained_until: 0,
             actions: Vec::new(),
@@ -213,6 +217,20 @@ impl ClientState {
     /// walk through each other (PROTOCOL.md 7.5), and the prediction must do the same.
     pub fn set_squad(&mut self, ids: impl IntoIterator<Item = EntityId>) {
         self.squad = ids.into_iter().collect();
+    }
+
+    /// The rooms of the map shut to the own body (`gm_bsp::shut_rooms`, from the journey the
+    /// zone told): the zone's mover meets the same boxes, so the prediction must.
+    pub fn set_wards(&mut self, wards: Vec<Aabb>) {
+        self.wards = wards;
+    }
+
+    /// The shut room the own body is nearest to, an index into what `set_wards` was given,
+    /// and how far its edge is; `None` with nothing shut.
+    pub fn nearest_ward(&self) -> Option<(usize, f32)> {
+        let own = self.mover.aabb();
+        let gaps = self.wards.iter().map(|w| own.gap(w)).enumerate();
+        gaps.min_by(|a, b| a.1.total_cmp(&b.1))
     }
 
     /// Switch to a new build (a respec took effect at the respawn). Only the sheet changes:
@@ -256,6 +274,7 @@ impl ClientState {
             world,
             solids: &solids,
             own: Some(self.mover.aabb()),
+            wards: &self.wards,
         };
         self.actions.clear();
         if self.own_alive || !self.synced {
@@ -713,6 +732,7 @@ impl ClientState {
                 world,
                 solids: &solids,
                 own: Some(m.aabb()),
+                wards: &self.wards,
             };
             step_mover(
                 &composite,

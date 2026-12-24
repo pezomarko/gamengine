@@ -19,6 +19,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/creation-steps.sh
+. scripts/creation-steps.sh
 budget() { awk -v sec="[$1]" -v key="$2" '/^\[/{s=$1} s==sec && $1==key {print $3; exit}' budgets.toml; }
 LEADERS="${LEADERS:-$(budget companions leaders)}"
 MAX_MIND_US="$(budget companions max_mind_us)"
@@ -226,6 +228,9 @@ else
   tail -3 "$tmp/keep-before.log"; fail "the keep refused for another reason"
 fi
 
+# The Yard is behind it, as behind anybody who comes to the dungeon (docs/START.md 5, "In
+# order": the first room is shut to it otherwise).
+past_the_yard Leader || { fail "the leader may not enter"; exit 1; }
 # Run 1: with the zone's recruits. The first drops and the first coin.
 for try in $(seq 1 "$RAIDS"); do
   [[ $try == 1 ]] || { kill "$dungeon" 2>/dev/null || true; sleep 1; start_dungeon 1; }

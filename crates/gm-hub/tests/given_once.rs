@@ -359,6 +359,9 @@ async fn the_hall_refills_and_adds_nothing_beyond() {
             .execute(econ.pool())
             .await
             .unwrap();
+        for before in ["yard", "gate"] {
+            pass(&econ, id, before).await;
+        }
         let passed = econ
             .pass_trial(id, "hall", "dungeon", 60, ammo_of, |_| None)
             .await

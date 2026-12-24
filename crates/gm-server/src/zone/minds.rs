@@ -25,6 +25,7 @@ impl Run {
                 DirectorEvent::Told { name, human, state } => {
                     self.directed_told(name, human, state)
                 }
+                DirectorEvent::PutBack { human, room } => self.directed_put_back(human, room),
                 DirectorEvent::Trial {
                     human,
                     encounter,
@@ -51,6 +52,7 @@ impl Run {
             }
         }
         self.tell_parts();
+        self.tell_returning();
         // Squads that changed: their commanders are told, once, what the squad is now.
         for commander in self.squads_dirty.drain(..) {
             let entries = squad_entries(&self.director, &self.zone, commander);
@@ -357,6 +359,7 @@ impl Run {
             return false;
         };
         let character = slot.character;
+        self.passing(character, true);
         let tx = self.event_tx.clone();
         tokio::spawn(async move {
             let result = link.trial(character, trial.clone(), secs).await;
@@ -382,6 +385,7 @@ impl Run {
         card: Option<Box<(control::TrialResult, String, String)>>,
         result: Result<gm_hub_proto::protocol::TrialPass, String>,
     ) {
+        self.passing(character, false);
         // The body the character has now (it may have left, or come back as another).
         let body = self.body_of(character);
         let pass = match result {
@@ -400,6 +404,13 @@ impl Run {
                 return;
             }
         };
+        if let Some(first) = &pass.waits_for {
+            warn!(character, trial = %trial, %first, "a pass out of its turn: the hub did not write it");
+            if let Some(body) = body {
+                self.out_of_turn(body, first, card);
+            }
+            return;
+        }
         info!(character, trial = %trial, first = pass.first, paid = ?pass.paid, "trial recorded");
         let Some(body) = body else {
             return;
@@ -444,7 +455,10 @@ impl Run {
 }
 
 /// A verdict told to its candidate: the facts, then the sentence of before them.
-fn tell_verdict(s: &Session, (result, name, detail): (control::TrialResult, String, String)) {
+pub(super) fn tell_verdict(
+    s: &Session,
+    (result, name, detail): (control::TrialResult, String, String),
+) {
     let (key, passed, secs) = (result.key.clone(), result.passed, result.secs);
     s.send_control(FromZone::TrialResult(result));
     s.send_control(FromZone::Trial {

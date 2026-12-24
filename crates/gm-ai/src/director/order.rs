@@ -1,0 +1,305 @@
+//! The dungeon is walked in order (START.md 5, "In order"; COMPANIONS.md 9.3). The map's
+//! rooms are the journey's stages (`gm_bsp::rooms`); a human is shut out of every room
+//! behind the one of its own stage, and that one stands again for it when it is empty.
+//!
+//! - **Shut out.** The edge of a room that is shut is a wall to that body alone, in its own
+//!   mover, here and in its client's prediction (`gm_core::collide::sweep_ward`). A body
+//!   that is found inside all the same is put back where it last stood outside. A creature
+//!   of the room and whoever is shut out of it are nothing to each other: it does not see
+//!   them, neither hurts the other (`gm_core::sim::Player::apart`), and nothing they do for
+//!   somebody who fights in there makes the fight theirs. A squad is its commander's: it
+//!   has no wall of its own and shares the rest.
+//! - **Called back.** A cleared encounter whose creatures are long in coming back is called
+//!   back by a human who needs its stage and stands in its room: a few seconds after it is
+//!   seen there, and not while whoever felled them is still reading what came of it.
+//! - **No farm.** What was called back carries nothing (`Encounter::lent`), and the
+//!   ordinary return keeps its own time: a kill that pays stands no sooner than it would
+//!   have stood with nobody calling, so an hour never holds more of them.
+
+use std::collections::BTreeMap;
+
+use glam::Vec3;
+use gm_core::collide::{Aabb, WARD_SKIN};
+use gm_core::sim::{Zone, tick_delta};
+use gm_core::tick::Tick;
+use gm_core::trace::CollisionWorld;
+use gm_core::vocab::EntityId;
+
+use super::{Director, DirectorEvent, Phase, encounter_base};
+
+/// From the moment somebody who needs a room is seen in it until its creatures stand there.
+pub const CALL_MS: u32 = 5_000;
+/// No encounter is called back sooner after its clearing: whoever fought it reads what came
+/// of it, and a pass that is on its way to the books arrives.
+pub const DOWN_MS: u32 = 20_000;
+/// An encounter that is back by itself within this many seconds is left to itself (the
+/// Yard's masters).
+pub const SOON_S: u16 = 60;
+/// A post somebody stands on waits; for one who needs the room this long at most.
+const POST_WAITS_MS: u32 = 10_000;
+
+/// A room of the journey on this map.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Room {
+    /// The encounter fought in it (every post of that name before a `#`); empty: none.
+    pub encounter: String,
+    pub boxes: Vec<Aabb>,
+}
+
+/// Where one human stands in the order.
+#[derive(Clone, Copy, Debug, Default)]
+struct Stand {
+    /// The rooms shut to it, and the room it needs, as bits.
+    shut: u32,
+    needs: u32,
+    /// Where it last stood outside every room that is shut to it.
+    outside: Option<Vec3>,
+}
+
+#[derive(Default)]
+pub(super) struct InOrder {
+    rooms: Vec<Room>,
+    humans: BTreeMap<EntityId, Stand>,
+}
+
+/// Creatures on their way back before their time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Call {
+    /// When they stand there, and for whom.
+    at: Tick,
+    by: EntityId,
+}
+
+/// Creatures that stand before their time: they carry nothing. `until`: when they would
+/// have stood there by themselves (`None`: never); an encounter nobody fights is an
+/// ordinary one from then on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Lent {
+    until: Option<Tick>,
+}
+
+/// An encounter on its way back, for the zone to tell of.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Returning<'a> {
+    /// The encounter, by its post's own name.
+    pub encounter: &'a str,
+    /// The human it comes back for.
+    pub by: EntityId,
+    pub at: Tick,
+    /// It would have carried something, and will not.
+    pub bare: bool,
+    /// The humans in the room.
+    pub here: Vec<EntityId>,
+}
+
+impl Director {
+    /// The journey's rooms on this map, once, before anybody is here. A room is a bit from
+    /// here on: its place in the list.
+    pub fn set_rooms(&mut self, zone: &mut Zone, rooms: Vec<Room>) {
+        for c in &mut self.creatures {
+            let base = encounter_base(&self.encounters[c.encounter].name);
+            let at = rooms.iter().position(|r| r.encounter == base);
+            c.room = at.map_or(0, |i| 1 << i);
+            self.encounters[c.encounter].room = c.room;
+            zone.set_room(c.id, c.room);
+        }
+        self.in_order.rooms = rooms;
+    }
+
+    /// What the order says of a human now (bits of the rooms): what is shut to it, and the
+    /// room of the stage it has to pass next, if that is one of them. Its squad goes with
+    /// it. Of a human nothing was said of, nothing is shut.
+    pub fn set_order(&mut self, zone: &mut Zone, human: EntityId, shut: u32, needs: u32) {
+        let stand = self.in_order.humans.entry(human).or_default();
+        (stand.shut, stand.needs) = (shut, needs);
+        let rooms = self.in_order.rooms.iter().enumerate();
+        let wards = rooms
+            .filter(|(i, _)| shut & (1 << i) != 0)
+            .flat_map(|(_, r)| r.boxes.iter().copied())
+            .collect();
+        zone.set_shut(human, shut, wards);
+        for m in self.squads.get(&human).into_iter().flatten() {
+            zone.set_shut(m.id, shut, Vec::new());
+        }
+    }
+
+    pub(super) fn forget_order(&mut self, human: EntityId) {
+        self.in_order.humans.remove(&human);
+    }
+
+    /// Whether an encounter's room is shut to a human (or to the squad of one: `owner`).
+    pub(super) fn shut_out(&self, enc: usize, owner: EntityId) -> bool {
+        let stand = self.in_order.humans.get(&owner);
+        stand.is_some_and(|s| s.shut & self.encounters[enc].room != 0)
+    }
+
+    /// Everybody some room is shut to, with those rooms: whom its creatures are not shown.
+    pub(super) fn outsiders(&self) -> Vec<(EntityId, u32)> {
+        let shut = self.in_order.humans.iter().filter(|(_, s)| s.shut != 0);
+        shut.flat_map(|(&human, s)| {
+            let squad = self.squads.get(&human).into_iter().flatten();
+            std::iter::once(human)
+                .chain(squad.map(|m| m.id))
+                .map(|id| (id, s.shut))
+        })
+        .collect()
+    }
+
+    /// Whoever is found in a room that is shut to it (a place it was saved in, a spawn that
+    /// overflowed; its own legs do not bring it there) is put back where it last stood
+    /// outside, or at the map's entry.
+    pub(super) fn put_back(&mut self, zone: &mut Zone, world: &dyn CollisionWorld) {
+        let InOrder { rooms, humans } = &mut self.in_order;
+        for (&human, stand) in humans.iter_mut().filter(|(_, s)| s.shut != 0) {
+            let Some(p) = zone.player(human).filter(|p| p.alive && !p.ghost) else {
+                continue;
+            };
+            let own = p.aabb();
+            let inside = rooms.iter().enumerate().position(|(i, r)| {
+                stand.shut & (1 << i) != 0 && r.boxes.iter().any(|b| own.gap(b) < -WARD_SKIN)
+            });
+            match inside {
+                None if p.mover.mv.on_ground => stand.outside = Some(p.mover.mv.origin),
+                None => {}
+                Some(room) => {
+                    zone.put(world, human, stand.outside);
+                    self.events.push(DirectorEvent::PutBack { human, room });
+                }
+            }
+        }
+    }
+
+    /// The human a cleared encounter has to come back for: it needs the stage and stands in
+    /// the room, alive and in person.
+    fn needed_by(&self, zone: &Zone, enc: usize) -> Option<EntityId> {
+        let room = self.encounters[enc].room;
+        let needs = self
+            .in_order
+            .humans
+            .iter()
+            .filter(|(_, s)| s.needs & room != 0);
+        needs
+            .map(|(&id, _)| id)
+            .find(|&id| self.stands_in(zone, id, room))
+    }
+
+    fn stands_in(&self, zone: &Zone, human: EntityId, room: u32) -> bool {
+        zone.player(human).is_some_and(|p| {
+            p.alive && !p.ghost && {
+                let rooms = self.in_order.rooms.iter().enumerate();
+                let mut here = rooms.filter(|(i, _)| room & (1 << i) != 0);
+                here.any(|(_, r)| r.boxes.iter().any(|b| b.contains(p.mover.mv.origin)))
+            }
+        })
+    }
+
+    /// Whether a cleared encounter's creatures are due back for somebody who needs them.
+    /// Begins and ends the call as whoever needs them comes and goes.
+    pub(super) fn called_back(&mut self, zone: &Zone, enc: usize, now: Tick, hz: u32) -> bool {
+        let ticks = |ms: u32| (ms as u64 * hz as u64).div_ceil(1000) as Tick;
+        let e = &self.encounters[enc];
+        let of = |c: &usize| zone.content.creatures[self.creatures[*c].def as usize].respawn_s;
+        let respawn = e.creatures.iter().map(of).max().unwrap_or(0);
+        let near = |at: Tick| tick_delta(at, now) <= ticks(CALL_MS) as i32;
+        let itself = (respawn != 0 && respawn < SOON_S) || e.respawn_at.is_some_and(near);
+        let by = match e.call {
+            _ if e.room == 0 || itself => None,
+            // (The one it was begun for, while that one still stands there.)
+            Some(Call { by, .. })
+                if self
+                    .in_order
+                    .humans
+                    .get(&by)
+                    .is_some_and(|s| s.needs & e.room != 0)
+                    && self.stands_in(zone, by, e.room) =>
+            {
+                Some(by)
+            }
+            _ => self.needed_by(zone, enc),
+        };
+        let e = &mut self.encounters[enc];
+        e.call = by.map(|by| match e.call {
+            Some(call) => Call { by, ..call },
+            None => {
+                let soonest = e.cleared_at.wrapping_add(ticks(DOWN_MS));
+                let at = now.wrapping_add(ticks(CALL_MS));
+                let later = tick_delta(soonest, at) > 0;
+                Call {
+                    at: if later { soonest } else { at },
+                    by,
+                }
+            }
+        });
+        e.call.is_some_and(|c| tick_delta(now, c.at) >= 0)
+    }
+
+    /// A post that is stood on does not keep a called encounter waiting for ever.
+    pub(super) fn waited_enough(&self, enc: usize, now: Tick, hz: u32) -> bool {
+        let patience = (POST_WAITS_MS as u64 * hz as u64 / 1000) as i32;
+        let call = self.encounters[enc].call;
+        call.is_some_and(|c| tick_delta(now, c.at) >= patience)
+    }
+
+    /// The creatures of a cleared encounter are on their posts again: in their own time, or
+    /// called back before it (`early`), and then with nothing to lose.
+    pub(super) fn stands_again(&mut self, enc: usize, early: bool) {
+        let e = &mut self.encounters[enc];
+        e.phase = Phase::Idle;
+        e.call = None;
+        let until = e.respawn_at.take();
+        e.lent = early.then_some(Lent { until });
+    }
+
+    /// Nobody fights them: once the time of their own return has come, creatures that were
+    /// called back early are what would be standing there anyway.
+    pub(super) fn settle_lent(&mut self, enc: usize, now: Tick) {
+        let e = &mut self.encounters[enc];
+        let over = |l: &Lent| l.until.is_some_and(|at| tick_delta(now, at) >= 0);
+        if e.lent.as_ref().is_some_and(over) {
+            e.lent = None;
+        }
+    }
+
+    /// When an encounter cleared now returns by itself: `ordinary` ticks from now; for one
+    /// that had been called back early, when it would have anyway, and never at once.
+    pub(super) fn returns_at(
+        lent: Option<Lent>,
+        ordinary: Option<Tick>,
+        now: Tick,
+        hz: u32,
+    ) -> Option<Tick> {
+        let Some(Lent { until }) = lent else {
+            return ordinary.map(|after| now.wrapping_add(after));
+        };
+        let soonest = now.wrapping_add((DOWN_MS as u64 * hz as u64).div_ceil(1000) as Tick);
+        until.map(|at| {
+            if tick_delta(at, soonest) > 0 {
+                at
+            } else {
+                soonest
+            }
+        })
+    }
+
+    /// The encounters on their way back before their time, and who stands in their rooms.
+    pub fn returning(&self, zone: &Zone) -> Vec<Returning<'_>> {
+        let carries = |c: &usize| {
+            let def = &zone.content.creatures[self.creatures[*c].def as usize];
+            let loot = def.loot.as_ref();
+            loot.is_some_and(|l| l.components > 0 || l.coin > 0)
+        };
+        let humans = || self.in_order.humans.keys().copied();
+        let called = self.encounters.iter().filter_map(|e| Some((e, e.call?)));
+        called
+            .map(|(e, call)| Returning {
+                encounter: e.name.as_str(),
+                by: call.by,
+                at: call.at,
+                bare: e.creatures.iter().any(carries),
+                here: humans()
+                    .filter(|&h| self.stands_in(zone, h, e.room))
+                    .collect(),
+            })
+            .collect()
+    }
+}

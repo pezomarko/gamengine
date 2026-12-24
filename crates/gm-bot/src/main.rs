@@ -301,7 +301,7 @@ fn raid_line(r: &gm_bot::BotReport) -> String {
         .collect();
     let cleared: Vec<String> = r.cleared.iter().map(|(n, s)| format!("{n}:{s}s")).collect();
     format!(
-        "raid {}: done={} secs={:.1} squad={} hired={} orders={} refused={} cleared=[{}] resets={} deaths={} loot=[{}] coin={} trials_passed=[{}] creatures={} creature_health_seen={} rx_bytes_per_s={:.0} tx_bytes_per_s={:.0} corrections={} unexplained={}",
+        "raid {}: done={} secs={:.1} squad={} hired={} orders={} refused={} cleared=[{}] resets={} deaths={} loot=[{}] coin={} trials_passed=[{}] held_at=[{}] creatures={} creature_health_seen={} rx_bytes_per_s={:.0} tx_bytes_per_s={:.0} corrections={} unexplained={}",
         r.name,
         r.raid_done,
         r.secs,
@@ -315,6 +315,7 @@ fn raid_line(r: &gm_bot::BotReport) -> String {
         r.loot.join(","),
         r.coin,
         passed.join(","),
+        r.held_at.join(","),
         r.creatures_announced,
         r.creature_health_seen,
         r.rx_bytes_per_s(),
