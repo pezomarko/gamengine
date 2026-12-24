@@ -121,6 +121,9 @@ fn a_second_master_counts_for_the_yard() {
         split: true,
         verbose: std::env::var("GM_VERBOSE").is_ok(),
         ally: None,
+        shrines: Vec::new(),
+        silent: false,
+        late_ms: 0,
     });
     report("yard#2", &o);
     assert!(o.cleared_in("yard#2").is_some(), "the master stands");

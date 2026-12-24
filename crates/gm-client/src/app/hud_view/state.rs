@@ -18,9 +18,9 @@ pub(crate) struct HudState {
     pub fresh: Option<(u8, Instant)>,
     /// The body the own hand last hit, or that last hit the own body, and when.
     pub fought: Option<(u32, Instant)>,
-    /// The own part of a trial's fight as the zone said it, per mille, by the trial's key:
-    /// what the tracker shows beside the trial's rule (`set_part`).
-    pub part: Option<(String, u16)>,
+    /// The own part in the fight that is on, as the zone last said it (`FromZone::Part`);
+    /// `None` while no stage's rule applies to a fight of this body's.
+    pub part: Option<gm_net::control::TakingPart>,
     /// The stage whose goal the waypoint leads to in place of the current one's (the
     /// journey map's "Show me the way"); gone once that stage is passed.
     pub way_to: Option<String>,
@@ -51,22 +51,13 @@ impl HudState {
 }
 
 impl HudState {
-    /// The own part of the fight of `trial`, per mille of the party's work: **the one
-    /// way a number reaches the tracker, and it is the zone's** (START.md 5). The client
-    /// counts nothing itself: what counts (blows blocked, healing that was needed, a
-    /// window after a body last acted) is the zone's ledger's alone to know. Today the
-    /// zone says it with the verdict (`TrialResult::own_part`); when it says it while
-    /// the fight runs, that word comes here too.
-    pub(crate) fn set_part(&mut self, trial: &str, per_mille: u16) {
-        self.part = Some((trial.to_string(), per_mille));
-    }
-
-    /// The own part the zone last said of `trial`.
-    pub(crate) fn part_of(&self, trial: &str) -> Option<u16> {
-        self.part
-            .as_ref()
-            .filter(|(key, _)| key == trial)
-            .map(|(_, part)| *part)
+    /// The own part in the fight of `trial`, while that fight is on or waits for the wash:
+    /// **the zone's word and nothing else** (START.md 5). The client counts nothing itself
+    /// (what counts is the zone's ledger's alone to know) and keeps nothing: a fight that is
+    /// over leaves no part of it on the tracker. (The last verdict's stood there until
+    /// 2026-12-24, through the next room's fight.)
+    pub(crate) fn part_of(&self, trial: &str) -> Option<&gm_net::control::TakingPart> {
+        self.part.as_ref().filter(|part| part.key == trial)
     }
 }
 
@@ -111,10 +102,39 @@ impl App {
         }
     }
 
-    /// `FromZone::TrialResult`: the zone's verdict, with the own part of that fight.
-    pub(in crate::app) fn hud_trial_result(&mut self, result: &gm_net::control::TrialResult) {
+    /// `FromZone::Part`: the own part in the fight that is on, or that no rule applies any
+    /// more.
+    pub(in crate::app) fn hud_part(&mut self, part: Option<gm_net::control::TakingPart>) {
         if let Some(o) = self.online.as_mut() {
-            o.hud.set_part(&result.key, result.own_part);
+            o.hud.part = part;
+        }
+    }
+
+    /// A stage that was fought and not passed says why, what would have counted for this
+    /// body and what now (START.md 5), until its result card says it (UI-07): a banner and
+    /// two lines under the tracker. A role trial's verdict is `on_trial`'s.
+    pub(in crate::app) fn stage_not_passed(&mut self, result: &gm_net::control::TrialResult) {
+        use gm_net::control::TrialFailure;
+        let there = match result.failure {
+            Some(TrialFailure::OwnShare { .. }) => true,
+            Some(TrialFailure::NotThere) => false,
+            _ => return,
+        };
+        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        let Some((_, stage)) = pack.and_then(|p| p.stage_of(&result.key)) else {
+            return;
+        };
+        let name = gm_words::find("stage", &stage.key, "name").unwrap_or(&stage.name);
+        let title = gm_words::say(gm_words::W::StagecardTitleNot, &[("stage", name.into())]);
+        let id = format!("stage.{}", stage.key);
+        let banner = crate::notice::Banner::line(title, gm_words::part::why_not(there));
+        self.screens.notices.banner(&id, banner);
+        let mut say = |what: &str, text: String| {
+            self.toast(&format!("{id}.{what}"), crate::notice::Tone::Plain, text)
+        };
+        say("counts", gm_words::part::what_counts(result.role).into());
+        if let Some(secs) = result.back.filter(|s| *s > 0) {
+            say("back", gm_words::part::back_in(secs.into()));
         }
     }
 

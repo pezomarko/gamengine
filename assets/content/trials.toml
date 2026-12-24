@@ -77,6 +77,7 @@ name = "The sparring master"
 map = "town"
 encounter = "yard"
 own = 10
+rest_s = 30
 
 [[trial]]
 key = "gate"
@@ -98,6 +99,7 @@ name = "The dungeon's antechamber"
 map = "dungeon"
 encounter = "antechamber"
 own = 1
+wash = true
 
 # Acts (START.md 5): steps of the journey that no encounter's clearing passes. `arrival`
 # is the first blow a new character lands (the zone reports it); `rite` is the rite

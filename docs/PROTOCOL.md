@@ -1339,3 +1339,27 @@ zone tells it.
   passes it); the mix as four raw numbers of health (the client would need the party's
   total to make anything of them).
 
+## 47. Changes in v41 (the fight is the player's, 2026-12-24)
+
+`PROTOCOL_VERSION` 41 (START.md 5, COMPANIONS.md 9.2). Facts a client could not know, so
+that a stage that was fought and not passed can say why, what would have counted and what now.
+
+- **`TrialResult`** gains, at its end: `role: u8` (what the candidate's kit makes it, as in
+  `SquadEntry`: 0 heal, 1 tank, 2 scout, 3 dps: which sentence says what counts), `wash:
+  Wash`, and `back: Option<u16>`: the seconds until the encounter's creatures stand on their
+  posts again, as the zone knows it (`None`: they stand). A client does not work that out of
+  the content's `respawn_s`.
+- **`TrialFailure`** gains `NotThere` (its squad won the fight without it: it neither acted
+  there nor was struck at; `OwnShare` is now only "it was there and did too little") and
+  `Unwashed` (all but the wash: the shape of a verdict nobody is told, see below).
+- **`Wash { NotAsked, Owed, Done }`**: the act the Antechamber's trial asks for beside its
+  fight (`TrialDef::wash`, START.md 5).
+- **`TakingPart`** gains `role`, `wash` and `over`. `over`: the fight is won and its stage
+  waits for the wash. Then no `TrialResult` comes at the clearing; `Part` stands with `over`
+  true until the body has washed (or has left, or fights there anew), then `Part(None)` and
+  the `TrialResult` of the pass.
+- The numbers of `OwnShare` are for a log. No client prints them.
+- *Rejected:* a `TrialResult` that fails with `Unwashed` at the clearing and a second one at
+  the shrine (two cards for one stage, the first of them a failure of somebody who had won).
+- The content pack's `TrialDef` has two fields more (`wash`, `rest_s`), and the pack is on
+  the wire.

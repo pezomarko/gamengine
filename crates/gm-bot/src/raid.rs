@@ -19,6 +19,7 @@ pub struct Raid {
     nav: NavGrid,
     raider: Option<Raider>,
     posts: Vec<(String, Vec3)>,
+    shrines: Vec<Vec3>,
     /// Who drives each body, as the zone announced it.
     pub kinds: HashMap<EntityId, BodyKind>,
     /// The own squad, as the zone last told it.
@@ -33,6 +34,9 @@ pub struct Raid {
     /// (START.md 5: a step is not cleared for somebody who does nothing: a leader that
     /// never acts passes none, and the gates measure a party whose leader takes part).
     pub fights: bool,
+    /// It gives its squad no orders, as a player (who has no key for any): the squad lets
+    /// it open every fight of a stage it has not passed (COMPANIONS.md 9.2).
+    pub silent: bool,
 }
 
 pub(crate) fn frame_of(index: u8) -> ArchetypeFrame {
@@ -76,6 +80,7 @@ impl Raid {
             nav: flood(world),
             raider: None,
             posts,
+            shrines: world.points("gm_shrine"),
             kinds: HashMap::new(),
             squad: Vec::new(),
             bodies: Vec::new(),
@@ -83,6 +88,7 @@ impl Raid {
             seed,
             only,
             fights: true,
+            silent: false,
         }
     }
 
@@ -220,7 +226,7 @@ impl Raid {
             nav: &self.nav,
             pack,
         };
-        let fights = self.fights;
+        let (fights, silent) = (self.fights, self.silent);
         let raider = self.raider.get_or_insert_with(|| {
             let mut r = Raider::new(
                 self.seed,
@@ -228,7 +234,8 @@ impl Raid {
                 client.mover.yaw,
                 objectives(&self.nav, client.mover.mv.origin, &self.posts),
             );
-            r.fights = fights;
+            (r.fights, r.silent) = (fights, silent);
+            r.shrines.clone_from(&self.shrines);
             r
         });
         let mates: Vec<Mate> = self
@@ -261,14 +268,17 @@ impl Raid {
                 raider.describe()
             );
         }
-        let control = request.map(|Request::Order { slots, order }| FromClient::Order {
-            slots,
-            order: match order {
-                gm_ai::Order::Follow => Order::Follow,
-                gm_ai::Order::Hold => Order::Hold,
-                gm_ai::Order::MoveTo(p) => Order::MoveTo(p.into()),
-                gm_ai::Order::Attack(id) => Order::Attack(id),
+        let control = request.map(|request| match request {
+            Request::Order { slots, order } => FromClient::Order {
+                slots,
+                order: match order {
+                    gm_ai::Order::Follow => Order::Follow,
+                    gm_ai::Order::Hold => Order::Hold,
+                    gm_ai::Order::MoveTo(p) => Order::MoveTo(p.into()),
+                    gm_ai::Order::Attack(id) => Order::Attack(id),
+                },
             },
+            Request::Wash => FromClient::Shrine,
         });
         (input, control)
     }
