@@ -447,10 +447,20 @@ it does not know goes on to the next: one stream, one notice.
     in one statement that a rite performed meanwhile wins (`Db::set_build_unbound`).
     Answered `Gear`: the reading after the change. Logged as `build` in `zones_log`.
     Since 2026-12-24 (MATRIX.md 25.1): once the build is written the answer is that it
-    was, so a reading that fails after the write is answered `Econ(Done)` (saved, nothing
-    read; no new bytes: the variant is as old as the economy) and never an error; and the
-    build the character has already is answered with a reading and written nowhere. What
-    a build's number on the row and in the readings would add is in MATRIX.md 25.1.
+    was, so a reading that fails after the write is never an error; and the build the
+    character has already is answered and written nowhere.
+  - **The build's number and the hands** (`HUB_VERSION` 27, migration 0024, 2026-12-24,
+    MATRIX.md 25.2; `gm-hub/src/hands.rs`): `characters.build_seq` is raised by every
+    write of the build (a trigger), told in `Claimed.build_seq` and in every
+    `GearReading.build_seq`. `SetBuild` is one transaction under the character's row (the
+    build, its number, the hands that follow the style through `hands_kept`, the
+    starter's first grant) and is answered **`Build { seq, build, reading }`**: the build
+    as the hub made and saved it, its number, and the reading after (none when it could
+    not be read: saved all the same; `Gear` until v26, `Econ(Done)` for a day).
+    `HubError::Full`: the first switch's musket and shot have no room, and nothing was
+    changed. **`Build { character }`**, from the zone the character plays in, is answered
+    the same way with the build as it is: a zone asks when a reading names a newer number
+    than its body wears.
   - On the wire and answered `that is not built yet`: `ZoneEconOp::RiteView { character }`
     (answered `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }`
     (answered `Gear`); `gm-hub/src/rite.rs` holds them.
@@ -641,7 +651,12 @@ characters (id bigserial, account_id → accounts, name text unique, build jsonb
             viewport smallint, play_seconds int, created, updated)
 zones_log  (id bigserial, zone text, event text, at timestamptz)        -- registry events, ops
 bars       (character_id → characters, cell_1..cell_4 text)            -- the item bar (3.9), 0013
+hands_kept (character_id → characters, class 'gun'|'other', slot 'weapon'|'off',
+            item_id → items)                                            -- MATRIX.md 25.2, 0024
 ```
+
+`characters.build_seq` (0024) counts the writes of `build`: the trigger `build_counted`
+raises it whenever an update changes the build, whoever wrote.
 
 `location` is typed, not free JSON, because "exactly one place" is an invariant the database
 must hold: columns `location_kind` (`offline` | `zone` | `transit`), `location_zone` (the zone,

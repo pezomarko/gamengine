@@ -32,7 +32,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let key = id.as_str();
         let focused = self.state.focus.as_deref() == Some(key);
         let mut rested = false;
-        if subject.contains(self.input.cursor) {
+        if self.over(subject) {
             let time = self.input.time;
             let since = match &self.state.hover {
                 Some((k, t)) if k == key => *t,
