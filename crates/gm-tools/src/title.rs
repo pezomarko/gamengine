@@ -24,19 +24,11 @@ mod tex {
     /// A window with a lamp behind it.
     pub const LAMP: &str = "light_panel";
     pub const WOOD: &str = "wood_plank";
-    pub const IRON: &str = "metal_iron";
-    pub const STONE: &str = "soot_stone";
-    pub const COALS: &str = "coals";
     pub const CLOTH: &str = "cloth_red";
-    pub const BEDDING: &str = "cloth_cream";
     pub const SKY: &str = "sky_day";
     pub const UNSEEN: &str = "skip";
 }
 
-/// Whether the client draws `gm_prop`s (as in `dungeon.rs` and `town/props.rs`): until it
-/// does, brushes stand for the models. The package that draws scenery turns this on and
-/// builds the map again.
-const SCENERY_IS_DRAWN: bool = false;
 const SCENERY: &str = include_str!("../../../assets/scenery/scenery.toml");
 
 /// The scene's edges, where the sky begins.
@@ -313,7 +305,7 @@ fn town(m: &mut Map) {
     );
 }
 
-/// The models, written with their colliders; and what stands for them meanwhile.
+/// The models. Nobody walks here: a model's boxes are written for the shadow they cast.
 struct Things(Vec<scenery::Row>);
 
 impl Things {
@@ -325,35 +317,18 @@ impl Things {
             scale,
             ..Prop::new(model, at, yaw)
         };
-        // Nobody walks here: a box is there for its shadow.
-        let boxes = row
-            .boxes
-            .iter()
-            .filter(|b| b.solid != scenery::Solid::Plain);
-        let boxes: Vec<Collider> = boxes
-            .map(|b| Collider {
+        let boxes = row.boxes.iter().filter_map(|b| {
+            Some(Collider {
                 solid: match b.solid {
-                    scenery::Solid::Clip => Solid::Clip,
+                    scenery::Solid::Shadowed => Solid::Shadowed,
                     scenery::Solid::ShadowOnly => Solid::ShadowOnly,
-                    _ => Solid::Shadowed,
+                    scenery::Solid::Plain | scenery::Solid::Clip => return None,
                 },
                 mins: b.mins.map(|v| v as f32),
                 maxs: b.maxs.map(|v| v as f32),
             })
-            .collect();
-        if SCENERY_IS_DRAWN {
-            return m.prop(&prop, &boxes);
-        }
-        m.prop(&prop, &[]);
-        for c in boxes.iter().filter(|c| c.solid == Solid::Shadowed) {
-            m.detail(|m| m.collider(&prop, c, tex::WOOD));
-        }
-    }
-}
-
-fn stand_in(m: &mut Map, brushes: impl FnOnce(&mut Map)) {
-    if !SCENERY_IS_DRAWN {
-        m.detail(brushes);
+        });
+        m.prop(&prop, &boxes.collect::<Vec<_>>());
     }
 }
 
@@ -361,21 +336,6 @@ fn pines(m: &mut Map, things: &Things) {
     for (i, (x, y, k)) in PINES.into_iter().enumerate() {
         let model = ["pine_a", "pine_b"][i % 2];
         things.put(m, model, [x, y, 0.0], 47.0 * i as f32, k);
-        stand_in(m, |m| {
-            // Those far off have two tiers of branches, not three.
-            let tiers = [
-                (74.0, 44.0, 150.0),
-                (56.0, 104.0, 200.0),
-                (38.0, 160.0, 250.0),
-            ];
-            let far = [(78.0, 44.0, 170.0), (50.0, 130.0, 250.0)];
-            let tiers: &[(f32, f32, f32)] = if k >= 1.2 { &far } else { &tiers };
-            for &(r, z0, z1) in tiers {
-                let (r, z0, z1) = ((r * k).round(), (z0 * k).round(), (z1 * k).round());
-                let ([x0, y0], [x1, y1]) = ([x - r, y - r], [x + r, y + r]);
-                m.pyramid([x0, y0], [x1, y1], z0, z1, tex::GRASS, tex::GRASS);
-            }
-        });
     }
 }
 
@@ -390,44 +350,23 @@ fn things(m: &mut Map, things: &Things) {
         ("crate", -400.0, 4.0, 50.0),
         ("barrel", 252.0, 404.0, 0.0),
         ("crate_big", 292.0, 408.0, 0.0),
+        // What grows and lies along the road.
+        ("bush", -196.0, -560.0, 0.0),
+        ("bush", 208.0, -640.0, 80.0),
+        ("bush", 196.0, -330.0, 200.0),
+        ("bush", -300.0, 400.0, 140.0),
+        ("bush", 330.0, 330.0, 20.0),
+        ("rock_a", -172.0, -360.0, 30.0),
+        ("rock_a", 176.0, -500.0, 110.0),
+        ("rock_a", 420.0, -150.0, 250.0),
     ] {
         things.put(m, model, [x, y, 0.0], yaw, 1.0);
     }
     for (x, y, yaw) in [(-296.0, 108.0, 100.0), (-196.0, 118.0, 200.0)] {
         things.put(m, "bedroll", [x, y, 0.0], yaw, 1.0);
-        stand_in(m, |m| {
-            let c = tex::BEDDING;
-            m.obb([x, y, 0.0], [26.0, 10.0], 4.0, yaw, c, c, c);
-        });
     }
     let [x, y, z] = FIRE;
     things.put(m, "campfire_logs", FIRE, 0.0, 1.0);
-    stand_in(m, |m| {
-        block(
-            m,
-            [x - 9.0, y - 9.0, z],
-            [x + 9.0, y + 9.0, z + 8.0],
-            tex::COALS,
-        );
-        for (dx, dy) in [
-            (20.0, 0.0),
-            (14.0, 14.0),
-            (0.0, 20.0),
-            (-14.0, 14.0),
-            (-20.0, 0.0),
-            (-14.0, -14.0),
-            (0.0, -20.0),
-            (14.0, -14.0),
-        ] {
-            let (x, y) = (x + dx, y + dy);
-            block(
-                m,
-                [x - 5.0, y - 5.0, z],
-                [x + 5.0, y + 5.0, z + 8.0],
-                tex::STONE,
-            );
-        }
-    });
     m.fire(&Fire {
         at: [x, y, z + 18.0],
         light: 330,
@@ -439,35 +378,10 @@ fn things(m: &mut Map, things: &Things) {
         let at = [64.0 * i as f32, WALL_Y + 40.0, MOUTH_TOP - 36.0];
         m.prop(&Prop::new("portcullis", at, 90.0), &[]);
     }
-    stand_in(m, |m| {
-        for i in 0..6 {
-            let x = -80.0 + 32.0 * i as f32;
-            block(
-                m,
-                [x - 1.5, WALL_Y + 38.0, MOUTH_TOP - 32.0],
-                [x + 1.5, WALL_Y + 42.0, MOUTH_TOP],
-                tex::IRON,
-            );
-        }
-    });
     for s in [-1.0f32, 1.0] {
         // A torch by the mouth and a banner beside it on each tower, a brazier before it.
         let x = 118.0 * s;
         things.put(m, "torch", [x, TOWER_Y, 84.0], 270.0, 1.0);
-        stand_in(m, |m| {
-            block(
-                m,
-                [x - 2.0, TOWER_Y - 10.0, 86.0],
-                [x + 2.0, TOWER_Y - 6.0, 102.0],
-                tex::WOOD,
-            );
-            block(
-                m,
-                [x - 1.0, TOWER_Y - 8.0, 92.0],
-                [x + 1.0, TOWER_Y, 94.0],
-                tex::IRON,
-            );
-        });
         m.fire(&Fire {
             at: [x, TOWER_Y - 8.0, 108.0],
             light: 300,
@@ -475,17 +389,15 @@ fn things(m: &mut Map, things: &Things) {
             size: 1.3,
         });
         let x = 172.0 * s;
-        things.put(m, "banner_yard", [x, TOWER_Y, 170.0], 270.0, 1.0);
-        if !SCENERY_IS_DRAWN {
-            m.cloth(|m| {
-                block(
-                    m,
-                    [x - 24.0, TOWER_Y - 5.0, 140.0],
-                    [x + 24.0, TOWER_Y - 3.0, 256.0],
-                    tex::CLOTH,
-                );
-            });
-        }
+        // (Of brushes, as the town's gates have them: the pack's banner hangs edge on.)
+        m.cloth(|m| {
+            block(
+                m,
+                [x - 24.0, TOWER_Y - 5.0, 140.0],
+                [x + 24.0, TOWER_Y - 3.0, 256.0],
+                tex::CLOTH,
+            );
+        });
         let at = [156.0 * s, TOWER_Y - 48.0, 0.0];
         things.put(m, "brazier", at, 0.0, 1.0);
         m.fire(&Fire {
