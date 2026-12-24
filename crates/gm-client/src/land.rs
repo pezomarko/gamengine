@@ -17,6 +17,8 @@
 //!   is part of its tile's solid mesh, in a paint of the palette, lit as level ground is.
 //! - **A piece** is its map's own mesh and lightmap, drawn by the renderer as a map is
 //!   (`Land::piece_meshes`, `Drawn::piece_view`).
+//! - **The trees** are the tiles' instances of the manifest's models, drawn in bands by
+//!   distance (`trees`).
 //! - **The sky** is one triangle at the far depth, drawn after what is solid.
 //! - **Positions** are a tile's own, and a tile is placed relative to the corner of the tile
 //!   the eye is in (WORLD.md 3): 147,000 units from the origin an f32 is a 64th of a unit.
@@ -37,6 +39,7 @@ use crate::Error;
 use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
 use crate::world::WorldMesh;
 
+mod trees;
 mod water;
 
 /// How far land is drawn on a GPU, units: 5 km, the Bell Tower from the corner zones'
@@ -57,6 +60,9 @@ pub const CELL_PIXELS: f32 = 8.0;
 const STEPS: usize = 4;
 /// What a skirt hangs below the worst its edge stands off a coarser one, units.
 const SKIRT_MARGIN: f32 = 8.0;
+/// How far a tree may reach past its tile's square and over its ground, units: the
+/// tallest model at the largest scale a file holds stands well within it.
+const TREE_REACH: f64 = 4096.0;
 /// The paint of what has none: a tile without kinds, a solid without a look.
 const NO_PAINT: [u8; 3] = [150, 150, 150];
 
@@ -286,6 +292,8 @@ struct TileMesh {
     /// The triangles of water among them, and how many falls they hold.
     water_triangles: usize,
     falls: usize,
+    /// The scenery placed by rule that stands on it.
+    grove: trees::Grove,
 }
 
 /// A land's meshes, until the renderer takes them.
@@ -293,6 +301,12 @@ pub struct Mesh {
     side: u32,
     spacing: u32,
     tiles: Vec<TileMesh>,
+    /// The scenery models the tiles' instances index (the manifest's `modl`), the pack's
+    /// scenery they are read from (none: no tree is drawn), and the bands' ends where
+    /// they are not the adapter's own (`--land-trees`).
+    models: Vec<String>,
+    pack: Option<std::path::PathBuf>,
+    bands: Option<trees::Bands>,
 }
 
 /// What opening a land came to, for whoever measures it.
@@ -304,6 +318,8 @@ pub struct Opened {
     /// The triangles of water made, falls with them, and the falls.
     pub water_triangles: usize,
     pub falls: usize,
+    /// The instances of scenery placed by rule on the tiles held.
+    pub trees: usize,
     pub read_ms: f32,
     pub mesh_ms: f32,
     pub world_ms: f32,
@@ -405,13 +421,14 @@ impl Land {
             .iter()
             .map(|p| (p.key.clone(), p.rgb))
             .collect();
-        let mesh = Mesh::build(
+        let mut mesh = Mesh::build(
             &tiles,
             &palette,
             unseen,
             (&land.manifest.waters, &paints),
             threads,
         );
+        mesh.models = land.manifest.models.clone();
         let mesh_ms = meshing.elapsed().as_secs_f32() * 1000.0;
 
         let making = web_time::Instant::now();
@@ -428,6 +445,7 @@ impl Land {
             solids_drawn: mesh.solids_drawn(),
             water_triangles: mesh.tiles.iter().map(|t| t.water_triangles).sum(),
             falls: mesh.tiles.iter().map(|t| t.falls).sum(),
+            trees: mesh.tiles.iter().map(|t| t.grove.instances.len()).sum(),
             read_ms,
             mesh_ms,
             world_ms: 0.0,
@@ -446,13 +464,14 @@ impl Land {
             ..opened
         };
         log::info!(
-            "land {}: {} of {} tiles within {far} units of the start, {} solids drawn, {} triangles of water with {} falls, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
+            "land {}: {} of {} tiles within {far} units of the start, {} solids drawn, {} triangles of water with {} falls, {} trees, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
             dir.display(),
             opened.tiles,
             opened.tiles_of_land,
             opened.solids_drawn,
             opened.water_triangles,
             opened.falls,
+            opened.trees,
             opened.vertex_bytes,
             opened.read_ms,
             opened.mesh_ms,
@@ -474,15 +493,32 @@ impl Land {
     pub fn open_for(dir: &Path, opts: &crate::Options, cpu: bool) -> Result<Land, Error> {
         let far = opts.land_far.unwrap_or(if cpu { FAR_CPU } else { FAR });
         Depth::land(far);
-        Land::open(dir, opts.start, Depth::of_world().far())
+        let mut land = Land::open(dir, opts.start, Depth::of_world().far())?;
+        if let Some(mesh) = &mut land.mesh {
+            // The trees' models are the pack's scenery (LOOK.md 16); `--no-scenery`
+            // draws none of them, as it draws no prop.
+            mesh.pack = (!opts.no_scenery).then(|| {
+                crate::install_root()
+                    .join(&opts.assets)
+                    .join(crate::content::DIR)
+                    .join(crate::scenery::DIR)
+            });
+            mesh.bands = opts.land_trees.map(|[model, crown, heights]| trees::Bands {
+                model,
+                crown,
+                heights,
+            });
+        }
+        Ok(land)
     }
 
     /// What a run on the land says of it at its end: what was opened, and what the last
     /// frame drew.
     pub fn bench_line(&self, drawn: &Drawn) -> String {
         let (o, s) = (&self.opened, &drawn.seen);
+        let bands = drawn.tree_bands().unwrap_or((0.0, 0.0));
         format!(
-            "bench: land tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} triangles={} draws={}",
+            "bench: land tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} trees_held={} trees_drawn={}+{} trees_looked_at={} tree_draws={} tree_bands={}/{} triangles={} draws={}",
             o.tiles,
             o.tiles_of_land,
             o.solids_drawn,
@@ -500,6 +536,13 @@ impl Land {
             s.by_step[3],
             s.solid_meshes,
             s.pieces,
+            o.trees,
+            s.trees[0],
+            s.trees[1],
+            s.trees_looked_at,
+            s.tree_draws,
+            bands.0,
+            bands.1,
             s.triangles,
             s.draws
         )
@@ -821,6 +864,9 @@ impl Mesh {
             side,
             spacing,
             tiles: meshes,
+            models: Vec::new(),
+            pack: None,
+            bands: None,
         }
     }
 
@@ -1122,6 +1168,7 @@ impl TileMesh {
             solids_made,
             water_triangles,
             falls: wet.falls.get(&tile.at()).map_or(0, Vec::len),
+            grove: trees::Grove::of(tile.corner(), tile.side(), &data.instances),
         }
     }
 }
@@ -1189,6 +1236,8 @@ struct TileGpu {
     /// Its own indices where it has holes.
     holed: Option<[(wgpu::Buffer, u32); STEPS]>,
     solids: Option<SolidsGpu>,
+    /// Its trees, as the file placed them: a frame takes them a block at a time.
+    grove: trees::Grove,
 }
 
 /// What a frame drew of the land.
@@ -1201,6 +1250,11 @@ pub struct Seen {
     pub solid_meshes: u32,
     /// The pieces drawn (by the renderer, as maps are).
     pub pieces: u32,
+    /// The trees drawn, as their models and as crowns; those looked at one by one (in
+    /// the blocks a band's line crosses); their draws.
+    pub trees: [u32; 2],
+    pub trees_looked_at: u32,
+    pub tree_draws: u32,
     pub triangles: u32,
     pub draws: u32,
 }
@@ -1227,6 +1281,8 @@ pub struct Drawn {
     /// solids are.
     ground_draws: Vec<(u32, u8)>,
     solid_draws: Vec<u32>,
+    /// The trees, where the land has any and the pack their models.
+    trees: Option<trees::Trees>,
     pub seen: Seen,
 }
 
@@ -1424,6 +1480,24 @@ impl Drawn {
             false,
         );
 
+        // The trees: the models of the land's list from the pack, where any tile held
+        // has a tree.
+        let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
+        let trees = match &mesh.pack {
+            Some(pack) if mesh.tiles.iter().any(|t| !t.grove.is_empty()) => {
+                Some(trees::Trees::new(
+                    gpu,
+                    color_format,
+                    &shader,
+                    &block_layout,
+                    &mesh.models,
+                    pack,
+                    mesh.bands.unwrap_or(trees::Bands::of(cpu)),
+                ))
+            }
+            _ => None,
+        };
+
         let cells = mesh.side / mesh.spacing;
         let steps = std::array::from_fn(|step| {
             let k = 1u32 << step;
@@ -1500,6 +1574,7 @@ impl Drawn {
                     low: t.solid_bounds.0,
                     high: t.solid_bounds.1,
                 }),
+                grove: t.grove,
             })
             .collect();
         Drawn {
@@ -1518,8 +1593,14 @@ impl Drawn {
             cell_pixels: CELL_PIXELS,
             ground_draws: Vec::new(),
             solid_draws: Vec::new(),
+            trees,
             seen: Seen::default(),
         }
+    }
+
+    /// Where the trees' bands end, units: the model's and the crown's.
+    pub fn tree_bands(&self) -> Option<(f32, f32)> {
+        self.trees.as_ref().map(|t| (t.bands.model, t.bands.crown))
     }
 
     /// The air an eye at `eye` sees the land through.
@@ -1577,6 +1658,9 @@ impl Drawn {
         self.solid_draws.clear();
         let mut seen = Seen::default();
         let far = self.far as f64;
+        if let Some(trees) = &mut self.trees {
+            trees.begin();
+        }
         for (k, tile) in self.tiles.iter().enumerate() {
             let corner = DVec3::new(tile.corner[0] - anchor[0], tile.corner[1] - anchor[1], 0.0);
             let low = corner + DVec3::new(0.0, 0.0, tile.low as f64);
@@ -1606,10 +1690,26 @@ impl Drawn {
                     seen.triangles += solids.count / 3;
                 }
             }
+            // Its trees, where the tile comes within the crown band's end (a crown
+            // reaches over its tile's edge and over its ground by less than `TREE_REACH`).
+            if let Some(trees) = &mut self.trees
+                && !tile.grove.is_empty()
+                && distance <= trees.bands.crown as f64 + TREE_REACH
+            {
+                trees.take(&tile.grove, anchor, eye, &planes);
+            }
         }
         // By step, so that a step's indices are bound once.
         self.ground_draws.sort_by_key(|&(k, step)| (step, k));
         seen.draws = seen.tiles + seen.solid_meshes + 1;
+        if let Some(trees) = &mut self.trees {
+            trees.finish(gpu);
+            seen.trees = [trees.seen.models, trees.seen.crowns];
+            seen.trees_looked_at = trees.seen.looked_at;
+            seen.tree_draws = trees.seen.draws;
+            seen.triangles += trees.seen.triangles;
+            seen.draws += trees.seen.draws;
+        }
         self.seen = seen;
 
         let v4 = |c: [f32; 3], w: f32| [c[0], c[1], c[2], w];
@@ -1686,6 +1786,9 @@ impl Drawn {
                     pass.draw_indexed(0..solids.count, 0, k..k + 1);
                 }
             }
+        }
+        if let Some(trees) = &self.trees {
+            trees.draw(pass, &self.bind);
         }
     }
 
@@ -1953,6 +2056,16 @@ mod tests {
                 paint("bo_roof", [170, 80, 60]),
                 paint("unseen", [255, 0, 255]),
             ],
+            // Two pines by rule, one on each tile.
+            instances: [300, 1600]
+                .map(|x| gm_land::file::Instance {
+                    model: 0,
+                    at: [x * 4, 300 * 4, 100 * 4],
+                    yaw: 450,
+                    scale: 2000,
+                })
+                .to_vec(),
+            models: vec!["bo_pine".into()],
             ..Default::default()
         };
         let dir =
@@ -1985,6 +2098,16 @@ mod tests {
             (mesh.tiles[0].solids_made, mesh.tiles[1].solids_made),
             (1, 1)
         );
+        // Each tile keeps the trees that stand on it, and the land's list of their models
+        // goes to the renderer with the meshes.
+        assert_eq!(land.opened.trees, 2);
+        assert_eq!(mesh.models, ["bo_pine"]);
+        for tile in &mesh.tiles {
+            assert_eq!(
+                (tile.grove.instances.len(), tile.grove.blocks.len()),
+                (1, 1)
+            );
+        }
         // A house: four walls, two roof planes, two gable ends, an underside.
         assert_eq!(mesh.tiles[0].solids.len(), 4 * 4 + 2 * 4 + 2 * 3 + 4);
         assert_eq!(
