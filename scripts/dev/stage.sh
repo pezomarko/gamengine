@@ -251,10 +251,10 @@ counter() { # NAME KEEPER
 }
 
 # A character put in front of something of a map, facing it, by what that is and not by where
-# (a new map moves it): `before NAME ZONE CLASS KEY=VALUE DIST` (scripts/dev/spot.py).
-before() { # NAME ZONE CLASS KEY=VALUE DIST
+# (a new map moves it): `before NAME ZONE CLASS KEY=VALUE DIST [UP]` (scripts/dev/spot.py).
+before() { # NAME ZONE CLASS KEY=VALUE DIST [UP]
   local spot
-  spot="$(python3 "$R/scripts/dev/spot.py" "$ASSETS/assets/maps/built/$2.bsp" "$3" "$4" "$5")" || return 1
+  spot="$(python3 "$R/scripts/dev/spot.py" "$ASSETS/assets/maps/built/$2.bsp" "${@:3}")" || return 1
   # shellcheck disable=SC2086
   place_ "$1" "$2" $spot
 }
