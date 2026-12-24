@@ -214,6 +214,16 @@ provide() { # character
 KITS='#bag.item.kit says "Bandage ×5"'
 # The bought sword: iron, an edge of 40; the soldier's own is tin, +2%.
 SWORD="Sword  Slash damage +4%"
+# An amount of silver as the screens say it (WORDS.md 3.5: "2 gold 70 silver", "30 silver",
+# "No coin"): what the purse reads is worked out from PURSE and PRICE, so that no amount is
+# written into a step (the starter's purse and the prices are the content's to change).
+coins() { # silver
+  local g=$(($1 / 100)) s=$(($1 % 100))
+  if (( g > 0 && s > 0 )); then echo "$g gold $s silver"
+  elif (( g > 0 )); then echo "$g gold"
+  elif (( s > 0 )); then echo "$s silver"
+  else echo "No coin"; fi
+}
 purchase() {
   cat <<EOS
 wait screen game
@@ -222,24 +232,24 @@ say at the stall
 key E
 wait screen stall
 expect "Keeper's stall"
-expect "2 gold 70 silver"
+expect "You have $(coins $PURSE)"
 expect "Quality 40 of 250"
 expect "You wear Sword: Slash damage +2%"
 expect #stall.act says "Buy"
 click #stall.item.sword
 click #stall.act
 expect "Bought. It is in your inventory."
-expect "1 gold 50 silver"
+expect "You have $(coins $((PURSE - PRICE)))"
 expect #stall.act off
 click #stall.item.kit
 click #stall.act
 expect "Bought. It is in your inventory."
-expect "30 silver"
+expect "You have $(coins $((PURSE - 2 * PRICE)))"
 key Escape
 wait screen game
 key I
 wait screen inventory
-expect "30 silver"
+expect "$(coins $((PURSE - 2 * PRICE)))"
 expect $KITS
 drag #bag.item.kit #bag.quick.8
 expect "The bar is set."
@@ -282,11 +292,11 @@ say at the stall
 key E
 wait screen stall
 expect "Keeper's stall"
-expect "2 gold 70 silver"
+expect "You have $(coins $PURSE)"
 click #stall.item.kit
 click #stall.act
 expect "Bought. It is in your inventory."
-expect "1 gold 50 silver"
+expect "You have $(coins $((PURSE - PRICE)))"
 key Escape
 wait screen game
 key I
@@ -376,7 +386,7 @@ EOS
   t_stall="$(stamp "$tmp/buy.log" "ui-script: at the stall" $pid)" || t_stall=""
   t_worn="$(stamp "$tmp/buy.log" "ui-script: worn" $pid)" || t_worn=""
   if wait $pid && /usr/bin/grep -aq '^ui-script: ok' "$tmp/buy.log"; then
-    ok "by script: the stall at the counter, a sword and two kits bought at the prices shown, the purse 2 gold 40 silver lighter, the sword worn, the same through the menu, the storage empty"
+    ok "by script: the stall at the counter, a sword and two kits bought at the prices shown, the purse $(coins $((2 * PRICE))) lighter, the sword worn, the same through the menu, the storage empty"
   else
     show "$tmp/buy.log"; fail "the purchase by script did not reach its end"; return
   fi

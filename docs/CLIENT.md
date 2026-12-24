@@ -52,10 +52,19 @@ browser, from the page's `config.json` (WEB.md 5).
 | `--offline`, or a scripted run (`--bench`, `--seconds`, `--script`, `--replay`, `--crowd`, `--start`) | walks the map offline, or does what the script says, as before: such a run does not read the person's settings at all (they would send it to a login screen, and a ticked "fullscreen" would change what a benchmark measures) unless it names a file with `--settings` |
 | no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit** |
 
-The window opens at once in every case, on the map it was started with (`--map`, default
-the test room; a browser fetches it): the **backdrop**. While a screen is up and no zone is
-being played, the camera turns slowly (4° a second) where the map starts, and no body is
-drawn. After a zone was played, its map is the backdrop.
+The window opens at once in every case, and what is behind the screens while no zone is
+played is the **backdrop** (`app/backdrop.rs`, 2026-12-24). A person's screens (the login, or
+the one that says there is no hub) stand in front of the **title scene**, `title.bsp`: the
+road at dusk outside the Yard's gate (BUILDING.md, "The title scene"). It is seen through the
+cameras the map names, and each screen says which (`front::Screen::view`): the login
+`gm_camera title`, a walk up the road and back, 40 s each way, eased at both ends; the
+characters, a new body and the way in `creation`, the styles `creation_style` and the name
+`creation_name`: these stand still and look at `gm_stage creation`, each so that the stage is
+under the body its screen draws. From one to the other the eye travels in 1.8 s. The map's fires burn;
+no body of the world is drawn (the selector's is the paperdoll's pass, 4.2). When a zone is
+left the scene is loaded again. A run that names a map (`--map`, the page's `map`) has that
+map behind its screens, and a measured one (`--bench`, `--seconds` and the others of the
+table) the test room, as before; a map without cameras turns about its start, 4° a second.
 
 A client started from somewhere else than its build's directory (a menu entry, a file
 manager) finds what the build ships (`assets/maps`, the palette, `client.toml`) beside the
@@ -465,9 +474,13 @@ dropped; a hub that is busy is not asked about that name again). The line under 
 says "Checking...", "Vesna is free." or why not. Under it: **what you begin as** (the face,
 the name, body and style) and **what you arrive with** (what is held, what is carried, the
 bandages, the shot, the purse: `stage::Arrival` again, so the card cannot promise what the
-grant does not give; a test holds it to the table of the hub's own test). **Begin**
-(`create.begin`; also Enter) is lit from the first frame; pressed without a name, or with
-one that is no name or is taken, it sends nothing and the line says why. It sends
+grant does not give; a test holds it to the table of the hub's own test); the purse stands
+under the skin's coin, not under an item's picture. **Begin** (`create.begin`; also Enter)
+is the gold button, and gold says "go": it is off, with why beside it, while there is no
+name, while the name is no name by the rule, while the hub is being asked and when the name
+is taken; it is lit for a name the hub called free, and for one it would not say anything
+about (it was busy: Begin asks in earnest). (As first merged, 2026-12-24, it was lit from the
+first frame and a press was refused under the field: the review's first follow-up.) It sends
 `CreateCharacter` with `BuildChoice::Body`: the body's key, the style, the body's suggested
 attributes and element, no skill slotted (the hub refuses a custom build and a slotted one
 at creation). **On the hub's `Character` the entry is asked for at once** and the screen is

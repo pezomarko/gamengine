@@ -74,15 +74,20 @@ fn slots<C: Canvas>(
     for (i, (slot, at)) in slots.iter().zip(cells).enumerate() {
         let cell = Rect::new(at.x, at.y, side, side);
         let id = Id::of("forge.slot", &slot.key);
-        let let_go = ui.drop_slot(id, cell, &slot.name, slot.thing.as_ref(), tip);
+        // The ghost of an empty slot is its layer's ("gem_2" is a gem's).
+        let ghost = slot.key.split('_').next().unwrap_or(&slot.key);
+        let named = (slot.name.as_str(), ghost);
+        let let_go = ui.drop_slot_ghost(id, cell, named, slot.thing.as_ref(), tip);
         if let Some((_, id)) = let_go {
             dropped = Some((i, id));
         }
-        // What is in the slot by its name; an empty one says itself what goes there.
-        if let Some(thing) = &slot.thing {
-            let y = at.y + side + 2.0 * ui.scale;
-            ui.text(Style::Small, Ink::Dim, at.x, y, &thing.name);
-        }
+        // Under the slot: what is in it by its name, or what goes there (the empty box
+        // holds a picture of it, not the word cut to the box).
+        let y = at.y + side + 2.0 * ui.scale;
+        match &slot.thing {
+            Some(thing) => ui.text(Style::Small, Ink::Dim, at.x, y, &thing.name),
+            None => ui.text(Style::Small, Ink::Off, at.x, y, &slot.name),
+        };
     }
     dropped
 }

@@ -373,6 +373,20 @@ against eight, identical brains on both sides, several seeds:
 ten seconds. The ratios are recorded in PLAN.md 11.10 with the seeds. The test fails if any leg
 is not decided, which would mean the matrix is not doing its job.
 
+*2026-12-24, the wire's test in two.* It asked one match, seed 21, that team 2's share of the
+kills rise after the turn. The share before it rests on about fifteen kills and after it on
+fifty, and the seed fixes the opening only for one kind of machine: on GitHub it was even in the
+runs that failed (6 to 8 kills a side), on the reference machine 12 : 4. It failed twelve pull
+requests' runs in a day, and here it would have failed three of nine seeds. Every pull
+request still plays the match and asks what one match can show: every blade asks, six of eight
+at least come back as frostweavers, no ironclad changes, the new kit kills, the wire's budget
+holds. That the turn *pays* is asked of sixteen matches with the counter-pick against sixteen
+without, in the nightly `check-matrix.sh`. Measured over eight seeds (120 s, the kills after the
+first 30 s): team 2 takes **156 of 358, 44%**, with the counter-pick and **122 of 380, 32%**,
+without; the difference of a pair is 0.13, its spread 0.07. So at 150 ms the counter pays and
+does not win: without a network the frostweavers take 40 of 61, 66% (24). The legs' strength
+without a network stays with every pull request (`arena.rs`).
+
 Measured 2026-10-01 (v1 content, three seeds × 60 s, 8 v 8, offline): ironclad : blade
 **98 : 34** (2.9); frostweaver : ironclad **156 : 5** (31); blade : frostweaver **100 : 58**
 (1.7); mirror 74 : 75. The second leg is a hard counter: Frost is 2× into Stone and ignores

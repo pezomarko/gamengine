@@ -242,6 +242,7 @@ impl App {
         if let Some(front) = &mut self.screens.front {
             front.back_to_characters(why);
             self.screens.front_up = true;
+            self.back_to_title();
         }
     }
 

@@ -67,6 +67,7 @@ use crate::{Error, Options};
 use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
+mod backdrop;
 mod doll;
 mod frame;
 mod hud_view;
@@ -82,6 +83,7 @@ mod start;
 mod view;
 mod window;
 
+use backdrop::*;
 use doll::*;
 use frame::*;
 use hud_view::*;
@@ -377,6 +379,8 @@ struct Web {
     /// The GPU device and a fetched map arrive here from their tasks.
     pending_gpu: PendingSlot<(wgpu::Surface<'static>, Gpu)>,
     pending_fetch: PendingSlot<(Bsp, u64)>,
+    /// The title scene, fetched again once a zone was left (`back_to_title`).
+    pending_title: std::rc::Rc<std::cell::RefCell<Option<(Bsp, u64)>>>,
     /// Milliseconds from navigation to the first frame presented (WEB.md 9).
     first_frame_ms: f64,
     /// Whether the browser had given the pointer as of the last frame.
@@ -393,6 +397,8 @@ struct Web {
 /// the local walk or the zone, and the parts of a frame by concern.
 struct App {
     opts: Options,
+    /// What is behind the screens while no zone is played (`backdrop.rs`).
+    backdrop: Backdrop,
     /// The content bundle: the manifest, the props by key (CONTENT.md 6).
     content: Content,
     /// The window, from its creation: the renderer on it (`active`) may come later.
