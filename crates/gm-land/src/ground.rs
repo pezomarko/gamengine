@@ -1,0 +1,199 @@
+//! Land in one frame (docs/WORLD.md 3): a sparse grid of tiles of one side and one spacing.
+//! The frame's origin is a tile corner, so every tile's corner is a whole number of units
+//! and a position near a tile moves into the tile's own coordinates by an exact subtraction.
+
+use thiserror::Error;
+
+use crate::tile::Tile;
+
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum GroundError {
+    #[error("Land needs at least one tile.")]
+    Empty,
+    #[error(
+        "The tile at column {column}, row {row} is {side} units a side with heights \
+         {spacing} apart, where the land's first tile is {first_side} and {first_spacing}."
+    )]
+    Mixed {
+        column: i32,
+        row: i32,
+        side: u32,
+        spacing: u32,
+        first_side: u32,
+        first_spacing: u32,
+    },
+    #[error("Two tiles are at column {column}, row {row}.")]
+    Twice { column: i32, row: i32 },
+    #[error(
+        "The tile at column {column}, row {row} and the one {towards} of it disagree at \
+         corner {k} of their shared edge: {here} against {there} quarter units."
+    )]
+    Seam {
+        column: i32,
+        row: i32,
+        towards: &'static str,
+        k: u32,
+        here: i32,
+        there: i32,
+    },
+}
+
+/// Tiles in one frame, in order of row, then column.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ground {
+    side: u32,
+    spacing: u32,
+    tiles: Vec<Tile>,
+}
+
+impl Ground {
+    /// The tiles as one land; refused if they differ in side or spacing, overlap, or do not
+    /// meet along a shared edge.
+    pub fn new(mut tiles: Vec<Tile>) -> Result<Ground, GroundError> {
+        let first = tiles.first().ok_or(GroundError::Empty)?;
+        let (side, spacing) = (first.side(), first.spacing());
+        for t in &tiles {
+            if (t.side(), t.spacing()) != (side, spacing) {
+                return Err(GroundError::Mixed {
+                    column: t.at()[0],
+                    row: t.at()[1],
+                    side: t.side(),
+                    spacing: t.spacing(),
+                    first_side: side,
+                    first_spacing: spacing,
+                });
+            }
+        }
+        tiles.sort_by_key(|t| (t.at()[1], t.at()[0]));
+        if let Some(w) = tiles.windows(2).find(|w| w[0].at() == w[1].at()) {
+            let [column, row] = w[0].at();
+            return Err(GroundError::Twice { column, row });
+        }
+        let ground = Ground {
+            side,
+            spacing,
+            tiles,
+        };
+        for t in &ground.tiles {
+            ground.check_seams(t)?;
+        }
+        Ok(ground)
+    }
+
+    /// Every tile's side, in units.
+    pub fn side(&self) -> u32 {
+        self.side
+    }
+
+    /// How far apart every tile's heights are, in units.
+    pub fn spacing(&self) -> u32 {
+        self.spacing
+    }
+
+    /// The tiles, in order of row, then column.
+    pub fn tiles(&self) -> &[Tile] {
+        &self.tiles
+    }
+
+    /// The tile at a column and row of the grid.
+    pub fn tile(&self, at: [i32; 2]) -> Option<&Tile> {
+        self.index(at).map(|k| &self.tiles[k])
+    }
+
+    /// The index in [`Ground::tiles`] of the tile at a column and row.
+    pub fn index(&self, at: [i32; 2]) -> Option<usize> {
+        self.tiles
+            .binary_search_by_key(&(at[1], at[0]), |t| (t.at()[1], t.at()[0]))
+            .ok()
+    }
+
+    /// The ground's height at `(x, y)` in the land's frame; `None` where there is no tile or
+    /// a hole.
+    pub fn height_at(&self, x: f32, y: f32) -> Option<f32> {
+        let side = self.side as f32;
+        let at = [(x / side).floor() as i32, (y / side).floor() as i32];
+        let t = self.tile(at)?;
+        let [cx, cy] = t.corner();
+        t.height_at(x - cx as f32, y - cy as f32)
+    }
+
+    /// The tile's east and north edges against its neighbours'.
+    fn check_seams(&self, t: &Tile) -> Result<(), GroundError> {
+        let n = t.cells();
+        let [column, row] = t.at();
+        let seam = |towards, k, here: i32, there: i32| {
+            if here == there {
+                Ok(())
+            } else {
+                Err(GroundError::Seam {
+                    column,
+                    row,
+                    towards,
+                    k,
+                    here,
+                    there,
+                })
+            }
+        };
+        if let Some(east) = self.tile([column + 1, row]) {
+            for k in 0..=n {
+                seam("east", k, t.quarters(n, k), east.quarters(0, k))?;
+            }
+        }
+        if let Some(north) = self.tile([column, row + 1]) {
+            for k in 0..=n {
+                seam("north", k, t.quarters(k, n), north.quarters(k, 0))?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tiles_meet_in_one_frame_whose_origin_is_a_tile_corner() {
+        let ramp = |at| Tile::from_fn(at, 512, 32, |x, _| (x + 10_000) as i32).unwrap();
+        let g = Ground::new(vec![ramp([0, 0]), ramp([-1, 0]), ramp([0, -1])]).unwrap();
+        let order: Vec<[i32; 2]> = g.tiles().iter().map(Tile::at).collect();
+        assert_eq!(order, [[0, -1], [-1, 0], [0, 0]]);
+        assert_eq!(g.height_at(-0.25, 3.0), Some((-0.25 + 10_000.0) / 4.0));
+        assert_eq!(g.height_at(100.0, -300.0), Some(10_100.0 / 4.0));
+        assert_eq!(g.height_at(-100.0, -300.0), None);
+    }
+
+    #[test]
+    fn tiles_that_do_not_meet_or_do_not_match_are_refused() {
+        let flat = |at, q| Tile::flat(at, 256, 64, q).unwrap();
+        let seam = Ground::new(vec![flat([0, 0], 0), flat([1, 0], 4)]);
+        assert!(matches!(
+            seam,
+            Err(GroundError::Seam {
+                towards: "east",
+                ..
+            })
+        ));
+        let north = Ground::new(vec![flat([0, 0], 0), flat([0, 1], 4)]);
+        assert!(matches!(
+            north,
+            Err(GroundError::Seam {
+                towards: "north",
+                ..
+            })
+        ));
+        let twice = Ground::new(vec![flat([2, 3], 0), flat([2, 3], 0)]);
+        assert_eq!(twice, Err(GroundError::Twice { column: 2, row: 3 }));
+        let mixed = Ground::new(vec![
+            flat([0, 0], 0),
+            Tile::flat([5, 5], 256, 32, 0).unwrap(),
+        ]);
+        assert!(matches!(mixed, Err(GroundError::Mixed { .. })));
+        assert_eq!(Ground::new(Vec::new()), Err(GroundError::Empty));
+        // Apart, they need not match.
+        assert!(Ground::new(vec![flat([0, 0], 0), flat([2, 0], 4)]).is_ok());
+        let e = seam.unwrap_err().to_string();
+        assert!(e.starts_with(char::is_uppercase) && e.ends_with('.'), "{e}");
+    }
+}
