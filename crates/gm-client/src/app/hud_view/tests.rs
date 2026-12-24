@@ -563,7 +563,9 @@ fn the_own_part_is_the_zones_word() {
         facts.tracker.as_mut().unwrap().share = share;
         let (canvas, state, _) = draw((1920.0, 1080.0), facts, false);
         whole("the tracker", &canvas, &state);
-        state
+        // (A sentence that wraps is a line after the other.)
+        let texts: Vec<&str> = state.seen.iter().map(|s| s.text.as_str()).collect();
+        texts.join(" ")
     };
     for (role, words) in [
         (0, "heal your wounded"),
@@ -574,20 +576,23 @@ fn the_own_part_is_the_zones_word() {
             let share = ShareFacts::of(&part(so_far, role, [0; 4]));
             assert!(share.line.contains(words), "{share:?}");
             assert_eq!(share.part, None);
-            let state = said(&mut facts, Some(share));
-            assert!(state.shows(words), "{}", state.dump());
-            assert!(!state.shows("Your part") && !state.shows("%"));
+            let all = said(&mut facts, Some(share));
+            assert!(all.contains(words), "{all}");
+            assert!(!all.contains("Your part") && !all.contains('%'), "{all}");
         }
     }
     let guards = ShareFacts::of(&part(131, 1, [100, 900, 0, 0]));
-    let state = said(&mut facts, Some(guards));
-    assert!(state.shows("Your part 13%") && state.shows("your guard holds"));
+    let all = said(&mut facts, Some(guards));
+    assert!(
+        all.contains("Your part 13%") && all.contains("your guard holds"),
+        "{all}"
+    );
     // One in a thousand that counts (the Hall asks for any work at all) is not "0%".
     let hall = TakingPart {
         need: 1,
         ..part(1, 3, [1000, 0, 0, 0])
     };
-    assert!(said(&mut facts, Some(ShareFacts::of(&hall))).shows("Your part 1%"));
+    assert!(said(&mut facts, Some(ShareFacts::of(&hall))).contains("Your part 1%"));
     // Where the lesson is the wash, that is what is left to say.
     let wash = TakingPart {
         wash: Wash::Owed,
@@ -595,8 +600,8 @@ fn the_own_part_is_the_zones_word() {
     };
     assert!(ShareFacts::of(&wash).line.contains("shrine"));
     // Between fights: no part, no rule.
-    let state = said(&mut facts, None);
-    assert!(!state.shows("Your part") && !state.shows("counts for you"));
+    let all = said(&mut facts, None);
+    assert!(!all.contains("Your part") && !all.contains("counts for you"));
 }
 
 /// LOOK.md 3.4: the one fought keeps its plate for eight seconds; a cell a pass opened
