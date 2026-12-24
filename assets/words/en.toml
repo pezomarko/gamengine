@@ -2833,6 +2833,8 @@ text = "That weapon needs both hands. Take a one-handed weapon first."
 text = "This weapon wakes no signature. Try another one."
 [said.practice_proves_nothing]
 text = "Practice proves nothing. Fight again with your own weapon and skills."
+[said.practice_helped]
+text = "Someone who was practising took part in this fight. It proves nothing. Fight again."
 
 # ---------- the shrine and resting (zone/shrine.rs:11-22) ----------
 [said.shrine_far]

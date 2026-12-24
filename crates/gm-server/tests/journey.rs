@@ -327,7 +327,12 @@ async fn a_joiner_is_told_its_journey() {
             _ => None,
         })
         .await;
-    assert_eq!(practice, Err(words::NOT_BUILT.to_string()));
+    // (The practice ground is built, START.md 3.3: this one arrived in the Square, and is
+    // told where to go; `tests/practice.rs` has the rest.)
+    assert_eq!(
+        practice,
+        Err(gm_words::w(gm_words::W::SaidPracticeOutsideText).to_string())
+    );
     // The hub's books move (its first blow and the sparring master, as a zone would have
     // reported them), and the next reading the zone is told carries it to the client.
     for trial in [ARRIVAL, "yard"] {

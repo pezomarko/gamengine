@@ -37,9 +37,9 @@ impl Run {
                 } => self.directed_trial(
                     human,
                     Judged {
-                        // A fight a practising body took part in passes it no trial
-                        // (START.md 3.3).
-                        practised: self.practised.marked(&encounter, human),
+                        // A fight a practising body took part in passes no trial, its
+                        // own or anybody's (START.md 3.3).
+                        practised: self.practised.marked(&encounter),
                         key,
                         name,
                         verdict,
@@ -233,7 +233,7 @@ impl Run {
             helpers,
             secs,
         } = judged;
-        let passed = verdict.is_ok() && !practised;
+        let passed = verdict.is_ok() && practised.is_none();
         info!(
             human,
             trial = %key,
@@ -269,14 +269,17 @@ impl Run {
             helpers,
             reward: Default::default(),
             failure: match practised {
-                true => Some(control::TrialFailure::Practised),
-                false => verdict.err().map(Into::into),
+                Some(_) => Some(control::TrialFailure::Practised),
+                None => verdict.err().map(Into::into),
             },
         };
         // Why not; or, for a pass, what the ledger said.
         let detail = match practised {
-            true => words::w(words::W::SaidPracticeProvesNothingText).to_string(),
-            false => verdict
+            Some(who) if who == human => {
+                words::w(words::W::SaidPracticeProvesNothingText).to_string()
+            }
+            Some(_) => words::w(words::W::SaidPracticeHelpedText).to_string(),
+            None => verdict
                 .err()
                 .map_or_else(|| standing.to_string(), |f| f.to_string()),
         };
@@ -390,8 +393,9 @@ fn tell_verdict(s: &Session, (result, name, detail): (control::TrialResult, Stri
 
 /// What a trial said of its candidate (`DirectorEvent::Trial`).
 pub(super) struct Judged {
-    /// The candidate practised in this fight: no pass, whatever the ledger says.
-    pub practised: bool,
+    /// Who practised in this fight, the candidate or another: no pass, whatever the
+    /// ledger says.
+    pub practised: Option<EntityId>,
     pub key: String,
     pub name: String,
     pub verdict: Result<(), gm_core::trial::Failure>,

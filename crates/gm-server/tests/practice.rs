@@ -77,6 +77,9 @@ struct Shared {
     /// way the body looks (1: forward).
     ability: u8,
     forward: f32,
+    /// The item cell the next frames' `USE` names (1-based).
+    use_slot: u8,
+    health: i32,
     say: Vec<FromClient>,
     origin: Vec3,
     alive: bool,
@@ -152,6 +155,7 @@ impl Hand {
                         let (input, say) = {
                             let mut s = seen.lock().unwrap();
                             s.alive = client.own_alive;
+                            s.health = client.own_health;
                             s.synced = client.synced();
                             s.origin = client.mover.mv.origin;
                             s.guns = client.mover.guns.map(|g| (g.magazine, g.reserve));
@@ -164,7 +168,7 @@ impl Hand {
                                 ability: s.ability,
                                 held: s.held,
                                 target: 0,
-                                use_slot: 0,
+                                use_slot: s.use_slot,
                             };
                             (input, std::mem::take(&mut s.say))
                         };
@@ -481,6 +485,31 @@ impl Hand {
                 s.origin
             );
         }
+    }
+
+    fn health(&self) -> i32 {
+        self.shared.lock().unwrap().health
+    }
+
+    /// A kit of the bar's first cell, used once health is missing: the key pressed until
+    /// the body has more health than it had. What it had before.
+    async fn use_a_kit(&self, whole: i32) -> i32 {
+        self.within(Duration::from_secs(30), "a blow to mend", |s| {
+            (s.health < whole).then_some(())
+        })
+        .await;
+        let hurt = self.health();
+        {
+            let mut s = self.shared.lock().unwrap();
+            (s.buttons, s.use_slot) = (buttons::USE, 1);
+        }
+        self.within(Duration::from_secs(15), "the kit's healing", |s| {
+            (s.health > hurt).then_some(())
+        })
+        .await;
+        let mut s = self.shared.lock().unwrap();
+        (s.buttons, s.use_slot) = (0, 0);
+        hurt
     }
 
     /// Hang up without a goodbye.
@@ -1107,6 +1136,76 @@ async fn a_practising_body_passes_no_trial() {
     .await;
 }
 
+/// Nobody passes on a kit nobody has earned (the review of 2026-12-24, S-13). Two
+/// newcomers, each a party of its own: one practises in the range's lane and shoots the
+/// third master down, the other stands before him and strikes once with his own sword,
+/// which by the ledger alone is all of his own party's work. Both are told `Practised`,
+/// each in its own sentence, and the hub has the Yard for neither.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_fight_a_practising_body_took_part_in_passes_nobody() {
+    let Some(town) = stand_up().await else {
+        return;
+    };
+    let post = town
+        .world
+        .creature_posts
+        .iter()
+        .find(|p| p.encounter == "yard#3")
+        .expect("the third master's post");
+    let hana = town.newcomer("Hana", "huntress", IN_THE_LANE, WEST).await;
+    let archer = town.join(&hana, "Hana", WEST).await;
+    let master = archer.nearest_to(post.origin).await;
+    archer.practising(PracticeAsk::Begin).await;
+    // The other, west of the master, the master between the two: one blow of his own.
+    let before_him = post.origin - Vec3::X * 60.0;
+    let bran = town.newcomer("Bran", "soldier", before_him, 0.0).await;
+    let swordsman = town.join(&bran, "Bran", 0.0).await;
+    let mark = (archer.mark(), swordsman.mark());
+    let (struck, _) = swordsman.strike().await;
+    assert_eq!(struck, master);
+
+    let result = verdict(&archer, master, mark.0, "yard").await;
+    assert_eq!(
+        (result.passed, result.failure),
+        (false, Some(TrialFailure::Practised))
+    );
+    let told = |hand: &Hand, mark: usize| {
+        let s = hand.shared.lock().unwrap();
+        s.heard[mark..].iter().find_map(|m| match m {
+            FromZone::Trial {
+                key,
+                passed,
+                detail,
+                ..
+            } if key == "yard" => Some((*passed, detail.clone())),
+            _ => None,
+        })
+    };
+    let other = swordsman
+        .heard_since(mark.1, "the other's verdict", |m| match m {
+            FromZone::TrialResult(r) if r.key == "yard" => Some(r.clone()),
+            _ => None,
+        })
+        .await;
+    assert!(!other.passed && !other.first, "{other:?}");
+    assert_eq!(other.failure, Some(TrialFailure::Practised));
+    assert_eq!(other.reward, Default::default());
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(
+        told(&archer, mark.0),
+        Some((false, w(W::SaidPracticeProvesNothingText).to_string()))
+    );
+    assert_eq!(
+        told(&swordsman, mark.1),
+        Some((false, w(W::SaidPracticeHelpedText).to_string()))
+    );
+    // The hub: a first blow each, the Yard for neither, and nobody paid.
+    assert_eq!(town.passed(&hana).await, [ARRIVAL]);
+    assert_eq!(town.passed(&bran).await, [ARRIVAL]);
+    assert_eq!((hana.coin().await, bran.coin().await), (20, 20));
+    assert_eq!(swordsman.kit().locked, locked::SECOND | locked::SPELL);
+}
+
 /// `arrival` is exempt (START.md 5): the first blow counts wherever and however it lands,
 /// also a practising body's with a weapon of the rack on a dummy of the practice ground.
 /// And a blow at what only stands locks nothing there: the next ask is taken at once.
@@ -1393,6 +1492,8 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
     let at = partner.origin + Vec3::X * 60.0;
     let bran = town.newcomer("Bran", "soldier", at, 180.0).await;
     let hand = town.join(&bran, "Bran", 180.0).await;
+    let whole = hand.health();
+    assert_eq!(bran.carried("kit").await, 3, "the starter's kits");
     hand.practising(PracticeAsk::Begin).await;
     hand.strike().await;
     let fight = Err::<Option<PracticeState>, String>(w(W::SaidPracticeFightText).to_string());
@@ -1400,10 +1501,24 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
     assert_eq!(hand.practise(take("", "")).await, fight);
     assert_eq!(hand.practise(PracticeAsk::Begin).await, fight);
     assert_eq!(hand.kit().locked, 0, "the practice it had stands");
+    // A kit used while practising heals and costs nothing: the hub holds its three.
+    hand.use_a_kit(whole).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(bran.carried("kit").await, 3);
     // The end is taken, and with it the open kit; a new beginning waits for the fight.
     assert_eq!(hand.practise(PracticeAsk::End).await, Ok(None));
     assert_ne!(hand.kit().locked, 0);
     assert_eq!(hand.practise(PracticeAsk::Begin).await, fight);
+    // And a kit used now is spent, as anywhere.
+    hand.use_a_kit(whole).await;
+    let started = Instant::now();
+    while bran.carried("kit").await != 2 {
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the hub still holds three kits"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
 
     // Away from him, south of the dummies and east along the practice ground, until he
     // lets go (five seconds out of his reach): the practice begins again.

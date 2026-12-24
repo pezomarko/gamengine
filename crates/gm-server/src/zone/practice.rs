@@ -14,12 +14,15 @@
 //! or outside every practice ground (looked at once a tick); a body that leaves the zone
 //! takes its slot along.
 //!
-//! **Practising proves nothing.** A practising body that hurts a creature of an encounter
-//! with a trial, is hurt by one, puts a status on one or mends somebody who fights one,
-//! marks that fight for itself: when the encounter is cleared its verdict is
-//! `TrialFailure::Practised`, whatever the ledger says, and nothing is reported to the hub.
-//! A bolt or an area launched while practising marks as long as it lasts. The mark goes
-//! when the encounter is reset or cleared.
+//! **Practising proves nothing, for anybody.** A practising body that hurts a creature of
+//! an encounter with a trial, is hurt by one, puts a status on one, or mends or puts a
+//! status on somebody who fights one, marks that fight: when the encounter is cleared the
+//! verdict of every candidate is `TrialFailure::Practised`, whatever the ledger says, and
+//! nothing is reported to the hub (nobody passes a stage on a kit nobody has earned,
+//! their own or a friend's). A bolt or an area launched while practising marks as long
+//! as it lasts, and so does a body for as long as it carries a status a practising body
+//! put on it. The mark goes when the encounter is reset or cleared. A kit used while
+//! practising is not spent either.
 
 use gm_core::matrix::Gear;
 use gm_hub_proto::protocol::PLACES;
@@ -180,22 +183,26 @@ enum NotLent {
     Shoots,
 }
 
-/// What a body may still be told of a trial it fights: the marks of the rule that a
-/// practising body passes none.
+/// The marks of the rule that a fight a practising body took part in passes no trial.
 #[derive(Default)]
 pub(super) struct Marks {
-    /// `(encounter, human)`: the fight of `human` with the encounter of that post's
-    /// name is marked until the encounter is reset or cleared.
+    /// `(encounter, human)`: the fight with the encounter of that post's name is marked
+    /// until the encounter is reset or cleared; `human` is who practised in it first.
     fights: Vec<(String, EntityId)>,
     /// `(bolt or area, owner)`: launched by a practising body and still there.
     live: Vec<(EntityId, EntityId)>,
+    /// `(carrier, source, status)`: a status a practising body put on another body,
+    /// for as long as that body carries it.
+    boons: Vec<(EntityId, EntityId, gm_core::vocab::Status)>,
 }
 
 impl Marks {
-    pub(super) fn marked(&self, encounter: &str, human: EntityId) -> bool {
+    /// Who practised in the fight with `encounter`, if anybody did.
+    pub(super) fn marked(&self, encounter: &str) -> Option<EntityId> {
         self.fights
             .iter()
-            .any(|(e, h)| e == encounter && *h == human)
+            .find(|(e, _)| e == encounter)
+            .map(|(_, human)| *human)
     }
 
     /// The encounter was reset or cleared: its marks go.
@@ -598,9 +605,21 @@ impl Run {
     /// Before the director judges the tick (`direct`): what a practising body did to a
     /// trial's fight this tick marks it (the module's words say what counts).
     pub(super) fn practice_marks(&mut self, events: &[ZoneEvent]) {
-        if self.practised.live.is_empty() && !self.hub_slots.values().any(|s| s.practising()) {
+        let marks = &self.practised;
+        if marks.live.is_empty()
+            && marks.boons.is_empty()
+            && !self.hub_slots.values().any(|s| s.practising())
+        {
             return;
         }
+        // A status that has run out, or was washed off, marks nothing any more.
+        let zone = &self.zone;
+        self.practised.boons.retain(|(carrier, source, status)| {
+            zone.player(*carrier).is_some_and(|p| {
+                let mut carried = p.mover.statuses.active();
+                carried.any(|s| s.status == Some(*status) && s.source == *source)
+            })
+        });
         let mut marks: Vec<(String, EntityId)> = Vec::new();
         for ev in events {
             match *ev {
@@ -620,17 +639,25 @@ impl Run {
                     marks.extend(self.mark_between(attacker, thrown, target));
                     marks.extend(self.mark_between(target, false, attacker));
                 }
-                ZoneEvent::StatusApplied { target, source, .. } => {
+                ZoneEvent::StatusApplied {
+                    target,
+                    status,
+                    source,
+                } => {
                     marks.extend(self.mark_between(source, true, target));
                     marks.extend(self.mark_between(target, false, source));
+                    // On somebody else who is no creature: a fight it is in is marked
+                    // now, and one it goes into while it carries the status will be.
+                    if source != target
+                        && self.practises(source, true)
+                        && self.director.encounter_of(target).is_none()
+                    {
+                        marks.extend(self.marks_for(target, source));
+                        self.practised.boons.push((target, source, status));
+                    }
                 }
                 ZoneEvent::Healed { target, source, .. } if self.practises(source, true) => {
-                    let fights = self.director.fights_of(target);
-                    marks.extend(
-                        fights
-                            .filter(|e| self.has_trial(e))
-                            .map(|e| (e.to_string(), source)),
-                    );
+                    marks.extend(self.marks_for(target, source));
                 }
                 _ => {}
             }
@@ -641,18 +668,30 @@ impl Run {
             }
         }
         for (encounter, human) in marks {
-            if !self.practised.marked(&encounter, human) {
+            if self.practised.marked(&encounter).is_none() {
                 info!(body = human, encounter = %encounter, "a practising body in a trial's fight");
                 self.practised.fights.push((encounter, human));
             }
         }
     }
 
-    /// Whether `id` counts as practising for the marks: in the state, or (`thrown`: for
-    /// what is not a blow of the hand) with a bolt or an area of its practice still there.
+    /// Whether `id` counts as practising for the marks: in the state, carrying a status
+    /// a practising body put on it, or (`thrown`: for what is not a blow of the hand)
+    /// with a bolt or an area of its practice still there.
     fn practises(&self, id: EntityId, thrown: bool) -> bool {
+        let marks = &self.practised;
         self.hub_slots.get(&id).is_some_and(|s| s.practising())
-            || (thrown && self.practised.live.iter().any(|(_, owner)| *owner == id))
+            || marks.boons.iter().any(|(carrier, _, _)| *carrier == id)
+            || (thrown && marks.live.iter().any(|(_, owner)| *owner == id))
+    }
+
+    /// The marks, in `by`'s name, of every fight with a trial that `helped` is in.
+    fn marks_for(&self, helped: EntityId, by: EntityId) -> Vec<(String, EntityId)> {
+        self.director
+            .fights_of(helped)
+            .filter(|e| self.has_trial(e))
+            .map(|e| (e.to_string(), by))
+            .collect()
     }
 
     /// The mark of `human`'s dealing with `other`, when `human` practises and `other` is
@@ -976,19 +1015,19 @@ mod tests {
             hit(id, master, HitKind::Melee),
             hit(master, id, HitKind::Melee),
         ]);
-        assert!(!run.practised.marked(POST, id));
+        assert!(run.practised.marked(POST).is_none());
 
         // Practising: its blow marks; so does the master's on it.
         assert_eq!(run.practice_ask(id, PracticeAsk::Begin), Ok(()));
         run.practice_marks(&[hit(id, master, HitKind::Projectile)]);
-        assert!(run.practised.marked(POST, id));
+        assert!(run.practised.marked(POST).is_some());
         over(&mut run);
         assert!(
-            !run.practised.marked(POST, id),
+            run.practised.marked(POST).is_none(),
             "the mark goes with the fight"
         );
         run.practice_marks(&[hit(master, id, HitKind::Melee)]);
-        assert!(run.practised.marked(POST, id));
+        assert!(run.practised.marked(POST).is_some());
         over(&mut run);
         // A status it puts on the master, with no blow.
         run.practice_marks(&[ZoneEvent::StatusApplied {
@@ -996,7 +1035,7 @@ mod tests {
             status: gm_core::vocab::Status::Slow,
             source: id,
         }]);
-        assert!(run.practised.marked(POST, id));
+        assert!(run.practised.marked(POST).is_some());
         over(&mut run);
 
         // A bolt loosed while practising, the practice ended, and the bolt lands.
@@ -1008,15 +1047,56 @@ mod tests {
         assert!(!run.hub_slots[&id].practising());
         run.practice_marks(&[hit(id, master, HitKind::Melee)]);
         assert!(
-            !run.practised.marked(POST, id),
+            run.practised.marked(POST).is_none(),
             "its own hand, after the end"
         );
         run.practice_marks(&[hit(id, master, HitKind::Area), ZoneEvent::AreaRemoved(9000)]);
-        assert!(run.practised.marked(POST, id));
+        assert!(run.practised.marked(POST).is_some());
         over(&mut run);
         // With that gone, nothing of the practice is left to mark with.
         run.practice_marks(&[hit(id, master, HitKind::Projectile)]);
-        assert!(!run.practised.marked(POST, id));
+        assert!(run.practised.marked(POST).is_none());
+        run.practise(id, None);
+
+        // Somebody else's fight. A second body fights the master with its own hand; the
+        // first, practising, puts a boon on it: the fight is nobody's pass.
+        let spawn = run.world.spawns[0];
+        let build = run.zone.player(id).unwrap().sheet.build.clone();
+        let other = run
+            .zone
+            .add_player_at(build, 1, spawn.origin + Vec3::Y * 64.0, 0.0);
+        let boon = |run: &mut Run, status| {
+            use gm_core::vocab::{ApplyStatus, StackRule, StatusTarget};
+            let now = run.zone.player(other).unwrap().last_input_tick;
+            let verb = ApplyStatus {
+                status,
+                duration: 640,
+                magnitude: 0.2,
+                max_stacks: 1,
+                stacking: StackRule::Refresh,
+                target: StatusTarget::Allies,
+                dispellable: true,
+            };
+            let carried = &mut run.zone.player_mut(other).unwrap().mover.statuses;
+            carried.apply(&verb, 640, now, id, 1.0 / 64.0);
+            run.practice_marks(&[ZoneEvent::StatusApplied {
+                target: other,
+                status,
+                source: id,
+            }]);
+        };
+        assert_eq!(run.practice_ask(id, PracticeAsk::Begin), Ok(()));
+        boon(&mut run, gm_core::vocab::Status::Haste);
+        assert!(run.practised.marked(POST).is_none(), "it fights nobody yet");
+        // It goes into the fight carrying the boon, the practice of the first long over.
+        run.practise(id, None);
+        run.practice_marks(&[hit(other, master, HitKind::Melee)]);
+        assert_eq!(run.practised.marked(POST), Some(other));
+        over(&mut run);
+        // The boon washed off: its own hand again, and its fight its own.
+        run.zone.player_mut(other).unwrap().mover.statuses.clear();
+        run.practice_marks(&[hit(other, master, HitKind::Melee)]);
+        assert!(run.practised.marked(POST).is_none());
     }
 
     /// The own gun holds at the end what it held at the beginning, also where the end

@@ -157,9 +157,10 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   2026-12-24, `gm-server/src/zone/practice.rs`). Inside a `gm_area` marked `practice` a
   body may have every cell (`Worn.locked` 0 while the state lasts: nothing is earned by
   it and no `Unlocked` is told), a rack's weapon in place of its own and that weapon's
-  form as the signature. A practising body that takes part in a fight with a trial's
-  creature is judged `Practised` at its clearing: no pass and nothing on the hub's
-  books, whatever its part was; the first blow (`arrival`) counts all the same. A
+  form as the signature. A fight with a trial's creature that a practising body took
+  part in is judged `Practised` at its clearing, for every candidate: no pass and
+  nothing on the hub's books, whatever anyone's part was; the first blow (`arrival`)
+  counts all the same. A
   cooldown follows its ability through every such change (section 4), so stepping over
   the ground's edge resets none.
 - Dungeon (`gm-tools map gen-dungeon`): the gate's sentinels become a shield-bearer; a pack

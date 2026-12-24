@@ -226,17 +226,27 @@ turns it on and one turns it off.
   remembers the others (MATRIX.md 25.2); the rack's weapon stays over them if the new style
   holds it and goes back by itself if not; the client is told one kit, of the hands the body
   ends with, and the state again after it, since what the rack lends follows the style.
-- **Practising proves nothing**, as built: a practising body that hurts a creature of an
-  encounter with a trial, is hurt by one, puts an effect on one, or mends somebody who fights
-  one, marks that fight for itself; so does a bolt or an area it loosed while practising for as
-  long as that lasts, wherever the body is by then. When the encounter is cleared a marked
-  candidate's verdict is `Practised`: no pass, nothing reported to the hub, whatever its part
-  was. The mark goes when the encounter is cleared or resets. `arrival` is not judged this way:
-  the first blow counts wherever it lands.
+- **Practising proves nothing, for anybody**, as built: a practising body that hurts a creature
+  of an encounter with a trial, is hurt by one, puts an effect on one, or mends or puts an
+  effect on somebody who fights one, marks that fight; so does a bolt or an area it loosed while
+  practising for as long as that lasts, wherever the body is by then, and so does a body for as
+  long as it carries an effect a practising body put on it. When the encounter is cleared the
+  verdict of **every** candidate is `Practised`: no pass, nothing reported to the hub, whatever
+  anyone's part was. The mark goes when the encounter is cleared or resets. `arrival` is not
+  judged this way: the first blow counts wherever it lands. (The mark was the practising body's
+  alone until the review of 2026-12-24, S-13: its friend then passed the Yard beside a kit
+  nobody had earned.) The price, known: a stranger practising in the range's lane can spoil the
+  fight at the third master, whose ring is across the lane's fence; the other two masters
+  cannot be reached from a practice ground, and the master is back in five seconds. Rejected:
+  taking the practising body's work off the ledger (the ledger is being rebuilt by another
+  package, and a blow that fells the creature cannot be taken back).
+- **A kit costs nothing there either**: one used while practising heals and is not spent at the
+  hub (the bar counts what is carried again). Nothing is carried out by it but health, which a
+  rest in the town gives for nothing too.
 - **Not built**: the sparring partner as a creature of its own (300 health). The encounter
   `spar` is a sparring master still: 30 health, back after five seconds, and no trial.
 
-Tests: `gm-server/tests/practice.rs` (eleven, over the real protocol against a hub and the
+Tests: `gm-server/tests/practice.rs` (twelve, over the real protocol against a hub and the
 town) and `zone::practice::tests` (five: death and travel, a map without a ground, the gear's
 term, the marks, the rounds).
 

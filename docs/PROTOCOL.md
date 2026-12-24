@@ -1203,9 +1203,10 @@ to the client of the character they are about, and to nobody else.
   pass, less what found no room (kits over the stack's cap, shot with no firearm in
   hand); else empty. The reading that follows carries the coin and the stacks. `failure`:
   the first condition that failed (`OwnShare { have, need }` for a step whose candidate
-  had neither its part nor the last blow; `have` is `own_part`, `need` the trial's `own`). `Practised`: the candidate
-  practised in this fight (below); it replaces whatever else failed, `passed` is false and
-  nothing is reported to the hub.
+  had neither its part nor the last blow; `have` is `own_part`, `need` the trial's `own`). `Practised`: a practising body took
+  part in this fight, the candidate or anybody else (below, START.md 3.3); every candidate of
+  that clearing is told it, it replaces whatever else failed, `passed` is false and nothing is
+  reported to the hub.
 - `Unlocked`: when a reading of the hub taken by a body already in the zone opens
   something it did not have, after the `Worn` that fits the kit (so the ability is on the
   bar when the banner shows): one message for each bit. `cell` is one bit of `opens`;
@@ -1253,8 +1254,8 @@ something of the rack is refused by `WearResult(Err)`. The refusals are rows of 
 table: `said.practice_none_here`, `practice_outside`, `practice_fight`, `practice_rack_far`,
 `practice_not_on_rack`, `practice_needs_shot`, `practice_two_hands`, `practice_no_signature`,
 `build_gun_style` (a gun out of First Person), `not_now` (dead or on its way),
-`practice_wear` (the wear); `practice_proves_nothing` is the `detail` of the old `Trial`
-beside a `Practised` verdict. A connection hands on four asks a second and drops the rest
+`practice_wear` (the wear); the `detail` of the old `Trial` beside a `Practised` verdict is
+`practice_proves_nothing` for who practised and `practice_helped` for the others. A connection hands on four asks a second and drops the rest
 unanswered, as for every ask of a screen.
 
 **`Death` and `Moment` are sent since 2026-12-23** (no shape changed, no version byte moved;
