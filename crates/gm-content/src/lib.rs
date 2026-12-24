@@ -724,6 +724,8 @@ pub(crate) struct CreatureToml {
     #[serde(default)]
     pub(crate) rigid: bool,
     #[serde(default)]
+    pub(crate) sheathes: bool,
+    #[serde(default)]
     pub(crate) icon: Option<String>,
     pub(crate) frame: String,
     aspects: Vec<String>,
@@ -1446,6 +1448,7 @@ fn compile_creature(c: &CreatureToml, pack: &ContentPack) -> Result<CreatureDef,
         sight: c.sight,
         leash: c.leash,
         boss: c.boss,
+        scale: c.scale,
         respawn_s: c.respawn_s,
         still: c.still,
         npc: c.npc,

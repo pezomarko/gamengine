@@ -1344,6 +1344,52 @@ fn an_aimed_area_lands_under_the_first_body_or_surface_on_the_view_ray() {
     }
 }
 
+/// A boss drawn larger is hit as large (CONTENT.md 3.2): its capsule and the rewind's are
+/// its frame's times its `scale` about its feet; nobody else's changes, and no creature
+/// that is no boss may have one.
+#[test]
+fn a_boss_is_hit_as_large_as_it_is_drawn() {
+    let (_world, mut zone, ids) = arena_builds(&[("blade", Vec3::new(260.0, 0.0, REST_Z), 180.0)]);
+    let (_, def) = zone
+        .content
+        .creature("warden")
+        .expect("the fixture's Warden");
+    let mut def = def.clone();
+    let plain = crate::build::Sheet::creature(&def, &zone.content, crate::sim::TEAM_WILD);
+    def.scale = 1.3;
+    let large = crate::build::Sheet::creature(&def, &zone.content, crate::sim::TEAM_WILD);
+    assert_eq!((plain.derived.scale, large.derived.scale), (1.0, 1.3));
+    let a = zone.add_body(plain, Vec3::new(0.0, 0.0, REST_Z), 0.0, Driver::Mind);
+    let b = zone.add_body(large, Vec3::new(0.0, 200.0, REST_Z), 0.0, Driver::Mind);
+    let (a, b) = (
+        zone.player(a).unwrap().capsule(),
+        zone.player(b).unwrap().capsule(),
+    );
+    let (radius, height) = crate::vocab::ArchetypeFrame::Colossus.capsule();
+    assert!((a.radius - radius).abs() < 1e-4 && (b.radius - radius * 1.3).abs() < 1e-4);
+    let top = |c: &crate::geom::Capsule| c.b.z + c.radius - (c.a.z - c.radius);
+    assert!((top(&a) - height).abs() < 1e-3 && (top(&b) - height * 1.3).abs() < 1e-3);
+    // The feet are where they were: on the floor.
+    assert!(((a.a.z - a.radius) - (b.a.z - b.radius)).abs() < 1e-3);
+    // A player's is its frame's.
+    assert_eq!(zone.player(ids[0]).unwrap().sheet.derived.scale, 1.0);
+    // Only a boss.
+    let mut pack = zone.content.clone();
+    let i = pack
+        .creatures
+        .iter()
+        .position(|c| !c.boss)
+        .expect("a creature that is no boss");
+    pack.creatures[i].scale = 1.3;
+    let refused = pack
+        .validate()
+        .expect_err("a larger creature that is no boss");
+    assert!(
+        refused.to_string().contains("only a boss is larger"),
+        "{refused}"
+    );
+}
+
 #[test]
 fn a_quake_is_a_telegraph_you_can_walk_out_of() {
     for stays in [true, false] {

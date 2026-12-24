@@ -107,6 +107,9 @@ pub struct ZoneConfig {
     /// Characters that are game masters here whatever the hub says (GM.md 1): an open
     /// zone's way, and a hand for tests.
     pub gm_names: Vec<String>,
+    /// Whose stall's keeper is drawn in which official look (CONTENT.md 3.2: a trader's):
+    /// the owner's name and the look's key. Everybody else's keeper is the owner.
+    pub keeper_looks: Vec<(String, String)>,
     /// Where the game masters' tuning is read from at the start and written after every
     /// change (GM.md 3); none: a tuning lives as long as the zone.
     pub tuning_file: Option<std::path::PathBuf>,
@@ -146,6 +149,7 @@ impl Default for ZoneConfig {
             arrive_at_entry: false,
             replay: None,
             gear_after_fight: GEAR_AFTER_FIGHT,
+            keeper_looks: Vec::new(),
             gm_names: Vec::new(),
             tuning_file: None,
             build_patience: HUB_PATIENCE,
@@ -355,7 +359,10 @@ fn look_of(
     // tick loop keeps the state; a body it has not judged yet stands as it entered, armed.
     let sheathed = sheaths.get(&body).copied().unwrap_or(false);
     match hub_slots.get(&body) {
-        Some(slot) => worn_look(looks, slot.templates(), sheathed),
+        Some(slot) => Look {
+            body: slot.look,
+            ..worn_look(looks, slot.templates(), sheathed)
+        },
         None => Look {
             sheathed,
             ..Look::EMPTY
@@ -381,16 +388,43 @@ fn worn_look(
     }
 }
 
+/// Whether a directed body's weapon rests on its back out of a fight, as a player's does
+/// (LOOK.md 6.7): a lent companion's always, a creature's when its row says `sheathes`
+/// (the sparring masters). The Warden's people stand ready.
+fn rests(looks: &gm_content::looks::Looks, pack: &ContentPack, kind: gm_ai::BodyKind) -> bool {
+    match kind {
+        gm_ai::BodyKind::Creature { def } => pack
+            .creatures
+            .get(def as usize)
+            .and_then(|d| looks.creatures.iter().find(|c| c.key == d.key))
+            .is_some_and(|c| c.worn.sheathes),
+        gm_ai::BodyKind::Companion { .. } => true,
+        gm_ai::BodyKind::Human => false,
+    }
+}
+
 /// The look of a body the director drives, which no hub dresses (CONTENT.md 3.2): its
 /// creature's row, or the preset a companion's build is, says who it is drawn as and what
-/// its hands hold; without a word there it holds the prop of its primary. Never sheathed:
-/// it stands ready.
+/// its hands hold; without a word there it holds the prop of its primary. One that rests
+/// (`rests`) is announced at ease, its weapon on its back: the sheath pass draws it.
 fn directed_look(
     looks: &gm_content::looks::Looks,
     pack: &ContentPack,
     zone: &Zone,
     body: u32,
     kind: gm_ai::BodyKind,
+) -> Look {
+    directed_look_as(looks, pack, zone, body, kind, None)
+}
+
+/// `directed_look`, with what the sheath pass knows of it (`sheaths`).
+fn directed_look_as(
+    looks: &gm_content::looks::Looks,
+    pack: &ContentPack,
+    zone: &Zone,
+    body: u32,
+    kind: gm_ai::BodyKind,
+    sheaths: Option<&HashMap<EntityId, bool>>,
 ) -> Look {
     let Some(p) = zone.player(body) else {
         return Look::EMPTY;
@@ -417,7 +451,8 @@ fn directed_look(
         },
         worn: std::array::from_fn(|i| looks.worn(wear(i))),
         off: looks.off(named.and_then(|n| n.off.as_deref())),
-        sheathed: false,
+        sheathed: rests(looks, pack, kind)
+            && sheaths.and_then(|s| s.get(&body)).copied().unwrap_or(true),
         body: named
             .and_then(|n| n.model.as_deref())
             .map_or(Look::NONE, |m| looks.prop_index(m)),
@@ -532,6 +567,9 @@ struct HubSlot {
     /// in it than it left with. One no change ever found in a hand comes loaded, as a gun
     /// is issued (MODES.md 11.2).
     rounds: Vec<(u16, u8)>,
+    /// The official look the zone says it is drawn in (`ZoneConfig::keeper_looks`: a
+    /// trader's), an index into the props list; `Look::NONE` for everybody else.
+    look: u16,
 }
 
 impl HubSlot {
@@ -625,10 +663,17 @@ fn party_news(
 /// not on this map (a stall left over from another build of it).
 fn stall_entry(
     looks: &gm_content::looks::Looks,
+    keepers: &[(String, String)],
     world: &ZoneWorld,
     s: &StallSummary,
     revoked: &[(ModelId, Instant)],
 ) -> Option<StallEntry> {
+    // A trader's stall is kept by a trader (the zone's `keeper_looks`), anybody else's by
+    // its owner.
+    let trader = keepers
+        .iter()
+        .find(|(name, _)| *name == s.owner_name)
+        .map_or(Look::NONE, |(_, key)| looks.prop_index(key));
     let (grid, centre) = world
         .stall_grids
         .iter()
@@ -645,7 +690,10 @@ fn stall_entry(
             .map(|m| m.id),
         body: s.body,
         // Minding a stall and in no fight: what it is armed with is on its back.
-        look: worn_look(looks, &s.worn, true),
+        look: Look {
+            body: trader,
+            ..worn_look(looks, &s.worn, true)
+        },
     })
 }
 

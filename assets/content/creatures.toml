@@ -33,6 +33,10 @@ respawn_s = 600
 key = "warden"
 name = "The Warden"
 model = "warden"
+# A boss is larger than its frame (CONTENT.md 3.2; the director, 2026-12-23): drawn 1.3
+# times his model about his feet, with what he holds, and hit as large (the hit capsule
+# and its rewind; the hull he walks in is the colossus's, so he goes where one goes).
+scale = 1.3
 frame = "colossus"
 aspects = ["ground"]
 attributes = { str = 20, agi = 8, con = 20, int = 14, spr = 14 }
@@ -102,6 +106,9 @@ key = "yard_master"
 name = "Sparring master"
 model = "yard_master"
 off = "buckler"
+# At ease until somebody comes at him: his sword on his back as a player's out of a fight
+# (LOOK.md 6.7), in his fist the tick he swings or is hit.
+sheathes = true
 frame = "striker"
 aspects = []
 attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }

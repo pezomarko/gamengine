@@ -33,6 +33,12 @@
 #           `clip`. More:
 #             ability  the row is this ability's own, whatever is held (the sparring
 #                      master's drill, a kick); it wins over the hold's rows
+#             model    the row is this look's own (the key of an official look as the zone
+#                      names it, CONTENT.md 3.2: `smith`, `keeper`): a smith stands as a
+#                      smith. Of a look's rows the one for what it holds wins over the one
+#                      for any hold, and both over everybody's rows; an ability's own row
+#                      wins over them all. A look without a row for a state plays
+#                      everybody's: a smith who is hit reels as anybody does
 #             legs     the hips and the legs are this other clip's, looped: a guard that
 #                      stands on the idle's legs
 #             over     the clip's motion from its first frame is laid over the stance's
@@ -307,6 +313,25 @@ pose = [{ at = 0.0, upper_arm_r = "ry(-10) rx(80)", forearm_r = "rz(60)" }]
 point = { on = "along", at = 0.0, to = [0.6, 0.35, 0.7] }
 left_hand = { on = "along", at = 10 }
 
+# How people stand who are not fighting (2026-12-24): the town's and the squad's at ease.
+# Arms folded, and a seller talking, are the library's; hands on the hips is keyed on the
+# idle (the free tiers have a man leaning on a rail, none with his hands on his belt).
+[[clip]]
+key = "arms_folded"
+source = "ual2:Idle_FoldArms_Loop"
+loop = true
+
+[[clip]]
+key = "talk"
+source = "ual1:Idle_Talking_Loop"
+loop = true
+
+[[clip]]
+key = "akimbo"
+source = "ual1:Idle_Loop"
+loop = true
+pose = [{ at = 0.0, upper_arm_r = "ry(12) rx(52)", forearm_r = "rx(100)", upper_arm_l = "ry(12) rx(-52)", forearm_l = "rx(-100)" }]
+
 # The stride: the three loops at the ground speeds they were recorded at (the library's
 # root motion: 1.3 m, 5.0 m and 5.5 m a loop), in units a second.
 [[play]]
@@ -579,6 +604,39 @@ state = "idle"
 hold = "gun"
 clip = "aim"
 carry = true
+
+# Nobody in town stands in a fighting stance (2026-12-24): the rows that go by the look.
+# The smith and the traders, whatever is in their hands; the sparring master and the lent
+# Ironclad while their weapons rest on their backs (`hold = "empty"`: the zone sheathes
+# them out of a fight, LOOK.md 6.7), so that the first blow finds them in the stance of
+# what they hold. The lent Mender and Frostweaver wear a body's look, which is no key
+# here: at ease they stand in everybody's idle.
+[[play]]
+state = "idle"
+model = "smith"
+clip = "arms_folded"
+
+[[play]]
+state = "idle"
+model = "keeper"
+clip = "talk"
+
+[[play]]
+state = "idle"
+model = "quartermaster"
+clip = "arms_folded"
+
+[[play]]
+state = "idle"
+model = "yard_master"
+hold = "empty"
+clip = "arms_folded"
+
+[[play]]
+state = "idle"
+model = "ironclad"
+hold = "empty"
+clip = "akimbo"
 
 # The flinch laid over the procedural stagger, which reels for as long as the stagger lasts.
 [[play]]

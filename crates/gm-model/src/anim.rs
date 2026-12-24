@@ -346,6 +346,9 @@ pub struct Motion<'a> {
     pub act: Option<Act>,
     /// The key of the ability being acted: a row of its own wins over the hold's.
     pub ability: Option<&'a str>,
+    /// The key of the look the body is drawn in, when the zone names one (`Look.body`):
+    /// a row of its own (a smith's idle, a keeper's) wins over the hold's.
+    pub look: Option<&'a str>,
     /// A thing and no person (a creature's `rigid`, CONTENT.md 3.2: the straw dummy): it
     /// stands as it was made, neither breathing nor striding, and is moved only by what
     /// is done to it: a blow rocks it, and what kills a body lays it down.
@@ -360,6 +363,7 @@ impl Motion<'_> {
         off: hold::EMPTY,
         act: None,
         ability: None,
+        look: None,
         rigid: false,
     };
 }
@@ -592,7 +596,7 @@ impl Animator {
         let clip = |p: &crate::clips::Play| set.clips.get(p.clip as usize).map(|c| (p.speed, c));
         let mut slower: Option<(u16, &Clip)> = None;
         let mut faster: Option<(u16, &Clip)> = None;
-        for (speed, c) in set.plays(anim::RUN, held, None).filter_map(clip) {
+        for (speed, c) in set.plays(anim::RUN, held, None, None).filter_map(clip) {
             if (speed as f32) <= self.speed {
                 if slower.is_none_or(|(s, _)| speed >= s) {
                     slower = Some((speed, c));
@@ -630,7 +634,7 @@ impl Animator {
         let shielded = matches!(i.state, anim::GUARD | anim::PARRY) && motion.off != hold::EMPTY;
         let held = if shielded { motion.off } else { motion.hold };
         let windup = motion.act.map(|a| a.windup);
-        let play = set.play(i.state, held, motion.ability, windup)?;
+        let play = set.play(i.state, held, motion.ability, motion.look, windup)?;
         if shielded && play.hold != held && play.ability == crate::clips::NONE {
             return None;
         }
@@ -657,7 +661,7 @@ impl Animator {
     /// row is one (`play::CARRY`): what is held in two hands stays in them on the move.
     fn carried(&self, set: &ClipSet, i: &AnimInput, held: u8, mut p: Pose) -> Pose {
         let carry = set
-            .plays(anim::IDLE, held, None)
+            .plays(anim::IDLE, held, None, None)
             .find(|row| row.flags & crate::clips::play::CARRY != 0)
             .and_then(|row| set.clip_of(row));
         if let Some(clip) = carry {
@@ -1005,6 +1009,7 @@ mod tests {
             ],
             holds: vec![("sword".into(), BLADE), ("staff".into(), STAFF)],
             abilities: Vec::new(),
+            models: Vec::new(),
         }
     }
 

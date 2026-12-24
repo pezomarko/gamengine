@@ -343,7 +343,7 @@ impl Brain {
                     let to = to - me;
                     self.yaw = to.y.atan2(to.x).to_degrees().rem_euclid(360.0);
                     self.pitch = 0.0;
-                    forward = 0.6;
+                    forward = crate::stroll::PACE;
                 }
             }
             Behaviour::Wander => {

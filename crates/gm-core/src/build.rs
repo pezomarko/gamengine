@@ -92,6 +92,9 @@ pub struct CreatureDef {
     pub sight: f32,
     pub leash: f32,
     pub boss: bool,
+    /// How large it is against its frame (a boss's alone: 1 for everything else): the
+    /// client draws it so, and its hitbox is as large (COMPANIONS.md 15).
+    pub scale: f32,
     /// Seconds after its encounter was cleared until it stands on its post again; 0 = never.
     pub respawn_s: u16,
     pub loot: Option<Loot>,
@@ -1124,6 +1127,12 @@ impl ContentPack {
             if !c.still && !(c.sight > 0.0 && c.leash > 0.0) {
                 return Err(err("sight and leash must be positive".into()));
             }
+            if c.scale != 1.0 && !c.boss {
+                return Err(err("only a boss is larger than its frame (scale)".into()));
+            }
+            if !(c.scale.is_finite() && (0.5..=2.0).contains(&c.scale)) {
+                return Err(err("scale is 0.5 to 2".into()));
+            }
             match &c.loot {
                 Some(_) if !c.boss => return Err(err("only a boss drops (no junk loot)".into())),
                 Some(l) if l.components > 0 && (l.standard.is_empty() || l.top.is_empty()) => {
@@ -1488,6 +1497,7 @@ impl Sheet {
         }
         sheet.derived.physical_mult *= def.might;
         sheet.derived.elemental_mult *= def.might;
+        sheet.derived.scale = def.scale;
         sheet
     }
 }

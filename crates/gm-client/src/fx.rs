@@ -270,8 +270,10 @@ const BLOB_FLAT_BEYOND: f32 = 1400.0;
 /// does within a step (a stair, a kerb), so that it neither floats past an edge nor sinks
 /// into a riser. Where the ground under a point of its rim is further off than a step
 /// (a ledge, a wall), the shadow ends there.
-pub fn blobs(world: &dyn CollisionWorld, feet: &[Vec3], eye: Vec3, mesh: &mut FxMesh) {
-    for &at in feet {
+/// A body drawn larger than its frame (a boss, CONTENT.md 3.2) casts as much more.
+pub fn blobs(world: &dyn CollisionWorld, feet: &[(Vec3, f32)], eye: Vec3, mesh: &mut FxMesh) {
+    for &(at, size) in feet {
+        let radii = (BLOB_RADII.0 * size, BLOB_RADII.1 * size);
         let from = at + Vec3::Z * 8.0;
         let down = world.trace(Hull::Point, from, from - Vec3::Z * (BLOB_REACH + 8.0));
         if down.start_solid || down.fraction >= 1.0 {
@@ -289,7 +291,7 @@ pub fn blobs(world: &dyn CollisionWorld, feet: &[Vec3], eye: Vec3, mesh: &mut Fx
             let (sin, cos) = (i as f32 / BLOB_POINTS as f32 * std::f32::consts::TAU).sin_cos();
             let out = Vec3::new(cos, sin, 0.0);
             // The ground under this point of the rim, if it is within a step of the middle's.
-            let top = ground + out * BLOB_RADII.1 + Vec3::Z * BLOB_STEP;
+            let top = ground + out * radii.1 + Vec3::Z * BLOB_STEP;
             let under = if flat {
                 None
             } else {
@@ -304,8 +306,8 @@ pub fn blobs(world: &dyn CollisionWorld, feet: &[Vec3], eye: Vec3, mesh: &mut Fx
             let lift = Vec3::Z * BLOB_LIFT;
             rim[i] = Vec3::new(top.x, top.y, z) + lift;
             // The inner ring lies between the middle's ground and the rim's.
-            let k = BLOB_RADII.0 / BLOB_RADII.1;
-            let p = ground + out * BLOB_RADII.0;
+            let k = radii.0 / radii.1;
+            let p = ground + out * radii.0;
             mid[i] = (
                 Vec3::new(p.x, p.y, ground.z + (z - ground.z) * k) + lift,
                 share,

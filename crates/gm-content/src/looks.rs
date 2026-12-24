@@ -93,6 +93,9 @@ pub struct DirectedLook {
     /// primary, with an empty one nothing; without `off` nothing.
     pub holds: Option<String>,
     pub off: Option<String>,
+    /// Out of a fight what it holds rests on its back, as a player's does (`sheathes =
+    /// true` on a creature's row: the sparring masters; a lent companion's always does).
+    pub sheathes: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -121,6 +124,24 @@ pub struct AvatarLook {
 struct AvatarsFile {
     #[serde(default)]
     avatar: Vec<AvatarRow>,
+    #[serde(default)]
+    look: Vec<LookRow>,
+}
+
+/// A `[[look]]` row of `avatars.toml`: an official look no creature's or preset's row
+/// names (a trader's), `models/creatures/<model>.glb`, worn by whoever a zone says.
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LookRow {
+    model: String,
+    frame: String,
+}
+
+/// A look of its own that no row of a creature or a preset names (`[[look]]`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NamedLook {
+    pub model: String,
+    pub frame: String,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -140,6 +161,8 @@ pub struct Looks {
     pub materials: Vec<MaterialLook>,
     pub creatures: Vec<CreatureLook>,
     pub builds: Vec<BuildLook>,
+    /// The looks of their own that no creature's or preset's row names (`[[look]]`).
+    pub named: Vec<NamedLook>,
     /// The official avatars, at most one per frame (CONTENT.md 3.2).
     pub avatars: Vec<AvatarLook>,
     /// The keys of every `ability.prop` and `template.model`, in order of first appearance,
@@ -386,7 +409,8 @@ impl Looks {
                 )));
             }
             name_prop(&c.model, &owner)?;
-            let worn = looks.directed(&owner, &c.model, &c.holds, &c.off)?;
+            let mut worn = looks.directed(&owner, &c.model, &c.holds, &c.off)?;
+            worn.sheathes = c.sheathes;
             looks.creatures.push(CreatureLook {
                 key: c.key.clone(),
                 frame: c.frame.clone(),
@@ -472,6 +496,20 @@ impl Looks {
                 model: v.model.clone(),
             });
         }
+        for l in &vf.look {
+            let owner = format!("look {}", l.model);
+            if !["colossus", "striker", "caster", "infiltrator"].contains(&l.frame.as_str()) {
+                return Err(ContentError::Invalid(format!(
+                    "{owner}: frame `{}` is not colossus, striker, caster or infiltrator",
+                    l.frame
+                )));
+            }
+            name_prop(&Some(l.model.clone()), &owner)?;
+            looks.named.push(NamedLook {
+                model: l.model.clone(),
+                frame: l.frame.clone(),
+            });
+        }
         if props.len() >= NONE as usize {
             return Err(ContentError::Invalid("too many props".into()));
         }
@@ -504,6 +542,7 @@ impl Looks {
             model: model.clone(),
             holds: holds.clone(),
             off: off.clone(),
+            sheathes: false,
         })
     }
 

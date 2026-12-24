@@ -93,6 +93,8 @@ struct PlayToml {
     legs: Option<String>,
     /// The ability whose own row this is.
     ability: Option<String>,
+    /// The look whose own row this is (an official look's key, CONTENT.md 3.2).
+    model: Option<String>,
     /// Laid over the stance's procedural pose.
     #[serde(default)]
     over: bool,
@@ -223,7 +225,12 @@ fn holds_of(table: &AnimsToml, props: &[&String], built: &mut Built, problems: &
 const BLOW: [u8; 3] = [anim::WINDUP, anim::SWING, anim::RECOVER];
 
 /// One `[[play]]` row resolved (a `blow` is three), or what is wrong with it.
-fn play_of(row: &PlayToml, built: &mut Built, abilities: &[&str]) -> Result<Vec<Play>, String> {
+fn play_of(
+    row: &PlayToml,
+    built: &mut Built,
+    abilities: &[&str],
+    models: &[&str],
+) -> Result<Vec<Play>, String> {
     let clip = |key: &str| built.set.clips.iter().position(|c| c.key == key);
     let states: &[u8] = match STATES.iter().find(|(n, _)| *n == row.state) {
         Some((_, state)) => std::slice::from_ref(state),
@@ -250,6 +257,21 @@ fn play_of(row: &PlayToml, built: &mut Built, abilities: &[&str]) -> Result<Vec<
         }
         None => clips::NONE,
     };
+    let model = match &row.model {
+        Some(key) if !models.contains(&key.as_str()) => {
+            return Err(format!(
+                "no look `{key}` (a model of avatars.toml or of a creature)"
+            ));
+        }
+        Some(key) => {
+            let known = built.set.models.iter().position(|m| m == key);
+            known.unwrap_or_else(|| {
+                built.set.models.push(key.clone());
+                built.set.models.len() - 1
+            }) as u16
+        }
+        None => clips::NONE,
+    };
     if row.carry && states != [anim::IDLE] {
         return Err("`carry` is an idle row's".into());
     }
@@ -262,18 +284,36 @@ fn play_of(row: &PlayToml, built: &mut Built, abilities: &[&str]) -> Result<Vec<
         speed: row.speed,
         legs,
         ability,
+        model,
         flags,
     };
     Ok(states.iter().map(play).collect())
 }
 
+/// The keys of the official looks (CONTENT.md 3.2): the models of `avatars.toml`, and
+/// those the creatures' and the presets' rows name. What a play row's `model` may be.
+pub fn look_keys(looks: &Looks) -> Vec<String> {
+    let mut keys: Vec<String> = looks.avatars.iter().map(|a| a.model.clone()).collect();
+    let named = looks
+        .creatures
+        .iter()
+        .map(|c| &c.worn)
+        .chain(looks.builds.iter().map(|b| &b.worn));
+    keys.extend(named.filter_map(|w| w.model.clone()));
+    keys.extend(looks.named.iter().map(|l| l.model.clone()));
+    keys.sort();
+    keys.dedup();
+    keys
+}
+
 /// The set `dir/anims.toml` describes, or nothing for a content directory without one.
 /// `props` are the keys the bundle has props for (a hold may name no other), `abilities`
-/// the pack's (a row may be for no other).
+/// the pack's and `models` the official looks' keys (a row may be for no other).
 pub fn build(
     dir: &Path,
     props: &[&String],
     abilities: &[&str],
+    models: &[&str],
     problems: &mut Vec<String>,
 ) -> Result<Option<Built>> {
     let path = dir.join("anims.toml");
@@ -291,7 +331,7 @@ pub fn build(
     };
     holds_of(&table, props, &mut built, problems);
     for row in &table.play {
-        match play_of(row, &mut built, abilities) {
+        match play_of(row, &mut built, abilities, models) {
             Ok(plays) => built.set.plays.extend(plays),
             Err(why) => problems.push(format!(
                 "play {} / {} / {}: {why}",
@@ -345,7 +385,7 @@ pub fn stretches(set: &ClipSet, pack: &ContentPack, looks: &Looks, dt: f32) -> V
             continue;
         }
         let Some(clip) = set
-            .play(state, held, Some(&def.key), Some(act.windup))
+            .play(state, held, Some(&def.key), None, Some(act.windup))
             .and_then(|p| set.clip_of(p))
         else {
             continue;
@@ -404,6 +444,9 @@ pub fn report(built: &Built, bytes: usize, all: &[Stretch]) {
         if let Some(ability) = set.abilities.get(p.ability as usize) {
             more += &format!("  for {ability}");
         }
+        if let Some(model) = set.models.get(p.model as usize) {
+            more += &format!("  for whoever is drawn as {model}");
+        }
         if p.flags & clips::play::OVER != 0 {
             more += "  laid over the procedural pose";
         }
@@ -460,7 +503,9 @@ mod tests {
         let mut problems = Vec::new();
         let props: Vec<&String> = looks.props.iter().collect();
         let abilities: Vec<&str> = pack.abilities.iter().map(|a| a.key.as_str()).collect();
-        let built = build(&dir, &props, &abilities, &mut problems)
+        let models = look_keys(&looks);
+        let models: Vec<&str> = models.iter().map(String::as_str).collect();
+        let built = build(&dir, &props, &abilities, &models, &mut problems)
             .expect("anims.toml reads")
             .expect("the official content has clips");
         assert_eq!(problems, Vec::<String>::new());
@@ -490,7 +535,7 @@ mod tests {
         let act = Act::of(&def.ability, TickRate::COMBAT.dt());
         let held = prop.map_or(hold::EMPTY, |p| set.hold_of(p));
         let windup = (act.windup > 0.0).then_some(act.windup);
-        set.play(state, held, Some(ability), windup)
+        set.play(state, held, Some(ability), None, windup)
             .and_then(|p| set.clip_of(p))
             .map(|c| c.key.as_str())
     }
@@ -584,15 +629,21 @@ mod tests {
         // arm's; the hit is laid over the stagger.
         let idle = set.clips.iter().position(|c| c.key == "idle").unwrap() as u16;
         for state in [anim::GUARD, anim::PARRY] {
-            let p = set.play(state, set.hold_of("sword"), None, None).unwrap();
+            let p = set
+                .play(state, set.hold_of("sword"), None, None, None)
+                .unwrap();
             assert_eq!(
                 (set.clip_of(p).unwrap().key.as_str(), p.legs),
                 ("block", idle)
             );
-            let p = set.play(state, set.hold_of("shield"), None, None).unwrap();
+            let p = set
+                .play(state, set.hold_of("shield"), None, None, None)
+                .unwrap();
             assert_eq!(set.clip_of(p).unwrap().key, "shield_up");
         }
-        let p = set.play(anim::STAGGER, hold::EMPTY, None, None).unwrap();
+        let p = set
+            .play(anim::STAGGER, hold::EMPTY, None, None, None)
+            .unwrap();
         assert_eq!(p.flags, clips::play::OVER);
     }
 
