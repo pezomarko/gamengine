@@ -45,6 +45,7 @@ mod shot;
 mod smithy;
 mod sound;
 mod stats;
+mod teach;
 mod touch;
 mod ui;
 #[cfg(target_arch = "wasm32")]
@@ -206,6 +207,9 @@ pub struct Options {
     /// Render the sound into this WAV from the frame clock instead of a device
     /// (SOUND.md 7).
     pub sound_dump: Option<PathBuf>,
+    /// `--sound-trace FILE`: a line for every voice the mixer starts (CLIENT.md 9.1).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub sound_trace: Option<PathBuf>,
 }
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
@@ -213,7 +217,7 @@ const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --c
 [--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]] [--crowd-fx all|none|KIND,KIND,..]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
-[--sound-dump FILE.wav]\n\
+[--sound-dump FILE.wav] [--sound-trace FILE.tsv]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
 [--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
@@ -294,6 +298,8 @@ impl Default for Options {
             offline: false,
             touch: false,
             sound_dump: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            sound_trace: None,
         }
     }
 }
@@ -498,6 +504,7 @@ fn parse_args() -> Result<Options, String> {
             "--settings" => o.settings = Some(PathBuf::from(value("--settings")?)),
             "--offline" => o.offline = true,
             "--sound-dump" => o.sound_dump = Some(PathBuf::from(value("--sound-dump")?)),
+            "--sound-trace" => o.sound_trace = Some(PathBuf::from(value("--sound-trace")?)),
             "--ui-script" => {
                 let path = value("--ui-script")?;
                 o.ui_script = Some(

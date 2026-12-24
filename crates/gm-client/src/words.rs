@@ -5,7 +5,9 @@
 use gm_core::vocab::Mode;
 use gm_words::{W, find, say, w};
 
-use crate::keys::{self, Action, Platform};
+use winit::event::MouseButton;
+
+use crate::keys::{self, Action, Input, Platform};
 
 /// What the page is told when it has no words for this build (an old page beside a new
 /// program, a blob of another table). The one sentence that cannot come from the table;
@@ -52,7 +54,9 @@ pub fn style_line(style: Mode, touch: bool) -> &'static str {
 }
 
 /// The cap of a `{k.NAME}` token for a control style on a platform: an action's own
-/// (`{k.guard}`), an alias's (`{k.body}` is the first skill's), or the four of walking.
+/// (`{k.guard}`), an alias's (`{k.body}` is the first skill's), or the four of walking. In
+/// a sentence a mouse button is said in words ("Left click"): `LMB` is for a cell of the
+/// bar, beside its picture.
 pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
     if token == "move" {
         let four = [Action::Forward, Action::Left, Action::Back, Action::Right];
@@ -62,8 +66,12 @@ pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
         .iter()
         .find(|(alias, _)| *alias == token)
         .map_or(token, |(_, name)| *name);
-    let cap = keys::cap(Action::named(name)?, style, platform);
-    (!cap.is_empty()).then(|| cap.to_string())
+    let cap = match keys::first(Action::named(name)?, style, platform)? {
+        Input::Mouse(MouseButton::Left) => w(W::KeycapLeftClick),
+        Input::Mouse(MouseButton::Right) => w(W::KeycapRightClick),
+        input => keys::cap_of(input),
+    };
+    Some(cap.to_string())
 }
 
 /// `text` with every `{k.NAME}` key cap filled for this style and platform (WORDS.md
@@ -188,7 +196,7 @@ mod tests {
         );
         assert_eq!(
             native("{k.attack} to attack.", Mode::Action),
-            "LMB to attack."
+            "Left click to attack."
         );
         assert_eq!(native("{k.attack} to attack.", Mode::Rpg), "1 to attack.");
         assert_eq!(

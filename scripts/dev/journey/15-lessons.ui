@@ -1,0 +1,41 @@
+# The first minute's lessons (CLIENT.md 4.10), where a new character arrives: each is up
+# until its thing is done. (What was learned is kept from part to part, as a player's
+# settings keep it: stage.sh journey.)
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+
+step the first lesson is to look
+@action expect #notice.teach says "look around"
+@fps expect #notice.teach says "look around"
+@rpg expect #notice.teach says "turn the camera"
+wait frames 3
+shot 19a-lesson-look
+@action look 120
+@fps look 120
+@rpg look 120 20
+wait frames 3
+@action look 90
+@fps look 90
+@rpg look 90 20
+
+step the next is to walk
+expect #notice.teach says "walk"
+wait frames 3
+shot 19b-lesson-walk
+hold W 0.7
+
+step the next is to strike
+expect #notice.teach says "Training Dummy"
+wait frames 3
+shot 19c-lesson-attack
+quit

@@ -288,7 +288,8 @@ fn apart(a: Rect, b: Rect) -> bool {
 /// legible at 4.5 to 1 over the brightest sky, and no plate of its own lies on another.
 #[test]
 fn the_hud_is_whole_and_legible_at_every_size() {
-    for size in SIZES {
+    // (And at the owner's own 2560x1440, 853 dots at scale 3: neither narrow nor wide.)
+    for size in SIZES.into_iter().chain([(2560.0, 1440.0)]) {
         for (name, facts) in [("fight", fight()), ("arrival", arrival())] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
@@ -333,6 +334,41 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             assert_eq!(
                 lanes.corner.is_some(),
                 layout.corner.is_some() && lanes.corner.is_some()
+            );
+            // And where they share a low frame's height they stay clear of each other once
+            // moved: the prompt lay on the lesson's strip on a phone (2026-12-24).
+            let s = layout.scale;
+            let strip = Rect::new(
+                0.0,
+                lanes.teach.y + lanes.teach.h - 26.0 * s,
+                size.0,
+                26.0 * s,
+            );
+            // (Under 640 by 360 dots no frame holds the lanes apart.)
+            if size.0 >= 640.0 * s && size.1 >= 360.0 * s {
+                let prompt = lanes.prompt.1 + 24.0 * s;
+                assert!(prompt <= strip.y, "{at}: {:?}, {strip:?}", lanes.prompt);
+                if lanes.low {
+                    assert!(
+                        apart(lanes.chat, strip),
+                        "{at}: {:?}, {strip:?}",
+                        lanes.chat
+                    );
+                }
+                if let Some(t) = lanes.toasts.filter(|_| lanes.low) {
+                    assert!(apart(t, strip), "{at}: {t:?}, {strip:?}");
+                }
+            }
+            // The log beside the bar, not on it: a cell's name is wider than the cell (at
+            // 2560x1440 it lay under the first one's, 2026-12-24), and it stays a column
+            // one can read.
+            for cell in &layout.cells {
+                let named = Rect::new(cell.x - 8.0 * s, cell.y, cell.w + 16.0 * s, size.1);
+                assert!(apart(lanes.chat, named), "{at}: {:?}, {cell:?}", lanes.chat);
+            }
+            assert!(
+                lanes.chat.w >= 150.0 * s && lanes.chat.h >= 30.0 * s,
+                "{at}"
             );
             assert_eq!(layout.narrow, size.0 / layout.scale < NARROW_DOTS, "{at}");
             // A locked cell is drawn and off; the cell to earn next is one of them.
