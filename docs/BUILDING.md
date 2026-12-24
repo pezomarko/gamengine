@@ -962,6 +962,33 @@ more (`stroll.rs`). It never jumps, steps on nothing higher than 12 units, and t
 elsewhere when somebody is in its way: the grid knows of walls, not of people. `play.sh` stands its people in the Square: a character that has never
 been anywhere arrives in the Yard.
 
+### The arena (2026-12-24)
+
+`arena.rs`: what the rite opens, and the first place a bound character walks into. A court of
+sand under an evening sky, team 1's blue to the west, team 2's red to the east (the town's
+Arena Gate wears the two), and a fire over the middle.
+
+- **What stops a body or a bolt is `solids` and does not change** without a look at the
+  balance: the matrix gate, the counter-pick and the bots' matches (`gm-bot/tests/arena.rs`)
+  are fought on it. Everything else is dress and has no collision: cloths are
+  `func_detail_illusionary`; props hang on walls or stand on tops nobody walks on, and are
+  written without the solid boxes of their rows; the few on the ground (a bucket, a sack, at
+  the back wall) are models that never block.
+- **The roof is open, and shut.** The point hull does not call a sky face solid, so a bolt
+  shot at an open sky flies on where it used to stop at a ceiling. An unseen pane (`skip`,
+  one unit, `func_detail_wall`) stands in the opening at the old ceiling's height: solid to
+  every hull, no bar to the eye or the sun. Above it nothing is ever touched: the galleries
+  and the pennants there cost no thought.
+- **The sun shines along the middle line** (yaw 90), so neither team has it in its eyes, and
+  the two halves mirror each other.
+
+Checked against the map before it, hull by hull: the same 4,586 nav nodes in the same places,
+the same spawns; of 3,000,000 random traces through four hulls 137 ended elsewhere, 131 of
+them ties at an edge (a path a fourteenth of a unit to the side ends alike on both maps) and
+six shallow paths that met the same ceiling 0.03 higher or lower. The matches of
+`gm-bot/tests/arena.rs`, old map and new: ironclad over blade 2.76 and 2.94, frostweaver over
+ironclad 1.90 and 2.21, blade against frostweaver 0.55 and 0.52, the mirror 0.95 and 0.87.
+
 ### `gm-tools map check <bsp>...`
 
 Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_prop` without
