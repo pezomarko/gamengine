@@ -799,7 +799,8 @@ pack meshes for the maul, the hammer and the greatsword (`Hammer_Double`, `Hamme
 `Sword_Big` are already the warhammer, the mace and the claymore: the same model twice under
 two names), a recoloured pack sword for the waster and a recoloured KayKit staff for the
 venomers (flat swatches; no thorns). Known: the `mace`, which the shield-bearer holds, is
-`Hammer_Small` and looks a hammer.
+`Hammer_Small` and looks a hammer. (2026-12-24: the `maul` and the `thorn_staff` are generated
+models now, 7.8; `made-prop.py` still knows how to make the two it made, and no row asks it to.)
 
 **The spec.** `people.toml` is the whole of what a person is to the pipeline: `[build]`
 (the triangle target, **8,900** since the dressed bodies, 3,450 before: the one number to
@@ -1076,7 +1077,53 @@ made, like a given picture, and is remade only where it was made.
 
 #### 7.8.6 What was found
 
-GEN3D_FINDINGS
+Judged on 1920x1080 captures of the offline client (the town's sun, the dungeon's
+chamber, a court with the kit's stalls; near, and at about twenty metres), each piece
+beside the kit piece of its kind; the pictures are under the campaign's `shots/chai/`. One
+pair of eyes (the builder's); no second review was made.
+
+| Piece | Kind | Triangles | Bytes (BC1 / ETC2) | Verdict |
+|---|---|---|---|---|
+| `pauldron` | plate, a pair on the chest bone | 788 the pair | in the person: the Ironclad 206,948 / 187,505 (209,149 / 190,030 with the knight pack's plates) | **holds**: three stepped lames read as plate at twenty metres and close; beside the kit's flat wedges it is the better silhouette. Worn by the Ironclad, the shield-bearer (darkened) and the Warden (half as wide again) |
+| `thorn_staff` | prop | 886 | 42,483 / 41,209 (17,612 / 17,635 the one it replaces) | **holds**: gnarled wood and a crystal in three claws beside the kit's staff; its paint is softer than the kit's flat colours |
+| `maul` | prop | 886 | 44,808 / 42,542 (28,030 / 25,877) | **holds**: a block of dark iron on a wrapped haft; it had to be taken in to 0.62 across (as generated the head hid the Warden's face) |
+| `bread_basket` | scenery, detail | 1,378 | 59,877 / 61,109 | **holds from the front**, on a kit stall's counter and beside a kit barrel |
+| `fish_crate`, `cloth_bolts`, `pots`, `cheese` | scenery, detail | 1,378, 1,182, 1,378, 984 | 54,829 / 54,870, 55,910 / 55,204, 57,839 / 57,008, 49,981 / 49,013 | **hold from the front**, the same |
+| `bell` | scenery | 1,180 | 52,568 / 53,226 | holds standing in the court; **not judged hung in the tower** |
+| `breastplate` | plate | 590 | not shipped | **failed**: bound whole to the chest it stands off the coat like a paunch, the coat's straps come through at the collar, and nothing rigid can bend with a spine. Armour that wraps a body is not this method's |
+
+What it is good for: **rigid things seen from one side or held in a hand**: goods, a
+bell, weapons, a plate that sits on a body rather than round it. What it is not good for:
+**anything that must fit a body** (a cuirass, greaves, a robe: those need a mesh cut on the
+body's own skin, as the outfit pack's are), anything thin (a generator fattens a shaft and
+would close a cage or a chain), and anything seen from behind: **the back of every piece
+is a guess** (the mirror rule paints it plausibly, not rightly: the far side of the pots
+carries a patch of its neighbour's glaze), so a good stands with its front to the buyer
+and its back to a seller or a wall. Closer than about two metres the paint is blotchy
+where the kit's is drawn, and the silhouettes are lumpier than the kit's planes.
+
+Measured on the GTX 1060 (2026-12-24, the owner at his desktop with 0.7 to 1.6 GB of the
+card in use): a piece is 2.2 to 3.0 s of the model and 4.3 to 6.4 s of marching cubes at
+256; loading the model 14 to 22 s (164 s the first time, with the download); eight pieces
+in one run 78 s on the clock with the copying. Peak 2,379 MiB allocated, 3,050 MiB
+reserved, in 32-bit floats: it fits beside a desktop. A concept picture is 11 to 22 s.
+The Blender step is 30 to 60 s a piece on the loaded build machine.
+
+The cost in the shares of `[art]`: the five goods are `detail` and no phone fetches them
+(the budget's gate now knows the tier: it charged a phone for every model before, and
+would have failed the phone's world share by 42,979 bytes); the bell adds 53,226 bytes to
+a phone's world (5,744,512 of 6,291,456 with it). The two weapons add 40,239 bytes to a
+phone's characters (5,007,045 of 5,242,880) and 41,649 to a desktop's; the three people
+are 6,607 bytes lighter as a phone fetches them (6,055 on a desktop) than with the knight
+pack's plates.
+
+Decided and rejected. Taken: TripoSR's vertex colours as the only source of colour (no
+texture bake of its own, no second model). Rejected: the generator's colours as they come
+(a photograph's shading and a black back); per-face flat colours for props and scenery (a
+checked cloth cannot be faces); a ray from the low mesh to the raw one (thin parts miss:
+the nearest point never does); painting the back by the first thing the viewer saw along
+the same line (a crate's far wall came out as fish); levelling by the least height (it
+lays an amphora down).
 
 ## 8. Pictures: icons and the skin
 
@@ -1511,7 +1558,8 @@ BC1 file of the three cutouts), **2,223,919 bytes**. The plan's estimate was 2.7
 2.1 MB of a world budget of 12 MiB and 6 MiB. As `gm-tools budget check` counts the world's
 share today (scenery and five maps, no tiles yet): desktop 3,623,628 of 12,582,912 bytes;
 phone 3,465,762 of 6,291,456, where the gate counts all 45 models (2,536,638 bytes: it does
-not know the `detail` tier yet). The sources in the repository: 45 `.glb`,
+not know the `detail` tier yet). (2026-12-24: it does now: `budget check` reads the table and
+charges a phone for no `detail` model, 7.8.6.) The sources in the repository: 45 `.glb`,
 8,153,716 bytes. A file is 21,298 (`signpost`, ETC2) to 183,979 bytes (`weapon_stand`);
 the file cap is 196,608.
 
