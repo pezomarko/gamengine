@@ -234,22 +234,31 @@ After it the map points at what the world offers next: the arena, the smith, hir
 - **"The Gate opens the trick" was rejected**, though the first draft had it: the trick *is* the
   body skill, which is now there from the start. The Weapon skill moved to the Gate because at the
   Hall it would arrive after the fight it is for.
-- **The player's own part** (amended 2026-12-24; the first text asked for "a quarter of the
-  damage"). A stage counts for a character that did its part of the fight, or struck the last
-  blow. The part is the character's own work (the damage it dealt, the healing it is credited
-  for, the blows the creatures aimed at it: what the loot's split already counts, one notion of
-  taking part in the whole game) against the work of its whole party: itself, its party's
-  people, their lent companions. Each of a party's people is asked the same. How much is asked
-  is data, a trial at a time (`own` in `trials.toml`, per mille), and it comes from measurement,
-  not from this page: nothing a player reads says a fraction of its own; the tracker and the
-  result card take the number from the data ("at least N% of your party's work, or the last
-  blow"). The rule exists to stop a stage being cleared **for** somebody who does nothing (the
-  lent squad used to clear the ladder for a player who stood still: UX-18, SD-14, PM-11). It
-  is not a damage check: a quarter is an equal share among four, the lent companions are
-  stronger than a new character, half the bodies could not reach it beside them, and an Elder
-  whose work is mending earned nothing. Rejected with it: lowering the number for the Warden
-  alone (the gap was at every step). COMPANIONS.md 11 has the measured table and what the
-  number is today.
+- **The player's own part** (decided 2026-12-24 on the measure of COMPANIONS.md 11; the first
+  text asked for "a quarter of the damage" at every step). The rule exists to stop the journey
+  being cleared **for** someone (the lent squad used to clear the ladder for a player who stood
+  still: UX-18, SD-14, PM-11). It is not a damage check.
+  - **Where it is asked**: at the Yard, at the Gate (the first room) and at the Warden (the long
+    fight). Nobody finishes the journey without them: the rite asks for all six stages. **The
+    Hall and the Antechamber ask nothing**, until they are measured with people: beside the lent
+    squad their fights last 6 to 30 seconds, and a newcomer with a bow who fumbles for fifteen
+    must not be sent back to a room whose foes are already dead.
+  - **What is asked**: that the character took part, or struck the last blow. The part is its own
+    work (the damage it dealt, the healing it is credited for, and the blows the creatures aimed
+    at it if it did either of the two: what the loot's split counts, of a body that acted)
+    against the same of its whole party: itself, its party's people, their lent companions. A
+    body that neither strikes nor heals has no part, wherever it stands and whatever hits it. Each
+    of a party's people is asked the same. The last blow makes any stage one's own.
+  - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): 20
+    at the Yard, the Gate and the Warden. Nothing a player reads names a fraction of its own: the
+    tracker and the result card take the number from the data, and show no part and no rule for a
+    stage that asks nothing.
+  - Rejected: a quarter of the damage (an equal share among four, when the lent companions are
+    stronger than a new character: half the bodies could not reach it, and an Elder whose work is
+    mending earned nothing); one number for every stage (none keeps an idle body out and lets a
+    ranged newcomer through the short rooms); counting the blows an idle body takes (standing in
+    the shield-bearer's swings was worth more than a bow's work at the Gate); lowering the number
+    for the Warden alone (the gap was at every step).
 - **The passes are free of order; the rite is not** (decided 2026-12-24). The hub takes a pass
   of any stage at any time: a friend carried to the Hall has the Hall, and loses nothing by it. A
   cell of the kit waits all the same for the fought stages before its own (the Weapon skill for
@@ -608,10 +617,10 @@ Closed the same day by the owner: the Whelp's age (section 1).
   relative: 2.4 times the triangles cost between 0.5 and 2 ms of a frame with 100 bodies.
   MODELS.md 11 carries the pending line; `scripts/check-avatars.sh --gate-fps` on a quiet machine
   settles it.
-- **The own part with people at the keys.** Measured with the harness's bot on 2026-12-24
-  (COMPANIONS.md 11): the four melee bodies pass every step, the ranged ones do not, and a
-  body that stands in the fight and never acts is given a part by the blows aimed at it. How a
-  person plays the ranged bodies is not measured.
+- **The own part with people at the keys.** The numbers of COMPANIONS.md 11 are the harness's
+  bot (2026-12-24), which plays the ranged bodies poorly: a floor. Whether the Hall and the
+  Antechamber can ask for a part too waits for a measure with people, and for the newcomer bot
+  that plays a ranged body as one (J8).
 - **First Person through the ladder is thin.** A musket has no Second move, no Weapon skill and no
   Essence form, so three unlocks bring its owner nothing. The banners say so, the Yard's shot is
   free and the Hall refills the pouch. Making it rich needs new abilities, which are out of scope.

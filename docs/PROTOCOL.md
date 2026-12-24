@@ -1180,10 +1180,14 @@ to the client of the character they are about, and to nobody else.
   `first`: the hub's answer: this report wrote the pass (always false for a failure and
   for a body without a hub). `own_part` (called `own_damage` until 2026-12-24; the same place on the
   wire): the candidate's own part: its own work (the damage it dealt, the healing it is
-  credited for, the blows the creatures aimed at it: what the loot's split counts), per
-  mille of the work of its whole party (itself, its party's people, their companions;
-  another party's is not counted). It is what the trial's `own` asks of, the same number
-  of each of a party's people. `last_blow`: its own hand felled the last creature of the
+  credited for and, if it did either, the blows the creatures aimed at it), per mille of
+  the same of its whole party (itself, its party's people, their companions; another
+  party's is not counted). It is what the trial's `own` asks of, the same number of each
+  of a party's people. **A trial whose `own` is 0 asks nothing** (the Hall, the
+  Antechamber, every role trial): `own_part` is still sent as a fact, but a client shows
+  neither the part nor a rule for such a trial; it reads `own` from the pack
+  (`ContentPack.trials`, by `key`) and words "at least `own` of your party's work, or the
+  last blow" only where `own` is above 0 (20 per mille is 2%). `last_blow`: its own hand felled the last creature of the
   encounter to fall. `party_deaths`: deaths among it and its companions. `helpers`: the
   other bodies of its party on the ledger (companions, and the people of its party), the
   most damage first, five at most, each with its share of the party's damage and of the

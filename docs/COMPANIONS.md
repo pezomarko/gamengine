@@ -449,13 +449,17 @@ and a squad`, PARTY.md 2) rather than after a fight that could not count.
 
 **The journey's steps** (START.md 5, SKILLS.md 5; 2026-12-24) are trials too: `yard` (town),
 `gate`, `hall`, `antechamber` and `warden` (dungeon), with no limit of time, deaths or people
-and no lens. Each carries `own` (per mille) instead: the candidate's **own part**, its own
-work (`Entry::work`: damage dealt, healing credited, blows the creatures aimed at it) against
-the work of its whole party, or the blow that felled the encounter's last creature. The
-squad's work is not its commander's; each of a party's people is asked the same number. The
-rule is there so that a step is not cleared for somebody who does nothing.
+and no lens. They carry `own` (per mille; 0: not asked) instead: the candidate's **own part**,
+its own work (`Entry::part`: damage dealt, healing credited and, if it did either, the blows
+the creatures aimed at it) against the same of its whole party, or the blow that felled the
+encounter's last creature. The squad's work is not its commander's; each of a party's people
+is asked the same number. **`own` is 20 at the Yard, the Gate and the Warden, and 0 at the Hall
+and the Antechamber** (decided 2026-12-24). The rule is there so that the journey is not
+cleared for somebody who does nothing; what follows is the measure that decided where it is
+asked and what counts.
 
-The number comes from measurement. The measure (`cargo test -p gm-ai --test dungeon --
+**The first measure** (2026-12-24, with every step asking and the blows aimed at a body
+counted whatever it did: `cargo test -p gm-ai --test dungeon --
 --ignored --nocapture own_part`, offline, the real dungeon, 8 seeds a body; the script
 `/mnt/nvme/gm-build/campaign/shots/j4/own-part.py` reads its `M` lines): a new character of
 each body with the weapon it was given and no armour, driven by the raider brain with its
@@ -499,22 +503,30 @@ A leader who never acts:
   It dies and wipes its party again and again (75 to 94 deaths in eight runs), and none of
   the 31 runs reached the Warden in 900 s.
 
-**What follows, and what is open.** No value of `own` does both things asked of it (keep out
-a leader who never acts in 8 of 8; let every body through every step in 7 of 8).
+**What it showed.** No single value of `own` does both things asked of it (keep out a
+leader who never acts in 8 of 8; let every body through every step in 7 of 8).
 
-- A body that only stands in the shield-bearer's swings ends with more of the party's work
+- A body that only stands in the shield-bearer's swings ended with more of the party's work
   (median 14.2% at the Gate) than the three ranged bodies reach there by fighting (4.0 to
-  7.9%). Whatever number lets a Huntress through the Gate lets an idle body through it.
+  7.9%). Whatever number let a Huntress through the Gate let an idle body through it.
 - In the short fights a ranged body sometimes does no work at all before the squad has
   killed everything: the Veteran in 2 of 8 Halls and Antechambers, the Elder and the
   Huntress in 1 Antechamber, the Sorceress in 6 of 8 Antechambers. No number above nothing
   passes those runs.
 
-`own = 50` on all five is therefore a stopgap, not the measured number: it passes the four
-melee bodies everywhere, the Sorceress but for the Antechamber, the Elder at the Warden
-alone, and a body that is merely hit in 26 of 31 runs at the Gate, 14 of 31 in the Hall and 4
-of 29 in the Antechamber. The decision is the
-director's (asked 2026-12-24).
+**Decided on it** (the director, 2026-12-24):
+
+1. The blows aimed at a body count only for a body that also dealt damage or healed in that
+   fight (`Entry::part`). An idle body is at nothing wherever it stands; one that holds the
+   boss and strikes back keeps its credit. (The loot's split, `Entry::work`, is as it was.)
+2. `own` is 20 at the Yard, the Gate and the Warden and 0 at the Hall and the Antechamber,
+   until those two are measured with people. The Gate (the first room) and the Warden (the
+   long fight) are where taking part is asked, and nobody finishes the journey without them:
+   the rite asks for all six stages. The two short rooms between ask nothing, because a
+   newcomer with a bow who fumbles for fifteen seconds must not be sent back to a room whose
+   foes are already dead. The last blow still makes any step one's own.
+
+FINAL-TABLE
 
 **The measure is the bot's play, not a person's.** The raider brain is a melee leader's
 brain: it gives its orders for the first 0.8 s of every fight, plays a kit from range only

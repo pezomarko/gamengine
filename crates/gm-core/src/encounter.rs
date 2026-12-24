@@ -51,6 +51,18 @@ impl Entry {
     pub fn work(&self) -> u64 {
         self.damage() + self.healing + self.blows
     }
+
+    /// Its part of the fight, as a step of the journey counts it (START.md 5): its work,
+    /// when it acted: one that neither dealt damage nor healed has no part, whatever was
+    /// aimed at it (a body that only stands in the swings is at nothing wherever it
+    /// stands; one that holds the boss and strikes back keeps the blows it took).
+    pub fn part(&self) -> u64 {
+        if self.damage() + self.healing == 0 {
+            0
+        } else {
+            self.work()
+        }
+    }
 }
 
 /// One who fought beside a trial's candidate (`Ledger::helpers`).
@@ -281,7 +293,7 @@ impl Ledger {
                 all().filter(squad).map(|e| e.ordered).sum(),
                 all().filter(mine).map(|e| e.damage()).sum(),
             ),
-            own: pm(me.work(), all().filter(mine).map(|e| e.work()).sum()),
+            own: pm(me.part(), all().filter(mine).map(|e| e.part()).sum()),
             last_blow: self.last_blow() == Some(candidate),
         })
     }
@@ -469,8 +481,9 @@ mod tests {
         assert_eq!((s.damage, s.own), (10, 10));
         let r = l.standing(9, 5).unwrap();
         assert_eq!((r.damage, r.own), (90, 1000));
-        // The part is work, as the loot counts it: a leader who dealt nothing and took
-        // the blows, or mended them, has done its part (and one who did neither has not).
+        // The part is work, as the loot counts it, of a body that acted: one who holds
+        // the boss and strikes back has its blows and the blows it took; one who mends
+        // has its mending; one who only stands in the swings has nothing.
         let mut w = Ledger::new(0);
         let of_party = |id| Who {
             id,
@@ -480,12 +493,15 @@ mod tests {
         };
         let (tank, healer, idle) = (of_party(1), of_party(3), of_party(4));
         let striker = companion(2, 1);
-        w.dealt(&striker, BOSS, 600, true);
+        w.dealt(&striker, BOSS, 500, true);
+        w.dealt(&tank, BOSS, 100, false);
         w.struck(&tank, 300, 300, true);
         assert_eq!(w.healed(&healer, 1, 100), 100);
-        w.struck(&idle, 0, 0, false);
+        w.struck(&idle, 250, 250, true);
         let part = |id| w.standing(id, 5).unwrap().own;
-        assert_eq!((part(1), part(3), part(4)), (300, 100, 0));
+        assert_eq!((part(1), part(3), part(4)), (400, 100, 0));
+        // The loot's split still counts what was aimed at the idle one (ECONOMY.md 9).
+        assert_eq!(w.participants().find(|(id, _)| *id == 4).unwrap().1.work(), 250);
         // Who fought beside it: its companion, by its share of the party's damage; the
         // rival is another party.
         assert_eq!(

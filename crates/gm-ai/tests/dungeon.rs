@@ -216,18 +216,19 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
         let o = run(&REFERENCE, "blade", false, seed, 720);
         report(&format!("dungeon seed {seed}"), &o);
         // The steps always fall; they give no loot. This leader stands back and commands:
-        // its squad's work is not its own hand's, and no step passes it (START.md 5).
+        // its squad's work is not its own, and the Gate, where its own part is asked,
+        // does not pass it (START.md 5). The Hall and the Antechamber ask nothing.
         for step in ["gate", "hall", "antechamber"] {
             assert!(
                 o.cleared_in(step).is_some(),
                 "seed {seed}: the {step} stands"
             );
             let verdict = o.trials.iter().find(|(k, _, _)| k == step);
-            assert!(
-                verdict.is_some_and(|(_, ok, why)| !ok && why.contains("last blow")),
-                "seed {seed}: {step}: {:?}",
-                o.trials
-            );
+            let as_asked = match step {
+                "gate" => verdict.is_some_and(|(_, ok, why)| !ok && why.contains("last blow")),
+                _ => verdict.is_some_and(|(_, ok, _)| *ok),
+            };
+            assert!(as_asked, "seed {seed}: {step}: {:?}", o.trials);
         }
         let Some(secs) = o.cleared_in("warden") else {
             continue;
