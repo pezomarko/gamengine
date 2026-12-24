@@ -76,7 +76,9 @@ impl Bag {
             .iter()
             .find(|l| l.id == listing)?
             .price;
-        let have = self.coin.filter(|_| why == "not enough coin")?;
+        // (The zone's own words for it, or the table's once the zone says it from there.)
+        let short = why.trim().to_lowercase().starts_with("not enough coin");
+        let have = self.coin.filter(|_| short)?;
         let (coin, have) = (crate::describe::coin(price), crate::describe::coin(have));
         Some(say(
             W::SaidNoCoinText,
