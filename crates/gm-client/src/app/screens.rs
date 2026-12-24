@@ -15,6 +15,7 @@ impl App {
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
             || self.screens.title.is_some()
+            || self.card_up()
     }
 
     /// The hub and the session and character it is asked about, while one is played.
@@ -1002,6 +1003,8 @@ impl App {
         match (&self.screens.front, &self.screens.menu, &self.screens.bag) {
             _ if self.screens.title.is_some() => "title",
             (Some(front), _, _) if self.screens.front_up => front.screen.name(),
+            // A card stands alone: the windows wait under it.
+            _ if self.card_up() => self.card_name().unwrap_or("game"),
             (_, Some(menu), _) => menu.page.name(),
             (_, _, Some(bag)) => bag.name(),
             _ if self.screens.smithy.is_some() => {
@@ -1033,6 +1036,13 @@ impl App {
         actions: &mut Actions,
         returns: bool,
     ) {
+        self.moments_frame();
+        // A card stands alone over the dimmed world: the chat's plate and whatever window is
+        // open wait under it (two plates of one layer would show each other's words).
+        if self.card_up() {
+            self.notice_lanes(ui);
+            return;
+        }
         let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
         if playing {
             actions.said = self.screens.chat.frame(ui, &mut self.settings.ignored);
@@ -1098,10 +1108,16 @@ impl App {
             typing: self.screens.chat.open,
             here,
         };
-        // (The card's owner draws it in the slot handed back: `cards.rs`, when it lands.)
-        let _card = self.screens.notices.frame(ui, &at, &frame);
+        let card = self.screens.notices.frame(ui, &at, &frame);
+        let asked = card.map(|(card, slot)| {
+            let action = self.screens.cards.frame(ui, card, slot, &frame);
+            (card, action)
+        });
         for line in self.screens.notices.take_said() {
             self.screens.chat.told(line);
+        }
+        if let Some((card, action)) = asked {
+            self.card_act(card, action);
         }
     }
 

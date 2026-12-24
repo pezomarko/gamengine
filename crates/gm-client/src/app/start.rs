@@ -57,6 +57,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             menu: None,
             chat: Chat::default(),
             notices: Default::default(),
+            cards: Default::default(),
+            moments: Default::default(),
             bag: None,
             smithy: None,
             forge: None,

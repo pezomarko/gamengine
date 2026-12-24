@@ -1,0 +1,451 @@
+//! The own death (mockup 09): what killed one, the last blows, what to try, where and when
+//! one gets up. The zone says how (`Death`); the blows are kept here from what it told of
+//! each as it landed (`Hit`): a short log of the client's own.
+
+use std::collections::{HashMap, VecDeque};
+
+use gm_core::vocab::{DamageType, Status};
+use gm_net::control::Advice;
+use gm_words::{W, find, num, say, w};
+
+use super::{CardAction, height, lead, plain, rule, sentence, unarmed};
+use crate::id;
+use crate::keys::{self, Action, Platform};
+use crate::notice::Frame;
+use crate::ui::{Canvas, IconState, Ink, Key, LAYER_INK, LAYER_PLATES, Rect, Style, Ui};
+
+/// The rows of "What hit you", and how many blows the log keeps for them.
+pub(crate) const ROWS: usize = 3;
+const KEPT: usize = 12;
+/// How long after a body was last seen acting an ability a blow of its is still read as
+/// that ability's: a bolt's flight.
+const ACT_SECS: f32 = 2.0;
+/// The picture beside a row, in dots.
+const ICON: f32 = 22.0;
+
+/// What a blow was of, as far as the client saw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum By {
+    /// An ability of the pack, by its index.
+    Ability(u16),
+    /// Damage over time, by the effect.
+    Effect(Status),
+    Unseen,
+}
+
+/// A blow the own body took; the ticks of one effect are one blow, counted.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Blow {
+    pub from: u32,
+    pub by: By,
+    pub amount: u32,
+    pub times: u32,
+}
+
+/// The last blows the own body took in this life, and what everybody in sight was last seen
+/// doing.
+#[derive(Default)]
+pub(crate) struct Blows {
+    taken: VecDeque<Blow>,
+    acts: HashMap<u32, (u16, f32)>,
+}
+
+impl Blows {
+    /// A body in sight acts an ability this frame (its index in the pack).
+    pub(crate) fn acting(&mut self, body: u32, ability: u16, now: f32) {
+        self.acts.insert(body, (ability, now));
+    }
+
+    /// A blow on the own body: `effects` are the harmful effects over time it carries, with
+    /// who put each there and what it takes a tick.
+    pub(crate) fn took(
+        &mut self,
+        from: u32,
+        amount: u32,
+        effects: &[(Status, u32, u32)],
+        now: f32,
+    ) {
+        if amount == 0 {
+            return;
+        }
+        // A tick of an effect: from whoever put it there, no more than it takes a tick.
+        let tick = effects
+            .iter()
+            .find(|(_, source, most)| *source == from && amount <= *most)
+            .map(|(status, _, _)| By::Effect(*status));
+        let by = tick.unwrap_or_else(|| match self.acts.get(&from) {
+            Some((ability, at)) if now - at <= ACT_SECS => By::Ability(*ability),
+            _ => By::Unseen,
+        });
+        self.push(Blow {
+            from,
+            by,
+            amount,
+            times: 1,
+        });
+    }
+
+    fn push(&mut self, blow: Blow) {
+        let same = self
+            .taken
+            .iter()
+            .position(|b| b.from == blow.from && b.by == blow.by)
+            .filter(|_| matches!(blow.by, By::Effect(_)));
+        // An effect's ticks are one row, in the place of its last tick.
+        let times = match same.and_then(|at| self.taken.remove(at)) {
+            Some(before) => before.times + 1,
+            None => blow.times,
+        };
+        self.taken.push_back(Blow { times, ..blow });
+        while self.taken.len() > KEPT {
+            self.taken.pop_front();
+        }
+    }
+
+    /// The last blows, the last of all first.
+    pub(crate) fn last(&self) -> impl Iterator<Item = &Blow> {
+        self.taken.iter().rev().take(ROWS)
+    }
+
+    /// A new life, another zone: nothing is remembered.
+    pub(crate) fn clear(&mut self) {
+        self.taken.clear();
+        self.acts.clear();
+    }
+}
+
+/// Who struck, in words.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Who {
+    /// On a label: "Cutthroat", "Mirela".
+    pub name: String,
+    /// In a sentence: "a cutthroat", "the Warden"; a player's name as it is.
+    pub a: String,
+    /// The table's advice against this creature, where it has one.
+    pub tip: Option<String>,
+}
+
+impl Who {
+    /// A creature by its key in the content; `name` is the pack's own.
+    pub(crate) fn creature(key: &str, name: &str) -> Who {
+        let text = |field| find("creature", key, field).filter(|t| !t.is_empty());
+        let name = text("name").unwrap_or(name);
+        Who {
+            name: name.to_string(),
+            a: text("a").unwrap_or(name).to_string(),
+            tip: text("tip").map(str::to_string),
+        }
+    }
+
+    /// A player, or a companion by its name.
+    pub(crate) fn person(name: &str) -> Who {
+        Who {
+            name: name.to_string(),
+            a: name.to_string(),
+            tip: None,
+        }
+    }
+}
+
+/// A row of "What hit you".
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Row {
+    pub who: String,
+    /// The ability or the effect; empty where the client did not see which.
+    pub what: String,
+    /// The picture of it, and the glyph that stands in for one.
+    pub icon: Option<String>,
+    pub amount: String,
+    /// The blow that killed.
+    pub last: bool,
+}
+
+/// `7 Slash damage`, `7 damage` where the kind was not seen, `3 a second` for an effect.
+pub(crate) fn amount(n: u32, kind: Option<DamageType>, over_time: bool) -> String {
+    match (over_time, kind) {
+        (true, _) => say(W::DeathEach, &[("n", n.into())]),
+        (_, Some(kind)) => crate::describe::damage_of(n, kind),
+        _ => say(W::DeathDamage, &[("n", n.into())]),
+    }
+}
+
+/// The sentence of a death: who, and with what where that is known.
+pub(crate) fn sentence_of(killer: Option<&Who>, by: Option<&str>, over_time: bool) -> String {
+    let Some(who) = killer else {
+        return w(W::DeathByUnknown).to_string();
+    };
+    let a = crate::goods::sentence_start(&who.a);
+    match by {
+        Some(effect) if over_time => say(
+            W::DeathByEffect,
+            &[("effect", effect.into()), ("a", a.as_str().into())],
+        ),
+        Some(ability) => say(
+            W::DeathByCreature,
+            &[("a", a.as_str().into()), ("ability", ability.into())],
+        ),
+        None => say(W::DeathByName, &[("who", a.as_str().into())]),
+    }
+}
+
+/// What the zone advises, in the table's words for who plays: the key caps are left in for
+/// the card to draw; under a finger, and for a style that has no such key, a form without
+/// one, or nothing.
+fn advised(advice: Advice, effect: &str, style: keys::Style, platform: Platform) -> Option<String> {
+    let touch = platform == Platform::Touch;
+    let guards = !keys::cap(Action::Guard, style, platform).is_empty();
+    Some(match advice {
+        Advice::UseKit if touch => w(W::AdviceNeverHealedTouch).to_string(),
+        Advice::UseKit => w(W::AdviceNeverHealed).to_string(),
+        Advice::Guard if !guards => w(W::AdviceDodgeHeavy).to_string(),
+        Advice::Guard if touch => w(W::AdviceNoGuardTouch).to_string(),
+        Advice::Guard => w(W::AdviceNoGuard).to_string(),
+        Advice::DodgeHeavy => w(W::AdviceDodgeHeavy).to_string(),
+        Advice::StepOut => w(W::AdviceStoodInRing).to_string(),
+        Advice::Cleanse if !effect.is_empty() => say(W::AdviceEffect, &[("effect", effect.into())]),
+        Advice::Cleanse => return None,
+        Advice::CloseIn => w(W::AdviceCloseIn).to_string(),
+        Advice::None => return None,
+    })
+}
+
+/// "What to try": what answers the blow that killed, then what is known of who struck it,
+/// two lines at most and never nothing. `cleanse` is the own skill that washes an effect
+/// off, where one has it.
+pub(crate) fn tries(
+    advice: Advice,
+    effect: &str,
+    cleanse: Option<&str>,
+    killer: Option<&Who>,
+    style: keys::Style,
+    platform: Platform,
+) -> Vec<String> {
+    let tip = killer.and_then(|who| who.tip.clone());
+    let first = match (advice, cleanse, &tip) {
+        (Advice::Cleanse, Some(skill), _) => {
+            Some(say(W::AdviceOwnCleanse, &[("ability", skill.into())]))
+        }
+        // The creature's own line says where its poison is washed off.
+        (Advice::Cleanse, None, Some(_)) => None,
+        _ => advised(advice, effect, style, platform),
+    };
+    let mut out: Vec<String> = first.into_iter().chain(tip).collect();
+    if out.is_empty() {
+        out.push(w(W::AdviceDefault).to_string());
+    }
+    out
+}
+
+/// When one gets up: told by the zone's timer, a fight that still goes on, and the own body
+/// standing.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) enum Rise {
+    /// In so many seconds, by the zone's timer.
+    In(f32),
+    /// The fight one died in holds its dead until it is over.
+    AfterFight,
+    #[default]
+    Up,
+}
+
+impl Rise {
+    /// After where one gets up: "In 2 s."
+    fn when(self) -> String {
+        match self {
+            Rise::In(secs) if secs > 0.0 => {
+                say(W::DeathWaitSecs, &[("secs", whole(secs).as_str().into())])
+            }
+            Rise::In(_) => w(W::DeathWaitMoment).to_string(),
+            Rise::AfterFight => w(W::DeathWaitFight).to_string(),
+            Rise::Up => w(W::DeathWaitOver).to_string(),
+        }
+    }
+
+    /// Why one cannot get up yet; nothing once one can.
+    fn why_not(self) -> Option<String> {
+        Some(match self {
+            Rise::In(secs) => say(W::DeathReturnsIn, &[("secs", whole(secs).as_str().into())]),
+            Rise::AfterFight => w(W::DeathReturnsAfter).to_string(),
+            Rise::Up => return None,
+        })
+    }
+}
+
+/// Seconds counted down as a person counts: whole ones, the last of them one.
+pub(crate) fn whole(secs: f32) -> String {
+    num::secs((secs.ceil().max(1.0) as u32).saturating_mul(1000))
+}
+
+/// What the card says.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Facts {
+    /// How one died, a sentence.
+    pub said: String,
+    pub rows: Vec<Row>,
+    pub tries: Vec<String>,
+    /// The zone it was in: where one gets up.
+    pub zone: String,
+    /// Said again every frame by the app.
+    pub rise: Rise,
+    /// The build is still free, and there is a page to change it on: the button is there.
+    pub unbound: bool,
+}
+
+impl Facts {
+    fn place(&self) -> &'static str {
+        w(match self.zone.as_str() {
+            "town" => W::DeathUpTown,
+            "dungeon" => W::DeathUpDungeon,
+            _ => W::DeathUpHere,
+        })
+    }
+}
+
+/// The red over the dimmed world (mock.css `.shade.red`).
+const RED: [f32; 4] = [0.10, 0.004, 0.002, 0.45];
+
+pub(super) fn draw<C: Canvas>(
+    facts: &mut Facts,
+    ui: &mut Ui<'_, C>,
+    slot: Rect,
+    f: &Frame<'_>,
+    armed: bool,
+) -> CardAction {
+    let s = ui.scale;
+    let (w_, h_) = ui.size();
+    ui.canvas.layer(LAYER_PLATES);
+    ui.canvas.rect(0.0, 0.0, w_, h_, RED);
+    ui.canvas.layer(LAYER_INK);
+    let high = height(ui, slot, super::WIDE, |ui, r| top(facts, ui, r, f));
+    let foot_h = (super::LEAD_H + 8.0) * s;
+    let r = super::paper(ui, slot, super::WIDE, high + foot_h);
+    top(facts, ui, r, f);
+    let mut foot = r;
+    let mut foot = foot.cut_bottom(super::LEAD_H * s);
+    buttons(facts, ui, &mut foot, f, armed)
+}
+
+fn buttons<C: Canvas>(
+    facts: &Facts,
+    ui: &mut Ui<'_, C>,
+    foot: &mut Rect,
+    f: &Frame<'_>,
+    armed: bool,
+) -> CardAction {
+    let go = id!("death.up");
+    let wait = facts.rise.why_not();
+    let up = wait.is_none();
+    let mut action = CardAction::None;
+    let off = wait.as_deref().or(unarmed(armed));
+    if lead(ui, &go, foot, w(W::DeathGetUp), off) {
+        action = CardAction::Done;
+    }
+    if facts.unbound {
+        let cap = keys::cap(Action::OpenCharacter, f.keys, f.platform);
+        let id = id!("death.build");
+        let words = w(W::DeathChangeBuild);
+        if plain(ui, &id, foot, false, words, cap, unarmed(armed)) {
+            action = CardAction::Open(Action::OpenCharacter);
+        }
+    }
+    // Until one is up the card may be put away: the fight goes on behind it.
+    if !up {
+        let id = id!("death.close");
+        let words = w(W::DeathClose);
+        if plain(ui, &id, foot, false, words, super::ESCAPE, unarmed(armed)) {
+            action = CardAction::Done;
+        }
+    }
+    // What is left of the foot: that nothing is lost by it.
+    let line = ui.line_of(Style::Small);
+    let lines = crate::ui::wrap_measured(w(W::DeathLoseNothing), foot.w, |t| {
+        ui.measure(Style::Small, t)
+    });
+    let y = foot.y + ((foot.h - line * lines.len() as f32) * 0.5).round();
+    ui.words(
+        Style::Small,
+        Ink::Dim,
+        Rect::new(foot.x, y, foot.w, 0.0),
+        w(W::DeathLoseNothing),
+    );
+    if armed {
+        if up {
+            ui.focus_default(&go);
+        }
+        if ui.key(Key::Escape) || (up && ui.key(Key::Enter)) {
+            action = CardAction::Done;
+        }
+    }
+    action
+}
+
+/// Everything over the foot, from the top of `r`. Returns the height.
+fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> f32 {
+    let s = ui.scale;
+    let mut y = r.y + super::head(ui, r, "", w(W::DeathTitle));
+    y += ui.words(
+        Style::Text,
+        Ink::Bone,
+        Rect::new(r.x, y, r.w, 0.0),
+        &facts.said,
+    );
+    if !facts.rows.is_empty() {
+        y = rule(ui, r, y);
+        ui.text(Style::Text, Ink::Gold, r.x, y, w(W::DeathHitsHead));
+        y += ui.line_of(Style::Text) + s;
+        for one in &facts.rows {
+            y += row(one, ui, Rect::new(r.x, y, r.w, 0.0)) + 3.0 * s;
+        }
+        y -= s;
+    }
+    y = rule(ui, r, y);
+    ui.text(Style::Text, Ink::Gold, r.x, y, w(W::DeathTryHead));
+    y += ui.line_of(Style::Text);
+    for text in &facts.tries {
+        y += sentence(ui, Ink::Bone, Rect::new(r.x, y, r.w, 0.0), text, f);
+    }
+    y = rule(ui, r, y);
+    // Where, and when.
+    let x = r.x + ui.text(Style::Text, Ink::Bone, r.x, y, facts.place()) + 5.0 * s;
+    let ink = match facts.rise {
+        Rise::Up => Ink::Good,
+        _ => Ink::Dim,
+    };
+    ui.text(Style::Text, ink, x, y, &facts.rise.when());
+    y + ui.line_of(Style::Text) - r.y
+}
+
+/// A blow: its picture, who, with what under it, how much at the right, the last one
+/// marked. Returns its height.
+fn row<C: Canvas>(row: &Row, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
+    let s = ui.scale;
+    let side = ICON * s;
+    ui.icon(
+        Rect::new(r.x, r.y, side, side),
+        row.icon.as_deref(),
+        "attack",
+        IconState::Ready,
+    );
+    let x = r.x + side + 7.0 * s;
+    let line = ui.line_of(Style::Text);
+    // Who and with what on two lines; who alone stands in the middle of the picture.
+    let (top, under) = if row.what.is_empty() {
+        (r.y + ((side - line) * 0.5).round(), None)
+    } else {
+        (r.y, Some(r.y + line - 2.0 * s))
+    };
+    ui.text(Style::Text, Ink::Bone, x, top, &row.who);
+    if let Some(under) = under {
+        ui.text(Style::Small, Ink::Dim, x, under, &row.what);
+    }
+    let mid = r.y + ((side - line) * 0.5).round();
+    let right = r.x + r.w - ui.measure(Style::Text, &row.amount);
+    ui.text(Style::Text, Ink::Bone, right.round(), mid, &row.amount);
+    if row.last {
+        let words = w(W::DeathLast);
+        let wide = ui.measure(Style::Small, words) + 8.0 * s;
+        let y = r.y + ((side - 13.0 * s) * 0.5).round();
+        ui.chip((right - wide - 7.0 * s).round(), y, words, false);
+    }
+    side
+}

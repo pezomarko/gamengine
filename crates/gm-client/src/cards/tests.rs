@@ -1,0 +1,751 @@
+//! The cards on the real faces and the real skin at every frame, and what they say.
+
+use gm_core::build::{Build, ContentPack, Kit, Reward, Worn, opens};
+use gm_core::vocab::{DamageType, Mode, Status};
+use gm_net::control::{Advice, Helper, TrialFailure, TrialResult};
+use gm_words::{W, lint, w};
+
+use super::death::{Blows, By, Rise, Row, Who};
+use super::*;
+use crate::keys::{Platform, Style as Keys};
+use crate::notice::{HudLayout, Notices};
+use crate::ui::tests::{Recorder, SIZES, tidy};
+use crate::ui::{Key, PANEL_HIGH, UiInput, UiState};
+
+/// The game's own content, as the zones compile it.
+pub(super) fn pack() -> ContentPack {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    gm_content::load_dir(std::path::Path::new(dir), crate::describe::RATE).expect("the content")
+}
+
+pub(super) fn hands(time: f32, keys: Keys, platform: Platform) -> Frame<'static> {
+    Frame {
+        time,
+        keys,
+        platform,
+        playing: true,
+        covered: false,
+        typing: false,
+        here: "dungeon",
+    }
+}
+
+/// One frame of a card in its slot, after it was up for `up` seconds, with what a person
+/// did in it; the record and what it asked for.
+pub(super) fn frame_of(
+    cards: &mut Cards,
+    card: Card,
+    size: (f32, f32),
+    touch: bool,
+    f: &Frame<'_>,
+    input: &UiInput,
+    state: &mut UiState,
+) -> (Recorder, CardAction) {
+    let mut canvas = Recorder::with_bundle(size.0, size.1);
+    let name = cards.name(card).expect("the card is held");
+    let mut ui = Ui::begin(&mut canvas, state, input, name, PANEL_HIGH);
+    ui.touch = touch;
+    let at = HudLayout::of(size, ui.scale, touch);
+    let action = cards.frame(&mut ui, card, at.card, f);
+    ui.end();
+    (canvas, action)
+}
+
+fn result(key: &str, passed: bool) -> TrialResult {
+    let helper = |name: &str, damage, healing| Helper {
+        name: name.to_string(),
+        companion: true,
+        damage,
+        healing,
+    };
+    TrialResult {
+        key: key.to_string(),
+        passed,
+        first: passed,
+        secs: 35,
+        own_part: if passed { 410 } else { 0 },
+        last_blow: false,
+        party_deaths: 0,
+        helpers: vec![
+            helper("Ironclad", 260, 0),
+            helper("Frostweaver", 220, 0),
+            helper("Mender", 110, 1000),
+        ],
+        reward: Reward::default(),
+        failure: (!passed).then_some(TrialFailure::OwnShare { have: 0, need: 10 }),
+    }
+}
+
+fn passed_before(pack: &ContentPack, key: &str) -> Vec<String> {
+    pack.stages
+        .iter()
+        .map(|s| s.trial.clone())
+        .take_while(|t| t != key)
+        .collect()
+}
+
+fn facts(pack: &ContentPack, r: &TrialResult, again: Option<u32>) -> result::Facts {
+    let passed = passed_before(pack, &r.key);
+    let around = result::Around {
+        pack,
+        passed: &passed,
+        here: "dungeon",
+        again,
+    };
+    result::Facts::of(r, &around).expect("a stage's verdict")
+}
+
+fn index(pack: &ContentPack, key: &str) -> u16 {
+    pack.abilities
+        .iter()
+        .position(|a| a.key == key)
+        .unwrap_or_else(|| panic!("{key}")) as u16
+}
+
+/// The kit of a new body of `key`, a weapon's spell in it: its own skill is the first
+/// active, the spell the second.
+fn kit(pack: &ContentPack, body: &str, mode: Mode, spell: &str) -> Kit {
+    let n = pack
+        .bodies
+        .iter()
+        .position(|b| b.key == body)
+        .expect("a body");
+    let floors = pack.bodies[n].floors;
+    let build = Build::of_body(pack, n as u16, mode, floors, Default::default(), Vec::new());
+    let worn = Worn {
+        spell: Some(index(pack, spell)),
+        ..Worn::default()
+    };
+    Kit::from_build(&build.expect("a build"), &worn, pack)
+}
+
+fn unlocked(pack: &ContentPack, cell: u8, key: Option<&str>) -> unlock::Facts {
+    let kit = kit(pack, "elder", Mode::Rpg, "firebolt");
+    let ability = key.map(|key| index(pack, key));
+    let icon = |key: &str| Some(format!("ability/{key}"));
+    unlock::Facts::of(cell, ability, pack, &kit, icon).expect("a cell")
+}
+
+/// Hold a card as the app does: the notices give the handle.
+fn hold(body: Body) -> (Cards, Card, Notices) {
+    let (mut cards, mut notices) = (Cards::default(), Notices::default());
+    let card = notices.card("card", crate::notice::CARD_RESULT, "");
+    cards.hold(card, body);
+    (cards, card, notices)
+}
+
+fn death_facts() -> death::Facts {
+    let who = Who::creature("warden", "Warden");
+    let row = |who: &str, what: &str, amount: String, last: bool| Row {
+        who: who.to_string(),
+        what: what.to_string(),
+        icon: Some("ability/maul".to_string()),
+        amount,
+        last,
+    };
+    death::Facts {
+        said: death::sentence_of(Some(&who), Some("Overhead Smash"), false),
+        rows: vec![
+            row(
+                "The Warden",
+                "Overhead Smash",
+                death::amount(62, Some(DamageType::Blunt), false),
+                true,
+            ),
+            row("Venomer", "Bleeding", death::amount(3, None, true), false),
+            row("Cutthroat", "", death::amount(21, None, false), false),
+        ],
+        tries: death::tries(
+            Advice::Guard,
+            "",
+            None,
+            Some(&who),
+            Keys::Rpg,
+            Platform::Native,
+        ),
+        zone: "dungeon".to_string(),
+        rise: Rise::In(2.4),
+        unbound: true,
+    }
+}
+
+/// Every card this package draws, with a name for a failure to say.
+fn every_card(pack: &ContentPack) -> Vec<(String, Body)> {
+    let mut out: Vec<(String, Body)> = Vec::new();
+    let mut add = |name: &str, facts: result::Facts| {
+        let mut open = facts.clone();
+        open.open = true;
+        out.push((name.to_string(), Body::Result(Box::new(facts))));
+        if !open.shares.is_empty() {
+            out.push((format!("{name}, unfolded"), Body::Result(Box::new(open))));
+        }
+    };
+    for stage in &pack.stages {
+        let mut won = result(&stage.trial, true);
+        won.reward = stage.reward;
+        let mut f = facts(pack, &won, None);
+        if stage.opens & opens::SPELL != 0 {
+            f.unlock = Some(unlocked(pack, opens::SPELL, Some("firebolt")));
+        } else if stage.opens & opens::SECOND != 0 {
+            f.unlock = Some(unlocked(pack, opens::SECOND, Some("staff_sweep")));
+        }
+        add(&format!("{} passed", stage.key), f);
+        let lost = facts(pack, &result(&stage.trial, false), Some(600));
+        add(&format!("{} not passed", stage.key), lost);
+    }
+    let mut empty = facts(pack, &result("gate", true), None);
+    empty.unlock = Some(unlocked(pack, opens::SPELL, None));
+    add("a cell the weapon brings nothing to", empty);
+    let waiting = death_facts();
+    let mut held = death_facts();
+    held.rise = Rise::AfterFight;
+    let mut up = death_facts();
+    up.rise = Rise::Up;
+    let mut bare = death_facts();
+    bare.rows.clear();
+    bare.unbound = false;
+    bare.zone = "arena".to_string();
+    bare.said = death::sentence_of(None, None, false);
+    for (name, facts) in [
+        ("a death", waiting),
+        ("a death in a fight that goes on", held),
+        ("a death, up again", up),
+        ("a death by nothing seen", bare),
+    ] {
+        out.push((name.to_string(), Body::Death(Box::new(facts))));
+    }
+    out
+}
+
+#[test]
+fn every_card_is_whole_and_legible_in_every_frame() {
+    let pack = pack();
+    for (size, touch) in SIZES
+        .map(|s| (s, false))
+        .into_iter()
+        .chain([((1560.0, 720.0), true)])
+    {
+        for (name, body) in every_card(&pack) {
+            let (mut cards, card, _notices) = hold(body);
+            let platform = if touch {
+                Platform::Touch
+            } else {
+                Platform::Native
+            };
+            let mut state = UiState::default();
+            let input = UiInput::default();
+            for time in [1.0, 2.0] {
+                let f = hands(time, Keys::Rpg, platform);
+                let (canvas, _) = frame_of(&mut cards, card, size, touch, &f, &input, &mut state);
+                assert!(
+                    state.clipped.is_empty(),
+                    "{name} at {size:?}: cut {:?}",
+                    state.clipped
+                );
+                println!("{name} at {size:?}");
+                tidy(&canvas, &state, PANEL_HIGH);
+            }
+        }
+    }
+}
+
+/// Whatever sits in the cell a stage opens, its name and its line fit the card and the
+/// banner of a 720p frame.
+#[test]
+fn every_ability_fits_the_card_and_the_banner() {
+    let pack = pack();
+    let size = (1280.0, 720.0);
+    for def in &pack.abilities {
+        let mut f = facts(&pack, &result("gate", true), None);
+        let unlock = unlocked(&pack, opens::SPELL, Some(&def.key));
+        let banner = unlock.banner("The Yard is behind you. You get 1 silver.".into(), {
+            "Next: The Antechamber.".into()
+        });
+        f.unlock = Some(unlock);
+        let (mut cards, card, mut notices) = hold(Body::Result(Box::new(f)));
+        let mut state = UiState::default();
+        let input = UiInput::default();
+        let at = hands(1.0, Keys::Rpg, Platform::Native);
+        let (canvas, _) = frame_of(&mut cards, card, size, false, &at, &input, &mut state);
+        assert!(state.clipped.is_empty(), "{}: {:?}", def.key, state.clipped);
+        tidy(&canvas, &state, PANEL_HIGH);
+        notices.answer(card);
+        notices.unlock("unlock", banner);
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let (state, _) = crate::notice::tests::lanes_on(
+            &mut canvas,
+            &mut notices,
+            &crate::notice::tests::open(1.0),
+            false,
+        );
+        let seen = state.find_id("notice.banner").expect("the banner").rect;
+        // Under half of a 720p frame's width and a quarter of its height.
+        assert!(
+            seen.w <= 0.48 * size.0 && seen.h <= 0.25 * size.1,
+            "{}: the banner is {seen:?}",
+            def.key
+        );
+    }
+}
+
+fn texts(state: &UiState) -> Vec<&str> {
+    state.seen.iter().map(|s| s.text.as_str()).collect()
+}
+
+fn one_frame(
+    cards: &mut Cards,
+    card: Card,
+    time: f32,
+    input: UiInput,
+    state: &mut UiState,
+) -> CardAction {
+    let f = hands(time, Keys::Rpg, Platform::Native);
+    frame_of(cards, card, (1280.0, 720.0), false, &f, &input, state).1
+}
+
+fn pressed(key: Key) -> UiInput {
+    UiInput {
+        keys: vec![key],
+        ..UiInput::default()
+    }
+}
+
+/// A press and a release at a widget, as a UI script does it.
+pub(super) fn click(state: &UiState, id: &str) -> UiInput {
+    UiInput {
+        cursor: state
+            .find_id(id)
+            .unwrap_or_else(|| panic!("no {id}"))
+            .rect
+            .centre(),
+        pressed: true,
+        released: true,
+        ..UiInput::default()
+    }
+}
+
+#[test]
+fn a_pass_says_what_happened_that_it_counts_what_one_got_and_what_is_next() {
+    let pack = pack();
+    let mut f = facts(&pack, &result("gate", true), None);
+    f.unlock = Some(unlocked(&pack, opens::SPELL, Some("firebolt")));
+    let n = pack.stages.len();
+    assert_eq!(f.over, format!("Stage 3 of {n} \u{b7} done"));
+    assert_eq!(f.title, "The Gate is open");
+    assert_eq!(
+        f.tiles,
+        [
+            ("35 s".to_string(), "The fight".to_string()),
+            ("Nobody died".to_string(), "You and your side".to_string()),
+            ("41%".to_string(), "Your part of the fight".to_string()),
+        ]
+    );
+    assert_eq!(f.why, w(W::StagecardCounted));
+    assert_eq!(f.next.as_ref().map(|n| n.0.as_str()), Some("The Hall"));
+    let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    let said = texts(&state);
+    for words in ["Weapon skill unlocked", "Firebolt", "4", "Next: The Hall."] {
+        assert!(said.contains(&words), "{words:?} is not in {said:?}");
+    }
+}
+
+/// The numbers are the zone's and the trial's: nothing is asked of a stage whose trial asks
+/// nothing, and no part is shown there.
+#[test]
+fn a_stage_that_asks_nothing_shows_no_part_and_no_rule() {
+    let pack = pack();
+    for stage in &pack.stages {
+        let asks = pack
+            .trials
+            .iter()
+            .any(|t| t.key == stage.trial && t.own > 0);
+        let f = facts(&pack, &result(&stage.trial, true), None);
+        let part = f.tiles.iter().any(|(_, of)| of == w(W::StagecardPartOf));
+        assert_eq!(part, asks, "{}", stage.key);
+        assert_eq!(!f.why.is_empty(), asks, "{}", stage.key);
+    }
+    // The last blow makes a stage one's own whatever the part: the card says which it was.
+    let mut by_blow = result("gate", true);
+    by_blow.own_part = 0;
+    by_blow.last_blow = true;
+    assert_eq!(facts(&pack, &by_blow, None).why, w(W::StagecardBlowCounts));
+}
+
+/// What was paid is what the zone says was paid; nothing is said in words, never as a 0.
+#[test]
+fn the_pay_is_the_zone_s_word_and_nothing_is_no_number() {
+    let pack = pack();
+    let mut hall = result("hall", true);
+    hall.reward = Reward {
+        coin: 2,
+        kits: 3,
+        ammo: true,
+    };
+    assert_eq!(
+        facts(&pack, &hall, None).gets,
+        [
+            "You get 2 silver, Bandage \u{d7}3.",
+            "Your shot is full again."
+        ]
+    );
+    // A pass that pays nothing and opens no cell says where it leads.
+    let warden = facts(&pack, &result("warden", true), None);
+    assert_eq!(warden.gets, ["The Rite may be performed."]);
+    assert!(!warden.unpaid);
+    // A first pass of a stage that pays, and none came: the zone's sentence is waited for.
+    hall.reward = Reward::default();
+    let unpaid = facts(&pack, &hall, None);
+    assert!(unpaid.unpaid);
+    for (_, body) in every_card(&pack) {
+        let Body::Result(f) = body else { continue };
+        for line in &f.gets {
+            assert!(
+                !line.contains(" 0 ") && !line.contains("No coin"),
+                "{line}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again() {
+    let pack = pack();
+    let f = facts(&pack, &result("gate", false), Some(600));
+    assert_eq!(f.title, "The Gate: not yet");
+    assert_eq!(f.why, w(W::StagecardNotCounted));
+    assert_eq!(f.how.len(), 3, "{:?}", f.how);
+    assert_eq!(f.how[0], w(W::StagecardNotCountedHow));
+    assert!(
+        f.how[1].contains("1%"),
+        "the trial's own number: {}",
+        f.how[1]
+    );
+    assert!(f.how[2].contains("10 min"), "{}", f.how[2]);
+    assert!(f.next.is_none() && f.gets.is_empty());
+    // Every way a trial can fail has a sentence a player may read.
+    use gm_net::control::RoleLens;
+    let mut all = vec![
+        TrialFailure::OwnShare { have: 0, need: 10 },
+        TrialFailure::TooSlow {
+            secs: 400,
+            limit: 300,
+        },
+        TrialFailure::Deaths {
+            deaths: 2,
+            limit: 1,
+        },
+        TrialFailure::Humans {
+            humans: 2,
+            limit: 1,
+        },
+        TrialFailure::Practised,
+    ];
+    for lens in [
+        RoleLens::Damage,
+        RoleLens::Tank,
+        RoleLens::Healing,
+        RoleLens::Command,
+    ] {
+        all.push(TrialFailure::Role {
+            lens,
+            have: 120,
+            need: 500,
+        });
+    }
+    for failure in all {
+        let line = result::why_not(failure);
+        let found = lint::drawn(&line, &lint::shipped());
+        assert!(!line.is_empty() && found.is_empty(), "{line:?}: {found:?}");
+    }
+}
+
+/// The blow that won the fight is no answer: for half a second nothing presses, then Enter,
+/// Escape and the gold button all do.
+#[test]
+fn a_card_is_answered_by_its_button_enter_and_escape_and_not_by_the_last_blow() {
+    let pack = pack();
+    for answer in ["key", "escape", "click"] {
+        let f = facts(&pack, &result("gate", true), None);
+        let (mut cards, card, mut notices) = hold(Body::Result(Box::new(f)));
+        let mut state = UiState::default();
+        one_frame(&mut cards, card, 10.0, UiInput::default(), &mut state);
+        assert!(state.find_id("result.go").is_some_and(|b| b.off));
+        let input = |state: &UiState| match answer {
+            "key" => pressed(Key::Enter),
+            "escape" => pressed(Key::Escape),
+            _ => click(state, "result.go"),
+        };
+        let early = input(&state);
+        assert_eq!(
+            one_frame(&mut cards, card, 10.2, early, &mut state),
+            CardAction::None
+        );
+        one_frame(&mut cards, card, 10.6, UiInput::default(), &mut state);
+        assert!(state.find_id("result.go").is_some_and(|b| !b.off));
+        let now = input(&state);
+        assert_eq!(
+            one_frame(&mut cards, card, 10.7, now, &mut state),
+            CardAction::Done,
+            "{answer}"
+        );
+        cards.forget(card);
+        notices.answer(card);
+        assert!(cards.name(card).is_none() && notices.card_up().is_none());
+    }
+}
+
+#[test]
+fn who_did_what_unfolds_and_folds_and_moves_nothing() {
+    let pack = pack();
+    let mut f = facts(&pack, &result("gate", true), None);
+    f.unlock = Some(unlocked(&pack, opens::SPELL, Some("firebolt")));
+    let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    one_frame(&mut cards, card, 2.0, UiInput::default(), &mut state);
+    let go = state.find_id("result.go").expect("the button").rect;
+    assert!(!texts(&state).contains(&"Mender"));
+    let press = click(&state, "result.who");
+    let asked = one_frame(&mut cards, card, 2.1, press, &mut state);
+    assert_eq!(asked, CardAction::None);
+    one_frame(&mut cards, card, 2.2, UiInput::default(), &mut state);
+    let said = texts(&state);
+    assert!(
+        said.contains(&"Mender") && said.contains(&"100%"),
+        "{said:?}"
+    );
+    assert!(!said.contains(&"Firebolt"));
+    assert_eq!(state.find_id("result.go").expect("the button").rect, go);
+    let press = click(&state, "result.who");
+    one_frame(&mut cards, card, 2.3, press, &mut state);
+    one_frame(&mut cards, card, 2.4, UiInput::default(), &mut state);
+    assert!(texts(&state).contains(&"Firebolt"));
+}
+
+/// The key of a new skill is the one its cell has: the actives are packed, so a body
+/// without a skill of its own has its weapon's one key earlier.
+#[test]
+fn an_unlock_names_the_key_of_the_cell_the_skill_sits_in() {
+    let pack = pack();
+    let icon = |_: &str| None;
+    let spell = index(&pack, "firebolt");
+    let with = kit(&pack, "elder", Mode::Rpg, "firebolt");
+    let f = unlock::Facts::of(opens::SPELL, Some(spell), &pack, &with, icon).unwrap();
+    assert_eq!(f.action, Some(keys::Action::Skill(2)));
+    assert_eq!(
+        (f.name.as_str(), f.over.as_str()),
+        ("Firebolt", "Weapon skill unlocked")
+    );
+    let worn = Worn {
+        spell: Some(spell),
+        ..Worn::default()
+    };
+    let mut preset = pack.builds[0].build.clone();
+    preset.body = None;
+    preset.actives.clear();
+    let bare = Kit::from_build(&preset, &worn, &pack);
+    let f = unlock::Facts::of(opens::SPELL, Some(spell), &pack, &bare, icon).unwrap();
+    assert_eq!(f.action, Some(keys::Action::Skill(1)));
+    // The gun's hands have the second move on a number, the others on the right button.
+    let sweep = index(&pack, "staff_sweep");
+    for (mode, action) in [
+        (Mode::Action, keys::Action::Second),
+        (Mode::Rpg, keys::Action::Second),
+        (Mode::Fps, keys::Action::Weapon(2)),
+    ] {
+        let kit = kit(&pack, "elder", mode, "firebolt");
+        let f = unlock::Facts::of(opens::SECOND, Some(sweep), &pack, &kit, icon).unwrap();
+        assert_eq!(f.action, Some(action), "{mode:?}");
+        assert!(!keys::cap(action, mode, Platform::Native).is_empty());
+    }
+    // Nothing for the weapon in hand: it says so and names no key. The arena is no cell.
+    let f = unlock::Facts::of(opens::SPELL, None, &pack, &with, icon).unwrap();
+    assert_eq!((f.action, f.line.as_str()), (None, w(W::UnlockNothing)));
+    assert!(unlock::Facts::of(opens::ARENA, None, &pack, &with, icon).is_none());
+}
+
+/// The banner says the cell's name once (the review of 2026-12-24 found it twice).
+#[test]
+fn the_banner_says_the_cell_once_and_its_key_as_a_cap() {
+    let pack = pack();
+    let mut notices = Notices::default();
+    let facts = unlocked(&pack, opens::SECOND, Some("staff_sweep"));
+    notices.unlock(
+        "unlock",
+        facts.banner("The Yard is behind you.".into(), String::new()),
+    );
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let mut f = crate::notice::tests::open(0.0);
+    f.keys = Keys::Rpg;
+    let (state, _) = crate::notice::tests::lanes_on(&mut canvas, &mut notices, &f, false);
+    let times = texts(&state)
+        .iter()
+        .filter(|t| t.contains("Second move"))
+        .count();
+    assert_eq!(times, 1, "{:?}", texts(&state));
+    assert!(state.shows("Sweep") && state.shows("2"));
+    let seen = state.find_id("notice.banner").expect("the banner").rect;
+    assert!(
+        seen.w <= 0.32 * 1920.0 && seen.h <= 0.16 * 1080.0,
+        "a banner comes while one plays: {seen:?}"
+    );
+    assert_eq!(notices.take_said().len(), 1);
+}
+
+// ---------- the own death ----------
+
+#[test]
+fn the_last_blows_are_kept_with_what_they_were_and_ticks_are_one_row() {
+    let mut log = Blows::default();
+    log.acting(7, 40, 1.0);
+    log.took(7, 12, &[], 1.2);
+    // A bleed of seven's: three ticks, one row, in the place of the last.
+    let bleed = [(Status::Bleed, 7, 3)];
+    for tick in 0..3 {
+        log.took(7, 3, &bleed, 2.0 + tick as f32);
+    }
+    // A blow of a body last seen acting long ago: nobody knows of what.
+    log.took(9, 21, &bleed, 9.0);
+    log.took(9, 0, &bleed, 9.1);
+    let rows: Vec<_> = log
+        .last()
+        .map(|b| (b.from, b.by, b.amount, b.times))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (9, By::Unseen, 21, 1),
+            (7, By::Effect(Status::Bleed), 3, 3),
+            (7, By::Ability(40), 12, 1),
+        ]
+    );
+    for n in 0..40 {
+        log.took(9, 5 + n, &[], 10.0);
+    }
+    assert_eq!(log.last().count(), death::ROWS);
+    log.clear();
+    assert_eq!(log.last().count(), 0);
+}
+
+#[test]
+fn a_death_is_said_plainly_with_what_is_known() {
+    let cutthroat = Who::creature("cutthroat", "Cutthroat");
+    assert_eq!(
+        death::sentence_of(Some(&cutthroat), Some("Throwing Knife"), false),
+        "A cutthroat killed you with Throwing Knife."
+    );
+    assert_eq!(
+        death::sentence_of(Some(&cutthroat), None, false),
+        "A cutthroat killed you."
+    );
+    let venomer = Who::creature("venomer", "Venomer");
+    assert_eq!(
+        death::sentence_of(Some(&venomer), Some("Bleeding"), true),
+        "Bleeding killed you. A venomer put it on you."
+    );
+    assert_eq!(death::sentence_of(None, None, false), w(W::DeathByUnknown));
+    assert_eq!(
+        death::sentence_of(Some(&Who::person("Mirela")), None, false),
+        "Mirela killed you."
+    );
+}
+
+/// One or two lines, never none; a key only where the style has it; under a finger none.
+#[test]
+fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
+    let creatures: Vec<Who> = pack()
+        .creatures
+        .iter()
+        .map(|c| Who::creature(&c.key, &c.name))
+        .collect();
+    let advices = [
+        Advice::None,
+        Advice::UseKit,
+        Advice::Guard,
+        Advice::DodgeHeavy,
+        Advice::StepOut,
+        Advice::Cleanse,
+        Advice::CloseIn,
+    ];
+    let person = Who::person("Mirela");
+    for who in creatures.iter().chain([&person]) {
+        for advice in advices {
+            for style in [Keys::Action, Keys::Rpg, Keys::Fps] {
+                for platform in [Platform::Native, Platform::Browser, Platform::Touch] {
+                    for cleanse in [None, Some("Purify")] {
+                        let lines =
+                            death::tries(advice, "Bleeding", cleanse, Some(who), style, platform);
+                        assert!((1..=2).contains(&lines.len()), "{lines:?}");
+                        for line in &lines {
+                            let drawn = crate::words::caps(line, style, platform);
+                            let found = lint::drawn(&drawn, &lint::shipped());
+                            assert!(found.is_empty(), "{drawn:?}: {found:?}");
+                            assert!(!drawn.contains('{'), "{style:?} {platform:?}: {drawn:?}");
+                            assert!(platform != Platform::Touch || !line.contains("{k."));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let venomer = creatures.iter().find(|w| w.name == "Venomer").unwrap();
+    let own = death::tries(
+        Advice::Cleanse,
+        "Bleeding",
+        Some("Purify"),
+        Some(venomer),
+        Keys::Rpg,
+        Platform::Native,
+    );
+    assert!(own[0].starts_with("Your Purify"), "{own:?}");
+}
+
+/// Getting up is the zone's timer: the button is off until one stands and says when; the
+/// card can be put away before, to watch the fight.
+#[test]
+fn get_up_is_off_with_its_reason_until_one_is_up() {
+    let (mut cards, card, _notices) = hold(Body::Death(Box::new(death_facts())));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 0.0, UiInput::default(), &mut state);
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    let go = state.find_id("death.up").expect("the button");
+    assert!(
+        go.off && go.text.contains("You get up in 3 s."),
+        "{}",
+        go.text
+    );
+    assert!(state.shows("In 3 s."));
+    assert_eq!(
+        one_frame(&mut cards, card, 1.1, pressed(Key::Enter), &mut state),
+        CardAction::None
+    );
+    cards.death().expect("the card").rise = Rise::AfterFight;
+    one_frame(&mut cards, card, 1.2, UiInput::default(), &mut state);
+    assert!(state.shows(w(W::DeathWaitFight)));
+    let press = click(&state, "death.close");
+    assert_eq!(
+        one_frame(&mut cards, card, 1.3, press, &mut state),
+        CardAction::Done
+    );
+    cards.death().expect("the card").rise = Rise::Up;
+    one_frame(&mut cards, card, 1.4, UiInput::default(), &mut state);
+    assert!(state.find_id("death.up").is_some_and(|b| !b.off));
+    assert!(state.find_id("death.close").is_none());
+    let press = click(&state, "death.build");
+    // (The button pressed keeps the keyboard: what follows is another life of the card.)
+    assert_eq!(
+        one_frame(&mut cards, card, 1.5, press, &mut state),
+        CardAction::Open(keys::Action::OpenCharacter)
+    );
+    let mut state = UiState::default();
+    assert_eq!(
+        one_frame(&mut cards, card, 1.6, pressed(Key::Enter), &mut state),
+        CardAction::Done
+    );
+    // The bound have nothing to change: no such button.
+    cards.death().expect("the card").unbound = false;
+    one_frame(&mut cards, card, 1.7, UiInput::default(), &mut state);
+    assert!(state.find_id("death.build").is_none());
+}

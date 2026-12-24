@@ -1,5 +1,5 @@
 use super::*;
-use crate::notice::{Banner, Tone};
+use crate::notice::Tone;
 use gm_words::{W, find, say, w};
 
 /// Networked play: the zone connection plus the shared prediction state.
@@ -212,6 +212,7 @@ impl App {
         self.screens.close_gm();
         self.session.character = None;
         self.screens.chat.clear();
+        self.clear_moments();
         self.screens.notices.clear();
         self.scene.entities.clear();
         self.scene.bodies.clear();
@@ -706,14 +707,25 @@ impl App {
                 items,
                 coin,
             } => self.on_loot(encounter, items, coin),
+            FromZone::TrialResult(result) => self.on_trial_result(result),
             FromZone::Trial {
+                key,
                 name,
                 passed,
                 detail,
                 ..
-            } => self.on_trial(name, passed, detail),
+            } => self.on_trial(&key, &name, passed, &detail),
+            FromZone::Unlocked {
+                stage,
+                cell,
+                ability,
+            } => self.on_unlocked(&stage, cell, ability),
+            FromZone::Death(death) => self.on_death(death),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
-            FromZone::Journey(journey) => self.on_journey(&journey),
+            FromZone::Journey(journey) => {
+                self.on_journey(&journey);
+                self.journey_told(journey);
+            }
             FromZone::Stalls(stalls) => {
                 if let Some(o) = self.online.as_mut() {
                     o.stalls = stalls;
@@ -872,6 +884,7 @@ impl App {
     /// the log has it, and nothing is drawn.
     fn on_encounter(&mut self, name: String, state: EncounterState) {
         log::info!("encounter {name}: {state:?}");
+        self.fight_told(&name, state);
     }
 
     /// What a fight gave, in one line (the words table's; the trial's card will say more).
@@ -898,25 +911,6 @@ impl App {
             ),
         };
         self.toast(&format!("loot.{encounter}"), Tone::Good, text);
-    }
-
-    /// A trial's verdict in one sentence, until its card says the whole of it: a banner
-    /// for a pass, a toast for the other; the ledger's own words are the log's.
-    fn on_trial(&mut self, name: String, passed: bool, detail: String) {
-        log::info!("trial {name}: passed {passed}: {detail}");
-        let trial = [("trial", name.as_str().into())];
-        if passed {
-            let line = say(W::TrialcardPassed, &trial);
-            self.screens
-                .notices
-                .banner(&format!("trial.{name}"), Banner::line(line, ""));
-        } else {
-            self.toast(
-                &format!("trial.{name}"),
-                Tone::Bad,
-                say(W::TrialcardFailed, &trial),
-            );
-        }
     }
 
     /// The hub revoked a model: nobody wears it from here on, and the renderer lets it
@@ -1340,6 +1334,7 @@ impl App {
             .and_then(|o| o.client.as_ref())
             .map(|c| c.my_id);
         if me == Some(target) {
+            self.took_blow(attacker, amount);
             return;
         }
         if me != Some(attacker) {
@@ -1433,6 +1428,7 @@ impl App {
                 self.screens.bag = None;
                 self.screens.people = None;
                 self.screens.close_gm();
+                self.clear_moments();
                 self.scene.entities.clear();
                 self.scene.bodies.clear();
             }

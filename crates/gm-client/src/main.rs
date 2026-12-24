@@ -11,6 +11,7 @@ mod art;
 mod avatars;
 mod bag;
 mod cache;
+mod cards;
 mod character;
 mod characters;
 mod content;
