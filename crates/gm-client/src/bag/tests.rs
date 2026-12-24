@@ -1571,3 +1571,66 @@ fn a_stack_is_set_on_the_bar_by_a_drag_and_the_hub_keeps_it() {
     assert_eq!(hub.0.borrow().bar, vec![None, None, None, None]);
     assert!(run.st.clipped.is_empty(), "{:?}", run.st.clipped);
 }
+
+/// Every thing a player can hold has a picture of its own in the cell the inventory draws:
+/// every template of the content (gear and what stacks) and every material, by the key
+/// the committed bundle's manifest gives it, found in the bundle's atlas or its icon
+/// sheet. On a screen the glyph of its kind stands in for a missing picture
+/// (`ItemLooks::icon`); a thing that would need it fails here, not before a player's eyes.
+/// (Until 2026-12-24 a stack was asked for its first material's picture, has no
+/// material, and was drawn as the letters `ki`.)
+#[test]
+fn every_thing_the_content_defines_has_its_picture_in_a_cell() {
+    let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+    let read = |file: &str| {
+        std::fs::read(format!("{assets}/built/content/{file}"))
+            .unwrap_or_else(|e| panic!("{file}: {e}"))
+    };
+    let content = std::path::PathBuf::from(format!("{assets}/content"));
+    let items = gm_content::items::load_items(&content).expect("the items");
+    let manifest =
+        gm_model::manifest::Manifest::decode(&read("manifest.gmc")).expect("the manifest");
+    let atlas = gm_model::atlas::Atlas::decode(&read("ui.gma")).expect("the atlas");
+    let sheet = gm_model::atlas::Atlas::decode(&read("icons.gma")).expect("the icon sheet");
+    let looks = ItemLooks {
+        manifest: Some(&manifest),
+    };
+    let mut lacking = Vec::new();
+    let mut seen = 0;
+    let mut check = |what: &str, thing: &ItemSummary| {
+        seen += 1;
+        let key = looks.slot(thing).icon.unwrap_or_default();
+        if key == "kind/item" || (atlas.icon(&key).is_none() && sheet.icon(&key).is_none()) {
+            lacking.push(format!("{what} ({key})"));
+        }
+    };
+    for template in items.template_ids() {
+        let mut thing = item(1, &template, &[], &["core/iron", "frame/oak"]);
+        if let Some((cap, _)) = items.stack(&template) {
+            thing.components.clear();
+            thing.place = PLACE_NONE;
+            (thing.quantity, thing.cap) = (1, cap);
+        }
+        check(&template, &thing);
+    }
+    for (material, _) in items.wares() {
+        check(material, &item(2, "", &[], &[material]));
+    }
+    assert!(seen > 50, "{seen} things");
+    // The six the bundle has no picture for on 2026-12-24 (two armours and the two
+    // accessories have no model to bake one from; two kinds of shot are not painted): the
+    // glyph of their kind is what a player sees. This list only shrinks: a thing that
+    // gets its picture must leave it, and no other may lack one.
+    const NO_PICTURE_YET: [&str; 6] = [
+        "mail_shirt (kind/item)",
+        "plate (kind/item)",
+        "ring (kind/item)",
+        "cape (kind/item)",
+        "pistol_round (kind/item)",
+        "carbine_round (kind/item)",
+    ];
+    assert_eq!(
+        lacking, NO_PICTURE_YET,
+        "the things without a picture of their own in the bundle"
+    );
+}
