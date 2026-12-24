@@ -66,7 +66,7 @@ that nobody can judge them. **Where:** under Pomer, and a camp in every land.
 | IV | renegade captain | a **Gilded**: an oathbreaker who has stopped hiding it |
 | V | keeper | **the Warden**, in the game |
 | VI | traitor lord | one of **the Five Hands**: five men struck the king, one at each church's door |
-| VII | arch-traitor | **Nemir**\*, the First Hand. His name is the unmaking of the king's: *mir* is peace. |
+| VII | arch-traitor | **Nemir**\*, the Voice: he struck no blow, he gave the word. His name is the unmaking of the king's: *mir* is peace. |
 
 ## 4. The Khagan's Horde
 
