@@ -94,13 +94,7 @@ impl Front {
             self.screen = Screen::Create(CreateStep::Style);
             self.notice.clear();
         } else if begin {
-            // The button that leads on is lit from the first frame: what is in its way
-            // is said under the field.
-            match self.verdict() {
-                Verdict::Empty => self.notice = w(W::UiCreateNameTypeFirst).into(),
-                Verdict::Fault(_) | Verdict::Taken => {}
-                _ => self.begin(),
-            }
+            self.begin();
         }
         Action::None
     }
@@ -167,10 +161,15 @@ impl Front {
         let leave = ui.button(id!("create.back"), back_at, back);
         let begin = w(W::UiCreateNameBegin);
         let lw = (r.w * 0.45).max(stage::lead_width(ui, begin));
-        let off = if self.draft.is_none() {
-            Some(w(W::UiCreateBodyWaiting))
-        } else {
-            self.busy_reason()
+        // Gold says "go": Begin is off, with why beside it, until the name can be sent
+        // (no name, no name by the rule, the hub still asked, the name taken).
+        let off = match &verdict {
+            _ if self.draft.is_none() => Some(w(W::UiCreateBodyWaiting)),
+            Verdict::Empty => Some(w(W::UiCreateNameTypeFirst)),
+            Verdict::Fault(why) => Some(*why),
+            Verdict::Checking => Some(w(W::UiCreateNameChecking)),
+            Verdict::Taken => Some(w(W::UiNameErrorTaken)),
+            Verdict::Free | Verdict::Unknown => self.busy_reason(),
         };
         let lead_at = Rect::new(r.x + r.w - lw, y, lw, lh);
         let mut go = ui.button_lead(&id!("create.begin"), lead_at, begin, off);
@@ -291,20 +290,28 @@ fn arrives_with<C: Canvas>(
     for stack in [&arrival.kits, &arrival.shot].into_iter().flatten() {
         things.push((looks.item(&stack.0), Arrival::stack(stack)));
     }
-    if arrival.purse > 0 {
-        things.push((None, crate::describe::coin(arrival.purse as i64)));
-    }
+    // The purse last, under the skin's coin and not an item's picture.
+    let purse = (arrival.purse > 0).then(|| crate::describe::coin(arrival.purse as i64));
     let half = ((r.w - 8.0 * s) * 0.5).floor();
+    let cell = |n: usize, y: f32| Rect::new(r.x + (n % 2) as f32 * (half + 8.0 * s), y, half, 0.0);
     let mut y = top;
-    for pair in things.chunks(2) {
-        let mut high: f32 = 0.0;
-        for (i, (icon, name)) in pair.iter().enumerate() {
-            let at = Rect::new(r.x + i as f32 * (half + 8.0 * s), y, half, 0.0);
-            high = high.max(stage::thing(ui, at, (icon.as_deref(), "item"), name, None));
+    let mut high: f32 = 0.0;
+    for (n, (icon, name)) in things.iter().enumerate() {
+        let used = stage::thing(ui, cell(n, y), (icon.as_deref(), "item"), name, None);
+        high = high.max(used);
+        if n % 2 == 1 {
+            y += std::mem::take(&mut high);
         }
-        y += high;
     }
-    y - r.y
+    if let Some(words) = purse {
+        let piece = if arrival.purse >= 100 {
+            "coin_gold"
+        } else {
+            "coin_silver"
+        };
+        high = high.max(stage::coin(ui, cell(things.len(), y), piece, &words));
+    }
+    y + high - r.y
 }
 
 /// The name as it is typed, over the body it will be called by: a nametag, as the world
