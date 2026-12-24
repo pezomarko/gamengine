@@ -462,8 +462,8 @@ drives are 5,444 to 6,000 triangles on a 512² atlas, 175 to 210 KB as BC1 and 1
 as ETC2, and the dummy 1,477 triangles on 256², 69 KB. The reason is the characters' share
 of `[art]`: with all ten named by rows (measured on the branch that gives rows the `model`
 field, the two town's people on rows made for the measure) it goes from 4,889,757 to
-**6,120,345 of 8,388,608** bytes on a desktop and from 3,893,930 to **4,991,291 of
-5,242,880** on a phone, whose share then has 251,589 bytes left. At the eight's weight
+**6,126,406 of 8,388,608** bytes on a desktop and from 3,893,930 to **4,998,618 of
+5,242,880** on a phone, whose share then has 244,262 bytes left. At the eight's weight
 (8,900 triangles, 1024²: about 0.5 MB each, 0.4 as ETC2) the six of them a first session
 is charged for would have put the phone's at 6.3 MB.
 
