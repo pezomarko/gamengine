@@ -1,8 +1,9 @@
 # Licences of the content's files
 
-Every file under `assets/content/` that is not written by this project, and every scenery
-model under `assets/scenery/src/`, is listed here with where it came from and under what
-terms (CONTENT.md 2 and 11: CC0 and ours only). The
+Every file under `assets/content/` that is not written by this project, every scenery
+model under `assets/scenery/src/` and the music's bank under `assets/music/` are listed here
+with where they came from and under what terms (CONTENT.md 2 and 11: CC0, CC BY with its
+attribution, and ours, since 2026-12-24). The
 official content as a whole is CC-BY-SA 4.0 (LICENSE.md at the root).
 
 ## Models (`models/`)

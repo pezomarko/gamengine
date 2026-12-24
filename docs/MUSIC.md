@@ -1,0 +1,513 @@
+# Music (v1)
+
+The contract for the game's music: what a piece is, the clock it is read by, the bank of
+recorded notes it is played on, how a note becomes a voice and how voices are given out,
+a piece's life, its layers and stings, its levels, and which piece plays where. It is the
+composer's page (package C2, 2026-12-24: `drafts/music/PLAYER-SPEC.md` of the teams'
+folder, which held the test vectors, a reference model in Python and a second reader
+written from the page alone) made a rule of the game by the architect's answers of
+2026-12-24 19:00, under the director's delegation.
+
+Code follows this document; a change to either goes in one commit. What is built
+(2026-12-24, package M1): sections 2 to 6 as code both builds share
+(`gm-model/src/music/`), the streams made from their scores and the bank, checked by the
+fast lane (13). Sections 7 to 11 are rules for the client's mixer, its next package; the
+reader already answers what they ask of it (which notes a piece wants at a moment: 7 and 8).
+Nobody has heard a note of it: the director is the ear, and judges from files (13.3).
+
+## 1. Principles
+
+1. **A sequencer in the game plays notes on a small bank of recorded single notes.** A
+   piece is a stream of a few kilobytes (the first set's nine are 6,885 bytes); the bank is
+   fetched once (1,950,828 bytes). Rejected: music as audio files (0.59 MB a minute, 4.7 MB
+   for the first set, a decoder natively, streaming, 35 MB a piece decoded in a browser);
+   the game's own synthesiser alone (no asset bytes, and far from orchestral).
+2. **Music has its own clock, voices and volume**, apart from the game's sounds: it never
+   takes a voice from a sword, a crowd never silences the flute (6), and it has its own
+   setting (10).
+3. **Nothing on the wire.** Which piece plays and when follows from what the client knows
+   already (11): the map, the zone's welcome, an encounter's state, the own body's place.
+4. **The same bits in every build.** The player's arithmetic is IEEE's four operations,
+   `sqrt` and `floor`, and the module's own series for its curves (3.6), as the
+   synthesiser's is (SOUND.md 2): a piece rendered natively and in wasm32 is the same
+   samples.
+5. **Silent until the bank has come.** There is no stand-in for the bank (12): a client
+   fetches it behind what a first session needs, and the music begins when it is there.
+   Where a voice's samples come from stays behind one interface (the bank's notes), so
+   that another source can be added later without touching the sequencer.
+
+## 2. The stream (`GMS2`)
+
+All numbers are little-endian. A `varint` is seven bits a byte, low bits first, the top bit
+saying that another byte follows (at most five bytes). Times are in **ticks**; a **unit** is
+`ticks a unit` ticks (48 in the first set, whose unit is an eighth note).
+
+### 2.1 The bytes
+
+| Bytes | Field | What |
+|---|---|---|
+| 4 | magic | `GMS2` |
+| 1 | kind | 0 a piece (it loops and rests: 7); 1 a layer (no clock of its own: 8.2); 2 a sting (once: 9) |
+| 1 | ticks a unit | 48 |
+| 1 | units a bar | 6 in six-eight, 8 in four-four, 12 in twelve-eight |
+| 2 | tempo | units a minute at tick 0 |
+| 1 | gain | signed, half decibels: the stream's own gain, on every note of it (5.4) |
+| 3 | danger | three pitches (MIDI numbers): the centre, the fifth, the note under the centre. A piece: the notes the danger round takes over it, 0 0 0 if none is played over it. A layer: the three notes it is written on |
+| 1 | plays | a piece: times through its loop before it closes and rests; else 0 |
+| 1 | rest | a piece: bars of rest at the tempo of its head; else 0 |
+| varint | length | ticks |
+| varint, varint | loop | the ticks the loop begins and ends at, both bar lines; 0 and 0 in a sting. Before the loop is played once; after it is the piece's close |
+| 1 | tracks | how many |
+| 4 a track | track | instrument (2.2); layer (0 `base`, 1 `danger`, 2 `holy`); gain, half decibels, signed; place between the ears in 64ths, signed (-64 left, 64 right) |
+| varint | events | how many |
+| an event | | varint: ticks since the event before; then a byte. **Under 128, a note** of the track of that number: its pitch (a byte, 60 middle C), its length in ticks (varint), its level (a byte, 1 to 127). **128, a change of tempo**: the new tempo (two bytes). In the order of their ticks; at one tick a change of tempo comes first, then the notes by track and pitch |
+
+A note is five to seven bytes. The reader refuses, in a sentence that says what and where:
+a stream whose magic is not `GMS2`; an event byte over 128; a stream that does not end where
+its last event ends, or ends inside a field; and (2026-12-24, M1, so that nothing damaged
+reaches a voice) a head with 0 ticks a unit, units a bar or tempo, a kind over 2, danger
+notes that are neither three pitches nor 0 0 0, a loop that is not a stretch of the
+stream (a piece's and a layer's ends after tick 0), a track of an instrument over 13, a
+layer over 2 or a place outside -64 to 64, a note of a track the stream lacks, a pitch over
+127, a level of 0 or over 127, a length of 0 ticks, a tempo of 0, an event past the
+stream's length, and a varint of more than 32 bits.
+
+### 2.2 The instruments
+
+| Number | Name | Number | Name |
+|---|---|---|---|
+| 0 | `harp` | 7 | `choir_men` |
+| 1 | `flute` | 8 | `lowstrings` |
+| 2 | `violins` | 9 | `drum` |
+| 3 | `violas` | 10 | `oboe` |
+| 4 | `celli` | 11 | `bell` |
+| 5 | `basses` | 12 | `lute` |
+| 6 | `choir_women` | 13 | `handdrum` |
+
+### 2.3 The test vector
+
+`assets/music/scores/test-vector.score`, built to `assets/built/music/test-vector.gms`: 81
+bytes, SHA-256 `ed0dc307cc16027ec59c5232f3f34cdf0e0a20fc682cb0b904e43db2b088ae78`. Not
+music: one of everything a reader must get right. A test holds its bytes as the composer's
+page printed them, and `gm-tools music check` that the built file is those bytes.
+
+```
+00000000: 474d 5332 0030 0690 00fd 0000 0002 01e0  GMS2.0..........
+00000010: 06a0 02e0 0602 0000 fced 0100 0010 0900  ................
+00000020: 0032 3048 3000 3930 40f0 0180 9000 0000  .20H0.90@.......
+00000030: 3290 0134 0000 3990 0134 0001 4dc0 014c  2..4..9..4..M..L
+00000040: 9001 003e 1834 3001 51b8 024c f001 8078  ...>.40.Q..L...x
+00000050: 00                                       .
+```
+
+It reads: kind 0, 48 ticks a unit, 6 units a bar, tempo 144, gain -1.5 dB, no danger
+notes, plays 2, rest 1 bar, length 864, loop 288 to 864; track 0 the harp, base, -2 dB,
+-19/64; track 1 the flute, base, 0 dB, 16/64; nine events: at 0 the harp's D3 (50) of 48
+ticks at 72; at 48 its A3 (57), 48, 64; at 288 tempo 144, the harp's D3 and A3 of 144 at
+52 and the flute's F5 (77) of 192 at 76; at 432 the harp's D4 (62), 24, 52; at 480 the
+flute's A5 (81), 312, 76; at 720 tempo 120.
+
+## 3. The clock
+
+1. **Music has a clock of its own**: the mixer's count of samples (in a browser the audio
+   context's time), never the frame. A frame that stalls does not make the harp stumble.
+2. **A tick is `rate x 60 / (tempo x ticks a unit)` samples**, `rate` the mixer's (191.40625
+   at 144 and 22,050 Hz; 416.667 at 48,000). An event's time is the time of the event
+   before plus its ticks at the tempo in force, kept as a fraction (an `f64`); **a voice
+   starts on the nearest sample, a half going up**, inside the block.
+3. **A change of tempo** holds from its tick on. A note is as long as its ticks: a change of
+   tempo inside it moves its end. (The changes counted are those of the stretch the note is
+   read in, the loop's pass or what stands before or after it; a note that runs past its
+   stretch's end is timed on at the tempo there. No note of the first set does.)
+4. **The loop.** When the reading reaches the loop's end and goes round again (7), it jumps
+   to the loop's start: the time does not jump, sounding voices go on, nothing is cut or
+   faded. The events at the loop's first tick are read again, and a change of tempo among
+   them sets the tempo: a piece whose tempo changes has one there (`gm-tools music build`
+   warns if not).
+5. **Reading ahead.** A held voice starts up to 120 ms before its note (5.3), so the reader
+   runs **150 ms ahead** of the clock and gives each voice the sample it starts on. What is
+   decided "now" (a layer comes in, a piece stops) takes hold on notes not yet read.
+6. **The arithmetic** (2026-12-24, M1). Times, a voice's cursor and its step are `f64`; a
+   sample is the linear interpolation of two in `f32`, as the mixer's; a voice's envelope is
+   an `f32` multiplied a sample. The curves (`2^x` for a pitch, `10^(dB/20)`, `e^x` for a
+   release, `sin` and `cos` for a place) are `gm_model::music::num`'s series in `f64`, never
+   a platform's: `gm_model::det` is `f32` only, and a cursor must be finer than an `f32`
+   (5.1). Milliseconds become samples exactly, the nearest, a half going up.
+7. **The test vector** (`gm_model::music::clock`'s tests): one sitting of 2.3 at 22,050 Hz,
+   from its first tick to the moment it begins again. "Sample" counts from the first tick.
+
+| Sample | What |
+|---|---|
+| 0 | tick 0: the harp's D3 at 72; its 48 ticks end at 9,188 |
+| 9,188 | tick 48: the harp's A3 at 64; ends at 18,375 |
+| 55,125 | tick 288: pass 1 begins; tempo 144; the harp's D3 and A3 at 52 (end at 82,688), the flute's F5 at 76 (ends at 91,875) |
+| 82,688 | tick 432: the harp's D4 at 52; ends at 87,281 |
+| 91,875 | tick 480: the flute's A5 at 76, 312 ticks; **ends at 154,350** (240 ticks at 144, 72 at 120) |
+| 137,813 | tick 720: tempo 120 |
+| 170,888 | tick 864, the loop's end: pass 2 begins at tick 288; tempo 144; the three notes |
+| 198,450 | tick 432: the harp's D4; ends at 203,044 |
+| 207,638 | tick 480: the flute's A5; ends at 270,113 |
+| 253,575 | tick 720: tempo 120 |
+| 286,650 | tick 864: the loop's end and the stream's: nothing stands after the loop. The rest: one bar at the head's tempo, 55,125 samples |
+| 341,775 | the rest's end: the piece begins again from tick 0 at tempo 144 |
+
+9,187.5, 82,687.5 and 137,812.5 are halves that went up. At 48,000 Hz the same moments fall
+on 0, 20,000, 120,000, 180,000, 200,000 (the A5 ends at 336,000), 300,000, 372,000,
+432,000, 452,000, 552,000, 624,000, and it begins again at 744,000.
+
+## 4. The bank (`GMB1`)
+
+### 4.1 The bytes
+
+| Bytes | Field | What |
+|---|---|---|
+| 4 | magic | `GMB1` |
+| 1 | instruments | 14, in the order of 2.2 |
+| 1 | notes | 20 |
+| 6 an instrument | | family (a byte: 0 harp, 1 flute, 2 strings, 3 choir, 4 lowstrings, 5 drum, 6 oboe, 7 bell, 8 handdrum); kind (a byte: 5.2); release in ms (2 bytes); lead in ms (a byte); level in half dB (signed) |
+| 18 a note | | family; the note it stands for (a MIDI number); rate in Hz (2 bytes); its root as measured, in cents (2 bytes: 7903 is G5 and 3 cents); samples (4 bytes); loop start, loop end (4 bytes each, samples; both 0 without a loop) |
+| 2 a sample | | every note's samples one after the other, in the order of the rows: signed 16-bit, one channel; full scale is 32,768 |
+
+The reader refuses a magic that is not `GMB1`, another number of instruments than 14, a
+family over 8 or a kind over 4, a note of no samples or of rate 0, a loop that is not a
+stretch of its note, a file that is not exactly its tables and its samples, an instrument
+whose family has no note, and a held instrument with a note without a loop. When the bank
+is loaded every note is measured once: its level in 64 equal parts of its length and the
+level of its loop (the RMS of each), for 6.3.
+
+### 4.2 The instruments of the first bank
+
+| Number | Instrument | Family | Kind | Release | Lead | Level |
+|---|---|---|---|---|---|---|
+| 0 | `harp` | harp | rings | | | -4.5 dB |
+| 1 | `flute` | flute | held | 160 ms | 30 ms | -4.0 |
+| 2 | `violins` | strings | held | 550 | 100 | -5.0 |
+| 3 | `violas` | strings | held | 550 | 100 | -4.0 |
+| 4 | `celli` | strings | held | 550 | 100 | -3.5 |
+| 5 | `basses` | strings | held | 550 | 100 | -7.0 |
+| 6 | `choir_women` | choir | held | 650 | 120 | -2.5 |
+| 7 | `choir_men` | choir | held | 650 | 120 | -1.5 |
+| 8 | `lowstrings` | lowstrings | rings | | | -3.5 |
+| 9 | `drum` | drum | as it is | | | +4.0 |
+| 10 | `oboe` | oboe | held | 140 | 30 | -5.5 |
+| 11 | `bell` | bell | rings | | | +1.0 |
+| 12 | `lute` | harp | stopped | 250 | | -3.5 |
+| 13 | `handdrum` | handdrum | tuned | | | +4.0 |
+
+The level is the instruments' balance (found by measurement) with the one gain (-3.8 dB)
+that puts the valley's loop at -20 LUFS: with these levels a piece's loop measures -20 LUFS
+at a music gain of 1, and 10 reckons from that.
+
+### 4.3 In the repository
+
+`assets/music/music.gmb` is **committed as it was built** (1,950,828 bytes, SHA-256
+`db7efbccd53972c53487ea5e332f381baaf1d41bfcb0c068710a2f4e700ac8a4`, pinned in
+`assets/music/bank.toml`, which `tools/bank.py` wrote beside it with every note's hash and the
+files it was cut from). Its twenty notes are cut from 40 files of three libraries
+(`assets/music/sources.toml`, one row a file with its address, bytes, SHA-256 and licence;
+`assets/music/SOURCES.sha256`): 15 of *VS Chamber Orchestra: Community Edition* and 6 of the
+*Versilian Community Sample Library* (CC0 1.0), 19 long tones of *VocalSet* (CC BY 4.0: the
+four choir notes, credited in `assets/content/LICENSES.md`). The composer's scripts that cut
+it are kept in `scripts/music/` as the record of how (as they ran on 2026-12-24: Python with
+numpy, scipy and the WORLD vocoder, the libraries in a cache of that machine). It is not
+rebuilt in the fast lane (the libraries are not fetched there); its hash is checked there
+(13.2). A new bank is a new pin, built by those scripts, and its own commit.
+
+## 5. How a note is played
+
+### 5.1 Which note of the bank, and at what pitch
+
+A note takes, of its instrument's family, the bank's note **whose "note it stands for" is
+nearest its pitch; of two equally near, the lower**, and is played at
+
+    ratio = 2 ^ ((pitch - root / 100) / 12)
+
+a cursor stepping through the note's samples by `ratio x note's rate / mixer's rate` a
+sample, the sample put out the linear interpolation of the two it lies between. The ratio is
+held to 0.25 to 4 (the first set stays within 0.67 to 1.50). The cursor is an `f64`: past
+32,768 samples an `f32` steps in 1/256 of a sample, a noise 60 dB down under a held note.
+
+### 5.2 The five kinds
+
+| Kind | The voice | The note's length |
+|---|---|---|
+| 0 **rings** (harp, bell, low strings) | plays the bank's note from its first sample to its last (while the cursor lies before the last) | ignored |
+| 1 **held** (flute, oboe, strings, choirs) | starts its lead before the note's time; plays the note's beginning; when the cursor reaches the loop's end it goes back by the loop's length (the neighbour of the loop's last sample is its first); is **let go** at the note's end | how long it is held |
+| 2 **stopped** (lute) | as `rings`, let go when the note's length is over | how long it rings |
+| 3 **as it is** (the big drum) | plays its note at a ratio of 1 whatever the pitch | ignored |
+| 4 **tuned** (the hand drum) | plays its note at `2 ^ ((pitch - 60) / 12)` | ignored |
+
+**Let go**: from the note's end sample on, the voice's gain is multiplied every sample by
+`exp(-6.9078 / n)`, `n` the release in samples, which brings it to -60 dB over the
+release; after `n` samples of it the voice is free. The loop goes on turning meanwhile. A
+voice has no other envelope: a note's beginning is the recording's own.
+
+### 5.3 The lead
+
+A bow and a breath speak late (measured in the bank's notes: the flute reaches half its
+level 41 to 47 ms after its first sample, the oboe 20 to 33, the strings 44 to 289, the
+choir 109 to 170). A held instrument's voice starts its `lead` before its note's time (30
+ms the winds, 100 the strings, 120 the choir) and is held from there to the note's end.
+Rings, stopped and drums have none: their first sample is their stroke.
+
+### 5.4 The gain, and the place between the ears
+
+A voice's gain is the product of the note's level `(level / 127) ^ 2`; its track's gain;
+its instrument's level (4.2); **its own stream's gain** (the piece's on the piece's notes,
+the round's on the round's, a sting's on its own: a layer is as loud over one piece as over
+another); what 7 to 10 put on its stream or layer while it sounds (a fade, the ducking);
+and the music's volume (10). Nothing changes a note's timbre with its level. The place is
+the track's, by constant power: left `cos`, right `sin` of `(pan / 64 + 1) x 45 degrees`.
+
+### 5.5 The test vector
+
+The voices of the first pass of 2.3 on the bank at 22,050 Hz, with nothing of 7 to 10 and
+a volume of 1 (`gm_model::music::voice`'s tests):
+
+| Note's time | Note | Bank note, ratio | Voice starts | Then | Gain left, right |
+|---|---|---|---|---|---|
+| 0 | harp D3, 72 | `harp_50`, 1.000000 | 0 | plays out: 52,919 samples | 0.10894, 0.06712 |
+| 9,188 | harp A3, 64 | `harp_62`, 0.749154 | 9,188 | plays out: 64,752 samples (its first, and 64,751 steps) | 0.08607, 0.05304 |
+| 55,125 | harp D3, 52 | `harp_50`, 1.000000 | 55,125 | plays out | 0.05682, 0.03501 |
+| 55,125 | harp A3, 52 | `harp_62`, 0.749154 | 55,125 | plays out | 0.05682, 0.03501 |
+| 55,125 | flute F5, 76 | `flute_79`, 0.889356 | 54,463 (662 early) | held 37,412 samples (to 91,875), let go over 3,528 (x 0.998044 a sample) | 0.10562, 0.15808 |
+| 82,688 | harp D4, 52 | `harp_62`, 1.000000 | 82,688 | plays out | 0.05682, 0.03501 |
+| 91,875 | flute A5, 76 | `flute_79`, 1.120519 | 91,213 | held 63,137 (to 154,350), let go over 3,528 | 0.10562, 0.15808 |
+
+## 6. Voices
+
+1. **The music has voices of its own, apart from the game's 32.** Music never takes a voice
+   from a sword, and a crowd never silences the flute.
+2. **The pool: 32 voices** (decided 2026-12-24; 28 is the fallback if the mixer's block
+   says 32 are too many). What the set needs at once, at the most, on the bank: the valley
+   20, with its choir 24, with the round 25, with both **29**; the title 18; the City 22,
+   with the round 24; the dungeon 7, with the round 11; the round alone 5; a sting on top of
+   whatever plays: `unlock` 6, `trial` 11, `death` 5. At a change of place the old piece
+   only fades and the new one starts with its first bars.
+3. **When no voice is free**, the new note takes the voice whose **present level is
+   lowest**: its gain (both ears, with every fade on it) times the level of its note where
+   its cursor is (4.1's 64 parts). A **held** note counts at its loop's level from its first
+   sample until it is let go, and then at that level times its release's multiplier. The
+   taken voice's last output is carried on by the new voice and dies away in half a
+   millisecond, as the mixer's cues do (SOUND.md 4). A note never takes a voice that started
+   in the same block (512 frames); when every voice did, the note is not played. Rejected
+   (the composer's model, `voicelimit.py`): "what is left of a ringing note, as a straight
+   line" and "60 dB down over its length", which take harp notes that are still loud (the
+   bank's plucked notes are cut long before they die); and "the measured level, for held
+   notes too", which takes a string note before it has spoken. With this rule, on the
+   bank: 28 voices lose nothing that can be heard in the set, 24 lose something in one
+   combination (the valley's choir during a fight) and nothing elsewhere, 32 leave room for
+   a sting.
+4. **In a browser** a voice is a source node into a gain and a panner, as an effect's is
+   (SOUND.md 5): a held voice is one `AudioBufferSourceNode` with `loop`, `loopStart`,
+   `loopEnd`, `playbackRate` and `start(when)`, its letting go a ramp on its gain. The
+   reader and the rule of 5 give each voice the same numbers in both builds
+   (`gm_model::music::voice::VoiceSpec`).
+
+## 7. A piece's life
+
+A piece is one stream of kind 0; 11 says which piece a place has. The reader does 1 to 4
+(`gm_model::music::clock::Reader`); 5 to 8 are the client's.
+
+1. **It begins at its first tick**, at full level (no fade in: every piece is written to
+   begin), when its place becomes the place.
+2. It plays what stands before its loop once, then **its loop `plays` times**, then what
+   stands after it (**its close**: one bar in the valley and the City; nothing in the
+   title, which ends on its toll, and the dungeon, which thins to the air). Voices sounding
+   at the stream's end ring on and are let go as they would be.
+3. Then **it rests** `rest` bars at the tempo of its head (the valley 36 bars, 90 s; the City
+   28, 93 s; the dungeon 24, 80 s; the title 6, 33 s): the air alone, no layer and no round.
+   Then it begins again from tick 0. The numbers are the stream's head's (decided
+   2026-12-24: as composed, as long as one pass).
+4. **While an encounter is engaged the piece does not come to rest**: at its loop's end it
+   goes round again however often it has played. Engaged during the rest: the rest ends and
+   the piece begins again from tick 0 at once, the round with it. Engaged during the close:
+   the close plays out and the piece begins again without resting.
+5. **The same piece, another place**: two places that name the same piece do not restart it.
+6. **Another place**: the old piece's reader stops at once and its voices fade to nothing
+   over **3 s** (each voice's gain by `cos` of a quarter turn over that time), then are
+   freed; the new piece begins at once (1). A place with no piece: the old one fades the
+   same way and nothing begins. Two pieces may sound over each other.
+7. **A zone left** (`Sound::quiet`): the music's voices fade over one second, every reader
+   stops, and the next welcome begins the next place's piece.
+8. **The own body dies**: 9.
+
+## 8. Layers
+
+A track's layer says when its notes are started: `base` always; `holy` and `danger` only
+while that layer is **in**. A layer that is out starts no notes and costs no voice.
+
+### 8.1 `holy`: the choir at holy places
+
+Part of a piece's own stream (the valley's choir). **In** while the own body stands in a
+`gm_area` that says `music "holy"` (the monastery's walls). Coming in: the layer's gain goes
+from 0 to 1 over **2 s**, and its held notes whose time is past and whose end is not are
+started now, from their first sample, held to their end (without this the choir, whose
+notes are five seconds long, would come in up to five seconds late). Going out: the gain
+goes to 0 over 2 s; then its voices are freed.
+
+### 8.2 `danger`: the round over a fight
+
+A stream of its own, of kind 1: `danger-6` for a piece in six-eight, `danger-8` in four-four
+(the one whose units a bar is the piece's). **In** while an encounter the client was told of
+is engaged (`FromZone::Encounter { state: Engaged }`), out when it is `Cleared` or `Reset`.
+
+- **It has no clock of its own.** Its tick is `(the piece's tick - the piece's loop start)
+  mod the round's length`: on the piece's bar lines for ever, its first bar on the piece's
+  loop start, going round the piece's loop with it, timed by the piece's tempo.
+- **Its notes take the piece's three.** A pitch that is one of the round's own `danger`
+  pitches becomes the piece's of the same place (centre for centre, fifth for fifth, the
+  note under the centre for the note under the centre); any other moves by the difference of
+  the centres. The drums (9 and 13) keep their pitch. The round's D2, A2, C2 become D2, A2,
+  C2 over the valley; G2, D2, F2 over the City; A2, E2, G2 over the dungeon.
+- **In**: from the piece's first bar line at least the read-ahead (150 ms) away, at full
+  level. At the same bar line the piece's `base` and `holy` layers go **3 dB down over
+  half a second**.
+- **Out**: its gain goes to nothing over **two bars**, counted from the moment the
+  encounter cleared; it starts notes during those two bars and none after (2026-12-24, M1:
+  the page said "it starts no more notes after that", which read either way; a fade with
+  no new notes would fade the tails of half a second's low strings over seven seconds of
+  nothing). The piece comes 3 dB back up over the same two bars.
+- **Its level is its own** (5.4). It is never laid over a close or a rest. A piece with no
+  `danger` pitches (the title) has none.
+- **A place may name a round without a piece** (decided 2026-12-24): `gm_danger "danger-8
+  D2 A2 C2"` with `gm_music none`; the round then plays alone, on its own clock from its
+  first tick, in at once and out over two bars.
+
+## 9. Stings
+
+A stream of kind 2, played **once, at once** (not on a bar line), on the music's voices with
+its own gain and tempo: `unlock` when a stage of the journey opened, `trial` when a trial
+passed, `death` when the own body died.
+
+- `unlock` and `trial`: everything else of the music goes **9 dB down over 0.1 s**, stays
+  there until the sting's stream has ended (its length at its tempo: 3.2 s and 6.4 s) and
+  comes back **over 1 s**. The piece goes on reading under it.
+- `death`: the piece, its layers and the round fade to nothing over **2 s** and their readers
+  stop; the sting plays over that. Nothing plays after it until the own body stands again;
+  then the place's piece begins from tick 0.
+- A sting that begins while another sounds: the older one's reader stops and its held voices
+  are let go. Its notes are D, E, G and A only, so it is right over any piece.
+
+## 10. Levels
+
+1. **A voice's gain** is 5.4's product. With the bank's levels and its own gain a piece's
+   loop measures **-20 LUFS** (ITU-R BS.1770, integrated) at a music gain of 1.
+2. **The music's volume** is a setting of its own beside the game's: `music`, 0 to 100,
+   **default 70**, its gain `(music / 100) ^ 2` as the master's is (0.49 at 70: -6.2 dB),
+   and a box "no music". The music's voices are summed, multiplied by it, and added to the
+   game's sounds **before** the master gain and the soft clip (SOUND.md 4), which stay the
+   last things. With the box ticked no stream is read and the bank is not fetched.
+3. **At the default** a piece plays at about -26 LUFS before the master: 2 dB over the wind
+   (-28.4) and the own steps (-28.3), 4 to 14 dB under a fight's cues; a sting's loudest
+   moment is then -21 to -23 LUFS, about a hit.
+4. **Ducking**:
+
+   | When | What goes down | How much | Down over | Back up over |
+   |---|---|---|---|---|
+   | an encounter is engaged | the piece's `base` and `holy` layers (not the round) | 3 dB | 0.5 s, from the bar line the round comes in on | two bars, as the round goes out |
+   | `unlock`, `trial` | everything but the sting | 9 dB | 0.1 s | 1 s, from the sting's end |
+   | `death` | everything but the sting | to nothing | 2 s | not: the piece begins again when the body stands |
+
+   The two add in decibels when both hold. A gain that moves is ramped inside the block.
+5. **The layers' own gains** are 1 when in: what makes the choir sit 7 dB under the tune and
+   the round's strings 4 dB under it is the instruments' levels.
+
+## 11. Which piece plays where
+
+| The client knows | The music |
+|---|---|
+| the front screens are up (the map `title`) | the piece `title` |
+| the zone's welcome names a map, or (on the land) the own body is inside a zone's outline | that place's piece |
+| the own body stands in a `gm_area` with `music "holy"` | the `holy` layer in (8.1) |
+| `Encounter { state: Engaged }` of an encounter it was told of | the round in (8.2); no rest (7.4) |
+| the same encounter `Cleared` or `Reset` | the round out |
+| a stage opened, a trial passed, the own body died | a sting (9) |
+| the zone was left (`Sound::quiet`) | everything fades over a second (7.7) |
+
+**A place's piece is data** (decided 2026-12-24): a map names its music in its worldspawn as
+it names its air, **`gm_music`** (a piece's key, or `none`), and a round with
+**`gm_danger`** (8.2); on the land they are among a zone's keys of the air (WORLD.md 2.4).
+`music "holy"` is a key of `gm_area`. Until a map or a zone says it, by name:
+
+| Place | Piece | A fight |
+|---|---|---|
+| the map `title` | `title` | none there |
+| Monastery Valley (`monastery_valley`) | `valley`; `holy` inside the monastery's walls | `danger-6` on D, A, C |
+| the City (`city`; the map `town` until the land replaces it) | `city` | `danger-8` on G, D, F |
+| the map `dungeon` | `dungeon` | `danger-8` on A, E, G |
+| High Moor, Quarry Hills, Old Forest, Lake Country, Salt Marsh, River Mouth, Sea Cliffs | **none: the air alone** (decided 2026-12-24: a place without music of its own does not borrow another's) | the round alone, `danger-8` |
+| the maps `arena`, `test_room`, `vocab` | none | none |
+
+## 12. Not built, and why
+
+- **The synthesiser's patches as a stand-in for the bank** (the page's way (b)): rejected
+  2026-12-24. The twenty patches it needs are 2,343,428 bytes of sound memory, more than the
+  bank and over SOUND.md's 2 MiB cap with the game's own; twenty more renders at start; a
+  second instrument to balance by ear that nobody has heard. The composer's recipes stay in
+  the teams' drafts for the day one is wanted; where a voice's samples come from is one
+  interface (the bank's notes).
+- **A reverb** (the page's 13): not in the first build (decided 2026-12-24). The previews had
+  one; both renderings of the City, with and without, are kept for the director's ear.
+- **A decoder for compressed audio**: rejected. FLAC is 69% of the bank and needs one;
+  Vorbis breaks the loops' joins; IMA ADPCM (26%) puts its noise 22 to 33 dB under a held
+  note. The transport's brotli gives 85% for nothing.
+- **MIDI files**: the composer's `.mid` are for a person's sequencer; the game reads streams.
+
+## 13. The tools and the proof
+
+### 13.1 `gm-tools music`
+
+- `build`: every score of `assets/music/scores/` (SCORE-FORMAT, the composer's: a plain text
+  a piece) to its stream in `assets/built/music/`, printing each score's warnings (a note
+  outside its mode or its instrument's range, a tie to nothing, a piece without `plays` and
+  `rest`, a changing tempo the loop's start does not say). A warning is reported and does
+  not stop the build: a piece may want a note outside its mode. An error (a bar of the wrong
+  length, a loop outside the piece, a gain that is not a half dB) stops it.
+- `check`: what the fast lane runs. Every score builds to the bytes of its committed stream;
+  every stream reads back by the game's reader with the score's notes; the test vector is
+  the page's 81 bytes; the bank has its pinned size and hash, reads, its tables are
+  `bank.toml`'s and its notes' hashes too, and every held note's loop joins without a step
+  (the step across the join no larger than the largest inside the loop).
+- `render PIECE --out FILE.wav [--passes N] [--with danger|holy] [--rate HZ]`: one sitting
+  (a sting once; a round alone on its own clock), by the code of 3 to 6 and a plain sum of
+  its voices, 0.25 s of silence before the first tick, as 16-bit or `--float` samples.
+
+### 13.2 In the fast lane
+
+`gm-tools music check` (the `assets` job): a stream edited by hand, a score changed without
+its stream, a bank changed without its pin, fail it.
+
+### 13.3 What the renders showed
+
+Filled in by the package that made them (M1, below in 16).
+
+## 14. What a gate checks
+
+1. The reader: `test-vector.gms` gives the events of 2.3 and, driven for one sitting, the
+   times of 3.7 to the sample (tests).
+2. The voices: the same stream on the bank gives the voices of 5.5 (tests).
+3. The bank: its pin; every held note's loop joins without a step (`music check`).
+4. A piece rendered with the game's sounds off: its loop within 1 dB of -20 LUFS at a
+   music gain of 1; nothing over -1 dB true peak (13.3).
+5. The round comes in on a bar line and is as loud over the dungeon as over the valley; a
+   sting ducks the piece 9 dB and gives it back; a change of place frees the old voices
+   within 3 s; with the sound gate's fight running, no effect's voice is ever taken by the
+   music (the client's package).
+6. The sizes: the streams (6,885 bytes), the bank (1,950,828 bytes, `budgets.toml`
+   `[sound] max_music_bank_bytes`, 2 MiB: its own line, outside a first session's files).
+
+## 15. Open
+
+For the client's package: where the reader runs (the mixer's callback, which allocates
+nothing and reads five to seven bytes a note from a slice, or the frame thread, giving
+voices their start 150 ms ahead); the bank in memory as `i16` (1.95 MB) or `f32` (3.9 MB);
+what the block costs with 32 more voices; the bytes the player adds to the native client
+and both browser builds.
+
+## 16. Review log
+
+### 16.1 Package M1 (2026-12-24): the player without its mixer
+
+Built from the composer's page; where the page, its model and the code disagreed, what was
+found is in the package's report and in 13.3.
