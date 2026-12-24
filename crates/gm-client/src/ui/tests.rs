@@ -139,6 +139,51 @@ impl Canvas for Recorder {
     fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
         self.rects.push((Rect::new(x, y, w, h), color));
     }
+    /// With the bundle, a piece of the skin is there: what the words on it stand on is
+    /// its middle texel (in linear light, as the canvas samples it), tinted.
+    fn frame(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        piece: &str,
+        _scale: f32,
+        color: [f32; 4],
+    ) -> bool {
+        let Some(fill) = self.faces.as_ref().and_then(|a| {
+            let cell = a.piece(piece)?.cell;
+            let (tx, ty) = (cell.x + cell.w / 2, cell.y + cell.h / 2);
+            let at = (ty as usize * a.w as usize + tx as usize) * 4;
+            let t = a.texels.get(at..at + 4)?;
+            let linear = |v: u8| {
+                let v = v as f32 / 255.0;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            Some([
+                linear(t[0]) * color[0],
+                linear(t[1]) * color[1],
+                linear(t[2]) * color[2],
+                t[3] as f32 / 255.0 * color[3],
+            ])
+        }) else {
+            return false;
+        };
+        self.rects.push((Rect::new(x, y, w, h), fill));
+        true
+    }
+    fn image(&mut self, _x: f32, _y: f32, _w: f32, _h: f32, piece: &str, _c: [f32; 4]) -> bool {
+        self.faces
+            .as_ref()
+            .is_some_and(|a| a.piece(piece).is_some())
+    }
+    fn icon(&mut self, _x: f32, _y: f32, _side: f32, key: &str, _c: [f32; 4]) -> bool {
+        self.faces.as_ref().is_some_and(|a| a.icon(key).is_some())
+    }
     fn text(&mut self, x: f32, y: f32, _scale: f32, color: [f32; 4], text: &str) {
         self.texts.push((x, y, text.to_string()));
         self.inks
@@ -189,21 +234,15 @@ impl Recorder {
 
 /// The contrast of two opaque colours (WCAG's ratio, 1 to 21).
 pub fn contrast(a: [f32; 3], b: [f32; 3]) -> f32 {
-    let lum = |c: [f32; 3]| {
-        let f = |v: f32| {
-            if v <= 0.03928 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
-    };
+    // The interface's colours are in linear light already (the palette's, the canvas's):
+    // the luminance is their weighted sum, with no curve to undo.
+    let lum = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     let (la, lb) = (lum(a), lum(b));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
-/// The brightest sky the game has: what shows through a plate that is not opaque.
+/// The brightest sky the game has, in linear light: what shows through a plate that is
+/// not opaque.
 pub const SKY: [f32; 3] = [0.25, 0.72, 0.92];
 
 /// Every text a frame drew with its contrast against what it stood on: the rects drawn
@@ -1031,6 +1070,38 @@ fn a_stepper_steps_and_a_segmented_choice_picks_by_mouse_and_keys() {
     assert!(state.shows("#t.style.first picked") && state.duplicate_ids.is_empty());
 }
 
+/// The skin's rule (LOOK.md 2): the words on a piece stand on the piece. A key cap is
+/// paper on wood, so its letter is ink; on a card the cap is the dark one and the letter
+/// bone. And a finger's device reads small print in the text face.
+#[test]
+fn a_key_cap_carries_its_own_ink_and_small_print_is_text_on_touch() {
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let mut state = UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin(&mut canvas, &mut state, &input, "caps", 200.0);
+    ui.keycap(100.0, 100.0, "E");
+    let on_paper = ui.paper(Rect::new(300.0, 100.0, 300.0, 200.0));
+    ui.keycap(on_paper.x, on_paper.y, "Q");
+    let (small, text) = (
+        ui.measure(Style::Small, "Guard"),
+        ui.measure(Style::Text, "Guard"),
+    );
+    assert!(small < text, "small print is smaller at a desk");
+    ui.touch = true;
+    assert_eq!(ui.measure(Style::Small, "Guard"), text);
+    assert_eq!(ui.line_of(Style::Small), ui.line_of(Style::Text));
+    ui.end();
+    let ink = |cap: &str| canvas.inks.iter().find(|i| i.4 == cap).expect("the cap").3;
+    assert_eq!(ink("E"), theme::ink_of(Ink::Bone, Ground::Paper));
+    assert_eq!(ink("Q"), theme::ink_of(Ink::Bone, Ground::Wood));
+    assert_contrast(&canvas, "caps", 4.5, &[]);
+    let least = contrasts(&canvas).iter().map(|c| c.1).fold(21.0, f32::min);
+    assert!(
+        least > 4.5 && least < 21.0,
+        "the caps were measured: {least}"
+    );
+}
+
 #[test]
 fn a_cell_says_its_name_whole_and_a_locked_one_is_not_pressed() {
     let mut state = UiState::default();
@@ -1307,7 +1378,7 @@ fn the_gallery_is_whole_and_legible_at_every_size() {
                     seen.text
                 );
             }
-            assert_contrast(&canvas, "gallery", 4.5, &["Off", "Sell", "+", "The Hall"]);
+            assert_contrast(&canvas, "gallery", 4.5, &[]);
         }
     }
 }

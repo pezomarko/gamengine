@@ -117,10 +117,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 .text_in(self.face, x + pad, y + pad + line * i as f32, s, *c, t);
         }
         let whole: Vec<String> = lines.iter().map(|(t, _)| t.clone()).collect();
+        // A tip is wood wherever its subject stands.
+        let was = self.set_ground(Ground::Wood);
         self.note(
             SeenKind::Label,
             &format!("tooltip: {}", whole.join(" / ")),
             Rect::new(x, y, w, h),
         );
+        self.ground = was;
     }
 }

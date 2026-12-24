@@ -887,6 +887,7 @@ impl App {
             PANEL_UNITS,
             chosen,
         );
+        ui.touch = self.pointer.fingers.seen;
         if let Some(title) = &self.screens.title {
             match crate::menu::title(&mut ui, title) {
                 Some(true) => self.screens.title = None,

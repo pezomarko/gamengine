@@ -260,12 +260,16 @@ redesigned screens are made of, on top of the widgets above:
   thing and Enter acts on it as a double click does; a slot with the keyboard says what is
   in it.
 
-Every piece is drawn with the skin's piece of its name where the bundle has one, else with
-today's nearest, else flat (the fallback in brackets): `window` (`panel`), `window_bar`
-(`panel_title`), `tab`, `tab_on` (`button`, `button_down`), `paper_inset` (`well`), `keycap`,
-`keycap_dark` (`hotbar_key`), `cell`, `cell_next`, `cell_new`, `cell_locked`
-(`hotbar_cell`), `seg`, `seg_on` (`button`, `button_down`), `pip`, `pip_on`, `bar_track`
-(`bar_frame`), `bar_tick`, `row_on`, `lock`, `plate` (`tooltip`), `paper` (`panel`).
+Every piece is drawn with the skin's piece of its name (`window`, `window_bar`, `tab`,
+`tab_on`, `paper_inset`, `keycap`, `keycap_dark`, `cell`, `cell_next`, `cell_new`,
+`cell_locked`, `seg`, `seg_on`, `plate`, `paper`, `bar_track`, `bar_track_paper`, `row_on`,
+`row_on_paper`, `scroll_rail`, `scroll_knob`, `tooltip`; the pictures `pip`, `pip_on`,
+`bar_fill`, `bar_tick`, `lock` at their own size in dots, never stretched), else flat (a
+canvas without a bundle: the tests'). **The words on a piece stand on the piece**: a key cap,
+the open tab and the picked segment are paper wherever they stand and carry ink
+(`theme::ground_on(piece)`), a cell, its name plate and a tip are wood on a card. On a touch
+device `Style::Small` is drawn in the text face (`Ui::touch`, set by the app from the first
+finger seen): a screen asks for `Small` and gets what the device reads.
 `GM_UI_GALLERY=1` on a native client started without a hub shows every piece in every state
 on both grounds (`ui/gallery.rs`): the page the skin is judged on.
 

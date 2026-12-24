@@ -52,18 +52,27 @@ pub struct CellView<'v> {
 }
 
 impl<'a, C: Canvas> Ui<'a, C> {
-    /// The first of `pieces` the skin has, as a nine-slice over `r`; else flat.
-    fn piece(&mut self, r: Rect, pieces: &[&str], flat: [f32; 4], edge: Option<[f32; 4]>) {
+    /// The first of `pieces` the skin has, as a nine-slice over `r`; else flat. Returns
+    /// the ground the words on it stand on: the piece's own (a key cap is paper wherever it
+    /// stands: `theme::ground_on`), else the ground around; a flat plate is wood.
+    fn piece(
+        &mut self,
+        r: Rect,
+        pieces: &[&str],
+        flat: [f32; 4],
+        edge: Option<[f32; 4]>,
+    ) -> Ground {
         let s = self.scale;
         for p in pieces {
             if self.canvas.frame(r.x, r.y, r.w, r.h, p, s, [1.0; 4]) {
-                return;
+                return theme::ground_on(p).unwrap_or(self.ground);
             }
         }
         self.canvas.rect(r.x, r.y, r.w, r.h, flat);
         if let Some(edge) = edge {
             self.outline(r, edge);
         }
+        Ground::Wood
     }
 
     /// Words in a style, in the middle of `r` (off the record: the widget says them).
@@ -111,9 +120,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let s = self.scale;
         self.ground = Ground::Wood;
         self.canvas.layer(LAYER_PLATES);
-        self.piece(r, &["window", "panel"], PLATE, Some(EDGE));
+        self.piece(r, &["window"], PLATE, Some(EDGE));
         let bar = Rect::new(r.x + 3.0 * s, r.y + 3.0 * s, r.w - 6.0 * s, 28.0 * s);
-        self.piece(bar, &["window_bar", "panel_title"], WELL, None);
+        self.piece(bar, &["window_bar"], WELL, None);
         self.canvas.layer(LAYER_INK);
         let pad = 10.0 * s;
         let tw = self.measure(title.0, title.1);
@@ -168,18 +177,21 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 (false, true) => (&["tab", "button_hot"], BUTTON_HOT),
                 _ => (&["tab", "button"], BUTTON),
             };
-            self.piece(at, pieces, flat, Some(EDGE));
+            let ground = self.piece(at, pieces, flat, Some(EDGE));
             if focused {
                 self.outline(at, FOCUS);
             }
             self.canvas.layer(LAYER_INK);
+            // The open tab is paper wherever it stands: its words are ink.
+            let was = self.set_ground(ground);
             self.put(
                 Style::Text,
-                if on { Ink::Gold } else { Ink::Dim },
+                if on { Ink::Bone } else { Ink::Dim },
                 at,
                 words,
             );
             self.note_widget(SeenKind::Check, &tab_id, words, at, false, on);
+            self.ground = was;
         }
         *picked != before
     }
@@ -209,14 +221,17 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let r = Rect::new(x.round(), y.round(), w, 16.0 * s);
         self.canvas.layer(layer);
         let pieces: &[&str] = match self.ground {
-            Ground::Paper => &["keycap_dark", "hotbar_key"],
-            Ground::Wood => &["keycap", "hotbar_key"],
+            Ground::Paper => &["keycap_dark"],
+            Ground::Wood => &["keycap"],
         };
-        self.piece(r, pieces, BUTTON, Some(EDGE));
+        // A cap is paper on wood and wood on paper: its letter stands on the cap.
+        let ground = self.piece(r, pieces, BUTTON, Some(EDGE));
         self.canvas.layer(layer.max(LAYER_INK));
+        let was = self.set_ground(ground);
         self.put(Style::Small, Ink::Bone, r, cap);
         self.canvas.layer(LAYER_INK);
         self.note_in(SeenKind::Label, cap, r, Style::Small);
+        self.ground = was;
         w
     }
 
@@ -264,8 +279,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
         };
         self.note(SeenKind::Image, &shown, Rect::new(r.x, r.y, side, side));
         if state == IconState::Locked {
-            let l = (side * 0.4).round();
-            let at = Rect::new(r.x + (side - l) * 0.5, r.y + (side - l) * 0.5, l, l);
+            // The skin's padlock is 16 dots: at its own size where the icon has the room.
+            let l = (16.0 * s).min(side);
+            let at = Rect::new(
+                (r.x + (side - l) * 0.5).round(),
+                (r.y + (side - l) * 0.5).round(),
+                l,
+                l,
+            );
             if !self.canvas.image(at.x, at.y, at.w, at.h, "lock", [1.0; 4]) {
                 // A padlock in two strokes: the body, and the shackle over it.
                 let body = Rect::new(at.x, at.y + l * 0.45, l, l * 0.55);
@@ -295,12 +316,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let r = Rect::new(x.round(), y.round(), side, side);
         let (_, down, pressed, focused) = self.press(id, r);
         let off = matches!(v.state, IconState::Locked | IconState::Off);
+        // A cell and its name plate are wood wherever the bar stands.
+        let was = self.set_ground(Ground::Wood);
         self.canvas.layer(LAYER_PLATES);
         let pieces: &[&str] = match (v.state, v.next) {
-            (IconState::New, _) => &["cell_new", "hotbar_cell"],
-            (_, true) => &["cell_next", "hotbar_cell"],
-            (IconState::Locked, _) => &["cell_locked", "hotbar_cell"],
-            _ => &["cell", "hotbar_cell"],
+            (IconState::New, _) => &["cell_new", "cell"],
+            (_, true) => &["cell_next", "cell"],
+            (IconState::Locked, _) => &["cell_locked", "cell"],
+            _ => &["cell"],
         };
         self.piece(r, pieces, WELL, Some(EDGE));
         if v.next || focused || down {
@@ -334,7 +357,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let rows = lines.len() + usize::from(!v.note.is_empty());
         let plate = Rect::new(r.x - 6.0 * s, r.y + r.h + 2.0 * s, wide, line * rows as f32);
         self.canvas.layer(LAYER_PLATES);
-        self.piece(plate, &["plate", "tooltip"], PLATE, None);
+        self.piece(plate, &["plate"], PLATE, None);
         self.canvas.layer(LAYER_INK);
         let ink = if off { Ink::Dim } else { Ink::Bone };
         for (i, l) in lines.iter().enumerate() {
@@ -357,6 +380,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             SeenKind::Button
         };
         self.note_widget(kind, id, v.name, r, off, false);
+        self.ground = was;
         pressed && !off
     }
 
@@ -413,34 +437,33 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 (false, false, true) => (&["seg", "button_hot"], BUTTON_HOT),
                 _ => (&["seg", "button"], BUTTON),
             };
-            self.piece(at, pieces, flat, Some(EDGE));
-            if focused || on {
+            let ground = self.piece(at, pieces, flat, Some(EDGE));
+            if focused {
                 self.outline(at, FOCUS);
             }
             self.canvas.layer(LAYER_INK);
-            self.put(
-                Style::Text,
-                if on { Ink::Gold } else { Ink::Bone },
-                at,
-                words,
-            );
+            let was = self.set_ground(ground);
+            self.put(Style::Text, Ink::Bone, at, words);
             self.note_widget(SeenKind::Check, &option, words, at, false, on);
+            self.ground = was;
         }
         *picked != before
     }
 
-    /// `n` of `of` pips lit, across `r`.
+    /// `n` of `of` pips lit, from the left of `r` (a pip is 14 by 7 dots, 2 apart: the
+    /// skin's picture at its own size).
     pub fn pips(&mut self, r: Rect, n: usize, of: usize) {
         let s = self.scale;
-        let cells = Row::new(r, 2.0 * s).split(of.max(1));
+        let (w, h) = (14.0 * s, 7.0 * s);
+        let y = (r.y + (r.h - h) * 0.5).round();
         self.canvas.layer(LAYER_PLATES);
-        for (i, at) in cells.into_iter().enumerate().take(of) {
+        for i in 0..of {
             let on = i < n;
+            let x = r.x + i as f32 * (w + 2.0 * s);
             let piece = if on { "pip_on" } else { "pip" };
-            if !self.canvas.image(at.x, at.y, at.w, at.h, piece, [1.0; 4]) {
-                self.canvas
-                    .rect(at.x, at.y, at.w, at.h, if on { FOCUS } else { WELL });
-                self.outline(at, EDGE);
+            if !self.canvas.image(x, y, w, h, piece, [1.0; 4]) {
+                self.canvas.rect(x, y, w, h, if on { FOCUS } else { WELL });
+                self.outline(Rect::new(x, y, w, h), EDGE);
             }
         }
         self.canvas.layer(LAYER_INK);
@@ -476,12 +499,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let h = (9.0 * s).min(room.h);
         let track = Rect::new(room.x, (room.y + (room.h - h) * 0.5).round(), room.w, h);
         self.canvas.layer(LAYER_PLATES);
-        self.piece(
-            track,
-            &["bar_track", "bar_frame"],
-            [0.0, 0.0, 0.0, 0.55],
-            None,
-        );
+        let pieces: &[&str] = match self.ground {
+            Ground::Paper => &["bar_track_paper", "bar_track"],
+            Ground::Wood => &["bar_track"],
+        };
+        self.piece(track, pieces, [0.0, 0.0, 0.0, 0.55], None);
         let inner = track.inset(s);
         let w = (inner.w * part.clamp(0.0, 1.0)).round();
         if w > 0.0
@@ -491,11 +513,16 @@ impl<'a, C: Canvas> Ui<'a, C> {
         {
             self.canvas.rect(inner.x, inner.y, w, inner.h, fill);
         }
+        if w > 0.0 {
+            // The fill's lit upper edge, as every bar of the skin has it.
+            self.canvas.rect(inner.x, inner.y, w, 2.0 * s, theme::SHINE);
+        }
         if let Some(t) = tick {
+            // The skin's tick at its own size (1 by 4 dots), on the track's upper edge.
             let x = (inner.x + inner.w * t.clamp(0.0, 1.0)).round();
             if !self
                 .canvas
-                .image(x, track.y - s, s, track.h + 2.0 * s, "bar_tick", [1.0; 4])
+                .image(x, track.y - s, s, 4.0 * s, "bar_tick", [1.0; 4])
             {
                 self.canvas.rect(x, track.y - s, s, track.h + 2.0 * s, TEXT);
             }
@@ -566,7 +593,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
             let on = *selected == i;
             if on {
                 self.canvas.layer(LAYER_PLATES);
-                self.piece(at, &["row_on"], PICKED, None);
+                let pieces: &[&str] = match self.ground {
+                    Ground::Paper => &["row_on_paper", "row_on"],
+                    Ground::Wood => &["row_on"],
+                };
+                self.piece(at, pieces, PICKED, None);
                 if focused {
                     self.outline(at, FOCUS);
                 }

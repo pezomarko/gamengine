@@ -84,6 +84,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         };
         let mut ui = Ui::at_scale(&mut canvas, &mut state, &input, self.scale);
         ui.ground = self.ground;
+        ui.touch = self.touch;
         draw(&mut ui);
         canvas.reach
     }

@@ -429,6 +429,9 @@ pub struct Ui<'a, C: Canvas> {
     keys: Vec<String>,
     /// The tip to draw beside its subject at the end of the frame (`Ui::tip_for`).
     tip: Option<(Rect, Side, TipLines)>,
+    /// A touch device (WEB.md 3.5): `Style::Small` is drawn in the text face there, a
+    /// finger's distance being a shorter one than a desk's. The app says so after `begin`.
+    pub touch: bool,
 }
 
 impl<'a, C: Canvas> Ui<'a, C> {
@@ -515,6 +518,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             fields: Vec::new(),
             keys: Vec::new(),
             tip: None,
+            touch: false,
         }
     }
 
