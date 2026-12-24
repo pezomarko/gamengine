@@ -569,19 +569,13 @@ mod tests {
             "sword",
             best.iter().map(|m| (m.split_once('/').unwrap().0, *m)),
         );
-        assert!(
-            view.does
-                .contains(&"burns one blow in five for 2.0 s".to_string()),
-            "{:?}",
-            view.does
-        );
-        assert!(
-            view.does
-                .contains(&"its burns last 200% as long".to_string())
-        );
-        assert!(
-            view.does
-                .contains(&"blows cost 75% of their stamina".to_string())
+        assert_eq!(
+            view.does[2..5],
+            [
+                "One blow in 5 leaves the target Burning for 2 s",
+                "Burning from your blows lasts 100% longer",
+                "Blows cost \u{2212}25% stamina",
+            ]
         );
         let view = items.view(
             "robe",
@@ -592,11 +586,7 @@ mod tests {
                 ("gem", "gem/opal"),
             ],
         );
-        assert!(
-            view.does
-                .contains(&"chills last 30% as long on you".to_string()),
-            "{:?}",
-            view.does
-        );
+        let chill = "Chilled on you lasts 70% less".to_string();
+        assert!(view.does.contains(&chill), "{:?}", view.does);
     }
 }
