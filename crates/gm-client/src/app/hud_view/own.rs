@@ -178,9 +178,14 @@ fn own_name_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, row: Rect) {
     }
 }
 
-/// How high a row of the squad's plate is, in dots.
+/// How high a row of the squad's plate is, in dots: one line and the bar in a narrow
+/// frame, else two lines beside the face (a finger's small print is taller).
 fn mate_row_dots(layout: &HudPlaces) -> f32 {
-    if layout.narrow { 23.0 } else { 30.0 }
+    match (layout.narrow, layout.touch) {
+        (true, _) => 23.0,
+        (false, false) => 30.0,
+        (false, true) => 34.0,
+    }
 }
 
 /// The squad's plate this frame, under the own one; none with nobody in it.
@@ -229,13 +234,15 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
     // Beside a face there is the height for two lines: what it does stands under the name
     // and has the row's width. Without one it is at the row's end.
     let sw = ui.measure(Style::Small, state);
+    let words_h = row.h - 9.0 * s;
+    let line = (words_h * 0.52).round();
     let (name_h, room) = match faces {
-        true => (11.0 * s, right - x),
-        false => (row.h - 9.0 * s, right - x - sw - 6.0 * s),
+        true => (line, right - x),
+        false => (words_h, right - x - sw - 6.0 * s),
     };
     let name_at = (row.y + s, name_h);
     let (state_x, state_at) = match faces {
-        true => (x, (row.y + 12.0 * s, 10.0 * s)),
+        true => (x, (row.y + s + line, words_h - line)),
         false => (right - sw, name_at),
     };
     // The name whole, in the text face where it fits there and in small print where not.

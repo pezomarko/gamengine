@@ -864,24 +864,31 @@ fn nothing_of_the_world_lies_under_a_plate() {
                         points: None,
                     })
                     .collect();
-                let placed = place_tags(&ui, vp, &row, &[], &still);
-                drawn += placed.len();
-                for (i, p) in placed.iter().enumerate() {
-                    free(p.plate, "a name");
-                    for q in &placed[..i] {
-                        assert!(apart(p.plate, q.plate), "{size:?}");
-                    }
-                }
                 let goal = GoalFacts {
                     at: at - Vec3::Z * 40.0,
                     name: "Training Yard".to_string(),
                     dist: 1024.0,
                 };
-                if let Some((mark, words, _)) = goal_in_frame(&ui, vp, &goal, &still) {
-                    free(mark, "the way's mark");
-                    free(words, "the way's words");
+                // The way first, then the names, which keep clear of it too.
+                let (marks, edge) = match way_of(&ui, vp, &goal, &still).expect("a way") {
+                    Way::There { mark, words, .. } => (vec![mark, words], None),
+                    Way::Edge { plate, .. } => (vec![], Some(plate)),
+                };
+                for r in marks.iter().chain(&edge) {
+                    free(*r, "the way");
                 }
-                free(goal_at_edge(&ui, vp, &goal, &still).0, "the way");
+                let all: Vec<Rect> = still.iter().copied().chain(edge).collect();
+                let placed = place_tags(&ui, vp, &row, &marks, &all);
+                drawn += placed.len();
+                for (i, p) in placed.iter().enumerate() {
+                    free(p.plate, "a name");
+                    for r in marks.iter().chain(&edge) {
+                        assert!(apart(p.plate, *r), "a name on the way at {size:?}");
+                    }
+                    for q in &placed[..i] {
+                        assert!(apart(p.plate, q.plate), "{size:?}");
+                    }
+                }
             }
             assert!(drawn > 300, "{drawn} names drawn at {size:?}");
         }

@@ -537,7 +537,7 @@ moved off it by the least that will do (it stops at the plate's edge), and one t
 go further than 60 dots is not drawn: the plate it would lie under names who is fought, and the
 body is still there to see. The way's mark and its words move as one, up to 110 dots; behind
 that they are the plate at the frame's edge, which itself stands beside whatever is at that
-edge: a finger's *Menu* and *Sit*, a toast, a long squad. The numbers in the air are not moved:
+edge: a finger's *Menu* and *Sit*, a toast, a long squad; the names keep clear of that one too. The numbers in the air are not moved:
 they last a second and belong to a wound.
 
 ## 4. The screens as grids

@@ -187,19 +187,24 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     let mut layout = HudPlaces::of(ui, facts.cells.iter().map(|c| c.count.is_some()), view.top);
     hud_touch(ui, &view.touch, facts);
     hud_hurt(ui, view.hurt);
-    // What follows the world keeps clear of the plates that stand still, and the names of
-    // the way's mark and its words.
-    let still = plates(ui, facts, &layout, view);
+    // What follows the world keeps clear of the plates that stand still: the way first (one
+    // more plate where it is off the frame), then the names, of it too.
+    let mut still = plates(ui, facts, &layout, view);
     let way = facts
         .goal
         .as_ref()
-        .and_then(|goal| goal_in_frame(ui, vp, goal, &still.all));
-    let marks = way
-        .as_ref()
-        .map_or_else(Vec::new, |(mark, words, _)| vec![*mark, *words]);
+        .and_then(|goal| way_of(ui, vp, goal, &still.all));
+    let marks = match &way {
+        Some(Way::There { mark, words, .. }) => vec![*mark, *words],
+        Some(Way::Edge { plate, .. }) => {
+            still.all.push(*plate);
+            Vec::new()
+        }
+        None => Vec::new(),
+    };
     hud_tags(ui, vp, view.tags, &marks, &still.all);
-    if let Some(goal) = &facts.goal {
-        hud_goal(ui, vp, goal, way, &still.all);
+    if let (Some(goal), Some(way)) = (&facts.goal, way) {
+        hud_goal(ui, goal, way);
     }
     hud_pops(ui, vp, view.pops, view.first_person);
     hud_aim(ui, view.combo);
