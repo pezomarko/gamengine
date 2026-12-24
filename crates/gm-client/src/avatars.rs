@@ -243,6 +243,18 @@ pub struct Avatars {
     /// `--crowd-state NAME[,LAG]`: what the offline crowd plays instead of its round of
     /// stances, each member `LAG` seconds ahead of the one before it (CONTENT.md 9).
     pub crowd_show: Option<(String, f32)>,
+    /// `--crowd-fx KINDS`: the offline crowd fights, by the frame's number, and draws these
+    /// kinds of its effects (LOOK.md 13.6).
+    #[cfg(not(target_arch = "wasm32"))]
+    fight: Option<crate::fx::crowd::CrowdFight>,
+    /// When each frame's effects were made, while a kind of the fight begins late
+    /// (`--crowd-fx KIND@N`): what the first frame it is drawn in costs (`first_frame_ms`).
+    #[cfg(not(target_arch = "wasm32"))]
+    made_at: Vec<(u64, web_time::Instant)>,
+    /// What the frames' effects came to (LOOK.md 13.6): over the run (the `bench:` line)
+    /// and since the last `--report` line.
+    pub fx_drawn: crate::fx::Tally,
+    pub fx_reported: crate::fx::Tally,
 }
 
 /// The ambient light at a body's feet.
@@ -399,7 +411,52 @@ impl Avatars {
             acts: HashMap::new(),
             crowd_act: opts.crowd_act.clone(),
             crowd_show: opts.crowd_state.clone(),
+            #[cfg(not(target_arch = "wasm32"))]
+            fight: opts.crowd_fx.map(crate::fx::crowd::CrowdFight::new),
+            #[cfg(not(target_arch = "wasm32"))]
+            made_at: Vec::new(),
+            fx_drawn: Default::default(),
+            fx_reported: Default::default(),
         })
+    }
+
+    /// The frame's effects are made (LOOK.md 13.6): the offline crowd's fight goes in after
+    /// everything else, the shadows under it, and the whole is counted, once a frame number
+    /// (frame `n`: the bench's frames, which do not move while its crowd's models load).
+    pub fn effects_made(&mut self, n: u64, fx: &mut crate::fx::FxMesh) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(fight) = &self.fight {
+            fx.verts.extend_from_slice(&fight.mesh().verts);
+            if fight.kinds.first().is_some() && self.made_at.last().is_none_or(|m| m.0 != n) {
+                self.made_at.push((n, web_time::Instant::now()));
+            }
+        }
+        self.fx_drawn.count(n, fx);
+        self.fx_reported.count(n, fx);
+    }
+
+    /// The first frame a late kind of the fight is drawn in (`--crowd-fx KIND@N`): its
+    /// number, its milliseconds from its effects made to the next frame's (its drawing, the
+    /// wait for the GPU, the next frame's work up to there), and the middle of the 30 frames
+    /// after it measured alike. What a kind's first frame costs, on the bench line.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn first_frame_ms(&self) -> Option<(u64, f32, f32)> {
+        let first = self.fight.as_ref()?.kinds.first()?;
+        let at = &self.made_at;
+        let ms = |i: usize| Some((at.get(i + 1)?.1 - at.get(i)?.1).as_secs_f32() * 1000.0);
+        let i = at.iter().position(|m| m.0 == first)?;
+        let mut after: Vec<f32> = (i + 1..i + 31).filter_map(ms).collect();
+        after.sort_by(f32::total_cmp);
+        Some((first, ms(i)?, *after.get(after.len() / 2)?))
+    }
+
+    /// The kinds the offline crowd's fight draws (`--crowd-fx`), as the flag names them;
+    /// `off` without the flag.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn crowd_fx(&self) -> String {
+        self.fight
+            .as_ref()
+            .map_or_else(|| "off".to_string(), |f| f.kinds.names())
     }
 
     /// What a body's right hand holds, as motion reads it (MODELS.md 9.1): nothing when
@@ -823,43 +880,48 @@ impl Avatars {
         draws
     }
 
-    /// The offline crowd: every member stands in place and cycles through the animations.
+    /// The offline crowd: every member stands in place and cycles through the animations,
+    /// or, with `--crowd-fx`, fights (LOOK.md 13.6): its stance, its effects and the light
+    /// of a blow on it are those of the frame `n` of its round, and nothing else.
     #[cfg(not(target_arch = "wasm32"))]
+    #[allow(clippy::too_many_arguments)]
     pub fn push_crowd(
         &mut self,
         time: f32,
+        n: u64,
         dt: f32,
         camera: Vec3,
         bsp: &Bsp,
         characters: &Characters,
         boxes: &mut Vec<EntityDraw>,
     ) {
-        const STATES: [u8; 6] = [
-            anim::IDLE,
-            anim::RUN,
-            anim::GUARD,
-            anim::CAST,
-            anim::WINDUP,
-            anim::SWING,
-        ];
+        // The fight's frame first: the zone's word of a blow lights the body it landed on
+        // in the frame it is shown (FEEL.md 3.5).
+        if let Some(fight) = &mut self.fight {
+            let feet = Vec3::Z * Hull::Player.mins().z;
+            let members: Vec<crate::fx::crowd::Member> = self
+                .crowd
+                .iter()
+                .enumerate()
+                .map(|(i, m)| crate::fx::crowd::Member {
+                    key: i as u32,
+                    feet: m.origin + feet,
+                    yaw: m.yaw,
+                    aspects: crowd_aspects(i),
+                })
+                .collect();
+            fight.frame(n, &members, camera);
+        }
         for i in 0..self.crowd.len() {
             let (origin, yaw, frame, model) = {
                 let m = &self.crowd[i];
                 (m.origin, m.yaw, m.frame, m.model)
             };
-            let (state, speed, act) = match &self.crowd_show {
-                // The last member began first: the row reads left to right in time.
-                Some((name, lag)) => {
-                    let behind = (self.crowd.len() - 1 - i) as f32 * lag;
-                    let times = self.crowd_act.as_ref().map(|a| a.0);
-                    shown(name, time - 1.0 - behind, times)
-                }
-                None => (
-                    STATES[(i + (time / 3.0) as usize) % STATES.len()],
-                    300.0,
-                    None,
-                ),
-            };
+            let times = self.crowd_act.as_ref().map(|a| a.0);
+            let show = self.crowd_show.as_ref();
+            let fighting = self.fight.is_some();
+            let (state, speed, act) =
+                crowd_stance(time, n, i, self.crowd.len(), fighting, show, times);
             if let Some(act) = act {
                 let ability = self.crowd_act.as_ref().and_then(|a| a.1.clone());
                 self.acts.insert(i as u32, (act, ability));
@@ -875,13 +937,13 @@ impl Avatars {
                 anim: state,
                 crouched: false,
                 frame,
-                aspects: 1 << (i % 6),
+                aspects: crowd_aspects(i),
                 body: None,
                 named: None,
                 status: 0,
                 model,
                 distance: (origin - camera).length(),
-                lit: 0.0,
+                lit: self.fight.as_ref().map_or(0.0, |f| f.lit(i as u32)),
                 prop: held(&self.crowd_props, i, self.crowd_prop),
                 off: held(&self.crowd_offs, i, self.crowd_off),
                 // The overlay was cut for the striker (`--worn`, LOOK.md 6.6): the
@@ -907,7 +969,15 @@ impl Avatars {
                 },
                 sheathed: self.crowd_sheathed,
             };
+            let shadows = self.shadows.len();
             self.push(&body, dt, bsp, characters, boxes);
+            // A fight's shadows are one of its kinds: `--crowd-fx` without `shadow` has none
+            // (and with `shadow@N`, none before frame N).
+            let shadowless =
+                |f: &crate::fx::crowd::CrowdFight| !f.kinds.at(crate::fx::crowd::Kind::Shadow, n);
+            if self.fight.as_ref().is_some_and(shadowless) {
+                self.shadows.truncate(shadows);
+            }
             // Running on the spot: feed the stride the animator would have seen.
             if speed > 0.0
                 && let Some(t) = self.tracks.get_mut(&(i as u32))
@@ -1017,6 +1087,132 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         "dash" if t < 0.4 => (anim::DASH, 0.0, times),
         "use" if t < 1.2 => (anim::USE, 0.0, None),
         _ => (anim::IDLE, 0.0, None),
+    }
+}
+
+/// The elements of member `i` of the offline crowd: one each, the six in turn.
+#[cfg(not(target_arch = "wasm32"))]
+fn crowd_aspects(i: usize) -> u8 {
+    1 << (i % 6)
+}
+
+/// What member `i` of an offline crowd of `len` plays at `time` seconds and frame `n`: the
+/// stance, the ground speed it runs on the spot at, and the times of what it acts. Its
+/// round of six stances by the clock, three seconds each, at a run; or what
+/// `--crowd-state` shows (`shown`, with `--crowd-act`'s `times`); or, `fighting`
+/// (`--crowd-fx`), standing, the stance of its fight's round by the frame's number alone,
+/// with the times of the blow or the cast it is in.
+#[cfg(not(target_arch = "wasm32"))]
+fn crowd_stance(
+    time: f32,
+    n: u64,
+    i: usize,
+    len: usize,
+    fighting: bool,
+    show: Option<&(String, f32)>,
+    times: Option<Act>,
+) -> (u8, f32, Option<Act>) {
+    const STATES: [u8; 6] = [
+        anim::IDLE,
+        anim::RUN,
+        anim::GUARD,
+        anim::CAST,
+        anim::WINDUP,
+        anim::SWING,
+    ];
+    if fighting {
+        use crate::fx::crowd::{CAST, CrowdFight, RECOVERY, SWING};
+        let state = CrowdFight::stance(n, i);
+        let act = match state {
+            anim::WINDUP | anim::SWING | anim::RECOVER => Some(Act {
+                windup: SWING.windup,
+                active: SWING.active,
+                recover: RECOVERY,
+            }),
+            anim::CAST => Some(Act {
+                windup: CAST,
+                active: 0.0,
+                recover: 0.0,
+            }),
+            _ => None,
+        };
+        return (state, 0.0, act);
+    }
+    match show {
+        // The last member began first: the row reads left to right in time.
+        Some((name, lag)) => {
+            let behind = (len - 1 - i) as f32 * lag;
+            shown(name, time - 1.0 - behind, times)
+        }
+        None => (
+            STATES[(i + (time / 3.0) as usize) % STATES.len()],
+            300.0,
+            None,
+        ),
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    /// LOOK.md 13.6: without `--crowd-fx` the offline crowd plays what it played before the
+    /// flag: its round of six stances by the clock, three seconds each, running on the spot
+    /// (or what `--crowd-state` shows). Fighting, it stands, and its stance is its fight's
+    /// frame's, whatever the clock, with the sword's times for a blow and a cast's to its
+    /// bolt.
+    #[test]
+    fn the_crowd_fights_only_when_told() {
+        const STATES: [u8; 6] = [
+            anim::IDLE,
+            anim::RUN,
+            anim::GUARD,
+            anim::CAST,
+            anim::WINDUP,
+            anim::SWING,
+        ];
+        let show = ("blow".to_string(), 0.1);
+        let mut seen = HashSet::new();
+        for i in 0..48 {
+            for n in 0..240u64 {
+                let time = n as f32 * 0.05;
+                let before = (STATES[(i + (time / 3.0) as usize) % 6], 300.0, None);
+                assert_eq!(crowd_stance(time, n, i, 48, false, None, None), before);
+                let laid_out = shown("blow", time - 1.0 - (47 - i) as f32 * 0.1, None);
+                assert_eq!(
+                    crowd_stance(time, n, i, 48, false, Some(&show), None),
+                    laid_out
+                );
+                let (stance, speed, act) = crowd_stance(time, n, i, 48, true, None, None);
+                assert_eq!(
+                    (stance, speed, act),
+                    crowd_stance(time + 7.0, n, i, 48, true, Some(&show), None),
+                    "no clock"
+                );
+                assert_eq!(
+                    (stance, speed),
+                    (crate::fx::crowd::CrowdFight::stance(n, i), 0.0)
+                );
+                let blow = [anim::WINDUP, anim::SWING, anim::RECOVER].contains(&stance);
+                assert_eq!(
+                    act.map(|a| a.windup),
+                    match stance {
+                        _ if blow => Some(0.15),
+                        anim::CAST => Some(0.2),
+                        _ => None,
+                    }
+                );
+                seen.insert(stance);
+            }
+        }
+        let fought = [
+            anim::IDLE,
+            anim::WINDUP,
+            anim::SWING,
+            anim::RECOVER,
+            anim::CAST,
+        ];
+        assert_eq!(seen, HashSet::from(fought));
     }
 }
 
