@@ -14,7 +14,7 @@ use glam::{Mat4, Vec2, Vec3};
 use gm_bsp::Bsp;
 use gm_core::build::{ContentPack, Sheet};
 use gm_core::collide::{Aabb, sweep_boxes};
-use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move, yaw_vectors};
+use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
 use gm_core::sim::{Input as SimInput, buttons, view_dir};
 use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Hull};
@@ -40,6 +40,7 @@ use winit::window::{CursorIcon, Window, WindowId};
 
 use crate::avatars::{Avatars, Body, DOLL, OWN, stall_boxes, stall_keeper, stall_stand};
 use crate::bag::{Bag, BagAction};
+use crate::camera::{Follow, Seat};
 use crate::character::{MyCharacter, SheetOut, Tab};
 use crate::characters::CharacterDraw;
 use crate::content::Content;
@@ -99,7 +100,7 @@ pub use start::run_web;
 #[cfg(not(target_arch = "wasm32"))]
 pub use start::{open_replay, run};
 use view::*;
-pub(crate) use view::{Sim, third_person_camera};
+pub(crate) use view::{Sim, seat_of_eye};
 use window::*;
 
 const MAX_STEPS_PER_FRAME: u32 = 8;
@@ -121,18 +122,11 @@ const BENCH_YAW_DEG_PER_S: f32 = 20.0;
 /// With a crowd the bench camera swings across it instead of turning away from it.
 const BENCH_CROWD_SWING_DEG: f32 = 22.0;
 
-/// Third-person camera: behind, slightly right and above the eyes (VOCABULARY.md 9).
 /// A blow within this many seconds of the last keeps the combo counter going (MODES.md 4.6).
 const COMBO_SECS: f32 = 2.0;
 
 /// The recoil's punch on the view falls to a third in this long (MODES.md 3.3).
 const PUNCH_DECAY_SECS: f32 = 0.06;
-
-const CAMERA_BACK: f32 = 110.0;
-
-const CAMERA_RIGHT: f32 = 24.0;
-
-const CAMERA_UP: f32 = 12.0;
 
 /// How far the camera ray is resolved for the re-aim.
 const AIM_REACH: f32 = 4096.0;
@@ -164,6 +158,9 @@ struct View {
     /// A crouch or a rise in the air moved the origin by the tuck (MODES.md 3.5): the
     /// drawn origin takes the move back, and lets it go at the eye's pace.
     lift: f32,
+    /// The third person's eye (MODES.md 14), and how much of the own body it shows.
+    rig: crate::camera::Rig,
+    own_drawn: f32,
     /// The scope's zoom this frame (1 without one): the field of view is divided by it
     /// and so is the mouse.
     zoom: f32,
