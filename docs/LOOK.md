@@ -1258,8 +1258,11 @@ clips.
   the party and the sound pass with their desktop clients, the look's and the web's with
   the browser; the published page was opened in headless Chromium at 1920 × 1080 on the
   restarted play stack (60 fps, WebGPU, a fight by script).
-- Not measured: what the effects cost a frame on the iGPU (no display was logged in; they
-  are one draw call of a few hundred triangles).
+- Not measured then: what the effects cost a frame (no display was logged in). They were
+  called one draw call of a few hundred triangles; it is one draw call, but counted from
+  the code (2026-12-24) every body with an element draws 216 triangles of its own in it
+  each frame (its ring 192, its shadow 24), so twenty bodies are 4,320 before any blow.
+  Measured since 2026-12-24 by the effects' bench below.
 - By eye, on the software GPU at 1920 × 1080 and 1280 × 720, on a private stack: the
   wedge, the slash and the names in third person; the swing across the view in first
   person; a firebolt's head at its end. A bolt in flight was not caught by the captures
@@ -1270,6 +1273,41 @@ clips.
 - **A bolt seen end-on is a dot**: the first streak was a few pixels to its own shooter.
   The head got its halo and the tracer from the hand.
 - The view model at 14 units filled the lower half of the frame once it moved.
+
+**The effects' bench (2026-12-24, FEEL.md 8).** Nothing could measure the effects: the offline
+client, which every frame-time gate runs, drew none, and nothing turned them off. Now
+`gm-client --crowd N --crowd-fx KINDS` (BUILDING.md, "Client flags") makes the offline crowd
+fight, through the code the online frame draws a fight with (`fx::crowd::CrowdFight`: the
+zone's word of a blow, `Effects::seen_hit`, then each body's `fighter`, its bolt's
+`projectile`, its area's `area`, the rings, `draw` and `end`), its shadows the frame's as
+always. Each member's round lasts two seconds and is a function of the frame's number and the
+member's index alone (37 frames apart, so no two of a crowd under 120 are at one moment): the
+sword's blow (a wind-up of 150 ms, 60 active, a recovery of 300: its wedge, then its slash), a
+cast of 0.2 s and its bolt for 0.4 s at 1,200 units a second across the crowd, an area of
+radius 128 under it for 0.6 s with its burst (a foe's hurts, a friend's helps), and a blow
+landing on it (its spark, its light; its number is the HUD's, which no bench draws). The
+first member is the one fought (two red lines at its feet), the next three friends the squad
+(dashes): one ring of each side a fight has but the own body's. The kinds are `rings`,
+`shadow`, `wedge`, `slash`, `bolt`, `area` and `hit`, any of them, `all` or `none`, and the
+bodies are the same whichever are drawn (they take the fight's stances, standing), so each
+kind is priced against `none` by difference. A frame drawn twice (a bench's first, while its
+crowd's models load) draws the same; one begun at any frame draws what it would have drawn
+there, with a round of the fight behind it, so the first frame is one of a fight under way
+and every round draws what the round before drew: a bench's means are a round's, whatever
+its length (`fx::crowd`'s tests). A member draws, a frame on average, 192 triangles of ring,
+24 of shadow, 5.5 of wedge, 23.8 of slash, 2.0 of bolt, 110.0 of area and burst and 1.9 of
+spark: 359 a body, a third of it the areas, and the crowd's four side rings 408 more
+(counted by the bench's `fx_tris_avg` over a round, one kind at a time: the kinds add up to
+`all`, 6,154.4 for 16 bodies and 17,647.2 for 48).
+
+What a frame's effects come to is counted where they go to the renderer (`Avatars::
+effects_made`, after the shadows): the triangles of its one draw of them and the bytes it
+uploads (28 a vertex), a frame's mean and its most, on the `bench:` line (`fx_frames=
+fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max= crowd_fx=`) and since the last line on
+`--report`'s (`fx_*`, online too). Without the flag the offline crowd draws what it drew
+(its round of stances by the clock, its shadows), and what an online frame draws through
+`fx.rs` is pinned by a test to its vertices' bits before the bench came
+(`the_online_frame_draws_what_it_drew`).
 
 ### 13.7 Code review (Gemini 3.1 Pro, 2026-10-03, over the change's diff and `fx.rs`)
 

@@ -271,6 +271,15 @@ pub fn print_bench_avatars(report: &Report, avatars: &Avatars, renderer: &Render
         report.fps_avg,
         report.ms_p99,
     );
+    // What the bodies' effects drew a frame and the bytes uploaded for them (LOOK.md 13.6),
+    // and what the crowd fought with (`--crowd-fx`).
+    let fx = &avatars.fx_drawn;
+    let kinds = avatars.crowd_fx();
+    println!(
+        "bench: fx_frames={} {} crowd_fx={kinds}",
+        fx.frames,
+        fx.fields()
+    );
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
