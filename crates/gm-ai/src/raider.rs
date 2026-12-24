@@ -28,6 +28,13 @@ const POST_RADIUS: f32 = 640.0;
 const REORDER_MS: u32 = 4000;
 /// A second creature seen after the orders went out is answered no sooner than this.
 const RESPLIT_MS: u32 = 1000;
+/// Where a leader whose Attack is a shot fights from: nearer than a companion of its kind
+/// (380), who has the whole fight to itself. Past a squad in the way few shots land from
+/// there (measured over 24 seeds a body, COMPANIONS.md 11: at 380 a Veteran did nothing in 2
+/// Gates of 24, at 250 every ranged body does its part in 24; nearer than that they die more).
+const RANGE: f32 = 250.0;
+/// A companion with less than this of its health (per mille) is mended by a leader who can.
+const HURT: u16 = 800;
 /// After a post falls the leader sits, and its squad with it (SKILLS.md 2): until the
 /// wounds it is shown have closed and its own MP is back, no sooner than `REST_MIN_MS` (a
 /// caster's MP comes back slower than health, and the leader is not shown it) and no later
@@ -166,6 +173,7 @@ impl Raider {
     /// One frame. `squad`: the companions it commands, as the zone's `Squad` message lists
     /// them.
     pub fn think(&mut self, s: &Senses<'_>, squad: &[Mate]) -> (Input, Option<Request>) {
+        self.fighter.lanes = self.fights;
         let me = s.pos();
         let home = *self.home.get_or_insert(me);
         let kit = &s.sheet.kit;
@@ -425,10 +433,13 @@ impl Raider {
                 }
                 if self.fights && s.health_frac() > 0.45 {
                     // A kit whose Attack is a shot (a wand, a bow, a crossbow, a musket)
-                    // fights from where a companion of its kind does; one that swings
+                    // fights from `RANGE`; one that swings
                     // closes in, whatever it can also throw (a dagger's knife).
                     let shoots = matches!(self.fighter.plan.primary, Some((_, Use::Shot { .. })));
-                    let range = if shoots { crate::companion::RANGE } else { 0.0 };
+                    let range = if shoots { RANGE } else { 0.0 };
+                    if let Some(ally) = self.patient(s, &squad_bodies) {
+                        return (self.fighter.mend(s, &ally, &hostile), None);
+                    }
                     let input = self.fighter.fight(
                         s,
                         &Engage {
@@ -455,6 +466,25 @@ impl Raider {
                 }
             }
         }
+    }
+
+    /// The companion to mend now, for a kit whose second move or spell mends another: the
+    /// one it is casting at, else the worst hurt it has a mend ready for.
+    fn patient(&self, s: &Senses<'_>, squad: &[&Body]) -> Option<Body> {
+        let Some((slot, Use::Shot { mends: true, .. })) = self.fighter.plan.secondary else {
+            return None;
+        };
+        let casting = s.me.script.as_ref().is_some_and(|r| r.ability == slot);
+        if s.me.script.is_some() && !casting || !casting && !s.ready(slot) {
+            return None;
+        }
+        let hurt = |b: &Body| b.health_for(s.party).unwrap_or(1000);
+        squad
+            .iter()
+            .filter(|b| casting || (hurt(b) < HURT && !b.has(gm_core::vocab::Status::Regen)))
+            .filter(|b| s.dist(b) < 700.0 && s.sees(b))
+            .min_by_key(|b| hurt(b))
+            .map(|b| **b)
     }
 
     /// A frame in the command stance: the button held, nothing else.

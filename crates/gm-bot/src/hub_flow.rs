@@ -10,15 +10,16 @@ use std::time::{Duration, Instant};
 use gm_bsp::Bsp;
 use gm_core::tick::TickRate;
 use gm_hub_proto::protocol::{
-    BodyChoice, BuildChoice, EconOp, EconReply, HubRequest, HubResponse, PLACE_NONE, SessionId, ZoneTicket,
+    BodyChoice, BuildChoice, EconOp, EconReply, HubRequest, HubResponse, PLACE_NONE, SessionId,
+    ZoneTicket,
 };
 use gm_hub_proto::{HubClient, HubClientError};
 use gm_net::transport::client_config;
 use quinn::rustls::pki_types::CertificateDer;
 use tracing::info;
 
-use crate::brain::Behaviour;
 use crate::bot::{BotConfig, BotExit, BotReport, run_bot_with_token};
+use crate::brain::Behaviour;
 
 #[derive(Clone, Debug)]
 pub struct HubFlowConfig {
