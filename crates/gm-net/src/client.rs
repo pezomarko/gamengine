@@ -222,6 +222,19 @@ impl ClientState {
         self.sheet = sheet;
     }
 
+    /// What the own body wears, or its build, changed where it stands (GEAR.md 2, MATRIX.md
+    /// 25): the zone's body was rearmed for the new kit, and so is the prediction, with
+    /// every frame of it still in flight. A frame's state names abilities by the kit's
+    /// slots (the chain, the script, the cooldowns), and the next snapshot replays from one
+    /// of them: left with the old kit's slots, it brought them back under the new kit.
+    pub fn rearm(&mut self, sheet: Sheet) {
+        let was = std::mem::replace(&mut self.sheet, sheet);
+        self.mover.rearm(&was.kit, &self.sheet, self.tick);
+        for (tick, _, mover) in &mut self.ring {
+            mover.rearm(&was.kit, &self.sheet, *tick);
+        }
+    }
+
     /// Server tick the client displays for other entities, `extra_ticks` past the newest
     /// snapshot (the caller's sub-tick progress since it arrived, at most about one tick).
     pub fn render_tick(&self, extra_ticks: f32) -> f32 {
@@ -1090,6 +1103,47 @@ mod tests {
             x_before
         );
         assert!(c.stats.replayed_ticks >= 4);
+    }
+
+    /// The review build of 2026-12-24: the Yard's pass put a second move into the kit in the
+    /// middle of a sword's chain, and for most of a second the first cell of the bar said
+    /// "Shield Wall": the chain had come back from a frame in flight with the old kit's
+    /// slots.
+    #[test]
+    fn a_rearm_reaches_the_frames_in_flight() {
+        let world = BoxWorld::floor();
+        let mut c = client(1);
+        let at = own_state(Vec3::new(0.0, 0.0, 24.0), Vec3::ZERO, true, true);
+        c.on_snapshot(&world, &snap(10, 0, 0, vec![at]).encode(None))
+            .unwrap();
+        // In a chain's window, one skill cooling, eight frames not acknowledged yet.
+        let was = c.sheet.kit.clone();
+        let cooling = was.abilities[1].id;
+        c.mover.chain = Some((0, 1, 9999));
+        c.mover.cooldowns[1] = 9999;
+        for _ in 0..8 {
+            c.local_tick(&world, Input::default());
+        }
+        let mut sheet = c.sheet.clone();
+        sheet.kit.abilities.rotate_left(1);
+        let now = sheet
+            .kit
+            .abilities
+            .iter()
+            .position(|a| a.id == cooling)
+            .unwrap();
+        c.rearm(sheet);
+        assert_eq!(c.mover.chain, None);
+        // The zone's word on a frame in flight, with a stamina the prediction did not have.
+        let mut s = snap(12, 0, 4, vec![at]);
+        s.own.stamina = 6;
+        c.on_snapshot(&world, &s.encode(None)).unwrap();
+        assert_eq!(c.stats.corrections, 0);
+        assert!(c.stats.replayed_ticks >= 4, "replayed from the frame");
+        assert_eq!(c.mover.chain, None, "the old kit's chain came back");
+        assert_eq!(c.mover.cooldowns[now], 9999);
+        let cooling = c.mover.cooldowns.iter().filter(|&&t| t == 9999).count();
+        assert_eq!(cooling, 1, "the cooldown is with its ability alone");
     }
 
     #[test]
