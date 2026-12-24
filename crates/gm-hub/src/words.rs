@@ -63,3 +63,43 @@ pub fn rite(why: &Refused, pack: &ContentPack) -> Option<String> {
         Refused::NoForm => w(W::SaidRiteNoFormText).into(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    /// The files the servers' sweep has been through say nothing of their own (WORDS.md
+    /// 5.4): no string of three words is left in them but what the database is asked
+    /// and what a log is told. A file joins the list when its sentences have moved to
+    /// the table; the list only grows.
+    #[test]
+    fn the_swept_files_say_only_what_the_table_says() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let sql = ["select ", "insert ", "update ", "delete ", "with "];
+        for file in ["party.rs", "rite.rs"] {
+            let source = std::fs::read_to_string(src.join(file)).unwrap();
+            let code: String = source
+                .lines()
+                .map(|line| line.split("//").next().unwrap_or(""))
+                .filter(|line| {
+                    let line = line.trim_start();
+                    !["info!(", "warn!(", "debug!(", "error!("]
+                        .iter()
+                        .any(|log| line.starts_with(log))
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            for quoted in code.split('"').skip(1).step_by(2) {
+                let words = quoted.split_whitespace().filter(|w| w.len() > 1).count();
+                let asked_of_the_database = sql.iter().any(|verb| quoted.starts_with(verb))
+                    || quoted.contains("$1")
+                    || quoted.contains(" = ");
+                // (A log's line that carries an error: `"...: {e}"`, on a line of its own
+                // under the macro's name.)
+                let told_to_the_log = quoted.contains("{e}") || quoted.contains("{e:?}");
+                assert!(
+                    words < 3 || asked_of_the_database || told_to_the_log,
+                    "{file} still says {quoted:?} itself"
+                );
+            }
+        }
+    }
+}

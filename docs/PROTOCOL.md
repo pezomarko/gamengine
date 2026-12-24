@@ -1252,8 +1252,11 @@ to the client of the character they are about, and to nobody else.
   of a party's people. **A trial whose `own` is 0 asks nothing** (the Hall, the
   Antechamber, every role trial): `own_part` is still sent as a fact, but a client shows
   neither the part nor a rule for such a trial; it reads `own` from the pack
-  (`ContentPack.trials`, by `key`) and words "at least `own` of your party's work, or the
-  last blow" only where `own` is above 0 (10 per mille is 1%). `last_blow`: its own hand felled the last creature of the
+  (`ContentPack.trials`, by `key`) and says the rule only where `own` is above 0 (10 per mille is 1%), and
+  never as a share: at 1% the rule is "you took part", so the tracker says "Strike or heal to
+  make this fight yours." until the player has, "This fight counts for you." after, and a
+  result that did not count says "Strike an enemy or heal an ally yourself, and it is yours."
+  (`stagecard.join_in`, `took_part`, `not_counted_how`, `trialcard.own`; WORDS.md). `last_blow`: its own hand felled the last creature of the
   encounter to fall. `party_deaths`: deaths among it and its companions. `helpers`: the
   other bodies of its party on the ledger (companions, and the people of its party), the
   most damage first, five at most, each with its share of the party's damage and of the

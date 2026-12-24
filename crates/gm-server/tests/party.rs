@@ -686,9 +686,9 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     let invite = |name: &str| FromClient::PartyInvite { name: name.into() };
     assert_eq!(
         ana_hand.ask(invite("Zed")).await,
-        "nobody called Zed is in the game"
+        said(W::SaidPartyNotInGameText, &[("who", "Zed".into())])
     );
-    assert_eq!(ana_hand.ask(invite("ANA")).await, "that is you");
+    assert_eq!(ana_hand.ask(invite("ANA")).await, w(W::SaidPartySelfText));
     assert_eq!(
         ana_hand.ask(invite("x")).await,
         w(W::SaidPartyNoSuchNameText)
@@ -706,7 +706,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     assert_eq!(from, "Ana");
     assert_eq!(
         ana_hand.ask(invite("Bojan")).await,
-        "Bojan has been asked already"
+        said(W::SaidPartyAskedAlreadyText, &[("who", "Bojan".into())])
     );
     let answer = |from: &str, join| FromClient::PartyAnswer {
         from: from.into(),
@@ -714,7 +714,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     };
     assert_eq!(
         bojan_hand.ask(answer("Cvita", true)).await,
-        "that invitation is gone"
+        w(W::SaidPartyInviteGoneText)
     );
     let joined = "you are in a party: Ana, Bojan";
     assert_eq!(bojan_hand.ask(answer("ana", true)).await, joined);
@@ -757,9 +757,12 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     bojan_hand.hears_no("somebody else's whisper", heard).await;
     cvita_hand.hears_no("a party's line", heard).await;
     cvita_hand.say(whisper("Zed", "hello"));
-    assert_eq!(cvita_hand.line().await, "nobody called Zed is in the game");
+    assert_eq!(
+        cvita_hand.line().await,
+        said(W::SaidPartyNotInGameText, &[("who", "Zed".into())])
+    );
     cvita_hand.say(FromClient::PartySay("anybody?".into()));
-    assert_eq!(cvita_hand.line().await, "you are in no party");
+    assert_eq!(cvita_hand.line().await, w(W::SaidPartyNoneText));
     // They are chat: an account's five lines are five of any kind, and the sixth is
     // refused to its sender alone (Cvita has said three).
     cvita_hand.say(whisper("Ana", "one"));
@@ -898,7 +901,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     assert!(bojan_hand.party().await.is_empty());
     assert_eq!(
         ana_hand.ask(FromClient::PartyLeave).await,
-        "you are in no party"
+        w(W::SaidPartyNoneText)
     );
     drop(bojan_hand);
 

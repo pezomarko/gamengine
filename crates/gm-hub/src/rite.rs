@@ -28,6 +28,7 @@ use gm_core::build::Build;
 use gm_hub_proto::protocol::{RiteCard, RiteForm};
 use gm_net::control::RITE;
 use sqlx::Row;
+use tracing::error;
 
 use crate::economy::{EconError, Economy, Tx, character_holder, internal, lock_holders, weapon_in};
 use crate::ladder::Step;
@@ -165,7 +166,7 @@ impl Economy {
                 .ok_or(EconError::NotFound)?;
         let build: Build = serde_json::from_value(row.try_get("build").map_err(internal)?)
             .map_err(|e| {
-                tracing::error!(character, "stored build does not parse: {e}");
+                error!(character, "stored build does not parse: {e}");
                 EconError::Internal
             })?;
         let build_seq: i64 = row.try_get("build_seq").map_err(internal)?;
@@ -333,12 +334,7 @@ async fn wake(tx: &mut Tx<'_>, character: i64, item: i64, form: &str) -> Result<
     if done == 1 {
         Ok(())
     } else {
-        tracing::error!(
-            character,
-            item,
-            form,
-            "the Essence was awake under the lock"
-        );
+        error!(character, item, form, "an Essence was awake under the lock");
         Err(EconError::Internal)
     }
 }
