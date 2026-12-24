@@ -214,7 +214,8 @@ Assembly Mound; the School, which has no door by day.
 
 **Deep place.** The field itself, when all five doors are open.
 
-**Closed way.** The King's Road north, to Gvozd.
+**Closed way.** The King's Road north, up into the Gvozd. The word means a wooded mountain:
+the wall that closes the north of the map is the Gvozd itself, and the last king dies on it.
 
 ## 11. Rejected
 

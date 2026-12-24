@@ -119,6 +119,10 @@ That is all the victory there is: the curse is not lifted, it is heard to its en
 The King's Road opens on the calendar, not on a kill. The foreign king's host crosses the
 river in the north, and Petar rides to meet it at the wooded mountain, as he did.
 
+- **The cross-bearers.** In the winter before Gvozd a foreign army bound for the Holy
+  Sepulchre crosses the land, starving and lost in fog: the very war the legend's king was
+  killed for, come in the flesh, six years late. It is nobody's friend and nobody's enemy,
+  and what the people do with it is remembered.
 - **The crown.** The Lame One has it. The Pit's Mouth is the book's hardest descent, and
   what is brought up is Zvonimir's crown. The king wears it to Gvozd.
 - **The ride.** Everyone sworn may ride. What the server did in acts II and III rides too:

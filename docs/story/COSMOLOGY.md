@@ -65,6 +65,12 @@ What it gives: the oath lives in the weapon it was sworn on. That is the **Essen
 
 What breaking it costs, in the oath's own old words: the breaker turns **yellow as gold**,
 he is **cut by his own weapon**, and, as the people add, **the earth will not take him**.
+(The first two are the oldest Slavic oath ever written down: the Rus swore it to the
+Greeks in the tenth century, by Perun and by Veles. No source has Croats swearing it; the
+story lends it to the old faith's half of the oath and says so. The Cross's half is the
+people's own: the covenant sworn on Saint Peter after the baptism, never to carry war into
+a foreign land, with the saint's help promised against whoever attacks them.)
+
 Each of the three is in the game already. The Warden's men hide their faces (START.md 9).
 The Essence they once had is turned against them, which is why they wear no sign and why
 their iron rusts. And the Warden gets up two minutes after he is killed.
@@ -105,6 +111,11 @@ which land). A stone is what the game calls an altar.
   to rest there, and what is killed nearby stays down a little longer.
 
 ## 6. The Curse
+
+The legend's king had called the people to a war over the sea. Their first covenant forbade
+it and their oath to him demanded it. They kept the one by breaking the other, with their
+hands. The books say only that he died; the people say he was killed, and the world is as
+the people say.
 
 The legend gives the king's dying words: that the faithless Croats shall never again have a
 lord of their own tongue, and shall always be subject to a foreign one. In the world it did

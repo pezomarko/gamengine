@@ -46,14 +46,17 @@ two sisters, and where each of them swore, a stone was set. For four hundred yea
 held the people together: under dukes, then under kings, between an empire in the west and
 an empire in the east, against the horde that had owned the land before them.
 
-In 1089 the good king Zvonimir was killed by his own men at an assembly, at the Five
-Churches. Dying, he cursed them: they would never again have a lord of their own tongue. The
+In 1089 the good king Zvonimir called the people to a war beyond the sea. Their first
+covenant, sworn on Saint Peter after the baptism, was never to carry war into a foreign
+land. One oath stood against the other, and his own men killed him at the assembly, at the
+Five Churches. Dying, he cursed them: they would never again have a lord of their own tongue. The
 oath broke with him. The men who did it could not show their faces again, and since that day
 the dead of the land do not rest, the old enemies come back to what was theirs, and every
 power that ever wanted the land has a claim on it.
 
-The game begins in the reign of Petar Svačić, the last king of the people's blood, who holds
-Pomer and little else. A new character walks in through the gate, learns to fight in the
+The game begins in the reign of Petar, the last king of the people's blood, who holds Pomer
+and little else. (The sources call him only Petar; the schoolbooks and the streets say
+Svačić, the historians Snačić, after his kindred: section 11.) A new character walks in through the gate, learns to fight in the
 Yard, goes down under the city to the first stone and the thing that guards it, and swears.
 That is the Rite: one person, tied back into the oath of the whole people. The story of the
 game is that work done over and over, land by land and stone by stone, while the king's time
@@ -240,3 +243,8 @@ Nothing waits for these.
 - **Where each land lies on the real map.** Only Pomer and Quarry Hills are fixed; section 7
   assumes the starting valley is south, because the Yard's gateway faces south.
 - **Whether the king is met in person**, and where his hall stands in Pomer.
+- **The king's name.** Josip wrote Svačić, as every street does. The dossier
+  (`research/01-chronicle.md` 3.23) shows it is a nineteenth-century misreading of Snačić,
+  his kindred, and that the sources call him Petar and nothing more. Proposed: in the world
+  he is King Petar, of the Snačić kindred; the chapters say Svačić only where they speak of
+  the name people know.
