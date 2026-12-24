@@ -30,6 +30,27 @@ pub struct CharacterDraw {
     /// armour's overlay covers, a bit per bone; a triangle whose first vertex belongs
     /// mostly to one of them is left out.
     pub hide: u32,
+    /// How much of it is drawn before a near eye.
+    pub veil: Veil,
+}
+
+/// How a body gives way to an eye that is near it (MODES.md 14.3): pixels of it are left
+/// out in an even pattern, so that what stands behind it shows between them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Veil {
+    /// The share of its pixels that is drawn, 0 to 1.
+    pub drawn: f32,
+    /// Nothing of it is drawn nearer to the eye than this (units of depth), and all of it
+    /// from twice that; 0 leaves the near plane to cut it, as the first person's hands.
+    pub near: f32,
+}
+
+impl Veil {
+    /// All of it, however near.
+    pub const NONE: Veil = Veil {
+        drawn: 1.0,
+        near: 0.0,
+    };
 }
 
 /// What the animation and the caches need to know about a loaded model.
@@ -62,8 +83,11 @@ struct GpuModel {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Block {
     bones: [[[f32; 4]; 4]; BONES],
+    /// w: the hidden bones.
     scale: [f32; 4],
+    /// w: `Veil::drawn`.
     tint: [f32; 4],
+    /// w: `Veil::near`.
     light: [f32; 4],
 }
 
@@ -98,6 +122,8 @@ struct VsOut {
     @location(2) @interpolate(flat) hidden: u32,
     // The share of the map's fog between the eye and the vertex (LOOK.md 14).
     @location(3) fog: f32,
+    // The share of its pixels drawn, and the depth nothing of it is drawn nearer than.
+    @location(4) @interpolate(flat) veil: vec2<f32>,
 };
 
 @vertex fn vs_main(in: VsIn) -> VsOut {
@@ -125,11 +151,23 @@ struct VsOut {
     out.fog = fog_at(world.xyz, globals.eye.xyz, globals.params.y);
     let hide = u32(character.scale.w);
     out.hidden = (hide >> in.joints.x) & 1u;
+    out.veil = vec2<f32>(character.tint.w, character.light.w);
     return out;
+}
+
+// Which pixels go first: the 4 by 4 ordered pattern, 1/32 to 31/32.
+fn sieve(pixel: vec2<f32>) -> f32 {
+    let p = vec2<u32>(pixel) & vec2<u32>(3u);
+    let q = p.x ^ p.y;
+    let n = ((q & 1u) << 3u) | ((p.y & 1u) << 2u) | (q & 2u) | ((p.y & 2u) >> 1u);
+    return (f32(n) + 0.5) / 16.0;
 }
 
 @fragment fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     if (in.hidden != 0u) { discard; }
+    // The fragment's w is one over its depth.
+    let near = clamp(1.0 / (in.clip.w * max(in.veil.y, 0.001)) - 1.0, 0.0, 1.0);
+    if (min(in.veil.x, near) < sieve(in.clip.xy)) { discard; }
     let albedo = textureSample(atlas, atlas_sampler, in.uv);
     if (albedo.a < 0.5) { discard; }
     return vec4<f32>(mix(albedo.rgb * in.shade, globals.fog_color.rgb, in.fog), 1.0);
@@ -631,8 +669,8 @@ impl Characters {
                 bones: [[[0.0; 4]; 4]; BONES],
                 // The fourth number carries the hidden bones (24 bits: exact in a float).
                 scale: [m.scale[0], m.scale[1], m.scale[2], d.hide as f32],
-                tint: [d.tint[0], d.tint[1], d.tint[2], 1.0],
-                light: [d.light[0], d.light[1], d.light[2], 1.0],
+                tint: [d.tint[0], d.tint[1], d.tint[2], d.veil.drawn],
+                light: [d.light[0], d.light[1], d.light[2], d.veil.near],
             };
             match d.attach {
                 Some(attach) => block.bones[0] = (d.world * attach).to_cols_array_2d(),

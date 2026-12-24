@@ -210,11 +210,9 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             let (at, yaw, pitch) = p.scene(opts.third_person, &mut bodies, &mut boxes);
             eye = at;
             replay_camera = Some(if opts.third_person {
-                (
-                    crate::app::third_person_camera(&bsp, at, yaw, pitch),
-                    yaw,
-                    pitch,
-                )
+                let lens = crate::render::near_half(w as f32 / h as f32);
+                let seat = crate::app::seat_of_eye(at, yaw, pitch, lens);
+                (crate::camera::Rig::still(&bsp, &seat).eye, yaw, pitch)
             } else {
                 (at, yaw, pitch)
             });

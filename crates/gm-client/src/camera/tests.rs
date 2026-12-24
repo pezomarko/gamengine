@@ -1,0 +1,520 @@
+//! The eye against scenes built here, and against every built map at places found by what
+//! they are (MODES.md 14.4): no map's layout is named.
+
+use std::collections::BTreeMap;
+
+use gm_core::collide::BoxWorld;
+use gm_core::sim::CROUCH_DROP;
+use gm_core::vocab::ArchetypeFrame;
+
+use super::*;
+
+#[path = "bodies.rs"]
+mod bodies;
+
+const FEET: f32 = 24.0;
+const FAR: f32 = 2048.0;
+const DT: f32 = 1.0 / 60.0;
+const FRAMES: [ArchetypeFrame; 4] = [
+    ArchetypeFrame::Colossus,
+    ArchetypeFrame::Striker,
+    ArchetypeFrame::Caster,
+    ArchetypeFrame::Infiltrator,
+];
+
+/// The pitches one plays at (more is a look at the sky or at one's feet).
+const LEVEL: std::ops::RangeInclusive<f32> = -46.0..=61.0;
+
+/// Boxes about a body at the origin, its feet on the floor.
+struct Scene {
+    name: &'static str,
+    world: BoxWorld,
+    crouched: bool,
+}
+
+/// Everything on the far side of a plane `at` along an axis (0 x, 1 y, 2 z).
+fn beyond(axis: usize, at: f32) -> (Vec3, Vec3) {
+    let (mut lo, mut hi) = (Vec3::splat(-FAR), Vec3::splat(FAR));
+    if at < 0.0 {
+        hi[axis] = at;
+    } else {
+        lo[axis] = at;
+    }
+    (lo, hi)
+}
+
+fn pillar(x: f32, y: f32, half: f32) -> (Vec3, Vec3) {
+    (
+        Vec3::new(x - half, y - half, 0.0),
+        Vec3::new(x + half, y + half, 200.0),
+    )
+}
+
+fn scene(name: &'static str, crouched: bool, walls: &[(Vec3, Vec3)]) -> Scene {
+    let mut world = BoxWorld::floor();
+    for (lo, hi) in walls {
+        world.push(*lo, *hi);
+    }
+    Scene {
+        name,
+        world,
+        crouched,
+    }
+}
+
+/// Rooms as the game has them: a wall at the back or before the face, corners, pillars.
+fn rooms() -> Vec<Scene> {
+    let (back, side) = (beyond(0, -16.5), beyond(1, -16.5));
+    vec![
+        scene("open", false, &[]),
+        scene("a wall behind", false, &[back]),
+        scene("a wall ahead", false, &[beyond(0, 16.5)]),
+        scene("a corner", false, &[back, side]),
+        scene("a corner, 94 high", false, &[back, side, beyond(2, 94.0)]),
+        scene("a pillar", false, &[pillar(-48.0, 0.0, 16.0)]),
+        scene("a thin pillar", false, &[pillar(-40.0, -12.0, 3.0)]),
+        scene("a wall behind, crouched", true, &[back]),
+    ]
+}
+
+/// Narrower than the game has: ceilings just over the crown, a passage hardly wider than
+/// the body, a crawl hole and its dead end.
+fn holes() -> Vec<Scene> {
+    let (back, side) = (beyond(0, -16.5), beyond(1, -16.5));
+    let passage = [beyond(1, 20.0), beyond(1, -20.0), beyond(2, 64.0)];
+    let crawl = [beyond(1, 32.0), beyond(1, -32.0), beyond(2, 40.0)];
+    vec![
+        scene("58 high", false, &[beyond(2, 58.0)]),
+        scene("a corner, 58 high", false, &[back, side, beyond(2, 58.0)]),
+        scene("a passage", false, &passage),
+        scene("its end", false, &[&passage[..], &[back]].concat()),
+        scene("a crawl hole", true, &crawl),
+        scene("its end, crouched", true, &[&crawl[..], &[back]].concat()),
+    ]
+}
+
+fn seat(frame: ArchetypeFrame, crouched: bool, yaw: f32, pitch: f32, follow: Follow) -> Seat {
+    let centre = Vec3::Z * (FEET + 0.03);
+    let eye = Hull::Player.eye_height() - if crouched { CROUCH_DROP } else { 0.0 };
+    Seat {
+        centre,
+        head: centre + Vec3::Z * eye,
+        crown: crown(frame),
+        yaw,
+        pitch,
+        follow,
+        lens: crate::render::near_half(16.0 / 9.0),
+    }
+}
+
+/// What is wrong with an eye there.
+fn wrong(world: &dyn CollisionWorld, seat: &Seat, eye: Vec3) -> Option<&'static str> {
+    if seat.in_body(eye) {
+        return Some("in the body");
+    }
+    if !clear(world, seat.head, eye) {
+        return Some("no line to the head");
+    }
+    let ahead = view_dir(seat.yaw, seat.pitch) * crate::render::NEAR;
+    let (_, right) = yaw_vectors(seat.yaw);
+    let up = right.cross(view_dir(seat.yaw, seat.pitch));
+    let cut = [
+        (1.0, 1.0),
+        (-1.0, 1.0),
+        (1.0, -1.0),
+        (-1.0, -1.0),
+        (0.0, 0.0),
+    ]
+    .iter()
+    .any(|(x, y)| {
+        let at = ahead + right * (seat.lens.x * x) + up * (seat.lens.y * y);
+        !clear(world, eye, eye + at)
+    });
+    cut.then_some("a wall cut by the near plane")
+}
+
+/// The eye from the body, as the view has it: how the picture stands.
+fn in_view(seat: &Seat, eye: Vec3) -> Vec3 {
+    let (ahead, right) = yaw_vectors(seat.yaw);
+    let o = eye - seat.head;
+    Vec3::new(o.dot(ahead), o.dot(right), o.z)
+}
+
+/// Pitches a style allows, `step` degrees apart.
+fn pitches(follow: Follow, step: usize) -> Vec<f32> {
+    let (lo, hi) = match follow {
+        Follow::Shoulder => (-89, 89),
+        Follow::Orbit(_) => (5, 80),
+    };
+    let mut all: Vec<f32> = (lo..=hi).step_by(step).map(|p| p as f32).collect();
+    all.push(hi as f32);
+    all
+}
+
+/// What a sweep of one scene found.
+#[derive(Default)]
+struct Found {
+    eyes: usize,
+    wrong: BTreeMap<&'static str, usize>,
+    first: Option<String>,
+    /// The largest step of a turn, between two frames: at the pitches one plays at, and
+    /// looking steeply up or down.
+    step: f32,
+    steep: f32,
+}
+
+/// Every yaw and pitch of a scene, the eye at rest and the eye of a view that turns at
+/// `rate` degrees a second.
+fn sweep_of(s: &Scene, follow: Follow, frames: &[ArchetypeFrame], step: usize, rate: f32) -> Found {
+    let mut found = Found::default();
+    for frame in frames {
+        for pitch in pitches(follow, step) {
+            let mut rig = Rig::default();
+            let mut last: Option<Vec3> = None;
+            let turn = rate * DT;
+            for i in 0..(400.0 / turn) as usize {
+                let k = seat(*frame, s.crouched, i as f32 * turn, pitch, follow);
+                let turning = rig.frame(&s.world, &k, DT).eye;
+                let still = Rig::still(&s.world, &k).eye;
+                for (how, eye) in [("turning", turning), ("at rest", still)] {
+                    found.eyes += 1;
+                    if let Some(what) = wrong(&s.world, &k, eye) {
+                        *found.wrong.entry(what).or_insert(0) += 1;
+                        found.first.get_or_insert_with(|| {
+                            format!("{how}, {frame:?}, yaw {}, pitch {pitch}: {eye}", k.yaw)
+                        });
+                    }
+                }
+                let now = in_view(&k, turning);
+                // The rig's first moments know nothing of the turn yet.
+                if i > 20 {
+                    let most = if LEVEL.contains(&pitch) {
+                        &mut found.step
+                    } else {
+                        &mut found.steep
+                    };
+                    *most = most.max(last.map_or(0.0, |l| l.distance(now)));
+                }
+                last = Some(now);
+            }
+        }
+    }
+    found
+}
+
+/// The scenes side by side, a thread each.
+fn each<T: Send>(scenes: &[Scene], job: impl Fn(&Scene) -> T + Sync) -> Vec<T> {
+    std::thread::scope(|scope| {
+        let job = &job;
+        let all: Vec<_> = scenes.iter().map(|s| scope.spawn(move || job(s))).collect();
+        all.into_iter()
+            .map(|t| t.join().expect("a scene"))
+            .collect()
+    })
+}
+
+#[test]
+fn in_the_open_the_eye_is_where_it_always_was() {
+    let world = BoxWorld::floor();
+    for frame in FRAMES {
+        let k = seat(frame, false, 37.0, 10.0, Follow::Shoulder);
+        let (_, right) = yaw_vectors(k.yaw);
+        let shot = Rig::still(&world, &k);
+        // 110 behind, 24 to the right, 12 up; two over the crown of the tall.
+        let up = RISE.max(crown(frame) + 2.0);
+        let was = k.head - view_dir(k.yaw, k.pitch) * BACK + right * SIDE + Vec3::Z * up;
+        assert!(
+            shot.eye.distance(was) < 0.01,
+            "{frame:?}: {} {was}",
+            shot.eye
+        );
+        assert_eq!(shot.body, 1.0);
+        for dist in [120.0, 240.0, 400.0] {
+            let k = seat(frame, false, 37.0, 20.0, Follow::Orbit(dist));
+            let shot = Rig::still(&world, &k);
+            let was = k.centre - view_dir(k.yaw, k.pitch) * dist + Vec3::Z * 90.0 * dist / 240.0;
+            assert!(shot.eye.distance(was) < 0.01, "{dist}: {} {was}", shot.eye);
+            assert_eq!(shot.body, 1.0);
+        }
+    }
+    // Twelve over the eye for all but the two large bodies.
+    assert_eq!(
+        FRAMES.map(|f| Post::Right.at(crown(f)).z),
+        [16.0, 12.0, 12.0, 12.0]
+    );
+}
+
+#[test]
+fn the_eye_is_outside_the_body_with_a_clear_line_to_the_head() {
+    let scenes: Vec<Scene> = rooms().into_iter().chain(holes()).collect();
+    let frames = [ArchetypeFrame::Colossus, ArchetypeFrame::Infiltrator];
+    let bad: Vec<String> = each(&scenes, |s| {
+        [Follow::Shoulder, Follow::Orbit(240.0)].map(|follow| {
+            let f = sweep_of(s, follow, &frames, 25, 450.0);
+            f.first
+                .map(|e| format!("{} {follow:?}: {:?} of {}, {e}", s.name, f.wrong, f.eyes))
+        })
+    })
+    .into_iter()
+    .flatten()
+    .flatten()
+    .collect();
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A turn of 180 degrees a second in every room: the eye moves in the picture by no more
+/// than an eighth of its boom between two frames. Until 2026-12-24 a pillar passing behind
+/// the body moved it by 85 units of its 110 at once, and by 253 in the orbit.
+#[test]
+fn a_turn_moves_the_eye_without_a_jump() {
+    let steps = each(&rooms(), |s| {
+        [(Follow::Shoulder, BACK), (Follow::Orbit(240.0), 246.0)].map(|(follow, boom)| {
+            let most = pitches(follow, 15)
+                .into_iter()
+                .filter(|p| LEVEL.contains(p))
+                .map(|p| turn_step(s, follow, p))
+                .fold(0.0f32, f32::max);
+            (s.name, follow, most, most / boom)
+        })
+    });
+    for (name, follow, units, share) in steps.into_iter().flatten() {
+        assert!(
+            share < 1.0 / 8.0,
+            "{name} {follow:?}: {units:.1} u in a frame"
+        );
+    }
+}
+
+fn turn_step(s: &Scene, follow: Follow, pitch: f32) -> f32 {
+    let mut most = 0.0f32;
+    for frame in [ArchetypeFrame::Colossus, ArchetypeFrame::Striker] {
+        let mut rig = Rig::default();
+        let mut last = None;
+        for i in 0..150 {
+            let k = seat(frame, s.crouched, i as f32 * 3.0, pitch, follow);
+            let now = in_view(&k, rig.frame(&s.world, &k, DT).eye);
+            if let Some(l) = last.filter(|_| i > 20) {
+                most = most.max(now.distance(l));
+            }
+            last = Some(now);
+        }
+    }
+    most
+}
+
+/// A body that runs backwards to a wall, stands there and runs away from it: the boom
+/// comes in no faster than the wall and goes out again, a little at a time.
+#[test]
+fn the_boom_comes_in_before_a_wall_and_goes_out_after_it() {
+    let mut world = BoxWorld::floor();
+    let (lo, hi) = beyond(0, -16.5);
+    world.push(lo, hi);
+    for (follow, whole) in [(Follow::Shoulder, BACK), (Follow::Orbit(240.0), 246.0)] {
+        let mut rig = Rig::default();
+        let mut x = 300.0f32;
+        let mut long: Vec<f32> = Vec::new();
+        for i in 0..240 {
+            let speed = match i {
+                0..60 => -320.0,
+                60..90 => 0.0,
+                _ => 320.0,
+            };
+            x = (x + speed * DT).max(0.0);
+            let mut k = seat(ArchetypeFrame::Striker, false, 0.0, 10.0, follow);
+            k.centre.x += x;
+            k.head.x += x;
+            let shot = rig.frame(&world, &k, DT);
+            assert_eq!(wrong(&world, &k, shot.eye), None, "frame {i}");
+            long.push(shot.eye.distance(k.head));
+        }
+        let step = long
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0.0f32, f32::max);
+        assert!(step < whole / 9.0, "{follow:?}: {step:.1} u in a frame");
+        assert!(long[80] < 35.0, "{follow:?}: at the wall {:.1}", long[80]);
+        assert!(
+            long[239] > whole * 0.98,
+            "{follow:?}: out again {:.1}",
+            long[239]
+        );
+        // It never comes in again on its way out.
+        assert!(long[90..].windows(2).all(|w| w[1] >= w[0] - 0.01));
+    }
+}
+
+/// A door's jamb behind the body and to its left: the eye comes in until it hides neither
+/// shoulder (a clear line to the head alone leaves half of the body behind it).
+#[test]
+fn a_jamb_hides_no_half_of_the_body() {
+    let mut world = BoxWorld::floor();
+    world.push(Vec3::new(-60.0, -2.0, 0.0), Vec3::new(-18.0, 200.0, 200.0));
+    let k = seat(ArchetypeFrame::Striker, false, 0.0, 0.0, Follow::Shoulder);
+    let left = k.head + Vec3::new(0.0, SHOULDER, -NECK);
+    let open = k.head + Vec3::new(-BACK, -SIDE, RISE);
+    assert!(clear(&world, k.head, open) && !clear(&world, left, open));
+    let eye = Rig::still(&world, &k).eye;
+    assert!(clear(&world, left, eye), "{eye}");
+    assert_eq!(wrong(&world, &k, eye), None);
+    // No nearer than that asks for.
+    assert!((-60.0..-30.0).contains(&eye.x), "{eye}");
+}
+
+#[test]
+fn the_aim_is_taken_from_the_eye_of_the_frame() {
+    for s in rooms() {
+        let mut rig = Rig::default();
+        for i in 0..40 {
+            let k = seat(
+                ArchetypeFrame::Striker,
+                s.crouched,
+                i as f32 * 9.0,
+                5.0,
+                Follow::Shoulder,
+            );
+            let shot = rig.frame(&s.world, &k, DT);
+            assert_eq!(rig.eye(&s.world, &k), shot.eye, "{} frame {i}", s.name);
+        }
+    }
+}
+
+/// A body moved by the zone (an entry, a respawn) takes the eye with it at once.
+#[test]
+fn a_body_put_elsewhere_takes_the_eye_along() {
+    let mut world = BoxWorld::floor();
+    let (lo, hi) = beyond(0, -16.5);
+    world.push(lo, hi);
+    let mut rig = Rig::default();
+    let mut k = seat(ArchetypeFrame::Striker, false, 0.0, 0.0, Follow::Shoulder);
+    rig.frame(&world, &k, DT);
+    k.centre.x += 900.0;
+    k.head.x += 900.0;
+    let shot = rig.frame(&world, &k, DT);
+    assert_eq!(shot, Rig::still(&world, &k));
+    assert_eq!(shot.body, 1.0);
+}
+
+/// Where a map lets a body stand, by what is there: its spawns, goals and shrines, and
+/// from each the wall in every direction.
+fn standing(bsp: &gm_bsp::Bsp) -> Vec<Vec3> {
+    let mut out = Vec::new();
+    for class in [
+        "gm_spawn",
+        "gm_goal",
+        "gm_shrine",
+        "gm_altar",
+        "info_player_start",
+    ] {
+        for at in bsp.points(class) {
+            let from = at + Vec3::Z * 40.0;
+            if bsp.trace(Hull::Player, from, from).start_solid {
+                continue;
+            }
+            let down = |p: Vec3| bsp.trace(Hull::Player, p, p - Vec3::Z * 256.0).end;
+            let place = down(from);
+            out.push(place);
+            for i in 0..8 {
+                let (ahead, _) = yaw_vectors(i as f32 * 45.0 + 7.0);
+                let up = place + Vec3::Z * 8.0;
+                out.push(down(bsp.trace(Hull::Player, up, up + ahead * 600.0).end));
+            }
+        }
+    }
+    out
+}
+
+/// The eye at every one of a map's places, all round: how many were looked from, and
+/// what was wrong.
+fn on_map(bsp: &gm_bsp::Bsp, yaws: usize) -> (usize, Vec<String>) {
+    let (mut eyes, mut bad) = (0, Vec::new());
+    for at in standing(bsp) {
+        for (follow, pitches) in [
+            (Follow::Shoulder, [-40.0, 0.0, 50.0]),
+            (Follow::Orbit(240.0), [5.0, 20.0, 80.0]),
+        ] {
+            for i in 0..yaws * pitches.len() {
+                let yaw = (i / pitches.len()) as f32 * 360.0 / yaws as f32;
+                let mut k = seat(
+                    FRAMES[i % 4],
+                    false,
+                    yaw,
+                    pitches[i % pitches.len()],
+                    follow,
+                );
+                k.head += at - k.centre;
+                k.centre = at;
+                let eye = Rig::still(bsp, &k).eye;
+                eyes += 1;
+                if let Some(what) = wrong(bsp, &k, eye) {
+                    bad.push(format!("{what}: at {at}, yaw {yaw}, {follow:?}, {eye}"));
+                }
+            }
+        }
+    }
+    (eyes, bad)
+}
+
+fn built_maps() -> Vec<(String, gm_bsp::Bsp)> {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
+    let mut all: Vec<_> = std::fs::read_dir(dir)
+        .expect("the built maps")
+        .map(|f| f.expect("a map").path())
+        .filter(|p| p.extension().is_some_and(|e| e == "bsp"))
+        .map(|p| {
+            let name = p
+                .file_stem()
+                .expect("a name")
+                .to_string_lossy()
+                .into_owned();
+            (name, gm_bsp::Bsp::load(&p).expect("a built map"))
+        })
+        .collect();
+    all.sort_by(|a, b| a.0.cmp(&b.0));
+    all
+}
+
+#[test]
+fn on_every_map_the_eye_is_out_of_the_walls_and_the_body() {
+    let maps = built_maps();
+    let mut looked = 0;
+    for (name, bsp) in &maps {
+        let (eyes, bad) = on_map(bsp, 6);
+        looked += eyes;
+        assert!(
+            bad.is_empty(),
+            "{name}: {} of {eyes}\n{:#?}",
+            bad.len(),
+            &bad[..1]
+        );
+    }
+    assert!(looked > 1000, "{looked} eyes on {} maps", maps.len());
+}
+
+/// The dense sweep, for the numbers of MODES.md 14.4, and what a frame costs:
+/// `cargo test --release -p gm-client camera -- --ignored --nocapture`.
+#[test]
+#[ignore = "a minute of sweeping, by hand"]
+fn the_dense_sweep() {
+    let scenes: Vec<Scene> = rooms().into_iter().chain(holes()).collect();
+    for follow in [Follow::Shoulder, Follow::Orbit(240.0), Follow::Orbit(120.0)] {
+        for (s, f) in scenes
+            .iter()
+            .zip(each(&scenes, |s| sweep_of(s, follow, &FRAMES, 9, 180.0)))
+        {
+            println!(
+                "{:26} {follow:?}: {} eyes, wrong {:?}, step {:.1} u, steep {:.1} u {:?}",
+                s.name, f.eyes, f.wrong, f.step, f.steep, f.first
+            );
+        }
+    }
+    for (name, bsp) in &built_maps() {
+        let from = web_time::Instant::now();
+        let (eyes, bad) = on_map(bsp, 24);
+        let each = from.elapsed().as_secs_f64() * 1e6 / eyes.max(1) as f64;
+        println!(
+            "{name}: {eyes} eyes, {} wrong, {each:.1} us an eye {:?}",
+            bad.len(),
+            bad.first()
+        );
+    }
+}

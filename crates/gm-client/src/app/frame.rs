@@ -105,8 +105,9 @@ impl App {
         self.scene.bodies.clear();
         let outside = self.view.viewport == Viewport::Third;
         let (eye, yaw, pitch) = p.scene(outside, &mut self.scene.bodies, &mut self.scene.entities);
-        if self.view.viewport == Viewport::Third {
-            (third_person_camera(&self.bsp, eye, yaw, pitch), yaw, pitch)
+        if outside {
+            let camera = self.outside(&seat_of_eye(eye, yaw, pitch, self.lens()), frame_dt);
+            (camera, yaw, pitch)
         } else {
             (eye, yaw, pitch)
         }
@@ -356,7 +357,7 @@ impl App {
             Viewport::First => self.offline_view_model(frame_dt),
             #[cfg(target_arch = "wasm32")]
             Viewport::First => (self.sim.eye(), self.sim.yaw, self.sim.pitch),
-            _ => self.offline_body(),
+            _ => self.offline_body(frame_dt),
         }
     }
 
@@ -432,7 +433,7 @@ impl App {
 
     /// The own body offline, in the third person; natively with what the command line gave
     /// it to hold and wear (`offline_wear`).
-    fn offline_body(&mut self) -> (Vec3, f32, f32) {
+    fn offline_body(&mut self, frame_dt: f32) -> (Vec3, f32, f32) {
         let v = self.sim.curr.velocity;
         let body = Body {
             key: OWN,
@@ -466,11 +467,9 @@ impl App {
         #[cfg(not(target_arch = "wasm32"))]
         let body = self.offline_wear(body);
         self.scene.bodies.push(body);
-        (
-            third_person_camera(&self.bsp, self.sim.eye(), self.sim.yaw, self.sim.pitch),
-            self.sim.yaw,
-            self.sim.pitch,
-        )
+        let (yaw, pitch) = (self.sim.yaw, self.sim.pitch);
+        let seat = seat_of_eye(self.sim.eye(), yaw, pitch, self.lens());
+        (self.outside(&seat, frame_dt), yaw, pitch)
     }
 
     /// The fitting room of a body (CONTENT.md 9): what the command line gave the own body to
@@ -485,6 +484,21 @@ impl App {
         }
         body.sheathed = self.offline.sheathed;
         body
+    }
+
+    /// Half the near plane of this window's frame (`camera::Seat::lens`).
+    pub(super) fn lens(&self) -> glam::Vec2 {
+        let aspect = self.active.as_ref().map_or(16.0 / 9.0, |a| {
+            a.config.width.max(1) as f32 / a.config.height.max(1) as f32
+        });
+        crate::render::near_half(aspect)
+    }
+
+    /// The third person's eye for this frame (MODES.md 14).
+    pub(super) fn outside(&mut self, seat: &Seat, frame_dt: f32) -> Vec3 {
+        let shot = self.view.rig.frame(&self.bsp, seat, frame_dt);
+        self.view.own_drawn = shot.body;
+        shot.eye
     }
 
     /// The controls a finger may land on this frame (MODES.md 5.6), which the HUD draws
@@ -645,6 +659,12 @@ impl App {
             a.avatars.clips = Some(set);
         }
         a.avatars.begin_frame();
+        if self.view.viewport == Viewport::Third {
+            // What a near eye sees through (MODES.md 14.3).
+            let near = crate::camera::DISSOLVE;
+            let veil = |drawn: f32| crate::characters::Veil { drawn, near };
+            a.avatars.veils = (veil(self.view.own_drawn), veil(1.0));
+        }
         if let Some(v) = self.view.model.take() {
             a.avatars.view_model(
                 v.slot, v.fit, v.eye, v.yaw, v.pitch, v.stride, v.kick, v.swing, v.reload, v.light,
