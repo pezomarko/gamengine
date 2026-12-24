@@ -1419,6 +1419,16 @@ traced voices again through the mixer and compares the dump to the bit, a voice 
 another's tail too (the Firebolt of FEEL.md 8: 8 voices, 119,895 samples, none differ). Nothing about when or what a cue
 plays changed for it: the cue tests and the twenty patch hashes stand.
 
+**Not under `--headless`** (2026-12-25, the first review's R6): a headless run draws its
+pictures through no window, so it has no sound and no screens for a script to play. Given
+`--ui-script`, `--sound-dump` or `--sound-trace` with it, the client names the flag and ends
+with status 2 before it draws anything (`--sound-dump does nothing with --headless, ...`).
+Until then it drew its pictures, dropped the flag without a word and ended with 0, and a
+recipe for a reel or a kit's WAV written that way made neither. Rejected: sound and scripts
+in the headless run, which is the bench's loop and has none of the frame that makes them
+(the screens, the sound's scene, the script's runner are the window's). A reel and a WAV
+are made in a window, on a stage slot (docs/BUILDING.md, "A stage per slot").
+
 **Waiting on the game** (2026-12-24): `wait stance`, `wait status` and `wait bolt` read what
 the frame before drew: every other body at the render tick (its stance, its statuses, how
 far it is), the own body as drawn (its stance from the prediction, CLIENT.md's own rule)

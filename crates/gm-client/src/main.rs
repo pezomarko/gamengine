@@ -554,6 +554,12 @@ fn parse_args() -> Result<Options, String> {
     if o.headless && o.bench_frames.is_none() {
         o.bench_frames = Some(120);
     }
+    if let Some(flag) = dropped_headless(&o) {
+        return Err(format!(
+            "{flag} does nothing with --headless, which draws pictures and has no sound and \
+             runs no script: run it in a window (a stage slot's, docs/BUILDING.md)"
+        ));
+    }
     // Two ways of moving the crowd: a motion laid out to look at, or a fight to measure.
     if o.crowd_fx.is_some() && o.crowd_state.is_some() {
         return Err("--crowd-fx and --crowd-state both say what the crowd does: give one".into());
@@ -567,6 +573,20 @@ fn parse_args() -> Result<Options, String> {
         }
     }
     Ok(o)
+}
+
+/// The flag given that a headless run would drop without a word (CLIENT.md 9.1): it draws
+/// pictures through no window, so it has no sound to dump or trace and no screens for a
+/// script to play.
+#[cfg(not(target_arch = "wasm32"))]
+fn dropped_headless(o: &Options) -> Option<&'static str> {
+    let given = [
+        ("--ui-script", o.ui_script.is_some()),
+        ("--sound-dump", o.sound_dump.is_some()),
+        ("--sound-trace", o.sound_trace.is_some()),
+    ];
+    let dropped = given.into_iter().find_map(|(flag, is)| is.then_some(flag));
+    dropped.filter(|_| o.headless)
 }
 
 /// Where the build's files are: the first of the working directory, the program's own
@@ -692,5 +712,34 @@ fn main() {
         log::error!("{e}");
         eprintln!("gm-client: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    /// CLIENT.md 9.1 (the first review's R6): a headless run has no sound and runs no
+    /// script, and says so of each flag that asks for one; in a window none is refused.
+    #[test]
+    fn a_headless_run_names_the_flag_it_would_drop() {
+        let with = |headless: bool, set: fn(&mut Options)| {
+            let mut o = Options {
+                headless,
+                ..Options::default()
+            };
+            set(&mut o);
+            dropped_headless(&o)
+        };
+        let script: fn(&mut Options) = |o| o.ui_script = Some("quit".into());
+        let dump: fn(&mut Options) = |o| o.sound_dump = Some("a.wav".into());
+        let trace: fn(&mut Options) = |o| o.sound_trace = Some("a.tsv".into());
+        assert_eq!(with(true, |_| ()), None);
+        assert_eq!(with(true, script), Some("--ui-script"));
+        assert_eq!(with(true, dump), Some("--sound-dump"));
+        assert_eq!(with(true, trace), Some("--sound-trace"));
+        for set in [script, dump, trace] {
+            assert_eq!(with(false, set), None);
+        }
     }
 }
