@@ -15,9 +15,7 @@ expect "town  Esc menu"
 sleep 1.5
 
 step the ring
-# (The camera keeps its own way when a character is placed: it is turned here.)
-@action look 90
-@fps look 90
+# (The view starts the way the operator faced the character; the orbit is tilted here.)
 @rpg look 90 20
 wait frames 3
 shot 35-yard-ring

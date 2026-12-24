@@ -15,9 +15,7 @@ shot 20-characters-in-town
 click Play
 wait screen game
 expect "town  Esc menu"
-# (The operator put the character on the square; the camera keeps its own way.)
-@action look 90
-@fps look 90
+# (The view starts the way the operator faced the character; the orbit is tilted here.)
 @rpg look 90 20
 sleep 1
 
