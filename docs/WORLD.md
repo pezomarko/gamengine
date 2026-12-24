@@ -410,6 +410,35 @@ The seven points, tested in `crates/gm-land/tests` (a test's name says its rule)
    town's too (121 against 87 ns, 91 against 71). A body walking costs 0.9 to 1.3 times its
    cost in the town: 64 µs a tick for 200 walking bodies, 0.8% of the zone's 8 ms.
 
+   **Measured again with solids (2026-12-24, package WL2).** WL1's commit and this one
+   built and benched alternately on the same machine, twice each, within 16 minutes (load
+   2.7 to 13.4, Ryzen 9 9950X, 53 GB free; the lower of the two runs, nanoseconds for the
+   player hull; `/home/jrakic/.cache/gamengine/logs/WL2/37-bench-after-fix.txt`). `street`
+   is the bench's street of a city of 1,552 houses with gable roofs on level land, the body
+   between the two rows (its `up` a step onto a kerb along the street); `wall` is beside the
+   curved wall of 247 mitred stretches, the body walking along it pressing into it, so its
+   tick makes the slide's extra sweeps every tick:
+
+   | Player hull | room | town | level land | hills | street | wall |
+   |---|---|---|---|---|---|---|
+   | a tick's step, 5 u across | 27 | 73 | 27 (WL1 25) | 54 (46) | 57 | 66 |
+   | the ground check, 1 u down | 43 | 109 | 77 (65) | 107 (91) | 109 | 178 |
+   | a step up a slope, 5 u | 48 | 133 | 29 (28) | 137 (114) | 124 | 65 |
+   | across the room, 450 u | 58 | 63 | 83 (83) | 153 (144) | 178 | 283 |
+   | a tick of walking | 232 | 250 | 341 (315) | 246 (218) | 467 | 930 |
+
+   A sweep in the street costs about twice one on bare level land and the town's; a tick
+   of walking there 1.4 times one on level land and 1.9 times the town's: 93 µs a tick for
+   200 bodies walking in such streets, 1.2% of the zone's 8 ms; pressing along the wall,
+   186 µs, 2.3%. Found on the way: `LandWorld` became a second caller of the ground's sweep,
+   which the compiler then stopped inlining into WL1's world, and a short sweep of bare land
+   cost 45% more (30 against 44 ns); the sweep is now inlined into both and a stop takes one
+   square root, as WL1's did. Level land's sweeps are WL1's again within the noise; its
+   ground check is 12 ns dearer and its tick of walking 8%, the sweeps on hills 6 to 20%
+   dearer and a tick there 13%, which nothing in the prism code (unchanged) explains; a
+   height kept as a whole number instead of a scale's match, and the inside test inlined
+   too, changed nothing measurable. Not cut further.
+
 Rejected: the study's first choice, a box swept against each cell's two triangles as such.
 For a box coming from above it meets the same faces, but triangles are a sheet with nothing
 under it: a start in the ground, the wall at a hole's edge and the end of the land each
