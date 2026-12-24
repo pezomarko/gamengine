@@ -294,9 +294,11 @@ impl Run {
             }
         }
         self.zone.set_gear(body, reading.gear);
+        // The kit first, then the stacks: a gun's reserve is the stack of the gun the body
+        // holds now, not of what it held before the reading.
+        self.refit(body, &reading.templates);
         self.zone
             .set_stacks(body, &stacks_of(reading), &reading.bar);
-        self.refit(body, &reading.templates);
         info!(
             character,
             dealt = ?reading.gear.dealt,
