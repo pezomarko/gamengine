@@ -1546,6 +1546,8 @@ fn a_stack_is_set_on_the_bar_by_a_drag_and_the_hub_keeps_it() {
     );
     assert_eq!(bag.bar(), Some(hub.0.borrow().bar.as_slice()));
     assert!(run.shows("#bag.quick.8 says \"Bandage\""));
+    // The cell says how many, as the hotbar's does.
+    assert!(run.shows("\u{d7}3"), "{}", run.st.dump());
     // A sword is gear, not a stack: dropped on a cell it sets nothing.
     run.drag(&mut bag, "#bag.item.sword", "#bag.quick.9", &hub);
     run.look(&mut bag, &hub);
