@@ -33,8 +33,10 @@ Section 10 records the independent design review this version went through and w
   must not be dropped half way, and a snapshot that came first dropped them: what had been read
   was gone, the next two bytes of the stream were taken for a length, and the connection heard
   nothing of the zone any more, or ended on a message that did not decode. Every message in two
-  packets with a snapshot between them did it, so a bad line did: EAR_NUMBERS. The browser
-  client keeps a buffer of its own and never had it.)
+  packets with a snapshot between them did it. Of 72 players joining a zone one after another,
+  23 no longer heard everything within ten seconds on a line of 20 ms that loses nothing; at 1%
+  loss 69, of whom 11 never got the content pack and 16 were cut off. The browser client keeps
+  a buffer of its own and never had it.)
 - **Congestion control**: a fixed window (64 KiB, `FixedWindow`) that never shrinks. The traffic
   is a small application-limited rate; a loss-based controller would throttle 64 Hz datagrams
   under the random loss we must survive (3% loss halves NewReno's window every few seconds) and

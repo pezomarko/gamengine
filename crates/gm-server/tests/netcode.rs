@@ -160,7 +160,7 @@ fn two_players_perfect_network_agree_exactly() {
 #[derive(Debug, Default)]
 struct Ear {
     name: String,
-    /// The pack's bytes on the wire: some dozens of packets.
+    /// The pack's bytes on the stream: ten packets.
     content: usize,
     names: BTreeSet<String>,
     snapshots: u64,
