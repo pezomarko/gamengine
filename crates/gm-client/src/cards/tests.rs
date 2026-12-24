@@ -26,6 +26,7 @@ pub(super) fn hands(time: f32, keys: Keys, platform: Platform) -> Frame<'static>
         playing: true,
         covered: false,
         typing: false,
+        idle: false,
         here: "dungeon",
     }
 }
