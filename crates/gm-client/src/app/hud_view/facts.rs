@@ -305,7 +305,7 @@ fn role_word(role: u8) -> &'static str {
 }
 
 /// A body inside a sentence: `the Warden`, `a venomer`, `the smith`; anybody else by name.
-fn whom(o: &Online, id: u32) -> String {
+pub(crate) fn whom(o: &Online, id: u32) -> String {
     let def = match (o.kinds.get(&id), &o.pack) {
         (Some(BodyKind::Creature { def }), Some(pack)) => pack.creatures.get(*def as usize),
         _ => None,
@@ -370,7 +370,7 @@ impl HudFacts {
                 Platform::HERE
             },
             own: Some(own_facts(o, c, pack, seen)),
-            squad: mates(o, pack, seen),
+            squad: mates(o, seen),
             statuses: statuses(c, seen.manifest),
             fresh: o.hud.fresh_cells(),
             tip,
@@ -401,10 +401,7 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
             find("body", &b.key, "name").unwrap_or(&b.name).to_string()
         }),
         bound: body.and(o.hud.journey.as_ref()).map(|j| j.bound),
-        portrait: seen
-            .manifest
-            .and_then(|m| portrait_key(m, Some(pack), build))
-            .map(str::to_string),
+        portrait: face_of(o, seen.manifest, c.my_id),
         pools: [
             (c.own_health.max(0) as f32, d.health.max(1) as f32),
             (c.mover.stamina, d.stamina.max(1.0)),
@@ -414,19 +411,11 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
 }
 
 /// The squad's rows, then the party's other people.
-fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
+fn mates(o: &Online, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
     let mut out = Vec::new();
     let me = o.client.as_ref().map(|c| c.my_id);
     for (i, m) in o.squad.iter().enumerate() {
         let stands = seen.squad.get(i).copied().unwrap_or_default();
-        // A companion is a preset by its name: the face of that build's look.
-        let portrait = seen.manifest.and_then(|manifest| {
-            let build = pack
-                .builds
-                .iter()
-                .find(|b| b.name.eq_ignore_ascii_case(&m.name))?;
-            portrait_key(manifest, Some(pack), &build.build).map(str::to_string)
-        });
         out.push(MateFacts {
             id: Id::n("hud.squad", i + 1),
             name: companion_name(&m.name),
@@ -437,7 +426,7 @@ fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts>
                 None => MateState::Here(String::new()),
             },
             health: stands.health.map(|h| h as f32 / m.max_health.max(1) as f32),
-            portrait,
+            portrait: face_of(o, seen.manifest, m.id),
         });
     }
     for (i, (name, here)) in seen.party.iter().enumerate() {
@@ -451,7 +440,7 @@ fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts>
                 None => MateState::Away,
             },
             health: None,
-            portrait: None,
+            portrait: person_named(o, name).and_then(|id| face_of(o, seen.manifest, id)),
         });
     }
     out
@@ -503,13 +492,10 @@ fn target_facts(
     TargetFacts {
         name: name_of(o, t.id),
         health: t.health.zip(whole),
-        portrait: def
-            .zip(manifest)
-            .and_then(|(d, m)| portrait_key(m, Some(pack), &d.build))
-            .map(str::to_string),
+        portrait: face_of(o, manifest, t.id),
         side: t.side,
         line: (t.side != BodySide::Foe)
-            .then(|| what_it_is(o, pack, def, t.id))
+            .then(|| what_it_is(o, def, t.id))
             .flatten(),
         elements: aspects.iter().collect(),
         weak: against(|m| m > 1.0),
@@ -518,20 +504,15 @@ fn target_facts(
 }
 
 /// What one that is no foe is, in a line under its name: what a townsman does, a
-/// companion's role, a person's body.
-fn what_it_is(
-    o: &Online,
-    pack: &ContentPack,
-    def: Option<&gm_core::build::CreatureDef>,
-    id: u32,
-) -> Option<String> {
+/// companion's role, a person's body where that is what one sees (`seen_body`).
+fn what_it_is(o: &Online, def: Option<&gm_core::build::CreatureDef>, id: u32) -> Option<String> {
     if let Some(d) = def {
         return find("person", &d.role, "line").map(str::to_string);
     }
     if let Some(m) = o.squad.iter().find(|m| m.id == id) {
         return Some(role_word(m.role).to_string());
     }
-    let body = pack.bodies.get(*o.bodies.get(&id)? as usize)?;
+    let body = seen_body(o, id)?;
     Some(
         find("body", &body.key, "name")
             .unwrap_or(&body.name)
@@ -741,7 +722,10 @@ fn cell_tip(o: &Online, c: &ClientState, pack: &ContentPack, cell: &HotbarCell) 
     if cell.locked() {
         let stage = cell.earned_at.as_deref();
         let at = stage.map(stage_place).unwrap_or_default();
-        let how = stage.and_then(|key| find("stage", key, "do"));
+        let how = match stage {
+            Some(ALTAR) => Some(w(W::RiteLateLead)),
+            _ => stage.and_then(|key| find("stage", key, "do")),
+        };
         lines.push(match how {
             Some(how) if !at.is_empty() => (
                 format!(

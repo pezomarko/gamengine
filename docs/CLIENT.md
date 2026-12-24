@@ -343,6 +343,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `goods.rs` | an item's words and tip, a server's sentence in the table's words, a window's rectangle round its content |
 | `app/hud_view/` | LOOK.md 3: `mod.rs` (the HUD's frame of the toolkit, `build_hud`), `facts.rs` (what it says, read from the zone's state), `state.rs` (what it keeps of a zone: the journey, the one fought, the own part), `cells.rs` (what the hotbar holds), `layout.rs` (where everything stands, the lanes' anchors, a finger's controls), `own.rs` (the own plate, the squad, statuses), `bar.rs` (the hotbar drawn), `foe.rs` (the one fought), `tracker.rs` (the objective and the way), `order.rs` (the rooms shut to the character: the prediction's walls, what is said at one, the enemies on their way back), `world.rs` (tags, signs, numbers, the crosshair), `fingers.rs` (touch controls), `tests.rs`, `kit_tests.rs` |
 | `notice.rs` | the queue and the five lanes (4.7), with `notice/layout.rs` (where the lanes stand), `draw.rs` (a function a lane), `demo.rs` (`GM_NOTICE_DEMO`), `tests.rs` |
+| `app/faces.rs` | whose face a screen shows (CONTENT.md 5.3): `face_of` an entity, `face_of_keeper` of a stall; nothing else picks a portrait |
 | `cards.rs` | the cards (4.8): who holds the slot and the pieces they share, with `cards/result.rs`, `later.rs`, `pay.rs`, `death.rs`, `rite.rs`, `unlock.rs` (the banner of a new skill, and its block on a card), `tests.rs`; their facts are made in `app/moments.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
@@ -526,7 +527,9 @@ way in..." until the hub has named it: a new character is on its way before that
 **Cancel** (also Escape), which hangs up and shows the characters. The screen steps aside when the body is in the zone: the content,
 the map and the first snapshot of the own body are here (until 2026-12-24 the content was
 enough, and the frames until the snapshot were drawn from the map's origin). A zone that refuses, or a map
-this client does not have, brings the characters back with the reason.
+this client does not have, brings the characters back with the reason: the zone's own
+sentence, "This copy of the game is out of date. Download the new one to play.", or, when
+nobody answered, "The game server did not answer. Try again."
 
 **The first view faces the way the body faces** (2026-12-24). Wherever the zone puts the
 own body down, a login, a travel, a reconnect or a respawn, the view starts at that body's
@@ -602,7 +605,9 @@ The HUD as before, and:
 again. **Quit** logs out of the hub and ends the program. Closing the window is Quit.
 
 When the zone's connection ends by itself (a kick, the zone stopped, the network), a client
-with a person at it shows 4.2 with the reason; when the hub says the session is no longer
+with a person at it shows 4.2 with the reason (`net::Ended`: what the zone said, as it said it;
+for the transport's own reasons, which are the log's, "You lost the connection to the game.
+Press Play to go back in."); when the hub says the session is no longer
 valid, 4.1. A client on autopilot or `--connect` ends, as before. While a zone is played
 the client asks the hub something every ten minutes, so that the session (which lives a
 day past its last use, 7) is still there when the zone is left.
@@ -805,11 +810,11 @@ one has passed.
 - **A lock is what the hub enforces.** A zone asks for trials (`ZoneSummary::requires`)
   and the hub lets in a character that has passed any one of them (`Hub::gate`). The card
   applies the same rule to the same two lists, so a row is locked exactly when the hub
-  would refuse; it reads no second source (the journey's table says the arena `needs`
-  the rite, and the hub has opened it on the Warden or the rite since PR 125). A locked
+  would refuse; it reads no second source (the journey's table says what the arena
+  `needs`; the two agree since the rite alone opens it, 2026-12-24). A locked
   row is dim, with a padlock and when it opens, in the stages' names: "Opens after the
-  Rite.", and for two "Opens after the Warden or the Rite." (`ui.travel.lock_stage`,
-  `lock_either`; three would read "a, b or c"). A trial the journey has no stage for is
+  Rite.", and for a zone that asked for either of two "Opens after the Warden or the
+  Rite." (`ui.travel.lock_stage`, the names joined; three would read "a, b or c"). A trial the journey has no stage for is
   "Locked" and never shown as its key. Until the hub has said what the character passed,
   a zone that asks for anything is locked.
 - **What is picked as it opens**: the place of the journey's next stage when that is not
@@ -950,7 +955,8 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
 | `TrialResult`, not passed, of a stage not passed before | the result card: why, what to do, when it can be fought again |
 | `TrialResult` of a role's trial (COMPANIONS.md 11) | a toast, to the bound only: a newcomer who felled the Warden is not told of four tests nobody spoke of |
 | `Death` | the death card; in a zone the journey has no stage in (the arena), where one is back in the fight in three seconds, a toast |
-| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then `Bound` and `Unlocked` as one banner |
+| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then `Bound` and `Unlocked` as one banner. A card that is not `ready` is a toast that names what is missing (`gm_words::order::rite_waits`), one with nothing left to do a toast too |
+| `RiteLate` | the card goes and a toast says that the answer is still to come: "Not yet" could not keep its promise any more. `Bound` raises its banner whenever it comes |
 
 - **A card takes the pointer and the keys**, stands alone over a darker world (windows and
   the chat's plate wait under it) and waits itself while the chat's line is open. It is
@@ -970,7 +976,7 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   itself gave (`Loot`) stands there too.
 - **What counted** is said without its threshold, in the sentences the tracker and the zone
   say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
-  your blows tell."), that the last blow was one's own, or that the venom was washed off
+  you struck them."), that the last blow was one's own, or that the venom was washed off
   where the stage asks for that. "Who did what" unfolds who fought
   beside one and what the own work was made of (`PartMix`); it replaces the lower half, so
   nothing moves under the pointer. "Journey" puts the card away and opens the map on its stage.
@@ -997,7 +1003,11 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   takes in which weapon (one of a kind, four at most to choose from), what cannot be
   undone, and a box to tick. "Bind this build" is off until it is ticked and never pressed
   by Enter from where the keyboard starts, which is "Not yet"; "Not yet" asks for nothing.
-  A refusal is said on the card and clears the box.
+  A refusal is said on the card and clears the box. The card of one who bound without an
+  Essence and comes to wake it speaks of the weapon alone (its build is fixed: it was
+  asked "I have played this build, and I keep it" again), and one with nothing to wake (a gun)
+  says nothing of a weapon it would stay in. Until then his signature's cell names the altar,
+  not the Rite he has performed.
 
 On the record: the screen's name is `result`, `death` or `rite`, and the ids are
 `result.go`, `.who`, `.journey`, `death.up`, `.build`, `.close`, `rite.bind`, `.not_yet`,
@@ -1035,7 +1045,7 @@ table.
 | Lesson | Due | Ends | Says (Action, a keyboard) |
 |---|---|---|---|
 | `look`, `move` | the first frame | the view turned 30°; walked 3 m | Move the mouse to look around. / `W A S D` to walk. `Space` to jump. |
-| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a Training Dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to the Training Dummy, then `Left click` again.) |
+| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a training dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to a training dummy, then `Left click` again.) |
 | `body_skill` | after the first blow, out of a fight | the skill was used | `1` to try Mighty Strike, your body's skill. Use it up close. |
 | `objective` | after it, the goal further than 8 m | read; at the goal | What to do next is at the top right. The gold marker shows where. |
 | `weak` | a blow's number said "Weak!" or "Resisted" | read | "Weak!" means your element hurts this foe more. The icons at the top say which. |

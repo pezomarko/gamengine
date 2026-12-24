@@ -594,7 +594,8 @@ impl BotRun {
         );
         let (input, order) = raid.think(&self.client, others, &self.world, &self.pack, self.team);
         if let Some(order) = order {
-            self.report.orders += 1;
+            // (A raid also washes: that is a word to the zone, and no order.)
+            self.report.orders += matches!(order, FromClient::Order { .. }) as u32;
             let _ = control::send(&mut self.send, &order).await;
         }
         if raid.done() && self.raid_done_at.is_none() {

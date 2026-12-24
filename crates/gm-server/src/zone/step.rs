@@ -345,14 +345,7 @@ impl Run {
             let now = sheathed_now(p, self.armed.entry(id).or_default(), self.zone.tick, fight);
             // (Announced at ease: only a change from that is news.)
             if self.sheaths.insert(id, now).unwrap_or(true) != now {
-                let look = directed_look_as(
-                    &self.cfg.looks,
-                    &self.pack,
-                    &self.zone,
-                    id,
-                    kind,
-                    Some(&self.sheaths),
-                );
+                let look = self.driven_look(id, kind);
                 for other in self.sessions.values() {
                     other.send_control(FromZone::Look { id, look });
                 }

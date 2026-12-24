@@ -221,7 +221,11 @@ pub(super) fn draw<C: Canvas>(
     // Under the buttons: what "Not yet" leaves, or why the altar said no.
     let y = row.y + row.h + 3.0 * s;
     let (ink, words) = if facts.refused.is_empty() {
-        (Ink::Dim, w(W::RiteNotYetLine))
+        let left = match facts.late {
+            true => W::RiteLateNotYetLine,
+            false => W::RiteNotYetLine,
+        };
+        (Ink::Dim, w(left))
     } else {
         (Ink::Bad, facts.refused.as_str())
     };
@@ -276,7 +280,10 @@ fn buttons<C: Canvas>(
 /// The box and what one says by ticking it.
 fn tick<C: Canvas>(facts: &mut Facts, ui: &mut Ui<'_, C>, row: Rect, live: bool) {
     let s = ui.scale;
-    let words = w(W::RiteTick);
+    let words = w(match facts.late {
+        true => W::RiteLateTick,
+        false => W::RiteTick,
+    });
     let wide = (ui.measure(Style::Text, words) + 22.0 * s).min(row.w);
     let high = super::PLAIN_H * s;
     let y = (row.y + (row.h - high) * 0.5).round();
@@ -485,10 +492,15 @@ fn warning<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect) -> f32 {
     ui.canvas.image(r.x, r.y + s, side, side, "lock", red);
     let x = r.x + side + 7.0 * s;
     let room = r.x + r.w - x;
+    let wakes = facts.kept.is_some() || !facts.forms.is_empty();
+    let gear = w(match wakes {
+        true => W::RiteAfter2,
+        false => W::RiteAfter2None,
+    });
     let (head, under) = if facts.late {
-        (w(W::RiteLateOnce).to_string(), w(W::RiteAfter2).to_string())
+        (w(W::RiteLateOnce).to_string(), gear.to_string())
     } else {
-        let more = [w(W::RiteAfter2), w(W::RiteAfter3)].join(" ");
+        let more = [gear, w(W::RiteAfter3)].join(" ");
         (w(W::RiteAfter1).to_string(), more)
     };
     // The largest words the card has room for: this is what one agrees to.

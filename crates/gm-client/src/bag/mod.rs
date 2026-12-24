@@ -135,6 +135,8 @@ enum Ask {
 struct Stall {
     id: i64,
     owner: String,
+    /// The face of who keeps it, when the bundle has it.
+    face: Option<String>,
     mine: bool,
     /// `None` until the hub has said.
     listings: Option<Vec<ListingSummary>>,
@@ -318,6 +320,7 @@ impl Bag {
         bag.stall = Some(Stall {
             id: stall,
             owner: owner.to_string(),
+            face: None,
             mine: false,
             listings: None,
             picked: 0,
@@ -325,6 +328,14 @@ impl Bag {
         bag.read(hub, List::Stall);
         bag.read(hub, List::Inventory);
         bag
+    }
+
+    /// The face of who keeps the stall (`app::faces`), for the window's bar.
+    pub fn kept_by(mut self, face: Option<String>) -> Bag {
+        if let Some(stall) = &mut self.stall {
+            stall.face = face;
+        }
+        self
     }
 
     fn selling_item(&self) -> Option<&ItemSummary> {

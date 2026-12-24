@@ -78,7 +78,7 @@ model = "quartermaster"  # the supplier: a tidy man, parted hair, a slate-blue j
 frame = "striker"
 
 [[look]]
-model = "armourer"       # the armour's seller: a strong woman, black hair cropped, iron grey, a shoulder plate, bracers
+model = "armourer"       # the armour's seller: a strong woman, dark red hair to the jaw, an iron-grey bodice, a shoulder plate, bracers
 frame = "striker"
 
 [[look]]

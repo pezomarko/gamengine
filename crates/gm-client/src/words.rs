@@ -134,11 +134,16 @@ pub fn corner(zone: &str, style: Mode, platform: Platform) -> String {
 
 /// What the journey asks next, as the objective line says it: the stage's `do`, with the
 /// place before it when it cannot be done where one stands ("In the Dungeon: Kill the
-/// Warden."). `stage` is the stage's key and `its_zone` where it is done.
+/// Warden."). `stage` is the stage's key and `its_zone` where it is done. A stage that can be
+/// done in more places than that (the rite: the town has an altar too) says so in a line of
+/// its own.
 pub fn objective(stage: &str, its_zone: &str, here: &str) -> Option<String> {
     let todo = find("stage", stage, "do")?;
     if its_zone == here || here.is_empty() {
         return Some(todo.to_string());
+    }
+    if let Some(away) = find("stage", stage, "away") {
+        return Some(away.to_string());
     }
     Some(say(
         W::JourneyPlacePrefix,
@@ -275,6 +280,15 @@ mod tests {
         assert_eq!(
             objective("warden", "dungeon", "dungeon").as_deref(),
             Some("Kill the Warden.")
+        );
+        // The rite has two altars: behind the Warden, and in the town.
+        assert_eq!(
+            objective("rite", "dungeon", "dungeon").as_deref(),
+            Some("Go to the altar and begin the Rite.")
+        );
+        assert_eq!(
+            objective("rite", "dungeon", "town").as_deref(),
+            Some("Begin the Rite at an altar, in the Town or behind the Warden.")
         );
         assert_eq!(objective("no_such", "town", "town"), None);
         assert_eq!(ability_name("fire_blow", "Fire blow"), "Ember Flick");

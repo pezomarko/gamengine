@@ -132,7 +132,8 @@ max_secs_party_to_traded = 60         # from being in a party to the trade being
 # [client] and [web] with their moving baselines; a fixed "before" fails on the next phase.
 webgpu_wasm_bytes_before = 977242     # the WebGPU wasm before the phase (Phase 12)
 native_bytes_before = 9483040         # the native client before the phase (ci/baselines/gm-client-size of Phase 12)
-max_patch_bytes = 2097152             # the rendered patches in memory; measured 1,228,060 (rendered in 32 ms, release)
+max_patch_bytes = 2097152             # the rendered patches a native client holds, 16 bits a sample since 2026-12-24 (SOUND.md 2, a test holds the line): measured 758,626 for 37 patches; a browser holds them as floats, 1,517,252 (1,228,060 for v1's 20 as floats, rendered in 32 ms, release, 2026-10-03)
+max_music_bank_bytes = 2097152        # the music's bank, assets/music/music.gmb (MUSIC.md 4.3): its own line, outside a first session's files (a client fetches it behind them; the music is silent until it has come); decided 2026-12-24; measured 1,950,828
 max_block_us = 200                    # microseconds per 512-frame stereo block with 32 voices, release; measured 92 in the bench, 40-91 in the client's dump, 25-39 on the device
 min_walk_steps = 20                   # steps heard in five seconds of running (a stride is 64 units at ~300 units/s); measured 25
 min_quiet_db = 60                     # a standing body: the loudest 100 ms window at least this far under full scale; measured digital silence
@@ -149,7 +150,10 @@ max_steps_db = 35                     # running, and the fight: the loudest 100 
 # share, and of the 2.5 MiB (2 MiB until that day) 3,050 bytes were left (2,618,390 with the BC1
 # files, all four atlases, 354,443 of props and 45,935 of clips) while that share had megabytes.
 # Now 1,149,418 are measured, the same for both tiers; a file that is art goes to a share of [art].
-# With the skin's six faces (LOOK.md 2.3, the same night): 1,242,436.
+# With the skin's six faces (LOOK.md 2.3, the same night): 1,242,436. 1,260,046 on 2026-12-24
+# (1,401,671 while the cast's portraits were in the atlases: CONTENT.md 5.3).
+# The sound sets (2026-12-24, SOUND.md 2.1) are 513 bytes of it: the manifest goes from 15,651
+# to 16,164.
 max_bundle_bytes = 1441792            # 1.375 MiB
 max_wear_bytes = 16777216             # 16 MiB, from 8 MiB on 2026-12-23 by the director, for the dressed bodies and the cast (measured 6,000,132 that day; what a first session may fetch of it is [art]'s): avatars/ and armour/: what is fetched a file at a time as it is first seen (the browser's model cache is 16 MiB, WEB.md 9); measured 1,340,906 (1 avatar, 8 overlays; 2026-10-14); the cuirass and the trousers are patches (.gmp, CONTENT.md 3.3) since 2026-10-15
 max_prop_gmm_bytes = 131072           # one prop, CONTENT.md 4; measured 2,240-15,830
@@ -159,10 +163,10 @@ max_prop_texture = 256                # per axis
 # times as fine is some seven times the bytes, so one cap for all four gated only the finest.
 # These are what check-look.sh reads; the single max_atlas_bytes is gone. The icon sheets to
 # come (icons*.gma) are art and count in [art], not here.
-max_atlas_bytes_1 = 262144            # ui.gma, before the first screen; measured 162,438 with the six faces (130,586 before the portraits)
-max_atlas_bytes_2 = 524288            # ui2.gma, 1080p; measured 410,637 (339,166)
-max_atlas_bytes_3 = 917504            # ui3.gma, a phone; measured 731,659 (606,322)
-max_atlas_bytes_4 = 1310720           # ui4.gma, 4K; measured 1,067,461 (863,359)
+max_atlas_bytes_1 = 262144            # ui.gma, before the first screen; measured 164,311 (2026-12-24, with the eight bodies' portraits alone: the cast's are the icon sheets', CONTENT.md 5.3); 177,370 with them
+max_atlas_bytes_2 = 524288            # ui2.gma, 1080p; measured 415,734 (459,796)
+max_atlas_bytes_3 = 917504            # ui3.gma, a phone; measured 745,910 (828,850)
+max_atlas_bytes_4 = 1310720           # ui4.gma, 4K; measured 1,079,939 (1,208,650)
 
 # The look (docs/LOOK.md 8; scripts/check-look.sh): props in hands and the skin's screens.
 [look]
@@ -181,13 +185,17 @@ max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party
 [art]
 # A first session, from the title to the rite, every area together, as a client of the tier
 # would fetch it.
-max_session_bytes_desktop = 41943040  # 40 MiB; measured 5,297,268
-max_session_bytes_phone = 15728640    # 15 MiB; measured 4,277,081
-# The shares. The world's is tiles, scenery and maps.
-max_world_bytes_desktop = 12582912    # 12 MiB; measured 11,078,886 (2026-12-24, with the generated goods and bell, CONTENT.md 7.8: 34 tiles 5,942,384, 51 scenery models 3,070,904, maps 2,059,976)
-max_world_bytes_phone = 6291456       # 6 MiB; measured 5,871,947 (2026-12-24, with the generated bell: 34 tiles 1,485,664, the 39 scenery models a phone fetches 2,320,685, maps 2,059,976; a `detail` model is not charged to a phone, which never fetches one: until that day the gate counted them all, 6,037,385)
+max_session_bytes_desktop = 41943040  # 40 MiB; measured 19,360,139 (2026-12-24, main 673404b5, the world's share by what its maps wear; 20,694,113 while it was the whole pack)
+max_session_bytes_phone = 15728640    # 15 MiB; measured 12,378,265 (the same day; 12,994,955)
+# The shares. The world's is what a first session's maps wear of world/ (tiles, scenery), the
+# maps and the pack's index, which every client reads (CONTENT.md 4.1; the architect,
+# 2026-12-24). `budget check` prints the rest of the pack, as each tier would fetch it, on a
+# line of its own; that line gets a cap when the land's own bytes are known.
+max_world_bytes_desktop = 12582912    # 12 MiB; measured 9,804,691 (2026-12-24, main 673404b5: the title, the town and the dungeon wear 31 tiles, 5,418,056, and stand 38 scenery models, 2,363,449; maps 2,017,564; the index 5,622); the rest of the world 1,333,974. The whole pack, as the gate counted until that day: 11,138,665, and 13,412,796 with the land's thirteen tiles (world/valley-tiles), which move this number by the index's 2,043 bytes alone
+max_world_bytes_phone = 6291456       # 6 MiB; measured 5,309,615 (the same: 31 tiles 1,354,576, the 32 scenery models a phone fetches 1,931,853, maps 2,017,564, the index 5,622); the rest 616,690. The whole pack 5,926,305, and 6,496,396 with the land's tiles (5,311,658 by wear)
 # The characters' (the director, 2026-12-23): the bodies and the cast, overlays and patches,
-# props, clips. (Portraits are in the skin's atlases, which [content] caps.) A newcomer meets
+# props, clips. (The bodies' portraits are in the skin's atlases, which [content] caps, the
+# cast's in the icon sheets, below.) A newcomer meets
 # some of avatars/ and armour/ and never all of it: their own body, the three lent looks and ten
 # people, so the heaviest 14 bodies are charged, and all that the heaviest one can wear.
 max_characters_bytes_desktop = 8388608  # 8 MiB; measured 3,539,744; 6,105,621 with the cast's eight named looks (2026-12-24: 6,000 triangles and a 512 atlas each, CONTENT.md 4)
@@ -197,7 +205,8 @@ first_session_wardrobes = 1
 # The icon sheets' share (icons*.gma, CONTENT.md 8; decided by the director on 2026-12-24): a
 # desktop is charged the densest sheet, a phone the second whatever its scale. Measured with the
 # first 91 pictures (71 abilities, the kit and the shot painted; 18 statuses flat): 172,737 /
-# 589,515 / 1,234,269 / 1,948,286 bytes at one to four texels a dot.
+# 589,515 / 1,234,269 / 1,948,286 bytes at one to four texels a dot. With the cast's 13 portraits
+# (2026-12-24): 197,112 / 671,734 / 1,380,373 / 2,169,809.
 max_icons_bytes_desktop = 5242880       # 5 MiB
 max_icons_bytes_phone = 1572864         # 1.5 MiB
 # What the title scene needs to look finished; the browser's stream measures it (check-art.sh).
@@ -206,7 +215,7 @@ max_title_bytes_phone = 786432
 # Every map of assets/maps/built is in a first session but these.
 maps_not_in_first_session = ["arena", "test_room", "vocab", "north_gate"]  # (vocab is the tests' court: nobody is ever sent it; north_gate is a piece of the land, WORLD.md 3, which no client loads yet)
 # The world's textures.
-max_textures = 48                     # names in the pack
+max_textures = 64                     # names in the pack; from 48 on 2026-12-24 by the architect (CONTENT.md 15.6): 34, 47 with the land's thirteen. The index's format holds as many (gm_model::worldpack::MAX_TILES, a test ties the two).
 max_zone_textures = 32                # one map's array; the pack's build
 texture_side_desktop = 512            # a tile's finest level is a file of its own (*.hi.gmt) ...
 texture_side_phone = 256              # ... that a phone never asks for

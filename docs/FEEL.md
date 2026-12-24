@@ -103,7 +103,10 @@ Sound and look are content. An ability's row names a **sound set** (its `sound` 
 patch, pitch, gain and layer each beat plays) and an **effect recipe** (its `fx` key: what
 each beat draws from the row's own shape, reach and element); `gm-tools content check`
 refuses a name it does not know. Patches stay code, synthesised at start, pinned by hash,
-the same bytes in the native and the browser build (docs/SOUND.md 1.2). Effects stay unlit
+the same bytes in the native and the browser build (docs/SOUND.md 1.2). The sound sets are
+built (2026-12-24, AP5): `assets/content/sounds.toml`, a line a beat (SOUND.md 2.1); a row
+without `sound` is heard by its verbs' sets, which are the sound of before the table, and the
+client's cues of today (SOUND.md 3) are those sets' beats. Effects stay unlit
 triangles (docs/LOOK.md 13) unless this document argues for more with a frame cost. Clips
 come from the two CC0 libraries or are keyed on the rig (docs/MODELS.md 9). The ability in
 use is already known to every client while it is wound up, swung, recovered or cast, so
@@ -201,8 +204,8 @@ that is not marked "by design, because".
   on the dummy with its number, and starts the impact's sound and the hit's at one sample:
   the zone's word of the hit is shown on the drawn bolt's end, as the strike test says, also
   with the control stream read beside the snapshots (main, 2026-12-24). The HUD's combo
-  counter ("2 hits") is drawn 3 frames (32 ms) before that frame: the HUD keeps the word as it
-  comes (9, AP4).
+  counter ("2 hits") was drawn 3 frames (32 ms) before that frame: the HUD kept the word as it
+  came (9, AP4); since AP5 it counts on the frame the word is shown (9).
 - **The kit's WAV**: one sound file per body's kit, rendered by the game
   (`--sound-dump`), with its onsets traced to the frames that show them.
 
@@ -439,6 +442,142 @@ that is not marked "by design, because".
   stops. Not built, for a later package (A1 10.3): a camera free of the body, a click on a
   point of the world or on a body by name, a fixed clock for a frame-by-frame reel of an
   online fight.
+- 2026-12-24. The combo counter is a form of the word (package AP5, coder seat; decided by
+  the architect on AP1's proof, rule 5's "in every form it takes"). The HUD's counter of the
+  own hand's blows (MODES.md 4.6) counts a `Hit` of the own hand on another body on the frame
+  `App::told` shows it (`combo_counted`), with its spark, its number and its sound; it counted
+  as the word came (`App::on_hit`). What moved, by the strike test: the own bolt's word comes
+  2 to 12 frames (66.7 to 100 ms) before the drawn bolt ends on its body, in all 42 cases of a
+  bolt on a body, so the counter said "2 hits" that much early, the bolt still in the air
+  (AP1's proof on the real client: 3 frames, 32 ms); the own blade's word is shown as it comes
+  (above), so its counter does not move. The test holds it: in the own bolt's 168 cases the
+  counter counts once, on the frame the drawn bolt ends on the body, and not at all where no
+  hit is told (a wall, the air, an end this client does not draw); in the own hand's 42 on the
+  frame its word comes; in another body's 3,276 never. Rejected: the counter at the word's
+  coming (it is drawn over a bolt in flight).
+- 2026-12-24. Sound sets as content (package AP5, coder seat; 4, SOUND.md 2.1 and 3,
+  CONTENT.md 3 and 5). The patches moved to `gm_model::sound` unchanged (the twenty hashes
+  pinned as before); `sounds.toml` holds the six verbs' sets, today's sound as data; a row's
+  `sound` is read and checked; the manifest carries the sets (format 10, 513 bytes); the
+  client's cues of today play their beat's line of the acted ability's set. Measured: a
+  scripted fight of every rule of SOUND.md 3 (`sound/fight.rs`, 39 voices) renders to the
+  same WAV on 72e8c9b1 and with the sets, to the byte (882,044 bytes, FNV-1a
+  0xf1bccacd0551a88c; its test pins it). Decided by the coder, for the architect to confirm:
+  1. The beats are eighteen names: `windup`, `strike`, `recovery`; `cast`, `release`,
+     `travel`, `impact`, `impact_body`; `hit`, `caught`; `mark`, `pulse`, `ends`; `cut`,
+     `refused`; `open`, `parried`, `whiff` (a guard's three, which the first kit's Parry
+     needs and the brief's list did not name). `impact_body` is the first kit's "impact on a
+     body": a bolt's end beside a body, which the client already tells from the world's (48
+     units), so that a bolt's hit can be its impact and the zone's word of it silent.
+  2. Today's rules are these beats: a stance's swing the `strike`, a stance's cast the
+     `cast`, a bolt's first sample its `release`, its end its `impact` or `impact_body`, an
+     area's first sample a spell's `release` or, made by a bolt, that bolt's `impact`, a dash
+     the move's `release`, the word of a hit its `hit`, a parry's `parried`; the own body's
+     Fire and Area its `cast`, heard as it is let go, as today (nothing marks the own cast's
+     first tick: SORCERESS-KIT.md 6 #8, P6). Rejected: the own Fire as the `release` with a
+     line of its own for the own body (a field for whose a line is, and the area's copy from
+     the zone heard twice in a kit's set).
+  3. A row without `sound` is heard by the set of the verb that makes each beat, not by its
+     first verb's: the Fireball (a bolt that bursts) makes today's `impact` and `burst`
+     both, and one set of one verb cannot give a bolt's end and its area two patches for one
+     beat. A cast and a word of a hit take the row's first verb's set.
+  4. The ability of a cue, where the wire names none: another's bolt and area by what its
+     owner last acted; the own drawn bolt's end by the own body's last shot (`Effects::fly`
+     does not say which bolt ended: one line in `fx.rs`, not this package's file, would make
+     it exact); a word of a hit by its striker's last acting; a dash and a parry by the
+     move's and the guard's sets (no `acting` with them; A1 3.3's W3).
+  5. No code stands in for a missing table: a client without a manifest hears no ability's
+     beat, as it draws no prop (CONTENT.md 1.4). Its body's own sounds stay code.
+  6. What a line says that has no machinery yet is read, checked and kept, and plays nothing
+     different: `at` (each beat is heard where its rule puts it; the pose's points with P8),
+     `stop` (with a voice the mixer can stop, P6). The beats no cue makes yet (`windup`,
+     `recovery`, `travel`, `caught`, `mark`, `pulse`, `ends`, `cut`, `refused`, `open`,
+     `whiff`) wait for P6's cues.
+- 2026-12-24. AP5's proof on the real client (stage slot 31 with nobody else in it, the
+  software GPU, muted; `--sound-dump` with `--sound-trace`, the team's `audio/AP5/`): the
+  Sorceress casts Firebolt, Fireball, the Seal and Firebolt at the middle dummy, twice on
+  72e8c9b1 and twice with the sets: 44 and 44 cues before, 44 and 48 after, casts 4, impacts
+  3 and bursts 2 in every run, and the same all-patches hash (0x66439a25e3d99f73). The 13
+  voices that are no word of a hit (the clicks, the landing, three casts let go, three bolts'
+  ends, the two areas' bursts, the area's cast) are the same patch, pitch and gain in the
+  same order in every run, but the own landing's pitch, which is keyed by the entity id the
+  zone gives the body at each entry. The words of the dummies' Burning pulses come on the
+  zone's whole seconds and the presses on the client's clock, so how many fall in the run
+  and where they fall between the presses differ from run to run, on one build as on two
+  (hits 32 in three runs, 36 in one; as multisets of rule, patch and gains, the two runs
+  before alike in 45 of 45, the first before and the first after in 44 of 45, the two after
+  in 43 of 45 and 49). The WAVs differ by their onsets. The byte-for-byte proof is the
+  scripted fight's.
+- 2026-12-24. The first two kits' patches (package AP7a, coder seat; SOUND.md 2, 3, 8, 11).
+  1. The own drawn bolt's end is heard by its own shot (AP5's item 4 above, made exact):
+     `Effects::fly` hands each end with the client tick that let its bolt go (`Shot::tick`),
+     the sound keeps its last 32 own shots with their kit's slots and plays the end by that
+     slot's set; by the last shot's, as before, only when the tick is no longer kept. The
+     test `an_own_bolt_s_end_is_heard_by_its_own_shot`: two own bolts of two abilities in the
+     air, flown by the effects as `App::own_bolts` flies them, the first let go ending while
+     the second flies. By the last shot's rule the first end played the second's set; now
+     each plays its own. Nothing of today's sound changes (no row names a set; the scripted
+     fight's hash holds). `App::own_bolts` and the strike test hand the pair on unchanged.
+  2. A part may start later than its patch (`Part::start_ms`, SOUND.md 2): it runs its own
+     clock from its start, so it is the same part moved, to the bit (gm-model's
+     `a_part_with_a_start_renders_as_the_same_part_moved`, every source, starts of 0.5 to
+     290 ms; `a_late_part_is_laid_over_the_others`); a one-shot is as long as its latest
+     part's start and envelope, each rounded to a whole sample, which for today's twenty
+     (every start 0) is the length they had: their pinned hashes hold. Decided by the coder:
+     a loop's parts begin with the loop (no loop has a start; a test holds it); the length is
+     the sum of the two rounded lengths, not the rounded sum the designers' port takes (it can
+     cut a part's last sample and change its sweep's step): for the seventeen it is the same
+     length (5 below).
+  3. The seventeen patches (SOUND.md 2): the Sorceress's nine and the Soldier's eight as their
+     designers' tables give them, field for field: the code was generated from the two
+     `patches.toml` and compared with them token for token (17 patches, 72 parts, 13 of them
+     late). Every one could be written as given: no field the synthesiser lacks, no value it
+     would not take; one sweep passes the filter's top (`slash_swing`'s band to 4,000 Hz is
+     held at 3,675 Hz for its last 6 ms, in the designer's port as here). Each is pinned by
+     its hash; the twenty's hold; the hash of all of them is `0xe22d1cdc4c14eeba` (it was
+     `0x66439a25e3d99f73`). No set names them. Two tests outside this package's files used
+     `fire_charge` as a patch that does not exist (gm-content's refusal of an unknown patch,
+     gm-tools' refused build): they name `not_a_patch` now.
+  4. The native mixer holds its patches in 16 bits (SOUND.md 2 and 8, the architect's
+     decision): the float render is hashed and pinned as before, then rounded to the nearest
+     of 65,535 steps (`mixer::hold`) and the floats let go; a voice converts back as it mixes;
+     a browser keeps its floats. The thirty-seven are 758,626 bytes held natively (1,517,252
+     as floats) against the 2 MiB, which the memory test now counts so. Measured for every
+     patch (SOUND.md 2's table): the change is −101 dBFS RMS whatever the patch, 72.4 dB
+     (`ram`) to 89.1 dB (`burst`) under the patch's RMS, 85.3 to 99.2 dB under its peak; a
+     test holds every patch at 70 dB or more under its RMS and every sample within half a
+     step. The scripted fight's file changes with it (its hash taken again, 0xc68e8ce76d04594f
+     for 0xf1bccacd0551a88c): 51,295 of its 441,000 samples moved, each by one step of the
+     file's 16 bits (−90.3 dBFS), the moves' RMS −99.7 dBFS, 77.3 dB under the fight's RMS and
+     the largest 88.6 dB under its peak; its trace is the same, voice for voice.
+  5. The proofs (the team's `audio/AP7a/`, its scripts in `drafts/abilities/AP7a/`):
+     - Every patch rendered by the game's own code (`every_patch_is_written`, by hand) as
+       float and 16-bit WAVs with a table (`patches/`). Against the designers' tables: every
+       length is theirs (46,217 and 26,081 samples), and the code's own table of parts, read
+       back, is theirs field for field (737 fields, 0 differ). Against their port, rerun in
+       double precision: fifteen renders differ by 59 to 109 dB under the patch's RMS,
+       `fire_charge` and `boon_land` by 43 and 44 dB; by the designers' own measures (their
+       energy in four bands and the centroid) the game's renders are the port's to three
+       decimals and one hertz. The cause, shown: the game computes in f32, the port in f64.
+       An emulation of the game's arithmetic step by step (`f32_port.py`) renders all
+       seventeen to the bit (72,298 samples, 0 differ). Most of the distance is the long
+       sweeps' per-sample ratio, rounded to f32 and multiplied in thousands of times (with the
+       game's ratios the f64 port comes within 84 to 117 dB of the game for every patch but
+       `fire_charge`, 56): their phase drifts by a fraction of a cycle and every sweep ends
+       within 0.74 cent of its target, far under what an ear tells. Rejected: sweeping in f64
+       (today's twenty pinned bits would move, for no sound).
+     - The kits' draft tables read by the real check (`GM_SOUNDS_CHECK`, gm-content's
+       `a_kit_s_table_reads`): the Sorceress's `sounds-as-content.toml` and the Soldier's
+       `sounds.toml`, no problem left in either (her 37 refusals were all her patches).
+     - The scripted fight (4) and `scripts/check-sound.sh --browser` at 4c3de415 with the
+       muted Chrome, exit 0 in 2 min 54 s (load 16.8 before, 11.6 after): the walk's 25 steps
+       and silences, the arena's 955 cues with nothing dropped, the block 13.3 µs (walk) and
+       22.0 µs (fight) a 512 frames; WebGPU 661 cues and WebGL 749 started, none stolen, and
+       both report the native build's all-patches hash, `0xe22d1cdc4c14eeba`.
+     - Sizes (SOUND.md 11): the package adds 5,168 bytes to the native client, 4,051 raw
+       (2,114 packed) to the WebGPU build and 4,053 raw (2,620 packed) to the WebGL build,
+       whose packed line has 85,883 bytes left (88,503 on 681b6f0c); the seventeen patches'
+       tables are most of it (3,851 raw).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

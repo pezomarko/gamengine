@@ -55,11 +55,9 @@ impl App {
 
     /// Somebody of `role` nothing hurts (the smith, the trainer: ITEMS.md 6.6) stands within
     /// `reach` of the own body, alive: the rule the zone decides with.
-    pub(super) fn npc_in_reach(online: Option<&Online>, role: &str, reach: f32) -> bool {
-        let Some(o) = online else { return false };
-        let (Some(c), Some(pack)) = (&o.client, &o.pack) else {
-            return false;
-        };
+    pub(super) fn npc_in_reach(online: Option<&Online>, role: &str, reach: f32) -> Option<u32> {
+        let o = online?;
+        let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
         let of_role = |id: &u32| {
             matches!(o.kinds.get(id), Some(BodyKind::Creature { def })
                 if pack.creatures.get(*def as usize).is_some_and(|d| d.npc && d.role == role))
@@ -67,7 +65,8 @@ impl App {
         let me = c.mover.mv.origin;
         c.others_at(c.render_tick(0.0))
             .iter()
-            .any(|e| e.alive() && of_role(&e.id) && (e.pos - me).length() <= reach)
+            .find(|e| e.alive() && of_role(&e.id) && (e.pos - me).length() <= reach)
+            .map(|e| e.id)
     }
 
     /// One of `points` of the map is in the own body's reach, by the stall's rule.
@@ -114,7 +113,7 @@ impl App {
             let does = w(W::PersonForgePrompt).to_string();
             return Some(at(w(W::PersonForgeName), does));
         }
-        if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
+        if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH).is_some() {
             let does = w(W::PersonSmithPrompt).to_string();
             return Some(at(w(W::PersonSmithName), does));
         }
@@ -190,8 +189,8 @@ impl App {
             self.ask_altar();
         } else if self.forge_in_reach() {
             self.open_forge();
-        } else if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
-            self.open_smithy();
+        } else if let Some(smith) = Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
+            self.open_smithy(smith);
         } else if let Some(way) = self.way_in_reach() {
             self.open_ways(way);
         } else {
@@ -199,15 +198,20 @@ impl App {
         }
     }
 
-    /// The smith's wares (ITEMS.md 6.6).
-    pub(super) fn open_smithy(&mut self) {
+    /// The smith's wares (ITEMS.md 6.6): of the smith with this entity id.
+    pub(super) fn open_smithy(&mut self, smith: u32) {
+        let manifest = self.content.manifest.as_ref();
+        let face = self.online.as_ref();
+        let face = face.and_then(|o| face_of(o, manifest, smith));
         match self.owner() {
             Some((hub, session, character)) => {
-                self.screens.smithy = Some(Smithy::open(hub, session, character, Instant::now()));
+                let mut smithy = Smithy::open(hub, session, character, Instant::now());
+                smithy.face = face;
+                self.screens.smithy = Some(smithy);
                 self.screens.menu = None;
                 self.release_keys();
             }
-            None => self.note("there is nothing to buy without a hub"),
+            None => log::info!("there is nothing to buy without a hub"),
         }
     }
 
@@ -219,7 +223,7 @@ impl App {
                 self.screens.menu = None;
                 self.release_keys();
             }
-            None => self.note("there is nothing to forge without a hub"),
+            None => log::info!("there is nothing to forge without a hub"),
         }
     }
 
@@ -281,7 +285,7 @@ impl App {
                 self.screens.menu = None;
                 self.release_keys();
             }
-            None => self.note("there is no inventory without a hub"),
+            None => log::info!("there is no inventory without a hub"),
         }
     }
 
@@ -325,7 +329,7 @@ impl App {
             return;
         }
         if !o.gm {
-            self.note("the zone did not make this character a game master");
+            log::info!("the zone did not make this character a game master");
             return;
         }
         self.screens.gm_page = Some(GmPage::default());
@@ -344,7 +348,7 @@ impl App {
             GmAction::Close => self.screens.gm_page = None,
             GmAction::Send(op) => {
                 if let Some(o) = &mut self.online {
-                    o.gm_note = "asked".into();
+                    o.gm_note = w(W::UiGmAsked).into();
                     o.net.send_control(FromClient::Gm(op));
                 }
             }
@@ -374,23 +378,18 @@ impl App {
         let Some((id, owner)) = near.map(|s| (s.id, s.owner.clone())) else {
             return;
         };
+        let face = self.online.as_ref().zip(near);
+        let face = face.and_then(|(o, s)| face_of_keeper(o, self.content.manifest.as_ref(), s));
         match self.owner() {
             Some((hub, session, character)) => {
                 let now = Instant::now();
-                self.screens.bag = Some(Bag::stall(hub, session, character, id, &owner, now));
+                let stall = Bag::stall(hub, session, character, id, &owner, now);
+                self.screens.bag = Some(stall.kept_by(face));
                 self.screens.character_page = None;
                 self.screens.menu = None;
                 self.release_keys();
             }
-            None => self.note("there is nothing to look at without a hub"),
-        }
-    }
-
-    /// A word in the window's title and the log, as the stall keys say theirs.
-    pub(super) fn note(&mut self, text: &str) {
-        log::info!("{text}");
-        if let Some(o) = &mut self.online {
-            o.respec_note = text.to_string();
+            None => log::info!("there is nothing to look at without a hub"),
         }
     }
 
@@ -713,7 +712,7 @@ impl App {
             Action::Enter { ticket, name } => self.enter_zone(*ticket, name, event_loop),
             Action::CancelEntering => self.hang_up(),
             Action::Quit => event_loop.exit(),
-            Action::Failed(why) => self.fail(event_loop, &why),
+            Action::Failed(why) => self.give_up(event_loop, &why, &why),
         }
     }
 
@@ -1301,6 +1300,7 @@ impl App {
         }
         let looks = crate::bag::ItemLooks {
             manifest: self.content.manifest.as_ref(),
+            ..Default::default()
         };
         let (mut sheet, mut online) = (self.screens.character_page.as_mut(), self.online.as_mut());
         if sheet.is_some() {
@@ -1342,6 +1342,7 @@ impl App {
         }
         let looks = crate::bag::ItemLooks {
             manifest: self.content.manifest.as_ref(),
+            ..Default::default()
         };
         let now = Instant::now();
         let essence = self.online.as_ref().and_then(essence_of);
@@ -1372,6 +1373,7 @@ impl App {
         let Some(c) = &o.client else { return };
         let mine: [f32; 3] = c.mover.mv.origin.into();
         let others = c.others_at(c.render_tick(0.0));
+        let manifest = self.content.manifest.as_ref();
         let mut here: Vec<Here> = o
             .names
             .iter()
@@ -1384,6 +1386,7 @@ impl App {
                     .find(|e| e.id == *id)
                     .is_some_and(|e| gm_net::control::trade_in_reach(mine, e.pos.into())),
                 sells: o.stalls.iter().any(|s| s.owner == *name),
+                face: face_of(o, manifest, *id),
             })
             .collect();
         here.sort_by(|a, b| a.name.cmp(&b.name));
@@ -1410,7 +1413,8 @@ impl App {
             Instant::now(),
             unix,
             crate::bag::ItemLooks {
-                manifest: self.content.manifest.as_ref(),
+                manifest,
+                pack: o.pack.as_ref(),
             },
         );
     }

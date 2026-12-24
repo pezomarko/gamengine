@@ -476,7 +476,8 @@ it does not know goes on to the next: one stream, one notice.
   the source under the reason `journey`, once an account (`journey_paid`), the stage's
   place on the journey as the reference; the `kit` stack filled up to the reward's
   `kits`; the stack of the firearm in hand filled to its cap; a stack that would need a slot
-  the inventory lacks is not paid; the Essence's waking at the Warden's fall, while that lasts, is in it too). The reward is
+  the inventory lacks is not paid). No pass wakes the Essence since 2026-12-24: the rite
+  does (below). The reward is
   paid only by the statement that inserted the row: a second report of the same pass pays
   nothing and keeps the faster time.
 - **A pass answered** (`HUB_VERSION` 28, 2026-12-24; review finding J-03). `Trial` is
@@ -506,6 +507,9 @@ it does not know goes on to the next: one stream, one notice.
   already: the row's age is the database's, the reporting's length the zone's, and neither
   is compared with the other's time of day).
 
+- **A face for the tavern** (PARTY.md 7; `PLAYER_VERSION` 18, 2026-12-24): `TavernRow` and
+  `HireRow` carry `body` and `frame` of the build listed, which the client finds the portrait
+  by. Nothing between hub and zone changed.
 - **A pass before its turn** (`HUB_VERSION` 31, 2026-12-24; START.md 5, "In order").
   `Passed(TrialPass { waits_for: Some(trial), .. })`: a fought stage before this trial's own is
   not passed, `trial` is the first of them, and nothing was written (no row, no pay, no waking;
@@ -554,18 +558,64 @@ it does not know goes on to the next: one stream, one notice.
     changed. **`Build { character }`**, from the zone the character plays in, is answered
     the same way with the build as it is: a zone asks when a reading names a newer number
     than its body wears.
-  - On the wire and answered `that is not built yet`: `ZoneEconOp::RiteView { character }`
-    (answered `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }`
-    (answered `Gear`); `gm-hub/src/rite.rs` holds them.
+  - **The rite as an act** (START.md 3.2; `HUB_VERSION` 32, 2026-12-24, no migration;
+    `gm-hub/src/rite.rs`, `hub/rite.rs`). Two requests of the zone a character plays in
+    (any other is `Unauthorized`), which has seen it at an altar, alive and out of a fight:
+    - **`ZoneEconOp::RiteView { character }`**, answered **`EconReply::Rite { card,
+      build_seq }`**: the card (`RiteCard`: `ready`, every stage the pack lists before
+      the rite's is passed; `bound`; `build`, the row's; `forms`, the weapons in the
+      character's own inventory that are offered in no open trade, whose model has a
+      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `in_hand_takes_none`;
+      `essence`) and the number of the build it shows (`characters.build_seq`, read with
+      the build in one statement). It writes nothing.
+    - **`ZoneEconOp::Bind { character, item, build_seq }`**, answered **`EconReply::Bound
+      { form, reading }`**. One transaction: (1) the character's row, `for no key
+      update`, which must say it plays in the asking zone; (2) its inventory's holder
+      (the row before the bag, as a change of build takes them; ECONOMY.md 5); (3) its
+      trials, read in a statement of their own after the lock; (4) the checks, in this
+      order: bound already (then only the one late waking is left: an item given and no
+      Essence awake, the item checked as below; anything else is refused as done), the
+      row's `build_seq` against the request's, a build with abilities slotted by hand
+      (a preset's: what `SetBuild` refuses is not fixed for good either), the first
+      stage missing, the item (an
+      Essence awake already takes none; else it must lie in the inventory, not be for
+      sale at the own stall, not be offered in an open trade, its model must have a
+      form and the build's style must hold it); (5) `insert into trials .. 'rite'` with no time, the zone that asked as its
+      zone, and `essence_form`, `essence_item`. All of it or nothing. `form`: the
+      Essence's form after it. The reading is made after the commit, and when it cannot
+      be made the answer is `Bound` with none, never an error: the rite is done, and
+      the zone asks for a reading (`HubRequest::Build`).
+    - **The card and the bind are tied by the build's number**, not by what the row
+      holds when the bind arrives: a `SetBuild` that landed between the two (late, or
+      from a second ask) raised the number, and the bind is refused in words; the next
+      card shows the build that would be fixed. A bind and a `SetBuild` each hold the
+      character's row, so one waits for the other; `Economy::change_build` asks whether
+      the character is bound in a statement of its own after its lock (found here:
+      asked inside the locking statement, it was answered as of before the wait, and a
+      change that had waited for the rite changed a bound build). Rejected: comparing
+      the build itself (the same guarantee in more bytes, resting on a build's equality
+      through two encodings); a build carried by the client's `Bind` (a wire change for
+      what the zone already holds).
+    - Refusals are sentences of the words table (`said.rite_*`, `gm-hub/src/words.rs`
+      `rite`), carried as `HubError::Invalid`: a stage missing (named; the Warden has
+      its own sentence), the build changed, a build with abilities, done already, an
+      Essence awake already, the weapon not carried, for sale, offered, of no form, not one
+      its style holds.
+    - Logged in `zones_log`: `rite` (`<character> build <number>`) at the bind, and
+      `essence` (`<character> <form>`) when one woke.
+    - A zone asks a bind once (`HubLink::bind`): a second one is answered "done", not
+      with what the first did. A zone that never read the answer learns it from the
+      card (`bound`), and then asks for a reading.
   - **The Warden's fall binds nobody** (2026-12-24, migration 0023; no version moved). A
     pass of `warden` writes `warden` and nothing else; bound is a `rite` row, and only
-    the rite as an act writes one (the bind, not built yet; an operator's `play.sh rite`
-    and the stack's bots aside). Until the bind is built two things of the rite still
-    happen at the Warden: the Essence wakes in the weapon in hand (SKILLS.md 4), and the
-    arena opens, since its zone asks for `warden` or `rite` (`--requires warden,rite` in
-    play.sh; a zone's gate takes any one of its trials, and a refusal names them joined
-    by "or"). The bind takes both away. Rejected: what stood here from 2026-12-23 to the
-    24th, "the Warden's fall is still the rite" (the hub wrote `rite` beside `warden`):
+    the rite as an act writes one (the bind, above; an operator's `play.sh rite` and the
+    stack's bots aside). Until the bind was built (some hours of 2026-12-24) two things
+    of the rite still happened at the Warden: the Essence woke in the weapon in hand,
+    and the arena opened, its zone asking for `warden` or `rite` (a zone's gate takes
+    any one of its trials, and a refusal names them joined by "or"). The bind took both
+    away: the arena asks for `rite` alone (`--requires rite` in play.sh), and a
+    character whose Essence woke in those hours keeps it (SKILLS.md 4). Rejected: what
+    stood here from 2026-12-23 to the 24th, "the Warden's fall is still the rite" (the hub wrote `rite` beside `warden`):
     every human on the Warden's ledger was bound for good, unasked, before any client
     offered a change of build, which broke the promise the unbound state exists for
     (try, then commit). Nobody but the stacks' bots held such a row when it was shut
@@ -592,8 +642,10 @@ it does not know goes on to the next: one stream, one notice.
     and is answered `Busy` past that: the request lists nobody's names.
 
 - **The Essence** (SKILLS.md 4; `HUB_VERSION` 23, protocol v35, migration 0020,
-  2026-10-22): `characters.essence_form` and `essence_item`. The first pass of the `rite`
-  trial wakes it in the weapon in hand, in the form `essence_of` gives that weapon's prop;
+  2026-10-22): `characters.essence_form` and `essence_item`. The rite wakes it, in the
+  weapon chosen at the altar (since 2026-12-24: "The rite as an act" above; before that
+  the first pass of the Warden's trial woke it in the weapon in hand), in the form
+  `essence_of` gives that weapon's prop;
   `ZoneEconOp::Infuse` (the smith) moves it into another weapon of its form for
   `ESSENCE_FEE` silver, burned. `GearReading.essence` carries the form and whether the
   weapon in hand holds it. An item that leaves the game leaves the Essence sitting nowhere.

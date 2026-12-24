@@ -1,10 +1,12 @@
 use super::*;
 
 /// Where an item's picture comes from (LOOK.md 4): the bundle's manifest, by the item's
-/// template (a whole thing) or its first material (a part); none without a bundle.
+/// template (a whole thing) or its first material (a part); none without a bundle. And
+/// the face of somebody the hub names by their body, which `pack` lists.
 #[derive(Clone, Copy, Default)]
 pub struct ItemLooks<'a> {
     pub manifest: Option<&'a gm_model::manifest::Manifest>,
+    pub pack: Option<&'a gm_core::build::ContentPack>,
 }
 
 /// The atlas's glyph for a thing without a picture of its own (`Ui::icon`'s `kind/item`).
@@ -25,6 +27,18 @@ impl ItemLooks<'_> {
             }
         };
         pictured().or_else(|| Some(KIND_GLYPH.to_string()))
+    }
+
+    /// The face of a character by the body and the frame its build is of: somebody for hire,
+    /// who is nowhere in this zone (who is, `app::faces` knows).
+    pub fn face(&self, body: Option<u16>, frame: gm_core::vocab::ArchetypeFrame) -> Option<String> {
+        let body = body.and_then(|b| self.pack?.bodies.get(b as usize));
+        let who = gm_model::manifest::Who {
+            body: body.map(|b| b.key.as_str()),
+            frame: Some(gm_model::rig::frame_index(frame)),
+            ..Default::default()
+        };
+        self.manifest?.face(who).map(str::to_string)
     }
 
     /// The picture of a template nobody carries one of (a cell of the bar whose stack

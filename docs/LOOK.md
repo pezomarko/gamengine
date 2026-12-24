@@ -205,7 +205,13 @@ Kept: label, button, field, list, check, slider, paragraph. New:
 - **Paperdoll**: a rect that a body is drawn into (5): the own frame, armour tint or model,
   the held prop, idle, turning as the pointer drags across it.
 - **Portrait**: a 32-dot icon from the manifest (CONTENT.md 5.3: the look the body is
-  drawn in, head and shoulders) in a `portrait_frame`.
+  drawn in, head and shoulders) in a `portrait_frame`. **Whose it is, one function says**
+  (`app/faces.rs` `face_of`, 2026-12-24): the HUD's plates and rows and every window about
+  somebody ask it; none picks a face itself.
+- **A window about somebody** (`Ui::window_of`, 2026-12-24) has their face in its bar
+  before the title: a stall's, the smith's, a trade's. **A list of people** (`Ui::row_faces`
+  before the list, `face_list_height` high) begins each row with a head of 16 dots, or the
+  first letter of the name where the bundle has none: the people's page, the tavern.
 - **Bar** with a track piece and a tinted fill, numbers inside. (The HUD's own bars have
   their label before and their numbers after the track since 2026-12-23: never on the fill.)
 
@@ -354,7 +360,7 @@ a picture, a status as a 24-dot square with a sweep) is in the history of this f
 
 ### 3.1 Top left: the own body, the squad
 
-One `plate` of 218 by 68 dots: the portrait of the body's look (`portrait_key`) in a
+One `plate` of 218 by 68 dots: the portrait of the body's look (`face_of`) in a
 52-dot `portrait_frame`; the name in the largest of head, text and small print that leaves
 its row's end free; the body's name after it in small print (`body.<key>.name`); at the
 row's end the binding's mark, "Unbound" as ink on gold and "Bound" in dim (from the zone's
@@ -363,12 +369,12 @@ a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after 
 column, never on the fill. Mana shows from the first second.
 
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
-the preset's look), its name from the table (`companion.<preset>.name`) and its role in a word
+the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its name from the table (`companion.<preset>.name`) and its role in a word
 (`role.*`: Vanguard, Healer, Striker, Scout), under them what it does now, and its health as a
 thin bar. In a narrow frame a row has no portrait and is one line: what it does at its end,
 the role left out where that needs the room. **No digit stands before a name**: "1
 Ironclad" read as a key. The party's other people follow as rows of the same shape (a
-name; "Away" for one who is not here; no bar: the wire has no whole for a person's health).
+face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole for a person's health).
 On the record a row says the table's sentence (`squad.row`: "Mender, Healer, heals you").
 
 **What a companion does is what the zone says it does** (2026-12-24, HUD-2). Until then the
@@ -422,7 +428,7 @@ that are, with the keys they will have. **One rule for all of them** (2026-12-24
   cell's own name (`cell.<slot>.name`) only where nobody knows the ability yet (the
   signature, whose form is chosen at the Rite). Earning it changes no word of it;
 - the **box** has the ability's picture dark, a padlock (`IconState::Locked`), and on its
-  foot, on a dark band, where it opens ("the Yard", "the Gate", "the Rite":
+  foot, on a dark band, where it opens ("The Yard", "The Gate", "The Rite":
   `journey.toml`'s `opens`, worded by `place.<stage>.the`; without its article where that
   does not fit the box; nothing where neither does, and the tip has it);
 - the first of them on the journey is lit (`cell_next`, the place in gold).
@@ -456,7 +462,9 @@ right end goes on above.
 A plate for **a target the player chose** (the Classic style's) **or the body the own hand
 hit or that hit the own body in the last 8 s** (`HudState::fought`; while the own hand is at
 one, another's blow does not take the plate); never "the nearest hurt creature", which is
-what was here before. Its face (36 dots, the foe's frame; a wide frame), its name from the
+what was here before. Its face (36 dots, the foe's frame; a wide frame): of what stands
+there, a creature's own, a trader's own, a person's body's (`face_of`; until 2026-12-24 a
+creature had its frame's face, so the Warden was the Brute); its name from the
 table (`creature.<key>.name`), its health as numbers beside the name and a bar under it
 (a creature's whole is the pack's; a stranger's health is not on the wire and has no bar),
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
@@ -464,8 +472,9 @@ off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word
 
 **One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
 "Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
-person's body, a companion's role with its health in green. One that cannot be hurt has no
-health there or over its head.
+person's body, a companion's role with its health in green. Somebody the zone draws in a look
+(a trader) is not called by the body behind it (`seen_body`): a line of its own for them is
+not written yet. One that cannot be hurt has no health there or over its head.
 
 ### 3.5 Top right: the tracker, and the way
 
@@ -491,7 +500,7 @@ stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held i
 
 - Nothing of the player's counts yet: one sentence, no number and no bar, of what would
   count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
-  on your guard: then it is yours", a healer of his wounded, the others of their own blows.
+  on your guard, and the fight is yours", a healer of his wounded, the others of their own blows.
 - It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
   of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
   never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
@@ -577,7 +586,7 @@ runs), and shows its things in grids instead of rows:
 | stall | the keeper's 12 listings, 6 × 2, the price under each cell | the buyer's purse, the picked thing's words and price, **Buy** / **Take back**; a listing is picked, never dragged |
 | price | two fields: gold, silver | **List it**, the whole said back in words |
 | trade | what you give (six slots) and what they give (six), each with its coin and `accepted` on its header line, marks on their cells (`new`, `taken back`, a dim struck cell for what is gone), the carried things in two rows of six under them | a drag from the carried into your offer offers, one back takes back; **Offer**, **Take back**, **Set coin**, **Accept**, **Cancel**; the 3 s lock and the `changed` word exactly as PARTY.md 6 |
-| tavern, people | rows, as PARTY.md 8 (portraits in rows are Phase 15's) | skinned |
+| tavern, people | rows, as PARTY.md 8 (each with a face since 2026-12-24) | skinned |
 | menu, settings, login, characters, new character | skinned panels and widgets | as CLIENT.md 4 |
 
 The tallest panel is now the trade's: `ui::PANEL_HIGH` is 360 units (300 before), so a
@@ -1979,6 +1988,19 @@ Haven's put through a paint filter (a median and a mode filter to lose the grain
 unsharp mask to keep the shapes, the colour fuller and then graded): a photograph as it
 is, under painted bodies, was looked at in the plan's experiment and rejected. Five tiles
 are drawn by the script: coals, three cloths, a pane of warm glass.
+
+The land (2026-12-24, CONTENT.md 15.7) keeps the rule and widens the family to the other
+two kits the props come from: rough dry-stone courses from the village kit's trim sheet,
+thatch from the fantasy props kit's straw strip (the straw the Yard's hay targets are made
+of), bark and leaves from the stylized nature kit's own bark and leaf cluster, so that a
+log or a hedge and the kit's trees beside it agree. No kit has a sheet of open ground, so
+the fields, a cart road, mud, a wood's floor, rock, scree and gravel are seven more of Poly
+Haven's photographs through the paint filter, the stony ones painted at their own size
+first so that the stones keep their shapes. The nature kit's rock sheet, the obvious source
+for crags, is an atlas of its rock models' facets and does not tile; a rock face's
+photograph is used instead. The pasture beside the existing rough grass is drawn by the
+script with the same strokes in fresher colours. Of the 47 tiles, 28 are cut from the kits'
+sheets, 12 come from 9 photographs and 7 are drawn.
 
 ### 15.2 Size
 

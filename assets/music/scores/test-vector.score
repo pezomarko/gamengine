@@ -1,0 +1,30 @@
+# Not music: the test vector of PLAYER-SPEC.md 2 and 3. A stream small enough to print
+# whole, with everything a reader must get right: a track with a negative gain and pan, a
+# chord, a note played for half its length, a tie over a bar line, a length that is a
+# fraction, an opening before the loop, and a change of tempo inside the loop (and inside
+# a note) that the loop's first tick takes back.
+
+piece   vector
+centre  D
+mode    dorian
+metre   6/8
+unit    1/8
+tempo   144
+loop    2 3
+plays   2
+rest    1
+gain    -1.5
+
+at 2 tempo 144
+at 3.4 tempo 120
+
+track harp    harp         base    gain -2    pan -0.30
+track flute   flute        base    gain  0    pan  0.25
+
+== opening 1
+harp   | mp D3+ A3 r:4 |
+flute  | r:6 |
+
+== loop 2
+harp   | p [D3 A3]:3 D4. r:2 | r:6 |
+flute  | mf F5:3~ F5:1 A5:2~ | A5:9/2 r:3/2 |

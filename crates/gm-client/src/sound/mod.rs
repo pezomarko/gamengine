@@ -1,10 +1,14 @@
 //! Sound (SOUND.md): patches synthesized at start, cues inferred from what the client
-//! draws, a mixer of our own on the native device, the browser's own nodes in the browser.
+//! draws, an ability's beats played as its sound set says (SOUND.md 2.1), a mixer of our own
+//! on the native device, the browser's own nodes in the browser.
 
 pub mod cues;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod device;
+#[cfg(test)]
+mod fight;
 pub mod mixer;
+pub mod sets;
 pub mod synth;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
@@ -83,12 +87,19 @@ pub(crate) fn read_tracks(
             if tick as f32 > render_tick {
                 break;
             }
-            let (kind, owner, harmful, shot) = match e.spawn {
-                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0),
+            let (kind, owner, harmful, shot, def) = match e.spawn {
+                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0, 0),
                 SpawnInfo::Projectile {
-                    owner, input_tick, ..
-                } => (cues::Kind::Projectile, owner, true, input_tick),
-                SpawnInfo::Area { owner, harmful, .. } => (cues::Kind::Area, owner, harmful, 0),
+                    owner,
+                    input_tick,
+                    def,
+                } => (cues::Kind::Projectile, owner, true, input_tick, def),
+                SpawnInfo::Area {
+                    owner,
+                    harmful,
+                    def,
+                    ..
+                } => (cues::Kind::Area, owner, harmful, 0, def),
             };
             let first = scene.sample(Sample {
                 id,
@@ -105,6 +116,8 @@ pub(crate) fn read_tracks(
                     Vec3::ZERO
                 },
                 shot,
+                acting: e.acting,
+                def,
             });
             if first {
                 saw[e.spawn.kind() as usize] += 1;
@@ -132,8 +145,14 @@ enum Out {
 }
 
 /// Counts of what was started, in `Cue`'s order, for the report.
-#[derive(Default)]
 pub struct Counts(pub [u32; CUES]);
+
+// (Written out: an array's `Default` stops at 32, and there are more patches.)
+impl Default for Counts {
+    fn default() -> Counts {
+        Counts([0; CUES])
+    }
+}
 
 impl Counts {
     pub fn total(&self) -> u32 {
@@ -179,10 +198,16 @@ pub struct Sound {
 
 impl Sound {
     /// Synthesize the patches and open the output. `dump`: natively, render into this
-    /// WAV from the frame clock instead of a device.
+    /// WAV from the frame clock instead of a device. The patches are hashed as rendered, in
+    /// floats (both builds alike); the native mixer holds them in 16 bits, and the floats
+    /// are let go; the browser keeps them as floats, its own audio buffers (SOUND.md 2).
     pub fn new(volume: u8, muted: bool, dump: Option<std::path::PathBuf>) -> Sound {
-        let patches = Arc::new(synth::render_all());
-        let patches_hash = synth::fingerprint_all(&patches);
+        let rendered = synth::render_all();
+        let patches_hash = synth::fingerprint_all(&rendered);
+        #[cfg(not(target_arch = "wasm32"))]
+        let patches = Arc::new(mixer::hold_all(&rendered));
+        #[cfg(not(target_arch = "wasm32"))]
+        drop(rendered);
         let dumping = dump.is_some();
         let queue = Queue::default();
         #[cfg(not(target_arch = "wasm32"))]
@@ -208,7 +233,7 @@ impl Sound {
             #[cfg(not(target_arch = "wasm32"))]
             out,
             #[cfg(target_arch = "wasm32")]
-            web: web::Audio::new(patches),
+            web: web::Audio::new(Arc::new(rendered)),
             counts: Counts::default(),
             dropped: 0,
             started: 0,
@@ -240,9 +265,27 @@ impl Sound {
         }
     }
 
-    /// The samples' clock: seconds a tick of the zone played.
+    /// The samples' clock: seconds a tick of the zone played. (The sound sets stay.)
     pub fn set_rate(&mut self, dt: f32) {
+        let book = std::mem::take(&mut self.scene.book);
         self.scene = Scene::new(dt);
+        self.scene.book = book;
+    }
+
+    /// The sound sets for the zone's pack (SOUND.md 2.1): the bundle's, each of the pack's
+    /// abilities resolved to its row's set by its key. Called when the pack comes.
+    pub fn know(
+        &mut self,
+        manifest: Option<&gm_model::manifest::Manifest>,
+        pack: Option<&gm_core::build::ContentPack>,
+    ) {
+        self.scene.book = sets::Book::new(manifest, pack);
+    }
+
+    /// The own kit, by the pack's ids of its slots (cheap when it has not changed): what its
+    /// predicted actions are heard by.
+    pub fn kit(&mut self, kit: &gm_core::build::Kit) {
+        self.scene.book.kit(kit);
     }
 
     fn send_master(&mut self) {
@@ -270,19 +313,26 @@ impl Sound {
         }
     }
 
-    /// Start a cue at a place, as the listener hears it.
+    /// Start a cue at a place, as the listener hears it, at its line's pitch and gain.
     fn start(&mut self, listener: Listener, heard: Heard) {
         let Some((left, right)) = ears(listener, heard.at) else {
             return;
         };
+        let (left, right) = if heard.gain == 1.0 {
+            (left, right)
+        } else {
+            (left * heard.gain, right * heard.gain)
+        };
         self.started = self.started.wrapping_add(1);
         self.counts.0[heard.cue as usize] += 1;
-        let pitch = match heard.cue {
-            Cue::StepA | Cue::StepB | Cue::Hit | Cue::Stagger | Cue::Swing | Cue::Land => {
-                cues::pitch_of(heard.key, self.started)
-            }
-            _ => 1.0,
-        };
+        // (The native mixer plays a step of 0.25 to 4 and the browser what it is given: a
+        // set's charge over a cast of a tick or two is the same step in both.)
+        let pitch = if heard.vary > 0.0 {
+            heard.pitch * cues::spread(heard.key, self.started, heard.vary)
+        } else {
+            heard.pitch
+        }
+        .clamp(0.25, 4.0);
         self.send(Command::Cue {
             cue: heard.cue,
             left,
@@ -327,9 +377,10 @@ impl Sound {
     }
 
     /// An own bolt's drawn flight ended on the world or a body this frame (FEEL.md 3.4):
+    /// where, and the client tick that let it go, as `fx::Effects::fly` hands them:
     /// `Scene::landed`.
-    pub fn landed(&mut self, at: Vec3) {
-        self.scene.landed(at);
+    pub fn landed(&mut self, end: (Vec3, u32)) {
+        self.scene.landed(end);
     }
 
     /// The end of a frame: the cues read this frame start, as the listener hears them,
@@ -368,6 +419,12 @@ impl Sound {
                 cue,
                 at: None,
                 key: 0,
+                pitch: 1.0,
+                vary: 0.0,
+                gain: 1.0,
+                group: 0,
+                most: 0,
+                layer: false,
                 #[cfg(not(target_arch = "wasm32"))]
                 rule: cues::Rule::Screen,
             },
@@ -649,6 +706,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let (wav, trace) = (dir.join("t.wav"), dir.join("t.tsv"));
         let mut sound = Sound::new(70, true, Some(wav.clone()));
+        // (The bundle's sets, as a client has them: the own bolt's end is the verbs' impact.)
+        sound.scene.book = sets::Book::shipped(None);
         sound.trace_into(&trace).unwrap();
         let listener = Listener {
             pos: Vec3::ZERO,
@@ -666,7 +725,7 @@ mod tests {
                 n += 1;
             }
             if frame == 225 {
-                sound.landed(Vec3::new(300.0, 120.0, 0.0));
+                sound.landed((Vec3::new(300.0, 120.0, 0.0), 0));
             }
             sound.end_frame(dts[frame as usize % dts.len()], listener);
         }
@@ -676,7 +735,8 @@ mod tests {
             .chunks_exact(2)
             .map(|b| i16::from_le_bytes([b[0], b[1]]))
             .collect();
-        let patches = synth::render_all();
+        // (What the mixer holds: the patches in 16 bits, SOUND.md 2.)
+        let patches = mixer::hold_all(&synth::render_all());
         let soft = |x: f32| {
             let a = x.abs();
             if a <= 0.7 {
@@ -711,7 +771,8 @@ mod tests {
             assert_eq!(pcm[2 * sample - 2], 0, "silence before {l:?}");
             assert_eq!(pcm[2 * sample - 1], 0, "silence before {l:?}");
             let p = &patches[cue as usize];
-            for (i, v) in p.iter().enumerate().take(p.len() - 1) {
+            for (i, held) in p.iter().enumerate().take(p.len() - 1) {
+                let v = mixer::unheld(*held);
                 assert_eq!(pcm[2 * (sample + i)], q(v * left), "{l:?} sample {i}");
                 assert_eq!(pcm[2 * (sample + i) + 1], q(v * right), "{l:?} sample {i}");
             }
@@ -739,7 +800,8 @@ mod tests {
             .map(|b| i16::from_le_bytes([b[0], b[1]]))
             .collect();
         let frames = pcm.len() / 2;
-        let mut m = mixer::Mixer::new(Arc::new(synth::render_all()), synth::RATE);
+        let held = mixer::hold_all(&synth::render_all());
+        let mut m = mixer::Mixer::new(Arc::new(held), synth::RATE);
         let q = Queue::default();
         q.send(Command::Master(1.0));
         let mut out = vec![0.0_f32; 2 * frames];

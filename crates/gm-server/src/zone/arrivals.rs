@@ -232,6 +232,7 @@ impl Run {
                 locked: reading.locked,
                 journey: reading.journey.clone(),
                 arrival_reported: false,
+                rite_card: None,
                 rounds: Vec::new(),
                 practice: None,
                 build_seq: h.build_seq,
@@ -376,14 +377,7 @@ impl Run {
                     team: self.zone.player(body).map_or(0, |p| p.team()),
                     model: self.companion_models.get(&body).map(|m| m.id),
                     kind: wire_kind(kind),
-                    look: directed_look_as(
-                        &self.cfg.looks,
-                        &self.pack,
-                        &self.zone,
-                        body,
-                        kind,
-                        Some(&self.sheaths),
-                    ),
+                    look: self.driven_look(body, kind),
                     body: self.zone.player(body).and_then(|p| p.body()),
                 }),
         );

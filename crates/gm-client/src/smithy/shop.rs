@@ -10,6 +10,8 @@ const TOLD: f32 = 206.0;
 /// The smith's shop.
 pub struct Smithy {
     hub: Asks,
+    /// The smith's face (`app::faces`), for the window's bar, when the bundle has it.
+    pub face: Option<String>,
     /// `None` until the hub has said.
     pub(super) wares: Option<Vec<Ware>>,
     /// The picked ware, by its place in the list.
@@ -127,6 +129,7 @@ impl Smithy {
     ) -> Smithy {
         let mut s = Smithy {
             hub: Asks::new(session, character),
+            face: None,
             wares: None,
             picked: None,
             coin: None,
@@ -294,7 +297,8 @@ impl Smithy {
             draw(ui, endless(wide), &v, &mut picked.clone(), &tip);
         });
         let title = (Style::Title, w(W::UiSmithTitle));
-        let window = ui.window(&id!("smithy"), around(ui, size), title, &[], &mut 0);
+        let (at, face) = (around(ui, size), self.face.as_deref());
+        let window = ui.window_of(&id!("smithy"), at, face, title, &[], &mut 0);
         let pressed = draw(ui, window.inner, &v, &mut picked, &tip);
         let chosen = self.picked.and_then(|i| wares.get(i));
         let chosen = chosen.map(|w| (w.material.clone(), w.price));

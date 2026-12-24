@@ -49,7 +49,7 @@ pub struct Device {
 impl Device {
     /// Open the default output device. `None` when there is none, or it cannot be opened:
     /// the game plays silently.
-    pub fn open(patches: Arc<Vec<Vec<f32>>>, queue: Queue) -> Option<Device> {
+    pub fn open(patches: Arc<Vec<Vec<i16>>>, queue: Queue) -> Option<Device> {
         let host = cpal::default_host();
         let Some(device) = host.default_output_device() else {
             log::info!("sound device: none is offered by {:?}", host.id());
@@ -122,7 +122,7 @@ impl Device {
         device: &cpal::Device,
         config: &cpal::StreamConfig,
         format: cpal::SampleFormat,
-        patches: Arc<Vec<Vec<f32>>>,
+        patches: Arc<Vec<Vec<i16>>>,
         queue: Queue,
         m: Arc<Meter>,
         channels: usize,
@@ -233,7 +233,7 @@ pub struct Dump {
 }
 
 impl Dump {
-    pub fn new(patches: Arc<Vec<Vec<f32>>>, queue: Queue, path: std::path::PathBuf) -> Dump {
+    pub fn new(patches: Arc<Vec<Vec<i16>>>, queue: Queue, path: std::path::PathBuf) -> Dump {
         Dump {
             mixer: Mixer::new(patches, RATE),
             queue,

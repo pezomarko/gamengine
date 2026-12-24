@@ -227,6 +227,27 @@ pub enum ClientEvent {
         id: EntityId,
         item: Option<i64>,
     },
+    /// The hub's answer to `Altar`: the card and the number of the build it shows, or
+    /// why not, in words.
+    RiteShown {
+        id: EntityId,
+        character: CharacterId,
+        result: Result<(control::RiteCard, u64), String>,
+    },
+    /// The hub has not answered a bind within the zone's patience: the player is told
+    /// so, once, and the answer is waited for still.
+    RiteLate {
+        id: EntityId,
+    },
+    /// The hub's answer to `Bind`: the rite is done, or why not. `tell`: the client is
+    /// waiting for this answer (one that came after the zone's patience was told then,
+    /// `RiteLate`).
+    RiteBound {
+        id: EntityId,
+        character: CharacterId,
+        result: Result<crate::hub_link::BindAnswer, String>,
+        tell: bool,
+    },
     Forge {
         id: EntityId,
         template: String,
@@ -686,10 +707,12 @@ async fn handshake(
     let reject = |reason: &str| FromZone::Reject(reason.to_string());
     let rejection = if version != PROTOCOL_VERSION as u16 {
         // An old page or client: say what to do, since the ticket it holds is spent.
-        Some(reject(&format!(
-            "protocol version mismatch (the zone speaks {PROTOCOL_VERSION}, this client {version}): \
-             the game was updated; reload the page or get the new client"
-        )))
+        info!("refused a client of protocol {version}: this zone speaks {PROTOCOL_VERSION}");
+        Some(reject(w(if conn.is_web() {
+            W::UiLoginErrorOldPage
+        } else {
+            W::UiLoginErrorOldClient
+        })))
     } else if token.is_empty() && (!cfg.open || cfg.hub.is_some()) {
         Some(reject(w(W::SaidJoinNoTicketText)))
     } else {
@@ -750,7 +773,7 @@ async fn handshake(
                 control,
             })),
             None => {
-                refuse(conn, send, &reject("invalid name")).await;
+                refuse(conn, send, &reject(w(W::SaidPartyNoSuchNameText))).await;
                 Ok(None)
             }
         },

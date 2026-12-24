@@ -37,11 +37,12 @@ impl Looks<'_> {
 
     /// The face of the look a body of a frame is drawn in: its body's, else its frame's.
     pub fn portrait(&self, body: Option<&str>, frame: ArchetypeFrame) -> Option<String> {
-        let m = self.0?;
-        m.avatar_of(body, gm_model::rig::frame_index(frame))
-            .and_then(|a| m.portrait(&a.key))
-            .or_else(|| m.portrait(gm_model::rig::frame_name(frame)))
-            .map(str::to_string)
+        let who = gm_model::manifest::Who {
+            body,
+            frame: Some(gm_model::rig::frame_index(frame)),
+            ..Default::default()
+        };
+        self.0?.face(who).map(str::to_string)
     }
 }
 

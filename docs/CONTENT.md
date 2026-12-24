@@ -52,6 +52,8 @@ assets/content/
   bodies.toml                 the eight bodies a player picks from (BODIES.md 3.1, 2026-10-19)
   journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
   avatars.toml                the official looks: one row per frame and armour class (3.2)
+  sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
+                              verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
     props/<key>.glb           a thing held: sword, dagger, hammer, staff, crossbow, musket
@@ -96,7 +98,7 @@ each the key of a file in 2:
 | `[[ability]]` | `icon` | `icons/<icon>.png`; absent: a glyph from the verbs (LOOK.md 3.4) |
 | | `gun_melee` | `true` on a melee primary a gun build may hold (the knife held as the weapon, MODES.md 2) |
 | | `prop` | the prop drawn in the hand while this ability is the primary and nothing is worn (a sword build with no sword still swings one) |
-| | `sound` | the patch (SOUND.md 2) its cues use; absent: the patch of its verb kind as today |
+| | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. No row names one yet |
 | `[[template]]` (items) | `model` | `models/props/<model>.glb`, drawn in the hand of whoever wears an item of this template; for an armour, `models/armour/<model>_<frame>.glb`, its overlay (3.3) |
 | | `icon` | absent: baked from `model` (5.3); absent both: a glyph of the template's kind |
 | | `held` | `right` (default), `left`, `either` (the right, or the left beside another: ITEMS.md 2), `two` (both hands, EQUIPMENT.md 3: content v10), `back`: which `prop_*` bone (MODELS.md 2) |
@@ -247,7 +249,10 @@ names it, standing in for no frame, with a portrait like any other. The keys are
 of the pack's prop list, and `Look.body` is an index into it (LOOK.md 6.2). A client draws,
 in this order: a player's uploaded model, the look named, the body's, what stands in for the
 frame, the mannequin while none has loaded. An older bundle without the look falls through
-to the next. What `holds` and `off` name is only drawn: the shield in the shield-bearer's
+to the next. A preset's `model` is for the companion the zone **lends**: somebody hired is
+a character with a face of their own, and is announced without it, drawn as the body they are
+(2026-12-24, `driven_look`: until then a hire whose build was the Ironclad's came as the lent
+Ironclad, in another man's helm). What `holds` and `off` name is only drawn: the shield in the shield-bearer's
 hand is not what blocks.
 
 **A boss is larger than its frame** (2026-12-24, CH-11; the director, 2026-12-23: "bosses
@@ -478,7 +483,7 @@ pull request, a line a share:
 
 | Share | Files | Desktop | Phone |
 |---|---|---|---|
-| world | `world/` (tiles, scenery), `assets/maps/built` but the maps `[art]` names as not in a first session | 12 MiB | 6 MiB |
+| world | what a first session's maps wear of `world/` (tiles, scenery) and its index, and the maps of `assets/maps/built` but those `[art]` names as not in a first session (4.1) | 12 MiB | 6 MiB |
 | characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes | 5 MiB; 2,519,557 |
 | icons | `icons*.gma` | not set; none yet | not set; none yet |
 | interface | everything else: the manifest, `ui.gma` and the largest other atlas | 1.375 MiB (`[content] max_bundle_bytes`); 1,149,418 | the same |
@@ -488,12 +493,14 @@ ETC2 variants (the original where there is none) without it, and the icons at tw
 dot. Of `avatars/` and `armour/` a newcomer meets a part (their own body, the three lent
 looks, ten people), so the characters' share is charged the heaviest `first_session_bodies`
 (14) and the whole wardrobe of the heaviest `first_session_wardrobes` (1), not the
-directories: those together are `max_wear_bytes`. Everything else is charged whole. A
-share without a number is held by the session's cap, and the check prints how much that
-leaves it; a share gets its number by the two keys `max_<share>_bytes_desktop` and `_phone`,
-and the caps of a tier may not promise more than its session. What the files cannot tell
-(a zone's texture memory, the title's stream, frames) is in `[art]` for the gates that will
-measure it. Rejected: everything inside the old caps; one undivided cap (PLAN.md 2.6).
+directories: those together are `max_wear_bytes`. Of the world's pack a first session is
+charged what its maps wear, and the rest is measured beside it (4.1). Everything else is
+charged whole. A share without a number is held by the session's cap, and the check prints
+how much that leaves it; a share gets its number by the two keys `max_<share>_bytes_desktop`
+and `_phone`, and the caps of a tier may not promise more than its session. What the files
+cannot tell (a zone's texture memory, the title's stream, frames) is in `[art]` for the
+gates that will measure it. Rejected: everything inside the old caps; one undivided cap
+(PLAN.md 2.6).
 
 **The bundle's cap is the interface's (2026-12-23, the acting director).** Before its first
 screen a client reads two files of the bundle, `manifest.gmc` and `ui.gma` (the faces are in it;
@@ -551,6 +558,88 @@ somebody has drawn them (64, 96, 128; a density without a file is the 32 enlarge
 skin's pictures are what `skin.toml` declares, each ≤ 256² dots, with their finer
 pictures beside them the same way.
 
+### 4.1 The world's share: what a first session's maps wear (2026-12-24)
+
+Decided by the architect on 2026-12-24 under Josip's delegation (HANDOVER.md 1.5 named the
+question): the world's share of a first session is what that session's maps make a client
+fetch of `world/`, as its tier fetches it, with the maps themselves and the pack's index. A
+file of the pack that no map of a first session names is not charged to it. The two caps
+did not move. Until that day the gate charged every file under `world/` to every first
+session, so the land's thirteen tiles, which no map wears yet, took the share over by
+829,884 bytes on a desktop and 204,940 on a phone, and every later zone's art would have met
+the same line.
+
+**What a client asks for** (gm-client at main 673404b5; the gate follows it):
+
+- **Once a session, before its first map: the pack's index**, `world/world.gmw`
+  (`art::fetch_index` in `art.rs`, called by `fetch_map_as` in `app/start.rs`; natively
+  `art::pack` reads it). It is the one file of the pack that no map names, and every client
+  reads it.
+- **Entering a map: its `.bsp` and its `.lit`** (`fetch_map_as`; natively `Bsp::load`). The
+  title scene is a map like the others (`app/backdrop.rs`).
+- **Its tiles: one for each texture of the map's texture list** (every name the list holds,
+  not only those a face wears) **that has no pixels in the map and that the index finds by
+  its own name or an older one** (`world::surface` in `world.rs`), once, by the tile's own
+  name. A desktop (a GPU with BC) asks for `<tile>.gmt` and `<tile>.hi.gmt`, a phone for
+  `<tile>.etc.gmt` alone (ETC2, the base chain: `art::tier`). Natively they are read while
+  the map's array is made (`diffuse_array` in `render.rs`, `art::file`); in a browser they
+  are asked for behind the first frames, every base chain first (`world_gpu` in
+  `render.rs`, `art::stream`).
+- **Its scenery: a model for every key a `gm_prop` names, and `stall` and `stall_cart`
+  (`scenery::STALLS`) where the map has a `gm_stall_grid`** (`Scenery::set_map` in
+  `scenery.rs`). A phone (a GPU that samples ETC2 and not BC: `Reach::PHONE`) does not ask
+  for a model that only `tier "detail"` props are of; a stall is never dressing. It takes
+  `<key>.etc.gmm` where the pack has one and the BC1 file otherwise (a cutout); a desktop
+  takes `<key>.gmm` (`Scenery::ask`). A model once asked for stays for the session.
+- **Nothing else under `world/`**: the bundle's client (`content.rs`) names no file of it,
+  the page (`web/boot.js`) fetches none, and the browser store's prune once a session
+  (`art_store::prune`, from `art::stream`) only deletes. No client draws land yet.
+
+**The gate** (`gm-tools budget check`, `crates/gm-tools/src/budget/art.rs` with
+`art/wear.rs`) parses every built map with gm-bsp as the client does and reads what it
+names with the functions the client calls: the texture list and its pixels, and the index's
+`Pack::find` of gm-model, for the tiles; `Bsp::props` and `Bsp::stall_grids` for the
+scenery. The two rules that put them together are the client's (`world::surface`,
+`Scenery::set_map`) and are written again in `Wears::of`, because gm-client is a program
+that no other crate can call. A test holds the gate's stalls to `scenery::STALLS`; another
+reads every built map and finds that what a phone skips by the props' `tier` is exactly the
+`detail` models of the scenery table that the map places (the generators write the one from
+the other). A tier's share is then the maps not in `maps_not_in_first_session`, what they
+wear as the tier fetches it, each file once (a tile or a model that two maps name is
+fetched once a session), and the index. Its line names the parts: tiles worn, scenery
+placed, the maps and the index, each with its bytes. Beside it a line a tier, "rest of the
+world", measures what is in the pack and in no first session, as the tier would fetch it if
+it went everywhere (a phone: no `*.hi.gmt`, no `detail` model); its cap is set when the
+land's own bytes are known (the generator's report measures them). The `pack` line reads
+the index as a client does: an index a client refuses fails it, because such a client
+draws no tile at all.
+
+**The self-test** (`budget self-test`) shows the three cases one by one: a tile heavier
+than the whole share that no map wears is not charged; a worn tile that takes the share
+over its cap is refused, on both tiers; the texture name past `max_textures` is refused.
+
+**Checked against the client** (2026-12-24, main 673404b5): a debug `gm-client --offline
+--headless --bench 2` on each of the seven built maps, `--texture-format bc1 --texture-tier
+hi` for a desktop and `--texture-format etc2 --texture-tier base` for a phone, asked for the
+tiles' files and held the scenery models the gate counts for that map (the town: 46 and 23
+files, 30 and 26 models; the North Gate 10 and 5, 3 and 3; the test room none).
+
+**Measured** (main 673404b5): the world's share was 11,138,665 bytes on a desktop (all 34
+tiles 5,942,384, all 56 models 3,173,095, the maps 2,017,564, the index 5,622) and
+5,926,305 on a phone. By what the title, the town and the dungeon wear it is **9,804,691**
+(31 tiles 5,418,056, 38 models 2,363,449) and **5,309,615** (31 tiles 1,354,576, 32 models
+1,931,853). The rest of the world is 1,333,974 and 616,690 bytes: three tiles
+(`plaster_pale`, `roof_slate` and the arena's `sand`) and 18 models (12 a phone would
+fetch): the arena's banners, the next market's goods and bell, the two blocked-out trees and
+pieces no map stands yet.
+
+Rejected: raising the two caps (the valley's tiles alone are 2.3 MB, and every zone would
+ask again); leaving the gate as it was and keeping the land's art out of the repository
+until the land draws (the tiles are made, checked and reviewed now); a list of files exempt
+from the share (a second list beside the maps, which already say what they wear); the
+scenery table's `detail` rows as a phone's rule for its first session (the client goes by
+the props' `tier`; where the two parted, the client's would be the bytes fetched).
+
 ## 5. The tool: `gm-tools content`
 
 ```
@@ -590,7 +679,10 @@ names a file that exists; every `.glb` ingests under its kind's budget; every `.
 size its place wants; every font is a file the tool can rasterise and is listed in
 `LICENSES.md`; `skin.toml` names every piece the client's toolkit asks for (LOOK.md 2.2);
 `abilities.toml` and `items.toml` have not had a row removed or moved (against the built
-manifest in the tree). Every violation is listed, then it fails.
+manifest in the tree); since 2026-12-24 every ability's `sound` names a set of `sounds.toml`,
+the table has the six verbs' sets, and every set's beats, fields, patches, places and numbers
+are ones SOUND.md 2.1 knows, each refusal a sentence that names its row
+(`gm_content::sounds`, whose tests hold every one). Every violation is listed, then it fails.
 
 ### 5.2 `build`
 
@@ -615,6 +707,12 @@ So its bytes are streamed art: of the characters' share of `[art]` (4), not of
 `gm-tools content report` prints the clips, the play table, and every ability whose own
 times stretch the clip it plays past a third or three times its speed.
 
+**The sound sets** (2026-12-24, SOUND.md 2.1, FEEL.md 4): `sounds.toml`, checked (5.1), is
+carried in the manifest as it is (`Manifest.sounds`, manifest format 10: a set's key and a line
+a beat, its patch, beat, place and stopping beats by name, so that a client plays what it knows
+of a newer table), 513 bytes for the six verbs' sets; it is the interface's part of the bundle,
+read with the manifest. `content report` prints every line.
+
 ### 5.3 Baking icons
 
 An icon baked from a model is **rendered by the tool's own rasteriser**
@@ -633,9 +731,44 @@ was, over a bare chest and the arms of the T-pose). **One portrait a look**
 model unless `icons/portrait_<model key>.png` is given, and in `Manifest.portraits` under
 the model's key; the four frames' names stay in that list for the face of what stands in
 for the frame (3.2), a second name and not a second picture. The HUD shows the face of the
-look its own body is drawn in (`portrait_key`: the body's look, else its frame's). Until
+look its own body is drawn in (the body's look, else its frame's). Until
 then there was one a frame, so six of the eight bodies had the grey mannequin's face and
 the huntress had the striker's, a man's.
+
+**Every face is its own** (2026-12-24, FACE-1). The owner's review showed the Warden with
+the brute's face, the sparring master, the smith and the shield-bearer with the soldier's,
+and a trader with none: the bundle had had the cast's faces since that morning and the HUD
+asked by the body alone, which a creature has not. Now there is **one rule**,
+`Manifest::face(Who { look, creature, body, frame })`: the picture a creature's row gives
+(`icon`); the look the zone names (`Look.body`); the creature's own model; the look of the
+body; what stands in for the frame. It is the order a body is drawn in (3.2), so a face is
+the face of what stands there, and a key the bundle does not know falls through to the next
+as the drawing does. In the client **one function** says who somebody is
+(`app/faces.rs`: `face_of(online, manifest, entity)`, and `face_of_keeper` for a stall whose
+keeper may be away), and the one fought, the squad's and the party's rows, the people's
+page, a trade's, a stall's and the smith's window, and the tavern's rows all ask it. A
+player in an uploaded model of their own has the frame alone: no bundle has their picture,
+and another's face is worse than none (baking it in the client, which has the rasteriser,
+is not done).
+
+**Every look has a portrait**, a trader's too (`[[look]]`), by the build and by no hand: a
+new row gets one with the next `content build`. The eight bodies' stay in the skin's
+atlas, since creation and the account's characters show them before anything else is
+fetched; **a named look's goes to the icon sheets** (8.3), as art met in the world alone.
+That took the cast's eight out of the interface's part of the bundle (128,711 bytes of
+its densest atlas) and put thirteen into the sheets (the bytes are in 8.3).
+
+**The picture** keeps what stands on a head: where a model has something over the frame
+of the picture (the Warden's crest), the picture is taken from further off, 3% of air above
+it. It is lit from the front and a little above (`(0.85, 0.4, 0.5)`; the icons' light from
+the top left kept a face in its own shade) and exposed a quarter brighter than the
+half-lambert light gives, because a head stands at 16 to 52 dots on the interface's dark
+ground. A face in shadow is still a face: when the head (the middle half of the upper three
+fifths) is darker than 64 of 255 on the mean after that, the whole picture is exposed for it,
+twice at the most (the cutthroat's hood, the shield-bearer's barbute).
+
+`gm-tools content faces --out DIR` writes every look of the built bundle as its portrait and
+the body it is of, to look at.
 
 ### 5.4 What is committed
 
@@ -1265,7 +1398,16 @@ edge repeated a texel outward, because a sheet's picture is drawn larger and sma
 was painted (32 dots in today's cell, 38 in the mockups') through a smooth sampler.
 `Manifest.icons` names them (format 9). What stays in the atlas is what must be drawn
 before a sheet arrives: the kinds' glyphs, the elements' pictures, the materials', and what
-is baked from a model (items, portraits).
+is baked from a model (items, the eight bodies' portraits).
+
+**And the faces of the cast** (2026-12-24, 5.3): the portraits of the named looks, the
+creatures', the lent Ironclad's and the five traders', are baked and go here too: they are
+met in the world alone, where the sheet has long arrived. Measured: the
+atlases of 1 to 4 texels a dot went from 177,370 / 459,796 / 828,850 / 1,208,650 bytes to
+164,311 / 415,734 / 745,910 / 1,079,939 with eight portraits fewer, and the sheets from
+174,307 / 592,301 / 1,236,015 / 1,952,832 to 197,112 / 671,734 / 1,380,373 / 2,169,809 with
+thirteen more (1.8 / 6.1 / 11.1 / 16.7 KB a face): the phone's share of the icons is 671,734
+of 1,572,864, the desktop's 2,169,809 of 5,242,880.
 
 The client asks for the sheet of its UI scale after the atlas, on its own
 (`Content::want_icons`; **a phone asks for the second whatever its scale**), and the HUD
@@ -1355,7 +1497,14 @@ a content version number in README.md; the built bundle committed and verified b
    only, on the client's toolkit, over these same files; this phase builds its engine (5).
 3. **The gun**: the `musket` ability and template as proposed; the numbers stay the
    director's to tune.
-4. **Sources**: CC0 and ours only, until the director says otherwise (LICENSES.md).
+4. **Sources**: CC0 and ours only, until the director says otherwise (LICENSES.md). **Amended
+   2026-12-24** (the architect, under the director's delegation, for the music's bank:
+   MUSIC.md 4.3): **CC0, CC BY with its attribution, and ours.** A CC BY source is credited
+   in LICENSES.md as its licence asks (its authors, the licence, what was changed); the first
+   is the bank's choir, built from *VocalSet* (CC BY 4.0). The director's order allowed CC0
+   and CC BY; the line above was written before it. Rejected: a licence that asks for more
+   (share-alike on the sources, no commercial use), which the official content's CC-BY-SA
+   4.0 could not carry.
 
 Still open: nothing in this document.
 
@@ -1762,8 +1911,9 @@ files that is there: a file that is missing leaves a flat colour, not a hole.
 `scripts/art/textures.py`, run as `scripts/art/build.py textures` (with `--verify` in the
 on-demand `art` workflow): a recipe a tile, from a base-colour sheet of the village kit
 (cut, graded, low frequencies flattened so that it repeats without blotches across a
-square), from a photograph of Poly Haven's painted over (a median, a mode, an unsharp mask,
-fuller colour: grain gone, shapes kept), or drawn by the script. The archives are rows of
+square) or, for the land's straw, bark and leaves, of the fantasy props and stylized
+nature kits (15.7), from a photograph of Poly Haven's painted over (a median, a mode, an
+unsharp mask, fuller colour: grain gone, shapes kept), or drawn by the script. The archives are rows of
 `scripts/art/sources.toml`; the credits are `assets/content/LICENSES.md`, "The world's
 tiles"; everything is CC0. `--verify` compares pixels, not file bytes (a PNG's bytes
 depend on the zlib that wrote it), and the table's `pixels_sha256` is what `gm-tools art
@@ -1788,8 +1938,9 @@ for its bounce from the pixels when they are there.
   row, every source credited; with `--built`, the pack built again from the pictures and
   compared with the committed files byte for byte.
 - `gm-tools` tests: the committed `base.wad` is what `wad make` writes.
-- `gm-tools budget check`: the pack's files in the world's share of each tier (4), the
-  number of tiles against `[art] max_textures`.
+- `gm-tools budget check`: the tiles a first session's maps wear in the world's share of
+  each tier, the rest of the pack on a line of its own (4.1), the number of tiles against
+  `[art] max_textures`, and the index as a client reads it.
 - `scripts/art/build.py textures --verify` (the `art` workflow, on demand): the pictures
   are what the archives make.
 
@@ -1854,6 +2005,123 @@ above it cost another 2 to 5 ms and nobody looks at a software GPU's picture.
 - **The level above the base chain is a file of its own** holding that level alone, so a
   desktop reads two files a tile and a phone one, and nothing is stored twice.
 
+**Sixty-four names** (2026-12-24, the architect, under Josip's delegation): `[art]`'s
+`max_textures` went from 48 to 64 names in the pack. The pack has 34 tiles, 47 with the
+land's thirteen (`world/valley-tiles`), and the valley's dressing and the City want more.
+One map's array stays 32 (`max_zone_textures`) and the memory lines stay, so nothing a
+client holds for a map grows; what every client reads more is the index, 150 bytes and the
+name a tile (5,622 bytes with 34 tiles, 7,665 with 47), which the world's share of a first
+session carries (4.1).
+
+**The index holds 64** (2026-12-24, the architect, under Josip's delegation):
+`gm_model::worldpack::MAX_TILES`, to which the client's index (`Pack::decode`) and the
+textures table (`Table::problems`, read by `wad make`, `art build` and `art check`) are held,
+went from 48 to 64 in the package after the cap's, and gm-model's
+`the_index_holds_what_the_art_budget_names` ties it to `max_textures` as
+`scenery_limits_match_the_art_budget` ties the scenery's limits: the two move together or the
+tests fail. The count is a u16 on disk, so the format did not move and an index written
+before reads as it did. Nothing a client holds is sized by the constant: a map's array has a
+layer for each name of the map's own texture list (`array_layers`, at most
+`max_zone_textures`), the reader's lists take the count the file gives, and the older names
+an index may carry stay four a tile (now 256). A map that wears what it wore holds what it
+held; each browser build's wasm grew by one byte (the reader's bound takes a second byte to
+write: WebGPU 2,065,700, WebGL 4,046,107 on `main` at 21997202), its packed size moved by
+brotli's noise (+117 and +449 bytes; `SIZES_ONLY=1 scripts/check-web.sh`), and the native
+client did not move (11,868,832 bytes). Rejected: keeping the
+constant apart from the cap with a note on the gate's `pack` line ("(an index holds 48)"
+until this change), which let the textures line pass a pack whose index a client refuses.
+
 **Not done**: a second, larger-scale layer over the big ground planes against repetition (LOOK.md
 15.4: not needed at these spans); normal maps (the kit has them; the renderer has no
 light to use them with); the arena's own choice of tiles (its package's).
+
+### 15.7 The land's thirteen (2026-12-24, team World's W9)
+
+The starting valley wants grounds the town never had ("a forest needs tiles that do not
+exist yet": the director's order; the rows are team World's look and inventory, W4 2.2).
+Thirteen rows of `TILES` follow `grass`, so the pack is 47 tiles of 48 (`worldpack::MAX_TILES`,
+`[art] max_textures`). The average is the one the pack's index holds (`world.gmw`, linear
+light, as sRGB); the flat colour is W4 5.2's for that ground, what a blocked-out zone wears.
+The direction is the picture's axis a mark runs along: on a floor qbsp lays the picture's x
+along the world's x and its y along y; on a wall its y is up.
+
+| Tile | Span | From | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|---|
+| `meadow` | 256 | drawn | `grass`'s blades in fresher tones over a greener ground, a few clover and buttercups | 107 128 61 | `bo_grass` 112 140 72 | none |
+| `field_soil` | 256 | Farm Soil | painted; a furrow every 32 texels (half a metre): a trough and a crest | 104 70 41 | `bo_field` 196 176 104 | furrows along x |
+| `field_crop` | 256 | Farm Soil | `field_soil` under a row of green-gold strokes every 64 texels (a metre), on every other crest | 120 109 51 | `bo_field` | rows along x |
+| `earth_road` | 128 | Stony Dirt Path | painted pale at the photograph's own 1k (the stones kept); two ruts at a quarter and three quarters (2 m apart: a cart's wheels), packed smooth by a median over 7 and 9 texels; a grassy crown, a few tufts at the edges | 162 142 111 | `bo_road` 176 156 120 | ruts along x; one repeat across (4 m) is one road |
+| `mud` | 256 | Brown Mud | painted, darker and fuller than `dirt`, wetter patches | 78 56 33 | none | none |
+| `forest_floor` | 256 | Forest Leaves 02 | painted, flattened to 4 % of its low frequencies, dulled toward olive | 96 83 43 | `bo_forest` 76 82 50 | none |
+| `rock` | 256 | Rock Face | painted at 1k (the cracks kept), flattened over 14 texels, a cool grey | 136 129 123 | `bo_rock` 138 134 128 | its streaks along y: upright on a face |
+| `scree` | 256 | Rocky Trail | painted at 1k (the stones kept), greyed toward `rock` | 153 142 131 | `bo_quarry` 186 180 168 | none |
+| `gravel` | 192 | River Small Rocks | painted at 1k, browner and finer than `scree` | 137 120 99 | `bo_quarry` | none |
+| `stone_rough` | 192 | village, `T_RockTrim` | the dungeon's rough courses (`rock_rows`) in a warm grey | 135 128 119 | `bo_stone` 140 140 144 | courses along x |
+| `thatch` | 192 | props, `T_Trim_Props` | the straw strip, its twine left out, on end as each course's ground; fine straws drawn over it in its own tones; eight courses, a shadow under each, the butts above it pale | 143 118 69 | `bo_thatch` 150 128 80 | straws along y, courses along x (as `roof_tile`'s) |
+| `bark` | 128 | nature, `Bark_NormalTree` | the trees' own bark, a notch duller and browner | 103 75 64 | `bo_trunk` 92 72 56 | grooves along y |
+| `leaves` | 256 | nature, `Leaves_NormalTree_C` | the leaf cluster stamped 460 times at random turns and sizes over a dark green, the deeper the darker, recoloured to a summer crown, flattened over 24 texels | 55 85 36 | `bo_canopy` 60 84 44 | none |
+
+Meadow, the road, the forest floor, rock, thatch, bark and leaves lie within 20 of their
+flat colours in every channel (the forest floor's red 20 over: its litter). `stone_rough` is
+warmer than `bo_stone` (blue 25 under). `scree` is 33 to 38 darker than `bo_quarry` and
+within 15 of `bo_rock`; `gravel` is browner and darker still. The two fields are far below
+`bo_field`: a ploughed strip is brown and a growing one green-gold, and the flat colour is a
+field seen from afar at harvest (a grade of `field_crop`, W4 says, not a tile). Mud has no
+flat colour.
+
+**Measured.** A tile's four files are 349,552 bytes as before: the thirteen add 2,272,088
+bytes to a desktop's world share (BC1, both levels), 568,048 to a phone's (ETC2, the base
+chain) and 2,043 to the index (5,622 → 7,665). The pack is now 8,214,472 bytes on a desktop
+and 2,053,712 on a phone; `base.wad` grows from 1,749,636 to 2,637,292 bytes (60 stand-ins),
+and the repository by 4.5 MB of pack files and 4.7 MB of pictures. No map wears them yet,
+so they are in no first session (4.1): `gm-tools budget check` counts them in "the rest of
+the world" (3,606,062 bytes on a desktop and 1,184,738 on a phone with them, measured and
+not capped until the land's own bytes are known) and a first session's world share moves
+only by the index's 2,043 bytes (9,806,734 of 12,582,912 on a desktop, 5,311,658 of
+6,291,456 on a phone). Counted as the gate counted until that day, the whole pack to every
+first session, they would have taken the share over by 829,884 and 204,940 bytes: that is
+why the count was changed first. 47 of 64 names (15.6; the index holds 48,
+`worldpack::MAX_TILES`), 56 of 64 models. Built twice, the 189 files of the pack are the
+same bytes, and so is the WAD.
+
+**Looked at.** The release client of the day (offline, headless, 1920×1080, on a discrete
+GPU) drew each tile on the town as it is built, from a scratch installation whose pack lends
+a new tile to a name the town wears at the same span: the Yard's earth (256) for the grounds,
+its cobbles (128) for the road, the Arena Road's worn way (128, one road wide) for the road
+laid along a road, the Square's paving (192) for gravel, the Yard's wall (192) for rough
+stone, the roofs (192) for thatch, the plastered and timbered storeys (256, 128) for rock,
+leaves and bark. The pinned Blender drew each tile on a 4 by 4 patch beside a 1.75 m figure
+from 2 m and from 30 m at a body's eye, and the pairs that will lie side by side, from the
+BC1 level a desktop samples, decoded (unlit; Cycles' samples in place of the client's mips
+and anisotropy). What was seen: no seam at native pixels on any of them; meadow and grass
+two clear greens, the pasture lighter; the road a cart road with its crown, from 2 m to
+35 m; scree grey and gravel brown; the crag lighter at its scree foot; furrows and rows that
+read at walking pace and become a brown and a green-gold from afar. Pale flakes and dark marks
+of the rock face, and darker streaks the stamps' order left in the leaves, laid a lattice over
+a face of 4 by 4 repeats seen from 30 m: both were flattened harder until it went.
+
+**Decided.**
+
+- `gravel` is a tile of its own and not folded into `scree`: side by side they are two
+  grounds (a stream bed's brown and rounded, spoil's grey and angular). A zone's 32 layers
+  choose which they wear; the valley may leave it out.
+- `rock` is Poly Haven's rock face, the fallback W4 named: the nature kit's rock sheet is an
+  atlas of painted facets for its rock models, islands with smeared gutters between them and
+  one large island of moss, which repeated as a face across 2 by 2 tiles, greyed or not.
+- A stony photograph is painted at its own 1,024 and fitted after (`earth(..., stones=True)`):
+  at 512 the paint's median takes the pebbles. Every new photograph is fitted wrapped
+  (`fit_wrapped`), its edges resampled from the other side; measured, that changes little
+  (the step across the edge against the median step inside: 1.26 → 1.20 for brown mud,
+  1.01 → 1.00 for farm soil) and is kept because it is the right operation.
+- `grass` is now `blades()` called with its own numbers and seeds; its pixels and the other
+  33 tiles' are what they were (`textures.py --verify`).
+
+**Rejected.** The kit's rock sheet (above). The rough band at the top of `T_RockTrim` for
+`stone_rough`: smaller, more irregular stones, but an atlas region with smeared corners.
+The straw strip alone for `thatch`: it read as bamboo blinds and carried its twine binding as
+crosses. Ruts blurred (out of focus) or painted by a mode filter (blocks). The leaves and the
+rock as they first came (the lattice).
+
+**Not done.** The land's blending of two tiles a triangle and its projection on steep
+slopes (the land renderer's: hand-over notes in W9's report); a harvest grade of
+`field_crop`; the valley's choice of its 32 layers.

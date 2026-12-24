@@ -102,7 +102,7 @@ impl App {
                         near.foes += usize::from(unseen <= 0.0);
                         near.foe = Some(near.foe.map_or(unseen, |was| was.min(unseen)));
                     } else if near.dummy.as_ref().is_none_or(|(_, was)| far < *was) {
-                        near.dummy = Some((name_of(o, e.id), far));
+                        near.dummy = Some((whom(o, e.id), far));
                     }
                 }
                 _ => {}

@@ -8,6 +8,8 @@ use gm_hub_proto::names::{ACCOUNT_LEAST, AccountFault, NameFault};
 use gm_hub_proto::protocol::HubError;
 use gm_words::{W, say, w};
 
+use crate::rite::Refused;
+
 /// What is wrong with a new account's name (HUB.md 4), in the words table's sentences.
 pub fn account(fault: AccountFault) -> String {
     match fault {
@@ -53,23 +55,32 @@ pub fn build(pack: &ContentPack, build: &Build, why: &BuildError) -> HubError {
     HubError::Invalid(gm_content::words::build_refused(pack, build, why))
 }
 
-/// A request of the journey this build of the hub does not do yet.
-pub const NOT_BUILT: &str = "that is not built yet";
 /// `SetBuild` for a character the rite has bound: `HubError::Bound`'s own words.
 pub const BOUND: &str = "your build was bound at the rite and cannot change";
-/// The rite, before the Warden has fallen to the character.
-pub const WARDEN_STANDS: &str = "the Warden still stands: the rite is for those who felled it";
-/// The rite, with a weapon that is not in the character's inventory.
-pub const NOT_CARRIED: &str = "that weapon is not with you";
-/// The rite, with a weapon that takes no form.
-pub const NO_FORM: &str =
-    "that weapon holds no Essence: bind without one, or bring a weapon that does";
-/// The rite, with a weapon listed at a stall or offered in a trade.
-pub const LISTED: &str = "it is listed or offered: take it back first";
-/// The rite, performed already.
-pub const RITE_DONE: &str = "the rite is done: nothing is redone";
 /// A zone reporting the rite as a trial it judged.
 pub const RITE_IS_AN_ACT: &str = "the rite is performed at an altar, not reported";
+
+/// Why the rite was not performed (START.md 3.2), as the player reads it, from the
+/// words table: `None` for what is no sentence of the rite's (the character plays
+/// elsewhere by now; a fault of the hub's own).
+pub fn rite(why: &Refused, pack: &ContentPack) -> Option<String> {
+    Some(match why {
+        Refused::Elsewhere | Refused::Other(_) => return None,
+        Refused::Stage(trial) => {
+            let stage = pack.stage_of(trial);
+            gm_words::order::rite_waits(stage.map_or(trial, |(_, stage)| &stage.key))
+        }
+        Refused::BuildChanged => w(W::SaidRiteBuildChangedText).into(),
+        Refused::Bought => w(W::SaidRiteBuildBoughtText).into(),
+        Refused::Done => w(W::SaidRiteDoneText).into(),
+        Refused::Awake => w(W::SaidRiteEssenceAwakeText).into(),
+        Refused::NotCarried => w(W::SaidRiteWeaponGoneText).into(),
+        Refused::Listed => w(W::SaidRiteForSaleText).into(),
+        Refused::Offered => w(W::SaidRiteOfferedText).into(),
+        Refused::NoForm => w(W::SaidRiteNoFormText).into(),
+        Refused::NotHeld(why) => why.clone(),
+    })
+}
 
 #[cfg(test)]
 mod tests {
@@ -158,8 +169,7 @@ mod tests {
     /// 5.4): no string of three words is left in them but what the database is asked,
     /// what a log or the operator is told, and what a zone's own requests are refused
     /// with (`TO_A_ZONE`: read in the zone's log). A file joins the list when its
-    /// sentences have moved to the table; the list only grows. `rite.rs` is the rite's
-    /// builder's.
+    /// sentences have moved to the table; the list only grows.
     #[test]
     fn the_swept_files_say_only_what_the_table_says() {
         const TO_A_ZONE: [&str; 11] = [
@@ -191,6 +201,7 @@ mod tests {
             "db.rs",
             "ladder.rs",
             "hands.rs",
+            "rite.rs",
             "starter.rs",
             "hub/mod.rs",
             "hub/accounts.rs",
@@ -198,6 +209,7 @@ mod tests {
             "hub/characters.rs",
             "hub/market.rs",
             "hub/moderation.rs",
+            "hub/rite.rs",
             "hub/zones.rs",
         ] {
             let source = std::fs::read_to_string(src.join(file)).unwrap();

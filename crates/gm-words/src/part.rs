@@ -72,10 +72,10 @@ mod tests {
         }
         // A tank and a healer read what is theirs to do (the owner, 2026-12-24).
         assert!(what_counts(1).contains("guard") && what_counts(0).contains("heal"));
-        assert!(it_counts([100, 700, 200, 0]).contains("you take their blows"));
-        assert!(it_counts([0, 0, 980, 20]).contains("healing"));
+        assert!(it_counts([100, 700, 200, 0]).contains("you took their blows"));
+        assert!(it_counts([0, 0, 980, 20]).contains("healed"));
         assert!(
-            it_counts([500, 500, 0, 0]).contains("your blows"),
+            it_counts([500, 500, 0, 0]).contains("you struck"),
             "an even mix"
         );
     }

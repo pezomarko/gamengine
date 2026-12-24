@@ -423,7 +423,7 @@ fn the_cells_say_names_and_where_they_are_earned() {
         state.dump()
     );
     assert!(
-        state.shows("the Gate") && state.shows("the Rite"),
+        state.shows("The Gate") && state.shows("The Rite"),
         "{}",
         state.dump()
     );
@@ -443,7 +443,7 @@ fn the_cells_say_names_and_where_they_are_earned() {
     assert!(state.shows("Your part 31%"));
     // What it is made of, in words, and no number that is not the player's.
     assert!(
-        state.shows("This fight counts for you: your blows tell."),
+        state.shows("This fight counts for you: you struck them."),
         "{}",
         state.dump()
     );
@@ -620,7 +620,7 @@ fn the_own_part_is_the_zones_word() {
     let guards = ShareFacts::of(&part(131, 1, [100, 900, 0, 0]));
     let all = said(&mut facts, Some(guards));
     assert!(
-        all.contains("Your part 13%") && all.contains("you take their blows"),
+        all.contains("Your part 13%") && all.contains("you took their blows"),
         "{all}"
     );
     // One in a thousand that counts (the Hall asks for any work at all) is not "0%".
@@ -685,11 +685,12 @@ fn a_locked_cell_is_named_and_says_where_it_opens() {
         whole("the locked cells", &canvas, &state);
         assert!(state.shows("#hud.cell.5 off") && state.shows("#hud.cell.6 off"));
         assert!(state.shows("#hud.cell.5 says \"Illusion Slash\""));
-        for (word, inside) in [("Illusion", false), ("Slash", false), ("the Gate", true)] {
+        for (word, inside) in [("Illusion", false), ("Slash", false), ("The Gate", true)] {
+            // (The tracker's title says "The Gate" too, at the top of the frame.)
             let at = state
                 .seen
                 .iter()
-                .find(|s| s.text == word)
+                .find(|s| s.text == word && s.rect.y > size.1 * 0.5)
                 .unwrap_or_else(|| panic!("{word:?} is drawn:\n{}", state.dump()))
                 .rect;
             let r = layout.cells[4];
@@ -700,7 +701,7 @@ fn a_locked_cell_is_named_and_says_where_it_opens() {
             );
         }
         // The signature's form is not known before the rite: the cell's own name.
-        assert!(state.shows("#hud.cell.6 says \"Signature\"") && state.shows("the Rite"));
+        assert!(state.shows("#hud.cell.6 says \"Signature\"") && state.shows("The Rite"));
     }
     let mut canvas = Recorder::with_bundle(1280.0, 720.0);
     let mut state = ui::UiState::default();
@@ -712,7 +713,7 @@ fn a_locked_cell_is_named_and_says_where_it_opens() {
     };
     assert_eq!(
         (note("yard").as_str(), note("gate").as_str()),
-        ("the Yard", "the Gate")
+        ("The Yard", "The Gate")
     );
     // Every stage of the table says something that fits, or nothing.
     for stage in ["hall", "antechamber", "warden", "rite"] {

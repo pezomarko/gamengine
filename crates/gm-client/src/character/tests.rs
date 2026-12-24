@@ -694,21 +694,21 @@ fn what_cannot_be_taken_is_off_and_says_why() {
     // A firearm in an action build; a sword and a guard in an FPS build.
     assert_eq!(
         why_not(&pack, &blade, Slot::Primary, by("musket")).as_deref(),
-        Some("a firearm: only an FPS build holds one")
+        Some(w(W::SaidBuildGunStyleText))
     );
     assert_eq!(
         why_not(&pack, &musketeer, Slot::Primary, by("sword")).as_deref(),
-        Some("an FPS build's weapon shoots: a firearm or a bow")
+        Some(w(W::SaidBuildStyleWeaponText))
     );
     assert_eq!(
         why_not(&pack, &musketeer, Slot::Guard, by("parry")).as_deref(),
-        Some("an FPS build has no guard")
+        Some(w(W::SaidBuildStyleGuardText))
     );
     // An aspect the build lacks; what is in the kit already is fine. (The nova and
     // the stomp are the staff's second moves since BODIES.md 3.6: secondaries.)
     assert_eq!(
         why_not(&pack, &ironclad, Slot::Active, by("frost_nova")).as_deref(),
-        Some("needs the water aspect")
+        Some("Frost Nova needs Water. Choose Water as one of your elements.")
     );
     assert_eq!(why_not(&pack, &ironclad, Slot::Active, by("fortify")), None);
     assert_eq!(

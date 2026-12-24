@@ -1,8 +1,10 @@
 //! The journey over the real protocol (START.md 5): a hub, the town zone and a client
 //! driven by hand. A joiner is told where its character stands, and again when the hub's
 //! reading moves it; the content it is sent carries the stages; what is on the wire and
-//! not built yet is answered in words. Needs `GM_TEST_DATABASE_URL` (a Postgres the test
-//! may wipe); without it the database test is skipped.
+//! not built yet is answered in words; and the rite at the town's altar (START.md 3.2):
+//! the card, the bind and what follows it, in order, and a bind whose answer is late.
+//! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the database
+//! tests are skipped.
 
 #[path = "../../gm-hub/tests/bots/mod.rs"]
 mod bots;
@@ -20,7 +22,6 @@ use gm_hub::{Db, HubClient, HubConfig, HubKey, IngestMode};
 use gm_net::PROTOCOL_VERSION;
 use gm_net::control::{self, ARRIVAL, FromClient, FromZone, PracticeAsk};
 use gm_net::transport::{Identity, SERVER_NAME, client_config, hub_server_config, server_config};
-use gm_server::zone::words;
 use gm_server::{HubLink, HubLinkConfig, ZoneConfig, ZoneWorld};
 use quinn::rustls::pki_types::CertificateDer;
 
@@ -116,10 +117,18 @@ struct Stand {
     content: ContentPack,
     /// The spawn that was made the journey's first, and no one else's.
     first: gm_core::sim::Spawn,
+    /// The town as the zone runs it.
+    world: Arc<ZoneWorld>,
 }
 
 /// `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up() -> Option<Stand> {
+    stand_up_patient(gm_server::HUB_PATIENCE).await
+}
+
+/// The same, with a zone that waits `patience` for the hub's answer to a change of
+/// build or a bind before it tells its player that the answer is late.
+async fn stand_up_patient(patience: Duration) -> Option<Stand> {
     let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
@@ -201,6 +210,7 @@ async fn stand_up() -> Option<Stand> {
             keeper_looks: Vec::new(),
             tuning_file: None,
             wild: true,
+            build_patience: patience,
             ..ZoneConfig::default()
         },
         world.clone(),
@@ -214,6 +224,7 @@ async fn stand_up() -> Option<Stand> {
         hub_cert,
         content,
         first,
+        world,
     })
 }
 
@@ -226,6 +237,7 @@ async fn a_joiner_is_told_its_journey() {
         hub_cert,
         content,
         first,
+        ..
     }) = stand_up().await
     else {
         return;
@@ -309,20 +321,6 @@ async fn a_joiner_is_told_its_journey() {
     );
 
     // What is on the wire and not built yet is answered, in words.
-    wire.say(FromClient::Altar).await;
-    let rite = |m| match m {
-        FromZone::Rite(r) => Some(r),
-        _ => None,
-    };
-    assert_eq!(
-        wire.next("the altar's answer", rite).await,
-        Err(words::NOT_BUILT.to_string())
-    );
-    wire.say(FromClient::Bind { item: None }).await;
-    assert_eq!(
-        wire.next("the bind's answer", rite).await,
-        Err(words::NOT_BUILT.to_string())
-    );
     wire.say(FromClient::Practice(PracticeAsk::Begin)).await;
     let practice = wire
         .next("the practice ground's answer", |m| match m {
@@ -604,6 +602,334 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     assert!(b.cleared.iter().any(|(name, _)| name == "yard"));
 }
 
+// ---------- the rite at the town's altar (START.md 3.2) ----------
+
+// The sentences a player reads at the altar, as the words table has them.
+const FAR: &str = "Walk up to the altar first.";
+const NO_CARD: &str = "Look at the altar before you bind.";
+const ONE_AT_A_TIME: &str = "One thing at a time. Try again in a moment.";
+const DONE: &str = "You are bound already.";
+
+/// A Soldier that has passed the six stages before the rite (as their zones would have
+/// reported them), and the session that plays it.
+struct Candidate {
+    client: HubClient,
+    session: gm_hub::protocol::SessionId,
+    character: gm_hub::protocol::CharacterId,
+    build: gm_core::build::Build,
+}
+
+async fn candidate(stand: &Stand, name: &str) -> Candidate {
+    let client = HubClient::connect_with_cert(stand.hub_addr, stand.hub_cert.clone())
+        .await
+        .unwrap();
+    let HubResponse::Session { session, .. } = client
+        .request(&HubRequest::Register {
+            email: format!("{name}@example.test"),
+            password: "correct horse battery".into(),
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("register")
+    };
+    let body = stand.content.bodies.iter().find(|b| b.key == "soldier");
+    let body = body.expect("the Soldier ships");
+    let HubResponse::Character(c) = client
+        .request(&HubRequest::CreateCharacter {
+            session,
+            name: name.into(),
+            build: BuildChoice::Body(BodyChoice {
+                body: "soldier".into(),
+                mode: body.mode,
+                attributes: body.suggested,
+                aspects: body.element.map_or(
+                    gm_core::matrix::Aspects::NONE,
+                    gm_core::matrix::Aspects::one,
+                ),
+                actives: Vec::new(),
+            }),
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("create")
+    };
+    for (trial, zone) in [
+        (ARRIVAL, "town"),
+        ("yard", "town"),
+        ("gate", "dungeon"),
+        ("hall", "dungeon"),
+        ("antechamber", "dungeon"),
+        (control::WARDEN, "dungeon"),
+    ] {
+        stand
+            .db
+            .trial_pass(c.id, trial, &zone.to_string(), 30)
+            .await
+            .unwrap();
+    }
+    Candidate {
+        client,
+        session,
+        character: c.id,
+        build: c.build,
+    }
+}
+
+impl Candidate {
+    /// An operator puts the character, which is not playing, at `at` in the town (one
+    /// that has only just hung up is put away by its zone in a moment), and it enters.
+    async fn enter_at(&self, stand: &Stand, name: &str, at: glam::Vec3) -> Wire {
+        let mut placed = false;
+        for _ in 0..100 {
+            if stand
+                .db
+                .place(self.character, "town", at.into(), 0.0)
+                .await
+                .unwrap()
+            {
+                placed = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert!(placed, "the character was never put away");
+        let HubResponse::Ticket(ticket) = self
+            .client
+            .request(&HubRequest::Enter {
+                session: self.session,
+                character: self.character,
+                zone: "town".into(),
+            })
+            .await
+            .unwrap()
+        else {
+            panic!("enter")
+        };
+        Wire::join(&ticket, name).await
+    }
+}
+
+/// A place to stand within reach of the town's altar, and a spawn far from it.
+fn by_the_altar(world: &ZoneWorld) -> (glam::Vec3, glam::Vec3) {
+    use gm_core::trace::{CollisionWorld, Contents, Hull};
+    let altar = *world.altars.first().expect("the town has an altar");
+    let near = (0..8)
+        .map(|i| {
+            let (sin, cos) = (i as f32 * 45.0).to_radians().sin_cos();
+            altar + glam::Vec3::new(cos * 72.0, sin * 72.0, 40.0)
+        })
+        .find(|at| world.bsp.point_contents(Hull::Player, *at) == Contents::Empty)
+        .expect("room to stand by the altar");
+    let far = world
+        .spawns
+        .iter()
+        .map(|s| s.origin)
+        .find(|at| at.truncate().distance(altar.truncate()) > 400.0)
+        .expect("a spawn away from the altar");
+    (near, far)
+}
+
+/// What the zone says at an altar: the card, a refusal, and what a bind is followed by.
+fn of_the_rite(m: FromZone) -> Option<FromZone> {
+    matches!(
+        m,
+        FromZone::Rite(_)
+            | FromZone::RiteLate
+            | FromZone::Bound { .. }
+            | FromZone::Journey(_)
+            | FromZone::Worn(_)
+            | FromZone::Unlocked { .. }
+    )
+    .then_some(m)
+}
+
+/// The zone asks one thing at a time of the hub for a player, and after an act (a bind
+/// that was performed, a thing put on) the next a second later at least.
+async fn a_moment() {
+    tokio::time::sleep(gm_server::session::STALL_REQUEST_GAP + Duration::from_millis(150)).await;
+}
+
+/// START.md 3.2 over the real protocol: `Altar` away from an altar is refused in words,
+/// and at one it is answered with the card; `Bind` without a card is refused; `Bind`
+/// with the sword in hand is answered `Bound` with the form, and then, in this order,
+/// `Journey` (bound), `Worn` with the signature, `Unlocked` for the signature and
+/// `Unlocked` for the arena. After it the card says bound and a second bind is refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_rite_at_the_town_s_altar() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let (near, far) = by_the_altar(&stand.world);
+    let bran = candidate(&stand, "Bran").await;
+    // Away from the altar: neither the card nor the rite.
+    let mut wire = bran.enter_at(&stand, "Bran", far).await;
+    let journey = wire.next("the journey", of_the_rite).await;
+    assert!(matches!(&journey, FromZone::Journey(j) if j.rite_pending()));
+    wire.say(FromClient::Altar).await;
+    assert_eq!(
+        wire.next("the altar's answer", of_the_rite).await,
+        FromZone::Rite(Err(FAR.into()))
+    );
+    wire.say(FromClient::Bind { item: None }).await;
+    assert_eq!(
+        wire.next("the bind's answer", of_the_rite).await,
+        FromZone::Rite(Err(FAR.into()))
+    );
+    drop(wire);
+
+    // At the altar. A bind no card came before is refused.
+    let mut wire = bran.enter_at(&stand, "Bran", near).await;
+    let journey = wire.next("the journey", of_the_rite).await;
+    assert!(matches!(&journey, FromZone::Journey(j) if j.rite_pending()));
+    assert_eq!(wire.worn.signature, None);
+    wire.say(FromClient::Bind { item: None }).await;
+    assert_eq!(
+        wire.next("the bind's answer", of_the_rite).await,
+        FromZone::Rite(Err(NO_CARD.into()))
+    );
+    // The card: ready, the build that will be fixed, the sword in hand and its form.
+    wire.say(FromClient::Altar).await;
+    let FromZone::Rite(Ok(card)) = wire.next("the card", of_the_rite).await else {
+        panic!("no card")
+    };
+    assert!(card.ready && !card.bound && !card.in_hand_takes_none);
+    assert_eq!(card.build, bran.build);
+    assert_eq!(card.essence, None);
+    let sword = &card.forms[0];
+    assert_eq!(
+        (sword.template.as_str(), sword.form.as_str(), sword.in_hand),
+        ("sword", "break_armor", true)
+    );
+    let form = wire.pack.find("break_armor");
+    assert!(form.is_some());
+    // The bind, as fast as a client may send it after its card (looking is no act, and
+    // does not hold the bind back), and what follows it, in order.
+    wire.say(FromClient::Bind {
+        item: Some(sword.item),
+    })
+    .await;
+    assert_eq!(
+        wire.next("the rite's answer", of_the_rite).await,
+        FromZone::Bound { form }
+    );
+    let journey = wire.next("the journey after the rite", of_the_rite).await;
+    assert!(
+        matches!(&journey, FromZone::Journey(j) if j.bound && j.has(control::RITE)),
+        "{journey:?}"
+    );
+    let worn = wire.next("the kit after the rite", of_the_rite).await;
+    assert!(
+        matches!(&worn, FromZone::Worn(w) if w.signature == form),
+        "{worn:?}"
+    );
+    use gm_core::build::opens;
+    assert_eq!(
+        wire.next("the signature", of_the_rite).await,
+        FromZone::Unlocked {
+            stage: "rite".into(),
+            cell: opens::SIGNATURE,
+            ability: form
+        }
+    );
+    assert_eq!(
+        wire.next("the arena", of_the_rite).await,
+        FromZone::Unlocked {
+            stage: "rite".into(),
+            cell: opens::ARENA,
+            ability: None
+        }
+    );
+    // On the hub's books.
+    let row = stand.db.character(bran.character).await.unwrap().unwrap();
+    assert!(row.bound());
+    // The card of the bound, and nothing redone.
+    a_moment().await;
+    wire.say(FromClient::Altar).await;
+    let FromZone::Rite(Ok(card)) = wire.next("the card of the bound", of_the_rite).await else {
+        panic!("no card")
+    };
+    assert!(card.bound && card.forms.is_empty());
+    assert_eq!(card.essence.as_deref(), Some("break_armor"));
+    a_moment().await;
+    wire.say(FromClient::Bind { item: None }).await;
+    assert_eq!(
+        wire.next("the second bind's answer", of_the_rite).await,
+        FromZone::Rite(Err(DONE.into()))
+    );
+}
+
+/// A bind the hub answers late (the character's row is held, as a change of build or a
+/// save would hold it) is still the rite: the player is told once that no answer came
+/// yet, nothing else is asked for it meanwhile, and when the answer comes it is `Bound`
+/// and what follows, as in time.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_bind_whose_answer_is_late_is_still_the_rite() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up_patient(Duration::from_millis(400)).await else {
+        return;
+    };
+    let (near, _) = by_the_altar(&stand.world);
+    let bran = candidate(&stand, "Bran").await;
+    let mut wire = bran.enter_at(&stand, "Bran", near).await;
+    let journey = wire.next("the journey", of_the_rite).await;
+    assert!(matches!(&journey, FromZone::Journey(j) if j.rite_pending()));
+    wire.say(FromClient::Altar).await;
+    let FromZone::Rite(Ok(card)) = wire.next("the card", of_the_rite).await else {
+        panic!("no card")
+    };
+    assert!(card.ready);
+    // Somebody holds the character's row.
+    let mut held = stand.db.pool().begin().await.unwrap();
+    sqlx::query("select id from characters where id = $1 for no key update")
+        .bind(bran.character)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    wire.say(FromClient::Bind { item: None }).await;
+    assert_eq!(
+        wire.next("the word that it is late", of_the_rite).await,
+        FromZone::RiteLate
+    );
+    // Nothing else is asked for the character until the answer is in.
+    wire.say(FromClient::Altar).await;
+    assert_eq!(
+        wire.next("the altar, while the bind is out", of_the_rite)
+            .await,
+        FromZone::Rite(Err(ONE_AT_A_TIME.into()))
+    );
+    assert!(
+        !stand
+            .db
+            .character(bran.character)
+            .await
+            .unwrap()
+            .unwrap()
+            .bound()
+    );
+    held.commit().await.unwrap();
+    assert_eq!(
+        wire.next("the rite, late", of_the_rite).await,
+        FromZone::Bound { form: None }
+    );
+    let journey = wire.next("the journey after the rite", of_the_rite).await;
+    assert!(
+        matches!(&journey, FromZone::Journey(j) if j.bound),
+        "{journey:?}"
+    );
+    // Bound without an Essence: the arena opens, and no signature.
+    assert_eq!(
+        wire.next("the arena", of_the_rite).await,
+        FromZone::Unlocked {
+            stage: "rite".into(),
+            cell: gm_core::build::opens::ARENA,
+            ability: None
+        }
+    );
+}
+
 /// ECONOMY.md 9.2, end to end: the account's first character was paid the Yard's coin; its
 /// second beats the master, passes for the first time, has the second move, is paid no coin,
 /// and the verdict's sentence names the one who was.
@@ -657,7 +983,7 @@ async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
         .expect("it is made");
     let econ = gm_hub::economy::Economy::new(stand.db.pool().clone()).with_ladder(&stand.content);
     let paid = econ
-        .pass_trial(first.character, "yard", "town", 30, |_| None, |_| None)
+        .pass_trial(first.character, "yard", "town", 30, |_| None)
         .await
         .unwrap();
     assert!(paid.first && paid.paid.coin > 0, "{paid:?}");
