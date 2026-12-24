@@ -93,6 +93,8 @@ shot 38-lesson-second
 @fps hold Mouse1 0.3
 @rpg hold 2 0.3
 @rpg wait frames 2
+@rpg pointer 400 500
+@rpg wait frames 2
 @rpg hold Mouse1 0.2
 
 # (He stands again after a moment, and fights whoever is still in his ring: out of it. One
