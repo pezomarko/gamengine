@@ -174,6 +174,9 @@ pub struct Raider {
     /// spend walking there.
     pub shrines: Vec<Vec3>,
     wash: Option<(Vec3, Tick)>,
+    /// Where it sits once it has washed: at the post it won. Beside the shrine it and its
+    /// squad would be in the way of the next one who has to wash.
+    aside: Option<Vec3>,
     /// The other people of its party.
     pub partners: Vec<EntityId>,
     /// It has left the fight hurt (`HURT_SELF`) and is not well again.
@@ -212,6 +215,7 @@ impl Raider {
             pressed: None,
             shrines: Vec::new(),
             wash: None,
+            aside: None,
             partners: Vec::new(),
             hurt: false,
             silent: false,
@@ -369,6 +373,7 @@ impl Raider {
             (self.clear_since, self.empty_since) = (None, None);
             self.target = None;
             self.phase = Phase::Rest { since: s.tick };
+            self.aside = None;
             self.home = Some(me);
             let takes_part = self.fights || matches!(self.manner, Manner::Tanks | Manner::Mends);
             let far = |at: &Vec3| (*at - objective).length();
@@ -388,6 +393,7 @@ impl Raider {
         {
             if (me - at).truncate().length() < SHRINE_REACH {
                 self.wash = None;
+                self.aside = self.at.checked_sub(1).map(|won| self.objectives[won]);
                 return (self.fighter.idle(s, None), Some(Request::Wash));
             }
             self.wash = left.checked_sub(1).map(|left| (at, left));
@@ -438,6 +444,13 @@ impl Raider {
                     self.phase = Phase::Advance;
                     return (self.fighter.idle(s, None), None);
                 }
+                if let Some(post) = self.aside {
+                    let (input, there) = self.fighter.go(s, post, 100.0);
+                    if !there {
+                        return (input, None);
+                    }
+                    self.aside = None;
+                }
                 (self.fighter.sit(s), None)
             }
             Phase::Advance => {
@@ -485,8 +498,8 @@ impl Raider {
             } => {
                 // Dead is a body seen dead; one not shown at all may well be alive.
                 let dead = s.body(target).is_some_and(|b| !b.alive);
-                // The stance begins when the blow under way is over; an order before that
-                // is refused.
+                // The stance begins when the blow under way is over; an order out of the
+                // stance is refused.
                 let since = match s.me.script {
                     Some(_) if sent == 0 => s.tick,
                     _ => since,
@@ -511,6 +524,7 @@ impl Raider {
                 if !squad.is_empty()
                     && (sent as usize) < 1 + split.is_some() as usize
                     && held >= s.ticks(due[sent as usize]) as i32
+                    && s.me.commanding(s.tick)
                 {
                     request = Some(match (sent, split) {
                         (0, Some(_)) => Request::Order {
