@@ -126,12 +126,6 @@ impl Piece {
         self.holds(q).then(|| self.bsp.point_contents(hull, q))
     }
 
-    /// Whether a sweep's bounds, a hull's reach and a unit wider, can meet the piece's.
-    pub(crate) fn near(&self, lo: [f32; 2], hi: [f32; 2]) -> bool {
-        let (b0, b1) = self.bounds();
-        lo[0] <= b1[0] && hi[0] >= b0[0] && lo[1] <= b1[1] && hi[1] >= b0[1]
-    }
-
     /// The sweep against the piece, clipped to its bounds. Where the sweep starts within the
     /// bounds the hull tracer answers for it, as far as it stays within them; where it enters
     /// them from outside, the hull tracer answers from where it enters, and if the piece is

@@ -649,6 +649,29 @@ What it found at the collider's edges, and what each fix makes true:
   `cargo bench -p gm-land`, five runs each way at load 18 to 24, the lowest of each: the
   body's step on level land 33.1 ns before and 29.2 after, on hills 54.0 and 54.7, its
   ground check there 108.0 and 110.4: nothing the machine can show).
+- **A piece far from a sweep is not asked** (F4, `world.rs`). The world keeps each piece's
+  inner bounds side by side as four numbers and asks them first, for a sweep, for a point
+  and for a piece's water; and where no piece is near a sweep, none is asked for the water
+  at its end. Before, every piece of the land was looked into on every sweep (its bounds
+  made from six whole numbers each time), twice on a sweep that met nothing. The review's
+  measurement again (`tests/measure.rs`, `measure_what_far_pieces_cost_every_sweep`: level
+  land, the pieces 4,000 units and more from the body; release build, Ryzen 9 9950X, load 14
+  to 20, the lowest of four runs, ns):
+
+  | far pieces | a tick's step, before | after | the ground check, before | after |
+  |---|---|---|---|---|
+  | 0 | 44.3 | 44.2 | 107.5 | 102.4 |
+  | 1 | 45.6 | 45.1 | 107.9 | 102.2 |
+  | 10 | 57.9 | 47.6 | 111.1 | 103.5 |
+  | 50 | 118.4 | 57.9 | 144.8 | 118.4 |
+  | 200 | 354.9 | 108.8 | 266.0 | 171.3 |
+
+  A far piece costs a sweep 0.3 ns where it cost 1.6 (0.8 on a sweep that stops): with 50
+  pieces in the country a body's step costs 1.3 times what it costs with none, before 2.7
+  times. The answers are the same to the bit (the crate's piece tests). It is still a list
+  walked from end to end; when the country has more pieces than some fifty, they go into
+  buckets as the solids are (not built: the solids' grid of 512 units would cost a
+  country's few pieces megabytes, so it wants a bucket side of its own).
 
 ## 5. The border between zones (proposed)
 

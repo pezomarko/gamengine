@@ -11,10 +11,12 @@ use std::path::Path;
 use std::time::Instant;
 
 use glam::Vec3;
+use gm_bsp::Bsp;
 use gm_core::rng::Rng;
 use gm_core::trace::{CollisionWorld, Hull};
+use gm_land::piece::Piece;
 use gm_land::world::Parts;
-use gm_land::{LandDir, LandWorld};
+use gm_land::{Ground, LandDir, LandWorld, Tile};
 
 /// The directory of the built pair, from `GM_LAND_PAIR`.
 fn pair() -> LandDir {
@@ -187,6 +189,53 @@ fn measure_the_pair() {
             "{name} {at:?}: a tick's step {step:.0} ns, the ground check {down:.0} ns; a level \
              sight line from the eye:{lines}"
         );
+    }
+}
+
+/// Review RW1, F4: what pieces far from a sweep cost it. Each piece's bounds are asked
+/// before the piece is (`LandWorld` keeps them); before that every piece was, on every sweep.
+#[test]
+#[ignore = "a measurement: needs a release build"]
+fn measure_what_far_pieces_cost_every_sweep() {
+    let ground = || {
+        Ground::new(
+            [[-1, -1], [0, -1], [-1, 0], [0, 0]]
+                .map(|at| Tile::flat(at, 8192, 128, 0).unwrap())
+                .to_vec(),
+        )
+        .unwrap()
+    };
+    let map = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/maps/built/test_room.bsp"
+    );
+    let bsp = Bsp::load(Path::new(map)).expect("the committed test room");
+    let place = Vec3::new(-3000.0, -3000.0, 24.03125);
+    for count in [0usize, 1, 10, 50, 200] {
+        let pieces: Vec<Piece> = (0..count)
+            .map(|k| {
+                // Far from where the sweeps are: 4,000 units east and beyond.
+                let at = [4000 + 600 * (k as i32 % 6), 600 * (k as i32 / 6) - 3000, 16];
+                Piece::new(
+                    &format!("room_{k:03}"),
+                    bsp.clone(),
+                    at,
+                    [-192, -128, -16],
+                    [192, 128, 144],
+                )
+                .unwrap()
+            })
+            .collect();
+        let w = LandWorld::with(ground(), Vec::new(), pieces).unwrap();
+        let step = ns_each(200_000, |k| {
+            let p = place + Vec3::new((k % 64) as f32, 0.0, 0.0);
+            std::hint::black_box(w.trace(Hull::Player, p, p + Vec3::new(5.0, 0.0, 0.0)));
+        });
+        let down = ns_each(200_000, |k| {
+            let p = place + Vec3::new((k % 64) as f32, 0.0, 0.0);
+            std::hint::black_box(w.trace(Hull::Player, p, p - Vec3::Z));
+        });
+        println!("{count} far pieces: a tick's step {step:.1} ns, the ground check {down:.1} ns");
     }
 }
 
