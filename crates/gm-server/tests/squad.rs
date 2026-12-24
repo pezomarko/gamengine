@@ -14,7 +14,7 @@ use gm_core::sim::{Input, Spawn, buttons};
 use gm_core::tick::TickRate;
 use gm_net::PROTOCOL_VERSION;
 use gm_net::client::ClientState;
-use gm_net::control::{self, BuildChoice, FromClient, FromZone, Order, SquadEntry};
+use gm_net::control::{self, BuildChoice, Doing, FromClient, FromZone, Order, SquadEntry};
 use gm_net::transport::{Identity, SERVER_NAME, client_config, server_config};
 use gm_server::{ZoneConfig, ZoneWorld};
 use quinn::rustls::pki_types::CertificateDer;
@@ -231,6 +231,13 @@ async fn a_commander_walks_through_its_tank_in_a_doorway_without_a_correction() 
     let commander = Walker::join(addr, identity.cert.clone(), bsp.clone()).await;
     // Whichever spawn it got: along the middle of the passage, the tank ahead of it.
     let tank = commander.post_the_tank(door).await;
+    // Its commander is told what each does, though no order changed when the tank got there
+    // (`SquadEntry::doing`): all three are at their posts.
+    commander
+        .until("the squad said to be at its posts", |s| {
+            s.squad.iter().all(|m| m.doing == Doing::Hold)
+        })
+        .await;
     let (before, start) = commander.with(|s| (s.corrections, s.origin));
     assert!(start.y.abs() < 1.0 && start.x > door.x + 60.0, "{start}");
     commander.with(|s| s.forward = 1.0);
