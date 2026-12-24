@@ -2852,8 +2852,9 @@ mod tests {
                 std::os::unix::fs::symlink(entry.path(), dir.join(entry.file_name())).unwrap();
             }
         }
+        // (`fire_charge` until it was made, AP7a: a name no patch will have.)
         let table = std::fs::read_to_string(sources().join("sounds.toml")).unwrap()
-            + "\n[[set]]\nkey = \"firebolt\"\ncast = { patch = \"fire_charge\" }\n";
+            + "\n[[set]]\nkey = \"firebolt\"\ncast = { patch = \"not_a_patch\" }\n";
         std::fs::write(dir.join("sounds.toml"), table).unwrap();
         let err = build(&dir).err().expect("refused");
         assert!(err.to_string().contains("1 problem(s)"), "{err:#}");

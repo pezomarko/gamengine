@@ -528,6 +528,16 @@ that is not marked "by design, because".
      the sum of the two rounded lengths, not the rounded sum the designers' port takes (it can
      cut a part's last sample and change its sweep's step): for the seventeen it is the same
      length (5 below).
+  3. The seventeen patches (SOUND.md 2): the Sorceress's nine and the Soldier's eight as their
+     designers' tables give them, field for field: the code was generated from the two
+     `patches.toml` and compared with them token for token (17 patches, 72 parts, 13 of them
+     late). Every one could be written as given: no field the synthesiser lacks, no value it
+     would not take; one sweep passes the filter's top (`slash_swing`'s band to 4,000 Hz is
+     held at 3,675 Hz for its last 6 ms, in the designer's port as here). Each is pinned by
+     its hash; the twenty's hold; the hash of all of them is `0xe22d1cdc4c14eeba` (it was
+     `0x66439a25e3d99f73`). No set names them. Two tests outside this package's files used
+     `fire_charge` as a patch that does not exist (gm-content's refusal of an unknown patch,
+     gm-tools' refused build): they name `not_a_patch` now.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

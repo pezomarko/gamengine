@@ -98,6 +98,24 @@ mod tests {
             (Cue::Wind, 0x9067feb98da578c5),
             (Cue::Murmur, 0xb74bbd25495d6f5b),
             (Cue::Drone, 0xc3909e9fa05989be),
+            // The first two kits' (AP7a), read off their first render.
+            (Cue::FireCharge, 0x1cf84e10e46038ca),
+            (Cue::FireRelease, 0x9601c59db4b8f1a1),
+            (Cue::FireImpact, 0x9ba1ed1f509f396d),
+            (Cue::FireOut, 0xf015e7b44d87a2ee),
+            (Cue::BluntSwing, 0xb4f6a85facd5ae82),
+            (Cue::BluntHit, 0x5dff6679bb7d792f),
+            (Cue::BoonLand, 0x4772ba9cece5f030),
+            (Cue::BoonEnd, 0x48898a055e3e3e75),
+            (Cue::SilenceLand, 0xb4ae3f476d93c8dd),
+            (Cue::SlashSwing, 0x8f130b6fabac1726),
+            (Cue::SlashHit, 0x3416e06a6c0f81ff),
+            (Cue::PierceHit, 0xfecc20d4a560afa5),
+            (Cue::ShieldWood, 0xc390f14ebc091ee0),
+            (Cue::ShieldIron, 0x1d22d6a5a0610012),
+            (Cue::Gunshot, 0x95fa52051024883b),
+            (Cue::Ram, 0xe47d0cf8dbf2f7f6),
+            (Cue::Crack, 0xdc9c499417044f31),
         ];
         let mut wrong = Vec::new();
         for (cue, want) in pinned {

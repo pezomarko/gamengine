@@ -145,8 +145,14 @@ enum Out {
 }
 
 /// Counts of what was started, in `Cue`'s order, for the report.
-#[derive(Default)]
 pub struct Counts(pub [u32; CUES]);
+
+// (Written out: an array's `Default` stops at 32, and there are more patches.)
+impl Default for Counts {
+    fn default() -> Counts {
+        Counts([0; CUES])
+    }
+}
 
 impl Counts {
     pub fn total(&self) -> u32 {

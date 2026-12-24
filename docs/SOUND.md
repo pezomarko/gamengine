@@ -32,8 +32,8 @@ Code follows this document; a change to either goes in one commit.
    waits for it. In the browser the frame thread only creates source nodes. A sound that
    cannot be started (no device, the browser's audio not yet allowed, every voice busy) is
    dropped or steals a quieter one: the game plays the same without it.
-5. **Old-school.** 22,050 Hz, twenty patches, thirty-two voices: what a 1998 engine did,
-   done on purpose. Nothing here is a music system. Which patch an ability's beat plays, at
+5. **Old-school.** 22,050 Hz, a few dozen patches (twenty in v1, thirty-seven since
+   2026-12-24: 2), thirty-two voices: what a 1998 engine did, done on purpose. Nothing here is a music system. Which patch an ability's beat plays, at
    what pitch and gain, is content since 2026-12-24 (2.1); the patches stay code.
 
 ## 2. How a sound is made
@@ -95,10 +95,37 @@ over the whole loop (a gust, a swell) with whole numbers of periods so that they
 | `murmur` (loop) | 0.4 | noise band-passed around 600 Hz, swelling: a crowd | 3.6 s |
 | `drone` (loop) | 0.5 | three saws at 55, 55.5 and 110 Hz, low-passed at 200 Hz | 3.6 s |
 
-Rendered, the patches take **1,228,060 bytes** of memory (the three loops are 952,560 of
-it); a budget of 2 MiB is set (8). A test renders every patch and checks its length,
-that its peak is 0.8 of its level, that it is finite and not silent, that a loop's join
-is no larger a step than any inside it, and the pinned hashes.
+The first two kits' seventeen (2026-12-24, FEEL.md 9's AP7a) are families a sound set names
+by kind (fire, a blunt blow, a blade, a point, a shield, a gun, armour broken, a boon and a
+bane lifting), written part for part, field for field, from their designers' tables (the
+team's `SORCERESS-KIT.md` 3 and `SOLDIER-KIT.md` 3). No set names them yet: a kit's sets come
+with the cues that play them.
+
+| Patch | Level | Made of | Length |
+|---|---|---|---|
+| `fire_charge` | 0.6 | a cast gathering: noise band-passed 420 → 1,500 Hz and low-passed 260 → 520 Hz, swelling over 300 ms, a sine 70 → 110 Hz under them, and five crackles of high-passed noise, 9 ms each, at 35, 95, 150, 225 and 290 ms | 340 ms |
+| `fire_release` | 0.8 | a bolt let go, a cone bursting: a sine 150 → 60 Hz, noise band-passed 1,800 → 450 Hz and low-passed 1,200 → 300 Hz, a click, crackles at 60 and 120 ms | 218 ms |
+| `fire_impact` | 0.9 | fire landing: a sine 160 → 45 Hz, noise low-passed 2,400 → 450 Hz and band-passed 900 → 300 Hz, a hiss rising 2,000 → 2,800 Hz, crackles at 25, 70, 130 and 200 ms | 287 ms |
+| `fire_out` | 0.5 | fire put out: noise high-passed 1,800 → 700 Hz and band-passed 1,000 → 350 Hz | 197 ms |
+| `blunt_swing` | 0.45 | a stick through the air: noise band-passed 380 → 1,300 Hz, a sine 92 → 62 Hz | 135 ms |
+| `blunt_hit` | 0.85 | a blunt blow landing: a sine 165 → 70 Hz, noise low-passed 1,400 → 450 Hz, a short band of noise at 1,100 Hz, a triangle 480 → 320 Hz (wood's knock) | 107 ms |
+| `boon_land` | 0.45 | a boon lands (pitched up, a bane lifts): a triangle 520 → 1,040 Hz with a 7 Hz vibrato, a sine 1,040 → 2,080 Hz, a breath of high noise | 315 ms |
+| `boon_end` | 0.35 | a boon ends: a triangle 1,040 → 620 Hz, a sine 2,080 → 1,240 Hz | 233 ms |
+| `silence_land` | 0.7 | a bell with a hand over it: sines at 233, 597 and 1,071 Hz low-passed 2,400 → 260 Hz, a sine 150 → 75 Hz, noise low-passed 700 → 200 Hz | 264 ms |
+| `slash_swing` | 0.5 | a blade through the air: noise band-passed 700 → 4,000 Hz (at the filter's top, 3,675 Hz, for its last 6 ms), a sine 2,200 → 1,400 Hz, a hiss as it starts | 130 ms |
+| `slash_hit` | 0.85 | a blade into a body: a bite of high noise, sines at 2,200 and 3,400 Hz, a sine 140 → 90 Hz, noise low-passed 1,800 → 500 Hz | 122.5 ms |
+| `pierce_hit` | 0.8 | a point into a body: a click, a sine 420 → 260 Hz, noise band-passed 900 → 400 Hz, a sine 120 → 80 Hz | 48.5 ms |
+| `shield_wood` | 0.8 | a shield's planks struck: a triangle 180 → 150 Hz, a sine 410 → 380 Hz, noise band-passed 900 → 500 Hz and low-passed 400 → 300 Hz | 114.5 ms |
+| `shield_iron` | 0.6 | a shield's boss and rim: sines at 920, 1,475 and 2,290 Hz low-passed 3,000 → 1,200 Hz, a click | 142.5 ms |
+| `gunshot` | 1.0 | the musket: a crack of high-passed noise, noise low-passed 1,200 → 200 Hz, a sine 75 → 38 Hz, noise band-passed 600 → 250 Hz | 396 ms |
+| `ram` | 0.5 | a stroke of the ramrod: noise band-passed 2,500 → 1,800 Hz, and from 125 ms a tap of high noise and a sine 1,300 → 1,100 Hz | 167.5 ms |
+| `crack` | 0.55 | armour broken: a snap of high noise, sines at 3,150, 4,470 and 5,800 Hz, a sine 2,400 → 900 Hz | 61.3 ms |
+
+Rendered, the twenty of v1 took **1,228,060 bytes** of memory as floats (the three loops
+952,560 of it), the thirty-seven take **1,517,252** (the seventeen 289,192); a budget of
+2 MiB is set (8). A test renders every patch and checks its length, that its peak is 0.8
+of its level, that it is finite and not silent, that a loop's join is no larger a step
+than any inside it, and the pinned hashes.
 
 ### 2.1 Sound sets: which patch a beat plays (2026-12-24, FEEL.md 4)
 
