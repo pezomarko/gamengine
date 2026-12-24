@@ -102,10 +102,18 @@ pc_screen() {
   sed -n 's/.*Setting mode "[^@]*@\([0-9]\+x[0-9]\+\) .*/\1/p' /var/log/Xorg.0.log 2>/dev/null | tail -1 | command grep -E '^[0-9]+x[0-9]+$'
 }
 
+# However the run ends: no client of ours is left (the one this run started, and any other
+# program from ~/gm-reference: this run holds run.lock, so there is no second run's), and the
+# cache of the last scene is emptied. A fixed place of ours, emptied and kept.
 pid=""
 pc_cleanup() {
+  local left
   [[ -n "$pid" ]] && kill "$pid" 2>/dev/null
-  # The cache of the last run: a fixed place of ours, emptied and kept.
+  left="$(ours)"
+  if [[ -n "$left" ]]; then
+    # shellcheck disable=SC2086
+    kill $left 2>/dev/null; sleep 1; kill -9 $left 2>/dev/null
+  fi
   [[ -d "$REF/tmp/cache" ]] && find "$REF/tmp/cache" -mindepth 1 -delete 2>/dev/null
   return 0
 }
@@ -115,10 +123,10 @@ pc_cleanup() {
 # in the blocks it asks for, not what it filled) and returns the client's status.
 peak_gpu=0
 client() {
-  local log="$1" sample="$2" began=$SECONDS m rc; shift 2
+  local log="$1" sample="$2" began=$SECONDS said=$SECONDS m rc; shift 2
   peak_gpu=0
   find "$REF/tmp/cache" -mindepth 1 -delete 2>/dev/null
-  nice -n 19 ./gm-client "$@" >"$log" 2>&1 8<&- &
+  nice -n 19 ./gm-client "$@" >"$log" 2>&1 7<&- 8<&- &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if ((sample)); then
@@ -128,7 +136,12 @@ client() {
     else
       sleep 0.25
     fi
-    if ((SECONDS - began > 300)); then kill "$pid" 2>/dev/null; echo "killed after 300 s" >>"$log"; fi
+    # A word a second to whoever started this: when the connection is gone the write fails,
+    # and this run ends at once with its client (pc_cleanup).
+    if ((SECONDS != said)); then echo REF-ALIVE; said=$SECONDS; fi
+    # A client that does not end: asked to, then made to.
+    if ((SECONDS - began > 305)); then kill -9 "$pid" 2>/dev/null
+    elif ((SECONDS - began > 300)); then kill "$pid" 2>/dev/null; echo "ended after 300 s" >>"$log"; fi
   done
   wait "$pid"; rc=$?; pid=""
   return $rc
@@ -197,15 +210,19 @@ pc_run() { # stamp runs wait_seconds cache_mb only extra sizes...
   read -r -a EXTRA <<<"$6"; shift 6
   OUT="$REF/results/$stamp"
   mkdir -p "$OUT" "$REF/tmp/cache" "$REF/xdg/cache" "$REF/xdg/config" "$REF/xdg/data" || exit 2
+  # One run on this machine at a time, wherever it was started from.
+  exec 7>>"$REF/run.lock"
+  flock -n 7 || { echo "REF-ERROR another reference run is on this machine"; exit 2; }
   # Never his session: no display of any kind, and what a driver or a library would write to
   # his home (a shader cache) goes to ours.
   unset DISPLAY WAYLAND_DISPLAY XAUTHORITY
   export XDG_CACHE_HOME="$REF/xdg/cache" XDG_CONFIG_HOME="$REF/xdg/config" XDG_DATA_HOME="$REF/xdg/data"
+  export TMPDIR="$REF/tmp"
   export __GL_SHADER_DISK_CACHE_PATH="$REF/xdg/cache"
   cd "$REF/build" || exit 2
   trap pc_cleanup EXIT
   trap 'exit 130' INT TERM HUP PIPE
-  local sizes=("$@") waited=0 deadline=$((SECONDS + wait_s)) n=0 s size name map kind start frames rc nap why
+  local sizes=("$@") waited=0 deadline=$((SECONDS + wait_s)) n=0 i s size name map kind start frames rc nap why
   echo "REF-MACHINE $(uname -n): $(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -1), $(nproc) threads; $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader); screen $(pc_screen || echo "not known"); build $(cat LABEL 2>/dev/null)${EXTRA[*]:+; every scene with ${EXTRA[*]}}"
   for s in "${SCENES[@]}"; do
     n=$((n + 1))
@@ -227,7 +244,8 @@ pc_run() { # stamp runs wait_seconds cache_mb only extra sizes...
           exit 3
         fi
         echo "REF-WAIT $(date +%T) \"$name\" $size: $why; looking again in $nap s"
-        sleep "$nap"; waited=$((waited + nap))
+        for ((i = 0; i < nap; i += 5)); do sleep 5; echo REF-ALIVE; done
+        waited=$((waited + nap))
       done
     done
   done
@@ -270,6 +288,11 @@ def med(runs, i):
     return statistics.median(v) if v else None
 def cell(v, fmt="{:.2f}"):
     return "-" if v is None else fmt.format(v)
+if not order:
+    print("No scene was measured.")
+    for n in notes:
+        print(n)
+    sys.exit(1)
 print(f"Machine: {machine}")
 print(f"Budgets: at least {min_fps:.0f} fps on average ([client] and [avatars] min_fps), the 99th percentile frame "
       f"within {max_p99:.0f} ms ([avatars] max_frame_ms_p99), peak RSS within {max_rss / 1048576:.0f} MiB ([client] max_rss_bytes).")
@@ -291,14 +314,14 @@ for key in order:
         print(f"| {key[0]} | {key[1]} | not measured: the client printed no frame times ||||||||||||")
         missed += 1
         continue
-    p99s = [num(r[8]) for r in timed]
+    p99s = [num(r[8]) for r in timed if num(r[8]) is not None]
     cpu, wait, own = med(timed, 10), med(timed, 12), med(timed, 20)
     rss = max(num(r[14]) or 0 for r in timed)
     gpu = num(cold[0][15]) if cold else None
     last = timed[-1]
     drawn = []
-    if last[16]: drawn.append(f"{last[16]} models, {int(last[17]):,} triangles")
-    if len(last) > 22 and last[21]: drawn.append(f"scenery in the last frame: {last[21]} props, {int(last[22]):,} triangles")
+    if last[16]: drawn.append(f"{last[16]} models, {int(last[17] or 0):,} triangles")
+    if len(last) > 22 and last[21]: drawn.append(f"scenery in the last frame: {last[21]} props, {int(last[22] or 0):,} triangles")
     bodies = f" ({'; '.join(drawn)})" if drawn else ""
     adapters = {r[4] for r in runs}
     bad = []
@@ -353,6 +376,8 @@ run() {
     shift
   done
   [[ "$runs" =~ ^[0-9]+$ && "$wait_min" =~ ^[0-9]+$ ]] && ((runs >= 1)) || die "--runs and --wait are numbers"
+  local cache_mb; cache_mb="$(budget avatars cache_cap_mb)"
+  [[ "$cache_mb" =~ ^[0-9]+$ ]] || die "budgets.toml has no [avatars] cache_cap_mb"
   [[ -x "$bin/gm-client" ]] || die "no gm-client in $bin (build: cargo build --release -p gm-client -p gm-tools --locked, or --bin DIR)"
   # One run from this machine at a time: two would empty each other's cache directory.
   exec 9>"${TMPDIR:-/tmp}/gm-reference-pc.lock"
@@ -391,8 +416,8 @@ run() {
   fi
   echo "measuring on $PC at $sizes ($runs timed runs a scene; waiting up to $wait_min min for a free GPU) ..."
   # shellcheck disable=SC2086,SC2029
-  "${SSH[@]}" "$PC" "POLL=$POLL MAX_UTIL=$MAX_UTIL MIN_FREE_MIB=$MIN_FREE_MIB MAX_LOAD=$MAX_LOAD bash ~/gm-reference/reference-pc.sh on-pc $stamp $runs $((wait_min * 60)) $(budget avatars cache_cap_mb) $(printf '%q' "$only") $(printf '%q' "$extra") $sizes" \
-    | tee "$out/results.tsv" | awk '!/^REF\t/ {print; fflush()}'
+  "${SSH[@]}" "$PC" "POLL=$POLL MAX_UTIL=$MAX_UTIL MIN_FREE_MIB=$MIN_FREE_MIB MAX_LOAD=$MAX_LOAD bash ~/gm-reference/reference-pc.sh on-pc $stamp $runs $((wait_min * 60)) $cache_mb $(printf '%q' "$only") $(printf '%q' "$extra") $sizes" \
+    | awk '!/^REF-ALIVE/ {print; fflush()}' | tee "$out/results.tsv" | awk '!/^REF\t/ {print; fflush()}'
   local rc=${PIPESTATUS[0]}
   rsync -a --exclude='*.ppm' "$PC:gm-reference/results/$stamp/" "$out/logs/" 2>/dev/null
   rsync -a --include='*.ppm' --exclude='*' "$PC:gm-reference/results/$stamp/" "$out/pictures/" 2>/dev/null
