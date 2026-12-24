@@ -22,6 +22,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 gm-bsp = { workspace = true }
 gm-core = { workspace = true }
+gm-land = { workspace = true }
 gm-nav = { workspace = true }
 gm-hub-proto = { workspace = true }
 gm-ingest = { workspace = true }
