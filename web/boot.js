@@ -348,6 +348,7 @@ for (const kind of ["pointerdown", "pointerup"]) {
 const upright = () => (screen.orientation ? screen.orientation.type.startsWith("portrait") : innerHeight > innerWidth);
 const phone = coarse && Math.min(screen.width, screen.height) < 600;
 const canFill = !!document.fullscreenEnabled;
+const isField = (el) => !!el && panel.contains(el) && el.matches("input:not([type=checkbox])");
 // The view as it was when a field of the game's took the keyboard.
 let whole = null;
 function fitView() {
@@ -359,7 +360,9 @@ function fitView() {
     whole = null;
     const turned = !(phone && upright());
     field("turn").hidden = turned || !front.hidden || !running;
-    stage.classList.toggle("strip", coarse && canFill && turned && !document.fullscreenElement && !fullscreen.hidden);
+    // (Nor beside a keyboard: what it leaves of the form's height is a line or two.)
+    const low = (vv ? vv.height : innerHeight) < 240;
+    stage.classList.toggle("strip", coarse && canFill && turned && !low && !document.fullscreenElement && !fullscreen.hidden);
   } else {
     whole ||= { across: innerWidth, w: view.clientWidth, h: view.clientHeight };
   }
@@ -377,6 +380,8 @@ function fitView() {
   view.style.height = short ? `${vv.height}px` : "";
   view.style.left = short ? `${vv.offsetLeft}px` : "";
   view.style.top = short ? `${vv.offsetTop}px` : "";
+  // The keyboard came after the focus: the field it types in is brought back into sight.
+  if (isField(document.activeElement)) document.activeElement.scrollIntoView({ block: "center" });
 }
 if (globalThis.visualViewport) {
   visualViewport.addEventListener("resize", fitView);
@@ -387,7 +392,7 @@ if (screen.orientation) screen.orientation.addEventListener("change", fitView);
 // The form's field the keyboard types in is scrolled into the form's view. (Only a field:
 // a button that takes the focus must not move from under the finger that is pressing it.)
 panel.addEventListener("focusin", (e) => {
-  if (e.target.matches("input:not([type=checkbox])")) e.target.scrollIntoView({ block: "center" });
+  if (isField(e.target)) e.target.scrollIntoView({ block: "center" });
 });
 
 // Fullscreen takes the pointer and, where the browser has the Keyboard Lock API (Chromium),
