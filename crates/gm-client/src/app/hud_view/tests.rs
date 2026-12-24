@@ -240,6 +240,7 @@ fn draw_with(
                 stick: None,
             },
             fingers,
+            top: 0.0,
         },
     );
     (canvas, state, layout)
@@ -508,6 +509,27 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
             .count(),
         cells.len()
     );
+}
+
+/// WEB.md 3.7: a phone's page lays its "fullscreen" bar across the top; the HUD's top
+/// plates begin under it, and the rest of the frame's layout is as it was.
+#[test]
+fn the_top_plates_begin_under_what_the_page_lays_over_them() {
+    let size = (1560.0, 720.0);
+    let plain = HudPlaces::at(size, 2.0, true, 7, 1, 160.0);
+    let under = plain.clone().under(104.0);
+    for (was, is) in [
+        (plain.own, under.own),
+        (plain.squad, under.squad),
+        (plain.target, under.target),
+        (plain.tracker, under.tracker),
+    ] {
+        assert_eq!((is.x, is.y, is.w), (was.x, was.y + 104.0, was.w));
+        assert!(is.y >= 104.0);
+    }
+    assert_eq!(under.cells, plain.cells);
+    assert_eq!(under.statuses, plain.statuses);
+    assert_eq!(under.toast.1, plain.toast.1 + 104.0);
 }
 
 /// START.md 5: the own part on the tracker is the zone's number for the stage's own

@@ -53,6 +53,7 @@ impl HudPlaces {
     pub(crate) fn of<C: ui::Canvas>(
         ui: &Ui<'_, C>,
         cells: impl Iterator<Item = bool>,
+        top: f32,
     ) -> HudPlaces {
         let items: Vec<bool> = cells.collect();
         let n_items = items.iter().filter(|i| **i).count();
@@ -64,6 +65,7 @@ impl HudPlaces {
             n_items,
             ui.cell_height(CELL * ui.scale),
         )
+        .under(top)
     }
 
     /// The same from plain numbers: `cell_h` is a cell with its name plate (`Ui::cell_height`).
@@ -120,6 +122,24 @@ impl HudPlaces {
             corner,
             cells,
         }
+    }
+
+    /// The same with the top `top` pixels of the frame left free (a phone's page lays its
+    /// "fullscreen" bar across the top until it is taken, WEB.md 3.7): the own plate, the
+    /// squad, the one fought and the tracker begin under it.
+    pub(crate) fn under(mut self, top: f32) -> HudPlaces {
+        let top = top.max(0.0).round();
+        for plate in [
+            &mut self.own,
+            &mut self.squad,
+            &mut self.target,
+            &mut self.tracker,
+        ] {
+            plate.y += top;
+        }
+        self.tracker_bottom += top;
+        self.toast.1 += top;
+        self
     }
 
     /// The tracker was drawn down to `bottom`: what stands under it moves there.

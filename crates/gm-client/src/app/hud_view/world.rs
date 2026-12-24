@@ -4,15 +4,19 @@ use gm_words::{W, say, w};
 /// A sign's words are read from this near: 20 m.
 pub(crate) const SIGN_UNITS: f32 = 640.0;
 
-/// Hurt: the frame's edge goes red for a moment (LOOK.md 13).
+/// Hurt: the frame's edge goes red for a moment (LOOK.md 13): three thin bands, the
+/// widest a twenty-fifth of the frame's height, each fainter.
 pub(super) fn hud_hurt<C: HudCanvas>(ui: &mut Ui<'_, C>, hurt: f32) {
     if hurt <= 0.0 {
         return;
     }
     let (w, h) = ui.size();
-    for (k, part) in [0.035_f32, 0.07, 0.11].into_iter().enumerate() {
-        let (tx, ty) = (w * part, h * part);
-        let red = [0.85, 0.05, 0.03, 0.22 * hurt / (k as f32 + 1.0)];
+    // Thin, and under the HUD's plates (drawn before them): it says "hurt" at the frame's
+    // edge and covers nothing one reads while hurt (thick bands lay over the squad's rows
+    // until 2026-12-24).
+    for (k, part) in [0.008_f32, 0.02, 0.04].into_iter().enumerate() {
+        let (tx, ty) = (h * part, h * part);
+        let red = [0.85, 0.05, 0.03, 0.26 * hurt / (k as f32 + 1.0)];
         ui.canvas.rect(0.0, 0.0, w, ty, red);
         ui.canvas.rect(0.0, h - ty, w, ty, red);
         ui.canvas.rect(0.0, ty, tx, h - 2.0 * ty, red);

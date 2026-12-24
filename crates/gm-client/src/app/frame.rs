@@ -702,11 +702,27 @@ impl App {
         vp
     }
 
+    /// How much of the frame's top the page has something over, in pixels (WEB.md 3.7):
+    /// on a touch screen its "fullscreen" bar lies across the top, 48 CSS pixels high,
+    /// until the page is fullscreen; the HUD begins under it. Nothing in a window.
+    fn hud_top(&self) -> f32 {
+        #[cfg(target_arch = "wasm32")]
+        if self.opts.touch && !crate::web::fullscreen_on() {
+            let ratio = self
+                .active
+                .as_ref()
+                .map_or(1.0, |a| a.window.scale_factor() as f32);
+            return 52.0 * ratio;
+        }
+        0.0
+    }
+
     /// One scale for the HUD and the screens: what the window gives, or what was chosen;
     /// and the atlas made for that scale (LOOK.md 2.2), from the frame it is here. Then
     /// the HUD of the game (COMPANIONS.md 6), unless a screen or a bench hides it.
     fn hud_frame(&mut self, vp: Mat4, camera: Vec3, chosen: u8, watching: bool, bench: bool) {
         self.hud_note_cast();
+        let top = self.hud_top();
         let Some(a) = &mut self.active else {
             return;
         };
@@ -839,6 +855,7 @@ impl App {
                     stick: self.pointer.fingers.stick_drawn(),
                 },
                 fingers,
+                top,
             },
         );
         tags.truncate(bodies);

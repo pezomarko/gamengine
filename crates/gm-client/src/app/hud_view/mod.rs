@@ -88,6 +88,9 @@ pub(crate) struct HudView<'a> {
     pub touch: TouchHud<'a>,
     /// A finger was seen (WEB.md 3.5): no key caps, small print in the text face.
     pub fingers: bool,
+    /// Pixels at the top of the frame that something of the page's lies over (a phone's
+    /// "fullscreen" bar): the HUD begins under them.
+    pub top: f32,
 }
 
 #[derive(Default)]
@@ -179,7 +182,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     vp: glam::Mat4,
     view: &HudView<'_>,
 ) -> HudPlaces {
-    let mut layout = HudPlaces::of(ui, facts.cells.iter().map(|c| c.count.is_some()));
+    let mut layout = HudPlaces::of(ui, facts.cells.iter().map(|c| c.count.is_some()), view.top);
     hud_touch(ui, &view.touch, facts);
     hud_hurt(ui, view.hurt);
     // The way's mark and its words are where they are: the names keep clear of them.
