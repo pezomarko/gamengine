@@ -106,7 +106,7 @@ impl Run {
         if let (Some(slot), Some(p)) = (self.hub_slots.get(&old), self.zone.player(old)) {
             let reading = GearReading {
                 seq: slot.gear_seq,
-                gear: p.gear,
+                gear: slot.hub_gear(p.gear),
                 templates: slot.worn.clone(),
                 stacks: slot.stacks.clone(),
                 bar: slot.bar.clone(),
@@ -235,6 +235,7 @@ impl Run {
                 journey: reading.journey.clone(),
                 arrival_reported: false,
                 rounds: Vec::new(),
+                practice: None,
                 build_seq: h.build_seq,
                 character: h.character,
                 joined: Instant::now(),

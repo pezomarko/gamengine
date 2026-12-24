@@ -110,6 +110,8 @@ pub enum DirectorEvent {
     },
     Trial {
         human: EntityId,
+        /// The encounter that was cleared, by its post's own name (`yard#2`).
+        encounter: String,
         key: String,
         name: String,
         verdict: Result<(), Failure>,
@@ -478,6 +480,37 @@ impl Director {
     /// Whether a human, or any of its squad, is on the ledger of an engaged encounter.
     pub fn engaged(&self, human: EntityId) -> bool {
         self.in_encounter(human) || self.squad(human).iter().any(|m| self.in_encounter(m.id))
+    }
+
+    /// Whether a human, or any of its squad, is in a fight with something that fights
+    /// back: on the ledger of an engaged encounter whose creatures do more than stand. A
+    /// blow on a training dummy engages the dummies' encounter and is no such fight
+    /// (START.md 3.3: the practice ground asks this, not [`Director::engaged`]).
+    pub fn fighting(&self, human: EntityId) -> bool {
+        let on = |id: EntityId| {
+            self.encounters
+                .iter()
+                .any(|e| e.phase == Phase::Engaged && !e.quiet && e.ledger.is_participant(id))
+        };
+        on(human) || self.squad(human).iter().any(|m| on(m.id))
+    }
+
+    /// The encounter a creature belongs to, by its post's own name (`yard#2`).
+    pub fn encounter_of(&self, creature: EntityId) -> Option<&str> {
+        let slot = *self.creature_ids.get(&creature)?;
+        Some(
+            self.encounters[self.creatures[slot].encounter]
+                .name
+                .as_str(),
+        )
+    }
+
+    /// The engaged encounters a body is on the ledger of, by their posts' own names.
+    pub fn fights_of(&self, id: EntityId) -> impl Iterator<Item = &str> {
+        self.encounters
+            .iter()
+            .filter(move |e| e.phase == Phase::Engaged && e.ledger.is_participant(id))
+            .map(|e| e.name.as_str())
     }
 
     /// Whether a party is on the ledger of an engaged encounter: the roster of its fight
@@ -1188,6 +1221,7 @@ impl Director {
                 };
                 self.events.push(DirectorEvent::Trial {
                     human,
+                    encounter: name.clone(),
                     key: trial.key.clone(),
                     name: trial.name.clone(),
                     verdict: judge(trial, &standing),
