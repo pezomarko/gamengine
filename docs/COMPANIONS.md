@@ -957,6 +957,7 @@ Hub v1.3 (HUB.md 3):
 | Mind time, mean per mind per tick | ≤ 25 µs | 3.9–6.5 µs with 51 minds; 6.7–14 µs in a zone of one squad (cold caches between ticks); 0.35 µs back to back offline |
 | Nav grid build, per map | ≤ 500 ms | dungeon 2,677 nodes in 5.6–14 ms (2,819 since 2026-12-23); arena 4,586 in 14 ms; town 3,120 in 7 ms |
 | Zone tick p99 with 16 humans, 48 companions and the dungeon's creatures | ≤ 4 ms | 1.8–2.4 ms (mean 1.2–1.8 ms), no overrun |
+| A tick's own processor time (`own_us_max`, `own_overruns`; 2026-12-24) | ≤ 15.6 ms, no tick over | by the wall one tick in 78 nightly legs was over, on a runner that had been elsewhere: one a leg is let pass, with the zone's line `a tick overran` saying which and where |
 | Zone → client | under `[net] max_bytes_per_player_s` (30,720) | 4.7–5.1 kB/s for one squad in the Warden fight; 17.9 kB/s mean, 19.3 kB/s worst with 67 bodies in the dungeon |
 | The Warden, engaged to dead, reference squad | 45–300 s | offline 94–126 s over 8 seeds; over the protocol 82–130 s over 24 runs; through the hub 97–215 s over 5 runs (the slow ones are fights in which the damage dealer fell early: a tank and a healer grind the Warden down, and one offline run perturbed by a code change took 488 s that way; the trial's 300 s then say no) |
 | Unexplained corrections of the human | under 1 per 10 s (PROTOCOL.md 9) | 0 in every run but one (1 in 60 s for one of 16 leaders) |
