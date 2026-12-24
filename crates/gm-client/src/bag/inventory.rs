@@ -187,7 +187,9 @@ impl Bag {
                         }
                     }
                 };
-                thing.count = Some(carried.map_or(0, |it| it.quantity));
+                // (How many there are is not known before the hub has said what is carried.)
+                let known = self.items.is_some();
+                thing.count = known.then(|| carried.map_or(0, |it| it.quantity));
                 thing.mark = None;
                 Some(thing)
             })

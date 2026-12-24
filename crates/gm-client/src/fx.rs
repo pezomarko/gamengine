@@ -1105,6 +1105,8 @@ pub enum Ring {
     Ally,
     /// The one fought: two lines, red.
     Foe,
+    /// One the player chose that is no foe: one thin line, pale.
+    Chosen,
 }
 
 /// The ring of a body's side (LOOK.md 13), outside the ring of its elements.
@@ -1126,6 +1128,10 @@ pub fn side_ring(mesh: &mut FxMesh, feet: Vec3, ring: Ring) {
             let ink = [1.0, 0.36, 0.28, 0.9];
             mesh.sector(at, (0.0, 360.0), (15.6, 16.8), ink, ink);
             mesh.sector(at, (0.0, 360.0), (18.4, 19.6), ink, ink);
+        }
+        Ring::Chosen => {
+            let ink = [0.93, 0.90, 0.82, 0.85];
+            mesh.sector(at, (0.0, 360.0), (16.0, 17.2), ink, ink);
         }
     }
 }
