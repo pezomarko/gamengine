@@ -941,6 +941,20 @@ identity: two equal solids in one place are one solid); a hash of all the files 
 together (a client fetching tiles one by one could check none of them); the plane lists
 stored (2.2).
 
+**After the first review (2026-12-24, review RW1, package RWF1).** The review damaged
+400,000 tiles and 150,000 manifests as a fuzzer would (`tests/damaged.rs`: a share of them
+in the suite, the whole count as ignored tests) and found one fault in the two readers:
+
+- **A spire's apex is held as its corners are** (F2, `solid.rs`): 32,768 quarter units from
+  the solid's origin at most, refused with `SolidError::Far`'s sentence before any
+  arithmetic on it. Before, the apex was read from the file unchecked and subtracted from a
+  corner in i32: a debug build panicked ("attempt to subtract with overflow": 26 of the
+  400,000 damaged tiles), and a release build wrapped and took a leaning footprint with its
+  apex 536 million units away for a spire. Now both builds refuse both, and none of the
+  400,000 panics (`a_tile_whose_spire_s_apex_is_far_away_is_refused_with_a_sentence`,
+  `a_spire_whose_apex_is_half_a_billion_units_away_is_refused_in_a_debug_and_a_release_build`).
+  No solid that stood is refused: an apex must be inside its footprint.
+
 
 ## 15. The land's generator (`gm-tools land`)
 
