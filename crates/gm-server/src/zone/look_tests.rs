@@ -38,24 +38,30 @@ fn a_creature_is_announced_by_its_row() {
         directed_look(&looks, &pack, &zone, id, kind)
     };
     let bearer = of("shieldbearer");
+    // (Every creature has a model of its own since the cast: CONTENT.md 7.3.)
     assert_eq!(
         said(&looks, bearer),
-        [Some("mace"), Some("tower_shield"), None]
+        [Some("mace"), Some("tower_shield"), Some("shieldbearer")]
     );
     assert!(!bearer.sheathed);
-    assert_eq!(said(&looks, of("cutthroat"))[2], Some("thief"));
+    assert_eq!(said(&looks, of("cutthroat"))[2], Some("cutthroat"));
+    // The sentinel is one of the Warden's men: the shield-bearer's look.
+    assert_eq!(said(&looks, of("sentinel"))[2], Some("shieldbearer"));
     assert_eq!(
         said(&looks, of("warden")),
-        [Some("maul"), None, Some("veteran")]
+        [Some("maul"), None, Some("warden")]
     );
     assert_eq!(
         said(&looks, of("yard_master")),
-        [Some("practice_sword"), Some("buckler"), None]
+        [Some("practice_sword"), Some("buckler"), Some("yard_master")]
     );
-    assert_eq!(said(&looks, of("venomer"))[0], Some("thorn_staff"));
+    assert_eq!(
+        said(&looks, of("venomer")),
+        [Some("thorn_staff"), None, Some("venomer")]
+    );
     // A dummy holds nothing, whatever its primary is; the smith his primary's hammer, and
     // what his row says he wears.
-    assert_eq!(said(&looks, of("dummy")), [None, None, None]);
+    assert_eq!(said(&looks, of("dummy")), [None, None, Some("dummy")]);
     let smith = of("smith");
     assert_eq!(said(&looks, smith)[0], Some("hammer"));
     assert_eq!(smith.worn[0], looks.worn(Some("cuirass")));
@@ -79,7 +85,7 @@ fn a_lent_companion_holds_what_its_preset_says() {
     let ironclad = pack.build("ironclad").unwrap().clone();
     assert_eq!(
         said(&looks, of(ironclad.clone())),
-        [Some("greatsword"), Some("tower_shield"), None]
+        [Some("greatsword"), Some("tower_shield"), Some("ironclad")]
     );
     assert_eq!(
         said(&looks, of(pack.build("mender").unwrap().clone())),
