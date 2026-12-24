@@ -246,13 +246,19 @@ none of it. `gm-hub/src/starter.rs` gives it:
 - **Asked at four moments, by the one function**: at creation; at every `Enter`, for a
   character whose grant failed after it was made; at `SetBuild`, whose first switch to FPS
   owes the musket; and by a sweep at the hub's start, before it answers anybody, for the
-  characters of before the kit.
+  characters of before the kit. At `SetBuild` it is given **inside the transaction that
+  changes the build** (since 2026-12-24, MATRIX.md 25.2; `Economy::grant_owed`): an
+  inventory without room for the musket and its shot refuses the change of build itself,
+  and nothing is half done. (Until then the build changed, the grant failed by itself
+  and waited for the next entry.)
 - **Who gets nothing**: a preset's character (every bot; a preset is a body too, BODIES.md
   7.5, and is told by the abilities slotted on its build, which no player's has had since
   MATRIX.md 20) and one the rite has bound.
 - **What is worn stays worn.** A thing of the kit goes on only where nothing is. The FPS
   mode's musket alone takes the right hand, and only from a weapon that mode's hands do not
   hold; what it replaces stays in the bag. Stacks fill up to their cap and no further.
+  What the hands hold after that follows the style at every later change (MATRIX.md 25.2:
+  the weapon a switch displaced comes back at the switch back, `hands_kept`).
 
 **This is a faucet, accepted knowingly** (the director, 2026-12-23). An account makes ten
 characters, and each brings 20 silver and gear of tin and oak that can be sold, traded,

@@ -1035,31 +1035,83 @@ of which the pools' now looks at stamina, focus, the item bar, the magazine and 
 reserve, and the team zone's really respawns); `gm-hub`
 `a_build_that_was_saved_is_answered_as_saved`.
 
-**Open, and what would close it.** The zone and the hub can still come to hold two builds
-in one case: the hub's answer arrives while the character has no body in the zone (it hung
-up and is entering again) and the claim of the new body was read before the hub wrote. The
-new body then wears the old build until its next claim. A build kept by the zone for the
-arriving body would close it only by guessing, since the zone cannot tell that claim from
-one made after a later change elsewhere. What closes it exactly is the build's number on
-the wire: a `build_seq` on the character's row, raised by every write of the build, carried
-in `HubResponse::Claimed` and in `GearReading`; the zone would apply a build only if its
-number is newer than the body's and ask for the build when a reading names a newer one.
-That is a change of `HUB_VERSION` (and of `PROTOCOL_VERSION` if the client is to see the
-number), not taken here. (An answer lost on the way is not this case: it is lost with the
-connection, and a zone that loses its hub ends, HUB.md 2.)
+(Two things 25.1 left open, the build's number and the hands that do not follow the style,
+are built: section 25.2.)
 
-**Open: the hands do not follow the style.** The first switch to the first-person style
-takes the body's weapon out of the hand and puts the starter's musket there (ECONOMY.md
-9.1). Nothing does the reverse: back in the action or the classic style the musket stays
-worn, those hands do not fire it, the body fights with bare hands while everybody sees a
-musket in them, and the sword lies in the bag until the player wears it by hand. A second
-switch to the first-person style with the sword worn has the same fault the other way
-round (the knife, until the musket is worn by hand). Where it belongs: the hub, in
-`SetBuild`, in the transaction that already wears the starter's firearm (`starter.rs`,
-`put_on`): what is worn is the hub's books, the zone only reads them, and a zone that lent a
-weapon the inventory does not show worn would make the kit, the look and the equipment
-screen disagree. What it needs first is a decision on which weapon comes back: the one the
-switch took out of the hand (a place to remember it per character: a migration) or the
-body's own (`BodyDef::start`, a guess once the player owns better). The zone is ready for
-either: the answer's reading brings the weapon, and a musket that comes back has the
-rounds it left with (`HubSlot::rounds`).
+### 25.2 The hands follow the style, and the build has a number (2026-12-24)
+
+**The hands.** A style's hands hold a class of weapon: the first-person style's take what
+shoots, the action and the classic styles' anything but a firearm (GEAR.md 5.1). Until
+now a change of style left in the hands what the new style cannot use: back from the
+first-person style the starter's musket stayed worn, the body fought bare-handed while
+everybody saw a musket, and the sword lay in the bag until it was worn by hand. Decided
+(the owner, 2026-12-24): **the weapon the switch displaced comes back.**
+
+- The hub remembers, per character and class (`gun`: the first-person style; `other`: the
+  action and the classic), what the right and the left hand held when a change of build
+  last left that class (`hands_kept`, migration 0024).
+- `SetBuild` to the other class does, **in the transaction that writes the build**
+  (`gm-hub/src/hands.rs`, under the character's row): remembers the hands of the class it
+  leaves; takes off what the new style's hands do not hold; puts on what was remembered
+  for the class it enters, each thing the character still carries in its inventory and
+  the hands take; gives the starter's first-person firearm and shot if they are owed
+  (ECONOMY.md 9.1: the first switch); and puts into a weapon hand that is still empty the
+  character's own weapon for the style if it carries one (the kit's firearm; the body's
+  `start` weapon, and its second thing for the left hand).
+- **The left hand.** A shield is nobody's weapon (`economy::fits` judges only what deals
+  damage) and the musket is held in one hand: by the wear rules the shield stays on the
+  arm in the first-person style. It guards nothing there and the first-person look shows
+  only the weapon in hand. A weapon in the left hand that does not shoot comes off with
+  the one in the right.
+- **Never** a thing the character does not carry: what was remembered and has been sold,
+  stored, dropped or destroyed since is passed by. Nothing moves between holders but the
+  starter's grant, which has its own rows: the audit is as sound after as before.
+- **A full inventory.** Taking off needs no room: a worn thing lies in the inventory all
+  along (`worn` is a row beside it). The one thing that needs room is the first switch's
+  grant, two new things. Then the whole change is refused (`your inventory is full: make
+  room for two things and change again`) and nothing is half done. (Until now the build
+  changed and the musket was left for the next entry.)
+- **A hand the hub could fill with nothing** stays empty, and the zone says so in a line
+  after the change (`your hands are empty: put on a weapon from your inventory`, or `...
+  a bow or a gun ...` in the first-person style): it sees what the worn things bring.
+- **A musket that comes back has the rounds it left with** (25.1, the zone's memory by
+  ability): the swap is no reload.
+- A change within a class (action to classic, points, elements) moves nothing. A preset's
+  character has no build of its own to change and is not touched.
+
+Rejected: the zone lending a weapon the inventory does not show worn (the kit, the look
+and the equipment screen would disagree); always the body's own starter weapon (a guess,
+wrong as soon as the player owns better); remembering by template (two swords are two
+things, and one of them may have been sold).
+
+**The build's number.** `characters.build_seq`, raised by every write of the build: a
+trigger on the row does it, so the repair at entry, an operator's statement and any code
+to come are counted too. The hub tells it with the claim (`Claimed.build_seq`) and in
+every reading (`GearReading.build_seq`); `SetBuild` is answered `Build { seq, build,
+reading }`, the build as the hub made and saved it, which the zone applies in place of
+what it sent; and a zone may ask (`HubRequest::Build`). `HUB_VERSION` 27.
+
+- The zone applies a build of the hub's **only when its number is newer** than the one
+  the body wears or waits to wear (`HubSlot::build_seq`): nothing is applied twice, and
+  the build a character has already is recognised by its number.
+- An answer that finds **no body** of the character (it hung up and is entering again)
+  is kept with its number, and a body that is replaced by a new join hands its build on
+  the same way; the body that arrives wears the kept build when its claim's number is the
+  older. This is the window 25.1 left open: the claim read before the hub wrote.
+- **A reading that names a newer number** than the body wears makes the zone ask for the
+  build, unless an ask for the character is out already (its answer brings it). So any
+  build the hub holds reaches the body with the next reading, whatever was lost.
+
+Tests: `gm-hub/tests/starter.rs` (`the_hands_follow_the_style_there_and_back`,
+`a_remembered_weapon_that_is_gone_is_passed_by`,
+`a_full_bag_refuses_the_first_switch_and_nothing_is_half_done`,
+`who_has_no_starter_keeps_empty_hands_and_a_preset_is_untouched`,
+`every_write_of_a_build_raises_its_number`); `gm-server` `zone::build::tests`
+(`an_answer_that_found_no_body_is_worn_by_the_one_that_arrives`,
+`a_body_that_is_replaced_hands_its_build_on`) and `tests/items.rs`
+(`the_hands_follow_the_style_and_the_musket_keeps_its_rounds`,
+`a_full_bag_refuses_the_first_switch_in_a_sentence`,
+`a_reading_that_names_a_newer_build_brings_it`).
+
+Open: a gun taken off and put on again by hand is still loaded by that (25.1). The
+client's prediction of cooldowns at `BuildApplied` is still by slot (the build screen's).
