@@ -4143,7 +4143,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
         lens,
         own: 0,
     };
-    // A step of the journey (START.md 5): no limits; `encounter` empty for an act.
+    // A step of the journey (START.md 5): no limits; `encounter` empty for an act, and a
+    // fought step asks a quarter of the damage of its candidate's own hand, or the last
+    // blow.
     let step = |key: &str, name: &str, map: &str, encounter: &str| TrialDef {
         key: key.into(),
         name: name.into(),
@@ -4153,7 +4155,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
         max_party_deaths: None,
         max_humans: 0,
         lens: Lens::default(),
-        own: 0,
+        own: if encounter.is_empty() { 0 } else { 250 },
     };
     pack.trials = vec![
         trial(

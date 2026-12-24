@@ -124,6 +124,7 @@ impl Run {
         {
             s.damage_dealt += amount;
             s.hits_landed += 1;
+            self.first_blow(attacker);
         }
         if let Some(s) = self.sessions.get_mut(&target) {
             s.damage_taken += amount;
@@ -140,6 +141,30 @@ impl Run {
                 at: at.to_array(),
             });
         }
+    }
+
+    /// The journey's first stage (START.md 5): the first blow a character lands on
+    /// another body, in the map of the trial `arrival`, passes it. Whatever it hit and
+    /// however (a dummy inside the practice ground, with the open kit: the rule that a
+    /// practising body passes no trial is not this trial's). Reported to the hub once.
+    fn first_blow(&mut self, attacker: EntityId) {
+        let Some(slot) = self.hub_slots.get_mut(&attacker) else {
+            return;
+        };
+        if slot.arrival_reported || slot.journey.has(control::ARRIVAL) {
+            return;
+        }
+        let here = self
+            .pack
+            .trials
+            .iter()
+            .any(|t| t.key == control::ARRIVAL && t.map == self.world.name);
+        if !here {
+            return;
+        }
+        slot.arrival_reported = true;
+        info!(body = attacker, character = slot.character, "the first blow");
+        self.report_pass(attacker, control::ARRIVAL.to_string(), 0);
     }
 
     /// A bullet's mark (MODES.md 10.2): everyone in the zone may see the wall.

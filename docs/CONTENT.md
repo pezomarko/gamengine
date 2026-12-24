@@ -395,10 +395,11 @@ bow's and a dagger's Air), a caster's first spell, else a defence or none. The p
 the Yard's 30 is one iron weapon of another family at the smith (15 + 5 + a fee of 20) and
 change.
 
-As built on 2026-12-23: the table ships and travels; the kit's locks still follow the hub's
-`LADDER` (`yard` the second move, `gate` the body skill, `hall` the spell) and nothing is
-granted or paid yet. The ladder's and the starter kit's own changes read `opens`, `reward`
-and `start`.
+As built on 2026-12-24 (the ladder, SKILLS.md 5): the hub reads `opens` and `reward` from
+the pack (`gm_hub::ladder`): a stage's cell opens when its trial and every fought stage's
+before it have passed, and its reward is paid once, at the first pass. The fought steps'
+trials carry `own = 250` (trials.toml). `start` is the starter kit's to read (not built
+here).
 
 ## 4. Kinds and budgets
 

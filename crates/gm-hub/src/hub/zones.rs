@@ -60,18 +60,33 @@ pub(super) async fn trial(
             "{trial:?} is not a trial of the map {map:?}"
         )));
     }
-    hub.db.trial_pass(character, &trial, &zone, secs).await?;
+    // The pass, and at a stage's first pass what the stage pays (START.md 5), in one
+    // transaction: a pass reported twice pays once.
+    let passed = hub
+        .econ
+        .pass_trial(character, &trial, &zone, secs, |t| super::ammo_of(hub, t))
+        .await
+        .map_err(super::econ_err)?;
     hub.db
         .log(&zone, "trial", &format!("{character} {trial} {secs}s"))
         .await;
-    // A step of the ladder opens a cell of the kit at once (SKILLS.md 5), and a stage of
-    // the journey moves where the character stands (START.md 5): the zone is told both
-    // in the reading.
-    if gm_hub_proto::protocol::LADDER
-        .iter()
-        .any(|(step, _)| *step == trial)
-        || hub.cfg.content.stage_of(&trial).is_some()
-    {
+    if passed.paid != gm_core::build::Reward::default() {
+        let p = passed.paid;
+        hub.db
+            .log(
+                &zone,
+                "journey",
+                &format!(
+                    "{character} {trial}: {} silver, {} kits, shot {}",
+                    p.coin, p.kits, p.ammo
+                ),
+            )
+            .await;
+    }
+    // A stage of the journey opens a cell of the kit at once (SKILLS.md 5) and moves
+    // where the character stands (START.md 5): the zone is told both, and what it
+    // carries now, in the reading.
+    if hub.cfg.content.stage_of(&trial).is_some() {
         super::tell_zone_of_items(hub, character).await;
     }
     // Until the rite is an act of its own (START.md 3.2: the altar, the card, the bind),

@@ -107,6 +107,71 @@ fn gate_tuning_matrix() {
     }
 }
 
+/// The ladder's steps and the Warden, in the order a run meets them.
+const STEPS: [&str; 4] = ["gate", "hall", "antechamber", "warden"];
+
+/// The measure behind `own` (START.md 5, 15): a new character of each body, with the
+/// weapon it was given and no armour, fighting beside the three lent recruits: its share
+/// of the damage and whether the last blow was its own, per step, over seeds. Not a
+/// gate: `GM_BODIES=soldier,elder GM_SEEDS=16 cargo test -p gm-ai --test dungeon --
+/// --ignored --nocapture own_share`.
+#[test]
+#[ignore]
+fn own_share_of_a_starter_beside_three_recruits() {
+    let bodies = std::env::var("GM_BODIES").unwrap_or_else(|_| "soldier,elder".into());
+    let seeds: u64 = std::env::var("GM_SEEDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(8);
+    for body in bodies.split(',') {
+        // Per step: runs judged, passes, by share, by the last blow, the shares.
+        let mut rows: [(u32, u32, u32, u32, Vec<u32>); 4] = Default::default();
+        let (mut done, mut deaths) = (0, 0);
+        for seed in 1..=seeds {
+            let o = run(&REFERENCE, &format!("body:{body}"), true, seed, 900);
+            done += o.done as u32;
+            deaths += o.party_deaths;
+            let mut line = format!("{body} seed {seed}:");
+            for (i, step) in STEPS.iter().enumerate() {
+                let Some((_, s)) = o.standings.iter().find(|(k, _)| k == step) else {
+                    line.push_str(&format!(" {step} -"));
+                    continue;
+                };
+                let passed = o.passed(step);
+                let row = &mut rows[i];
+                row.0 += 1;
+                row.1 += passed as u32;
+                row.2 += (s.own >= 250) as u32;
+                row.3 += s.last_blow as u32;
+                row.4.push(s.own);
+                line.push_str(&format!(
+                    " {step} {:.1}%{}{} {}s",
+                    s.own as f32 / 10.0,
+                    if s.last_blow { " last" } else { "" },
+                    if passed { "" } else { " FAILED" },
+                    s.secs
+                ));
+            }
+            println!(
+                "{line} | done {} resets {} deaths {}",
+                o.done, o.resets, o.party_deaths
+            );
+        }
+        for (i, step) in STEPS.iter().enumerate() {
+            let (n, passed, by_share, by_blow, shares) = &mut rows[i];
+            shares.sort_unstable();
+            let mid = shares.get(shares.len() / 2).copied().unwrap_or(0);
+            println!(
+                "{body} {step}: judged {n} of {seeds}, passed {passed}, a quarter or more {by_share}, the last blow {by_blow}, share min {:.1}% median {:.1}% max {:.1}%",
+                shares.first().copied().unwrap_or(0) as f32 / 10.0,
+                mid as f32 / 10.0,
+                shares.last().copied().unwrap_or(0) as f32 / 10.0,
+            );
+        }
+        println!("{body}: {done} of {seeds} runs cleared the dungeon, {deaths} party deaths");
+    }
+}
+
 #[test]
 fn a_lone_player_with_three_companions_clears_the_dungeon() {
     let seeds: Vec<u64> = match std::env::var("GM_SEED").ok().and_then(|v| v.parse().ok()) {
@@ -118,13 +183,19 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
     for &seed in &seeds {
         let o = run(&REFERENCE, "blade", false, seed, 720);
         report(&format!("dungeon seed {seed}"), &o);
-        // The steps always fall, each passing its trial; they give no loot.
+        // The steps always fall; they give no loot. This leader stands back and commands:
+        // its squad's work is not its own hand's, and no step passes it (START.md 5).
         for step in ["gate", "hall", "antechamber"] {
             assert!(
                 o.cleared_in(step).is_some(),
                 "seed {seed}: the {step} stands"
             );
-            assert!(o.passed(step), "seed {seed}: {step}: {:?}", o.trials);
+            let verdict = o.trials.iter().find(|(k, _, _)| k == step);
+            assert!(
+                verdict.is_some_and(|(_, ok, why)| !ok && why.contains("last blow")),
+                "seed {seed}: {step}: {:?}",
+                o.trials
+            );
         }
         let Some(secs) = o.cleared_in("warden") else {
             continue;
@@ -144,7 +215,7 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
             "seed {seed}"
         );
         assert_eq!(*coin, 30, "seed {seed}");
-        assert!(o.passed("warden"), "seed {seed}: {:?}", o.trials);
+        assert!(!o.passed("warden"), "seed {seed}: {:?}", o.trials);
         // A leader who stayed back and commanded passes the leader's trial and no other.
         if o.party_deaths <= 1 && secs <= 300 {
             assert!(o.passed("warden_leader"), "seed {seed}: {:?}", o.trials);

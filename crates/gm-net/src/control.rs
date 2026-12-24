@@ -138,7 +138,8 @@ pub struct RiteCard {
 }
 
 /// One who fought beside the candidate of a trial (START.md 5): its share of the damage
-/// dealt to the encounter and of the credited healing, per mille.
+/// the candidate's party dealt to the encounter and of the party's credited healing, per
+/// mille.
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
 pub struct Helper {
     pub name: String,
@@ -230,7 +231,8 @@ pub struct TrialResult {
     pub first: bool,
     /// Seconds from engaging to clearing.
     pub secs: u32,
-    /// The candidate's own damage, per mille of all damage dealt to the encounter.
+    /// The candidate's own damage, per mille of the damage its party dealt to the
+    /// encounter (its companions' and its party's people's with its own).
     pub own_damage: u16,
     pub last_blow: bool,
     /// Deaths among the candidate and its companions.

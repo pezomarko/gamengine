@@ -53,11 +53,26 @@ impl Entry {
     }
 }
 
+/// One who fought beside a trial's candidate (`Ledger::helpers`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Helper {
+    pub id: EntityId,
+    /// A player; else a companion.
+    pub human: bool,
+    /// Per mille of the damage its party dealt to the encounter, and of the party's
+    /// credited healing.
+    pub damage: u32,
+    pub healing: u32,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ledger {
     /// Server tick the encounter was engaged at.
     pub engaged: Tick,
     entries: BTreeMap<EntityId, Entry>,
+    /// The creatures of the encounter that fell, in order, each with the body whose blow
+    /// felled it (0: nobody's: the world, or a party that has gone out since).
+    felled: Vec<(EntityId, EntityId)>,
 }
 
 impl Ledger {
@@ -65,6 +80,7 @@ impl Ledger {
         Ledger {
             engaged,
             entries: BTreeMap::new(),
+            felled: Vec::new(),
         }
     }
 
@@ -126,6 +142,21 @@ impl Ledger {
         if let Some(e) = self.entries.get_mut(&id) {
             e.deaths += 1;
         }
+    }
+
+    /// A creature of the encounter fell to `killer`'s blow (START.md 5: the last blow is
+    /// a step's other proof of the player's own hand).
+    pub fn felled(&mut self, creature: EntityId, killer: EntityId) {
+        self.felled.push((creature, killer));
+    }
+
+    /// Who struck the blow that felled the last creature to fall, if anybody on the
+    /// ledger did.
+    pub fn last_blow(&self) -> Option<EntityId> {
+        self.felled
+            .last()
+            .map(|(_, killer)| *killer)
+            .filter(|k| self.entries.contains_key(k))
     }
 
     pub fn is_participant(&self, id: EntityId) -> bool {
@@ -205,6 +236,33 @@ impl Ledger {
             .collect()
     }
 
+    /// Who fought beside `candidate` (START.md 5: a result names them): the other bodies
+    /// of its party on the ledger, each with its share of the damage the party dealt to
+    /// the encounter and of the party's credited healing, per mille (with the candidate's
+    /// `Standing::own` they are the whole); by damage, the most first.
+    pub fn helpers(&self, candidate: EntityId) -> Vec<Helper> {
+        let Some(me) = self.entries.get(&candidate) else {
+            return Vec::new();
+        };
+        let pm = |num: u64, den: u64| -> u32 { (num * 1000).checked_div(den).unwrap_or(0) as u32 };
+        let party = || self.entries.values().filter(|e| e.party == me.party);
+        let damage: u64 = party().map(|e| e.damage()).sum();
+        let healing: u64 = party().map(|e| e.healing).sum();
+        let mut out: Vec<Helper> = self
+            .entries
+            .iter()
+            .filter(|(id, e)| **id != candidate && e.party == me.party)
+            .map(|(id, e)| Helper {
+                id: *id,
+                human: e.human,
+                damage: pm(e.damage(), damage),
+                healing: pm(e.healing, healing),
+            })
+            .collect();
+        out.sort_by(|a, b| b.damage.cmp(&a.damage).then(a.id.cmp(&b.id)));
+        out
+    }
+
     /// What a trial sees of `candidate` (a human participant), `secs` after engaging.
     pub fn standing(&self, candidate: EntityId, secs: u32) -> Option<Standing> {
         let me = self.entries.get(&candidate).filter(|e| e.human)?;
@@ -223,8 +281,8 @@ impl Ledger {
                 all().filter(squad).map(|e| e.ordered).sum(),
                 all().filter(mine).map(|e| e.damage()).sum(),
             ),
-            // The ledger does not know who felled what yet (START.md 5: J4).
-            last_blow: false,
+            own: pm(me.damage(), all().filter(mine).map(|e| e.damage()).sum()),
+            last_blow: self.last_blow() == Some(candidate),
         })
     }
 }
@@ -380,6 +438,54 @@ mod tests {
         assert_eq!(s.healing, 1000);
         assert_eq!(s.tank, 0);
         assert_eq!(l.participants().count(), 2);
+    }
+
+    /// START.md 5: the last blow is the candidate's own when its own hand felled the last
+    /// creature to fall; a companion's blow is not its commander's.
+    #[test]
+    fn the_ledger_knows_who_felled_the_last_creature() {
+        let mut l = Ledger::new(0);
+        let (leader, dps, rival) = (human(1), companion(2, 1), human(9));
+        l.dealt(&leader, ADD, 10, false);
+        l.dealt(&dps, BOSS, 900, true);
+        l.dealt(&rival, BOSS, 90, false);
+        assert_eq!(l.last_blow(), None);
+        assert!(!l.standing(1, 5).unwrap().last_blow);
+        // The add falls to the leader, then the boss to its companion.
+        l.felled(ADD, 1);
+        assert_eq!(l.last_blow(), Some(1));
+        assert!(l.standing(1, 5).unwrap().last_blow);
+        assert!(!l.standing(9, 5).unwrap().last_blow);
+        l.felled(BOSS, 2);
+        assert_eq!(l.last_blow(), Some(2));
+        assert!(!l.standing(1, 5).unwrap().last_blow, "its squad's blow is not its own");
+        // The leader's own hand: 10 of the 1000 everybody dealt (a role's lens), 10 of
+        // the 910 its party dealt (what a step's `own` asks of). The rival, alone in its
+        // party, has all of its own.
+        let s = l.standing(1, 5).unwrap();
+        assert_eq!((s.damage, s.own), (10, 10));
+        let r = l.standing(9, 5).unwrap();
+        assert_eq!((r.damage, r.own), (90, 1000));
+        // Who fought beside it: its companion, by its share of the party's damage; the
+        // rival is another party.
+        assert_eq!(
+            l.helpers(1),
+            vec![Helper {
+                id: 2,
+                human: false,
+                damage: 989,
+                healing: 0
+            }]
+        );
+        assert!(l.helpers(9).is_empty() && l.helpers(77).is_empty());
+        // A blow from nobody on the ledger (the world, a party gone out) is nobody's.
+        l.felled(BOSS, 77);
+        assert_eq!(l.last_blow(), None);
+        let mut m = Ledger::new(0);
+        m.dealt(&rival, BOSS, 5, false);
+        m.felled(BOSS, 9);
+        assert!(m.standing(9, 1).unwrap().last_blow);
+        assert!(m.remove_party(9).len() == 1 && m.last_blow().is_none());
     }
 
     #[test]

@@ -1,0 +1,266 @@
+//! The ladder (SKILLS.md 5, START.md 5): the cells of the kit a character has not earned
+//! yet, and what a stage of the journey pays at its first pass. Both are read from the
+//! pack's stages (`assets/content/journey.toml`): which stage opens what and pays what is
+//! data, and the hub holds no list of its own.
+
+use gm_core::build::{ContentPack, Reward, locked};
+use sqlx::Row;
+
+use crate::economy::{
+    EconError, Economy, Tx, character_holder, create_item_n, has_room, internal, lock_holders,
+    move_coin, singleton, weapon_in,
+};
+
+/// The stack a kit is (items.toml): what a stage's `kits` are paid in.
+pub const KIT: &str = "kit";
+
+/// The reason of a stage's pay in the coin ledger and the item log; the reference is the
+/// stage's place on the journey, from 1.
+pub const JOURNEY: &str = "journey";
+
+/// One stage of the journey, as the hub reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    /// The trial whose pass completes the stage.
+    pub trial: String,
+    /// What the pass opens, bits of `gm_core::build::opens`.
+    pub opens: u8,
+    /// An encounter's clearing passes it: until it has, no later stage opens its cell (a
+    /// character carried past a step has not learned it). An act (the first blow, the
+    /// rite) holds nothing back.
+    pub blocks: bool,
+    pub reward: Reward,
+}
+
+/// The pack's stages in the order they are walked.
+pub fn ladder_of(pack: &ContentPack) -> Vec<Step> {
+    pack.stages
+        .iter()
+        .map(|s| Step {
+            trial: s.trial.clone(),
+            opens: s.opens,
+            blocks: pack
+                .trials
+                .iter()
+                .any(|t| t.key == s.trial && !t.encounter.is_empty()),
+            reward: s.reward,
+        })
+        .collect()
+}
+
+/// The cells of the kit that `passed` has not opened (bits of `locked`): every cell some
+/// stage opens is locked until that stage's trial and the trial of every fought stage
+/// before it have passed.
+pub fn locked_by(ladder: &[Step], passed: &[String]) -> u8 {
+    const CELLS: u8 = locked::SECOND | locked::SPELL;
+    let mut bits = ladder.iter().fold(0, |b, s| b | s.opens) & CELLS;
+    for step in ladder {
+        if passed.contains(&step.trial) {
+            bits &= !step.opens;
+        } else if step.blocks {
+            break;
+        }
+    }
+    bits
+}
+
+/// What a pass did (`Economy::pass_trial`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Passed {
+    /// The character had not passed this trial before.
+    pub first: bool,
+    /// What it was paid for it: the stage's reward, less what found no room (kits over
+    /// the stack's cap, a stack with no free slot, shot with no firearm in hand).
+    pub paid: Reward,
+}
+
+pub(crate) async fn locked_in(
+    tx: &mut Tx<'_>,
+    character: i64,
+    ladder: &[Step],
+) -> Result<u8, EconError> {
+    let passed: Vec<String> =
+        sqlx::query_scalar("select trial from trials where character_id = $1")
+            .bind(character)
+            .fetch_all(&mut **tx)
+            .await
+            .map_err(internal)?;
+    Ok(locked_by(ladder, &passed))
+}
+
+/// Top the stack `template` of the holder `inv` up by `want`, to its cap at most; a new
+/// row where it carries none and has a free slot. Returns what was added.
+async fn top_up(
+    tx: &mut Tx<'_>,
+    econ: &Economy,
+    inv: i64,
+    template: &str,
+    want: u32,
+    reference: i64,
+) -> Result<u32, EconError> {
+    let Some(&(cap, _)) = econ.stacks.get(template) else {
+        return Ok(0);
+    };
+    let there = sqlx::query(
+        "select id, quantity from items where holder_id = $1 and template = $2 order by id for update",
+    )
+    .bind(inv)
+    .bind(template)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(internal)?;
+    let (id, added) = match there {
+        Some(r) => {
+            let id: i64 = r.try_get("id").map_err(internal)?;
+            let have: i32 = r.try_get("quantity").map_err(internal)?;
+            let add = want.min(cap.saturating_sub(have.max(0) as u32));
+            if add == 0 {
+                return Ok(0);
+            }
+            sqlx::query("update items set quantity = quantity + $2 where id = $1")
+                .bind(id)
+                .bind(add as i32)
+                .execute(&mut **tx)
+                .await
+                .map_err(internal)?;
+            (id, add)
+        }
+        None => {
+            let add = want.min(cap);
+            if add == 0 || !has_room(tx, inv, 1).await? {
+                return Ok(0);
+            }
+            (create_item_n(tx, inv, template, &[], add).await?, add)
+        }
+    };
+    let source = singleton(tx, "source").await?;
+    sqlx::query(
+        "insert into item_moves (item_id, from_holder, to_holder, reason, ref) values ($1, $2, $3, $4, $5)",
+    )
+    .bind(id)
+    .bind(source)
+    .bind(inv)
+    .bind(JOURNEY)
+    .bind(reference)
+    .execute(&mut **tx)
+    .await
+    .map_err(internal)?;
+    Ok(added)
+}
+
+impl Economy {
+    /// Learn the journey's stages from the content (START.md 5).
+    pub fn with_ladder(mut self, pack: &ContentPack) -> Economy {
+        self.ladder = ladder_of(pack);
+        self
+    }
+
+    /// A character passed a trial (COMPANIONS.md 11): recorded once, the fastest time
+    /// kept; and at the first pass of a stage's trial the stage's reward is paid (START.md
+    /// 5), in the same transaction, so a pass reported twice pays once. `ammo_of`: the
+    /// stack a weapon template's firearm is loaded from, if it is one.
+    pub async fn pass_trial(
+        &self,
+        character: i64,
+        trial: &str,
+        zone: &str,
+        secs: u32,
+        ammo_of: impl Fn(&str) -> Option<String>,
+    ) -> Result<Passed, EconError> {
+        let secs = secs.min(i32::MAX as u32) as i32;
+        let mut tx = self.begin().await?;
+        let first = sqlx::query(
+            "insert into trials (character_id, trial, zone, secs) values ($1, $2, $3, $4) \
+             on conflict (character_id, trial) do nothing",
+        )
+        .bind(character)
+        .bind(trial)
+        .bind(zone)
+        .bind(secs)
+        .execute(&mut *tx)
+        .await
+        .map_err(internal)?
+        .rows_affected()
+            == 1;
+        if !first {
+            sqlx::query(
+                "update trials set secs = least(secs, $3) where character_id = $1 and trial = $2",
+            )
+            .bind(character)
+            .bind(trial)
+            .bind(secs)
+            .execute(&mut *tx)
+            .await
+            .map_err(internal)?;
+            tx.commit().await.map_err(internal)?;
+            return Ok(Passed::default());
+        }
+        let mut paid = Reward::default();
+        if let Some(at) = self.ladder.iter().position(|s| s.trial == trial) {
+            let reward = self.ladder[at].reward;
+            let reference = at as i64 + 1;
+            let inv = character_holder(&mut tx, character).await?;
+            lock_holders(&mut tx, &[inv]).await?;
+            if reward.coin > 0 {
+                let source = singleton(&mut tx, "source").await?;
+                move_coin(&mut tx, source, inv, reward.coin as i64, JOURNEY, reference).await?;
+                paid.coin = reward.coin;
+            }
+            if reward.kits > 0 {
+                paid.kits =
+                    top_up(&mut tx, self, inv, KIT, reward.kits as u32, reference).await? as u8;
+            }
+            if reward.ammo
+                && let Some((_, weapon)) = weapon_in(&mut tx, character).await?
+                && let Some(stack) = ammo_of(&weapon)
+            {
+                paid.ammo = top_up(&mut tx, self, inv, &stack, u32::MAX, reference).await? > 0;
+            }
+        }
+        tx.commit().await.map_err(internal)?;
+        Ok(Passed { first, paid })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_core::build::opens;
+
+    fn step(trial: &str, opens: u8, blocks: bool) -> Step {
+        Step {
+            trial: trial.into(),
+            opens,
+            blocks,
+            reward: Reward::default(),
+        }
+    }
+
+    /// START.md 5: a cell opens with its stage's pass once every fought stage before it
+    /// has passed; an act holds nothing back; what no stage opens is never locked.
+    #[test]
+    fn cells_open_in_the_order_of_the_stages() {
+        let ladder = [
+            step("arrival", 0, false),
+            step("yard", opens::SECOND, true),
+            step("gate", opens::SPELL, true),
+            step("hall", 0, true),
+            step("rite", opens::SIGNATURE | opens::ARENA, false),
+        ];
+        let locked = |passed: &[&str]| {
+            let passed: Vec<String> = passed.iter().map(|s| s.to_string()).collect();
+            locked_by(&ladder, &passed)
+        };
+        assert_eq!(locked(&[]), locked::SECOND | locked::SPELL);
+        assert_eq!(locked(&["arrival"]), locked::SECOND | locked::SPELL);
+        // The first blow never landed, and the Yard still counts.
+        assert_eq!(locked(&["yard"]), locked::SPELL);
+        assert_eq!(locked(&["arrival", "yard", "gate"]), 0);
+        // Carried past the Yard: the Gate's cell waits for it.
+        assert_eq!(locked(&["gate", "hall"]), locked::SECOND | locked::SPELL);
+        assert_eq!(locked(&["gate", "hall", "yard"]), 0);
+        // The body skill is no step's to give.
+        assert_eq!(locked(&[]) & locked::TRICK, 0);
+        assert_eq!(locked_by(&[], &[]), 0);
+    }
+}

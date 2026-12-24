@@ -412,7 +412,17 @@ it does not know goes on to the next: one stream, one notice.
   2026-10-22): `GearReading.locked` holds the kit's cells whose trial is not passed
   (`LADDER`: `yard` opens the second move, `gate` the trick, `hall` the spell). A pass of a
   ladder trial tells the character's zone, which rearms the body. Migration 0021 gives every
-  character made before it the three passes.
+  character made before it the three passes. **Since 2026-12-24** (no version moved) the
+  constant is gone: the hub reads the journey's stages from the pack (`gm_hub::ladder`,
+  `Economy::with_ladder`): `locked` holds the cells some stage opens (`second`, `spell`)
+  whose stage has not passed, or which wait for a fought stage before it; the body skill is
+  never locked. `HubRequest::Trial` records the pass and, at the first pass of a stage's
+  trial, pays the stage's reward in the same transaction (`Economy::pass_trial`: coin out of
+  the source under the reason `journey`, the stage's place on the journey as the
+  reference; kits onto the `kit` stack up to its cap; the stack of the firearm in hand
+  filled to its cap; a stack that would need a slot the inventory lacks is not paid). A
+  second report of the same pass pays nothing and keeps the faster time. The zone is told
+  the new reading after every pass of a stage's trial.
 
 - **The journey** (START.md 5; `HUB_VERSION` 25, `PLAYER_VERSION` 17, protocol v38,
   migration 0022, 2026-12-23). Decided by the director that day: **a character is bound

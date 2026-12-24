@@ -22,14 +22,28 @@ impl Run {
                     kill,
                     grants,
                 } => self.directed_loot(encounter, kill, grants),
+                DirectorEvent::Told { name, human, state } => {
+                    self.directed_told(name, human, state)
+                }
                 DirectorEvent::Trial {
                     human,
                     key,
                     name,
                     verdict,
                     standing,
+                    helpers,
                     secs,
-                } => self.directed_trial(human, key, name, verdict, standing, secs),
+                } => self.directed_trial(
+                    human,
+                    Judged {
+                        key,
+                        name,
+                        verdict,
+                        standing,
+                        helpers,
+                        secs,
+                    },
+                ),
             }
         }
         // Squads that changed: their commanders are told, once, what the squad is now.
@@ -86,7 +100,10 @@ impl Run {
         }
     }
 
-    /// `DirectorEvent::Encounter`.
+    /// `DirectorEvent::Encounter`: an encounter changed its state. The news is for who
+    /// fights it (START.md 5): `tell` is the humans the director told it was theirs
+    /// (`directed_told`), nobody at the engaging itself, and never anybody for creatures
+    /// that only stand. A post's number (`yard#2`) is not a client's to read.
     pub(super) fn directed_encounter(
         &mut self,
         name: String,
@@ -109,33 +126,50 @@ impl Run {
             }
         };
         info!(encounter = %name, ?state, "encounter");
+        for id in tell {
+            if let Some(s) = self.sessions.get(&id) {
+                s.send_control(FromZone::Encounter {
+                    name: encounter_base(&name).to_string(),
+                    state: wire,
+                });
+            }
+        }
+    }
+
+    /// `DirectorEvent::Told`: news of an encounter for one human: the fight became its
+    /// own (its party got onto the ledger), or its party went out of one that goes on.
+    pub(super) fn directed_told(&mut self, name: String, human: EntityId, state: EncounterState) {
+        let Some(s) = self.sessions.get(&human) else {
+            return;
+        };
+        let base = encounter_base(&name);
+        s.send_control(FromZone::Encounter {
+            name: base.to_string(),
+            state: match state {
+                EncounterState::Engaged => control::EncounterState::Engaged,
+                EncounterState::Reset => control::EncounterState::Reset,
+                EncounterState::Cleared { secs } => control::EncounterState::Cleared { secs },
+            },
+        });
         // A fight that has role trials: they are for one player and a squad, and a
         // party of people is told so when it begins, not after the kill. (The ladder's
-        // steps and the rite have no such condition and pass everyone: SKILLS.md 4, 5.)
+        // steps have no such condition and pass everyone who did its part: START.md 5.)
         let trials = state == EncounterState::Engaged
             && self
                 .zone
                 .content
                 .trials
                 .iter()
-                .any(|t| t.map == self.world.name && t.encounter == name && t.max_humans == 1);
-        for id in tell {
-            if let Some(s) = self.sessions.get(&id) {
-                s.send_control(FromZone::Encounter {
-                    name: name.clone(),
-                    state: wire,
-                });
-                let of_a_party = self
-                    .hub_slots
-                    .get(&id)
-                    .is_some_and(|slot| self.parties.of(slot.character).is_some());
-                if trials && of_a_party {
-                    zone_line(
-                        s,
-                        "a party of people passes no role trial: those are for one player and a squad",
-                    );
-                }
-            }
+                .any(|t| t.map == self.world.name && t.encounter == base && t.max_humans == 1);
+        let of_a_party = self
+            .hub_slots
+            .get(&human)
+            .is_some_and(|slot| self.parties.of(slot.character).is_some());
+        if trials && of_a_party {
+            zone_line(
+                s,
+                "a party of people passes no role trial: those are for one player and a squad",
+            );
         }
     }
 
@@ -155,7 +189,7 @@ impl Run {
             info!(encounter = %encounter, human = g.human, items = ?g.items, coin = g.coin, "loot");
             if let Some(s) = self.sessions.get(&g.human) {
                 s.send_control(FromZone::Loot {
-                    encounter: encounter.clone(),
+                    encounter: encounter_base(&encounter).to_string(),
                     items: g.items.clone(),
                     coin: g.coin,
                 });
@@ -182,22 +216,68 @@ impl Run {
         }
     }
 
-    /// `DirectorEvent::Trial`.
-    pub(super) fn directed_trial(
-        &mut self,
-        human: EntityId,
-        key: String,
-        name: String,
-        verdict: Result<(), gm_core::trial::Failure>,
-        standing: gm_core::trial::Standing,
-        secs: u32,
-    ) {
+    /// `DirectorEvent::Trial`: a trial judged its candidate. The client is told the
+    /// verdict as facts (`TrialResult`, START.md 5) beside the sentence its old handler
+    /// prints (`Trial`); a pass is reported to the hub, which records it and pays the
+    /// stage's reward at the first one.
+    pub(super) fn directed_trial(&mut self, human: EntityId, judged: Judged) {
+        let Judged {
+            key,
+            name,
+            verdict,
+            standing,
+            helpers,
+            secs,
+        } = judged;
         let passed = verdict.is_ok();
-        info!(human, trial = %key, passed, %standing, "trial");
+        info!(
+            human,
+            trial = %key,
+            passed,
+            %standing,
+            own = standing.own,
+            last_blow = standing.last_blow,
+            "trial"
+        );
         if passed {
             self.report.trials_passed += 1;
         }
         if let Some(s) = self.sessions.get(&human) {
+            // Not passed before, as far as the hub's last reading says: what the stage
+            // pays and opens follows (`Unlocked`, and the reading with the coin).
+            let first = passed
+                && self
+                    .hub_slots
+                    .get(&human)
+                    .is_some_and(|slot| !slot.journey.has(&key));
+            let reward = self
+                .pack
+                .stage_of(&key)
+                .filter(|_| first)
+                .map_or_else(Default::default, |(_, stage)| stage.reward);
+            let pm = |v: u32| v.min(1000) as u16;
+            let helpers = helpers
+                .iter()
+                .take(control::MAX_HELPERS)
+                .map(|h| control::Helper {
+                    name: self.name_of(h.id),
+                    companion: !h.human,
+                    damage: pm(h.damage),
+                    healing: pm(h.healing),
+                })
+                .collect();
+            s.send_control(FromZone::TrialResult(control::TrialResult {
+                key: key.clone(),
+                passed,
+                first,
+                secs,
+                own_damage: pm(standing.own),
+                last_blow: standing.last_blow,
+                party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
+                helpers,
+                reward,
+                failure: verdict.err().map(Into::into),
+            }));
             s.send_control(FromZone::Trial {
                 key: key.clone(),
                 name,
@@ -209,15 +289,42 @@ impl Run {
                 secs,
             });
         }
-        if passed
-            && let (Some(link), Some(slot)) = (self.cfg.hub.clone(), self.hub_slots.get(&human))
-        {
+        if passed {
+            self.report_pass(human, key, secs);
+        }
+    }
+
+    /// A character passed `trial`: the hub is told (it records the pass, pays a stage's
+    /// reward at the first one, and answers with a reading the zone takes).
+    pub(super) fn report_pass(&mut self, human: EntityId, trial: String, secs: u32) {
+        if let (Some(link), Some(slot)) = (self.cfg.hub.clone(), self.hub_slots.get(&human)) {
             let character = slot.character;
             tokio::spawn(async move {
-                if let Err(e) = link.trial(character, key, secs).await {
+                if let Err(e) = link.trial(character, trial, secs).await {
                     warn!(character, "recording a trial: {e}");
                 }
             });
         }
     }
+
+    /// What a body is called: a player's name, a companion's.
+    fn name_of(&self, id: EntityId) -> String {
+        if let Some(s) = self.sessions.get(&id) {
+            return s.name.clone();
+        }
+        self.director
+            .commander_of(id)
+            .and_then(|owner| self.director.squad(owner).iter().find(|m| m.id == id))
+            .map_or_else(String::new, |m| m.name.clone())
+    }
+}
+
+/// What a trial said of its candidate (`DirectorEvent::Trial`).
+pub(super) struct Judged {
+    pub key: String,
+    pub name: String,
+    pub verdict: Result<(), gm_core::trial::Failure>,
+    pub standing: gm_core::trial::Standing,
+    pub helpers: Vec<gm_core::encounter::Helper>,
+    pub secs: u32,
 }

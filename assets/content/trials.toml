@@ -48,33 +48,44 @@ key = "warden"
 name = "The Warden"
 map = "dungeon"
 encounter = "warden"
+own = 250
 
-# The ladder (SKILLS.md 5): each step's pass opens a cell of the kit. `own` (per mille of
-# the damage dealt to the encounter, or the last blow; START.md 5) is what a step asks of
-# the player's own hand; none yet.
+# The ladder (SKILLS.md 5): each step's pass opens a cell of the kit or pays (START.md 5,
+# journey.toml). `own` is what a step asks of the player's own hand: that share of the
+# damage its party dealt to the encounter, per mille (its squad's damage is not its own; a
+# party of people is asked it between them, an equal part each), or the blow that felled
+# the encounter's last creature. A quarter (decided 2026-12-23: the lent squad used to
+# clear the ladder for a player who stood still); a role trial asks for its lens instead
+# and has none. An encounter posted
+# more than once (`yard#2`, `yard#3`: three masters, so that newcomers do not queue)
+# counts for the trial of the name before the `#`.
 [[trial]]
 key = "yard"
 name = "The sparring master"
 map = "town"
 encounter = "yard"
+own = 250
 
 [[trial]]
 key = "gate"
 name = "The dungeon's gate"
 map = "dungeon"
 encounter = "gate"
+own = 250
 
 [[trial]]
 key = "hall"
 name = "The dungeon's hall"
 map = "dungeon"
 encounter = "hall"
+own = 250
 
 [[trial]]
 key = "antechamber"
 name = "The dungeon's antechamber"
 map = "dungeon"
 encounter = "antechamber"
+own = 250
 
 # Acts (START.md 5): steps of the journey that no encounter's clearing passes. `arrival`
 # is the first blow a new character lands (the zone reports it); `rite` is the rite

@@ -213,6 +213,18 @@ async fn pass(zone_conn: &HubClient, character: CharacterId, trial: &str) -> Res
     }
 }
 
+/// The silver a character carries.
+async fn silver(stand: &Stand, character: CharacterId) -> i64 {
+    sqlx::query_scalar(
+        "select coalesce(sum(coin), 0)::bigint from holders \
+         where kind = 'character' and character_id = $1",
+    )
+    .bind(character)
+    .fetch_one(stand.db.pool())
+    .await
+    .unwrap()
+}
+
 async fn summary(
     client: &HubClient,
     session: SessionId,
@@ -294,16 +306,18 @@ async fn a_reading_carries_the_journey() {
     let dungeon = zone(&stand, "dungeon").await;
     let (client, session, c) = newcomer(&stand, "Bran", "soldier").await;
     let (state, _) = enter(&client, session, c.id, &town, "town").await;
+    let purse = silver(&stand, c.id).await;
     pass(&town, c.id, "yard").await.unwrap();
+    // The Yard pays its 30 silver at the first pass, and at no other (START.md 5).
+    assert_eq!(silver(&stand, c.id).await, purse + 30);
+    pass(&town, c.id, "yard").await.unwrap();
+    assert_eq!(silver(&stand, c.id).await, purse + 30);
     leave(&town, c.id, &state).await;
     let (state, reading) = enter(&client, session, c.id, &dungeon, "dungeon").await;
     assert_eq!(reading.journey.passed, keys(&["yard"]));
     assert!(!reading.journey.bound && !reading.journey.rite_pending());
-    // The second move is earned; the rest of the ladder is not (SKILLS.md 5).
-    assert_eq!(
-        reading.locked,
-        gm_core::build::locked::TRICK | gm_core::build::locked::SPELL
-    );
+    // The second move is earned; the weapon's spell is the Gate's (SKILLS.md 5).
+    assert_eq!(reading.locked, gm_core::build::locked::SPELL);
     for step in ["gate", "hall", "antechamber"] {
         pass(&dungeon, c.id, step).await.unwrap();
     }

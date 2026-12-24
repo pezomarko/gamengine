@@ -223,6 +223,7 @@ impl Run {
                 essence: reading.essence.clone(),
                 locked: reading.locked,
                 journey: reading.journey.clone(),
+                arrival_reported: false,
                 character: h.character,
                 joined: Instant::now(),
                 play_seconds_before: h.play_seconds,

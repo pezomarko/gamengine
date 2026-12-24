@@ -78,13 +78,14 @@ fn two_humans_of_one_party_are_one_party_to_the_ledger_and_both_are_paid() {
             o.loot
         );
         assert!(a.2.abs_diff(b.2) <= 1, "seed {seed}: {:?}", o.loot);
-        // A trial for one human and its squad is not passed by two; the Warden's fall is
-        // everyone's who was there (START.md 5: the journey's step, `rite` until 2026-12-23).
+        // A trial for one human and its squad is not passed by two. The Warden's fall is
+        // a step of the journey: everyone's who did its part of it (START.md 5), and
+        // these two stood back and commanded: neither has it.
         assert!(
             o.trials
                 .iter()
                 .all(|(key, passed, why)| if key == "warden" {
-                    *passed
+                    !passed && why.contains("last blow")
                 } else {
                     !passed && why.contains("players in the party")
                 }),
@@ -159,8 +160,9 @@ fn a_squad_follows_its_commander_s_party() {
 }
 
 /// A pull from another room (the people gate, 2026-12-23: a companion's bolt woke the Warden
-/// while the party stood in the antechamber): the ledger is empty at that moment and nobody
-/// is near, and the whole party is told all the same. A stranger as far off is not.
+/// while the party stood in the antechamber): nobody is near, and the whole party is told
+/// all the same, as its party gets onto the ledger (START.md 5: an encounter's news is for
+/// the parties that fight it). A stranger as far off is not.
 #[test]
 fn a_party_is_told_of_the_fight_it_pulled_from_afar() {
     let pack = content();
@@ -202,15 +204,16 @@ fn a_party_is_told_of_the_fight_it_pulled_from_afar() {
         at: Vec3::ZERO,
     };
     director.post_step(&mut zone, &world, &[hit]);
-    let told: Vec<_> = director
+    let mut told: Vec<_> = director
         .events
         .iter()
         .filter_map(|e| match e {
-            DirectorEvent::Encounter { state, tell, .. } if *state == EncounterState::Engaged => {
-                Some(tell.clone())
+            DirectorEvent::Told { human, state, .. } if *state == EncounterState::Engaged => {
+                Some(*human)
             }
             _ => None,
         })
         .collect();
-    assert_eq!(told, [vec![a, b]], "the stranger is {stranger}");
+    told.sort_unstable();
+    assert_eq!(told, [a, b], "the stranger is {stranger}");
 }

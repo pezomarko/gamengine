@@ -7,6 +7,7 @@ pub mod conduct;
 pub mod db;
 pub mod economy;
 pub mod hub;
+pub mod ladder;
 pub mod models;
 pub mod party;
 pub mod rite;

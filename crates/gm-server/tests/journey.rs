@@ -329,10 +329,7 @@ async fn a_joiner_is_told_its_journey() {
             _ => None,
         })
         .await;
-    assert_eq!(
-        worn.locked,
-        gm_core::build::locked::TRICK | gm_core::build::locked::SPELL
-    );
+    assert_eq!(worn.locked, gm_core::build::locked::SPELL);
 
     // It arrived at the journey's first spawn and has not walked: where it is saved on
     // leaving. (The nearest ordinary spawn is 80 units off.)

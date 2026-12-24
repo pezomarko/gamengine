@@ -1014,19 +1014,13 @@ pub struct GearReading {
     /// The character's Essence (SKILLS.md 4), once the rite woke it. v23.
     pub essence: Option<Essence>,
     /// The kit's cells not yet earned on the ladder (SKILLS.md 5), `gm_core::build::locked`
-    /// bits. v24.
+    /// bits: what the journey's stages open (`journey.toml`, `opens`) and the character's
+    /// passes have not. v24.
     pub locked: u8,
     /// Where the character stands on its journey (START.md 5), read in the same
     /// transaction. v25.
     pub journey: Journey,
 }
-
-/// The ladder's steps (SKILLS.md 5): a trial and the cell its pass opens.
-pub const LADDER: [(&str, u8); 3] = [
-    ("yard", gm_core::build::locked::SECOND),
-    ("gate", gm_core::build::locked::TRICK),
-    ("hall", gm_core::build::locked::SPELL),
-];
 
 /// What the smith takes to move an Essence into another weapon of its form, in silver
 /// (SKILLS.md 4): a plain sword's forging.

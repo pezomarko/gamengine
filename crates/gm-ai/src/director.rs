@@ -114,8 +114,27 @@ pub enum DirectorEvent {
         verdict: Result<(), Failure>,
         /// What the ledger said of the candidate.
         standing: Standing,
+        /// Who of its party fought beside it, by damage (`Ledger::helpers`).
+        helpers: Vec<gm_core::encounter::Helper>,
         secs: u32,
     },
+    /// News of an encounter for one human (START.md 5: an encounter's news is for who
+    /// fights it): `Engaged` when its party got onto the ledger of an engaged encounter
+    /// (it dealt or took a blow there, or one of its party or of its squad did); `Reset`
+    /// when its party went out of a fight that others carry on. Never for an encounter
+    /// of creatures that only stand (a dummy's).
+    Told {
+        name: String,
+        human: EntityId,
+        state: EncounterState,
+    },
+}
+
+/// The encounter a post's name stands for: `yard#2` is another post of `yard` (START.md
+/// 5: a step with several masters, so that newcomers do not queue). Trials name the part
+/// before the `#`, and so does everything a client is told.
+pub fn encounter_base(name: &str) -> &str {
+    name.split_once('#').map_or(name, |(base, _)| base)
 }
 
 /// One companion of a squad.
@@ -170,6 +189,11 @@ struct Encounter {
     held: Vec<EntityId>,
     /// When its creatures stand on their posts again after a clear.
     respawn_at: Option<Tick>,
+    /// Its creatures only stand (dummies): nobody is told of what happens to it.
+    quiet: bool,
+    /// The humans told that this fight is theirs (`DirectorEvent::Told`): who hears of
+    /// its reset or its clearing.
+    told: Vec<EntityId>,
 }
 
 pub struct Director {
@@ -251,6 +275,8 @@ impl Director {
                         out_since: Vec::new(),
                         held: Vec::new(),
                         respawn_at: None,
+                        quiet: true,
+                        told: Vec::new(),
                     });
                     d.encounters.len() - 1
                 }
@@ -274,6 +300,8 @@ impl Director {
             });
             d.creature_ids.insert(id, slot);
             let e = &mut d.encounters[encounter];
+            // One creature with a mind makes the encounter a fight somebody is told of.
+            e.quiet &= def.still;
             e.creatures.push(slot);
             e.leash = e.leash.max(def.leash);
             if def.boss && e.boss.is_none() {
@@ -767,8 +795,13 @@ impl Director {
                         }
                     }
                 }
-                ZoneEvent::Killed { victim, .. } => {
-                    if self.creature_ids.contains_key(&victim) {
+                ZoneEvent::Killed { victim, killer, .. } => {
+                    if let Some(&slot) = self.creature_ids.get(&victim) {
+                        // Whose blow felled it (START.md 5: the last blow).
+                        let e = &mut self.encounters[self.creatures[slot].encounter];
+                        if e.phase == Phase::Engaged {
+                            e.ledger.felled(victim, killer);
+                        }
                         continue;
                     }
                     // The dead wait while their party is still in the encounter.
@@ -802,10 +835,39 @@ impl Director {
             }
         }
 
+        self.tell_participants(zone);
         for enc in 0..self.encounters.len() {
             self.run_encounter(zone, enc, now, hz);
         }
         self.raise_companions(zone, world, now);
+    }
+
+    /// The humans of every party that got onto an engaged encounter's ledger since it was
+    /// last looked at are told the fight is theirs (`Told`, `Engaged`), once. News of an
+    /// encounter is for the parties that fight it, wherever their people stand, and for
+    /// nobody who merely stands near (START.md 5).
+    fn tell_participants(&mut self, zone: &Zone) {
+        for e in &mut self.encounters {
+            if e.quiet || e.phase != Phase::Engaged || e.ledger.is_empty() {
+                continue;
+            }
+            let parties = e.ledger.parties();
+            for p in zone.players() {
+                if !parties.contains(&p.party)
+                    || e.told.contains(&p.id)
+                    || self.creature_ids.contains_key(&p.id)
+                    || self.owners.contains_key(&p.id)
+                {
+                    continue;
+                }
+                e.told.push(p.id);
+                self.events.push(DirectorEvent::Told {
+                    name: e.name.clone(),
+                    human: p.id,
+                    state: EncounterState::Engaged,
+                });
+            }
+        }
     }
 
     /// An idle encounter becomes engaged.
@@ -818,38 +880,14 @@ impl Director {
         e.ledger = Ledger::new(zone.tick);
         e.last_damage = zone.tick;
         e.out_since.clear();
-        // The ledger is empty yet, and whoever pulled may stand far off (a bolt from another
-        // room): the news is also for the people of every party its creatures know.
-        let known: Vec<u32> = self.encounters[enc]
-            .creatures
-            .iter()
-            .flat_map(|&c| self.creatures[c].mind.table())
-            .filter_map(|(id, _)| zone.player(id).map(|p| p.party))
-            .collect();
-        let mut tell = self.audience(zone, enc);
-        for p in zone.players().filter(|p| known.contains(&p.party)) {
-            if self.kind_of(p.id) == BodyKind::Human && !tell.contains(&p.id) {
-                tell.push(p.id);
-            }
-        }
+        e.told.clear();
+        // Nobody is on the ledger yet: who fights it is told as it gets there
+        // (`tell_participants`), wherever it stands, and nobody else is told at all.
         self.events.push(DirectorEvent::Encounter {
-            name: self.encounters[enc].name.clone(),
+            name: e.name.clone(),
             state: EncounterState::Engaged,
-            tell,
+            tell: Vec::new(),
         });
-    }
-
-    /// The humans an encounter's news is for: its participants and whoever is near it.
-    fn audience(&self, zone: &Zone, enc: usize) -> Vec<EntityId> {
-        let e = &self.encounters[enc];
-        zone.players()
-            .filter(|p| self.kind_of(p.id) == BodyKind::Human)
-            .filter(|p| {
-                e.ledger.is_participant(p.id)
-                    || (p.mover.mv.origin - e.anchor).length() <= e.leash + 1024.0
-            })
-            .map(|p| p.id)
-            .collect()
     }
 
     fn run_encounter(&mut self, zone: &mut Zone, enc: usize, now: Tick, hz: u32) {
@@ -994,6 +1032,23 @@ impl Director {
             .map(|(id, _)| id)
             .collect();
         let back = self.encounters[enc].ledger.remove_party(party);
+        // Its people are out of the fight: when others carry it on, for them it is reset
+        // (when nobody does, the encounter's own reset tells them).
+        if !self.encounters[enc].ledger.is_empty() {
+            let e = &mut self.encounters[enc];
+            let (gone, stay): (Vec<EntityId>, Vec<EntityId>) = e
+                .told
+                .iter()
+                .partition(|id| zone.player(**id).is_none_or(|p| p.party == party));
+            e.told = stay;
+            for human in gone {
+                self.events.push(DirectorEvent::Told {
+                    name: e.name.clone(),
+                    human,
+                    state: EncounterState::Reset,
+                });
+            }
+        }
         for (creature, amount) in back {
             if let Some(p) = zone.player_mut(creature)
                 && p.alive
@@ -1011,7 +1066,7 @@ impl Director {
     }
 
     fn reset(&mut self, zone: &mut Zone, enc: usize, now: Tick, hz: u32) {
-        let tell = self.audience(zone, enc);
+        let tell = std::mem::take(&mut self.encounters[enc].told);
         self.restore(zone, enc);
         self.release(zone, enc, None, now, hz);
         let e = &mut self.encounters[enc];
@@ -1026,7 +1081,7 @@ impl Director {
     }
 
     fn clear(&mut self, zone: &mut Zone, enc: usize, now: Tick, hz: u32) {
-        let tell = self.audience(zone, enc);
+        let tell = std::mem::take(&mut self.encounters[enc].told);
         let (anchor, leash) = (self.encounters[enc].anchor, self.encounters[enc].leash);
         let secs = (tick_delta(now, self.encounters[enc].ledger.engaged).max(0) as u32) / hz.max(1);
         // Loot (COMPANIONS.md 10): bosses only.
@@ -1097,7 +1152,7 @@ impl Director {
             .content
             .trials
             .iter()
-            .filter(|t| t.map == self.map && t.encounter == name)
+            .filter(|t| t.map == self.map && t.encounter == encounter_base(&name))
         {
             for &human in &humans {
                 let Some(standing) = ledger.standing(human, secs) else {
@@ -1109,6 +1164,7 @@ impl Director {
                     name: trial.name.clone(),
                     verdict: judge(trial, &standing),
                     standing,
+                    helpers: ledger.helpers(human),
                     secs,
                 });
             }

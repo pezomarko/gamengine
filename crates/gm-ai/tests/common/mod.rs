@@ -10,7 +10,8 @@ use glam::Vec3;
 use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState};
 use gm_ai::view::ZoneView;
 use gm_ai::{BodyKind, Mate, Raider, Request, objectives};
-use gm_core::build::{ContentPack, Sheet};
+use gm_core::build::{Build, ContentPack, Sheet, Worn, locked};
+use gm_core::trial::Standing;
 use gm_core::sim::{Driver, Input, Spawn, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
 use gm_core::trace::CollisionWorld;
@@ -38,6 +39,8 @@ pub struct Outcome {
     pub friendly_hits: u32,
     pub loot: Vec<(EntityId, Vec<String>, u32)>,
     pub trials: Vec<(String, bool, String)>,
+    /// What the ledger said of the commander at each trial judged, by the trial's key.
+    pub standings: Vec<(String, Standing)>,
     /// Health the boss of the last objective had left.
     pub boss_health: i32,
     /// Simulated seconds until the raider was done, or the time ran out.
@@ -75,6 +78,8 @@ pub struct Setup<'a> {
     pub yaw: f32,
     pub posts: Vec<CreatureSpawn>,
     pub squad: &'a [&'a str],
+    /// A preset's name; or `body:<key>`, a new character of that body as the journey
+    /// brings it to the dungeon (`starter`).
     pub commander: &'a str,
     /// The commander joins the fight itself instead of leading from the back.
     pub fights: bool,
@@ -97,6 +102,42 @@ pub struct Ally<'a> {
     pub commander: &'a str,
     pub squad: &'a [&'a str],
     pub party: bool,
+}
+
+/// The cells the journey has opened for a character that passed `passed` (the hub's rule,
+/// `gm_hub::ladder::locked_by`, for the stages a run walks in their order).
+fn locked_after(pack: &ContentPack, passed: &[String]) -> u8 {
+    let cells = locked::SECOND | locked::SPELL;
+    pack.stages
+        .iter()
+        .filter(|s| passed.contains(&s.trial))
+        .fold(cells, |bits, s| bits & !s.opens)
+}
+
+/// A new character of the body `key` as it stands before the dungeon (START.md 3, 4, 5):
+/// the body's own spread, its element, its control style, the weapon and the left hand it
+/// was given, no armour; the Yard behind it (`passed`).
+pub fn starter(pack: &ContentPack, key: &str, passed: &[String]) -> (Build, Worn) {
+    let index = pack.body(key).expect(key);
+    let body = &pack.bodies[index as usize];
+    let aspects = body
+        .element
+        .map_or(gm_core::matrix::Aspects::NONE, gm_core::matrix::Aspects::one);
+    let build = Build::of_body(pack, index, body.mode, body.suggested, aspects, Vec::new())
+        .expect("a body's build");
+    build.validate(pack).expect("a new character's build");
+    let looks = gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks");
+    let templates = [
+        body.start.weapon.clone(),
+        body.start.off.clone(),
+        String::new(),
+        String::new(),
+        String::new(),
+        String::new(),
+    ];
+    let mut worn = gm_content::worn::worn_of(&looks, pack, &build, &templates);
+    worn.locked = locked_after(pack, passed);
+    (build, worn)
 }
 
 /// The commander is a body the harness drives with the raider brain: it walks to each
@@ -126,9 +167,31 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         }],
         pack.clone(),
     );
-    let build = pack.build(setup.commander).expect(setup.commander).clone();
-    let sheet = Sheet::new(build, &pack, 1);
+    // What a starter has passed so far: its first blow and, out of the town, the Yard;
+    // then what this run passes (the cells its journey opens are opened as the hub's reading would).
+    let mut passed: Vec<String> = vec!["arrival".into()];
+    if setup.map != "town" {
+        passed.push("yard".into());
+    }
+    let starter_body = setup.commander.strip_prefix("body:");
+    let (build, worn) = match starter_body {
+        Some(key) => {
+            let (build, worn) = starter(&pack, key, &passed);
+            (build, Some(worn))
+        }
+        None => (
+            pack.build(setup.commander).expect(setup.commander).clone(),
+            None,
+        ),
+    };
+    let sheet = match &worn {
+        Some(worn) => Sheet::wearing(build, worn.clone(), &pack, 1),
+        None => Sheet::new(build, &pack, 1),
+    };
     let commander = zone.add_body(sheet.clone(), spawn, setup.yaw, Driver::Mind);
+    if let Some(worn) = &worn {
+        zone.set_worn(commander, worn.clone());
+    }
     let mut director = Director::new(&mut zone, world, setup.map, &[spawn], &setup.posts, seed);
     for (i, name) in squad.iter().enumerate() {
         let id = director.add_companion(
@@ -315,6 +378,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     }
                 }
                 DirectorEvent::Trial {
+                    human,
                     key,
                     verdict,
                     standing,
@@ -326,6 +390,26 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                         .map_or(String::new(), |f| f.to_string());
                     if key == "warden_leader" {
                         out.command = standing.command;
+                    }
+                    if human == commander {
+                        out.standings.push((key.clone(), standing));
+                        // A stage passed opens its cell, as the hub's reading would.
+                        if verdict.is_ok()
+                            && let Some(worn) = &worn
+                            && !passed.contains(&key)
+                        {
+                            passed.push(key.clone());
+                            let bits = locked_after(&pack, &passed);
+                            if bits != zone.player(commander).map_or(bits, |p| p.worn.locked) {
+                                zone.set_worn(
+                                    commander,
+                                    Worn {
+                                        locked: bits,
+                                        ..worn.clone()
+                                    },
+                                );
+                            }
+                        }
                     }
                     out.trials.push((key, verdict.is_ok(), why));
                 }

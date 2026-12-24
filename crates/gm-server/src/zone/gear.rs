@@ -1,6 +1,8 @@
 //! What a body wears and runs on: wearing, the hub's readings, the game masters' tuning
 //! (GM.md). A change of build is `zone/build.rs`.
 
+use gm_core::build::opens;
+
 use super::*;
 
 impl Run {
@@ -235,6 +237,48 @@ impl Run {
         }
     }
 
+    /// `Unlocked` (START.md 5), one for each thing a reading opened (`opened`: bits of
+    /// `opens`), after the kit was fitted with it: the stage that opens it (the first
+    /// stage of the journey whose `opens` names it), the one bit, and the ability that
+    /// now sits there, as an index into the pack (the second move: what the kit plays,
+    /// the weapon's or the bare hands'; the spell and the signature: the weapon's);
+    /// `None` when this weapon and this body's element bring nothing to the cell (a
+    /// musket has no spell and no form), and always for the arena.
+    fn tell_unlocked(&mut self, body: EntityId, opened: u8) {
+        if opened == 0 {
+            return;
+        }
+        let (Some(s), Some(p)) = (self.sessions.get(&body), self.zone.player(body)) else {
+            return;
+        };
+        let (worn, kit) = (&p.worn, &p.sheet.kit);
+        // What the fitted kit plays on the second button, as an index into the pack.
+        let second = kit
+            .secondary
+            .and_then(|i| kit.abilities.get(i as usize))
+            .map(|a| a.id.0 - 1);
+        for bit in [opens::SECOND, opens::SPELL, opens::SIGNATURE, opens::ARENA] {
+            if opened & bit == 0 {
+                continue;
+            }
+            let Some(stage) = self.pack.stages.iter().find(|st| st.opens & bit != 0) else {
+                continue;
+            };
+            let ability = match bit {
+                opens::SECOND => second,
+                opens::SPELL => worn.spell,
+                opens::SIGNATURE => worn.signature,
+                _ => None,
+            };
+            info!(body, stage = %stage.key, cell = bit, ?ability, "unlocked");
+            s.send_control(FromZone::Unlocked {
+                stage: stage.key.clone(),
+                cell: bit,
+                ability,
+            });
+        }
+    }
+
     /// A reading of the hub taken into the body `body` of `character` (ITEMS.md 3.3): what
     /// it wears and carries, its Essence, its journey and the ladder's locks, the kit they
     /// make, and what everybody sees it hold. The caller has seen that it is newer than
@@ -256,11 +300,20 @@ impl Run {
             body,
             None,
         );
+        // What the reading opens that the body did not have (START.md 5), bits of
+        // `opens`: told as facts once the kit is fitted, below.
+        let mut opened = 0u8;
         if let Some(slot) = self.hub_slots.get_mut(&body) {
             slot.gear_seq = reading.seq;
             slot.worn = reading.templates.clone();
             slot.stacks = reading.stacks.clone();
             slot.bar = reading.bar.clone();
+            if slot.essence.is_none() && reading.essence.is_some() {
+                opened |= opens::SIGNATURE;
+            }
+            if !slot.journey.bound && reading.journey.bound {
+                opened |= opens::ARENA;
+            }
             if slot.essence.is_none()
                 && let Some(e) = &reading.essence
                 && let Some(s) = self.sessions.get(&body)
@@ -282,14 +335,15 @@ impl Run {
                     s.send_control(FromZone::Journey(reading.journey.clone()));
                 }
             }
-            let opened = slot.locked & !reading.locked;
+            let cells = slot.locked & !reading.locked;
+            opened |= cells & (opens::SECOND | opens::SPELL);
             slot.locked = reading.locked;
-            if opened != 0
+            if cells != 0
                 && let Some(s) = self.sessions.get(&body)
             {
                 s.send_control(FromZone::ChatFrom {
                     from: 0,
-                    text: opened_words(opened).into(),
+                    text: opened_words(cells).into(),
                 });
             }
         }
@@ -297,6 +351,7 @@ impl Run {
         self.zone
             .set_stacks(body, &stacks_of(reading), &reading.bar);
         self.refit(body, &reading.templates);
+        self.tell_unlocked(body, opened);
         info!(
             character,
             dealt = ?reading.gear.dealt,
@@ -371,14 +426,13 @@ impl Run {
     }
 }
 
-/// What a step of the ladder opened (SKILLS.md 5), in words.
+/// What a step of the ladder opened (SKILLS.md 5), in words: the chat line of before
+/// `Unlocked`, kept until a client draws that (START.md 6; the names are the screen's).
 fn opened_words(cells: u8) -> &'static str {
     use gm_core::build::locked;
     if cells & locked::SPELL != 0 {
-        "You have earned your weapon's spell: its key is next to your trick's."
-    } else if cells & locked::TRICK != 0 {
-        "You have earned your body's trick: the first key of the actives."
+        "You have earned your Weapon skill: its key is next to your Body skill's."
     } else {
-        "You have earned your second move: the right button, or 2."
+        "You have earned your Second move: the right button, or 2."
     }
 }

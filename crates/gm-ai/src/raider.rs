@@ -100,6 +100,9 @@ pub fn objectives(nav: &NavGrid, from: Vec3, posts: &[(String, Vec3)]) -> Vec<Ve
 
 pub struct Raider {
     fighter: Fighter,
+    /// The kit the fighter's plan was made of, by its abilities' ids: a kit that changes
+    /// under it (a cell the ladder opened, a weapon put on) is planned again.
+    kit: Vec<u16>,
     /// Creature posts to clear, in order.
     objectives: Vec<Vec3>,
     at: usize,
@@ -122,6 +125,7 @@ impl Raider {
     pub fn new(seed: u64, sheet: &Sheet, yaw: f32, objectives: Vec<Vec3>) -> Raider {
         Raider {
             fighter: Fighter::new(seed, KitPlan::of(&sheet.kit), yaw),
+            kit: sheet.kit.abilities.iter().map(|a| a.id.0).collect(),
             objectives,
             at: 0,
             phase: Phase::Advance,
@@ -160,6 +164,11 @@ impl Raider {
     pub fn think(&mut self, s: &Senses<'_>, squad: &[Mate]) -> (Input, Option<Request>) {
         let me = s.pos();
         let home = *self.home.get_or_insert(me);
+        let kit = &s.sheet.kit;
+        if !self.kit.iter().copied().eq(kit.abilities.iter().map(|a| a.id.0)) {
+            self.kit = kit.abilities.iter().map(|a| a.id.0).collect();
+            self.fighter.plan = KitPlan::of(kit);
+        }
         let Some(&objective) = self.objectives.get(self.at) else {
             self.phase = Phase::Done;
             return (self.fighter.idle(s, None), None);
