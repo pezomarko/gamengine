@@ -1356,6 +1356,7 @@ impl App {
                 .seen_hit(Vec3::from_array(at), amount as u32);
             return;
         }
+        self.blows_fall();
         self.scene.effects.hit(
             Vec3::from_array(at),
             amount as u32,

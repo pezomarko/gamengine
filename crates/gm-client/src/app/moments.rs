@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::cards::{self, Blows, CardAction, Rise, Who, death, result, unlock};
-use crate::notice::{CARD_DEATH, CARD_RESULT, Card, Tone};
+use crate::notice::{Banner, CARD_DEATH, CARD_RESULT, Card, Tone};
 use gm_core::build::opens;
 use gm_core::sim::RESPAWN_MS;
 use gm_core::vocab::{DamageType, Status};
@@ -15,9 +15,15 @@ use gm_words::{W, find, say, w};
 /// How long a pass that opens a cell waits for the word of what sits in it, before the card
 /// says the pass alone. (The two come in one breath of the zone's.)
 const UNLOCK_WAIT_SECS: f32 = 2.0;
+/// A result is read out of a fight: its card, which takes the pointer and the keys, waits
+/// until no fight one is in goes on and nothing was struck either way for this long.
+const CALM_SECS: f32 = 2.5;
 /// After a death the own body is still standing in the snapshots that are on their way: it
 /// counts as up again once it was seen down, or this long after.
 const DOWN_SEEN_SECS: f32 = 1.5;
+
+/// The cells of the bar a stage's pass opens (the rite's is the rite's own to tell).
+const CELLS: u8 = opens::SECOND | opens::SPELL;
 
 /// The own death, until the body stands again.
 struct Fallen {
@@ -33,10 +39,15 @@ pub(super) struct Moments {
     blows: Blows,
     /// A pass fought alone whose cell is told of next: its banner says both.
     waits: Option<(TrialResult, f32)>,
+    /// Results that came while another fight went on: their cards come when it is over.
+    results: Vec<result::Facts>,
+    /// When the own body last struck or was struck.
+    struck: f32,
     /// The own death whose body is not up yet.
     fallen: Option<Fallen>,
-    /// The encounter the own body is in, and when the last one ended: it holds its dead.
-    fight: Option<String>,
+    /// The encounters the own body is in, and when the last one ended: one that is on holds
+    /// its dead.
+    fights: Vec<String>,
     fight_over: f32,
 }
 
@@ -121,8 +132,7 @@ impl App {
         if !r.passed && known {
             return;
         }
-        let cells = opens::SECOND | opens::SPELL;
-        if r.passed && r.helpers.is_empty() && stage.opens & cells != 0 {
+        if r.passed && r.helpers.is_empty() && stage.opens & CELLS != 0 {
             let until = self.seconds() + UNLOCK_WAIT_SECS;
             self.screens.moments.waits = Some((r, until));
             return;
@@ -162,6 +172,45 @@ impl App {
         let Some(facts) = result::Facts::of(r, &around) else {
             return;
         };
+        if r.passed {
+            self.sound.play(crate::sound::synth::Cue::Chime);
+        }
+        if self.calm() {
+            self.raise_result(facts);
+            return;
+        }
+        // The squad has gone on into the next fight: the news in a line now (an unlock's
+        // banner says it with the skill), the card when there is time to read it.
+        let told = r.passed && self.opens(&r.key) & CELLS != 0;
+        if !told {
+            let line = facts.gets.first().unwrap_or(&facts.why).clone();
+            self.screens.notices.banner(
+                &format!("result.{}", facts.stage),
+                Banner::news(facts.title.clone(), line),
+            );
+        }
+        self.screens.moments.results.push(facts);
+    }
+
+    /// What the stage of a trial opens (bits of `opens`).
+    fn opens(&self, trial: &str) -> u8 {
+        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        pack.and_then(|pack| pack.stage_of(trial))
+            .map_or(0, |(_, stage)| stage.opens)
+    }
+
+    /// Nothing is being fought: a card may take the pointer and the keys.
+    fn calm(&self) -> bool {
+        let m = &self.screens.moments;
+        let alive = self
+            .online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .is_some_and(|c| c.own_alive);
+        alive && m.fights.is_empty() && self.seconds() - m.struck > CALM_SECS
+    }
+
+    fn raise_result(&mut self, facts: result::Facts) {
         let mut said = vec![facts.title.as_str()];
         said.extend(facts.gets.iter().map(String::as_str));
         said.push(&facts.why);
@@ -172,9 +221,6 @@ impl App {
         self.screens
             .cards
             .hold(card, cards::Body::Result(Box::new(facts)));
-        if r.passed {
-            self.sound.play(crate::sound::synth::Cue::Chime);
-        }
     }
 
     /// How long until the creatures of a trial's fight stand up again, in seconds: the
@@ -201,8 +247,10 @@ impl App {
         if !passed {
             return;
         }
-        if let Some(facts) = self.screens.cards.result_of_trial(key)
-            && facts.unpaid
+        let waiting = self.screens.moments.results.iter_mut();
+        if let Some(facts) = waiting
+            .chain(self.screens.cards.results())
+            .find(|facts| facts.trial == key && facts.unpaid)
         {
             facts.unpaid = false;
             facts.gets.push(detail.to_string());
@@ -239,14 +287,26 @@ impl App {
             return;
         };
         log::info!("unlocked at {stage}: {}", facts.name);
-        if let Some(card) = self.screens.cards.result_of(stage)
-            && card.unlock.is_none()
+        let m = &mut self.screens.moments;
+        if let Some(card) = self
+            .screens
+            .cards
+            .results()
+            .find(|card| card.stage == stage && card.unlock.is_none())
         {
             card.unlock = Some(facts);
             return;
         }
+        // Its card waits for a fight to end: the skill is good for that fight, so the banner
+        // tells of it now, and the card again among the rest.
+        let later = m.results.iter_mut().find(|card| card.stage == stage);
+        let mut paid = Vec::new();
+        if let Some(card) = later {
+            card.unlock = Some(facts.clone());
+            paid = card.gets.clone();
+        }
         // The pass it came with, if that waited for this word.
-        let waited = self.screens.moments.waits.take_if(|(r, _)| {
+        let waited = m.waits.take_if(|(r, _)| {
             pack.stage_of(&r.key)
                 .is_some_and(|(_, passed)| passed.key == stage)
         });
@@ -258,6 +318,7 @@ impl App {
         let sentence = |text: &str| say(W::StagecardGetsText, &[("text", text.into())]);
         let mut done = vec![sentence(find("stage", stage, "done").unwrap_or_default())];
         done.extend(waited.iter().flat_map(|(r, _)| result::paid(r.reward)));
+        done.extend(paid);
         let next = result::next_stage(pack, self.passed(), trial, &o.zone_name)
             .map(|(name, _)| say(W::StagecardNext, &[("stage", name.as_str().into())]))
             .unwrap_or_default();
@@ -280,8 +341,14 @@ impl App {
         o.names.get(&id).map(|n| Who::person(&n.0))
     }
 
+    /// The own hand struck, or the own body was: a fight goes on.
+    pub(super) fn blows_fall(&mut self) {
+        self.screens.moments.struck = self.seconds();
+    }
+
     /// A blow landed on the own body (`FromZone::Hit`): kept for the death card.
     pub(super) fn took_blow(&mut self, attacker: u32, amount: u16) {
+        self.blows_fall();
         let now = self.seconds();
         let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
             return;
@@ -308,12 +375,15 @@ impl App {
         let now = self.seconds();
         let m = &mut self.screens.moments;
         match state {
-            EncounterState::Engaged => m.fight = Some(name.to_string()),
-            _ if m.fight.as_deref() == Some(name) => {
-                m.fight = None;
+            EncounterState::Engaged => {
+                if !m.fights.iter().any(|f| f == name) {
+                    m.fights.push(name.to_string());
+                }
+            }
+            _ => {
+                m.fights.retain(|f| f != name);
                 m.fight_over = now;
             }
-            _ => {}
         }
     }
 
@@ -492,6 +562,11 @@ impl App {
         {
             self.result_card(&r);
         }
+        if !self.screens.moments.results.is_empty() && self.calm() {
+            for facts in std::mem::take(&mut self.screens.moments.results) {
+                self.raise_result(facts);
+            }
+        }
         let m = &mut self.screens.moments;
         let Some(fallen) = &mut m.fallen else {
             return;
@@ -500,7 +575,7 @@ impl App {
         let up = alive && (fallen.seen_down || now - fallen.at > DOWN_SEEN_SECS);
         let rise = if up {
             Rise::Up
-        } else if m.fight.is_some() {
+        } else if !m.fights.is_empty() {
             Rise::AfterFight
         } else {
             let from = fallen.at.max(m.fight_over);

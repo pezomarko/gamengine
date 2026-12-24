@@ -91,19 +91,11 @@ impl Cards {
         }
     }
 
-    /// The result card of a stage, up or waiting: what its pass opened is told a moment
-    /// after its verdict and belongs on it.
-    pub(crate) fn result_of(&mut self, stage: &str) -> Option<&mut result::Facts> {
-        self.held.iter_mut().find_map(|h| match &mut h.body {
-            Body::Result(facts) if facts.stage == stage => Some(&mut **facts),
-            _ => None,
-        })
-    }
-
-    /// The same by the trial whose pass completes the stage.
-    pub(crate) fn result_of_trial(&mut self, trial: &str) -> Option<&mut result::Facts> {
-        self.held.iter_mut().find_map(|h| match &mut h.body {
-            Body::Result(facts) if facts.trial == trial => Some(&mut **facts),
+    /// The result cards, up or waiting: what a pass opened, and why its coin went elsewhere,
+    /// is told a moment after its verdict and belongs on its card.
+    pub(crate) fn results(&mut self) -> impl Iterator<Item = &mut result::Facts> {
+        self.held.iter_mut().filter_map(|h| match &mut h.body {
+            Body::Result(facts) => Some(&mut **facts),
             _ => None,
         })
     }

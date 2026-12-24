@@ -5,6 +5,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::zone::words::{W, w};
 use bytes::Bytes;
 use glam::Vec3;
 use gm_core::build::{Build, ContentPack, Worn};
@@ -689,7 +690,7 @@ async fn handshake(
              the game was updated; reload the page or get the new client"
         )))
     } else if token.is_empty() && (!cfg.open || cfg.hub.is_some()) {
-        Some(reject("session token required"))
+        Some(reject(w(W::SaidJoinNoTicketText)))
     } else {
         None
     };
@@ -711,7 +712,7 @@ async fn handshake(
             let claimed = match hub.claim(&token).await {
                 Ok(claimed) => claimed,
                 Err(e) => {
-                    refuse(conn, send, &reject(&format!("claim failed: {e}"))).await;
+                    refuse(conn, send, &reject(&crate::zone::words::sentence(&e))).await;
                     return Ok(None);
                 }
             };
@@ -933,7 +934,7 @@ impl Client {
         {
             let _ = self.to_client.try_send(FromZone::ChatFrom {
                 from: 0,
-                text: "nobody can be called that".into(),
+                text: w(W::SaidPartyNoSuchNameText).into(),
             });
             return Flow::Go;
         }
@@ -952,7 +953,8 @@ impl Client {
                 // Told why, then closed a moment later: a connection closed in the same
                 // instant can take the `Kick` with it.
                 let why = "flooding the chat";
-                let _ = self.to_client.try_send(FromZone::Kick(why.into()));
+                let told = FromZone::Kick(w(W::SaidKickedFloodText).into());
+                let _ = self.to_client.try_send(told);
                 let conn = self.conn.clone();
                 tokio::spawn(async move {
                     tokio::time::sleep(crate::session::KICK_GRACE).await;
@@ -964,7 +966,7 @@ impl Client {
         let Some(text) = said else {
             let _ = self.to_client.try_send(FromZone::ChatFrom {
                 from: 0,
-                text: "too many lines; wait a moment".into(),
+                text: w(W::SaidChatTooFastText).into(),
             });
             return Flow::Go;
         };

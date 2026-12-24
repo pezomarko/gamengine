@@ -164,6 +164,16 @@ impl Banner {
         }
     }
 
+    /// A line of the words table in the title's face, and one sentence.
+    pub(crate) fn news(name: impl Into<String>, line: impl Into<String>) -> Banner {
+        Banner {
+            name: name.into(),
+            fixed: true,
+            line: line.into(),
+            ..Banner::default()
+        }
+    }
+
     /// A name from data and one sentence.
     #[cfg(test)]
     pub(crate) fn line(name: impl Into<String>, line: impl Into<String>) -> Banner {
