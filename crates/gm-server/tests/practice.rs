@@ -661,9 +661,7 @@ struct Town {
 
 /// `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up() -> Option<Town> {
-    let Some(url) = bots::database_url() else {
-        return None;
-    };
+    let url = bots::database_url()?;
     let one_at_a_time = DATABASE.lock().await;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");

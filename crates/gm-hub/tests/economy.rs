@@ -20,9 +20,7 @@ static NEXT: AtomicU32 = AtomicU32::new(0);
 
 /// A fresh economy on the test database, or `None` when no database is configured.
 async fn setup() -> Option<Economy> {
-    let Some(url) = bots::database_url() else {
-        return None;
-    };
+    let url = bots::database_url()?;
     WIPED
         .get_or_init(|| async {
             let db = Db::connect(&url).await.expect("database");

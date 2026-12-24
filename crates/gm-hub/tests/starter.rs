@@ -40,9 +40,7 @@ struct Stand {
 
 /// A wiped database; `None` without `GM_TEST_DATABASE_URL`.
 async fn wiped() -> Option<Db> {
-    let Some(url) = bots::database_url() else {
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");

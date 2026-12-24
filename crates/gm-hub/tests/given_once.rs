@@ -23,9 +23,7 @@ static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 /// A wiped database and an economy that knows the shipped content's stacks and stages, as the
 /// hub's does; `None` without `GM_TEST_DATABASE_URL`.
 async fn setup() -> Option<Economy> {
-    let Some(url) = bots::database_url() else {
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");

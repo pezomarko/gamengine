@@ -1028,22 +1028,33 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     );
     // They walk away, back up the stair to where they began (or are finished off): when the
     // fight is over, the bodies carry what the hub has held all along, and both who waited
-    // are told. They stop there: a few steps on, the shield-bearer sees them.
+    // are told. They stop there: a few steps on, the shield-bearer sees them. (And are kept
+    // there: of a client a slow machine held up the zone drops the oldest steps, and puts it
+    // back to where the pack still reaches it, for as long as it stands.)
+    let away = |s: &mut Shared| {
+        let there = s.at.x < -680.0 || !s.alive;
+        (s.forward, s.buttons) = (if there { 0.0 } else { -1.0 }, 0);
+        there
+    };
     for hand in [&dane_hand, &ema_hand] {
-        hand.go(-1.0, 0);
+        hand.within(Duration::from_secs(20), "the stair", away)
+            .await;
     }
-    for hand in [&dane_hand, &ema_hand] {
-        hand.within(Duration::from_secs(20), "the stair", |s| {
-            let there = s.at.x < -680.0 || !s.alive;
-            if there {
-                s.forward = 0.0;
+    for (hand, line) in [
+        (&ema_hand, W::SaidPartyLeftText),
+        (&filip_hand, W::SaidPartyJoinedText),
+    ] {
+        let told = over(hand, w(line));
+        tokio::pin!(told);
+        while tokio::time::timeout(Duration::from_millis(50), &mut told)
+            .await
+            .is_err()
+        {
+            for hand in [&dane_hand, &ema_hand] {
+                away(&mut hand.shared.lock().unwrap());
             }
-            there
-        })
-        .await;
+        }
     }
-    over(&ema_hand, w(W::SaidPartyLeftText)).await;
-    over(&filip_hand, w(W::SaidPartyJoinedText)).await;
     // And the wire follows: no health of somebody who is no member any more.
     ema_hand
         .until("the wire to follow", |s| !carries(s, dane_body))

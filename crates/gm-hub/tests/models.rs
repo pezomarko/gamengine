@@ -25,9 +25,7 @@ static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// The test database, migrated and wiped. Call with `SERIAL` held.
 async fn database() -> Option<Db> {
-    let Some(url) = bots::database_url() else {
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");

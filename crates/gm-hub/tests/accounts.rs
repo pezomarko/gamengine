@@ -29,9 +29,7 @@ async fn stand_up(auth_per_minute: f64) -> Option<Stand> {
 }
 
 async fn stand_up_on(listen: &str, auth_per_minute: f64) -> Option<Stand> {
-    let Some(url) = bots::database_url() else {
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
