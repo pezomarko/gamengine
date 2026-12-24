@@ -1648,18 +1648,20 @@ line = "Take any weapon to try it in the Yard."
 #   do        the objective line on the HUD (at most 64; {unlock} = the ability the stage gives,
 #             {k.*} = a key from the character's real key map, never a literal key)
 #   teaches   the journey map's "what you learn" (at most 48)
-#   gives     the journey map's reward line (at most 48)
+#   gives     the journey map's reward line (at most 48); empty: the stage gives nothing one had not
 #   done      the banner's title when the stage completes (at most 32)
+#   said      the line under that title, where the next stage's own task does not say it
+#   do_2      the objective line once the fight is won and the stage still waits for its act (the wash)
 # A stage whose place is another area prefixes the HUD line with that area: "In the Dungeon: ..."
 # (place_prefix below), so the line is never an order that cannot be followed where you stand (SN-09).
 
 [stage.arrival]
 name = "Arrival"
 do = "Strike a training dummy."
-do_2 = "Speak to the Sparring Master in the Yard."
 teaches = "Moving, looking, your attack and your body skill"
-gives = "A weapon, clothes and bandages"
-done = "You have arrived"
+gives = ""
+done = "Your first blow"
+said = "Welcome. Now find the Sparring Master in the Yard and beat him."
 
 [stage.yard]
 name = "The Yard"
@@ -1685,6 +1687,7 @@ done = "The Hall is clear"
 [stage.antechamber]
 name = "The Antechamber"
 do = "Kill the venomers. The shrine washes off their venom."
+do_2 = "The venomers are dead. Wash off their venom at the shrine."
 teaches = "Harmful effects, and how to cleanse them"
 gives = "The way to the Warden"
 done = "The Antechamber is clear"
@@ -1929,10 +1932,23 @@ time = "Time: {secs}"
 nobody_died = "Nobody died."
 died = { one = "{n} of your side died.", other = "{n} of your side died." }
 # The own part (trials.toml `own`, 1% today): the rule is "you took part", so a player reads
-# that and never a share. `join_in` and `took_part` are the tracker's line during a fight,
-# before and after the player has struck, guarded or healed; `your_share` is a line under Details.
-join_in = "Strike, guard or heal to make this fight yours."
-took_part = "This fight counts for you."
+# that and never the number that is asked. gm_words::part has these for the tracker, the zone
+# and the card (2026-12-24): what counts, by what the player's own kit makes of him, said while
+# a fight is on and nothing of his counts yet, and again when it was won and did not pass; ...
+counts_strike = "Strike them yourself and the fight is yours."
+counts_tank = "Strike, or take their blows on your guard: then it is yours."
+counts_heal = "Strike, or heal your wounded: then the fight is yours."
+# ... that it counts, by what most of his part is made of; ...
+took_fought = "This fight counts for you: your blows tell."
+took_guarded = "This fight counts for you: you take their blows."
+took_mended = "This fight counts for you: your healing carries it."
+took_helped = "This fight counts for you: your help tells."
+# ... and why a fight that was won did not pass, and when it can be had again.
+why_not_there = "Your squad won this before you were in it."
+why_too_little = "Your squad did the work while you stood by."
+back_in = "They stand again in {secs}."
+# The Antechamber's lesson, while its fight is on and venom may be on him.
+wash = "This room asks for the shrine too: it washes off venom."
 your_share = "Your part of the fight: {pct}"
 # What a part is made of (J15's `PartMix`: fought, guarded, mended, helped), as labels.
 mix_fought = "Fighting"
@@ -1944,9 +1960,8 @@ counted = "It counts: you fought in it."
 not_counted = "It does not count yet: your squad fought it without you."
 not_counted_how = "Strike, guard against its blows or heal an ally yourself, and it is yours."
 # What a part is made of (TakingPart.mix, TrialResult.mix: each a share of the player's own
-# work) and the live line of the tracker; a tank and a healer should know themselves in it.
-part_how = "Strike, guard or heal."
-part_holding = "Your guard counts."
+# work); a tank and a healer should know themselves in it.
+part_how = "It is yours when you strike, guard or heal in it yourself."
 part_fought = "Fought: {pct}"
 part_guarded = "Guarded: {pct}"
 part_mended = "Mended: {pct}"
@@ -2576,8 +2591,7 @@ stage_of = "Stage {n} of {max}"
 earns = "Earns"
 here = "Here"
 goal = "{place} · {dist}"
-share = "Your part {pct}"                          # the live estimate, from the blows the zone tells of
-share_rule = "{need} of your party's work, or the last blow, makes it yours."
+share = "Your part {pct}"                          # the zone's measure, while the fight is on (FromZone::Part)
 weak_to = "Weak to"
 shrugs_off = "Shrugs off"
 weak = "Weak!"
@@ -2970,6 +2984,8 @@ text = "Walk up to the shrine first."
 text = "The shrine washes it away."
 [said.shrine_clean]
 text = "Nothing ails you."
+[said.shrine_owed]
+text = "You wash, and the room is yours. Remember the shrine when venom is on you."   # the Antechamber's fight was won and this was left
 
 # ---------- the squad (gm-ai director.rs:468-520; FromZone::OrderRefused; online.rs:655 "order refused: {why}") ----------
 [said.order_no_stance]
@@ -3155,5 +3171,9 @@ text = "You are a game master here. {k.gm} opens the page."      # online.rs:930
 text = "The Sparring Master steps back. Again, when you are ready."
 [said.fight_reset]
 text = "They return to their posts. Rest, then try again."
+[said.master_rests]
+text = "The Sparring Master rests for {secs}. Then he waits for your first blow."   # who beat him: he does not strike first at them again
+[said.master_up]
+text = "The Sparring Master is up again. He waits for your first blow."
 [said.fight_won]
 text = "{stage} done in {secs}."

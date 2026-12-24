@@ -1,5 +1,6 @@
 //! The shrine (SKILLS.md 5): `E` beside a `gm_shrine` post, by the stall's rule of reach,
-//! washes every harmful status off a living body. Always answered with a line.
+//! washes every harmful status off a living body. Always answered with a line. A stage whose
+//! lesson it is (the Antechamber: `TrialDef::wash`) passes by it: `Director::washed`.
 
 use super::words::{W, w};
 use super::*;
@@ -17,10 +18,14 @@ impl Run {
                     .any(|&s| stall_in_reach(s.into(), feet.into()))
                 {
                     w(W::SaidShrineFarText)
-                } else if p.mover.statuses.cleanse() {
-                    w(W::SaidShrineDoneText)
                 } else {
-                    w(W::SaidShrineCleanText)
+                    let took = p.mover.statuses.cleanse();
+                    let owed = self.director.washed(&self.zone, id, took);
+                    w(match (owed, took) {
+                        (true, _) => W::SaidShrineOwedText,
+                        (_, true) => W::SaidShrineDoneText,
+                        _ => W::SaidShrineCleanText,
+                    })
                 }
             }
         };

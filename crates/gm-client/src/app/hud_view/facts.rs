@@ -118,12 +118,40 @@ pub(crate) struct TrackerFacts {
     /// Which stage of how many, counted from one.
     pub count: Option<(usize, usize)>,
     pub task: String,
-    /// The own part of the fight under way and what the trial asks, per mille.
-    pub share: Option<(u16, u16)>,
+    /// The own part in the fight that is on, in words; `None` between fights.
+    pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
     pub earns: Option<(Option<String>, &'static str, String)>,
     /// Where to: the place's name, and how far in the engine's units (`None`: here).
     pub place: Option<(String, Option<f32>)>,
+}
+
+/// The own part in a stage's fight, as the tracker says it: a sentence of what counts for
+/// this body until something does, then that it counts, with the share. What the trial asks
+/// is never a number (START.md 5).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct ShareFacts {
+    pub line: String,
+    /// Its part of its side's work, per mille, once it counts.
+    pub part: Option<u16>,
+}
+
+impl ShareFacts {
+    pub(crate) fn of(part: &gm_net::control::TakingPart) -> ShareFacts {
+        use gm_net::control::Wash;
+        use gm_words::part::{it_counts, what_counts};
+        let mix = part.mix;
+        let counts = part.part >= part.need;
+        ShareFacts {
+            line: match (counts, part.wash) {
+                (false, _) => what_counts(part.role),
+                (true, Wash::Owed) => w(W::StagecardWash),
+                _ => it_counts([mix.fought, mix.guarded, mix.mended, mix.helped]),
+            }
+            .to_string(),
+            part: counts.then_some(part.part),
+        }
+    }
 }
 
 /// Where the tracker's objective is in this map.
@@ -152,6 +180,7 @@ pub(crate) struct GunFacts {
 pub(crate) struct HudMarks {
     pub goals: Vec<gm_bsp::Goal>,
     pub signs: Vec<gm_bsp::Sign>,
+    pub shrines: Vec<Vec3>,
 }
 
 impl HudMarks {
@@ -159,6 +188,7 @@ impl HudMarks {
         HudMarks {
             goals: bsp.goals(),
             signs: bsp.signs(),
+            shrines: bsp.points("gm_shrine"),
         }
     }
 }
@@ -473,6 +503,22 @@ fn goal_of(
     stage: &gm_core::build::StageDef,
     marks: &HudMarks,
 ) -> Option<GoalFacts> {
+    let me = c.mover.mv.origin;
+    let far = |at: &Vec3| (*at - me).length();
+    // The fight is won and the wash is left: the way is to the shrine.
+    if o.hud.part_of(&stage.trial).is_some_and(|part| part.over)
+        && let Some(at) = marks
+            .shrines
+            .iter()
+            .copied()
+            .min_by(|a, b| far(a).total_cmp(&far(b)))
+    {
+        return Some(GoalFacts {
+            at,
+            name: crate::words::place("shrine").0.to_string(),
+            dist: far(&at),
+        });
+    }
     let way = format!("to:{}", stage.zone);
     let own = marks.goals.iter().find(|g| g.key == stage.key);
     let (goal, place) = match own {
@@ -489,7 +535,7 @@ fn goal_of(
     Some(GoalFacts {
         at: goal.origin,
         name: name.to_string(),
-        dist: (goal.origin - c.mover.mv.origin).length(),
+        dist: far(&goal.origin),
     })
 }
 
@@ -523,20 +569,22 @@ fn tracker_facts(
             ..TrackerFacts::default()
         });
     };
-    let trial = pack.trials.iter().find(|t| t.key == stage.trial);
-    // The own part: the zone's number for this stage's trial (its last fight's verdict,
-    // until the zone says it while a fight runs), where the trial asks for one.
-    let share = trial
-        .filter(|t| t.own > 0)
-        .and_then(|t| Some((o.hud.part_of(&t.key)?, t.own)));
+    // The own part while this stage's fight is on, as the zone says it; once it is won and
+    // the wash is left, that is the task.
+    let part = o.hud.part_of(&stage.trial);
+    let washing = part
+        .filter(|part| part.over)
+        .and_then(|_| find("stage", &stage.key, "do_2"));
     Some(TrackerFacts {
         title: find("stage", &stage.key, "name")
             .unwrap_or(&stage.name)
             .to_string(),
         count: Some((index + 1, pack.stages.len())),
-        task: crate::words::objective(&stage.key, &stage.zone, &o.zone_name)
+        task: washing
+            .map(str::to_string)
+            .or_else(|| crate::words::objective(&stage.key, &stage.zone, &o.zone_name))
             .unwrap_or_else(|| stage.task.clone()),
-        share,
+        share: part.filter(|part| !part.over).map(ShareFacts::of),
         earns: earns(o, pack, stage),
         place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),
     })
@@ -550,7 +598,8 @@ fn earns(
     stage: &gm_core::build::StageDef,
 ) -> Option<(Option<String>, &'static str, String)> {
     use gm_core::build::opens;
-    let gives = find("stage", &stage.key, "gives")?;
+    // (Nothing is earned at the arrival: what one has, one came with.)
+    let gives = find("stage", &stage.key, "gives").filter(|gives| !gives.is_empty())?;
     let build = &o.client.as_ref()?.sheet.build;
     let (kind, index) = if stage.opens & opens::SECOND != 0 {
         ("second", Some(o.worn.secondary.unwrap_or(build.secondary)))
