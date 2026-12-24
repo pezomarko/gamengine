@@ -746,12 +746,16 @@ as three artifacts named by the head commit, for **three days**:
 |---|---|---|
 | `client-SHA` | the `sizes` job, also when a size gate failed | `gm-client` |
 | `web-SHA` | the `sizes` job | what a page serves of `target/web/`: `index.html`, `boot.js`, both `.wasm` with their glue, `assets/` |
-| `servers-SHA` | the job `release servers and tools` | `gm-hub`, `gm-ingest-worker`, `gm-server`, `gm-bot`, `gm-tools` |
+| `servers-SHA` | the job `release servers and tools` | `gm-hub`, `gm-ingest-worker`, `gm-server`, `gm-bot`, `gm-tools`, `examples/clipboard` (the screens gate's) |
 
 ```sh
 scripts/dev/ci-bin.sh 176 target/ci-176                    # a pull request, a pushed branch or commit, or HEAD
 scripts/dev/ci-bin.sh HEAD target/ci-mine client           # the client alone (also: servers, web)
 scripts/dev/stage.sh up  --slot 6 --bin target/ci-176      # and run, journey, web: the same --bin
+
+# the gate scripts run target/release and target/web: in a worktree with no release build of its own
+mkdir -p target/release && ln -sfn "$PWD"/target/ci-176/{gm-*,examples} target/release/ && ln -sfn ci-176/web target/web
+SKIP_BUILD=1 SKIP_TESTS=1 scripts/check-items.sh --desktop
 ```
 
 - An artifact is there as soon as its own job is done: ask before the tests have finished.

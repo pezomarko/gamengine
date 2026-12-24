@@ -201,6 +201,8 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev
       - name: Build the servers and the tools
         run: cargo build --release --locked -p gm-hub -p gm-ingest -p gm-server -p gm-bot -p gm-tools
+      - name: Build the clipboard's owner (scripts/check-screens.sh --desktop runs it)
+        run: cargo build --release --locked -p gm-client --example clipboard
       - name: Say what the binaries were built from
         env:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -215,6 +217,7 @@ jobs:
             target/release/gm-server
             target/release/gm-bot
             target/release/gm-tools
+            target/release/examples/clipboard
             target/release/BUILT-FROM
           if-no-files-found: error
           retention-days: 3

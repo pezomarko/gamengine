@@ -10,7 +10,8 @@
 #       (stage.sh plays DIR/../..'s, and this checkout's when there are none there).
 #       client, servers, web: only those (default: all three).
 #
-#   DIR/gm-client, gm-hub, gm-ingest-worker, gm-server, gm-bot, gm-tools, web/   and
+#   DIR/gm-client, gm-hub, gm-ingest-worker, gm-server, gm-bot, gm-tools, web/,
+#   examples/clipboard (the screens gate runs it) and
 #   DIR/BUILT-FROM: `built` the commit they are of, `head` the commit asked for, `run`.
 #   A pull request is built merged with the main of that moment: `built` is then that
 #   merge and `into` the main in it.
@@ -21,11 +22,11 @@
 # has none (expired, the job failed, or the run is older than the artifacts).
 set -euo pipefail
 R="$(cd "$(dirname "$0")/../.." && pwd)"
-SERVERS=(gm-hub gm-ingest-worker gm-server gm-bot gm-tools)
+SERVERS=(gm-hub gm-ingest-worker gm-server gm-bot gm-tools examples/clipboard)
 
 say() { echo "ci-bin: $*"; }
 die() { local rc=$1; shift; echo "ci-bin: $*" >&2; exit "$rc"; }
-[[ $# -ge 2 ]] || { sed -n '2,23p' "$0"; exit 2; }
+[[ $# -ge 2 ]] || { sed -n '2,22p' "$0"; exit 2; }
 what="$1"; dir="$2"; shift 2
 parts=("$@"); [[ ${#parts[@]} -gt 0 ]] || parts=(client servers web)
 for p in "${parts[@]}"; do
@@ -97,6 +98,8 @@ if [[ -z "$run" ]]; then
       say "$p: not built yet, its job is $status: ask again when it is done"
     elif [[ "$ended" == success ]]; then
       say "$p: its job is green and kept nothing (the upload failed): gh run rerun --job $jid"; rc=4
+    elif [[ "$ended" == cancelled ]]; then
+      say "$p: its job was cancelled (a newer push?): ask for that one, or build it there again: gh run rerun $id"; rc=4
     else
       say "$p: its job ended in $ended: nothing was kept (gh run view --job $jid --log-failed)"; rc=4
     fi
@@ -137,7 +140,7 @@ for p in "${parts[@]}"; do
   [[ -d "$tmp/$p" ]] || continue
   if [[ "$p" == web ]]; then mv "$tmp/web" "$dir/web"; continue; fi
   names=(gm-client); [[ "$p" == servers ]] && names=("${SERVERS[@]}")
-  for b in "${names[@]}"; do chmod +x "$tmp/$p/$b"; mv -f "$tmp/$p/$b" "$dir/$b"; done
+  for b in "${names[@]}"; do chmod +x "$tmp/$p/$b"; mkdir -p "$(dirname "$dir/$b")"; mv -f "$tmp/$p/$b" "$dir/$b"; done
 done
 for p in "${parts[@]}"; do here "$p" || die 1 "$p is not whole in $dir"; done
 
