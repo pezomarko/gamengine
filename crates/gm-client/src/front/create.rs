@@ -1,222 +1,345 @@
+//! Creation, step 1 (CLIENT.md 4.3, mockup 02): who are you? Eight bodies in a row, the
+//! one picked on the stage with what it will hold; on paper who it is and what it starts
+//! with, on wood what it is made of, in words and pips. No number, no engine's word. The
+//! screen is valid as it opens: a body is picked, and one button leads on.
+
+use gm_core::build::BodyDef;
+use gm_core::matrix::Aspects;
+use gm_words::find;
+
+use super::stage::{self, Arrival};
 use super::*;
+use crate::ui::Ground;
+
+/// The five attributes in the order they are read, by their keys in the words table.
+const ATTRIBUTES: [&str; 5] = ["str", "agi", "con", "int", "spr"];
 
 impl Front {
-    pub(super) fn new_character<C: Canvas>(&mut self, ui: &mut Ui<'_, C>) -> Action {
-        let s = ui.scale;
-        let gap = 6.0 * s;
-        let line = ui.line();
-        // The strip at the bottom: the name's field with the buttons beside it, and a
-        // line under them for the notice.
-        let strip_inner = ui.field_height() + gap + line;
-        let count = self.content.as_ref().map_or(0, |p| p.bodies.len());
-        if count > 0 && self.archetype >= count {
-            self.archetype = 0;
+    /// The body on the stage is the picked body's suggested build in the picked style,
+    /// holding what that body starts with in that style (`BodyDef::start`, the pack's
+    /// `start`): made again whenever either changes, so that nothing of another choice
+    /// stays in its hands.
+    pub(super) fn dress(&mut self, looks: Looks<'_>) {
+        let mode = self.style_now();
+        let Some(pack) = self.content.as_ref() else {
+            return;
+        };
+        if self.body >= pack.bodies.len() {
+            self.body = 0;
         }
-        let at = self.archetype;
-        let _ = self.draft_of(at);
-        let names: Vec<String> = self
-            .content
-            .as_ref()
-            .map_or(&[][..], |p| &p.bodies[..])
-            .iter()
-            .map(|b| b.key.clone())
-            .collect();
-        let shown = match (self.content.as_ref(), self.draft.as_ref()) {
-            (Some(pack), Some(b)) => pack.bodies.get(at).map(|body| Shown {
-                name: &body.name,
-                build: b,
-                pack: Some(pack),
-                rate: TickRate::COMBAT,
-                words: &body.blurb,
-                index: at,
-                count,
-            }),
-            _ => None,
+        if self.dressed == Some((self.body, mode)) && self.draft.is_some() {
+            return;
+        }
+        let Some(body) = pack.bodies.get(self.body) else {
+            return;
         };
-        let picked = showcase::selector(
-            ui,
-            shown.as_ref(),
-            "asking the hub for the bodies",
-            Some(&names),
-            &mut self.ability_at,
-            strip_inner,
-        );
-        let mut col = Column::new(picked.strip, gap);
-        let row = col.take(ui.field_height());
-        ui.focus_default(&id!("create.name"));
-        // The hub counts a name in bytes (24 of them). The field takes the left part of
-        // the row, the buttons the rest, level with its box.
-        let name = Field {
-            max_bytes: 24,
-            ..Field::text(24)
-        };
-        let field_w = (row.w * 0.38).max((160.0 * s).min(row.w * 0.5));
-        ui.text_field(
-            id!("create.name"),
-            Rect::new(row.x, row.y, field_w, row.h),
-            "name",
-            &mut self.name,
-            name,
-        );
-        let web = cfg!(target_arch = "wasm32");
-        // An account with no character has nowhere to go back to but out.
+        let aspects = body.element.map_or(Aspects::NONE, Aspects::one);
+        self.draft = Build::of_body(
+            pack,
+            self.body as u16,
+            mode,
+            body.suggested,
+            aspects,
+            Vec::new(),
+        )
+        .ok();
+        self.wears = Arrival::of(pack, body, mode, looks).worn(body);
+        self.dressed = Some((self.body, mode));
+    }
+
+    pub(super) fn create_body<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        looks: Looks<'_>,
+    ) -> Action {
+        self.ask_content();
+        self.dress(looks);
+        let s = ui.scale;
+        // The strip at the bottom: the row of faces, and under it what is for good.
+        let side = if ui.size().0 >= 900.0 * s { 52.0 } else { 40.0 } * s;
+        let small = ui.line_of(Style::Small);
+        let st = stage::stage(ui, side + ui.line() + 3.0 * s + small);
+        stage::steps(ui, st.top, 0);
+        let row = Rect::new(st.foot.x, st.foot.y, st.foot.w, side + ui.line());
+        let under = Rect::new(st.foot.x, row.y + row.h + 3.0 * s, st.foot.w, small);
+        stage::centred(ui, Style::Small, Ink::Dim, under, w(W::BodycardPermanent));
         let empty = self.characters.is_empty();
-        let back = if empty { "Log out" } else { "Back" };
-        let labels: &[&str] = if web {
-            &["Next", back]
+        let mut picked = None;
+        if let Some(pack) = self.content.as_ref()
+            && let Some(body) = pack.bodies.get(self.body)
+        {
+            body_card(ui, st.left, pack, body, looks);
+            made_of(ui, st.right, body);
+            stage::body(ui, st.body);
+            picked = faces(ui, row, side, pack, self.body, looks);
         } else {
-            &["Next", back, "Quit"]
+            let inner = ui.plate(Rect::centred(
+                ui.size(),
+                ui.measure(Style::Text, w(W::UiCreateBodyWaiting)) + 32.0 * s,
+                ui.line_of(Style::Text) + 18.0 * s,
+            ));
+            let words = w(W::UiCreateBodyWaiting);
+            stage::centred(ui, Style::Text, Ink::Dim, inner, words);
+        }
+        // Back to the characters; an account with none has nowhere to go back to but out.
+        let (back_id, back) = if empty {
+            (id!("create.log_out"), w(W::UiCharactersLogOut))
+        } else {
+            (id!("create.back"), w(W::UiCreateBodyBack))
         };
         let bh = ui.button_height();
-        let buttons = Rect::new(
-            row.x + field_w + 2.0 * gap,
-            row.y + row.h - bh,
-            (row.w - field_w - 2.0 * gap).max(0.0),
-            bh,
-        );
-        let brow = showcase::lead_buttons(ui, buttons, labels);
-        let free = !self.waiting();
-        let ready = free && self.draft.is_some();
-        let mut next = ui.button_if(id!("create.next"), brow[0], "Next", ready);
-        if ui.button_if(id!("create.leave"), brow[1], back, free) || (!empty && ui.key(Key::Escape))
-        {
-            if empty {
-                return self.log_out();
-            }
-            self.screen = Screen::Characters;
-            self.ability_at = 0;
-            self.notice.clear();
-        }
-        if !web && ui.button(id!("create.quit"), brow[2], "Quit") {
-            return Action::Quit;
-        }
-        let notice = col.take(line);
-        // Enter that no button took is the screen's own: Next. The arrows and the keys
-        // the name's field left (it has them while it is typed in) cycle the bodies.
-        next |= ready && ui.key(Key::Enter);
-        let mut step = picked.step;
+        let bw = ui.measure(Style::Text, back) + 20.0 * s;
+        let at = Rect::new(row.x, row.y + (side - bh) * 0.5, bw, bh);
+        let leave = ui.button(back_id, at, back) || (!empty && ui.key(Key::Escape));
+        let next = w(W::UiCreateBodyNext);
+        let (lw, lh) = (ui.measure(Style::Text, next) + 56.0 * s, 24.0 * s);
+        let at = Rect::new(row.x + row.w - lw, row.y + (side - lh) * 0.5, lw, lh);
+        let off = self.draft.is_none().then_some(w(W::UiCreateBodyWaiting));
+        ui.focus_default(&id!("create.next"));
+        let mut go = stage::lead(ui, id!("create.next"), at, next, off);
+        // Enter that no button took is the screen's own: Next. The arrows go from body
+        // to body, round the ends.
+        go |= off.is_none() && ui.key(Key::Enter);
+        let count = self.content.as_ref().map_or(0, |p| p.bodies.len());
+        let mut step = 0;
         if ui.key(Key::Left) || ui.key(Key::Up) {
             step -= 1;
         }
         if ui.key(Key::Right) || ui.key(Key::Down) {
             step += 1;
         }
-        let was = self.archetype;
-        if let Some(i) = picked.tab {
-            self.archetype = i;
+        if let Some(i) = picked {
+            self.body = i;
+            // The keyboard goes back to the button that leads on: Enter is Next.
+            ui.focus(&id!("create.next"));
         } else if step != 0 {
-            self.archetype = stepped(self.archetype, step, count);
+            self.body = stepped(self.body, step, count);
         }
-        if self.archetype != was {
-            self.ability_at = 0;
-        }
-        self.ask_content();
-        if next {
-            // The hub's own rule on the name, said before anything else is asked.
-            match gm_hub_proto::names::character_name(&self.name) {
-                Ok(_) => {
-                    self.screen = Screen::NewBuild;
-                    self.notice.clear();
-                }
-                Err(why) => self.notice = why.to_string(),
+        if leave {
+            if empty {
+                return self.log_out();
             }
-        }
-        self.notice_line(ui, notice);
-        Action::None
-    }
-
-    /// The new character's points, elements and spells (BODIES.md 3.5): the character
-    /// page's editor on the draft of the body picked, then Create.
-    pub(super) fn new_build<C: Canvas>(&mut self, ui: &mut Ui<'_, C>) -> Action {
-        let s = ui.scale;
-        let gap = 5.0 * s;
-        let h = ui.button_height();
-        let Some(pack) = self.content.as_ref() else {
-            self.screen = Screen::NewCharacter;
-            return Action::None;
-        };
-        let Some(body) = pack.bodies.get(self.archetype) else {
-            self.screen = Screen::NewCharacter;
-            return Action::None;
-        };
-        let Some(mut b) = self.draft.take() else {
-            self.screen = Screen::NewCharacter;
-            return Action::None;
-        };
-        let w = panel_width(ui);
-        let want = editor_height(ui, pack, w - 16.0 * s) + gap + h;
-        let most = ui::PANEL_HIGH * s - ui.panel_height(0.0, true);
-        let inner = want.min(most);
-        let panel = Rect::centred(ui.size(), w, ui.panel_height(inner, true));
-        let title = format!("{}, {}", self.name.trim(), body.name);
-        let inner = ui.panel(panel, &title);
-        let rest = inner;
-        creation_editor(
-            ui,
-            Rect::new(rest.x, rest.y, rest.w, rest.h - gap - h),
-            pack,
-            &mut b,
-        );
-        let row = Rect::new(rest.x, rest.y + rest.h - h, rest.w, h);
-        let (valid, words) = verdict(pack, &b);
-        // The verdict's count is the K page's; here the points still in hand are what
-        // a player wants to know before Create.
-        let left = Attributes::FREE_POINTS.saturating_sub(b.points_spent(pack));
-        let note = if !valid {
-            words.clone()
-        } else if !self.notice.is_empty() {
-            self.notice.clone()
-        } else if left > 0 {
-            format!("{left} points still to place")
-        } else {
-            String::new()
-        };
-        ui.label(
-            row.x + row.w * 0.42,
-            row.y + (row.h - ui.line()) * 0.5,
-            row.w * 0.58,
-            if valid && self.notice.is_empty() {
-                ui::FAINT
-            } else {
-                ui::WARN
-            },
-            &note,
-        );
-        let buttons = ui.buttons(
-            Rect::new(row.x, row.y, row.w * 0.4, row.h),
-            &["Create", "Back"],
-        );
-        let free = !self.waiting();
-        // Every point is placed here or never (MATRIX.md 20: no trainer places them).
-        let off = if !valid {
-            Some(words.as_str())
-        } else if left > 0 {
-            Some("place every point first")
-        } else if !free {
-            Some(self.busy)
-        } else {
-            None
-        };
-        let create = ui.button_or(id!("create.begin"), buttons[0], "Create", off)
-            || (valid && left == 0 && free && ui.key(Key::Enter));
-        if ui.button_if(id!("create.back"), buttons[1], "Back", free) || ui.key(Key::Escape) {
-            self.screen = Screen::NewCharacter;
+            self.screen = Screen::Characters;
+            self.notice.clear();
+        } else if go {
+            self.screen = Screen::Create(CreateStep::Style);
             self.notice.clear();
         }
-        if create {
-            let choice = BodyChoice {
-                body: body.key.clone(),
-                mode: b.mode,
-                attributes: b.attributes,
-                aspects: b.aspects,
-                actives: b.actives.clone(),
-            };
-            match gm_hub_proto::names::character_name(&self.name) {
-                Ok(name) => self.create(name, BuildChoice::Body(choice)),
-                Err(why) => self.notice = why.to_string(),
-            }
-        }
-        self.draft = Some(b);
         Action::None
     }
+}
+
+/// The faces of the bodies in a row: the one picked lit. Returns the one clicked.
+fn faces<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    row: Rect,
+    side: f32,
+    pack: &ContentPack,
+    at: usize,
+    looks: Looks<'_>,
+) -> Option<usize> {
+    let cells = stage::row_of(row, pack.bodies.len(), side, ui.line(), 4.0 * ui.scale);
+    let mut picked = None;
+    for (i, (body, cell)) in pack.bodies.iter().zip(cells).enumerate() {
+        let face = looks.portrait(Some(&body.key), body.frame);
+        // Who it is, in a line, beside the pointer that rests on the face.
+        let who = find("body", &body.key, "who").unwrap_or("");
+        let tip = || {
+            if who.is_empty() {
+                Vec::new()
+            } else {
+                vec![(who.to_string(), ui::TEXT)]
+            }
+        };
+        if ui.picture_box(
+            Id::of("create.body", &body.key),
+            cell,
+            face.as_deref().unwrap_or(""),
+            &body.name,
+            i == at,
+            None,
+            &tip,
+        ) {
+            picked = Some(i);
+        }
+    }
+    picked
+}
+
+/// The card on paper, left of the body: as tall as what it says, with as much as fits.
+fn body_card<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    room: Rect,
+    pack: &ContentPack,
+    body: &BodyDef,
+    looks: Looks<'_>,
+) {
+    let pad = 10.0 * ui.scale;
+    let inner = Rect::new(0.0, 0.0, room.w - 2.0 * pad, 0.0);
+    let (detail, high) = stage::most_that_fits(2, room.h - 2.0 * pad, |d| {
+        ui.dry_run(|dry| {
+            body_words(dry, inner, pack, body, looks, d);
+        })
+        .1
+    });
+    ui.paper(Rect::new(room.x, room.y, room.w, high + 2.0 * pad));
+    let at = Rect::new(room.x + pad, room.y + pad, inner.w, high);
+    body_words(ui, at, pack, body, looks, detail);
+}
+
+/// What the card says: the body's name, who it is, what it starts with, its element.
+/// `detail` 2 is all of it, 1 a smaller name, 0 no second lines.
+fn body_words<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    r: Rect,
+    pack: &ContentPack,
+    body: &BodyDef,
+    looks: Looks<'_>,
+    detail: u8,
+) {
+    let s = ui.scale;
+    let head = if detail >= 2 {
+        Style::Display
+    } else {
+        Style::Title
+    };
+    let mut y = r.y;
+    ui.text(head, Ink::Bone, r.x, y, &body.name);
+    y += ui.line_of(head) + 2.0 * s;
+    y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, &body.blurb) + 4.0 * s;
+    stage::rule(ui, r, y, Ground::Paper);
+    y += 5.0 * s;
+    ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyStarts));
+    y += ui.line_of(Style::Head) + 2.0 * s;
+    let lines = detail >= 1;
+    let start = &body.start;
+    for template in [&start.weapon, &start.off] {
+        if template.is_empty() {
+            continue;
+        }
+        let name = crate::words::item_name(template);
+        let line = find("item", template, "line").filter(|_| lines);
+        let icon = looks.item(template);
+        y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "item"), &name, line);
+    }
+    if let Some(def) = pack.abilities.get(body.skill as usize) {
+        let name = crate::words::ability_name(&def.key, &def.ability.name);
+        let name = say(W::BodycardSkill, &[("ability", name.as_str().into())]);
+        let line = find("ability", &def.key, "line").filter(|_| lines);
+        let icon = looks.ability(&def.key);
+        y += stage::thing(ui, Rect { y, ..r }, (icon.as_deref(), "skill"), &name, line);
+    }
+    y += 1.0 * s;
+    stage::rule(ui, r, y, Ground::Paper);
+    y += 5.0 * s;
+    let (icon, name, line) = match body.element {
+        Some(e) => {
+            let name = find("element", e.name(), "name").unwrap_or("");
+            (
+                Some(format!("elem_{}", e.name())),
+                say(W::UiCreateBodyElement, &[("element", name.into())]),
+                w(W::UiCreateBodyElementFree),
+            )
+        }
+        None => (
+            None,
+            w(W::UiCreateBodyElementNone).to_string(),
+            w(W::UiCreateBodyElementTake),
+        ),
+    };
+    stage::thing(
+        ui,
+        Rect { y, ..r },
+        (icon.as_deref(), "spell"),
+        &name,
+        Some(line),
+    );
+}
+
+/// The panel on wood, right of the body: what it is made of, and how it fights best.
+fn made_of<C: Canvas>(ui: &mut Ui<'_, C>, room: Rect, body: &BodyDef) {
+    let pad = 10.0 * ui.scale;
+    let inner = Rect::new(0.0, 0.0, room.w - 2.0 * pad, 0.0);
+    let (detail, high) = stage::most_that_fits(2, room.h - 2.0 * pad, |d| {
+        ui.dry_run(|dry| {
+            made_of_words(dry, inner, body, d);
+        })
+        .1
+    });
+    ui.panel(Rect::new(room.x, room.y, room.w, high + 2.0 * pad), "");
+    let at = Rect::new(room.x + pad, room.y + pad, inner.w, high);
+    made_of_words(ui, at, body, detail);
+}
+
+/// Five attributes as words and pips (from the body's floors: `stage::pips_of`), what it
+/// is good and weak at, and how it wants to be played. `detail` 2 says what each
+/// attribute is for, 1 leaves that out, 0 leaves the good and the weak out as well.
+fn made_of_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, body: &BodyDef, detail: u8) {
+    let s = ui.scale;
+    let mut y = r.y;
+    ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyMadeOf));
+    y += ui.line_of(Style::Head) + 3.0 * s;
+    let line = ui.line_of(Style::Text);
+    let small = ui.line_of(Style::Small);
+    let pips_w = 5.0 * 14.0 * s + 4.0 * 2.0 * s;
+    let word_w = (1..=5)
+        .map(|n| ui.measure(Style::Small, stage::level(n)))
+        .fold(0.0, f32::max);
+    let pips_x = r.x + r.w - word_w - 5.0 * s - pips_w;
+    for (key, floor) in ATTRIBUTES.iter().zip(body.floors.as_array()) {
+        let name = find("attribute", key, "name").unwrap_or("");
+        ui.text(Style::Text, Ink::Bone, r.x, y, name);
+        let n = stage::pips_of(floor);
+        ui.pips(Rect::new(pips_x, y, pips_w, line - 3.0 * s), n, 5);
+        let level = stage::level(n);
+        let at = pips_x + pips_w + 5.0 * s;
+        ui.text(Style::Small, Ink::Dim, at, y + 2.0 * s, level);
+        y += line;
+        if detail >= 2 {
+            let what = find("attribute", key, "line").unwrap_or("");
+            y += stage::para(ui, Style::Small, Ink::Dim, Rect { y, ..r }, what);
+        }
+        y += 2.0 * s;
+    }
+    if detail >= 1 {
+        y += 2.0 * s;
+        let half = ((r.w - 8.0 * s) * 0.5).floor();
+        let mut high: f32 = 0.0;
+        for (i, (head, ink, field)) in [
+            (w(W::BodycardGood), Ink::Good, "good"),
+            (w(W::BodycardWeak), Ink::Bad, "weak"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let col = Rect::new(r.x + i as f32 * (half + 8.0 * s), y, half, 0.0);
+            ui.text(Style::Small, ink, col.x, col.y, head);
+            let mut used = small;
+            for n in 0..3 {
+                let Some(what) = find("body", &body.key, &format!("{field}.{n}")) else {
+                    break;
+                };
+                let at = Rect { y: y + used, ..col };
+                used += stage::para(ui, Style::Small, Ink::Bone, at, what);
+            }
+            high = high.max(used);
+        }
+        y += high + 2.0 * s;
+    }
+    y += 2.0 * s;
+    stage::rule(ui, r, y, Ground::Wood);
+    y += 5.0 * s;
+    y += stage::para(
+        ui,
+        Style::Small,
+        Ink::Dim,
+        Rect { y, ..r },
+        w(W::UiCreateBodyPointsNote),
+    ) + 3.0 * s;
+    stage::rule(ui, r, y, Ground::Wood);
+    y += 5.0 * s;
+    ui.text(Style::Head, Ink::Gold, r.x, y, w(W::UiCreateBodyFights));
+    y += ui.line_of(Style::Head) + 2.0 * s;
+    let play = find("body", &body.key, "play").unwrap_or("");
+    stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, play);
 }

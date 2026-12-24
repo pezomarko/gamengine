@@ -47,7 +47,7 @@ impl Front {
         let (email, password) = (self.email.trim().to_string(), self.password.clone());
         // Nothing of an earlier session is asked again under this one.
         self.retry = None;
-        self.ask("asking the hub");
+        self.ask(w(W::UiLoginAsking));
         self.send(
             step,
             match step {
@@ -66,7 +66,7 @@ impl Front {
     }
 
     pub(super) fn enter(&mut self, character: CharacterId, zone: String) {
-        self.ask("asking the hub for a way in");
+        self.ask(w(W::UiLoginWayIn));
         let session = self.session();
         let req = PlayerRequest::Enter {
             session,
@@ -98,7 +98,7 @@ impl Front {
     }
 
     pub(super) fn create(&mut self, name: String, build: BuildChoice) {
-        self.ask("asking the hub");
+        self.ask(w(W::UiLoginAsking));
         let session = self.session();
         self.send(
             Step::Create,
@@ -110,26 +110,49 @@ impl Front {
         );
     }
 
-    /// The draft of body `i` (BODIES.md 3.5): the body's floors with the thirty points
-    /// spread evenly over them, no element, no spell; the action mode. Kept while the
-    /// body stays the one picked, so what is edited is not lost to a redraw.
-    pub(super) fn draft_of(&mut self, i: usize) -> Option<&Build> {
-        let pack = self.content.as_ref()?;
-        let body = pack.bodies.get(i)?;
-        if self.draft.as_ref().is_none_or(|d| d.body != Some(i as u16)) {
-            // At the floors, the thirty points in hand (BODIES.md 6.7): the player
-            // places them on the next screen.
-            self.draft = Build::of_body(
-                pack,
-                i as u16,
-                Mode::Action,
-                body.floors,
-                Default::default(),
-                Vec::new(),
-            )
-            .ok();
+    /// The name being typed, asked about at the hub (CLIENT.md 4.3): once it is sound by
+    /// the hub's own rule and has stood unchanged for `NAME_PAUSE`, and never the same
+    /// name twice. The answer is kept beside the name it is about; one that comes for a
+    /// name since changed is dropped. A hub that is busy, or does not answer, is not asked
+    /// about that name again: Begin asks it in earnest.
+    pub(super) fn check_name(&mut self) {
+        let typed = self.name.trim().to_string();
+        if typed != self.check.seen {
+            self.check.seen = typed.clone();
+            self.check.changed = Some(Instant::now());
         }
-        self.draft.as_ref()
+        if let Some((asked, pending)) = &self.check.asking
+            && let Some(answer) = pending.take()
+        {
+            let asked = asked.clone();
+            self.check.asking = None;
+            match answer {
+                Ok(PlayerResponse::Name(answer)) => self.check.answered = Some((asked, answer)),
+                _ => self.check.unasked = asked,
+            }
+        }
+        let Ok(name) = gm_hub_proto::names::check_name(&typed) else {
+            return;
+        };
+        let known = self
+            .check
+            .answered
+            .as_ref()
+            .is_some_and(|(of, _)| *of == name)
+            || self.check.unasked == name;
+        let rested = self
+            .check
+            .changed
+            .is_none_or(|at| at.elapsed() >= NAME_PAUSE);
+        if known || !rested || self.check.asking.is_some() || self.account.is_none() {
+            return;
+        }
+        let session = self.session();
+        let pending = self.hub.call(PlayerRequest::NameFree {
+            session,
+            name: name.clone(),
+        });
+        self.check.asking = Some((name, pending));
     }
 
     /// The zone would not have the character, or the connection to it ended: back to the
@@ -206,7 +229,7 @@ impl Front {
         };
         if again && let Some((_, step, req, left)) = retry {
             if step == Step::Enter {
-                self.busy = "the zone it left is still putting the character away";
+                self.busy = w(W::UiLoginLeaving);
             }
             self.again_later(step, req, left - 1);
             if step == Step::Enter {
@@ -233,7 +256,7 @@ impl Front {
                 if let Some(auto) = &mut self.auto {
                     auto.password.clear();
                 }
-                self.registering = false;
+                self.tab = 0;
                 self.account = Some(account.clone());
                 self.retry = None;
                 self.send(Step::Characters, PlayerRequest::Characters { session });
@@ -248,7 +271,6 @@ impl Front {
                 self.picked = at(self.characters.iter().position(|c| Some(c.id) == was))
                     .or_else(|| self.characters.iter().position(|c| c.name == self.prefer))
                     .unwrap_or(0);
-                let session = self.session();
                 match self.auto.clone() {
                     Some(auto) if !auto.character.is_empty() => {
                         let found = self
@@ -277,31 +299,36 @@ impl Front {
                         self.auto = None;
                         if self.screen == Screen::Login {
                             self.screen = if self.characters.is_empty() {
-                                Screen::NewCharacter
+                                Screen::Create(CreateStep::Body)
                             } else {
                                 Screen::Characters
                             };
                         }
-                        let _ = session;
                         self.ask_content();
                     }
                 }
                 Action::None
             }
-            (Step::Content, Ok(PlayerResponse::Content { pack, blurbs })) => {
+            (Step::Content, Ok(PlayerResponse::Content { pack, .. })) => {
                 self.content = Some(pack);
-                self.blurbs = blurbs;
                 Action::None
             }
             (Step::Create, Ok(PlayerResponse::Character(c))) => {
+                // The hub's answer lists what the new character wears (ECONOMY.md 9.1): it
+                // stands in the list armed, should the list ever be shown.
                 let (id, zone) = (c.id, self.auto.as_ref().map(|a| a.zone.clone()));
                 self.characters.push(c);
                 self.picked = self.characters.len() - 1;
                 self.name.clear();
-                match zone {
-                    Some(zone) => self.enter(id, zone),
-                    None => self.screen = Screen::Characters,
+                self.check = NameCheck::default();
+                // Begin begins (CLIENT.md 4.3): the way in is asked for at once, and the
+                // screen that says so stays up until the body is in the world. A refusal
+                // shows the characters, with the reason.
+                if self.auto.is_none() {
+                    self.entering.clear();
+                    self.screen = Screen::Entering;
                 }
+                self.enter(id, zone.unwrap_or_default());
                 Action::None
             }
             (Step::Enter, Ok(PlayerResponse::Ticket(ticket))) => {
@@ -317,10 +344,7 @@ impl Front {
                     ticket: Box::new(ticket),
                 }
             }
-            (step, Ok(_)) => self.refused(
-                step,
-                RpcError::Other("the hub answered something else".into()),
-            ),
+            (step, Ok(_)) => self.refused(step, RpcError::Refused(HubError::Internal)),
             (step, Err(e)) => self.refused(step, e),
         }
     }
