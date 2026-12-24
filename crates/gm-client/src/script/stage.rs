@@ -658,13 +658,17 @@ impl UiScript {
     }
 
     /// Whether the line after the one at `ended` (which ended this frame) runs in the same
-    /// frame.
+    /// frame. Never after a picture's line (`shot`, `shots`): the line after it waits for
+    /// its files, as every line does (CLIENT.md 9.1; review RA1, R1: a `press` after a
+    /// burst put its key down in the burst's first frame, and a second burst replaced it).
     fn chained(&self, ended: usize) -> bool {
         let stage = |i: usize| match self.cmds.get(i) {
             Some((_, super::Cmd::Stage(c))) => Some(c),
             _ => None,
         };
+        let picture = matches!(stage(ended), Some(Cmd::Shot(..) | Cmd::Burst(..)));
         ended < self.at
+            && !picture
             && (matches!(
                 stage(self.at),
                 Some(Cmd::Burst(..) | Cmd::Press(..) | Cmd::Release(..))
@@ -961,5 +965,46 @@ mod tests {
                 .unwrap_or_else(|| panic!("{bad:?} was accepted"));
             assert!(e.starts_with("ui-script"), "{e}");
         }
+    }
+
+    /// Review RA1, finding R1 (its test): CLIENT.md 9.1 says of a burst "The script's next
+    /// line runs once every file is whole". A `press`, a `release` or a second `shots` right
+    /// after a burst's line waits for the burst as any line does; before, all three came in
+    /// one frame, and the app's `ask_burst` replaced burst `a` by burst `b`.
+    #[test]
+    fn ra1_a_line_after_a_burst_waits_for_the_burst() {
+        let (ui, game, t0) = (UiState::default(), Game::default(), Instant::now());
+        let mut s = UiScript::parse("shots 3 a\npress 1 0\nshots 2 b\nquit").unwrap();
+        let first = s.run(&ui, &game, t0, false).unwrap();
+        assert_eq!(
+            first,
+            [Event::Burst(3, "a".into())],
+            "the frame that asks for burst `a` asks for nothing else"
+        );
+        // While the burst is kept, nothing runs; once it is whole, the press (after the rest
+        // every line but the game's own takes) and the burst after it run together, as a
+        // key and its burst do.
+        assert!(s.run(&ui, &game, t0, true).unwrap().is_empty());
+        let next = (0..10)
+            .map(|_| s.run(&ui, &game, t0, false).unwrap())
+            .find(|e| !e.is_empty());
+        assert_eq!(
+            next,
+            Some(vec![
+                Event::Hold(Held::Key(KeyCode::Digit1), true),
+                Event::Burst(2, "b".into())
+            ])
+        );
+    }
+
+    /// Review RA1, finding R1 (its test): a `press` after a `shot` does not put its key down
+    /// in the frame the picture is taken of (CLIENT.md 9.1: "no line after a `shot` runs
+    /// before its file is whole").
+    #[test]
+    fn ra1_a_press_after_a_shot_waits_for_the_shot() {
+        let (ui, game, t0) = (UiState::default(), Game::default(), Instant::now());
+        let mut s = UiScript::parse("shot before\npress 1 0\nquit").unwrap();
+        let first = s.run(&ui, &game, t0, false).unwrap();
+        assert_eq!(first, [Event::Shot("before".into())]);
     }
 }

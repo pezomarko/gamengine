@@ -1439,7 +1439,10 @@ let go only once a step of the game has read it (a tick of the zone's prediction
 of the offline walk), or 30 s past its time when nothing reads the keys: a hold of no time
 was missed by a button read as held at 20 ticks a second. `press` and `release` run in the
 frame the line before them ended, and the line after them in theirs; a press's key goes up
-on time whatever the lines wait for (a burst, a picture).
+on time whatever the lines wait for (a burst, a picture). After a `shot` or a `shots` no
+line runs in its frame: it waits for the files, as every line does (since 2026-12-24,
+review RA1's R1: a `press` after a burst put its key down in the burst's first frame, and
+a second burst replaced the first unreported).
 
 **`look` and `hold`** are the game's side of a script: rule 3 of section 6, which the
 screens' commands never reached (`key` is a screen's key). `hold` puts the key into the
