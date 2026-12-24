@@ -102,7 +102,8 @@ fn offer<C: Canvas>(
 /// The page into `r`: what was asked of it.
 pub(super) fn draw<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, v: &View, p: &mut Picks) -> Option<Do> {
     let s = ui.scale;
-    let gap = 5.0 * s;
+    // (A finger's buttons are higher: the rows stand closer, the window as it was.)
+    let gap = if ui.touch { 4.0 } else { 5.0 } * s;
     let (line, h) = (ui.line(), ui.button_height());
     let tip = |t: &SlotThing| v.tip(t.id);
     let mut col = Column::new(r, gap);
@@ -189,9 +190,12 @@ fn foot<C: Canvas>(
     coin: &mut [String; 2],
 ) -> Option<Do> {
     let gap = 5.0 * ui.scale;
-    let h = ui.button_height();
+    // (The window is as high as the frame: under fingers this row keeps the desk's height,
+    // and a finger's reach beside a thing makes up for it.)
+    let less = if ui.touch { 7.0 * ui.scale } else { 0.0 };
+    let h = ui.button_height() - less;
     let words = w(W::UiTradeSetCoin);
-    let mut row = Row::new(col.take(ui.field_height()), gap);
+    let mut row = Row::new(col.take(ui.field_height() - less), gap);
     let at = row.take_right(ui.measure(Style::Text, words) + 16.0 * ui.scale);
     let at = Rect::new(at.x, at.y + at.h - h, at.w, h);
     coin_fields(ui, &id!("trade.coin"), row.rest(), gap, coin);

@@ -406,7 +406,9 @@ web() {
   local tag name script query extra="" rc=0 t0; tag="$(date +%H%M%S)"; name="Web$tag"; t0="$(now)"
   local body_name; body_name="$(body_name_of)"
   [[ -n "$body_name" ]] || die "--body $BODY: no such body in assets/content/bodies.toml"
-  script="$(sed -e "s/{NAME}/$name/g; s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{MODE}/$MODE/g" "$JOURNEY/$([[ "$PHONE" == 1 ]] && echo phone || echo web).ui" \
+  # The town's first frame on a software GPU of a loaded machine is half a minute away.
+  local way_in=1; [[ "$BUILD" == webgl ]] && way_in=25
+  script="$(sed -e "s/{WAY_IN}/$way_in/; s/{NAME}/$name/g; s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{MODE}/$MODE/g" "$JOURNEY/$([[ "$PHONE" == 1 ]] && echo phone || echo web).ui" \
     | sed -e "s/^@$MODE  *//" -e '/^@[a-z]/d')"
   query="$("$node" -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$script")"
   [[ "$BUILD" == webgl ]] && extra="&gl=1"

@@ -1490,6 +1490,9 @@ fn every_page_is_whole_at_every_size() {
                 bag.frame_with(&mut ui, &hub, true, t, looks, hands, &mut alone);
                 ui.end();
                 tidy(&canvas, &st, PANEL_UNITS);
+                if size == (1560.0, 720.0) {
+                    crate::ui::tests::words_apart(&st, bag.name());
+                }
                 // Every window fits 620 by 352 dots (the interface plan, 3.1), and a
                 // page's stands ten dots from the frame's right edge.
                 {

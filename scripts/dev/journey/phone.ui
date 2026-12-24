@@ -6,6 +6,8 @@
 # the finger lands. (The browser builds have the screens' commands alone, CLIENT.md 9: a
 # picture is `say shot NAME`, with a sleep round it, and `dump` gives the driver every
 # widget's place.)
+# (The script starts with the page: the first seconds are the form's.)
+sleep 12
 wait screen create body
 expect #create.next on
 sleep 2.5
@@ -52,6 +54,9 @@ sleep 1
 say finger tap
 where #create.begin
 
+# (A line waits thirty seconds at most, and the town on a software GPU of a busy machine
+# takes longer: stage.sh says how much longer to give it.)
+sleep {WAY_IN}
 wait screen game
 expect #game.zone says "Town"
 sleep 1
