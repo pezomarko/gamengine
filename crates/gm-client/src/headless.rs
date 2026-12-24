@@ -8,7 +8,7 @@ use gm_core::movement::MoveInput;
 use crate::app::Sim;
 use crate::avatars::Avatars;
 use crate::render::{EntityDraw, Gpu, Renderer, view_proj};
-use crate::stats::{FrameStats, Parts, print_bench, print_bench_avatars};
+use crate::stats::{FrameStats, Parts, print_bench, print_bench_avatars, process_cpu_ms};
 use crate::world;
 use crate::{Error, Options};
 
@@ -158,6 +158,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     let dt = 1.0 / 60.0;
     let mut stats = FrameStats::new();
     let mut parts = Parts::default();
+    let mut process_ms_before = 0.0;
     let mut leaf = None;
     let mut boxes: Vec<EntityDraw> = Vec::new();
     let warm_up = Instant::now();
@@ -236,6 +237,8 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         // out too, so the two lines are of the same frames.)
         if counted > 0 {
             parts.frame(frame_start, submitted, done);
+        } else {
+            process_ms_before = process_cpu_ms();
         }
         counted += 1;
     }
@@ -253,7 +256,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         faces_total,
         renderer.draw_calls,
     );
-    if let Some(line) = parts.line() {
+    if let Some(line) = parts.line(process_cpu_ms() - process_ms_before) {
         println!("{line}");
     }
     print_bench_avatars(&report, &avatars, &renderer);
