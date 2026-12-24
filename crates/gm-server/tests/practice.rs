@@ -207,8 +207,10 @@ impl Hand {
             pack,
             task,
         };
-        hand.until("its first snapshot", |s| (s.synced && s.alive).then_some(()))
-            .await;
+        hand.until("its first snapshot", |s| {
+            (s.synced && s.alive).then_some(())
+        })
+        .await;
         hand
     }
 
@@ -232,7 +234,10 @@ impl Hand {
             if let Some(got) = pick(&self.shared.lock().unwrap()) {
                 return got;
             }
-            assert!(started.elapsed() < patience, "waited {patience:?} for {what}");
+            assert!(
+                started.elapsed() < patience,
+                "waited {patience:?} for {what}"
+            );
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     }
@@ -353,7 +358,9 @@ impl Hand {
                 .others
                 .iter()
                 .min_by(|a, b| a.1.distance(at).total_cmp(&b.1.distance(at)));
-            nearest.filter(|(_, pos)| pos.distance(at) < 64.0).map(|(id, _)| *id)
+            nearest
+                .filter(|(_, pos)| pos.distance(at) < 64.0)
+                .map(|(id, _)| *id)
         })
         .await
     }
@@ -414,21 +421,17 @@ impl Hand {
         .await
     }
 
-    /// One shot of the gun in hand: the trigger held until the round is gone.
+    /// One shot of the gun in hand: the trigger pulled (and pulled again: a pull in the
+    /// frame a weapon comes to the hand fires nothing) until the round is gone.
     async fn fire(&self, which: &str) {
-        self.shared.lock().unwrap().buttons = buttons::PRIMARY;
         let started = Instant::now();
-        let mut seen = Vec::new();
         while self.guns()[0].0 != 0 {
-            let now = self.guns();
-            if seen.last() != Some(&now) {
-                seen.push(now);
-            }
+            let pull = started.elapsed().as_millis() % 500 < 350;
+            self.shared.lock().unwrap().buttons = if pull { buttons::PRIMARY } else { 0 };
             assert!(
                 started.elapsed() < Duration::from_secs(10),
-                "{which} was not fired in ten seconds; the guns: {seen:?}; held {}; kit {:?}",
-                self.shared.lock().unwrap().held,
-                self.kit()
+                "{which} was not fired in ten seconds: {:?}",
+                self.guns()
             );
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
@@ -875,7 +878,10 @@ async fn a_rack_weapon_brings_its_kit_and_its_form_and_no_item_exists() {
     // The rack's weapon: taking it begins the practice. Its attack, its weapon skill,
     // every cell open, and no make (the stamina of its blows as written).
     let state = hand.practising(take("greatsword", "")).await;
-    assert_eq!((state.weapon.as_str(), state.off.as_str()), ("greatsword", ""));
+    assert_eq!(
+        (state.weapon.as_str(), state.off.as_str()),
+        ("greatsword", "")
+    );
     assert_eq!(state.form, None);
     let kit = hand.kit();
     assert_eq!(kit.primary, hand.ability("greatsword"));
@@ -884,11 +890,28 @@ async fn a_rack_weapon_brings_its_kit_and_its_form_and_no_item_exists() {
     assert_eq!(kit.stamina_blows, 100);
     // What the rack lends an action body: every weapon with a model and an attack but
     // the firearms, then the pieces for the left hand.
-    for lent in ["sword", "greatsword", "greataxe", "bow", "staff", "wand", "shield", "focus"] {
-        assert!(state.rack.iter().any(|t| t == lent), "{lent}: {:?}", state.rack);
+    for lent in [
+        "sword",
+        "greatsword",
+        "greataxe",
+        "bow",
+        "staff",
+        "wand",
+        "shield",
+        "focus",
+    ] {
+        assert!(
+            state.rack.iter().any(|t| t == lent),
+            "{lent}: {:?}",
+            state.rack
+        );
     }
     for kept in ["musket", "pistol", "cuirass", "ball"] {
-        assert!(!state.rack.iter().any(|t| t == kept), "{kept}: {:?}", state.rack);
+        assert!(
+            !state.rack.iter().any(|t| t == kept),
+            "{kept}: {:?}",
+            state.rack
+        );
     }
     // Everyone is told what it holds, the body itself too.
     hand.until("the greatsword in its hand", |s| {
@@ -914,7 +937,10 @@ async fn a_rack_weapon_brings_its_kit_and_its_form_and_no_item_exists() {
     // A one-handed weapon and a shield beside it: the shield's wall is the guard.
     hand.practising(PracticeAsk::Form(true)).await;
     let state = hand.practising(take("sword", "shield")).await;
-    assert_eq!((state.weapon.as_str(), state.off.as_str()), ("sword", "shield"));
+    assert_eq!(
+        (state.weapon.as_str(), state.off.as_str()),
+        ("sword", "shield")
+    );
     let kit = hand.kit();
     assert_eq!(kit.primary, hand.ability("sword"));
     assert_eq!(kit.guard, hand.ability("shield_wall"));
@@ -1159,8 +1185,10 @@ async fn reloads_in_the_box_take_no_shot_from_the_stack() {
     // The first-person style brings the starter's musket and thirty balls. One shot and
     // one load are paid for, as anywhere: 29 at the hub.
     assert_eq!(hand.respec(&gunner).await, Ok(()));
-    hand.until("the musket, loaded", |s| (s.guns[0] == (1, 30)).then_some(()))
-        .await;
+    hand.until("the musket, loaded", |s| {
+        (s.guns[0] == (1, 30)).then_some(())
+    })
+    .await;
     hand.fire("shot 1").await;
     hand.within(Duration::from_secs(15), "a load paid for", |s| {
         (s.guns[0] == (1, 29)).then_some(())
@@ -1197,7 +1225,11 @@ async fn reloads_in_the_box_take_no_shot_from_the_stack() {
         "the first-person hands hold what shoots: {:?}",
         state.rack
     );
-    assert!(!state.rack.iter().any(|t| t == "shield"), "{:?}", state.rack);
+    assert!(
+        !state.rack.iter().any(|t| t == "shield"),
+        "{:?}",
+        state.rack
+    );
     hand.within(Duration::from_secs(15), "the rack's musket, loaded", |s| {
         (s.guns[0] == (1, 30)).then_some(())
     })
@@ -1261,7 +1293,9 @@ async fn everyone_sees_the_practice_weapon() {
         (town.prop("sword"), town.prop("shield"))
     );
     // Somebody who arrives later sees the same.
-    let zora = town.newcomer("Zora", "soldier", INSIDE + Vec3::X * 80.0, 0.0).await;
+    let zora = town
+        .newcomer("Zora", "soldier", INSIDE + Vec3::X * 80.0, 0.0)
+        .await;
     let late = town.join(&zora, "Zora", 0.0).await;
     let seen = late
         .until("the Huntress as she is", |s| {
@@ -1371,10 +1405,16 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
     assert_ne!(hand.kit().locked, 0);
     assert_eq!(hand.practise(PracticeAsk::Begin).await, fight);
 
-    // Away from him, east along the practice ground, until he lets go (five seconds
-    // out of his reach): the practice begins again.
-    hand.walk(0.0, "the way off", |now| now.x > at.x + 650.0).await;
+    // Away from him, south of the dummies and east along the practice ground, until he
+    // lets go (five seconds out of his reach): the practice begins again.
+    for to in [
+        Vec3::new(-300.0, -1460.0, 40.0),
+        Vec3::new(250.0, -1460.0, 40.0),
+    ] {
+        hand.go(to).await;
+    }
     assert!(town.practice_ground(hand.origin()));
+    assert!(hand.origin().distance(at) > 650.0);
     let started = Instant::now();
     loop {
         match hand.practise(PracticeAsk::Begin).await {
@@ -1409,7 +1449,10 @@ async fn a_change_of_style_in_practice_keeps_what_fits_and_the_hub_s_memory() {
     hand.practising(take("greataxe", "")).await;
     let kit = hand.kit();
     assert_eq!(kit.primary, hand.ability("greataxe"));
-    assert_eq!(kit.guard, None, "both hands on the greataxe: no shield's wall");
+    assert_eq!(
+        kit.guard, None,
+        "both hands on the greataxe: no shield's wall"
+    );
 
     // First Person. The greataxe goes back; the musket the hub put on is in the hand.
     let gunner = BodyChoice {
@@ -1469,7 +1512,11 @@ async fn a_change_of_style_in_practice_keeps_what_fits_and_the_hub_s_memory() {
         })
         .await;
     assert_eq!(state.weapon, "crossbow");
-    assert!(state.rack.iter().any(|t| t == "greataxe"), "{:?}", state.rack);
+    assert!(
+        state.rack.iter().any(|t| t == "greataxe"),
+        "{:?}",
+        state.rack
+    );
     assert_eq!(hand.kit().primary, hand.ability("crossbow"));
     assert_eq!(bran.worn().await, ["shield", "sword"], "the hub's memory");
 
@@ -1497,7 +1544,12 @@ async fn a_bound_character_practises_weapons_and_forms_only() {
     let hand = town.join(&hana, "Hana", NORTH).await;
     let state = hand.practising(take("greatsword", "")).await;
     assert_eq!(state.weapon, "greatsword");
-    assert!(hand.practising(PracticeAsk::Form(true)).await.form.is_some());
+    assert!(
+        hand.practising(PracticeAsk::Form(true))
+            .await
+            .form
+            .is_some()
+    );
     let mut spread = hana.choice.clone();
     spread.attributes.agi -= 2;
     spread.attributes.str_ += 2;

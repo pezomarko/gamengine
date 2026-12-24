@@ -817,10 +817,6 @@ mod tests {
         (run, id)
     }
 
-    pub(super) fn a_yard_pub() -> (Run, EntityId) {
-        a_yard(true, "soldier", Mode::Fps, "musket")
-    }
-
     fn take(weapon: &str, off: &str) -> PracticeAsk {
         PracticeAsk::Take {
             weapon: weapon.into(),
@@ -845,7 +841,11 @@ mod tests {
 
         assert_eq!(run.practice_ask(id, take("greatsword", "")), Ok(()));
         run.practice_bounds();
-        assert_eq!(kit(&run, id), greatsword, "alive, in person, inside: it stands");
+        assert_eq!(
+            kit(&run, id),
+            greatsword,
+            "alive, in person, inside: it stands"
+        );
         run.zone.player_mut(id).unwrap().alive = false;
         run.practice_bounds();
         assert!(!run.hub_slots[&id].practising());
@@ -869,7 +869,11 @@ mod tests {
     #[tokio::test]
     async fn there_is_no_practice_where_the_map_has_no_ground() {
         let (mut run, id) = a_yard(false, "huntress", Mode::Action, "bow");
-        for ask in [PracticeAsk::Begin, take("greatsword", ""), PracticeAsk::Form(true)] {
+        for ask in [
+            PracticeAsk::Begin,
+            take("greatsword", ""),
+            PracticeAsk::Form(true),
+        ] {
             assert_eq!(
                 run.practice_ask(id, ask),
                 Err(w(W::SaidPracticeNoneHereText).to_string())
@@ -941,7 +945,10 @@ mod tests {
         run.practise(id, None);
         let p = run.zone.player(id).unwrap();
         assert_eq!(p.gear, better);
-        assert_eq!((p.worn.primary, p.worn.locked), (run.pack.find("bow"), locked::SPELL));
+        assert_eq!(
+            (p.worn.primary, p.worn.locked),
+            (run.pack.find("bow"), locked::SPELL)
+        );
     }
 
     /// The marks of the rule that a practising body passes no trial: a blow at a
@@ -961,10 +968,14 @@ mod tests {
             absorbed: 0,
             at: Vec3::ZERO,
         };
-        let over = |run: &mut Run| run.directed_encounter(POST.into(), EncounterState::Reset, vec![]);
+        let over =
+            |run: &mut Run| run.directed_encounter(POST.into(), EncounterState::Reset, vec![]);
 
         // Not practising: nothing marks.
-        run.practice_marks(&[hit(id, master, HitKind::Melee), hit(master, id, HitKind::Melee)]);
+        run.practice_marks(&[
+            hit(id, master, HitKind::Melee),
+            hit(master, id, HitKind::Melee),
+        ]);
         assert!(!run.practised.marked(POST, id));
 
         // Practising: its blow marks; so does the master's on it.
@@ -972,7 +983,10 @@ mod tests {
         run.practice_marks(&[hit(id, master, HitKind::Projectile)]);
         assert!(run.practised.marked(POST, id));
         over(&mut run);
-        assert!(!run.practised.marked(POST, id), "the mark goes with the fight");
+        assert!(
+            !run.practised.marked(POST, id),
+            "the mark goes with the fight"
+        );
         run.practice_marks(&[hit(master, id, HitKind::Melee)]);
         assert!(run.practised.marked(POST, id));
         over(&mut run);
@@ -986,15 +1000,18 @@ mod tests {
         over(&mut run);
 
         // A bolt loosed while practising, the practice ended, and the bolt lands.
-        run.practice_marks(&[ZoneEvent::AreaSpawned { id: 9000, owner: id }]);
+        run.practice_marks(&[ZoneEvent::AreaSpawned {
+            id: 9000,
+            owner: id,
+        }]);
         run.practise(id, None);
         assert!(!run.hub_slots[&id].practising());
         run.practice_marks(&[hit(id, master, HitKind::Melee)]);
-        assert!(!run.practised.marked(POST, id), "its own hand, after the end");
-        run.practice_marks(&[
-            hit(id, master, HitKind::Area),
-            ZoneEvent::AreaRemoved(9000),
-        ]);
+        assert!(
+            !run.practised.marked(POST, id),
+            "its own hand, after the end"
+        );
+        run.practice_marks(&[hit(id, master, HitKind::Area), ZoneEvent::AreaRemoved(9000)]);
         assert!(run.practised.marked(POST, id));
         over(&mut run);
         // With that gone, nothing of the practice is left to mark with.
@@ -1014,7 +1031,10 @@ mod tests {
             let g = run.zone.player(id).unwrap().mover.guns[0];
             (g.magazine, g.reserve)
         };
-        assert_eq!(run.zone.player(id).unwrap().worn.primary, run.pack.find("musket"));
+        assert_eq!(
+            run.zone.player(id).unwrap().worn.primary,
+            run.pack.find("musket")
+        );
         assert_eq!(gun(&run), (1, 29));
         run.zone.player_mut(id).unwrap().mover.guns[0].magazine = 0;
 
@@ -1029,56 +1049,5 @@ mod tests {
         run.practise(id, None);
         assert_eq!(gun(&run), (0, 29));
         assert_eq!(run.hub_slots[&id].stacks[0].quantity, 29);
-    }
-}
-
-#[cfg(test)]
-mod probe {
-    use super::*;
-    use gm_core::sim::{Input, buttons};
-    #[tokio::test]
-    async fn probe_shot() {
-        let (mut run, id) = super::tests::a_yard_pub();
-        let bsp = run.world.clone();
-        let mut t = 1u32;
-        let mut go = |run: &mut Run, buttons: u16, held: u8, n: u32| {
-            for _ in 0..n {
-                let input = Input { buttons, held, ..Input::default() };
-                run.zone.queue_input(id, t, input, 0);
-                run.zone.step(&bsp.bsp);
-                run.zone.events.clear();
-                t += 1;
-            }
-        };
-        let show = |run: &Run, what: &str| {
-            let p = run.zone.player(id).unwrap();
-            let kit = &p.sheet.kit;
-            eprintln!("{what}: guns {:?} held {} in_hand {:?} primary {:?} secondary {:?} knife {:?} abilities {:?} cds {:?} now {}",
-                p.mover.guns.map(|g| (g.magazine, g.reserve, g.reload_until)), p.mover.held, p.mover.in_hand(kit), kit.primary, kit.secondary, kit.knife,
-                kit.abilities.iter().map(|a| a.id.0).collect::<Vec<_>>(), &p.mover.cooldowns[..6], p.last_input_tick);
-        };
-        show(&run, "start");
-        go(&mut run, buttons::PRIMARY, 0, 20);
-        show(&run, "after shot 1");
-        go(&mut run, 0, 2, 64);
-        show(&run, "knife");
-        run.practice_ask(id, PracticeAsk::Begin).unwrap();
-        show(&run, "begun");
-        go(&mut run, 0, 0, 64);
-        show(&run, "gun in hand");
-        go(&mut run, buttons::PRIMARY, 0, 64);
-        show(&run, "after the practice shot");
-        for i in 0..200 {
-            go(&mut run, 0, 0, 1);
-            let events_like = run.zone.player(id).unwrap().mover.guns[0];
-            if events_like.magazine == 1 && events_like.reserve == 29 {
-                run.happened_rounds_loaded(id, 0, 1);
-                eprintln!("loaded at step {i}");
-                break;
-            }
-        }
-        show(&run, "after the free load");
-        go(&mut run, buttons::PRIMARY, 0, 64);
-        show(&run, "after the second practice shot");
     }
 }
