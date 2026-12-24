@@ -856,6 +856,48 @@ fn the_last_blows_are_kept_with_what_they_were_and_ticks_are_one_row() {
     assert_eq!(log.last().count(), 0);
 }
 
+/// The killing blow is of the ability that deals what the zone says it was, among those its
+/// body was at: a slow frame saw a cutthroat already at the stab after the cut that killed
+/// (2026-12-24: "Rising Stab, 4 Slash damage").
+#[test]
+fn the_killing_blow_is_of_an_ability_that_can_have_dealt_it() {
+    let pack = pack();
+    let mut log = Blows::default();
+    log.acting(7, 1, 1.0);
+    log.acting(7, 2, 1.1);
+    log.acting(7, 1, 1.2);
+    log.acting(7, 3, 1.3);
+    log.took(7, 4, &[], 1.4);
+    let blow = log.last().next().expect("a blow");
+    assert_eq!(
+        (blow.by, blow.acts.as_slice()),
+        (By::Ability(3), &[3, 1, 2][..])
+    );
+    let def = |key: &str| &pack.abilities[index(&pack, key) as usize];
+    use gm_net::control::Delivery;
+    for (key, by, kind, can) in [
+        ("dagger", Delivery::Melee, DamageType::Slash, true),
+        ("dagger", Delivery::Melee, DamageType::Pierce, false),
+        ("dagger", Delivery::Projectile, DamageType::Slash, false),
+        (
+            "throwing_knife",
+            Delivery::Projectile,
+            DamageType::Pierce,
+            true,
+        ),
+        ("throwing_knife", Delivery::Melee, DamageType::Pierce, false),
+        // A spell takes its caster's element.
+        ("firebolt", Delivery::Projectile, DamageType::Water, true),
+        ("firebolt", Delivery::Projectile, DamageType::Blunt, false),
+    ] {
+        assert_eq!(
+            death::can_be(def(key), by, kind),
+            can,
+            "{key} {by:?} {kind:?}"
+        );
+    }
+}
+
 #[test]
 fn a_death_is_said_plainly_with_what_is_known() {
     let cutthroat = Who::creature("cutthroat", "Cutthroat");

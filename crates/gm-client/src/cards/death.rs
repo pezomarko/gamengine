@@ -4,9 +4,9 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use gm_core::build::StageDef;
-use gm_core::vocab::{DamageType, Status};
-use gm_net::control::Advice;
+use gm_core::build::{AbilityDef, StageDef};
+use gm_core::vocab::{AreaEffect, DamageType, Status, Trigger, Verb};
+use gm_net::control::{Advice, Delivery};
 use gm_words::{W, find, num, say, w};
 
 use super::{CardAction, height, lead, plain, rule, sentence, unarmed};
@@ -21,6 +21,9 @@ const KEPT: usize = 12;
 /// How long after a body was last seen acting an ability a blow of its is still read as
 /// that ability's: a bolt's flight.
 const ACT_SECS: f32 = 2.0;
+/// How many abilities a body was seen at are kept: a chain's stages follow one another
+/// faster than a slow frame.
+const ACTS: usize = 3;
 /// The picture beside a row, in dots.
 const ICON: f32 = 22.0;
 /// The skull at the card's head: the skin's own size.
@@ -43,6 +46,30 @@ pub(crate) struct Blow {
     pub by: By,
     pub amount: u32,
     pub times: u32,
+    /// What its body was at in the moments before it, the last first: the killing blow is of
+    /// the one that fits what the zone says of it (`can_be`).
+    pub acts: Vec<u16>,
+}
+
+/// Whether a blow the zone tells of, by how it was delivered and what kind it was, can be of
+/// that ability: of its arc, of its bolt, or of an area, its own or its bolt's. (A spell
+/// takes its caster's element, so an element of the pack's fits any.)
+pub(crate) fn can_be(def: &AbilityDef, by: Delivery, dtype: DamageType) -> bool {
+    use DamageType::{Blunt, Pierce, Slash};
+    let steel = |kind| matches!(kind, Slash | Pierce | Blunt);
+    let fits = |kind| kind == dtype || (!steel(kind) && !steel(dtype));
+    let area = |a: &AreaEffect| a.damage.is_some_and(|d| fits(d.dtype));
+    def.ability.steps.iter().any(|step| match (&step.verb, by) {
+        (Verb::MeleeArc(arc), Delivery::Melee) => fits(arc.damage.dtype),
+        (Verb::Projectile(bolt), Delivery::Projectile) => fits(bolt.damage.dtype),
+        (Verb::AreaEffect(a), Delivery::Area) => area(a),
+        (Verb::Projectile(bolt), Delivery::Area) => bolt
+            .on_hit
+            .iter()
+            .chain(&bolt.on_expire)
+            .any(|t| matches!(t, Trigger::Area(a) if area(a))),
+        _ => false,
+    })
 }
 
 /// The last blows the own body took in this life, and what everybody in sight was last seen
@@ -50,13 +77,17 @@ pub(crate) struct Blow {
 #[derive(Default)]
 pub(crate) struct Blows {
     taken: VecDeque<Blow>,
-    acts: HashMap<u32, (u16, f32)>,
+    /// By body: the abilities, the last first, and when each was last seen.
+    acts: HashMap<u32, Vec<(u16, f32)>>,
 }
 
 impl Blows {
     /// A body in sight acts an ability this frame (its index in the pack).
     pub(crate) fn acting(&mut self, body: u32, ability: u16, now: f32) {
-        self.acts.insert(body, (ability, now));
+        let acts = self.acts.entry(body).or_default();
+        acts.retain(|(seen, _)| *seen != ability);
+        acts.insert(0, (ability, now));
+        acts.truncate(ACTS);
     }
 
     /// A blow on the own body: `effects` are the harmful effects over time it carries, with
@@ -76,15 +107,21 @@ impl Blows {
             .iter()
             .find(|(_, source, most)| *source == from && amount <= *most)
             .map(|(status, _, _)| By::Effect(*status));
-        let by = tick.unwrap_or_else(|| match self.acts.get(&from) {
-            Some((ability, at)) if now - at <= ACT_SECS => By::Ability(*ability),
-            _ => By::Unseen,
-        });
+        let acts: Vec<u16> = self
+            .acts
+            .get(&from)
+            .into_iter()
+            .flatten()
+            .filter(|(_, at)| now - at <= ACT_SECS)
+            .map(|(ability, _)| *ability)
+            .collect();
+        let act = acts.first().map_or(By::Unseen, |last| By::Ability(*last));
         self.push(Blow {
             from,
-            by,
+            by: tick.unwrap_or(act),
             amount,
             times: 1,
+            acts,
         });
     }
 

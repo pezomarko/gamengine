@@ -878,9 +878,10 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   keeps itself of the `Hit`s, the ticks of one bleed being one row), what to try (the zone's
   `Advice` by its code, then the creature's own `tip`), where one gets up and when. "Get
   up" is off, with its reason, until the zone's timer is over or while a fight holds its
-  dead; Close puts the card away before. "Change my build" is there while unbound. The
-  ability of a blow is the one its body was last seen acting, within two seconds: where
-  that is not known no name is given, never a guess.
+  dead; Close puts the card away before. "Change my build" is there while unbound. The zone
+  does not say which ability a blow was of: it is one its body was seen acting in the two
+  seconds before, and for the killing blow the one that can have dealt what the zone says it
+  was (how it was delivered and its kind of damage). Where none fits no name is given.
 - **The rite's card**: the hub's copy of the build in plain words, the form the Essence
   takes in which weapon (one of a kind, four at most to choose from), what cannot be
   undone, and a box to tick. "Bind this build" is off until it is ticked and never pressed
@@ -894,7 +895,8 @@ On the record: the screen's name is `result`, `death` or `rite`, and the ids are
 Rejected: the mockups' "a quarter of the damage" (the rule is that one took part); a card
 for the Yard (nobody fought beside one: a banner says it while one plays on); a number for
 the threshold on the card of a fight that did not count (it read as an insult: "0% of your
-party's work"); a guess at the ability that killed.
+party's work"); the ability last seen as the one that killed (a slow frame saw a cutthroat
+at the stab after the cut that killed: "Rising Stab, 4 Slash damage").
 
 Read by Gemini 3.1 Pro (2026-12-24, the code alone): five findings, three taken: a stage
 fought again and passed before its first result was shown kept the failure's card and hung

@@ -106,14 +106,24 @@ impl App {
             _ => Status::Bleed,
         };
         let effect_name = find("status", effect.name(), "name").unwrap_or_default();
+        // The ability of the killing blow: of those its body was at, the one that deals what
+        // the zone says it was; where none does, none is named.
+        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        let fits = |i: &&u16| {
+            let def = pack.and_then(|p| p.abilities.get(**i as usize));
+            def.is_some_and(|def| death::can_be(def, d.by, d.dtype))
+        };
         let mut rows = Vec::new();
         let mut with = None;
         for (i, blow) in self.screens.moments.blows.last().enumerate() {
             let last = i == 0 && blow.from == d.killer;
             let by = match blow.by {
                 _ if last && over_time => death::By::Effect(effect),
-                // A blow of a hand is no tick, whatever it took.
-                death::By::Effect(_) if last => death::By::Unseen,
+                _ if last => blow
+                    .acts
+                    .iter()
+                    .find(fits)
+                    .map_or(death::By::Unseen, |i| death::By::Ability(*i)),
                 by => by,
             };
             let row = self.death_row(blow, by, last.then_some(d.dtype));
