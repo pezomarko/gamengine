@@ -34,6 +34,7 @@ fn quiet() -> Facts {
         known: true,
         struck: false,
         attack: Attack::Close,
+        striking: false,
         dummy: None,
         foe: None,
         foes: 0,
@@ -346,7 +347,7 @@ fn the_first_minute_is_one_lesson_after_another() {
     p.run(4.0);
     assert_eq!(p.up(), None, "the banner is read first");
     p.facts.banner = false;
-    p.run(1.0);
+    p.run(CALM_SECS + 0.5);
     assert_eq!(p.up().as_deref(), Some("second"));
     p.facts.second.as_mut().expect("the move").used = true;
     p.run(3.0);
@@ -453,6 +454,69 @@ fn a_new_character_of_an_old_name_is_taught_again() {
     assert_eq!(fresh.up().as_deref(), Some("look"));
 }
 
+/// The sentence that is up.
+fn up_says(p: &Play) -> String {
+    let (up, _) = p.notices.shown(Lane::Teaching).next().expect("a lesson");
+    match &up.payload {
+        crate::notice::Payload::Teach(text) => text.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// What a newcomer does (filmed 2026-12-24): walks to three metres from the dummy, where
+/// the tracker says "Here", and strikes the air. The lesson says so, and does not leave him
+/// alone with it after its twenty seconds.
+#[test]
+fn a_first_blow_that_met_only_the_air_is_told_what_was_wrong_until_one_lands() {
+    let mut p = Play::grown(quiet(), "attack");
+    p.taught.forget("Ana");
+    for l in LESSONS
+        .iter()
+        .filter(|l| !["attack", AFTER_A_BLOW].contains(&l.id))
+    {
+        p.taught.learn("Ana", l.id);
+    }
+    p.facts.struck = false;
+    p.facts.dummy = Some(("Training Dummy".to_string(), 80.0));
+    p.run(2.0);
+    assert!(up_says(&p).starts_with("Walk up to a Training Dummy."));
+    p.facts.striking = true;
+    p.run(0.5);
+    assert!(up_says(&p).starts_with("Walk up"), "it may still land");
+    p.facts.striking = false;
+    p.run(1.0);
+    assert!(up_says(&p).starts_with("That missed. Go right up to the Training Dummy"));
+    p.run(TEACH_SECS);
+    assert_eq!(p.up(), None, "twenty seconds are twenty seconds");
+    assert!(!p.had("attack"));
+    p.run(AGAIN_SECS + 1.0);
+    assert_eq!(p.up().as_deref(), Some("attack"), "and here it is again");
+    p.facts.struck = true;
+    p.run(1.0);
+    assert!(p.had("attack") && p.up().is_none());
+}
+
+/// Between two blows of a fight, and in the frame before a banner, nothing flashes up.
+#[test]
+fn a_moment_of_calm_is_a_second_long() {
+    let mut p = Play::grown(quiet(), "build");
+    p.facts.fighting = true;
+    p.facts.opened = true;
+    for _ in 0..5 {
+        p.facts.fighting = true;
+        p.run(2.0);
+        p.facts.fighting = false;
+        p.run(0.5);
+        p.facts.banner = true;
+        p.run(0.5);
+        p.facts.banner = false;
+        p.run(0.5);
+    }
+    assert!(p.said.is_empty(), "{:?}", p.said);
+    p.run(CALM_SECS);
+    assert_eq!(p.up().as_deref(), Some("build"));
+}
+
 /// Two that cannot wait: the health is low while the parry is still being learned. The
 /// bandage comes first, and the guard's lesson again after it.
 #[test]
@@ -486,11 +550,7 @@ fn what_weak_and_resisted_mean_is_said_by_the_first_blow_that_had_it() {
         assert_eq!(p.up().as_deref(), Some("weak"));
         p.lessons.tagged(!strong);
         p.run(1.0);
-        let up = p.notices.shown(Lane::Teaching).next().expect("it").0;
-        let crate::notice::Payload::Teach(text) = &up.payload else {
-            panic!("{up:?}");
-        };
-        assert!(text.contains(says), "{text}");
+        assert!(up_says(&p).contains(says), "{}", up_says(&p));
     }
     // Behind another lesson the blow grows old: it is said at the next one.
     let mut p = Play::grown(quiet(), "weak");
@@ -610,6 +670,7 @@ fn asked(facts: &Facts, style: Style, platform: Platform) -> Vec<(&'static str, 
     }
     let did = Did {
         tag: facts.target.map(|_| (false, 0.0)),
+        struck: facts.target.map(|_| 2.0),
         ..Did::default()
     };
     // What a keyboard in the Classic style alone is taught.

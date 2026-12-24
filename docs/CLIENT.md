@@ -851,7 +851,7 @@ table.
 | Lesson | Due | Ends | Says (Action, a keyboard) |
 |---|---|---|---|
 | `look`, `move` | the first frame | the view turned 30°; walked 3 m | Move the mouse to look around. / `W A S D` to walk. `Space` to jump. |
-| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a Training Dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic) |
+| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a Training Dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to the Training Dummy, then `Left click`.) |
 | `body_skill` | after the first blow, out of a fight | the skill was used | `1` to try Mighty Strike, your body's skill. Use it up close. |
 | `objective` | after it, the goal further than 8 m | read; at the goal | What to do next is at the top right. The gold marker shows where. |
 | `weak` | a blow's number said "Weak!" or "Resisted" | read | "Weak!" means your element hurts this foe more. The icons at the top say which. |
@@ -869,8 +869,14 @@ table.
 
 - **Who does the thing before being told is not told.**
 - "Read" is ten seconds of the strip on the screen, with nothing to do. Every lesson leaves
-  after twenty (`TEACH_SECS`), done or not. Neither clock runs while nobody touches anything
+  after twenty (`TEACH_SECS`), done or not, and is had. Neither clock runs while nobody touches anything
   for five seconds, or while a window or a card covers the lane.
+- **The walk and the first blow are not had by their twenty seconds**: they come back fifteen
+  seconds later until they are done. Filmed as a newcomer plays it (a frame a second, the
+  same day): he walks to three metres from the dummy, where the tracker says "Here", strikes
+  the air, and the only sentence with the key was gone for good after twenty seconds.
+- Calm is a second without a fight and without a banner: a lesson that waited for it flashed
+  up for a frame between two blows.
 - A lesson is up a second at least, and a second passes between two. One whose moment goes
   before it was up five seconds comes back with the next such moment.
 - The urgent two take the lane from the others (a blow is coming), the bandage from the guard.

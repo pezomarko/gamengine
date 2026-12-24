@@ -1778,11 +1778,14 @@ text_touch = "Drag on the left side of the screen to walk."
 text_touch_classic = "Tap the ground to walk there."
 
 # One strikes with a weapon that has to be close, shoots with one that aims, and looks
-# through the scope of a gun that has one (without it a musket spreads wide).
+# through the scope of a gun that has one (without it a musket spreads wide). text_missed:
+# a blow was struck and met nobody.
 [teach.attack]
 text = "Walk up to a {name}. {k.attack} to attack it."
 text_classic = "Click a {name} to choose it. Click it again to attack."
+text_missed = "That missed. Go right up to the {name}, then {k.attack}."
 text_touch = "Walk up to a {name}, then tap the right side to attack."
+text_missed_touch = "That missed. Go right up to the {name}, then tap the right side."
 text_touch_classic = "Tap a {name} to choose it. Tap it again to attack."
 
 [teach.shoot]

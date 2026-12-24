@@ -138,6 +138,7 @@ impl App {
             known: journey.is_some(),
             struck: o.hud.struck || journey.is_some_and(struck),
             attack: attack(c),
+            striking: cell(o, &cells, "attack").is_some_and(|a| a.used),
             dummy: near.dummy,
             foe: near.foe,
             foes: near.foes,

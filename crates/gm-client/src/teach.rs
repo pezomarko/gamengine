@@ -13,6 +13,9 @@
 //! - What cannot wait (a blow is coming, the health is low) takes the lane from what can.
 //! - A lesson whose moment passes before it could be read comes back with the next such
 //!   moment; one that could be read, was done, or ran out its twenty seconds does not.
+//! - The two without which nothing goes on (the walk, the first blow) come back until they
+//!   are done: a newcomer who has not landed a blow in twenty seconds needs the key more
+//!   than before, not less.
 
 use glam::Vec3;
 use gm_words::{Arg, W, fill, w};
@@ -38,6 +41,15 @@ const IDLE_SECS: f32 = 5.0;
 const NEWS_SECS: f32 = 10.0;
 /// The number's own word ("Weak!", "Resisted") is news this long after the blow.
 const TAG_SECS: f32 = 4.0;
+/// Out of a fight, or past a banner, for this long: what waits for that comes then. (A blow
+/// between two of a fight, or a banner a frame behind what it tells, is no such moment.)
+const CALM_SECS: f32 = 1.0;
+/// A blow struck this long ago that landed on nobody missed: the zone's word of one that
+/// landed is here sooner.
+const MISS_SECS: f32 = 1.0;
+/// One without which nothing goes on (`Lesson::needed`) comes back this long after its
+/// twenty seconds.
+const AGAIN_SECS: f32 = 15.0;
 
 /// What the weapon in hand asks for before it hits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -128,6 +140,8 @@ pub(crate) struct Facts {
     pub known: bool,
     pub struck: bool,
     pub attack: Attack,
+    /// The weapon in hand strikes now, or did a moment ago.
+    pub striking: bool,
     /// The nearest creature that only stands there: what it is called, and how far.
     pub dummy: Option<(String, f32)>,
     /// How many units nearer the body would be seen by a creature that fights (under
@@ -176,8 +190,12 @@ struct Did {
     /// Degrees the view turned, units walked.
     turned: f32,
     walked: f32,
-    /// Seconds since anything was done.
+    /// Seconds since anything was done; since the last fight; since the last banner.
     idle: f32,
+    calm: f32,
+    told: f32,
+    /// Seconds since the first blow was struck.
+    struck: Option<f32>,
     /// Seconds the guard was held up.
     guarded: f32,
     blocked: bool,
@@ -232,6 +250,13 @@ impl Did {
             *did |= used(cell);
             acting |= used(cell);
         }
+        self.calm = if f.fighting { 0.0 } else { self.calm + dt };
+        self.told = if f.banner { 0.0 } else { self.told + dt };
+        self.struck = match self.struck {
+            Some(ago) => Some(ago + dt),
+            None => f.striking.then_some(0.0),
+        };
+        acting |= f.striking;
         self.sat |= f.seated;
         self.sheet |= f.sheet;
         if let Some((_, ago)) = &mut self.tag {
@@ -302,6 +327,9 @@ struct Lesson {
     id: &'static str,
     /// It takes the lane from one that can wait.
     urgent: bool,
+    /// Nothing goes on before the thing was done: not had by its twenty seconds, it comes
+    /// back until then.
+    needed: bool,
     /// Its moment is here (`true`: it is up, and the moment may be a little looser).
     due: fn(&Facts, &Did, bool) -> bool,
     /// There is nothing more to teach: the thing was done, or what only had to be read
@@ -322,6 +350,7 @@ impl Lesson {
         Lesson {
             id,
             urgent: false,
+            needed: false,
             due,
             done,
             words,
@@ -331,6 +360,11 @@ impl Lesson {
 
     const fn urgent(mut self) -> Lesson {
         self.urgent = true;
+        self
+    }
+
+    const fn needed(mut self) -> Lesson {
+        self.needed = true;
         self
     }
 
@@ -394,18 +428,29 @@ fn within(far: Option<f32>, metres: f32) -> bool {
 }
 
 /// The banner's news were read (a lesson that is up is not taken down by the next).
-fn told(f: &Facts, up: bool) -> bool {
-    up || !f.banner
+fn told(d: &Did, up: bool) -> bool {
+    up || d.told >= CALM_SECS
 }
 
 /// Neither in a fight nor behind a banner.
-fn calm(f: &Facts, up: bool) -> bool {
-    !f.fighting && told(f, up)
+fn calm(d: &Did, up: bool) -> bool {
+    told(d, up)
+        && if up {
+            d.calm > 0.0
+        } else {
+            d.calm >= CALM_SECS
+        }
 }
 
-/// How one strikes: by the style, and by what the weapon in hand asks for.
-fn attack_words(f: &Facts, _: &Did) -> Rows {
+/// How one strikes: by the style, and by what the weapon in hand asks for. A blow that met
+/// only the air was struck from too far away, as every newcomer's first is: said so. (The
+/// Classic style walks up by itself.)
+fn attack_words(f: &Facts, d: &Did) -> Rows {
+    let missed = d.struck.is_some_and(|ago| ago >= MISS_SECS);
     let rows = match f.attack {
+        Attack::Close if missed => {
+            Rows::of(W::TeachAttackTextMissed).touch(W::TeachAttackTextMissedTouch)
+        }
         Attack::Close => Rows::of(W::TeachAttackText).touch(W::TeachAttackTextTouch),
         // (The scope is the First Person style's: no other holds a gun.)
         Attack::Scoped if f.style == Style::Fps => {
@@ -474,7 +519,8 @@ const LESSONS: &[Lesson] = &[
                 .touch(W::TeachMoveTextTouch)
                 .touch_classic(W::TeachMoveTextTouchClassic)
         },
-    ),
+    )
+    .needed(),
     Lesson::new(
         "attack",
         |f, _, up| {
@@ -483,7 +529,8 @@ const LESSONS: &[Lesson] = &[
         },
         |f, _, _| f.struck,
         attack_words,
-    ),
+    )
+    .needed(),
     Lesson::new(
         "body_skill",
         |f, _, _| f.struck && !f.fighting && f.body.is_some(),
@@ -499,7 +546,7 @@ const LESSONS: &[Lesson] = &[
     ),
     Lesson::new(
         "objective",
-        |f, _, up| f.struck && calm(f, up) && f.goal.is_some_and(|far| far > 8.0 * METRE || up),
+        |f, d, up| f.struck && calm(d, up) && f.goal.is_some_and(|far| far > 8.0 * METRE || up),
         |f, _, up| up >= NEWS_SECS || within(f.goal, 5.0),
         |_, _| Rows::of(W::TeachObjectiveText),
     ),
@@ -516,7 +563,7 @@ const LESSONS: &[Lesson] = &[
     ),
     Lesson::new(
         "second",
-        |f, _, up| f.second.is_some() && told(f, up),
+        |f, d, up| f.second.is_some() && told(d, up),
         |_, d, _| d.second,
         |_, _| {
             Rows::of(W::TeachSecondText)
@@ -527,23 +574,23 @@ const LESSONS: &[Lesson] = &[
     .of(|f| f.second.as_ref()),
     Lesson::new(
         "weapon_skill",
-        |f, _, up| f.weapon.is_some() && told(f, up),
+        |f, d, up| f.weapon.is_some() && told(d, up),
         |_, d, _| d.weapon,
         |_, _| Rows::of(W::TeachWeaponSkillText).touch(W::TeachWeaponSkillTextTouch),
     )
     .of(|f| f.weapon.as_ref()),
     Lesson::new(
         "signature",
-        |f, _, up| f.signature.is_some() && told(f, up),
+        |f, d, up| f.signature.is_some() && told(d, up),
         |_, d, _| d.signature,
         |_, _| Rows::of(W::TeachSignatureText).touch(W::TeachSignatureTextTouch),
     )
     .of(|f| f.signature.as_ref()),
     Lesson::new(
         "rest",
-        |f, _, up| {
+        |f, d, up| {
             let low = if up { 0.95 } else { 0.75 };
-            calm(f, up) && (f.health < low || f.mana < low - 0.35)
+            calm(d, up) && (f.health < low || f.mana < low - 0.35)
         },
         |_, d, up| d.sat && (up == 0.0 || up >= 2.0 * LEAST_SECS),
         |_, _| Rows::of(W::TeachRestText).touch(W::TeachRestTextTouch),
@@ -574,7 +621,7 @@ const LESSONS: &[Lesson] = &[
     ),
     Lesson::new(
         "squad",
-        |f, _, up| f.squad > 0 && calm(f, up),
+        |f, d, up| f.squad > 0 && calm(d, up),
         |_, _, up| up >= NEWS_SECS,
         |_, _| Rows::of(W::TeachSquadText),
     ),
@@ -590,13 +637,13 @@ const LESSONS: &[Lesson] = &[
     ),
     Lesson::new(
         "build",
-        |f, _, up| f.unbound && f.opened && calm(f, up),
+        |f, d, up| f.unbound && f.opened && calm(d, up),
         |_, d, _| d.sheet,
         |_, _| Rows::of(W::TeachBuildText).touch(W::TeachBuildTextTouch),
     ),
     Lesson::new(
         "journey_map",
-        |f, _, up| f.map && f.opened && calm(f, up),
+        |f, d, up| f.map && f.opened && calm(d, up),
         |_, _, up| up >= NEWS_SECS,
         |_, _| Rows::of(W::TeachJourneyMapText).touch(W::TeachJourneyMapTextTouch),
     ),
@@ -614,6 +661,8 @@ pub(crate) struct Lessons {
     up: Option<(usize, f32)>,
     /// Seconds until the next may come.
     quiet: f32,
+    /// One that ran out and is needed: seconds until it comes back.
+    rests: Option<(usize, f32)>,
     /// The marks were held against the journey (once a character's coming in).
     judged: bool,
 }
@@ -682,6 +731,10 @@ impl Lessons {
             return;
         }
         self.quiet -= dt;
+        self.rests = self
+            .rests
+            .map(|(i, secs)| (i, secs - dt))
+            .filter(|(_, secs)| *secs > 0.0);
         for (i, l) in LESSONS.iter().enumerate() {
             let waits = self.up.is_none_or(|(up, _)| up != i) && !taught.had(who, l.id);
             if waits && (l.due)(f, &self.did, false) && (l.done)(f, &self.did, 0.0) {
@@ -709,7 +762,9 @@ impl Lessons {
         if notices.teaching() != Some(l.id) {
             // Its twenty seconds are over, or the lanes were cleared (the zone was left).
             let over = notices.ran_out(l.id);
-            if over {
+            if over && l.needed {
+                self.rests = Some((i, AGAIN_SECS));
+            } else if over {
                 taught.learn(&self.who, l.id);
             }
             self.take_down(notices, if over { "ran out" } else { "cleared" });
@@ -749,8 +804,12 @@ impl Lessons {
 
     /// The first lesson that is due and was not had, of the urgent ones or of all.
     fn next(&self, f: &Facts, taught: &Taught, urgent: bool) -> Option<usize> {
-        LESSONS.iter().position(|l| {
-            (l.urgent || !urgent) && !taught.had(&self.who, l.id) && (l.due)(f, &self.did, false)
+        let rests = |i: usize| self.rests.is_some_and(|(r, _)| r == i);
+        LESSONS.iter().enumerate().position(|(i, l)| {
+            (l.urgent || !urgent)
+                && !rests(i)
+                && !taught.had(&self.who, l.id)
+                && (l.due)(f, &self.did, false)
         })
     }
 }
