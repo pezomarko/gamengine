@@ -872,7 +872,7 @@ scripts/dev/stage.sh down --slot 6
 | `sheet DIR [--out FILE] [--cols N]` | A contact sheet (`DIR/sheet.png`), 480-wide thumbnails, four a row. |
 | `diff DIR DIR...` | Per picture of the first directory: the share of pixels that differ from the same name in the others (a channel more than 8 of 255 apart) and the box around them. |
 | `web --slot S --out DIR [--build webgl\|webgpu] [--bin DIR]` | The first beats in a browser build (`scripts/build-web.sh` first, or `--bin DIR` with a `web/` in it from `scripts/dev/ci-bin.sh`; Node 22 or later): the page's own form, a body, the build, the list, the town, the menu, in headless Chromium at a 1920×1080 page. `webgl` (the default) runs on Chromium's software GPU; `webgpu` on the machine's GPU, because the software GPU leaves a WebGPU canvas white in a picture of the page. A page's pictures are its driver's: `say shot NAME` in `journey/web.ui`, taken by `web-run.mjs --shots DIR` when it reads the line, so a `sleep` stands on both sides of each. |
-| `place --slot S NAME ZONE X,Y,Z YAW`, `play --slot S ARGS...` | An offline character put somewhere (asked again for six seconds while the zone it left still holds it); `play.sh` on the slot (`give NAME`, `rite NAME FORM`, `gm EMAIL`, `hub ARGS`, `psql ARGS`). |
+| `place --slot S NAME ZONE X,Y,Z YAW`, `play --slot S ARGS...` | An offline character put somewhere (asked again for six seconds while the zone it left still holds it); `play.sh` on the slot (`give NAME`, `pass NAME STAGE` (the journey up to and with a stage), `rite NAME FORM`, `gm EMAIL`, `hub ARGS`, `psql ARGS`). |
 
 **The journey** is small scripts, one a sitting of a player, that whoever changes a screen
 edits with it: `10-arrive.ui` (login, new account, the creation screens by the lines of
@@ -1226,8 +1226,8 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_creature` | `creature`, `encounter` (`name#2` is another post of trial `name`), `angle` | zone, `gm-ai`, bots (`Bsp::creature_posts()`) | posts |
 | `gm_stall_grid` | `cols`, `rows`, `pitch`, `tile`, `angle`, `base_x`, `base_y` | zone, bots (`Bsp::stall_grids()`) | the market: `origin` is the centre of the first tile, at most 512 tiles a map |
 | `gm_forge`, `gm_shrine`, `gm_campfire` | `gm_forge`: `angle` | zone and client (`Bsp::forge_posts()`, `Bsp::points()`) | the smithy; `E` cleanses; rest |
-| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color` | zone (practice), client (the corner's label `place.<key>.name`, the fog) | places |
-| `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go |
+| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color` | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room, and **its box is a wall to who may not enter yet** (START.md 5, "In order"): it reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
+| `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go; the area a stage's goal stands in is its room when no area bears the stage's key (the altar's) |
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
 | `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::travels()`) | the prompt at a gate |
 | `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |

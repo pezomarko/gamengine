@@ -170,6 +170,9 @@ pub struct Raider {
     /// spend walking there.
     pub shrines: Vec<Vec3>,
     wash: Option<(Vec3, Tick)>,
+    /// It has just been turned back to a room (`turn_to`): what that stage lacks may be the
+    /// wash alone.
+    turned: bool,
     /// It gives no orders: a player has no key for any (COMPANIONS.md 5.3), and its squad
     /// does what it does by itself.
     pub silent: bool,
@@ -204,6 +207,7 @@ impl Raider {
             pressed: None,
             shrines: Vec::new(),
             wash: None,
+            turned: false,
             silent: false,
             late_ms: 0,
             met: None,
@@ -219,6 +223,35 @@ impl Raider {
 
     pub fn objective(&self) -> usize {
         self.at
+    }
+
+    /// Turn to another objective: the one it was on is behind a room that is shut to it
+    /// (START.md 5, "In order"), and this is the one that opens it. (It rests out first,
+    /// after a fight: the pass may still be on its way to the books.)
+    pub fn turn_to(&mut self, at: usize) {
+        if at != self.at && !matches!(self.phase, Phase::Rest { .. }) {
+            self.at = at;
+            self.turned = true;
+            self.phase = Phase::Advance;
+            self.target = None;
+            (self.clear_since, self.empty_since) = (None, None);
+        }
+    }
+
+    /// The shrine of a post's room, for one who takes part in its fight, and the ticks it
+    /// may spend walking there.
+    fn shrine(&self, s: &Senses<'_>, post: Vec3) -> Option<(Vec3, Tick)> {
+        let takes_part = self.fights || matches!(self.manner, Manner::Tanks | Manner::Mends);
+        let far = |at: &Vec3| (*at - post).length();
+        let near = |at: &Vec3| takes_part && far(at) < SHRINE_NEAR;
+        let shrines = self.shrines.iter().copied().filter(near);
+        let nearest = shrines.min_by(|a, b| far(a).total_cmp(&far(b)));
+        nearest.map(|at| (at, s.ticks(WASH_MS)))
+    }
+
+    /// The objectives, in the order it takes them.
+    pub fn objectives(&self) -> &[Vec3] {
+        &self.objectives
     }
 
     /// What it is doing, for logs.
@@ -360,13 +393,11 @@ impl Raider {
             self.target = None;
             self.phase = Phase::Rest { since: s.tick };
             self.home = Some(me);
-            let takes_part = self.fights || matches!(self.manner, Manner::Tanks | Manner::Mends);
-            let far = |at: &Vec3| (*at - objective).length();
-            let shrine = (self.shrines.iter().copied())
-                .filter(|at| takes_part && far(at) < SHRINE_NEAR)
-                .min_by(|a, b| far(a).total_cmp(&far(b)));
             // (One that a foe kept it from is still owed.)
-            self.wash = shrine.map(|at| (at, s.ticks(WASH_MS))).or(self.wash);
+            self.wash = self.shrine(s, objective).or(self.wash);
+        }
+        if std::mem::take(&mut self.turned) {
+            self.wash = self.shrine(s, objective).or(self.wash);
         }
         // To the shrine first, unless something is there to fight.
         if let Some((at, left)) = self.wash

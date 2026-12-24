@@ -27,7 +27,9 @@ const WARDEN: &str = gm_net::control::WARDEN;
 /// `HubRequest::Trial`: a zone reports a pass. The pass is one transaction (the trial's
 /// row; at a stage's first pass its reward; at the Warden's fall, until the rite is an
 /// act, the Essence's waking), and it is on the books when this answers: a zone tells
-/// its player only then, and repeats a report that was not answered.
+/// its player only then, and repeats a report that was not answered. A pass that comes
+/// before its turn (START.md 5, "In order") is answered with the stage that comes first,
+/// and nothing of it is written.
 pub(super) async fn trial(
     hub: &Arc<Hub>,
     auth: &ConnAuth,
@@ -80,6 +82,32 @@ pub(super) async fn trial(
         )
         .await
         .map_err(super::econ_err)?;
+    if let Some(first) = passed.waits_for {
+        // An honest player never gets here: the zone holds him before the room.
+        warn!(%zone, character, trial, first, "a pass out of its turn");
+        hub.db
+            .log(
+                &zone,
+                "out_of_turn",
+                &format!("{character} {trial}: {first} comes first"),
+            )
+            .await;
+        // The zone that let him get there has read his journey wrong, or long ago: it is
+        // given what the books say.
+        let here = hub.db.zone_of(character).await?.as_ref() == Some(&zone);
+        let gear = match here {
+            true => hub.econ.gear(character, &hub.cfg.items).await.ok(),
+            false => None,
+        };
+        return Ok(HubResponse::Passed(TrialPass {
+            first: false,
+            paid: Default::default(),
+            age_ms: 0,
+            coin_went_to: None,
+            gear: gear.map(super::reading),
+            waits_for: Some(first),
+        }));
+    }
     hub.db
         .log(&zone, "trial", &format!("{character} {trial} {secs}s"))
         .await;
@@ -124,6 +152,7 @@ pub(super) async fn trial(
         age_ms: passed.age_ms,
         coin_went_to: passed.coin_went_to,
         gear,
+        waits_for: None,
     }))
 }
 

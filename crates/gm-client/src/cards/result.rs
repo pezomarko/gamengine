@@ -117,6 +117,8 @@ pub(crate) fn why_not(failure: TrialFailure) -> String {
             ],
         ),
         TrialFailure::Practised => w(W::TrialcardPractised).to_string(),
+        // (Which stage comes first is the pack's to say: `Facts::lost`.)
+        TrialFailure::OutOfTurn { .. } => String::new(),
     }
 }
 
@@ -174,7 +176,7 @@ impl Facts {
         if r.passed {
             facts.won(r, stage, around, asks);
         } else {
-            facts.lost(r, around.now);
+            facts.lost(r, around.pack, around.now);
         }
         Some(facts)
     }
@@ -234,9 +236,15 @@ impl Facts {
         self.next = next_stage(around.pack, around.passed, &r.key, around.here);
     }
 
-    fn lost(&mut self, r: &TrialResult, now: f32) {
+    fn lost(&mut self, r: &TrialResult, pack: &ContentPack, now: f32) {
         if let Some(failure) = r.failure {
-            self.why = why_not(failure);
+            self.why = match failure {
+                TrialFailure::OutOfTurn { first } => pack
+                    .stages
+                    .get(first as usize)
+                    .map_or_else(String::new, |s| gm_words::order::out_of_turn(&s.key)),
+                failure => why_not(failure),
+            };
             if matches!(
                 failure,
                 TrialFailure::OwnShare { .. } | TrialFailure::NotThere
