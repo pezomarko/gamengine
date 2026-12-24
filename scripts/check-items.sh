@@ -166,7 +166,7 @@ for _ in 1 2 3; do
 done
 if "${hub[@]}" --grant-item Keeper cuirass core/iron,frame/oak,catalyst/ember > "$tmp/grant.log" 2>&1; then
   fail "a cuirass was granted with a catalyst it has no room for"
-elif plain "$tmp/grant.log" | /usr/bin/grep -aq "No Element Stone fits into Jerkin."; then
+elif /usr/bin/grep -aq "No Element Stone fits into Jerkin." < <(plain "$tmp/grant.log"); then
   ok "the operator's hand obeys the content: $(plain "$tmp/grant.log" | tail -1 | sed 's/^Error: //')"
 else
   show "$tmp/grant.log"; fail "the grant of a cuirass with a catalyst failed for another reason"
