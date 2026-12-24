@@ -172,8 +172,6 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             script_stuck: ScriptStuck::default(),
             #[cfg(not(target_arch = "wasm32"))]
             script_seen: Default::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            bolts_out: Vec::new(),
         },
         offline: Offline {
             #[cfg(not(target_arch = "wasm32"))]

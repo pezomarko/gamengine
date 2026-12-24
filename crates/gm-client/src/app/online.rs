@@ -559,8 +559,6 @@ impl App {
         let Some(c) = o.client.as_ref() else {
             return;
         };
-        let now = self.clock.started.elapsed().as_secs_f32();
-        self.scene.bolts_out.retain(|&end| end > now);
         let mut others: Vec<Drawn> = seen
             .others
             .iter()
@@ -610,7 +608,7 @@ impl App {
             }),
             others,
             front,
-            bolts: self.scene.bolts_out.len() as u32,
+            bolts: self.scene.effects.bolts_drawn() as u32,
             reads: self.scene.script_seen.reads,
         };
     }
@@ -2585,10 +2583,6 @@ impl App {
             .collect();
         for at in self.scene.effects.fly(&self.bsp, &bodies) {
             self.sound.landed(at);
-            #[cfg(not(target_arch = "wasm32"))]
-            if !self.scene.bolts_out.is_empty() {
-                self.scene.bolts_out.remove(0);
-            }
         }
     }
 
@@ -2650,10 +2644,6 @@ impl App {
                     })
                     .filter(|d| d.length_squared() > 0.5);
                 let dir = led.unwrap_or_else(|| gm_core::sim::view_dir(c.mover.yaw, c.mover.pitch));
-                #[cfg(not(target_arch = "wasm32"))]
-                self.scene.bolts_out.push(
-                    self.clock.started.elapsed().as_secs_f32() + p.lifetime as f32 * predicted.dt,
-                );
                 self.scene.effects.launch(crate::fx::Shot {
                     tick: *tick,
                     from,

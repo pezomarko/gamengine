@@ -229,11 +229,6 @@ struct Scene {
     /// frame, read by the script's lines at the start of the next.
     #[cfg(not(target_arch = "wasm32"))]
     script_seen: crate::script::stage::Game,
-    /// When each own bolt let go is over at the latest (its life, seconds since the start),
-    /// the first out first: a bolt is in the air until its drawn flight ends on something
-    /// or its life is over (what `wait bolt` reads).
-    #[cfg(not(target_arch = "wasm32"))]
-    bolts_out: Vec<f32>,
 }
 
 /// The map besides its BSP: its mesh until the renderer takes it, its palette, a map to

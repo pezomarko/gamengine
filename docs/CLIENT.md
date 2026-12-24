@@ -1158,7 +1158,7 @@ plays changed for it: the cue tests and the twenty patch hashes stand.
 **Waiting on the game** (2026-12-24): `wait stance`, `wait status` and `wait bolt` read what
 the frame before drew: every other body at the render tick (its stance, its statuses, how
 far it is), the own body as drawn (its stance from the prediction, CLIENT.md's own rule)
-and the own bolts in the air (let go and not yet ended on something, nor past their life).
+and the own bolts drawn in the air (the effects' own count: `Effects::bolts_drawn`).
 `front` is the target chosen in the Classic style, else the nearest body within 30 degrees
 of the view and 2,000 units; a name is a body's as a player reads it (`Training Dummy`),
 the nearest of that name. The line after a wait runs in the frame the wait was met in (it
