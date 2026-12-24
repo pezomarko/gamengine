@@ -1210,7 +1210,7 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     assert_eq!(
         direct.grant_stack(smith, "ball", 10).await,
         Err(EconError::Invalid(
-            "That is too many. The most one can carry is Musket Ball \u{d7}30.".into()
+            "That is too many. The limit is Musket Ball \u{d7}30.".into()
         ))
     );
     let kits = direct.grant_stack(smith, "kit", 2).await.unwrap();

@@ -697,8 +697,8 @@ A firearm names its stack: `firearm = { ammo = "ball", ... }` replaces `reserve`
 
 The hub (ECONOMY.md, ITEMS.md 4) gets one column, `items.quantity` (1–1,000, default 1).
 A stack is one row and one slot; `move_item` into a holder that already carries a stack
-of the template **merges** up to the cap and refuses the rest in words ("That is too many. The
-most one can carry is Musket Ball ×30."): that is the strict limit, and it holds for a stall's sale, a trade
+of the template **merges** up to the cap and refuses the rest in words ("That is too
+many. The limit is Musket Ball ×30."): that is the strict limit, and it holds for a stall's sale, a trade
 and a grant alike. A stack never splits in v1 (one drag moves it whole). Gear keeps
 `quantity = 1` and never merges. The same column answers ECONOMY.md 9's open question on
 stacking materials, if the director wants it answered the same way; nothing here needs it.

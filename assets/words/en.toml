@@ -2890,7 +2890,7 @@ text = "No path leads close enough for {ability}. Walk closer yourself."   # an 
 [said.bag_full]
 text = "Your inventory is full. Put something in storage or sell it first."  # HubError::Full "no room"; hub_link.rs:280, 305
 [said.stack_full]
-text = "That is too many. The most one can carry is {item} {n}."  # gm-hub economy.rs `at_the_cap`: said to whoever asked, so it is true of both sides of a trade ({n} is "×5")
+text = "That is too many. The limit is {item} {n}."  # gm-hub economy.rs `at_the_cap`: said to whoever asked, so it is true of both sides of a trade ({n} is "×5")
 [said.storage_full]
 text = "Your storage is full."
 [said.bar_cells]
@@ -2928,7 +2928,7 @@ text = "You already have a stall."                               # zone/market.r
 [said.stall_none]
 text = "You have no stall to close."
 [said.stall_overfull]
-text = "Your storage holds more than it can since your last stall closed. Take something out first."   # gm-hub economy.rs `stall_open`
+text = "Your storage is overfull since your last stall closed. Take something out first."   # gm-hub economy.rs `stall_open`
 [said.stall_tile_taken]
 text = "That tile is taken. Pick another."                       # zone/market.rs:51
 [said.forge_needs]
@@ -3056,13 +3056,13 @@ text = "The offer just changed. Wait a moment before accepting."   # HubError::C
 [said.trade_not_yours]
 text = "That is not yours to offer."                             # people.rs:266
 [said.trade_left]
-text = "The other one is not here any more. The trade was called off."
+text = "They are not here any more. The trade was called off."
 [said.trade_item_gone]
 text = "Something in the offer is no longer there. Look at it again."
 [said.trade_coin_short]
 text = "One of you has less coin than was offered. Look at the offer again."
 [said.trade_no_room]
-text = "One of you has no room for what was offered. Make room, then accept again."
+text = "One of you has no room for what was offered. If that is you, make room and accept again."
 [said.hire_own]
 text = "You cannot hire your own character."                     # economy.rs:3780
 [said.hire_gone]

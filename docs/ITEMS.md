@@ -389,7 +389,7 @@ the content's looks beside the pack
 | the keeper's own | That is your own stall. |
 | the purse | You do not have enough coin. (On the stall's screen: what it costs and what one has.) |
 | no room | Your inventory is full. Put something in storage or sell it first. |
-| past the cap of a stack | That is too many. The most one can carry is Bandage ×5. |
+| past the cap of a stack | That is too many. The limit is Bandage ×5. |
 | in a fight | Not during a fight. Wait until it is over. |
 | not the wearer's item, or no such item | That item is no longer in your inventory. |
 | a place that is not the item's | That is not worn on the head. It goes on the legs. |
