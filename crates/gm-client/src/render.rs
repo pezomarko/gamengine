@@ -899,9 +899,9 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
             }
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    let drawn = 0;
+    #[cfg(not(target_arch = "wasm32"))]
     let files = crate::art::progress();
+    #[cfg(not(target_arch = "wasm32"))]
     log::info!(
         "world tiles: {drawn} of {} layers from the pack, {} a side, {}; {} of {} files asked for are here",
         world.surfaces.len(),
@@ -1062,6 +1062,18 @@ fn world_gpu(
         if plan.tiles {
             let names: Vec<String> = layers.iter().map(|(n, _)| n.clone()).collect();
             crate::art::stream(&names, plan.format, plan.hi);
+            let asked = crate::art::progress();
+            log::info!(
+                "world tiles: {} files ({} bytes) asked of the store and the site, {} a side, {}",
+                asked.wanted,
+                asked.wanted_bytes,
+                plan.side,
+                if plan.compressed {
+                    plan.format.name()
+                } else {
+                    "decoded"
+                }
+            );
         }
         ArtTarget {
             diffuse,

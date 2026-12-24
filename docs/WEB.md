@@ -468,7 +468,21 @@ The faces of a map wear tiles (CONTENT.md 15), and a browser gets them from the 
   the town with the same profile fetches nothing and its first frame is inside the
   budget.
 
-MEASURED_WEB_ART
+Run in headless Chromium (2026-12-24, `scripts/web-run.mjs`, the town's offline walk; the
+machine was at a load of 320 to 370 with fourteen other builds, so the times are of that
+hour and the bytes and counts are what to read):
+
+| | Files | Bytes | Over the network | First frame |
+|---|---|---|---|---|
+| WebGL2 on the software GPU, first visit (256, decoded) | 22 | 961,312 | 917,616 by the report at 20 s (21 files), the rest after | 3,402 ms |
+| the same, second visit, the same profile | 22 | 961,312 | 0 | 2,268 ms |
+| WebGPU on the iGPU, a desktop (512, BC1) | 44, 22 of them the level above | 3,845,072 | 3,845,072 | 2,932 ms |
+| WebGPU on the iGPU, as a phone (`--mobile`: 256, BC1) | 22, none of the level above | 961,312 | 961,312 | 3,618 ms |
+
+Before this section the page fetched the 22 base chains one after another before the map
+was built, and nothing was drawn until the last had come; now the first frame waits for
+5.5 KB. A page served without the tiles' files draws the town whole in its average
+colours and lightmaps, and says in the log which files did not come.
 
 ## 5. The page
 
