@@ -50,9 +50,10 @@ pub const CUES_PER_FRAME: usize = 8;
 const SPREAD: f32 = 0.08;
 /// No beat: a body's own sound or a screen's (`Heard::beat`).
 pub const NO_BEAT: u8 = u8::MAX;
-/// A word of a hit this near its striker's area's landing is a body that area caught (the
-/// own hand's, a round trip more: its words come as they come).
-const CAUGHT_SECS: f32 = 0.3;
+/// A word of a hit this near its striker's area's landing is a body that area caught: an
+/// area's blow comes up to 0.35 s after its first sample (a Fireball's on the real client at
+/// 20 Hz, AP6a's run on stage slot 31), a Burn's pulse after it as soon as 0.48 s.
+const CAUGHT_SECS: f32 = 0.4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
