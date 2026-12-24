@@ -227,10 +227,64 @@ impl Run {
         // the body before this is asked; the client predicts with it, so it rides in `Worn`.
         worn.stamina_blows = p.gear.stamina_blows;
         worn.stamina_block = p.gear.stamina_block;
+        self.note_rounds(body);
         if self.zone.set_worn(body, worn.clone()) {
             info!(body, primary = ?worn.primary, guard = ?worn.guard, "worn");
+            // The body was rearmed, its guns as issued: what it carries is counted for
+            // the guns it holds now, and a gun it held before has the rounds it had.
+            self.restock(body);
+            self.keep_rounds(body);
             if let Some(s) = self.sessions.get(&body) {
                 s.send_control(FromZone::Worn(worn));
+            }
+        }
+    }
+
+    /// The stacks the hub last read for `body`, put into it again (`Zone::set_stacks`):
+    /// the reserve behind each gun it holds and the item bar. After whatever rearmed the
+    /// body or changed what its hands hold; a body without a slot of the hub carries
+    /// nothing to count.
+    pub(super) fn restock(&mut self, body: EntityId) {
+        if let Some(slot) = self.hub_slots.get(&body) {
+            self.zone.set_stacks(body, &slot.carried(), &slot.bar);
+        }
+    }
+
+    /// Before a body's kit changes: the rounds in the firearms it holds are remembered,
+    /// by ability (`HubSlot::rounds`).
+    pub(super) fn note_rounds(&mut self, body: EntityId) {
+        let (Some(p), Some(slot)) = (self.zone.player(body), self.hub_slots.get_mut(&body)) else {
+            return;
+        };
+        let kit = &p.sheet.kit;
+        for (g, hand) in p.mover.guns.iter().zip([kit.primary, kit.secondary]) {
+            let Some(a) = hand.map(|i| &kit.abilities[i as usize]) else {
+                continue;
+            };
+            if a.firearm.is_none() {
+                continue;
+            }
+            match slot.rounds.iter_mut().find(|(id, _)| *id == a.id.0) {
+                Some(known) => known.1 = g.magazine,
+                None => slot.rounds.push((a.id.0, g.magazine)),
+            }
+        }
+    }
+
+    /// After a body's kit changed: no firearm it holds has more rounds in it than it had
+    /// when it was last seen in a hand (`note_rounds`). A change of what is worn or of
+    /// the build is no reload.
+    pub(super) fn keep_rounds(&mut self, body: EntityId) {
+        let (Some(p), Some(slot)) = (self.zone.player_mut(body), self.hub_slots.get(&body)) else {
+            return;
+        };
+        let kit = &p.sheet.kit;
+        for (g, hand) in p.mover.guns.iter_mut().zip([kit.primary, kit.secondary]) {
+            let Some(a) = hand.map(|i| &kit.abilities[i as usize]) else {
+                continue;
+            };
+            if let Some((_, had)) = slot.rounds.iter().find(|(id, _)| *id == a.id.0) {
+                g.magazine = g.magazine.min(*had);
             }
         }
     }

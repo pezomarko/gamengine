@@ -10,6 +10,11 @@ use super::*;
 /// the character's own body from them (`Build::of_body`): the frame, the body skill and
 /// the bare hands are the body's and the content's, whatever was sent. Answered with
 /// the reading after the change.
+///
+/// Once the build is written the answer is that it was: a reading that fails after the
+/// write is answered `Done` (saved, nothing read), never an error, or the zone would tell
+/// its player "refused" of a build the character now has (`saved`). The build the
+/// character has already is taken and nothing is written.
 pub(super) async fn set_build(
     hub: &Arc<Hub>,
     auth: &ConnAuth,
@@ -50,6 +55,9 @@ pub(super) async fn set_build(
     )
     .and_then(|b| b.validate(content).map(|()| b))
     .map_err(|e| HubError::Invalid(e.to_string()))?;
+    if rebuilt == row.build {
+        return Ok(saved(hub, character, &rebuilt).await);
+    }
     if !hub
         .db
         .set_build_unbound(character, &zone, body, &rebuilt)
@@ -78,5 +86,27 @@ pub(super) async fn set_build(
         .gear(character, &hub.cfg.items)
         .await
         .map(|r| HubResponse::Econ(EconReply::Gear(reading(r))))
-        .map_err(econ_err)
+        .or_else(|e| Ok(unread(character, &rebuilt, &e)))
+}
+
+/// The answer to a `SetBuild` whose build the character has: the reading as it is now,
+/// or `Done` when it cannot be read.
+async fn saved(hub: &Arc<Hub>, character: CharacterId, build: &Build) -> HubResponse {
+    match hub.econ.gear(character, &hub.cfg.items).await {
+        Ok(r) => HubResponse::Econ(EconReply::Gear(reading(r))),
+        Err(e) => unread(character, build, &e),
+    }
+}
+
+/// The build is the character's and the reading after it failed: said in the log, and
+/// answered as saved with nothing read. The zone applies the build and keeps the reading
+/// it has; the next one (any change of what the character carries, the next claim)
+/// brings the rest.
+fn unread(character: CharacterId, build: &Build, e: &EconError) -> HubResponse {
+    warn!(
+        character,
+        mode = build.mode.name(),
+        "the build is saved and the reading after it failed: {e:?}"
+    );
+    HubResponse::Econ(EconReply::Done)
 }

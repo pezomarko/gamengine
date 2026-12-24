@@ -117,6 +117,7 @@ impl Run {
 
     /// Once a second under a hub: the periodic saves (staggered) and the ghosts that timed out.
     pub(super) fn hub_bookkeeping(&mut self) {
+        let mut back: Vec<EntityId> = Vec::new();
         if let Some(link) = &self.cfg.hub
             && self.scheduler.tick().is_multiple_of(self.rate.hz() as u64)
         {
@@ -135,6 +136,7 @@ impl Run {
                             // up to half a minute.
                             slot.last_save = now - SAVE_EVERY;
                             self.zone.set_ghost(id, false);
+                            back.push(id);
                             s.send_control(FromZone::TravelRefused(
                                 "the other zone never claimed you".into(),
                             ));
@@ -199,6 +201,10 @@ impl Run {
                 }
                 self.report.leaves += 1;
             }
+        }
+        // A build the hub took while a body was on its way and came back (MATRIX.md 25).
+        for id in back {
+            self.wear_waiting(id);
         }
     }
 
