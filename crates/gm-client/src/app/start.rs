@@ -447,7 +447,11 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
     };
     let palette = world::load_palette(&opts.palette);
     crate::art::set_root(&crate::install_root().join(&opts.assets));
-    let sim = Sim::at(&bsp, opts.start);
+    let mut sim = Sim::at(&bsp, opts.start);
+    if let Some(land) = &land {
+        sim.curr.origin = land.free_start(sim.curr.origin);
+        sim.prev = sim.curr;
+    }
     // The command line's password has done its work once the screens have it.
     let auto = auto_of(&opts);
     opts.password.clear();

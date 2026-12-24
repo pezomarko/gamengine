@@ -479,6 +479,18 @@ impl Land {
         bare_map(self.places.clone())
     }
 
+    /// Where a body that starts at `at` stands: there, or as little above it as frees it.
+    /// A start given at the ground's own height (a view's eye less its height, a spawn)
+    /// is in the ground by a rounding on a slope, and a body that starts in the ground
+    /// neither falls nor walks.
+    pub fn free_start(&self, at: Vec3) -> Vec3 {
+        use gm_core::trace::{CollisionWorld, Contents, Hull};
+        (0..256)
+            .map(|k| at + Vec3::Z * (k as f32 * 0.25))
+            .find(|&p| self.world.point_contents(Hull::Player, p) != Contents::Solid)
+            .unwrap_or(at)
+    }
+
     /// The light of a body standing on level ground in the sun, as a map gives it from the
     /// lightmap under its feet (`avatars::light_at`).
     pub fn body_light(&self) -> [f32; 3] {
@@ -1753,6 +1765,24 @@ mod tests {
         assert!(
             down.fraction < 1.0 && (down.end.z - (32.0 + 24.0)).abs() < 2.0,
             "{down:?}"
+        );
+        // A start at the ground's own height is in it on this slope; it is lifted clear by
+        // less than a unit, and a start in the air is left where it is.
+        use gm_core::trace::Contents;
+        let rest = Vec3::new(512.0, 512.0, 32.0 + 24.0);
+        assert_eq!(
+            land.world.point_contents(Hull::Player, rest),
+            Contents::Solid
+        );
+        let freed = land.free_start(rest);
+        assert!(freed.z > rest.z && freed.z - rest.z <= 1.5, "{freed}");
+        assert_ne!(
+            land.world.point_contents(Hull::Player, freed),
+            Contents::Solid
+        );
+        assert_eq!(
+            land.free_start(rest + Vec3::Z * 40.0),
+            rest + Vec3::Z * 40.0
         );
         assert!(land.airs.at(512.0, 512.0).sky.is_some());
         assert!(land.body_light()[0] > 0.8);

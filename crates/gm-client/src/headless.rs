@@ -174,6 +174,10 @@ pub fn run(opts: &Options) -> Result<(), Error> {
 
     // Let the player settle on the floor, then sweep the camera like the windowed bench does.
     let mut sim = Sim::at(&bsp, opts.start);
+    if let Some(land) = &land {
+        sim.curr.origin = land.free_start(sim.curr.origin);
+        sim.prev = sim.curr;
+    }
     let idle = MoveInput {
         yaw: sim.yaw,
         ..Default::default()
