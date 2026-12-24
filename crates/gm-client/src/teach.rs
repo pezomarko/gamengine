@@ -140,7 +140,7 @@ pub(crate) struct Facts {
     pub known: bool,
     pub struck: bool,
     pub attack: Attack,
-    /// The weapon in hand strikes now, or did a moment ago.
+    /// A blow of the own hand's is running.
     pub striking: bool,
     /// The nearest creature that only stands there: what it is called, and how far.
     pub dummy: Option<(String, f32)>,

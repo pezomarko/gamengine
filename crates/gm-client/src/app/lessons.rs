@@ -47,6 +47,17 @@ fn attack(c: &ClientState) -> Attack {
     }
 }
 
+/// A blow of the own hand's is running. (Read from the body and not from the attack's cell:
+/// a weapon that chains turns its cell to the next blow, ready, as the first begins.)
+fn striking(c: &ClientState) -> bool {
+    let blow = |s: &gm_core::vocab::Step| matches!(s.verb, Verb::MeleeArc(_));
+    c.mover.script.as_ref().is_some_and(|script| {
+        let kit = &c.sheet.kit;
+        let ability = kit.abilities.get(script.ability as usize);
+        ability.is_some_and(|a| a.steps.iter().any(blow))
+    })
+}
+
 fn guard(c: &ClientState, cells: &[HotbarCell]) -> Option<Guard> {
     let kit = &c.sheet.kit;
     let ability = &kit.abilities[kit.guard? as usize];
@@ -138,7 +149,7 @@ impl App {
             known: journey.is_some(),
             struck: o.hud.struck || journey.is_some_and(struck),
             attack: attack(c),
-            striking: cell(o, &cells, "attack").is_some_and(|a| a.used),
+            striking: striking(c),
             dummy: near.dummy,
             foe: near.foe,
             foes: near.foes,
