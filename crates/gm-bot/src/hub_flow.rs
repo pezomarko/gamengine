@@ -434,7 +434,10 @@ async fn flow(cfg: HubFlowConfig, newborn: Option<Newborn>) -> anyhow::Result<Hu
     out.zones.push(format!("{}:{}", ticket.zone, map));
     out.reports.push(report);
     remaining = remaining.saturating_sub(match cfg.bot.behaviour {
-        Behaviour::Journey => t1.elapsed(),
+        // (A newcomer leaves when it is done; the time it was allowed here is not added to
+        // what it has in the next zone.)
+        Behaviour::Journey if cfg.travel_after.is_none() => t1.elapsed(),
+        Behaviour::Journey => t1.elapsed().max(first_run),
         _ => first_run,
     });
     if let BotExit::Travel(next) = exit {
