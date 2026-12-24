@@ -1017,6 +1017,44 @@ in the suite, the whole count as ignored tests) and found one fault in the two r
   400,000 panics (`a_tile_whose_spire_s_apex_is_far_away_is_refused_with_a_sentence`,
   `a_spire_whose_apex_is_half_a_billion_units_away_is_refused_in_a_debug_and_a_release_build`).
   No solid that stood is refused: an apex must be inside its footprint.
+- **One function checks a tile's bytes against the manifest, however they came** (F7,
+  `land.rs`). `Manifest::tile_from(at, bytes)`: the bytes' length and hash must be the
+  manifest's before anything is read of them; then the file is read; then it must hold the
+  tile asked for, of the land's side and spacing (and what the next point adds).
+  `Manifest::piece_from(name, bsp, lit)` likewise for a piece's map and its light, the light
+  given exactly when the manifest lists one. `LandDir::tile` and `LandDir::piece` read the
+  files and call them, with the answers they gave before; a reader that fetches calls the
+  same two, so the promise above ("a reader checks each file it fetches against the
+  manifest before it reads it") is kept by one piece of code and not written a second time.
+  Before, the checks were inside the reader from a path, where a browser could not call
+  them. For the reader that fetches, still to come: a tile's address does not carry its
+  hash (`tiles/c3_r-2.gmlt`), so a cache can hand an old tile to a new manifest, which
+  refuses it; the fetch wants the hash in its address.
+- **A tile names only paints and models the land has** (F9). A cell's ground kind and a
+  solid's two paints are indices of the manifest's palette, an instance's model an index of
+  its models, and nothing checked them against their lengths: whoever drew had to.
+  `tile_from` refuses a tile that names a paint or a model past the list's end
+  (`LandError::TileKind`, `TilePaint`, `TileModel`, each a sentence), and the writer
+  (`Source::files`) refuses to write one. The pair names none (its build and its pin are
+  unchanged).
+- **What a file may inflate to is near what is real** (F9). A manifest's sections may
+  inflate to 4 MiB (it was 64): 43 times the pair's 97,073 bytes, which already list the
+  whole sheet's 1,482 tiles. A tile's may inflate to what its grid's own sections are (its
+  heights, holes and kinds: 13,062 bytes at the pair's 64 cells a side) and 1 MiB for what
+  stands on it (`file::max_body_bytes`; it was 16 MiB): 21 times the 48,564 bytes of the
+  pair's densest tile (666 trunks; its sections are 61,114 bytes in all, 26,874 packed). So
+  the most a damaged file can make a reader hold before it is refused is 4 MiB for a
+  manifest and 1.06 MiB for a tile of the pair's grid, where it was 64 and 16 (a megabyte
+  of zeros packs into a kilobyte, and a browser's memory, once grown, does not shrink). A
+  writer writes no file its reader would refuse: a tile under more than about 22,000 small
+  solids, or a manifest of more than 4 MiB, is refused with the reader's sentence. Rejected:
+  1 MiB flat for a tile, the review's number: a tile may have 1,024 cells a side (2.1), whose
+  heights alone are 2.1 MB, so a flat megabyte would have changed that rule by the back
+  door; 4 MiB flat for a tile (it holds any grid, and is 65 times what is real on the grid
+  the land has). `budgets.toml`'s `[land]` lines, when they are written, name these.
+  (`tests/disk.rs`: `a_tile_s_or_a_piece_s_bytes_pass_the_manifest_s_checks_however_they_came`,
+  `a_tile_names_only_paints_and_models_the_land_has`,
+  `a_file_s_sections_may_inflate_to_a_small_multiple_of_what_is_real`.)
 
 
 ## 15. The land's generator (`gm-tools land`)
