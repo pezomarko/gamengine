@@ -526,7 +526,37 @@ leader who never acts in 8 of 8; let every body through every step in 7 of 8).
    newcomer with a bow who fumbles for fifteen seconds must not be sent back to a room whose
    foes are already dead. The last blow still makes any step one's own.
 
-FINAL-TABLE
+**The measure again, with the rule as decided** (2026-12-24, the same harness, 8 seeds a
+body, on main `a9bb3e4`). Passes of 8, then the median own part (lowest to highest; how often
+the last blow was its own):
+
+| Body | Gate (own 20) | Warden (own 20) |
+|---|---|---|
+| Brute | 8; 43.6% (10.2–57.3; 3) | 8; 32.7% (25.5–36.4; 0) |
+| Soldier | 8; 55.9% (25.3–66.2; 7) | 7 of 7; 37.8% (20.4–44.4; 0) |
+| Thief | 8; 54.6% (43.1–60.0; 5) | 8; 33.9% (21.6–39.7; 0) |
+| Whelp | 8; 19.5% (7.7–26.8; 1) | 8; 19.0% (17.5–19.9; 1) |
+| Sorceress | 8; 15.9% (6.4–33.3; 1) | 7 of 7; 22.8% (6.5–26.5; 1) |
+| Huntress | 8; 4.8% (2.2–17.2; 0) | 8; 7.6% (6.8–8.8; 2) |
+| Veteran | 8; 7.9% (2.5–11.0; 2) | 8; 8.2% (4.5–10.0; 1) |
+| Elder | 7; 4.0% (1.1–6.8; 0) | 8; 7.8% (6.2–10.7; 0) |
+
+Every body passes both in at least 7 of 8 (the Elder's one miss at the Gate: 1.1% of her
+party's work and not the last blow; two runs did not reach the Warden's verdict in 900 s). The
+Hall and the Antechamber ask nothing and passed everybody; what the bodies did there is much
+as in the first measure (nothing at all in the Antechamber: the Sorceress in 6 of 8 runs, the
+Veteran in 5, the Huntress and the Elder in 1; the Veteran nothing in 2 Halls).
+
+A leader who never acts, with the rule as decided:
+
+- **Standing back** (the Soldier and the Elder, 8 seeds each): 0.0% at the Gate and at the
+  Warden in every run judged (16 and 15): never passed.
+- **Standing in the fight** (the Soldier, 8 seeds): 0.0% at the Gate, in the Hall and in the
+  Antechamber in 8 of 8: the blows aimed at it are no part of one who did nothing. It still
+  dies and wipes its party (81 deaths in 8 runs) and never reached the Warden.
+
+Clear times in these runs, the leader fighting (64 runs): the Gate 16 to 58 s (median 27), the
+Hall 9 to 44 (17), the Antechamber 6 to 31 (11), the Warden 101 to 169 (144).
 
 **The measure is the bot's play, not a person's.** The raider brain is a melee leader's
 brain: it gives its orders for the first 0.8 s of every fight, plays a kit from range only

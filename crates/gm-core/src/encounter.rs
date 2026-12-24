@@ -501,7 +501,10 @@ mod tests {
         let part = |id| w.standing(id, 5).unwrap().own;
         assert_eq!((part(1), part(3), part(4)), (400, 100, 0));
         // The loot's split still counts what was aimed at the idle one (ECONOMY.md 9).
-        assert_eq!(w.participants().find(|(id, _)| *id == 4).unwrap().1.work(), 250);
+        assert_eq!(
+            w.participants().find(|(id, _)| *id == 4).unwrap().1.work(),
+            250
+        );
         // Who fought beside it: its companion, by its share of the party's damage; the
         // rival is another party.
         assert_eq!(
