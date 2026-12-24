@@ -106,13 +106,20 @@ impl Run {
             .zone
             .rate
             .ms_to_ticks(self.cfg.gear_after_fight.as_millis() as u32);
-        if p.fought_within(self.zone.tick, fight) {
+        // A practising body tries a build between two blows at a dummy (START.md 3.3):
+        // what only stands locks nothing there, and a fight with something that fights
+        // back does, as it locks the rack.
+        let practising = self.hub_slots.get(&id).is_some_and(|s| s.practising());
+        if practising && self.director.fighting(id) {
+            return Err(w(W::SaidBuildFightGoesOnText).into());
+        }
+        if !practising && p.fought_within(self.zone.tick, fight) {
             return Err(w(W::SaidNotInFightText).into());
         }
         // The fight lock is damage dealt or taken. Whoever stands back in an encounter
         // that is engaged, or commands a squad that is in one, has neither and is in
         // the fight all the same.
-        if self.director.engaged(id) {
+        if !practising && self.director.engaged(id) {
             return Err(w(W::SaidBuildFightGoesOnText).into());
         }
         let hub = match (&self.cfg.hub, self.hub_slots.get(&id)) {
@@ -502,6 +509,7 @@ mod tests {
                 locked: 0,
                 journey: Default::default(),
                 rounds: Vec::new(),
+                practice: None,
             },
         );
         run.restock(id);

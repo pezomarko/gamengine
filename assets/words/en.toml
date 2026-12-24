@@ -2808,6 +2808,8 @@ text = "You are wearing it, but it was not saved. Try again."    # zone/gear.rs:
 text = "You are at full health."                                 # input.rs:276
 [said.item_none]
 text = "You have none left."
+[said.cast_no_path]
+text = "No path leads close enough for {ability}. Walk closer yourself."   # an action of the Classic style let go: its target is out of reach and the walk to it is blocked (rpg.rs, MODES.md 5.3)
 [said.bag_full]
 text = "Your inventory is full. Put something in storage or sell it first."  # HubError::Full "no room"; hub_link.rs:280, 305
 [said.storage_full]
@@ -2884,6 +2886,28 @@ text = "That weapon is up for sale at your stall. Take it back first."
 text = "You are bound already."
 [said.practice_wear]
 text = "Put the practice weapon back on the rack first."
+# The practice ground's refusals (gm-server zone/practice.rs; START.md 3.3) and what a
+# practising body is told of a stage it fought.
+[said.practice_none_here]
+text = "There is no practice ground here. The Yard has one."
+[said.practice_outside]
+text = "You are outside the practice ground. Walk in first."
+[said.practice_fight]
+text = "Not while something is fighting you. Finish the fight or step away first."
+[said.practice_rack_far]
+text = "Walk up to the weapon rack first."
+[said.practice_not_on_rack]
+text = "The rack has no such weapon. Take one it shows."
+[said.practice_needs_shot]
+text = "First Person takes only what shoots. Take a bow, a wand or a gun."
+[said.practice_two_hands]
+text = "That weapon needs both hands. Take a one-handed weapon first."
+[said.practice_no_signature]
+text = "This weapon wakes no signature. Try another one."
+[said.practice_proves_nothing]
+text = "Practice proves nothing. Fight again with your own weapon and skills."
+[said.practice_helped]
+text = "Someone who was practising took part in this fight, so it proves nothing. Fight again."
 
 # ---------- the shrine and resting (zone/shrine.rs:11-22) ----------
 [said.shrine_far]
