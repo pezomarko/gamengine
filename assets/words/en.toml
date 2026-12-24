@@ -2524,6 +2524,21 @@ text = "First Person has no guard."                             # character.rs:7
 text = "A gun is only for the First Person style."              # character.rs:712, 783 "only a gun build holds one"
 [said.build_old]
 text = "This character's build no longer works. Open your build and save it again."   # hub/characters.rs:105
+# A change of build in the world (MATRIX.md 25.1, 25.2): the zone's sentences of 2026-12-24,
+# said today from gm-server/src/zone/words.rs in the zone's old voice; these are theirs
+# for the servers' sweep.
+[said.build_fight_goes_on]
+text = "Not while the fight goes on. You or your companions are in it."   # zone/words.rs ENGAGED
+[said.build_late]
+text = "No answer yet. Your build changes when it comes."        # zone/words.rs LATE
+[said.build_late_refused]
+text = "Your build did not change."                               # zone/words.rs LATE_REFUSED; the reason's own sentence follows it
+[said.build_no_room]
+text = "Your inventory is full. Make room for two things, then change again."   # zone/words.rs NO_ROOM (HubError::Full on SetBuild)
+[said.build_hands_empty]
+text = "Your hands are empty. Wear a weapon from your inventory."    # zone/words.rs HANDS_EMPTY
+[said.build_hands_empty_gun]
+text = "Your hands are empty. Wear a bow or a gun from your inventory."   # zone/words.rs HANDS_EMPTY_GUN
 
 # ---------- wearing and using things (Wear/TakeOff results; economy.rs:1262-1270; hub/mod.rs:1224-1246; bag.rs:79-87) ----------
 [said.wear_done]
