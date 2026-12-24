@@ -248,7 +248,8 @@ provide() { # character
 # dragged onto the weapon slot, the tooltip, the equip panel. (An edge of 40 is 40 / 1100 =
 # 3.6% more dealt and 40 / 1140 = 3.5% less taken since MATRIX.md 19, 2026-10-19; both 2.0%
 # before. The slot holds the soldier's own tin sword from its first second, START.md 4,
-# 2026-12-24: the iron one takes its place, which the row says.)
+# 2026-12-24. The iron one is the same model and no change of look, so the dagger goes into
+# the hand between them: two changes for the zone to announce.)
 dressing() {
   cat <<'EOS'
 wait screen game
@@ -260,6 +261,8 @@ expect image item/sword
 click Equipment
 expect "weapon: sword"
 say inventory
+drag "dagger  slash +3.6%" weapon
+expect "weapon: dagger"
 drag "sword  slash +3.6%" weapon
 expect "weapon: sword"
 expect "sword  slash +3.6%  worn"
@@ -355,10 +358,10 @@ EOS
   reported "$tmp/dress.log" "the desktop client"
   local told; told="$(plain "$tmp/town.log" | /usr/bin/grep -ac " gear " || true)"
   atleast "$told" 1 "gear readings the zone applied"
-  # A blade's bare hand holds nothing (LOOK.md 6.1); the sword worn is another look, told to
-  # everyone. (A dagger is not for a blade's hands, ITEMS.md 2: the sword is what it wears.)
+  # Another model in the hand is another look, told to everyone (LOOK.md 6.1): the dagger in
+  # the tin sword's place, then the iron sword in the dagger's.
   told="$(plain "$tmp/town.log" | /usr/bin/grep -ac ' look$\| look ' || true)"
-  atleast "$told" 1 "looks the zone announced on a change of gear"
+  atleast "$told" 2 "looks the zone announced on a change of gear"
 }
 
 browser() {
