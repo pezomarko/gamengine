@@ -350,3 +350,64 @@ pub fn build(bsp: &Bsp, pal: &Palette) -> WorldMesh {
         air: bsp.atmosphere(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_model::worldpack::{Entry, FileRef, Pack};
+
+    fn tex(name: &str, pixels: bool) -> gm_bsp::MipTex {
+        gm_bsp::MipTex {
+            name: name.to_string(),
+            width: 128,
+            height: 128,
+            pixels: pixels.then(|| vec![7u8; 128 * 128]),
+        }
+    }
+
+    #[test]
+    fn a_texture_is_drawn_from_the_map_then_the_pack_then_not_at_all() {
+        let pack = Pack {
+            tiles: vec![Entry {
+                name: "brick_red".to_string(),
+                span: 192,
+                average: [150, 90, 60],
+                files: [FileRef::default(); 4],
+            }],
+            aliases: vec![("wall_brick".to_string(), "brick_red".to_string())],
+        };
+        let mut pal = [[0u8; 3]; 256];
+        pal[7] = [10, 20, 30];
+        let tile = Surface::Tile {
+            name: "brick_red".to_string(),
+            average: [150, 90, 60],
+        };
+        // By its own name and by the older one.
+        assert_eq!(surface(&tex("brick_red", false), &pal, Some(&pack)), tile);
+        assert_eq!(surface(&tex("wall_brick", false), &pal, Some(&pack)), tile);
+        // A map that carries the pixels is drawn from them, whatever the pack holds.
+        match surface(&tex("brick_red", true), &pal, Some(&pack)) {
+            Surface::Pixels(rgba) => {
+                assert_eq!(rgba.len(), (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize);
+                assert_eq!(&rgba[..4], &[10, 20, 30, 255]);
+            }
+            other => panic!("{other:?}"),
+        }
+        // A name the pack lacks, and a client without a pack: the checkerboard, but for sky.
+        assert_eq!(
+            surface(&tex("no_such_tile", false), &pal, Some(&pack)),
+            Surface::Missing
+        );
+        assert_eq!(
+            surface(&tex("brick_red", false), &pal, None),
+            Surface::Missing
+        );
+        assert_eq!(
+            surface(&tex("sky_day", false), &pal, None),
+            Surface::Flat(PLAIN_SKY)
+        );
+        let board = checkerboard();
+        assert_eq!(&board[..4], &[255, 0, 255, 255]);
+        assert_eq!(board.len(), (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize);
+    }
+}

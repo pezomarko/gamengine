@@ -101,7 +101,9 @@ refusals; the kit; rearm.
   `Build::kit_slots_in` drops what is not earned: the second move needs `yard`, the trick
   `gate`, the spell `hall`; the signature needs the Essence.
 - HUD: the MP bar after `yard`; one line saying what to do next.
-- The arena runs with `--requires rite`; play.sh grants its bots the pass.
+- The arena runs with `--requires warden,rite` since 2026-12-24 (any one of a zone's trials
+  opens it): `rite` is being bound, and until the rite is an act a player can perform
+  (START.md 3.2) the Warden's fall opens the arena too. play.sh grants its bots the pass.
 - Town: the Yard, a sparring master in a ring of sand (a slow, telegraphed, parryable
   swing for 1; 30 HP). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`,
   outside the practice ground; a fourth, encounter `spar`, stands inside it and proves
@@ -109,7 +111,8 @@ refusals; the kit; rearm.
 - Dungeon (`gm-tools map gen-dungeon`): the gate's sentinels become a shield-bearer; a pack
   in the passage (`hall`); bleeding adds before the stair (`antechamber`) with a shrine
   (`gm_shrine`: E cleanses); a campfire (`gm_campfire`: near it the client shows
-  "Insert: sit"); the Warden is the rite. Maps and content rebuilt.
+  "Insert: sit"); the Warden was the rite until 2026-12-23 (START.md 3.2). Maps and
+  content rebuilt.
 
 Tests: the kit by passes; the arena's refusal; the gm-ai map tests moved with the rooms.
 

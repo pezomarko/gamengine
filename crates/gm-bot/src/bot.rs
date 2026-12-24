@@ -24,6 +24,7 @@ use tracing::{debug, info};
 
 use crate::brain::{Behaviour, Brain, View, counter_pick, dominant_enemy_aspects};
 use crate::raid::{Raid, flood};
+use crate::stroll::Stroll;
 
 /// Counter-picking bots look at the enemy every this many seconds (after the first look).
 pub const COUNTER_PICK_PERIOD_S: u32 = 10;
@@ -288,6 +289,8 @@ struct BotRun {
     stall_tile: Option<u32>,
     /// A vendor's way to its tile: it may arrive with houses between (the town's Yard).
     way: Option<(gm_ai::NavGrid, gm_ai::Navigator)>,
+    /// A stroller's legs.
+    stroll: Option<Stroll>,
     /// Where the stalls of the market stand, by id (the roster at the join, then each one
     /// opened or closed): a vendor whose stall stands from before walks to it, and one
     /// without a stall yet walks to the first tile nobody stands on, not to the first tile
@@ -378,6 +381,8 @@ impl BotRun {
             })
             .collect();
         let stall_tile = cfg.stall_tile.filter(|_| !tiles.is_empty());
+        let strolls = cfg.behaviour == Behaviour::Stroll && stall_tile.is_none();
+        let stroll = strolls.then(|| Stroll::new(&world, &pack, cfg.seed));
         let way = stall_tile.map(|_| (flood(&world), Default::default()));
         let near = tiles
             .get(1)
@@ -415,6 +420,7 @@ impl BotRun {
             tiles,
             stall_tile,
             way,
+            stroll,
             stall_spots: Default::default(),
             near,
             stall_asked: None,
@@ -479,6 +485,13 @@ impl BotRun {
                 let hz = self.rate.hz();
                 let steer = navigator.steer(nav, self.world.as_ref(), me, goal, 12.0, tick, hz);
                 self.brain.toward = Some(steer.toward);
+            }
+            // (Before the first snapshot the body is still at the origin.)
+            if let Some(stroll) = self.stroll.as_mut()
+                && self.client.own_alive
+            {
+                let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
+                self.brain.toward = stroll.toward(&self.world, me, tick, self.rate.hz());
             }
             return self.brain.think(&View {
                 me: &self.client.mover,

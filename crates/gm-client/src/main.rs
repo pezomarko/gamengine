@@ -44,6 +44,7 @@ mod touch;
 mod ui;
 #[cfg(target_arch = "wasm32")]
 mod web;
+mod words;
 mod world;
 
 use std::path::PathBuf;
@@ -406,6 +407,11 @@ fn parse_args() -> Result<Options, String> {
                 );
             }
             "--shots" => o.shots = Some(PathBuf::from(value("--shots")?)),
+            #[cfg(not(target_arch = "wasm32"))]
+            "--words-log" => {
+                let path = PathBuf::from(value("--words-log")?);
+                words::log_to(&path).map_err(|e| format!("--words-log {}: {e}", path.display()))?;
+            }
             "--travel-to" => o.travel_to = Some(value("--travel-to")?),
             "--travel-after" => {
                 o.travel_after = value("--travel-after")?
@@ -514,6 +520,13 @@ fn main() {
     let _ = log::set_logger(&LOGGER);
     log::set_max_level(log::LevelFilter::Info);
     web::install_panic_hook();
+    // No words, no screens (WORDS.md 5.3): an old page beside this program says so in the
+    // page's own line and draws nothing.
+    if let Err(e) = words::install_from_page() {
+        log::error!("words: {e}");
+        web::tell_page("error", words::NO_WORDS);
+        return;
+    }
     wasm_bindgen_futures::spawn_local(async {
         if let Err(e) = app::run_web().await {
             log::error!("{e}");

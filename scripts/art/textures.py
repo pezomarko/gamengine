@@ -346,6 +346,10 @@ def cloth_blue():
     return cloth((38, 62, 128))
 
 
+def cloth_cream():
+    return cloth((214, 196, 158))
+
+
 def light_panel():
     """What glows: panes of warm glass in dark leading."""
     glass = overlay(Image.new("RGB", (SIDE, SIDE), (255, 214, 140)), speckle(51, cell=64), 0.5)
@@ -446,6 +450,7 @@ TILES = [
     ("metal_iron", 64, "ph_metal", "rusty_metal_02, painted, dark", metal_iron),
     ("cloth_red", 64, "ours", "drawn by the script", cloth_red),
     ("cloth_blue", 64, "ours", "drawn by the script", cloth_blue),
+    ("cloth_cream", 64, "ours", "drawn by the script", cloth_cream),
     ("light_panel", 64, "ours", "drawn by the script", light_panel),
     ("dng_wall", 192, "village", "T_RockTrim, the rock courses, cooled", dng_wall),
     ("dng_wall_damp", 192, "village", "T_RockTrim, the rock courses, dark and green", dng_wall_damp),

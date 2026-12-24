@@ -904,6 +904,9 @@ pub struct StallSummary {
     /// The keeper's frame, and its avatar model while that is active.
     pub frame: u8,
     pub model: Option<ModelRef>,
+    /// The body the keeper is (BODIES.md 3.1), and the templates it wears by place.
+    pub body: Option<u16>,
+    pub worn: [String; PLACES],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
@@ -1425,7 +1428,7 @@ pub const MAX_SESSIONS_PER_ACCOUNT: usize = 8;
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 25;
+pub const HUB_VERSION: u8 = 26;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

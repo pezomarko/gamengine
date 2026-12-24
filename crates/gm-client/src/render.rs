@@ -1763,4 +1763,75 @@ mod tests {
         // The arena's seven stay seven; the town's twelve become thirteen.
         assert_eq!((array_layers(7), array_layers(12)), (7, 13));
     }
+
+    #[test]
+    fn the_array_is_laid_out_by_what_the_map_wears_and_what_the_gpu_takes() {
+        use crate::art::Tier;
+        let tile = Surface::Tile {
+            name: "cobble".to_string(),
+            average: [1, 2, 3],
+        };
+        let own = Surface::Pixels(vec![0; (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize]);
+        let bc1 = TextureFormat::Bc1Srgb;
+        // A map of its own pixels alone: 64 a side, RGBA, every level, as it always was.
+        let p = ArrayPlan::of(std::slice::from_ref(&own), bc1, true, Tier::Hi);
+        assert_eq!(
+            (p.side, p.levels, p.compressed, p.tiles),
+            (64, 7, false, false)
+        );
+        assert_eq!(p.texture_format(), wgpu::TextureFormat::Rgba8UnormSrgb);
+        // A map that wears a tile, on a GPU that takes the files as they are.
+        let wears = [tile, own];
+        let p = ArrayPlan::of(&wears, bc1, true, Tier::Hi);
+        assert_eq!((p.side, p.levels, p.compressed, p.hi), (512, 8, true, true));
+        assert_eq!(p.texture_format(), wgpu::TextureFormat::Bc1RgbaUnormSrgb);
+        let p = ArrayPlan::of(&wears, TextureFormat::Etc2Srgb, true, Tier::Hi);
+        assert_eq!(p.texture_format(), wgpu::TextureFormat::Etc2Rgb8UnormSrgb);
+        // The base tier (a CPU adapter, a browser today): the base chain alone.
+        let p = ArrayPlan::of(&wears, bc1, true, Tier::Base);
+        assert_eq!(
+            (p.side, p.levels, p.compressed, p.hi),
+            (256, 7, true, false)
+        );
+        // A GPU that takes neither format, or `--texture-format rgba`: the base chain
+        // decoded, whatever the tier.
+        let p = ArrayPlan::of(&wears, bc1, false, Tier::Hi);
+        assert_eq!(
+            (p.side, p.levels, p.compressed, p.hi),
+            (256, 7, false, false)
+        );
+        assert_eq!(p.texture_format(), wgpu::TextureFormat::Rgba8UnormSrgb);
+        assert_eq!(p.flat(4, [9, 8, 7]), [9, 8, 7, 255].repeat(16));
+    }
+
+    #[test]
+    fn a_layer_of_one_colour_is_that_colour_in_either_format() {
+        let colour = [200u8, 100, 48];
+        for format in [TextureFormat::Bc1Srgb, TextureFormat::Etc2Srgb] {
+            let plan = ArrayPlan {
+                side: 256,
+                levels: 7,
+                format,
+                compressed: true,
+                hi: false,
+                tiles: true,
+            };
+            let blocks = plan.flat(8, colour);
+            assert_eq!(blocks.len(), 4 * 8);
+            let rgba = match format {
+                TextureFormat::Bc1Srgb => gm_model::bc1::decode(&blocks, 8, 8),
+                TextureFormat::Etc2Srgb => gm_model::etc::decode(&blocks, 8, 8),
+            };
+            for px in rgba.chunks_exact(4) {
+                for c in 0..3 {
+                    assert!(px[c].abs_diff(colour[c]) <= 8, "{format:?}: {px:?}");
+                }
+                assert_eq!(px[3], 255);
+            }
+        }
+        assert_eq!(
+            mean_colour(&[10, 20, 30, 255, 30, 40, 50, 255]),
+            [20, 30, 40]
+        );
+    }
 }

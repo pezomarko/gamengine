@@ -179,7 +179,7 @@ its `source` in `assets/scenery/scenery.toml`, which the rows below repeat by ki
 
 The pictures the maps' faces wear (CONTENT.md 15): each a 512×512 PNG made by
 `scripts/art/textures.py` from a sheet or a photograph named here, cut, graded, flattened so
-that it repeats without blotches, or painted over; four are drawn by the script itself.
+that it repeats without blotches, or painted over; five are drawn by the script itself.
 The archives are sources of `scripts/art/sources.toml`, and "The sources" above gives each
 its address, file, size and SHA-256; only what is made from them is in the repository.
 Each tile's source is its row in `assets/textures/textures.toml` (`source`, `from`), which
@@ -193,7 +193,7 @@ pictures and carry the same licences.
 | `cobble.png`, `cobble_worn.png`, `paving.png`, `market_tile.png`, `plaster_warm.png`, `plaster_pale.png`, `timber_wall.png`, `stone_wall.png`, `stone_trim.png`, `brick_red.png`, `roof_tile.png`, `roof_slate.png`, `wood_plank.png`, `wood_dark.png`, `soot_stone.png`, `dng_wall.png`, `dng_wall_damp.png`, `dng_block.png`, `dng_ashlar.png`, `dng_floor.png`, `dng_trim.png`, `dng_pillar.png`, `rune_stone.png`, `altar_stone.png` | *Medieval Village MegaKit (Standard)*, by Quaternius (`quaternius-medieval-village`): the base-colour sheets `T_Brick`, `T_UnevenBrick`, `T_RedBrick`, `T_Plaster`, `T_RoundTiles`, `T_WoodTrim`, `T_RockTrim` | CC0 1.0 |
 | `yard_sand.png`, `dirt.png`, `sand.png` | *Dirt Floor*, by eye-candy.xyz (Poly Haven) (`polyhaven-dirt-floor`): the 1k diffuse photograph, painted over | CC0 1.0 |
 | `metal_iron.png` | *Rusty Metal 02*, by Rob Tuytel (Poly Haven) (`polyhaven-rusty-metal-02`): the 1k diffuse photograph, painted over | CC0 1.0 |
-| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `light_panel.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
+| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
 
 ## The skin (`ui/*.png`) and icons (`icons/*.png`)
 

@@ -181,6 +181,14 @@ licence = "CC0-1.0"
 pixels_sha256 = "90dbbfba7c5481fb1b0755aed0eb5e68ba34f736792eadf195b51d7c305bc98a"
 
 [[tile]]
+name = "cloth_cream"
+span = 64
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "00a46f830ec76c40dac018341fde81f4d731feb416df5cd7380e7c450acdf037"
+
+[[tile]]
 name = "light_panel"
 span = 64
 source = "Drawn by scripts/art/textures.py, by the game's authors"

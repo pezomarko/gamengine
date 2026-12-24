@@ -179,7 +179,19 @@ async function start(options, build) {
     // instead of meeting the zone's "protocol version mismatch".
     const stamp = new URL(import.meta.url).searchParams.get("v");
     const v = stamp ? `?v=${encodeURIComponent(stamp)}` : "";
+    // The words (docs/WORDS.md 5.3): the wasm carries none. Fetched beside it, with the
+    // build's stamp, and handed over before the client starts; without them nothing is
+    // started, and the page says so in its own line.
+    const fetched = fetch(new URL(`./assets/words.en.gmw${v}`, import.meta.url))
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`words.en.gmw: ${r.status}`))));
     const client = await import(`./gm-client-${build}.js${v}`);
+    try {
+      globalThis.gmWords = new Uint8Array(await fetched);
+    } catch (e) {
+      console.warn("GM-NOTE no words: " + (e && e.message ? e.message : e));
+      globalThis.gmStatus("error", "The game did not finish loading. Reload the page.");
+      return;
+    }
     console.log(`GM-BUILD ${build} ${stamp || ""}`);
     await client.default({ module_or_path: new URL(`./gm-client-${build}_bg.wasm${v}`, import.meta.url) });
   } catch (e) {
