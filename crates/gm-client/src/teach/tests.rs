@@ -693,6 +693,8 @@ fn a_lesson_is_short_whole_and_names_no_key_to_a_finger() {
                     assert!(!said.contains(['{', '}']), "{at}");
                     assert!(said.chars().count() <= 80, "{at}: {}", said.chars().count());
                     assert!(!said.contains("  "), "{at}");
+                    // (The stop after a cap would stand alone on the strip.)
+                    assert!(!raw.contains("}."), "{at}: a key ends a sentence");
                     if platform == Platform::Touch {
                         assert!(!raw.contains("{k."), "{at}: a finger has no key");
                     }
