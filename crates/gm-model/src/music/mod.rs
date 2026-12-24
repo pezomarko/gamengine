@@ -1,14 +1,17 @@
 //! The music's player, the part without a mixer (MUSIC.md): a piece is a stream of notes
-//! (`GMS2`, [`stream`]), read against a clock of its own ([`clock`]).
+//! (`GMS2`, [`stream`]), read against a clock of its own ([`clock`]) and played on a bank of
+//! recorded single notes (`GMB1`, [`bank`]); a note becomes a voice ([`voice`]).
 //!
 //! Everything here is the same bits in every build (MUSIC.md 3.6): the arithmetic is IEEE's
 //! four operations, `sqrt` and `floor`, and the few curves are this module's own series
 //! ([`num`]), never a platform's maths library. Nothing here allocates once a piece is
 //! loaded, but the render's own buffer.
 
+pub mod bank;
 pub mod clock;
 pub mod num;
 pub mod stream;
+pub mod voice;
 
 use std::fmt;
 
