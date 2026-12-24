@@ -47,10 +47,10 @@ pub(super) fn path<C: Canvas>(ui: &mut Ui<'_, C>, plan: &Plan, walk: &Walk<'_>, 
     ui.canvas.layer(LAYER_PLATES);
     for i in 1..=n {
         let after = i == n;
-        // (Walked: squares a pixel apart, which is a line.)
+        // (Walked: squares half a dot apart, which is a line.)
         let (step, color) = match (after, after || walk.state(i) == State::Later) {
-            (true, _) if walk.bound() => (1.0, palette::INK_GREEN),
-            (false, false) if walk.state(i) == State::Done => (1.0, palette::INK_GREEN),
+            (true, _) if walk.bound() => (0.5 * s, palette::INK_GREEN),
+            (false, false) if walk.state(i) == State::Done => (0.5 * s, palette::INK_GREEN),
             (false, false) => (6.0 * s, palette::INK_RED),
             _ => (8.0 * s, palette::INK_OFF),
         };
@@ -60,10 +60,17 @@ pub(super) fn path<C: Canvas>(ui: &mut Ui<'_, C>, plan: &Plan, walk: &Walk<'_>, 
     }
 }
 
-/// Dots of two dots a side every `step` pixels, those left out that would lie on a name.
+/// Dots of two dots a side every `step` pixels, those left out that would lie on a name;
+/// a line along the frame's edge is one piece.
 fn dots<C: Canvas>(ui: &mut Ui<'_, C>, (a, b): Leg, step: f32, color: [f32; 4], names: &[Rect]) {
     let d = 2.0 * ui.scale;
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    if step < d && (dx == 0.0 || dy == 0.0) {
+        let (x, y) = (a.0.min(b.0) - d * 0.5, a.1.min(b.1) - d * 0.5);
+        let r = Rect::new(x.round(), y.round(), dx.abs() + d, dy.abs() + d);
+        ui.canvas.rect(r.x, r.y, r.w, r.h, color);
+        return;
+    }
     let n = ((dx * dx + dy * dy).sqrt() / step).floor().max(1.0);
     for i in 0..=n as usize {
         let t = i as f32 / n;
