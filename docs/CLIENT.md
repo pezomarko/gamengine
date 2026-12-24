@@ -1140,13 +1140,17 @@ begins in the `--sound-dump` WAV: its first sample at 22,050 Hz, and in seconds;
 without a dump), `rule` (what made it, SOUND.md 3: `stance` another body's stance turned,
 `parry-met`, `landing`, `step`, `bolt-made`, `bolt-gone`, `area-made`, `own-shot`,
 `own-area`, `own-strike`, `own-bolt-end`, `own-stagger`, `own-death`, `own-landing`,
-`own-step`, `word-hit`, `word-hurt`, `word-parried` the zone's word of a blow shown, and
-`screen`), `patch`, `pitch`, `left` and `right` (its gain in each ear, written so that
+`own-step`, `word-hit`, `word-hurt`, `word-parried` the zone's word of a blow shown,
+`screen`, and `quiet`: every voice stopped, a zone entered or left, so that a voice sent
+before it and not yet rendered never sounds), `patch`, `pitch`, `left` and `right` (its gain in each ear, written so that
 they read back to the bit), `whose` (`own`, `body`, `bolt`, `area`, `screen`) and `id`
 (the entity), and where (`x y z`, `-` at the listener). With a dump the place is exact: the
 dump takes the queue at the start of the next block it renders, so the voice's first
 sample is the one the trace names (a test renders a dump and finds every traced patch
-there, to the sample, the sample before it silent). Nothing about when or what a cue
+there, to the sample, the sample before it silent). On a run's own files, `GM_TRACE_CHECK=FILE.wav,FILE.tsv
+cargo test -p gm-client -- --ignored the_trace_renders_its_dump_again` renders the
+traced voices again through the mixer and compares the dump to the bit, a voice under
+another's tail too (the Firebolt of FEEL.md 8: 8 voices, 119,895 samples, none differ). Nothing about when or what a cue
 plays changed for it: the cue tests and the twenty patch hashes stand.
 
 **Waiting on the game** (2026-12-24): `wait stance`, `wait status` and `wait bolt` read what

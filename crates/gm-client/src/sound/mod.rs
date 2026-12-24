@@ -424,6 +424,9 @@ impl Sound {
         self.scene.clear();
         self.air = [None, None];
         self.send(Command::Quiet);
+        // (The trace says so: a voice sent before it and not yet rendered never sounds.)
+        #[cfg(not(target_arch = "wasm32"))]
+        self.traced_quiet();
     }
 
     /// Microseconds per 512 output frames (mean, max) of what rendered, when something
@@ -558,6 +561,23 @@ impl Sound {
             heard.rule.whose(),
             heard.key,
         );
+    }
+
+    /// Every voice stopped (a zone entered or left), in the trace: `quiet`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn traced_quiet(&mut self) {
+        use std::io::Write;
+        let sample = match &self.out {
+            Out::Dump(d) => d.meter.frames.load(Ordering::Relaxed).to_string(),
+            _ => "-".to_string(),
+        };
+        if let Some(out) = &mut self.trace {
+            let _ = writeln!(
+                out,
+                "{}\t{:.4}\t{sample}\t-\tquiet\t-\t-\t-\t-\t-\t-\t-\t-\t-",
+                self.frame.0, self.frame.1
+            );
+        }
     }
 
     /// The end of the run: a dump is written. Returns what to log.
@@ -699,5 +719,62 @@ mod tests {
             assert!((wav_s - sample as f64 / synth::RATE as f64).abs() < 1e-6);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// By hand, on a run's own files (`GM_TRACE_CHECK=FILE.wav,FILE.tsv cargo test -p
+    /// gm-client -- --ignored the_trace_renders_its_dump_again`): the trace rendered again
+    /// through the mixer, each voice at its traced sample, pitch and gains and a `quiet`
+    /// where it says, is the dump to the bit: every voice the trace names is in the WAV
+    /// where it says, a voice under another's tail too.
+    #[test]
+    #[ignore = "a run's files, by hand"]
+    fn the_trace_renders_its_dump_again() {
+        let Ok(files) = std::env::var("GM_TRACE_CHECK") else {
+            return;
+        };
+        let (wav, tsv) = files.split_once(',').expect("GM_TRACE_CHECK=WAV,TSV");
+        let bytes = std::fs::read(wav).unwrap();
+        let pcm: Vec<i16> = bytes[44..]
+            .chunks_exact(2)
+            .map(|b| i16::from_le_bytes([b[0], b[1]]))
+            .collect();
+        let frames = pcm.len() / 2;
+        let mut m = mixer::Mixer::new(Arc::new(synth::render_all()), synth::RATE);
+        let q = Queue::default();
+        q.send(Command::Master(1.0));
+        let mut out = vec![0.0_f32; 2 * frames];
+        let (mut at, mut voices, mut quiets) = (0, 0, 0);
+        for line in std::fs::read_to_string(tsv).unwrap().lines().skip(1) {
+            let f: Vec<&str> = line.split('\t').collect();
+            let Ok(sample) = f[2].parse::<usize>() else {
+                continue;
+            };
+            if sample > at {
+                m.render(&q, &mut out[2 * at..2 * sample]);
+                at = sample;
+            }
+            if f[4] == "quiet" {
+                q.send(Command::Quiet);
+                quiets += 1;
+                continue;
+            }
+            let cue = Cue::ALL.into_iter().find(|c| c.name() == f[5]).unwrap();
+            q.send(Command::Cue {
+                cue,
+                pitch: f[6].parse().unwrap(),
+                left: f[7].parse().unwrap(),
+                right: f[8].parse().unwrap(),
+            });
+            voices += 1;
+        }
+        m.render(&q, &mut out[2 * at..]);
+        let again: Vec<i16> = out
+            .iter()
+            .map(|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16)
+            .collect();
+        let differ = again.iter().zip(&pcm).filter(|(a, b)| a != b).count();
+        println!("trace check: {voices} voices, {quiets} quiet, {frames} samples, {differ} differ");
+        let first = again.iter().zip(&pcm).position(|(a, b)| a != b);
+        assert_eq!(differ, 0, "the first that differs: {first:?}");
     }
 }
