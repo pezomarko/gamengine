@@ -25,6 +25,20 @@ impl Capsule {
         (self.a + self.b) * 0.5
     }
 
+    /// The same capsule `by` times as large about its feet (the lowest point of an
+    /// upright one): a boss drawn larger is hit where it is drawn (COMPANIONS.md 15).
+    pub fn scaled(&self, by: f32) -> Capsule {
+        if by == 1.0 {
+            return *self;
+        }
+        let feet = self.a.min(self.b) - Vec3::Z * self.radius;
+        Capsule {
+            a: feet + (self.a - feet) * by,
+            b: feet + (self.b - feet) * by,
+            radius: self.radius * by,
+        }
+    }
+
     /// Closest point on the axis segment to `p`.
     pub fn closest_axis_point(&self, p: Vec3) -> Vec3 {
         closest_point_on_segment(self.a, self.b, p)
@@ -184,6 +198,21 @@ mod tests {
 
     fn player_cap() -> Capsule {
         Capsule::upright(Vec3::new(100.0, 0.0, 0.0), 14.0, 56.0)
+    }
+
+    #[test]
+    fn a_scaled_capsule_grows_about_its_feet() {
+        let c = player_cap().scaled(1.3);
+        // Radius 14 -> 18.2, height 56 -> 72.8, the feet where they were.
+        assert!((c.radius - 18.2).abs() < 1e-4);
+        assert!((c.a - Vec3::new(100.0, 0.0, 18.2)).length() < 1e-3);
+        assert!((c.b - Vec3::new(100.0, 0.0, 54.6)).length() < 1e-3);
+        assert!(c.contains(Vec3::new(100.0, 0.0, 0.1)));
+        assert!(!c.contains(Vec3::new(100.0, 0.0, -0.1)));
+        assert!(c.contains(Vec3::new(100.0, 0.0, 72.7)));
+        assert!(!c.contains(Vec3::new(100.0, 0.0, 72.9)));
+        assert!(c.contains(Vec3::new(118.1, 0.0, 30.0)));
+        assert_eq!(player_cap().scaled(1.0), player_cap());
     }
 
     #[test]

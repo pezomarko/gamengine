@@ -88,14 +88,15 @@ pub(super) fn words(step: Step, e: &RpcError) -> String {
 /// A place that asks for a trial (the hub names its keys, `warden or rite`): the stages
 /// by their names, where the table knows them.
 fn locked(trials: &str) -> String {
-    let stages: Vec<&str> = trials
+    let stages: Vec<String> = trials
         .split(" or ")
         .filter_map(|key| gm_words::find("stage", key.trim(), "name"))
+        .map(gm_words::in_sentence)
         .collect();
     if stages.is_empty() {
         return w(W::UiLoginErrorLocked).into();
     }
-    let stage = stages.join(" / ");
+    let stage = gm_words::joined(&stages, W::ListOr);
     say(
         W::UiLoginErrorLockedUntil,
         &[("stage", stage.as_str().into())],
@@ -172,19 +173,6 @@ pub fn class_name(pack: Option<&ContentPack>, b: &Build) -> String {
     }
 }
 
-/// `Class  |  frame`, the equipment's line under the name (EQUIPMENT.md 4.1). (`frame in
-/// armour` until GEAR.md 12, 2026-10-17: there is no armour class to say. The character
-/// window's package rewrites the line; it moved here with `class_name` when the selector
-/// it was written for went, 2026-12-24.)
-pub fn short_ribbon(class: &str, b: &Build) -> String {
-    let body = frame_name(b.frame).to_string();
-    if class.is_empty() {
-        body
-    } else {
-        format!("{class}  |  {body}")
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,7 +186,6 @@ mod tests {
         let ironclad = pack.builds[0].build.clone();
         assert_eq!(class_name(Some(&pack), &ironclad), "Ironclad");
         assert_eq!(class_name(None, &ironclad), "");
-        assert_eq!(short_ribbon("Ironclad", &ironclad), "Ironclad  |  colossus");
         // A point moved: no preset, so the body's name (BODIES.md 7.5); without a body,
         // the preset the kit contains, else custom.
         let mut heavier = ironclad.clone();

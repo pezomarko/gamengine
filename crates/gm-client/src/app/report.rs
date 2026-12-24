@@ -94,7 +94,7 @@ impl App {
                 .map(|i| format!("{}:{}:{}", i.key, i.ability, i.count.unwrap_or(0)))
                 .collect();
             line.push_str(&format!(" items={}", items.join(",")));
-            if let Some(why) = kit_note_of(o.kit_note) {
+            if let Some(why) = kit_note_of(o.kit_note.as_ref()) {
                 line.push_str(&format!(" item_refused={}", why.replace(' ', "-")));
             }
         }
@@ -159,6 +159,8 @@ impl App {
             art.fraction(),
             art.done() as u8
         ));
+        // Where the time before the first frame went (WEB.md 9.1).
+        line.push_str(&format!(" marks={}", crate::marks::line()));
         #[cfg(target_arch = "wasm32")]
         line.push_str(&format!(
             " wasm_memory_bytes={} first_frame_ms={:.0}",

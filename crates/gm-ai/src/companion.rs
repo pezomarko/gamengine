@@ -39,6 +39,32 @@ pub enum Order {
     Attack(EntityId),
 }
 
+/// What a companion does at this moment: what the row its commander's client draws of it
+/// says in words (LOOK.md 3.1). A down one does nothing; that it is down is seen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Doing {
+    /// Beside its commander, or on its way there.
+    #[default]
+    Follow,
+    /// At its post (a `Hold`, or a `MoveTo` that arrived).
+    Hold,
+    /// On the way to where it was sent.
+    Move,
+    /// It fights this body, or goes for it.
+    Fight(EntityId),
+    /// It heals this body, or goes to.
+    Heal(EntityId),
+    /// It holds back from this body until its commander has opened the fight.
+    Wait(EntityId),
+}
+
+/// A companion is said to hold back from a body this near it, in units (20 m): one across
+/// the hall is no fight it waits to begin.
+const HELD_NEAR: f32 = 640.0;
+/// A healer is said to heal for this long after it last did: between two wounds of one
+/// fight it does not turn from the one to the other a few times a second.
+const HEALS_FOR_MS: u32 = 1500;
+
 /// What the zone tells a companion about its squad each frame.
 pub struct Squad<'a> {
     /// The commander's body while it is alive and in the zone.
@@ -46,6 +72,9 @@ pub struct Squad<'a> {
     /// Bodies the party is fighting: they hurt it lately, or belong to an encounter it is
     /// engaged in. A companion does not start fights; it finishes them.
     pub foes: &'a [EntityId],
+    /// Bodies the squad would fight and holds back from: their fight is the commander's
+    /// to open ([`Doing::Wait`]).
+    pub held: &'a [EntityId],
     /// The places by the commander the others of the squad have taken ([`Companion::place`]).
     pub taken: &'a [u8],
 }
@@ -80,7 +109,7 @@ const STAY: f32 = 220.0;
 /// passage. (The dungeon's are 160 and 192 wide, its narrowest room 512.)
 const DOORWAY: f32 = 224.0;
 /// The client's cameras behind the body, `(back, right)`: the action mode's and the RPG
-/// mode's (gm-client `CAMERA_BACK`, `rpg::DIST_DEFAULT`).
+/// mode's (gm-client `camera::BACK`, `rpg::DIST_DEFAULT`).
 const CAMERAS: [(f32, f32); 2] = [(110.0, 24.0), (240.0, 0.0)];
 /// Half the width of the picture at a distance of one (75 degrees high, 16 to 9).
 const HALF_VIEW: f32 = 1.365;
@@ -161,6 +190,11 @@ pub struct Companion {
     next_pick: Tick,
     /// Ticks spent waiting for the squad's heavy to engage first.
     waited: Tick,
+    /// What the last frame did ([`Companion::doing`]), and whom it last healed and when.
+    doing: Doing,
+    healed: Option<(EntityId, Tick)>,
+    /// Whom it waited for when that fight was opened, until it next chooses its target.
+    opened: Option<EntityId>,
 }
 
 impl Companion {
@@ -177,11 +211,45 @@ impl Companion {
             target_seen: 0,
             next_pick: 0,
             waited: 0,
+            doing: Doing::Follow,
+            healed: None,
+            opened: None,
         }
     }
 
     pub fn order(&self) -> Order {
         self.order
+    }
+
+    /// What it does, as its last frame ([`Companion::think`]) decided.
+    pub fn doing(&self) -> Doing {
+        self.doing
+    }
+
+    /// What the frame does but for a patient: its target, else whom it waits to be led
+    /// against, else what its order says. The one it waited for is the one it fights from
+    /// the frame that fight is open, though it chooses its target a few frames later.
+    fn doing_now(&mut self, s: &Senses<'_>, squad: &Squad<'_>) -> Doing {
+        if let Doing::Wait(id) = self.doing
+            && squad.foes.contains(&id)
+        {
+            self.opened = Some(id);
+        }
+        let up = |id: &EntityId| s.body(*id).is_some_and(|b| b.alive);
+        if let Some(id) = self.target.or(self.opened).filter(up) {
+            return Doing::Fight(id);
+        }
+        let held = squad.held;
+        match (self.order, self.post) {
+            (Order::MoveTo(_), None) => Doing::Move,
+            (Order::Hold | Order::MoveTo(_), _) => Doing::Hold,
+            _ => s
+                .bodies
+                .iter()
+                .filter(|b| b.alive && held.contains(&b.id) && s.dist(b) <= HELD_NEAR && s.sees(b))
+                .min_by(|a, b| s.dist(a).total_cmp(&s.dist(b)))
+                .map_or(Doing::Follow, |b| Doing::Wait(b.id)),
+        }
     }
 
     /// Take an order; `here` is where the companion stands (a `Hold` holds there).
@@ -301,6 +369,11 @@ impl Companion {
         }
     }
 
+    fn heals(&mut self, id: EntityId, now: Tick) {
+        self.healed = Some((id, now));
+        self.doing = Doing::Heal(id);
+    }
+
     /// One frame.
     pub fn think(&mut self, s: &Senses<'_>, squad: &Squad<'_>) -> Input {
         let me = s.pos();
@@ -336,12 +409,14 @@ impl Companion {
             if arrived || s.nav.nearest(point).is_none() {
                 self.post = Some(me);
             }
+            self.doing = Doing::Move;
             return input;
         }
 
         // Choose what to fight (and for a healer, whom to mend), a few times a second.
         if tick_delta(s.tick, self.next_pick) >= 0 {
             self.next_pick = s.tick.wrapping_add(PICK_EVERY);
+            self.opened = None;
             if let Some(id) = ordered {
                 self.target = Some(id);
             } else {
@@ -390,6 +465,12 @@ impl Companion {
         {
             self.target_seen = s.tick;
         }
+        self.doing = match self.healed {
+            Some((id, at)) if tick_delta(s.tick, at) < s.ticks(HEALS_FOR_MS) as i32 => {
+                Doing::Heal(id)
+            }
+            _ => self.doing_now(s, squad),
+        };
 
         // The healer's first duty, while anyone of the party is hurt and in reach; its own
         // wounds it can only answer with a circle at its feet (a dart cannot hit its shooter).
@@ -407,9 +488,11 @@ impl Companion {
                 && patient.is_none_or(|(h, _)| own < h)
                 && let Some(input) = self.fighter.circle_self(s)
             {
+                self.heals(my_id, s.tick);
                 return input;
             }
             if let Some((_, patient)) = patient {
+                self.heals(patient.id, s.tick);
                 return self.fighter.mend(s, patient, &hostile);
             }
         }
@@ -576,6 +659,7 @@ mod tests {
                     &Squad {
                         commander: commander.as_ref(),
                         foes: &[],
+                        held: &[],
                         taken: &taken,
                     },
                 );
@@ -673,6 +757,7 @@ mod tests {
             let squad = Squad {
                 commander: commander.as_ref(),
                 foes: &[],
+                held: &[],
                 taken: &[],
             };
             let input = mind.think(&s, &squad);
@@ -684,5 +769,76 @@ mod tests {
             zone.player(me).unwrap().mover.seated(),
             "it sat with its commander"
         );
+    }
+
+    /// LOOK.md 3.1: what a companion says it does is what it does: it fights whom it goes
+    /// for, holds back from whom its commander is to open the fight on, heals a wounded
+    /// one, keeps a post; it is with its commander only when none of these is so.
+    #[test]
+    fn a_companion_says_what_it_does() {
+        let world = BoxWorld::floor();
+        let rate = TickRate::COMBAT;
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let at = |x: f32| Vec3::new(x, 0.0, 24.0);
+        let build = zone.content.build("blade").unwrap().clone();
+        let leader = zone.add_player_at(build.clone(), 0, at(0.0), 0.0);
+        let me = zone.add_player_at(build.clone(), 0, at(-90.0), 0.0);
+        zone.set_commander(me, leader);
+        for id in [leader, me] {
+            zone.set_party(id, leader);
+        }
+        let foe = zone.add_player_at(build, 0, at(500.0), 180.0);
+        let sheet = zone.player(me).unwrap().sheet.clone();
+        let nav = NavGrid::build(&world, &[at(0.0)]);
+        let looked = std::cell::Cell::new(true);
+        let doing = |mind: &mut Companion, foes: &[EntityId], held: &[EntityId]| {
+            let view = ZoneView::of(&zone, &|_| None);
+            let s = view.senses(&zone, me, &world, &nav).unwrap();
+            let commander = s.body(leader).copied();
+            // (Whom it fights is chosen again every few ticks: now, or not in this frame.)
+            mind.next_pick = s.tick + if looked.get() { 0 } else { PICK_EVERY };
+            let taken = &[];
+            let squad = Squad {
+                commander: commander.as_ref(),
+                foes,
+                held,
+                taken,
+            };
+            mind.think(&s, &squad);
+            mind.doing()
+        };
+        let mut mind = Companion::new(1, &sheet, 0.0);
+        assert_eq!(doing(&mut mind, &[], &[]), Doing::Follow);
+        assert_eq!(doing(&mut mind, &[], &[foe]), Doing::Wait(foe));
+        // (The fight is open, and it chooses whom to fight a few frames later.)
+        looked.set(false);
+        assert_eq!(doing(&mut mind, &[foe], &[]), Doing::Fight(foe));
+        assert_eq!(doing(&mut mind, &[foe], &[]), Doing::Fight(foe));
+        looked.set(true);
+        assert_eq!(doing(&mut mind, &[foe], &[]), Doing::Fight(foe));
+        assert_eq!(doing(&mut mind, &[], &[]), Doing::Follow);
+        mind.set_order(Order::Hold, at(-90.0), 0);
+        assert_eq!(doing(&mut mind, &[], &[foe]), Doing::Hold);
+        assert_eq!(doing(&mut mind, &[foe], &[]), Doing::Fight(foe));
+        mind.set_order(Order::MoveTo(at(-600.0)), at(-90.0), 0);
+        assert_eq!(doing(&mut mind, &[foe], &[]), Doing::Move);
+        // A healer beside a wounded commander, whatever else is about; and for a moment
+        // after he is whole again.
+        zone.player_mut(leader).unwrap().health = 10;
+        let healer = |mind: &mut Companion| {
+            mind.role = Role::Heal;
+            mind.set_order(Order::Follow, at(-90.0), 0);
+        };
+        healer(&mut mind);
+        let view = ZoneView::of(&zone, &|_| None);
+        let s = view.senses(&zone, me, &world, &nav).unwrap();
+        let squad = Squad {
+            commander: None,
+            foes: &[foe],
+            held: &[],
+            taken: &[],
+        };
+        mind.think(&s, &squad);
+        assert_eq!(mind.doing(), Doing::Heal(leader));
     }
 }

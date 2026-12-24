@@ -340,7 +340,8 @@ when it was a ninth of the frame.
 
 The frame's margin is 10 dots. A frame under 760 dots wide (1280 x 720 at scale 2) is
 **narrow**: no portraits on the squad and the one fought, no "shrugs off", no corner plate,
-the cells 52 dots apart in place of 60, the one fought between the own plate and the tracker
+the cells 56 dots apart in place of 60 (as wide as a cell's name plate: at 52, until
+2026-12-24, "Flame Burst" lost its last letter under the next plate), the one fought between the own plate and the tracker
 in place of the middle. A finger's frame has no key caps, small print in the text face
 (the toolkit's rule), and round buttons (MODES.md 5.6).
 
@@ -359,12 +360,34 @@ a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after 
 column, never on the fill. Mana shows from the first second.
 
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
-the preset's look), its name from the table (`companion.<preset>.name`), its role in a word
-(`role.*`: Vanguard, Healer, Striker, Scout), how it stands at the row's end (`order.*`: "at
-your side"; "Down" in red), and its health as a thin bar. **No digit stands in a row**: "1
+the preset's look), its name from the table (`companion.<preset>.name`) and its role in a word
+(`role.*`: Vanguard, Healer, Striker, Scout), under them what it does now, and its health as a
+thin bar. In a narrow frame a row has no portrait and is one line: what it does at its end,
+the role left out where that needs the room. **No digit stands before a name**: "1
 Ironclad" read as a key. The party's other people follow as rows of the same shape (a
 name; "Away" for one who is not here; no bar: the wire has no whole for a person's health).
-On the record a row says the table's sentence (`squad.row`: "Mender, Healer, at your side").
+On the record a row says the table's sentence (`squad.row`: "Mender, Healer, heals you").
+
+**What a companion does is what the zone says it does** (2026-12-24, HUD-2). Until then the
+row's end was the word of its standing order, which is "follow" whatever happens, so all three
+were "at your side" while they fought the Warden a room away. `SquadEntry::doing` (PROTOCOL.md
+48) carries what the companion's own mind decided this moment, and the row words it, the first
+that holds:
+
+| The zone and the snapshot | The row (`order.*`) |
+|---|---|
+| its health is 0 | "Down", in red |
+| `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |
+| `Heal(id)` | "heals Ironclad", "heals you", "heals itself" |
+| `Wait(id)`: it would fight this one and holds back, its commander opens that fight | "waits for your first blow" |
+| `Hold`, `Move` | "holding here", "on the way" |
+| `Follow`, within 8 m (once there, until 10) | "at your side" |
+| `Follow`, further | "follows you, 23 m" |
+
+Before the first snapshot that has it, a row says nothing of what it does. *Rejected:* a client
+that reads it from the blows it sees (`Hit`): it cannot tell a companion that holds back from
+one with nothing to do, and one on its way to a fight says nothing until its first blow lands;
+"coming, 23 m" for a follower: in a passage its place is 11 m behind, and it stands there.
 
 ### 3.2 Bottom centre: the hotbar
 
@@ -388,13 +411,24 @@ shaded from the top by what is left, the seconds in the middle when more than on
 **Locked cells are on the bar, in their places** (START.md 7.3). The second move while
 `Worn.locked` has `SECOND`, the weapon's spell while it has `SPELL` (where the weapon in hand
 brings one), the signature until the Essence has woken, and until the ladder gives the
-body's skill from the start (J4) that one too: each under a padlock (`IconState::Locked`),
-off, with the stage that opens it under the name ("the Yard", "the Gate", "the Rite":
-`journey.toml`'s `opens`, worded by `place.<stage>.the`), and the first of them on the
-journey lit (`cell_next`, the stage in gold). The skills not earned stand after the ones
-that are, with the keys they will have. A locked cell says the ability's name where it fits
-one line beside the stage, else the cell's own (`cell.secondary.name`, "Second move"): the
-kit's cell keeps one line of a name beside a note, and no name is cut. `--report` has them
+body's skill from the start (J4) that one too. The skills not earned stand after the ones
+that are, with the keys they will have. **One rule for all of them** (2026-12-24, HUD-2):
+
+- the **name plate** says what any cell's says, in the dim ink: the ability that will sit
+  there, whole, in two lines where it needs them ("Shield Bash", "Illusion Slash"); the
+  cell's own name (`cell.<slot>.name`) only where nobody knows the ability yet (the
+  signature, whose form is chosen at the Rite). Earning it changes no word of it;
+- the **box** has the ability's picture dark, a padlock (`IconState::Locked`), and on its
+  foot, on a dark band, where it opens ("the Yard", "the Gate", "the Rite":
+  `journey.toml`'s `opens`, worded by `place.<stage>.the`; without its article where that
+  does not fit the box; nothing where neither does, and the tip has it);
+- the first of them on the journey is lit (`cell_next`, the place in gold).
+
+(Until then the place took the second line of the name plate, so a name of two lines gave way
+to the cell's own name, and that, a dot too wide itself, to "Locked": "Shield Bash / the
+Yard" beside "Locked / the Gate" though the hub had named the spell. *Rejected:* a third line
+on the plate: the bar would stand 12 dots higher in every frame for three cells.)
+`--report` has them
 too (`2:kick:locked:0.00`). For four seconds after `FromZone::Unlocked` the cell it names is
 lit (`cell_new`). With a free pointer resting on a cell (the Classic style, a finger held)
 a tip stands over it: the name, what it is, the table's line, its rules in plain numbers
@@ -425,6 +459,11 @@ table (`creature.<key>.name`), its health as numbers beside the name and a bar u
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
 off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word.
 
+**One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
+"Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
+person's body, a companion's role with its health in green. One that cannot be hurt has no
+health there or over its head.
+
 ### 3.5 Top right: the tracker, and the way
 
 On `paper`, 200 dots wide, as high as its content (measured by `tracker_height`, which a
@@ -434,7 +473,8 @@ title face and "Stage n of N" (counted from `journey.toml`); the task (`stage.<k
 the place before it when it is done elsewhere); during the stage's own fight **the own
 part** (below); "Earns" with the picture and the table's line (`stage.<key>.gives`, the
 ability it opens for this body and this weapon filled in; the cell's name alone where that
-is not known yet); under a rule, where the objective is and how far in metres, or "Here",
+is not known yet; no such row where the line is empty: nothing is earned at the arrival, what
+one has one came with); under a rule, where the objective is and how far in metres, or "Here",
 and the journey map's key. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
 the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
@@ -442,20 +482,26 @@ The first stage (`arrival`: strike a dummy) is taken as done once the own hand h
 blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
 without the ladder (before J4) never says it.
 
-**The own part** (START.md 5). A stage is the player's when its part of its own party's
-work reaches the trial's `own` (per mille, data by the trial's key), or by the last blow.
-**The number is the zone's and the client counts nothing**: what counts (blows blocked,
-healing that was needed, a window after a body last acted) is the ledger's alone to know.
-One function takes it (`HudState::set_part(trial, per mille)`); today the zone says it with
-the verdict (`TrialResult::own_part`), so the tracker shows the part of the last fight of
-the stage's own trial once there was one (a stage not yet won: the number that was not
-enough); when the zone says it while a fight runs, that word goes through the same
-function. It is drawn as "Your part 31%", a bar with a line where the trial puts it, and
-the table's sentence with the trial's number in it; **nothing on the HUD says "a
-quarter"**. A trial that asks nothing (`own = 0`: the Hall, the Antechamber) shows neither
-the part nor the rule. (A count of the client's own from `Hit` and `Healed` was built on
-2026-12-24 and taken out the same day at the owner's word: the measure became more than
-those two messages tell.)
+**The own part** (START.md 5; as it is since 2026-12-24, package J17). Only while the
+stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held in
+`HudState::part`; the client counts nothing). Two states (`ShareFacts`):
+
+- Nothing of the player's counts yet: one sentence, no number and no bar, of what would
+  count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
+  on your guard: then it is yours", a healer of his wounded, the others of their own blows.
+- It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
+  of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
+  never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
+  sentence is the shrine's.
+
+The sentences are `gm_words::part`'s, which the zone and the result card say too. **What the
+trial asks is never drawn**: no number and no mark on the bar. Between fights nothing is
+said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
+is `stage.antechamber.do_2` and the way leads to the nearest shrine.
+Until then the tracker drew the threshold ("0% of your party's work, or the last blow, makes
+it yours") under the part of the *last* verdict, which stood there until the zone was left:
+the review build's player read it through the whole of the Warden's fight. The client had no
+arm for `FromZone::Part` at all.
 
 **The way.** The objective's place is the map's `gm_goal` of the stage's key, else `to:<the
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
@@ -473,6 +519,33 @@ The hurt edge, the aim's dot, the combo's count, the gun's crosshair, scope and 
 zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
 `notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
 what stands in reach is the prompt lane's, and the chat log has a plate (CLIENT.md 4.7).
+
+### 3.7 Whose side a body is on, and what keeps clear of what (2026-12-24, HUD-2)
+
+**One function says friend, foe or neither** (`hud_view/side.rs`, `side_of`), and the plate
+over a head, the frame and the bar of the one fought and the ring at its feet are all coloured
+by it:
+
+| Side | Who | Plate and frame | Bar | Ring when chosen |
+|---|---|---|---|---|
+| friend | the own squad, party and team, the party's companions | blue line; bronze frame | green | the squad's, dashed blue |
+| foe | a creature that fights (a dummy too: it is there to be hit), another team's, and whoever the own body has exchanged a blow with in the last 8 s | dark; red frame | red | double red |
+| neither | the smith and everybody else the content marks `npc`, a stranger, a stranger's companion | dark; bronze frame | none: nobody's health is known, or there is none to lose | one thin pale line |
+
+(Until then the plate, the frame and the ring each had a rule of its own: a creature was a foe on
+the plate whoever it was, so the smith had the red rule of an enemy, and a stranger one clicked
+had the red frame.)
+
+**A name does not go under a plate.** The HUD's plates that stand still (the own body's, the
+squad's, the one fought's, the tracker, the bar, the magazine's, a finger's buttons) and what the
+screens laid over the HUD in the frame before (what the game says, the chat's log) are listed
+before the first name is placed (`clear.rs`, `plates`). A name whose head is behind one of them is
+moved off it by the least that will do (it stops at the plate's edge), and one that would have to
+go further than 60 dots is not drawn: the plate it would lie under names who is fought, and the
+body is still there to see. The way's mark and its words move as one, up to 110 dots; behind
+that they are the plate at the frame's edge, which itself stands beside whatever is at that
+edge: a finger's *Menu* and *Sit*, a toast, a long squad; the names keep clear of that one too. The numbers in the air are not moved:
+they last a second and belong to a wound.
 
 ## 4. The screens as grids
 
@@ -797,6 +870,29 @@ itself. The fitting room of the sheath: `gm-tools content look KEY --back` on th
 mannequin, and offline `gm-client --offline --prop KEY --sheathed` (own body and crowd,
 `--headless` for a picture).
 
+**A shield stays on the arm** (2026-12-24, CH-11; the director, of the owner's stack: "a
+shield with legs"). Flat on the back a shield was all the camera behind a Soldier saw of
+him, in his first second and at the forge. Since then what the manifest calls a shield
+(`Avatars::flat`: the shields, and the focus) is not moved when the weapon is sheathed:
+it is drawn in the left hand as in a fight, and with the arm hanging at the side out of
+one it hangs there, edge on to the camera behind. The weapon goes to the back as before,
+and the stance is still the empty hand's (the hold is the right hand's). *Rejected:* a
+smaller shield on the back (it is the same shield in the hand a moment later, and at any
+size that still reads as a shield it hides the back it is on); at the hip (the rig has
+one bone for the back and none at the hip). `prop_attach_back_flat` is left in
+`gm_model::pose` for a later rule and has no caller.
+
+**The director's bodies that rest** (2026-12-24, CH-11). A lent companion and a creature
+whose row says `sheathes = true` (the sparring masters) carry theirs as a player does:
+on the back until the body swings, casts or is hit, in the hands for the fight lock's ten
+seconds after. The zone judges them by the same rule (`sheathed_now`) ten times a second,
+announces them at ease (`directed_look`: a body the pass has not judged stands at ease)
+and sends `FromZone::Look` when it changes. Before, a squad stood armed at the dungeon's
+door beside a player who was not, and a master waited for his pupil with his sword up.
+Every other creature stands ready, as before: the Warden's people are never at ease.
+With the weapon on the back the hand is empty, so the body plays the idle of an empty
+hand, or its look's own (MODELS.md 9.1).
+
 ## 7. The purse: silver and gold
 
 The director dropped copper (2026-10-03). The ledger's integer is **silver**; **100 silver =
@@ -1050,7 +1146,7 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 |---|---|
 | a body winds up a swing | **the wedge on the floor** at its feet: outline, a faint fill, and a brighter fill running out to the reach as the windup runs out |
 | the swing lands (the stance turns to `swing`) | **the slash**: the wedge lit, and at chest height a band standing at the reach and a flat ribbon inside it, sweeping from the right edge of the arc to the left in the active time (never under 0.10 s: a sword's 45 ms would be three frames), bright at its leading edge, gone 0.24 s after |
-| a bolt in flight | a streak along its way, never longer than it has flown (13.8), and a bright head in a halo five times its radius (seen end-on by whoever shot it); the own bolts in their damage's colour (the aspects' colours; steel for a blow), from the hand at once for 0.16 s, then the zone's |
+| a bolt in flight | a streak along its way, never longer than it has flown (13.8), and a bright head in a halo five times its radius (seen end-on by whoever shot it); the own bolts in their damage's colour (the aspects' colours; steel for a blow), from the hand at once and to the end of the flight (13.8), the zone's alone for everybody else's |
 | an area | a disc of its radius on the floor with a rim and a ring running outward, orange if it hurts and green if it helps; **a burst** when it appears: a wall rising on its edge and a flash, 0.35 s |
 | a body's health drops (where the frame knows it: the own, the party's, the squad's, a creature's) | a spark at its chest, the body lit for 0.14 s; the own: the frame's edge red for a third of a second, and the number lost (13.8) |
 | the zone says the own hand landed | the number dealt, in gold over the body hit (13.8) |
@@ -1109,11 +1205,11 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
   (MODELS.md 9), which stays.
 - **The numbers** (13.8): what the own hand dealt in `Style::Big`, with "Weak!" or
-  "Resisted" after it in small print where the blow's element met its match in a creature's
-  own (`Aspects::mult_against`). The zone's `Hit` does not say which ability a blow was of:
-  the client takes the element of the ability the own body was last seen acting, for three
-  seconds (`HudState::cast`), so a bolt still in the air when another spell begins is read
-  as that one. "Blocked" and the minus sign are the table's.
+  "Resisted" after it in small print where the blow's element met its match in the body it
+  landed on: the zone's word (`FromZone::Hit::matchup`, PROTOCOL.md 48; until 2026-12-24
+  the client guessed it from the element of the ability the own body was last seen acting,
+  so a bolt still in the air when another spell began was read as that one, and a sword's
+  blow a second after a spell was "Weak!"). "Blocked" and the minus sign are the table's.
 
 `--report` has `hud_ms`: the mean time a frame the client spent reading the HUD's facts and
 laying it out since the last report (the CPU's part of `[look].max_hud_ms`).
@@ -1220,6 +1316,23 @@ first seen (`Effects::bolts`, by the entity's id; the own tracer from where it w
 go), so it starts as a head at the hand and grows a tail. The own tracer also leaves from
 where the zone will spawn the bolt (`Origin::Weapon`'s offset in the body's yaw frame, as
 `resolve_origin`), not from a point in front of the eye.
+
+**The own bolt is one bolt** (2026-12-24). Until then the own tracer flew for 0.16 s and the
+zone's bolt took over. The two were on one line to a fifth of a unit, and not in one time: the
+zone steps a new bolt forward by what its shooter's view was behind (PROTOCOL.md 7.4), and the
+client draws the world a delay in the past. The owner threw Illusion Slash in the town (20
+ticks a second, 480 units in 0.4 s): the tracer flew 190 units and went out; at 0.11 s a second
+bolt stood at 360, hung there for 0.1 s, flew to 480 and hung again. With 125 ms of round trip
+nothing was drawn for a tenth of a second, then a bolt that hung at 480 for 0.28 s. "It doesn't
+move linearly", he said. Now the client draws its own bolt alone, from the hand at its own pace
+for the whole of its life, until the first wall or body in its picture that stops it
+(`fx::Tracer`). The zone's bolt of the same shot (the client tick on its record) is not drawn
+beside it: it says which way the shot truly went (its spread, or a target seen elsewhere), to
+which the drawn line eases over 0.1 s, and where it ended. One the zone says nothing of for
+0.6 s goes out. Rejected: easing the drawn bolt onto the zone's own time (it would speed up or
+slow down in the middle of its way, by the 98 units the two were apart in that cast). The zone's
+word of a hit comes before the drawn bolt is there (at 300 units in the town by a tenth of a
+second): the number and its spark wait for the bolt.
 
 Seen on the software GPU at 1920 × 1080 on a private stack (`look.sh` in the session's
 scratchpad: Xvfb, the fight script, two sparring bots): `50` and `67` in gold over
@@ -1588,8 +1701,8 @@ the eye's room that decides, not the body's, and the whole view takes it: a room
 through a door from outside is in the outside's fog. The sky, the sun and the light on
 bodies stay the map's. The first room with such fog that holds the eye wins.
 
-The dungeon's Antechamber is the one today: a green haze, 14 30 12 at 0.002, in a map
-whose own fog is 5 5 8 at 0.0007.
+The dungeon's Antechamber is the one today: a green haze, 14 30 12 at 0.0012 (0.002 at
+first: below), in a map whose own fog is 5 5 8 at 0.0007.
 
 Looked at on 1080p captures of the release client beside main's (2026-12-24): from inside
 the Antechamber the far end is in the haze, greener and dimmer, and the room has a depth
@@ -1599,6 +1712,12 @@ to the Warden's Chamber, 600 units off, the door stays a shape and the red room 
 it is veiled: at 0.002 the haze takes about seven tenths of what lies that far. If the way
 on should read through it, the room's density is the number to lower (about 0.0012 leaves
 half), in the dungeon's generator (`HAZE`).
+
+The director's word on it (2026-12-24): the way on must read through the haze. It is
+0.0012 since. Looked at from the room's entry and from its middle looking back: the far
+end and the alcove are plain from the entry, still green and still deeper than the map's
+own air; from the middle the Chamber's red brick shows through its door, where it was a
+dark green shape.
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
@@ -1962,3 +2081,191 @@ but for the tree (14.6a): the town's 19 models are 1,239,569 bytes on a desktop
 - **One buffer for every model's vertices** (a single bind, base vertices) was rejected:
   WebGL2 has no base vertex without an extension, and 19 binds a frame cost nothing
   measurable (16.6).
+
+## 17. The town's models (2026-12-24, the start-phase campaign, WLD-5b)
+
+The first sheet with tiles, sky, people and props in one frame (16.6) showed what was
+still a diagram: the town's own things, built of brushes before any client drew a model:
+the well's roof, the signposts, the lanterns, the anvil, the long rack, the range's
+fence; and the market's stalls, bare frames under a flat cloth, which are not the map's
+at all but the client's, drawn for each stall a keeper opens.
+
+### 17.1 What is a model now
+
+| Thing | Model of the pack | Placed |
+|---|---|---|
+| the well's roof, windlass and bucket | `well_roof` | at the origin, turned a quarter, 1.45 times the pack's size: its posts stand where the well's did, 46 units either side. The ring of stone and the water are the map's still |
+| a signpost | `sign_post` and a `sign_arm` a place it names (17.4) | four posts, nine arms |
+| a lantern in a corner of the Square | `lantern_post` | three, 1.3 times, the lamp towards the well; the map's fire burns in the lamp (43 out, 96 up) where it burnt on top of the post |
+| the tavern's sign, the smithy's | `sign_hanging` | 70 over the ground, out from the wall |
+| the anvil | `anvil_log` | before the shed, its horn to the south |
+| the smith's tools | `tool_rack`, twice | on the shed's back wall over the workbench (a `detail` model: not on a phone) |
+| the Yard's long rack | `rack_long` | 180 units, its weapons to the south, between the two `weapon_stand`s |
+| the range's fence | `fence`, eight lengths | 1.625 times: 104 units a length, 44 high as the fence was |
+| a keeper's stall | `stall`, every third `stall_cart` | by the client, where a stall is open (17.3) |
+
+Three models are new to the pack (CONTENT.md 14.6b): `sign_post`, `sign_arm`,
+`rack_long`. What is brushes still: the well's ring, the hearth and the quench trough,
+the range's butts and straw, the altar, the houses' awnings, the Yard's banners.
+
+### 17.2 Nothing moved
+
+A thing that became a model is built by the generator all the same, of the brushes it
+was, with every face `trigger` (`unseen(..)` in `town/places.rs` and `town/yard.rs`,
+which is `props::core_texture`): solid and shadowing as before, and not drawn. The
+town's source has the same 4,213 faces on the same planes in the same order as before,
+506 of them retextured, but for one brush: the anvil's log was a brush of the world and
+is a detail now, because an unseen brush of the world cuts the floor it stands on and
+leaves a hole. `map check` finds the nav graph it found on main, 3,916 nodes from 137
+spawns; no spawn, tile, mark or light was added or taken away (the three lanterns' fires
+moved into their lamps).
+
+So the models fit the brushes and not the other way: a model is scaled to stand where
+the brush stood (the well's posts, the fence's height), and where it does not fill the
+brush a body meets what it does not see. One place does: **the anvil's iron** is 72
+units long with its horn and the model 30; a body walking past it north or south is
+stopped 15 and 27 units before the anvil it sees, at the knee. Cut to the model's length
+the grid gained three nodes (3,919), so it was left.
+
+### 17.3 A keeper's stall
+
+The zone tells every open stall (`StallEntry`: its tile, the way its keeper faces); the
+client drew a counter, four posts and a cloth of boxes for each. It is the pack's model
+now (`avatars::stall_stand`, an `Extra` of `scenery.rs`): 1.15 times the pack's size, so
+that the counter is at a body's waist, its middle 34 units before the keeper, facing
+the buyer. Nothing of it is solid, as nothing of the boxes was: a tile is clear overhead
+and the keeper walks to its middle.
+
+- **Not five copies.** Two stalls of three are `stall`, whose two banners take the
+  colour the stall's number gives (the six the boxes' cloth had); the third is
+  `stall_cart`. The dye is the shader's: the banners are the one pure red of the stall's
+  atlas (in linear light nothing else of it is past nine tenths red over green), and an
+  instance with a dye has that red replaced, its folds kept. By trade it is not: a
+  `StallEntry` says who keeps the stall and not what it sells.
+- **The boxes are kept** for where the model is not drawn: before it has arrived (a
+  browser fetches it), and on a processor beyond the model's reach (16.3: 768 units for
+  a thing of its size), where a stall of 1,496 triangles would cost what the adapter
+  has least of and a stall of 84 says as well that somebody sells there.
+- **The counter's top is free**: a board of 66 units by 30, 32 over the tile's ground,
+  its middle 34 units before the keeper (the cart's the same height, 127 long). A good
+  shown on a stall stands there.
+- **Its light** is its tile's: the light of every tile of a map's `gm_stall_grid`s is
+  read when the map is loaded, as a prop's is.
+
+`--stalls N` (headless, offline) opens N stalls on the market's first tiles, to look
+at a market street and to measure it; with `--stall-boxes` they are the boxes.
+
+### 17.4 A signpost, and where its words go
+
+A signpost is a `sign_post` (96 units and a cap) and one `sign_arm` for each `gm_sign`
+at it, in the entities' order: a pointed board 40 units long and 10 high, on edge, 1.6
+thick, from 2 units off the post's axis the way the sign's `angle` points, its foot
+`80 - 12 i` units over the ground for the post's `i`th sign (`places::arm_foot`). So the
+words of the `i`th `gm_sign` at a post belong on a rectangle of 40 by 10 whose middle is
+22 units from the post along `angle` and `85 - 12 i` up, read from either side. The
+entity and its keys are what they were (`origin` at the post, `text`, `angle`).
+
+### 17.5 A tall thing's light
+
+A prop took the light of the ground within 56 units of its foot (16.2), and the tree in
+the tavern's corner, its foot in the house's shade and its crown over it, stood nearly
+black against the pale paving. A model that a ball of more than 96 units holds (the
+trees) takes the light of rings 56, 112 and 176 units out instead, the darkest third
+dropped as before. Nothing else changed: a crate in the dark is dark.
+
+### 17.6 Looked at, and measured (2026-12-24)
+
+Looked at on 1080p captures (`/mnt/nvme/gm-build/campaign/shots/wld5b/`): a stage with
+the town's people, main's town with the stalls as boxes beside this
+(`sheet-online-1.png`, `sheet-online-2.png`; the stage draws on the software GPU, so a
+stall beyond 768 units is boxes in both), and offline on the iGPU with eight stalls open
+(`sheet-offline-1..3.png`): the market's street from the Square, a stall's counter with
+its seller, the well, a signpost, the anvil, the smith's tools, the rack, the range, a
+lantern, the tavern's sign, the Yard's arrival, the Square.
+
+- **The market** was frames under a flat cloth and is stalls: a counter of planks at
+  the seller's waist, a canopy over it, banners in the stall's colour, every third a
+  cart. A seller stands behind each, and nothing is on a counter yet.
+- **The well** has a tiled roof, a windlass and a bucket over the same ring; **a
+  signpost** is a post with pointed boards that lie where its signs point; **the anvil**
+  is an anvil on a log where a grey slab on a block was; **the rack** holds blades, axes
+  and staves between its two stands; **the fence** is a fence.
+- **Lit** as the rest: the anvil and the tools in the shed's shade are dim, the tools
+  nearly lost against the wall; the stalls take their tiles' light.
+- **Weak**: the stalls are small on tiles of 128 (2 m of counter, as the pack made
+  them for bodies of this size); the canopies are all the kit's brown; the lantern is a
+  dark cage until its flame is drawn (offline captures have none); on the software GPU
+  the far end of the market is boxes still.
+
+Counted (the `scenery:` line; eight stalls open; props drawn and their triangles):
+
+| View | Main, GPU | This, GPU | Main, software | This, software |
+|---|---|---|---|---|
+| the Yard's arrival | 35, 44,723 | 72, 74,383 | 8, 17,439 | 13, 19,076 |
+| the Square | 18, 20,801 | 36, 34,938 | 2, 4,449 | 11, 6,249 |
+| the market's street | 5, 5,647 | 14, 23,469 | 5, 5,647 | 13, 21,973 |
+
+The town has 75 props of 28 models, 66,367 triangles in all (44 of 19, 52,972), and
+the two stalls' models besides. Eight stalls are 16,345 triangles where they were 672
+of boxes: three carts of 2,955 and five stalls of 1,496.
+
+**The frame, by difference**: this client both ways, turn about, main being main's
+town with `--stall-boxes`; eight stalls; the median of each run's median frame. The
+machine was at load 130 to 150 throughout (main's arrival took 97 ms on the software
+GPU where the quiet sitting of 16.6 had 12, on the maps before their tiles), and no
+quiet sitting was to be had.
+
+| Median frame, ms | Main | This | Paired |
+|---|---|---|---|
+| Software GPU (lavapipe), 1280×720, 4 runs: the market's street | 92.0 | 111.7 | +20.6 |
+| the Square | 71.7 | 84.0 | +9.7 |
+| the Yard's arrival | 97.1 | 101.6 | +3.7 |
+| iGPU (RADV Renoir), 1920×1080, 5 runs: the market's street | 3.65 | 3.91 | |
+| the Square | 2.80 | 2.30 | |
+| the Yard's arrival | 2.90 | 3.33 | |
+
+Read: on a processor the market's street, the heaviest view the town has, is a fifth
+dearer with eight stalls of models in reach; the Square a seventh; the arrival hardly.
+By the quiet sitting's measure of the town (12 ms a frame, 16.6) a fifth is two to
+three milliseconds of a budget of 40, but that is reckoned, not measured: the town was
+not measured quiet on the tiled maps, before or after. On the iGPU the runs differ
+among themselves by more than the two towns do. If a gate ever says the market is too
+dear on a processor, the carts are the first to go: three of them are more than half
+the stalls' triangles.
+
+**Bytes.** The clients (CI's `sizes` job, this branch merged into main aba66fa against
+main aba66fa): native 11,085,800 against 11,063,112 (+22,688); the WebGPU wasm
+1,706,814 against 1,697,571 (+9,243; packed +2,623); the WebGL2 wasm 3,685,565 against
+3,676,068 (+9,497; packed +1,597); the page's JavaScript the same. Streamed: the pack
+is 48 models, 2,837,448 bytes on a desktop (2,739,900) and 2,359,840 in the 41 files a
+phone may take (2,267,459). The town streams 30 models where it streamed 19:
+2,040,099 bytes on a desktop (1,239,569), 1,697,951 on a phone (1,175,731; a phone no
+longer fetches the models it never draws, which were 157,797 of that), 303,258 and
+273,779 of it the two stalls. The town's map is 846,944 + 386,564 bytes (857,628 +
+418,292: an unseen face has no lightmap). `[art]`'s world share on a phone:
+**6,049,053 of 6,291,456** (main 6,000,997): 242,403 left where 290,459 were. (Both
+on main aba66fa; with the title's map and its tile, which merged after, the share is
+6,179,496: **111,960 left**.)
+
+### 17.7 Not done, and rejected
+
+- **A stall by its trade.** The colour is the stall's number's, as the boxes' cloth
+  was: what a stall sells is not in `StallEntry`. A weapon seller's blue wants a field
+  there (the wire's), or the hub's kind of keeper.
+- **Goods on the counter**: another's work; the counter's top is left free and 17.3
+  says where it is.
+- **The stall's cloth** is the kit's brown under any dye: only the two banners take the
+  colour. A dyed canopy wants the cloth marked in the model (a vertex's spare byte), not
+  guessed from its colour: the canopy's brown is too near the wood's.
+- **The anvil's iron** is longer than the anvil (17.2).
+- **The lantern's lamp is unlit glass**: the pack's lantern has no glow of its own; the
+  map's flame burns in it and lights the ground as before.
+- **The range's butts and straw** are brushes still: `hay_target` is two bales and a
+  shield, half the height of what stops an arrow there.
+- **Words on the hanging signs**: the tavern's and the smithy's boards have no `gm_sign`.
+- **A stall's shadow**: none, as the boxes had none; a prop the map does not place is in
+  no lightmap.
+- Rejected: **the pack's own `signpost`** for the town (four arms at right angles: the
+  town's signposts have one, two and four arms that point where the places are, and the
+  words would not lie on the boards); **cutting collision to the models** (the anvil:
+  the nav graph moved); **stalls as models at any distance on a processor** (17.6).

@@ -117,7 +117,7 @@ since() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", b - a }'; }
 hp=$((20000 + RANDOM % 20000))
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
-  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --start-zone town \
+  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
   --web-listen 127.0.0.1:$((hp + 1)) --web-info-out "$tmp/hub-web.json" > "$tmp/hub.log" 2>&1 &
 hub_pid=$!; pids+=("$hub_pid")
 for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && break; kill -0 $hub_pid 2>/dev/null || break; sleep 0.1; done
@@ -144,7 +144,10 @@ started $town_pid "the town" "$tmp/town.log"
 PRICE=120; PURSE=270
 START_PURSE="$(awk '$1 == "purse" { print $3; exit }' assets/content/journey.toml)"
 number "$START_PURSE" || { echo "FAIL: journey.toml names no starter purse"; exit 1; }
-target/release/gm-bot "${link[@]}" --user keeper@bots.test --password keeper-password --register --character Keeper \
+# (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+GM_BOT_PASSWORD=keeper-password "${hub[@]}" --bot-accounts keeper@bots.test > "$tmp/mark.log" 2>&1 \
+  || { show "$tmp/mark.log"; echo "FAIL: the keeper's account was not made"; exit 1; }
+target/release/gm-bot "${link[@]}" --user keeper@bots.test --password keeper-password --character Keeper \
   --zone town --bots 1 --stalls 1 --sell-at $PRICE --secs 900 --behaviour stroll --maps-dir assets/maps/built \
   > "$tmp/keeper.log" 2>&1 &
 keeper_pid=$!; pids+=("$keeper_pid")
@@ -163,7 +166,7 @@ for _ in 1 2 3; do
 done
 if "${hub[@]}" --grant-item Keeper cuirass core/iron,frame/oak,catalyst/ember > "$tmp/grant.log" 2>&1; then
   fail "a cuirass was granted with a catalyst it has no room for"
-elif plain "$tmp/grant.log" | /usr/bin/grep -aq "a cuirass takes no catalyst"; then
+elif plain "$tmp/grant.log" | /usr/bin/grep -aq "No Element Stone fits into Jerkin."; then
   ok "the operator's hand obeys the content: $(plain "$tmp/grant.log" | tail -1 | sed 's/^Error: //')"
 else
   show "$tmp/grant.log"; fail "the grant of a cuirass with a catalyst failed for another reason"
@@ -186,7 +189,8 @@ for i in 1 2 3; do
   "${hub[@]}" --grant-item Keeper kit 2 > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "kits for the keeper"; }
   atleast "$(listings $((3 + i)))" $((3 + i)) "listings with stack $i of kits"
 done
-# What the operator does for a buyer made by a client: coin, and a place at the counter.
+# What the operator does for a buyer made by a client: coin, a place at the counter, and the
+# Yard behind it (nothing leaves a character before that, its coin neither).
 provide() { # character
   local out="" placed=0
   for _ in $(seq 1 50); do
@@ -197,6 +201,7 @@ provide() { # character
     sleep 0.2
   done
   [[ "$placed" == 1 ]] || { echo "$out" | tail -3; fail "$1 was not placed at the counter"; return 1; }
+  past_the_yard "$1" || { fail "$1 may not buy"; return 1; }
   "${hub[@]}" --grant-coin "$1" $((PURSE - START_PURSE)) > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for $1"; return 1; }
 }
 # What a buyer does once it stands in the game: looks, buys a sword and the kits, wears the
@@ -206,9 +211,24 @@ provide() { # character
 # needs.
 # (An edge of 40 is 40 / 1100 = 3.6% of slash since the gear term widened, MATRIX.md 19,
 # 2026-10-19; it was 40 / 2000 = 2.0%.)
-KIT_ROW="kit ×2  heals 30, used with F"
-# What is in the bag after them: the three it arrived with and these two.
-KITS_ROW="kit ×5  heals 30, used with F"
+# (By ids since 2026-12-24, the inventory's own window: `#stall.item.<template>`,
+# `#bag.item.<template>`, `#bag.quick.<key>`, `#stall.act`, `#bag.wear`. Where two things of
+# one template are on the screen, the bought sword and the soldier's own, the one meant is
+# named by what its cell says: its name and the strongest thing it does.)
+# What is in the inventory after the kits: the three it arrived with and these two.
+KITS='#bag.item.kit says "Bandage ×5"'
+# The bought sword: iron, an edge of 40; the soldier's own is tin, +2%.
+SWORD="Sword  Slash damage +4%"
+# An amount of silver as the screens say it (WORDS.md 3.5: "2 gold 70 silver", "30 silver",
+# "No coin"): what the purse reads is worked out from PURSE and PRICE, so that no amount is
+# written into a step (the starter's purse and the prices are the content's to change).
+coins() { # silver
+  local g=$(($1 / 100)) s=$(($1 % 100))
+  if (( g > 0 && s > 0 )); then echo "$g gold $s silver"
+  elif (( g > 0 )); then echo "$g gold"
+  elif (( s > 0 )); then echo "$s silver"
+  else echo "No coin"; fi
+}
 purchase() {
   cat <<EOS
 wait screen game
@@ -217,28 +237,35 @@ say at the stall
 key E
 wait screen stall
 expect "Keeper's stall"
-expect "2 g 70 s"
-expect "a weapon, 40 of 250"
-expect "you wear: slash +1.8%"
-click "sword  slash +3.6%"
-click Buy
-expect "bought: it is in the inventory"
-expect "1 g 50 s"
-click "$KIT_ROW"
-click Buy
-expect "bought: it is in the inventory"
-expect "30 s"
+expect "You have $(coins $PURSE)"
+expect "Quality 40 of 250"
+expect "You wear Sword: Slash damage +2%"
+expect #stall.act says "Buy"
+click #stall.item.sword
+click #stall.act
+expect "Bought. It is in your inventory."
+expect "You have $(coins $((PURSE - PRICE)))"
+expect #stall.act off
+click #stall.item.kit
+click #stall.act
+expect "Bought. It is in your inventory."
+expect "You have $(coins $((PURSE - 2 * PRICE)))"
 key Escape
 wait screen game
 key I
 wait screen inventory
-expect "30 s"
-expect "$KITS_ROW"
-drag "$KITS_ROW" "bar 8"
-expect "the bar is set"
-click "sword  slash +3.6%"
-click Wear
-expect "sword  slash +3.6%  worn"
+expect "$(coins $((PURSE - 2 * PRICE)))"
+expect $KITS
+drag #bag.item.kit #bag.quick.8
+expect "The bar is set."
+click #bag.item.kit
+expect "On your bar"
+expect #bag.use on
+click "$SWORD"
+expect #bag.sell off
+click #bag.wear
+expect "$SWORD  Worn"
+expect "Worn: Main hand"
 say worn
 key Escape
 wait screen game
@@ -246,11 +273,12 @@ key Escape
 wait screen menu
 click #menu.inventory
 wait screen inventory
-expect "sword  slash +3.6%  worn"
-click Storage
+expect "$SWORD  Worn"
+click #bag.storage
 wait screen storage
-expect "nothing is stored"
-click Back
+expect "Nothing is stored."
+expect #storage.take off
+click #storage.back
 wait screen inventory
 key Escape
 wait screen game
@@ -269,16 +297,16 @@ say at the stall
 key E
 wait screen stall
 expect "Keeper's stall"
-expect "2 g 70 s"
-click "$KIT_ROW"
-click Buy
-expect "bought: it is in the inventory"
-expect "1 g 50 s"
+expect "You have $(coins $PURSE)"
+click #stall.item.kit
+click #stall.act
+expect "Bought. It is in your inventory."
+expect "You have $(coins $((PURSE - PRICE)))"
 key Escape
 wait screen game
 key I
 wait screen inventory
-expect "$KITS_ROW"
+expect $KITS
 key Escape
 wait screen game
 key F
@@ -365,7 +393,7 @@ EOS
   t_stall="$(stamp "$tmp/buy.log" "ui-script: at the stall" $pid)" || t_stall=""
   t_worn="$(stamp "$tmp/buy.log" "ui-script: worn" $pid)" || t_worn=""
   if wait $pid && /usr/bin/grep -aq '^ui-script: ok' "$tmp/buy.log"; then
-    ok "by script: the stall at the counter, a sword and two kits bought at the prices shown, the purse 2 g 40 s lighter, the sword worn, the same through the menu, the storage empty"
+    ok "by script: the stall at the counter, a sword and two kits bought at the prices shown, the purse $(coins $((2 * PRICE))) lighter, the sword worn, the same through the menu, the storage empty"
   else
     show "$tmp/buy.log"; fail "the purchase by script did not reach its end"; return
   fi
@@ -390,8 +418,8 @@ say press escape
 wait screen game
 say press i
 wait screen inventory
-expect "sword  slash +3.6%  worn"
-expect "$KITS_ROW"
+expect "$SWORD  Worn"
+expect $KITS
 say press escape again
 wait screen game
 say press f

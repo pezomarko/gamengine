@@ -22,11 +22,16 @@ const DETOUR: f32 = 1.6;
 const MARGIN: f32 = 64.0;
 /// Near enough to a leg's end.
 const ARRIVE: f32 = 24.0;
-/// A leg that takes longer than this is dropped: somebody stands in the way.
-const LEG_SECS: u32 = 12;
+/// A leg that takes longer than this is dropped: somebody stands in the way. (Three times
+/// what it was while strollers jogged, as the pace is a third.)
+const LEG_SECS: u32 = 36;
+/// How hard a stroller pushes forward: a fifth of its speed, some 60 units a second, which
+/// the stride draws as a walk (MODELS.md 9.1: the walk's clip is pure at 31, the jog's at
+/// 172). It was 0.6 until 2026-12-24, and a town of joggers.
+pub const PACE: f32 = 0.2;
 /// The most a stroller's way rises: a kerb or the altar's step, not a bench or a table.
 const RISE: f32 = 12.0;
-/// In half a second a stroller goes 90 units; one that went less than this has somebody
+/// In half a second a stroller goes 30 units; one that went less than this has somebody
 /// before it (the nav grid knows of walls, not of people), and turns to go elsewhere.
 const HELD: f32 = 4.0;
 
@@ -176,7 +181,7 @@ mod tests {
 
     const HZ: u32 = 20;
 
-    /// A minute's walk at a stroller's pace from `home` in the town; every place it was.
+    /// Three minutes' walk at a stroller's pace from `home` in the town; every place it was.
     fn walk(home: Vec3, seed: u64) -> Vec<Vec3> {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -193,10 +198,10 @@ mod tests {
         let mut s = Stroll::among(flood(&world), masters, seed);
         let mut at = home;
         let mut been = vec![at];
-        for tick in 0..60 * HZ {
+        for tick in 0..180 * HZ {
             if let Some(to) = s.toward(&world, at, tick, HZ) {
                 let step = (to - at).truncate();
-                at += step.clamp_length_max(180.0 / HZ as f32).extend(0.0);
+                at += step.clamp_length_max(60.0 / HZ as f32).extend(0.0);
                 been.push(at);
             }
         }
@@ -221,7 +226,7 @@ mod tests {
             let home = Vec3::new(x, y, 24.0);
             let been = walk(home, n as u64);
             let gone = been.windows(2).map(|w| (w[1] - w[0]).length()).sum::<f32>();
-            assert!(gone > 600.0, "from {home}: {gone:.0} u in a minute");
+            assert!(gone > 600.0, "from {home}: {gone:.0} u in three minutes");
             for p in been {
                 assert!(
                     (p - home).truncate().length() < LEASH + 200.0,

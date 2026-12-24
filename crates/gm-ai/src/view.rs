@@ -35,6 +35,7 @@ impl ZoneView {
                 frame: p.frame(),
                 team: p.team(),
                 party: p.party,
+                commander: p.commander,
                 alive: p.alive && !p.ghost,
                 anim: p.anim,
                 crouched: p.mover.crouched,

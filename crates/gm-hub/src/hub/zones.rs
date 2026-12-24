@@ -71,7 +71,7 @@ pub(super) async fn trial(
     hub.db
         .log(&zone, "trial", &format!("{character} {trial} {secs}s"))
         .await;
-    if passed.paid != gm_core::build::Reward::default() {
+    if passed.first && passed.paid != gm_core::build::Reward::default() {
         let p = passed.paid;
         hub.db
             .log(
@@ -104,6 +104,8 @@ pub(super) async fn trial(
     Ok(HubResponse::Passed(TrialPass {
         first: passed.first,
         paid: passed.paid,
+        age_ms: passed.age_ms,
+        coin_went_to: passed.coin_went_to,
         gear,
     }))
 }
@@ -355,7 +357,7 @@ pub(super) async fn handoff(
 ) -> Result<HubResponse, HubError> {
     let zone = hub.zone_of_conn(auth)?;
     if to_zone == zone {
-        return Err(HubError::Invalid("already there".into()));
+        return Err(HubError::Invalid(w(W::SaidTravelSameText).into()));
     }
     // (The zone says whether its traveller is a browser.)
     hub.zone_open(&to_zone, web, character).await?;

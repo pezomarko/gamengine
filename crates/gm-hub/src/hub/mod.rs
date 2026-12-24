@@ -11,6 +11,7 @@ mod moderation;
 mod rite;
 mod zones;
 
+pub use accounts::{bot_accounts, hash_password};
 use zones::Hello;
 
 use std::collections::HashMap;
@@ -27,6 +28,7 @@ use gm_core::tick::TickRate;
 use gm_net::control::{self, WebAddr, valid_name};
 use gm_net::link::{Link, RecvHalf, SendHalf, WebEndpoint, web_accept};
 use gm_net::transport::fnv1a64;
+use gm_words::{W, say, w};
 use tokio::sync::Semaphore;
 use tracing::{debug, info, warn};
 
@@ -45,6 +47,7 @@ use crate::conduct::Conduct;
 use crate::economy::{EconError, Economy, Outcome, TradeState, TradeStatus};
 use crate::models::{IngestMode, Models};
 use crate::party::{Answered, Parties};
+use crate::words;
 use gm_content::items::{ItemContent, Place};
 use gm_hub_proto::protocol::{TRADE_CANCELLED, TRADE_COMMITTED, TRADE_OPEN};
 
@@ -70,6 +73,10 @@ pub struct HubConfig {
     pub session_secs: u64,
     /// `Register`/`Login` attempts per minute per source address.
     pub auth_per_minute: f64,
+    /// Accounts one address may make in a day (ECONOMY.md 9.2), beside `auth_per_minute`:
+    /// what the journey pays it pays every account, and an account costs nothing. Kept in
+    /// memory: a hub that starts again counts from nothing.
+    pub accounts_per_day: u32,
     /// Economy requests one account may make a second, with four seconds' worth in hand
     /// (ITEMS.md 4): each is a transaction, and a session is all it takes to ask.
     pub econ_per_second: f64,
@@ -141,6 +148,9 @@ pub const NAMES_BURST: f64 = 8.0;
 /// Wrong zone secrets one address may send before its hellos are refused unread.
 const ZONE_GUESSES: f64 = 5.0;
 
+/// How long an account counts against the address that made it (`accounts_per_day`).
+const A_DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// Whether two secrets are the same, in a time that depends on their lengths only.
 fn same_secret(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
@@ -150,6 +160,11 @@ fn same_secret(a: &str, b: &str) -> bool {
         differ |= usize::from(std::hint::black_box(x));
     }
     differ == 0
+}
+
+/// Whether a peer is on this machine: one of the stack's own programs, its zones and bots.
+fn own_machine(ip: IpAddr) -> bool {
+    ip.to_canonical().is_loopback()
 }
 
 struct Bucket {
@@ -177,6 +192,8 @@ struct State {
     sessions: HashMap<SessionId, Session>,
     zones: HashMap<ZoneId, ZoneEntry>,
     buckets: HashMap<IpAddr, Bucket>,
+    /// When each address made its accounts of the last day (`Hub::account_allowed`).
+    accounts_made: HashMap<IpAddr, Vec<Instant>>,
     /// Wrong zone secrets, per source address (`Hub::zone_hello_allowed`).
     zone_buckets: HashMap<IpAddr, Bucket>,
     econ_buckets: HashMap<AccountId, Bucket>,
@@ -196,6 +213,8 @@ impl State {
             self.zone_buckets.retain(|_, b| fresh(b));
             self.econ_buckets.retain(|_, b| fresh(b));
             self.name_buckets.retain(|_, b| fresh(b));
+            self.accounts_made
+                .retain(|_, made| made.last().is_some_and(|t| now.duration_since(*t) < A_DAY));
             self.last_sweep = Some(now);
         }
     }
@@ -713,7 +732,7 @@ impl Hub {
 
     /// Whether the per-address limiters leave this peer alone (`own_machine_free`).
     fn unlimited(&self, ip: IpAddr) -> bool {
-        self.own_machine_free && ip.to_canonical().is_loopback()
+        self.own_machine_free && own_machine(ip)
     }
 
     /// Token bucket per source address for `Register` and `Login`.
@@ -730,6 +749,32 @@ impl Hub {
             last: now,
         });
         b.take(now, per_min / 60.0, per_min)
+    }
+
+    /// Whether this address may make one more account today (`accounts_per_day`). The one
+    /// asked for is counted here, so that of two asked for at once only one is the last;
+    /// `account_not_made` takes it back.
+    fn account_allowed(&self, ip: IpAddr) -> bool {
+        if self.unlimited(ip) {
+            return true;
+        }
+        let mut st = self.state.lock().unwrap();
+        let now = Instant::now();
+        let made = st.accounts_made.entry(ip.to_canonical()).or_default();
+        made.retain(|t| now.duration_since(*t) < A_DAY);
+        let allowed = made.len() < self.cfg.accounts_per_day as usize;
+        if allowed {
+            made.push(now);
+        }
+        allowed
+    }
+
+    /// The account last counted for this address was not made (its name was taken).
+    fn account_not_made(&self, ip: IpAddr) {
+        let mut st = self.state.lock().unwrap();
+        if let Some(made) = st.accounts_made.get_mut(&ip.to_canonical()) {
+            made.pop();
+        }
     }
 
     /// Whether a `ZoneHello` from this address is looked at: an address that sent
@@ -791,27 +836,23 @@ impl Hub {
 
     /// The build a new character is made with: a body's own with the points, the elements
     /// and the mode chosen (nothing bought, as in `SetBuild`: MATRIX.md 20 and 25), or a
-    /// preset by its name. A whole build of the asker's making is nobody's to send. (The
-    /// presets are the bots'. Nothing the hub can trust tells a bot's account from a
-    /// player's, so a preset is made for whoever names one.)
+    /// preset by its name (a bot's account: `create_character` asks). A whole build of the
+    /// asker's making is nobody's to send.
     fn resolve_build(&self, choice: BuildChoice) -> Result<Build, HubError> {
-        let bought = || HubError::Invalid(crate::words::NOTHING_BOUGHT.into());
+        let bought = || HubError::Invalid(w(W::SaidBuildNothingBoughtText).into());
+        let content = &self.cfg.content;
         let build = match choice {
-            BuildChoice::Preset(name) => self
-                .cfg
-                .content
+            BuildChoice::Preset(name) => content
                 .build(&name)
                 .cloned()
-                .ok_or_else(|| HubError::Invalid(format!("unknown preset {name:?}")))?,
+                .ok_or_else(|| words::malformed(format!("unknown preset {name:?}")))?,
             BuildChoice::Custom(_) => return Err(bought()),
             BuildChoice::Body(choice) if !choice.actives.is_empty() => return Err(bought()),
-            BuildChoice::Body(choice) => {
-                choice.build(&self.cfg.content).map_err(HubError::Invalid)?
-            }
+            BuildChoice::Body(choice) => choice.build(content).map_err(words::malformed)?,
         };
         build
-            .validate(&self.cfg.content)
-            .map_err(|e| HubError::Invalid(e.to_string()))?;
+            .validate(content)
+            .map_err(|e| words::build(content, &build, &e))?;
         Ok(build)
     }
 
@@ -853,9 +894,10 @@ impl Hub {
                 .filter(|z| z.last_heartbeat.elapsed() < ZONE_STALE)
                 .ok_or(HubError::NotFound)?;
             if web && z.web.is_none() {
-                return Err(HubError::Invalid(
-                    "that zone cannot be reached from a browser".into(),
-                ));
+                return Err(HubError::Invalid(say(
+                    W::SaidTravelNoBrowserText,
+                    &[("place", (&gm_content::words::place(zone)).into())],
+                )));
             }
             z.max_players
         };
@@ -1190,33 +1232,32 @@ fn econ_err(e: EconError) -> HubError {
         EconError::Full => HubError::Full,
         EconError::Cooldown => HubError::Cooldown,
         EconError::State(s) | EconError::Invalid(s) => HubError::Invalid(s),
+        EconError::Malformed(what) => words::malformed(what),
+        EconError::Taken => HubError::Taken,
         EconError::Busy => HubError::Busy,
         EconError::Internal => HubError::Internal,
     }
 }
 
-/// A build as a person is told it (PARTY.md 7): the content's name for it with its frame,
-/// and the role a mind plays it in (the same reading the zone's minds make). The hub says
-/// both, so that no client works them out. Nothing for a build the content no longer has
+/// A build as a person is told it (PARTY.md 7): the name of its body (`Huntress`), or of
+/// the companion a preset is, and the key of the role a mind plays it in (`role.*` in the
+/// words table; the same reading the zone's minds make). The hub says both, so that no
+/// client works them out. Nothing for a build the content no longer has
 /// (a sheet is made of it, and a sheet is made of what the content says). The armour class
 /// left the line on 2026-10-16: it is the chest piece's (GEAR.md 3), not the build's.
 fn build_words(content: &ContentPack, build: &Build) -> Option<(String, String)> {
-    use gm_core::vocab::ArchetypeFrame;
     build.validate(content).ok()?;
-    let name = content
-        .builds
-        .iter()
-        .find(|b| &b.build == build)
-        .map_or("its own build", |b| b.name.as_str());
-    let frame = match build.frame {
-        ArchetypeFrame::Colossus => "colossus",
-        ArchetypeFrame::Striker => "striker",
-        ArchetypeFrame::Caster => "caster",
-        ArchetypeFrame::Infiltrator => "infiltrator",
+    let companion = || {
+        let preset = content.builds.iter().find(|b| &b.build == build)?;
+        gm_words::find("companion", &preset.name, "name")
+    };
+    let name = match build.body_def(content) {
+        Some(body) => body.name.as_str(),
+        None => companion().unwrap_or_default(),
     };
     let sheet = gm_core::build::Sheet::new(build.clone(), content, 1);
     let role = gm_ai::Role::of(&sheet).name();
-    Some((format!("{name}: {frame}"), role.to_string()))
+    Some((name.to_string(), role.to_string()))
 }
 
 /// What a build's hands hold (ITEMS.md 2): the props of its slotted abilities, in kit
@@ -1357,7 +1398,7 @@ async fn hands_of(hub: &Hub, character: CharacterId) -> Result<Hands, HubError> 
 
 /// An item as a person is shown it: where it is worn, what it does there and the words
 /// for both are the content's to say (ITEMS.md 3.2), so that no client works them out.
-/// `hands` are the asking character's (GEAR.md 5): a weapon their mode does not hold says so.
+/// `hands` are the asking character's (GEAR.md 5): `fits` says whether their mode holds it.
 fn item_summary(
     content: &ItemContent,
     pack: &gm_core::build::ContentPack,
@@ -1371,11 +1412,9 @@ fn item_summary(
             .iter()
             .map(|c| (c.layer.as_str(), c.material.as_str())),
     );
-    // A stack says how many it is (MODES.md 11.1), and rounds say which gun they load:
-    // carried is loaded, there is nothing to equip (the director, 2026-10-07).
+    // Rounds say which gun they load (the abilities are the pack's to know).
     let cap = match content.stack(&i.template) {
         Some((cap, heals)) => {
-            view.what = content.stack_words(&i.template, i.quantity);
             if heals.is_none() {
                 let guns: Vec<&str> = pack
                     .abilities
@@ -1388,24 +1427,13 @@ fn item_summary(
                     })
                     .map(|a| a.ability.name.as_str())
                     .collect();
-                view.does = if guns.is_empty() {
-                    vec!["rounds no gun of this world takes".to_string()]
-                } else {
-                    vec![format!(
-                        "loads the {}: carried is loaded, R reloads",
-                        guns.join(" and the ")
-                    )]
-                };
+                view.does = vec![gm_content::item_words::loads(&guns)];
             }
             cap
         }
         None => 0,
     };
-    let fits = crate::economy::fits(content, hands.holding(), &i.template, view.place);
-    if let Err(why) = &fits {
-        view.does.push(why.clone());
-    }
-    let fits = fits.is_ok();
+    let fits = crate::economy::fits(content, hands.holding(), &i.template, view.place).is_ok();
     ItemSummary {
         quantity: i.quantity,
         cap,
@@ -1562,7 +1590,7 @@ async fn econ_op(
     let items = &hub.cfg.items;
     let here = || {
         zone.clone()
-            .ok_or_else(|| HubError::Invalid("the character is not in a zone".into()))
+            .ok_or_else(|| HubError::Invalid(w(W::SaidBetweenPlacesText).into()))
     };
     let done = |r: Result<(), EconError>| r.map(|()| EconReply::Done).map_err(econ_err);
     let id = |r: Result<i64, EconError>| r.map(EconReply::Id).map_err(econ_err);
@@ -1597,7 +1625,7 @@ async fn econ_op(
             // that was given no content (a test) takes any.
             let layers = items.layers(&template);
             if layers.is_none() && !items.templates.is_empty() {
-                return Err(HubError::Invalid(format!("unknown template {template:?}")));
+                return Err(words::malformed(format!("unknown template {template:?}")));
             }
             id(e.craft(me, &template, &components, layers).await)
         }
@@ -1624,14 +1652,10 @@ async fn econ_op(
             };
             let wares = items
                 .wares()
-                .map(|(material, price)| {
-                    let mut item = item_summary(items, &hub.cfg.content, &hands, part(material));
-                    item.does = items.material_words(material);
-                    Ware {
-                        material: material.to_string(),
-                        price,
-                        item,
-                    }
+                .map(|(material, price)| Ware {
+                    material: material.to_string(),
+                    price,
+                    item: item_summary(items, &hub.cfg.content, &hands, part(material)),
                 })
                 .collect();
             let templates = items
@@ -1652,7 +1676,7 @@ async fn econ_op(
         } => {
             let layers = items.layers(&template);
             if layers.is_none() && !items.templates.is_empty() {
-                return Err(HubError::Invalid(format!("unknown template {template:?}")));
+                return Err(words::malformed(format!("unknown template {template:?}")));
             }
             let parts = e
                 .craft_parts(me, &template, &components, layers)
@@ -1660,7 +1684,7 @@ async fn econ_op(
                 .map_err(econ_err)?;
             let fee = items
                 .craft_fee(&template, parts.iter().map(|c| c.material.as_str()))
-                .ok_or_else(|| HubError::Invalid("that is not made at a forge".into()))?;
+                .ok_or_else(|| HubError::Invalid(w(W::SaidForgeNotMadeText).into()))?;
             let hands = hands_of(hub, me).await?;
             let would = crate::economy::Item {
                 id: 0,
@@ -1686,7 +1710,13 @@ async fn econ_op(
             .map(|s| EconReply::Trade {
                 committed: s == TradeStatus::Committed,
             })
-            .map_err(econ_err),
+            // (Either of the two may be the one without the coin or the room: whoever
+            // accepted last is not told that it is his.)
+            .map_err(|e| match e {
+                EconError::Insufficient => HubError::Invalid(w(W::SaidTradeCoinShortText).into()),
+                EconError::Full => HubError::Invalid(w(W::SaidTradeNoRoomText).into()),
+                other => econ_err(other),
+            }),
         EconOp::TradeCancel { trade } => done(e.trade_cancel(trade, me).await),
         EconOp::TradeView { trade } => e
             .trade_view(trade, me)
@@ -1977,12 +2007,11 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
             if hub.db.zone_of(character).await?.as_ref() != Some(zone) {
                 return Err(HubError::Unauthorized);
             }
-            let id = match e.stall_open(character, zone, tile_x, tile_y).await {
-                Ok(id) => id,
-                // The unique constraints: the tile is taken, or the character has a stall.
-                Err(EconError::State(_)) => return Err(HubError::Taken),
-                Err(other) => return Err(econ_err(other)),
-            };
+            // (`Taken`: the tile, by its unique constraint.)
+            let id = e
+                .stall_open(character, zone, tile_x, tile_y)
+                .await
+                .map_err(econ_err)?;
             let mut stalls = stall_summaries(hub, zone, Some(id)).await?;
             stalls.pop().map(EconReply::Stall).ok_or(HubError::Internal)
         }
@@ -2032,9 +2061,9 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
                 .wares()
                 .find(|(m, _)| *m == material)
                 .map(|(_, p)| p)
-                .ok_or_else(|| HubError::Invalid("the smith does not sell that".into()))?;
+                .ok_or_else(|| HubError::Invalid(w(W::SaidNotSoldHereText).into()))?;
             if asks != price {
-                return Err(HubError::Invalid("the price changed: look again".into()));
+                return Err(HubError::Invalid(w(W::SaidPriceChangedText).into()));
             }
             e.smith_buy(character, &material, price)
                 .await
@@ -2051,7 +2080,7 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
                 return Err(HubError::Unauthorized);
             }
             if hub.cfg.items.layers(&template).is_none() {
-                return Err(HubError::Invalid(format!("unknown template {template:?}")));
+                return Err(words::malformed(format!("unknown template {template:?}")));
             }
             e.forge(character, &template, &components, &hub.cfg.items, fee)
                 .await
@@ -2109,7 +2138,7 @@ async fn zone_econ_op(hub: &Hub, zone: &ZoneId, op: ZoneEconOp) -> Result<EconRe
             place,
         } => {
             let Some(place) = place_index(place).map(|i| Place::ALL[i]) else {
-                return Err(HubError::Invalid("no such place".into()));
+                return Err(words::malformed(format!("no place {place}")));
             };
             let hands = hands_of(hub, character).await?;
             e.wear(

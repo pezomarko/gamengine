@@ -60,8 +60,8 @@ the armour as an overlay over the body).
   nothing. An item on offer in a trade leaves the offer (both accepts are cleared and the
   offer's version moves on, as when an offered item is destroyed). **Wear in** a named
   place (`WearIn { item, place }`): the same, into the right hand, the left hand or the
-  body as asked; an item that does not go there is refused in words ("a cuirass does not
-  go on the left hand"), and a sword worn in the right hand and asked into the left moves
+  body as asked; an item that does not go there is refused in words ("That is not worn in
+  the off hand. It goes on the chest."), and a sword worn in the right hand and asked into the left moves
   there (it is one item: it leaves the place it was in).
 - **The empty hand** (EQUIPMENT.md 4.4, 2026-10-13): a plain **Wear** of a one-handed
   weapon (`held = "either"`) goes into the **left hand** when another one-hander is in
@@ -97,10 +97,10 @@ the armour as an overlay over the body).
   `shield` by kind that guards the elements: worn in the left hand by anyone, like a
   shield. A weapon nobody in the build swings would sharpen a kind of blow the body
   never deals and put the wrong prop in its hand (LOOK.md 6.1 prefers the worn weapon's
-  model), so the hub refuses it in words, "this build's hands are for the musket, the
-  pistol and the dagger: not a staff", and says the same of the item wherever it is shown
-  (`ItemSummary.fits` false, the words last in `does`: the inventory, the storage, a stall's
-  listing, a trade), so the bag offers no Wear for it and takes no drop of it on the weapon
+  model), so the hub refuses it in words ("First Person has no use for Staff. It takes bows
+  and guns."), and says so of the item wherever it is shown (`ItemSummary.fits` false: the
+  inventory, the storage, a stall's listing, a trade; the screen says the same sentence of the
+  table beside its button), so the bag offers no Wear for it and takes no drop of it on the weapon
   slot. Armour, shields, parts and stacks fit everyone; a weapon in the left hand wants
   the hands as a weapon in the right does. The rule is the build's, not the item's: the
   item stays unbound, sells to whoever holds one, and the same sword fits every build whose
@@ -211,24 +211,31 @@ opals 60):
 | robe, rime catalyst | 250 | water −11.1%, other elements −9.9% |
 | sword of iron and oak ("standard") | 40 | slash +2.0% |
 
-A craft, and an operator's grant, take only parts of layers the template has room for ("a
-cuirass takes no catalyst"); `craft` checked only the counts before. A part an older item
+A craft, and an operator's grant, take only parts of layers the template has room for ("No
+Element Stone fits into Jerkin."); `craft` checked only the counts before. A part an older item
 has of a layer its template has no room for counts for nothing.
 
-The hub says an item in words as well as in numbers (`ItemSummary.what`, `.does`:
-`a weapon, 250 of 250`; `slash +11.0%`, `fire +9.5%`), composed by `gm-content` from the
-same numbers the zone is given, with the scale of 3.1: a weapon's edge `e` is said as
-`e / 20` per cent more, an armour's as `100 × e / (2000 + e)` per cent less, to a tenth.
-Kinds of one group that share an edge are said together (`physical`, `elements`, or `other
-elements` beside one that stands out). The `N of 250` is the item's whole edge: its budget,
-whatever it is called and however it is drawn (PLAN.md 6).
+The hub says an item in words as well as in numbers (`ItemSummary.what`, `.does`), composed
+by `gm-content` (`item_words.rs`) from the same numbers the zone is given, every line a row
+of the words table (`kind.*`, `itemfact.*`, `damage.*`; WORDS.md 2.11): `Weapon`; `Slash
+damage +15%`, `One blow in 5 leaves the target Burning for 2 s`, `Quality 195 of 250`. A
+weapon's edge `e` is said as what 3.1 makes of it, more dealt, an armour's as less taken, in
+whole per cents. Kinds of one group that share an edge are said together (`Weapon damage`,
+`Spell damage`, or `Other spell damage` beside one that stands out). The `N of 250` is the
+item's whole edge: its budget, whatever it is called and however it is drawn (PLAN.md 6). A
+part says what it would do (`Adds 30 to an item's quality`, ...) wherever it lies: in the
+inventory, on a stall and in a trade as at the smith's. **One wording** (2026-12-24): until
+then the hub said `a weapon, 250 of 250` and `slash +11.0%`, the client parsed these and said
+them over again (`goods.rs`), a line of a shape it did not know went through as it came
+(`Loads the Musket: carried is loaded, R reloads`), and a part said what it does at the
+smith's only. No type of the wire changed.
 
 **Deviations to confirm** (9): PLAN.md 5.3 gives the frame "speed, stamina, crit", the shard
 "a passive trait" and gems "counter-meta modifiers"; in v1 all three are plain edge on the
 item's own kinds. PLAN.md 3.4 has gear "balanced by weight/cast/stamina penalties"; v1 gear
 has no penalty at all. Both because speed, stamina and cast times are numbers a client
-predicts with (principle 4). The notes in `items.toml` say what the materials are meant to
-become, not what they do.
+predicts with (principle 4). (The `note` of a material in `items.toml` said what it was meant
+to become; it went on 2026-12-24: the table's `material.*.line` says what a thing is like.)
 
 ### 3.3 Where the numbers travel
 
@@ -371,25 +378,26 @@ the content's looks beside the pack
   not read why a v6 zone turned it away).
 - A refusal is in words for the person:
 
-| What the zone or the hub found | Words |
+| What the zone or the hub found | Words (rows of the table, `said.*` but where named) |
 |---|---|
-| the gate | one thing at a time: try again in a moment |
-| dead, or a ghost | you cannot buy now / not now |
-| not an open stall of this zone | that stall has closed |
-| not standing at it | walk up to the stall to buy |
-| the listing is gone, or is another stall's | it is no longer for sale here |
-| the price is not the listing's | the price changed |
-| the keeper's own | that is your own stall |
-| the purse | not enough coin |
-| no room | the inventory is full |
-| in a fight | not in a fight: wait a moment |
-| not the wearer's item | that is not in the inventory |
-| a part, or what the content does not know | that cannot be worn |
-| no such item | there is no such item |
-| the hub does not have the character in this zone (a ghost just back, a handoff under way) | you are between zones: try again in a moment |
-| the hub is past its limit | the hub is busy: try again |
-| the hub did not answer in ten seconds | the hub did not answer: try again |
-| anything else the hub said, or its connection | the hub could not be asked: try again (the reason goes to the zone's log) |
+| the gate | One thing at a time. Try again in a moment. |
+| dead, or a ghost | Not right now. |
+| not an open stall of this zone | This stall has closed. |
+| not standing at it | Walk up to the stall first. |
+| the listing is gone, or is another stall's | That is no longer for sale. |
+| the price is not the listing's | The price just changed. Look again. |
+| the keeper's own | That is your own stall. |
+| the purse | You do not have enough coin. (On the stall's screen: what it costs and what one has.) |
+| no room | Your inventory is full. Put something in storage or sell it first. |
+| past the cap of a stack | That is too many. The limit is Bandage ×5. |
+| in a fight | Not during a fight. Wait until it is over. |
+| not the wearer's item, or no such item | That item is no longer in your inventory. |
+| a place that is not the item's | That is not worn on the head. It goes on the legs. |
+| a part; a stack | A crafting part is not worn. Take it to the forge.; Bandage is used, not worn. (`ui.inventory.wear_part`, `.wear_supplies`: what the button says) |
+| the hub does not have the character in this zone (a ghost just back, a handoff under way) | You are on your way somewhere. Try again when you arrive. |
+| the hub is past its limit | That did not go through. Try again. |
+| a request that is none (a zero, a template nobody knows): no screen sends one | That is not possible. (`EconError::Malformed`: what is wrong with it is the hub's log's) |
+| the hub did not answer in ten seconds, or anything else | The game server did not answer. Try again. (the reason goes to the zone's log) |
 | a zone without a hub | this zone has no market / nothing is worn in this zone |
 
   (A listing's price never changes today: the price check is for a client that shows a
@@ -398,90 +406,181 @@ the content's looks beside the pack
 
 ## 6. Screens (CLIENT.md's toolkit)
 
-Four pages (`bag.rs`), named `inventory`, `storage`, `price` and `stall` for UI scripts.
-The body stands while one is up, as with the menu. Since Phase 14 (LOOK.md 4) the lists
-are grids of pictures with tooltips and drag, and the inventory has an equip panel with a
-paperdoll; the rules below hold as they did, and a cell is found by a script by the words
-its row had. Three rules hold on all of them:
+Four pages (`bag/`), named `inventory`, `storage`, `price` and `stall` for UI scripts. The
+body stands while one is up, as with the menu. Three rules hold on all of them:
 
 - A list is asked for when its page opens and after something the person did, and at no
   other time: what is on the screen does not move under the pointer.
-- What is picked is picked by what it is (an item's id, a listing's id), not by its row.
+- What is picked is picked by what it is (an item's id, a listing's id), not by its place.
   When that thing is gone, **nothing is picked**, and no button acts until the person picks
-  again: a keeper who takes a sword back and puts junk in its row does not have the junk
-  bought by a second click. A row is acted on by its buttons, never by Enter or a double
-  click.
+  again: a keeper who takes a sword back and puts junk in its place does not have the junk
+  bought by a second click.
 - Nothing is said that the hub did not say. A list that has not been answered is not an
-  empty list ("nothing is for sale here" is said when the hub said so). A list that could
-  not be asked for again after a change is called old, and no button acts on it. A screen
-  takes only the zone's answer it is waiting for; any other is said where the game says
-  things, and moves nothing.
+  empty list ("Nothing is for sale here." is said when the hub said so). A list that could
+  not be asked for again after a change is called out of date, and no button acts on it. A
+  screen takes only the zone's answer it is waiting for; any other is said where the game
+  says things, and moves nothing.
 
-Under the lists are two lines for what is being waited for or was last said. A price in a
-row is whole when it fits and otherwise its largest units and a `+` (`1,234 g 56 s+`); the
-line under the list has all of it, and that is the price a purchase is made at.
+**Since 2026-12-24 (the start phase's interface; mockup 15 of the plan)** all four are one
+window of the toolkit (`Ui::window`, CLIENT.md 3) that stands in one place: 270 dots wide,
+ten dots from the frame's right edge, in the middle of its height, as tall as a dry run of
+its rows are (`bag/pack.rs` `docked`: one list of row heights sizes the window and is what
+the page draws into; a dry run of a whole page was measured at 59 KB of client and 29 KB of
+each browser build, every widget built a second time for the canvas that measures). The
+inventory is 350 dots tall, of the 352 every window fits; a test holds each page to it. It does not move when another window opens or another thing is picked.
+What every page shares:
+
+- **Words from the table** (`goods.rs`, one file with the people's and the smith's screens;
+  WORDS.md 2.11): an item is called by its template's name in `assets/words/en.toml`
+  (`Sword`, `Bandage ×3`; a part by its material's, `Iron`), never by its id; its kind is
+  `Weapon`, `Armour`, `Off hand`, `Accessory`, `Supplies`, or a part's layer (`Core`,
+  `Element Stone`); coin is `2 gold 15 silver`. What a thing is and does is the hub's to say,
+  in the table's sentences (`ItemSummary::what` and `does`, 3.2: `Slash damage +4%`,
+  `Quality 40 of 250`, `Heals 30 health`), and is drawn as it comes; so is a server's refusal.
+  A purchase refused for coin says what it costs and what one has.
+  `hands: Blade, Ironclad` is gone: a weapon the hub says these hands cannot use
+  (`fits`) says why **for this character**, in a sentence picked by its control style
+  (`First Person has no use for Dagger. It takes bows and guns.`; in the other two
+  styles, where the hub refuses a gun and nothing else, `A gun is only for the First Person
+  style.`). The hub decides; the screen picks the sentence.
+- **The picked thing in words** under the grid (`pack::Detail`): its picture (the
+  bundle's; for a thing without one the atlas's glyph of its kind, never letters of its
+  name), its name, a line of its kind and where it sits (`Weapon · Worn: Main hand`,
+  `Supplies · On your bar` with the cell's key cap, `Element Stone · In your storage`),
+  and under them, each whole or not at all: why it does not fit, the table's line about it,
+  what it does in numbers, and (storage and stall) what is worn in its place (`You wear
+  Sword: Slash damage +2%`). Three lines of small print in the inventory, five in the
+  storage and at a stall. The whole of it is also the cell's tip.
+- **What was just done, or why not**, is said in those same lines until the next pick or
+  act (WORDS.md 3.7: where the player was looking), a refusal in the ink for bad news. The
+  inventory's window has no line to spare for it at 352 dots. *Rejected:* two lines kept
+  free under the buttons (the window would pass the 352 dots); a tip under the button pressed
+  (it would stand outside the window and over the HUD). The answers that are no refusal
+  (`Bought. It is in your inventory.`, `Stored.`, `Worn.`) go to the toast lane when the
+  notices package has one.
+- **Every button that is off says why** in a tip under itself: its word, then a sentence
+  (`pack::button_why`; a test hovers every off button of the four pages and reads it).
+  Nothing picked: `Pick something in your inventory first.`; something waited for: `One
+  thing at a time. This is still being done.`; a list out of date: that sentence.
+- **A cell is found by its id** (`bag.item.<template>`, `storage.item.<template>`,
+  `stall.item.<template>`; a part by its material, `bag.item.core_iron`; the second thing
+  of one template `.2`) and says for a script what a row says: its name, the strongest
+  thing it does, `Worn` (`Sword  Slash damage +4%  Worn`), at a stall its price last.
+- The keyboard: Tab comes to the grid, the arrows move the pick, Escape closes.
 
 ### 6.1 Inventory
 
-`I` in the game, and **Inventory** in the menu. The purse (ECONOMY.md 2: `2 g 15 s 40 c`,
-gold in threes, a colour for each unit, never a row of digits) and the items, one row each:
-what it is called, the strongest thing it does, and `worn`. Under the list the picked item
-in full: what it is and its budget (`a weapon, 250 of 250`), everything it does, what is
-worn in its place now (`you wear: slash +2.0%`, or that nothing is), and what it is made
-of. Buttons: **Wear** / **Take off** (asked of the zone; one a second), **Sell** (when the
-character keeps a stall in this zone and the item is not worn), **Store** (into the
-account's storage), **Storage**, **Equipment**, **Close**. Since the evening of
-2026-10-13 (EQUIPMENT.md 4) the screen is **two panels side by side**, each shown or
-hidden on its own: the **bag** (all of the above) and the **equipment**: the name and
-the class line over the body in the open (the paperdoll of LOOK.md 5, turned by a drag),
-the twelve places as slots in two columns of six at its sides (the body's down the left
-in the order of the body: `head`, `armour`, `back`, `hands`, `legs`, `feet`; the hands
-and the trinkets down the right: `weapon`, `off`, `shoulders`, `neck`, `ring`, `ring2`),
-what is worn in words under it (`right hand: sword  slash +2.0%`, `left hand: nothing`,
-and the rest by name on a third line, `body: cuirass, hood, boots`), and **Take off**,
-**Bag**, **Close**. `O` opens the equipment alone (its screen is named
-`equipment`), `I` the bag alone; each key shows or hides its panel while the other is
-up; **Bag** and **Equipment** open the other; a wearable thing dragged out of the bag
-while the equipment is hidden opens it beside the bag; Escape closes the screen whole, and
-each panel's Close closes it alone, the last one ending the screen. A thing dragged onto its slot is
-worn (`Wear`); a one-handed weapon dragged onto the left hand is worn there (`WearIn`,
-2: the second sword); a worn thing dragged into the grid comes off. The **Wear** button
-puts a thing into its own place, or a second one-hander into the empty hand (2). A
-weapon this build's hands are not for is drawn dim with the warning's rim, says
-`hands: Blade, Ironclad` in its tooltip (whose it is, EQUIPMENT.md 2), and dropped on a
-hand says why on the notice line instead of nothing.
+`I` in the game, and **Inventory** in the menu. The window's bar has the title and the
+**purse** (in words while they fit beside the title, else `3g 20s`). Under it:
 
-Under the grid, **the item bar** (LOOK.md 3.2): the four cells as drop slots named `bar
-F`, `bar 8`, `bar 9`, `bar 0`, each with the stack set on it (dim, `×0`, while none is
-carried) and its key beneath. A stack dragged from the grid onto a cell sets it (gear
-sets nothing; a kind sits on one cell, so it leaves the cell it was on), a cell dragged
-onto another swaps the two, a cell dragged into the grid empties it; each is `SetBar` to the hub (section 4), said as `the bar is set`, and the HUD's
-cells follow at once.
+- the **grid**, 24 cells in four rows of six (`bag.item.*`); a weapon these hands cannot
+  use is dim with the warning's rim; a stack shows how many;
+- the **picked thing in words** (above);
+- the **bar** (LOOK.md 3.2): its four cells as drop slots (`bag.quick.f`, `.8`, `.9`,
+  `.0`) with each key's cap from the action map over it (none on a touch screen), each
+  with the stack set on it (dim while none is carried); an empty cell says nothing.
+  (Until 2026-12-24 a cell's drag was named `bar F` .. `bar 0`, and the drop slot wrote
+  that name into an empty cell; the cells share one name now, and the cell a drag left is
+  told by what was dragged.) A stack dragged from the grid onto a cell sets it (gear sets nothing;
+  a kind sits on one cell, so it leaves the cell it was on), a cell dragged onto another
+  swaps the two, a cell dragged into the grid empties it; each is `SetBar` to the hub
+  (section 4), answered `The bar is set.`, and the HUD's cells follow at once. Right of
+  the cells, the two ways out: **Storage** (`bag.storage`) and **Gear** with its key's cap
+  (`bag.gear`: what is worn, shown or hidden beside the window);
+- four buttons for the picked thing, each off with its reason:
+  **Use** (`bag.use`): a stack that sits on the bar is used as its cell's key uses it
+  (the client presses that key for a frame, MODES.md 11.3, and asks the hub for the
+  inventory again two and a half seconds later); off for a stack that is on no cell
+  (`Drag it onto your bar first. Its key then uses one.`), for gear and for a part.
+  **Wear** / **Take off** (`bag.wear`; asked of the zone; one a second): off for
+  supplies, for a part, and for a weapon these hands cannot use, with that sentence.
+  **Sell** (`bag.sell`): to the price page; off while worn, and without a stall of one's
+  own in this zone (`You sell from your own stall in the Market. Open one there first.`).
+  **Put in storage** (`bag.store`): off while worn.
+
+**What is asked faster than the zone takes it waits its turn** (`bag/wants.rs`,
+2026-12-24). The zone takes one wear or take-off a session at a time and one a second (5),
+and answers any other with "one thing at a time: try again in a moment". Until this day
+the inventory let a second drag made inside that second fall without a word: a helm and
+then a jerkin, and the look gate's dagger and then sword on a runner faster than this
+machine. Now every wear and take-off, by a button, by Enter or by a drop, goes into a line
+of four at most: sent at once when nothing is out and the second has passed, else held in
+the order it was asked and sent when the answer to the one before is in, the lists are
+read again and the second has passed. Between the ask and the answer the thing's cell has
+the gold mark and says `Wearing...` or `Taking off...` (so do the lines under the grid when
+it is picked, and Wear is off for it: `One thing at a time. This is still being done.`),
+and the place it goes to shows it at once with the same words under it. Nothing is asked
+twice (a second drag of a thing on its way is nothing); the zone's "one thing at a time"
+for an ask of ours is sent again by itself after the second, twice at most; a refusal of
+the thing itself (`Not in a fight: wait a moment.`) is said at that thing, which is picked
+for it, and the line goes on; what is not sent yet is dropped when the page is left, the
+window closed or the body dies. The bar's cells go to the hub the same way: shown at once,
+and the last arrangement is what is sent when the hub has answered the one before.
+*Rejected:* sending at once and asking again on "one thing at a time" (two asks for one
+wear, and the zone's second starts over with each); greying every button for the second
+(what the screen did for its buttons, and the drag went round it).
+
+Enter with the keyboard on the grid is the picked thing's lead action: a stack on the bar
+is used, a thing that can be worn is worn. (Until 2026-12-24 a thing was acted on by its
+buttons only, because Enter is the chat's key a moment before the window opens: the
+keyboard is nowhere when the window opens, so that Enter still does nothing.) With nothing
+carried the lines say `You carry nothing yet. The sellers in the Market have weapons,
+armour and supplies.` *Not built:* the mockup's **Show the way** beside that sentence:
+the client has no waypoint yet (the HUD's and the map's packages bring it).
+
+*Departures from mockup 15, and why.* The title is **Inventory**, the glossary's word
+(WORDS.md 2.11 bans "bag" on a screen). **Put in storage** is the glossary's button and
+three times as wide as the mockup's "Store", so **Gear** left the row of four and stands
+with **Storage** (which the mockup does not have, and the game needs: it is how the storage
+is opened) at the right of the bar's cells. A count in a cell is `3`, not `×3`, and a
+cell's own tooltip stands at the pointer: both are the toolkit's grid.
+
+Left of the window, each shown or hidden on its own, stand the two panels that wait for
+the character's window (EQUIPMENT.md 4; `inventory.rs` `equip_panel` and `stats_panel`,
+unchanged since 2026-10-14 but for where they stand): the **equipment** (the name and the
+class line over the body in the open, the six places as slots `bag.place.<place>`, what is
+worn in words, **Take off**, **Bag**, **Close**) and the **stats**. `O` opens the
+equipment alone (its screen is named `equipment`), `C` with the stats (`sheet`), `I` the
+inventory alone; each key shows or hides its own while another is up; a wearable thing
+dragged out of the grid while the equipment is hidden opens it; panels that do not fit
+beside the inventory's window set it aside (the three need 800 dots of width);
+Escape closes the screen whole, and each window's own button closes it alone, the last one
+ending the screen. A thing dragged onto its place is worn (`Wear`); a one-handed weapon
+dragged onto the left hand is worn there (`WearIn`, 2: the second sword); a worn thing
+dragged into the grid comes off; a weapon these hands cannot use dropped on a hand says
+why in the lines under the grid.
 
 ### 6.2 Storage
 
-The account's storage, one row an item, and the picked one in full as above. **Take** brings
-it into the inventory. It is where what a closed stall could not hand back is (ECONOMY.md 7),
-and where a full inventory is emptied into.
+The account's storage, where the inventory's window stood (**Storage** in it): 60 cells,
+four rows of six in view, the picked one in words beside what is worn in its place.
+**Take** (`storage.take`) brings it into the inventory; **Back** (`storage.back`), the
+window's own button and Escape go back to the inventory. It is where what a closed stall
+could not hand back is (ECONOMY.md 7), and where a full inventory is emptied into.
 
 ### 6.3 Price
 
-**Sell** asks for a price in two fields (gold, silver: digits only, since Phase 14 dropped copper; an amount
-pasted with anything else in it is not taken: `12.50` is not 1250) and says the whole back
-in words (`for 1 g 20 s`) before **List it** sends it, for the item it was opened for and
-no other.
+**Sell** asks for a price in two fields (`price.gold`, `price.silver`: digits only; an
+amount pasted with anything else in it is not taken: `12.50` is not 1250) and says the
+whole back in words (`For 1 gold 20 silver`) before **Put up for sale** (`price.list_it`;
+Enter does the same) sends it, for the item it was opened for and no other. Until a price
+is named the button is off and says `Name a price first.`
 
 ### 6.4 A stall
 
 Standing at a stall (in reach by the zone's own rule, 5), the prompt under the aim says
 the key and whose it is (`[E] Look at Keeper's stall`, CLIENT.md 4.7; the corner of the
-screen until 2026-12-24); of several in reach it is the nearest. `E` opens it (not in the
-tactical view, which has its own use for the keys around it): the keeper's name, the
-buyer's purse, and what is for sale, one row each (what it is called, the strongest thing
-it does, its price). The picked one in full as in 6.1, beside what the buyer wears, and its
-price. **Buy** asks the zone for that listing at the price shown; the answer is said on the
-screen in the words of 5, and the stall and the purse are asked for again. At one's own
-stall the button is **Take back**.
+screen until 2026-12-24); of several in reach it is the nearest. The key opens it (not in
+the tactical view, which has its own use for the keys around it): the keeper's name in the
+bar, the buyer's purse in a line under it (`You have 2 gold 70 silver`), and what is for
+sale as a grid of twelve cells, each with its price under its picture (`3g 20s`: short and
+whole when it fits the cell, else its gold and a `+`, else nothing; never a number cut in
+the middle). The picked one in words as in 6.1, beside what the buyer wears, and under it
+its price whole (`Price: 1 gold 20 silver`): that is the price a purchase is made at.
+**Buy** (`stall.act`) asks the zone for that listing at the price shown; the answer is said
+on the screen (a purchase refused for coin says what it costs and what one has), and the
+stall and the purse are asked for again. At one's own stall the button is **Take back**. A
+thing at a stall is bought by its button, never by Enter or a double click.
 
 ### 6.5 What is not a screen yet
 
@@ -515,8 +614,7 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   Smith  Talk to the smith`, `[E] Look at Keeper's stall`: CLIENT.md 4.7). The smith stands out of the forge's reach so that
   each has its spot.
 - **On the new window (2026-12-24)**: both are drawn with the kit (CLIENT.md 3), their words are
-  the table's (`ui.smith`, `ui.forge`, `itemfact`; `goods.rs` says the content's sentences over
-  again: `edge 30 of 250` is "Adds 30 to an item's quality"), and every button that is off says
+  the table's (`ui.smith`, `ui.forge`, `itemfact`), and every button that is off says
   why. A layer is called by its name for a player: Core, Mount, Element Stone, Gem.
 - **The shop**: a shelf a layer, every priced material of `items.toml` as a cell
   (`smithy.shelf.<layer>.<material>`) with its price under it (`price`, in silver: GEAR.md 8's
@@ -637,8 +735,8 @@ by clicking: a UI script presses the keys of screens, not of a fight.
   the builds explain. (Gear cannot change in a fight, so one line in the roster would do.)
 - **The striker trial** asks for a share of the damage, and a weapon makes that easier
   while companions fight in nothing.
-- **Buy orders are still filled from anywhere** (`EconOp::BuyOrderFill`): they have no
-  screen, and get their place when they get one.
+- **Buy orders have no screen**, and get their place when they get one; until then no
+  session may post or fill one (ECONOMY.md 10, 2026-12-24).
 - A zone does not come back from a hub that restarted (HUB.md 5), and its notice reader
   stops at a notice it cannot read: old weaknesses that gear no longer leans on.
 - **The fight lock looks back only.** A body that sees a bolt coming can still put a robe

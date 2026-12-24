@@ -8,6 +8,8 @@ impl Run {
     /// `max_ticks` is reached.
     pub(super) fn tick(&mut self, deadline: Instant) -> bool {
         let started = Instant::now();
+        let own = crate::tick::own_time();
+        let before = self.phases.clone();
         if let Some(behind) = self.scheduler.resync_if_behind(started) {
             warn!(
                 behind_ms = behind.as_millis(),
@@ -22,6 +24,7 @@ impl Run {
         self.settle_parties();
         self.kick_idle();
         self.hub_bookkeeping();
+        self.practice_bounds();
         self.expire_hires();
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
@@ -31,15 +34,18 @@ impl Run {
             Some(_) => events.iter().filter_map(replay_event).collect(),
             None => Vec::new(),
         };
+        self.practice_marks(&events);
         self.direct(&events);
         self.outcomes(events);
         self.snapshots();
         self.record(recorded);
         self.phases.ticks += 1;
-        self.metrics.record(
-            started.saturating_duration_since(deadline),
-            started.elapsed(),
-        );
+        let (wall, own) = (started.elapsed(), crate::tick::own_time() - own);
+        self.metrics
+            .record(started.saturating_duration_since(deadline), wall, own);
+        if wall > self.scheduler.period() {
+            self.overran(wall, own, &before);
+        }
         self.scheduler.advance();
         if self.last_report.elapsed() >= self.cfg.report_every {
             self.report_if_due();
@@ -48,6 +54,24 @@ impl Run {
             .cfg
             .max_ticks
             .is_some_and(|n| self.scheduler.tick() >= n)
+    }
+
+    /// A tick longer than its period: which one, and where it went. A stage that takes long
+    /// while `own_us` is small was waiting for the processor, not working.
+    fn overran(&self, wall: Duration, own: Duration, before: &Phases) {
+        let us = |now: Duration, then: Duration| (now - then).as_micros() as u64;
+        warn!(
+            tick = self.scheduler.tick(),
+            wall_us = wall.as_micros() as u64,
+            own_us = own.as_micros() as u64,
+            events_us = us(self.phases.events, before.events),
+            minds_us = us(self.phases.minds, before.minds),
+            sim_us = us(self.phases.sim, before.sim),
+            snapshot_us = us(self.phases.snapshot, before.snapshot),
+            send_us = us(self.phases.send, before.send),
+            record_us = us(self.phases.record, before.record),
+            "a tick overran"
+        );
     }
 
     /// The party a body fights under (PARTY.md 2), made what the hub says it is when no fight holds it.
@@ -306,6 +330,34 @@ impl Run {
                 }
             }
         }
+        // And the directed bodies that rest (a lent squad, the sparring masters): judged
+        // ten times a second, which is as often as anybody could tell.
+        if !self.zone.tick.is_multiple_of(self.rate.hz().max(10) / 10) {
+            return;
+        }
+        for (id, _, kind) in self.director.driven() {
+            if !rests(&self.cfg.looks, &self.pack, kind) {
+                continue;
+            }
+            let Some(p) = self.zone.player(id).filter(|p| p.alive) else {
+                continue;
+            };
+            let now = sheathed_now(p, self.armed.entry(id).or_default(), self.zone.tick, fight);
+            // (Announced at ease: only a change from that is news.)
+            if self.sheaths.insert(id, now).unwrap_or(true) != now {
+                let look = directed_look_as(
+                    &self.cfg.looks,
+                    &self.pack,
+                    &self.zone,
+                    id,
+                    kind,
+                    Some(&self.sheaths),
+                );
+                for other in self.sessions.values() {
+                    other.send_control(FromZone::Look { id, look });
+                }
+            }
+        }
     }
 
     /// The recorder's tick (ANTICHEAT.md 3): the frame, the reactions in sight, the aim analysis; files written off the loop.
@@ -420,6 +472,8 @@ impl Run {
             tick_us_max = format_args!("{:.1}", self.report.tick_max_us),
             late_us_max = format_args!("{:.1}", self.report.late_max_us),
             overruns = self.report.overruns,
+            own_us_max = format_args!("{:.1}", self.report.own_max_us),
+            own_overruns = self.report.own_overruns,
             events_us = format_args!("{:.0}", self.report.events_us_mean),
             sim_us = format_args!("{:.0}", self.report.sim_us_mean),
             snapshot_us = format_args!("{:.0}", self.report.snapshot_us_mean),

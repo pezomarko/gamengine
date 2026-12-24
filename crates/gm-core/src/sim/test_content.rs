@@ -1314,9 +1314,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
                     vec![(
                         0,
                         Verb::MeleeArc(MeleeArc {
-                            reach: 96.0,
+                            reach: 125.0,
                             arc_deg: 120.0,
-                            half_height: 48.0,
+                            half_height: 62.0,
                             timing: Timing {
                                 windup: r.ms_to_ticks(550),
                                 active: r.ms_to_ticks(80),
@@ -3767,7 +3767,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
         pack.abilities[i].gun_melee = true;
     }
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
-    // reach, an aimed area's range, 600 for a bolt, or what content names.
+    // reach, an aimed area's range, 600 for a bolt or its flight when that is less, or what
+    // content names.
     for def in &mut pack.abilities {
         let named = match def.key.as_str() {
             "musket" => Some(1500.0),
@@ -3781,7 +3782,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 .iter()
                 .find_map(|s| match &s.verb {
                     Verb::MeleeArc(m) => Some(m.reach),
-                    Verb::Projectile(_) => Some(600.0),
+                    Verb::Projectile(p) => {
+                        Some((p.speed * p.lifetime as f32 * rate.dt()).min(600.0))
+                    }
                     Verb::AreaEffect(ae) => match ae.origin {
                         Origin::Aim { range } => Some(range),
                         _ => None,
@@ -3918,6 +3921,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             sight: 700.0,
             leash: 900.0,
             boss: false,
+            scale: 1.0,
             respawn_s: 600,
             loot: None,
             still: false,
@@ -3945,6 +3949,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             sight: 900.0,
             leash: 1100.0,
             boss: true,
+            scale: 1.3,
             respawn_s: 120,
             loot: Some(Loot {
                 components: 3,
@@ -3986,6 +3991,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             sight: 0.0,
             leash: 0.0,
             boss: false,
+            scale: 1.0,
             respawn_s: 5,
             loot: None,
             still: true,
@@ -4013,6 +4019,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             sight: 0.0,
             leash: 0.0,
             boss: false,
+            scale: 1.0,
             respawn_s: 0,
             loot: None,
             still: true,
@@ -4041,6 +4048,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             sight: 220.0,
             leash: 320.0,
             boss: false,
+            scale: 1.0,
             respawn_s: 5,
             loot: None,
             still: false,
@@ -4069,6 +4077,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             sight: 400.0,
             leash: 700.0,
             boss: false,
+            scale: 1.0,
             respawn_s: 600,
             loot: None,
             still: false,
@@ -4096,6 +4105,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             sight: 520.0,
             leash: 400.0,
             boss: false,
+            scale: 1.0,
             respawn_s: 600,
             loot: None,
             still: false,
@@ -4123,6 +4133,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             sight: 420.0,
             leash: 640.0,
             boss: false,
+            scale: 1.0,
             respawn_s: 600,
             loot: None,
             still: false,
@@ -4142,10 +4153,13 @@ pub fn pack(rate: TickRate) -> ContentPack {
         max_humans: 1,
         lens,
         own: 0,
+        wash: false,
+        rest_s: 0,
     };
     // A step of the journey (START.md 5): no limits; `encounter` empty for an act. The
     // Yard, the Gate and the Warden ask their candidate's own part of its party's work,
-    // or the last blow; the Hall and the Antechamber ask nothing (trials.toml).
+    // or the last blow; the Hall and the Antechamber ask for work above nothing
+    // (trials.toml).
     let step = |key: &str, name: &str, map: &str, encounter: &str| TrialDef {
         key: key.into(),
         name: name.into(),
@@ -4157,8 +4171,12 @@ pub fn pack(rate: TickRate) -> ContentPack {
         lens: Lens::default(),
         own: match key {
             "yard" | "gate" | "warden" => 10,
+            "hall" | "antechamber" => 1,
             _ => 0,
         },
+        // The Antechamber's lesson is the cleanse; the sparring master rests, beaten.
+        wash: key == "antechamber",
+        rest_s: if key == "yard" { 30 } else { 0 },
     };
     pack.trials = vec![
         trial(

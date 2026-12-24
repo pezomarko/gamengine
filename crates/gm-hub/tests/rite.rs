@@ -4,6 +4,8 @@
 //! by the build's number, and what the bind and a change of build do when they meet.
 //! Needs `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
+mod bots;
+
 use std::path::Path;
 use std::time::Duration;
 
@@ -52,10 +54,7 @@ struct Stand {
 
 /// A wiped database and a hub on it; `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up() -> Option<Stand> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -76,6 +75,7 @@ async fn stand_up() -> Option<Stand> {
         key: HubKey::generate(),
         session_secs: 3600,
         auth_per_minute: 100.0,
+        accounts_per_day: 1000,
         econ_per_second: 1000.0,
         party_sweep: Duration::from_millis(300),
         party_away: Duration::from_secs(2),
@@ -125,6 +125,7 @@ async fn zone(stand: &Stand, map: &str, requires: &[&str]) -> HubClient {
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
     client
 }
 

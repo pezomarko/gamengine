@@ -110,6 +110,9 @@ pub struct ZoneConfig {
     /// Characters that are game masters here whatever the hub says (GM.md 1): an open
     /// zone's way, and a hand for tests.
     pub gm_names: Vec<String>,
+    /// Whose stall's keeper is drawn in which official look (CONTENT.md 3.2: a trader's):
+    /// the owner's name and the look's key. Everybody else's keeper is the owner.
+    pub keeper_looks: Vec<(String, String)>,
     /// Where the game masters' tuning is read from at the start and written after every
     /// change (GM.md 3); none: a tuning lives as long as the zone.
     pub tuning_file: Option<std::path::PathBuf>,
@@ -149,6 +152,7 @@ impl Default for ZoneConfig {
             arrive_at_entry: false,
             replay: None,
             gear_after_fight: GEAR_AFTER_FIGHT,
+            keeper_looks: Vec::new(),
             gm_names: Vec::new(),
             tuning_file: None,
             build_patience: HUB_PATIENCE,
@@ -187,7 +191,9 @@ fn replay_event(ev: &ZoneEvent) -> Option<gm_replay::Event> {
             absorbed,
         },
         ZoneEvent::Killed { victim, killer, .. } => Event::Killed { victim, killer },
-        ZoneEvent::Parried { defender, attacker } => Event::Parried { defender, attacker },
+        ZoneEvent::Parried {
+            defender, attacker, ..
+        } => Event::Parried { defender, attacker },
         ZoneEvent::GuardBroken { defender: id, .. } => Event::GuardBroken(id),
         ZoneEvent::Respawned(id) => Event::Respawned(id),
         ZoneEvent::ProjectileSpawned {
@@ -358,7 +364,10 @@ fn look_of(
     // tick loop keeps the state; a body it has not judged yet stands as it entered, armed.
     let sheathed = sheaths.get(&body).copied().unwrap_or(false);
     match hub_slots.get(&body) {
-        Some(slot) => worn_look(looks, slot.templates(), sheathed),
+        Some(slot) => Look {
+            body: slot.look,
+            ..worn_look(looks, slot.templates(), sheathed)
+        },
         None => Look {
             sheathed,
             ..Look::EMPTY
@@ -384,16 +393,43 @@ fn worn_look(
     }
 }
 
+/// Whether a directed body's weapon rests on its back out of a fight, as a player's does
+/// (LOOK.md 6.7): a lent companion's always, a creature's when its row says `sheathes`
+/// (the sparring masters). The Warden's people stand ready.
+fn rests(looks: &gm_content::looks::Looks, pack: &ContentPack, kind: gm_ai::BodyKind) -> bool {
+    match kind {
+        gm_ai::BodyKind::Creature { def } => pack
+            .creatures
+            .get(def as usize)
+            .and_then(|d| looks.creatures.iter().find(|c| c.key == d.key))
+            .is_some_and(|c| c.worn.sheathes),
+        gm_ai::BodyKind::Companion { .. } => true,
+        gm_ai::BodyKind::Human => false,
+    }
+}
+
 /// The look of a body the director drives, which no hub dresses (CONTENT.md 3.2): its
 /// creature's row, or the preset a companion's build is, says who it is drawn as and what
-/// its hands hold; without a word there it holds the prop of its primary. Never sheathed:
-/// it stands ready.
+/// its hands hold; without a word there it holds the prop of its primary. One that rests
+/// (`rests`) is announced at ease, its weapon on its back: the sheath pass draws it.
 fn directed_look(
     looks: &gm_content::looks::Looks,
     pack: &ContentPack,
     zone: &Zone,
     body: u32,
     kind: gm_ai::BodyKind,
+) -> Look {
+    directed_look_as(looks, pack, zone, body, kind, None)
+}
+
+/// `directed_look`, with what the sheath pass knows of it (`sheaths`).
+fn directed_look_as(
+    looks: &gm_content::looks::Looks,
+    pack: &ContentPack,
+    zone: &Zone,
+    body: u32,
+    kind: gm_ai::BodyKind,
+    sheaths: Option<&HashMap<EntityId, bool>>,
 ) -> Look {
     let Some(p) = zone.player(body) else {
         return Look::EMPTY;
@@ -420,7 +456,8 @@ fn directed_look(
         },
         worn: std::array::from_fn(|i| looks.worn(wear(i))),
         off: looks.off(named.and_then(|n| n.off.as_deref())),
-        sheathed: false,
+        sheathed: rests(looks, pack, kind)
+            && sheaths.and_then(|s| s.get(&body)).copied().unwrap_or(true),
         body: named
             .and_then(|n| n.model.as_deref())
             .map_or(Look::NONE, |m| looks.prop_index(m)),
@@ -488,6 +525,14 @@ fn squad_entries(director: &Director, zone: &Zone, commander: EntityId) -> Vec<S
                 .player(m.id)
                 .map_or(0, |p| p.max_health().clamp(0, u16::MAX as i32) as u16),
             recruit: m.recruit,
+            doing: match m.mind.doing() {
+                gm_ai::Doing::Follow => control::Doing::Follow,
+                gm_ai::Doing::Hold => control::Doing::Hold,
+                gm_ai::Doing::Move => control::Doing::Move,
+                gm_ai::Doing::Fight(id) => control::Doing::Fight(id),
+                gm_ai::Doing::Heal(id) => control::Doing::Heal(id),
+                gm_ai::Doing::Wait(id) => control::Doing::Wait(id),
+            },
         })
         .collect()
 }
@@ -546,6 +591,13 @@ struct HubSlot {
     /// in it than it left with. One no change ever found in a hand comes loaded, as a gun
     /// is issued (MODES.md 11.2).
     rounds: Vec<(u16, u8)>,
+    /// The official look the zone says it is drawn in (`ZoneConfig::keeper_looks`: a
+    /// trader's), an index into the props list; `Look::NONE` for everybody else.
+    look: u16,
+    /// What it tries in the practice ground (START.md 3.3), the zone's alone: the locks
+    /// lifted, a weapon of the rack in place of its own, that weapon's form. `None`: it
+    /// is not practising.
+    practice: Option<practice::Practice>,
 }
 
 impl HubSlot {
@@ -558,10 +610,10 @@ impl HubSlot {
     }
 
     /// The templates the body holds and wears, by place, as the zone plays and shows
-    /// them: the hub's reading. (The practice ground's rack will lend through here,
-    /// START.md 3.3: one place for the kit and for the look.)
+    /// them: the hub's reading, and in the practice ground the hands as the rack lent
+    /// them (START.md 3.3: one place for the kit and for the look).
     fn templates(&self) -> &[String; gm_hub_proto::protocol::PLACES] {
-        &self.worn
+        self.practice_hands().unwrap_or(&self.worn)
     }
 }
 
@@ -641,10 +693,17 @@ fn party_news(
 /// not on this map (a stall left over from another build of it).
 fn stall_entry(
     looks: &gm_content::looks::Looks,
+    keepers: &[(String, String)],
     world: &ZoneWorld,
     s: &StallSummary,
     revoked: &[(ModelId, Instant)],
 ) -> Option<StallEntry> {
+    // A trader's stall is kept by a trader (the zone's `keeper_looks`), anybody else's by
+    // its owner.
+    let trader = keepers
+        .iter()
+        .find(|(name, _)| *name == s.owner_name)
+        .map_or(Look::NONE, |(_, key)| looks.prop_index(key));
     let (grid, centre) = world
         .stall_grids
         .iter()
@@ -661,7 +720,10 @@ fn stall_entry(
             .map(|m| m.id),
         body: s.body,
         // Minding a stall and in no fight: what it is armed with is on its back.
-        look: worn_look(looks, &s.worn, true),
+        look: Look {
+            body: trader,
+            ..worn_look(looks, &s.worn, true)
+        },
     })
 }
 
@@ -702,7 +764,11 @@ pub struct ZoneReport {
     pub tick_p99_us: f64,
     pub tick_max_us: f64,
     pub late_max_us: f64,
+    /// Ticks longer than the period by the wall; the most of its own thread's time a tick
+    /// took, and the ticks that took more of that than the period.
     pub overruns: u64,
+    pub own_max_us: f64,
+    pub own_overruns: u64,
     /// Where the tick went, mean microseconds over the window: network events, the
     /// simulation step, snapshot building, datagram sends.
     pub events_us_mean: f64,
@@ -717,6 +783,11 @@ pub struct ZoneReport {
     pub dropped_frames: u64,
     pub oversize_drops: u64,
     pub send_failures: u64,
+    /// Snapshots built for the clients whose session is over, and how many of them QUIC put
+    /// on the wire (its own count of frames). The rest waited in the send buffer until newer
+    /// ones pushed them out (PROTOCOL.md 1): a line that does not take a tick's datagrams.
+    pub snapshots_built: u64,
+    pub snapshots_left: u64,
     pub malformed: u64,
     pub hits_melee: u64,
     pub hits_projectile: u64,
@@ -855,6 +926,14 @@ fn resolve_build(
     }
 }
 
+/// A session's counters into the totals, when it is over.
+fn fold_session(report: &mut ZoneReport, s: &Session) {
+    report.oversize_drops += s.oversize_drops;
+    report.send_failures += s.send_failures;
+    report.snapshots_built += s.snapshots_sent;
+    report.snapshots_left += s.conn.stats().frame_tx.datagram;
+}
+
 fn fill_report(
     report: &mut ZoneReport,
     sessions: &mut BTreeMap<EntityId, Session>,
@@ -897,13 +976,15 @@ fn fill_report(
     report.tick_max_us = sm.max_us;
     report.late_max_us = sm.late_max_us;
     report.overruns = sm.overruns;
+    report.own_max_us = sm.own_max_us;
+    report.own_overruns = sm.own_overruns;
     // Live players' counters (folded into the totals when they leave).
     report.live_executed_frames = zone.players().map(|p| p.executed_frames).sum();
     report.live_starved_ticks = zone.players().map(|p| p.starved_ticks).sum();
 }
 
 /// Where the ticks of a report window went.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Phases {
     ticks: u64,
     events: Duration,

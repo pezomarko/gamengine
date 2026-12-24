@@ -24,9 +24,13 @@ pub(super) async fn create_character(
 ) -> Result<HubResponse, HubError> {
     let account = hub.session_account(session)?;
     // What every client can draw, and no name another could be taken for.
-    let name =
-        gm_hub_proto::names::character_name(&name).map_err(|why| HubError::Invalid(why.into()))?;
+    let name = gm_hub_proto::names::check_name(&name)
+        .map_err(|fault| HubError::Invalid(words::name(fault).into()))?;
     let key = gm_hub_proto::names::skeleton(&name);
+    // The presets are the bots' (HUB.md 2.1): their abilities are bought like any.
+    if matches!(build, BuildChoice::Preset(_)) && !hub.db.is_bot(account).await? {
+        return Err(HubError::Invalid(w(W::SaidBuildNothingBoughtText).into()));
+    }
     let build = hub.resolve_build(build)?;
     let row = hub
         .db
@@ -152,7 +156,7 @@ pub(super) async fn enter(
     row.build.validate(&hub.cfg.content).map_err(|e| {
         // What broke is the log's; the player is told what to do about it.
         warn!(character = row.id, "a stored build is no longer valid: {e}");
-        HubError::Invalid(gm_words::w(gm_words::W::SaidBuildOldText).into())
+        HubError::Invalid(w(W::SaidBuildOldText).into())
     })?;
     let web = conn.is_web();
     let zone = if zone.is_empty() {

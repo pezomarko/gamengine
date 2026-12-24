@@ -162,7 +162,16 @@ impl Player {
     }
 
     pub fn capsule(&self) -> Capsule {
-        self.mover.capsule(self.frame())
+        self.mover
+            .capsule(self.frame())
+            .scaled(self.sheet.derived.scale)
+    }
+
+    /// The hitbox it had where the rewind found it (`origin`, crouched or not): as
+    /// `capsule`, a boss's as large as it is drawn.
+    fn capsule_then(&self, origin: Vec3, crouched: bool) -> Capsule {
+        capsule_at(origin, self.mover.mv.hull, self.frame(), crouched)
+            .scaled(self.sheet.derived.scale)
     }
 
     pub fn aabb(&self) -> Aabb {
@@ -344,6 +353,8 @@ pub enum ZoneEvent {
         /// Where the blow landed (LOOK.md 13.11): a bolt's or a blade's point on the hull,
         /// the body's centre for an area or a pulse.
         at: Vec3,
+        /// How its element met the body ([`crate::matrix::Aspects::matchup`]).
+        matchup: Option<bool>,
     },
     /// A bullet met the world (MODES.md 10.2, the director 2026-10-07): where, and the
     /// surface's normal; the mark it leaves is the client's.
@@ -411,6 +422,9 @@ pub enum ZoneEvent {
     Parried {
         defender: EntityId,
         attacker: EntityId,
+        /// What the blow would have landed for on an open guard: a parried blow is the
+        /// defender's work in full (COMPANIONS.md 11).
+        raw: i32,
     },
     /// The attacker's blow cost the defender more stamina than it had.
     GuardBroken {
@@ -422,6 +436,11 @@ pub enum ZoneEvent {
         target: EntityId,
         status: Status,
         source: EntityId,
+        /// It changed something: a status the target did not carry was put on it, or a
+        /// cleanse or a dispel took at least one thing off. False for a refresh of one
+        /// that still stood and for a cleanse that found nothing (what an encounter's
+        /// ledger counts as support is the first kind, COMPANIONS.md 11).
+        fresh: bool,
     },
 }
 
@@ -1316,7 +1335,7 @@ impl Zone {
                     .history
                     .body_at(s.view_tick, target.id)
                     .unwrap_or((target.mover.mv.origin, target.mover.crouched));
-                let cap = capsule_at(origin, target.mover.mv.hull, target.frame(), crouched);
+                let cap = target.capsule_then(origin, crouched);
                 let Some(point) = melee_hit_point(eye, yaw, &s.arc, &cap) else {
                     continue;
                 };
@@ -1549,9 +1568,7 @@ impl Zone {
                 continue;
             }
             let cap = match rewind_to.and_then(|at| self.history.body_at(at, target.id)) {
-                Some((origin, crouched)) => {
-                    capsule_at(origin, target.mover.mv.hull, target.frame(), crouched)
-                }
+                Some((origin, crouched)) => target.capsule_then(origin, crouched),
                 None => target.capsule(),
             };
             if let Some(t) = sweep_sphere_capsule(start, end, proj.def.radius, &cap)
@@ -1576,9 +1593,7 @@ impl Zone {
                     && let Some(tp) = self.players.get(&target)
                 {
                     let cap = match rewind_to.and_then(|at| self.history.body_at(at, target)) {
-                        Some((origin, crouched)) => {
-                            capsule_at(origin, tp.mover.mv.hull, tp.frame(), crouched)
-                        }
+                        Some((origin, crouched)) => tp.capsule_then(origin, crouched),
                         None => tp.capsule(),
                     };
                     let top = cap.b.z.max(cap.a.z) + cap.radius;
@@ -1763,7 +1778,7 @@ impl Zone {
     ) -> Option<Vec3> {
         let t = self.target_seen(world, p, target)?;
         let centre = match self.history.body_at(at, t.id) {
-            Some((o, crouched)) => capsule_at(o, t.mover.mv.hull, t.frame(), crouched).center(),
+            Some((o, crouched)) => t.capsule_then(o, crouched).center(),
             None => t.capsule().center(),
         };
         let point = crate::sim::aim::lead(origin, centre, t.mover.mv.velocity, speed, gravity);
@@ -2118,6 +2133,10 @@ impl Zone {
             target,
             status: s.status,
             source,
+            fresh: matches!(
+                outcome,
+                crate::status::Applied::Applied | crate::status::Applied::Frozen
+            ),
         });
     }
 
@@ -2207,9 +2226,21 @@ impl Zone {
                     t.mover.guard = GuardState::None;
                     let on_success = p.on_success.clone();
                     let defender_stats = t.attacker_stats();
+                    let open = DefenderStats {
+                        aspects: t.sheet.build.aspects,
+                        armour: t.sheet.derived.armour,
+                        ward: t.sheet.derived.ward,
+                        evasion: t.sheet.derived.evasion,
+                        fortify: t.mover.statuses.magnitude(Status::Fortify),
+                        evading: false,
+                        exposed: t.mover.statuses.has(Status::Expose),
+                        block: None,
+                        gear: t.gear.taken,
+                    };
                     self.events.push(ZoneEvent::Parried {
                         defender: target,
                         attacker,
+                        raw: resolve_damage(packet, &stats, &open).max(0),
                     });
                     // Riposte and statuses land on the attacker.
                     for r in on_success {
@@ -2303,6 +2334,7 @@ impl Zone {
             kind,
             absorbed,
             at: at.unwrap_or_else(|| t.capsule().center()),
+            matchup: defender.aspects.matchup(packet.dtype),
         });
         // Stagger build-up (guard mitigation does not reduce it), immunity window.
         let mut stagger = guard_broke;

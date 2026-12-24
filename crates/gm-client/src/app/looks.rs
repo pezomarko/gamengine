@@ -90,6 +90,22 @@ pub(super) fn named_look(
     })
 }
 
+/// How large a body is drawn against its model (CONTENT.md 3.2): a boss creature's
+/// `scale`, 1 for everybody else. The zone's hitbox is as large (`Derived.scale`). What is
+/// drawn round a body goes by it: its name stands `(scale - 1) x` its frame's height
+/// higher, its ring and its shadow are `scale` times as wide.
+pub(crate) fn drawn_scale(
+    pack: Option<&ContentPack>,
+    kind: Option<&gm_net::control::BodyKind>,
+) -> f32 {
+    match (pack, kind) {
+        (Some(pack), Some(gm_net::control::BodyKind::Creature { def })) => {
+            pack.creatures.get(*def as usize).map_or(1.0, |c| c.scale)
+        }
+        _ => 1.0,
+    }
+}
+
 /// The body whose cuts a body wears its armour in: that of the look its row names when
 /// that is a body's, else its own.
 pub(super) fn wearing_as(

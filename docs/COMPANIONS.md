@@ -337,6 +337,8 @@ Everything else is the build rules (slot types, aspect gating, one ability per c
 group). Its frame is one of the four: the hitbox table has no fifth row yet, so the Warden
 is a colossus among colossi and told apart by its name, its team pip and its health bar. (A
 `Hull::Large` frame is a later phase: it needs a mannequin, a capsule and a doorway rule.)
+Since 2026-12-24 a **boss** is drawn and hit larger than its frame without a fifth row
+(section 15, CONTENT.md 3.2): the Warden at 1.3.
 
 ### 8.2 The creature mind
 
@@ -388,6 +390,45 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   dead are released to respawn. This is PLAN.md 5.2's stasis, per party: nobody finishes a
   boss another party softened, and a party that throws itself away undoes only its own work,
   never anyone else's. A released party that comes back starts from nothing.
+- **A boss is opened by a commander** (9.1, 2026-12-24). On the owner's stack the Warden was
+  already fighting the squad in the Antechamber when the player got there. A boss does not
+  notice a companion by sight, and the companion does not go for the boss, until its party faces
+  him: its commander and the boss are in each other's view within 900 u, or one of the party's
+  people is on the boss's threat table. A companion under an `Attack` order naming the boss opens
+  the fight as before; so does one that is struck, and a boss within 350 u of one of a squad is
+  fought whoever has seen him. Offline, 8 starter bodies and 100 seeds each, a leader who gives no
+  orders (as a player, who has none to give): the Warden woke before the Antechamber was cleared in
+  6.9% of the first tries (34 of 55 won, against 87 of 100) and in 3.5% with the rule. The rest is he and the
+  commander seeing each other up and down the stair: the map's. Tried and left out, for no gain in
+  800 runs each: a revived squad that waits by its commander until it stands together, or is healed
+  as well; the tank sent, or walking, ahead of the commander at the sight of a foe.
+- **A stage's fight is its commander's to open** (9.2, 2026-12-24, package J17). The owner's
+  review build: the lent squad killed the venomers in 12 to 22 seconds while the player was
+  still turning towards them, and he read "not this time". So, in the fight of a stage of the
+  journey that its commander has **not passed** (the zone tells the director what each human
+  has passed, `Director::set_passed`), a squad waits for him, and the stage's creatures do
+  not notice its companions by sight (`Creature::overlooks`, the boss's rule of 9.1): they
+  turn on him first. The wait is over, for the whole squad and until that fight is cleared
+  or reset, when any of these has happened there:
+  - he, or one of his companions, struck a creature of it, put something on one, was struck
+    by one (a blocked and a parried blow too) or had something put on him by one;
+  - he ordered one of them at a creature of it (an order is an act of his);
+  - a creature has been after him for **4 s** (`HEAD_START_MS`), whatever he did: a healer or
+    an archer who gives ground may neither strike nor be struck, and without this a new
+    Elder who only heals stood before the Gate with her squad looking on, for ever.
+
+  While it waits, a companion that has one of them in sight within 20 m says so in its row of
+  the HUD: "waits for your first blow" (`Squad::held`, `Doing::Wait`, LOOK.md 3.1).
+
+  Then it fights as before. In a room he has passed, in a fight that is no stage's, for a
+  human whose journey nobody told the director (a zone without a hub) nothing waits. **Each
+  commander opens for his own squad**: another person of the party, or his squad, is nobody's
+  lent help and waits for nobody.
+- **A sparring partner** (a trial with `rest_s`: the Yard's master) rests that long after a
+  pass, 30 s, in place of his creature's `respawn_s` (5 s), and does not strike first at who
+  beat him, or at that one's companions, while they stay in the zone; struck, he fights as
+  ever. Who beat him and is still by is told when he is up (`DirectorEvent::Rested`). A fight
+  somebody practised in (`Director::spoil`) is no pass: he is back after the 5 s.
 - **Reset**: when the last party is out, or no creature has dealt or taken damage for 15 s,
   or the encounter has been engaged for **15 minutes** (nobody is held hostage by a kiter).
   Every creature is put back on its post at once and restored (alive, health, statuses,
@@ -407,10 +448,16 @@ On `cleared`, for an encounter with a boss:
 
 1. Parties are the ledger's participants grouped by `party`. A party is **present** when a
    member is alive within the boss's leash (plus 256 u) of its post at the kill.
-2. A human member's contribution within its party is its own work plus the work of the
-   companions it commands: damage dealt, healing credited and blows the creatures aimed at
-   it (since Phase 12, PARTY.md 2: among people one holds the boss and one mends, and has
-   done its part; before, damage alone). Among the parties only damage counts, as before:
+2. A human member's contribution within its party is its own work; what the companions it
+   commands did counts for the party (its damage among the parties, step 3) and not for the
+   member, so that somebody idle beside a squad is under the member floor where another
+   person of the party worked (2026-12-24; before, the squad's work was its commander's.
+   When no member has any work, a commander alone who led from the back, the party's parts
+   go round its members as before). (`Entry::work`, the one measure of taking part, section 11:
+   what it fought, guarded, mended and helped; since Phase 12, PARTY.md 2: among people
+   one holds the boss and one mends, and has done its part; before, damage alone; since
+   2026-12-24 the blows aimed at a body count while it holds the fight and not when it
+   only stands in them, and support counts a little). Among the parties only damage counts, as before:
    the floor and the shares of step 3 are by the damage each party dealt. A commander who
    fought from the stance is not a leech: its squad's work is its work. Companions are not
    members and receive nothing.
@@ -489,13 +536,189 @@ and a squad`, PARTY.md 2) rather than after a fight that could not count.
 **The journey's steps** (START.md 5, SKILLS.md 5; 2026-12-24) are trials too: `yard` (town),
 `gate`, `hall`, `antechamber` and `warden` (dungeon), with no limit of time, deaths or people
 and no lens. They carry `own` (per mille; 0: not asked) instead: the candidate's **own part**,
-its own work (`Entry::part`: damage dealt, healing credited and, if it did either, the blows
-the creatures aimed at it) against the same of its whole party, or the blow that felled the
-encounter's last creature. The squad's work is not its commander's; each of a party's people
-is asked the same number. **`own` is 10 at the Yard, the Gate and the Warden, and 0 at the Hall
-and the Antechamber** (decided 2026-12-24). The rule is there so that the journey is not
+its own work (`Entry::work`): what it **fought** (damage dealt to the fight's creatures),
+what it **guarded** (the blows the creatures aimed at it while it held the fight; a blocked
+or a parried blow in full), what it **mended** (healing that was needed) and what it
+**helped** (support that mattered),
+against the same of its whole party, or the blow that felled the encounter's last creature
+("Taking part, the measure", below, has the rules and their numbers). The squad's work is not its commander's; each of a party's people
+is asked the same number. **`own` is 10 at the Yard, the Gate and the Warden, and 1 at the Hall
+and the Antechamber: any work at all** (decided 2026-12-24; the two rooms asked nothing
+until the reviews of that day: S-06, E-07). The rule is there so that the journey is not
 cleared for somebody who does nothing; what follows is the measure that decided where it is
 asked and what counts.
+
+### Taking part, the measure (2026-12-24)
+
+The owner, on reading the rule of that morning (the blows aimed at a body counted only for
+one that also dealt damage or healed): **"Tank and healer should really not have to deal
+damage for 'pass', taking damage and healing should also count towards contribution, make
+those mechanics and calculations better."** So there is one measure, `Entry::work` in
+`gm-core/src/encounter.rs`, in points of health, and a stage's own part and the loot's
+member share both read it (`Entry::part` of that morning is gone):
+
+    work = fought + guarded + mended + helped
+
+- **Fought**: the damage dealt to the encounter's creatures.
+- **Mended**: the healing credited: health actually restored (none past full) **on another
+  body**, and only as far as it mends what the creatures did to the target. What a body
+  gives itself (a kit, its own Regen, its own mending spell) mends it, leaves that much
+  less for a healer to be credited with, and is nobody's work and no act of a streak: a
+  bystander who stands in the swings and drinks has no part (the reviews' S-01 and S-14).
+- **Guarded**: the blows the creatures aimed at the body (a swing or a projectile, before
+  its block: a blocked blow in full, and a parried one for what it would have landed for
+  on an open guard) **while the body holds the fight**. Holding is a streak of acting. A
+  tick is an act when the body has an ability of its own running, its guard up (a block
+  held, a parry's window open), a taunt of its own standing on one of the fight's
+  creatures, or when it lands a blow, heals or gives support. Acts no further apart than
+  the gap (`HOLD_GAP_MS`) are one streak. Once a streak has lasted the sustain
+  (`HOLD_SUSTAIN_MS`), every blow aimed at the body since it began counts, and so does
+  every one until the gap after its last act. A streak that ends sooner counts nothing:
+  one press of the guard and nothing after earns nothing, and a body that never acts earns
+  nothing wherever it stands. The gap is 4 s and the
+  sustain 2 s, by measurement (below).
+- **Helped**: support that mattered, each application worth the health of the fight's
+  creatures over 200 (half a per cent of the foes; at least 1 point), at most 20 of them a
+  body a fight (`SUPPORT_PER_HEALTH`, `SUPPORT_MOST`): a control or a bane put **new** on
+  a creature of the fight (slow, root, chill, shock, silence, stagger, weaken, expose,
+  knockdown, launch, taunt; a dispel that takes a boon off it), where a refresh of one that
+  still stands is nothing; a cleanse that took at least one thing off an ally; a boon
+  (haste, fortify, fury) put new on an ally who then deals or takes a blow within 10 s. One's
+  own boons and one's own cleansing are not support. One application is by itself never a
+  part: against the Gate's shield-bearer (160 health) it is 1 point of a party's 161 at the
+  least, 6 per mille. The Elder's Purify that takes the venom off two companions in the
+  Antechamber is two applications; the Veteran's bellow that turns the shield-bearer is
+  one, and the blows he then takes while the taunt stands are guarded.
+- **The wash** (2026-12-24, package J17): in the one fight whose trial asks for it (the
+  Antechamber: `TrialDef::wash`) a body that a creature poisoned and that washed or was
+  cleansed of it has taken part, whatever its work; START.md 5 has the rule.
+- **Against whom.** The part is the body's work per mille of its party's work (itself, its
+  party's people, their companions). A candidate who is a party of one (no squad, no
+  people) is measured against everybody who fought the encounter: a carrier outside the
+  party is worth no more than one inside it (S-06). Work above nothing is never told as
+  nothing: at least 1 per mille, which is what the Hall and the Antechamber ask.
+- The lenses of the role trials are not the part and are as they were: `tank` is whom the
+  creatures aimed at, whatever that body did; `healing` no longer counts what a body gives
+  itself.
+- Not counted, and why: walking (keeping the foe by moving cannot be told from walking
+  about); a boon or a mend on somebody who did not need it; the same control pressed again
+  while it stands.
+
+What the client is told of it: `FromZone::Part` and `TrialResult.mix` (PROTOCOL.md 46).
+
+**Measured** (2026-12-24, main aba66fa with this package; the offline harness on the real
+dungeon, 8 seeds, a new character with the weapon it was given beside ironclad, mender and
+frostweaver; `own` is 10 per mille at the Gate and the Warden and 1 at the Hall and the
+Antechamber; the measure is `own_part_of_a_starter_beside_three_recruits` with `GM_LEADERS`,
+its logs `m6-*.log` and `p6-*.log` of the package, the window's `x5-*.log`). The raider brain
+got manners that take part without attacking (`gm_ai::Manner`): **tanks** (goes in first,
+keeps its guard up, uses its body skill when that is no blow: the Veteran's bellow; never
+attacks; its squad is ordered in four seconds later), **mends** (the Elder: her focus's
+mending dart at whoever of the squad has a wound, her Purify when one beside her carries
+something it takes off; never attacks), **once** (one press of the guard when it first stands
+before the foe, then nothing), **sips** (stands in the swings and drinks a kit whenever it is
+hurt: five kits), beside **stands** (in the fight, nothing) and **back** (out of sight,
+nothing).
+
+One person and the lent squad:
+
+| Who | The Gate: passes of 8; median part (range) | The Warden |
+|---|---|---|
+| Soldier, tanks | **8**; 6.3% (2.1–25.8), all of it guarded; 76% of the blows aimed at him counted | 1 of 1 judged (8.9%); in 7 runs the fight is never won |
+| Veteran, tanks | **7**; 7.3% (0–21.0), nearly all of it guarded, a hundredth his bellow | none judged; in 8 runs the fight is never won |
+| Elder, mends | **8**; 18.6% (16.4–20.0), all of it mended | **8**; 9.0% (5.3–11.4); 98% mended, 2% helped |
+| Soldier, sips | **0**; 0% in 8 (40 kits drunk in the 8 runs) | never reached; 0% in each of 23 fights lost |
+| Soldier, once | **0**; 0% in 8 | never reached; 0% in 39 |
+| Soldier, stands | **0**; 0% in 8 | never reached; 0% in 39 |
+| Soldier, back | **0**; 0% in 8 | **0**; 0% in 8 (the squad wins it without him) |
+
+Two people of one party, each with that squad: the one measured, and a blade (the preset)
+who fights:
+
+| Who | The Gate | The Warden |
+|---|---|---|
+| Soldier, tanks | **5**; 1.4% (0–3.9) | **6 of 6** judged; 6.9% (5.2–7.3); 2 runs not won |
+| Veteran, tanks | **7**; 8.5% (0–35.1) | **8**; 5.7% (2.5–7.6) |
+| Elder, mends | **7**; 5.4% (0.7–9.7) | **8**; 4.2% (1.6–5.9) |
+| Soldier, sips | **0**; 0% in 8 | **0**; 0% in 4 judged and in 17 lost |
+| Soldier, once | **0**; 0% in 8 | **0**; 0% in 8 |
+| Soldier, stands | **0**; 0% in 7 | never judged; 0% in 12 fights lost |
+| Soldier, back | **0**; 0% in 8 | **0**; 0% in 8 |
+
+And the eight bodies fighting, alone with the squad (passes of 8 at the Gate / the Warden;
+what their work was made of at the Gate: fought, guarded, mended, helped): Brute 8 / 8 (63,
+35, 0, 2%), Soldier 8 / 8 (57, 40, 0, 3), Thief 8 / 7 of 7 (46, 52, 0, 1), Whelp 8 / 8 (72,
+27, 0, 1), Sorceress 8 / 8 (95, 5, 0, 0), Huntress 8 / 8 (all fought), Veteran 8 / 8 (99, 0,
+0, 1), Elder 8 / 8 (80, 0, 19, 1). Their lowest parts are 2.5% at the Gate (the Elder) and
+7.0% at the Warden (the Huntress); the Warden falls in 106 to 163 s (medians by body).
+
+**The Hall and the Antechamber**, which ask for any work at all: the eight bodies fighting
+pass 64 of 64 Halls and 63 of 64 Antechambers (an Elder whose darts found nothing in a fight
+of eleven seconds); nobody idle passes either (0 of 64 beside the squad and 0 of 58 beside a
+person). The manners that never attack: the Elder who only mends 8 and 8 of 8 beside her
+squad, 6 of 8 and 4 of 6 beside a second person (nothing was left to mend); the Soldier who
+only guards 6 and 8 of 8, and 5 and 6 of 8 beside a person (nothing swung at him); the
+Veteran 7 and 8, and 8 and 8.
+
+What the tables say, and what they do not:
+
+- **A body that does not act earns nothing**, in the fight or out of it; one press earns
+  nothing; **a bystander who drinks earns nothing**: 0 in every one of the 213 fights judged
+  of those four manners (all four rooms, both tables) and in every one of the 138 lost.
+  (Before the rule about one's own mending, the same bystander had 11.1, 2.3 and 3.8% at
+  three Gates of eight, and passed.) In the measure before this one a Veteran's single press
+  parried a blow in the Hall and the parry struck back, for 1.3%: damage dealt is work under
+  any rule.
+- **A healer that only heals passes the Gate and the Warden**: 8 and 8 of 8 beside her squad,
+  7 and 8 beside another person as well.
+- **A tank that only guards passes the Gate beside its squad** (8 and 7 of 8), and **the
+  Warden where the fight is won** (the Veteran 8 of 8 and the Soldier 6 of 6 beside a second
+  person who fights).
+- **Alone with the lent squad, a pure tank's Warden is not won**: a new character who never
+  strikes leaves the squad a fighter short, the ironclad falls after three to five minutes
+  and the Warden stands with a few per cent of his health. That is the fight, whose numbers
+  are frozen, and the squad's minds, not the measure: when those fights were lost the tank's
+  part was at or above 1% in 23 of 27 (the Soldier) and 26 of 31 (the Veteran); the rest
+  ended before the Warden had turned on him. So "a pure tank passes the Warden in 7 of 8"
+  is shown beside a person who fights and **not shown** for one person and the lent squad
+  (1 of 1).
+- **The Soldier who only guards, beside a person who fights, misses the Gate in 3 of 8**:
+  the shield-bearer never turns on him. He has no taunt; a creature's eye is held by damage,
+  by a taunt and by a shield its blows have already landed on (`gm-ai/src/creature.rs`), and
+  blows nobody aimed at him are not his. The Veteran, who has the bellow, is at 7 of 8 in the
+  same place. A guard held where nothing swings at it is not counted: counting it would pay
+  a held key, which is the bystander again. What would make him pass is a mechanic, not the
+  measure: a shield held in a creature's face drawing its eye (threat for a guard within
+  reach); that changes every fight and is not in this package.
+
+**The window** (the Gate alone, 8 seeds, tanks and the one press; the share of the blows aimed
+at the tank that counted, median; the Veteran's Gate was judged within the measure's 150 s in
+7 runs):
+
+| Gap | Sustain | Soldier (holds a shield) | Veteran (parries, and bellows) | One press |
+|---|---|---|---|---|
+| 1 s | 2 s | 83% | 0% (passes 1 of 7) | 0 |
+| 2 s | 2 s | 83% | 71% (6 of 7) | 0 |
+| **4 s** | **2 s** | 83% | 82% (6 of 7) | 0 |
+| 8 s | 2 s | 83% | 82% (5 of 7: the squad's guarded blows grow too) | 0 |
+| 4 s | 0.5 and 4 s | 83% | 82% | 0 |
+
+A gap of 1 s drops a tank that parries (a press every 0.7 s, a missed parry's recovery
+between); 2 s keeps most of him, 4 s all that 8 s keeps. The sustain made no difference
+between half a second and four for these bots: one press is a parry's window, a third of a
+second; 2 s is above one skill's script as well. The blows that never count are those that
+land before the streak has begun.
+
+**The loot's share** reads the same measure, and a member's own: what its companions did is
+the party's (the damage that makes a party eligible and sets its share among parties, as
+before) and no longer the member's. For one person and a squad nothing moves: there is one
+member, and it is given everything, also when it led from the back and has no work of its
+own. Among people, a member who did nothing is under the floor (40% of the party's average)
+whatever its squad did and whatever was aimed at it, and a member's support counts a little
+(`gm-core` `a_tank_and_a_healer_take_part_without_a_blow_of_their_own`,
+`a_squad_s_work_is_its_party_s_and_not_its_commander_s`). The offline party tests' splits did
+not change (`gm-ai/tests/party.rs`).
+
 
 **The first measure** (2026-12-24, with every step asking and the blows aimed at a body
 counted whatever it did: `cargo test -p gm-ai --test dungeon --
@@ -559,7 +782,7 @@ leader who never acts in 8 of 8; let every body through every step in 7 of 8).
    fight (`Entry::part`). An idle body is at nothing wherever it stands; one that holds the
    boss and strikes back keeps its credit. (The loot's split, `Entry::work`, is as it was.)
 2. `own` is asked at the Yard, the Gate and the Warden and is 0 at the Hall and the Antechamber,
-   until those two are measured with people. The Gate (the first room) and the Warden (the
+   until those two are measured with people (they ask 1, any work at all, since J15: above). The Gate (the first room) and the Warden (the
    long fight) are where taking part is asked, and nobody finishes the journey without them:
    the rite asks for all six stages. The two short rooms between ask nothing, because a
    newcomer with a bow who fumbles for fifteen seconds must not be sent back to a room whose
@@ -710,7 +933,8 @@ at the Warden are not taken in the back.
 - **The Warden** (encounter `warden`, boss): colossus, plate, Ground; 7,500 health, stagger
   threshold 400. Slash is halved by its plate and Electric by its ground; Blunt, Water and
   Grass are what a party should bring, which is the matrix lesson of the tutorial.
-  - `maul` (creature): a 120° frontal arc, 96 u reach, 550 ms windup, 55 blunt through magic
+  - `maul` (creature): a 120° frontal arc, 125 u reach (96 until he was drawn 1.3 times
+    his size, section 15), 550 ms windup, 55 blunt through magic
     shields, heavy knockback, one every 2 s; cleaves everything in front. Stand behind it,
     or block it.
   - `quake` (creature): after a 300 ms cast, a circle of 150 u appears under whatever it aims
@@ -752,7 +976,8 @@ Protocol version byte **3** (PROTOCOL.md 14):
   it that is not a boon: what its look says). A commander's own companions are always sent;
   in the stance, squad sight (5.2).
 - Control: `Order`, `OrderRefused`, `Squad(Vec<SquadEntry>)` (to the commander, on change:
-  id, name, role, order, maximum health, recruit or hire), `Encounter`, `Loot`, `Trial`;
+  id, name, role, order, maximum health, recruit or hire; since v42 what it does now, as its
+  mind has it: `Companion::doing`, PROTOCOL.md 48, LOOK.md 3.1), `Encounter`, `Loot`, `Trial`;
   `PlayerEntry` and `PlayerInfo` carry `kind`: human, companion of an owner, or creature of a
   definition.
 - Content pack: `creatures`, `trials`; abilities carry `squad` and `creature`.
@@ -778,6 +1003,7 @@ Hub v1.3 (HUB.md 3):
 | Mind time, mean per mind per tick | ≤ 25 µs | 3.9–6.5 µs with 51 minds; 6.7–14 µs in a zone of one squad (cold caches between ticks); 0.35 µs back to back offline |
 | Nav grid build, per map | ≤ 500 ms | dungeon 2,677 nodes in 5.6–14 ms (2,819 since 2026-12-23); arena 4,586 in 14 ms; town 3,120 in 7 ms |
 | Zone tick p99 with 16 humans, 48 companions and the dungeon's creatures | ≤ 4 ms | 1.8–2.4 ms (mean 1.2–1.8 ms), no overrun |
+| A tick's own processor time (`own_us_max`, `own_overruns`; 2026-12-24) | ≤ 15.6 ms, no tick over | by the wall one tick in 78 nightly legs was over, on a runner that had been elsewhere: one a leg is let pass, with the zone's line `a tick overran` saying which and where |
 | Zone → client | under `[net] max_bytes_per_player_s` (30,720) | 4.7–5.1 kB/s for one squad in the Warden fight; 17.9 kB/s mean, 19.3 kB/s worst with 67 bodies in the dungeon |
 | The Warden, engaged to dead, reference squad | 45–300 s | offline 94–126 s over 8 seeds; over the protocol 82–130 s over 24 runs; through the hub 97–215 s over 5 runs (the slow ones are fights in which the damage dealer fell early: a tank and a healer grind the Warden down, and one offline run perturbed by a code change took 488 s that way; the trial's 300 s then say no) |
 | Unexplained corrections of the human | under 1 per 10 s (PROTOCOL.md 9) | 0 in every run but one (1 in 60 s for one of 16 leaders) |
@@ -827,6 +1053,38 @@ instanced copies of a dungeon (a zone is a process; two parties in
 the same dungeon contest the same Warden, and the split of section 10 settles it), no
 companion in the town, no orders outside the stance, no order that names a human, no map
 view, no creature larger than a colossus.
+
+**Amended 2026-12-24 (CH-11; the director, 2026-12-23: "bosses only").** A `boss` may be
+larger than its frame: `scale` on its row (CONTENT.md 3.2). The Warden is 1.3: drawn that
+much larger about his feet with his maul, and hit as large (the hit capsule and its rewind:
+18 by 60 units become 23.4 by 78). He is still a colossus to the map: the hull he walks in
+is the frame's, so there is no doorway rule, and where he can go within his leash (the
+Chamber, the broad stair, the Antechamber, the passage behind the dais: `gm-tools`
+`dungeon.rs`) the lowest ceiling is 160 units over the floor and the narrowest opening 192
+wide, against the 89 he stands to his crest and the 47 of his shoulder plates. His drawn
+shoulders overhang his hull by 7 units a side: against a wall they are in it by that much.
+Every other creature is refused a `scale`.
+
+His **maul** grew with him: `reach` 96 to 125 and `half_height` 48 to 62 (both times
+1.3), because the arm and the maul's head, which swept 79 to 91 units from his middle at
+his model's size, sweep 103 to 118 at 1.3 (the rig's and the prop's own lengths), and a
+blow must not pass through somebody it does not hit. Quake, stomp and the thrown stone are
+areas and a missile with sizes of their own, and are as they were. What it did to the
+fight, on the raid of `scripts/check-dungeon.sh` over the protocol (a real zone, a leader
+of the `blade` preset with the three recruits; the Warden engaged to dead, the lane's
+budget 45 to 300 s), eight runs each on one build, the three variants side by side:
+
+| | cleared | the Warden's fall, s | median |
+|---|---|---|---|
+| main (b1e54b4): 1.0, reach 96 | 7 of 8 | 150 to 176 | 168 |
+| 1.3, reach 96 | 7 of 8 | 146 to 178 | 160 |
+| 1.3, reach 125 (as shipped) | 7 of 8 | 146 to 167 | 157 |
+
+In each variant one raid of the eight wiped once and did not finish inside its 420 s (the
+same as main's: it is the raid's own spread, not the Warden's size). The same three before
+main had the squad's new follow places (ten runs each): 9 of 10 in 143 to 177 s, 8 of 10 in
+141 to 172 s, 10 of 10 in 150 to 179 s. A larger target is hit a little more easily and a
+longer maul reaches a little farther, and the two are lost in the spread.
 
 ## 16. Proposed numbers and review log
 

@@ -4,11 +4,12 @@
 
 use std::path::Path;
 
-use gm_core::matrix::{Element, Gear, OnHit};
+use gm_core::matrix::{Element, OnHit};
 use gm_core::vocab::{DamageType, Status};
+use gm_words::{W, w};
 use serde::Deserialize;
 
-use crate::ContentError;
+use crate::{ContentError, item_words, words};
 
 /// The layers of a craft (ECONOMY.md 4). The shard went on 2026-10-16 (GEAR.md 6).
 pub const LAYERS: [&str; 4] = ["core", "catalyst", "frame", "gem"];
@@ -250,11 +251,6 @@ const ELEMENTS: [DamageType; 6] = [
     DamageType::Ground,
     DamageType::Air,
 ];
-/// The nine kinds of damage as a person reads them, in `DamageType`'s order.
-const KINDS: [&str; 9] = [
-    "slash", "pierce", "blunt", "fire", "water", "grass", "electric", "ground", "air",
-];
-
 /// An item as a person is shown it (ITEMS.md 6): everything a screen says about what it
 /// is and does, so that no client works any of it out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -266,127 +262,11 @@ pub struct ItemView {
     pub off: bool,
     /// Its edge per damage type, per mille (zeros for what is not worn).
     pub edge: [u16; 9],
-    /// What it is: `a weapon, 220 of 250`, `a core, for crafting`.
+    /// The kind of thing it is (WORDS.md 2.11): `Weapon`, `Supplies`, `Element Stone`.
     pub what: String,
-    /// What it does, the strongest first: `slash +11.0%`, `fire +9.5%`.
+    /// What it does, the strongest first, then how good it is: `Slash damage +18%`, ...,
+    /// `Quality 195 of 250` (`item_words`).
     pub does: Vec<String>,
-}
-
-/// An edge in per mille as what it does (ITEMS.md 3.1): a weapon deals that much more of
-/// the kind, an armour takes what `SCALE / (SCALE + edge)` leaves off it; in tenths of a
-/// per cent, rounded.
-fn per_cent(deals: bool, edge: u16) -> String {
-    let e = edge as u32;
-    match deals {
-        true => {
-            let more = (e * 1000 + Gear::SCALE / 2) / Gear::SCALE;
-            format!("+{}.{}%", more / 10, more % 10)
-        }
-        false => {
-            let off = (e * 1000 + (Gear::SCALE + e) / 2) / (Gear::SCALE + e);
-            format!("-{}.{}%", off / 10, off % 10)
-        }
-    }
-}
-
-/// The edges in words, the strongest first. Kinds of one group that share an edge are
-/// said together (`physical`, `elements`, or `other elements` beside one that stands out).
-/// What the layers' jobs say (GEAR.md 6), after the edge: the catalyst's status on the
-/// blows, the gems' wards, the frame's stamina.
-fn job_words(deals: bool, jobs: &Jobs) -> Vec<String> {
-    let mut out = Vec::new();
-    if let Some(oh) = jobs.on_hit {
-        let verb = match oh.status {
-            Status::Burn => "burns",
-            Status::Chill => "chills",
-            Status::Shock => "shocks",
-            Status::Weaken => "weakens",
-            Status::Slow => "slows",
-            Status::Expose => "exposes",
-            _ => "marks",
-        };
-        const COUNT: [&str; 11] = [
-            "", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-        ];
-        let one_in = match oh.chance {
-            100 => "every blow".to_string(),
-            c if c > 0 && 100 % c == 0 && 100 / c <= 10 => {
-                format!("one blow in {}", COUNT[(100 / c) as usize])
-            }
-            c => format!("{c}% of blows"),
-        };
-        out.push(format!(
-            "{verb} {one_in} for {:.1} s",
-            oh.duration_ms as f32 / 1000.0
-        ));
-    }
-    let table = if deals {
-        &jobs.status_dealt
-    } else {
-        &jobs.status_taken
-    };
-    for (e, pct) in Element::ALL.into_iter().zip(table) {
-        if *pct != 100 {
-            let noun = match e {
-                Element::Fire => "burns",
-                Element::Water => "chills",
-                Element::Electric => "shocks",
-                Element::Grass => "weakenings",
-                Element::Ground => "slows",
-                Element::Air => "exposures",
-            };
-            out.push(if deals {
-                format!("its {noun} last {pct}% as long")
-            } else {
-                format!("{noun} last {pct}% as long on you")
-            });
-        }
-    }
-    if jobs.stamina != 100 {
-        out.push(format!(
-            "{} cost {}% of their stamina",
-            if deals { "blows" } else { "blocks" },
-            jobs.stamina
-        ));
-    }
-    out
-}
-
-fn words(deals: bool, edge: &[u16; 9]) -> Vec<String> {
-    let mut said: Vec<(u16, String)> = Vec::new();
-    for (group, name) in [(&PHYSICAL[..], "physical"), (&ELEMENTS[..], "elements")] {
-        let of = |v: u16| group.iter().filter(|k| edge[**k as usize] == v).count();
-        // What most of the group shares, if two or more share anything.
-        let shared = group
-            .iter()
-            .map(|k| edge[*k as usize])
-            .filter(|v| *v > 0 && of(*v) >= 2)
-            .max_by_key(|v| (of(*v), *v));
-        let mut alone = false;
-        for k in group {
-            let v = edge[*k as usize];
-            if v > 0 && Some(v) != shared {
-                said.push((v, KINDS[*k as usize].to_string()));
-                alone = true;
-            }
-        }
-        match shared {
-            Some(v) if of(v) == group.len() => said.push((v, name.to_string())),
-            // All but one, and that one said by its own name: these are the others.
-            Some(v) if of(v) == group.len() - 1 && alone => said.push((v, format!("other {name}"))),
-            // Some of the group, and no word for which: each by its own name.
-            Some(v) => {
-                for k in group.iter().filter(|k| edge[**k as usize] == v) {
-                    said.push((v, KINDS[*k as usize].to_string()));
-                }
-            }
-            None => {}
-        }
-    }
-    said.sort_by_key(|(v, _)| std::cmp::Reverse(*v));
-    said.into_iter()
-        .map(|(v, what)| format!("{what} {}", per_cent(deals, v)))
-        .collect()
 }
 
 /// Where an item is worn (ITEMS.md 2, EQUIPMENT.md 10.8, 2026-10-14): the two hands, the
@@ -438,18 +318,6 @@ impl Place {
     /// The place's index in a reading's `templates` (ITEMS.md 3.3).
     pub fn index(self) -> usize {
         self as usize
-    }
-
-    /// The place in a person's words: where a thing does not go.
-    pub fn in_words(self) -> &'static str {
-        match self {
-            Place::Weapon => "the right hand",
-            Place::Off => "the left hand",
-            Place::Armour => "the body",
-            Place::Head => "the head",
-            Place::Legs => "the legs",
-            Place::Accessory => "the accessory",
-        }
     }
 
     /// What the place counts for of its item's edge (EQUIPMENT.md 5.5 and 10.8), as a
@@ -526,8 +394,6 @@ pub struct Material {
     pub edge: u32,
     #[serde(default)]
     pub element: Option<String>,
-    #[serde(default)]
-    pub note: String,
     /// A catalyst's job (GEAR.md 6): on a weapon, the status its element puts on a landing
     /// blow (`burn`, `chill`, `shock`, `weaken`, `slow`, `expose`: the element's own,
     /// `Status::element`), at `chance` percent, for `duration_ms`, at `magnitude`; on an
@@ -687,14 +553,6 @@ impl ItemContent {
     pub fn stack(&self, template: &str) -> Option<(u32, Option<i32>)> {
         let t = self.templates.iter().find(|t| t.id == template)?;
         (t.kind == "stack").then(|| (t.cap.unwrap_or(1).max(1), t.heals))
-    }
-
-    /// What a stack of `quantity` is, in words: `balls ×12 of 30`.
-    pub fn stack_words(&self, template: &str, quantity: u32) -> String {
-        match self.stack(template) {
-            Some((cap, _)) => format!("{template} ×{quantity} of {cap}"),
-            None => template.to_string(),
-        }
     }
 
     /// What an item of `template` made of `materials` does (ITEMS.md 3.2): where it is
@@ -859,39 +717,35 @@ impl ItemContent {
         match self.edges(template, materials) {
             Some((place, edge, whole)) => {
                 let deals = self.template(template).is_some_and(|t| t.deals());
-                let mut does = words(deals, &edge);
+                let mut does = item_words::damage(deals, &edge);
                 if let Some(jobs) = jobs {
-                    does.extend(job_words(deals, &jobs));
+                    does.extend(item_words::jobs(deals, &jobs));
                 }
-                let t = self.templates.iter().find(|t| t.id == template);
-                let kind = t.map_or("weapon", |t| t.kind.as_str());
+                does.push(item_words::quality(whole));
                 ItemView {
                     place: Some(place),
                     off: place != Place::Off && self.may_wear_in(template, Place::Off),
                     edge,
-                    what: format!(
-                        "{} {kind}, {whole} of {MAX_EDGE_PER_MILLE}",
-                        if kind == "armour" { "an" } else { "a" },
-                    ),
+                    what: item_words::kind(place).to_string(),
                     does,
                 }
             }
             None => match self.stack(template) {
                 Some((_, heals)) => ItemView {
-                    what: format!("{template}, a stack"),
-                    does: heals
-                        .into_iter()
-                        .map(|h| format!("heals {h}, used with F"))
-                        .collect(),
+                    what: w(W::KindStack).to_string(),
+                    does: heals.into_iter().map(item_words::heals).collect(),
                     ..ItemView::default()
                 },
+                // A part says what it would do, wherever it lies (ITEMS.md 6.6).
                 None => ItemView {
-                    what: match parts.first().copied() {
-                        Some((layer, _)) if template == "component" => {
-                            format!("a {layer}, for crafting")
-                        }
-                        _ => "nothing this world knows".to_string(),
-                    },
+                    what: parts
+                        .first()
+                        .map_or(w(W::KindPart), |(layer, _)| words::layer(layer))
+                        .to_string(),
+                    does: parts
+                        .iter()
+                        .flat_map(|(_, m)| self.material_words(m))
+                        .collect(),
                     ..ItemView::default()
                 },
             },
@@ -912,42 +766,30 @@ impl ItemContent {
         tier.or(self.fees.last()).map(|t| t.fee)
     }
 
-    /// What a material does in a craft, in words (ITEMS.md 6.6: the smith's wares say it
-    /// before anything is bought): its edge, its note, and its layer's job (GEAR.md 6).
+    /// What a material does in a craft, in words (ITEMS.md 6.6: said before anything is
+    /// bought or made of it): its edge, then its layer's job (GEAR.md 6).
     pub fn material_words(&self, material: &str) -> Vec<String> {
         let Some(m) = self.materials.iter().find(|m| m.id == material) else {
             return Vec::new();
         };
-        let mut words = vec![format!("edge {} of {MAX_EDGE_PER_MILLE}", m.edge)];
-        if !m.note.is_empty() {
-            words.push(m.note.clone());
-        }
+        let mut said = vec![item_words::adds(m.edge)];
         match m.layer() {
             "catalyst" => {
-                if let (Some(element), Some(status)) = (&m.element, &m.status) {
-                    words.push(format!(
-                        "{element}: a landing blow {status}s {}% of the time for {:.1} s; worn, that lasts {CATALYST_WARD}% as long on you",
-                        m.chance.unwrap_or(0),
-                        m.duration_ms.unwrap_or(0) as f32 / 1000.0
-                    ));
+                if let Some(status) = m.status.as_deref().and_then(Status::parse) {
+                    let (chance, ms) = (m.chance.unwrap_or(0), m.duration_ms.unwrap_or(0));
+                    said.extend(item_words::stone(status, chance, ms, CATALYST_WARD));
                 }
             }
-            "frame" => words.push(format!(
-                "blows and blocks cost {}% of their stamina",
-                m.stamina.unwrap_or(100)
-            )),
-            "gem" => match m.ward.as_deref() {
-                Some("catalyst") => words.push(
-                    "wards the item's own element: its status lasts half as long on you, half again as long on whom you strike".to_string(),
-                ),
-                Some(e) => words.push(format!(
-                    "wards {e}: its status lasts half as long on you, half again as long on whom you strike"
-                )),
-                None => {}
-            },
+            "frame" => said.extend(item_words::mount(m.stamina.unwrap_or(100))),
+            "gem" => {
+                if let Some(ward) = m.ward.as_deref() {
+                    let of = element(ward).and_then(dtype_element);
+                    said.extend(item_words::gem(of, GEM_WARD, GEM_EDGE));
+                }
+            }
             _ => {}
         }
-        words
+        said
     }
 
     /// The smith's wares (ITEMS.md 6.6): every material with a price, in the content's
@@ -1425,8 +1267,11 @@ mod tests {
         assert_eq!((place, whole), (Place::Off, 165));
         assert_eq!(shield, [165, 165, 165, 0, 0, 0, 0, 0, 0]);
         let view = items.view("shield", [("core", "core/iron"), ("frame", "frame/oak")]);
-        assert_eq!(view.what, "a shield, 40 of 250");
-        assert_eq!(view.does, ["physical -3.5%"]);
+        assert_eq!(view.what, "Off hand");
+        assert_eq!(
+            view.does,
+            ["Weapon damage taken \u{2212}4%", "Quality 40 of 250"]
+        );
         assert!(!view.off);
         assert!(
             items
@@ -1451,11 +1296,9 @@ mod tests {
         assert_eq!(items.stack("ball"), Some((30, None)));
         assert_eq!(items.stack("kit"), Some((5, Some(30))));
         assert_eq!(items.stack("sword"), None);
-        assert_eq!(items.stack_words("ball", 12), "ball ×12 of 30");
-        assert_eq!(
-            items.view("kit", []).does,
-            vec!["heals 30, used with F".to_string()]
-        );
+        let kit = items.view("kit", []);
+        assert_eq!((kit.what.as_str(), kit.place), ("Supplies", None));
+        assert_eq!(kit.does, ["Heals 30 health"]);
     }
 
     #[test]
@@ -1476,51 +1319,70 @@ mod tests {
         // The edge against `Gear::SCALE` (ITEMS.md 3.1, 1100 since 2026-10-19): 165 per
         // mille is 15.0%; then the layers' jobs (GEAR.md 6), each in a line.
         let sword = items.view("sword", best.clone());
-        assert_eq!(sword.what, "a weapon, 195 of 250");
+        assert_eq!(sword.what, "Weapon");
         assert_eq!(
             sword.does,
             [
-                "slash +15.0%",
-                "fire +12.3%",
-                "burns one blow in five for 2.0 s",
-                "its burns last 200% as long",
-                "blows cost 75% of their stamina"
+                "Slash damage +15%",
+                "Fire damage +12%",
+                "One blow in 5 leaves the target Burning for 2 s",
+                "Burning from your blows lasts 100% longer",
+                "Blows cost \u{2212}25% stamina",
+                "Quality 195 of 250",
             ]
         );
         // An armour takes off what 1100 / 1205 leaves: 8.7%; its whalebone prices the blocks.
         let cuirass = items.view("cuirass", parts(&["core/dragonbone", "frame/whalebone"]));
-        assert_eq!(cuirass.what, "an armour, 105 of 250");
+        assert_eq!(cuirass.what, "Armour");
         assert_eq!(
             cuirass.does,
-            ["physical -8.7%", "blocks cost 75% of their stamina"]
+            [
+                "Weapon damage taken \u{2212}9%",
+                "Blocks cost \u{2212}25% stamina",
+                "Quality 105 of 250",
+            ]
         );
         // The robe's ember and two opals ward fire down to the floor.
         let robe = items.view("robe", best.clone());
         assert_eq!(
             robe.does,
             [
-                "fire -15.1%",
-                "other elements -13.0%",
-                "burns last 25% as long on you",
-                "blocks cost 75% of their stamina"
+                "Fire damage taken \u{2212}15%",
+                "Other spell damage taken \u{2212}13%",
+                "Burning on you lasts 75% less",
+                "Blocks cost \u{2212}25% stamina",
+                "Quality 195 of 250",
             ]
         );
         let robe = items.view("robe", parts(&["core/iron", "frame/oak"]));
-        assert_eq!(robe.does, ["elements -3.5%"]);
-        // Half a per mille is rounded, not lost: 45 is 2.3%.
+        assert_eq!(
+            robe.does,
+            ["Spell damage taken \u{2212}4%", "Quality 40 of 250"]
+        );
         let staff = items.view("staff", parts(&["core/tin", "frame/ash", "gem/quartz"]));
         assert_eq!(
             staff.does,
-            ["blunt +4.1%", "blows cost 90% of their stamina"]
+            [
+                "Blunt damage +4%",
+                "Blows cost \u{2212}10% stamina",
+                "Quality 45 of 250",
+            ]
         );
-        // A part says what it is; what nobody knows says so.
+        // A part says its layer, and what it does before it is in anything.
         let part = items.view("component", parts(&["catalyst/ember"]));
+        assert_eq!((part.place, part.what.as_str()), (None, "Element Stone"));
+        assert_eq!(part.edge, [0; 9]);
         assert_eq!(
-            (part.place, part.what.as_str()),
-            (None, "a catalyst, for crafting")
+            part.does,
+            [
+                "Adds 30 to an item's quality",
+                "On a weapon: one blow in 5 leaves the target Burning for 2 s",
+                "Worn: Burning on you lasts 40% less",
+            ]
         );
-        assert!(part.does.is_empty() && part.edge == [0; 9]);
-        assert_eq!(items.view("lute", best).what, "nothing this world knows");
+        // The standard mount changes nothing but the quality, and says no more.
+        let oak = items.view("component", parts(&["frame/oak"]));
+        assert_eq!(oak.does, ["Adds 10 to an item's quality"]);
         assert_eq!(items.layers("crossbow").unwrap().len(), 3);
         assert_eq!(items.layers("lute"), None);
     }

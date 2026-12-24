@@ -509,8 +509,9 @@ pub enum HubRequest {
     },
     /// A character passed a trial in this zone (COMPANIONS.md 11): one that plays in it,
     /// or that was in it last (it left, or travelled on, in the moment of the pass).
-    /// Answered `Passed`; the same report again is answered `first: false` and pays
-    /// nothing, so a zone repeats it until it is answered. v28.
+    /// Answered `Passed`; the same report again is answered `first: false`, with what the
+    /// first pass paid and how long ago it was, and pays nothing, so a zone repeats it
+    /// until it is answered. v28.
     Trial {
         character: CharacterId,
         trial: String,
@@ -630,7 +631,8 @@ pub enum NameAnswer {
 
 pub type ItemId = i64;
 
-/// What a character may ask of the economy (ECONOMY.md). Every op is one transaction.
+/// What may be asked of the economy for a character (ECONOMY.md). Every op is one
+/// transaction. A session is taken those a player has (`is_a_players`) and no other.
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub enum EconOp {
     Inventory,
@@ -883,7 +885,7 @@ pub enum ZoneEconOp {
     /// the character's row. `build_seq`: the number of the build the card showed
     /// (`EconReply::Rite`): a character whose build has another number by now is not
     /// bound (the card showed one build and the rite would fix another). Answered
-    /// `Bound`. v25; `build_seq` and the answer since v29.
+    /// `Bound`. v25; `build_seq` and the answer since v31.
     Bind {
         character: CharacterId,
         item: Option<ItemId>,
@@ -987,10 +989,11 @@ pub struct ItemSummary {
     /// Its holder wears it now; and where (`PLACE_*`, `PLACE_NONE` when not). v8.
     pub worn: bool,
     pub worn_in: u8,
-    /// What it is, in words: `a weapon, 220 of 250`; `a core, for crafting`.
+    /// The kind of thing it is, by its name (WORDS.md 2.11): `Weapon`, `Supplies`,
+    /// `Element Stone`.
     pub what: String,
-    /// What it does, in words, the strongest first: `slash +11.0%`. A screen shows these
-    /// and works nothing out.
+    /// What it does, in the words table's sentences, the strongest first, then how good it
+    /// is: `Slash damage +18%`, `Quality 195 of 250`. A screen shows these as they are.
     pub does: Vec<String>,
     /// A stack (MODES.md 11.1): how many, and the most its holder may carry; `cap` 0 for
     /// what is not a stack (gear, a part). v11.
@@ -998,8 +1001,7 @@ pub struct ItemSummary {
     pub cap: u32,
     /// Whether the asking character's build holds a weapon like it (ITEMS.md 2: an
     /// ability of the build has the template's model as its prop); true for anything that
-    /// is not a weapon. False, `does` ends with the hub's words for it, and the hub
-    /// refuses to wear it. Player protocol v5.
+    /// is not a weapon. False, the hub refuses to wear it, and says why. Player protocol v5.
     pub fits: bool,
     /// Whose hands a weapon is for, true for everyone and whoever asks (ITEMS.md 2,
     /// EQUIPMENT.md 2): the presets whose kits hold its model, by their class names,
@@ -1235,7 +1237,7 @@ pub enum EconReply {
     },
     /// The rite's card (START.md 3.2), and the number of the build it shows
     /// (`characters.build_seq`, MATRIX.md 25.2): what a `Bind` names. v25; the number
-    /// since v29.
+    /// since v31.
     Rite {
         card: RiteCard,
         build_seq: u64,
@@ -1243,7 +1245,7 @@ pub enum EconReply {
     /// The rite is done (the answer to `Bind`): the form of the character's Essence
     /// after it (an ability key; none: bound without one), and the reading made after
     /// the commit (none when it could not be read: the character is bound all the
-    /// same, and the zone asks for a reading). v29.
+    /// same, and the zone asks for a reading). v31.
     Bound {
         form: Option<String>,
         reading: Option<GearReading>,
@@ -1471,9 +1473,17 @@ pub const MAX_SESSIONS_PER_ACCOUNT: usize = 8;
 pub struct TrialPass {
     /// The character had not passed this trial before: this report wrote the row.
     pub first: bool,
-    /// What the pass paid: a stage's reward at its first pass, less what found no room
-    /// (kits over the stack's cap, shot with no firearm in hand); else nothing.
+    /// What the first pass paid: a stage's reward, less what found no room (kits over the
+    /// stack's cap, shot with no firearm in hand). Where `first` is false it is what the
+    /// books say of that earlier pass (since v29), and nothing was paid now.
     pub paid: gm_core::build::Reward,
+    /// How long ago the first pass was written, in milliseconds; 0 when `first`. A zone
+    /// that has been reporting for longer than this wrote it itself, and the answer that
+    /// said so was lost. v29.
+    pub age_ms: u64,
+    /// A stage's coin is paid once an account: the name of the account's other character
+    /// that had this one's. `None`: the stage pays no coin, or it was this character's. v30.
+    pub coin_went_to: Option<String>,
     /// The character's reading after the pass, when it still plays in the reporting
     /// zone and the trial is a stage's (the cells it opened, the journey, the coin and
     /// the stacks). `None`: nothing changed for the zone, or the character plays
@@ -1485,7 +1495,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 29;
+pub const HUB_VERSION: u8 = 31;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

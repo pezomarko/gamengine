@@ -4,6 +4,8 @@
 //! (the rite itself: `tests/rite.rs`). Needs
 //! `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
+mod bots;
+
 use std::path::Path;
 
 use gm_core::build::{Build, ContentPack};
@@ -11,12 +13,13 @@ use gm_core::matrix::{Aspects, Element};
 use gm_core::tick::TickRate;
 use gm_core::vocab::Mode;
 use gm_hub::protocol::{
-    BodyChoice, BuildChoice, CharacterId, CharacterState, CharacterSummary, GearReading, HubError,
-    HubRequest, HubResponse, Journey, SessionId, TrialPass, ZoneEconOp,
+    BodyChoice, BuildChoice, CharacterId, CharacterState, CharacterSummary, EconOp, GearReading,
+    HubError, HubRequest, HubResponse, Journey, SessionId, TrialPass, ZoneEconOp,
 };
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::control::{ARRIVAL, RITE, WARDEN};
 use gm_net::transport::{Identity, hub_server_config};
+use gm_words::{W, w};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "journey-test-secret";
@@ -33,10 +36,7 @@ struct Stand {
 
 /// A wiped database and a hub on it; `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up() -> Option<Stand> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -56,6 +56,7 @@ async fn stand_up() -> Option<Stand> {
         key: HubKey::generate(),
         session_secs: 3600,
         auth_per_minute: 100.0,
+        accounts_per_day: 1000,
         econ_per_second: 1000.0,
         party_sweep: std::time::Duration::from_millis(300),
         party_away: std::time::Duration::from_secs(2),
@@ -108,6 +109,7 @@ async fn zone_asking(stand: &Stand, map: &str, requires: &[&str]) -> HubClient {
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
     client
 }
 
@@ -351,10 +353,12 @@ async fn a_reading_carries_the_journey() {
     assert_eq!(after.journey.passed, keys(&["yard"]));
     assert_eq!(after.locked, gm_core::build::locked::SPELL);
     assert_eq!(silver(&stand, c.id).await, purse + 1);
-    // The same report again (an answer that was lost on its way): nothing more.
+    // The same report again (an answer that was lost on its way): nothing more, and the
+    // hub says what the first one paid and that it was a moment ago.
     let again = pass(&town, c.id, "yard").await.unwrap();
     assert!(!again.first);
-    assert_eq!(again.paid, gm_core::build::Reward::default());
+    assert_eq!((yard.age_ms, again.paid), (0, yard.paid));
+    assert!((1..60_000).contains(&again.age_ms), "{} ms", again.age_ms);
     assert_eq!(silver(&stand, c.id).await, purse + 1);
     leave(&town, c.id, &state).await;
     // It left in the moment of a pass: the town's report is still taken (it was there
@@ -411,6 +415,56 @@ async fn a_reading_carries_the_journey() {
         HubError::Locked(RITE.into()).to_string(),
         "locked: pass one of rite first"
     );
+}
+
+/// E-01 of the review of 2026-12-24, over the wire: a character made a moment ago hires
+/// another account's avatar at everything it owns. Refused in words, the purse whole, and
+/// nothing hired; past the Yard the same request goes through.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_character_just_made_sends_its_coin_to_nobody() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town").await;
+    let (owner, owners, avatar) = newcomer(&stand, "Ana", "elder").await;
+    let ask = |session, character, op| HubRequest::Econ {
+        session,
+        character,
+        op,
+    };
+    let list = ask(owners, avatar.id, EconOp::HireList { price: 2 });
+    assert!(
+        owner.request(&list).await.is_ok(),
+        "to be hired is no giving"
+    );
+    let (client, session, c) = newcomer(&stand, "Bran", "soldier").await;
+    gm_hub::economy::Economy::new(stand.db.pool().clone())
+        .grant_coin(c.id, 2, 0)
+        .await
+        .unwrap();
+    let (purse, earned) = (silver(&stand, c.id).await, silver(&stand, avatar.id).await);
+    let hire = ask(
+        session,
+        c.id,
+        EconOp::Hire {
+            avatar: avatar.id,
+            price: 2,
+        },
+    );
+    match client.request(&hire).await {
+        Err(HubClientError::Refused(HubError::Invalid(why))) => assert_eq!(
+            why,
+            "That opens after the Yard. Beat the Sparring Master there first."
+        ),
+        other => panic!("a purse left its character: {other:?}"),
+    }
+    assert_eq!(silver(&stand, c.id).await, purse);
+    assert_eq!(silver(&stand, avatar.id).await, earned);
+
+    enter(&client, session, c.id, &town, "town").await;
+    pass(&town, c.id, "yard").await.unwrap();
+    assert!(client.request(&hire).await.is_ok());
 }
 
 /// ECONOMY.md 12.1, the owner's scale of 2026-12-24 ("20 silver should be a lot in game,
@@ -682,10 +736,10 @@ async fn an_unbound_character_s_build_is_set_and_a_bound_one_s_is_not() {
     );
     let mut greedy = wanted.clone();
     greedy.attributes.con += 1;
-    assert!(matches!(
-        set_build(&town, c.id, &greedy).await,
-        Err(HubError::Invalid(why)) if why.contains("points")
-    ));
+    assert_eq!(
+        set_build(&town, c.id, &greedy).await.unwrap_err(),
+        HubError::Invalid("That is 1 point more than you have. Take one back first.".into())
+    );
     assert_eq!(summary(&client, session, c.id).await.build, fps);
 
     // The rite binds: from then on nothing is redone.
@@ -734,14 +788,14 @@ async fn a_set_build_keeps_the_body() {
     .unwrap();
     assert_eq!(
         set_build(&town, c.id, &other).await.unwrap_err(),
-        invalid(gm_hub::words::BODY_FOR_KEEPS)
+        invalid(w(W::SaidBuildBodyKeptText))
     );
     // An ability slotted by hand: refused (MATRIX.md 20).
     let mut bought = was.clone();
     bought.actives = vec![stand.content.find("blink").unwrap()];
     assert_eq!(
         set_build(&town, c.id, &bought).await.unwrap_err(),
-        invalid(gm_hub::words::NOTHING_BOUGHT)
+        invalid(w(W::SaidBuildNothingBoughtText))
     );
     assert_eq!(summary(&client, session, c.id).await.build, was);
 
@@ -1020,6 +1074,7 @@ async fn a_name_is_asked_about_before_it_is_taken() {
     assert_eq!(ask("Aldric").await, Err(HubError::Busy));
     assert_eq!(ask("Aldric").await, Err(HubError::Busy));
     // What it says is what creation does: the taken name is refused, the free one made.
+    bots::mark("Željko@example.test", "correct horse battery").await;
     let create = |name: &str| HubRequest::CreateCharacter {
         session,
         name: name.into(),

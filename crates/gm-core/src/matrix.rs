@@ -130,6 +130,14 @@ impl Aspects {
     }
 
     /// Product of the element multipliers over the aspects; 1 when there are none.
+    /// How a packet of this type meets these aspects, for whoever watches it land: `true`
+    /// where they are weak to its element, `false` where they shrug it off; `None` for a
+    /// physical one and an element they do not mind.
+    pub fn matchup(self, dtype: DamageType) -> Option<bool> {
+        let mult = self.mult_against(dtype.element()?);
+        (mult != 1.0).then_some(mult > 1.0)
+    }
+
     pub fn mult_against(self, attack: Element) -> f32 {
         self.iter()
             .map(|asp| element_mult(attack, asp))
@@ -304,6 +312,9 @@ impl Default for Attributes {
 /// Everything the simulation reads per character (MATRIX.md 6).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Derived {
+    /// How large the body is against its frame (1 for everybody but a boss, COMPANIONS.md
+    /// 15): its hitbox and how near it lets others come, as the client draws it.
+    pub scale: f32,
     /// HP.
     pub health: i32,
     /// ST, the stamina: what a block takes (MATRIX.md 23).
@@ -358,6 +369,7 @@ impl Derived {
             attrs.spr as f32,
         );
         Derived {
+            scale: 1.0,
             health: 50 + 4 * attrs.con as i32,
             // ST and MP a tenth of what they were, as HP is (MATRIX.md 23, 2026-10-22).
             stamina: 6.0 + 0.3 * (con + agi),
@@ -726,6 +738,12 @@ mod tests {
             ]
         );
         assert_eq!(Aspects::NONE.mult_against(Element::Fire), 1.0);
+        // What a watcher is told of a blow: weak to it, shrugging it off, or nothing.
+        let water = Aspects::two(Element::Water, Element::Water);
+        assert_eq!(water.matchup(DamageType::Electric), Some(true));
+        assert_eq!(water.matchup(DamageType::Fire), Some(false));
+        assert_eq!(water.matchup(DamageType::Slash), None);
+        assert_eq!(Aspects::NONE.matchup(DamageType::Fire), None);
         assert_eq!(Aspects::two(Element::Fire, Element::Fire).count(), 1);
         assert_eq!(Aspects(0xff).count(), 6);
     }

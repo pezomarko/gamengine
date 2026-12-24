@@ -11,6 +11,11 @@ pub(super) async fn econ(
     op: EconOp,
 ) -> Result<HubResponse, HubError> {
     let account = hub.session_account(session)?;
+    // A session takes what a player has, whichever encoding it speaks (ECONOMY.md 10): the
+    // hub's own is anybody's to write.
+    if !op.is_a_players() {
+        return Err(HubError::Unauthorized);
+    }
     if !hub.econ_allowed(account) {
         return Err(HubError::Busy);
     }

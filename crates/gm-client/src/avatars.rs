@@ -21,7 +21,7 @@ use gm_model::{ModelId, Patch, Pose, patch, rig};
 use crate::cache::{CacheStats, ModelCache};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cache::{DirSource, ModelSource, default_cache_dir};
-use crate::characters::{CharacterDraw, Characters};
+use crate::characters::{CharacterDraw, Characters, Veil};
 use crate::render::{EntityDraw, Gpu};
 use crate::{Error, Options};
 use gm_net::control::BODY_PLACES;
@@ -168,9 +168,15 @@ pub struct Avatars {
     crowd: Vec<CrowdMember>,
     pinned: Option<ModelId>,
     pub draws: Vec<CharacterDraw>,
+    /// How the own body and the others give way to a near eye this frame (MODES.md 14.3):
+    /// whole in the first person.
+    pub veils: (Veil, Veil),
     /// The feet of every body pushed this frame: where the frame lays their shadows
     /// (LOOK.md 14).
-    pub shadows: Vec<Vec3>,
+    pub shadows: Vec<(Vec3, f32)>,
+    /// How large a body is drawn this frame against its model (`scaled`): a boss's
+    /// (CONTENT.md 3.2). Told every frame like `acts`; nobody else is in it.
+    pub scales: HashMap<u32, f32>,
     /// Bodies drawn with their model (not the mannequin) in the last frame.
     pub with_model: usize,
     /// A prop every member of the offline crowd holds (`--crowd-prop`): the armed town
@@ -184,6 +190,10 @@ pub struct Avatars {
     /// an outer `None` (and a member past the list) holds `crowd_prop` and `crowd_off`.
     pub crowd_props: Vec<Option<Option<usize>>>,
     pub crowd_offs: Vec<Option<Option<usize>>>,
+    /// `--crowd-looks`, `--crowd-scales`: the look each member is (for a play row of its
+    /// own) and how large it is drawn, by its place in the row.
+    pub crowd_looks: Vec<String>,
+    pub crowd_scales: Vec<f32>,
     /// And on its body (`--worn`): the overlay and what it covers.
     #[cfg(not(target_arch = "wasm32"))]
     pub crowd_worn: Vec<(usize, u32)>,
@@ -335,6 +345,8 @@ impl Avatars {
             opts.crowd_at,
             opts.crowd_only,
             &crowd_ids,
+            // A crowd with somebody drawn larger stands as much farther apart.
+            48.0 * opts.crowd_scales.iter().copied().fold(1.0, f32::max),
         );
         #[cfg(not(target_arch = "wasm32"))]
         if !crowd.is_empty() {
@@ -354,7 +366,9 @@ impl Avatars {
             crowd,
             pinned: None,
             draws: Vec::new(),
+            veils: (Veil::NONE, Veil::NONE),
             shadows: Vec::new(),
+            scales: HashMap::new(),
             with_model: 0,
             #[cfg(not(target_arch = "wasm32"))]
             crowd_prop: None,
@@ -362,6 +376,8 @@ impl Avatars {
             crowd_off: None,
             crowd_props: Vec::new(),
             crowd_offs: Vec::new(),
+            crowd_looks: opts.crowd_looks.clone(),
+            crowd_scales: opts.crowd_scales.clone(),
             #[cfg(not(target_arch = "wasm32"))]
             crowd_worn: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -396,6 +412,13 @@ impl Avatars {
                 .map_or(hold::OTHER, |key| set.hold_of(key)),
             (Some(_), false, None) => hold::OTHER,
             _ => hold::EMPTY,
+        }
+    }
+
+    /// A body is drawn `by` times its model's size this frame (a boss's `scale`).
+    pub fn scaled(&mut self, body: u32, by: f32) {
+        if by != 1.0 {
+            self.scales.insert(body, by);
         }
     }
 
@@ -532,6 +555,7 @@ impl Avatars {
         self.frame += 1;
         self.draws.clear();
         self.shadows.clear();
+        self.veils = (Veil::NONE, Veil::NONE);
         self.with_model = 0;
     }
 
@@ -586,6 +610,18 @@ impl Avatars {
             off: self.hold_of(body.off, body.sheathed),
             act: self.acts.get(&body.key).map(|a| a.0),
             ability: self.acts.get(&body.key).and_then(|a| a.1.as_deref()),
+            // The look the zone named (a row of its own: a smith's idle); offline, the
+            // crowd's (`--crowd-looks`).
+            look: body
+                .named
+                .and_then(|slot| self.bodies.get(&slot))
+                .map(|b| b.key.as_str())
+                .or_else(|| {
+                    self.crowd_looks
+                        .get(body.key as usize)
+                        .map(String::as_str)
+                        .filter(|k| !k.is_empty())
+                }),
             rigid: body.named.is_some_and(|slot| self.rigid.contains(&slot)),
         };
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
@@ -611,9 +647,19 @@ impl Avatars {
             &motion,
         );
         let feet = body.origin + Vec3::Z * Hull::Player.mins().z;
-        let world = Mat4::from_translation(feet) * Mat4::from_rotation_z(body.yaw.to_radians());
+        // A boss is drawn larger about its feet (CONTENT.md 3.2): the body, what it wears
+        // and what it holds, and its shadow.
+        let size = self.scales.get(&body.key).copied().unwrap_or(1.0);
+        let world = Mat4::from_translation(feet)
+            * Mat4::from_rotation_z(body.yaw.to_radians())
+            * Mat4::from_scale(Vec3::splat(size));
         let light = light_at(bsp, body.origin);
-        self.shadows.push(feet);
+        let veil = if body.key == OWN {
+            self.veils.0
+        } else {
+            self.veils.1
+        };
+        self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
         // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight
         // on its back, at `prop_back` with the sheath's grip (LOOK.md 6.7).
@@ -627,11 +673,12 @@ impl Avatars {
                 gm_model::pose::prop_attach(&info.pivots, &skin)
             };
             // And the off hand's (LOOK.md 6.5): a shield on `prop_l` with the left grip;
-            // sheathed, over the left shoulder crossing the right hand's, or a shield
-            // flat on the back over both (LOOK.md 6.7).
-            let left = if body.sheathed && body.off.is_some_and(|s| self.flat.contains(&s)) {
-                gm_model::pose::prop_attach_back_flat(&info.pivots, &skin)
-            } else if body.sheathed {
+            // sheathed, over the left shoulder crossing the right hand's. A shield and a
+            // focus (`flat`) stay on the arm, which hangs at the side out of a fight
+            // (LOOK.md 6.7, 2026-12-24: flat on the back a shield was all the camera
+            // behind a Soldier saw of him).
+            let on_arm = body.off.is_some_and(|s| self.flat.contains(&s));
+            let left = if body.sheathed && !on_arm {
                 gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
             } else {
                 gm_model::pose::prop_attach_left(&info.pivots, &skin)
@@ -646,6 +693,7 @@ impl Avatars {
                     light,
                     attach: Some(attach),
                     hide: 0,
+                    veil,
                 });
             }
         }
@@ -663,6 +711,7 @@ impl Avatars {
             light,
             attach: None,
             hide: if any { body.hide } else { 0 },
+            veil,
         });
         if dressed {
             for overlay in body.worn.iter().flatten() {
@@ -674,6 +723,7 @@ impl Avatars {
                     light,
                     attach: None,
                     hide: 0,
+                    veil,
                 });
             }
         }
@@ -749,6 +799,7 @@ impl Avatars {
             light,
             attach: Some(basis * inward * tip * fit),
             hide: 0,
+            veil: Veil::NONE,
         });
     }
 
@@ -767,6 +818,7 @@ impl Avatars {
         let mut draws = std::mem::replace(&mut self.draws, kept);
         for d in &mut draws {
             d.light = [1.15; 3];
+            d.veil = Veil::NONE;
         }
         draws
     }
@@ -811,6 +863,9 @@ impl Avatars {
             if let Some(act) = act {
                 let ability = self.crowd_act.as_ref().and_then(|a| a.1.clone());
                 self.acts.insert(i as u32, (act, ability));
+            }
+            if let Some(size) = self.crowd_scales.get(i) {
+                self.scaled(i as u32, *size);
             }
             let body = Body {
                 key: i as u32,
@@ -870,6 +925,7 @@ impl Avatars {
         }
         self.make_composite(gpu, characters);
         self.acts.clear();
+        self.scales.clear();
         let frame = self.frame;
         self.tracks
             .retain(|_, t| frame - t.seen < FORGET_AFTER_FRAMES);
@@ -980,6 +1036,7 @@ fn place_crowd(
     at: Option<(Vec3, f32)>,
     only: Option<u32>,
     ids: &[ModelId],
+    gap: f32,
 ) -> Vec<CrowdMember> {
     if count == 0 {
         return Vec::new();
@@ -1002,8 +1059,8 @@ fn place_crowd(
             None => (row, col, out.len()),
         };
         let p = start
-            + forward * (160.0 + row as f32 * 48.0)
-            + right * ((col as f32 - 4.5) * 48.0)
+            + forward * (160.0 + row as f32 * gap)
+            + right * ((col as f32 - 4.5) * gap)
             + Vec3::Z * 32.0;
         // Drop the hull to the floor; skip a spot inside a wall or over a pit.
         let tr = bsp.trace(Hull::Player, p, p - Vec3::Z * 512.0);
@@ -1054,7 +1111,36 @@ pub fn stall_keeper(stall: &gm_net::control::StallEntry, camera: Vec3) -> Body {
     }
 }
 
-/// The stall itself: a counter in front of the keeper and an awning on four posts.
+/// How much larger than the pack made it a stall stands: its counter is then 32 units
+/// high, at a body's waist.
+pub const STALL_SCALE: f32 = 1.15;
+/// How far before the keeper the middle of the counter is.
+pub const STALL_OUT: f32 = 34.0;
+
+/// The stall as the pack's model (LOOK.md 17): the counter before the keeper, facing the
+/// buyer, under its own cloth. Two stalls of three are the standing one, whose banners
+/// take the colour the stall's number gives (so neighbours differ); the third is the
+/// cart. The counter's top is free: a board of 66 by 30 units, 32 over the ground, its
+/// middle `STALL_OUT` before the keeper (the cart's the same, 127 long).
+pub fn stall_stand(stall: &gm_net::control::StallEntry) -> crate::scenery::Extra {
+    let (sin, cos) = stall.yaw.to_radians().sin_cos();
+    let (front, left) = (Vec3::new(cos, sin, 0.0), Vec3::new(-sin, cos, 0.0));
+    let cart = stall.id.rem_euclid(3) == 2;
+    // The cart's body is not about its origin: its shafts reach 44 units to the right.
+    let aside = if cart { 21.5 * STALL_SCALE } else { 0.0 };
+    let colour = ASPECT_COLOURS[(stall.id.unsigned_abs() % 6) as usize];
+    crate::scenery::Extra {
+        model: crate::scenery::STALLS[cart as usize],
+        at: Vec3::from(stall.pos) + front * STALL_OUT - left * aside,
+        yaw: stall.yaw,
+        scale: STALL_SCALE,
+        // (The colours are the screen's; the shader's are light.)
+        dye: (!cart).then(|| colour.map(|v| v * v)),
+    }
+}
+
+/// The stall as boxes: a counter in front of the keeper and an awning on four posts. What
+/// is drawn where the model is not: far off on a processor, or before it has arrived.
 pub fn stall_boxes(stall: &gm_net::control::StallEntry, boxes: &mut Vec<EntityDraw>) {
     let c = Vec3::from(stall.pos);
     // Boxes are axis-aligned: the stall faces the nearest of the four directions.

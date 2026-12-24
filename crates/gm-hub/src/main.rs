@@ -21,6 +21,9 @@ struct Args {
     /// Where a character that was in no zone enters (CLIENT.md 7).
     start_zone: Option<String>,
     grant_moderator: Option<String>,
+    /// Accounts that are bots', made where they are not there (HUB.md 2.1); their
+    /// password is `GM_BOT_PASSWORD`'s, which no `ps` shows.
+    bot_accounts: Vec<String>,
     /// An operator's hand (ITEMS.md 4): coin, or a crafted item, for a character by name.
     grant_coin: Option<(String, i64)>,
     grant_item: Option<(String, String, Vec<String>)>,
@@ -30,6 +33,8 @@ struct Args {
     /// Say whether the books are sound, and what moved, and exit.
     audit: bool,
     auth_per_minute: f64,
+    /// Accounts one address may make in a day (HUB.md 2).
+    accounts_per_day: u32,
     econ_per_second: f64,
     /// Seconds a character that left the game is still of its party (PARTY.md 2).
     party_away: u64,
@@ -45,10 +50,11 @@ struct Args {
 }
 
 const USAGE: &str = "gm-hub --database-url URL [--listen ADDR] [--cert-out PATH] [--key PATH] [--content DIR] \
-[--zone-secret S] [--models-dir DIR] [--start-zone ID] [--auth-per-minute N] [--econ-per-second N] [--party-away SECS] [--migrate-only] [--wipe] \
+[--zone-secret S] [--models-dir DIR] [--start-zone ID] [--auth-per-minute N] [--accounts-per-day N] [--econ-per-second N] [--party-away SECS] [--migrate-only] [--wipe] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... [--web-info-out PATH]]   \
 (env: DATABASE_URL, GM_ZONE_SECRET)\n\
        gm-hub --database-url URL --grant-moderator EMAIL     make an existing account a moderator, then exit\n\
+       gm-hub --database-url URL --bot-accounts NAME,NAME,...   make these accounts of @bots.test with the password in GM_BOT_PASSWORD, mark them as bots' (they log in from this machine only), then exit\n\
        gm-hub --database-url URL --grant-coin CHARACTER SILVER   give a character coin (through the ledger), then exit\n\
        gm-hub --database-url URL --grant-item CHARACTER TEMPLATE MATERIAL,MATERIAL,...   give it a crafted item, then exit\n\
        gm-hub --database-url URL --place CHARACTER ZONE X,Y,Z YAW   where an offline character stands when it next enters, then exit\n\
@@ -68,11 +74,13 @@ fn parse_args() -> Result<Args, String> {
         models_dir: PathBuf::from("models"),
         start_zone: None,
         grant_moderator: None,
+        bot_accounts: Vec::new(),
         grant_coin: None,
         grant_item: None,
         place: None,
         audit: false,
         auth_per_minute: 10.0,
+        accounts_per_day: 5,
         econ_per_second: 5.0,
         party_away: gm_hub::party::AWAY.as_secs(),
         web_listen: None,
@@ -101,6 +109,16 @@ fn parse_args() -> Result<Args, String> {
             "--ingest-worker" => a.ingest_worker = Some(PathBuf::from(value("--ingest-worker")?)),
             "--start-zone" => a.start_zone = Some(value("--start-zone")?),
             "--grant-moderator" => a.grant_moderator = Some(value("--grant-moderator")?),
+            "--bot-accounts" => {
+                a.bot_accounts = value("--bot-accounts")?
+                    .split(',')
+                    .map(|n| n.trim().to_string())
+                    .filter(|n| !n.is_empty())
+                    .collect();
+                if a.bot_accounts.is_empty() {
+                    return Err("--bot-accounts names nobody".into());
+                }
+            }
             "--grant-coin" => {
                 let name = value("--grant-coin")?;
                 let silver = value("--grant-coin")?
@@ -143,6 +161,11 @@ fn parse_args() -> Result<Args, String> {
                     .parse()
                     .map_err(|e| format!("--auth-per-minute: {e}"))?
             }
+            "--accounts-per-day" => {
+                a.accounts_per_day = value("--accounts-per-day")?
+                    .parse()
+                    .map_err(|e| format!("--accounts-per-day: {e}"))?
+            }
             "--party-away" => {
                 a.party_away = value("--party-away")?
                     .parse()
@@ -181,6 +204,7 @@ fn parse_args() -> Result<Args, String> {
         return Err("--database-url (or DATABASE_URL) is required".into());
     }
     let operator = a.grant_moderator.is_some()
+        || !a.bot_accounts.is_empty()
         || a.grant_coin.is_some()
         || a.grant_item.is_some()
         || a.place.is_some()
@@ -333,6 +357,12 @@ async fn run() -> anyhow::Result<()> {
         }
         anyhow::bail!("no account has the name {email:?}");
     }
+    if !args.bot_accounts.is_empty() {
+        let password = std::env::var("GM_BOT_PASSWORD").unwrap_or_default();
+        gm_hub::hub::bot_accounts(&db, &args.bot_accounts, &password).await?;
+        info!(accounts = %args.bot_accounts.join(","), "are bots' now");
+        return Ok(());
+    }
     if args.grant_coin.is_some() || args.grant_item.is_some() || args.place.is_some() {
         return operator(db, &args).await;
     }
@@ -354,6 +384,7 @@ async fn run() -> anyhow::Result<()> {
         key,
         session_secs: gm_hub::protocol::SESSION_SECS,
         auth_per_minute: args.auth_per_minute,
+        accounts_per_day: args.accounts_per_day,
         econ_per_second: args.econ_per_second,
         party_sweep: gm_hub::party::SWEEP,
         party_away: std::time::Duration::from_secs(args.party_away),

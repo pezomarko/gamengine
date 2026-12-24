@@ -4,8 +4,11 @@
 //! companions at the claim, the Warden's drop and coin arrive in the leader's inventory by
 //! `ZoneEcon`, the leader's trial is recorded and opens a gated zone, and a hire ends when
 //! the avatar's owner takes the character back.
-//! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is skipped.
-//! It runs in real time: about three minutes.
+//! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test fails.
+//! It runs in real time, about four minutes, in the nightly lane.
+
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -129,16 +132,14 @@ fn flow(
     }
 }
 
-// Five minutes of bots over real time, and not repeatable bit for bit: a gate, not a unit
-// test. The nightly dungeon job runs it (`cargo test --test companions -- --ignored`,
-// gates.yml); on a loaded machine it fails at the gate with the raid unfinished.
-#[ignore = "a twelve-minute bot run over real time: run by the nightly dungeon gate with --ignored"]
+// Four minutes of bots over real time (225 to 243 s on GitHub's runner), and not repeatable
+// bit for bit: a gate, not a unit test. The nightly dungeon job runs it (`cargo test --test
+// companions -- --ignored`, gates.yml); on a machine with a dozen builds beside it the raid is
+// not finished in its time.
+#[ignore = "four minutes of bots over real time: the nightly dungeon job runs it (gates.yml)"]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return;
-    };
+    let url = bots::database_url().expect("asked for by name, so not skipped: a database");
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -161,10 +162,13 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 100.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
-            items: Default::default(),
+            // (With the shipped items: a hub that knows no stacks pays no kits, and the count
+            // of what the leader carries below could never hold.)
+            items: gm_content::items::load_items(Path::new(CONTENT)).expect("items"),
             looks: gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks"),
             max_coin_grant: 500,
             models_dir: std::env::temp_dir()
@@ -213,6 +217,9 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     .await;
 
     // Three owners make a character each, list it in the tavern and stay offline.
+    for name in ["owner-0", "owner-1", "owner-2", "leader"] {
+        bots::mark(&format!("{name}@example.test"), PASSWORD).await;
+    }
     let mut avatars = Vec::new();
     for (i, (name, preset)) in AVATARS.iter().enumerate() {
         let mut cfg = flow(
@@ -234,6 +241,10 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
         .expect("the leader registers")
         .character;
     econ.grant_coin(leader, 3 * PRICE, 0).await.unwrap();
+    // (Its coin leaves it for a hire only once it is past the Yard, ECONOMY.md 9.2.)
+    db.trial_pass(leader, "yard", &"town".to_string(), 1)
+        .await
+        .unwrap();
 
     // The keep is locked to it, and says which trial opens it.
     let client = HubClient::connect_with_cert(hub_addr, hub_cert.clone())
@@ -269,7 +280,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             })
             .await
             .unwrap(),
-        HubResponse::Trials(Vec::new())
+        HubResponse::Trials(vec![("yard".to_string(), 1)])
     );
 
     // The run: hire the three, enter, lead them through the steps and the Warden.

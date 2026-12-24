@@ -8,18 +8,21 @@ use std::collections::BTreeMap;
 use glam::Vec3;
 use gm_core::build::{Build, Sheet};
 use gm_core::collide::Aabb;
-use gm_core::encounter::{Ledger, Who};
+use gm_core::encounter::{Ledger, Rules, Who};
 use gm_core::loot;
-use gm_core::sim::{Driver, HitKind, Input, TEAM_WILD, Zone, ZoneEvent, buttons, tick_delta};
+use gm_core::sim::{
+    Driver, GuardState, HitKind, Input, TEAM_WILD, Zone, ZoneEvent, buttons, tick_delta,
+};
 use gm_core::tick::Tick;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
-use gm_core::trial::{Failure, Standing, judge};
-use gm_core::vocab::EntityId;
+use gm_core::trial::{Failure, Standing, judge, owes_the_wash};
+use gm_core::vocab::{EntityId, Status};
 
 use crate::companion::{ARRIVALS, Companion, Order, Squad, beside};
 use crate::creature::Creature;
 use crate::kit::Role;
 use crate::nav::NavGrid;
+use crate::sense::Body;
 use crate::view::ZoneView;
 
 /// A party with no living participant in the leash for this long is out (COMPANIONS.md 9).
@@ -34,6 +37,15 @@ pub const COMPANION_RESPAWN_MS: u32 = 10_000;
 pub const RELEASE_RESPAWN_MS: u32 = 3000;
 /// A party keeps fighting whoever hurt it for this long.
 pub const GRIEVANCE_MS: u32 = 10_000;
+/// A commander in a boss's view within this has faced it (COMPANIONS.md 9.1): the Warden's
+/// own sight.
+pub const BOSS_FACED: f32 = 900.0;
+/// A boss this near one of a squad is fought whoever has seen it.
+const BOSS_UPON_US: f32 = 350.0;
+/// How long a squad leaves a stage's fight to its commander once a creature has turned on
+/// him (COMPANIONS.md 9.2): a healer, or an archer who gives ground, may neither strike nor
+/// be struck for long, and nobody watches his commander hunted for ever.
+pub const HEAD_START_MS: u32 = 4000;
 /// Orders a commander may give per second (COMPANIONS.md 5.3).
 pub const ORDERS_PER_S: u8 = 8;
 /// A `MoveTo` point may be this far from its commander, and this far from a standable cell.
@@ -92,7 +104,7 @@ pub enum DirectorEvent {
     Removed {
         id: EntityId,
     },
-    /// A commander's squad changed: its members or their orders.
+    /// A commander's squad changed: its members, their orders or what they do.
     Squad {
         commander: EntityId,
     },
@@ -110,6 +122,8 @@ pub enum DirectorEvent {
     },
     Trial {
         human: EntityId,
+        /// The encounter that was cleared, by its post's own name (`yard#2`).
+        encounter: String,
         key: String,
         name: String,
         verdict: Result<(), Failure>,
@@ -118,6 +132,18 @@ pub enum DirectorEvent {
         /// Who of its party fought beside it, by damage (`Ledger::helpers`).
         helpers: Vec<gm_core::encounter::Helper>,
         secs: u32,
+    },
+    /// The fight of a stage that asks for the wash is won, and this candidate lacks nothing
+    /// else (`gm_core::trial::owes_the_wash`): its verdict waits (`Director::washed`).
+    Owes {
+        human: EntityId,
+        encounter: String,
+        key: String,
+    },
+    /// A sparring partner stands again (`TrialDef::rest_s`), to those who beat him.
+    Rested {
+        encounter: String,
+        tell: Vec<EntityId>,
     },
     /// News of an encounter for one human (START.md 5: an encounter's news is for who
     /// fights it): `Engaged` when its party got onto the ledger of an engaged encounter
@@ -136,6 +162,79 @@ pub enum DirectorEvent {
 /// before the `#`, and so does everything a client is told.
 pub fn encounter_base(name: &str) -> &str {
     name.split_once('#').map_or(name, |(base, _)| base)
+}
+
+/// The trial of the journey's stage whose fight on `map` is `encounter`.
+fn stage_trial(zone: &Zone, map: &str, encounter: &str) -> Option<String> {
+    let base = encounter_base(encounter);
+    let of = |key: &str| zone.content.trials.iter().find(|t| t.key == key);
+    zone.content
+        .stages
+        .iter()
+        .filter_map(|stage| of(&stage.trial))
+        .find(|t| t.map == map && t.encounter == base)
+        .map(|t| t.key.clone())
+}
+
+/// A body acts this tick (COMPANIONS.md 11): an ability of its own is running, or its
+/// guard is up (a block held, a parry's window open).
+fn acting(zone: &Zone, id: EntityId) -> bool {
+    zone.player(id).is_some_and(|p| {
+        p.alive
+            && (p.mover.script.is_some()
+                || matches!(p.mover.guard, GuardState::Block | GuardState::Parry { .. }))
+    })
+}
+
+/// What a creature puts on a body that a shrine or a cleanse takes off: a poison, a fire, a
+/// cold (not a stagger, a throw or a taunt, which are over by themselves).
+fn washes_off(status: Status) -> bool {
+    !status.is_boon()
+        && !status.is_instant()
+        && !status.downs()
+        && !matches!(status, Status::Stagger | Status::Taunt)
+}
+
+/// What put on a foe is support (COMPANIONS.md 11): the controls and the banes, and a
+/// dispel that takes its boons. (A bleed or a burn is damage, and counted as that.)
+fn hinders(status: Status) -> bool {
+    matches!(
+        status,
+        Status::Slow
+            | Status::Root
+            | Status::Chill
+            | Status::Shock
+            | Status::Silence
+            | Status::Stagger
+            | Status::Weaken
+            | Status::Expose
+            | Status::Knockdown
+            | Status::Launched
+            | Status::Taunt
+            | Status::Dispel
+    )
+}
+
+/// A human's own part in a fight, as a client is told it (`Director::taking_part`).
+pub struct Part<'a> {
+    pub human: EntityId,
+    /// The encounter, by its post's own name.
+    pub encounter: &'a str,
+    pub standing: Standing,
+    /// The blows aimed at it count this tick.
+    pub holding: bool,
+    /// The fight is won and the stage waits for the wash.
+    pub over: bool,
+}
+
+/// A candidate who owes only the wash: the verdict that waits.
+struct Owed {
+    human: EntityId,
+    /// The trial, an index into the pack's.
+    trial: usize,
+    standing: Standing,
+    helpers: Vec<gm_core::encounter::Helper>,
+    secs: u32,
 }
 
 /// One companion of a squad.
@@ -195,6 +294,29 @@ struct Encounter {
     /// The humans told that this fight is theirs (`DirectorEvent::Told`): who hears of
     /// its reset or its clearing.
     told: Vec<EntityId>,
+    /// The trial of the journey's stage this encounter is, if it is one's (START.md 5).
+    stage: Option<String>,
+    /// The commanders whose squads may fight it: they opened it, or it fell upon one of
+    /// theirs (COMPANIONS.md 9.2).
+    opened: Vec<EntityId>,
+    /// The commanders a creature of it has noticed whose squads still wait, and since when.
+    noticed: Vec<(EntityId, Tick)>,
+    /// Who beat this sparring partner (`TrialDef::rest_s`): he does not strike first at
+    /// them again.
+    beaten_by: Vec<EntityId>,
+    /// Who has won this fight and owes the wash.
+    owed: Vec<Owed>,
+    /// It proves nothing (`Director::spoil`), until it is cleared or reset.
+    spoiled: bool,
+}
+
+impl Encounter {
+    /// The commander, or one of its squad, struck or was struck: its squad may fight.
+    fn open(&mut self, commander: EntityId) {
+        if !self.opened.contains(&commander) {
+            self.opened.push(commander);
+        }
+    }
 }
 
 pub struct Director {
@@ -213,7 +335,38 @@ pub struct Director {
     view: ZoneView,
     kills: u64,
     seed: u64,
+    /// The trials each human has passed, as far as the zone knows its journey
+    /// (`set_passed`).
+    passed: BTreeMap<EntityId, Vec<String>>,
     pub events: Vec<DirectorEvent>,
+    /// The gap and the sustain of holding a fight, in milliseconds
+    /// (`gm_core::encounter::Rules`): the constants, but for the measure that set them.
+    pub hold_ms: (u32, u32),
+}
+
+/// Whether a party faces a boss: one of its people is on the boss's threat table, or the
+/// squad's commander and the boss can see each other within [`BOSS_FACED`].
+fn led_against(
+    world: &dyn CollisionWorld,
+    view: &ZoneView,
+    mind: &Creature,
+    boss: &Body,
+    party: u32,
+    commander: Option<&Body>,
+) -> bool {
+    let person = |id: EntityId| {
+        view.bodies
+            .iter()
+            .any(|b| b.id == id && b.party == party && b.alive && b.commander == 0)
+    };
+    commander.is_some_and(|c| {
+        c.alive
+            && (c.pos - boss.pos).length() <= BOSS_FACED
+            && world
+                .trace(Hull::Point, c.centre() + Vec3::Z * 18.0, boss.centre())
+                .fraction
+                >= 1.0
+    }) || mind.table().iter().any(|(id, _)| person(*id))
 }
 
 /// Where a companion stands up beside a commander at `at` who faces `yaw`: the first of the
@@ -262,7 +415,12 @@ impl Director {
             view: ZoneView::default(),
             kills: 0,
             seed,
+            passed: BTreeMap::new(),
             events: Vec::new(),
+            hold_ms: (
+                gm_core::encounter::HOLD_GAP_MS,
+                gm_core::encounter::HOLD_SUSTAIN_MS,
+            ),
         };
         for sp in spawns {
             let Some((def_index, def)) = zone.content.creature(&sp.creature) else {
@@ -298,6 +456,12 @@ impl Director {
                         respawn_at: None,
                         quiet: true,
                         told: Vec::new(),
+                        stage: stage_trial(zone, map, &sp.encounter),
+                        opened: Vec::new(),
+                        noticed: Vec::new(),
+                        beaten_by: Vec::new(),
+                        owed: Vec::new(),
+                        spoiled: false,
                     });
                     d.encounters.len() - 1
                 }
@@ -480,6 +644,37 @@ impl Director {
         self.in_encounter(human) || self.squad(human).iter().any(|m| self.in_encounter(m.id))
     }
 
+    /// Whether a human, or any of its squad, is in a fight with something that fights
+    /// back: on the ledger of an engaged encounter whose creatures do more than stand. A
+    /// blow on a training dummy engages the dummies' encounter and is no such fight
+    /// (START.md 3.3: the practice ground asks this, not [`Director::engaged`]).
+    pub fn fighting(&self, human: EntityId) -> bool {
+        let on = |id: EntityId| {
+            self.encounters
+                .iter()
+                .any(|e| e.phase == Phase::Engaged && !e.quiet && e.ledger.is_participant(id))
+        };
+        on(human) || self.squad(human).iter().any(|m| on(m.id))
+    }
+
+    /// The encounter a creature belongs to, by its post's own name (`yard#2`).
+    pub fn encounter_of(&self, creature: EntityId) -> Option<&str> {
+        let slot = *self.creature_ids.get(&creature)?;
+        Some(
+            self.encounters[self.creatures[slot].encounter]
+                .name
+                .as_str(),
+        )
+    }
+
+    /// The engaged encounters a body is on the ledger of, by their posts' own names.
+    pub fn fights_of(&self, id: EntityId) -> impl Iterator<Item = &str> {
+        self.encounters
+            .iter()
+            .filter(move |e| e.phase == Phase::Engaged && e.ledger.is_participant(id))
+            .map(|e| e.name.as_str())
+    }
+
     /// Whether a party is on the ledger of an engaged encounter: the roster of its fight
     /// is closed, and nobody takes its number until the fight is over (PARTY.md 2).
     pub fn party_engaged(&self, party: u32) -> bool {
@@ -487,6 +682,94 @@ impl Director {
             e.phase == Phase::Engaged
                 && e.ledger.participants().any(|(_, line)| line.party == party)
         })
+    }
+
+    /// The trials a human has passed, as the hub says (START.md 5): told at its arrival and
+    /// whenever that changes. In the room of a stage it has not passed its squad lets it
+    /// open the fight (`held_back`). Of a human nothing was said of (a zone without a hub)
+    /// nothing is held back.
+    pub fn set_passed(&mut self, human: EntityId, passed: &[String]) {
+        for e in &mut self.encounters {
+            let done = e.stage.as_ref().is_some_and(|s| passed.contains(s));
+            e.owed.retain(|o| !(done && o.human == human));
+        }
+        self.passed.insert(human, passed.to_vec());
+    }
+
+    /// Whether a commander's squad waits for it in this encounter (COMPANIONS.md 9.2): it
+    /// is a stage's fight, the commander has not passed that stage, and neither it nor one
+    /// of its squad has struck or been struck there yet, nobody was sent in by an order, and
+    /// no creature has been after the commander for long (`HEAD_START_MS`).
+    fn held_back(&self, enc: usize, commander: EntityId) -> bool {
+        let e = &self.encounters[enc];
+        let passed = self.passed.get(&commander);
+        match (&e.stage, passed) {
+            (Some(stage), Some(passed)) => {
+                !passed.contains(stage) && !e.opened.contains(&commander)
+            }
+            _ => false,
+        }
+    }
+
+    /// Seconds until the creatures of a cleared encounter stand on their posts again;
+    /// `None` while they stand there, and when they do not come back.
+    pub fn returns_in(&self, zone: &Zone, encounter: &str) -> Option<u32> {
+        let e = self.encounters.iter().find(|e| e.name == encounter)?;
+        let left = tick_delta(e.respawn_at?, zone.tick).max(0) as u32;
+        Some(left.div_ceil(zone.rate.hz().max(1)))
+    }
+
+    /// Whether a human has won this encounter's fight and owes only the wash: it does not
+    /// need the creatures again.
+    pub fn owes(&self, human: EntityId, encounter: &str) -> bool {
+        self.encounters
+            .iter()
+            .any(|e| e.name == encounter && e.owed.iter().any(|o| o.human == human))
+    }
+
+    /// The fight that is on, or beginning, at this post proves nothing (START.md 3.3:
+    /// somebody practises in it): its clearing leaves nobody a debt, and a sparring partner
+    /// is back after his creature's own time.
+    pub fn spoil(&mut self, encounter: &str) {
+        for e in self.encounters.iter_mut().filter(|e| e.name == encounter) {
+            e.spoiled = true;
+        }
+    }
+
+    /// Something harmful was washed or cleansed off a human (`took`), or it washed at a
+    /// shrine with nothing on it. In a fight the first counts for the stage that asks for
+    /// it (`TrialDef::wash`); after one either does, and the verdict that waited comes now.
+    /// Returns whether a stage was waiting for it.
+    pub fn washed(&mut self, zone: &Zone, human: EntityId, took: bool) -> bool {
+        let mut waited = false;
+        for e in &mut self.encounters {
+            if took && e.phase == Phase::Engaged {
+                e.ledger.washed(human);
+            }
+            let (done, rest) = std::mem::take(&mut e.owed)
+                .into_iter()
+                .partition(|o| o.human == human);
+            e.owed = rest;
+            for o in done as Vec<Owed> {
+                waited = true;
+                let trial = &zone.content.trials[o.trial];
+                let standing = Standing {
+                    washed: true,
+                    ..o.standing
+                };
+                self.events.push(DirectorEvent::Trial {
+                    human,
+                    encounter: e.name.clone(),
+                    key: trial.key.clone(),
+                    name: trial.name.clone(),
+                    verdict: judge(trial, &standing),
+                    standing,
+                    helpers: o.helpers,
+                    secs: o.secs,
+                });
+            }
+        }
+        waited
     }
 
     /// A human left the zone: its squad goes with it and nothing waits for it any more.
@@ -498,7 +781,12 @@ impl Director {
         }
         for e in &mut self.encounters {
             e.held.retain(|h| *h != human);
+            e.opened.retain(|h| *h != human);
+            e.noticed.retain(|(h, _)| *h != human);
+            e.beaten_by.retain(|h| *h != human);
+            e.owed.retain(|o| o.human != human);
         }
+        self.passed.remove(&human);
         for c in &mut self.creatures {
             c.mind.forget(human);
         }
@@ -569,6 +857,10 @@ impl Director {
                 if !ok {
                     return Err("no such target in sight".into());
                 }
+                // Who sends his squad at a creature has opened that fight (9.2).
+                if let Some(&slot) = self.creature_ids.get(&target) {
+                    self.encounters[self.creatures[slot].encounter].open(commander);
+                }
             }
             Order::Follow | Order::Hold => {}
         }
@@ -629,10 +921,18 @@ impl Director {
                 .refresh(zone, &|id| ids.get(&id).map(|&i| creatures[i].def));
         }
         let mut frames: Vec<(EntityId, gm_core::sim::Input)> = Vec::new();
+        // Which squads wait for their commander, and in whose fight (`held_back`).
+        let waiting: Vec<(EntityId, usize)> = self
+            .squads
+            .keys()
+            .flat_map(|&c| (0..self.encounters.len()).map(move |enc| (c, enc)))
+            .filter(|&(c, enc)| self.held_back(enc, c))
+            .collect();
         let Director {
             view,
             squads,
             creatures,
+            encounters,
             foes,
             nav,
             events,
@@ -648,13 +948,38 @@ impl Director {
                 .filter(|(p, _, _)| *p == party)
                 .map(|(_, f, _)| *f)
                 .collect();
+            // Whom the squad would fight and holds back from (`Doing::Wait`).
+            let mut held: Vec<EntityId> = Vec::new();
             for c in creatures.iter() {
+                // (In a stage's room the commander has not passed, it opens the fight.)
+                if waiting.contains(&(commander, c.encounter)) {
+                    held.push(c.id);
+                    continue;
+                }
                 if c.mind
                     .table()
                     .iter()
                     .any(|(id, _)| view.bodies.iter().any(|b| b.id == *id && b.party == party))
                 {
-                    party_foes.push(c.id);
+                    // (A boss its commander has not faced is not the squad's to open.)
+                    let boss = view
+                        .bodies
+                        .iter()
+                        .find(|b| b.id == c.id && zone.content.creatures[c.def as usize].boss);
+                    if boss.is_none_or(|b| {
+                        led_against(world, view, &c.mind, b, party, commander_body)
+                            || members.iter().any(|m| {
+                                view.bodies.iter().any(|x| {
+                                    x.id == m.id
+                                        && x.alive
+                                        && (x.pos - b.pos).length() < BOSS_UPON_US
+                                })
+                            })
+                    }) {
+                        party_foes.push(c.id);
+                    } else {
+                        held.push(c.id);
+                    }
                 }
             }
             let mut changed = false;
@@ -669,20 +994,21 @@ impl Director {
                 let Some(s) = view.senses(zone, m.id, world, nav) else {
                     continue;
                 };
-                let before = m.mind.order();
+                let before = (m.mind.order(), m.mind.doing());
                 let input = m.mind.think(
                     &s,
                     &Squad {
                         commander: commander_body,
                         foes: &party_foes,
+                        held: &held,
                         taken: &taken,
                     },
                 );
                 places[i] = m.mind.place();
                 frames.push((m.id, input));
                 // An order that ended by itself (its target fell, or was lost) is news to
-                // the commander as much as one it gave.
-                changed |= m.mind.order() != before;
+                // the commander as much as one it gave, and so is what it does.
+                changed |= (m.mind.order(), m.mind.doing()) != before;
             }
             if changed {
                 events.push(DirectorEvent::Squad { commander });
@@ -708,6 +1034,31 @@ impl Director {
                     },
                 ));
                 continue;
+            }
+            // Whom it does not notice by sight: the companions of a commander who has not
+            // faced it (a boss) or not opened the stage's fight, and who beat it, for a
+            // sparring partner. (Each until they strike it, or are sent at it.)
+            c.mind.overlooks.clear();
+            let boss = view
+                .bodies
+                .iter()
+                .find(|b| b.id == c.id && zone.content.creatures[c.def as usize].boss);
+            let beaten_by = &encounters[c.encounter].beaten_by;
+            c.mind.overlooks.extend(beaten_by);
+            for (&commander, members) in squads.iter() {
+                let unfaced = |b: &Body| {
+                    let leader = view.bodies.iter().find(|x| x.id == commander);
+                    let party = zone.player(commander).map_or(commander, |p| p.party);
+                    !led_against(world, view, &c.mind, b, party, leader)
+                };
+                if beaten_by.contains(&commander)
+                    || waiting.contains(&(commander, c.encounter))
+                    || boss.is_some_and(unfaced)
+                {
+                    let sent = |m: &&Member| m.mind.attack_order() == Some(c.id);
+                    let quiet = members.iter().filter(|m| !sent(m)).map(|m| m.id);
+                    c.mind.overlooks.extend(quiet);
+                }
             }
             let Some(s) = view.senses(zone, c.id, world, nav) else {
                 continue;
@@ -756,7 +1107,14 @@ impl Director {
                             self.creatures[slot].mind.hurt_by(attacker, amount as f32);
                             self.engage(zone, enc);
                             let e = &mut self.encounters[enc];
+                            e.open(who.owner);
                             e.ledger.dealt(&who, target, amount.max(0) as u32, ordered);
+                            // A blow of its own is an act (a poison's pulse is not), and
+                            // whoever was given a boon has now fought with it.
+                            if kind != HitKind::Dot {
+                                e.ledger.acted(&who, now);
+                                e.ledger.fought(attacker, now);
+                            }
                             e.last_damage = now;
                         }
                         // A creature hurt somebody.
@@ -773,13 +1131,22 @@ impl Director {
                             self.creatures[slot].mind.alert(target);
                             self.engage(zone, enc);
                             let blow = matches!(kind, HitKind::Melee | HitKind::Projectile);
+                            let acting = acting(zone, target);
                             let e = &mut self.encounters[enc];
+                            e.open(who.owner);
+                            if acting {
+                                e.ledger.acted(&who, now);
+                            }
                             e.ledger.struck(
                                 &who,
                                 amount.max(0) as u32,
                                 (amount + absorbed).max(0) as u32,
                                 blow,
+                                now,
                             );
+                            if blow {
+                                e.ledger.fought(target, now);
+                            }
                             e.last_damage = now;
                         }
                         // Bodies that are not creatures: a party remembers who hurt it.
@@ -799,6 +1166,35 @@ impl Director {
                         (Some(_), Some(_)) => {}
                     }
                 }
+                // A creature's blow parried: the defender's work in full, as much as a
+                // blow taken (COMPANIONS.md 11), and an act of its own.
+                ZoneEvent::Parried {
+                    defender,
+                    attacker,
+                    raw,
+                } => {
+                    let (Some(&slot), Some(who)) =
+                        (self.creature_ids.get(&attacker), self.who(zone, defender))
+                    else {
+                        continue;
+                    };
+                    let enc = self.creatures[slot].encounter;
+                    self.engage(zone, enc);
+                    let e = &mut self.encounters[enc];
+                    e.open(who.owner);
+                    e.ledger.acted(&who, now);
+                    e.ledger.struck(&who, 0, raw.max(0) as u32, true, now);
+                    e.ledger.fought(defender, now);
+                }
+                ZoneEvent::StatusApplied {
+                    target,
+                    status,
+                    source,
+                    fresh,
+                } => {
+                    self.touched(zone, target, status, source, fresh);
+                    self.supported(zone, target, status, source, fresh);
+                }
                 ZoneEvent::Healed {
                     target,
                     source,
@@ -815,6 +1211,10 @@ impl Director {
                         }
                         let credit = e.ledger.healed(&who, target, amount.max(0) as u32);
                         if credit > 0 {
+                            // Mending oneself is no act of the fight (a kit, one's Regen).
+                            if healer != target {
+                                e.ledger.acted(&who, now);
+                            }
                             for &c in &e.creatures {
                                 if self.creatures[c].mind.knows(target) {
                                     self.creatures[c].mind.healing_by(healer, credit as f32);
@@ -863,11 +1263,160 @@ impl Director {
             }
         }
 
+        self.note_acts(zone);
+        self.end_head_starts(now, ticks(HEAD_START_MS));
         self.tell_participants(zone);
         for enc in 0..self.encounters.len() {
             self.run_encounter(zone, enc, now, hz);
         }
         self.raise_companions(zone, world, now);
+    }
+
+    /// A squad that waits in a stage's fight (`held_back`) joins it `head_start` after a
+    /// creature noticed its commander, whatever he has done.
+    fn end_head_starts(&mut self, now: Tick, head_start: Tick) {
+        for enc in 0..self.encounters.len() {
+            if self.encounters[enc].stage.is_none() || self.encounters[enc].phase != Phase::Engaged
+            {
+                continue;
+            }
+            for commander in self.squads.keys().copied().collect::<Vec<_>>() {
+                if !self.held_back(enc, commander) {
+                    continue;
+                }
+                let creatures = &self.encounters[enc].creatures;
+                let seen = creatures
+                    .iter()
+                    .any(|&c| self.creatures[c].mind.knows(commander));
+                if !seen {
+                    continue;
+                }
+                let e = &mut self.encounters[enc];
+                match e.noticed.iter().find(|(h, _)| *h == commander) {
+                    Some((_, since)) if tick_delta(now, *since) >= head_start as i32 => {
+                        e.open(commander)
+                    }
+                    Some(_) => {}
+                    None => e.noticed.push((commander, now)),
+                }
+            }
+        }
+    }
+
+    /// Who holds its fight this tick (COMPANIONS.md 11): every body on an engaged
+    /// encounter's ledger that has an ability running or its guard up, and whoever has a
+    /// taunt standing on one of the encounter's creatures. The ledger makes streaks of it.
+    fn note_acts(&mut self, zone: &Zone) {
+        let now = zone.tick;
+        for enc in 0..self.encounters.len() {
+            if self.encounters[enc].phase != Phase::Engaged || self.encounters[enc].quiet {
+                continue;
+            }
+            let mut active: Vec<EntityId> = self.encounters[enc]
+                .ledger
+                .participants()
+                .map(|(id, _)| id)
+                .filter(|&id| acting(zone, id))
+                .collect();
+            for &c in &self.encounters[enc].creatures {
+                let taunter = zone
+                    .player(self.creatures[c].id)
+                    .filter(|p| p.alive)
+                    .and_then(|p| p.mover.statuses.get(Status::Taunt))
+                    .map(|slot| slot.source);
+                if let Some(id) = taunter
+                    && !active.contains(&id)
+                {
+                    active.push(id);
+                }
+            }
+            for id in active {
+                if let Some(who) = self.who(zone, id) {
+                    self.encounters[enc].ledger.acted(&who, now);
+                }
+            }
+        }
+    }
+
+    /// `StatusApplied`, for the lesson of the wash and for who opened a fight: a creature
+    /// put something on a body that washes off; a body put something on a creature; a
+    /// human had something cleansed off it, whoever cast it.
+    fn touched(
+        &mut self,
+        zone: &Zone,
+        target: EntityId,
+        status: Status,
+        source: EntityId,
+        fresh: bool,
+    ) {
+        let encounter_of =
+            |d: &Director, id| d.creature_ids.get(&id).map(|&c| d.creatures[c].encounter);
+        if let Some(enc) = encounter_of(self, source) {
+            if washes_off(status)
+                && let Some(who) = self.who(zone, target)
+            {
+                self.engage(zone, enc);
+                let e = &mut self.encounters[enc];
+                if e.phase == Phase::Engaged {
+                    e.open(who.owner);
+                    e.ledger.afflicted(&who);
+                }
+            }
+        } else if let Some(enc) = encounter_of(self, target) {
+            if let Some(who) = self.who(zone, source) {
+                self.encounters[enc].open(who.owner);
+            }
+        } else if status == Status::Cleanse && fresh && !self.owners.contains_key(&target) {
+            self.washed(zone, target, true);
+        }
+    }
+
+    /// `StatusApplied`: support, when it mattered (COMPANIONS.md 11). A control or a bane
+    /// put new on a creature of an engaged encounter, or a boon taken off it; a cleanse
+    /// that took something off an ally; a boon put new on an ally, counted when the ally
+    /// then fights. One's own boons and one's own cleansing are not support.
+    fn supported(
+        &mut self,
+        zone: &Zone,
+        target: EntityId,
+        status: Status,
+        source: EntityId,
+        fresh: bool,
+    ) {
+        if !fresh || source == 0 || source == target {
+            return;
+        }
+        let Some(who) = self.who(zone, source) else {
+            return;
+        };
+        let now = zone.tick;
+        if let Some(&slot) = self.creature_ids.get(&target) {
+            let e = &mut self.encounters[self.creatures[slot].encounter];
+            if e.phase == Phase::Engaged && hinders(status) {
+                e.ledger.helped(&who);
+                e.ledger.acted(&who, now);
+            }
+            return;
+        }
+        let ally = zone.player(target).is_some_and(|p| p.party == who.party);
+        if !ally {
+            return;
+        }
+        let fight = self.encounters.iter_mut().find(|e| {
+            e.phase == Phase::Engaged
+                && (e.ledger.is_participant(target) || e.ledger.is_participant(source))
+        });
+        let Some(e) = fight else {
+            return;
+        };
+        match status {
+            Status::Cleanse => {
+                e.ledger.helped(&who);
+                e.ledger.acted(&who, now);
+            }
+            Status::Haste | Status::Fortify | Status::Fury => e.ledger.boon(&who, target, now),
+            _ => {}
+        }
     }
 
     /// The humans of every party that got onto an engaged encounter's ledger since it was
@@ -905,7 +1454,19 @@ impl Director {
             return;
         }
         e.phase = Phase::Engaged;
-        e.ledger = Ledger::new(zone.tick);
+        // What support is worth goes by the size of the fight: the health of its
+        // creatures together (COMPANIONS.md 11).
+        let health: u64 = e
+            .creatures
+            .iter()
+            .filter_map(|&c| zone.player(self.creatures[c].id))
+            .map(|p| p.max_health().max(0) as u64)
+            .sum();
+        let (gap, sustain) = self.hold_ms;
+        e.ledger = Ledger::with_rules(
+            zone.tick,
+            Rules::holding(zone.rate.hz(), health, gap, sustain),
+        );
         e.last_damage = zone.tick;
         e.out_since.clear();
         e.told.clear();
@@ -1011,8 +1572,25 @@ impl Director {
                     self.restore(zone, enc);
                     self.encounters[enc].phase = Phase::Idle;
                     self.encounters[enc].respawn_at = None;
+                    self.tell_rested(zone, enc);
                 }
             }
+        }
+    }
+
+    /// A sparring partner is up again: who beat him and is still by hears of it.
+    fn tell_rested(&mut self, zone: &Zone, enc: usize) {
+        let e = &self.encounters[enc];
+        let by = |id: &EntityId| {
+            zone.player(*id)
+                .is_some_and(|p| (p.mover.mv.origin - e.anchor).length() <= e.leash + 256.0)
+        };
+        let tell: Vec<EntityId> = e.beaten_by.iter().copied().filter(by).collect();
+        if !tell.is_empty() {
+            self.events.push(DirectorEvent::Rested {
+                encounter: e.name.clone(),
+                tell,
+            });
         }
     }
 
@@ -1101,6 +1679,9 @@ impl Director {
         e.phase = Phase::Idle;
         e.ledger = Ledger::new(now);
         e.out_since.clear();
+        e.opened.clear();
+        e.noticed.clear();
+        e.spoiled = false;
         self.events.push(DirectorEvent::Encounter {
             name: e.name.clone(),
             state: EncounterState::Reset,
@@ -1179,23 +1760,53 @@ impl Director {
             .filter(|(_, e)| e.human)
             .map(|(id, _)| id)
             .collect();
-        for trial in zone
+        // (Those of this fight who won it before and still owed the wash: this one counts.)
+        let spoiled = self.encounters[enc].spoiled;
+        let mut owed: Vec<Owed> = Vec::new();
+        let (mut rest, mut winners): (u16, Vec<EntityId>) = (0, Vec::new());
+        for (index, trial) in zone
             .content
             .trials
             .iter()
-            .filter(|t| t.map == self.map && t.encounter == encounter_base(&name))
+            .enumerate()
+            .filter(|(_, t)| t.map == self.map && t.encounter == encounter_base(&name))
         {
             for &human in &humans {
-                let Some(standing) = ledger.standing(human, secs) else {
+                let Some(mut standing) = ledger.standing(human, secs) else {
                     continue;
                 };
+                // (Who has passed it has learned it: no wash is asked of him again.)
+                let his = self.passed.get(&human);
+                standing.washed |= his.is_some_and(|p| p.contains(&trial.key));
+                let (verdict, helpers) = (judge(trial, &standing), ledger.helpers(human));
+                // All but the wash: its verdict waits for that (START.md 5).
+                if owes_the_wash(trial, &standing) && !spoiled {
+                    owed.push(Owed {
+                        human,
+                        trial: index,
+                        standing,
+                        helpers,
+                        secs,
+                    });
+                    self.events.push(DirectorEvent::Owes {
+                        human,
+                        encounter: name.clone(),
+                        key: trial.key.clone(),
+                    });
+                    continue;
+                }
+                if trial.rest_s > 0 && verdict.is_ok() && !spoiled {
+                    rest = rest.max(trial.rest_s);
+                    winners.push(human);
+                }
                 self.events.push(DirectorEvent::Trial {
                     human,
+                    encounter: name.clone(),
                     key: trial.key.clone(),
                     name: trial.name.clone(),
-                    verdict: judge(trial, &standing),
+                    verdict,
                     standing,
-                    helpers: ledger.helpers(human),
+                    helpers,
                     secs,
                 });
             }
@@ -1206,13 +1817,21 @@ impl Director {
             .iter()
             .map(|&c| zone.content.creatures[self.creatures[c].def as usize].respawn_s)
             .max()
-            .unwrap_or(0);
+            .unwrap_or(0)
+            .max(rest);
         for &c in &self.encounters[enc].creatures.clone() {
             self.creatures[c].mind.reset();
         }
         let e = &mut self.encounters[enc];
         e.phase = Phase::Cleared;
         e.out_since.clear();
+        e.opened.clear();
+        e.noticed.clear();
+        e.spoiled = false;
+        e.owed.retain(|o| !humans.contains(&o.human));
+        e.owed.extend(owed);
+        e.beaten_by.retain(|h| !winners.contains(h));
+        e.beaten_by.extend(winners);
         e.respawn_at = (respawn > 0).then(|| now.wrapping_add(respawn as Tick * hz));
         self.events.push(DirectorEvent::Encounter {
             name,
@@ -1259,6 +1878,45 @@ impl Director {
         self.encounters
             .iter()
             .any(|e| e.name == name && e.phase == Phase::Engaged)
+    }
+
+    /// The own part of every human on the ledger of an engaged encounter, now (START.md
+    /// 5: a client is told its part while a rule applies to its fight), and of those who
+    /// have won one and owe the wash. Never for an encounter of creatures that only stand.
+    pub fn taking_part(&self, zone: &Zone) -> Vec<Part<'_>> {
+        let hz = zone.rate.hz().max(1);
+        let mut out = Vec::new();
+        for e in self.encounters.iter().filter(|e| !e.quiet) {
+            let on = e.phase == Phase::Engaged;
+            out.extend(
+                e.owed
+                    .iter()
+                    .filter(|o| !(on && e.ledger.is_participant(o.human)))
+                    .map(|o| Part {
+                        human: o.human,
+                        encounter: e.name.as_str(),
+                        standing: o.standing,
+                        holding: false,
+                        over: true,
+                    }),
+            );
+            if !on {
+                continue;
+            }
+            let secs = (tick_delta(zone.tick, e.ledger.engaged).max(0) as u32) / hz;
+            for (id, _) in e.ledger.participants().filter(|(_, entry)| entry.human) {
+                if let Some(standing) = e.ledger.standing(id, secs) {
+                    out.push(Part {
+                        human: id,
+                        encounter: e.name.as_str(),
+                        standing,
+                        holding: e.ledger.holding(id, zone.tick),
+                        over: false,
+                    });
+                }
+            }
+        }
+        out
     }
 
     /// The ledger of an engaged encounter.

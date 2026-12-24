@@ -2,8 +2,8 @@
 //! own build, its points, its elements and its mode, as often as it wants until the rite
 //! binds it: alive, in person, out of a fight; the hub holds the build and says whether;
 //! the body takes it where it stands, at once, with the pools it had. In a team zone a
-//! build is worn at the next respawn and is a costume for the visit: nothing of it is
-//! saved, whoever wears it.
+//! preset of the content is worn at the next respawn and is a costume for the visit:
+//! nothing of it is saved, whoever wears it.
 //!
 //! What the hub has taken is the character's build, whenever its answer comes: an answer
 //! that is late is waited for and applied all the same, a body that died meanwhile wears
@@ -17,14 +17,24 @@
 
 use super::*;
 use crate::hub_link::BuildAnswer;
+use gm_core::build::BuildError;
 
 impl Run {
     /// `ClientEvent::Respec`.
     pub(super) fn on_respec(&mut self, id: EntityId, build: BuildChoice) {
         if !self.cfg.wild {
             // The arena's keys, a bot's counter-pick: worn at the next respawn, here.
-            let result = resolve_build(&self.cfg, &self.zone, Some(&build))
-                .and_then(|b| self.zone.request_respec(id, b).map_err(|e| e.to_string()));
+            // Under a hub one of the content's presets and nothing else: a build sent whole
+            // is any that adds up, with abilities no player's has.
+            let result = if self.cfg.hub.is_some() && !matches!(build, BuildChoice::Preset(_)) {
+                Err(words::w(words::W::SaidBuildArenaText).to_string())
+            } else {
+                resolve_build(&self.cfg, &self.zone, Some(&build)).and_then(|b| {
+                    self.zone
+                        .request_respec(id, b.clone())
+                        .map_err(|e| self.build_refused(&b, &e))
+                })
+            };
             if let Some(s) = self.sessions.get(&id) {
                 s.send_control(FromZone::RespecResult(result));
             }
@@ -106,13 +116,20 @@ impl Run {
             .zone
             .rate
             .ms_to_ticks(self.cfg.gear_after_fight.as_millis() as u32);
-        if p.fought_within(self.zone.tick, fight) {
+        // A practising body tries a build between two blows at a dummy (START.md 3.3):
+        // what only stands locks nothing there, and a fight with something that fights
+        // back does, as it locks the rack.
+        let practising = self.hub_slots.get(&id).is_some_and(|s| s.practising());
+        if practising && self.director.fighting(id) {
+            return Err(w(W::SaidBuildFightGoesOnText).into());
+        }
+        if !practising && p.fought_within(self.zone.tick, fight) {
             return Err(w(W::SaidNotInFightText).into());
         }
         // The fight lock is damage dealt or taken. Whoever stands back in an encounter
         // that is engaged, or commands a squad that is in one, has neither and is in
         // the fight all the same.
-        if self.director.engaged(id) {
+        if !practising && self.director.engaged(id) {
             return Err(w(W::SaidBuildFightGoesOnText).into());
         }
         let hub = match (&self.cfg.hub, self.hub_slots.get(&id)) {
@@ -125,7 +142,11 @@ impl Run {
             (Some(_), None) => return Err(w(W::SaidNotNowText).into()),
             (None, _) => None,
         };
-        let build = choice.build(&self.zone.content)?;
+        // (A body nobody has: no page of the game asks for one.)
+        let build = choice.build(&self.zone.content).map_err(|e| {
+            info!(id, "a build that is none: {e}");
+            w(W::SaidNotPossibleText).to_string()
+        })?;
         if p.sheet.build.body.is_none() || build.body != p.sheet.build.body {
             return Err(w(W::SaidBuildBodyKeptText).into());
         }
@@ -134,8 +155,14 @@ impl Run {
         }
         build
             .validate(&self.zone.content)
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| self.build_refused(&build, &e))?;
         Ok((build, hub))
+    }
+
+    /// Why the rules refuse a build, in the player's words; in their own for the log.
+    fn build_refused(&self, build: &Build, why: &BuildError) -> String {
+        info!("a build refused: {why}");
+        gm_content::words::build_refused(&self.zone.content, build, why)
     }
 
     /// The build into the body, as the body is now. Standing: where it stands, at once
@@ -164,15 +191,15 @@ impl Run {
         };
         if !p.alive || p.ghost {
             self.zone
-                .request_respec(id, build)
-                .map_err(|e| e.to_string())?;
+                .request_respec(id, build.clone())
+                .map_err(|e| self.build_refused(&build, &e))?;
             return Ok(false);
         }
         self.note_rounds(id);
         if !self
             .zone
             .set_build(id, build.clone())
-            .map_err(|e| e.to_string())?
+            .map_err(|e| self.build_refused(&build, &e))?
         {
             return Ok(false);
         }
@@ -503,6 +530,8 @@ mod tests {
                 locked: 0,
                 journey: Default::default(),
                 rounds: Vec::new(),
+                look: Look::NONE,
+                practice: None,
             },
         );
         run.restock(id);

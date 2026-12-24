@@ -10,6 +10,9 @@
 //! late its answer comes; a change is no reload and resets no cooldown; and a zone whose
 //! hub is gone ends.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -138,7 +141,8 @@ impl Hand {
             .unwrap()
             .await
             .expect("the zone answers");
-        let (mut send, mut recv) = conn.open_bi().await.unwrap();
+        let (mut send, recv) = conn.open_bi().await.unwrap();
+        let mut recv = control::Reader::new(recv);
         control::send(
             &mut send,
             &FromClient::Hello {
@@ -151,11 +155,11 @@ impl Hand {
         )
         .await
         .unwrap();
-        let (entity, hz) = match control::recv(&mut recv).await.unwrap() {
+        let (entity, hz) = match recv.recv().await.unwrap() {
             Some(FromZone::Welcome { entity, hz, .. }) => (entity, hz),
             other => panic!("{name}: no welcome: {other:?}"),
         };
-        let (pack, own, team) = match control::recv(&mut recv).await.unwrap() {
+        let (pack, own, team) = match recv.recv().await.unwrap() {
             Some(FromZone::Content {
                 pack, own, team, ..
             }) => (pack, own, team),
@@ -226,7 +230,7 @@ impl Hand {
                         }
                         Err(_) => return,
                     },
-                    msg = control::recv(&mut recv) => match msg {
+                    msg = recv.recv() => match msg {
                         Ok(Some(msg)) => {
                             let mut s = seen.lock().unwrap();
                             if matches!(msg, FromZone::BuildApplied(_)) {
@@ -421,6 +425,9 @@ impl Someone {
         else {
             panic!("register")
         };
+        if matches!(build, BuildChoice::Preset(_)) {
+            bots::mark(&format!("{name}@example.test"), PASSWORD).await;
+        }
         let HubResponse::Character(c) = hub
             .request(&HubRequest::CreateCharacter {
                 session,
@@ -548,6 +555,7 @@ async fn add_zone(town: &Town, zone: &str, path: &str, wild: bool) -> Arc<ZoneWo
             hub: Some(link),
             gear_after_fight: LOCK,
             gm_names: Vec::new(),
+            keeper_looks: Vec::new(),
             tuning_file: None,
             wild,
             ..ZoneConfig::default()
@@ -601,6 +609,7 @@ async fn stand_up_with(
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
@@ -657,6 +666,7 @@ async fn stand_up_with(
         hub: Some(link),
         gear_after_fight: LOCK,
         gm_names: Vec::new(),
+        keeper_looks: Vec::new(),
         tuning_file: None,
         wild,
         ..ZoneConfig::default()
@@ -682,8 +692,7 @@ async fn stand_up_with(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -707,6 +716,11 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
     let buyer = Someone::new(hub_addr, &hub_cert, "Buyer", "blade").await;
     let far = Someone::new(hub_addr, &hub_cert, "Far", "blade").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: these are past it.)
+    for id in [smith.character, buyer.character, far.character] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
     let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
     // A hair above standing: a body exactly on the floor is in it, as far as a zone that
     // asks whether a saved place is still a place to stand can tell.
@@ -839,7 +853,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         two,
         vec![
             Err(w(W::SaidOneAtATimeText).to_string()),
-            Err("the price changed".to_string())
+            Err(w(W::SaidPriceChangedText).to_string())
         ]
     );
     // Then, a second later each time: the purchase; not twice; not more than the purse
@@ -855,7 +869,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     );
     assert_eq!(
         smith_hand.ask_when_calm(buy(dear, 90_000)).await,
-        Err("that is your own stall".into())
+        Err(w(W::SaidOwnStallText).into())
     );
     let nowhere = FromClient::StallBuy {
         stall: stall + 7,
@@ -957,13 +971,13 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         buyer_hand
             .ask_when_calm(FromClient::Wear { item: cuirass })
             .await,
-        Err("that is not in the inventory".into())
+        Err(w(W::SaidWearNotThereText).into())
     );
     assert_eq!(
         buyer_hand
             .ask_when_calm(FromClient::Wear { item: gem })
             .await,
-        Err("that cannot be worn".into())
+        Err(w(W::UiInventoryWearPart).into())
     );
     tokio::time::sleep(Duration::from_millis(1100)).await;
     let mut two = buyer_hand
@@ -976,8 +990,8 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     assert_eq!(
         two,
         vec![
+            Err(w(W::UiInventoryWearPart).to_string()),
             Err(gate().to_string()),
-            Err("that cannot be worn".to_string())
         ]
     );
     // The keeper's cuirass takes some of it off again: its edge on the chest (12 of the
@@ -1045,8 +1059,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
 /// again when it switches back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_weapon_switched_to_is_what_everyone_sees_in_the_hand() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1269,8 +1282,7 @@ async fn applied(hand: &Hand) -> Build {
 /// gun and behind it; and what is not its own build to change is refused in words.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1379,7 +1391,7 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     let mut greedy = wanted.clone();
     greedy.attributes.con += 1;
     let refused = hand.ask(ask(&greedy)).await.unwrap_err();
-    assert!(refused.contains("points"), "{refused}");
+    assert!(refused.contains("than you have"), "{refused}");
     assert_eq!(mage.stored_build(&town.db).await, now);
 
     // As often as it wants: back to what it was.
@@ -1406,8 +1418,7 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
 /// the lock and the encounter are over.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_not_changed_in_a_fight() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1464,8 +1475,7 @@ async fn a_build_is_not_changed_in_a_fight() {
 /// entry.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_mode_changes_live_and_the_client_is_told() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1517,14 +1527,13 @@ async fn the_mode_changes_live_and_the_client_is_told() {
         .await;
 }
 
-/// A team zone's choice (the arena's keys, a bot's counter-pick) is worn there, at the
-/// next respawn, and is nobody's build: nothing of it is saved, for an unbound character
+/// A team zone's choice (the arena's keys, a bot's counter-pick), one of the content's
+/// presets and nothing else, is worn there, at the next respawn, and is nobody's build: nothing of it is saved, for an unbound character
 /// and for a bound one alike, and the character enters the town as itself. The respawn
 /// is a real one: somebody of the other team stands before it and cuts it down.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1572,18 +1581,32 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
         let ticket = student.ticket_for("arena").await;
         let hand = Hand::join(&ticket, "Student", faces, arena_map.clone()).await;
         assert_eq!(hand.shared.lock().unwrap().own.as_ref(), Some(&own));
-        // Another body's preset, and a whole build of one's own making: both taken for
-        // the next respawn here, and the hub is told neither.
+        // Another body's preset, and then another: both taken for the next respawn here,
+        // and the hub is told neither.
+        let chosen = content.build("blade").unwrap().clone();
+        let blade = FromClient::Respec(BuildChoice::Preset("blade".into()));
         assert_eq!(hand.ask(ironclad.clone()).await, Ok(()), "bound: {bound}");
         assert_eq!(student.stored_build(&town.db).await, own);
-        let mut chosen = content.build("blade").unwrap().clone();
-        chosen.attributes.str_ -= 1;
-        chosen.attributes.con += 1;
-        assert_eq!(
-            hand.ask(FromClient::Respec(BuildChoice::Custom(chosen.clone())))
-                .await,
-            Ok(())
-        );
+        assert_eq!(hand.ask(blade).await, Ok(()));
+        // A build of one's own making is not (S-11): neither a whole one, which could be
+        // any that adds up, nor a body's; and what was chosen before stands.
+        let mut made = chosen.clone();
+        made.attributes.str_ -= 1;
+        made.attributes.con += 1;
+        let elder = content.bodies.iter().find(|b| b.key == "elder").unwrap();
+        let body = BodyChoice {
+            body: "elder".into(),
+            mode: elder.mode,
+            attributes: elder.suggested,
+            aspects: gm_core::matrix::Aspects::NONE,
+            actives: vec![content.find("blink").unwrap()],
+        };
+        for making in [BuildChoice::Custom(made), BuildChoice::Body(body)] {
+            assert_eq!(
+                hand.ask(FromClient::Respec(making)).await,
+                Err("In the Arena you can only switch to a ready-made build.".to_string())
+            );
+        }
         // Worn there: it stands as itself until it falls, and what it stands up in is
         // the build it chose last, on the connection it has.
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -1634,8 +1657,7 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
 /// said in a line.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_late_answer_of_the_hub_is_the_body_s_build_all_the_same() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1740,8 +1762,7 @@ async fn a_late_answer_of_the_hub_is_the_body_s_build_all_the_same() {
 /// the new build. (Until 2026-12-24 either was a reset: cast, ask, cast again.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_change_of_build_resets_no_cooldown_and_the_same_build_changes_nothing() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1808,8 +1829,7 @@ async fn a_change_of_build_resets_no_cooldown_and_the_same_build_changes_nothing
 /// the encounter its recruit struck is engaged.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_not_changed_while_the_squad_fights() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -1924,8 +1944,7 @@ async fn a_build_is_not_changed_while_the_squad_fights() {
 /// the gun was in the hand).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2052,8 +2071,7 @@ fn holds(hand: &Hand) -> Option<(u16, u16)> {
 /// storage), the player is told in a line what to do.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2144,6 +2162,13 @@ async fn the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
     let (_, has) = bran.inventory().await;
     let blade = has.iter().find(|i| i.template == "sword").unwrap().id;
     let direct = Economy::new(town.db.pool().clone());
+    // (The starter's own stays with it for good, ECONOMY.md 9.2: here it stands for a sword
+    // that was found, which can go.)
+    sqlx::query("update items set starter = false where id = $1")
+        .bind(blade)
+        .execute(town.db.pool())
+        .await
+        .unwrap();
     direct.storage_deposit(bran.character, blade).await.unwrap();
     assert_eq!(hand.ask_when_calm(ask(Mode::Action)).await, Ok(()));
     hand.until("the line about empty hands", |s| {
@@ -2160,8 +2185,7 @@ async fn the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
 /// room for them refuses the whole change in a sentence: the body is what it was.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_full_bag_refuses_the_first_switch_in_a_sentence() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2177,7 +2201,11 @@ async fn a_full_bag_refuses_the_first_switch_in_a_sentence() {
         mode: Mode::Fps,
         ..choice.clone()
     }));
-    assert_eq!(hand.ask(fps).await, Err(w(W::SaidBuildNoRoomText).into()));
+    // The sentence names no number: how many places are wanted is one, two or more (a stack
+    // that is carried already takes the new ones up), and the refusal does not say.
+    let why = hand.ask(fps).await.unwrap_err();
+    assert_eq!(why, w(W::SaidBuildNoRoomText));
+    assert!(!why.contains("two"), "{why}");
     assert_eq!(bran.stored_build(&town.db).await, was);
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(told(&hand), "R", "nothing was applied, worn or shown");
@@ -2189,8 +2217,7 @@ async fn a_full_bag_refuses_the_first_switch_in_a_sentence() {
 /// build, and the body wears it: the two hold one build again with no further claim.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_reading_that_names_a_newer_build_brings_it() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2236,8 +2263,7 @@ async fn a_reading_that_names_a_newer_build_brings_it() {
 /// there is sent away; what runs the stack starts it again whole.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_zone_whose_hub_is_gone_ends() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2277,8 +2303,7 @@ async fn a_zone_whose_hub_is_gone_ends() {
 /// at full health (cleared by the zone the same tick, the kit kept).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
@@ -2298,6 +2323,11 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
     } = stand_up(&url, false).await;
     let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
     let buyer = Someone::new(hub_addr, &hub_cert, "Buyer", "blade").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: these are past it.)
+    for id in [smith.character, buyer.character] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
     let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
     let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
     let (sin, cos) = grid.yaw.to_radians().sin_cos();
@@ -2378,7 +2408,7 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
             assert_eq!((i.quantity, i.cap), (3, 5));
             i.does
                 .iter()
-                .find_map(|d| d.strip_prefix("heals ").and_then(|r| r.split(',').next()))
+                .find_map(|d| d.strip_prefix("Heals ")?.strip_suffix(" health"))
                 .and_then(|n| n.parse::<i32>().ok())
                 .expect("what a kit heals, in its words")
         })
@@ -2483,5 +2513,76 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
         .unwrap();
     assert_eq!(healed_to, (hurt + heals).min(full));
     assert_eq!(left, [0, 0, 1, 0]);
+    assert_eq!(direct.audit().await, Ok(0));
+}
+
+/// A kit that was once in a trade is a kit (ECONOMY.md 6): put into the window, taken back
+/// with the trade called off, and used up. The use heals, the cell is empty, and the hub's
+/// next reading does not bring the kit back. (Until 2026-12-24 the trade's row kept the
+/// last unit alive: a kit for ever.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_kit_once_offered_is_gone_after_its_use() {
+    let Some(url) = bots::database_url() else {
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let Town {
+        db,
+        hub_addr,
+        hub_cert,
+        world: _,
+        map,
+        grid,
+    } = stand_up(&url, false).await;
+    let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
+    let owner = Someone::new(hub_addr, &hub_cert, "Owner", "blade").await;
+    let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
+    let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
+    let (sin, cos) = grid.yaw.to_radians().sin_cos();
+    let front = tile + Vec3::new(cos, sin, 0.0) * 52.0;
+    let back = grid.yaw + 180.0;
+    for (who, at, yaw) in [(&smith, tile, grid.yaw), (&owner, front, back)] {
+        let placed = db.place(who.character, "town", (at + up).into(), yaw).await;
+        assert!(placed.unwrap());
+    }
+    // One kit, offered in a trade that came to nothing.
+    let items = gm_content::items::load_items(Path::new(CONTENT)).expect("items");
+    let direct = Economy::new(db.pool().clone()).with_stacks(&items);
+    let kit = direct.grant_stack(owner.character, "kit", 1).await.unwrap();
+    let trade = direct
+        .trade_open(owner.character, smith.character)
+        .await
+        .unwrap();
+    direct
+        .trade_offer_item(trade, owner.character, kit)
+        .await
+        .unwrap();
+    direct.trade_cancel(trade, owner.character).await.unwrap();
+
+    let smith_hand = Hand::join(&smith.ticket().await, "Smith", grid.yaw, map.clone()).await;
+    let owner_hand = Hand::join(&owner.ticket().await, "Owner", back, map.clone()).await;
+    owner_hand
+        .until("the kit on the first cell", |s| s.bar == [1, 0, 0, 0])
+        .await;
+    let full = owner_hand.health();
+    smith_hand.swing().await;
+    let hurt = owner_hand
+        .until("the blow to land", |s| {
+            (s.health < full).then_some(s.health)
+        })
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    owner_hand.press_item(1).await;
+    let left = owner_hand
+        .until("the heal", |s| (s.health > hurt).then_some(s.bar))
+        .await
+        .unwrap();
+    assert_eq!(left, [0; 4], "the one kit is used");
+    // The hub's answer to the use is a reading of what is carried: it has no kit either,
+    // and the zone goes on having none.
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(owner_hand.shared.lock().unwrap().bar, [0; 4], "it is back");
+    assert_eq!(carried(&owner, "kit").await, 0);
     assert_eq!(direct.audit().await, Ok(0));
 }

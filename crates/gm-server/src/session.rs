@@ -172,6 +172,8 @@ pub struct Session {
     report_gate: RequestGate,
     /// Squad entries last told to this client, so an unchanged squad is not sent again.
     pub squad_told: Vec<gm_net::control::SquadEntry>,
+    /// The own part last told (`FromZone::Part`, START.md 5): what the client holds.
+    pub part_told: Option<gm_net::control::TakingPart>,
     /// The zone tick at which the last input datagram arrived (or the join), and whether
     /// any has arrived yet.
     pub last_input_at: u64,
@@ -267,6 +269,7 @@ impl Session {
             travel_gate: RequestGate::default(),
             report_gate: RequestGate::default(),
             squad_told: Vec::new(),
+            part_told: None,
             last_input_at: 0,
             had_input: false,
             damage_dealt: 0,

@@ -70,7 +70,11 @@ Code follows this document; a change to either goes in one commit.
   wrong for five people: somebody who heals or holds the boss deals little, and the 40%
   floor would pay such a member nothing at every kill. **Within a party** a member's
   contribution is now **what it and its companions did**: damage dealt, healing credited,
-  and blows taken (all three are points of health on the ledger already). **Among
+  and blows taken (all three are points of health on the ledger already). Since
+  2026-12-24 it is the one measure of taking part that the journey's stages read too
+  (`Entry::work`, COMPANIONS.md 11): the blows aimed at a body count while it holds the
+  fight, not when it only stands in them, support that mattered counts a little, and a
+  member's contribution is its own work alone (its companions' is the party's). **Among
   parties** nothing changed: a party's eligibility (the 10% floor) and its share are by
   the damage it dealt alone, so that a stranger who stands in the boss's cleave for a
   minute, or mends another party's tank, earns no part of that party's kill (the code
@@ -214,29 +218,32 @@ New in v7:
   name is one a character can have (CLIENT.md 7).
 - **At a join** the body takes the larger of its claim's reading and what the zone already
   has for the character (news kept two minutes for a character without a body, as gear).
-- **Refusals in words** (the hub's reason goes to the zone's log):
+- **Refusals in words** (rows of the table, `said.*`; the hub's reason goes to the zone's log):
 
 | Case | Words |
 |---|---|
-| nobody of that name / not in the game | nobody called NAME is in the game |
-| inviting oneself | that is you |
-| the inviter does not lead | only the party's leader invites |
-| the party is full | the party is full |
-| invited already | NAME has been asked already |
-| too many invitations wait for that character | NAME has too many invitations waiting |
-| no such invitation | that invitation is gone |
-| the answerer is in a party | leave your party first |
-| in no party | you are in no party |
-| removing somebody who is not in it | nobody called NAME is in the party |
-| a zone without a hub | this zone has no parties |
-| a name no character can have | nobody can be called that |
-| the asker is a ghost (on its way to another zone) | not now |
-| a trade with a body that is not a person here | there is nobody there to trade with |
-| a trade with somebody out of reach | walk up to them to trade |
-| the hub would not open the trade | the trade did not open: WHY |
-| the party is in a fight here, the joiner is not | your party is in a fight: you are of it when the fight is over |
-| removed, or leaving, in the middle of a fight | the party changes for you when this fight is over |
-| entering a zone whose fight one left | the fight you left here is not over: come back when it is |
+| nobody of that name / not in the game | Nobody called NAME is in the game. |
+| inviting oneself | You cannot invite yourself. |
+| the inviter does not lead | Only the party's leader invites. |
+| the party is full | The party is full. |
+| invited already | NAME has been asked already. |
+| too many invitations wait for that character | NAME has too many invitations waiting. |
+| no such invitation | That invitation is gone. |
+| the answerer is in a party | Leave your party first. |
+| in no party | You are in no party. |
+| removing somebody who is not in it | Nobody called NAME is in the party. |
+| a zone without a hub | That cannot be done here. |
+| a name no character can have | Nobody can be called that. |
+| the asker is a ghost (on its way to another zone) | Not right now. |
+| a trade with a body that is not a person here | There is nobody there to trade with. |
+| a trade with somebody out of reach | Walk up to them to trade. |
+| the hub would not open the trade | The trade did not open. WHY |
+| an accept of an offer that has changed | The offer just changed. Look at it first. |
+| an accept when the other has gone elsewhere | They are not here any more. The trade was called off. |
+| the coin or the room is not there when both accepted (whoever it is of: the one who is told may be the other) | One of you has less coin than was offered. Look at the offer again.; One of you has no room for what was offered. If that is you, make room and accept again. |
+| the party is in a fight here, the joiner is not | Your party is in a fight. You join it when the fight is over. |
+| removed, or leaving, in the middle of a fight | Your party changes when this fight is over. |
+| entering a zone whose fight one left | The fight you left here is not over. Come back when it is. |
 | a party of people begins a fight that has role trials | a party of people passes no role trial: those are for one player and a squad |
 | the hub is past its limit / silent / anything else | as ITEMS.md 5 |
 
@@ -357,8 +364,8 @@ A page of the menu (ECONOMY.md 11 is the rule; the hub had the requests since Ph
 the kit (CLIENT.md 3): `ui.window`, each window as large as a dry run of its content says, at
 most 620 by 352 dots; every widget has an id; every word is the table's (`ui.people`,
 `ui.trade`, `ui.tavern`), and **every button that is off says why in a sentence**. No rule of
-this document changed. What the hub and the zone still say in their own words is made the
-table's by `goods::heard` until the servers take their sentences from it (WORDS.md 7).
+this document changed. What the hub and the zone say comes from the same table (WORDS.md 5.4)
+and is shown as it comes.
 
 ### 8.1 People (`P`, or the menu; script name `people`)
 

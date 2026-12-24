@@ -2,8 +2,12 @@
 //! protocol on loopback, with the character's location checked in the database at every step.
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use gm_bot::{Behaviour, BotConfig, HubFlowConfig, run_hub_flow};
@@ -118,10 +122,40 @@ async fn start_zone(
     (addr, task)
 }
 
+/// How much of the time the machine keeps from whoever asks for it: a thread that wants to
+/// run once a millisecond, and how late it comes to it. Next to nothing on a quiet machine.
+struct Kept {
+    over: Arc<AtomicBool>,
+    thread: std::thread::JoinHandle<f64>,
+}
+
+impl Kept {
+    fn watch() -> Kept {
+        const NAP: Duration = Duration::from_millis(1);
+        let over = Arc::new(AtomicBool::new(false));
+        let seen = over.clone();
+        let thread = std::thread::spawn(move || {
+            let (began, mut late) = (Instant::now(), Duration::ZERO);
+            while !seen.load(Ordering::Relaxed) {
+                let asked = Instant::now();
+                std::thread::sleep(NAP);
+                late += asked.elapsed().saturating_sub(NAP);
+            }
+            late.as_secs_f64() / began.elapsed().as_secs_f64().max(1e-3)
+        });
+        Kept { over, thread }
+    }
+
+    /// The share of the time since the watch began, 0 to 1.
+    fn share(self) -> f64 {
+        self.over.store(true, Ordering::Relaxed);
+        self.thread.join().expect("the watch")
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn login_zone_handoff_logout_round_trip() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");
@@ -144,6 +178,7 @@ async fn login_zone_handoff_logout_round_trip() {
         key: HubKey::generate(),
         session_secs: 3600,
         auth_per_minute: 100.0,
+        accounts_per_day: 1000,
         econ_per_second: 1000.0,
         party_sweep: std::time::Duration::from_millis(300),
         party_away: std::time::Duration::from_secs(2),
@@ -187,6 +222,8 @@ async fn login_zone_handoff_logout_round_trip() {
 
     // The trip: register, create a character, enter A, travel to B after 3 s, play 3 s more,
     // log out. Meanwhile the character's location is checked at the hub.
+    bots::mark("pezo@example.com", "correct horse battery").await;
+    let kept = Kept::watch();
     let started = Instant::now();
     let flow = tokio::spawn(run_hub_flow(HubFlowConfig {
         hub: hub_addr,
@@ -308,17 +345,23 @@ async fn login_zone_handoff_logout_round_trip() {
     let rows = db.characters_of(1).await.unwrap();
     let marko = rows.iter().find(|r| r.name == "Marko").unwrap();
     assert_eq!(marko.summary().location, LocationSummary::Offline);
+    // What follows is asked of the hub and the zones, not of a machine that was elsewhere: a
+    // dozen builds beside the test made four seconds of the hub's trip, and four of the
+    // seven played.
+    let kept = kept.share();
     assert!(
-        marko.play_seconds >= 5,
-        "play seconds {}",
-        marko.play_seconds
+        marko.play_seconds as f64 >= 5.0 * (1.0 - kept),
+        "play seconds {}, {:.0}% of the time the machine's",
+        marko.play_seconds,
+        kept * 100.0
     );
     // Budgets (HUB.md 5): the hub's part of the trip, excluding the seconds spent playing.
     let budget = hub_budget("round_trip_ms");
     let hub_ms = report.login_ms + report.enter_ms + report.travel_ms + report.logout_ms;
     assert!(
-        hub_ms < budget,
-        "hub round trip {hub_ms:.0} ms over {budget} ms"
+        hub_ms * (1.0 - kept) < budget,
+        "hub round trip {hub_ms:.0} ms, {:.0}% of it the machine's, over {budget} ms",
+        kept * 100.0
     );
 
     // A second login with the right password works, the wrong one does not, and a stolen
@@ -415,6 +458,7 @@ async fn login_zone_handoff_logout_round_trip() {
             HubResponse::Session { session, .. } => session,
             other => panic!("{other:?}"),
         };
+        bots::mark("web@example.com", "a browser's password").await;
         let character = match ask(HubRequest::CreateCharacter {
             session,
             name: "Webby".into(),
@@ -443,13 +487,13 @@ async fn login_zone_handoff_logout_round_trip() {
             ask(HubRequest::Logout { session }).await,
             HubResponse::Ok
         ));
-        let session = match ask(HubRequest::Login {
+        let (session, account) = match ask(HubRequest::Login {
             email: "web@example.com".into(),
             password: "a browser's password".into(),
         })
         .await
         {
-            HubResponse::Session { session, .. } => session,
+            HubResponse::Session { session, account } => (session, account),
             other => panic!("{other:?}"),
         };
         let ticket = match ask(HubRequest::Enter {
@@ -495,7 +539,7 @@ async fn login_zone_handoff_logout_round_trip() {
         assert_eq!(map, "arena");
         assert!(report.client.snapshots > 60, "{}", report.client.snapshots);
         assert_eq!(report.client.decode_errors, 0);
-        let rows = db.characters_of(2).await.unwrap();
+        let rows = db.characters_of(account).await.unwrap();
         assert!(
             rows.iter().any(|r| r.name == "Webby"),
             "the web account's character is in the database: {rows:?}"

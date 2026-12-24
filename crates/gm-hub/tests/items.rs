@@ -3,13 +3,15 @@
 //! by everything that moves or destroys items, the claim, the players' messages and the
 //! limit on them. Needs `GM_TEST_DATABASE_URL`; without it the test is skipped.
 
+mod bots;
+
 use std::path::Path;
 use std::time::Duration;
 
 use gm_core::matrix::Gear;
 use gm_core::tick::TickRate;
 use gm_core::vocab::DamageType;
-use gm_hub::economy::{EconError, Economy, INVENTORY_SLOTS, MAX_PARTS, NOT_CARRIED, WORN};
+use gm_hub::economy::{EconError, Economy, INVENTORY_SLOTS, MAX_PARTS};
 use gm_hub::protocol::{
     BuildChoice, CharacterId, CharacterState, EconOp, EconReply, GearReading, HubError, HubRequest,
     HubResponse, ItemSummary, ListingSummary, PLACE_ARMOUR, PLACE_NONE, PLACE_OFF, PLACE_WEAPON,
@@ -18,9 +20,13 @@ use gm_hub::protocol::{
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_hub_proto::player::{PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse};
 use gm_net::transport::{Identity, hub_server_config};
+use gm_words::{W, w};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "items-test-secret";
+/// What the hub says of a stone in a jerkin, and of a request that is none.
+const NO_STONE: &str = "No Element Stone fits into Jerkin.";
+const NOT_POSSIBLE: &str = "That is not possible.";
 
 async fn zone(addr: std::net::SocketAddr, cert: &[u8], id: &str) -> HubClient {
     let client = HubClient::connect_with_cert(addr, cert.to_vec())
@@ -42,6 +48,7 @@ async fn zone(addr: std::net::SocketAddr, cert: &[u8], id: &str) -> HubClient {
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
     client
 }
 
@@ -97,6 +104,7 @@ async fn player(
     else {
         panic!("register")
     };
+    bots::mark(&format!("{name}@example.test"), "correct horse battery").await;
     let HubResponse::Character(c) = client
         .request(&HubRequest::CreateCharacter {
             session,
@@ -230,6 +238,7 @@ fn config(
         key: HubKey::generate(),
         session_secs: 3600,
         auth_per_minute: 100.0,
+        accounts_per_day: 1000,
         econ_per_second: 1000.0,
         party_sweep: std::time::Duration::from_millis(300),
         party_away: std::time::Duration::from_secs(2),
@@ -250,8 +259,7 @@ static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     let _database = DATABASE.lock().await;
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");
@@ -280,6 +288,11 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     let (smith_conn, smith_s, smith, smith_state) =
         player(addr, &cert, &town, "town", "Smith").await;
     let (other_conn, other_s, other, _) = player(addr, &cert, &town, "town", "Other").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: both are past it.)
+    for id in [smith, other] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
 
     // An operator's hand (ITEMS.md 4): the best sword and the best cuirass the content
     // allows, a plain sword, and a sword for somebody else. A grant obeys a craft's rule
@@ -324,7 +337,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         direct
             .grant_item(smith, "cuirass", &best, room("cuirass").as_deref())
             .await,
-        Err(EconError::Invalid("a cuirass takes no catalyst".into()))
+        Err(EconError::Invalid(NO_STONE.into()))
     );
     assert_eq!(
         direct.grant_item(smith + 99, "sword", &iron, None).await,
@@ -346,35 +359,28 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         panic!("grant")
     };
     let ember = parts[0];
-    // A craft over the wire obeys the template's room too.
+    // A craft over the wire (the forge's: a session has no other) obeys the template's
+    // room too.
+    let forge = |template: &str, components: Vec<i64>| {
+        let op = ZoneEconOp::Forge {
+            character: smith,
+            template: template.into(),
+            components,
+            fee: 0,
+        };
+        zone_econ(&town, op)
+    };
     assert_eq!(
-        econ(
-            &smith_conn,
-            smith_s,
-            smith,
-            EconOp::Craft {
-                template: "cuirass".into(),
-                components: parts.clone()
-            }
-        )
-        .await,
-        Err(HubError::Invalid("a cuirass takes no catalyst".into()))
+        forge("cuirass", parts.clone()).await,
+        Err(HubError::Invalid(NO_STONE.into()))
     );
 
     // More parts than an item has places for: refused before the hub looks at any of them
     // (each would cost it statements, and the ids need not even exist).
+    let many = (1..=MAX_PARTS as i64 + 1).map(|i| 1_000_000 + i).collect();
     assert_eq!(
-        econ(
-            &smith_conn,
-            smith_s,
-            smith,
-            EconOp::Craft {
-                template: "sword".into(),
-                components: (1..=MAX_PARTS as i64 + 1).map(|i| 1_000_000 + i).collect()
-            }
-        )
-        .await,
-        Err(HubError::Invalid("too many components".into()))
+        forge("sword", many).await,
+        Err(HubError::Invalid(NOT_POSSIBLE.into()))
     );
 
     // What an item is and does is the hub's to say (ITEMS.md 3.2), numbers and words: no
@@ -392,15 +398,16 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     assert_eq!(have.len(), 6);
     let shown = find(&have, sword);
     assert_eq!((shown.place, shown.edge), (PLACE_WEAPON, sword_edge));
-    assert_eq!(shown.what, "a weapon, 195 of 250");
+    assert_eq!(shown.what, "Weapon");
     assert_eq!(
         shown.does,
         [
-            "slash +15.0%",
-            "fire +12.3%",
-            "burns one blow in five for 2.0 s",
-            "its burns last 200% as long",
-            "blows cost 75% of their stamina"
+            "Slash damage +15%",
+            "Fire damage +12%",
+            "One blow in 5 leaves the target Burning for 2 s",
+            "Burning from your blows lasts 100% longer",
+            "Blows cost \u{2212}25% stamina",
+            "Quality 195 of 250",
         ]
     );
     // Whose hands it is for (EQUIPMENT.md 2): the presets whose kits hold a sword, by
@@ -411,17 +418,22 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         (shown.place, shown.edge),
         (PLACE_ARMOUR, [165, 165, 165, 0, 0, 0, 0, 0, 0])
     );
-    assert_eq!(shown.what, "an armour, 165 of 250");
+    assert_eq!(shown.what, "Armour");
     assert_eq!(
         shown.does,
-        ["physical -13.0%", "blocks cost 75% of their stamina"]
+        [
+            "Weapon damage taken \u{2212}13%",
+            "Blocks cost \u{2212}25% stamina",
+            "Quality 165 of 250",
+        ]
     );
     assert_eq!(shown.hands, "");
     assert_eq!(find(&have, plain).edge, plain_edge);
     let shown = find(&have, ember);
     assert_eq!((shown.place, shown.edge), (PLACE_NONE, [0; 9]));
-    assert_eq!(shown.what, "a catalyst, for crafting");
-    assert!(shown.does.is_empty());
+    assert_eq!(shown.what, "Element Stone");
+    // A part in the inventory says what it does, as the smith's ware does.
+    assert_eq!(shown.does, items.material_words("catalyst/ember"));
     assert!(have.iter().all(|i| !i.worn));
 
     // Wearing is asked for by the zone the character plays in (ITEMS.md 2), and answered
@@ -461,10 +473,13 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     );
 
     // Worn is not for sale (ITEMS.md 1): everything that moves or destroys an item refuses.
-    let worn = || Err(HubError::Invalid(WORN.into()));
+    let worn = || Err(HubError::Invalid(w(W::UiInventoryWornFirst).into()));
     let smiths = |op: EconOp| econ(&smith_conn, smith_s, smith, op);
     assert_eq!(smiths(EconOp::StorageDeposit { item: sword }).await, worn());
-    assert_eq!(smiths(EconOp::Decompose { item: sword }).await, worn());
+    assert_eq!(
+        direct.decompose(smith, sword).await,
+        Err(EconError::State(w(W::UiInventoryWornFirst).into()))
+    );
     let open = ZoneEconOp::TradeOpen { a: smith, b: other };
     let EconReply::Id(trade) = zone_econ(&town, open).await.unwrap() else {
         panic!("trade")
@@ -505,11 +520,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         worn()
     );
     assert!(matches!(
-        smiths(EconOp::Craft {
-            template: "sword".into(),
-            components: vec![sword, ember]
-        })
-        .await,
+        forge("sword", vec![sword, ember]).await,
         Err(HubError::Invalid(_))
     ));
     // The database is the last line: whatever code moved or deleted it would be refused.
@@ -535,11 +546,11 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     // What cannot be worn, and whose.
     assert_eq!(
         wear(&town, smith, ember).await,
-        Err(HubError::Invalid("that cannot be worn".into()))
+        Err(HubError::Invalid(w(W::UiInventoryWearPart).into()))
     );
     assert_eq!(
         wear(&town, smith, theirs).await,
-        Err(HubError::Invalid(NOT_CARRIED.into()))
+        Err(HubError::Invalid(w(W::SaidWearNotThereText).into()))
     );
     assert_eq!(
         wear(&town, smith, sword + 1_000).await,
@@ -547,7 +558,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     );
     assert_eq!(
         wear(&town, other, sword).await,
-        Err(HubError::Invalid(NOT_CARRIED.into()))
+        Err(HubError::Invalid(w(W::SaidWearNotThereText).into()))
     );
 
     // A weapon is the mode's business and nobody else's (GEAR.md 2 and 5): the blade may
@@ -562,7 +573,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         .grant_item(smith, "musket", &iron, room("musket").as_deref())
         .await
         .unwrap();
-    let words = "a musket is a firearm: only a gun build holds one";
+    let words = w(W::SaidBuildGunStyleText);
     assert_eq!(
         wear(&town, smith, musket).await,
         Err(HubError::Invalid(words.into()))
@@ -570,7 +581,6 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     let have = inventory(&smith_conn, smith_s, smith).await;
     let shown = find(&have, musket);
     assert!(!shown.fits && !shown.worn, "{shown:?}");
-    assert_eq!(shown.does.last().map(String::as_str), Some(words));
     assert_eq!(shown.hands, "Musketeer");
     let shown = find(&have, staff);
     assert!(shown.fits && !shown.worn, "{shown:?}");
@@ -647,7 +657,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
             }
         )
         .await,
-        Err(HubError::Invalid("the offer changed".into()))
+        Err(HubError::Invalid(w(W::SaidTradeChangedText).into()))
     );
 
     // Taking off: by the item, and taking off what is not worn changes nothing.
@@ -686,13 +696,13 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     assert_eq!(
         wear_in(&town, smith, cuirass, PLACE_OFF).await,
         Err(HubError::Invalid(
-            "a cuirass does not go on the left hand".into()
+            "That is not worn in the off hand. It goes on the chest.".into()
         ))
     );
     assert_eq!(
         wear_in(&town, smith, staff, PLACE_OFF).await,
         Err(HubError::Invalid(
-            "a staff does not go on the left hand".into()
+            "That is not worn in the off hand. It goes in the main hand.".into()
         ))
     );
     let pistol = direct
@@ -701,9 +711,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         .unwrap();
     assert_eq!(
         wear(&town, smith, pistol).await,
-        Err(HubError::Invalid(
-            "a pistol is a firearm: only a gun build holds one".into()
-        ))
+        Err(HubError::Invalid(words.into()))
     );
     let dagger = direct
         .grant_item(smith, "dagger", &iron, room("dagger").as_deref())
@@ -717,7 +725,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     );
     assert_eq!(
         wear_in(&town, smith, plain, 99).await,
-        Err(HubError::Invalid("no such place".into()))
+        Err(HubError::Invalid(NOT_POSSIBLE.into()))
     );
     // A shield goes into the left hand by nature, takes the plain sword's place there,
     // and guards beside the cuirass for half of itself: 99 + 40 / 2 of a blow is 119.
@@ -734,8 +742,11 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
         (shown.place, shown.worn_in, shown.off),
         (PLACE_OFF, PLACE_OFF, false)
     );
-    assert_eq!(shown.what, "a shield, 40 of 250");
-    assert_eq!(shown.does, ["physical -3.5%"]);
+    assert_eq!(shown.what, "Off hand");
+    assert_eq!(
+        shown.does,
+        ["Weapon damage taken \u{2212}4%", "Quality 40 of 250"]
+    );
     assert!(!find(&have, plain).worn, "the shield took the left hand");
 
     // The body's places and the accessory (EQUIPMENT.md 10.8): each counts for its share
@@ -782,7 +793,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
             gm_hub::protocol::PLACE_ACCESSORY
         ]
     );
-    assert_eq!(find(&have, ring).what, "a trinket, 40 of 250");
+    assert_eq!(find(&have, ring).what, "Accessory");
     assert_eq!(gear.dealt, [165, 0, 0, 155, 5, 5, 5, 5, 5]);
     assert_eq!(
         gear.taken,
@@ -797,7 +808,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     assert_eq!(
         wear_in(&town, smith, trousers, gm_hub::protocol::PLACE_HEAD).await,
         Err(HubError::Invalid(
-            "a trousers does not go on the head".into()
+            "That is not worn on the head. It goes on the legs.".into()
         ))
     );
     let reading = wear_in(&town, smith, ring, gm_hub::protocol::PLACE_ACCESSORY)
@@ -812,7 +823,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     assert_eq!(
         wear_in(&town, smith, shield, PLACE_WEAPON).await,
         Err(HubError::Invalid(
-            "a shield does not go on the right hand".into()
+            "That is not worn in the main hand. It goes in the off hand.".into()
         ))
     );
     // The one sword asked into the left hand moves there: the right hand is empty, and
@@ -1159,8 +1170,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     let _database = DATABASE.lock().await;
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");
@@ -1187,18 +1197,25 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     let town = zone(addr, &cert, "town").await;
     let (smith_conn, smith_s, smith, _) = player(addr, &cert, &town, "town", "Smith").await;
     let (other_conn, other_s, other, _) = player(addr, &cert, &town, "town", "Other").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: both are past it.)
+    for id in [smith, other] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
 
     // A grant lands on the stack carried, up to the cap of 30 balls.
     let balls = direct.grant_stack(smith, "ball", 10).await.unwrap();
     assert_eq!(direct.grant_stack(smith, "ball", 15).await.unwrap(), balls);
     assert_eq!(
         direct.grant_stack(smith, "ball", 10).await,
-        Err(EconError::Invalid(gm_hub::economy::at_the_cap("ball")))
+        Err(EconError::Invalid(
+            "That is too many. The limit is Musket Ball \u{d7}30.".into()
+        ))
     );
     let kits = direct.grant_stack(smith, "kit", 2).await.unwrap();
     assert!(matches!(
         direct.grant_stack(smith, "sword", 1).await,
-        Err(EconError::Invalid(_))
+        Err(EconError::Malformed(_))
     ));
     let EconReply::Holder { items: carried, .. } =
         econ(&smith_conn, smith_s, smith, EconOp::Inventory)
@@ -1210,14 +1227,14 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     assert_eq!(carried.len(), 2, "one row a stack: {carried:?}");
     let ball = carried.iter().find(|i| i.id == balls).unwrap();
     assert_eq!((ball.quantity, ball.cap), (25, 30));
-    assert_eq!(ball.what, "ball ×25 of 30");
+    assert_eq!(ball.what, "Supplies");
     assert_eq!(ball.place, PLACE_NONE);
     let kit = carried.iter().find(|i| i.id == kits).unwrap();
     assert_eq!((kit.quantity, kit.cap), (2, 5));
-    assert_eq!(kit.does, vec!["heals 30, used with F".to_string()]);
+    assert_eq!(kit.does, ["Heals 30 health"]);
     assert_eq!(
         ball.does,
-        vec!["loads the Musket: carried is loaded, R reloads".to_string()],
+        ["Goes into the Musket by itself from your inventory"],
         "a stack of rounds says which gun it loads (MODES.md 10.2)"
     );
 
@@ -1447,7 +1464,8 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     assert_eq!(
         buy(listing2).await,
         Err(HubError::Invalid(gm_hub::economy::at_the_cap(
-            "pistol_round"
+            "pistol_round",
+            64
         ))),
         "56 + 16 is past 64"
     );
@@ -1460,4 +1478,130 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     assert_eq!(coin, 99, "one sale paid, the refused one not");
     let audit = direct.audit().await.unwrap();
     assert_eq!(audit, 0, "the books balance");
+}
+
+/// A session takes what a player has (ECONOMY.md 10), whichever encoding it speaks: the
+/// requests of `EconOp` that no screen asks are refused, a craft with no forge and no fee
+/// first of all, and a contract, which would move coin between two characters who never
+/// met. The forge's own path, through the zone, makes the thing and burns its fee.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_asks_only_what_a_player_has() {
+    let _database = DATABASE.lock().await;
+    let Some(url) = bots::database_url() else {
+        return;
+    };
+    let db = Db::connect(&url).await.expect("database");
+    db.migrate().await.expect("migrations");
+    db.wipe().await.expect("wipe");
+    let content = gm_content::load_dir(Path::new(CONTENT), TickRate::COMBAT).expect("content");
+    let items = gm_content::items::load_items(Path::new(CONTENT)).expect("items");
+    let identity = Identity::generate(&[gm_hub::HUB_SERVER_NAME, "localhost"]).unwrap();
+    let cert = identity.cert_der().to_vec();
+    let endpoint = quinn::Endpoint::server(
+        hub_server_config(&identity).unwrap(),
+        "127.0.0.1:0".parse().unwrap(),
+    )
+    .unwrap();
+    let addr = endpoint.local_addr().unwrap();
+    let _hub = tokio::spawn(gm_hub::run(
+        config(content, &items),
+        db.clone(),
+        endpoint,
+        std::future::pending(),
+    ));
+    let direct = Economy::new(db.pool().clone());
+    let town = zone(addr, &cert, "town").await;
+    let (smith_conn, smith_s, smith, _) = player(addr, &cert, &town, "town", "Smith").await;
+    let (_, _, other, _) = player(addr, &cert, &town, "town", "Other").await;
+    direct.grant_coin_as(smith, 500, "grant", 0).await.unwrap();
+    direct.grant_coin_as(other, 500, "grant", 0).await.unwrap();
+    let made = ["core/iron", "frame/oak"];
+    let EconReply::Ids(parts) = zone_econ(
+        &town,
+        ZoneEconOp::GrantComponents {
+            grants: made.iter().map(|m| (smith, m.to_string())).collect(),
+            reference: 1,
+        },
+    )
+    .await
+    .unwrap() else {
+        panic!("grant")
+    };
+    let asks = |op: EconOp| econ(&smith_conn, smith_s, smith, op);
+    let refused = Err(HubError::Unauthorized);
+
+    // The craft: the parts are the character's and make a sword; a session may not say so.
+    let craft = EconOp::Craft {
+        template: "sword".into(),
+        components: parts.clone(),
+    };
+    assert_eq!(asks(craft).await, refused);
+    assert_eq!(inventory(&smith_conn, smith_s, smith).await.len(), 2);
+
+    // The contract: neither posted by a session nor accepted by one. One that is on the
+    // books takes nobody's coin.
+    let post = EconOp::ContractPost {
+        instance: "nowhere".into(),
+        price: 1,
+        collateral: 400,
+    };
+    assert_eq!(asks(post).await, refused);
+    let contract = direct
+        .contract_post(other, "nowhere", 1, 400)
+        .await
+        .unwrap();
+    let accept = EconOp::ContractAccept {
+        contract,
+        sellers: vec![smith],
+    };
+    assert_eq!(asks(accept).await, refused);
+    assert_eq!(direct.inventory(smith).await.unwrap().0, 500);
+    assert_eq!(direct.inventory(other).await.unwrap().0, 500);
+
+    // And the rest that has no screen.
+    for op in [
+        EconOp::Decompose { item: parts[0] },
+        EconOp::StallClose,
+        EconOp::BuyOrderPost {
+            material: "core/iron".into(),
+            price: 1,
+            quantity: 1,
+        },
+        EconOp::BuyOrderFill {
+            order: 1,
+            item: parts[0],
+        },
+        EconOp::BuyOrderCancel { order: 1 },
+        EconOp::ContractCancel { contract },
+        EconOp::ChestDeposit {
+            chest: 1,
+            item: parts[0],
+        },
+        EconOp::ChestWithdraw {
+            chest: 1,
+            item: parts[0],
+        },
+    ] {
+        assert_eq!(asks(op.clone()).await, refused, "{op:?}");
+    }
+
+    // The forge: the zone saw the smith at one, the fee is the one it was shown, and it is
+    // burned.
+    let fee = items.craft_fee("sword", made).expect("a sword is forged");
+    assert!(fee > 0);
+    let burned = direct.supply().await.unwrap().burned;
+    let forged = zone_econ(
+        &town,
+        ZoneEconOp::Forge {
+            character: smith,
+            template: "sword".into(),
+            components: parts,
+            fee,
+        },
+    )
+    .await;
+    assert!(matches!(forged, Ok(EconReply::Id(_))), "{forged:?}");
+    assert_eq!(direct.supply().await.unwrap().burned, burned + fee);
+    assert_eq!(direct.inventory(smith).await.unwrap().0, 500 - fee);
+    assert_eq!(direct.audit().await, Ok(0));
 }

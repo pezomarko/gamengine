@@ -47,6 +47,41 @@ Section 8 records the independent design review this version went through.
   [--character NAME] [--zone ID]`; they log in, pick a character and a zone, receive a ticket,
   and connect to the zone with it. `--connect` without a hub still works for development.
 
+### 2.1 Bots (2026-12-24, migration 0026)
+
+**A bot is an account an operator marked**, `accounts.bot`, and not one that is called like
+one. `gm-hub --bot-accounts NAME,NAME,...`, run on the database's machine as
+`--grant-moderator` is, makes the accounts that are not there with the password in
+`GM_BOT_PASSWORD` and marks them; nothing else sets the column. The names it takes are in the
+bots' domain, `@bots.test`, so that a slip of the operator's hand cannot take a person's
+account. `scripts/dev/play.sh` runs it for every account it registers, by its exact name,
+before the hub is asked anything, and makes the password itself (`bots-password` in the play
+directory, mode 0600, beside `zone-secret`): it is in no file of the repository and on no
+command line.
+
+What the mark means, and what is asked for it:
+
+- **A marked account logs in from the hub's own machine only** (a peer on loopback, which the
+  stack's bots are on every stack), and a name in the bots' domain is **registered** there
+  only. Any other peer is answered `Credentials` at the login, with the right password as
+  with a wrong one, and after the same work. At the registration it is told that the name is
+  kept for the game (`said.account_kept`), a name that is taken as one that is not: the whole
+  domain has one answer. (Until 2026-12-24, 16:00, that was `Credentials` too, and a person who
+  asked for such a name read "Wrong account name or password." in the form for a new account.)
+- **A preset at creation is a marked account's.** Anybody else who names one is told what
+  buying an ability is told (`said.build_nothing_bought`): a preset is a body with up to three
+  abilities that no stage of the journey locks.
+- Its characters are given the journey by the stack that runs them (`pass_bots` in play.sh)
+  and are owed no starter kit (START.md 4).
+
+Until then the bots' password was a word in `play.sh`, in a public repository, on the public
+server as on the LAN's; every character of every account whose name ended in `@bots.test` was
+given all seven trials, the rite with them, at each start of a stack; and anybody could
+register such a name. Rejected: a pattern on the name with the domain shut (whoever is
+already in stays in, and a name goes on deciding what an account is); a password alone (it
+says who may be a bot and leaves the hub unable to tell one, which creation needs); the mark
+for every account of the domain in the migration (it would have marked strangers).
+
 ## 3. Hub protocol
 
 Transport: QUIC with the idle timeout and keep-alive of PROTOCOL.md 1 (10 s, 2 s), **1,024**
@@ -76,7 +111,7 @@ enum HubRequest {
     Login { email: String, password: String },
     // accounts (session: the Login response's session id, 24 h, in-memory)
     Characters { session: SessionId },
-    CreateCharacter { session: SessionId, name: String, build: BuildChoice },  // a body with nothing bought, or a preset name; a whole build is refused since 2026-12-24 (BODIES.md 3.5)
+    CreateCharacter { session: SessionId, name: String, build: BuildChoice },  // a body with nothing bought; a preset's name from a bot's account (2.1); a whole build is refused since 2026-12-24 (BODIES.md 3.5)
     // (The players' `SetBuild` of an offline character went with `HUB_VERSION` 22, MATRIX.md 20;
     //  since 25 a zone asks `SetBuild { character, build }` for a character playing in it, 3.9.)
     ListZones { session: SessionId },
@@ -163,6 +198,16 @@ blocking pool behind a semaphore of 8 permits; a ninth concurrent `Register`/`Lo
 `Busy` rather than stalling the executor that carries the zones' heartbeats. `Register` and
 `Login` are rate limited per source address (a token bucket of 10 per minute).
 
+**Accounts a day (2026-12-24, ECONOMY.md 9.2).** Beside that bucket an address may **make** so
+many accounts in any 24 hours: `--accounts-per-day`, 5 unless told otherwise. What the journey
+pays it pays every account, and an account costs nothing. Only an account that was made counts
+(a name that is taken or that cannot be costs nothing), a login never does, and the refusal is
+a sentence (`Invalid`, `said.account_too_many`), not `Busy`: waiting a minute does not help.
+The times are kept in memory, so a hub that starts again counts from nothing; an address is
+the whole address (no stack listens on IPv6, where one house has a whole prefix of them). Peers
+on loopback are left out as they are of the two limiters below. `scripts/dev/play.sh` passes
+1000 on a stack for testing and leaves a public one the default; the gates pass 100000.
+
 **The zone secret and the limiters (2026-12-23).** The secret in `ZoneHello` is compared in a
 time that depends on the lengths only, and wrong ones are counted per source address: after
 five, that address's hellos are answered `Busy` unread, right secret or wrong, and one guess
@@ -178,8 +223,9 @@ zones: a zone listener of its own on loopback is not built.
 
 `EconOp` and `ZoneEconOp` are listed in `gm-hub-proto::protocol` and specified by ECONOMY.md:
 every op is one database transaction. `Econ` is refused with `NotFound` unless the character
-belongs to the session's account, and with `Busy` past five requests a second for one account
-(3.9). `ZoneEcon` is refused with `Unauthorized` on any connection
+belongs to the session's account, with `Unauthorized` for a request `PlayerEcon` does not have
+(since 2026-12-24, in either encoding: ECONOMY.md 10), and with `Busy` past five requests a
+second for one account (3.9). `ZoneEcon` is refused with `Unauthorized` on any connection
 that has not said `ZoneHello`; a zone grants only to characters playing in it and decides only
 contracts whose instance it is.
 
@@ -427,23 +473,39 @@ it does not know goes on to the next: one stream, one notice.
   whose stage has not passed, or which wait for a fought stage before it; the body skill is
   never locked. `HubRequest::Trial` records the pass and, at the first pass of a stage's
   trial, pays the stage's reward in the same transaction (`Economy::pass_trial`: coin out of
-  the source under the reason `journey`, the stage's place on the journey as the
-  reference; kits onto the `kit` stack up to its cap; the stack of the firearm in hand
-  filled to its cap; a stack that would need a slot the inventory lacks is not paid). No
-  pass wakes the Essence since 2026-12-24: the rite does (below). The reward is
+  the source under the reason `journey`, once an account (`journey_paid`), the stage's
+  place on the journey as the reference; the `kit` stack filled up to the reward's
+  `kits`; the stack of the firearm in hand filled to its cap; a stack that would need a slot
+  the inventory lacks is not paid). No pass wakes the Essence since 2026-12-24: the rite
+  does (below). The reward is
   paid only by the statement that inserted the row: a second report of the same pass pays
   nothing and keeps the faster time.
 - **A pass answered** (`HUB_VERSION` 28, 2026-12-24; review finding J-03). `Trial` is
-  answered `Passed(TrialPass { first, paid, gear })`: whether this report wrote the row,
-  what it paid, and, for a stage's trial of a character still playing in the reporting
+  answered `Passed(TrialPass { first, paid, coin_went_to, gear })`: whether this report wrote
+  the row, what it paid, the name of the account's other character that had the stage's coin when
+  this one is paid none for that (`coin_went_to`, `HUB_VERSION` 30, ECONOMY.md 9.2), and,
+  for a stage's trial of a character still playing in the reporting
   zone, the reading after it (the zone takes it from the answer, so its player is told
-  the verdict before what it opened; no separate notice is sent then). A character that
+  the verdict before what it opened; no separate notice is sent then). A second report
+  names it too. A character that
   has gone on to another zone has that zone told instead. The hub takes a `Trial` from
   the zone the character plays in **or was in last** (its place belongs to it, or it is in
   transit out of it): a pass in the moment of a leaving save or a handoff is a pass; any
   other zone is `Unauthorized`. Passes are taken in any order (START.md 5). A zone repeats
   the report until it is answered (`HubLink::trial`, as `grant_kill`); `Busy` is repeated,
-  any other refusal is final.
+  and since v29 `Internal` too (the write is idempotent, and one error of the database is no
+  reason to lose a pass); any other refusal is final.
+- **A pass answered twice** (`HUB_VERSION` 29, 2026-12-24; review finding S-07). What a pass
+  paid its character is on its own row, written in its transaction (`trials.paid`,
+  migration 0028: `{"coin": 2, "kits": 3, "ammo": true}`, what really went into the bag;
+  null where no stage's pay was reckoned). A report of a pass that is on the books is
+  answered `first: false` with **what the first pass paid** and `age_ms`, how long ago that
+  was. The zone compares: a pass younger than its own reporting is the one it reports, whose
+  first answer was lost, and its card says the first pass and its pay; an older one was
+  another fight's, and the card says not the first, nothing paid. Rejected: a number of the
+  report's own, kept with the row as a kill's is (a column more for what the two clocks say
+  already: the row's age is the database's, the reporting's length the zone's, and neither
+  is compared with the other's time of day).
 
 - **The keeper's look** (LOOK.md 6.1; `HUB_VERSION` 26, protocol v39, 2026-12-23):
   `StallSummary` carries the keeper's `body` and `worn`, the templates by place, read with
@@ -483,7 +545,7 @@ it does not know goes on to the next: one stream, one notice.
     changed. **`Build { character }`**, from the zone the character plays in, is answered
     the same way with the build as it is: a zone asks when a reading names a newer number
     than its body wears.
-  - **The rite as an act** (START.md 3.2; `HUB_VERSION` 29, 2026-12-24, no migration;
+  - **The rite as an act** (START.md 3.2; `HUB_VERSION` 31, 2026-12-24, no migration;
     `gm-hub/src/rite.rs`, `hub/rite.rs`). Two requests of the zone a character plays in
     (any other is `Unauthorized`), which has seen it at an altar, alive and out of a fight:
     - **`ZoneEconOp::RiteView { character }`**, answered **`EconReply::Rite { card,
@@ -560,7 +622,8 @@ it does not know goes on to the next: one stream, one notice.
     `Taken` (a character has the name or one of its skeleton, 3.8) or
     `Invalid(NameFault)`, the rule broken as a fact (`TooShort`, `TooLong`,
     `FirstLetter`, `Characters`, `DoubleJoiner`, `EndsWithJoiner`, `Reserved`;
-    `gm_hub_proto::names::check_name`, whose sentences `character_name` still gives). An
+    `gm_hub_proto::names::check_name`; the hub's and the client's `words.rs` say each from
+    `ui.name_error.*`). An
     account asks about one name a second, eight at once (`NAMES_PER_SEC`, `NAMES_BURST`),
     and is answered `Busy` past that: the request lists nobody's names.
 

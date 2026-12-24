@@ -49,6 +49,8 @@ pub(super) struct Run {
     /// Characters whose body left while it was in a fight, and that body: nobody who left
     /// a fight comes back into it (PARTY.md 2).
     pub(super) left_fights: HashMap<CharacterId, EntityId>,
+    /// The fights a practising body took part in (START.md 3.3): they pass it no trial.
+    pub(super) practised: practice::Marks,
     /// The content as loaded, and as a game master tuned it (GM.md 3).
     pub(super) tuning: Tuning,
     pub(super) pack: Arc<ContentPack>,
@@ -146,6 +148,7 @@ impl Run {
             trade_told: HashMap::new(),
             invites_kept: Vec::new(),
             left_fights: HashMap::new(),
+            practised: Default::default(),
             tuning,
             pack,
             zone,
@@ -201,8 +204,7 @@ impl Run {
             self.report.dropped_frames += p.dropped_frames;
         }
         for s in self.sessions.values() {
-            self.report.oversize_drops += s.oversize_drops;
-            self.report.send_failures += s.send_failures;
+            fold_session(&mut self.report, s);
         }
         if let Some(w) = &self.cfg.report_tx {
             let _ = w.send(self.report.clone());

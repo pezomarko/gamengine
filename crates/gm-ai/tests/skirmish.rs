@@ -48,6 +48,7 @@ fn run(squad: &[&str], commander: &str, fights: bool, seed: u64) -> Outcome {
         commander,
         fights,
         stands: false,
+        manner: Default::default(),
         seed,
         // Six minutes: the fighting leader's squad kills the Warden in 258–300 s on the
         // reference machine (one seed of three ran out at 300 before and after the gear
@@ -62,6 +63,9 @@ fn run(squad: &[&str], commander: &str, fights: bool, seed: u64) -> Outcome {
         split: true,
         verbose: std::env::var("GM_VERBOSE").is_ok(),
         ally: None,
+        shrines: Vec::new(),
+        silent: false,
+        late_ms: 0,
     })
 }
 

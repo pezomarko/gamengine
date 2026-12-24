@@ -6,6 +6,9 @@
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is
 //! skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -19,6 +22,7 @@ use gm_hub::protocol::{
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::transport::{Identity, hub_server_config, server_config};
 use gm_server::{HubLink, HubLinkConfig, ZoneConfig, ZoneWorld};
+use gm_words::{W, w};
 
 const ARENA: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -181,8 +185,7 @@ fn play(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn what_the_screens_lean_on() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");
@@ -210,6 +213,7 @@ async fn what_the_screens_lean_on() {
             key: HubKey::generate(),
             session_secs: 15,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
@@ -261,6 +265,7 @@ async fn what_the_screens_lean_on() {
 
     // Names: what every client can draw, and no name another could be taken for.
     let s = session(&hub, "one@example.com", true).await;
+    bots::mark("one@example.com", "a long enough password").await;
     let aldric = create(&hub, s, "Aldric").await.expect("a plain name");
     assert_eq!(
         create(&hub, s, "AIdric").await,
@@ -269,19 +274,17 @@ async fn what_the_screens_lean_on() {
     );
     assert_eq!(create(&hub, s, "aldric").await, Err(HubError::Taken));
     assert_eq!(create(&hub, s, "A1dric").await, Err(HubError::Taken));
+    let kept = w(W::UiNameErrorReserved);
     for (name, why) in [
-        ("Zone", "that name is the game's own"),
-        ("Adm1n", "that name is the game's own"),
-        ("Zone 2", "that name is the game's own"),
-        ("GM Bob", "that name is the game's own"),
-        ("Moderator7", "that name is the game's own"),
-        ("x", "a name is two letters or more"),
-        ("č", "a name is two letters or more"),
-        (
-            "Aldric!",
-            "a name is made of letters, digits, spaces, hyphens and apostrophes",
-        ),
-        ("9lives", "a name begins with a letter"),
+        ("Zone", kept),
+        ("Adm1n", kept),
+        ("Zone 2", kept),
+        ("GM Bob", kept),
+        ("Moderator7", kept),
+        ("x", w(W::UiNameErrorTooShort)),
+        ("č", w(W::UiNameErrorTooShort)),
+        ("Aldric!", w(W::UiNameErrorLetters)),
+        ("9lives", w(W::UiNameErrorFirstLetter)),
     ] {
         assert_eq!(
             create(&hub, s, name).await,
@@ -502,6 +505,7 @@ async fn what_the_screens_lean_on() {
         .unwrap();
     assert_eq!(enter(&hub, s, zeljko, "").await.as_deref(), Ok("square"));
     let s2 = session(&hub, "two@example.com", true).await;
+    bots::mark("two@example.com", "a long enough password").await;
     let brena = create(&hub, s2, "Brena").await.unwrap();
     assert!(
         matches!(
@@ -513,6 +517,9 @@ async fn what_the_screens_lean_on() {
 
     // A full zone: somebody plays in the one that takes one client, and the hub sends
     // nobody else there.
+    for name in ["tiny", "cramped", "late"] {
+        bots::mark(&format!("{name}@example.com"), "a long enough password").await;
+    }
     let first = play(hub_addr, &hub_cert, "tiny@example.com", "Tenant", "tiny", 7);
     let lodger = play(
         hub_addr,
@@ -557,10 +564,7 @@ async fn what_the_screens_lean_on() {
     .await
     .unwrap();
     let why = format!("{:#}", squeezed.expect_err("the zone is full"));
-    assert!(
-        why.contains(gm_words::w(gm_words::W::SaidPlaceFullText)),
-        "{why}"
-    );
+    assert!(why.contains(w(W::SaidPlaceFullText)), "{why}");
     let late = HubClient::connect_with_cert(hub_addr, hub_cert.clone())
         .await
         .unwrap();

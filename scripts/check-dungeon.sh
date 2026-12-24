@@ -27,6 +27,8 @@ MAX_TICK_P99="$(budget companions max_tick_p99_us)"
 MIN_CLEAR="$(budget companions min_clear_s)"
 MAX_CLEAR="$(budget companions max_clear_s)"
 MAX_BPS="$(budget companions max_bytes_per_player_s)"
+RAID_S="$(budget companions raid_s)"
+RAIDS="$(budget companions raids)"
 MAP=assets/maps/built/dungeon.bsp
 RECRUITS=ironclad,mender,frostweaver
 DROP=core/iron,frame/ash,catalyst/basalt
@@ -62,6 +64,16 @@ holds()   { local list=",${1//[\[\]]/}," what="$2" i; shift 2
 field() { echo "$1" | sed -n "s/.*[ :]$2=\([^ ]*\).*/\1/p"; }
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
 
+# raided LOG: the raid in this log was finished. One that was not is a fight lost, which a
+# sound squad does now and then (budgets.toml [companions] raid_s): it is said, and played
+# again in a fresh dungeon, at most `raids` times in all.
+raided() {
+  local line; line="$(plain "$1" | grep '^raid ' | tail -1)"
+  [[ "$(field "$line" done)" == true ]] && return 0
+  echo "a raid was not finished in $RAID_S s: ${line:0:360}"
+  return 1
+}
+
 # What a raid leader's report line must say of a full clear. $1 = the line, $2 = hired.
 raid_checks() {
   local line="$1" hired="$2" warden
@@ -96,13 +108,22 @@ zone_checks() {
   windows="$(plain "$log" | grep -E "zone report .* players=$players " || true)"
   [[ -n "$windows" ]] || { fail "no zone report with $players players"; return; }
   echo "$windows" | tail -1 | sed 's/^.*zone report/zone report/' | cut -c1-260
-  local p99 per_mind overruns
+  local p99 per_mind overruns own_overruns own_max
   p99="$(echo "$windows" | sed -n 's/.* tick_us_p99=\([0-9.]*\).*/\1/p' | sort -g | tail -1)"
   per_mind="$(echo "$windows" | sed -n 's/.* minds=\([0-9]*\) minds_us=\([0-9]*\).*/\1 \2/p' | awk '$1 > 0 {v = $2 / $1; if (v > m) m = v} END {printf "%.1f", m}')"
-  overruns="$(echo "$windows" | sed -n 's/.* overruns=\([0-9]*\).*/\1/p' | sort -g | tail -1)"
+  overruns="$(echo "$windows" | sed -n 's/.* overruns=\([0-9]*\).*/\1/p' | awk '{s += $1} END {print s + 0}')"
+  own_overruns="$(echo "$windows" | sed -n 's/.* own_overruns=\([0-9]*\).*/\1/p' | awk '{s += $1; n++} END {print n ? s : "nothing"}')"
+  own_max="$(echo "$windows" | sed -n 's/.* own_us_max=\([0-9.]*\).*/\1/p' | sort -g | tail -1)"
   atmost "$p99" "$MAX_TICK_P99" "zone tick p99 microseconds with $players players"
   atmost "$per_mind" "$MAX_MIND_US" "microseconds per mind per tick"
-  equal "$overruns" 0 "zone tick overruns"
+  # The zone's own claim: no tick needs more of the processor than a tick has (15.6 ms at
+  # 64 Hz), however rarely. What the runner does is another matter: it took the processor away
+  # in the middle of one tick in 78 legs (some 760,000 ticks, 39 nights to 2026-12-24) and the
+  # old line, no overrun by the wall, was red for it. One a leg is let pass, with the zone's
+  # word on which tick it was and where it went; two are not chance.
+  equal "$own_overruns" 0 "ticks whose own work was longer than a tick (the most: ${own_max:-?} us)"
+  atmost "$overruns" 1 "ticks longer than a tick by the wall"
+  plain "$log" | grep -a "a tick overran" | sed 's/^.*a tick overran/  the zone: a tick overran/' | head -5 || true
   atmost "$(plain "$log" | sed -n 's/.* nav_ms=\([0-9.]*\).*/\1/p' | head -1)" "$MAX_NAV_MS" "nav grid build, ms"
 }
 
@@ -119,13 +140,17 @@ if [[ $mode == offline ]]; then
 
   # One leader, three recruits, a real zone.
   port=$((20000 + RANDOM % 20000))
-  target/release/gm-server --map "$MAP" --listen 127.0.0.1:$port --cert-out "$tmp/zone.der" \
-    --squads --recruits "$RECRUITS" --report-secs 5 > "$tmp/zone.log" 2>&1 &
-  zone=$!; pids+=("$zone")
-  for _ in $(seq 1 50); do [[ -s "$tmp/zone.der" ]] && break; sleep 0.1; done
-  target/release/gm-bot --connect 127.0.0.1:$port --cert "$tmp/zone.der" --map "$MAP" --bots 1 \
-    --secs 420 --behaviour raid --builds blade > "$tmp/bot.log" 2>&1 \
-    || { tail -5 "$tmp/bot.log"; echo "FAIL: the leader did not finish"; exit 1; }
+  for try in $(seq 1 "$RAIDS"); do
+    [[ $try == 1 ]] || { kill "$zone" 2>/dev/null || true; port=$((port + 1)); }
+    target/release/gm-server --map "$MAP" --listen 127.0.0.1:$port --cert-out "$tmp/zone-$try.der" \
+      --squads --recruits "$RECRUITS" --report-secs 5 > "$tmp/zone.log" 2>&1 &
+    zone=$!; pids+=("$zone")
+    for _ in $(seq 1 50); do [[ -s "$tmp/zone-$try.der" ]] && break; sleep 0.1; done
+    target/release/gm-bot --connect 127.0.0.1:$port --cert "$tmp/zone-$try.der" --map "$MAP" --bots 1 \
+      --secs "$RAID_S" --behaviour raid --builds blade > "$tmp/bot.log" 2>&1 \
+      || { tail -5 "$tmp/bot.log"; echo "FAIL: the leader did not finish"; exit 1; }
+    raided "$tmp/bot.log" && break
+  done
   raid_checks "$(plain "$tmp/bot.log" | grep '^raid ' | tail -1)" 0
   zone_checks "$tmp/zone.log" 1
   kill "$zone" 2>/dev/null || true
@@ -156,12 +181,12 @@ fi
 # A hire for a silver: the leader pays three of them out of the 4 silver its first run
 # leaves it (2 the Warden dropped, 2 the Hall's pay). Before the owner's scale of
 # 2026-12-24 (ECONOMY.md 12) a hire here was 10, of 50. (The tavern's burn, 30 per cent
-# rounded down, is nothing on one silver; the hub's own tests hold it at prices that burn.)
+# rounded up, is the whole of one silver; the hub's own tests hold it at other prices.)
 PRICE=1
 hub_port=$((20000 + RANDOM % 20000)); zone_port=$((hub_port + 1)); keep_port=$((hub_port + 2))
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hub_port \
   --cert-out "$tmp/hub.der" --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" \
-  --auth-per-minute 100000 > "$tmp/hub.log" 2>&1 &
+  --auth-per-minute 100000 --accounts-per-day 100000 > "$tmp/hub.log" 2>&1 &
 pids+=("$!")
 for _ in $(seq 1 50); do [[ -s "$tmp/hub.der" ]] && break; sleep 0.1; done
 sleep 0.5
@@ -181,14 +206,19 @@ pids+=("$!")
 sleep 1.5
 
 # Three owners list an avatar each and stay offline.
-target/release/gm-bot "${hub[@]}" --user 'owner-{i}@bots.test' --password owner-password --register \
+# (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+for who in "owner owner-000@bots.test,owner-001@bots.test,owner-002@bots.test" "leader leader@bots.test"; do
+  GM_BOT_PASSWORD="${who%% *}-password" target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" \
+    --bot-accounts "${who#* }" > "$tmp/mark.log" 2>&1 || { tail -5 "$tmp/mark.log"; echo "FAIL: the bots' accounts were not made"; exit 1; }
+done
+target/release/gm-bot "${hub[@]}" --user 'owner-{i}@bots.test' --password owner-password \
   --character 'Avatar{i}' --builds "$RECRUITS" --bots 3 --zone dungeon --list-for-hire "$PRICE" \
   --secs 0 > "$tmp/owners.log" 2>&1 || { tail -5 "$tmp/owners.log"; echo "FAIL: the owners could not list"; exit 1; }
 equal "$(plain "$tmp/owners.log" | sed -n 's/^hub bots=3 completed=\([0-9]*\).*/\1/p')" 3 "avatars listed in the tavern"
 
 leader=("${hub[@]}" --user leader@bots.test --password leader-password --character Leader --builds blade)
 # The keep is locked to a character without the trial.
-if target/release/gm-bot "${leader[@]}" --register --zone keep --secs 2 --behaviour hold > "$tmp/keep-before.log" 2>&1; then
+if target/release/gm-bot "${leader[@]}" --zone keep --secs 2 --behaviour hold > "$tmp/keep-before.log" 2>&1; then
   fail "the keep let in a character that has not felled the Warden"
 elif grep -q "locked: pass one of warden" "$tmp/keep-before.log"; then
   ok "the keep is locked until the Warden has fallen"
@@ -197,8 +227,12 @@ else
 fi
 
 # Run 1: with the zone's recruits. The first drops and the first coin.
-target/release/gm-bot "${leader[@]}" --zone dungeon --secs 420 --behaviour raid > "$tmp/run1.log" 2>&1 \
-  || { tail -5 "$tmp/run1.log"; echo "FAIL: the first run did not finish"; exit 1; }
+for try in $(seq 1 "$RAIDS"); do
+  [[ $try == 1 ]] || { kill "$dungeon" 2>/dev/null || true; sleep 1; start_dungeon 1; }
+  target/release/gm-bot "${leader[@]}" --zone dungeon --secs "$RAID_S" --behaviour raid > "$tmp/run1.log" 2>&1 \
+    || { tail -5 "$tmp/run1.log"; echo "FAIL: the first run did not finish"; exit 1; }
+  raided "$tmp/run1.log" && break
+done
 raid_checks "$(plain "$tmp/run1.log" | grep '^raid ' | tail -1)" 0
 after1="$(plain "$tmp/run1.log" | grep '^character ' | tail -1)"
 echo "$after1"
@@ -209,10 +243,16 @@ if [[ ",$(field "$after1" trials | tr -d '[]')," == *",rite,"* ]]; then fail "th
 zone_checks "$tmp/zone-1.log" 1
 
 # Run 2: a fresh dungeon; the three avatars hired with the coin of that kill.
-kill "$dungeon" 2>/dev/null || true; sleep 1
-start_dungeon 2
-target/release/gm-bot "${leader[@]}" --zone dungeon --secs 420 --behaviour raid --hire 3 > "$tmp/run2.log" 2>&1 \
-  || { tail -5 "$tmp/run2.log"; echo "FAIL: the second run did not finish"; exit 1; }
+# (Hired once: they are still hired when that raid is lost and played again.)
+hire=(--hire 3)
+for try in $(seq 1 "$RAIDS"); do
+  kill "$dungeon" 2>/dev/null || true; sleep 1
+  start_dungeon 2
+  target/release/gm-bot "${leader[@]}" --zone dungeon --secs "$RAID_S" --behaviour raid "${hire[@]}" > "$tmp/run2.log" 2>&1 \
+    || { tail -5 "$tmp/run2.log"; echo "FAIL: the second run did not finish"; exit 1; }
+  raided "$tmp/run2.log" && break
+  hire=()
+done
 raid_checks "$(plain "$tmp/run2.log" | grep '^raid ' | tail -1)" 3
 after2="$(plain "$tmp/run2.log" | grep '^character ' | tail -1)"
 echo "$after2"

@@ -3,6 +3,8 @@
 //! holds what the hub holds in whatever order it hears it. Needs `GM_TEST_DATABASE_URL`;
 //! without it the test is skipped.
 
+mod bots;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -52,6 +54,7 @@ impl Zone {
             .await
             .unwrap();
         assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+        bots::beats(&conn);
         let notices = Arc::new(Mutex::new(Vec::new()));
         let (reader, store) = (conn.clone(), notices.clone());
         tokio::spawn(async move {
@@ -244,6 +247,7 @@ async fn person(
     else {
         panic!("register")
     };
+    bots::mark(&format!("{name}@example.test"), "correct horse battery").await;
     let HubResponse::Character(c) = client
         .request(&HubRequest::CreateCharacter {
             session,
@@ -307,6 +311,7 @@ fn config(content: gm_core::build::ContentPack, sweep: Duration, tag: &str) -> H
         key: HubKey::generate(),
         session_secs: 3600,
         auth_per_minute: 1000.0,
+        accounts_per_day: 1000,
         econ_per_second: 1000.0,
         party_sweep: sweep,
         party_away: Duration::from_millis(600),
@@ -384,8 +389,7 @@ impl Kept {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");

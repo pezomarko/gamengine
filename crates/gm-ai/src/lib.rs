@@ -25,14 +25,14 @@ pub mod raider;
 pub mod sense;
 pub mod view;
 
-pub use companion::{Companion, Order, Squad};
+pub use companion::{Companion, Doing, Order, Squad};
 pub use creature::Creature;
 pub use director::{
     BodyKind, CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState, LootGrant,
-    encounter_base,
+    Part, encounter_base,
 };
 pub use fighter::{Engage, Fighter};
 pub use kit::{KitPlan, Role, Use};
 pub use nav::{NavGrid, Navigator};
-pub use raider::{Mate, Raider, Request, objectives};
+pub use raider::{Manner, Mate, Raider, Request, objectives};
 pub use sense::{AreaSight, Body, Senses};

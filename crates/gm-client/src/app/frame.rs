@@ -30,7 +30,7 @@ pub(super) struct Actions {
     pub(super) people: PeopleAction,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) gm: GmAction,
-    pub(super) character: CharacterAction,
+    pub(super) character: SheetOut,
 }
 
 impl Default for Actions {
@@ -45,7 +45,7 @@ impl Default for Actions {
             people: PeopleAction::None,
             #[cfg(not(target_arch = "wasm32"))]
             gm: GmAction::None,
-            character: CharacterAction::None,
+            character: SheetOut::default(),
         }
     }
 }
@@ -103,8 +103,9 @@ impl App {
         self.scene.bodies.clear();
         let outside = self.view.viewport == Viewport::Third;
         let (eye, yaw, pitch) = p.scene(outside, &mut self.scene.bodies, &mut self.scene.entities);
-        if self.view.viewport == Viewport::Third {
-            (third_person_camera(&self.bsp, eye, yaw, pitch), yaw, pitch)
+        if outside {
+            let camera = self.outside(&seat_of_eye(eye, yaw, pitch, self.lens()), frame_dt);
+            (camera, yaw, pitch)
         } else {
             (eye, yaw, pitch)
         }
@@ -291,6 +292,9 @@ impl App {
         }
         if self.online.is_some() {
             let camera = self.online_frame(frame_dt, event_loop)?;
+            if self.in_zone() {
+                crate::marks::mark("in_zone");
+            }
             // The body stands in the zone: the screens step aside.
             if self.screens.front_up && self.in_zone() {
                 self.screens.front_up = false;
@@ -351,7 +355,7 @@ impl App {
             Viewport::First => self.offline_view_model(frame_dt),
             #[cfg(target_arch = "wasm32")]
             Viewport::First => (self.sim.eye(), self.sim.yaw, self.sim.pitch),
-            _ => self.offline_body(),
+            _ => self.offline_body(frame_dt),
         }
     }
 
@@ -427,7 +431,7 @@ impl App {
 
     /// The own body offline, in the third person; natively with what the command line gave
     /// it to hold and wear (`offline_wear`).
-    fn offline_body(&mut self) -> (Vec3, f32, f32) {
+    fn offline_body(&mut self, frame_dt: f32) -> (Vec3, f32, f32) {
         let v = self.sim.curr.velocity;
         let body = Body {
             key: OWN,
@@ -461,11 +465,9 @@ impl App {
         #[cfg(not(target_arch = "wasm32"))]
         let body = self.offline_wear(body);
         self.scene.bodies.push(body);
-        (
-            third_person_camera(&self.bsp, self.sim.eye(), self.sim.yaw, self.sim.pitch),
-            self.sim.yaw,
-            self.sim.pitch,
-        )
+        let (yaw, pitch) = (self.sim.yaw, self.sim.pitch);
+        let seat = seat_of_eye(self.sim.eye(), yaw, pitch, self.lens());
+        (self.outside(&seat, frame_dt), yaw, pitch)
     }
 
     /// The fitting room of a body (CONTENT.md 9): what the command line gave the own body to
@@ -480,6 +482,21 @@ impl App {
         }
         body.sheathed = self.offline.sheathed;
         body
+    }
+
+    /// Half the near plane of this window's frame (`camera::Seat::lens`).
+    pub(super) fn lens(&self) -> glam::Vec2 {
+        let aspect = self.active.as_ref().map_or(16.0 / 9.0, |a| {
+            a.config.width.max(1) as f32 / a.config.height.max(1) as f32
+        });
+        crate::render::near_half(aspect)
+    }
+
+    /// The third person's eye for this frame (MODES.md 14).
+    pub(super) fn outside(&mut self, seat: &Seat, frame_dt: f32) -> Vec3 {
+        let shot = self.view.rig.frame(&self.bsp, seat, frame_dt);
+        self.view.own_drawn = shot.body;
+        shot.eye
     }
 
     /// The controls a finger may land on this frame (MODES.md 5.6), which the HUD draws
@@ -640,6 +657,12 @@ impl App {
             a.avatars.clips = Some(set);
         }
         a.avatars.begin_frame();
+        if self.view.viewport == Viewport::Third {
+            // What a near eye sees through (MODES.md 14.3).
+            let near = crate::camera::DISSOLVE;
+            let veil = |drawn: f32| crate::characters::Veil { drawn, near };
+            a.avatars.veils = (veil(self.view.own_drawn), veil(1.0));
+        }
         if let Some(v) = self.view.model.take() {
             a.avatars.view_model(
                 v.slot, v.fit, v.eye, v.yaw, v.pitch, v.stride, v.kick, v.swing, v.reload, v.light,
@@ -654,11 +677,9 @@ impl App {
                 &mut self.scene.entities,
             );
             // Whose it is, by the shape of a ring at its feet (LOOK.md 13): the own body,
-            // the squad's, the one fought.
+            // the squad's, the one fought or chosen.
             let ring = if body.key == OWN {
                 Some(crate::fx::Ring::Own)
-            } else if self.scene.target_view.is_some_and(|t| t.id == body.key) {
-                Some(crate::fx::Ring::Foe)
             } else if self
                 .online
                 .as_ref()
@@ -666,7 +687,14 @@ impl App {
             {
                 Some(crate::fx::Ring::Ally)
             } else {
-                None
+                self.scene
+                    .target_view
+                    .filter(|t| t.id == body.key)
+                    .map(|t| match t.side {
+                        BodySide::Foe => crate::fx::Ring::Foe,
+                        BodySide::Friend => crate::fx::Ring::Ally,
+                        BodySide::Neutral => crate::fx::Ring::Chosen,
+                    })
             };
             if let Some(ring) = ring.filter(|_| body.anim != gm_core::sim::anim::DEAD) {
                 crate::fx::side_ring(
@@ -729,7 +757,6 @@ impl App {
     /// and the atlas made for that scale (LOOK.md 2.2), from the frame it is here. Then
     /// the HUD of the game (COMPANIONS.md 6), unless a screen or a bench hides it.
     fn hud_frame(&mut self, vp: Mat4, camera: Vec3, chosen: u8, watching: bool, bench: bool) {
-        self.hud_note_cast();
         let top = self.hud_top();
         let Some(a) = &mut self.active else {
             return;
@@ -762,18 +789,15 @@ impl App {
         }
         let began = Instant::now();
         // Why an item's key used nothing (MODES.md 11.3) is a toast, once a press.
-        if let Some((at, why)) = self.online.as_ref().and_then(|o| o.kit_note)
-            && self.hud_kept.noted != Some(at)
+        if let Some(note) = self.online.as_ref().and_then(|o| o.kit_note.as_ref())
+            && self.hud_kept.noted != Some(note.at)
         {
-            self.hud_kept.noted = Some(at);
-            let words = if why == KIT_FULL {
-                gm_words::w(gm_words::W::UiHudAtFullHealth)
-            } else {
-                why
-            };
+            self.hud_kept.noted = Some(note.at);
+            // (By its reason: a press refused for another one is not the same said again.)
+            let id = format!("item.{}", note.word());
             self.screens
                 .notices
-                .toast("item", crate::notice::Tone::Bad, words);
+                .toast(&id, crate::notice::Tone::Bad, note.said());
         }
         // What the zone's state says this frame, in a player's words; nothing of it
         // without a zone (an offline look has the names and the aim).
@@ -825,6 +849,20 @@ impl App {
             camera,
             &mut tags,
         );
+        // What the game says and the chat's plate, as the screens' last frame had them.
+        let over: Vec<ui::Rect> = self
+            .screens
+            .ui
+            .seen
+            .iter()
+            .filter(|seen| {
+                seen.id
+                    .as_ref()
+                    .is_some_and(|id| id.as_str().starts_with("notice."))
+            })
+            .map(|seen| seen.rect)
+            .chain(self.screens.chat.plate)
+            .collect();
         let input = UiInput {
             cursor,
             last_cursor: cursor,
@@ -864,6 +902,7 @@ impl App {
                 },
                 fingers,
                 top,
+                over: &over,
             },
         );
         tags.truncate(bodies);
@@ -924,6 +963,13 @@ impl App {
             let path = dir.join(format!("{name}.png"));
             match grab.write(&a.gpu, &path) {
                 Ok(()) => {
+                    // The frame's record beside its picture: what the interface drew and
+                    // where (the contrast probe reads the picture by it). A picture
+                    // without one is still a picture.
+                    let record = dir.join(format!("{name}.seen.tsv"));
+                    if let Err(e) = std::fs::write(&record, self.screens.ui.table()) {
+                        log::warn!("shot {name}: the record was not kept: {e}");
+                    }
                     log::info!("shot {name}: {}", path.display());
                     println!("ui-script: shot {name}");
                 }
@@ -951,6 +997,7 @@ impl App {
             self.web.first_frame_ms = web_sys::window()
                 .and_then(|w| w.performance())
                 .map_or(0.0, |p| p.now());
+            crate::marks::mark("first_frame");
         }
         #[cfg(not(target_arch = "wasm32"))]
         if !bench && self.opts.max_fps > 0 {

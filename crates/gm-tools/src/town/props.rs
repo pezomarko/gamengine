@@ -8,7 +8,7 @@
 //! would show its core between its legs. The brush is the same either way, and so is what
 //! a body walks into.
 
-use super::{places, surf};
+use super::{places, surf, yard};
 use crate::mapgen::{Collider, Map, Prop, Solid};
 use crate::scenery::{self, Tier};
 
@@ -73,6 +73,17 @@ impl Things {
         m.prop(&prop, boxes);
     }
 
+    /// The model alone, `scale` times the pack's size, over brushes its place builds
+    /// unseen: what blocks and shadows there is theirs.
+    fn over(&self, m: &mut Map, model: &str, at: [f32; 3], yaw: f32, scale: f32) {
+        let prop = Prop {
+            detail: self.row(model).tier == Tier::Detail,
+            scale,
+            ..Prop::new(model, at, yaw)
+        };
+        m.prop(&prop, &[]);
+    }
+
     fn cored(&self, m: &mut Map, model: &str, at: [f32; 3], yaw: f32, core: &Core) {
         self.bare(m, model, at, yaw, None, &self.boxes(model, true));
         let (solid, mins, maxs) = (Solid::Shadowed, core.0, core.1);
@@ -130,6 +141,15 @@ fn yard(t: &Things, m: &mut Map) {
     for x in [-480.0, 296.0] {
         t.cored(m, "bench", [x, -670.0, 0.0], 90.0, &BENCH);
     }
+    // The long rack, its weapons to the south where the newcomer comes from; the range's
+    // fence, eight lengths of 104 from the firing line's end to the butts.
+    let [x0, x1, y] = yard::RACK;
+    t.over(m, "rack_long", [(x0 + x1) / 2.0, y, 0.0], 270.0, 1.0);
+    let length = (yard::BUTTS - yard::FENCE_FROM) / 8.0;
+    for i in 0..8 {
+        let y = yard::FENCE_FROM + length * (i as f32 + 0.5);
+        t.over(m, "fence", [yard::FENCE, y, 0.0], 0.0, length / 64.0);
+    }
     let [x, y] = places::YARD_TREE;
     t.cored(m, "tree_bare", [x, y, 0.0], 20.0, &TRUNK);
     for s in [-1.0f32, 1.0] {
@@ -141,12 +161,36 @@ fn square(t: &Things, m: &mut Map) {
     for (i, [x, y]) in places::TREES.iter().enumerate() {
         t.cored(m, "tree_bare", [*x, *y, 0.0], 140.0 * i as f32, &TRUNK);
     }
+    // The well's roof on its two posts, which stand east and west of the ring.
+    t.over(m, "well_roof", [0.0, 0.0, 0.0], 90.0, places::WELL_ROOF);
+    // A post a signpost and an arm a place it names, each the way its `gm_sign` points.
+    for s in places::SIGNPOSTS {
+        let [x, y] = s.at;
+        t.over(m, "sign_post", [x, y, 0.0], 0.0, 1.0);
+        for (i, (yaw, _)) in s.arms.iter().enumerate() {
+            let at = [x, y, places::arm_foot(i)];
+            t.over(m, "sign_arm", at, *yaw as f32, 1.0);
+        }
+    }
+    for ([x, y], yaw) in places::LANTERNS {
+        t.over(m, "lantern_post", [x, y, 0.0], yaw, places::LANTERN_SCALE);
+    }
+    // The tavern's sign stands out north from its wall, the smithy's east.
+    let [x, y] = places::TAVERN_SIGN;
+    t.over(m, "sign_hanging", [x, y, 70.0], 90.0, 1.0);
+    let [x, y] = places::SMITHY_SIGN;
+    t.over(m, "sign_hanging", [x, y, 70.0], 0.0, 1.0);
     // Before the tavern.
     let [x, y] = places::TABLE;
     t.cored(m, "table", [x, y, 0.0], 90.0, &TABLE);
     t.cored(m, "bench", [x, y + 29.0, 0.0], 90.0, &BENCH);
     t.put(m, "altar_cloth", [-432.0, 408.0, 44.0], 270.0);
-    // The smithy.
+    // The smithy: the anvil before the shed, the tools on its back wall.
+    let [x, y] = places::ANVIL;
+    t.over(m, "anvil_log", [x, y, 0.0], 180.0, 1.0);
+    for y in [-162.0, -96.0] {
+        t.over(m, "tool_rack", [places::SMITHY_BACK, y, 56.0], 0.0, 1.0);
+    }
     t.cored(m, "workbench", [-940.0, -128.0, 0.0], 0.0, &WORKBENCH);
     t.put(m, "bucket", [-900.0, 192.0, 0.0], 0.0);
     // The market's edges; nothing stands before the first row, where the buyers do. The

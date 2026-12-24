@@ -179,7 +179,8 @@ pub enum RoleLens {
 /// the zone's own `Practised`): a code, with its numbers, that the client words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
 pub enum TrialFailure {
-    /// Neither the own part of the party's work (per mille) nor the last blow.
+    /// Neither the own part of the party's work (per mille) nor the last blow. (The
+    /// numbers are for a log: a player reads what would have counted for its `role`.)
     OwnShare {
         have: u16,
         need: u16,
@@ -203,6 +204,33 @@ pub enum TrialFailure {
     },
     /// Fought with the practice ground's open kit.
     Practised,
+    /// Won, but for the lesson's act (`Wash`). (Its candidate is not told a failure: the
+    /// verdict waits for the wash.) v41.
+    Unwashed,
+    /// Its squad won it without it: it neither acted there nor was struck at. v41.
+    NotThere,
+}
+
+/// The act a stage asks for beside its fight (START.md 5, the Antechamber): something
+/// harmful washed or cleansed off the body while it lasts, or a wash at a shrine once it is
+/// won. v41.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub enum Wash {
+    #[default]
+    NotAsked,
+    Owed,
+    Done,
+}
+
+impl Wash {
+    /// Of a trial that asks (`TrialDef::wash`) and what the ledger says of its candidate.
+    pub fn of(asked: bool, washed: bool) -> Wash {
+        match (asked, washed) {
+            (false, _) => Wash::NotAsked,
+            (true, false) => Wash::Owed,
+            (true, true) => Wash::Done,
+        }
+    }
 }
 
 impl From<gm_core::trial::Failure> for TrialFailure {
@@ -233,8 +261,61 @@ impl From<gm_core::trial::Failure> for TrialFailure {
                 have: pm(have),
                 need: pm(need),
             },
+            F::Unwashed => TrialFailure::Unwashed,
         }
     }
+}
+
+/// What a body's own work in a fight is made of (START.md 5, COMPANIONS.md 11), each per
+/// mille of that work: the four add up to 1000, or all are 0 for a body that has done
+/// nothing. v40.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub struct PartMix {
+    /// The damage it dealt to the fight's creatures.
+    pub fought: u16,
+    /// The blows the creatures aimed at it while it held the fight (guarding, using its
+    /// skills, its taunt standing): a blocked or a parried blow in full.
+    pub guarded: u16,
+    /// The healing it did that was needed (none of it past full health, none for wounds
+    /// the fight did not make).
+    pub mended: u16,
+    /// Support: a cleanse that took something off an ally, a boon on an ally who then
+    /// fought, a control or a bane put new on a foe; worth little a time, and capped.
+    pub helped: u16,
+}
+
+impl From<[u32; 4]> for PartMix {
+    /// From `gm_core::encounter::Entry::mix`.
+    fn from(mix: [u32; 4]) -> PartMix {
+        let pm = |v: u32| v.min(1000) as u16;
+        PartMix {
+            fought: pm(mix[0]),
+            guarded: pm(mix[1]),
+            mended: pm(mix[2]),
+            helped: pm(mix[3]),
+        }
+    }
+}
+
+/// The own part in the fight this body is in, while a trial of that fight asks for one
+/// (START.md 5): the zone's measure, which a client cannot make from `Hit` and `Healed`
+/// (it does not see which blows counted, nor support). v40.
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct TakingPart {
+    /// The trial that asks (a stage's: `yard`, `gate`, `warden`).
+    pub key: String,
+    /// Its own work, per mille of its party's work, now.
+    pub part: u16,
+    /// The trial's `own`: `part >= need` is "you took part" (the last blow would be too).
+    pub need: u16,
+    pub mix: PartMix,
+    /// The blows aimed at this body count for it right now: it holds the fight.
+    pub holding: bool,
+    /// What its kit makes it (`SquadEntry::role`): which sentence says what counts. v41.
+    pub role: u8,
+    pub wash: Wash,
+    /// The fight is won, and the stage waits for the wash: this stands until it is done.
+    pub over: bool,
 }
 
 /// A trial's verdict on this client, with what a result card shows (START.md 5).
@@ -248,11 +329,12 @@ pub struct TrialResult {
     pub first: bool,
     /// Seconds from engaging to clearing.
     pub secs: u32,
-    /// The candidate's own part: its own work (the damage it dealt, the healing it is
-    /// credited for, the blows the creatures aimed at it), per mille of the work of its
-    /// whole party (itself, its party's people, their companions): what the trial's
-    /// `own` asks of. (`own_damage` until 2026-12-24; the same place on the wire.)
+    /// The candidate's own part: its own work (what it fought, guarded, mended and
+    /// helped: `mix`), per mille of the work of its whole party (itself, its party's
+    /// people, their companions): what the trial's `own` asks of.
     pub own_part: u16,
+    /// What that work was made of. v40.
+    pub mix: PartMix,
     pub last_blow: bool,
     /// Deaths among the candidate and its companions.
     pub party_deaths: u8,
@@ -261,6 +343,13 @@ pub struct TrialResult {
     /// What this pass pays: the stage's reward on a first pass, nothing otherwise.
     pub reward: Reward,
     pub failure: Option<TrialFailure>,
+    /// What the candidate's kit makes it (`SquadEntry::role`): which sentence says what
+    /// would have counted. v41.
+    pub role: u8,
+    pub wash: Wash,
+    /// Seconds until the creatures stand there again, as the zone knows it; `None`: they
+    /// stand there now.
+    pub back: Option<u16>,
 }
 
 /// The most helpers a `TrialResult` names.
@@ -414,6 +503,28 @@ pub struct SquadEntry {
     pub max_health: u16,
     /// Lent by the zone rather than hired.
     pub recruit: bool,
+    /// v42: what it does now.
+    pub doing: Doing,
+}
+
+/// v42 (LOOK.md 3.1): what a companion does at this moment, as its own mind has it, for
+/// its row on its commander's HUD. (That it is down, and how far away it is, the snapshot
+/// says.)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub enum Doing {
+    /// Beside its commander, or on its way there.
+    #[default]
+    Follow,
+    /// At its post.
+    Hold,
+    /// On the way to where it was sent.
+    Move,
+    /// It fights this body, or goes for it.
+    Fight(u32),
+    /// It heals this body, or goes to.
+    Heal(u32),
+    /// It holds back from this body until its commander has opened the fight.
+    Wait(u32),
 }
 
 /// What an encounter did (COMPANIONS.md 9).
@@ -838,6 +949,10 @@ pub enum FromZone {
         /// v13 (LOOK.md 13.11): where the blow landed, in world units; the number is
         /// drawn there, not over the head.
         at: [f32; 3],
+        /// v42 (LOOK.md 13.8): how its element met the target, by the matrix: `true` where
+        /// the target is weak to it, `false` where it shrugs it off, `None` for a blow of
+        /// no element and one that is neither.
+        matchup: Option<bool>,
     },
     /// v10 (LOOK.md 13.8): a Regen gave `target` `amount` health back this pulse. Since
     /// v32 (LOOK.md 13.13) to everyone in the zone, with whose Regen: the own hand's
@@ -906,6 +1021,15 @@ pub enum FromZone {
     Bound {
         form: Option<u16>,
     },
+    // v40 (START.md 5, COMPANIONS.md 11).
+    /// The own part in the fight this body is in, to the body it is about: when the
+    /// fight becomes its own (after `Encounter { state: Engaged }`), then whenever it
+    /// changed, four times a second at most; `None` when no rule applies to it any more
+    /// (the fight was cleared or reset, or its party went out; before `TrialResult` at a
+    /// clear). Only for a fight a trial with `own` above 0 judges: never in a room that
+    /// asks nothing, never at a dummy. Since v41 it stands on after a clear while the
+    /// stage waits for the wash (`over`), and `TrialResult` comes with that.
+    Part(Option<TakingPart>),
 }
 
 pub const MAX_MESSAGE_BYTES: usize = u16::MAX as usize;
@@ -1004,12 +1128,55 @@ pub async fn send<T: Encode>(stream: &mut quinn::SendStream, msg: &T) -> Result<
     send_any(stream, msg).await
 }
 
-/// Read one message from a QUIC stream; `Ok(None)` on a clean end of stream.
+/// Read one message from a QUIC stream; `Ok(None)` on a clean end of stream. To be waited for
+/// to its end: a loop that waits for datagrams too reads through a [`Reader`].
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn recv<T: for<'a> Decode<'a>>(
     stream: &mut quinn::RecvStream,
 ) -> Result<Option<T>, ControlError> {
     recv_any(stream).await
+}
+
+/// The receiving half of a control stream, read beside other things. [`Reader::recv`] may be
+/// dropped before it is done, as `tokio::select!` drops what it raced: the bytes that had come
+/// wait here for the next call. [`recv`] loses them, and the stream is out of step for good.
+/// That is any message whose end comes a packet after its beginning, with a snapshot in
+/// between (PROTOCOL.md 1).
+#[cfg(not(target_arch = "wasm32"))]
+pub struct Reader {
+    stream: crate::link::RecvHalf,
+    /// What has come and is no whole message yet, or not taken yet.
+    buf: Vec<u8>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Reader {
+    /// The most taken from the stream at once.
+    const CHUNK: usize = 16 * 1024;
+
+    pub fn new(stream: impl Into<crate::link::RecvHalf>) -> Reader {
+        Reader {
+            stream: stream.into(),
+            buf: Vec::new(),
+        }
+    }
+
+    /// The next message; `Ok(None)` on a clean end of stream.
+    pub async fn recv<T: for<'a> Decode<'a>>(&mut self) -> Result<Option<T>, ControlError> {
+        loop {
+            if let Some((msg, used)) = decode_framed(&self.buf)? {
+                self.buf.drain(..used);
+                return Ok(Some(msg));
+            }
+            // (Dropped here, `read_chunk` has taken nothing: quinn calls it cancel-safe.)
+            match self.stream.read_chunk(Self::CHUNK, true).await {
+                Ok(Some(chunk)) => self.buf.extend_from_slice(&chunk.bytes),
+                Ok(None) if self.buf.is_empty() => return Ok(None),
+                Ok(None) => return Err(quinn::ReadExactError::FinishedEarly(self.buf.len()).into()),
+                Err(e) => return Err(quinn::ReadExactError::from(e).into()),
+            }
+        }
+    }
 }
 
 /// The longest chat line, in characters (PROTOCOL.md 8, CLIENT.md 5).
@@ -1203,6 +1370,7 @@ mod tests {
                 amount: 40,
                 absorbed: 5,
                 at: [1.0, 2.0, 3.0],
+                matchup: Some(true),
             },
             FromZone::Healed {
                 source: 2,
@@ -1228,6 +1396,12 @@ mod tests {
                 first: true,
                 secs: 35,
                 own_part: 120,
+                mix: PartMix {
+                    fought: 0,
+                    guarded: 700,
+                    mended: 250,
+                    helped: 50,
+                },
                 last_blow: false,
                 party_deaths: 0,
                 helpers: vec![Helper {
@@ -1248,6 +1422,9 @@ mod tests {
                     }
                     .into(),
                 ),
+                role: 1,
+                wash: Wash::NotAsked,
+                back: Some(600),
             }),
             FromZone::Death(Death {
                 killer: 9,
@@ -1283,6 +1460,17 @@ mod tests {
             })),
             FromZone::Rite(Err("the Warden still stands".into())),
             FromZone::Bound { form: None },
+            FromZone::Part(Some(TakingPart {
+                key: "gate".into(),
+                part: 131,
+                need: 10,
+                mix: PartMix::from([0, 1000, 0, 0]),
+                holding: true,
+                role: 1,
+                wash: Wash::Owed,
+                over: false,
+            })),
+            FromZone::Part(None),
         ];
         let mut buf = Vec::new();
         for m in &msgs {

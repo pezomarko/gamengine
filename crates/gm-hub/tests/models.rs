@@ -2,6 +2,8 @@
 //! and the limits, against a real Postgres and the real ingestion worker (this crate's own
 //! binary). Needs `GM_TEST_DATABASE_URL`; without it the test is skipped.
 
+mod bots;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -23,10 +25,7 @@ static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// The test database, migrated and wiped. Call with `SERIAL` held.
 async fn database() -> Option<Db> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -64,6 +63,7 @@ async fn start_hub(db: &Db, ingest: IngestMode, timeout: Duration, tag: &str) ->
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
@@ -109,6 +109,7 @@ async fn register(hub: &TestHub, name: &str) -> Account {
     else {
         panic!("register")
     };
+    bots::mark(&email, "correct horse battery").await;
     Account {
         client,
         session,
@@ -293,6 +294,7 @@ async fn models_from_upload_to_takedown() {
     })
     .await
     .unwrap();
+    bots::beats(&zone);
     let (notice_tx, mut notices) = tokio::sync::mpsc::unbounded_channel::<HubNotice>();
     {
         let zone = zone.clone();

@@ -8,7 +8,7 @@ use gm_core::movement::MoveInput;
 use crate::app::Sim;
 use crate::avatars::Avatars;
 use crate::render::{EntityDraw, Gpu, Renderer, view_proj};
-use crate::stats::{FrameStats, print_bench, print_bench_avatars};
+use crate::stats::{FrameStats, Parts, print_bench, print_bench_avatars, process_cpu_ms};
 use crate::world;
 use crate::{Error, Options};
 
@@ -165,11 +165,32 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     let frames = opts.bench_frames.unwrap_or(120);
     let dt = 1.0 / 60.0;
     let mut stats = FrameStats::new();
+    let mut parts = Parts::default();
+    let mut process_ms_before = 0.0;
     let mut leaf = None;
     let mut boxes: Vec<EntityDraw> = Vec::new();
+    // `--stalls N`: stalls open on the market's first tiles, as a zone would tell them.
+    let stalls: Vec<gm_net::control::StallEntry> = match bsp.stall_grids().first() {
+        Some(g) => (0..opts.stalls as i32)
+            .filter_map(|i| g.centre(g.base_x + i % g.cols, g.base_y + i / g.cols))
+            .enumerate()
+            .map(|(i, at)| gm_net::control::StallEntry {
+                id: i as i64 + 1,
+                pos: at.into(),
+                yaw: g.yaw,
+                owner: String::new(),
+                frame: 0,
+                model: None,
+                body: None,
+                look: gm_net::control::Look::EMPTY,
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     let warm_up = Instant::now();
     let mut counted = 0;
     while counted < frames {
+        let frame_start = Instant::now();
         // The scene's clock is the counted frames': a screenshot after N frames is of the
         // same moment however long the crowd's models took to load.
         let time = (counted + 1) as f32 * dt;
@@ -189,11 +210,9 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             let (at, yaw, pitch) = p.scene(opts.third_person, &mut bodies, &mut boxes);
             eye = at;
             replay_camera = Some(if opts.third_person {
-                (
-                    crate::app::third_person_camera(&bsp, at, yaw, pitch),
-                    yaw,
-                    pitch,
-                )
+                let lens = crate::render::near_half(w as f32 / h as f32);
+                let seat = crate::app::seat_of_eye(at, yaw, pitch, lens);
+                (crate::camera::Rig::still(&bsp, &seat).eye, yaw, pitch)
             } else {
                 (at, yaw, pitch)
             });
@@ -217,6 +236,18 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             avatars.push(body, dt, &bsp, &renderer.characters, &mut boxes);
         }
         avatars.push_crowd(time, dt, camera, &bsp, &renderer.characters, &mut boxes);
+        // A stall is the pack's model where the adapter draws it, else its boxes.
+        renderer.scenery.extras.clear();
+        for stall in &stalls {
+            let stand = crate::avatars::stall_stand(stall);
+            let scenery = &mut renderer.scenery;
+            let model = !opts.stall_boxes;
+            if model && scenery.shows(stand.model, stand.at, stand.scale, camera) {
+                scenery.extras.push(stand);
+            } else {
+                crate::avatars::stall_boxes(stall, &mut boxes);
+            }
+        }
         // The bodies' shadows on the ground (LOOK.md 14), as the windowed frame lays them.
         crate::fx::blobs(&bsp, &avatars.shadows, camera, &mut renderer.fx);
         // A still picture is in its room's air at once (LOOK.md 14.7).
@@ -228,9 +259,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         }
         renderer.render(&gpu, &view, vp, &boxes, &avatars.draws);
         avatars.end_frame(&gpu, &mut renderer.characters);
+        let submitted = Instant::now();
         gpu.device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|e| format!("poll: {e}"))?;
+        let done = Instant::now();
         // Frames count once every model the crowd wears is on the GPU.
         let loading = avatars.cache.as_ref().is_some_and(|c| c.pending() > 0);
         if loading && warm_up.elapsed() < WARM_UP {
@@ -238,6 +271,13 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             continue;
         }
         stats.frame();
+        // (The first counted frame only starts the clock of `stats`: its parts are left
+        // out too, so the two lines are of the same frames.)
+        if counted > 0 {
+            parts.frame(frame_start, submitted, done);
+        } else {
+            process_ms_before = process_cpu_ms();
+        }
         counted += 1;
     }
 
@@ -254,6 +294,9 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         faces_total,
         renderer.draw_calls,
     );
+    if let Some(line) = parts.line(process_cpu_ms() - process_ms_before) {
+        println!("{line}");
+    }
     crate::stats::print_bench_scenery(&renderer);
     print_bench_avatars(&report, &avatars, &renderer);
     Ok(())
@@ -273,6 +316,8 @@ fn clone_for_replay(o: &Options) -> Options {
         headless: o.headless,
         software: o.software,
         no_scenery: o.no_scenery,
+        stalls: o.stalls,
+        stall_boxes: o.stall_boxes,
         width: o.width,
         height: o.height,
         screenshot: o.screenshot.clone(),

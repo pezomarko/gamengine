@@ -37,7 +37,7 @@ class Credits:
         return f'*{name}*' + (f' ({by})' if by else '')
 
     def licence(self, keys):
-        return ', '.join(sorted({artspec.LICENCES[self.src[k]['licence']] for k in keys}))
+        return ', '.join(sorted({OURS if k == artspec.OURS else artspec.LICENCES[self.src[k]['licence']] for k in keys}))
 
     def of(self, refs):
         """'<dir>/<file>' references as "`a`, `b` of *Pack*; `c` of *Other*" and the keys."""
@@ -47,7 +47,8 @@ class Credits:
             by.setdefault(key, [])
             if os.path.basename(sub) not in by[key]:
                 by[key].append(os.path.basename(sub))
-        return '; '.join(f'{tick(files)} of {self.title(key)}' for key, files in by.items()), list(by)
+        return '; '.join(f'{tick(files)} of ours (generated: `scripts/art/gen3d/pieces.toml`)' if key == artspec.OURS
+                         else f'{tick(files)} of {self.title(key)}' for key, files in by.items()), list(by)
 
     def person(self, p):
         """The rows of a person: its model, then each piece cut for it."""

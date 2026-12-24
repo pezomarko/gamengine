@@ -28,6 +28,7 @@ fn hit(attacker: EntityId, target: EntityId) -> ZoneEvent {
         kind: HitKind::Melee,
         absorbed: 0,
         at: Vec3::ZERO,
+        matchup: None,
     }
 }
 
@@ -113,6 +114,7 @@ fn a_second_master_counts_for_the_yard() {
         commander: "body:soldier",
         fights: true,
         stands: false,
+        manner: Default::default(),
         seed: 3,
         max_secs: 120,
         boss_health: None,
@@ -120,6 +122,9 @@ fn a_second_master_counts_for_the_yard() {
         split: true,
         verbose: std::env::var("GM_VERBOSE").is_ok(),
         ally: None,
+        shrines: Vec::new(),
+        silent: false,
+        late_ms: 0,
     });
     report("yard#2", &o);
     assert!(o.cleared_in("yard#2").is_some(), "the master stands");
