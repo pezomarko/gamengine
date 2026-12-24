@@ -16,8 +16,7 @@ use gm_words::{Arg, W, find, num, say, w};
 
 use crate::bag::{ItemLooks, key};
 use crate::hub::RpcError;
-use crate::id;
-use crate::ui::{self, Canvas, Rect, SlotThing, Style, TipLines, Ui};
+use crate::ui::{self, Canvas, Rect, SlotThing, TipLines, Ui};
 
 /// How many characters a tip's line is wrapped to.
 const TIP_WIDE: usize = 44;
@@ -33,19 +32,7 @@ pub fn endless(width: f32) -> Rect {
 /// The rectangle of a window (`Ui::window`) whose inside is `size`, in the middle of the
 /// frame: what the window keeps for its frame and its bar is asked of the window itself.
 pub fn around<C: Canvas>(ui: &Ui<'_, C>, size: (f32, f32)) -> Rect {
-    let side = 200.0 * ui.scale;
-    let probe = Rect::new(0.0, 0.0, side, side);
-    let mut inner = probe;
-    ui.dry_run(|ui| {
-        inner = ui
-            .window(&id!("probe"), probe, (Style::Text, ""), &[], &mut 0)
-            .inner;
-    });
-    Rect::centred(
-        ui.size(),
-        size.0.ceil() + side - inner.w,
-        size.1.ceil() + side - inner.h,
-    )
+    ui.window_rect((size.0.ceil(), size.1.ceil()))
 }
 
 // ---------- a thing ----------

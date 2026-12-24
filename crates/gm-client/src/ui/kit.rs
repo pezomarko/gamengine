@@ -28,6 +28,8 @@ pub struct Window {
     pub inner: Rect,
     /// The close button or Escape was pressed.
     pub closed: bool,
+    /// It was Escape (a window inside another goes back on Escape and closes on ×).
+    pub escaped: bool,
 }
 
 /// What a cell of the hotbar shows (`Ui::cell`).
@@ -141,8 +143,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
             let room = Rect::new(x, bar.y + 4.0 * s, close.x - 6.0 * s - x, bar.h - 4.0 * s);
             self.tabs(&Id::of(id, "tab"), room, tabs, tab);
         }
-        let mut closed = self.button(Id::of(id, "close"), close, "×");
-        closed |= self.key(Key::Escape);
+        let crossed = self.button(Id::of(id, "close"), close, "×");
+        let escaped = self.key(Key::Escape);
+        let closed = crossed || escaped;
         let top = bar.y + bar.h + 9.0 * s;
         Window {
             inner: Rect::new(
@@ -152,7 +155,16 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 (r.y + r.h - 12.0 * s - top).max(0.0),
             ),
             closed,
+            escaped,
         }
+    }
+
+    /// The window, in the middle of the frame, whose room inside is `inner` (width and
+    /// height in pixels): what a window sized by its content is drawn in. (The frame and
+    /// the bar take 24 dots across and 52 down.)
+    pub fn window_rect(&self, inner: (f32, f32)) -> Rect {
+        let s = self.scale;
+        Rect::centred(self.size(), inner.0 + 24.0 * s, inner.1 + 52.0 * s)
     }
 
     /// Tabs from the left of `r`, each as wide as its words (`(key, words)`; a tab's id is

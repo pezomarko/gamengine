@@ -16,6 +16,8 @@ pub struct Recorder {
     pub grounds: Vec<Rect>,
     /// What is drawn is cut to this (`Canvas::clip`): what lies outside is not recorded.
     pub clip: Option<Rect>,
+    /// A dry run: while it is on nothing is recorded (`Canvas::measure`).
+    pub reach: Reach,
 }
 
 impl Recorder {
@@ -165,12 +167,29 @@ impl Canvas for Recorder {
         self.size
     }
     fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
+        if self.reach.on() {
+            return self.reach.grow(x + w, y + h);
+        }
         if let Some(r) = self.cut(Rect::new(x, y, w, h)) {
             self.rects.push((r, color));
         }
     }
     fn clip(&mut self, r: Option<Rect>) {
+        if self.reach.on() {
+            return self.reach.clip(r);
+        }
         self.clip = r;
+    }
+    fn measure(&mut self, on: bool) -> (f32, f32) {
+        self.reach.measure(on)
+    }
+    fn text_in(&mut self, face: FaceId, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
+        if self.reach.on() {
+            let (line, _) = self.metrics(face);
+            let w = self.width_in(face, scale, text);
+            return self.reach.grow(x + w, y + line * scale);
+        }
+        self.text(x, y, scale, color, text);
     }
     /// With the bundle, a piece of the skin is there: what the words on it stand on is
     /// its middle texel (in linear light, as the canvas samples it), tinted.
@@ -184,6 +203,10 @@ impl Canvas for Recorder {
         _scale: f32,
         color: [f32; 4],
     ) -> bool {
+        if self.reach.on() {
+            self.reach.grow(x + w, y + h);
+            return true;
+        }
         let Some(fill) = self.faces.as_ref().and_then(|a| {
             let cell = a.piece(piece)?.cell;
             let (tx, ty) = (cell.x + cell.w / 2, cell.y + cell.h / 2);
@@ -214,15 +237,26 @@ impl Canvas for Recorder {
         }
         true
     }
-    fn image(&mut self, _x: f32, _y: f32, _w: f32, _h: f32, piece: &str, _c: [f32; 4]) -> bool {
+    fn image(&mut self, x: f32, y: f32, w: f32, h: f32, piece: &str, _c: [f32; 4]) -> bool {
+        if self.reach.on() {
+            self.reach.grow(x + w, y + h);
+            return true;
+        }
         self.faces
             .as_ref()
             .is_some_and(|a| a.piece(piece).is_some())
     }
-    fn icon(&mut self, _x: f32, _y: f32, _side: f32, key: &str, _c: [f32; 4]) -> bool {
+    fn icon(&mut self, x: f32, y: f32, side: f32, key: &str, _c: [f32; 4]) -> bool {
+        if self.reach.on() {
+            self.reach.grow(x + side, y + side);
+            return true;
+        }
         self.faces.as_ref().is_some_and(|a| a.icon(key).is_some())
     }
-    fn text(&mut self, x: f32, y: f32, _scale: f32, color: [f32; 4], text: &str) {
+    fn text(&mut self, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
+        if self.reach.on() {
+            return self.text_in(FaceId::Small, x, y, scale, color, text);
+        }
         if self.clip.is_some_and(|c| !c.contains((x, y))) {
             return;
         }
