@@ -436,6 +436,8 @@ fn a_pass_says_what_happened_that_it_counts_what_one_got_and_what_is_next() {
     assert_eq!(f.why, w(W::StagecardCounted));
     assert_eq!(f.next.as_ref().map(|n| n.0.as_str()), Some("The Hall"));
     let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
+    // (Put away, it lights the cell it told of.)
+    assert_eq!(cards.opened(card), Some(opens::SPELL));
     let mut state = UiState::default();
     one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
     let said = texts(&state);
