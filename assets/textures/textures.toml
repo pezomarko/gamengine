@@ -1,0 +1,298 @@
+# The world's tiles (docs/CONTENT.md 7.7). WRITTEN BY scripts/art/textures.py: change a
+# tile there and run `scripts/art/build.py textures`. One row a tile: its name (a BSP
+# texture name), the world units one repeat covers, where it comes from (the credit is
+# the source's row in assets/content/LICENSES.md), and the SHA-256 of the pixels (RGB,
+# row by row) of assets/textures/src/<name>.png, which `gm-tools art check` holds it to.
+
+[[tile]]
+name = "cobble"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_UnevenBrick"
+licence = "CC0-1.0"
+pixels_sha256 = "fea712e1d56fc17385453efd5ce649f482346ad9260860fd816f92590f6996e4"
+
+[[tile]]
+name = "cobble_worn"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_UnevenBrick, flattened"
+licence = "CC0-1.0"
+pixels_sha256 = "d5c60c4fc5475845eed420650e8e870502781a412937d0b4b1659295b771a01d"
+
+[[tile]]
+name = "paving"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Brick, flattened"
+licence = "CC0-1.0"
+pixels_sha256 = "bd46216a2306710e271e478f227537d71696b7e5fe74390055fc8874460f49fb"
+
+[[tile]]
+name = "market_tile"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Plaster, cut into pavers"
+licence = "CC0-1.0"
+pixels_sha256 = "66e0835dbbb2839423eaa6313ba2cba3f0d4c2c5923ca11ed9a15be8ec61d624"
+
+[[tile]]
+name = "yard_sand"
+span = 256
+source = "Poly Haven"
+from = "dirt_floor, painted, pale"
+licence = "CC0-1.0"
+pixels_sha256 = "7db1e34c5283e9474381fc904b0afa81d99d23338cea80fac62d4d584be7c5ff"
+
+[[tile]]
+name = "dirt"
+span = 256
+source = "Poly Haven"
+from = "dirt_floor, painted"
+licence = "CC0-1.0"
+pixels_sha256 = "15db36a28c02c166c27c049d5f6c5670164222afb9e7bda16ba04943b72ad0e7"
+
+[[tile]]
+name = "sand"
+span = 256
+source = "Poly Haven"
+from = "dirt_floor, painted, warm"
+licence = "CC0-1.0"
+pixels_sha256 = "d2fdf68ecafb5e43fb203d1bed01609adad813a6fdacb3d6929a3c5bfbd1cc5c"
+
+[[tile]]
+name = "plaster_warm"
+span = 256
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Plaster"
+licence = "CC0-1.0"
+pixels_sha256 = "0454ff2ac73fee2b972e43b3a0ccd45ce0df2075f3e420f34d0652a7c6ec779b"
+
+[[tile]]
+name = "plaster_pale"
+span = 256
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Plaster, paler"
+licence = "CC0-1.0"
+pixels_sha256 = "5b3b5c7cdc07cf3048b6504d923055d14d9cb78a32acd0011ec4becc2e62f209"
+
+[[tile]]
+name = "timber_wall"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_WoodTrim beams over T_Plaster"
+licence = "CC0-1.0"
+pixels_sha256 = "9b7c2cfef2e0078bc9e3ee52152b4ea00be7b1072b2c559dc240391b3184637b"
+
+[[tile]]
+name = "stone_wall"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Brick"
+licence = "CC0-1.0"
+pixels_sha256 = "96138e0ce3879a514df866848b3f4fa2b1939b3da3f1265a49263a3226adb109"
+
+[[tile]]
+name = "stone_trim"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_RockTrim, the dressed band"
+licence = "CC0-1.0"
+pixels_sha256 = "856f68a2909882412b2d603192cf64b460dd2ee8a384719625b458c771ad90de"
+
+[[tile]]
+name = "brick_red"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_RedBrick"
+licence = "CC0-1.0"
+pixels_sha256 = "129f98bc2045d1502ea9cd3cbf83465fc852c8156bdebb2f28b9f110fcbed6fa"
+
+[[tile]]
+name = "roof_tile"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_RoundTiles"
+licence = "CC0-1.0"
+pixels_sha256 = "a70d4577987ee7def96b116d3fd99e86bec78ad5076ab6ae1dfda6d1ccccd672"
+
+[[tile]]
+name = "roof_slate"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_RoundTiles, greyed"
+licence = "CC0-1.0"
+pixels_sha256 = "fc46a88a34c4727c8895300998b6915e7fe6fcb813df45a236cb458be749c6d7"
+
+[[tile]]
+name = "wood_plank"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_WoodTrim, the plank strip"
+licence = "CC0-1.0"
+pixels_sha256 = "e6ee8d2413248297764f88e2b71ad12e8e045097090ffd737917f51f7a127e61"
+
+[[tile]]
+name = "wood_dark"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_WoodTrim, the dark strip"
+licence = "CC0-1.0"
+pixels_sha256 = "da708664e8b394e58db918d9d8bb1da5ba1c9bed69b75b1f946716b944e22892"
+
+[[tile]]
+name = "soot_stone"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Brick, sooted"
+licence = "CC0-1.0"
+pixels_sha256 = "dd0078fb59151023f600f4608c2ace6f9534e4179f792a5922cb0555f1f3988c"
+
+[[tile]]
+name = "coals"
+span = 64
+source = "made for this game"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "5d824f0333271663d2ff6a6b3580aa4fb06801e9a6082e24e72ea1fd61ab4b9e"
+
+[[tile]]
+name = "metal_iron"
+span = 64
+source = "Poly Haven"
+from = "rusty_metal_02, painted, dark"
+licence = "CC0-1.0"
+pixels_sha256 = "7f52a5d3df6e9d516b5d8ec17465b9ce9b99da91d664605a15bb7c886efcca91"
+
+[[tile]]
+name = "cloth_red"
+span = 64
+source = "made for this game"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "babbae6a3005a583fd9fe2dbd865d63c0ffb546f5b5ee273a268c30e68ef4faf"
+
+[[tile]]
+name = "cloth_blue"
+span = 64
+source = "made for this game"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "90dbbfba7c5481fb1b0755aed0eb5e68ba34f736792eadf195b51d7c305bc98a"
+
+[[tile]]
+name = "light_panel"
+span = 64
+source = "made for this game"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "60d73cd20f7f1a139cdcec0828465bcc3bb0374da24ffadfbba41a6a9990a63f"
+
+[[tile]]
+name = "dng_wall"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_RockTrim, the rock courses, cooled"
+licence = "CC0-1.0"
+pixels_sha256 = "3ca49ed181a3e9001fc6a59ca6d8120f5ea610d855c5f0824af8d4144d538d68"
+
+[[tile]]
+name = "dng_wall_damp"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_RockTrim, the rock courses, dark and green"
+licence = "CC0-1.0"
+pixels_sha256 = "402602490fc64bab17d9cb5f2a7fd1b994f50297174167ddd2aa766425ab1fcf"
+
+[[tile]]
+name = "dng_block"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Brick, cooled"
+licence = "CC0-1.0"
+pixels_sha256 = "b9933617a9bd096b9914fa4ac4304ed94c0aae0975d17d4f6473103c01282c6e"
+
+[[tile]]
+name = "dng_ashlar"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Brick, pale"
+licence = "CC0-1.0"
+pixels_sha256 = "e930a5788bba80f6a7ea598b2981358493351a3f8860ab9565c05830d336854f"
+
+[[tile]]
+name = "dng_floor"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_UnevenBrick, dulled"
+licence = "CC0-1.0"
+pixels_sha256 = "e2307c02b94897677024a6be76694988b0ad0cb1ec1671f1c27288fd25984a3e"
+
+[[tile]]
+name = "dng_trim"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_RockTrim, the dressed band, dark"
+licence = "CC0-1.0"
+pixels_sha256 = "c158b70278719202de4d111a23f463831d70b192d9b4e0e04df1c2933bcd6580"
+
+[[tile]]
+name = "dng_pillar"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Brick on end, dark"
+licence = "CC0-1.0"
+pixels_sha256 = "f3a5689cbb1908f3f014b542bf42100a7577e3c26a9e75cbc5dab93e86bbc26a"
+
+[[tile]]
+name = "rune_stone"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_UnevenBrick, dark, fire drawn in its joints"
+licence = "CC0-1.0"
+pixels_sha256 = "4f85d965c9f638c1896babc67a3acbda408dd5c2c1ec8e82ce9af89d87eda729"
+
+[[tile]]
+name = "altar_stone"
+span = 128
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_Brick, pale, a band drawn across it"
+licence = "CC0-1.0"
+pixels_sha256 = "049faaad5761f167245eb258000dbe1e0ddfa722685a904ae19b362b69f7ffa7"
+
+# Names maps used before there were tiles, and the tile each wears.
+[[alias]]
+name = "floor_stone"
+tile = "paving"
+
+[[alias]]
+name = "wall_brick"
+tile = "brick_red"
+
+[[alias]]
+name = "ceil_plaster"
+tile = "plaster_pale"
+
+[[alias]]
+name = "ramp_wood"
+tile = "wood_plank"
+
+[[alias]]
+name = "trim_dark"
+tile = "wood_dark"
+
+[[alias]]
+name = "metal_panel"
+tile = "metal_iron"
+
+[[alias]]
+name = "plaster_wall"
+tile = "plaster_warm"
+
+[[alias]]
+name = "dungeon_wall"
+tile = "dng_wall"
+
+[[alias]]
+name = "dungeon_floor"
+tile = "dng_floor"
