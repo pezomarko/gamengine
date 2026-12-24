@@ -204,7 +204,10 @@ const TRIGGERS: &[Trigger] = &[
             f.harm = Some("Bleeding".to_string());
             f.shrine = true;
         },
-        |_| {},
+        |p| {
+            p.lessons.washed();
+            p.facts.harm = None;
+        },
     ),
     ("build", |f| f.opened = true, |p| p.facts.sheet = true),
     (
@@ -448,6 +451,27 @@ fn a_new_character_of_an_old_name_is_taught_again() {
     fresh.facts.known = true;
     fresh.run(1.0);
     assert_eq!(fresh.up().as_deref(), Some("look"));
+}
+
+/// Two that cannot wait: the health is low while the parry is still being learned. The
+/// bandage comes first, and the guard's lesson again after it.
+#[test]
+fn the_bandage_is_told_before_the_guard() {
+    let mut p = Play::grown(quiet(), "guard");
+    p.taught.forget("Ana");
+    for l in LESSONS.iter().filter(|l| !["guard", "kit"].contains(&l.id)) {
+        p.taught.learn("Ana", l.id);
+    }
+    p.facts.foe = Some(-50.0);
+    p.facts.kit = cell("Bandage", Action::Item(1), How::Alone);
+    p.run(2.0);
+    assert_eq!(p.up().as_deref(), Some("guard"));
+    (p.facts.health, p.facts.fighting) = (0.4, true);
+    p.run(0.3);
+    assert_eq!(p.up().as_deref(), Some("kit"));
+    p.facts.kit.as_mut().expect("it").used = true;
+    p.run(3.0);
+    assert_eq!(p.said, ["guard", "kit", "guard"]);
 }
 
 /// The number's own word is explained once, by the word the first such blow had, while the

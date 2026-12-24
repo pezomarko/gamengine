@@ -188,6 +188,7 @@ struct Did {
     signature: bool,
     kit: bool,
     sat: bool,
+    washed: bool,
     target: Option<u32>,
     chose: bool,
     /// The own blow met an element it is strong or weak against, and how long ago.
@@ -426,8 +427,16 @@ fn guard_words(f: &Facts, _: &Did) -> Rows {
 }
 
 /// Every lesson, in the order a newcomer meets them: of those that are due the first is
-/// shown, the urgent ones before the others.
+/// shown, the urgent ones before the others, and an urgent one takes the lane from any that
+/// stands after it here (the health is low before the parry was learned).
 const LESSONS: &[Lesson] = &[
+    Lesson::new(
+        "kit",
+        |f, _, up| f.kit.is_some() && (up || f.fighting) && f.health < if up { 0.8 } else { 0.6 },
+        |_, d, _| d.kit,
+        |_, _| Rows::of(W::TeachKitText).touch(W::TeachKitTextTouch),
+    )
+    .urgent(),
     Lesson::new(
         "guard",
         |f, _, up| within(f.foe, if up { 10.0 } else { 2.0 }),
@@ -437,13 +446,6 @@ const LESSONS: &[Lesson] = &[
             Some(_) => d.blocked || d.guarded >= 2.0,
         },
         guard_words,
-    )
-    .urgent(),
-    Lesson::new(
-        "kit",
-        |f, _, up| f.kit.is_some() && (up || f.fighting) && f.health < if up { 0.8 } else { 0.6 },
-        |_, d, _| d.kit,
-        |_, _| Rows::of(W::TeachKitText).touch(W::TeachKitTextTouch),
     )
     .urgent(),
     Lesson::new(
@@ -549,7 +551,7 @@ const LESSONS: &[Lesson] = &[
     Lesson::new(
         "cleanse",
         |f, _, _| f.harm.is_some() && f.shrine,
-        |_, _, up| up >= NEWS_SECS,
+        |_, d, up| d.washed || up >= NEWS_SECS,
         |_, _| Rows::of(W::TeachCleanseText).touch(W::TeachCleanseTextTouch),
     ),
     Lesson::new(
@@ -560,13 +562,13 @@ const LESSONS: &[Lesson] = &[
     ),
     Lesson::new(
         "stamina",
-        |f, _, up| f.stamina < if up { 0.95 } else { 0.3 },
+        |f, _, up| up || f.stamina < 0.3,
         |_, _, up| up >= NEWS_SECS,
         |_, _| Rows::of(W::TeachStaminaText),
     ),
     Lesson::new(
         "mana",
-        |f, _, up| f.mana < if up { 1.0 } else { 0.6 },
+        |f, _, up| up || f.mana < 0.6,
         |_, _, up| up >= NEWS_SECS,
         |_, _| Rows::of(W::TeachManaText).touch(W::TeachManaTextTouch),
     ),
@@ -625,6 +627,11 @@ impl Lessons {
     /// The own guard took a blow.
     pub(crate) fn blocked(&mut self) {
         self.did.blocked = true;
+    }
+
+    /// The key was pressed at a shrine.
+    pub(crate) fn washed(&mut self) {
+        self.did.washed = true;
     }
 
     /// The number of the own blow says "Weak!" (`strong`) or "Resisted". (The lesson that
@@ -711,7 +718,9 @@ impl Lessons {
             self.take_down(notices, "done");
         } else if !f.alive
             || !((l.due)(f, &self.did, true) || (l.done)(f, &self.did, secs))
-            || (!l.urgent && self.next(f, taught, true).is_some())
+            || self
+                .next(f, taught, true)
+                .is_some_and(|n| !l.urgent || n < i)
         {
             if secs >= READ_SECS {
                 taught.learn(&self.who, l.id);

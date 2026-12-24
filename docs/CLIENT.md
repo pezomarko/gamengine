@@ -860,10 +860,10 @@ table.
 | `second`, `weapon_skill`, `signature` | the cell is open and its banner was read | it was used | `Right click` to try Shield Bash, your second move. Use it up close. |
 | `build` | a stage that opened something was passed, unbound, calm | my character's window was opened | You are unbound: until the Rite, `C` changes your points and elements. |
 | `rest` | calm, health under 75% or mana under 40% | sat down | `Z` to sit down. Stay seated, and health and mana come back. |
-| `cleanse` | a harmful effect with over 3 s to go, a shrine within 30 m | read | You are Bleeding. Go to the shrine: `E` there washes it off. |
+| `cleanse` | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
 | `harm` | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
 | `stamina`, `mana` | under 30%; under 60% | read | The yellow bar is stamina (ST). It fills again when you pause. |
-| `squad` | companions follow, calm | read | Your squad follows you. Strike a foe and it fights beside you. |
+| `squad` | companions follow, calm | read | Your squad follows you. Strike a foe and they fight beside you. |
 | `reload`, `next_target` | First Person: the gun reloads; Classic: two that fight see the body | read; another target chosen | The gun reloads itself after its last shot. ... / `Tab` chooses the next enemy in sight. |
 | `journey_map` | as `build`, once `J` opens the map | read | `J` opens your journey: every stage and what it gives. |
 
@@ -873,7 +873,7 @@ table.
   for five seconds, or while a window or a card covers the lane.
 - A lesson is up a second at least, and a second passes between two. One whose moment goes
   before it was up five seconds comes back with the next such moment.
-- The urgent two take the lane from the others: a blow is coming.
+- The urgent two take the lane from the others (a blow is coming), the bandage from the guard.
 - **What each character has had** is the settings' `taught` (8), by the character's name,
   thirty characters, in the browser's store too; a server that began again is noticed (the
   journey says no blow was ever landed, the marks say otherwise) and the marks of that name
@@ -885,6 +885,11 @@ Rejected: the guard's lesson in one sentence for all ("Hold X to guard" is true 
 and a focus alone: every other weapon a body begins with parries, a tap of 150 ms); a lesson
 that repeats the tracker on the way to the next zone, the unlock's banner or the prompt at a
 thing; a lesson's line in the chat log; the marks on the hub (START.md 7.3: the client's).
+An outside review of the table (Gemini 3.1 Pro, 2026-12-24, ten findings) gave the bandage
+its place before the guard, the end of `cleanse` by the thing done, `stamina` and `mana` that
+stay readable while the bar fills, and three sentences; not taken: a rest lesson for one who
+sat before he was hurt, a shorter scope sentence (it fits), a lesson ended by the fight's end.
+
 Waiting for what they teach: `teach.rack` and `teach.styles` (the practice ground is built in
 the zone and no client asks for it yet), `teach.altar` (the rite).
 

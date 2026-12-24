@@ -1773,7 +1773,7 @@ text_touch_classic = "Drag to turn the camera. Pinch to zoom."
 
 [teach.move]
 text = "{k.move} to walk. {k.jump} to jump."
-text_classic = "Click the ground to walk there. {k.move} walk too."
+text_classic = "Click the ground to walk there, or use {k.move}."
 text_touch = "Drag on the left side of the screen to walk."
 text_touch_classic = "Tap the ground to walk there."
 
@@ -1850,8 +1850,8 @@ text_touch = "The blue bar is mana (MP). It fills only while you sit."
 text = "You are {effect}: the red plate over the bar. It runs out by itself."
 
 [teach.cleanse]
-text = "You are {effect}. Go to the shrine: {k.use} there washes it off."
-text_touch = "You are {effect}. Go to the shrine: it washes that off."
+text = "You are {effect}. Go to the shrine and press {k.use} to wash it off."
+text_touch = "You are {effect}. Go to the shrine and tap E to wash it off."
 
 [teach.next_target]
 text = "{k.next} chooses the next enemy in sight."
@@ -1871,7 +1871,7 @@ text = "{k.cell} to try {signature}, your signature."
 text_touch = "Tap {signature} on the bar: your signature."
 
 [teach.squad]
-text = "Your squad follows you. Strike a foe and it fights beside you."
+text = "Your squad follows you. Strike a foe and they fight beside you."
 
 [teach.build]
 text = "You are unbound: until the Rite, {k.build} changes your points and elements."

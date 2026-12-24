@@ -180,6 +180,7 @@ impl App {
             if let Some(o) = &mut self.online {
                 o.net.send_control(FromClient::Shrine);
             }
+            self.screens.lessons.washed();
         } else if self.forge_in_reach() {
             self.open_forge();
         } else if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
