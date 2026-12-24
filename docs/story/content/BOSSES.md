@@ -106,7 +106,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Where and why.** The Vale's own dragon, coiled in the ribcage of the Giant under the long hill. She meets the hail-beast over the vineyards every summer and is owed the first cup of Buga's feast for it. The feast has not been kept in eight years, and she has been counting. This is a fight inside a Giant, if it is a fight.
 - **The fight.** As every great dragon, with thorn. Her breath roots (**Briar Breath** → leave the cone; a blade frees a rooted friend). **Thorn Fall** (she shakes the ribs and hawthorn comes down in marked rings → out of the rings). **Coil** (she winds round one rib and it leans → leave its shadow before it falls). The ribs are the room's pillars, and each one that falls makes the room smaller.
 - **Roles.** Holder: the head, with a standing rib behind you. Mender: cut the rooted free first, heal second. Strikers: claws before head. Squad leaders: one party to each claw, one to the tail.
-- **Proves.** That the Vale's debt was paid the hard way. A character who has kept the feast owes her nothing, and she does not fight that character at all: she talks, and gives a thorn.
+- **Proves.** That the Vale's debt was paid the hard way. A character who has carried her the feast's first cup (QUESTS.md, QV-S4) owes her nothing, and she does not fight that character at all: she talks, and gives a thorn.
 - **Drops.** As a great dragon, with `catalyst/umbra`. Her top core is `core/giantbone`, from the ribs she sleeps in.
 - **Stands again.** She yields and sleeps. But a summer in which she was beaten is a summer the Ala finds the Vale open.
 - **Says.** "Eight harvests. I kept the hail off every one. Where is my cup?" · "Your king swore for you. That is what a king is." · "Enough. I am paid. Go and prune your vines."
@@ -611,12 +611,12 @@ sixth silent one, is inside it.
 ### The five doors
 five rooms · rank V each · the five churches, by day · **For** one or a few
 - **Where and why.** Each proof opens one door, and behind each door is what that Hand did for the bargain, still happening. None of the five is a kill.
-- **The Seal's church.** A seal the size of a millstone comes down on the nave again and again, in a pattern of marked rings. Cross between the strokes and lift the charter off the altar before the next one falls.
+- **The Seal's church.** A seal the size of a millstone comes down on the nave again and again, in a pattern of marked rings. Cross between the strokes and lift the sealed sheet off the altar before the next one falls.
 - **The Ford's church.** It is flooded to the knee. A shade with a lantern and a pole walks from door to altar, showing the ford. Step where he steps. Off his line there is no bottom.
 - **The Pen's church.** Letters run over the walls like ants, and whoever stands still is written on and Silenced. One line is in the people's letters, scratched there in 1089 by somebody who was at the door. A reader reads it aloud while the rest keep the script off the reader.
 - **The Purse's church.** Gold counts itself out on the ground, square by square, and the heaps are hot. When the count is complete the room burns. Fight through the gilded shades to the counting table and overturn it.
 - **The Witness's church.** Twelve stone seats, and one shade who watches. Any blow struck here is struck back on the striker. Stand under his look for a hundred breaths and do nothing. Then he lowers his eyes.
-- **Proves.** Each church gives up what its Hand kept. With all five open, the field itself is the deep place: the Dead Host by night, the School, the stone.
+- **Proves.** Each church gives up what its Hand's deed took from the people: one line of the people's oath (QUESTS.md, FC-D1 to FC-D5). With all five open and all five lines known, the field itself is the deep place: the Dead Host by night, the School, the stone.
 - **Drops.** Nothing. **Stands again.** Each door shuts behind you, and opens again to your proof.
 - **Says.** On the Pen's wall, in the people's letters: "I was at the door. I heard it. Whoever denies this, let him answer."
 - **New.** Five small rooms, each with one rule.
