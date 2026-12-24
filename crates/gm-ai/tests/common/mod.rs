@@ -308,10 +308,6 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         raider.fights = setup.fights || setup.manner != gm_ai::Manner::Leads;
         raider.stands = setup.stands;
         raider.split = setup.split;
-        if ally.party {
-            raider.partners = vec![commander];
-            leaders[0].1.partners = vec![second];
-        }
         if ally.new {
             raider.shrines = setup.shrines.clone();
             director.set_passed(second, &passed);

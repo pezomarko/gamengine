@@ -22,9 +22,6 @@ pub struct Raid {
     shrines: Vec<Vec3>,
     /// Who drives each body, as the zone announced it.
     pub kinds: HashMap<EntityId, BodyKind>,
-    /// The people of the zone by name, and the names of its party: whom it goes in with.
-    pub people: HashMap<EntityId, String>,
-    pub party: Vec<String>,
     /// The own squad, as the zone last told it.
     pub squad: Vec<SquadEntry>,
     bodies: Vec<Body>,
@@ -85,8 +82,6 @@ impl Raid {
             posts,
             shrines: world.points("gm_shrine"),
             kinds: HashMap::new(),
-            people: HashMap::new(),
-            party: Vec::new(),
             squad: Vec::new(),
             bodies: Vec::new(),
             areas: Vec::new(),
@@ -243,10 +238,6 @@ impl Raid {
             r.shrines.clone_from(&self.shrines);
             r
         });
-        let with = |(id, name): (&EntityId, &String)| {
-            (*id != me && self.party.contains(name)).then_some(*id)
-        };
-        raider.partners = self.people.iter().filter_map(with).collect();
         let mates: Vec<Mate> = self
             .squad
             .iter()

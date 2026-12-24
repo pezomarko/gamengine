@@ -812,9 +812,6 @@ impl BotRun {
             // sociable bot does when it is asked something.
             FromZone::Party(names) => {
                 info!(name = %self.cfg.name, party = %names.join(","), "party");
-                if let Some(raid) = self.raid.as_mut() {
-                    raid.party.clone_from(&names);
-                }
                 self.report.party = names;
             }
             FromZone::Invited { from } => {
@@ -856,27 +853,19 @@ impl BotRun {
             }
             FromZone::Roster(players) => self.on_roster(players),
             FromZone::PlayerInfo {
-                id,
-                name,
-                model,
-                kind,
-                ..
+                id, model, kind, ..
             } => {
                 if matches!(kind, BodyKind::Creature { .. }) && !self.wearing.contains_key(&id) {
                     self.report.creatures_announced += 1;
                 }
                 if let Some(raid) = self.raid.as_mut() {
                     raid.kinds.insert(id, kind);
-                    if kind == BodyKind::Human {
-                        raid.people.insert(id, name);
-                    }
                 }
                 self.wearing.insert(id, model);
             }
             FromZone::PlayerLeft(id) => {
                 if let Some(raid) = self.raid.as_mut() {
                     raid.kinds.remove(&id);
-                    raid.people.remove(&id);
                 }
                 self.wearing.remove(&id);
             }
@@ -1097,8 +1086,6 @@ impl BotRun {
             .count();
         if let Some(raid) = self.raid.as_mut() {
             raid.kinds = players.iter().map(|p| (p.id, p.kind)).collect();
-            let people = players.iter().filter(|p| p.kind == BodyKind::Human);
-            raid.people = people.map(|p| (p.id, p.name.clone())).collect();
         }
         self.wearing = players.into_iter().map(|p| (p.id, p.model)).collect();
     }

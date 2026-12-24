@@ -51,10 +51,10 @@ const REST_MIN_MS: u32 = 15_000;
 const REST_MAX_MS: u32 = 60_000;
 /// A shrine this near a post is that room's: who took part in the fight washes there once it
 /// is won (START.md 5: the Antechamber's lesson), standing this near it, and gives the walk
-/// up after this long.
+/// up after this long. (The way in is 92 units wide: one body that stands in it shuts it.)
 const SHRINE_NEAR: f32 = 800.0;
 const SHRINE_REACH: f32 = 80.0;
-const WASH_MS: u32 = 15_000;
+const WASH_MS: u32 = 45_000;
 
 /// What the raider asks of its zone besides its input frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -177,8 +177,6 @@ pub struct Raider {
     /// Where it sits once it has washed: at the post it won. Beside the shrine it and its
     /// squad would be in the way of the next one who has to wash.
     aside: Option<Vec3>,
-    /// The other people of its party.
-    pub partners: Vec<EntityId>,
     /// It has left the fight hurt (`HURT_SELF`) and is not well again.
     hurt: bool,
     /// It gives no orders: a player has no key for any (COMPANIONS.md 5.3), and its squad
@@ -216,7 +214,6 @@ impl Raider {
             shrines: Vec::new(),
             wash: None,
             aside: None,
-            partners: Vec::new(),
             hurt: false,
             silent: false,
             late_ms: 0,
@@ -359,7 +356,14 @@ impl Raider {
                 )
                 .fraction
                 >= 1.0;
-        let nobody = living.is_empty();
+        // Nor while one of its squad is on a creature that is not known to be dead: the zone
+        // ends an order with its target. (A leader who sat hurt before the Warden's post, his
+        // squad and he round the corner, walked out of the raid.)
+        let on_one = |m: &Mate| {
+            m.attacking
+                .is_some_and(|t| s.body(t).is_none_or(|b| b.alive))
+        };
+        let nobody = living.is_empty() && !squad.iter().any(on_one);
         let lasts = |since: &mut Option<Tick>, holds: bool, ms: u32| {
             if !holds {
                 *since = None;
@@ -392,6 +396,11 @@ impl Raider {
                 .any(|b| b.alive && hostile(b) && exposed_to(b))
         {
             if (me - at).truncate().length() < SHRINE_REACH {
+                // It stops, and presses then: the word is quicker than the steps before it,
+                // and the zone would still have the body too far off.
+                if s.me.mv.velocity.truncate().length() > 10.0 {
+                    return (self.fighter.idle(s, None), None);
+                }
                 self.wash = None;
                 self.aside = self.at.checked_sub(1).map(|won| self.objectives[won]);
                 return (self.fighter.idle(s, None), Some(Request::Wash));
@@ -455,15 +464,20 @@ impl Raider {
             }
             Phase::Advance => {
                 // A tank goes in first, so that the foe turns on it, and orders its squad
-                // in once it holds (the order is due `REORDER_MS` from now). So does one of two
-                // people who fight: sent in at first sight, two squads win a small room before
-                // their leaders have walked up to it, and then it is not the leaders' own.
-                let first_in = match self.manner {
+                // in once it holds (the order is due `REORDER_MS` from now). So does a leader
+                // who fights, but for a boss: sent in at first sight, a squad (and two of them
+                // all the more) can win a small room before its leader is there, and then it
+                // is not the leader's.
+                let boss = |b: &Body| {
+                    let def = b.creature.and_then(|c| s.pack.creatures.get(c as usize));
+                    def.is_some_and(|d| d.boss)
+                };
+                let first_in = |b: &&Body| match self.manner {
                     Manner::Tanks => true,
-                    Manner::Leads => self.fights && !self.silent && !self.partners.is_empty(),
+                    Manner::Leads => self.fights && !self.silent && !boss(b),
                     _ => false,
                 };
-                if first_in && let Some(first) = focus.or(seen.first().copied()) {
+                if let Some(first) = focus.or(seen.first().copied()).filter(first_in) {
                     self.phase = Phase::Watch;
                     self.target = Some(first.id);
                     self.last_order = s.tick;
@@ -570,6 +584,7 @@ impl Raider {
                     return (self.fighter.idle(s, None), None);
                 }
                 let since_order = tick_delta(s.tick, self.last_order);
+                self.hurt = s.health_frac() <= if self.hurt { WELL } else { HURT_SELF };
                 let Some(t) = known else {
                     // Fought where the leader is not shown it: the squad's eyes are a stance
                     // away when somebody needs an order.
@@ -584,6 +599,12 @@ impl Raider {
                             sent: 0,
                         };
                         return (self.stance(s), None);
+                    }
+                    // One who fights goes back to it: it fell, say, and rose at the entry.
+                    if self.fights && !self.hurt {
+                        return (self.fighter.go(s, objective, 300.0).0, None);
+                    } else if self.fights {
+                        return (self.fighter.sit(s), None);
                     }
                     return (self.fighter.idle(s, None), None);
                 };
@@ -615,7 +636,6 @@ impl Raider {
                 if self.manner != Manner::Leads {
                     return (self.take_part(s, t, squad, &hostile), None);
                 }
-                self.hurt = s.health_frac() <= if self.hurt { WELL } else { HURT_SELF };
                 if self.fights && !self.hurt {
                     // A kit whose Attack is a shot (a wand, a bow, a crossbow, a musket)
                     // fights from `RANGE`; one that swings

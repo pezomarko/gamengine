@@ -929,7 +929,9 @@ at the Warden are not taken in the back.
   (`E`) washes it off, out of their sight.
 - **Resting.** After a post falls the raider sits until the wounds it is shown close, for 15
   to 60 s; a companion sits whenever its commander does and nothing is to be fought. HP and
-  MP come back only while sitting (SKILLS.md 2).
+  MP come back only while sitting (SKILLS.md 2). A raider that fights leaves a fight at 45%
+  of its health, sits out of sight and comes back at 80%; and once it has washed it sits at
+  the post it won, not at the shrine, where its squad would keep the next one from it.
 - **The Warden** (encounter `warden`, boss): colossus, plate, Ground; 7,500 health, stagger
   threshold 400. Slash is halved by its plate and Electric by its ground; Blunt, Water and
   Grass are what a party should bring, which is the matrix lesson of the tutorial.
