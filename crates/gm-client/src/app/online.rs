@@ -404,7 +404,6 @@ impl App {
         self.own_act(predicted.dt);
         self.own_bolts(predicted.dt);
         self.own_launches(&predicted, &seen);
-        self.bug1_trace(&predicted, &seen, frame_dt);
         self.marks(&predicted, &seen);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
     }
@@ -1364,15 +1363,6 @@ impl App {
                 .seen_hit(Vec3::from_array(at), amount as u32);
             return;
         }
-        // BUG1-TRACE
-        let hit = format!(
-            "bolthit now={:.4} at={at:?} amount={amount}",
-            self.clock.started.elapsed().as_secs_f32()
-        );
-        #[cfg(not(target_arch = "wasm32"))]
-        println!("{hit}");
-        #[cfg(target_arch = "wasm32")]
-        crate::web::tell_page("say", &hit);
         self.scene.effects.hit(
             Vec3::from_array(at),
             amount as u32,
@@ -2327,79 +2317,6 @@ impl App {
                     ink: damage_ink(&p.damage),
                 });
             }
-        }
-    }
-
-    /// BUG1-TRACE: what is drawn of the bolts this frame, and what the zone said of them.
-    fn bug1_trace(&mut self, predicted: &Predicted, seen: &Seen, frame_dt: f32) {
-        let Some(o) = self.online.as_ref() else {
-            return;
-        };
-        let Some(c) = o.client.as_ref() else { return };
-        let now = self.clock.started.elapsed().as_secs_f32();
-        let mut line = String::new();
-        for a in &predicted.own_actions {
-            if let gm_core::sim::Action::Fire {
-                ability, target, ..
-            } = a
-            {
-                line += &format!(" fire={ability}@{target}/tick{}", c.tick);
-            }
-        }
-        for (p, v, age) in self.scene.effects.trace_tracers() {
-            line += &format!(
-                " tracer={:.2},{:.2},{:.2},{:.3},{:.0},{:.0},{:.0}",
-                p.x, p.y, p.z, age, v.x, v.y, v.z
-            );
-        }
-        for (id, t) in c.tracks() {
-            if t.samples
-                .back()
-                .is_none_or(|(_, e)| e.spawn.kind() != EntityKind::Projectile)
-            {
-                continue;
-            }
-            for (tick, s) in &t.samples {
-                let p = gm_net::quant::dequantize_pos3(s.pos);
-                line += &format!(" sample={id},{tick},{:.2},{:.2},{:.2}", p[0], p[1], p[2]);
-            }
-            if t.removed_at.is_some() || t.seen != c.newest_tick {
-                line += &format!(" removed={id},{}", t.seen + 1);
-            }
-        }
-        for e in seen.others.iter().filter(|_| false) {
-            line += &format!(
-                " bolt={},{:.2},{:.2},{:.2},{:.0}",
-                e.id,
-                e.pos.x,
-                e.pos.y,
-                e.pos.z,
-                e.vel.length()
-            );
-            if let Some(t) = c.tracks().get(&e.id) {
-                for (tick, s) in &t.samples {
-                    let p = gm_net::quant::dequantize_pos3(s.pos);
-                    line += &format!(
-                        " sample={},{tick},{:.2},{:.2},{:.2}",
-                        e.id, p[0], p[1], p[2]
-                    );
-                }
-                if let Some(r) = t.removed_at {
-                    line += &format!(" removed={},{r}", e.id);
-                }
-            }
-        }
-        if !line.is_empty() {
-            let m = c.mover.mv.origin;
-            let y = c.mover.yaw;
-            let said = format!(
-                "bolttrace now={now:.4} dt={frame_dt:.4} t={:.3} newest={} me={:.2},{:.2},{:.2},{y:.2} eye={:.2},{:.2},{:.2}{line}",
-                seen.t, c.newest_tick, m.x, m.y, m.z, seen.eye.x, seen.eye.y, seen.eye.z
-            );
-            #[cfg(not(target_arch = "wasm32"))]
-            println!("{said}");
-            #[cfg(target_arch = "wasm32")]
-            crate::web::tell_page("say", &said);
         }
     }
 
