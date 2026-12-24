@@ -1341,7 +1341,8 @@ fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max= crowd_fx=`) and since the 
 `--report`'s (`fx_*`, online too). Without the flag the offline crowd draws what it drew
 (its round of stances by the clock, its shadows), and what an online frame draws through
 `fx.rs` is pinned by a test to its vertices' bits before the bench came
-(`the_online_frame_draws_what_it_drew`).
+(`the_online_frame_draws_what_it_drew`; taken again 2026-12-24 when a slash came to be made
+a frame old, so that the strike's frame draws its blade: FEEL.md 3.2 and 9).
 
 **The effects' cost, measured (2026-12-24).** A kind's frame (`bench: frame_ms_avg`) against
 the same round's `none`, the middle of five rounds: the town from its start at 1920×1080, the

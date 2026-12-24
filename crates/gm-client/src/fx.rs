@@ -979,7 +979,8 @@ impl Effects {
                     yaw: f.yaw,
                     swing,
                     side: f.side,
-                    age: 0.0,
+                    // A frame old as it is made: its first frame shows the blade leaving.
+                    age: dt,
                 });
                 #[cfg(test)]
                 {
@@ -2644,10 +2645,11 @@ mod tests {
     /// What an online frame draws through this file is what it drew before the offline
     /// crowd's fight came (LOOK.md 13.6, 2026-12-24): pinned on the branch's tip before
     /// that package (f6ceeed1), by the vertices' bits. A package that means to change what
-    /// the online frame draws changes these numbers and says so in LOOK.md 13.
+    /// the online frame draws changes these numbers and says so in LOOK.md 13. (AP6a: a
+    /// slash is a frame old as it is made, FEEL.md 3.2; it was 229,620 vertices.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
-        assert_eq!(online_fight(), (229_620, 16_761_189_932_606_962_025));
+        assert_eq!(online_fight(), (229_182, 12_316_256_625_481_565_802));
     }
 
     /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the

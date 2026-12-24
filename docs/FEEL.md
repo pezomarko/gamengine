@@ -74,7 +74,12 @@ A picture and a sound belong together when they are made from the same moment. T
    frame shows it at. A blow whose swing no frame drew (it was shorter than a frame)
    struck between two frames: the frame that draws its recovery makes its slash, as its
    clip passes the strike and its sound starts there (a wind-up straight to a recovery is
-   a swing, as SOUND.md 3 hears it).
+   a swing, as SOUND.md 3 hears it). Made is drawn (2026-12-24): that frame shows the blade
+   and the cut, not only their bookkeeping. A slash is a frame old as it is made, so its
+   first frame draws the blade leaving; the drawn pose's fade out of a wind-up (into the
+   swing, or straight into the recovery) starts at its fastest and settles (it eases out,
+   where other stances' fades ease in and out), so the strike's frame shows the arm turned
+   toward the swing.
 3. **The own body is heard when it strikes, not when it begins.** A wind-up may have a
    sound of its own; the strike's sound is at the strike. A blow whose script stops
    running before its strike (the zone's stagger, a refusal, a death) never struck: it is
@@ -578,6 +583,34 @@ that is not marked "by design, because".
        (2,114 packed) to the WebGPU build and 4,053 raw (2,620 packed) to the WebGL build,
        whose packed line has 85,883 bytes left (88,503 on 681b6f0c); the seventeen patches'
        tables are most of it (3,851 raw).
+- 2026-12-24. The strike's picture on the strike's frame (package AP6a, part 0; found by the
+  tester on the real client, report T3 3: in 16 of 16 blows the slash's band and the clip's
+  cut came one frame, 11 to 13 ms, after the strike's sound; the lines by review RA1, F5).
+  The sound was right; both pictures were a frame late, each by its own line, and the strike
+  test could not see it: it asked for the slashes made (`Effects::slashed`) and for any turn
+  of the drawn arm (over 1e-5 of a quaternion), not for what is drawn. Now:
+  1. A slash is made a frame old (`Slash::age` the frame's `dt`, not 0): its sweep is its age
+     over its sweep's time, so at age 0 its first frame drew no blade (the reviewer's test,
+     now in the strike test: 0 vertices at chest height in that frame, 72 the next, at 30
+     frames a second; now 72, 36 and 18 at 30, 60 and 144). Its timings stand in its age;
+     it goes a frame sooner (the online frame's pin of `fx.rs`, 229,620 vertices, is 229,182).
+  2. The fade of the drawn pose out of a wind-up, into the swing (0.05 s) or straight into the
+     recovery (0.16 s, the unseen swing), eases out (`ease_out`, `Animator::struck`): on the
+     strike's frame the pose has come 25.8 % of the way to the swing's at 144 frames a second
+     (5.3 % before), 39.5 % at 90 (12.6 %), 55.6 % at 60 (25.9 %); into the recovery 8.5 %
+     at 144 (0.5 %). Every other fade eases in and out as before.
+  3. The strike test asks what is drawn: the slash by the blade's vertices in the frame's
+     mesh (at chest height at its reach), the clip by a turn of the arm of a degree or more,
+     the made-up blow turning nine degrees a frame of its clip after its strike (a cut's
+     speed once stretched over the sword's active ticks: 1,440 degrees a second at 64 Hz,
+     900 at 20 Hz). Before 1: every case wrong (the own body 42 of 42, another body's 546 of
+     546, the hit's cases 546 of 1,092 on a known body and on a stranger, 1,092 of 1,092 on
+     the own body); before 2: the 144 frames a second third (14 of 42, 182 of 546, 364 of each
+     1,092); now none (`/home/jrakic/.cache/gamengine/logs/AP6a/F5-*.summary.txt`).
+  Rejected: no fade into a swing (a swing entered from a run or a dash, its wind-up's samples
+  lost, would jump a body's pose in one frame); a fade that starts a frame on (a frame's worth
+  of an ease that starts flat is still 19 % at 144); the sound a frame later (the tick is the
+  sound's moment, and the picture is the one that was late).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

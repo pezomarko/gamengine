@@ -60,15 +60,17 @@ const AMOUNT: u16 = 20;
 const BLADE: u8 = 1;
 
 /// A blow's clip that stands still to its strike mark (frame 10) and turns the right upper
-/// arm three degrees a frame after it, its active part to frame 20 and its recovery to 40,
-/// and an idle that stands still: the first frame whose drawn pose has moved at all is the
-/// frame the clip passed its strike, whatever the fades between stances.
+/// arm nine degrees a frame after it (270 degrees a second of the clip: stretched over the
+/// sword's active ticks, 1,440 a second drawn at 64 Hz and 900 at 20 Hz, a cut's speed), its
+/// active part to frame 20 and its recovery to 40, and an idle that stands still: the first
+/// frame whose drawn pose has turned by a degree (`past_strike`) is the frame the clip is
+/// seen to have passed its strike, through the fades between stances.
 fn made_up_set() -> ClipSet {
     let frames = |n: usize, still_to: usize| {
         let mut data = Vec::new();
         for f in 0..n {
             let mut rot = [Quat::IDENTITY; DRIVEN];
-            let turned = f.saturating_sub(still_to) as f32 * 3.0;
+            let turned = f.saturating_sub(still_to) as f32 * 9.0;
             rot[UPPER_ARM_R] = Quat::from_rotation_y(turned.to_radians());
             data.extend_from_slice(&pack_frame(&rot, Vec3::ZERO));
         }
@@ -92,10 +94,25 @@ fn made_up_set() -> ClipSet {
     }
 }
 
-/// Whether a pose of the made-up blow has passed its strike mark: the arm, still until
-/// then, has turned.
+/// Whether a pose of the made-up blow is seen to have passed its strike mark: the arm,
+/// still until then, has turned by a degree or more. (Review RA1, F5: "any turn at all"
+/// passed a fade's first frame of a few hundredths of a degree, so the clip could not be
+/// seen to come a frame late.)
 fn past_strike(p: &Pose) -> bool {
-    p.rot[UPPER_ARM_R].y.abs() > 1e-5
+    let q = p.rot[UPPER_ARM_R];
+    2.0 * q.w.abs().min(1.0).acos() >= 1.0_f32.to_radians()
+}
+
+/// Whether the frame's mesh draws a blade: a vertex at chest height at the reach of the
+/// striker's arc (the slash's band and its light, `Effects::draw`), not only the floor's
+/// wedge. (Review RA1, F5: the test counted the slashes made, `Effects::slashed`, and a
+/// slash made at age 0 drew nothing of its blade in its first frame.)
+fn blade_drawn(mesh: &FxMesh, feet: Vec3, reach: f32) -> bool {
+    mesh.verts.iter().any(|v| {
+        let p = Vec3::from(v.pos);
+        let flat = (p - feet).truncate().length();
+        p.z - feet.z > 20.0 && (reach * 0.7 - 0.5..=reach + 0.5).contains(&flat)
+    })
 }
 
 /// The first frame of each thing the test asks about.
@@ -384,6 +401,9 @@ fn other_case(o: &Other) -> Found {
         _ => Vec3::new(target_x, 0.0, 32.0),
     };
     let dt = rate.dt();
+    let reach = swing_of(&pack.abilities[index].ability, dt)
+        .expect("a blow")
+        .reach;
     let frame_dt = 1.0 / fps;
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
@@ -471,10 +491,10 @@ fn other_case(o: &Other) -> Found {
             );
         }
         let e = others.iter().find(|e| e.id == id).expect("in sight");
+        let striker_feet = e.pos + Vec3::Z * Hull::Player.mins().z;
         let acted = (e.acting as usize)
             .checked_sub(1)
             .and_then(|i| pack.abilities.get(i));
-        mark(&mut moments.slash, frame, effects.slashed > 0);
         let motion = Motion {
             clips: Some(&set),
             hold: BLADE,
@@ -512,6 +532,11 @@ fn other_case(o: &Other) -> Found {
         );
         mesh.clear();
         effects.draw(Vec3::new(0.0, 0.0, 60.0), &mut mesh);
+        mark(
+            &mut moments.slash,
+            frame,
+            blade_drawn(&mesh, striker_feet, reach),
+        );
         effects.end();
         if o.hit.is_some() {
             shown.mark(frame, &effects, key, &heard, cue);
@@ -564,6 +589,8 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
     let mut moments = Moments::default();
     let mut accumulator = phase * dt;
     let mut strike: Option<u32> = None;
+    // The blow's reach, once its script runs (the slash keeps it after).
+    let mut reach = 0.0;
     for frame in 0..(4.0 * fps) as usize {
         let now = frame as f32 * frame_dt;
         // `App::predict`: the frame's ticks, each with what it did.
@@ -590,20 +617,25 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
         effects.begin(frame_dt);
         let own_anim = own_anim_of(&c);
         let script = own_script_of(&c);
+        let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
+        let swing = script.and_then(|(ability, _)| swing_of(ability, dt));
+        reach = swing.map_or(reach, |s| s.reach);
         effects.fighter(
             &Fighter {
                 key: OWN,
-                feet: c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z,
+                feet,
                 chest: crate::fx::chest_of(false),
                 yaw: c.mover.yaw,
                 anim: own_anim,
-                swing: script.and_then(|(ability, _)| swing_of(ability, dt)),
+                swing,
                 side: Side::Own,
                 health: Some(100),
             },
             &mut mesh,
         );
-        mark(&mut moments.slash, frame, effects.slashed > 0);
+        mesh.clear();
+        effects.draw(Vec3::new(0.0, 0.0, 60.0), &mut mesh);
+        mark(&mut moments.slash, frame, blade_drawn(&mesh, feet, reach));
         effects.end();
         let motion = Motion {
             clips: Some(&set),
@@ -1133,6 +1165,66 @@ fn every_other_case(hit: Option<Hit>, mut each: impl FnMut(String, &Found)) {
                 }
             }
         }
+    }
+}
+
+/// Review RA1, finding F5 (its test, here through the effects' own calls): FEEL.md 3.2 has
+/// the slash made "on the first frame whose tick has reached" the strike, the frame its sound
+/// starts in, and that frame draws the blade, at chest height; before 2026-12-24 (AP6a) a
+/// slash was made at age 0 and swept by its age, so its first frame drew nothing of it and
+/// its blade came a frame on.
+#[test]
+fn ra1_the_slash_is_drawn_in_the_frame_it_is_made_in() {
+    let swing = crate::fx::Swing {
+        reach: 72.0,
+        arc_deg: 90.0,
+        windup: 0.09,
+        active: 0.045,
+    };
+    let body = |anim: u8| Fighter {
+        key: 7,
+        feet: Vec3::new(100.0, 50.0, 0.0),
+        chest: 30.0,
+        yaw: 90.0,
+        anim,
+        swing: Some(swing),
+        side: Side::Foe,
+        health: None,
+    };
+    let frame = |fx: &mut Effects, f: &Fighter, dt: f32| {
+        let mut mesh = FxMesh::default();
+        fx.begin(dt);
+        fx.fighter(f, &mut mesh);
+        mesh.clear();
+        fx.draw(Vec3::new(0.0, 0.0, 60.0), &mut mesh);
+        fx.end();
+        mesh
+    };
+    for dt in [1.0 / 30.0, 1.0 / 60.0, 1.0 / 144.0] {
+        let mut fx = Effects::default();
+        frame(&mut fx, &body(anim::WINDUP), dt);
+        let made = fx.slashed;
+        let first = frame(&mut fx, &body(anim::SWING), dt);
+        assert_eq!(
+            fx.slashed,
+            made + 1,
+            "the slash is made in the swing's first frame"
+        );
+        let second = frame(&mut fx, &body(anim::SWING), dt);
+        let feet = body(anim::SWING).feet;
+        let at_chest = |m: &FxMesh| m.verts.iter().filter(|v| v.pos[2] > 20.0).count();
+        println!(
+            "at {:.0} fps: vertices at chest height in the frame the slash is made in: {}, in \
+             the next: {}",
+            1.0 / dt,
+            at_chest(&first),
+            at_chest(&second)
+        );
+        assert!(at_chest(&second) > 0, "the blade is drawn a frame on");
+        assert!(
+            blade_drawn(&first, feet, swing.reach),
+            "the blade is drawn in the frame its slash is made and heard in"
+        );
     }
 }
 

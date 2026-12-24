@@ -83,6 +83,13 @@ fn ease(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// A blow's strike leaves its wind-up at once and settles (FEEL.md 3.2): the fade out of a
+/// wind-up starts at its fastest, so the strike's frame shows the cut.
+fn ease_out(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t) * (1.0 - t)
+}
+
 /// Arms hanging `down` degrees from the T-pose, swung about the shoulders (negative =
 /// forward), elbows flexed forward.
 fn arms(p: &mut Pose, down: f32, swing_l: f32, swing_r: f32, flex_l: f32, flex_r: f32) {
@@ -516,6 +523,8 @@ pub struct Animator {
     fade: f32,
     /// Seconds the fade into the present state takes (`fade_secs`).
     fade_over: f32,
+    /// The fade is a blow's strike, out of its wind-up: it eases out (`ease_out`).
+    struck: bool,
     current: Pose,
     /// Where in a stride's loop the body is, 0 to 1: advanced by the ground covered over
     /// the clips' strides (MODELS.md 9.1), as `cycle` is for the procedural run.
@@ -541,6 +550,7 @@ impl Animator {
             // No fade on first sight: an entity appears in its pose.
             fade: 1.0,
             fade_over: fade_secs(state),
+            struck: false,
             current: Pose::REST,
             phase: 0.0,
             speed: 0.0,
@@ -741,6 +751,8 @@ impl Animator {
             self.from = self.current;
             self.fade = 0.0;
             self.fade_over = fade_secs(state);
+            self.struck =
+                self.state == anim::WINDUP && matches!(state, anim::SWING | anim::RECOVER);
             self.t = 0.0;
             self.state = state;
             self.crouched = crouched;
@@ -772,7 +784,8 @@ impl Animator {
         self.current = if self.fade >= 1.0 {
             target
         } else {
-            self.from.blend(&target, ease(self.fade))
+            let eased = if self.struck { ease_out } else { ease };
+            self.from.blend(&target, eased(self.fade))
         };
         self.current
     }
