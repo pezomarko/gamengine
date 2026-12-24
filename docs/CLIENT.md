@@ -1178,6 +1178,17 @@ one's own, BUILDING.md "A stage per slot"):
 
 ```
 shot 21-inventory             the next frame presented, written to DIR/21-inventory.png (--shots DIR)
+shots 40 11-firebolt          40 frames presented in a row, the first the one in which the line before
+                              took effect: DIR/11-firebolt-01.png to -40.png, DIR/11-firebolt.frames.tsv
+wait stance "Sparring Partner" windup   until that body (`front`, `me`, or the nearest of that name) is
+                              drawn in that stance (VOCABULARY.md 14's names; `recovery` is `recover`)
+wait status front burn 5      until it has that status (MATRIX.md 8's names); given up on after 5 s
+wait bolt                     until an own bolt is drawn in the air (each gives up after 30 s by default)
+press 1 0                     a key of the game put down now and let go after so long, while the script
+                              goes on (`press W`: until `release W`); a burst can run during it
+release W                     let go
+repeat 30 [i] ... end         the lines between, 30 times, `{i}` in them the round (01 to 30: as many
+                              digits as 30 has); a repeat inside another names its own counter
 wait frames 3                 so many drawn frames
 wait gone "entering"          until nothing on the screen says it (gives up like expect)
 pointer 4 4                   the pointer there, in pixels: off whatever it lit up
@@ -1217,6 +1228,65 @@ before the game, which turns (a third of the frame). An offline run (`--offline`
 zone, nothing that moves) is the same to the byte: ten runs of four pictures at load
 average 54, forty files of four hashes.
 
+**`shots N NAME`** (2026-12-24, the reel of FEEL.md 8) keeps N frames in a row (1 to 120),
+one after the other with none between, as the window presented them: the first is the
+frame in which the line before it took effect (it is not rested before, so `hold 1 0` or a
+`look` and the burst after it show their first frame), and it waits for no model (a
+column says how many were still loading). Each frame is copied out of the surface as a
+`shot`'s is and left on the GPU until the last; nothing is read back or written while the
+burst lasts, so its frames come at the pace they would have come at. A frame of
+1920×1080 keeps 8,294,400 bytes there, and a burst keeps 1 GiB at most (120 frames of
+1080p; a larger window, fewer): more is refused in words. Then the frames are read back
+(the GPU waited for once) and written on a thread of their own while the game goes on, as
+`NAME-01.png` and on (as many digits as N has, two at least), each told as a `shot`'s is
+(`ui-script: shot NAME-01`, so `stage.sh` packs and checks them), with `NAME.frames.tsv`
+beside them: for each picture its frame number (the frames presented before it, the
+number the sound's trace gives too), when it began (seconds since the client started),
+the render tick the other bodies were drawn at, the own body's predicted tick, where its
+sound begins in the dumped WAV (samples and seconds, with `--sound-dump`) and the models
+still loading. The script's next line runs once every file is whole. A burst has no
+`.seen.tsv`.
+
+**The sound's trace** (2026-12-24, FEEL.md 8): `--sound-trace FILE` writes a line for every
+voice the mixer starts, tabs between: `frame` (the frames presented before it, as a burst's
+table numbers them), `run_s` (when that frame began), `sample` and `wav_s` (where the voice
+begins in the `--sound-dump` WAV: its first sample at 22,050 Hz, and in seconds; `-`
+without a dump), `rule` (what made it, SOUND.md 3: `stance` another body's stance turned,
+`parry-met`, `landing`, `step`, `bolt-made`, `bolt-gone`, `area-made`, `own-shot`,
+`own-area`, `own-strike`, `own-bolt-end`, `own-stagger`, `own-death`, `own-landing`,
+`own-step`, `word-hit`, `word-hurt`, `word-parried` the zone's word of a blow shown,
+`screen`, and `quiet`: every voice stopped, a zone entered or left, so that a voice sent
+before it and not yet rendered never sounds), `patch`, `pitch`, `left` and `right` (its gain in each ear, written so that
+they read back to the bit), `whose` (`own`, `body`, `bolt`, `area`, `screen`) and `id`
+(the entity), and where (`x y z`, `-` at the listener). With a dump the place is exact: the
+dump takes the queue at the start of the next block it renders, so the voice's first
+sample is the one the trace names (a test renders a dump and finds every traced patch
+there, to the sample, the sample before it silent). On a run's own files, `GM_TRACE_CHECK=FILE.wav,FILE.tsv
+cargo test -p gm-client -- --ignored the_trace_renders_its_dump_again` renders the
+traced voices again through the mixer and compares the dump to the bit, a voice under
+another's tail too (the Firebolt of FEEL.md 8: 8 voices, 119,895 samples, none differ). Nothing about when or what a cue
+plays changed for it: the cue tests and the twenty patch hashes stand.
+
+**Waiting on the game** (2026-12-24): `wait stance`, `wait status` and `wait bolt` read what
+the frame before drew: every other body at the render tick (its stance, its statuses, how
+far it is), the own body as drawn (its stance from the prediction, CLIENT.md's own rule)
+and the own bolts drawn in the air (the effects' own count: `Effects::bolts_drawn`).
+`front` is the target chosen in the Classic style, else the nearest body within 30 degrees
+of the view and 2,000 units; a name is a body's as a player reads it (`Training Dummy`),
+the nearest of that name. The line after a wait runs in the frame the wait was met in (it
+is not rested before), so that a press or a burst follows the game's moment at once. A
+wait that gives up says where its body stood (its stance, its statuses, how far) and the
+bodies drawn. Natively `dump` also says the own body (`dump own STANCE statuses=...
+bolts=N tick=T`) and every body drawn (`dump body ID "NAME" STANCE statuses=... 208u`,
+`front` after the one in front).
+
+**No key of the game goes up unread** (2026-12-24): a key a `hold` or a `press` put down is
+let go only once a step of the game has read it (a tick of the zone's prediction, a step
+of the offline walk), or 30 s past its time when nothing reads the keys: a hold of no time
+was missed by a button read as held at 20 ticks a second. `press` and `release` run in the
+frame the line before them ended, and the line after them in theirs; a press's key goes up
+on time whatever the lines wait for (a burst, a picture).
+
 **`look` and `hold`** are the game's side of a script: rule 3 of section 6, which the
 screens' commands never reached (`key` is a screen's key). `hold` puts the key into the
 same set the keyboard does (`App::hold_key`, the fingers' way), so the body walks, dodges
@@ -1230,7 +1300,12 @@ is a few units different from run to run (a frame's worth): a place that must be
 `.wasm` files are the size they were to the byte (1,471,360 and 3,464,316 before
 packing, built before and after on one machine; 21 and 26 of their bytes differ, all in
 12 KB of the data near the end, where the line numbers of the panics' places are: lines
-moved in files both builds share).
+moved in files both builds share). The reel's lines (the burst, the trace, the waits, the
+press, the loop: 2026-12-24) left both the size they were to the byte (1,893,870 and
+3,872,876 on main cd0c1f6f, with and without them) and with the same functions; none of
+their words is in either file, and what differs is constants and the panics' line numbers
+(the burst's first build had moved two bytes into the browser's path of `run_script`,
+rewritten as it was).
 A page's pictures are its driver's: `say shot NAME`, and `scripts/web-run.mjs --shots
 DIR` takes one when it reads the line (a `sleep` before and after: the page does not
 wait). Chromium's software GPU paints WebGL into such a picture and leaves a WebGPU
