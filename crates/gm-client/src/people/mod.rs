@@ -287,33 +287,7 @@ impl People {
     /// `me`: the player's own name. `here`: the other people of the zone. `word`: what the
     /// zone last said to this player, a moment ago (its answer to this page's buttons).
     /// `unix`: the wall clock, in seconds.
-    #[cfg(test)]
-    #[allow(clippy::too_many_arguments)]
-    pub fn frame<C: Canvas>(
-        &mut self,
-        ui: &mut Ui<'_, C>,
-        hub: Option<&dyn HubApi>,
-        me: &str,
-        social: &mut Social,
-        here: &[Here],
-        word: Option<&str>,
-        now: Instant,
-        unix: u64,
-    ) -> PeopleAction {
-        self.frame_with(
-            ui,
-            hub,
-            me,
-            social,
-            here,
-            word,
-            now,
-            unix,
-            crate::bag::ItemLooks::default(),
-        )
-    }
-
-    /// The same, with the bundle's pictures (LOOK.md 4).
+    /// `looks`: the bundle's pictures (LOOK.md 4).
     #[allow(clippy::too_many_arguments)]
     pub fn frame_with<C: Canvas>(
         &mut self,
