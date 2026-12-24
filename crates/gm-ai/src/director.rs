@@ -1766,9 +1766,12 @@ impl Director {
             .filter(|(_, t)| t.map == self.map && t.encounter == encounter_base(&name))
         {
             for &human in &humans {
-                let Some(standing) = ledger.standing(human, secs) else {
+                let Some(mut standing) = ledger.standing(human, secs) else {
                     continue;
                 };
+                // (Who has passed it has learned it: no wash is asked of him again.)
+                let his = self.passed.get(&human);
+                standing.washed |= his.is_some_and(|p| p.contains(&trial.key));
                 let (verdict, helpers) = (judge(trial, &standing), ledger.helpers(human));
                 // All but the wash: its verdict waits for that (START.md 5).
                 if owes_the_wash(trial, &standing) && !spoiled {

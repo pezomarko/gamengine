@@ -112,7 +112,8 @@ impl App {
 
     /// A stage that was fought and not passed says why, what would have counted for this
     /// body and what now (START.md 5), until its result card says it (UI-07): a banner and
-    /// two lines under the tracker. A role trial's verdict is `on_trial`'s.
+    /// two lines under the tracker. A role trial's verdict is `on_trial`'s, and of a stage
+    /// that is his already nothing is said.
     pub(in crate::app) fn stage_not_passed(&mut self, result: &gm_net::control::TrialResult) {
         use gm_net::control::TrialFailure;
         let there = match result.failure {
@@ -120,8 +121,15 @@ impl App {
             Some(TrialFailure::NotThere) => false,
             _ => return,
         };
-        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
-        let Some((_, stage)) = pack.and_then(|p| p.stage_of(&result.key)) else {
+        let Some(o) = self.online.as_ref() else {
+            return;
+        };
+        let his = o.hud.journey.as_ref();
+        if his.is_some_and(|j| j.passed.contains(&result.key)) {
+            return;
+        }
+        let stage = o.pack.as_ref().and_then(|p| p.stage_of(&result.key));
+        let Some((_, stage)) = stage else {
             return;
         };
         let name = gm_words::find("stage", &stage.key, "name").unwrap_or(&stage.name);

@@ -311,6 +311,13 @@ fn a_debt_ends_with_the_pass_or_the_leaving() {
     s.fell(s.me);
     s.director.human_left(&mut s.zone, s.me);
     assert!(!s.director.owes(s.me, "antechamber"));
+    // Who has passed the room is asked for no wash again.
+    let passed = ["yard", "antechamber"];
+    let mut s = Scene::new("dungeon", "venomer", "antechamber", &passed, true);
+    s.event(hit(s.me, s.foe, 20));
+    s.fell(s.me);
+    assert!(!s.owes());
+    assert_eq!(s.verdicts(), [("antechamber", Ok(()))]);
 }
 
 /// The Yard (the owner's review build: beaten, the master stood again after five seconds
