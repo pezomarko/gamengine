@@ -291,6 +291,9 @@ impl App {
         }
         if self.online.is_some() {
             let camera = self.online_frame(frame_dt, event_loop)?;
+            if self.in_zone() {
+                crate::marks::mark("in_zone");
+            }
             // The body stands in the zone: the screens step aside.
             if self.screens.front_up && self.in_zone() {
                 self.screens.front_up = false;
@@ -951,6 +954,7 @@ impl App {
             self.web.first_frame_ms = web_sys::window()
                 .and_then(|w| w.performance())
                 .map_or(0.0, |p| p.now());
+            crate::marks::mark("first_frame");
         }
         #[cfg(not(target_arch = "wasm32"))]
         if !bench && self.opts.max_fps > 0 {
