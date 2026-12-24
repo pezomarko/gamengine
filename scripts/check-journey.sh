@@ -232,7 +232,7 @@ play() { # BODY DUNGEON-PORT: until the Warden has fallen to it, TRIES times at 
   done
   # Felled, and the time ran out on the way to the altar behind him: the town has one too.
   if [[ "$(passed "$body" warden)" == 1 && -z "$(altar "$body")" ]]; then
-    bot "$body" play-altar --zone town --secs "$TOWN_LIMIT" --behaviour journey || true
+    enter "$body" play-altar --zone town --secs "$TOWN_LIMIT" --behaviour journey || true
   fi
 }
 
@@ -335,7 +335,7 @@ journey() { # BODY DUNGEON-PORT
   check "$body" "the arena asks for the rite alone" J5 "$(is "$REQUIRES $after" "rite 1")" "asks for $REQUIRES"
   # And commit: once bound it asks for the tester's changes and is given none of them.
   local was; was="$(build_of "$body")"
-  bot "$body" commit --zone town --secs 60 --behaviour test || true
+  enter "$body" commit --zone town --secs 60 --behaviour test || true
   u="$(plain "$tmp/$body-commit.log" | grep "^build New$body:" | tail -1 || true)"
   check "$body" "the rite was for good: no change is taken" J5 \
     "$([[ "$(field "$u" changed)" == - && "$(field "$u" not_changed)" == point:* && "$(build_of "$body")" == "$was" ]] && echo 1 || echo 0)" \
@@ -444,7 +444,7 @@ tester() {
   check "$body" "each of the three is another on the books" "" "$(is "$same" "")" "$first, then $now${same:+; the same:$same}"
   check "$body" "the books have what it wore when it left" "" "$(is "$(field "$l" left_as)" "$now")" "it wore $(field "$l" left_as)"
   check "$body" "the Yard is passed in the new build" "" "$(passed "$body" yard)" "after $(field "$(stage "$body" yard)" secs) s of fight"
-  bot "$body" back --zone town --secs 20 --behaviour journey || true
+  enter "$body" back --zone town --secs 20 --behaviour journey || true
   back="$(plain "$tmp/$body-back.log" | grep "^build New$body:" | tail -1 || true)"
   check "$body" "it comes back as it left" "" "$(is "$(field "$back" came_as)" "$now")" "it came as $(field "$back" came_as)"
   check "$body" "it is not bound by trying" "" "$(is "$(passed "$body" rite)" 0)" "$(passed "$body" rite) rite"
