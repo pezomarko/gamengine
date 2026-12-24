@@ -675,7 +675,7 @@ impl BotRun {
 
     /// The local tick and its datagram; the next deadline (never catching up more than a
     /// second: the timeline is reset instead).
-    fn step(&mut self, t: f64, input: Input) {
+    fn step(&mut self, t: f32, input: Input) {
         let before = self.client.mover.mv.origin;
         let datagram = self.client.local_tick(self.world.as_ref(), input);
         let step = (self.client.mover.mv.origin - before).truncate().length();

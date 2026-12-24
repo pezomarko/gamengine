@@ -90,7 +90,7 @@ pub struct Aimer {
 
 /// Ticks of the world a target's velocity is measured over. One step of a snapshot's
 /// positions is too coarse to lead with.
-const TRACK_TICKS: u32 = 4;
+const TRACK_TICKS: f32 = 4.0;
 
 /// A body's velocity as the client's own record of the world shows it: where it stands in
 /// the world the client is looking at against where it stood a few ticks of that world
@@ -99,11 +99,11 @@ const TRACK_TICKS: u32 = 4;
 fn velocity_seen(client: &ClientState, target: &RenderEntity) -> Vec3 {
     let seen = client.render_tick(0.0);
     client
-        .others_at(seen - TRACK_TICKS as f64)
+        .others_at(seen - TRACK_TICKS)
         .iter()
         .find(|e| e.id == target.id && e.alive())
         .map_or(target.vel, |then| {
-            (target.pos - then.pos) * (client.rate.hz() as f32 / TRACK_TICKS as f32)
+            (target.pos - then.pos) * (client.rate.hz() as f32 / TRACK_TICKS)
         })
 }
 

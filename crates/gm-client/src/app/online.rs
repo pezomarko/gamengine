@@ -198,7 +198,11 @@ struct Seen {
     centre: Vec3,
     eye: Vec3,
     camera: Vec3,
-    t: f64,
+    /// The render tick, and the whole one it has reached: a sample's state takes effect at
+    /// its own tick, for the picture and for the sound alike, and a single holds a whole
+    /// tick for days where it has no room left for its parts.
+    at: f64,
+    t: f32,
     others: Vec<gm_net::client::RenderEntity>,
     my_team: u8,
     viewport: Viewport,
@@ -1719,7 +1723,7 @@ impl App {
         let extra = o.last_snapshot.elapsed().as_secs_f32() / dt;
         let t = o
             .shown
-            .after(frame_dt, c.render_tick(extra), c.newest_tick, o.rate);
+            .after(frame_dt, c.wanted_tick(extra), c.newest_tick, o.rate);
         crate::trace::frame(frame_dt, t);
         self.scene.entities.clear();
         self.scene.bodies.clear();
@@ -1787,7 +1791,8 @@ impl App {
             centre,
             eye,
             camera,
-            t,
+            at: t,
+            t: t.floor() as f32,
             others,
             my_team,
             viewport,
@@ -2022,7 +2027,7 @@ impl App {
             );
         }
         let free = e.flags & gm_net::snapshot::flags::RPG != 0;
-        let travel = o.client.as_ref().and_then(|c| c.travel(e.id, seen.t));
+        let travel = o.client.as_ref().and_then(|c| c.travel(e.id, seen.at));
         let travel = travel.unwrap_or(e.vel);
         let facing = self
             .view
@@ -2182,7 +2187,7 @@ impl App {
             use gm_core::trace::CollisionWorld;
             bsp.trace(Hull::Point, from, to).fraction < 1.0
         };
-        self.sound.feed(c.tracks(), seen.t as f32, &world);
+        self.sound.feed(c.tracks(), seen.t, &world);
         let anims = std::mem::take(&mut c.own_anims);
         if c.synced() {
             let me = crate::sound::cues::OwnNow {
@@ -2206,7 +2211,7 @@ impl App {
             yaw: yaw.to_radians(),
         };
         self.sound.end_frame(frame_dt, listener);
-        c.prune(seen.t);
+        c.prune(seen.at);
     }
 
     /// The market: every stall with its keeper, who never moves and costs no snapshot.

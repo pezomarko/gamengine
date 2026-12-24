@@ -113,7 +113,7 @@ fn share(a: u32, b: u32, t: f64) -> f32 {
 }
 
 /// The tick others are shown at, from one frame to the next (PROTOCOL.md 7.3). What
-/// [`ClientState::render_tick`] says steps: a snapshot is read up to a frame after it came,
+/// [`ClientState::wanted_tick`] says steps: a snapshot is read up to a frame after it came,
 /// it comes early or late by what the line and the zone's own clock wander, and the delay
 /// itself is grown and shrunk by whole ticks. Shown as it is said, every body jumped by as
 /// much as often as a snapshot came, twenty times a second in a town. Here time runs at the
@@ -303,10 +303,14 @@ impl ClientState {
 
     /// Server tick the client displays for other entities, `extra_ticks` past the newest
     /// snapshot (the caller's sub-tick progress since it arrived, at most about one tick).
-    /// (A double: a zone's ticks are counted from its start, and a stack that has run for a
-    /// day is at a number a single has only half ticks left for.) A client that draws reads
-    /// it through a [`Shown`], which does not jump when a snapshot comes early or late.
-    pub fn render_tick(&self, extra_ticks: f32) -> f64 {
+    pub fn render_tick(&self, extra_ticks: f32) -> f32 {
+        self.wanted_tick(extra_ticks) as f32
+    }
+
+    /// [`Self::render_tick`] as a client that draws reads it, through a [`Shown`], which does
+    /// not jump when a snapshot comes early or late. (A double: a zone's ticks are counted
+    /// from its start, and after a day a single has only half ticks left for them.)
+    pub fn wanted_tick(&self, extra_ticks: f32) -> f64 {
         if self.newest_tick == 0 {
             return 0.0;
         }
@@ -315,7 +319,7 @@ impl ClientState {
 
     /// `view_tick` for the next input datagram (PROTOCOL.md 4).
     pub fn view_tick(&self) -> u32 {
-        let t = self.render_tick(0.0);
+        let t = self.wanted_tick(0.0);
         if t < 1.0 { 0 } else { t.floor() as u32 }
     }
 
@@ -854,7 +858,8 @@ impl ClientState {
     }
 
     /// Other entities interpolated at `t` (a value from `render_tick`).
-    pub fn others_at(&self, t: f64) -> Vec<RenderEntity> {
+    pub fn others_at(&self, t: impl Into<f64>) -> Vec<RenderEntity> {
+        let t = t.into();
         let mut out = Vec::with_capacity(self.tracks.len());
         for (&id, track) in &self.tracks {
             if track.removed_at.is_some_and(|r| t >= r as f64) {
@@ -949,7 +954,7 @@ impl ClientState {
     }
 
     /// Boxes of living other players at `t`, for drawing.
-    pub fn other_boxes(&self, t: f64) -> Vec<Aabb> {
+    pub fn other_boxes(&self, t: impl Into<f64>) -> Vec<Aabb> {
         self.others_at(t)
             .into_iter()
             .filter(|e| e.kind == EntityKind::Player && e.alive())
@@ -1007,7 +1012,8 @@ impl ClientState {
     }
 
     /// Forget tracks that left before `t` and have nothing newer.
-    pub fn prune(&mut self, t: f64) {
+    pub fn prune(&mut self, t: impl Into<f64>) {
+        let t = t.into();
         self.tracks.retain(|_, tr| {
             !tr.removed_at
                 .is_some_and(|r| t >= r as f64 && tr.samples.back().is_none_or(|(ts, _)| *ts < r))
@@ -1495,7 +1501,7 @@ mod tests {
                 continue;
             }
             let extra = (now - read_at) / rate.dt();
-            let t = shown.after(1.0 / fps, c.render_tick(extra), c.newest_tick, rate);
+            let t = shown.after(1.0 / fps, c.wanted_tick(extra), c.newest_tick, rate);
             let others = c.others_at(t);
             let e = others.first().expect("the stroller");
             if let Some(last) = last.replace(t) {
