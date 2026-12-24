@@ -264,6 +264,49 @@ pub fn check(bsp: &Bsp, scenery: Option<&BTreeSet<String>>) -> Report {
     report
 }
 
+/// `[art] max_zone_textures`: how many textures one map's array holds.
+pub const MAX_ZONE_TEXTURES: usize = 32;
+
+/// What is wrong with a map's textures (CONTENT.md 15): too many for one array, or a
+/// name without pixels in the map that no tile and no older name answers to, which a
+/// client would draw as a checkerboard.
+pub fn textures(textures: &[gm_bsp::MipTex], table: &crate::tiles::Table) -> Vec<String> {
+    let mut faults = Vec::new();
+    let drawn: Vec<&gm_bsp::MipTex> = textures
+        .iter()
+        .filter(|t| {
+            !["clip", "skip", "trigger"]
+                .iter()
+                .any(|n| t.name.starts_with(n))
+        })
+        .collect();
+    if drawn.len() > MAX_ZONE_TEXTURES {
+        faults.push(format!(
+            "{} textures: one map's array holds {MAX_ZONE_TEXTURES}",
+            drawn.len()
+        ));
+    }
+    let names = table.names();
+    for t in drawn {
+        if t.pixels.is_some() || t.name.starts_with("sky") {
+            continue;
+        }
+        match names.iter().find(|(n, _)| *n == t.name) {
+            None => faults.push(format!(
+                "texture {}: no tile and no older name in textures.toml",
+                t.name
+            )),
+            Some((_, row)) if (t.width, t.height) != (row.span as u32, row.span as u32) => faults
+                .push(format!(
+                    "texture {}: {}x{} in the map, the tile's span is {} (rebuild the map)",
+                    t.name, t.width, t.height, row.span
+                )),
+            Some(_) => {}
+        }
+    }
+    faults
+}
+
 /// The model keys of a scenery list: the names of the tables of `scenery.toml`.
 pub fn scenery_keys(path: &Path) -> Result<BTreeSet<String>> {
     let text =
@@ -279,7 +322,12 @@ pub fn scenery_keys(path: &Path) -> Result<BTreeSet<String>> {
 }
 
 /// `gm-tools map check`: print each map's report; fail if any has a fault.
-pub fn check_cli(maps: &[std::path::PathBuf], scenery: &Path) -> Result<()> {
+pub fn check_cli(maps: &[std::path::PathBuf], scenery: &Path, tiles: &Path) -> Result<()> {
+    let table = if tiles.join("textures.toml").is_file() {
+        Some(crate::tiles::Table::load(tiles)?)
+    } else {
+        None
+    };
     let models = if scenery.is_file() {
         Some(scenery_keys(scenery)?)
     } else {
@@ -288,7 +336,10 @@ pub fn check_cli(maps: &[std::path::PathBuf], scenery: &Path) -> Result<()> {
     let mut bad = 0;
     for path in maps {
         let bsp = Bsp::load(path).with_context(|| format!("loading {}", path.display()))?;
-        let report = check(&bsp, models.as_ref());
+        let mut report = check(&bsp, models.as_ref());
+        if let Some(table) = &table {
+            report.faults.extend(textures(&bsp.textures, table));
+        }
         for fault in &report.faults {
             println!("map check: {}: FAULT: {fault}", path.display());
         }
@@ -462,6 +513,48 @@ pub fn same_cli(a: &Path, b: &Path, light_drift: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_maps_textures_are_tiles_of_the_table_at_their_spans() {
+        let table: crate::tiles::Table = toml::from_str(
+            r#"
+            [[tile]]
+            name = "brick_red"
+            span = 192
+            source = "a kit, by somebody"
+            from = "a sheet"
+            licence = "CC0-1.0"
+            pixels_sha256 = ""
+            [[alias]]
+            name = "wall_brick"
+            tile = "brick_red"
+            "#,
+        )
+        .unwrap();
+        let tex = |name: &str, side: u32, pixels: bool| gm_bsp::MipTex {
+            name: name.to_string(),
+            width: side,
+            height: side,
+            pixels: pixels.then(Vec::new),
+        };
+        let good = [
+            tex("brick_red", 192, false),
+            tex("wall_brick", 192, false),
+            tex("sky_day", 64, false),
+            tex("clip", 64, false),
+            tex("anything", 64, true),
+        ];
+        assert_eq!(textures(&good, &table), Vec::<String>::new());
+        let said = textures(
+            &[tex("brick_rad", 192, false), tex("brick_red", 64, false)],
+            &table,
+        )
+        .join("\n");
+        assert!(said.contains("texture brick_rad: no tile"), "{said}");
+        assert!(said.contains("the tile's span is 192"), "{said}");
+        let many: Vec<_> = (0..33).map(|i| tex(&format!("t{i}"), 64, true)).collect();
+        assert!(textures(&many, &table)[0].contains("33 textures"));
+    }
 
     const BUILT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
 

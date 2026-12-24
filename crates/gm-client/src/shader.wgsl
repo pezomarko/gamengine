@@ -1,5 +1,7 @@
 // World shader (LOOK.md 14): the diffuse texture array modulated by the lightmap atlas, the
 // map's sky drawn where a face is sky, and its fog over everything else. No dynamic lighting.
+// Two pairs of entry points: `vs_main`/`fs_main` work the air out at every pixel;
+// `vs_plain`/`fs_plain` at every vertex, for an adapter that is a CPU (LOOK.md 14.6).
 
 // `Globals` and `fog_at` are globals.wgsl, compiled before this text (render.rs).
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -61,4 +63,42 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
     let fog = fog_at(in.world, globals.eye.xyz, globals.params.y);
     return vec4<f32>(mix(albedo.rgb * light, globals.fog_color.rgb, fog), 1.0);
+}
+
+// The plain air (LOOK.md 14.6): what a CPU adapter draws. The fog is worked out at each
+// vertex and the pixels between take what lies between: nothing is added to a pixel of a
+// wall or a floor but a blend. A pixel of sky costs two roots: its two colours blended by
+// how high it is, with no sun and no grain.
+struct VsPlain {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) lm_uv: vec2<f32>,
+    @location(2) @interpolate(flat) layer: u32,
+    // xyz: from the eye to this vertex; w: the fog over it.
+    @location(3) mist: vec4<f32>,
+};
+
+@vertex
+fn vs_plain(in: VsIn) -> VsPlain {
+    var out: VsPlain;
+    out.clip = globals.view_proj * vec4<f32>(in.pos, 1.0);
+    out.uv = in.uv;
+    out.lm_uv = in.lm_uv;
+    out.layer = in.layer;
+    let to = in.pos - globals.eye.xyz;
+    out.mist = vec4<f32>(to, 1.0 - exp(-globals.params.y * length(to)));
+    return out;
+}
+
+@fragment
+fn fs_plain(in: VsPlain) -> @location(0) vec4<f32> {
+    let albedo = textureSample(diffuse, diffuse_sampler, in.uv, i32(in.layer & ~SKY_FLAG));
+    let light = textureSample(lightmap, lightmap_sampler, in.lm_uv).rgb * globals.params.x;
+    if ((in.layer & SKY_FLAG) != 0u && globals.params.z > 0.5) {
+        let to = in.mist.xyz;
+        let up = clamp(to.z * inverseSqrt(max(dot(to, to), 0.000001)), 0.0, 1.0);
+        let stored = mix(globals.sky_horizon.rgb, globals.sky_zenith.rgb, sqrt(up));
+        return vec4<f32>(stored * stored, 1.0);
+    }
+    return vec4<f32>(mix(albedo.rgb * light, globals.fog_color.rgb, in.mist.w), 1.0);
 }

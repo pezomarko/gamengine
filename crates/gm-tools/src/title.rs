@@ -11,26 +11,24 @@
 use crate::mapgen::{Air, Bake, Collider, Fire, Map, Prop, Solid, Sun};
 use crate::scenery::{self, Tier};
 
-/// What each surface wears: today's textures. The true-colour tiles replace them here.
+/// What each surface wears: tiles of `assets/textures/textures.toml`.
 mod tex {
-    pub const GRASS: &str = "soot_stone";
-    pub const VERGE: &str = "ceil_plaster";
-    pub const ROAD: &str = "cobble";
+    pub const GRASS: &str = "grass";
+    pub const VERGE: &str = "dirt";
+    pub const ROAD: &str = "cobble_worn";
     /// The Yard's wall and its towers, as in the town.
-    pub const WALL: &str = "floor_stone";
-    pub const CAP: &str = "trim_dark";
+    pub const WALL: &str = "stone_wall";
+    pub const CAP: &str = "stone_trim";
     pub const ROOF: &str = "roof_tile";
     pub const HOUSE: &str = "timber_wall";
-    pub const TOWER: &str = "floor_stone";
     /// A window with a lamp behind it.
     pub const LAMP: &str = "light_panel";
-    pub const WOOD: &str = "ramp_wood";
-    pub const IRON: &str = "metal_panel";
+    pub const WOOD: &str = "wood_plank";
+    pub const IRON: &str = "metal_iron";
     pub const STONE: &str = "soot_stone";
     pub const COALS: &str = "coals";
-    pub const CLOTH: &str = "roof_tile";
-    /// A pine that is a dark shape against the sky.
-    pub const NEEDLES: &str = "trim_dark";
+    pub const CLOTH: &str = "cloth_red";
+    pub const BEDDING: &str = "cloth_cream";
     pub const SKY: &str = "sky_day";
     pub const UNSEEN: &str = "skip";
 }
@@ -265,11 +263,11 @@ fn town(m: &mut Map) {
     }
     // The Bell Tower, nearer than it is and as much smaller: the tallest thing there is.
     let ([x0, y0], [x1, y1]) = ([-330.0, 900.0], [-220.0, 1010.0]);
-    m.box_scaled([x0, y0, 160.0], [x1, y1, 500.0], tex::TOWER, 2.0);
+    m.box_scaled([x0, y0, 160.0], [x1, y1, 500.0], tex::WALL, 2.0);
     m.detail(|m| {
         for x in [x0, x1 - 18.0] {
             for y in [y0, y1 - 18.0] {
-                block(m, [x, y, 500.0], [x + 18.0, y + 18.0, 570.0], tex::TOWER);
+                block(m, [x, y, 500.0], [x + 18.0, y + 18.0, 570.0], tex::WALL);
             }
         }
         let mid = (x0 + x1) * 0.5;
@@ -352,7 +350,7 @@ fn pines(m: &mut Map, things: &Things) {
             ] {
                 let (r, z0, z1) = ((r * k).round(), (z0 * k).round(), (z1 * k).round());
                 let ([x0, y0], [x1, y1]) = ([x - r, y - r], [x + r, y + r]);
-                m.pyramid([x0, y0], [x1, y1], z0, z1, tex::NEEDLES, tex::NEEDLES);
+                m.pyramid([x0, y0], [x1, y1], z0, z1, tex::GRASS, tex::GRASS);
             }
         });
     }
@@ -375,7 +373,7 @@ fn things(m: &mut Map, things: &Things) {
     for (x, y, yaw) in [(-296.0, 108.0, 100.0), (-196.0, 118.0, 200.0)] {
         things.put(m, "bedroll", [x, y, 0.0], yaw, 1.0);
         stand_in(m, |m| {
-            let c = tex::CLOTH;
+            let c = tex::BEDDING;
             m.obb([x, y, 0.0], [26.0, 10.0], 4.0, yaw, c, c, c);
         });
     }
