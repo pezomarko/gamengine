@@ -468,6 +468,11 @@ pub fn designer_walk(read: &Read, inputs: &Inputs, coarse: &Coarse, trace: bool)
             .ok_or_else(|| anyhow!("no long way from {from:?} to {to:?}"))?;
         let found = t0.elapsed().as_secs_f64() * 1e3;
         let found_built = tiles.stats().built;
+        // Again with its ends' tiles held: the areas of its ends and the search over the graph.
+        let t2 = Instant::now();
+        let again = LongWay::find(coarse, &nav, from, to).map(|w| w.points().len());
+        let held_ms = t2.elapsed().as_secs_f64() * 1e3;
+        assert_eq!(again, Some(way.points().len()), "the same long way");
         let t1 = Instant::now();
         let w = walk(
             &nav,
@@ -504,7 +509,8 @@ pub fn designer_walk(read: &Read, inputs: &Inputs, coarse: &Coarse, trace: bool)
         };
         println!(
             "land nav: the walk at {hz} ticks a second: the long way found in {found:.0} ms over {} \
-             areas ({found_built} tiles built for its ends); {} after {:.1} s of walking (the \
+             areas ({found_built} tiles built for its ends; {held_ms:.1} ms with them held); {} \
+             after {:.1} s of walking (the \
              designer's walk along the roads at 320 u/s: 425.4 s), {:.0} m walked (the roads {:.0} \
              m); slowest second {:.0} u, {} seconds under 32 u, {} ticks in something; the mind's \
              steering {:.0} ms in all; {} tiles built along it, {} bytes of tiles held at most, the \
