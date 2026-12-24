@@ -750,7 +750,7 @@ returns early passed, and says nothing of it. Two rules keep that out of the lan
 
 | Ignored in the fast lane | Run by |
 |---|---|
-| gm-server `companions`: a solo player clears the dungeon with three hired avatars | nightly, the dungeon job (COMPANIONS_TIME there) |
+| gm-server `companions`: a solo player clears the dungeon with three hired avatars | nightly, the dungeon job (225 to 243 s there, four runs) |
 | gm-server `dungeon`: a lone player with three companions, over the protocol | nightly, the dungeon job (12 s) |
 | gm-server `counterpick`: the counter-pick pays (sixteen matches a side) | nightly, the matrix job (`check-matrix.sh`) |
 | gm-ai `dungeon`: `every_starter_…`, two tests | nightly, the journey job (`check-journey.sh`, release) |
