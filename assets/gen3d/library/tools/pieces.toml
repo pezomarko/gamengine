@@ -42,6 +42,7 @@ grade = "holds"
 key = "key_ring"
 height = 0.22
 motif = "a big thick iron ring with five chunky old keys of iron and brass hanging together from it, lying flat."
+grade = "holds"
 
 [[piece]]
 key = "padlock"

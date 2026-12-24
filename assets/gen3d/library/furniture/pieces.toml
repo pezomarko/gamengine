@@ -45,6 +45,7 @@ grade = "holds"
 key = "chair_elven"
 of = "chair_wood"
 change = "of pale silvery birch wood with green leaves carved on the back, edged with gold"
+grade = "holds"
 
 [[piece]]
 key = "armchair"

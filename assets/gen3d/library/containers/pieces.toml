@@ -48,6 +48,8 @@ grade = "holds"
 key = "apple_barrel"
 height = 1.0
 motif = "an open oak barrel standing upright heaped with big shiny red and green apples above the rim: brown staves, dark iron hoops."
+grade = "holds"
+note = "the apples are faceted close to"
 
 [[piece]]
 key = "crate_plain"

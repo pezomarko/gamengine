@@ -74,14 +74,19 @@ def outline(img, tolerance=16):
     border = np.unique(np.concatenate([label[0], label[-1], label[:, 0], label[:, -1]]))
     ground = np.isin(label, border[border > 0])
     ground = with_shadow(rgb, ground)
-    # Enclosed ground: plainly the ground's own colour, flat, and not a speck.
+    # Enclosed ground: plainly the ground's own colour, flat, not a speck, and with the edge of
+    # a window all round it. (Bright steel is of the ground's colour in places too, but runs
+    # into its own shades there: a hole cut in it would be a hole in the shape.)
     tight, m = ndimage.label((off <= 7) & ~ground)
     if m:
         ids = np.arange(1, m + 1)
         area = ndimage.sum(np.ones_like(off), tight, ids)
         rough = ndimage.standard_deviation(rgb.mean(axis=2), tight, ids)
-        for i in ids[(area > 0.0005 * h * w) & (rough < 2.2)]:
-            ground |= tight == i
+        for i in ids[(area > 0.0002 * h * w) & (rough < 2.2)]:
+            patch = tight == i
+            ring = ndimage.binary_dilation(patch, iterations=5) & ~ndimage.binary_dilation(patch, iterations=3)
+            if (off[ring] > 18).mean() > 0.85:
+                ground |= patch
     thing = ndimage.binary_opening(~ground, iterations=1)
     parts, n = ndimage.label(thing)
     if n == 0:

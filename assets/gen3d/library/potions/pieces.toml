@@ -39,11 +39,13 @@ grade = "holds"
 key = "potion_big"
 height = 0.32
 motif = "a big heart-shaped glass flask filled with bright red liquid, golden bands round it, a golden stopper with a small red gem."
+grade = "holds"
 
 [[piece]]
 key = "potion_big_blue"
 of = "potion_big"
 change = "the liquid bright blue, the bands and stopper silver with a small blue gem"
+grade = "holds"
 
 [[piece]]
 key = "vial_small"

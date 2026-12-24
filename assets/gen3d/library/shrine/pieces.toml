@@ -34,20 +34,21 @@ grade = "holds"
 key = "statue_knight"
 hero = true
 height = 2.4
-motif = "a grey stone statue of a knight in full armour standing with both hands on the pommel of a big sword pointing down before him, on a square stone foot."
-grade = "weak"
-note = "grey on grey: the armour melts at two metres"
+motif = "a warm pale sandstone statue of a knight in full armour standing straight with both hands on the pommel of a big sword pointing down before him, a closed cloak behind him, on a square stone foot."
+seed = 2
 
 [[piece]]
 key = "statue_elf"
 hero = true
 height = 2.4
 motif = "a pale stone statue of an elven lady in a long smooth robe holding a round bowl before her with both hands, long hair, on a round stone foot with moss."
+grade = "holds"
 
 [[piece]]
 key = "statue_elf_gold"
 of = "statue_elf"
 change = "of green patinated bronze with golden hair, golden bowl and golden hems"
+grade = "holds"
 
 [[piece]]
 key = "statue_stag"

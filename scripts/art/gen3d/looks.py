@@ -277,6 +277,7 @@ h1 {{ font-size: 28px; margin: 0 0 6px; }}
 .top p {{ margin: 6px 0; color: var(--dim); }}
 nav {{ position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 24px; background: var(--ground); border-bottom: 1px solid var(--line); }}
 nav a, nav button {{ color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; text-decoration: none; font: inherit; font-size: 13px; cursor: pointer; }}
+nav a, nav button {{ flex: 0 0 auto; white-space: nowrap; }}
 nav small {{ color: var(--dim); }}
 nav button[aria-pressed=true] {{ border-color: var(--ink); }}
 section {{ padding: 12px 24px 20px; scroll-margin-top: 90px; }}
@@ -294,8 +295,17 @@ footer {{ display: flex; gap: 12px; padding: 6px 12px 10px; align-items: center;
 footer img {{ width: 64px; height: 64px; border-radius: 4px; }}
 footer p {{ margin: 0; font-size: 13px; color: var(--dim); }}
 body.only-holds article:not(.holds), body.only-weak article:not(.weak), body.only-failed article:not(.failed) {{ display: none; }}
-dialog {{ border: 0; padding: 0; background: none; max-width: 98vw; }} dialog img {{ width: 96vw; height: auto; image-rendering: auto; }}
+dialog {{ border: 0; padding: 0; background: none; max-width: 100vw; overflow: auto; }}
+dialog img {{ display: block; width: max(96vw, 1164px); max-width: none; height: auto; }}
 dialog::backdrop {{ background: rgba(0, 0, 0, .8); }}
+/* A phone: the families in one row that is pushed sideways, not in thirteen that fill the screen. */
+@media (max-width: 1000px) {{
+  nav {{ flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding: 8px 12px; }}
+  section {{ padding: 10px 12px 16px; scroll-margin-top: 56px; }}
+  .top {{ padding: 18px 12px 6px; }}
+  h1 {{ font-size: 22px; }}
+  .under {{ font-size: 10px; }}
+}}
 </style></head><body>
 <div class="top"><h1>Generated pieces for the game</h1>
 <p>{total} pieces: {told}. Every picture is the game's own renderer; none of this is in the game yet.</p>

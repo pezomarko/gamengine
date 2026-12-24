@@ -42,6 +42,7 @@ grade = "holds"
 key = "staff_basalt"
 height = 1.75
 motif = "an earth mage's staff: a thick rough brown wooden shaft with roots at the top that grip a big angular dark grey boulder with glowing amber cracks."
+grade = "holds"
 
 [[piece]]
 key = "staff_zephyr"

@@ -45,11 +45,13 @@ key = "gem_ruby"
 height = 0.12
 pose = "standing on its point, seen from the front"
 motif = "one big cut red ruby shaped like a classic diamond, with large flat facets."
+grade = "holds"
 
 [[piece]]
 key = "gem_sapphire"
 of = "gem_ruby"
 change = "of deep blue sapphire"
+grade = "holds"
 
 [[piece]]
 key = "gem_emerald"

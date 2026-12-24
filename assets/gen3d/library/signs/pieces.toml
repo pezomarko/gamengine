@@ -34,14 +34,13 @@ grade = "holds"
 [[piece]]
 key = "sign_bread"
 height = 0.75
-motif = "a hanging baker's sign: a thick wooden board shaped like a big golden brown pretzel on a round red plate, two short iron straps at its top edge."
-grade = "weak"
-note = "it stands on its plate and does not hang"
+motif = "a hanging baker's sign: a thick round red wooden board with a big golden brown pretzel carved on it, two short iron straps at its top edge."
 
 [[piece]]
 key = "sign_coin"
 height = 0.75
 motif = "a hanging banker's sign: a thick dark blue wooden board with a big golden coin with a crown carved on it, a golden rim, two short iron straps at its top edge."
+grade = "holds"
 
 [[piece]]
 key = "sign_post_one"

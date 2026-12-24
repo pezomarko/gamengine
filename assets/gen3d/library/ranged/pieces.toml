@@ -38,9 +38,7 @@ grade = "holds"
 key = "bow_dragon"
 height = 1.4
 pose = "standing upright, seen flat from the side"
-motif = "a dragon archer's bow curved like a crescent moon: two very thick strongly bent dragon horns, black turning red at the tips, joined by a golden dragon head grip in the middle, without any string."
-grade = "weak"
-note = "it closes to a ring: more a horned torque than a bow"
+motif = "an archer's bow curved like a crescent moon, standing upright: one gently bent very thick limb of black dragon horn turning red at both tips, a golden grip shaped like a dragon's head in its middle, without any string."
 
 [[piece]]
 key = "crossbow_oak"

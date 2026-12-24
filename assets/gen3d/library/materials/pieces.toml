@@ -40,21 +40,25 @@ grade = "holds"
 key = "frame_oak"
 height = 0.16
 motif = "three thick square billets of brown oak wood tied together with rope, their cut ends showing pale rings."
+grade = "holds"
 
 [[piece]]
 key = "frame_ash"
 of = "frame_oak"
 change = "of pale cream ash wood"
+grade = "holds"
 
 [[piece]]
 key = "frame_yew"
 of = "frame_oak"
 change = "of deep orange-red yew wood with a pale stripe along one side"
+grade = "holds"
 
 [[piece]]
 key = "frame_ironwood"
 of = "frame_oak"
 change = "of nearly black heavy ironwood, tied with an iron chain"
+grade = "holds"
 
 [[piece]]
 key = "frame_whalebone"

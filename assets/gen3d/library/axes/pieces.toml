@@ -48,11 +48,13 @@ grade = "holds"
 key = "axe_double"
 height = 1.0
 motif = "a double-bladed battle axe: two big matching crescent blades of grey steel with bright edges, an iron spike between them, a thick dark wood haft with iron rings and a leather grip."
+grade = "holds"
 
 [[piece]]
 key = "axe_double_gold"
 of = "axe_double"
 change = "a dwarf king's: blades of pale steel inlaid with gold, spike, rings and cap of bright gold, the haft of deep red wood"
+grade = "holds"
 
 [[piece]]
 key = "great_axe"
