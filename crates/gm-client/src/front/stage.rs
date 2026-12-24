@@ -16,8 +16,9 @@ use crate::ui::{Canvas, IconState, Ink, Rect, Style, Ui};
 /// The frame's margin and the gap between its parts, in dots.
 pub const MARGIN: f32 = 8.0;
 pub const GAP: f32 = 6.0;
-/// The strip at the top, in dots.
+/// The strip at the top, in dots; under fingers, whose buttons are higher.
 const TOP_H: f32 = 24.0;
+const TOP_H_TOUCH: f32 = 30.0;
 
 /// Where an icon comes from: the bundle's manifest, when it has loaded.
 #[derive(Clone, Copy, Default)]
@@ -64,7 +65,8 @@ pub fn stage<C: Canvas>(ui: &mut Ui<'_, C>, foot_h: f32) -> Stage {
     let s = ui.scale;
     let (w, h) = ui.size();
     let (m, gap) = (MARGIN * s, GAP * s);
-    let top = Rect::new(m, 6.0 * s, w - 2.0 * m, TOP_H * s);
+    let top_h = if ui.touch { TOP_H_TOUCH } else { TOP_H };
+    let top = Rect::new(m, 6.0 * s, w - 2.0 * m, top_h * s);
     let pad = 4.0 * s;
     let plate = Rect::new(
         m,

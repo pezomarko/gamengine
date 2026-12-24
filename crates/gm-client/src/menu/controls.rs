@@ -83,7 +83,7 @@ pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool) -> Vec<Lin
         let mut caps: Vec<&'static str> = Vec::new();
         for action in row.actions {
             for input in keys::inputs(*action, style, platform).take(take) {
-                let cap = keys::cap_of(input);
+                let cap = keys::cap_in(input, style);
                 if !caps.contains(&cap) {
                     caps.push(cap);
                 }

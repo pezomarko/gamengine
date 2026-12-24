@@ -33,7 +33,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let ids = Self::ids_of(&id, rows.len(), |i| keys.get(i).map_or("", String::as_str));
         let id = id.as_str().to_string();
         let focused = self.focusable(&id);
-        let row_h = self.line() + 2.0 * s;
+        // (Under fingers a row is ten dots higher, and fewer are seen at a time.)
+        let more = if self.touch { 10.0 * s } else { 0.0 };
+        let row_h = self.line() + 2.0 * s + more;
         let room = ((r.h - 2.0 * s) / row_h).floor().max(1.0) as usize;
         let mut event = ListEvent::None;
         let before = *selected;
@@ -169,7 +171,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     RowMark::Plain | RowMark::Picked => FAINT,
                 };
                 self.canvas
-                    .text_in(self.face, x, rr.y + 2.0 * s, s, ink, &shown);
+                    .text_in(self.face, x, rr.y + 2.0 * s + more * 0.5, s, ink, &shown);
             }
             if marks.get(i) == Some(&RowMark::Struck) {
                 let y = rr.y + rr.h * 0.5;
