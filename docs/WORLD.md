@@ -210,6 +210,12 @@ origin's space is exact for every hull and needs nothing compiled); rotated piec
 A water body is a level and an outline, drawn as a flat surface. What a body may do in
 water (wade, be stopped by the bank, swim) is not decided: section 13.
 
+**As built (2026-12-24, `gm_land::regions`, package WL2).** A body of water is a key, a
+level in quarter units and an outline of whole units in the land's frame, in the manifest
+(14). The water over a point is the highest body whose outline holds it, ties to the first
+(`LandWorld::water_at`; the sea under a lake's land is then the lake's). Nothing else reads
+it yet: the collider does not, and water is no contents of the land's.
+
 ### 2.4 Zones
 
 A zone is a named region of the grid: an outline in the country's frame, and with it a
@@ -217,11 +223,32 @@ name, a sky, a sun's colour, a fog, an air sound and a piece of music. Nothing b
 changes at its line, and they change over a stretch of ground (a band either side of the
 line), not at the line. The sun's direction is the country's, because shadows are baked.
 
+**As built (2026-12-24, `gm_land::regions`, package WL2).** A zone is a key (its words are
+`place.<key>.name`), an outline of whole units in the land's frame, and its air: the keys a
+map's worldspawn has today (docs/HANDOVER.md 1.6: `gm_sky_zenith`, `gm_sky_horizon`,
+`_sunlight*`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color`, `gm_ambience`), any key
+kept, so `Zone::worldspawn` hands them to the reader of a map's air
+(`gm_bsp::atmosphere::atmosphere_in`) unchanged. `LandWorld::zone_at` gives the first zone
+whose outline holds a point and the point's distance from that zone's line. Whether a
+point is inside is decided exactly (the point taken to 1/256 of a unit, each crossing of
+the outline by the sign of a product of whole numbers), so a point on the line two zones
+share is in one of them only, the same on every machine; the distance is f64. A blend of
+two zones' air across the band is the drawing's to make, from the distance.
+
 ### 2.5 Places
 
 Spawns, creature posts, areas, goals, signs, stalls, forges, shrines, campfires, ways into
 the maps behind doors: the vocabulary of docs/BUILDING.md "Maps", unchanged, as entity
 text in the land's manifest and read by the readers that read a map's entities today.
+
+**As built (2026-12-24, package WL2).** The manifest's `PLAC` section is the places'
+entity text, as a map's entity lump is, read by `gm_bsp::entity::parse_entities`
+(`LandWorld::places`). Every reader of gm-bsp works on any list of entities now: those that
+were the `Bsp`'s methods alone (creature posts, points, forges, stall grids, the player
+start) gained a function over a list, the methods calling it. Measured: the vocabulary map's
+entities, written as a land's places and read back, are the map's own, and every reader
+gives the map's answer from them; study W5's 134 entities (19 areas, 3 goals, 66 props, 13
+signs, 31 spawns, a stall grid, the start) are read and written back unchanged.
 
 ### 2.6 Rejected
 
@@ -637,3 +664,84 @@ borders, and what closes the world's edge there.)
   have its crouched hull, be sealed 48 units outside its bounds, and continue as the land's
   solids where its own reach the bounds; the land is holed under it and level with its floor
   around it.
+- 2026-12-24, package WL2, the land on disk (team World, coder seat). Built as 2.3, 2.4,
+  2.5 and 14 say; gm-bsp's readers over any list of entities. Chosen by the coder: a
+  binary manifest with the tile's sections and rule for unknown tags; the land's hash over
+  the manifest, which holds every file's hash; a solid in the file of every tile it touches,
+  whole. Open, for the architect: the formats hold every solid, entity and outline study W5
+  specifies (2,455 solids made from its tables, none refused), but not a scenery placed by
+  rule (W5's 14,085 trees: a section of its own, with the drawing's package) and not a
+  house's front side (kept for dressing: a small-letter section when dressing needs it).
+
+## 14. The land on disk
+
+**As built (2026-12-24, `gm_land::land` and `gm_land::file`, package WL2).** A land is a
+directory a generator writes and a zone, a client and a bot read:
+
+```text
+<land>/land.gmlm                    the manifest
+<land>/tiles/c<column>_r<row>.gmlt  a tile's file each
+<land>/pieces/<name>.bsp            a piece's map each, its .lit beside it
+```
+
+**The manifest** is a header of 12 bytes in the clear (`GMLM`, version 1, flags, none
+defined, the sections' inflated length), then tagged sections deflated together by
+`miniz_oxide`, with the tile's rule (2.1): a tag in capitals is needed, one in small letters
+is skipped and listed. `GRID`: the tiles' side and spacing, then each tile's column and row
+and its file's length and FNV-1a 64, by row and column. `PIEC`: each piece's name (small
+letters, digits and underscores: the stem of its files), offset, inner bounds, and its
+`.bsp`'s and `.lit`'s length and hash, by name. `ZONE`: each zone's key, outline and air
+(2.4). `WATR`: each body's key, level and outline (2.3). `PLAC`: the places (2.5). `pale`:
+the palette, a key and an sRGB colour a paint, which the tiles' kinds and the solids'
+paints index. Size, count and shape are all data: no code names a tile's side or a
+number of zones.
+
+**A tile's file** (2.1) gains three sections. `SOLD` (needed): every solid whose bounds reach
+into the tile, whole: a solid that crosses a tile's edge is in the files of both tiles, is
+one solid when both are held (the world keeps each solid once) and is whole when only one
+is, so it arrives with either. A solid is its flags (clip, the roof's kind), its number of
+corners, its origin, its base and top, its roof's numbers and its corners: whole numbers,
+as 2.2 says, so every build makes the same planes from them. `kind` (not needed): a byte a
+cell, the ground's kind. `look` (not needed): each solid's two paints, its walls' and its
+roof's. A tile with nothing on it is written as before, to the same bytes.
+
+**One hash of the whole**, as a map's: the FNV-1a 64 of the manifest's bytes. The manifest
+holds every file's length and hash, so the land's hash changes when any byte of any file
+does, and a reader checks each file it fetches against the manifest before it reads it. A
+zone tells its clients the land's hash as it tells a map's (PROTOCOL.md 8).
+
+**Reading** (`LandDir`): the manifest read and checked; a tile's file or a piece's map read
+only when its length and hash are the manifest's, and a tile only when it is the tile and
+of the grid the manifest says; `LandDir::world` and `world_of` (some tiles, all pieces: what
+a client holds about a body) make the `LandWorld`, with the lookups: a point's zone and its
+distance from the line (2.4), the ground's height and kind under a point
+(`LandWorld::ground_at`), the water over it (2.3). Everything refused is refused with a
+sentence.
+
+Measured (`cargo test -p gm-land --test disk`): a land of four tiles of rolling ground with
+the test room holed into their corner, houses, a spire, a wall across the tiles' edge, a
+clip fence, two zones, a lake and the sea, the vocabulary map's places, kinds and paints:
+written and read back, the same, as files and as one world; the same land written twice,
+or given in another order, is the same bytes (the manifest 1,160 bytes, pinned); a manifest
+cut at every length, damaged, of another magic, version or flags, with an unknown section
+in capitals is refused with a sentence, one in small letters is skipped and listed; a tile
+changed, cut or missing, a piece's map changed, a tile's solids cut at every length, a solid
+outside its tile or breaking a rule, paints or kinds that do not match: refused with a
+sentence. The hash changes for each of 16 changes (a height, a hole, a solid moved a quarter
+unit, made clip, a roof's rise, the piece moved, its bounds, its map, its light, a zone's
+line, its air, a lake's level, a place, a ground kind, a paint, the palette). A street of 35
+houses across a tile of 8,192 units is a file of 1,144 bytes (72 bare: 30.6 bytes a house),
+1,160 with their paints. Study W5's tables (houses, wall, landmarks, test edge) make 2,455
+solids, none refused, carried in 164 tiles (3,102 times, counting each tile a solid touches):
+the densest tile holds 32 of them in 1,169 bytes (34.3 bytes a solid); all 164 tiles' solids
+and paints are 114 KB.
+
+Rejected: a text manifest (TOML or entity text for all of it: several times the bytes for
+1,482 tiles' hashes, and its bytes change with a serializer's version, so its hash would);
+the solids in the manifest (a client would fetch every solid of the country to walk one
+street); a solid clipped to each tile it touches (a seam inside every solid on a tile's
+edge, and two halves that must meet exactly); an id a solid (its description is its
+identity: two equal solids in one place are one solid); a hash of all the files run
+together (a client fetching tiles one by one could check none of them); the plane lists
+stored (2.2).
+

@@ -17,9 +17,14 @@ use glam::Vec3;
 use gm_core::trace::{CollisionWorld, Contents, Hull, Trace};
 use thiserror::Error;
 
-use crate::ground::Ground;
+use gm_bsp::Entity;
+
+use crate::file::TileData;
+use crate::ground::{Ground, GroundError};
 use crate::piece::{Piece, PieceContact};
+use crate::regions::{InZone, Water, WaterAt, Zone, water_at, zone_at};
 use crate::solid::{Brush, Solid, SolidError};
+use crate::tile::Tile;
 use crate::trace::{
     Contact, Found, Hit, PAD, Reach, backed_up, floor, inside_planes, started_inside, stopped, sub,
     sweep_planes,
@@ -31,6 +36,28 @@ pub enum WorldError {
     Solid { index: usize, error: SolidError },
     #[error("Two pieces of the land are called {0}.")]
     Piece(String),
+    #[error("{0}")]
+    Ground(#[from] GroundError),
+}
+
+/// What a land world is made of: its tiles with what their files hold, its pieces, its
+/// zones and water, and its places (`crate::land` reads them off a land's directory).
+#[derive(Clone, Debug, Default)]
+pub struct Parts {
+    pub tiles: Vec<(Tile, TileData)>,
+    pub pieces: Vec<Piece>,
+    pub zones: Vec<Zone>,
+    pub waters: Vec<Water>,
+    pub places: Vec<Entity>,
+}
+
+/// The ground under a point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GroundAt {
+    /// Its height, in units, on the cell's triangles.
+    pub height: f32,
+    /// The cell's ground kind, an index of the land's palette, when its tile has kinds.
+    pub kind: Option<u8>,
 }
 
 /// The ground and what stands on it, as one world.
@@ -43,6 +70,11 @@ pub struct LandWorld {
     grid: Grid,
     /// In their order: by name.
     pieces: Vec<Piece>,
+    /// Each ground tile's kinds, in the ground's order (empty where a tile has none).
+    kinds: Vec<Vec<u8>>,
+    zones: Vec<Zone>,
+    waters: Vec<Water>,
+    places: Vec<Entity>,
 }
 
 /// The first stop a sweep meets: sooner by where the sweep stops, not by where it enters, as
@@ -92,13 +124,81 @@ impl LandWorld {
         if let Some(w) = pieces.windows(2).find(|w| w[0].name == w[1].name) {
             return Err(WorldError::Piece(w[0].name.clone()));
         }
+        let kinds = vec![Vec::new(); ground.tiles().len()];
         Ok(LandWorld {
             ground,
             solids,
             brushes,
             grid,
             pieces,
+            kinds,
+            zones: Vec::new(),
+            waters: Vec::new(),
+            places: Vec::new(),
         })
+    }
+
+    /// A land world of its parts: every solid of every tile's file (one solid, however many
+    /// files carry it), the tiles' kinds, the pieces, the zones, the water and the places.
+    pub fn from_parts(parts: Parts) -> Result<LandWorld, WorldError> {
+        let mut solids = Vec::new();
+        let mut kinds = Vec::new();
+        let mut tiles = Vec::new();
+        for (tile, data) in parts.tiles {
+            solids.extend(data.solids);
+            kinds.push((tile.at(), data.kinds));
+            tiles.push(tile);
+        }
+        let ground = Ground::new(tiles)?;
+        let mut world = LandWorld::with(ground, solids, parts.pieces)?;
+        kinds.sort_by_key(|(at, _)| (at[1], at[0]));
+        world.kinds = kinds.into_iter().map(|(_, k)| k).collect();
+        world.zones = parts.zones;
+        world.waters = parts.waters;
+        world.places = parts.places;
+        Ok(world)
+    }
+
+    /// The zones, in the land's order.
+    pub fn zones(&self) -> &[Zone] {
+        &self.zones
+    }
+
+    /// The bodies of water, in the land's order.
+    pub fn waters(&self) -> &[Water] {
+        &self.waters
+    }
+
+    /// The land's places, as a map's entities: `gm_bsp`'s readers read them.
+    pub fn places(&self) -> &[Entity] {
+        &self.places
+    }
+
+    /// Which zone `(x, y)` is in and how far it is from the zone's line.
+    pub fn zone_at(&self, x: f32, y: f32) -> Option<InZone> {
+        zone_at(&self.zones, x, y)
+    }
+
+    /// The water over `(x, y)`: the highest body whose outline holds it.
+    pub fn water_at(&self, x: f32, y: f32) -> Option<WaterAt> {
+        water_at(&self.waters, x, y)
+    }
+
+    /// The ground under `(x, y)`: its height and its cell's kind; `None` where there is no
+    /// tile or a hole.
+    pub fn ground_at(&self, x: f32, y: f32) -> Option<GroundAt> {
+        let height = self.ground.height_at(x, y)?;
+        let side = self.ground.side() as f32;
+        let k = self.ground.index([floor(x / side), floor(y / side)])?;
+        let tile = &self.ground.tiles()[k];
+        let [cx, cy] = tile.corner().map(|c| c as f32);
+        let (s, last) = (tile.spacing() as f32, tile.cells() as i32 - 1);
+        let (i, j) = (
+            floor((x - cx) / s).clamp(0, last) as usize,
+            floor((y - cy) / s).clamp(0, last) as usize,
+        );
+        let kind = self.kinds[k].get(j * tile.cells() as usize + i).copied();
+        Some(GroundAt { height, kind })
     }
 
     pub fn ground(&self) -> &Ground {

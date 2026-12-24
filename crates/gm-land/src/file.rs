@@ -19,9 +19,21 @@
 //!   in the first column), wrapping in u16: the low bytes of all of them, then the high.
 //! - `HOLE` (needed, written only when a cell is a hole): one bit a cell, row by row from the
 //!   south-west, the lowest bit first.
+//! - `SOLD` (needed, written only when a solid touches the tile): the solids whose bounds
+//!   reach into the tile, each whole, so that a solid crossing a tile's edge is in the files
+//!   of both tiles and arrives with either (docs/WORLD.md 14). A count (u32), then each
+//!   solid: flags (u8: 1 clip; the roof in bits 1 and 2, 0 flat, 1 gable, 2 apex), its number
+//!   of corners (u8), its origin (3 i32, units), its base and top (2 i32, quarter units),
+//!   the roof's numbers (a gable: its eaves' side, u8, and its rise, i32; an apex: its place,
+//!   2 i32, and its rise, i32; quarter units), then its corners (2 i32 each, quarter units).
+//! - `kind` (not needed: the drawing and the lookups): each cell's ground kind, an index of
+//!   the land's palette (u8), row by row from the south-west.
+//! - `look` (not needed: the drawing): each solid's paints in the order of `SOLD`, its walls'
+//!   and its roof's, indices of the land's palette (2 u8).
 
 use thiserror::Error;
 
+use crate::solid::{Roof, Solid, SolidError};
 use crate::tile::{Scale, Tile, TileError, check_grid, samples};
 
 pub const MAGIC: [u8; 4] = *b"GMLT";
@@ -37,6 +49,12 @@ pub const MAX_BODY_BYTES: u32 = 16 << 20;
 pub const HEIGHTS: [u8; 4] = *b"HGHT";
 /// The hole mask (needed: the collider leaves holes out).
 pub const HOLES: [u8; 4] = *b"HOLE";
+/// The solids that touch the tile (needed: they collide).
+pub const SOLIDS: [u8; 4] = *b"SOLD";
+/// Each cell's ground kind (not needed: a zone that does not know it skips it).
+pub const KINDS: [u8; 4] = *b"kind";
+/// Each solid's paints (not needed).
+pub const LOOKS: [u8; 4] = *b"look";
 /// miniz_oxide's level: a tile is written once and fetched many times.
 const LEVEL: u8 = 9;
 
@@ -85,18 +103,54 @@ pub enum FileError {
     HolePadding,
     #[error("{0}")]
     Tile(#[from] TileError),
+    #[error("Solid {index} of the tile cannot be made. {error}")]
+    Solid { index: usize, error: SolidError },
+    #[error("Solid {0} of the tile lies wholly outside the tile.")]
+    SolidOutside(usize),
+    #[error("Solid {index} of the tile has flags {flags:#04x}, which this build does not know.")]
+    SolidFlags { index: usize, flags: u8 },
+    #[error("Section SOLD is cut short in solid {0}, or holds bytes after its last.")]
+    SolidCut(usize),
+    #[error("The tile holds {solids} solids but paints for {looks}.")]
+    Looks { solids: usize, looks: usize },
+}
+
+/// What a tile's file holds besides its ground.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TileData {
+    /// The solids that touch the tile, each whole (`Solid::touches`).
+    pub solids: Vec<Solid>,
+    /// Each solid's paints, in the order of `solids`: none, or one each.
+    pub looks: Vec<Look>,
+    /// Each cell's ground kind, row by row from the south-west: none, or one a cell.
+    pub kinds: Vec<u8>,
+}
+
+/// A solid's paints: indices of the land's palette.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Look {
+    pub walls: u8,
+    pub roof: u8,
 }
 
 /// What [`read`] found in a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Read {
     pub tile: Tile,
+    pub data: TileData,
     /// The sections in small letters that this build does not know, skipped, in file order.
     pub skipped: Vec<[u8; 4]>,
 }
 
-/// The tile's file.
+/// The file of a tile with nothing on it.
 pub fn write(tile: &Tile) -> Vec<u8> {
+    write_with(tile, &TileData::default()).expect("a tile with nothing on it is always written")
+}
+
+/// The file of a tile and what it holds, or why they cannot be written: a solid that breaks
+/// a rule or does not touch the tile, or paints or kinds that do not match.
+pub fn write_with(tile: &Tile, data: &TileData) -> Result<Vec<u8>, FileError> {
+    check_data(tile, data)?;
     let cells = tile.cells();
     let mut heights = Vec::with_capacity(4 + 2 * samples(cells));
     heights.extend_from_slice(&tile.base_steps().to_le_bytes());
@@ -117,6 +171,16 @@ pub fn write(tile: &Tile) -> Vec<u8> {
             .collect();
         section(&mut body, HOLES, &bytes);
     }
+    if !data.solids.is_empty() {
+        section(&mut body, SOLIDS, &encode_solids(&data.solids));
+    }
+    if !data.kinds.is_empty() {
+        section(&mut body, KINDS, &data.kinds);
+    }
+    if !data.looks.is_empty() {
+        let bytes: Vec<u8> = data.looks.iter().flat_map(|l| [l.walls, l.roof]).collect();
+        section(&mut body, LOOKS, &bytes);
+    }
     let mut out = Vec::with_capacity(HEADER_BYTES + body.len() / 2);
     let flags = match tile.scale() {
         Scale::Quarter => 0,
@@ -131,7 +195,34 @@ pub fn write(tile: &Tile) -> Vec<u8> {
     out.extend_from_slice(&tile.spacing().to_le_bytes());
     out.extend_from_slice(&(body.len() as u32).to_le_bytes());
     out.extend_from_slice(&miniz_oxide::deflate::compress_to_vec_zlib(&body, LEVEL));
-    out
+    Ok(out)
+}
+
+/// Whether what a tile's file is to hold can be written with it.
+fn check_data(tile: &Tile, data: &TileData) -> Result<(), FileError> {
+    for (index, s) in data.solids.iter().enumerate() {
+        s.check()
+            .map_err(|error| FileError::Solid { index, error })?;
+        if !s.touches(tile.corner(), tile.side()) {
+            return Err(FileError::SolidOutside(index));
+        }
+    }
+    if !data.looks.is_empty() && data.looks.len() != data.solids.len() {
+        return Err(FileError::Looks {
+            solids: data.solids.len(),
+            looks: data.looks.len(),
+        });
+    }
+    let cells = (tile.cells() as usize).pow(2);
+    if !data.kinds.is_empty() && data.kinds.len() != cells {
+        return Err(FileError::SectionSize {
+            tag: name(KINDS),
+            cells: tile.cells(),
+            got: data.kinds.len(),
+            want: cells,
+        });
+    }
+    Ok(())
 }
 
 /// A tile from its file, or the sentence that says why the file is refused.
@@ -174,6 +265,7 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
         });
     }
     let (mut heights, mut holes, mut skipped) = (None, None, Vec::new());
+    let (mut solids, mut kinds, mut looks) = (None, None, None);
     let mut k = 0;
     while k < body.len() {
         let Some(head) = body.get(k..k + 8) else {
@@ -194,6 +286,9 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
         let slot = match tag {
             HEIGHTS => &mut heights,
             HOLES => &mut holes,
+            SOLIDS => &mut solids,
+            KINDS => &mut kinds,
+            LOOKS => &mut looks,
             t if t[0].is_ascii_uppercase() => return Err(FileError::Needed(name(t))),
             t => {
                 skipped.push(t);
@@ -212,7 +307,149 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
     if let Some(bytes) = holes {
         decode_holes(&mut tile, bytes)?;
     }
-    Ok(Read { tile, skipped })
+    let mut data = TileData::default();
+    if let Some(bytes) = solids {
+        data.solids = decode_solids(bytes)?;
+    }
+    if let Some(bytes) = kinds {
+        data.kinds = bytes.to_vec();
+    }
+    if let Some(bytes) = looks {
+        if bytes.len() % 2 != 0 {
+            return Err(FileError::Looks {
+                solids: data.solids.len(),
+                looks: bytes.len() / 2,
+            });
+        }
+        data.looks = bytes
+            .chunks(2)
+            .map(|p| Look {
+                walls: p[0],
+                roof: p[1],
+            })
+            .collect();
+    }
+    check_data(&tile, &data)?;
+    Ok(Read {
+        tile,
+        data,
+        skipped,
+    })
+}
+
+/// The roof's kind in a solid's flags.
+const ROOF_SHIFT: u8 = 1;
+const FLAG_CLIP: u8 = 1;
+
+fn encode_solids(solids: &[Solid]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&(solids.len() as u32).to_le_bytes());
+    for s in solids {
+        let roof = match s.roof {
+            Roof::Flat => 0,
+            Roof::Gable { .. } => 1,
+            Roof::Apex { .. } => 2,
+        };
+        out.push((u8::from(s.clip) * FLAG_CLIP) | (roof << ROOF_SHIFT));
+        out.push(s.corners.len() as u8);
+        for v in s.at.iter().chain([&s.base, &s.top]) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        match s.roof {
+            Roof::Flat => {}
+            Roof::Gable { eaves, rise } => {
+                out.push(eaves);
+                out.extend_from_slice(&rise.to_le_bytes());
+            }
+            Roof::Apex { at, rise } => {
+                for v in [at[0], at[1], rise] {
+                    out.extend_from_slice(&v.to_le_bytes());
+                }
+            }
+        }
+        for c in &s.corners {
+            out.extend_from_slice(&c[0].to_le_bytes());
+            out.extend_from_slice(&c[1].to_le_bytes());
+        }
+    }
+    out
+}
+
+/// Reads whole numbers off a section, or says where it is cut short.
+struct Cursor<'a> {
+    bytes: &'a [u8],
+    at: usize,
+    solid: usize,
+}
+
+impl Cursor<'_> {
+    fn take<const N: usize>(&mut self) -> Result<[u8; N], FileError> {
+        let b = self
+            .bytes
+            .get(self.at..self.at + N)
+            .ok_or(FileError::SolidCut(self.solid))?;
+        self.at += N;
+        Ok(b.try_into().expect("N bytes"))
+    }
+
+    fn u8(&mut self) -> Result<u8, FileError> {
+        Ok(self.take::<1>()?[0])
+    }
+
+    fn i32(&mut self) -> Result<i32, FileError> {
+        Ok(i32::from_le_bytes(self.take::<4>()?))
+    }
+}
+
+fn decode_solids(bytes: &[u8]) -> Result<Vec<Solid>, FileError> {
+    let mut c = Cursor {
+        bytes,
+        at: 0,
+        solid: 0,
+    };
+    let count = u32::from_le_bytes(c.take::<4>()?) as usize;
+    // Each solid is at least 3 corners and 22 bytes more: a count past what the bytes can
+    // hold is refused before anything is made of it.
+    if count > bytes.len() / 46 + 1 {
+        return Err(FileError::SolidCut(0));
+    }
+    let mut out = Vec::with_capacity(count);
+    for index in 0..count {
+        c.solid = index;
+        let flags = c.u8()?;
+        let corners = usize::from(c.u8()?);
+        if flags & !(FLAG_CLIP | 3 << ROOF_SHIFT) != 0 || flags >> ROOF_SHIFT == 3 {
+            return Err(FileError::SolidFlags { index, flags });
+        }
+        let at = [c.i32()?, c.i32()?, c.i32()?];
+        let (base, top) = (c.i32()?, c.i32()?);
+        let roof = match flags >> ROOF_SHIFT {
+            0 => Roof::Flat,
+            1 => Roof::Gable {
+                eaves: c.u8()?,
+                rise: c.i32()?,
+            },
+            _ => Roof::Apex {
+                at: [c.i32()?, c.i32()?],
+                rise: c.i32()?,
+            },
+        };
+        let corners = (0..corners)
+            .map(|_| Ok([c.i32()?, c.i32()?]))
+            .collect::<Result<Vec<_>, FileError>>()?;
+        out.push(Solid {
+            at,
+            corners,
+            base,
+            top,
+            roof,
+            clip: flags & FLAG_CLIP != 0,
+        });
+    }
+    if c.at != bytes.len() {
+        return Err(FileError::SolidCut(count));
+    }
+    Ok(out)
 }
 
 fn section(body: &mut Vec<u8>, tag: [u8; 4], bytes: &[u8]) {
