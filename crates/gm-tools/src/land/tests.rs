@@ -724,18 +724,9 @@ type Finding = (&'static str, &'static str, Option<[f64; 4]>);
 /// The tester's findings on the pair as the generator built it on 2026-12-24 (TW2's report
 /// F1, F2 and F4), each as the check names it, until the generator closes it: F1 (the field
 /// wall on the High Moor border, at the north-east corner and at the West Pass gate) closed
-/// by the barrier's rule.
+/// by the barrier's rule; F2 (a crouched body under the south water gate's grille) by the
+/// grilles reaching the bed and the weirs moved off them.
 const FOUND: &[Finding] = &[
-    (
-        "F2: a crouched body walks under the south water gate's grille",
-        "the way out:",
-        Some([-600.0, -560.0, -1490.0, -1460.0]),
-    ),
-    (
-        "F2, by the mover: a crouched walk under the same grille",
-        "barriers:",
-        Some([-610.0, -540.0, -1475.0, -1440.0]),
-    ),
     (
         "F4: a spawn in the gate's west tower",
         "places: the gm_spawn at -192 48000 1128: its body is in a solid",
@@ -1363,4 +1354,77 @@ fn a_spawn_in_a_solid_or_under_the_ground_is_refused() {
             r.faults
         );
     }
+}
+
+#[test]
+fn the_water_gates_grilles_reach_the_bed_and_no_weir_stands_under_them() {
+    // The architect's rule of 2026-12-24 (docs/WORLD.md 15): every bay of a water gate's
+    // grille reaches 32 units under the lowest bed below it, and no weir stands under a
+    // grille: no bed under a bay lies lower than the bay is drawn standing (its weir moved 8 m
+    // out of the City along the river; TW2's F2 was a crouched body under the south gate's
+    // bays, drawn on the bed at 235 units while a weir dropped the bed under them to 179.25).
+    let b = pair();
+    let surf = surface::Surface::new(&b.ground.sheet, &b.heights);
+    let gates: Vec<geom::P> = b.inputs.plan["city"]["wall"]["water_gates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| {
+            inputs::points(
+                &serde_json::Value::Array(vec![g["at"]["m"].clone()]),
+                "gate",
+            )
+            .unwrap()[0]
+        })
+        .collect();
+    let (mut n, mut least, mut deepest) = (0, f64::INFINITY, f64::INFINITY);
+    for e in b
+        .places
+        .iter()
+        .filter(|e| e.get("model") == Some("portcullis"))
+    {
+        let o = e.origin().unwrap();
+        let at = [f64::from(o.x), f64::from(o.y)];
+        if !gates
+            .iter()
+            .any(|g| geom::dist([at[0] / 32.0, at[1] / 32.0], *g) < 30.0)
+        {
+            continue;
+        }
+        n += 1;
+        let bay = b
+            .things
+            .solids
+            .iter()
+            .filter(|p| p.kind == "prop")
+            .map(|p| &p.solid)
+            .min_by(|x, y| geom::dist(middle(x), at).total_cmp(&geom::dist(middle(y), at)))
+            .unwrap();
+        let c = corners(bay);
+        let (dx, dy) = (c[1][0] - c[0][0], c[1][1] - c[0][1]);
+        let (lo, _) = surf.under(
+            at[0] / 32.0,
+            at[1] / 32.0,
+            dx.hypot(dy) / 32.0,
+            geom::dist(c[1], c[2]) / 32.0,
+            dy.atan2(dx),
+        );
+        let (bed, base) = (lo / 4.0, f64::from(bay.at[2]) + f64::from(bay.base) / 4.0);
+        least = least.min(bed - f64::from(o.z));
+        deepest = deepest.min(bed - base);
+        assert!(
+            bed >= f64::from(o.z) - 1.0,
+            "a weir under the bay at {at:?}: bed {bed}, the bay drawn from {}",
+            o.z
+        );
+        assert!(
+            base <= bed - 32.0 + 0.25,
+            "the bay at {at:?} stops {} u under the bed",
+            bed - base
+        );
+    }
+    assert_eq!(n, 40, "the two grilles' bays");
+    println!(
+        "grilles: {n} bays; the lowest bed under each {least:.2} u or more over its foot as drawn; each collider {deepest:.2} u or more under it"
+    );
 }

@@ -1188,6 +1188,32 @@ jumps from: the beck and the joints stay open); every triangle within 12 m, walk
 the wall's line rather than its sides (the check measures from the sides, and 25 of them stood
 60 to 95 units over the ground so measured).
 
+**The grilles and the weirs** (2026-12-25, package WG1; the architect's decision of
+2026-12-24). A weir stood under each water gate's grille: the plan's water gates stand at
+the river's control points 3 and 10, and W5 2.13's weirs fall at those points. At the south
+gate the bays are drawn on the upper reach's bed at 235 units and the weir dropped the bed under
+them to 179.25, 55.75 units, so a crouched body (28) walked under (TW2's F2); at the east gate
+the bays stand on the City's reach's bed at 523 and the upper reach's 611 rose at their line.
+Now the weir at a water gate's river point stands 8 m out of the City along the river
+(`ground.rs` `WEIR_OUT_M`: the arch is 2 m either side of the grille, the towers 6 m), so the
+City's reach runs under the grille, its arch and its towers; the water's outlines move with
+it. The reaches it changes: at the south gate reach 9 to 10 (8.25 m) runs on 8 m past point
+10 and reach 10 to 11 (6.5 m) begins 8 m later; at the east gate reach 3 to 4 (17.25 m)
+begins 8 m before point 3, outside the City, and reach 2 to 3 (20.0 m) ends 8 m sooner. And
+each bay of a grille (a `portcullis` prop) has its collider reach 32 units under the lowest
+ground under it, as every solid's foot does (`things.rs` `props`), its model drawn where the
+designer put it. Measured (`cargo test -p gm-tools land`): the 40 bays of the two grilles,
+the lowest bed under each 0.25 units or more over its foot as drawn, each collider 32.18
+units or more under that bed; none of the 1,374 check heights moves. On the built pair the
+flood reaches no triangle outside the pair (50 within 12 m of the line, the south strip
+before the grille, as before the crouch) and no shot leaves it at either rate. **For the
+designer's next correction:** the weirs at control points 3 and 10 in `params.toml` (`weirs`)
+and the reference's water; the bays' origins are unchanged. Rejected: moving the grilles off
+the weirs (the brief: the grille's place is the plan's, and the water gates' move onto the
+wall's line is the designer's correction already decided); a bay's collider down to the
+lower bed alone (the weir would still stand under a grille drawn 55.75 units over that bed:
+a wall a body sees through).
+
 **The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
 its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass
 gate down to the fork, the North Road to the gate, through the gate piece and North Street to

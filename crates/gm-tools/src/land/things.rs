@@ -1143,9 +1143,21 @@ impl Builder<'_> {
                     f64::from(at.x) + mid[0] * c - mid[1] * s,
                     f64::from(at.y) + mid[0] * s + mid[1] * c,
                 ];
-                let base = f64::from(at.z) + f(b.mins[2]);
-                let mut solid =
-                    make::block(centre, half, yaw, base, base + f(b.maxs[2]) - f(b.mins[2]))?;
+                let mut base = f64::from(at.z) + f(b.mins[2]);
+                let top = base + f(b.maxs[2]) - f(b.mins[2]);
+                // A grille's bay reaches 32 units under the lowest bed below it (the
+                // architect's rule, docs/WORLD.md 15): no crouched body walks under it.
+                if model == "portcullis" {
+                    let (lo, _) = self.surf.under(
+                        centre[0] / 32.0,
+                        centre[1] / 32.0,
+                        2.0 * half[0] / 32.0,
+                        2.0 * half[1] / 32.0,
+                        yaw.to_radians(),
+                    );
+                    base = base.min((lo / 4.0).floor() - 32.0);
+                }
+                let mut solid = make::block(centre, half, yaw, base, top)?;
                 solid.clip = b.solid == scenery::Solid::Clip;
                 self.put("prop", solid, UNSEEN, UNSEEN)?;
             }

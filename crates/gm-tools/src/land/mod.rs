@@ -377,8 +377,10 @@ fn waters(inp: &Inputs, g: &Ground) -> Result<Vec<Water>> {
         [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]
     };
     let mut out = Vec::new();
-    for (k, &(a, b, level)) in r.reaches.iter().enumerate() {
-        let (ka, kb) = (r.at[a], r.at[b]);
+    for (k, &(_, b, level)) in r.reaches.iter().enumerate() {
+        // From the reach's first sample to the next's: a weir moved off a water gate's
+        // grille (ground.rs `WEIR_OUT_M`) moves its water's end with it.
+        let (ka, kb) = (r.begin[k], r.begin.get(k + 1).map_or(r.at[b], |&e| e));
         let mut line: Vec<(P, P)> = Vec::new();
         let start = if ka == 0 { r.pts[0] } else { mid(ka) };
         line.push((start, normal(ka)));
