@@ -436,8 +436,15 @@ async fn move_item_stacking(
     overflow: bool,
     stacks: &StackCaps,
 ) -> Result<(), EconError> {
-    // Holders first (ascending), then the item row: the same order everywhere.
+    // Holders first (ascending), then the trades a stack is offered in, then the item row:
+    // the same order everywhere.
     let locked = lock_holders(tx, &[expect_from, to]).await?;
+    if expect_from != to {
+        let template = row_template(tx, item).await?;
+        if stacks.contains_key(&template) {
+            recount_offers(tx, &[expect_from, to], &template).await?;
+        }
+    }
     let row = sqlx::query("select holder_id from items where id = $1 for update")
         .bind(item)
         .fetch_optional(&mut **tx)
@@ -1079,6 +1086,32 @@ pub(crate) async fn leave_open_offers(tx: &mut Tx<'_>, item: i64) -> Result<(), 
          and trade_id in (select id from trades where state = 'open')",
     )
     .bind(item)
+    .execute(&mut **tx)
+    .await
+    .map_err(internal)?;
+    Ok(())
+}
+
+/// The count of a stack changes: the `template` rows of `holders` are used from, added to
+/// or merged. The open trades they are offered in lose their accepts, as at any change of
+/// an offer: an accept was given to a count (ECONOMY.md 6). Called with the holders
+/// locked, which holds those rows and their counts still, and before the lock on an
+/// item's row: trades before items, the lock order of a trade's commit; and the trades
+/// ascending, for a stack may be in more than one (one its last owner offered, and its
+/// owner's own).
+pub(crate) async fn recount_offers(
+    tx: &mut Tx<'_>,
+    holders: &[i64],
+    template: &str,
+) -> Result<(), EconError> {
+    sqlx::query(
+        "update trades set a_accepted = false, b_accepted = false, changed_at = now(), version = version + 1 \
+         where id in (select id from trades where state = 'open' and id in (select t.trade_id \
+         from trade_items t join items i on i.id = t.item_id \
+         where i.holder_id = any($1) and i.template = $2) order by id for update)",
+    )
+    .bind(holders)
+    .bind(template)
     .execute(&mut **tx)
     .await
     .map_err(internal)?;
@@ -1830,6 +1863,7 @@ impl Economy {
         let source = singleton(&mut tx, "source").await?;
         let inv = character_holder(&mut tx, character).await?;
         lock_holders(&mut tx, &[inv]).await?;
+        recount_offers(&mut tx, &[inv], template).await?;
         let there = sqlx::query(
             "select id, quantity from items where holder_id = $1 and template = $2 order by id for update",
         )
@@ -1887,13 +1921,14 @@ impl Economy {
         let mut tx = self.begin().await?;
         let inv = character_holder(&mut tx, character).await?;
         lock_holders(&mut tx, &[inv]).await?;
-        let r =
-            sqlx::query("select holder_id, template, quantity from items where id = $1 for update")
-                .bind(item)
-                .fetch_optional(&mut *tx)
-                .await
-                .map_err(internal)?
-                .ok_or(EconError::NotFound)?;
+        // (Read without a lock of its own: the bag's holds it still, and the trades it is
+        // offered in come before it, the lock order of a trade's commit.)
+        let r = sqlx::query("select holder_id, template, quantity from items where id = $1")
+            .bind(item)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(internal)?
+            .ok_or(EconError::NotFound)?;
         let holder: i64 = r.try_get("holder_id").map_err(internal)?;
         let template: String = r.try_get("template").map_err(internal)?;
         let have: i32 = r.try_get("quantity").map_err(internal)?;
@@ -1908,6 +1943,11 @@ impl Economy {
                 "only {have} of the {template}s are carried"
             )));
         }
+        let last = have.max(0) as u32 == quantity;
+        recount_offers(&mut tx, &[inv], &template).await?;
+        if last {
+            detach_from_trades(&mut tx, item).await?;
+        }
         sqlx::query("insert into item_moves (item_id, from_holder, to_holder, reason, ref) values ($1, $2, null, 'consume', $3)")
             .bind(item)
             .bind(inv)
@@ -1915,7 +1955,7 @@ impl Economy {
             .execute(&mut *tx)
             .await
             .map_err(internal)?;
-        if have.max(0) as u32 == quantity {
+        if last {
             sqlx::query("delete from items where id = $1")
                 .bind(item)
                 .execute(&mut *tx)
@@ -2896,21 +2936,10 @@ impl Economy {
             tx.commit().await.map_err(internal)?;
             return Err(e);
         }
+        // Everything changes hands first and stacks merge after: what one side offers is no
+        // stack for the other's to land on.
         for (ids, from, to) in [(&from_a, ha, hb), (&from_b, hb, ha)] {
             for &id in ids.iter() {
-                // A stack goes onto the other's stack, up to the cap (MODES.md 11.1); past
-                // it the trade is refused whole, nothing of it done.
-                let mut absorbed = false;
-                if let Some(cap) = self
-                    .stacks
-                    .get(&row_template(&mut tx, id).await?)
-                    .map(|s| s.0)
-                {
-                    let quantity = row_quantity(&mut tx, id).await?;
-                    absorbed = absorb_stack(&mut tx, to, id, quantity, cap)
-                        .await?
-                        .is_some();
-                }
                 sqlx::query("insert into item_moves (item_id, from_holder, to_holder, reason, ref) values ($1, $2, $3, 'trade', $4)")
                     .bind(id)
                     .bind(from)
@@ -2919,17 +2948,31 @@ impl Economy {
                     .execute(&mut *tx)
                     .await
                     .map_err(internal)?;
-                if absorbed {
+                sqlx::query("update items set holder_id = $2 where id = $1")
+                    .bind(id)
+                    .bind(to)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(internal)?;
+            }
+        }
+        for (ids, to) in [(&from_a, hb), (&from_b, ha)] {
+            for &id in ids.iter() {
+                // A stack goes onto the other's stack, up to the cap (MODES.md 11.1),
+                // judged on what the side holds after the whole swap; past it the trade is
+                // refused whole, nothing of it done.
+                let template = row_template(&mut tx, id).await?;
+                let Some(cap) = self.stacks.get(&template).map(|s| s.0) else {
+                    continue;
+                };
+                let quantity = row_quantity(&mut tx, id).await?;
+                if absorb_stack(&mut tx, to, id, quantity, cap)
+                    .await?
+                    .is_some()
+                {
                     unname_item(&mut tx, id).await?;
                     sqlx::query("delete from items where id = $1")
                         .bind(id)
-                        .execute(&mut *tx)
-                        .await
-                        .map_err(internal)?;
-                } else {
-                    sqlx::query("update items set holder_id = $2 where id = $1")
-                        .bind(id)
-                        .bind(to)
                         .execute(&mut *tx)
                         .await
                         .map_err(internal)?;

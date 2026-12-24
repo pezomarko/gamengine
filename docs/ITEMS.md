@@ -637,8 +637,8 @@ by clicking: a UI script presses the keys of screens, not of a fight.
   the builds explain. (Gear cannot change in a fight, so one line in the roster would do.)
 - **The striker trial** asks for a share of the damage, and a weapon makes that easier
   while companions fight in nothing.
-- **Buy orders are still filled from anywhere** (`EconOp::BuyOrderFill`): they have no
-  screen, and get their place when they get one.
+- **Buy orders have no screen**, and get their place when they get one; until then no
+  session may post or fill one (ECONOMY.md 10, 2026-12-24).
 - A zone does not come back from a hub that restarted (HUB.md 5), and its notice reader
   stops at a notice it cannot read: old weaknesses that gear no longer leans on.
 - **The fight lock looks back only.** A body that sees a bolt coming can still put a robe

@@ -509,8 +509,9 @@ pub enum HubRequest {
     },
     /// A character passed a trial in this zone (COMPANIONS.md 11): one that plays in it,
     /// or that was in it last (it left, or travelled on, in the moment of the pass).
-    /// Answered `Passed`; the same report again is answered `first: false` and pays
-    /// nothing, so a zone repeats it until it is answered. v28.
+    /// Answered `Passed`; the same report again is answered `first: false`, with what the
+    /// first pass paid and how long ago it was, and pays nothing, so a zone repeats it
+    /// until it is answered. v28.
     Trial {
         character: CharacterId,
         trial: String,
@@ -630,7 +631,8 @@ pub enum NameAnswer {
 
 pub type ItemId = i64;
 
-/// What a character may ask of the economy (ECONOMY.md). Every op is one transaction.
+/// What may be asked of the economy for a character (ECONOMY.md). Every op is one
+/// transaction. A session is taken those a player has (`is_a_players`) and no other.
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub enum EconOp {
     Inventory,
@@ -1454,9 +1456,14 @@ pub const MAX_SESSIONS_PER_ACCOUNT: usize = 8;
 pub struct TrialPass {
     /// The character had not passed this trial before: this report wrote the row.
     pub first: bool,
-    /// What the pass paid: a stage's reward at its first pass, less what found no room
-    /// (kits over the stack's cap, shot with no firearm in hand); else nothing.
+    /// What the first pass paid: a stage's reward, less what found no room (kits over the
+    /// stack's cap, shot with no firearm in hand). Where `first` is false it is what the
+    /// books say of that earlier pass (since v29), and nothing was paid now.
     pub paid: gm_core::build::Reward,
+    /// How long ago the first pass was written, in milliseconds; 0 when `first`. A zone
+    /// that has been reporting for longer than this wrote it itself, and the answer that
+    /// said so was lost. v29.
+    pub age_ms: u64,
     /// The character's reading after the pass, when it still plays in the reporting
     /// zone and the trial is a stage's (the cells it opened, the journey, the coin and
     /// the stacks). `None`: nothing changed for the zone, or the character plays
@@ -1468,7 +1475,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 28;
+pub const HUB_VERSION: u8 = 29;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.
