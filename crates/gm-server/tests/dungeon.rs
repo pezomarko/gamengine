@@ -114,7 +114,7 @@ fn a_lone_player_with_three_companions_clears_the_dungeon_over_the_protocol() {
     assert_eq!(o.server.orders + o.server.orders_refused, b.orders as u64);
 
     // The kill: the standard list and the coin to the one human; the steps' trials, the
-    // leader's trial and the rite (SKILLS.md 4, 5).
+    // leader's trial and the Warden's fall (SKILLS.md 4, 5).
     assert_eq!(b.loot, ["core/iron", "frame/ash", "catalyst/basalt"]);
     assert_eq!(b.coin, 30);
     assert_eq!(o.server.loot_items, 3);
