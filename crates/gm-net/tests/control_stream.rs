@@ -34,7 +34,8 @@ async fn a_message_in_pieces_is_heard_whole_beside_the_snapshots() {
                 from = to;
                 for _ in 0..3 {
                     tokio::time::sleep(Duration::from_millis(2)).await;
-                    conn.send_datagram(Bytes::from_static(b"snapshot")).unwrap();
+                    // (Refused once the listener has heard the last word and gone.)
+                    let _ = conn.send_datagram(Bytes::from_static(b"snapshot"));
                 }
             }
         }
