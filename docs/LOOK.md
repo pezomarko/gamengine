@@ -1419,3 +1419,115 @@ a floor too dark to show one.
 - **A dither on the fog**: the grain is on the sky alone. The dungeon's dark fog over dark
   walls showed no bands at 1080p; if a map with a long pale gradient on walls does, the
   same grain goes into the world's fragment.
+
+## 15. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
+
+The maps have stood their props since the town and the dungeon were built to their plans
+(`gm_prop`, BUILDING.md "Props"; the models and their table, CONTENT.md 14), and no client
+drew one: a player saw the boxes that make a crate solid, in a plain texture. This section
+is the client drawing them.
+
+### 15.1 What is drawn
+
+- **Every `gm_prop` of the map**, as its model of the world's pack
+  (`<assets>/built/content/world/scenery/<key>.gmm`), where the map stands it: its foot at
+  the entity's origin, its front (+X) turned by `angle`, scaled by `scale`. After the world
+  and before the bodies, in the world's pass, opaque, into the depth.
+- **Never waited for.** A prop whose model has not arrived (a browser fetches them) or
+  which the pack lacks is not drawn; the lack is logged once.
+- **`when`.** A prop with `when "open:<zone>"` is drawn while the character may travel
+  there, one with `locked:<zone>` while it may not: the Arena Gate's raised portcullis and
+  its chained one stand in the same place. What is open is `Renderer::scenery.open`, set
+  from the journey the zone sends (`Journey::bound`: the arena asks for the rite). Until a
+  zone has said, nothing is open: offline, behind the front screens and for a new
+  character the gate is chained.
+- **`tier "detail"`** (dressing a place reads without: sacks, rubble, a bucket): from
+  3,072 units on a GPU, 384 on a processor, never on a phone (15.3).
+- **Signs.** A signpost's boards are part of the map or of its model; the words on them
+  are the interface's (`gm_sign`), not drawn here.
+
+### 15.2 How a prop is lit
+
+A prop takes **the map's own baked light where it stands, read once when the map is
+loaded**, under **the pass's key light**, the bodies' own arithmetic:
+
+- *The light.* Fourteen points in two rings about the prop's foot (24 and 56 units out,
+  12 up), each cast straight down to the ground it finds; points in the rock are left
+  out; the darkest third of what the rest read is dropped and the mean of the others,
+  doubled as the lightmap is (`lightmap_scale`), is the prop's light, no brighter than a
+  body may be (1.6). Rings and not the point under the prop, because under the prop lies
+  its own baked shadow (its `shadowed` box); the darkest third dropped, because that is
+  where the shadow falls and where a wall's foot is dirtied by the bake. **No floor**: a
+  body is never darker than 0.35 so that a silhouette stays readable; a crate in the
+  dungeon's dark is as dark as the floor it stands on.
+- *The key.* `0.45 × fill + 0.55 × wrap² × key` with `wrap = 0.5 + 0.5 n·key_dir`
+  (characters.rs): the direction of the baked sun in a map that has one, the old "high,
+  a little front and left" in one that has not. A cloth, a leaf, an awning is one layer
+  seen from both sides: the side away from the normal is shaded with the normal turned.
+- *The atlas* already holds each model's own occlusion (CONTENT.md 14.2): the underside of
+  a table is dark by its paint.
+- *Fog* per vertex, as on bodies.
+- *Shadows.* A prop's shadow on the ground is the map's (its `shadowed` and `shadow_only`
+  boxes, baked): the client draws none, and a body's disc lies over it as over any
+  ground.
+
+Rejected: the lightmap's texel under the prop (its own shadow: every solid prop would be
+dark); a light per vertex (fourteen casts a prop at load are nothing, some thousands a
+prop are a hitch on a zone change, and a prop is small beside a lightmap's 16 units a
+texel); a light grid (ericw-tools writes one into a BSPX lump the crouched hull's merge
+refuses, BUILDING.md); a light that follows the frame (nothing moves a prop, and the
+lightmap does not change).
+
+### 15.3 How it is culled
+
+Every frame, for every prop, in this order (a few hundred tests of a few numbers each):
+
+1. **The eye's leaf.** When the map is loaded each leaf gets a row of bits, a bit a
+   prop: set when the leaf's PVS holds any leaf the prop stands in (five heights over
+   its foot up to 240 units, and a ring at the lowest: a pine shows over a roof though
+   its foot is behind the house). The eye's leaf is found in the client's own copy of
+   the world's tree. From the rock (leaf 0) everything is seen, as the world is.
+2. **`when`** (15.1).
+3. **Reach**: how far the adapter is asked to draw it from.
+
+   | Adapter | A prop | A `detail` prop |
+   |---|---|---|
+   | a GPU that samples BC | 8,192 units (the far plane) | 3,072 |
+   | a GPU that samples ETC2 and not BC (a phone) | 4,096 | never |
+   | a processor playing the GPU (lavapipe, a browser's software GL) | 10 times its own radius, at least 768 and at most 3,072 | 384 |
+
+   The plan's rule for a processor was a flat 1,024 units. By size instead, because the
+   processor's cost is triangles and a thing's worth is its silhouette: a barrel is gone
+   at 24 m, a tree stays across a square. (A first setting, 16 radii and at least 1,024,
+   drew 20,080 triangles of props from the Yard's arrival, against the world's own 13,113;
+   15.6.)
+4. **The view**: the ball that holds the model against the six planes.
+
+What is left is written to the instance buffer (when it differs from the last frame's)
+in the order of the map's models, so each model is one run of it.
+
+### 15.4 The code, and the backends
+
+`scenery.rs`, `scenery.wgsl` (after `globals.wgsl`, as every world shader). One pipeline
+(and its two-sided twin: the kits' models are all two-sided), two vertex buffers: the
+model's `.gmm` vertices as they are (the bones unread), and the instances, 64 bytes
+each: three rows of the matrix that takes a stored vertex to the world (the prop's turn
+and place times the model's size along each axis, so the model needs no uniform of its
+own) and the light. One `draw_indexed` a model with its run of the buffer bound from its
+start: no first instance, which not every backend has. Nothing a backend lacks: instanced
+arrays are WebGL2's own; no new texture format (an atlas goes up as BC1, as ETC2, or
+decoded without its largest level, by `Characters::upload_chain`, the bodies' path).
+
+`Renderer::new`, `set_world`, `render` and `render_with_doll` kept their signatures:
+`Renderer::scenery` is public, `scenery.prepare` reads the eye and the planes out of the
+view-projection, and the load sites say `scenery.set_map(&gpu, &bsp, base)` after the
+world is set (`app/window.rs` twice, `headless.rs`). Natively a model is read when the
+map is set; in a browser it is fetched (`<key>.etc.gmm` where the GPU wants ETC2, then
+`<key>.gmm` when the site has no such file: a cutout has no variant) and goes on the GPU
+one a frame. The files are not named in the bundle's manifest, so a fetched one is held
+to the strict reader alone and not to a hash; the world's own manifest (the texture
+pack's) is where that belongs.
+
+`--no-scenery` draws none (what the props cost is measured by difference); a bench ends
+with `scenery: props= models= instances= triangles= draws=` (the map's props, the pack's
+models on the GPU, and what the last frame drew).

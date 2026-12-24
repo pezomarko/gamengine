@@ -72,12 +72,12 @@ impl Reach {
     };
     /// A processor playing the GPU (the gates' lavapipe, a browser's software GL): every
     /// triangle is paid for in full, so a thing is drawn from as far as its size is worth:
-    /// a barrel from 32 m, a pine from across the town.
+    /// a barrel from 24 m, a tree from across a square.
     pub const CPU: Reach = Reach {
-        far: 4096.0,
-        per_radius: 16.0,
-        near: 1024.0,
-        detail: 512.0,
+        far: 3072.0,
+        per_radius: 10.0,
+        near: 768.0,
+        detail: 384.0,
     };
 
     pub fn of(gpu: &Gpu) -> Reach {
@@ -1021,9 +1021,9 @@ mod tests {
                 "{at}"
             );
         }
-        // 1,500 units from the eye: a GPU draws it, a processor does not draw so small a thing
+        // 1,200 units from the eye: a GPU draws it, a processor does not draw so small a thing
         // from there, and draws a tree of five times its size.
-        let far = prop(0, 1300.0);
+        let far = prop(0, 1000.0);
         assert_eq!(
             run(
                 std::slice::from_ref(&far),
@@ -1070,7 +1070,7 @@ mod tests {
         };
         let across = Placed {
             detail: true,
-            ..prop(0, 700.0)
+            ..prop(0, 500.0)
         };
         for (reach, near_drawn, across_drawn) in
             [(Reach::GPU, 1, 1), (Reach::CPU, 1, 0), (Reach::PHONE, 0, 0)]
