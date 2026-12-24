@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 9;
+pub const MANIFEST_VERSION: u32 = 10;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -43,6 +43,52 @@ pub struct Manifest {
     /// first: the pictures of abilities, statuses and the things used with a key. Art,
     /// fetched on its own after the atlas; a client without one draws the kinds' glyphs.
     pub icons: Vec<AtlasEntry>,
+    /// The sound sets (CONTENT.md 3, SOUND.md 2.1; format 10, 2026-12-24), as
+    /// `assets/content/sounds.toml` has them: what each beat of the abilities that name a set
+    /// plays (`AbilityEntry.sound`), and `verb/<verb>`, what a row without one is heard by.
+    pub sounds: Vec<SoundSetEntry>,
+}
+
+/// A sound set (SOUND.md 2.1): its key and a line for each beat it is heard by; a beat it
+/// has no line for is silent.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct SoundSetEntry {
+    pub key: String,
+    pub lines: Vec<SoundLine>,
+}
+
+/// One beat of a set: the patch it plays, at what pitch and gain, from where, what stops it,
+/// a second layer with it, and how many of it at most start in one frame. Beats, patches
+/// and places by name (`gm_model::sound`): a client plays what it knows of them.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct SoundLine {
+    /// `sound::Beat::name`.
+    pub beat: String,
+    /// `sound::Cue::name`: the patch.
+    pub patch: String,
+    /// The playback step (2 an octave up and half as long), or with `charge` the patch's
+    /// length over the cast's, so that it ends on the release whatever the cast's time.
+    pub pitch: f32,
+    pub charge: bool,
+    /// Plus or minus this share of the pitch, by whose it is and how many have started.
+    pub vary: f32,
+    /// Times the distance's gain.
+    pub gain: f32,
+    /// Where it is heard from (`sound::PLACES`); none: where its beat is.
+    pub at: Option<String>,
+    /// The beats that stop it with a short fade; none: it runs out.
+    pub stop: Vec<String>,
+    /// At most this many of it start in one frame, the nearest; 0: as many as the frame's.
+    pub most: u8,
+    /// A second patch started with it, from its place.
+    pub layer: Option<SoundLayer>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct SoundLayer {
+    pub patch: String,
+    pub pitch: f32,
+    pub gain: f32,
 }
 
 /// `clips.gmk` of the bundle (`gm_model::clips::ClipSet`).
@@ -267,9 +313,11 @@ impl Manifest {
             m.portraits.len(),
             m.atlases.len(),
             m.icons.len(),
+            m.sounds.len(),
         ]
         .iter()
         .any(|n| *n > MAX_ENTRIES)
+            || m.sounds.iter().any(|s| s.lines.len() > MAX_ENTRIES)
         {
             return Err(ManifestError::TooMany);
         }
@@ -302,6 +350,11 @@ impl Manifest {
 
     pub fn ability(&self, key: &str) -> Option<&AbilityEntry> {
         self.abilities.iter().find(|a| a.key == key)
+    }
+
+    /// A sound set by its key (`AbilityEntry.sound`, or `verb/<verb>`).
+    pub fn sound_set(&self, key: &str) -> Option<&SoundSetEntry> {
+        self.sounds.iter().find(|s| s.key == key)
     }
 
     pub fn material(&self, key: &str) -> Option<&MaterialEntry> {
@@ -470,8 +523,33 @@ mod tests {
             ],
             ..Default::default()
         };
+        let m = Manifest {
+            sounds: vec![SoundSetEntry {
+                key: "verb/melee_arc".into(),
+                lines: vec![SoundLine {
+                    beat: "strike".into(),
+                    patch: "swing".into(),
+                    pitch: 1.0,
+                    vary: 0.08,
+                    gain: 1.0,
+                    stop: vec!["cut".into()],
+                    layer: Some(SoundLayer {
+                        patch: "dash".into(),
+                        pitch: 0.8,
+                        gain: 0.45,
+                    }),
+                    ..Default::default()
+                }],
+            }],
+            ..m
+        };
         let bytes = m.encode();
         assert_eq!(Manifest::decode(&bytes).unwrap(), m);
+        assert_eq!(
+            m.sound_set("verb/melee_arc").map(|s| s.lines[0].vary),
+            Some(0.08)
+        );
+        assert!(m.sound_set("firebolt").is_none());
         assert_eq!(
             m.template("sword").unwrap().model.as_deref(),
             Some("sword_iron")

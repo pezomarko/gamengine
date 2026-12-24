@@ -139,6 +139,12 @@ fn flow(
 #[ignore = "four minutes of bots over real time: the nightly dungeon job runs it (gates.yml)"]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
+    if let Ok(filter) = std::env::var("GM_TRACE") {
+        let _ = tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_ansi(false)
+            .try_init();
+    }
     let url = bots::database_url().expect("asked for by name, so not skipped: a database");
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");

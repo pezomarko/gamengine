@@ -57,6 +57,7 @@ fn run(together: bool, seed: u64) -> Outcome {
             commander: "blade",
             squad: &SQUAD,
             party: together,
+            new: false,
         }),
         shrines: Vec::new(),
         silent: false,
