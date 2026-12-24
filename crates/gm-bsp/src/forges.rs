@@ -5,7 +5,7 @@
 
 use glam::Vec3;
 
-use crate::Bsp;
+use crate::{Bsp, Entity};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ForgePost {
@@ -18,19 +18,24 @@ pub struct ForgePost {
 /// The most forges one map may post.
 pub const MAX_FORGE_POSTS: usize = 32;
 
-impl Bsp {
-    /// The `gm_forge`s of the map, in entity order; one without an origin is left out.
-    pub fn forge_posts(&self) -> Vec<ForgePost> {
-        self.entities
-            .iter()
-            .filter(|e| e.classname() == "gm_forge")
-            .filter_map(|e| {
-                Some(ForgePost {
-                    origin: e.origin()?,
-                    yaw: e.f32("angle").unwrap_or(0.0),
-                })
+/// The `gm_forge`s among `entities`, in entity order; one without an origin is left out.
+pub fn forge_posts_in(entities: &[Entity]) -> Vec<ForgePost> {
+    entities
+        .iter()
+        .filter(|e| e.classname() == "gm_forge")
+        .filter_map(|e| {
+            Some(ForgePost {
+                origin: e.origin()?,
+                yaw: e.f32("angle").unwrap_or(0.0),
             })
-            .take(MAX_FORGE_POSTS)
-            .collect()
+        })
+        .take(MAX_FORGE_POSTS)
+        .collect()
+}
+
+impl Bsp {
+    /// The `gm_forge`s of the map ([`forge_posts_in`]).
+    pub fn forge_posts(&self) -> Vec<ForgePost> {
+        forge_posts_in(&self.entities)
     }
 }

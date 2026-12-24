@@ -5,7 +5,7 @@
 
 use glam::Vec3;
 
-use crate::Bsp;
+use crate::{Bsp, Entity};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StallGrid {
@@ -62,43 +62,43 @@ impl StallGrid {
 /// one reliable message (PROTOCOL.md 8), and this many fit it.
 pub const MAX_STALL_TILES: usize = 512;
 
-impl Bsp {
-    /// The `gm_stall_grid`s of the map, in entity order. A grid that would take the map past
-    /// `MAX_STALL_TILES`, or whose tile numbers collide with an earlier grid's, is left out:
-    /// the invariants (one stall per tile, the market in one message) hold for any map.
-    pub fn stall_grids(&self) -> Vec<StallGrid> {
-        let mut grids: Vec<StallGrid> = Vec::new();
-        let mut tiles = 0usize;
-        for e in self
-            .entities
-            .iter()
-            .filter(|e| e.classname() == "gm_stall_grid")
+/// The `gm_stall_grid`s among `entities`, in entity order. A grid that would take them past
+/// `MAX_STALL_TILES`, or whose tile numbers collide with an earlier grid's, is left out: the
+/// invariants (one stall per tile, the market in one message) hold for any map or land.
+pub fn stall_grids_in(entities: &[Entity]) -> Vec<StallGrid> {
+    let mut grids: Vec<StallGrid> = Vec::new();
+    let mut tiles = 0usize;
+    for e in entities.iter().filter(|e| e.classname() == "gm_stall_grid") {
+        let int = |key: &str, default: i32| e.f32(key).map_or(default, |v| v as i32);
+        let Some(origin) = e.origin() else {
+            continue;
+        };
+        let pitch = e.f32("pitch").unwrap_or(160.0).clamp(16.0, 4096.0);
+        let grid = StallGrid {
+            origin,
+            cols: int("cols", 1).clamp(1, 256),
+            rows: int("rows", 1).clamp(1, 256),
+            pitch,
+            // A tile wider than the pitch would overlap its neighbours.
+            tile: e.f32("tile").unwrap_or(128.0).clamp(16.0, pitch),
+            yaw: e.f32("angle").unwrap_or(0.0),
+            base_x: int("base_x", 0).clamp(-1_000_000, 1_000_000),
+            base_y: int("base_y", 0).clamp(-1_000_000, 1_000_000),
+        };
+        if tiles + grid.tiles() > MAX_STALL_TILES || grids.iter().any(|g| g.numbers_overlap(&grid))
         {
-            let int = |key: &str, default: i32| e.f32(key).map_or(default, |v| v as i32);
-            let Some(origin) = e.origin() else {
-                continue;
-            };
-            let pitch = e.f32("pitch").unwrap_or(160.0).clamp(16.0, 4096.0);
-            let grid = StallGrid {
-                origin,
-                cols: int("cols", 1).clamp(1, 256),
-                rows: int("rows", 1).clamp(1, 256),
-                pitch,
-                // A tile wider than the pitch would overlap its neighbours.
-                tile: e.f32("tile").unwrap_or(128.0).clamp(16.0, pitch),
-                yaw: e.f32("angle").unwrap_or(0.0),
-                base_x: int("base_x", 0).clamp(-1_000_000, 1_000_000),
-                base_y: int("base_y", 0).clamp(-1_000_000, 1_000_000),
-            };
-            if tiles + grid.tiles() > MAX_STALL_TILES
-                || grids.iter().any(|g| g.numbers_overlap(&grid))
-            {
-                continue;
-            }
-            tiles += grid.tiles();
-            grids.push(grid);
+            continue;
         }
-        grids
+        tiles += grid.tiles();
+        grids.push(grid);
+    }
+    grids
+}
+
+impl Bsp {
+    /// The `gm_stall_grid`s of the map ([`stall_grids_in`]).
+    pub fn stall_grids(&self) -> Vec<StallGrid> {
+        stall_grids_in(&self.entities)
     }
 }
 
