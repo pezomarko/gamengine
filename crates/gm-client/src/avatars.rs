@@ -247,6 +247,10 @@ pub struct Avatars {
     /// kinds of its effects (LOOK.md 13.6).
     #[cfg(not(target_arch = "wasm32"))]
     fight: Option<crate::fx::crowd::CrowdFight>,
+    /// When each frame's effects were made, while a kind of the fight begins late
+    /// (`--crowd-fx KIND@N`): what the first frame it is drawn in costs (`first_frame_ms`).
+    #[cfg(not(target_arch = "wasm32"))]
+    made_at: Vec<(u64, web_time::Instant)>,
     /// What the frames' effects came to (LOOK.md 13.6): over the run (the `bench:` line)
     /// and since the last `--report` line.
     pub fx_drawn: crate::fx::Tally,
@@ -409,6 +413,8 @@ impl Avatars {
             crowd_show: opts.crowd_state.clone(),
             #[cfg(not(target_arch = "wasm32"))]
             fight: opts.crowd_fx.map(crate::fx::crowd::CrowdFight::new),
+            #[cfg(not(target_arch = "wasm32"))]
+            made_at: Vec::new(),
             fx_drawn: Default::default(),
             fx_reported: Default::default(),
         })
@@ -421,9 +427,27 @@ impl Avatars {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(fight) = &self.fight {
             fx.verts.extend_from_slice(&fight.mesh().verts);
+            if fight.kinds.first().is_some() && self.made_at.last().is_none_or(|m| m.0 != n) {
+                self.made_at.push((n, web_time::Instant::now()));
+            }
         }
         self.fx_drawn.count(n, fx);
         self.fx_reported.count(n, fx);
+    }
+
+    /// The first frame a late kind of the fight is drawn in (`--crowd-fx KIND@N`): its
+    /// number, its milliseconds from its effects made to the next frame's (its drawing, the
+    /// wait for the GPU, the next frame's work up to there), and the middle of the 30 frames
+    /// after it measured alike. What a kind's first frame costs, on the bench line.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn first_frame_ms(&self) -> Option<(u64, f32, f32)> {
+        let first = self.fight.as_ref()?.kinds.first()?;
+        let at = &self.made_at;
+        let ms = |i: usize| Some((at.get(i + 1)?.1 - at.get(i)?.1).as_secs_f32() * 1000.0);
+        let i = at.iter().position(|m| m.0 == first)?;
+        let mut after: Vec<f32> = (i + 1..i + 31).filter_map(ms).collect();
+        after.sort_by(f32::total_cmp);
+        Some((first, ms(i)?, *after.get(after.len() / 2)?))
     }
 
     /// The kinds the offline crowd's fight draws (`--crowd-fx`), as the flag names them;
@@ -947,9 +971,10 @@ impl Avatars {
             };
             let shadows = self.shadows.len();
             self.push(&body, dt, bsp, characters, boxes);
-            // A fight's shadows are one of its kinds: `--crowd-fx` without `shadow` has none.
+            // A fight's shadows are one of its kinds: `--crowd-fx` without `shadow` has none
+            // (and with `shadow@N`, none before frame N).
             let shadowless =
-                |f: &crate::fx::crowd::CrowdFight| !f.kinds.has(crate::fx::crowd::Kind::Shadow);
+                |f: &crate::fx::crowd::CrowdFight| !f.kinds.at(crate::fx::crowd::Kind::Shadow, n);
             if self.fight.as_ref().is_some_and(shadowless) {
                 self.shadows.truncate(shadows);
             }

@@ -1415,19 +1415,44 @@ pub mod crowd {
     }
 
     /// The kinds the crowd draws: any of them, one by one, so that each is priced by difference.
+    /// A kind may begin at a frame of the bench (`area@120`), so that the first frame it is
+    /// drawn in comes after everything else is warm and is timed against the frames after it;
+    /// without one it is under way from before the first frame.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-    pub struct Kinds(u8);
+    pub struct Kinds {
+        set: u8,
+        from: [u64; Kind::EVERY.len()],
+    }
 
     impl Kinds {
         pub fn all() -> Kinds {
-            Kinds((1 << Kind::EVERY.len()) - 1)
+            Kinds {
+                set: (1 << Kind::EVERY.len()) - 1,
+                ..Kinds::default()
+            }
         }
 
         pub fn has(self, kind: Kind) -> bool {
-            self.0 & (1 << kind as u8) != 0
+            self.set & (1 << kind as u8) != 0
         }
 
-        /// `all`, `none`, or names joined by commas (`rings,bolt`).
+        /// Whether the kind is drawn at frame `n` of the bench.
+        pub fn at(self, kind: Kind, n: u64) -> bool {
+            self.has(kind) && n >= self.from[kind as usize]
+        }
+
+        /// The first frame of the bench a kind begins at, of those that begin at one.
+        pub fn first(self) -> Option<u64> {
+            Kind::EVERY
+                .into_iter()
+                .filter(|k| self.has(*k))
+                .map(|k| self.from[k as usize])
+                .filter(|from| *from > 0)
+                .min()
+        }
+
+        /// `all`, `none`, or names joined by commas, each with the frame it begins at if any
+        /// (`rings,bolt@120`).
         pub fn parse(list: &str) -> Result<Kinds, String> {
             match list.trim() {
                 "all" => return Ok(Kinds::all()),
@@ -1436,28 +1461,35 @@ pub mod crowd {
             }
             let mut kinds = Kinds::default();
             for word in list.split(',').map(str::trim) {
-                let kind = Kind::EVERY.into_iter().find(|k| k.name() == word);
+                let (name, from) = word.split_once('@').unwrap_or((word, "0"));
+                let kind = Kind::EVERY.into_iter().find(|k| k.name() == name);
                 let Some(kind) = kind else {
                     let names: Vec<&str> = Kind::EVERY.iter().map(|k| k.name()).collect();
                     return Err(format!(
-                        "{word:?} is not a kind of effect: all, none, or some of {}",
+                        "{word:?} is not a kind of effect: all, none, or some of {} (each maybe @FRAME)",
                         names.join(",")
                     ));
                 };
-                kinds.0 |= 1 << kind as u8;
+                kinds.set |= 1 << kind as u8;
+                kinds.from[kind as usize] = from
+                    .parse()
+                    .map_err(|_| format!("{word:?}: the frame after @ is not a number"))?;
             }
             Ok(kinds)
         }
 
-        /// As `parse` reads them: `all`, `none`, or the names.
+        /// As `parse` reads them: `all`, `none`, or the names, with their frames.
         pub fn names(self) -> String {
             if self == Kinds::all() {
                 return "all".into();
             }
-            let names: Vec<&str> = Kind::EVERY
+            let names: Vec<String> = Kind::EVERY
                 .into_iter()
                 .filter(|k| self.has(*k))
-                .map(Kind::name)
+                .map(|k| match self.from[k as usize] {
+                    0 => k.name().to_string(),
+                    from => format!("{}@{from}", k.name()),
+                })
                 .collect();
             if names.is_empty() {
                 "none".into()
@@ -1585,8 +1617,10 @@ pub mod crowd {
         }
 
         fn step(&mut self, n: u64, members: &[Member], eye: Vec3) {
-            let kinds = self.kinds;
-            let has = |k: Kind| kinds.has(k);
+            // (A step is a round ahead of the bench's frame: the round before the first frame
+            // is the bench's frame 0, under way for the kinds that begin at none.)
+            let (kinds, bench) = (self.kinds, n.saturating_sub(ROUND));
+            let has = |k: Kind| kinds.at(k, bench);
             let (fx, mesh) = (&mut self.effects, &mut self.mesh);
             fx.begin(1.0 / FIGHT_HZ);
             for (i, m) in members.iter().enumerate() {
@@ -1789,6 +1823,35 @@ pub mod crowd {
             assert_eq!(Kinds::parse(&every.join(",")), Ok(Kinds::all()));
             assert!(Kinds::parse("rings,glow").is_err());
             assert!(Kinds::parse("").is_err());
+            let late = Kinds::parse("shadow,area@120").unwrap();
+            assert!(late.at(Kind::Shadow, 0) && late.at(Kind::Area, 120));
+            assert!(!late.at(Kind::Area, 119) && !late.at(Kind::Bolt, 500));
+            assert_eq!(late.names(), "shadow,area@120");
+            assert_eq!(Kinds::parse(&late.names()), Ok(late));
+            assert!(Kinds::parse("area@soon").is_err());
+        }
+
+        /// A kind that begins at a frame (`area@120`) draws nothing before it; on that frame
+        /// every area then under way appears at once, each with its burst (the first frame a
+        /// bench times against those after it); from a round after it on, the fight is the
+        /// one that had it all along.
+        #[test]
+        fn a_kind_begins_at_its_frame() {
+            let members = crowd(16);
+            let mut late = CrowdFight::new(Kinds::parse("area@120").unwrap());
+            let mut always = CrowdFight::new(Kinds::parse("area").unwrap());
+            for n in 0..360 {
+                let (a, b) = (
+                    drawn(&mut late, n, &members),
+                    drawn(&mut always, n, &members),
+                );
+                match n {
+                    0..120 => assert!(a.is_empty(), "frame {n}"),
+                    120 => assert!(!a.is_empty() && a != b, "frame {n}"),
+                    240.. => assert_eq!(a, b, "frame {n}"),
+                    _ => {}
+                }
+            }
         }
     }
 }

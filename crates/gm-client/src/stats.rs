@@ -272,11 +272,16 @@ pub fn print_bench_avatars(report: &Report, avatars: &Avatars, renderer: &Render
         report.ms_p99,
     );
     // What the bodies' effects drew a frame and the bytes uploaded for them (LOOK.md 13.6),
-    // and what the crowd fought with (`--crowd-fx`).
+    // what the crowd fought with (`--crowd-fx`), and what a late kind's first frame took.
     let fx = &avatars.fx_drawn;
     let kinds = avatars.crowd_fx();
+    let first = avatars
+        .first_frame_ms()
+        .map_or(String::new(), |(n, ms, after)| {
+            format!(" fx_first_frame={n} fx_first_ms={ms:.3} fx_after_ms={after:.3}")
+        });
     println!(
-        "bench: fx_frames={} {} crowd_fx={kinds}",
+        "bench: fx_frames={} {} crowd_fx={kinds}{first}",
         fx.frames,
         fx.fields()
     );
