@@ -425,7 +425,7 @@ TEXT`, `where TEXT`, `sleep SECS`, `quit`), and fails with the line that waited 
 what the screen showed instead:
 
 ```sh
-printf 'wait screen login\nclick "New account"\nfield #login.account\ntype me@example.com\n' > walk.ui   # and so on
+printf 'wait screen login\nclick #login.tab.new_account\nfield #login.account\ntype me@example.com\n' > walk.ui   # and so on
 cargo run --release -p gm-client -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --settings /tmp/s.toml --ui-script walk.ui
 ```
 

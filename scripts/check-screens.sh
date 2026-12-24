@@ -191,22 +191,20 @@ desktop() {
   {
     cat <<'EOF'
 wait screen login
-click "New account"
+click #login.tab.new_account
 field #login.account
 type screens@gm.test
-field password
+field #login.password
 type a long password
-field "password again"
+field #login.password_again
 type a long password
-click "Create account"
-wait screen new character
-click elder
+click #login.submit
+wait screen create body
+click #create.body.elder
 expect "A small old woman"
 EOF
     creation_steps Aldric elder Elder action
     cat <<'EOF'
-click Play
-wait screen game
 say in the town
 expect "Crier: hello from a bot"
 key Enter
@@ -262,14 +260,15 @@ click Back
 wait screen menu
 click Leave
 wait screen characters
-expect "Elder  |  "
-expect "in arena  |  played"
+expect "Aldric"
+expect "Elder, Action"
+expect "Last seen in the Arena."
 say rounds begin
 EOF
     for _ in $(seq 1 "$ROUNDS"); do
-      printf 'click Play\nwait screen game\nkey Escape\nwait screen menu\nclick Leave\nwait screen characters\n'
+      printf 'click #roster.play\nwait screen game\nkey Escape\nwait screen menu\nclick Leave\nwait screen characters\n'
     done
-    printf 'say rounds end\nexpect "in arena  |  played"\nsleep 1\nquit\n'
+    printf 'say rounds end\nexpect "Last seen in the Arena."\nsleep 1\nquit\n'
   } > "$tmp/cold.ui"
   crier Crier 90 "$tmp/crier.log"
   local t0 pid t_town t_r0 t_r1
@@ -328,15 +327,15 @@ EOF
   cat > "$tmp/real.ui" <<'EOF'
 wait screen login
 expect "Account name: screens@gm.test"
-click "show the password"
-field password
+click #login.show_password
+field #login.password
 say paste
-expect "password: a long password"
+expect "Password: a long password"
 say pasted
 wait screen characters
 expect "Aldric"
-expect "in arena  |  played"
-where Play
+expect "Last seen in the Arena."
+where #roster.play
 wait screen game
 say playing
 wait screen menu
@@ -358,7 +357,7 @@ EOF
     told "pasted" || return 1
     "${x[@]}" key Return
     told "where " || return 1
-    at="$(spot Play)"; [[ -n "$at" ]] || return 1
+    at="$(spot '#roster.play')"; [[ -n "$at" ]] || return 1
     # shellcheck disable=SC2086
     "${x[@]}" mousemove $at
     "${x[@]}" click 1
@@ -413,12 +412,12 @@ browser() {
     name="Web$build"
     # The form is the page's (filled below by the browser's own input events); what
     # follows it is drawn on the canvas.
-    script="$(creation_steps "$name" soldier Soldier action; printf '%s\n' 'click Play' 'wait screen game' \
+    script="$(creation_steps "$name" soldier Soldier action; printf '%s\n' \
       "expect \"Crier$build: hello from a bot\"" 'key Enter' 'wait screen chat' "type hello from $build" 'key Enter' \
       'wait screen game' 'key Escape' 'wait screen menu' 'click Travel' 'wait screen travel' \
       'click "arena  arena"' 'click Go' 'wait screen game' 'expect "Arena · Esc"' 'key Escape' 'wait screen menu' \
       'click Travel' 'wait screen travel' 'expect "arena  arena  here"' 'click Back' 'wait screen menu' \
-      'click Leave' 'wait screen characters' 'expect "Soldier  |  "' 'expect "in arena  |  played"' 'quit')"
+      'click Leave' 'wait screen characters' 'expect "Soldier, Action"' 'expect "Last seen in the Arena."' 'quit')"
     local query; query="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$script")"
     local extra=""; [[ "$build" == webgl ]] && extra="&gl=1"
     crier "Crier$build" 150 "$tmp/crier-$build.log"

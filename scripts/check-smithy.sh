@@ -154,23 +154,23 @@ desktop() {
   printf 'hub = "127.0.0.1:%s"\nhub_cert = "%s"\nmute = true\n' "$hp" "$tmp/hub.der" > "$tmp/settings.toml"
   local login='wait screen login
 expect "Account name: smithy@gm.test"
-field password
+field #login.password
 type a long password
 key Enter
 wait screen characters
-click Play'
+click #roster.play'
 
   # 3. A new account and a character, by script; then the operator's hand.
   { cat <<'EOS'
 wait screen login
-click "New account"
+click #login.tab.new_account
 field #login.account
 type smithy@gm.test
-field password
+field #login.password
 type a long password
-field "password again"
+field #login.password_again
 type a long password
-click "Create account"
+click #login.submit
 EOS
     creation_steps Crafter soldier Soldier action; echo quit; } > "$tmp/new.ui"
   if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "${client[@]}" --ui-script "$tmp/new.ui") > "$tmp/new.log" 2>&1; then
