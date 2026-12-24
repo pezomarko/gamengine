@@ -611,10 +611,11 @@ async fn handle_connection(
         flooding: false,
         asks: AskBucket::new(Instant::now()),
     };
+    let mut recv = control::Reader::new(recv);
     loop {
         let wake = tokio::select! {
             dg = conn.read_datagram() => Wake::Datagram(dg),
-            msg = control::recv(&mut recv) => Wake::Control(msg),
+            msg = recv.recv() => Wake::Control(msg),
         };
         let flow = match wake {
             Wake::Datagram(dg) => client.on_datagram(dg).await,
