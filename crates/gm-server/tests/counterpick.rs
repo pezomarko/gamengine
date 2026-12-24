@@ -1,39 +1,68 @@
 //! Phase 3 acceptance over the real protocol (PLAN.md 11.8, MATRIX.md 11): eight ironclads
 //! against eight blades in the arena at 150 ms round trip and 3% loss. The blades
 //! counter-pick: after ten seconds they look at the enemy's aspects and ask the zone for the
-//! preset that beats them (`FromClient::Respec`, applied at their next respawn). The kill share
-//! must flip from the first half of the match to the second.
+//! preset that beats them (`FromClient::Respec`, applied at their next respawn).
+//!
+//! Two claims, apart since 2026-12-24. That the counter-pick *works* over the wire is every
+//! pull request's: one match, nothing of it left to luck. That it *pays* is a rate, and one
+//! match does not hold it: the share of the kills before the turn rests on some fifteen kills
+//! and after it on fifty, and a fixed seed only fixes which way they fall on one kind of
+//! machine (on GitHub the opening was even, 7 : 7, on the box 12 : 4, and "the share must
+//! rise" failed a quarter of the pull requests' runs). So `the_counter_pick_pays` plays
+//! `SEEDS` matches with the counter-pick and as many without it and compares, in the nightly
+//! lane (`scripts/check-matrix.sh`). By how much each build beats the other, without a
+//! network, is still asked of every pull request (`gm-bot/tests/arena.rs`).
 
 mod common;
 
 use std::time::Duration;
 
-use common::{ARENA, Match, play, summarize};
+use common::{ARENA, Match, Outcome, play, summarize};
 use gm_bot::Behaviour;
 
-#[test]
-fn blades_counter_pick_into_frostweavers_and_turn_the_match() {
-    // Ninety seconds: at sixty the kill share after the counter-pick rested on some forty
-    // kills and came within 0.05 of the bar in one run of a dozen (0.65–0.89, the same on
-    // the Phase 6 build), and under it about once in forty.
-    // MATRIX.md v2 (2026-10-06) made a fight two to three times longer: 120 s, and the
-    // share before the counter-pick is read at 30 s, not 20.
-    let secs = 120;
-    let o = play(Match {
+/// How long a match is: a fight is two to three times longer since MATRIX.md v2, and every
+/// blade has to die once to come back as what it asked for.
+const SECS: u64 = 120;
+
+fn ironclads_against_blades(seed: u64, counter_pick: bool) -> Outcome {
+    play(Match {
         map: ARENA,
         bots: 16,
-        seconds: secs,
+        seconds: SECS,
         loss: common::net_budget("test_loss"),
         one_way_ms: (65, 85),
         behaviours: vec![Behaviour::Duelist],
-        seed: 21,
+        seed,
         builds: vec![Some("ironclad".into()), Some("blade".into())],
         teams: vec![1, 2],
-        counter_pick_teams: vec![2],
+        counter_pick_teams: if counter_pick { vec![2] } else { Vec::new() },
         report_every: Duration::from_secs(5),
         squads: false,
         recruits: Vec::new(),
-    });
+    })
+}
+
+/// The kills of each team after the first thirty seconds, when most blades have turned.
+fn late_kills(o: &Outcome) -> [u64; 3] {
+    // (A window's report comes a tick after its last.)
+    let early = o
+        .windows
+        .iter()
+        .rev()
+        .find(|w| w.tick <= 30 * 64 + 1)
+        .map_or([0; 3], |w| w.team_kills);
+    let all = o.server.team_kills;
+    [all[0] - early[0], all[1] - early[1], all[2] - early[2]]
+}
+
+/// Team 2's share of the kills.
+fn share(k: [u64; 3]) -> f64 {
+    k[2] as f64 / (k[1] + k[2]).max(1) as f64
+}
+
+#[test]
+fn blades_counter_pick_into_frostweavers_over_the_wire() {
+    let o = ironclads_against_blades(21, true);
     let text = summarize(&o);
     println!("{text}");
     for w in &o.windows {
@@ -44,8 +73,7 @@ fn blades_counter_pick_into_frostweavers_and_turn_the_match() {
     }
     assert_eq!(o.bots.len(), 16);
     // Every blade asked for a re-spec; a build applies at the next respawn (MATRIX.md 9), so a
-    // blade that never died again in the last eighty seconds legitimately stays a blade. Most
-    // must have turned.
+    // blade that never died again legitimately stays a blade. Most must have turned.
     let blades: Vec<_> = o.bots.iter().filter(|b| b.team == 2).collect();
     assert_eq!(blades.len(), 8);
     for b in &blades {
@@ -65,53 +93,12 @@ fn blades_counter_pick_into_frostweavers_and_turn_the_match() {
     for b in o.bots.iter().filter(|b| b.team == 1) {
         assert_eq!(b.final_build, "ironclad", "{}", b.name);
     }
-    // Kill share: team 2's share of the kills in the first 30 s versus the rest.
-    let at = |t: u64| -> [u64; 3] {
-        o.windows
-            .iter()
-            .rev()
-            .find(|w| w.tick <= t)
-            .map_or([0; 3], |w| w.team_kills)
-    };
-    let early = at(30 * 64);
-    let final_kills = o.server.team_kills;
-    let late = [
-        final_kills[0] - early[0],
-        final_kills[1] - early[1],
-        final_kills[2] - early[2],
-    ];
-    let share = |k: [u64; 3]| k[2] as f64 / (k[1] + k[2]).max(1) as f64;
-    println!(
-        "team 2 kill share: first 30 s {:.2} ({:?}), after {:.2} ({:?})",
-        share(early),
-        early,
-        share(late),
-        late
-    );
-    assert!(early[1] + early[2] >= 4, "too few early kills: {early:?}");
-    assert!(late[1] + late[2] >= 10, "too few late kills: {late:?}");
-    // Before the counter-pick the first twenty seconds hold about ten kills: too few to
-    // put a bar on by themselves (their share ran from 0.00 to 0.62 over forty runs; that
-    // ironclads beat blades is the offline matrix gate's to prove, on three seeds and 115
-    // kills). What this test proves is the turn: the share rises, and ends well over half.
-    assert!(
-        share(late) > share(early),
-        "the counter-pick should turn the match: {early:?} then {late:?}"
-    );
-    // The bar was 0.6 until 2026-10-15: on the box the share after the turn ran 0.65 to 0.89,
-    // on GitHub's two-core runners it came in at 0.57 and 0.58 in the first two runs there,
-    // systematically, not once in forty. By how much frostweavers beat ironclads is the
-    // offline matrix gate's claim (deterministic, three seeds); this test's claim is the turn
-    // over the wire, so the bar is the majority of the kills.
-    // With the matrix at 0.75 / 1.25 (MATRIX.md 19, 2026-10-19) and the ironclad's
-    // fortify (BODIES.md 6.3), a counter tilts the match and no longer decides it: over
-    // the wire the frostweavers took 18 of 51 after the turn on the reference machine
-    // (they took 65–89% with the 2x matrix). The turn is the claim; the share's floor
-    // says the counter still counts for something.
-    assert!(
-        share(late) >= 0.3,
-        "frostweavers should take a real share of the kills after the counter-pick: {late:?}"
-    );
+    // What they turned into fights: a frostweaver whose new kit the zone or the client did
+    // not take up kills nobody. (Over nine seeds they had 17 kills and more.)
+    let late = late_kills(&o);
+    println!("team 2 kill share after 30 s {:.2} ({late:?})", share(late));
+    assert!(late[2] >= 5, "the frostweavers do not fight: {late:?}");
+    assert!(late[1] >= 5, "the ironclads do not fight: {late:?}");
     // The richer kits must still fit the budget.
     let budget = common::net_budget("max_bytes_per_player_s");
     assert!(o.server.max_tx_bytes_per_player_s < budget, "{text}");
@@ -125,4 +112,52 @@ fn blades_counter_pick_into_frostweavers_and_turn_the_match() {
             b.client.corrections_unexplained
         );
     }
+}
+
+/// The counter tilts a match over the wire (MATRIX.md 19): over `SEEDS` matches the team
+/// that turns into frostweavers takes a larger share of the kills than the same team left
+/// as blades
+#[test]
+#[ignore = "sixteen matches a side: the nightly matrix gate runs it"]
+fn the_counter_pick_pays() {
+    const SEEDS: u64 = 16;
+    let total = |counter_pick: bool| -> [u64; 3] {
+        let threads = std::thread::available_parallelism().map_or(2, |n| n.get());
+        let next = std::sync::atomic::AtomicU64::new(1);
+        let sum = std::sync::Mutex::new([0u64; 3]);
+        std::thread::scope(|s| {
+            for _ in 0..threads {
+                s.spawn(|| {
+                    loop {
+                        let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if seed > SEEDS {
+                            break;
+                        }
+                        let k = late_kills(&ironclads_against_blades(seed, counter_pick));
+                        println!(
+                            "counter-pick {counter_pick}, seed {seed}: {}:{} ({:.2})",
+                            k[1],
+                            k[2],
+                            share(k)
+                        );
+                        let mut sum = sum.lock().unwrap();
+                        for (t, k) in sum.iter_mut().zip(k) {
+                            *t += k;
+                        }
+                    }
+                });
+            }
+        });
+        sum.into_inner().unwrap()
+    };
+    let (with, without) = (total(true), total(false));
+    println!(
+        "team 2's share after 30 s over {SEEDS} matches: {:.3} with the counter-pick ({with:?}), {:.3} without ({without:?})",
+        share(with),
+        share(without)
+    );
+    assert!(
+        share(with) > share(without),
+        "the counter-pick does not pay: {with:?} against {without:?}"
+    );
 }

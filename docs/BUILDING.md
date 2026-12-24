@@ -300,6 +300,37 @@ the load of sixteen leaders); `scripts/check-dungeon.sh --online` plays the whol
 through the hub against `GM_TEST_DATABASE_URL`: recruits first, then three avatars hired with
 the coin of the first kill, then the gated zone.
 
+### A newcomer, played by a bot (2026-12-24)
+
+`gm-bot --body KEY` makes a character as the creation screen does (`BuildChoice::Body`: the
+body's suggested spread, element and control style, no actives; `--mode action|rpg|fps` for
+another style); `--builds` stays for the arena's and the town's bots, which are presets.
+`--behaviour journey` plays it (`crates/gm-bot/src/journey.rs`): in the town a blow on a dummy,
+the rack, a sparring master nobody else is fighting; when the hub has the pass it asks to
+travel to `--travel-to` (`--travel-after` is the most it may take); in a dungeon the posts with
+the lent squad (the raid brain), then the altar. An ask the zone refuses is written down and
+walked past.
+
+```sh
+gm-bot --hub ADDR --hub-cert hub.der --user new@example.test --password '...' --register \
+    --character Novak --body elder --behaviour journey --zone town --travel-to dungeon --secs 900
+```
+
+At the end it prints a `journey` line a zone and a `stage` line a stage: `passed`, `secs` (the
+fight), `at` (since it came), `tries`, `own` (its part, per mille), `last_blow`, `opened` (the
+cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits`, `shot`
+(what it was paid), `booked` (the hub has it), `why`.
+
+`scripts/check-journey.sh` is the gate. It starts a hub, the town, the arena with the door
+`play.sh` gives it and a dungeon a character; a Soldier, a Huntress and an Elder play side by
+side (`--bodies all`: the eight); each step is judged on the hub's books and on those lines,
+and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
+minutes and a fresh dungeon each (100 runs a body offline: 91 Soldiers are through by
+then, 97 Huntresses, 98 Elders): what it passed stays passed, as a person's would. **A step whose package
+is not merged is printed as SKIPPED with the package's name**, never left out: `WAITS` at the
+top of the script lists them, and whoever merges one takes its word out. A budget missed on a
+machine with more than two runnable threads a core is printed as LATE and fails nothing.
+
 ## Avatar models and the town (Phase 6)
 
 `docs/MODELS.md` is the contract. A creator's loop needs no hub:
@@ -653,6 +684,7 @@ scripts/check-avatars.sh --gate-fps   # 100 distinct avatars in the town: fps, R
 scripts/check-avatars.sh --software   # what CI runs: 48 avatars, 16 MiB cap, software Vulkan
 scripts/check-avatars.sh --online     # hub + town zone + 100 bots wearing uploads + the client (needs a database and a display)
 scripts/check-dungeon.sh              # a leader and three companions clear the tutorial dungeon; 16 leaders at once (COMPANIONS.md 14)
+scripts/check-journey.sh              # new characters played by bots from creation to the arena's door, step by step (START.md 5; needs a database it may wipe, and psql)
 scripts/check-dungeon.sh --online     # the same through the hub with hired avatars, loot, the trial and a gated zone (needs a database)
 scripts/check-anticheat.sh            # aim statistics on known traces; a recorded arena: programs flagged, hands not; the replay reads back
 scripts/check-anticheat.sh --online   # also through the hub: flags, replays, a report upheld, a ban, a trust-gated zone (needs a database)
@@ -963,6 +995,33 @@ first stood, and never a way that comes within a fighting creature's sight and 6
 more (`stroll.rs`). It never jumps, steps on nothing higher than 12 units, and turns to go
 elsewhere when somebody is in its way: the grid knows of walls, not of people. `play.sh` stands its people in the Square: a character that has never
 been anywhere arrives in the Yard.
+
+### The arena (2026-12-24)
+
+`arena.rs`: what the rite opens, and the first place a bound character walks into. A court of
+sand under an evening sky, team 1's blue to the west, team 2's red to the east (the town's
+Arena Gate wears the two), and a fire over the middle.
+
+- **What stops a body or a bolt is `solids` and does not change** without a look at the
+  balance: the matrix gate, the counter-pick and the bots' matches (`gm-bot/tests/arena.rs`)
+  are fought on it. Everything else is dress and has no collision: cloths are
+  `func_detail_illusionary`; props hang on walls or stand on tops nobody walks on, and are
+  written without the solid boxes of their rows; the few on the ground (a bucket, a sack, at
+  the back wall) are models that never block.
+- **The roof is open, and shut.** The point hull does not call a sky face solid, so a bolt
+  shot at an open sky flies on where it used to stop at a ceiling. An unseen pane (`skip`,
+  one unit, `func_detail_wall`) stands in the opening at the old ceiling's height: solid to
+  every hull, no bar to the eye or the sun. Above it nothing is ever touched: the galleries
+  and the pennants there cost no thought.
+- **The sun shines along the middle line** (yaw 90), so neither team has it in its eyes, and
+  the two halves mirror each other.
+
+Checked against the map before it, hull by hull: the same 4,586 nav nodes in the same places,
+the same spawns; of 3,000,000 random traces through four hulls 137 ended elsewhere, 131 of
+them ties at an edge (a path a fourteenth of a unit to the side ends alike on both maps) and
+six shallow paths that met the same ceiling 0.03 higher or lower. The matches of
+`gm-bot/tests/arena.rs`, old map and new: ironclad over blade 2.76 and 2.94, frostweaver over
+ironclad 1.90 and 2.21, blade against frostweaver 0.55 and 0.52, the mirror 0.95 and 0.87.
 
 ### `gm-tools map check <bsp>...`
 

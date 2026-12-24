@@ -105,8 +105,10 @@ fn the_name_step_is_whole_with_the_longest_name_and_every_verdict() {
         run.click("#create.next");
         run.click("#create.style.fps");
         run.click("#create.next");
-        run.click("#create.begin");
+        // No name yet: Begin is off, with why. The purse is under the skin's coin.
         whole(&mut run);
+        assert!(run.says("#create.begin off"));
+        assert!(run.state.shows_image("coin_silver"), "{:?}", run.said());
         run.field("#create.name", &wide_name());
         run.settle();
         assert_eq!(run.front.verdict(), name::Verdict::Free);

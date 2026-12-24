@@ -1396,12 +1396,14 @@ WLD-5); the air comes first because it is the largest surface of every frame.
 The colour script of the maps there are (the generators' `Air`): the town, a clear
 afternoon, zenith 58 112 190, horizon 232 200 160, sun 255 226 178, a haze of 196 172 142
 at 0.00006; the dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a
-surface; the arena, no sky, a little dark dust, 96 86 72 at 0.00008. Two rules came out of
+surface; the arena, a little dark dust, 96 86 72 at 0.00008, under no sky until its roof was opened
+(2026-12-24, BUILDING.md "The arena"): now an evening, zenith 52 88 158, horizon 240 184 130,
+sun 255 210 150, and the same dust, much darker than the horizon, because it is a place
+people fight in. Two rules came out of
 looking at the first values (14.4): under a sky the fog is a notch darker than the horizon,
 not the horizon's own colour (a pale fog doubles the light of every dark wall a street
-away); and a hall people fight in gets little fog and a dark one. A room's own fog
-(`gm_area`'s `fog_density`, `fog_color`) is not read yet: `Renderer::air` is public for the
-change that will ease it in when the eye enters the room.
+away); and a hall people fight in gets little fog and a dark one. A room can have fog
+of its own (`gm_area`'s `fog_density`, `fog_color`: 14.7).
 
 ### 14.3 The code, and the backends
 
@@ -1523,8 +1525,6 @@ a floor too dark to show one.
   nothing on the iGPU, the software GPU's frame times two to three with a crowd. The disc
   under the feet and the props' baked shadows (BUILDING.md, "Props") carry the grounding.
   Decided by the director, 2026-12-23: not in this campaign.
-- **A room's own fog** (`gm_area`): the keys are written by the generators' vocabulary and
-  read by nobody yet (14.2).
 - **Fires behind the front screens**: the backdrop branch of the frame draws no effects;
   the title scene's camera (WLD-9) brings them.
 - **Textured flames, smoke, clouds**: effects are still coloured triangles (13.1). A torch's
@@ -1576,6 +1576,30 @@ runs are three sittings at different loads, read across.) About a seventh of a s
 frame in the browser, an eighth on lavapipe in the town: at the edge of what is worth a
 second path, and it is kept because it costs a CPU adapter's picture only the sun's disc
 and the grain.
+
+### 14.7 A room's own air (2026-12-24)
+
+A `gm_area` that says `fog_density` (and `fog_color`; BUILDING.md, "The vocabulary") is a
+room with fog of its own: `gm_bsp::RoomFog`, the area's box and its fog. While the eye is
+inside the box the map is seen through that fog and not the worldspawn's
+(`Renderer::air_at`, called each frame with the eye): the density and the colour move
+there with a time constant of a quarter of a second, so a doorway is walked through and
+not switched at; a still picture (the headless client) is in its room's air at once. It is
+the eye's room that decides, not the body's, and the whole view takes it: a room seen
+through a door from outside is in the outside's fog. The sky, the sun and the light on
+bodies stay the map's. The first room with such fog that holds the eye wins.
+
+The dungeon's Antechamber is the one today: a green haze, 14 30 12 at 0.002, in a map
+whose own fog is 5 5 8 at 0.0007.
+
+Looked at on 1080p captures of the release client beside main's (2026-12-24): from inside
+the Antechamber the far end is in the haze, greener and dimmer, and the room has a depth
+it did not have; the Hall and a view into the Antechamber from the Hall's side of its
+door are as they were, the eye being outside the box. Looking back from inside at the door
+to the Warden's Chamber, 600 units off, the door stays a shape and the red room beyond
+it is veiled: at 0.002 the haze takes about seven tenths of what lies that far. If the way
+on should read through it, the room's density is the number to lower (about 0.0012 leaves
+half), in the dungeon's generator (`HAZE`).
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 

@@ -28,7 +28,7 @@ use std::path::Path;
 use glam::Vec3;
 
 pub use areas::{Area, Goal, Rack};
-pub use atmosphere::Atmosphere;
+pub use atmosphere::{Atmosphere, RoomFog};
 pub use entity::Entity;
 pub use forges::{ForgePost, MAX_FORGE_POSTS};
 pub use format::{

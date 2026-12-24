@@ -828,10 +828,11 @@ Built as 11.1–11.5 say, with these readings:
   for spaces. The inventory names a stack `ball ×25` and arranges the bar (ITEMS.md
   6.1).
 - **The quartermaster**: `play.sh people` spawns a second stall bot, Quartermaster, on
-  the square (`--sell-at 100`: a silver a listing), granted twelve stacks (three of ten
+  the square (`--sell-at 10`: ten silver a listing; 100 until 2026-12-24, when the Yard's 30
+  silver was to buy a newcomer a stack), granted twelve stacks (three of ten
   balls, three of sixteen pistol rounds, three of thirty carbine rounds, three kits of
   one) whenever it carries nothing; a keeper bot lists every stack it carries beside
-  what can be worn. The prices of 11.4 are approximated: every listing is 1 s (a kit
+  what can be worn. The prices of 11.4 are approximated: every listing is the same (a kit
   included) until the bot's `--sell-at` takes a price per template.
 - Tests: `gm-hub` `stacks_merge_to_the_cap_and_are_spent_through_the_zone` (the grant
   onto the stack and at the cap, the inventory's words, the reading, `Consume` and its

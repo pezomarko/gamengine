@@ -182,6 +182,10 @@ books with `gm-hub --grant-coin`, `--grant-item`, `--place`, `--audit`.
   the leader's trial, the wire); then sixteen leaders with their squads in one zone against
   the tick and mind budgets. `--online` plays it through the hub: recruits first, then three
   avatars hired with the coin of the first kill, then the zone the trial opens.
+- `scripts/check-journey.sh` — the start phase as a newcomer plays it: a Soldier, a Huntress
+  and an Elder made as the creation screen makes them, each played by a bot from the Yard's
+  gateway to the Warden's fall and the arena's door; every step judged on the hub's books, the
+  first broken one named, a step whose package is not built yet printed as skipped.
 - `crates/gm-server/tests/companions.rs` — the same through hub and Postgres in a test:
   three hires paid and burned, the squad by name, the drop and the trial in the database,
   the ledger sound, the gated zone, a hire ended by its avatar's owner.

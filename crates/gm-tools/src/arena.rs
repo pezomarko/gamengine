@@ -1,25 +1,83 @@
-//! Generator for the 8v8 arena map (PLAN.md 11.8 Phase 3): a symmetric hall with two team
+//! Generator for the 8v8 arena map (PLAN.md 11.8 Phase 3): a symmetric court with two team
 //! bases, a raised centre, pillars, low cover and side walkways. The `.map` it writes is
 //! committed; the generator is its source (docs/BUILDING.md, "Maps").
+//!
+//! **What a body or a bolt can touch is `solids`, and it is fixed**: the counter-pick
+//! statistics, the bots' matches and the duels rest on it (`gm-bot/tests/arena.rs`). The
+//! rest is dress (2026-12-24): nothing in it stops anybody. It is the place the rite opens,
+//! the first a bound character walks into: sand under an open sky, team 1's blue to the
+//! west, team 2's red to the east, and a fire over the middle.
 
-use crate::mapgen::{Air, Bake, Map};
+use crate::mapgen::{Air, Bake, Collider, Fire, Map, Prop, Solid, Sun};
+use crate::scenery::{self, Tier};
+
+/// Which tile each surface wears.
+mod surf {
+    pub const SAND: &str = "sand";
+    pub const FLAGS: &str = "paving";
+    pub const WALL: &str = "stone_wall";
+    pub const UPPER: &str = "brick_red";
+    pub const TRIM: &str = "stone_trim";
+    pub const PILLAR: &str = "dng_ashlar";
+    pub const WOOD: &str = "wood_plank";
+    pub const BEAM: &str = "wood_dark";
+    pub const DARK: &str = "soot_stone";
+    pub const CREAM: &str = "cloth_cream";
+    /// Team 1's colour, to the west, and team 2's.
+    pub const TEAMS: [&str; 2] = ["cloth_blue", "cloth_red"];
+    pub const SKY: &str = "sky_day";
+    /// Solid and never drawn.
+    pub const UNSEEN: &str = "skip";
+}
 
 /// Quake map units.
 const HALF_X: f32 = 1344.0;
 const HALF_Y: f32 = 960.0;
 const WALL: f32 = 16.0;
 const CEILING: f32 = 320.0;
+/// How far the sand goes: to the base walls, and to the walkways.
+const SAND: [f32; 2] = [1024.0, 768.0];
+/// The opening in the roof, and the height of the sky over it.
+const OPEN: [f32; 2] = [896.0, 704.0];
+const SKY: f32 = 480.0;
 
-const BAKE: Bake = Bake::indoors(10, [190, 200, 230]);
+const PILLARS: [(f32, f32); 4] = [
+    (-448.0, -352.0),
+    (-448.0, 352.0),
+    (448.0, -352.0),
+    (448.0, 352.0),
+];
 
-/// No sky; a little of the floor's dust in the air, dark, so that the far base is a tone
-/// further off and nobody is hidden in it. (Pale dust at 0.0003 turned the hall to mist:
-/// half the far wall's colour was fog. Seen in the first captures, LOOK.md 14.4.)
+/// The last of the afternoon, from the south: along the middle line, so that neither team
+/// has it in its eyes.
+const BAKE: Bake = Bake {
+    sun: Some(Sun {
+        light: 210,
+        mangle: [90.0, -56.0, 0.0],
+        color: [255, 220, 170],
+        dome: 70,
+        dome_color: [165, 185, 235],
+        penumbra: 3,
+    }),
+    bounce_scale: 1.5,
+    dirt_depth: 64,
+    ..Bake::indoors(22, [200, 195, 205])
+};
+
+/// An evening sky over the floor, and a little of its dust in the air, dark, so that the
+/// far base is a tone further off and nobody is hidden in it. (Pale dust at 0.0003 turned
+/// the place to mist: half the far wall's colour was fog. Seen in the first captures,
+/// LOOK.md 14.4.)
 const AIR: Air = Air {
-    sky: None,
-    sun_color: None,
+    sky: Some(([52, 88, 158], [240, 184, 130])),
+    sun_color: Some([255, 210, 150]),
     fog: Some((0.00008, [96, 86, 72])),
 };
+
+/// A box of one texture.
+fn block(m: &mut Map, mins: [f32; 3], maxs: [f32; 3], tex: &str) {
+    m.boxb(mins, maxs, tex, tex, tex);
+}
 
 /// The arena as `.map` text.
 pub fn generate() -> String {
@@ -29,121 +87,116 @@ pub fn generate() -> String {
         "edit the generator (crates/gm-tools/src/arena.rs), not this file.",
     ]);
     m.worldspawn("arena", &BAKE, &AIR);
+    solids(&mut m);
+    roof(&mut m);
+    galleries(&mut m);
+    cloths(&mut m);
+    fires(&mut m);
+    props(&mut m);
+    spawns(&mut m);
+    m.finish()
+}
 
-    // Shell: floor, ceiling, four walls (all overlapping at the corners, like the test room).
+/// Everything that stops a body or a bolt, but the roof.
+fn solids(m: &mut Map) {
+    floor(m);
+    walls(m);
+    centre(m);
+    cover(m);
+    walkways(m);
+}
+
+/// Sand where one fights, flags in the bases and under the walkways: one level.
+fn floor(m: &mut Map) {
     let (hx, hy) = (HALF_X + WALL, HALF_Y + WALL);
-    m.boxb(
-        [-hx, -hy, -WALL],
-        [hx, hy, 0.0],
-        "floor_stone",
-        "floor_stone",
-        "floor_stone",
-    );
-    m.boxb(
-        [-hx, -hy, CEILING],
-        [hx, hy, CEILING + WALL],
-        "ceil_plaster",
-        "ceil_plaster",
-        "ceil_plaster",
-    );
-    m.boxb(
-        [-hx, -hy, 0.0],
-        [-HALF_X, hy, CEILING],
-        "wall_brick",
-        "wall_brick",
-        "wall_brick",
-    );
-    m.boxb(
-        [HALF_X, -hy, 0.0],
-        [hx, hy, CEILING],
-        "wall_brick",
-        "wall_brick",
-        "wall_brick",
-    );
-    m.boxb(
-        [-HALF_X, -hy, 0.0],
-        [HALF_X, -HALF_Y, CEILING],
-        "wall_brick",
-        "wall_brick",
-        "wall_brick",
-    );
-    m.boxb(
-        [-HALF_X, HALF_Y, 0.0],
-        [HALF_X, hy, CEILING],
-        "wall_brick",
-        "wall_brick",
-        "wall_brick",
-    );
+    let [sx, sy] = SAND;
+    for (x0, y0, x1, y1, tex) in [
+        (-sx, -sy, sx, sy, surf::SAND),
+        (-hx, -hy, -sx, hy, surf::FLAGS),
+        (sx, -hy, hx, hy, surf::FLAGS),
+        (-sx, -hy, sx, -sy, surf::FLAGS),
+        (-sx, sy, sx, hy, surf::FLAGS),
+    ] {
+        block(m, [x0, y0, -WALL], [x1, y1, 0.0], tex);
+    }
+}
 
-    // Centre: a raised platform with ramps on both x sides.
+/// The four walls: stone to a man and a half's height, a dressed band, brick above.
+fn walls(m: &mut Map) {
+    let (hx, hy) = (HALF_X + WALL, HALF_Y + WALL);
+    for (x0, y0, x1, y1) in [
+        (-hx, -hy, -HALF_X, hy),
+        (HALF_X, -hy, hx, hy),
+        (-HALF_X, -hy, HALF_X, -HALF_Y),
+        (-HALF_X, HALF_Y, HALF_X, hy),
+    ] {
+        for (z0, z1, tex) in [
+            (0.0, 176.0, surf::WALL),
+            (176.0, 192.0, surf::TRIM),
+            (192.0, CEILING, surf::UPPER),
+        ] {
+            block(m, [x0, y0, z0], [x1, y1, z1], tex);
+        }
+    }
+}
+
+/// A raised platform with ramps on both x sides, the pillar on it one peeks around, and
+/// four pillars about it.
+fn centre(m: &mut Map) {
     m.boxb(
         [-192.0, -192.0, 0.0],
         [192.0, 192.0, 48.0],
-        "trim_dark",
-        "metal_panel",
-        "trim_dark",
+        surf::TRIM,
+        surf::FLAGS,
+        surf::TRIM,
     );
-    m.ramp_x(-320.0, -192.0, -96.0, 96.0, 0.0, 48.0, "ramp_wood");
-    m.ramp_x(320.0, 192.0, -96.0, 96.0, 0.0, 48.0, "ramp_wood");
-    // Centre pillar on the platform: the thing you peek around.
+    m.ramp_x(-320.0, -192.0, -96.0, 96.0, 0.0, 48.0, surf::WOOD);
+    m.ramp_x(320.0, 192.0, -96.0, 96.0, 0.0, 48.0, surf::WOOD);
     m.boxb(
         [-32.0, -32.0, 48.0],
         [32.0, 32.0, 208.0],
-        "metal_panel",
-        "metal_panel",
-        "metal_panel",
+        surf::PILLAR,
+        surf::TRIM,
+        surf::PILLAR,
     );
-
-    // Four pillars around the centre.
-    for (x, y) in [
-        (-448.0, -352.0),
-        (-448.0, 352.0),
-        (448.0, -352.0),
-        (448.0, 352.0),
-    ] {
-        m.boxb(
+    for (x, y) in PILLARS {
+        block(
+            m,
             [x - 40.0, y - 40.0, 0.0],
             [x + 40.0, y + 40.0, CEILING],
-            "metal_panel",
-            "metal_panel",
-            "metal_panel",
+            surf::PILLAR,
         );
     }
+}
 
-    // Low cover walls (waist high: a crouch-free wall you can shoot over) on each side.
+/// Low cover walls (waist high: a crouch-free wall you can shoot over) on each side, and
+/// the base's cover near the spawns: a wall with a gap in the middle.
+fn cover(m: &mut Map) {
     for sx in [-1.0f32, 1.0] {
-        m.boxb(
-            [sx * 768.0 - 16.0, -320.0, 0.0],
-            [sx * 768.0 + 16.0, -96.0, 40.0],
-            "trim_dark",
-            "metal_panel",
-            "trim_dark",
-        );
-        m.boxb(
-            [sx * 768.0 - 16.0, 96.0, 0.0],
-            [sx * 768.0 + 16.0, 320.0, 40.0],
-            "trim_dark",
-            "metal_panel",
-            "trim_dark",
-        );
-        // Base cover near the spawns: a wall with a gap in the middle.
-        m.boxb(
-            [sx * 1040.0 - 16.0, -704.0, 0.0],
-            [sx * 1040.0 + 16.0, -160.0, 96.0],
-            "wall_brick",
-            "trim_dark",
-            "wall_brick",
-        );
-        m.boxb(
-            [sx * 1040.0 - 16.0, 160.0, 0.0],
-            [sx * 1040.0 + 16.0, 704.0, 96.0],
-            "wall_brick",
-            "trim_dark",
-            "wall_brick",
-        );
+        for (y0, y1) in [(-320.0, -96.0), (96.0, 320.0)] {
+            m.boxb(
+                [sx * 768.0 - 16.0, y0, 0.0],
+                [sx * 768.0 + 16.0, y1, 40.0],
+                surf::WOOD,
+                surf::BEAM,
+                surf::WOOD,
+            );
+        }
+        for (y0, y1) in [(-704.0, -160.0), (160.0, 704.0)] {
+            m.boxb(
+                [sx * 1040.0 - 16.0, y0, 0.0],
+                [sx * 1040.0 + 16.0, y1, 96.0],
+                surf::WALL,
+                surf::TRIM,
+                surf::WALL,
+            );
+        }
     }
+}
 
-    // Side walkways: elevated ledges along the long walls, reached by ramps at both ends.
+/// Ledges along the long walls, reached by ramps at both ends, and the railing posts that
+/// make a ledge read as one from below.
+fn walkways(m: &mut Map) {
     for sy in [-1.0f32, 1.0] {
         let y0 = sy * HALF_Y;
         let y1 = sy * (HALF_Y - 192.0);
@@ -151,45 +204,290 @@ pub fn generate() -> String {
         m.boxb(
             [-640.0, ya, 0.0],
             [640.0, yb, 96.0],
-            "wall_brick",
-            "floor_stone",
-            "trim_dark",
+            surf::WALL,
+            surf::FLAGS,
+            surf::WALL,
         );
-        m.ramp_x(-896.0, -640.0, ya, yb, 0.0, 96.0, "ramp_wood");
-        m.ramp_x(896.0, 640.0, ya, yb, 0.0, 96.0, "ramp_wood");
-        // Railing posts so the ledge reads as a ledge from below.
+        m.ramp_x(-896.0, -640.0, ya, yb, 0.0, 96.0, surf::WOOD);
+        m.ramp_x(896.0, 640.0, ya, yb, 0.0, 96.0, surf::WOOD);
         for x in [-512.0f32, -256.0, 0.0, 256.0, 512.0] {
             let yr = if sy < 0.0 { yb - 8.0 } else { ya };
-            m.boxb(
+            block(
+                m,
                 [x - 8.0, yr, 96.0],
                 [x + 8.0, yr + 8.0, 128.0],
-                "trim_dark",
-                "trim_dark",
-                "trim_dark",
+                surf::BEAM,
             );
         }
     }
+}
 
-    // Lights: a grid, cool over team 1 (west), warm over team 2 (east), white in the middle.
-    for ix in -4..=4 {
-        for iy in -2..=2 {
-            let x = ix as f32 * 300.0;
-            let y = iy as f32 * 384.0;
-            let color = if x < -200.0 {
-                [180, 200, 255]
-            } else if x > 200.0 {
-                [255, 200, 170]
+/// The roof: boards round the edge, open over the sand, and the sky above. A bolt flies on
+/// through a sky face (the point hull does not call it solid) and it used to stop at a
+/// ceiling here, so an unseen pane stands in the opening where the ceiling was: solid to
+/// every hull, no bar to the eye or to the sun.
+fn roof(m: &mut Map) {
+    let (hx, hy) = (HALF_X + WALL, HALF_Y + WALL);
+    let [ox, oy] = OPEN;
+    for (x0, y0, x1, y1) in [
+        (-hx, -hy, -ox, hy),
+        (ox, -hy, hx, hy),
+        (-ox, -hy, ox, -oy),
+        (-ox, oy, ox, hy),
+    ] {
+        // As thick as the shaft is deep: its inner faces are the wall over the opening.
+        m.boxb(
+            [x0, y0, CEILING],
+            [x1, y1, SKY],
+            surf::UPPER,
+            surf::UPPER,
+            surf::WOOD,
+        );
+    }
+    block(m, [-ox, -oy, SKY], [ox, oy, SKY + WALL], surf::SKY);
+    m.detail(|m| {
+        block(
+            m,
+            [-ox, -oy, CEILING],
+            [ox, oy, CEILING + 1.0],
+            surf::UNSEEN,
+        );
+    });
+    // The opening's frame and the beams under the boards: over every head, and dress.
+    m.cloth(|m| {
+        let z = [CEILING - 14.0, CEILING];
+        for s in [-1.0f32, 1.0] {
+            let (a, b) = (s * ox, s * (ox + 16.0));
+            block(m, [a.min(b), -oy, z[0]], [a.max(b), oy, z[1]], surf::BEAM);
+            let (a, b) = (s * oy, s * (oy + 16.0));
+            block(
+                m,
+                [-ox - 16.0, a.min(b), z[0]],
+                [ox + 16.0, a.max(b), z[1]],
+                surf::BEAM,
+            );
+        }
+    });
+}
+
+/// The wall over the opening, above the pane: a sill and a coping of dressed stone, dark
+/// galleries between them, and between those the long cloths of the side they hang on. The
+/// eye goes up to it from every place on the floor. Panels are flush: a later world brush
+/// wins a shared face.
+fn galleries(m: &mut Map) {
+    let [ox, oy] = OPEN;
+    // A side's own box, `a0..a1` along it and `z0..z1` high, 4 deep into the wall.
+    let panel = |m: &mut Map, side: u8, a: [f32; 2], z: [f32; 2], tex: &str| {
+        let (mins, maxs) = match side {
+            0 => ([-ox - 4.0, a[0]], [-ox, a[1]]),
+            1 => ([ox, a[0]], [ox + 4.0, a[1]]),
+            2 => ([a[0], -oy - 4.0], [a[1], -oy]),
+            _ => ([a[0], oy], [a[1], oy + 4.0]),
+        };
+        block(m, [mins[0], mins[1], z[0]], [maxs[0], maxs[1], z[1]], tex);
+    };
+    for side in 0..4u8 {
+        let half = if side < 2 { oy } else { ox };
+        for z in [[336.0, 348.0], [456.0, SKY]] {
+            panel(m, side, [-half, half], z, surf::TRIM);
+        }
+        // An odd number: the two teams' halves are each other's mirror.
+        let bays = (half * 2.0 / 128.0).round() as i32 | 1;
+        for i in 0..bays {
+            let mid = -half + (i as f32 + 0.5) * half * 2.0 / bays as f32;
+            if i % 2 == 0 {
+                panel(
+                    m,
+                    side,
+                    [mid - 40.0, mid + 40.0],
+                    [360.0, 432.0],
+                    surf::DARK,
+                );
+                continue;
+            }
+            let at = [-ox, ox, -oy, oy][side as usize];
+            let east = if side < 2 { side == 1 } else { mid > 0.0 };
+            let tex = if side >= 2 && mid.abs() < 1.0 {
+                surf::CREAM
             } else {
-                [255, 255, 255]
+                surf::TEAMS[usize::from(east)]
             };
-            m.light(x, y, 260.0, 220, color);
+            hang(m, side, at, mid, 26.0, [344.0, 456.0], tex);
         }
     }
-    // Accent lights by the bases.
-    m.light(-1200.0, 0.0, 120.0, 300, [120, 160, 255]);
-    m.light(1200.0, 0.0, 120.0, 300, [255, 150, 110]);
+}
 
-    // Spawns: 2 x 4 per team, 64 u apart, facing the centre.
+/// A cloth flat on a wall: `side` is the way it faces (0 +x, 1 -x, 2 +y, 3 -y), `at` the
+/// wall's coordinate, `mid` its middle along the wall.
+fn hang(m: &mut Map, side: u8, at: f32, mid: f32, half: f32, z: [f32; 2], tex: &str) {
+    let out = if side.is_multiple_of(2) { 2.0 } else { -2.0 };
+    let (lo, hi) = (at.min(at + out), at.max(at + out));
+    let band = 16.0;
+    m.cloth(|m| {
+        for (z0, z1, tex) in [(z[0], z[0] + band, surf::CREAM), (z[0] + band, z[1], tex)] {
+            let (mins, maxs) = if side < 2 {
+                ([lo, mid - half, z0], [hi, mid + half, z1])
+            } else {
+                ([mid - half, lo, z0], [mid + half, hi, z1])
+            };
+            block(m, mins, maxs, tex);
+        }
+    });
+}
+
+/// Each side in its colour: long cloths on the end wall, on its half of the long walls, on
+/// its pillars, and over its base's wall.
+fn cloths(m: &mut Map) {
+    for (sx, tex) in [(-1.0f32, surf::TEAMS[0]), (1.0, surf::TEAMS[1])] {
+        // Towards the middle of the floor, and away from it.
+        let (inward, outward) = if sx < 0.0 { (0, 1) } else { (1, 0) };
+        for (y, half) in [(-480.0, 56.0), (0.0, 88.0), (480.0, 56.0)] {
+            let foot = if y == 0.0 { 96.0 } else { 128.0 };
+            hang(m, inward, sx * HALF_X, y, half, [foot, 304.0], tex);
+        }
+        for x in [320.0, 1120.0] {
+            hang(m, 2, -HALF_Y, sx * x, 44.0, [184.0, 304.0], tex);
+            hang(m, 3, HALF_Y, sx * x, 44.0, [184.0, 304.0], tex);
+        }
+        for (px, py) in PILLARS.into_iter().filter(|p| p.0 * sx > 0.0) {
+            for (side, at) in [(inward, px - sx * 40.0), (outward, px + sx * 40.0)] {
+                hang(m, side, at, py, 28.0, [152.0, 304.0], tex);
+            }
+        }
+        // Over the base's wall, on the side the enemy comes from.
+        for y in [-560.0, -304.0, 304.0, 560.0] {
+            hang(
+                m,
+                inward,
+                sx * 1040.0 - sx * 16.0,
+                y,
+                40.0,
+                [24.0, 95.0],
+                tex,
+            );
+        }
+    }
+}
+
+const TORCH: [u8; 3] = [255, 170, 90];
+
+/// Fires on what stands already, over every head: torches on the pillars and the walls, a
+/// brazier at each end of a base's wall by the gap, and the great one over the middle.
+fn fires(m: &mut Map) {
+    let mut burn = |at: [f32; 3], light: u32, size: f32| {
+        m.fire(&Fire {
+            at,
+            light,
+            color: TORCH,
+            size,
+        });
+    };
+    for t in torches() {
+        let (sin, cos) = t.yaw.to_radians().sin_cos();
+        let [x, y, z] = t.at;
+        burn(
+            [x + (8.0 * cos).round(), y + (8.0 * sin).round(), z + 17.0],
+            240,
+            1.0,
+        );
+    }
+    for [x, y, z] in braziers() {
+        burn([x, y, z + 32.0], 300, 1.6);
+    }
+    burn([0.0, 0.0, 208.0 + 58.0], 420, 3.0);
+}
+
+/// A torch: its place on a wall and the way it faces.
+struct Torch {
+    at: [f32; 3],
+    yaw: f32,
+}
+
+fn torches() -> Vec<Torch> {
+    let mut out = Vec::new();
+    let mut put = |x: f32, y: f32, z: f32, yaw: f32| out.push(Torch { at: [x, y, z], yaw });
+    for (x, y) in PILLARS {
+        // The sides the cloths leave free.
+        put(x, y - 40.0, 112.0, 270.0);
+        put(x, y + 40.0, 112.0, 90.0);
+    }
+    for sx in [-1.0f32, 1.0] {
+        let yaw = if sx < 0.0 { 0.0 } else { 180.0 };
+        for y in [-240.0, 240.0, -720.0, 720.0] {
+            put(sx * HALF_X, y, 112.0, yaw);
+        }
+        for x in [544.0, 832.0] {
+            put(sx * x, -HALF_Y, 184.0, 90.0);
+            put(sx * x, HALF_Y, 184.0, 270.0);
+        }
+    }
+    out
+}
+
+fn braziers() -> Vec<[f32; 3]> {
+    let mut out = Vec::new();
+    for x in [-1040.0, 1040.0] {
+        for y in [-184.0, 184.0] {
+            out.push([x, y, 96.0]);
+        }
+    }
+    out
+}
+
+const SCENERY: &str = include_str!("../../../assets/scenery/scenery.toml");
+
+/// The models. None stops a body or a bolt, wherever its row says it does: they hang on
+/// walls and stand on tops nobody walks on, or are of the kind that never blocks.
+fn props(m: &mut Map) {
+    let rows = scenery::parse(SCENERY).expect("the scenery table").model;
+    let mut put = |model: &str, at: [f32; 3], yaw: f32, scale: f32| {
+        let row = rows.iter().find(|r| r.key == model);
+        let row = row.unwrap_or_else(|| panic!("no model `{model}` in scenery.toml"));
+        let shadows: Vec<Collider> = row
+            .boxes
+            .iter()
+            .filter(|b| b.solid == scenery::Solid::ShadowOnly)
+            .map(|b| Collider {
+                solid: Solid::ShadowOnly,
+                mins: b.mins.map(|v| v as f32),
+                maxs: b.maxs.map(|v| v as f32),
+            })
+            .collect();
+        let prop = Prop {
+            detail: row.tier == Tier::Detail,
+            scale,
+            ..Prop::new(model, at, yaw)
+        };
+        m.prop(&prop, &shadows);
+    };
+    for t in torches() {
+        put("torch", t.at, t.yaw, 1.0);
+    }
+    for at in braziers() {
+        put("brazier", at, 0.0, 1.0);
+    }
+    put("brazier", [0.0, 0.0, 208.0], 0.0, 2.0);
+    for (sx, banner) in [(-1.0f32, "banner_blue"), (1.0, "banner_red")] {
+        let yaw = if sx < 0.0 { 0.0 } else { 180.0 };
+        for y in [-352.0, -128.0, 128.0, 352.0] {
+            put(banner, [sx * HALF_X, y, 200.0], yaw, 1.0);
+        }
+        for x in [160.0, 480.0, 704.0, 960.0] {
+            put(banner, [sx * x, -HALF_Y, 200.0], 90.0, 1.0);
+            put(banner, [sx * x, HALF_Y, 200.0], 270.0, 1.0);
+        }
+        // The base: tools of the trade on its wall, water and sand to hand.
+        for y in [-624.0, 624.0] {
+            put("tool_rack", [sx * HALF_X, y, 44.0], yaw, 1.0);
+            put("bucket", [sx * 1316.0, y + 44.0, 0.0], 0.0, 1.0);
+            put("sack", [sx * 1322.0, y - 48.0, 0.0], yaw + 20.0, 1.0);
+        }
+    }
+}
+
+/// Spawns: 2 x 4 per team, 64 u apart, facing the centre; and a neutral start for the
+/// offline client and tests.
+fn spawns(m: &mut Map) {
     for (team, sx, angle) in [(1u8, -1.0f32, 0), (2u8, 1.0f32, 180)] {
         for row in 0..2 {
             for col in 0..4 {
@@ -199,13 +497,11 @@ pub fn generate() -> String {
             }
         }
     }
-    // A neutral start for the offline client and tests.
     m.entity(&[
         ("classname", "info_player_start".into()),
         ("origin", "0 -640 40".into()),
         ("angle", "90".into()),
     ]);
-    m.finish()
 }
 
 #[cfg(test)]

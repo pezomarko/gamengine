@@ -117,18 +117,18 @@ impl Gatehouse {
         }
     }
 
-    /// A banner on each tower's face.
-    fn banners(&self, m: &mut Map) {
-        for v in [-224.0f32, 224.0] {
+    /// A banner on either side of the mouth, each in its team's colour (the arena's own).
+    /// (On the towers' faces the road saw one of the two: houses stand before the other.)
+    fn banners(&self, m: &mut Map, colours: [&str; 2]) {
+        for (v, colour) in [(-136.0f32, colours[0]), (136.0, colours[1])] {
             m.cloth(|m| {
-                for (z0, z1, tex) in super::BANNER {
-                    let z = [120.0 + 160.0 * z0, 120.0 + 160.0 * z1];
-                    self.put(m, [-6.0, -4.0], [v - 28.0, v + 28.0], z, tex);
+                for (z0, z1, tex) in [(116.0, 134.0, surf::CLOTH), (134.0, 292.0, colour)] {
+                    self.put(m, [26.0, 28.0], [v - 21.0, v + 21.0], [z0, z1], tex);
                 }
             });
             m.detail(|m| {
-                let rod = [v - 34.0, v + 34.0];
-                self.put(m, [-8.0, 0.0], rod, [280.0, 286.0], surf::WOOD);
+                let rod = [v - 24.0, v + 24.0];
+                self.put(m, [24.0, 32.0], rod, [292.0, 298.0], surf::WOOD);
             });
         }
     }
@@ -150,7 +150,7 @@ pub fn build(m: &mut Map) {
     };
     arena.walls(m);
     arena.barred(m);
-    arena.banners(m);
+    arena.banners(m, surf::TEAMS);
     south_gate(m);
     bell_tower(m);
 }
