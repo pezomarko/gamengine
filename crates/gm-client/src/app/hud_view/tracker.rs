@@ -5,8 +5,8 @@ use gm_words::{W, num, say, w};
 const PAD: (f32, f32, f32) = (9.0, 6.0, 7.0);
 
 /// The objective tracker, top right, on paper (LOOK.md 3.5): the stage and which of how
-/// many it is, what to do, the own part of the trial under way against what the trial
-/// asks, what the pass earns, where it is and how far, and the journey map's key. As
+/// many it is, what to do, the own part in the stage's fight while that is on, what the
+/// pass earns, where it is and how far, and the journey map's key. As
 /// high as its content (`tracker_height`: no dry run, which would compile the toolkit's
 /// drawing a second time for a canvas that draws nothing): `plate`, by `tracker_plate`.
 /// Returns its bottom edge.
@@ -51,9 +51,13 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
     let small = ui.line_of(Style::Small);
     let mut y = (PAD.1 + 18.0 + 2.0) * s;
     y += lines_of(ui, Style::Text, room, &t.task) * ui.line_of(Style::Text) - 2.0 * s;
-    if let Some((_, need)) = t.share {
-        let rule = share_rule(need);
-        y += (3.0 + 12.0 + 1.0) * s + lines_of(ui, Style::Small, room, &rule) * small - 2.0 * s;
+    if let Some(share) = &t.share {
+        let row = if share.part.is_some() {
+            12.0 + 1.0
+        } else {
+            0.0
+        };
+        y += (3.0 + row) * s + lines_of(ui, Style::Small, room, &share.line) * small - 2.0 * s;
     }
     if let Some((_, _, words)) = &t.earns {
         y += 3.0 * s;
@@ -72,12 +76,6 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
 
 fn w_earns() -> &'static str {
     w(W::UiHudEarns)
-}
-
-/// The rule of the own part in the table's words, with the trial's number in it.
-fn share_rule(need: u16) -> String {
-    let pct = num::pct(need as f32 / 1000.0);
-    say(W::UiHudShareRule, &[("need", pct.as_str().into())])
 }
 
 /// The tracker's content from the top of `at` (its width is the paper's). Returns where
@@ -113,9 +111,9 @@ fn tracker_body<C: ui::Canvas>(
     }
     y += title_h + 2.0 * s;
     y = lines(ui, Style::Text, Ink::Bone, (x, y), room, &t.task);
-    if let Some((part, need)) = t.share {
+    if let Some(share) = &t.share {
         y += 3.0 * s;
-        y = tracker_share(ui, (x, y), room, part, need);
+        y = tracker_share(ui, (x, y), room, share);
     }
     if let Some((icon, kind, words)) = &t.earns {
         y += 3.0 * s;
@@ -168,21 +166,24 @@ fn lines<C: ui::Canvas>(
     y + wrapped.len() as f32 * line - 2.0 * ui.scale
 }
 
-/// The own part of the fight: the number, a bar of it with the line where the trial
-/// puts it, and the rule in the table's words, which take the number.
+/// The own part of the fight: once it counts, its number and a bar of it; and the sentence
+/// of what would count, or that it does.
 fn tracker_share<C: ui::Canvas>(
     ui: &mut Ui<'_, C>,
     (x, y): (f32, f32),
     room: f32,
-    part: u16,
-    need: u16,
+    share: &ShareFacts,
 ) -> f32 {
     let s = ui.scale;
-    let pct = |pm: u16| num::pct(pm as f32 / 1000.0);
-    let words = say(W::UiHudShare, &[("pct", pct(part).as_str().into())]);
+    let Some(part) = share.part else {
+        return lines(ui, Style::Small, Ink::Bone, (x, y), room, &share.line);
+    };
+    // (A part that counts is never told as nothing, however small.)
+    let pct = num::pct((part.max(10)) as f32 / 1000.0);
+    let words = say(W::UiHudShare, &[("pct", pct.as_str().into())]);
     let row_h = 12.0 * s;
     let lw = text_mid(ui, Style::Small, Ink::Bone, x, (y, row_h), &words);
-    // The bar is of the whole of the party's work; the line stands where the trial asks.
+    // The bar is of the whole of the party's work.
     let bar = Rect::new(x + lw + 6.0 * s, y, room - lw - 6.0 * s, row_h);
     if bar.w >= 30.0 * s {
         ui.meter(
@@ -191,11 +192,11 @@ fn tracker_share<C: ui::Canvas>(
             part as f32 / 1000.0,
             "",
             ui::palette::INK_RED,
-            Some(need as f32 / 1000.0),
+            None,
         );
     }
-    let rule = share_rule(need);
-    lines(ui, Style::Small, Ink::Dim, (x, y + row_h + s), room, &rule)
+    let y = y + row_h + s;
+    lines(ui, Style::Small, Ink::Dim, (x, y), room, &share.line)
 }
 
 /// The foot: where the objective is and how far, and the journey map's key.

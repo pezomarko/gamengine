@@ -45,11 +45,22 @@ const HURT: u16 = 800;
 /// than `REST_MAX_MS`.
 const REST_MIN_MS: u32 = 15_000;
 const REST_MAX_MS: u32 = 60_000;
+/// A shrine this near a post is that room's: who took part in the fight washes there once it
+/// is won (START.md 5: the Antechamber's lesson), standing this near it, and gives the walk
+/// up after this long.
+const SHRINE_NEAR: f32 = 800.0;
+const SHRINE_REACH: f32 = 80.0;
+const WASH_MS: u32 = 15_000;
 
 /// What the raider asks of its zone besides its input frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Request {
-    Order { slots: u8, order: Order },
+    Order {
+        slots: u8,
+        order: Order,
+    },
+    /// It stands at a shrine and washes.
+    Wash,
 }
 
 /// A companion as its commander knows it (the zone's `Squad` message).
@@ -155,6 +166,18 @@ pub struct Raider {
     pub manner: Manner,
     /// The objective at which `Manner::Once` has pressed its one button.
     pressed: Option<usize>,
+    /// The map's shrines, and the one it has still to wash at, with the ticks it may yet
+    /// spend walking there.
+    pub shrines: Vec<Vec3>,
+    wash: Option<(Vec3, Tick)>,
+    /// It gives no orders: a player has no key for any (COMPANIONS.md 5.3), and its squad
+    /// does what it does by itself.
+    pub silent: bool,
+    /// One that gives no orders: how long it does nothing once a post's creatures can see
+    /// it (a newcomer who reads, turns and looks for the key), in milliseconds.
+    pub late_ms: u32,
+    /// The objective whose creatures could first see it, and when.
+    met: Option<(usize, Tick)>,
     /// Against two creatures, send the tanks to the second while the rest kill the first
     /// (otherwise everybody on the first).
     pub split: bool,
@@ -179,6 +202,11 @@ impl Raider {
             stands: false,
             manner: Manner::Leads,
             pressed: None,
+            shrines: Vec::new(),
+            wash: None,
+            silent: false,
+            late_ms: 0,
+            met: None,
             split: true,
             orders: 0,
         }
@@ -254,13 +282,14 @@ impl Raider {
         // A living companion without an `Attack` order, or with one that names a body
         // known to be dead: new, risen again, or its target fell. (A target the leader is
         // not shown is not known to be dead: the zone ends an order with its target.)
-        let unordered = squad_bodies.iter().any(|b| {
-            squad.iter().any(|m| {
-                m.id == b.id
-                    && m.attacking
-                        .is_none_or(|t| s.body(t).is_some_and(|t| !t.alive))
-            })
-        });
+        let unordered = !self.silent
+            && squad_bodies.iter().any(|b| {
+                squad.iter().any(|m| {
+                    m.id == b.id
+                        && m.attacking
+                            .is_none_or(|t| s.body(t).is_some_and(|t| !t.alive))
+                })
+            });
 
         let tanks: u8 = squad
             .iter()
@@ -292,13 +321,12 @@ impl Raider {
             .filter_map(|m| m.attacking)
             .find_map(|id| seen.iter().find(|b| b.id == id).copied());
         // A creature that can see the raider within its sight: time to be elsewhere.
-        let exposed_to = |b: &Body| {
-            let sight = b
-                .creature
+        let sight_of = |b: &Body| {
+            b.creature
                 .and_then(|c| s.pack.creatures.get(c as usize))
-                .map_or(800.0, |d| d.sight);
-            s.dist(b) < sight + 80.0 && s.sees(b)
+                .map_or(800.0, |d| d.sight)
         };
+        let exposed_to = |b: &Body| s.dist(b) < sight_of(b) + 80.0 && s.sees(b);
         let hostile = |b: &Body| b.creature.is_some();
         let party = s.party;
         let my_id = s.id;
@@ -332,6 +360,52 @@ impl Raider {
             self.target = None;
             self.phase = Phase::Rest { since: s.tick };
             self.home = Some(me);
+            let takes_part = self.fights || matches!(self.manner, Manner::Tanks | Manner::Mends);
+            let far = |at: &Vec3| (*at - objective).length();
+            let shrine = (self.shrines.iter().copied())
+                .filter(|at| takes_part && far(at) < SHRINE_NEAR)
+                .min_by(|a, b| far(a).total_cmp(&far(b)));
+            // (One that a foe kept it from is still owed.)
+            self.wash = shrine.map(|at| (at, s.ticks(WASH_MS))).or(self.wash);
+        }
+        // To the shrine first, unless something is there to fight.
+        if let Some((at, left)) = self.wash
+            && matches!(self.phase, Phase::Advance | Phase::Rest { .. })
+            && !s
+                .bodies
+                .iter()
+                .any(|b| b.alive && hostile(b) && exposed_to(b))
+        {
+            if (me - at).truncate().length() < SHRINE_REACH {
+                self.wash = None;
+                return (self.fighter.idle(s, None), Some(Request::Wash));
+            }
+            self.wash = left.checked_sub(1).map(|left| (at, left));
+            return (self.fighter.go(s, at, SHRINE_REACH * 0.75).0, None);
+        }
+
+        // Without orders its squad waits for it, so one that does not go in to strike walks
+        // up until they notice it; and a slow one then looks on for a while.
+        if self.silent && matches!(self.phase, Phase::Advance | Phase::Watch) {
+            let here = self.met.is_some_and(|(at, _)| at == self.at);
+            if !here && seen.iter().any(|b| s.sees(b) && s.dist(b) < sight_of(b)) {
+                self.met = Some((self.at, s.tick));
+            }
+            let walks_in = self.late_ms > 0
+                || self.manner == Manner::Mends
+                || self.manner == Manner::Leads && !self.fights && !self.stands;
+            match (self.met, seen.first()) {
+                (Some((at, since)), first)
+                    if at == self.at
+                        && tick_delta(s.tick, since) < s.ticks(self.late_ms) as i32 =>
+                {
+                    return (self.fighter.idle(s, first.map(|b| b.centre())), None);
+                }
+                (_, Some(first)) if !here && walks_in => {
+                    return (self.fighter.go(s, first.pos, 64.0).0, None);
+                }
+                _ => {}
+            }
         }
 
         match self.phase {
@@ -366,6 +440,13 @@ impl Raider {
                     self.target = Some(first.id);
                     self.last_order = s.tick;
                     return (self.take_part(s, first, squad, &hostile), None);
+                }
+                if self.silent
+                    && let Some(first) = seen.first()
+                {
+                    self.phase = Phase::Watch;
+                    self.target = Some(first.id);
+                    return (self.fighter.idle(s, Some(first.centre())), None);
                 }
                 if let Some(first) = focus.or(seen.first().copied()) {
                     self.phase = Phase::Command {
@@ -466,7 +547,8 @@ impl Raider {
                 // them again, not more often than every few seconds.
                 // A second creature came into view after the orders went out: the tanks are
                 // sent to it.
-                let split_due = tanks != 0
+                let split_due = !self.silent
+                    && tanks != 0
                     && tanks != 0b1_1111
                     && seen.iter().any(|b| b.id != t.id)
                     && squad.iter().any(|m| {

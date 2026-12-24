@@ -539,6 +539,20 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     assert_eq!(first.reward.coin, 1);
     assert_eq!((first.own_part, first.last_blow), (1000, true));
     assert!(first.helpers.is_empty() && first.failure.is_none());
+    // The master rests, beaten, and says so (START.md 5, 2026-12-24: he was up again after
+    // five seconds and struck the winner while he read).
+    assert_eq!(
+        (first.back, first.wash),
+        (Some(30), control::Wash::NotAsked)
+    );
+    let rests = "The Sparring Master rests for 30 s. Then he waits for your first blow.";
+    assert!(
+        b.heard
+            .iter()
+            .any(|(from, text)| *from == 0 && text == rests),
+        "{:?}",
+        b.heard
+    );
     for again in &yards[1..] {
         assert!(again.passed && !again.first, "{again:?}");
         assert_eq!(again.reward, Default::default());
@@ -558,6 +572,12 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     );
     assert!(
         told.iter().any(|p| p.part == 1000 && p.mix.fought >= 900),
+        "{told:?}"
+    );
+    // (What counts for him is said by what his kit makes him; no wash is asked here.)
+    assert!(
+        told.iter()
+            .all(|p| p.role == first.role && p.wash == control::Wash::NotAsked && !p.over),
         "{told:?}"
     );
     let first_told = b.parts.iter().position(Option::is_some).unwrap();

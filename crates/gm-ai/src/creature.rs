@@ -38,9 +38,10 @@ pub struct Creature {
     threat: Vec<(EntityId, f32)>,
     target: Option<EntityId>,
     taunted_by: Option<EntityId>,
-    /// A boss's: the companions it does not notice yet, their commander being out of its
-    /// sight (COMPANIONS.md 9.1). The director says who, before every frame.
-    pub(crate) unled: Vec<EntityId>,
+    /// Whom it does not notice by sight (COMPANIONS.md 9.1, 9.2): companions whose
+    /// commander has not come at it yet, and who beat it, for a sparring partner. The
+    /// director says who, before every frame.
+    pub(crate) overlooks: Vec<EntityId>,
     next_pick: Tick,
 }
 
@@ -62,7 +63,7 @@ impl Creature {
             threat: Vec::new(),
             target: None,
             taunted_by: None,
-            unled: Vec::new(),
+            overlooks: Vec::new(),
             next_pick: 0,
         }
     }
@@ -152,7 +153,7 @@ impl Creature {
                 .bodies
                 .iter()
                 .filter(|b| b.alive && b.creature.is_none() && !self.knows(b.id))
-                .filter(|b| !self.unled.contains(&b.id))
+                .filter(|b| !self.overlooks.contains(&b.id))
                 .map(|b| (s.dist(b), b))
                 .filter(|(d, _)| *d <= self.sight)
                 .collect();

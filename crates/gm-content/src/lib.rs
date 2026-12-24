@@ -805,6 +805,13 @@ struct TrialToml {
     /// The candidate's own share of the damage, per mille, or the last blow (START.md 5).
     #[serde(default)]
     own: u16,
+    /// The pass asks for the wash as well (START.md 5, the Antechamber).
+    #[serde(default)]
+    wash: bool,
+    /// Beaten, its creatures stay down this many seconds and do not strike first at who
+    /// beat them (START.md 5, the Yard); 0: the creature's own `respawn_s`.
+    #[serde(default)]
+    rest_s: u16,
     #[serde(default)]
     time_limit_s: u32,
     max_party_deaths: Option<u8>,
@@ -1509,6 +1516,8 @@ fn compile_trial(t: &TrialToml) -> TrialDef {
             command: t.role.command,
         },
         own: t.own,
+        wash: t.wash,
+        rest_s: t.rest_s,
     }
 }
 

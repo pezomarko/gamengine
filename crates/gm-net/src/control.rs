@@ -162,7 +162,8 @@ pub enum RoleLens {
 /// the zone's own `Practised`): a code, with its numbers, that the client words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
 pub enum TrialFailure {
-    /// Neither the own part of the party's work (per mille) nor the last blow.
+    /// Neither the own part of the party's work (per mille) nor the last blow. (The
+    /// numbers are for a log: a player reads what would have counted for its `role`.)
     OwnShare {
         have: u16,
         need: u16,
@@ -186,6 +187,33 @@ pub enum TrialFailure {
     },
     /// Fought with the practice ground's open kit.
     Practised,
+    /// Won, but for the lesson's act (`Wash`). (Its candidate is not told a failure: the
+    /// verdict waits for the wash.) v41.
+    Unwashed,
+    /// Its squad won it without it: it neither acted there nor was struck at. v41.
+    NotThere,
+}
+
+/// The act a stage asks for beside its fight (START.md 5, the Antechamber): something
+/// harmful washed or cleansed off the body while it lasts, or a wash at a shrine once it is
+/// won. v41.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub enum Wash {
+    #[default]
+    NotAsked,
+    Owed,
+    Done,
+}
+
+impl Wash {
+    /// Of a trial that asks (`TrialDef::wash`) and what the ledger says of its candidate.
+    pub fn of(asked: bool, washed: bool) -> Wash {
+        match (asked, washed) {
+            (false, _) => Wash::NotAsked,
+            (true, false) => Wash::Owed,
+            (true, true) => Wash::Done,
+        }
+    }
 }
 
 impl From<gm_core::trial::Failure> for TrialFailure {
@@ -216,6 +244,7 @@ impl From<gm_core::trial::Failure> for TrialFailure {
                 have: pm(have),
                 need: pm(need),
             },
+            F::Unwashed => TrialFailure::Unwashed,
         }
     }
 }
@@ -265,6 +294,11 @@ pub struct TakingPart {
     pub mix: PartMix,
     /// The blows aimed at this body count for it right now: it holds the fight.
     pub holding: bool,
+    /// What its kit makes it (`SquadEntry::role`): which sentence says what counts. v41.
+    pub role: u8,
+    pub wash: Wash,
+    /// The fight is won, and the stage waits for the wash: this stands until it is done.
+    pub over: bool,
 }
 
 /// A trial's verdict on this client, with what a result card shows (START.md 5).
@@ -292,6 +326,13 @@ pub struct TrialResult {
     /// What this pass pays: the stage's reward on a first pass, nothing otherwise.
     pub reward: Reward,
     pub failure: Option<TrialFailure>,
+    /// What the candidate's kit makes it (`SquadEntry::role`): which sentence says what
+    /// would have counted. v41.
+    pub role: u8,
+    pub wash: Wash,
+    /// Seconds until the creatures stand there again, as the zone knows it; `None`: they
+    /// stand there now.
+    pub back: Option<u16>,
 }
 
 /// The most helpers a `TrialResult` names.
@@ -445,11 +486,11 @@ pub struct SquadEntry {
     pub max_health: u16,
     /// Lent by the zone rather than hired.
     pub recruit: bool,
-    /// v41: what it does now.
+    /// v42: what it does now.
     pub doing: Doing,
 }
 
-/// v41 (LOOK.md 3.1): what a companion does at this moment, as its own mind has it, for
+/// v42 (LOOK.md 3.1): what a companion does at this moment, as its own mind has it, for
 /// its row on its commander's HUD. (That it is down, and how far away it is, the snapshot
 /// says.)
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
@@ -891,7 +932,7 @@ pub enum FromZone {
         /// v13 (LOOK.md 13.11): where the blow landed, in world units; the number is
         /// drawn there, not over the head.
         at: [f32; 3],
-        /// v41 (LOOK.md 13.8): how its element met the target, by the matrix: `true` where
+        /// v42 (LOOK.md 13.8): how its element met the target, by the matrix: `true` where
         /// the target is weak to it, `false` where it shrugs it off, `None` for a blow of
         /// no element and one that is neither.
         matchup: Option<bool>,
@@ -964,7 +1005,8 @@ pub enum FromZone {
     /// changed, four times a second at most; `None` when no rule applies to it any more
     /// (the fight was cleared or reset, or its party went out; before `TrialResult` at a
     /// clear). Only for a fight a trial with `own` above 0 judges: never in a room that
-    /// asks nothing, never at a dummy.
+    /// asks nothing, never at a dummy. Since v41 it stands on after a clear while the
+    /// stage waits for the wash (`over`), and `TrialResult` comes with that.
     Part(Option<TakingPart>),
 }
 
@@ -1315,6 +1357,9 @@ mod tests {
                     }
                     .into(),
                 ),
+                role: 1,
+                wash: Wash::NotAsked,
+                back: Some(600),
             }),
             FromZone::Death(Death {
                 killer: 9,
@@ -1356,6 +1401,9 @@ mod tests {
                 need: 10,
                 mix: PartMix::from([0, 1000, 0, 0]),
                 holding: true,
+                role: 1,
+                wash: Wash::Owed,
+                over: false,
             })),
             FromZone::Part(None),
         ];

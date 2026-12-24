@@ -671,6 +671,7 @@ impl Run {
         for (encounter, human) in marks {
             if self.practised.marked(&encounter).is_none() {
                 info!(body = human, encounter = %encounter, "a practising body in a trial's fight");
+                self.director.spoil(&encounter);
                 self.practised.fights.push((encounter, human));
             }
         }

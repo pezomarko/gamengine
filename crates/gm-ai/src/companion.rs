@@ -58,6 +58,9 @@ pub enum Doing {
     Wait(EntityId),
 }
 
+/// A companion is said to hold back from a body this near it, in units (20 m): one across
+/// the hall is no fight it waits to begin.
+const HELD_NEAR: f32 = 640.0;
 /// A healer is said to heal for this long after it last did: between two wounds of one
 /// fight it does not turn from the one to the other a few times a second.
 const HEALS_FOR_MS: u32 = 1500;
@@ -235,7 +238,7 @@ impl Companion {
             _ => s
                 .bodies
                 .iter()
-                .filter(|b| b.alive && held.contains(&b.id) && s.dist(b) <= SIGHT && s.sees(b))
+                .filter(|b| b.alive && held.contains(&b.id) && s.dist(b) <= HELD_NEAR && s.sees(b))
                 .min_by(|a, b| s.dist(a).total_cmp(&s.dist(b)))
                 .map_or(Doing::Follow, |b| Doing::Wait(b.id)),
         }
