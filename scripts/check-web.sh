@@ -263,7 +263,11 @@ art_twice() {
     echo "art, $visit visit: $(af art_here "$line") of $(af art_wanted "$line") files, $(af art_here_bytes "$line") bytes, $(af art_net_bytes "$line") over the network; first frame $(af first_frame_ms "$line") ms"
     check_min "$(af art_wanted "$line")" 1 "$visit visit: files of tiles the town asked for"
     check_min "$(af art_here "$line")" "$(af art_wanted "$line")" "$visit visit: files of tiles that came"
-    check_max "$(af first_frame_ms "$line")" "$(budget web max_first_frame_ms)" "$visit visit: ms to the town's first frame"
+    # The town is the map a newcomer enters, with its tiles and its scenery: its first
+    # frame has a budget of its own, and the stages before it are printed (WEB.md 9.1), so
+    # that a run over it says which one grew.
+    echo "art, $visit visit: the stages, ms from navigation: $(echo "$line" | sed -n 's/.* marks=\([^ ]*\).*/\1/p')"
+    check_max "$(af first_frame_ms "$line")" "$(budget web max_town_first_frame_ms)" "$visit visit: ms to the town's first frame"
     if [[ "$visit" == first ]]; then
       check_min "$(af art_net_bytes "$line")" 1 "first visit: bytes of tiles over the network"
     else

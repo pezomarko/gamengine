@@ -86,6 +86,7 @@ max_wasm_memory_bytes = 67108864        # linear memory in the 8v8 arena; measur
 min_snapshots_per_s = 55                # of the zone's 64, as the browser client counts them
 min_fps = 55                            # headless Chromium presents at 60 on the reference iGPU
 max_first_frame_ms = 3000               # navigation to the first frame on loopback
+max_town_first_frame_ms = 2000          # the same into the town (tiles, scenery), offline, either build, also on the software GPU; measured 612 (first visit) and 283 (second) on the lane's runner, 2026-12-24 (run 51542781462): three times the first; WEB.md 9.1
 
 [anticheat]
 # ANTICHEAT.md 10 (scripts/check-anticheat.sh): the arena with `honest` bots whose view moves
@@ -178,14 +179,14 @@ max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party
 max_session_bytes_desktop = 41943040  # 40 MiB; measured 5,297,268
 max_session_bytes_phone = 15728640    # 15 MiB; measured 4,277,081
 # The shares. The world's is tiles, scenery and maps.
-max_world_bytes_desktop = 12582912    # 12 MiB; measured 10,520,891 (2026-12-24: 33 tiles 5,767,608, scenery 2,694,504, maps 2,053,312; the texture pack's pull request, CONTENT.md 15.6)
-max_world_bytes_phone = 6291456       # 6 MiB; measured 6,037,385 (33 tiles 1,441,968, scenery 2,536,638, maps 2,053,312): a quarter of a megabyte left, which is six tiles
+max_world_bytes_desktop = 12582912    # 12 MiB; measured 11,078,886 (2026-12-24, with the generated goods and bell, CONTENT.md 7.8: 34 tiles 5,942,384, 51 scenery models 3,070,904, maps 2,059,976)
+max_world_bytes_phone = 6291456       # 6 MiB; measured 5,871,947 (2026-12-24, with the generated bell: 34 tiles 1,485,664, the 39 scenery models a phone fetches 2,320,685, maps 2,059,976; a `detail` model is not charged to a phone, which never fetches one: until that day the gate counted them all, 6,037,385)
 # The characters' (the director, 2026-12-23): the bodies and the cast, overlays and patches,
 # props, clips. (Portraits are in the skin's atlases, which [content] caps.) A newcomer meets
 # some of avatars/ and armour/ and never all of it: their own body, the three lent looks and ten
 # people, so the heaviest 14 bodies are charged, and all that the heaviest one can wear.
 max_characters_bytes_desktop = 8388608  # 8 MiB; measured 3,539,744; 6,105,621 with the cast's eight named looks (2026-12-24: 6,000 triangles and a 512 atlas each, CONTENT.md 4)
-max_characters_bytes_phone = 5242880    # 5 MiB; measured 2,519,557; 4,973,413 with the cast (2026-12-24): 269,467 left, so the next body raises this to 6 MiB or goes lighter
+max_characters_bytes_phone = 5242880    # 5 MiB; measured 2,519,557; 4,973,413 with the cast (2026-12-24): 269,467 left, so the next body raises this to 6 MiB or goes lighter; 5,007,045 with the generated staff and maul (CONTENT.md 7.8): 235,835 left
 first_session_bodies = 14
 first_session_wardrobes = 1
 # The icon sheets' share (icons*.gma, CONTENT.md 8; decided by the director on 2026-12-24): a

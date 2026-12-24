@@ -291,6 +291,9 @@ impl App {
         }
         if self.online.is_some() {
             let camera = self.online_frame(frame_dt, event_loop)?;
+            if self.in_zone() {
+                crate::marks::mark("in_zone");
+            }
             // The body stands in the zone: the screens step aside.
             if self.screens.front_up && self.in_zone() {
                 self.screens.front_up = false;
@@ -924,6 +927,13 @@ impl App {
             let path = dir.join(format!("{name}.png"));
             match grab.write(&a.gpu, &path) {
                 Ok(()) => {
+                    // The frame's record beside its picture: what the interface drew and
+                    // where (the contrast probe reads the picture by it). A picture
+                    // without one is still a picture.
+                    let record = dir.join(format!("{name}.seen.tsv"));
+                    if let Err(e) = std::fs::write(&record, self.screens.ui.table()) {
+                        log::warn!("shot {name}: the record was not kept: {e}");
+                    }
                     log::info!("shot {name}: {}", path.display());
                     println!("ui-script: shot {name}");
                 }
@@ -951,6 +961,7 @@ impl App {
             self.web.first_frame_ms = web_sys::window()
                 .and_then(|w| w.performance())
                 .map_or(0.0, |p| p.now());
+            crate::marks::mark("first_frame");
         }
         #[cfg(not(target_arch = "wasm32"))]
         if !bench && self.opts.max_fps > 0 {

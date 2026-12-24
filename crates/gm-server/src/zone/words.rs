@@ -8,53 +8,17 @@
 /// An ask of the journey this build of the zone does not do yet.
 pub const NOT_BUILT: &str = "that is not built yet";
 
-// A change of build in the world (MATRIX.md 25): the answers of `RespecResult`. What the
-// build itself breaks (points, floors, elements) is said by `gm_core::build::BuildError`.
-
-/// Anything but the character's own body's build (a preset, a whole build).
-pub const OWN_BUILD_ONLY: &str = "only your own build changes here: its points, elements and mode";
-/// Dead, on the way to another zone, or no character of the hub.
-pub const NOT_NOW: &str = "not now";
-/// Within the fight lock (ITEMS.md 5), as wearing is.
-pub const IN_FIGHT: &str = "not in a fight: wait a moment";
-/// Its encounter is engaged, or its squad's (`Director::engaged`): whoever stands back
-/// while the others fight is in the fight too.
-pub const ENGAGED: &str = "not while the fight goes on: you or your squad are in it";
-/// An earlier ask of the kind is unanswered.
-pub const BUSY: &str = "one thing at a time: try again in a moment";
-/// The hub has not answered a change of build within the zone's patience. Said once; the
-/// change is not lost: the build follows when the answer comes, and nothing else is
-/// asked for that character until then.
-pub const LATE: &str = "no answer yet: your build changes when it comes";
-/// The late answer was a refusal: a line of the zone, with the refusal's own words after.
-pub const LATE_REFUSED: &str = "your build did not change";
-/// The first switch to the first-person style brings its firearm and shot, and the bag
-/// has no room for them (`HubError::Full`): nothing was changed.
-pub const NO_ROOM: &str = "your inventory is full: make room for two things and change again";
-/// After a change of style the weapon hand holds nothing the style uses (nothing was
-/// remembered for it and the character carries no weapon of its own for it): a line of
-/// the zone after the change, by the style.
-pub const HANDS_EMPTY_GUN: &str = "your hands are empty: put on a bow or a gun from your inventory";
-pub const HANDS_EMPTY: &str = "your hands are empty: put on a weapon from your inventory";
-/// The rite has bound the character (the hub says the same).
-pub const BOUND: &str = "your build was bound at the rite and cannot change";
-/// Another body than the character's.
-pub const BODY_FOR_KEEPS: &str = "a body is for keeps: only its points, elements and mode change";
-/// Abilities slotted by hand (MATRIX.md 20).
-pub const NOTHING_BOUGHT: &str =
-    "nothing is bought: a build is its points, its elements and its mode";
-
 /// A pass the hub could not be given (START.md 5): the fight was won and is not on the
 /// books. `name`: the trial's.
 pub fn pass_not_recorded(name: &str) -> String {
-    format!("{name}: your pass could not be recorded (the hub did not take it). Fight it again.")
+    said(W::SaidPassNotRecordedText, &[("stage", name.into())])
 }
 
 // ---------- the words table (WORDS.md 7.4) ----------
 //
 // The zone's sentences come from the table the client draws from: `w(W::Said…)` for one
-// that stands as it is, `said` for one with facts in it. The constants above are the last
-// of the zone's own words and go the same way.
+// that stands as it is, `said` for one with facts in it. `NOT_BUILT` above is the last of
+// the zone's own words: the rite's and the practice's builders replace its two users.
 
 pub use gm_words::{W, w};
 
@@ -151,10 +115,14 @@ mod tests {
         let zone = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/zone");
         // What a closed connection carries as its reason is the transport's, and the
         // client's to word (`said.kicked_bad`).
-        let transport = ["malformed datagrams"];
-        for file in ["market", "smithy", "social", "conduct", "step", "shrine"] {
+        let transport = ["malformed datagrams", "character joined again"];
+        for file in [
+            "market", "smithy", "social", "conduct", "step", "shrine", "build", "arrivals",
+        ] {
             let source = std::fs::read_to_string(zone.join(format!("{file}.rs"))).unwrap();
-            for quoted in spoken(&source).split('"').skip(1).step_by(2) {
+            // (A file's own tests say what they like.)
+            let source = source.split("#[cfg(test)]").next().unwrap();
+            for quoted in spoken(source).split('"').skip(1).step_by(2) {
                 let words = quoted.split(' ').filter(|w| w.len() > 1).count();
                 assert!(
                     words < 3 || transport.contains(&quoted),
