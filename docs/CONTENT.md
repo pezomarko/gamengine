@@ -1112,7 +1112,7 @@ The Blender step is 30 to 60 s a piece on the loaded build machine.
 The cost in the shares of `[art]`: the five goods are `detail` and no phone fetches them
 (the budget's gate now knows the tier: it charged a phone for every model before, and
 would have failed the phone's world share by 42,979 bytes); the bell adds 53,226 bytes to
-a phone's world (5,744,512 of 6,291,456 with it). The two weapons add 40,239 bytes to a
+a phone's world (5,871,947 of 6,291,456 with it). The two weapons add 40,239 bytes to a
 phone's characters (5,007,045 of 5,242,880) and 41,649 to a desktop's; the three people
 are 6,607 bytes lighter as a phone fetches them (6,055 on a desktop) than with the knight
 pack's plates.

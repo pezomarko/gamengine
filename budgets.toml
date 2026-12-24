@@ -178,8 +178,8 @@ max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party
 max_session_bytes_desktop = 41943040  # 40 MiB; measured 5,297,268
 max_session_bytes_phone = 15728640    # 15 MiB; measured 4,277,081
 # The shares. The world's is tiles, scenery and maps.
-max_world_bytes_desktop = 12582912    # 12 MiB; measured 10,820,371 (2026-12-24, with the generated goods and bell, CONTENT.md 7.8: 33 tiles 5,767,608, 51 scenery models 3,070,904, maps 1,976,392)
-max_world_bytes_phone = 6291456       # 6 MiB; measured 5,744,512 (2026-12-24, with the generated bell: 33 tiles 1,441,968, the 39 scenery models a phone fetches 2,320,685, maps 1,976,392; a `detail` model is not charged to a phone, which never fetches one: until that day the gate counted them all, 6,037,385)
+max_world_bytes_desktop = 12582912    # 12 MiB; measured 11,078,886 (2026-12-24, with the generated goods and bell, CONTENT.md 7.8: 34 tiles 5,942,384, 51 scenery models 3,070,904, maps 2,059,976)
+max_world_bytes_phone = 6291456       # 6 MiB; measured 5,871,947 (2026-12-24, with the generated bell: 34 tiles 1,485,664, the 39 scenery models a phone fetches 2,320,685, maps 2,059,976; a `detail` model is not charged to a phone, which never fetches one: until that day the gate counted them all, 6,037,385)
 # The characters' (the director, 2026-12-23): the bodies and the cast, overlays and patches,
 # props, clips. (Portraits are in the skin's atlases, which [content] caps.) A newcomer meets
 # some of avatars/ and armour/ and never all of it: their own body, the three lent looks and ten
@@ -198,7 +198,7 @@ max_icons_bytes_phone = 1572864         # 1.5 MiB
 max_title_bytes_desktop = 1572864
 max_title_bytes_phone = 786432
 # Every map of assets/maps/built is in a first session but these.
-maps_not_in_first_session = ["arena", "test_room"]
+maps_not_in_first_session = ["arena", "test_room", "vocab"]  # (vocab is the tests' court: nobody is ever sent it)
 # The world's textures.
 max_textures = 48                     # names in the pack
 max_zone_textures = 32                # one map's array; the pack's build
@@ -225,3 +225,14 @@ max_store_bytes_desktop = 67108864    # the browser's art store
 max_store_bytes_phone = 25165824
 min_fps_reference = 60                # 1080p on the reference iGPU (--gate-fps)
 max_software_frame_ms_720p = 40       # the software GPU, no bodies; measured 9.7 before the art; with the air and the tiles the town is what main's is by difference (24.8 and 23.4 ms turn about on a machine at load 30: CONTENT.md 15.6)
+
+[journey]
+# START.md 2 and 5 (scripts/check-journey.sh): the start phase played by a bot that has just
+# made its character. In the game's own seconds, but for the two limits (the wall's).
+max_first_blow_s = 60       # from the arrival to the first blow (START.md 2, goal 3)
+max_yard_s = 300            # from the arrival to the Yard's pass: the first unlock (goal 3)
+town_limit_s = 300          # the most a try may take in the town
+dungeon_limit_s = 600       # and in the dungeon: offline, 100 seeds a body, a try takes 216-308 s
+                            # (median) and 88-100 of 100 are done by then; one that is not has
+                            # wiped, and a fresh dungeon serves it better than more time
+dungeon_tries = 4           # a Soldier, the unluckiest of the gate's three, misses 9 of 100
