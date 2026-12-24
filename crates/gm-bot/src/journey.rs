@@ -734,11 +734,8 @@ impl Newcomer {
 
     /// The build it wears, as the report has it, and the changes of one who tries things out.
     fn testing(&mut self, wears: &Build, pack: &ContentPack) {
-        if self.tick.is_multiple_of(self.hz / 4) || self.report.came_as.is_empty() {
+        if self.tick.is_multiple_of(self.hz / 4) {
             self.report.left_as = word_of(wears);
-            if self.report.came_as.is_empty() {
-                self.report.came_as.clone_from(&self.report.left_as);
-            }
         }
         let (Step::Change, Some(tester)) = (self.step, self.tester.as_mut()) else {
             return;

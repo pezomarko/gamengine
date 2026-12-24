@@ -390,6 +390,9 @@ impl BotRun {
         let newcomer = matches!(cfg.behaviour, Behaviour::Journey | Behaviour::Test).then(|| {
             let mut n = Newcomer::new(&world, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
             n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
+            // (One with nothing left to do here is gone before its first snapshot.)
+            n.report.came_as = crate::tester::word_of(&own);
+            n.report.left_as.clone_from(&n.report.came_as);
             n
         });
         info!(name = %cfg.name, entity, hz, team, "bot joined");
