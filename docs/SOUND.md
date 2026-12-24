@@ -102,8 +102,9 @@ Which patch an ability's beat plays, at what pitch and gain, is content:
 is heard by the sets of its verbs, `verb/melee_arc`, `verb/projectile`, `verb/area_effect`,
 `verb/apply_status`, `verb/move_self`, `verb/guard`: each beat by the set of the verb that
 makes it (a blow's strike by the melee arc's, a bolt's release and impact by the
-projectile's, an area's by the area's, a dash by the move's, a parry by the guard's, a cast
-and the zone's word of a hit by the row's first verb's). Those six sets are what every
+projectile's, an area's by the area's, a dash by the move's, a parry by the guard's; another
+body's cast and the zone's word of a hit by the row's first verb's; the own body's cast, heard
+as it is let go, by its bolt's or its area's). Those six sets are what every
 ability sounded like before the table: today's cues are their data, not a case in the code.
 A set's lines are its whole sound: a beat it has no line for is silent, and a status's beats
 are its own set's, `status/<name>`. Patches stay code (2): new ones are few and shared, a
@@ -134,7 +135,7 @@ A line (`<beat> = { patch = "...", ... }`):
 | Field | Means | Default | Takes effect |
 |---|---|---|---|
 | `patch` | one of the patches of 2, never a loop | (required) | now |
-| `pitch` | the playback step, 0.25 to 4; or `"charge"`, the patch's length over the cast's (a charge that ends on the release whatever the cast's time: the ability's script length at the zone's rate) | 1 | now |
+| `pitch` | the playback step, 0.25 to 4; or `"charge"`, the patch's length over the cast's (a charge that ends on the release whatever the cast's time: the ability's script length at the zone's rate); every step is played within the mixer's 0.25 to 4, in both builds | 1 | now |
 | `vary` | plus or minus this share of the pitch by whose it is and how many have started (3.1's spread; today's blows and hits vary by 0.08) | 0 | now |
 | `gain` | over 0 to 1, times the distance's (3.1) | 1 | now |
 | `at` | where it is heard from: `body`, a point of the pose (`head`, `tip`, `palm_l`, `palm_r`, `spawn`, `feet`, `chest`, `over`), `aim`, `impact`, `hit`, `contact`, `listener` | its beat's place | read and kept; each beat is heard where its rule puts it (3) until the effects hand the pose's points to the sound (P8); a voice that follows its source is later still |

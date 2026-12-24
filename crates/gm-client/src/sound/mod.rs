@@ -313,11 +313,14 @@ impl Sound {
         };
         self.started = self.started.wrapping_add(1);
         self.counts.0[heard.cue as usize] += 1;
+        // (The native mixer plays a step of 0.25 to 4 and the browser what it is given: a
+        // set's charge over a cast of a tick or two is the same step in both.)
         let pitch = if heard.vary > 0.0 {
             heard.pitch * cues::spread(heard.key, self.started, heard.vary)
         } else {
             heard.pitch
-        };
+        }
+        .clamp(0.25, 4.0);
         self.send(Command::Cue {
             cue: heard.cue,
             left,

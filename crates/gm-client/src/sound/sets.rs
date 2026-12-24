@@ -405,6 +405,50 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A charge over a cast of one tick (Quickening's, 1/64 s) would be a step of 19: it is
+    /// played at the mixer's 4 in both builds, as the trace says.
+    #[test]
+    fn a_step_past_the_mixer_s_is_its_four() {
+        let dir = std::env::temp_dir().join(format!("gm-charge-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pack = test_content::pack(TickRate::COMBAT);
+        let haste = pack.find("haste").unwrap() + 1;
+        let mut m = own_sets();
+        m.sounds.push(SoundSetEntry {
+            key: "test/quick".into(),
+            lines: vec![SoundLine {
+                charge: true,
+                ..line("cast", "cast", 1.0, 1.0)
+            }],
+        });
+        m.abilities
+            .iter_mut()
+            .find(|a| a.key == "haste")
+            .unwrap()
+            .sound = Some("test/quick".into());
+        let book = Book::new(Some(&m), Some(&pack));
+        let line = book
+            .line(Of::Pack(haste), Beat::Cast, Maker::First(PROJECTILE), DT)
+            .unwrap();
+        assert!(line.pitch > 4.0, "{}", line.pitch);
+        let mut sound = Sound::new(70, true, Some(dir.join("c.wav")));
+        sound.trace_into(&dir.join("c.tsv")).unwrap();
+        sound.set_rate(DT);
+        sound.know(Some(&m), Some(&pack));
+        sound.scene.sample(body(2, 1, 100.0, anim::IDLE, 0));
+        sound.scene.sample(body(2, 2, 100.0, anim::CAST, haste));
+        let listener = Listener {
+            pos: Vec3::ZERO,
+            yaw: 0.0,
+        };
+        sound.end_frame(0.016, listener);
+        sound.finish().unwrap();
+        let trace = std::fs::read_to_string(dir.join("c.tsv")).unwrap();
+        let v: Vec<&str> = trace.lines().nth(1).expect("a voice").split('\t').collect();
+        assert_eq!((v[5], v[6]), ("cast", "4"), "{trace}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// SOUND.md 2.1's `most`: of a line that says it, at most that many start in a frame, the
     /// nearest, each with its layer; other cues are not counted against it.
     #[test]
