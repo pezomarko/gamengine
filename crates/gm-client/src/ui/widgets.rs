@@ -369,11 +369,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if focused {
             self.canvas.layer(LAYER_INK);
             self.outline(b, FOCUS);
-            let mut lines = tip();
-            if let Some(why) = off.filter(|why| !why.is_empty()) {
-                lines.insert(0, (why.to_string(), WARN));
+            // (A tap gives the focus too: under fingers a tip is a held finger's.)
+            if !self.touch {
+                let mut lines = tip();
+                if let Some(why) = off.filter(|why| !why.is_empty()) {
+                    lines.insert(0, (why.to_string(), WARN));
+                }
+                self.tip_for(r, Side::Right, lines);
             }
-            self.tip_for(r, Side::Right, lines);
         }
         click && off.is_none()
     }

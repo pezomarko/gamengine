@@ -273,6 +273,18 @@ redesigned screens are made of, on top of the widgets above:
   and while the widget has the keyboard; `ui.tip_for(subject, side, lines)` shows one now.
   The older tooltips at the pointer (a grid's, an off button's) stay until their screens
   are redone.
+- **Under fingers** (`Ui::touch`, 2026-12-24, WEB.md 3.5). A finger is 40 to 50 dots wide
+  and the kit's buttons are 19 high, so three things differ, and no screen has to know:
+  `ui.button_height()` is 7 dots more and a list's row 10; a finger that lands **beside** a
+  thing to press, within 12 dots, presses it (`touch::aimed`: the nearest one, by the last
+  frame's record; one that landed on something presses that, and a press stays where it was
+  aimed until the finger has moved further than a tap does); and **no tip outlives the
+  finger**: once it lifts nothing is under the pointer any more (a tip stayed over the
+  neighbours of whatever was tapped last, until the next tap), a tap's focus raises none, and
+  a held finger's is there while it is held. On a thing that is off the tip stays until the
+  next touch: it is the reason. `ui.pressed_on(&id, rect, words)` is a press anywhere on what
+  a screen drew itself (creation's cards, `create.card.<style>`). Rejected: a second layout for
+  every screen (nineteen screens twice); a larger scale (the panels are as high as the phone).
 - **The keyboard reaches everything.** A `picture_box`, a `grid` and a `drop_slot` are in
   the Tab order: Enter picks a picture; in a grid the arrows move the pick from thing to
   thing and Enter acts on it as a double click does; a slot with the keyboard says what is
@@ -458,14 +470,17 @@ left is **Back** to the characters, or **Log out** for an account that has none.
 **2. How do you play?** (`front/style.rs`.) One choice of three (`create.style.action`,
 `.rpg`, `.fps`; the arrows move it) across the top of three cards, the one picked edged in
 gold; the body's own style is picked as the step opens and its card says "Suggested for
-this body". Each card: one sentence (`style.<mode>.line`), four rows of what the hands do,
+this body". Each card: one sentence (`style.<mode>.line`; under fingers `line_touch` where the style has
+one, because nobody aims a phone with a mouse), four rows of what the hands do,
 each with its keys as key caps from the action map (`keys::cap`: a browser's Ctrl and Shift
-show by themselves, and nothing here writes a key's name), and what this body holds in that
+show by themselves, and nothing here writes a key's name; one cap once a row: four skills
+under a finger are "bar", not "bar" four times), and what this body holds in that
 style: in First Person the firearm and its shot (`ContentPack::start`), in the hand when
 the body's own weapon is none that shoots, in the inventory beside one that does
 (`stage::Arrival`, the rule of the hub's grant, `gm-hub/src/starter.rs`: a weapon's model
 that a firearm or a shooting blow holds). **On a touch device Classic is first and picked,
-and the other two say that they are best with a mouse and a keyboard.** Under the cards:
+says that it is the easiest on a phone, and the other two that they are best with a mouse and
+a keyboard.** The whole card picks its style, not its head alone. Under the cards:
 any will do, the Yard lets one switch until the rite. Not built: the mockup's still at the
 top of each card (a clip's place): there are no stills yet, and an empty frame says nothing.
 
@@ -543,7 +558,9 @@ The HUD as before, and:
   so no row is ever grey. The bar says where this is. While it is up the body stands (the
   frames sent to the zone hold no keys) and can be hit: there is no pause in a shared
   world, and the menu says so. A replay and an offline walk have the menu too: it is where
-  Quit and the settings are. The rows are words on the left of a button and its key on
+  Quit and the settings are. **Under fingers** its rows are 40 dots high in two columns, the
+  game's windows and Travel at the right, the rest at the left (they were 21 dots high, 4
+  apart: 3.8 mm on a Galaxy S23). The rows are words on the left of a button and its key on
   the right; the equipment and the character's page are `O` and `K` until "my character"
   is one window (they were rows of the menu until 2026-12-24).
 - **Travel**, and `E` at a signpost or a door: 4.7.

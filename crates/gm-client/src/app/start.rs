@@ -201,6 +201,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             tap_fire: None,
             dragged: false,
             rpg_right: None,
+            aimed: None,
+            lifted: false,
         },
     }
 }

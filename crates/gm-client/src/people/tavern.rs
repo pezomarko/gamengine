@@ -65,7 +65,8 @@ fn role(key: &str) -> (&str, &str) {
 /// The tavern into `r`: what was pressed.
 fn draw<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, v: &View, p: &mut Picks) -> Option<Do> {
     let s = ui.scale;
-    let gap = 5.0 * s;
+    // (A finger's buttons are higher: the rows stand closer, and the window as it was.)
+    let gap = if ui.touch { 3.0 } else { 5.0 } * s;
     let (line, h) = (ui.line(), ui.button_height());
     let mut pressed = None;
     let mut button = |ui: &mut Ui<'_, C>, id, at, key: W, why: &Option<String>, what| {
