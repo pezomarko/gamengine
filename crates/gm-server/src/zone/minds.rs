@@ -445,7 +445,7 @@ impl Run {
             return false;
         };
         let character = slot.character;
-        self.passing(character, true);
+        self.passing(character, &trial, true);
         let tx = self.event_tx.clone();
         tokio::spawn(async move {
             let result = link.trial(character, trial.clone(), secs).await;
@@ -471,7 +471,7 @@ impl Run {
         card: Option<Box<(control::TrialResult, String, String)>>,
         result: Result<gm_hub_proto::protocol::TrialPass, String>,
     ) {
-        self.passing(character, false);
+        self.passing(character, &trial, false);
         // The body the character has now (it may have left, or come back as another).
         let body = self.body_of(character);
         let pass = match result {

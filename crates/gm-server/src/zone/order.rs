@@ -89,8 +89,13 @@ impl Run {
         self.director.set_order(&mut self.zone, body, shut, needs);
     }
 
-    /// A pass of `character` goes to the hub, or the hub has answered it.
-    pub(super) fn passing(&mut self, character: CharacterId, out: bool) {
+    /// A pass of `character` goes to the hub, or the hub has answered it. Only a stage's own
+    /// trial makes its room one he needs no more: who has a role's trial of a fight and not
+    /// the stage's needs that fight again, and is told how soon.
+    pub(super) fn passing(&mut self, character: CharacterId, trial: &str, out: bool) {
+        if self.pack.stage_of(trial).is_none() {
+            return;
+        }
         let count = self.order.passing.entry(character).or_default();
         *count = if out {
             *count + 1
