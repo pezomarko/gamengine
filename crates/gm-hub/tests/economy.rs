@@ -1579,19 +1579,43 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
     let parts = ["core/iron".to_string(), "frame/oak".to_string()];
     let form_of = |t: &str| (t == "sword").then(|| "break_armor".to_string());
     // The rite wakes it (tests/rite.rs has the rite itself), in the weapon chosen, once.
+    // It binds a build: this character is given a Soldier's, and a zone to stand in (the
+    // build's first write makes its number 1).
+    let (_, pack) = tables();
+    let (soldier, body) = pack
+        .bodies
+        .iter()
+        .enumerate()
+        .find(|(_, b)| b.key == "soldier")
+        .expect("the Soldier ships");
+    let element = body.element.map_or(
+        gm_core::matrix::Aspects::NONE,
+        gm_core::matrix::Aspects::one,
+    );
+    let build = gm_core::build::Build::of_body(
+        &pack,
+        soldier as u16,
+        body.mode,
+        body.suggested,
+        element,
+        Vec::new(),
+    )
+    .unwrap();
     sqlx::query(
-        "update characters set location_kind = 'zone', location_zone = 'town' where id = $1",
+        "update characters set build = $2, location_kind = 'zone', location_zone = 'town' \
+         where id = $1",
     )
     .bind(me)
+    .bind(serde_json::to_value(&build).unwrap())
     .execute(econ_pool(&econ))
     .await
     .unwrap();
     let old = econ.grant_item(me, "sword", &parts, None).await.unwrap();
     hold(&econ, me, old).await;
-    let bound = econ.bind(me, "town", Some(old), 0, form_of).await.unwrap();
+    let bound = econ.bind(me, "town", Some(old), 1, form_of).await.unwrap();
     assert_eq!(bound.woke.as_deref(), Some("break_armor"));
     assert_eq!(
-        econ.bind(me, "town", Some(old), 0, form_of).await,
+        econ.bind(me, "town", Some(old), 1, form_of).await,
         Err(gm_hub::rite::Refused::Done),
         "once"
     );
