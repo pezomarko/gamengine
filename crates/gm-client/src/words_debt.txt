@@ -23,7 +23,6 @@ characters | weapon
 entering | entering a-zone-with-a-long-name
 entering | waiting for the zone
 equipment | Bag
-equipment | asking the hub
 forge | a craft needs exactly one core and one frame
 forge | armour
 forge | catalyst
@@ -65,20 +64,12 @@ inventory | 1000 u/s
 inventory | 14  +10.0/s
 inventory | Bag
 inventory | DEF
-inventory | asking the hub
-inventory | crossbow
-inventory | electric -11.1%  other elements -9.9%
 inventory | evasion
-inventory | slash +11.0%  electric +9.5%
 inventory | speed
-inventory | sword
-inventory | the hub could not be asked: try again. This may be old: close it and look again
 inventory | ward
 inventory | x0.67
 inventory | x0.80
 inventory | x1.20
-inventory | you are between zones: try again in a moment. This may be old: close it and look again
-inventory | you wear: slash +11.0%  air +9.5%
 keys | fire
 keys | quick items from the bag
 keys | your points and your kit
@@ -116,19 +107,14 @@ new character | veteran
 new character | ward 6%
 new character | weapon
 new character | whelp
-price | asking the hub
-price | crossbow  electric -11.1%
-price | the hub could not be asked: try again. This may be old: close it and look again
 settings | mouse sensitivity: 0.07
 settings | volume: 70.00
 sheet | 1000 u/s
 sheet | 14  +10.0/s
 sheet | Bag
 sheet | DEF
-sheet | asking the hub
 sheet | evasion
 sheet | speed
-sheet | the hub could not be asked: try again. This may be old: close it and look again
 sheet | ward
 sheet | x0.67
 sheet | x0.80
@@ -138,17 +124,6 @@ smithy | edge 30 of 250  the standard
 smithy | frames
 smithy | iron  a core, for crafting
 smithy | opal  a gem, for crafting
-stall | asking the hub
-stall | crossbow
-stall | electric -11.1%  other elements -9.9%
-stall | you are between zones: try again in a moment. This may be old: close it and look again
-stall | you wear: slash +11.0%  air +9.5%
-storage | asking the hub
-storage | crossbow
-storage | slash +11.0%  electric +9.5%
-storage | storage
-storage | sword
-storage | you wear: slash +11.0%  air +9.5%
 tavern | frostweaver: infiltrator in leather, support
 tavern | hired 12x
 tavern | tavern

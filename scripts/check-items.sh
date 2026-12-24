@@ -206,9 +206,14 @@ provide() { # character
 # needs.
 # (An edge of 40 is 40 / 1100 = 3.6% of slash since the gear term widened, MATRIX.md 19,
 # 2026-10-19; it was 40 / 2000 = 2.0%.)
-KIT_ROW="kit ×2  heals 30, used with F"
-# What is in the bag after them: the three it arrived with and these two.
-KITS_ROW="kit ×5  heals 30, used with F"
+# (By ids since 2026-12-24, the inventory's own window: `#stall.item.<template>`,
+# `#bag.item.<template>`, `#bag.quick.<key>`, `#stall.act`, `#bag.wear`. Where two things of
+# one template are on the screen, the bought sword and the soldier's own, the one meant is
+# named by what its cell says: its name and the strongest thing it does.)
+# What is in the inventory after the kits: the three it arrived with and these two.
+KITS='#bag.item.kit says "Bandage ×5"'
+# The bought sword: iron, an edge of 40; the soldier's own is tin, +2%.
+SWORD="Sword  Slash damage +4%"
 purchase() {
   cat <<EOS
 wait screen game
@@ -217,28 +222,34 @@ say at the stall
 key E
 wait screen stall
 expect "Keeper's stall"
-expect "2 g 70 s"
-expect "a weapon, 40 of 250"
-expect "you wear: slash +1.8%"
-click "sword  slash +3.6%"
-click Buy
-expect "bought: it is in the inventory"
-expect "1 g 50 s"
-click "$KIT_ROW"
-click Buy
-expect "bought: it is in the inventory"
-expect "30 s"
+expect "2 gold 70 silver"
+expect "Quality 40 of 250"
+expect "You wear Sword: Slash damage +2%"
+expect #stall.act says "Buy"
+click #stall.item.sword
+click #stall.act
+expect "Bought. It is in your inventory."
+expect "1 gold 50 silver"
+expect #stall.act off
+click #stall.item.kit
+click #stall.act
+expect "Bought. It is in your inventory."
+expect "30 silver"
 key Escape
 wait screen game
 key I
 wait screen inventory
-expect "30 s"
-expect "$KITS_ROW"
-drag "$KITS_ROW" "bar 8"
-expect "the bar is set"
-click "sword  slash +3.6%"
-click Wear
-expect "sword  slash +3.6%  worn"
+expect "30 silver"
+expect $KITS
+expect #bag.use off
+drag #bag.item.kit #bag.quick.8
+expect "The bar is set."
+expect #bag.use on
+click "$SWORD"
+expect #bag.sell off
+click #bag.wear
+expect "$SWORD  Worn"
+expect "Worn: Main hand"
 say worn
 key Escape
 wait screen game
@@ -246,11 +257,12 @@ key Escape
 wait screen menu
 click Inventory
 wait screen inventory
-expect "sword  slash +3.6%  worn"
-click Storage
+expect "$SWORD  Worn"
+click #bag.storage
 wait screen storage
-expect "nothing is stored"
-click Back
+expect "Nothing is stored."
+expect #storage.take off
+click #storage.back
 wait screen inventory
 key Escape
 wait screen game
@@ -269,16 +281,16 @@ say at the stall
 key E
 wait screen stall
 expect "Keeper's stall"
-expect "2 g 70 s"
-click "$KIT_ROW"
-click Buy
-expect "bought: it is in the inventory"
-expect "1 g 50 s"
+expect "2 gold 70 silver"
+click #stall.item.kit
+click #stall.act
+expect "Bought. It is in your inventory."
+expect "1 gold 50 silver"
 key Escape
 wait screen game
 key I
 wait screen inventory
-expect "$KITS_ROW"
+expect $KITS
 key Escape
 wait screen game
 key F
@@ -363,7 +375,7 @@ EOS
   t_stall="$(stamp "$tmp/buy.log" "ui-script: at the stall" $pid)" || t_stall=""
   t_worn="$(stamp "$tmp/buy.log" "ui-script: worn" $pid)" || t_worn=""
   if wait $pid && /usr/bin/grep -aq '^ui-script: ok' "$tmp/buy.log"; then
-    ok "by script: the stall at the counter, a sword and two kits bought at the prices shown, the purse 2 g 40 s lighter, the sword worn, the same through the menu, the storage empty"
+    ok "by script: the stall at the counter, a sword and two kits bought at the prices shown, the purse 2 gold 40 silver lighter, the sword worn, the same through the menu, the storage empty"
   else
     show "$tmp/buy.log"; fail "the purchase by script did not reach its end"; return
   fi
@@ -388,8 +400,8 @@ say press escape
 wait screen game
 say press i
 wait screen inventory
-expect "sword  slash +3.6%  worn"
-expect "$KITS_ROW"
+expect "$SWORD  Worn"
+expect $KITS
 say press escape again
 wait screen game
 say press f

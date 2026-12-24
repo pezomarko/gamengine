@@ -249,7 +249,9 @@ provide() { # character
 # 3.6% more dealt and 40 / 1140 = 3.5% less taken since MATRIX.md 19, 2026-10-19; both 2.0%
 # before. The slot holds the soldier's own tin sword from its first second, START.md 4,
 # 2026-12-24. The iron one is the same model and no change of look, so the dagger goes into
-# the hand between them: two changes for the zone to announce.)
+# the hand between them: two changes for the zone to announce. The inventory's cells by
+# their ids since 2026-12-24, and the iron sword, beside the tin one of its template, by
+# what its cell says: 3.6% is "+4%" in whole per cents, WORDS.md 3.5.)
 dressing() {
   cat <<'EOS'
 wait screen game
@@ -258,17 +260,17 @@ say in the town
 key I
 wait screen inventory
 expect image item/sword
-click Equipment
+click #bag.gear
 expect "weapon: sword"
 say inventory
-drag "dagger  slash +3.6%" weapon
+drag #bag.item.dagger #bag.place.weapon
 expect "weapon: dagger"
-drag "sword  slash +3.6%" weapon
+drag "Sword  Slash damage +4%" #bag.place.weapon
 expect "weapon: sword"
-expect "sword  slash +3.6%  worn"
+expect "Sword  Slash damage +4%  Worn"
 say worn
-hover "cuirass  physical -3.5%"
-expect "tooltip: cuirass"
+hover #bag.item.cuirass
+expect "tooltip: Jerkin"
 say tooltip
 key Escape
 wait screen game
