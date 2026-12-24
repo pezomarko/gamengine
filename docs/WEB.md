@@ -655,9 +655,9 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 
 | What | Budget | Measured |
 |---|---|---|
-| `gm-client-webgpu_bg.wasm` | 1 MiB; **2 MiB from Phase 14** (below) | 905,937 bytes |
+| `gm-client-webgpu_bg.wasm` | 1 MiB; **2 MiB from Phase 14** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1) |
 | the same, brotli -q 11 | 384 KiB; **768 KiB from Phase 14** | 298,756 bytes |
-| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below) | 2,899,339 bytes |
+| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
 | the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23** | 871,977 bytes |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
 | navigation to the first frame, loopback | 3 s | 142–192 ms (WebGPU), 258–292 ms (WebGL2) |
@@ -674,8 +674,14 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 The browser sends 6.6 KB/s where a native client sends 5.5: HTTP/3 datagram framing and
 Chromium's acknowledgement pattern, counted by the zone's QUIC statistics.
 
-The whole first download of the WebGPU build, compressed: 299 KB of `.wasm`, about 25 KB of
-JavaScript and HTML, and the arena's 0.4 MB map with its lightmaps.
+The whole first download of the WebGPU build, compressed, was 299 KB of `.wasm`, about
+25 KB of JavaScript and HTML, and the arena's 0.4 MB map with its lightmaps (2026-10).
+On 2026-12-24 the `.wasm` is 558 KB compressed (1,122,924 for WebGL2), a map is 0.4 to
+1.3 MB, and before the first frame the world's art is the pack's index alone, 5.5 KB;
+behind it come the tiles the map wears (4.1): 0.96 MB for the town on a phone or a
+software GPU, 3.8 MB on a desktop GPU, none of it on a second visit. The stream and its
+store added 19,525 bytes to the WebGPU `.wasm` and 20,217 to the WebGL2 one (CI's `sizes`
+job against main the same day).
 
 **The megabyte, raised (2026-10-03).** With 39,111 bytes left after Phase 13 and a phase of
 screens ahead (LOOK.md), the director allowed the WebGPU build "double or triple, as long
