@@ -228,6 +228,7 @@ fn show_hit(
     let known = others.iter().any(|e| e.id == on && e.health.is_some());
     (heard && known).then_some(Struck::Body {
         id: on,
+        by: w.by,
         at,
         tick: w.stamp,
     })
@@ -1300,6 +1301,9 @@ impl App {
         }
         o.pack = Some(pack);
         o.bar_wanted = true;
+        // What each of the pack's abilities sounds like (SOUND.md 2.1): the bundle's sets.
+        self.sound
+            .know(self.content.manifest.as_ref(), o.pack.as_ref());
     }
 
     /// What the zone says to its game master (GM.md).
@@ -2479,6 +2483,7 @@ impl App {
             use gm_core::trace::CollisionWorld;
             bsp.trace(Hull::Point, from, to).fraction < 1.0
         };
+        self.sound.kit(&c.sheet.kit);
         self.sound.feed(c.tracks(), seen.t, &world);
         let anims = std::mem::take(&mut c.own_anims);
         if c.synced() {

@@ -1,0 +1,58 @@
+# The sound sets (docs/CONTENT.md 3, docs/SOUND.md 2.1, docs/FEEL.md 4): what each beat of an
+# ability plays. An ability's row names its set with `sound = "<key>"`; a row without one is
+# heard by `verb/<verb>`, the set of the verb that makes each beat (a blow's strike the melee
+# arc's, a bolt's release and impact the projectile's, an area's the area's, a dash the move's,
+# a parry the guard's; a cast and a hit the row's first verb's). The six below are what every
+# row sounded like before the table existed, to the bit: they are today's sound, as data.
+#
+# A line:  <beat> = { patch = "...", pitch = 1.0, vary = 0.0, gain = 1.0, at = "...",
+#                     stop = ["..."], most = N, layer = { patch = "...", pitch = 1.0, gain = 1.0 } }
+#   beat   windup strike recovery | cast release travel impact impact_body | hit caught |
+#          mark pulse ends | cut refused | open parried whiff (gm_model::sound::Beat)
+#   patch  one of the synthesiser's (docs/SOUND.md 2), never a loop
+#   pitch  the playback step, 0.25 to 4 (2: an octave up, half as long); or "charge": the
+#          patch's length over the cast's, so that it ends on the release
+#   vary   plus or minus this share of the pitch, by whose it is and how many have started
+#   gain   over 0 to 1, times the distance's
+#   at     where it is heard from: body head tip palm_l palm_r spawn feet chest over aim impact
+#          hit contact listener (today every beat is heard where its own rule puts it: 2.1)
+#   stop   the beats that stop it with a short fade (read now; heard with the mixer's stop)
+#   most   at most this many of it start in one frame, the nearest
+#   layer  a second patch started with it, from its place
+# A beat a set has no line for is silent.
+
+[[set]]
+key = "verb/melee_arc"
+strike = { patch = "swing", vary = 0.08 }
+hit = { patch = "hit", vary = 0.08 }
+
+[[set]]
+key = "verb/projectile"
+cast = { patch = "cast" }
+release = { patch = "launch" }
+impact = { patch = "impact" }
+impact_body = { patch = "impact" }
+hit = { patch = "hit", vary = 0.08 }
+
+[[set]]
+key = "verb/area_effect"
+cast = { patch = "cast" }
+release = { patch = "burst" }
+impact = { patch = "burst" }
+hit = { patch = "hit", vary = 0.08 }
+
+[[set]]
+key = "verb/apply_status"
+cast = { patch = "cast" }
+hit = { patch = "hit", vary = 0.08 }
+
+[[set]]
+key = "verb/move_self"
+cast = { patch = "cast" }
+release = { patch = "dash" }
+hit = { patch = "hit", vary = 0.08 }
+
+[[set]]
+key = "verb/guard"
+parried = { patch = "parry" }
+hit = { patch = "hit", vary = 0.08 }

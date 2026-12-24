@@ -103,7 +103,10 @@ Sound and look are content. An ability's row names a **sound set** (its `sound` 
 patch, pitch, gain and layer each beat plays) and an **effect recipe** (its `fx` key: what
 each beat draws from the row's own shape, reach and element); `gm-tools content check`
 refuses a name it does not know. Patches stay code, synthesised at start, pinned by hash,
-the same bytes in the native and the browser build (docs/SOUND.md 1.2). Effects stay unlit
+the same bytes in the native and the browser build (docs/SOUND.md 1.2). The sound sets are
+built (2026-12-24, AP5): `assets/content/sounds.toml`, a line a beat (SOUND.md 2.1); a row
+without `sound` is heard by its verbs' sets, which are the sound of before the table, and the
+client's cues of today (SOUND.md 3) are those sets' beats. Effects stay unlit
 triangles (docs/LOOK.md 13) unless this document argues for more with a frame cost. Clips
 come from the two CC0 libraries or are keyed on the rig (docs/MODELS.md 9). The ability in
 use is already known to every client while it is wound up, swung, recovered or cast, so
@@ -452,6 +455,44 @@ that is not marked "by design, because".
   hit is told (a wall, the air, an end this client does not draw); in the own hand's 42 on the
   frame its word comes; in another body's 3,276 never. Rejected: the counter at the word's
   coming (it is drawn over a bolt in flight).
+- 2026-12-24. Sound sets as content (package AP5, coder seat; 4, SOUND.md 2.1 and 3,
+  CONTENT.md 3 and 5). The patches moved to `gm_model::sound` unchanged (the twenty hashes
+  pinned as before); `sounds.toml` holds the six verbs' sets, today's sound as data; a row's
+  `sound` is read and checked; the manifest carries the sets (format 10, 513 bytes); the
+  client's cues of today play their beat's line of the acted ability's set. Measured: a
+  scripted fight of every rule of SOUND.md 3 (`sound/fight.rs`, 39 voices) renders to the
+  same WAV on 72e8c9b1 and with the sets, to the byte (882,044 bytes, FNV-1a
+  0xf1bccacd0551a88c; its test pins it). Decided by the coder, for the architect to confirm:
+  1. The beats are eighteen names: `windup`, `strike`, `recovery`; `cast`, `release`,
+     `travel`, `impact`, `impact_body`; `hit`, `caught`; `mark`, `pulse`, `ends`; `cut`,
+     `refused`; `open`, `parried`, `whiff` (a guard's three, which the first kit's Parry
+     needs and the brief's list did not name). `impact_body` is the first kit's "impact on a
+     body": a bolt's end beside a body, which the client already tells from the world's (48
+     units), so that a bolt's hit can be its impact and the zone's word of it silent.
+  2. Today's rules are these beats: a stance's swing the `strike`, a stance's cast the
+     `cast`, a bolt's first sample its `release`, its end its `impact` or `impact_body`, an
+     area's first sample a spell's `release` or, made by a bolt, that bolt's `impact`, a dash
+     the move's `release`, the word of a hit its `hit`, a parry's `parried`; the own body's
+     Fire and Area its `cast`, heard as it is let go, as today (nothing marks the own cast's
+     first tick: SORCERESS-KIT.md 6 #8, P6). Rejected: the own Fire as the `release` with a
+     line of its own for the own body (a field for whose a line is, and the area's copy from
+     the zone heard twice in a kit's set).
+  3. A row without `sound` is heard by the set of the verb that makes each beat, not by its
+     first verb's: the Fireball (a bolt that bursts) makes today's `impact` and `burst`
+     both, and one set of one verb cannot give a bolt's end and its area two patches for one
+     beat. A cast and a word of a hit take the row's first verb's set.
+  4. The ability of a cue, where the wire names none: another's bolt and area by what its
+     owner last acted; the own drawn bolt's end by the own body's last shot (`Effects::fly`
+     does not say which bolt ended: one line in `fx.rs`, not this package's file, would make
+     it exact); a word of a hit by its striker's last acting; a dash and a parry by the
+     move's and the guard's sets (no `acting` with them; A1 3.3's W3).
+  5. No code stands in for a missing table: a client without a manifest hears no ability's
+     beat, as it draws no prop (CONTENT.md 1.4). Its body's own sounds stay code.
+  6. What a line says that has no machinery yet is read, checked and kept, and plays nothing
+     different: `at` (each beat is heard where its rule puts it; the pose's points with P8),
+     `stop` (with a voice the mixer can stop, P6). The beats no cue makes yet (`windup`,
+     `recovery`, `travel`, `caught`, `mark`, `pulse`, `ends`, `cut`, `refused`, `open`,
+     `whiff`) wait for P6's cues.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

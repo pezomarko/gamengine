@@ -1,10 +1,14 @@
 //! Sound (SOUND.md): patches synthesized at start, cues inferred from what the client
-//! draws, a mixer of our own on the native device, the browser's own nodes in the browser.
+//! draws, an ability's beats played as its sound set says (SOUND.md 2.1), a mixer of our own
+//! on the native device, the browser's own nodes in the browser.
 
 pub mod cues;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod device;
+#[cfg(test)]
+mod fight;
 pub mod mixer;
+pub mod sets;
 pub mod synth;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
@@ -83,12 +87,19 @@ pub(crate) fn read_tracks(
             if tick as f32 > render_tick {
                 break;
             }
-            let (kind, owner, harmful, shot) = match e.spawn {
-                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0),
+            let (kind, owner, harmful, shot, def) = match e.spawn {
+                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0, 0),
                 SpawnInfo::Projectile {
-                    owner, input_tick, ..
-                } => (cues::Kind::Projectile, owner, true, input_tick),
-                SpawnInfo::Area { owner, harmful, .. } => (cues::Kind::Area, owner, harmful, 0),
+                    owner,
+                    input_tick,
+                    def,
+                } => (cues::Kind::Projectile, owner, true, input_tick, def),
+                SpawnInfo::Area {
+                    owner,
+                    harmful,
+                    def,
+                    ..
+                } => (cues::Kind::Area, owner, harmful, 0, def),
             };
             let first = scene.sample(Sample {
                 id,
@@ -105,6 +116,8 @@ pub(crate) fn read_tracks(
                     Vec3::ZERO
                 },
                 shot,
+                acting: e.acting,
+                def,
             });
             if first {
                 saw[e.spawn.kind() as usize] += 1;
@@ -240,9 +253,27 @@ impl Sound {
         }
     }
 
-    /// The samples' clock: seconds a tick of the zone played.
+    /// The samples' clock: seconds a tick of the zone played. (The sound sets stay.)
     pub fn set_rate(&mut self, dt: f32) {
+        let book = std::mem::take(&mut self.scene.book);
         self.scene = Scene::new(dt);
+        self.scene.book = book;
+    }
+
+    /// The sound sets for the zone's pack (SOUND.md 2.1): the bundle's, each of the pack's
+    /// abilities resolved to its row's set by its key. Called when the pack comes.
+    pub fn know(
+        &mut self,
+        manifest: Option<&gm_model::manifest::Manifest>,
+        pack: Option<&gm_core::build::ContentPack>,
+    ) {
+        self.scene.book = sets::Book::new(manifest, pack);
+    }
+
+    /// The own kit, by the pack's ids of its slots (cheap when it has not changed): what its
+    /// predicted actions are heard by.
+    pub fn kit(&mut self, kit: &gm_core::build::Kit) {
+        self.scene.book.kit(kit);
     }
 
     fn send_master(&mut self) {
@@ -270,18 +301,22 @@ impl Sound {
         }
     }
 
-    /// Start a cue at a place, as the listener hears it.
+    /// Start a cue at a place, as the listener hears it, at its line's pitch and gain.
     fn start(&mut self, listener: Listener, heard: Heard) {
         let Some((left, right)) = ears(listener, heard.at) else {
             return;
         };
+        let (left, right) = if heard.gain == 1.0 {
+            (left, right)
+        } else {
+            (left * heard.gain, right * heard.gain)
+        };
         self.started = self.started.wrapping_add(1);
         self.counts.0[heard.cue as usize] += 1;
-        let pitch = match heard.cue {
-            Cue::StepA | Cue::StepB | Cue::Hit | Cue::Stagger | Cue::Swing | Cue::Land => {
-                cues::pitch_of(heard.key, self.started)
-            }
-            _ => 1.0,
+        let pitch = if heard.vary > 0.0 {
+            heard.pitch * cues::spread(heard.key, self.started, heard.vary)
+        } else {
+            heard.pitch
         };
         self.send(Command::Cue {
             cue: heard.cue,
@@ -368,6 +403,12 @@ impl Sound {
                 cue,
                 at: None,
                 key: 0,
+                pitch: 1.0,
+                vary: 0.0,
+                gain: 1.0,
+                group: 0,
+                most: 0,
+                layer: false,
                 #[cfg(not(target_arch = "wasm32"))]
                 rule: cues::Rule::Screen,
             },
@@ -649,6 +690,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let (wav, trace) = (dir.join("t.wav"), dir.join("t.tsv"));
         let mut sound = Sound::new(70, true, Some(wav.clone()));
+        // (The bundle's sets, as a client has them: the own bolt's end is the verbs' impact.)
+        sound.scene.book = sets::Book::shipped(None);
         sound.trace_into(&trace).unwrap();
         let listener = Listener {
             pos: Vec3::ZERO,

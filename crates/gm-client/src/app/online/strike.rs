@@ -29,6 +29,14 @@ use crate::sound::cues::{OwnNow, Scene};
 use crate::sound::read_tracks;
 use crate::sound::synth::Cue;
 
+/// A scene that hears as a client with the committed bundle does (SOUND.md 2.1): every
+/// ability's beat by the verbs' sets.
+fn heard_scene(dt: f32) -> Scene {
+    let mut scene = Scene::new(dt);
+    scene.book = crate::sound::sets::Book::shipped(None);
+    scene
+}
+
 /// The frame rates the blow is drawn at.
 const FPS: [f32; 3] = [30.0, 60.0, 144.0];
 /// The update bands (PROTOCOL.md 5), by the body's distance from the eye: every tick to
@@ -380,7 +388,7 @@ fn other_case(o: &Other) -> Found {
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
     let mut effects = Effects::default();
-    let mut scene = Scene::new(dt);
+    let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
@@ -551,7 +559,7 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
     let mut effects = Effects::default();
-    let mut scene = Scene::new(dt);
+    let mut scene = heard_scene(dt);
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
     let mut accumulator = phase * dt;
@@ -682,7 +690,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
         .expect("a snapshot");
     assert!(c.synced());
     let mut effects = Effects::default();
-    let mut scene = Scene::new(dt);
+    let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
     let mut found = OwnHit {
@@ -899,7 +907,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         .expect("a snapshot");
     assert!(c.synced());
     let mut effects = Effects::default();
-    let mut scene = Scene::new(dt);
+    let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
     let mut found = Bolt {

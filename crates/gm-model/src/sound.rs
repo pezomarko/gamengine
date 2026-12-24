@@ -460,14 +460,20 @@ fn saw_table(lowest: f32) -> Vec<f32> {
     table
 }
 
-/// Render a patch to mono samples at `RATE`, its peak at 0.8 times its level.
-pub fn render(patch: &Patch) -> Vec<f32> {
+/// How many samples a patch renders to before a loop's fold (`render`): what a charge is
+/// timed by (SOUND.md 2.1: the patch's length over the cast's).
+pub fn samples(patch: &Patch) -> usize {
     let secs = if patch.looped {
         LOOP_SECS
     } else {
         patch.parts.iter().map(Part::millis).fold(0.0_f32, f32::max) / 1000.0
     };
-    let len = (secs * RATE as f32).round() as usize;
+    (secs * RATE as f32).round() as usize
+}
+
+/// Render a patch to mono samples at `RATE`, its peak at 0.8 times its level.
+pub fn render(patch: &Patch) -> Vec<f32> {
+    let len = samples(patch);
     let mut out = vec![0.0_f32; len];
     for (i, part) in patch.parts.iter().enumerate() {
         render_part(patch, part, seed(patch.name, i), &mut out);
@@ -632,4 +638,144 @@ pub fn fingerprint_all(patches: &[Vec<f32>]) -> u64 {
         }
     }
     h
+}
+
+impl Cue {
+    /// The patch of this name, when the synthesiser has one (a sound set names patches by
+    /// name: CONTENT.md 3).
+    pub fn named(name: &str) -> Option<Cue> {
+        Cue::ALL.into_iter().find(|c| c.name() == name)
+    }
+}
+
+/// The beats a sound set names (FEEL.md 2 and 4, SOUND.md 2.1): what happens to an ability,
+/// a guard or a status that can be heard, by the names `assets/content/sounds.toml` and the
+/// manifest use. Which of them the client hears today, and from what, is SOUND.md 3's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum Beat {
+    /// A blow's wind-up begins.
+    Windup,
+    /// A blow strikes: the swing's first tick.
+    Strike,
+    /// A blow's recovery begins.
+    Recovery,
+    /// A spell's cast begins.
+    Cast,
+    /// A spell is let go: a bolt leaves, an area lands, a move goes.
+    Release,
+    /// A bolt in flight.
+    Travel,
+    /// A bolt or an area met the world (or ended, where what it met is not known).
+    Impact,
+    /// A bolt met a body, heard where it ended.
+    ImpactBody,
+    /// The zone's word that a blow took health, shown on the drawn blow.
+    Hit,
+    /// Each body an area caught, from its word.
+    Caught,
+    /// A status lands on a body.
+    Mark,
+    /// A lasting status's pulse (a Burn's).
+    Pulse,
+    /// A status ends.
+    Ends,
+    /// A cast cut off before its release.
+    Cut,
+    /// A press refused.
+    Refused,
+    /// A guard's window opens: a parry raised, a block begun.
+    Open,
+    /// A guard turned a blow.
+    Parried,
+    /// A guard's window closed on nothing.
+    Whiff,
+}
+
+pub const BEATS: usize = 18;
+
+impl Beat {
+    pub const ALL: [Beat; BEATS] = [
+        Beat::Windup,
+        Beat::Strike,
+        Beat::Recovery,
+        Beat::Cast,
+        Beat::Release,
+        Beat::Travel,
+        Beat::Impact,
+        Beat::ImpactBody,
+        Beat::Hit,
+        Beat::Caught,
+        Beat::Mark,
+        Beat::Pulse,
+        Beat::Ends,
+        Beat::Cut,
+        Beat::Refused,
+        Beat::Open,
+        Beat::Parried,
+        Beat::Whiff,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Beat::Windup => "windup",
+            Beat::Strike => "strike",
+            Beat::Recovery => "recovery",
+            Beat::Cast => "cast",
+            Beat::Release => "release",
+            Beat::Travel => "travel",
+            Beat::Impact => "impact",
+            Beat::ImpactBody => "impact_body",
+            Beat::Hit => "hit",
+            Beat::Caught => "caught",
+            Beat::Mark => "mark",
+            Beat::Pulse => "pulse",
+            Beat::Ends => "ends",
+            Beat::Cut => "cut",
+            Beat::Refused => "refused",
+            Beat::Open => "open",
+            Beat::Parried => "parried",
+            Beat::Whiff => "whiff",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Beat> {
+        Beat::ALL.into_iter().find(|b| b.name() == name)
+    }
+}
+
+/// Where a line of a set says it is heard from (SOUND.md 2.1): the acting body, a point of
+/// its pose (SORCERESS-KIT.md 0.3's anchors), where its thing ended or landed, the listener.
+pub const PLACES: [&str; 14] = [
+    "body", "head", "tip", "palm_l", "palm_r", "spawn", "feet", "chest", "over", "aim", "impact",
+    "hit", "contact", "listener",
+];
+
+/// The six verbs (VOCABULARY.md, the step keys of `abilities.toml`): an ability whose row
+/// names no set is heard by `verb/<verb>`, the set of the verb that makes each beat.
+pub const VERBS: [&str; 6] = [
+    "melee_arc",
+    "projectile",
+    "area_effect",
+    "apply_status",
+    "move_self",
+    "guard",
+];
+
+/// The index in `VERBS` of a step's verb.
+pub fn verb_index(verb: &gm_core::vocab::Verb) -> usize {
+    use gm_core::vocab::Verb;
+    match verb {
+        Verb::MeleeArc(_) => 0,
+        Verb::Projectile(_) => 1,
+        Verb::AreaEffect(_) => 2,
+        Verb::ApplyStatus(_) => 3,
+        Verb::MoveSelf(_) => 4,
+        Verb::Guard(_) => 5,
+    }
+}
+
+/// The set a verb's beats are heard by when a row names none.
+pub fn verb_set(verb: usize) -> String {
+    format!("verb/{}", VERBS[verb.min(VERBS.len() - 1)])
 }
