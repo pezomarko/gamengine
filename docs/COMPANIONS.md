@@ -437,6 +437,9 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
     an archer who gives ground may neither strike nor be struck, and without this a new
     Elder who only heals stood before the Gate with her squad looking on, for ever.
 
+  While it waits, a companion that has one of them in sight within 20 m says so in its row of
+  the HUD: "waits for your first blow" (`Squad::held`, `Doing::Wait`, LOOK.md 3.1).
+
   Then it fights as before. In a room he has passed, in a fight that is no stage's, for a
   human whose journey nobody told the director (a zone without a hub) nothing waits. **Each
   commander opens for his own squad**: another person of the party, or his squad, is nobody's
@@ -993,7 +996,8 @@ Protocol version byte **3** (PROTOCOL.md 14):
   it that is not a boon: what its look says). A commander's own companions are always sent;
   in the stance, squad sight (5.2).
 - Control: `Order`, `OrderRefused`, `Squad(Vec<SquadEntry>)` (to the commander, on change:
-  id, name, role, order, maximum health, recruit or hire), `Encounter`, `Loot`, `Trial`;
+  id, name, role, order, maximum health, recruit or hire; since v42 what it does now, as its
+  mind has it: `Companion::doing`, PROTOCOL.md 48, LOOK.md 3.1), `Encounter`, `Loot`, `Trial`;
   `PlayerEntry` and `PlayerInfo` carry `kind`: human, companion of an owner, or creature of a
   definition.
 - Content pack: `creatures`, `trials`; abilities carry `squad` and `creature`.
