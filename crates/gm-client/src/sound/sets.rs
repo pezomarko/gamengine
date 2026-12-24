@@ -1020,6 +1020,14 @@ mod tests {
                 tick: 20,
             });
         }
+        // (Its words come a tick before its area's sample: held until it lands.)
+        assert!(s.take(Vec3::ZERO).is_empty());
+        s.sample(Sample {
+            kind: Kind::Area,
+            owner: 3,
+            harmful: true,
+            ..body(60, 21, 300.0, 0, 0)
+        });
         let caught = s.take(Vec3::ZERO);
         let xs: Vec<f32> = caught.iter().map(|h| h.at.unwrap().x).collect();
         assert_eq!(xs, [100.0, 200.0, 300.0], "{:?}", heard(&mut s));
@@ -1028,6 +1036,16 @@ mod tests {
                 .iter()
                 .all(|h| h.cue == Cue::Impact && h.rule == Rule::WordHit)
         );
+        // A word long after its area (a Burn's pulse): no catch, and her sets have no `hit`.
+        let late = Vec3::new(400.0, 0.0, 32.0);
+        s.struck(Struck::Body {
+            id: 10,
+            by: 3,
+            at: late,
+            tick: 90,
+        });
+        s.sample(body(10, 120, 400.0, anim::IDLE, 0));
+        assert!(s.take(Vec3::ZERO).is_empty(), "a pulse is no catch");
         // A status by its bit: Quickened lands on a body and ends; on the own body too.
         let haste = 1u32 << Status::Haste.index();
         let mut s = Scene::new(DT);

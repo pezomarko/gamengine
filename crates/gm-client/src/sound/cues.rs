@@ -50,6 +50,9 @@ pub const CUES_PER_FRAME: usize = 8;
 const SPREAD: f32 = 0.08;
 /// No beat: a body's own sound or a screen's (`Heard::beat`).
 pub const NO_BEAT: u8 = u8::MAX;
+/// A word of a hit this near its striker's area's landing is a body that area caught (the
+/// own hand's, a round trip more: its words come as they come).
+const CAUGHT_SECS: f32 = 0.3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -367,6 +370,18 @@ pub struct Scene {
     landed_at: f32,
     /// The own body's statuses, as its prediction had them last frame.
     own_mask: Option<u32>,
+    /// When each body's area last landed (its first sample's tick, the zone's clock), and
+    /// the own body's (the frame clock: its words come as they come): a word of a hit that
+    /// near it is a body the area caught; later, a pulse of what it left (a Burn's, which is
+    /// P12's: heard by the row's `hit`, and none of her sets has one).
+    area_tick: HashMap<u32, u32>,
+    own_area_at: f32,
+    /// Another body's words of a catching ability's hits that came before its area was read
+    /// (a word is stamped a tick or a band before its tick's sample): held until the area
+    /// lands within `CAUGHT_SECS` (`caught`) or that time is past (`hit`); and the newest
+    /// sample's tick, what passes it.
+    held_words: Vec<(u32, Of, u32, Option<Vec3>, u32)>,
+    newest: u32,
     heard: Vec<Heard>,
     /// Voices a later beat may stop (SOUND.md 2.1's `stop`): those started (`kept`), those
     /// asked for this frame (`asked`, kept once `take` starts them), and those to stop now.
@@ -413,6 +428,10 @@ impl Scene {
             now: 0.0,
             landed_at: f32::NEG_INFINITY,
             own_mask: None,
+            area_tick: HashMap::new(),
+            own_area_at: f32::NEG_INFINITY,
+            held_words: Vec::new(),
+            newest: 0,
             heard: Vec::new(),
             kept: Vec::new(),
             asked: Vec::new(),
@@ -436,6 +455,9 @@ impl Scene {
         self.own_cast = None;
         self.own_areas.clear();
         self.own_mask = None;
+        self.area_tick.clear();
+        self.own_area_at = f32::NEG_INFINITY;
+        self.held_words.clear();
         self.heard.clear();
         self.kept.clear();
         self.asked.clear();
@@ -571,6 +593,7 @@ impl Scene {
     /// seen. Whether this was the first.
     pub fn sample(&mut self, s: Sample) -> bool {
         let at = s.tick as f32 * self.dt;
+        self.newest = self.newest.max(s.tick);
         let Some(mut seen) = self.seen.get(&s.id).copied() else {
             let predicted = s.kind == Kind::Projectile
                 && self.own_id == Some(s.owner)
@@ -582,6 +605,10 @@ impl Scene {
             };
             self.seen.insert(s.id, Seen::new(&s, at, predicted, of));
             let copy = s.kind == Kind::Area && self.own_copy(&s, of);
+            if s.kind == Kind::Area && s.harmful {
+                self.area_tick.insert(s.owner, s.tick);
+                self.caught_by(s.owner, s.tick);
+            }
             match s.kind {
                 // Made here, by somebody in sight: heard where it began (the muzzle: the
                 // own body is the listener), as its ability's release.
@@ -926,6 +953,7 @@ impl Scene {
                 }
                 Action::Area { ability, .. } => {
                     self.acted = Some(ability);
+                    self.own_area_at = now;
                     let beat = self.own_release(ability);
                     if beat == Beat::Release {
                         if self.own_areas.len() == SHOTS_KEPT {
@@ -1116,6 +1144,7 @@ impl Scene {
     /// longer remembered.
     pub fn landed(&mut self, (at, shot): (Vec3, u32)) {
         self.landed_at = self.now;
+        self.own_area_at = self.now;
         let beat = if self.beside_a_body(at) {
             Beat::ImpactBody
         } else {
@@ -1176,7 +1205,20 @@ impl Scene {
         };
         // A body an area caught (a row that names a set): its `caught`, at most as many as its
         // line says, the nearest (SOUND.md 3).
-        let beat = if self.book.named(of) && self.book.catches(of) {
+        let landed = if self.own_id == Some(by) {
+            self.now - self.own_area_at < CAUGHT_SECS + 0.25
+        } else {
+            self.area_tick.get(&by).is_some_and(|&a| {
+                gm_core::sim::tick_delta(tick, a).abs() as f32 * self.dt <= CAUGHT_SECS
+            })
+        };
+        let catches = self.book.named(of) && self.book.catches(of);
+        if catches && !landed && self.own_id != Some(by) {
+            // (Its area's sample may come a frame or three after the word: `caught_by`.)
+            self.held_words.push((by, of, key, at, tick));
+            return;
+        }
+        let beat = if landed && catches {
             Beat::Caught
         } else {
             Beat::Hit
@@ -1184,10 +1226,55 @@ impl Scene {
         self.beat(rule, beat, of, Maker::First(MELEE), at, key, by);
     }
 
+    /// Another body's area landed at `tick`: the words held for it are the bodies it caught.
+    fn caught_by(&mut self, by: u32, tick: u32) {
+        let window = (CAUGHT_SECS / self.dt) as i32;
+        let words = std::mem::take(&mut self.held_words);
+        for w in words {
+            if w.0 == by && gm_core::sim::tick_delta(w.4, tick).abs() <= window {
+                self.beat(
+                    Rule::WordHit,
+                    Beat::Caught,
+                    w.1,
+                    Maker::First(MELEE),
+                    w.3,
+                    w.2,
+                    by,
+                );
+            } else {
+                self.held_words.push(w);
+            }
+        }
+    }
+
+    /// The words held for an area that did not land within `CAUGHT_SECS`: hits after all
+    /// (of a pulse, a Burn's: P12's), heard by the row's `hit`.
+    fn let_go_words(&mut self) {
+        let window = (CAUGHT_SECS / self.dt) as i32;
+        let newest = self.newest;
+        let words = std::mem::take(&mut self.held_words);
+        for w in words {
+            if gm_core::sim::tick_delta(newest, w.4) > window {
+                self.beat(
+                    Rule::WordHit,
+                    Beat::Hit,
+                    w.1,
+                    Maker::First(MELEE),
+                    w.3,
+                    w.2,
+                    w.0,
+                );
+            } else {
+                self.held_words.push(w);
+            }
+        }
+    }
+
     /// The frame's cues, no more than a frame's worth: the nearest, by selection (a
     /// sort would cost the browser build kilobytes for eight picks). A set's line that says
     /// how many of it at most (`most`) keeps that many of it, the nearest, with their layers.
     pub fn take(&mut self, listener: Vec3) -> Vec<Heard> {
+        self.let_go_words();
         let mut heard = std::mem::take(&mut self.heard);
         let d = |h: &Heard| h.at.map_or(0.0, |p| p.distance_squared(listener));
         if heard.iter().any(|h| h.most > 0) {
