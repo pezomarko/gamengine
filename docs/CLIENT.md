@@ -804,7 +804,9 @@ line); the chat plate stands over the lesson's strip in the left column, two row
 line is closed; the prompt keeps between the chat plate and the toasts' column and never
 under the lesson; the lesson has the frame's width to itself. While a lesson is up there the
 chat plate folds away (`Chat::folds`), unless the line is open or a person has spoken in the
-last twelve seconds: the game's own lines can wait, somebody who speaks cannot.
+last twelve seconds: the game's own lines can wait, somebody who speaks cannot. Where the
+HUD lifts the strip over the statuses' row, the prompt, the log and the toasts' foot rise by
+as much (`HudPlaces::lanes`; "Read the sign" had lain on the strip on a phone).
 
 The chat plate itself is drawn in the room these lanes give it once the HUD has moved them
 (`App::lanes_at`, `HudPlaces::lanes`): beside the hotbar, as wide as the bar's first name
