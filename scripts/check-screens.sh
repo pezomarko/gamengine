@@ -343,7 +343,7 @@ where Play
 wait screen game
 say playing
 wait screen menu
-where Quit
+where #menu.quit
 EOF
   "${on[@]}" target/release/examples/clipboard "a long password" 120 > "$tmp/clipboard.log" 2>&1 &
   pids+=("$!")
@@ -367,7 +367,7 @@ EOF
     "${x[@]}" click 1
     told "playing" || return 1
     "${x[@]}" key Escape
-    for _ in $(seq 1 600); do at="$(spot Quit)"; [[ -n "$at" ]] && break; kill -0 $pid 2>/dev/null || return 1; sleep 0.05; done
+    for _ in $(seq 1 600); do at="$(spot '#menu.quit')"; [[ -n "$at" ]] && break; kill -0 $pid 2>/dev/null || return 1; sleep 0.05; done
     [[ -n "$at" ]] || return 1
     # shellcheck disable=SC2086
     "${x[@]}" mousemove $at
