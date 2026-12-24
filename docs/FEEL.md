@@ -91,11 +91,25 @@ A picture and a sound belong together when they are made from the same moment. T
    stream about a blow (a hit, a heal, a parry, a broken guard) is stamped on arrival
    with the newest snapshot tick and shown, in every form it takes (spark, flash, number,
    sound), when the render tick reaches that stamp: on the drawn blow, once. A blow of
-   another's hand is never shown before its striker's drawn strike: while the striker is
-   drawn winding up, its word waits, at most a far band's interval past its stamp (6
-   ticks at 64 Hz, 2 at 20 Hz: the strike's sample comes that much after the swing's tick
-   at most). The word's forms are the only ones: a fall of the health the wire carries
-   shows nothing of its own, since every loss of health is told as a `Hit`. Every body
+   another's hand is not shown before its striker's drawn strike. Its word waits for a
+   strike of its striker's that is still to be drawn: for as long as the striker's track
+   holds, ahead of the render tick, a sample that turns it to the swing or ends its
+   wind-up. While the striker winds up (drawn so, or in a sample ahead) and the wind-up's
+   end has not come, the word waits at most a far band's interval past its stamp (6
+   ticks at 64 Hz, 2 at 20 Hz: without loss the strike's sample comes that much after
+   the swing's tick at most). So the rule holds in a wire without loss, and with
+   snapshots lost, late and out of order as the strike test's eight weathers have them
+   (8). It gives way only where the client has no sign of the strike when the word is
+   due: as the render tick reaches the stamp the striker neither winds up nor has a
+   strike ahead, or the count runs out and the wind-up's end has still not come. As
+   measured (9), that takes a hole just before the swing (two snapshots in a town, five
+   for a far body at 64 Hz), snapshots that fall 80 ms or more behind the zone's stream
+   just before it (120 ms when they are behind for good), or seven in a row lost from
+   the swing's on for a far body at 64 Hz. The hit is then shown before the drawn strike
+   for as long as the strike's sample is still on its way: 133 to 250 ms at most in the
+   strike test's four worse weathers (8). The word's forms are the only ones: a fall of
+   the health the wire carries shows nothing of its own, since every loss of health is
+   told as a `Hit`. Every body
    the blow took health from is lit; its sound is heard where the wire carries the
    body's health, as before. One's own hand's word is shown as it comes (9, 2026-12-24),
    a bolt's when the drawn bolt gets there.
@@ -189,6 +203,28 @@ that is not marked "by design, because".
   its time up; both rates, every frame rate and offset: 168 cases. The impact falls on
   the last frame the bolt is drawn, once (the air: never), and the hit on a body on that
   frame too. 118 failed before (9).
+
+  `the_strike_holds_in_bad_weather` (2026-12-24, the first review's F4): the 546 cases
+  of another body's blow and its hit on a body whose health the wire carries, drawn as
+  `App::seen` draws (through `Shown`), in eight weathers: fair; each snapshot 0 to 30 ms
+  late, so that some come after the next and are dropped; one snapshot in five lost; the
+  snapshot of the swing's tick lost; three lost round the swing; every fourth snapshot
+  25 ms late, after the next; the word 150 ms late; the snapshots 60 ms later from just
+  before the swing: 4,368 cases. (The test's wire is full snapshots; a tick the band
+  does not list, and a lost one, carry the last listed record that came, as a baseline
+  would.) In every case: one slash and one strike's sound at most, both or neither, in
+  one frame with the clip's strike; the hit shown once and heard once at most; the
+  render tick never back; and the hit not shown before its striker's drawn strike.
+  While the hold only counted ticks, 617 failed the last (9).
+  `the_strike_is_one_moment_in_worse_weather`: four weathers in which rule 5 gives way
+  (the snapshots 120 ms later from just before the swing; every snapshot 120 ms late;
+  every snapshot of the wind-up lost; nine lost from the swing's on): 2,184 cases. All
+  the rest holds in them, and the test says how often and by how much a hit comes before
+  its drawn strike (349 cases today; 9). `the_own_blow_stopped_before_its_strike_never_struck`
+  (rule 3): the own sword's blow, and the zone's word that no script runs, or that the
+  body is staggered, at every tick from 2 after the press to past the strike; both
+  rates, each frame rate, seven offsets: 966 cases, each struck once (one slash, one
+  sound, one frame with the clip's strike) or never.
 
   `a_zone_days_old_strikes_in_one_frame` (2026-12-24, the first review's F1): the 546
   cases of another body's strike, and the 546 of its hit on a body whose health the wire
@@ -611,6 +647,62 @@ that is not marked "by design, because".
   singles (`sound/cues.rs`: the gap between steps, the parry's 0.25 s, the landing's
   0.15 s, a hit's 0.3 s), lose their milliseconds at the same age (steps of 31 ms at
   2^24 ticks of 64 Hz; the review's N3); they are the sound's files.
+- 2026-12-24. The hold looks at the striker's track (package RAF1; the first review's
+  F4; rule 5). "Never before its striker's drawn strike" held only in a wire without
+  loss: the hold counted ticks, a far band's interval past the stamp, which is exactly
+  what such a wire needs and nothing more. Measured by the strike test in eight weathers
+  (8), the hit shown before its striker's drawn strike in 617 of 4,368 cases: each
+  snapshot 0 to 30 ms late 35 (the far band at 64 Hz, 33 ms at most); one in five lost
+  105 (the far bands, 104 ms); the swing's snapshot lost 76 (the far bands, 67 ms);
+  three lost round the swing 264 (every band at 20 Hz, 100 ms, its far band 167 ms; the
+  far band at 64 Hz, 67 ms); every fourth after the next 17 (33 ms); the snapshots 60 ms
+  later from just before the swing 120 (the far bands, 133 ms at 64 Hz, 167 ms at
+  20 Hz); none in fair weather, none with the word 150 ms late. Now a word asks what the
+  frame knows of a blow to come from its striker (`coming_of`, `fx::Coming`), by the
+  samples of the striker's track the render tick has not reached: a strike still to be
+  drawn (one of them turns the striker to the swing, or ends its wind-up) holds the
+  word until it is drawn, without a count; a wind-up, drawn or in a sample ahead, whose
+  end has not come holds it for the count, as before. After: none of the 4,368. A word
+  cannot wait for ever: a sample in the track is reached as long as snapshots come (the
+  render tick stands still only while the picture does), a striker gone from the frame
+  holds nothing, and the words are dropped with the zone. Decided by the coder, for the
+  architect to confirm:
+  1. What the look ahead costs. A word that is not the coming blow's (a bolt landing, a
+     burn's pulse, while its striker winds up or is about to strike) waits for that
+     strike when its sample is in hand: the count and the render delay together at
+     most (12 ticks, 188 ms, at 64 Hz; 4 ticks, 200 ms, at 20 Hz; the delay grows under
+     loss, PROTOCOL.md 7.3). Before, it waited the count alone (94 and 100 ms).
+  2. Rejected: the review's cure as written (a drawn wind-up whose end is in the track,
+     else the count): 80 of the 4,368 stay wrong, 42 where the wind-up's own samples
+     were lost and the striker is drawn from rest straight to the swing, 38 where the
+     stamp is early and the striker is not drawn winding up yet. Rejected: a longer
+     count, which holds every other word of a striker in a long wind-up that much
+     longer and still gives way to a hole longer than itself.
+  3. Where the rule gives way (rule 5), by the four worse weathers (8; 2,184 cases; with
+     the hold that counted, 1,592 of them showed the hit early): the snapshots 120 ms
+     later from just before the swing, 155 (79 of 84 in the far band at 20 Hz, 250 ms at
+     most; 18 of 42 in each nearer band, 200 ms; 40 of 252 in the far band at 64 Hz,
+     167 ms); every snapshot 120 ms late, 36 (the far band at 64 Hz, 133 ms); every
+     snapshot of the wind-up lost, 153 (96 of 252 far and 33 of 84 half at 64 Hz, 200
+     and 167 ms; 22 of 84 far at 20 Hz, 233 ms; one case in each nearer band there); nine
+     lost from the swing's on, 5 (the far band at 64 Hz, 133 ms). Where it begins, by
+     probes run in the same harness and not kept (546 cases each): lost in a row from
+     the swing's on, none wrong up to six, 2 at seven, 6 at eight, 10 at twelve (the far
+     band at 64 Hz alone); lost in a row just before the swing, 3 at two and 24 at three
+     (a town's alone), 71 at five (47 of them a far body's at 64 Hz), 94 at seven; the
+     snapshots later from just before the swing, none at 60 ms, 3 at 80 ms, 82 at
+     100 ms; every snapshot late for good, none to 100 ms; none with each snapshot up to
+     60 ms late, with one in three lost, or with five lost round the swing.
+  4. For the architect, not built: the stamp. All but the last of those have one root:
+     the stamp is the newest snapshot's tick as the word comes, and it is early by as
+     much as the snapshots are behind the stream at that moment. A stamp that is the
+     zone's tick as the client reckons it then (the newest snapshot's tick and the
+     whole ticks since it came: the same number in a wire without loss) was tried in
+     the test alone, with twelve harder weathers (6,552 cases): 525 early with today's
+     stamp, 44 with that one (left: nine and thirteen snapshots lost in a row round the
+     swing, 8 cases; every snapshot 120 ms late for good, 36). It changes rule 5's first
+     sentence and the tick the hit's sound is spaced by (`Struck`), which the sound's
+     package is working in.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

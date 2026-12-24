@@ -234,6 +234,30 @@ fn show_hit(
     })
 }
 
+/// What a frame knows of a blow to come from the body `id`, drawn in the stance `drawn`
+/// at the whole render tick `t` (FEEL.md 3.5, `Told::due`): by the samples of its track the
+/// render tick has not reached, in their order. A strike is still to be drawn when one of
+/// them turns the body to the swing or ends its wind-up (FEEL.md 3.2); else it winds up
+/// when the last stance known of it is the wind-up. A body not in the frame holds nothing.
+fn coming_of(c: &ClientState, id: u32, drawn: Option<u8>, t: u32) -> crate::fx::Coming {
+    use crate::fx::Coming;
+    use gm_core::sim::anim::{SWING, WINDUP};
+    let (Some(mut was), Some(track)) = (drawn, c.tracks().get(&id)) else {
+        return Coming::Nothing;
+    };
+    for (_, e) in track.samples.iter().filter(|(tick, _)| *tick > t) {
+        if (e.anim == SWING && was != SWING) || (was == WINDUP && e.anim != WINDUP) {
+            return Coming::Strike;
+        }
+        was = e.anim;
+    }
+    if was == WINDUP {
+        Coming::WindUp
+    } else {
+        Coming::Nothing
+    }
+}
+
 /// The combo counter (MODES.md 4.6) as a word of the zone's is shown (FEEL.md 3.5, `App::told`):
 /// a blow of the own hand on another body counts, and one within `COMBO_SECS` of the one
 /// before goes on with the chain. The counter is a form the word takes, so it is shown when
@@ -2182,9 +2206,10 @@ impl App {
         let hold = gm_net::bands::band_interval(o.rate, f32::INFINITY);
         let effects = &mut self.scene.effects;
         let stance = |id: u32| seen.others.iter().find(|e| e.id == id).map(|e| e.anim);
+        let coming = |id: u32| coming_of(c, id, stance(id), seen.t);
         let due = o
             .told
-            .due(seen.t, me, hold, stance, |at| effects.inbound(at));
+            .due(seen.t, me, hold, coming, |at| effects.inbound(at));
         let own = OwnSpot::of(
             seen.centre + Vec3::Z * Hull::Player.mins().z,
             c.mover.crouched,
