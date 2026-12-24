@@ -325,6 +325,13 @@ impl App {
             return Some(camera);
         }
         if self.screens.front_up || self.screens.title.is_some() {
+            // The screens' frames are the sound's too: the title's piece plays (MUSIC.md 11),
+            // a dump's clock runs, and a browser makes its graph after the gesture.
+            let here = crate::sound::Listener {
+                pos: Vec3::ZERO,
+                yaw: 0.0,
+            };
+            self.sound.end_frame(frame_dt, here);
             return Some(self.backdrop_frame());
         }
         self.view.zoom = 1.0;
