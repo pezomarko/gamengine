@@ -618,9 +618,10 @@ Closed the same day by the owner: the Whelp's age (section 1).
   MODELS.md 11 carries the pending line; `scripts/check-avatars.sh --gate-fps` on a quiet machine
   settles it.
 - **The own part with people at the keys.** The numbers of COMPANIONS.md 11 are the harness's
-  bot (2026-12-24), which plays the ranged bodies poorly: a floor. Whether the Hall and the
-  Antechamber can ask for a part too waits for a measure with people, and for the newcomer bot
-  that plays a ranged body as one (J8).
+  bot (2026-12-24): a floor. Since J8 it plays the ranged bodies from range, round its own
+  squad, and the Elder mends; the Antechamber still ends before some of them have done
+  anything. Whether the Hall and the Antechamber can ask for a part too waits for a measure
+  with people.
 - **First Person through the ladder is thin.** A musket has no Second move, no Weapon skill and no
   Essence form, so three unlocks bring its owner nothing. The banners say so, the Yard's shot is
   free and the Hall refills the pouch. Making it rich needs new abilities, which are out of scope.

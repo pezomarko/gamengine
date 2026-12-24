@@ -4,28 +4,29 @@
 # zones this script starts. Every step is judged on the hub's books and on what the zone told
 # the bot, and the first one that broke is named.
 #
-#   scripts/check-journey.sh [--bodies soldier,elder | --bodies all] [--mode action|rpg|fps]
+#   scripts/check-journey.sh [--bodies soldier,huntress,elder | --bodies all] [--mode action|rpg|fps]
 #                            [--port P] [--seed N]
-#       --bodies: body keys of assets/content/bodies.toml (default soldier,elder: a melee
-#       body and the weakest caster). They play side by side: a town for all, a dungeon each.
+#       --bodies: body keys of assets/content/bodies.toml (default soldier,huntress,elder: a melee
+#       body, one with a bow, and the weakest). They play side by side: a town for all, a dungeon each.
 #       --port: the first of the ports used (hub, town, arena, a dungeon a body); default
 #       random. --mode: the control style (default: what each body is offered first).
 #   Needs GM_TEST_DATABASE_URL (a Postgres this run WIPES) and psql.
-#   Environment: SKIP_BUILD=1, BIN (target/release), TRIES (times a body may go at the dungeon,
-#   3), KEEP=DIR (logs and tables kept there), WAITS (below).
+#   Before it, offline (SKIP_TESTS=1 leaves it out): a starter of each of the eight bodies
+#   passes what the Gate and the Warden ask of its own hand in seven runs of eight.
+#   Environment: SKIP_BUILD=1, SKIP_TESTS=1, BIN (target/release), TRIES (times a body may go at the dungeon)
+#   and DUNGEON_LIMIT (seconds a try; budgets.toml [journey] has both), KEEP=DIR (logs and tables kept there), WAITS (below).
 #
 # A step may wait for a package that is not on main yet: `check ... J5 ...`. It is then still
 # tried where it can be, and printed as SKIPPED with the package's name. When a package merges,
 # take its word out of WAITS here: that switches its steps on. A skipped step that would have
 # passed is printed as such, so that a forgotten word is seen.
-#   J4  the ladder (PR 127): `arrival` on the books, the pays, what a stage opens said, the own part
 #   J5  the rite: the altar's card, the bind, the Signature, the arena opened by the rite alone
 #   J6  the practice ground: the rack, the open kit, nothing of it left at the hub
-WAITS="${WAITS-J4 J5 J6}"
+WAITS="${WAITS-J5 J6}"
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-BODIES=soldier,elder; MODE=(); PORT=$((20000 + RANDOM % 19000)); SEED=1
+BODIES=soldier,huntress,elder; MODE=(); PORT=$((20000 + RANDOM % 19000)); SEED=1
 usage() { sed -n '2,20p' "$0"; exit 2; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -41,16 +42,26 @@ done
 IFS=, read -ra BODY <<<"$BODIES"
 : "${GM_TEST_DATABASE_URL:?needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
 command -v psql >/dev/null || { echo "check-journey: psql is needed (postgresql-client)"; exit 1; }
-BIN="${BIN:-target/release}"; TRIES="${TRIES:-3}"
+BIN="${BIN:-target/release}"
 budget() { awk -v key="$1" '/^\[/{s=$1} s=="[journey]" && $1==key {print $3; exit}' budgets.toml; }
-MAX_BLOW="$(budget max_first_blow_s)"; MAX_YARD="$(budget max_yard_s)"; MAX_DUNGEON="$(budget max_dungeon_s)"
-TOWN_LIMIT="$(budget town_limit_s)"; DUNGEON_LIMIT="$(budget dungeon_limit_s)"
+MAX_BLOW="$(budget max_first_blow_s)"; MAX_YARD="$(budget max_yard_s)"
+MAX_WARDEN="$(awk '/^\[/{s=$1} s=="[companions]" && $1=="max_clear_s" {print $3; exit}' budgets.toml)"
+TRIES="${TRIES:-$(budget dungeon_tries)}"
+TOWN_LIMIT="$(budget town_limit_s)"; DUNGEON_LIMIT="${DUNGEON_LIMIT:-$(budget dungeon_limit_s)}"
 RECRUITS=ironclad,mender,frostweaver
 # The arena's door is the play stack's: what play.sh asks for is what is checked.
 REQUIRES="$(sed -n 's/^ *zone arena .*--requires \([a-z_,]*\).*/\1/p' scripts/dev/play.sh)"
 [[ -n "$REQUIRES" ]] || { echo "check-journey: no 'zone arena ... --requires' in scripts/dev/play.sh"; exit 1; }
 if [[ "${SKIP_BUILD:-}" != 1 ]]; then
   cargo build --release -p gm-hub -p gm-server -p gm-bot --locked -q
+fi
+
+status=0
+if [[ "${SKIP_TESTS:-}" != 1 ]]; then
+  if offline="$(cargo test --release --locked -q -p gm-ai --test dungeon -- --ignored --nocapture every_starter 2>&1)"; then
+    echo "OK: offline, every body's own hand at the Gate and the Warden"
+  else status=1; echo "FAIL: offline, a body's own hand at the Gate or the Warden"; fi
+  echo "$offline" | grep -E "^[a-z]+: the Gate|panicked|under seven|^error" || true
 fi
 
 tmp="$(mktemp -d)"
@@ -193,9 +204,8 @@ judge_dungeon() {
   local r; r="$(stage "$body" rite)"
   check "$body" "the rite says what it opened" J5 "$([[ "$(field "$r" unlocked)" == *signature:* && "$(field "$r" unlocked)" == *arena:* ]] && echo 1 || echo 0)" "$(field "$r" unlocked)"
   if [[ -n "$w" ]]; then
-    local last secs; last="$(plain "$tmp/$body"-play*.log | grep "^stage New$body warden: passed=true" | tail -1)"
-    secs="$(field "$last" at)"
-    within "$body" "the dungeon in time" "$secs" "$MAX_DUNGEON"
+    local last; last="$(stage "$body" warden)"
+    within "$body" "the Warden in time" "$(field "$last" secs)" "$MAX_WARDEN"
   fi
 }
 
@@ -240,7 +250,6 @@ done
 for p in "${plays[@]}"; do wait "$p" || true; done
 
 # ---- what came of it ----
-status=0
 for body in "${BODY[@]}"; do
   echo; echo "== $body ($(cat "$tmp/$body.tries" 2>/dev/null || echo 0) of $TRIES tries at the dungeon) =="
   while IFS=$'\t' read -r how step detail; do printf '%-8s %-52s %s\n' "$how" "$step" "$detail"; done <"$tmp/$body.steps"

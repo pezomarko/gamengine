@@ -449,6 +449,8 @@ impl Newcomer {
         if attacker == me && self.report.blow_s.is_none() {
             self.report.blow_s = Some(self.secs());
             if self.step == Step::Blow {
+                // (A blow on a dummy claims no master.)
+                self.fighting = None;
                 self.step = if self.rack.is_some() {
                     Step::Rack
                 } else {

@@ -292,6 +292,37 @@ the load of sixteen leaders); `scripts/check-dungeon.sh --online` plays the whol
 through the hub against `GM_TEST_DATABASE_URL`: recruits first, then three avatars hired with
 the coin of the first kill, then the gated zone.
 
+### A newcomer, played by a bot (2026-12-24)
+
+`gm-bot --body KEY` makes a character as the creation screen does (`BuildChoice::Body`: the
+body's suggested spread, element and control style, no actives; `--mode action|rpg|fps` for
+another style); `--builds` stays for the arena's and the town's bots, which are presets.
+`--behaviour journey` plays it (`crates/gm-bot/src/journey.rs`): in the town a blow on a dummy,
+the rack, a sparring master nobody else is fighting; when the hub has the pass it asks to
+travel to `--travel-to` (`--travel-after` is the most it may take); in a dungeon the posts with
+the lent squad (the raid brain), then the altar. An ask the zone refuses is written down and
+walked past.
+
+```sh
+gm-bot --hub ADDR --hub-cert hub.der --user new@example.test --password '...' --register \
+    --character Novak --body elder --behaviour journey --zone town --travel-to dungeon --secs 900
+```
+
+At the end it prints a `journey` line a zone and a `stage` line a stage: `passed`, `secs` (the
+fight), `at` (since it came), `tries`, `own` (its part, per mille), `last_blow`, `opened` (the
+cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits`, `shot`
+(what it was paid), `booked` (the hub has it), `why`.
+
+`scripts/check-journey.sh` is the gate. It starts a hub, the town, the arena with the door
+`play.sh` gives it and a dungeon a character; a Soldier, a Huntress and an Elder play side by
+side (`--bodies all`: the eight); each step is judged on the hub's books and on those lines,
+and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
+minutes and a fresh dungeon each (100 runs a body offline: 85 Soldiers in 100 are through by
+then, 97 Huntresses, 99 Elders): what it passed stays passed, as a person's would. **A step whose package
+is not merged is printed as SKIPPED with the package's name**, never left out: `WAITS` at the
+top of the script lists them, and whoever merges one takes its word out. A budget missed on a
+machine with more than two runnable threads a core is printed as LATE and fails nothing.
+
 ## Avatar models and the town (Phase 6)
 
 `docs/MODELS.md` is the contract. A creator's loop needs no hub:
@@ -645,6 +676,7 @@ scripts/check-avatars.sh --gate-fps   # 100 distinct avatars in the town: fps, R
 scripts/check-avatars.sh --software   # what CI runs: 48 avatars, 16 MiB cap, software Vulkan
 scripts/check-avatars.sh --online     # hub + town zone + 100 bots wearing uploads + the client (needs a database and a display)
 scripts/check-dungeon.sh              # a leader and three companions clear the tutorial dungeon; 16 leaders at once (COMPANIONS.md 14)
+scripts/check-journey.sh              # new characters played by bots from creation to the arena's door, step by step (START.md 5; needs a database it may wipe, and psql)
 scripts/check-dungeon.sh --online     # the same through the hub with hired avatars, loot, the trial and a gated zone (needs a database)
 scripts/check-anticheat.sh            # aim statistics on known traces; a recorded arena: programs flagged, hands not; the replay reads back
 scripts/check-anticheat.sh --online   # also through the hub: flags, replays, a report upheld, a ban, a trust-gated zone (needs a database)
