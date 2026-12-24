@@ -425,7 +425,7 @@ impl ClientState {
             }
             let track = self.tracks.entry(e.id).or_default();
             track.removed_at = None;
-            track.seen = snap.server_tick;
+            let seen_before = std::mem::replace(&mut track.seen, snap.server_tick);
             // A record that is the baseline's own was not on the wire. It says how the body
             // is now if its band lists it this tick; else it says nothing, and is older
             // than what is known: the baseline is what was acked, some ticks ago.
@@ -444,13 +444,19 @@ impl ClientState {
                     // The first change in a while. The body was where it was through the
                     // last tick its band listed it, which is at most one interval back:
                     // a rest sample there makes the move start late and slow rather than
-                    // snap to where it already is.
+                    // snap to where it already is. (No later than a snapshot that said so:
+                    // a tick that was lost on the way is not a tick of rest, and a runner
+                    // stood for it.)
                     let dist = (Vec3::from(quant::dequantize_pos3(last.pos)) - my_eye).length();
-                    let interval = crate::bands::band_interval(self.rate, dist);
-                    if tick_delta(snap.server_tick, t_last) > interval as i32 {
-                        track
-                            .samples
-                            .push_back((snap.server_tick.wrapping_sub(interval), last));
+                    let interval = crate::bands::band_interval(self.rate, dist + BAND_DOUBT);
+                    let listed = snap.server_tick.wrapping_sub(interval);
+                    let rest = if tick_delta(listed, seen_before) > 0 {
+                        seen_before
+                    } else {
+                        listed
+                    };
+                    if tick_delta(rest, t_last) > 0 {
+                        track.samples.push_back((rest, last));
                     }
                     track.samples.push_back((snap.server_tick, *e));
                 }
@@ -1382,8 +1388,14 @@ mod tests {
 
     #[test]
     fn a_body_its_band_leaves_out_of_a_tick_is_not_put_back_to_the_baseline() {
-        // A runner in each band: 512 units, 1536, beyond.
-        for far in [300.0, 1000.0, 3000.0] {
+        // A runner in each band (512 units, 1536, beyond), and one the zone has over the
+        // first line and the client this side of it.
+        for (far, zone_has_it) in [
+            (300.0, 300.0),
+            (1000.0, 1000.0),
+            (3000.0, 3000.0),
+            (480.0, 520.0),
+        ] {
             let body = |tick: u32| EntityState {
                 id: 2,
                 vel: None,
@@ -1397,7 +1409,7 @@ mod tests {
                 )
             };
             let mut last = 0.0;
-            told_by_band(far, 200, body, |tick, c| {
+            told_by_band(zone_has_it, 200, body, |tick, c| {
                 let e = c.others_at(c.render_tick(0.0))[0];
                 let went = e.pos.y - last;
                 last = e.pos.y;
@@ -1512,6 +1524,15 @@ mod tests {
                     assert!(
                         (went - 1.0).abs() < most,
                         "{what} at {fps} fps: a frame's time went {went:.2} times as fast"
+                    );
+                }
+                // And the body goes as far as time does: it does not stand for a snapshot
+                // that was lost.
+                for w in rows.windows(2) {
+                    let pace = (w[1].1 - w[0].1).length() * fps / 60.0;
+                    assert!(
+                        (0.6..1.5).contains(&pace),
+                        "{what} at {fps} fps: it went {pace:.2} times as fast"
                     );
                 }
             }

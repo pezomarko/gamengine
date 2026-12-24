@@ -185,13 +185,17 @@ impl Facing {
 mod tests {
     use super::*;
 
-    /// A body drawn at `from`, `secs` later.
-    fn after(from: f32, look: f32, travel: Vec3, anim: u8, free: bool, secs: f32) -> f32 {
-        let mut f = Facing::placed(from);
-        for _ in 0..(secs * 100.0) as u32 {
+    /// `secs` of frames: the yaw drawn after them.
+    fn go(f: &mut Facing, look: f32, travel: Vec3, anim: u8, free: bool, secs: f32) -> f32 {
+        for _ in 0..(secs * 100.0).round() as u32 {
             f.turn(look, travel, anim, free, 0.01);
         }
         f.yaw
+    }
+
+    /// The same of a body drawn at `from` before.
+    fn after(from: f32, look: f32, travel: Vec3, anim: u8, free: bool, secs: f32) -> f32 {
+        go(&mut Facing::placed(from), look, travel, anim, free, secs)
     }
 
     fn near(a: f32, b: f32, within: f32) -> bool {
@@ -304,10 +308,7 @@ mod tests {
     fn who_strikes_as_it_steps_aside_faces_whom_it_strikes_between_the_blows() {
         let side = Vec3::new(0.0, 180.0, 0.0);
         let mut f = Facing::placed(0.0);
-        let mut go = |anim: u8, secs: f32| {
-            (0..(secs * 100.0) as u32).for_each(|_| drop(f.turn(0.0, side, anim, false, 0.01)));
-            f.yaw
-        };
+        let mut go = |anim: u8, secs: f32| go(&mut f, 0.0, side, anim, false, secs);
         assert!(near(go(anim::RUN, 1.0), 90.0, AHEAD_DEG + 1.0));
         for _ in 0..4 {
             assert!(near(go(anim::SWING, 0.2), 0.0, 0.1));
@@ -357,7 +358,7 @@ mod tests {
             Vec3::new(cos, sin, 0.0) * 180.0
         };
         let start = Vec3::new(0.0, 180.0, 0.0);
-        (0..200).for_each(|_| drop(f.turn(0.0, start, anim::RUN, false, 0.01)));
+        go(&mut f, 0.0, start, anim::RUN, false, 2.0);
         for i in 0..1000 {
             let yaw = f.turn(0.0, travel(i), anim::RUN, false, 0.01);
             assert!((70.0..110.0).contains(&yaw), "{yaw}");
@@ -372,7 +373,7 @@ mod tests {
         }
         // Backing away and to the side is a backpedal still.
         let back = Vec3::new(-130.0, 130.0, 0.0);
-        (0..200).for_each(|_| drop(f.turn(0.0, back, anim::RUN, false, 0.01)));
+        go(&mut f, 0.0, back, anim::RUN, false, 2.0);
         assert!(near(f.yaw, 0.0, 0.5), "{}", f.yaw);
     }
 }
