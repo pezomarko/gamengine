@@ -198,10 +198,16 @@ pub struct Sound {
 
 impl Sound {
     /// Synthesize the patches and open the output. `dump`: natively, render into this
-    /// WAV from the frame clock instead of a device.
+    /// WAV from the frame clock instead of a device. The patches are hashed as rendered, in
+    /// floats (both builds alike); the native mixer holds them in 16 bits, and the floats
+    /// are let go; the browser keeps them as floats, its own audio buffers (SOUND.md 2).
     pub fn new(volume: u8, muted: bool, dump: Option<std::path::PathBuf>) -> Sound {
-        let patches = Arc::new(synth::render_all());
-        let patches_hash = synth::fingerprint_all(&patches);
+        let rendered = synth::render_all();
+        let patches_hash = synth::fingerprint_all(&rendered);
+        #[cfg(not(target_arch = "wasm32"))]
+        let patches = Arc::new(mixer::hold_all(&rendered));
+        #[cfg(not(target_arch = "wasm32"))]
+        drop(rendered);
         let dumping = dump.is_some();
         let queue = Queue::default();
         #[cfg(not(target_arch = "wasm32"))]
@@ -227,7 +233,7 @@ impl Sound {
             #[cfg(not(target_arch = "wasm32"))]
             out,
             #[cfg(target_arch = "wasm32")]
-            web: web::Audio::new(patches),
+            web: web::Audio::new(Arc::new(rendered)),
             counts: Counts::default(),
             dropped: 0,
             started: 0,
@@ -729,7 +735,8 @@ mod tests {
             .chunks_exact(2)
             .map(|b| i16::from_le_bytes([b[0], b[1]]))
             .collect();
-        let patches = synth::render_all();
+        // (What the mixer holds: the patches in 16 bits, SOUND.md 2.)
+        let patches = mixer::hold_all(&synth::render_all());
         let soft = |x: f32| {
             let a = x.abs();
             if a <= 0.7 {
@@ -764,7 +771,8 @@ mod tests {
             assert_eq!(pcm[2 * sample - 2], 0, "silence before {l:?}");
             assert_eq!(pcm[2 * sample - 1], 0, "silence before {l:?}");
             let p = &patches[cue as usize];
-            for (i, v) in p.iter().enumerate().take(p.len() - 1) {
+            for (i, held) in p.iter().enumerate().take(p.len() - 1) {
+                let v = mixer::unheld(*held);
                 assert_eq!(pcm[2 * (sample + i)], q(v * left), "{l:?} sample {i}");
                 assert_eq!(pcm[2 * (sample + i) + 1], q(v * right), "{l:?} sample {i}");
             }
@@ -792,7 +800,8 @@ mod tests {
             .map(|b| i16::from_le_bytes([b[0], b[1]]))
             .collect();
         let frames = pcm.len() / 2;
-        let mut m = mixer::Mixer::new(Arc::new(synth::render_all()), synth::RATE);
+        let held = mixer::hold_all(&synth::render_all());
+        let mut m = mixer::Mixer::new(Arc::new(held), synth::RATE);
         let q = Queue::default();
         q.send(Command::Master(1.0));
         let mut out = vec![0.0_f32; 2 * frames];

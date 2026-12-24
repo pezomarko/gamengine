@@ -538,6 +538,18 @@ that is not marked "by design, because".
      `0x66439a25e3d99f73`). No set names them. Two tests outside this package's files used
      `fire_charge` as a patch that does not exist (gm-content's refusal of an unknown patch,
      gm-tools' refused build): they name `not_a_patch` now.
+  4. The native mixer holds its patches in 16 bits (SOUND.md 2 and 8, the architect's
+     decision): the float render is hashed and pinned as before, then rounded to the nearest
+     of 65,535 steps (`mixer::hold`) and the floats let go; a voice converts back as it mixes;
+     a browser keeps its floats. The thirty-seven are 758,626 bytes held natively (1,517,252
+     as floats) against the 2 MiB, which the memory test now counts so. Measured for every
+     patch (SOUND.md 2's table): the change is −101 dBFS RMS whatever the patch, 72.4 dB
+     (`ram`) to 89.1 dB (`burst`) under the patch's RMS, 85.3 to 99.2 dB under its peak; a
+     test holds every patch at 70 dB or more under its RMS and every sample within half a
+     step. The scripted fight's file changes with it (its hash taken again, 0xc68e8ce76d04594f
+     for 0xf1bccacd0551a88c): 51,295 of its 441,000 samples moved, each by one step of the
+     file's 16 bits (−90.3 dBFS), the moves' RMS −99.7 dBFS, 77.3 dB under the fight's RMS and
+     the largest 88.6 dB under its peak; its trace is the same, voice for voice.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

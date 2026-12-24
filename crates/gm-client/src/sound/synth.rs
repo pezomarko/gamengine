@@ -9,8 +9,30 @@ pub use gm_model::sound::*;
 
 #[cfg(test)]
 mod tests {
+    use super::super::mixer::{hold, unheld};
     use super::*;
     use gm_model::det;
+
+    /// What holding a patch in 16 bits changes of it (SOUND.md 2): the change's RMS in dB
+    /// under the patch's own RMS and under its peak, and the largest change of one sample.
+    fn distance(render: &[f32]) -> (f64, f64, f64) {
+        let held = hold(render);
+        let (mut err, mut sig, mut peak, mut most) = (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
+        for (s, h) in render.iter().zip(&held) {
+            let e = (unheld(*h) - s) as f64;
+            err += e * e;
+            sig += (*s as f64) * (*s as f64);
+            peak = peak.max(s.abs() as f64);
+            most = most.max(e.abs());
+        }
+        let n = render.len().max(1) as f64;
+        let (err, sig) = ((err / n).sqrt(), (sig / n).sqrt());
+        (
+            20.0 * (sig / err).log10(),
+            20.0 * (peak / err).log10(),
+            most,
+        )
+    }
 
     #[test]
     fn the_arithmetic_is_close_to_the_library_s() {
@@ -132,16 +154,162 @@ mod tests {
         );
     }
 
+    /// SOUND.md 8: the 2 MiB line counts what a native client holds, 16 bits a sample (the
+    /// mixer's store); a browser holds the floats, twice it, beside the line.
     #[test]
     fn memory_of_the_rendered_patches_is_within_its_budget() {
         let began = web_time::Instant::now();
         let all = render_all();
-        let bytes: usize = all.iter().map(|s| s.len() * 4).sum();
-        assert!(bytes <= 2 * 1024 * 1024, "{bytes} bytes");
+        let ms = began.elapsed().as_secs_f64() * 1000.0;
+        let held: usize = all
+            .iter()
+            .map(|s| std::mem::size_of_val(hold(s).as_slice()))
+            .sum();
+        let floats: usize = all
+            .iter()
+            .map(|s| std::mem::size_of_val(s.as_slice()))
+            .sum();
+        assert_eq!(2 * held, floats);
+        assert!(held <= 2 * 1024 * 1024, "{held} bytes held natively");
         println!(
-            "patches: {} bytes rendered in {:.1} ms (this build)",
-            bytes,
-            began.elapsed().as_secs_f64() * 1000.0
+            "patches: {held} bytes held natively in 16 bits ({floats} as floats, as a browser \
+             holds them), rendered in {ms:.1} ms (this build)"
         );
+    }
+
+    /// SOUND.md 2 (AP7a): every patch the native mixer holds, rounded to the nearest of the
+    /// 65,535 steps of its 16 bits, is the float render to within half a step a sample, and
+    /// the change is at least 70 dB under the patch's own RMS level (each patch's distance
+    /// is in SOUND.md 2's table: 72.4 to 89.1 dB, the quietest patch the nearest). A patch
+    /// quieter than that would bring its 16 bits nearer than the line was decided at.
+    #[test]
+    fn every_patch_held_in_16_bits_is_its_render_rounded() {
+        let half_step = 0.5 / 32_767.0 * (1.0 + 1e-3);
+        for cue in Cue::ALL {
+            let render = render(&cue.patch());
+            let (under_rms, under_peak, most) = distance(&render);
+            assert!(most <= half_step, "{}: {most}", cue.name());
+            assert!(under_rms >= 70.0, "{}: {under_rms:.1} dB", cue.name());
+            assert!(under_peak >= under_rms, "{}", cue.name());
+        }
+        // Clipped at the ends, never wrapped.
+        assert_eq!(
+            hold(&[1.5, -1.5, 1.0, -1.0]),
+            [32_767, -32_767, 32_767, -32_767]
+        );
+        assert_eq!(unheld(32_767), 1.0);
+    }
+
+    /// By hand, for the ear and for the check (`GM_PATCHES_OUT=DIR cargo test -p gm-client --
+    /// --ignored every_patch_is_written`): every patch as the game renders it, into
+    /// `DIR/float/NAME.wav` (32-bit floats: the render the pins hash, what a browser holds),
+    /// `DIR/16bit/NAME.wav` (the 16-bit samples the native mixer holds), `DIR/patches.toml` (the
+    /// parts as the code has them, in the designers' tables' terms) and `DIR/patches.tsv` (each
+    /// patch's length, bytes, peak, RMS and 16-bit distance). Plays nothing.
+    #[test]
+    #[ignore = "files for the ear, by hand"]
+    fn every_patch_is_written() {
+        let Ok(dir) = std::env::var("GM_PATCHES_OUT") else {
+            return;
+        };
+        let dir = std::path::Path::new(&dir);
+        for sub in ["float", "16bit"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        // A mono WAV at the patches' rate: PCM (1) or IEEE floats (3).
+        let wav = |format: u16, bits: u16, data: &[u8]| {
+            let mut w = Vec::with_capacity(44 + data.len());
+            let bytes = bits as u32 / 8;
+            w.extend_from_slice(b"RIFF");
+            w.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+            w.extend_from_slice(b"WAVEfmt ");
+            w.extend_from_slice(&16u32.to_le_bytes());
+            w.extend_from_slice(&format.to_le_bytes());
+            w.extend_from_slice(&1u16.to_le_bytes());
+            w.extend_from_slice(&RATE.to_le_bytes());
+            w.extend_from_slice(&(RATE * bytes).to_le_bytes());
+            w.extend_from_slice(&(bytes as u16).to_le_bytes());
+            w.extend_from_slice(&bits.to_le_bytes());
+            w.extend_from_slice(b"data");
+            w.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            w.extend_from_slice(data);
+            w
+        };
+        let mut toml = String::from("# The patches as gm_model::sound has them (AP7a).\n");
+        let mut tsv = String::from(
+            "patch\tsamples\tms\tbytes_16bit\tbytes_float\tpeak\trms_dbfs\tunder_rms_db\t\
+             under_peak_db\tmost_change\tfingerprint\n",
+        );
+        for cue in Cue::ALL {
+            let p = cue.patch();
+            let render = render(&p);
+            let held = hold(&render);
+            let floats: Vec<u8> = render.iter().flat_map(|s| s.to_le_bytes()).collect();
+            let shorts: Vec<u8> = held.iter().flat_map(|s| s.to_le_bytes()).collect();
+            let name = format!("{}.wav", p.name);
+            std::fs::write(dir.join("float").join(&name), wav(3, 32, &floats)).unwrap();
+            std::fs::write(dir.join("16bit").join(&name), wav(1, 16, &shorts)).unwrap();
+            let peak = render.iter().fold(0.0_f32, |m, v| m.max(v.abs()));
+            let rms = (render.iter().map(|v| (*v as f64).powi(2)).sum::<f64>()
+                / render.len() as f64)
+                .sqrt();
+            let (under_rms, under_peak, most) = distance(&render);
+            tsv.push_str(&format!(
+                "{}\t{}\t{:.3}\t{}\t{}\t{peak}\t{:.2}\t{under_rms:.2}\t{under_peak:.2}\t{most:e}\t\
+                 0x{:016x}\n",
+                p.name,
+                render.len(),
+                render.len() as f64 * 1000.0 / RATE as f64,
+                shorts.len(),
+                floats.len(),
+                20.0 * rms.log10(),
+                fingerprint(&render),
+            ));
+            toml.push_str(&format!(
+                "\n[[patch]]\nname = \"{}\"\nlevel = {}\nlooped = {}\nparts = [\n",
+                p.name, p.level, p.looped
+            ));
+            for part in p.parts {
+                let source = match part.source {
+                    Source::Sine => "sine",
+                    Source::Triangle => "triangle",
+                    Source::Saw => "saw",
+                    Source::Noise => "noise",
+                };
+                let mut line = format!(
+                    "  {{ source = \"{source}\", freq = {}, start = {}, attack = {}, hold = {}, \
+                     decay = {}, gain = {}",
+                    part.freq,
+                    part.start_ms,
+                    part.attack_ms,
+                    part.hold_ms,
+                    part.decay_ms,
+                    part.gain
+                );
+                if let Some(to) = part.sweep_to {
+                    line.push_str(&format!(", sweep_to = {to}"));
+                }
+                if let Some((hz, depth)) = part.vibrato {
+                    line.push_str(&format!(", vibrato = [{hz}, {depth}]"));
+                }
+                if let Some(f) = part.filter {
+                    let mode = match f.mode {
+                        Mode::Low => "low",
+                        Mode::Band => "band",
+                        Mode::High => "high",
+                    };
+                    line.push_str(&format!(
+                        ", filter = [\"{mode}\", {}, {}, {}]",
+                        f.from, f.to, f.q
+                    ));
+                }
+                toml.push_str(&line);
+                toml.push_str(" },\n");
+            }
+            toml.push_str("]\n");
+        }
+        std::fs::write(dir.join("patches.toml"), toml).unwrap();
+        std::fs::write(dir.join("patches.tsv"), &tsv).unwrap();
+        print!("{tsv}");
     }
 }

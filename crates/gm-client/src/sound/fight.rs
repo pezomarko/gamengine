@@ -368,7 +368,10 @@ fn shipped(sound: &mut Sound) {
 
 /// FEEL.md 9 (AP5): the fight sounds as it did on 72e8c9b1, before the sound sets, to the
 /// byte: every patch, pitch, gain and onset, 39 voices. Whoever changes what is heard
-/// changes the hash here on purpose, and says why.
+/// changes the hash here on purpose, and says why. (AP7a: the native mixer holds its patches
+/// in 16 bits, SOUND.md 2. The file was 0xf1bccacd0551a88c; 51,295 of its 441,000 samples
+/// moved, each by one step of its own 16 bits, 77.3 dB under the fight's RMS; the trace is
+/// the same, voice for voice.)
 #[test]
 fn the_scripted_fight_sounds_as_it_did() {
     let (wav, trace) = fight(shipped);
@@ -386,7 +389,7 @@ fn the_scripted_fight_sounds_as_it_did() {
     assert_eq!((wav.len(), voices), (882_044, 39));
     assert_eq!(
         hash(&wav),
-        0xf1bc_cacd_0551_a88c,
+        0xc68e_8ce7_6d04_594f,
         "the fight sounds otherwise"
     );
 }

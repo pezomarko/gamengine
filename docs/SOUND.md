@@ -127,6 +127,65 @@ Rendered, the twenty of v1 took **1,228,060 bytes** of memory as floats (the thr
 of its level, that it is finite and not silent, that a loop's join is no larger a step
 than any inside it, and the pinned hashes.
 
+**Held in 16 bits natively** (since 2026-12-24, FEEL.md 9's AP7a, decided by the architect:
+it is what lets eight bodies' sounds and the land's air fit the 2 MiB). Rendering stays in
+floats and the pins hash the float render, the same in every build. What the native mixer
+holds is each sample rounded to the nearest of 65,535 steps (−32,767 to 32,767 for −1 to
+1), clipped at the ends, and converted back as it is mixed (`mixer::hold`, `sample_of`):
+**758,626 bytes** for the thirty-seven, half the floats. A browser keeps its floats, which
+are its own audio memory (5). The 16 bits change a sample by at most half a step; under
+each patch's own level the change is (the RMS of the change against the patch's RMS and its
+peak; a test holds every patch 70 dB or more under its RMS, and every sample within half a
+step):
+
+| Patch | Bytes held (16 bits) | RMS (dBFS) | 16 bits under its RMS | under its peak |
+|---|---|---|---|---|
+| `step_a` | 2,646 | −25.6 | 75.5 dB | 91.2 dB |
+| `step_b` | 2,646 | −26.0 | 74.9 dB | 91.0 dB |
+| `land` | 5,292 | −18.8 | 82.3 dB | 94.7 dB |
+| `dash` | 11,026 | −23.8 | 77.3 dB | 93.2 dB |
+| `swing` | 7,056 | −23.9 | 77.2 dB | 93.1 dB |
+| `hit` | 4,896 | −17.6 | 83.7 dB | 97.3 dB |
+| `stagger` | 7,982 | −16.7 | 84.4 dB | 99.2 dB |
+| `parry` | 8,048 | −26.6 | 74.4 dB | 96.0 dB |
+| `cast` | 13,230 | −14.9 | 86.3 dB | 93.2 dB |
+| `launch` | 4,410 | −19.0 | 82.0 dB | 91.1 dB |
+| `impact` | 5,688 | −20.4 | 80.8 dB | 97.3 dB |
+| `burst` | 17,420 | −12.1 | 89.1 dB | 99.2 dB |
+| `hurt` | 6,616 | −18.7 | 82.5 dB | 96.1 dB |
+| `death` | 26,460 | −16.2 | 85.0 dB | 99.2 dB |
+| `click` | 662 | −28.3 | 72.9 dB | 85.3 dB |
+| `blip` | 2,206 | −25.1 | 75.8 dB | 86.9 dB |
+| `chime` | 11,466 | −18.3 | 82.9 dB | 91.3 dB |
+| `wind` | 158,760 | −21.2 | 79.9 dB | 93.1 dB |
+| `murmur` | 158,760 | −24.5 | 76.6 dB | 91.2 dB |
+| `drone` | 158,760 | −18.7 | 82.4 dB | 93.2 dB |
+| `fire_charge` | 14,994 | −21.3 | 79.8 dB | 94.7 dB |
+| `fire_release` | 9,614 | −22.3 | 78.9 dB | 97.3 dB |
+| `fire_impact` | 12,656 | −23.0 | 78.1 dB | 98.3 dB |
+| `fire_out` | 8,688 | −22.9 | 78.1 dB | 93.1 dB |
+| `blunt_swing` | 5,954 | −23.4 | 77.6 dB | 92.2 dB |
+| `blunt_hit` | 4,718 | −20.2 | 80.8 dB | 97.7 dB |
+| `boon_land` | 13,892 | −22.3 | 78.8 dB | 92.2 dB |
+| `boon_end` | 10,276 | −25.0 | 76.1 dB | 90.0 dB |
+| `silence_land` | 11,642 | −21.6 | 79.5 dB | 96.1 dB |
+| `slash_swing` | 5,734 | −25.2 | 75.8 dB | 93.0 dB |
+| `slash_hit` | 5,402 | −24.8 | 76.5 dB | 97.9 dB |
+| `pierce_hit` | 2,138 | −21.0 | 80.1 dB | 97.2 dB |
+| `shield_wood` | 5,050 | −23.2 | 77.8 dB | 97.2 dB |
+| `shield_iron` | 6,284 | −26.6 | 74.6 dB | 94.9 dB |
+| `gunshot` | 17,464 | −23.9 | 77.2 dB | 99.2 dB |
+| `ram` | 7,386 | −28.8 | 72.4 dB | 93.2 dB |
+| `crack` | 2,704 | −28.7 | 72.8 dB | 94.3 dB |
+
+The change is a noise of a step's size: its RMS is −101 dBFS whatever the patch, so a
+quieter patch has it nearer (`ram`, `crack` and `click`, the quietest, 72.4 to 72.9 dB
+under). The designers measured it at 93 to 99 dB under the peak for the Soldier's eight
+(here 93.0 to 99.2) and the land's air at 74 to 85 dB under its own patches. Rejected
+(the architect's): rendering and pinning at 16 bits (the pins would differ between the
+builds that hold floats and those that do not); raising the 2 MiB line (the land's air and
+six more kits are still to come).
+
 ### 2.1 Sound sets: which patch a beat plays (2026-12-24, FEEL.md 4)
 
 Which patch an ability's beat plays, at what pitch and gain, is content:
@@ -453,7 +512,7 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
 |---|---|---|
 | bytes of WebGPU wasm this phase adds | 40 KiB | of the 71,334 left (1); the measured delta is in 11 |
 | bytes of the native binary this phase adds | 300 KiB | `cpal` with ALSA, and the mixer |
-| rendered patches in memory | 2 MiB | 2 |
+| rendered patches a native client holds, 16 bits a sample (since 2026-12-24; a browser holds the floats, twice it: 1,517,252 bytes today, beside the line) | 2 MiB | 2 (758,626 bytes today) |
 | microseconds per 512-frame block, 32 voices, release | 200 | a block is 11.6 ms at 44.1 kHz; the callback must be a small part of it on the integrated machine |
 | cues started in one frame | 8 | 3 |
 | voices | 32 | 4 and 5 |
