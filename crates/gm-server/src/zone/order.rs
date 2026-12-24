@@ -14,8 +14,8 @@ use gm_words::order;
 
 use super::*;
 
-/// What a body is told of a room's return: the stage's room, when, for whom, and whether
-/// they carry nothing.
+/// What a body is told of a room's return: the stage's room, when, for whom (itself, when
+/// it needs the room too), and whether they carry nothing.
 type Told = (usize, Tick, EntityId, bool);
 
 /// A sentence of the order is said to one body this often at most: whoever stands at a door
@@ -56,6 +56,12 @@ impl Order {
             rooms,
             ..Order::default()
         }
+    }
+
+    /// What whoever begins a fight with creatures that came back early is told.
+    pub(super) fn bare_words(&self, encounter: &str) -> String {
+        let room = self.rooms.iter().find(|r| r.encounter == encounter);
+        order::bare_fight(room.map_or(encounter, |r| &r.place))
     }
 }
 
@@ -169,8 +175,10 @@ impl Run {
             let base = encounter_base(r.encounter);
             let rooms = &self.order.rooms;
             if let Some(room) = rooms.iter().position(|room| room.encounter == base) {
-                let told = (room, r.at, r.by, r.bare);
-                now.extend(r.here.iter().map(|&id| (id, told)));
+                now.extend(r.here.iter().map(|&(id, needs)| {
+                    let by = if needs { id } else { r.by };
+                    (id, (room, r.at, by, r.bare))
+                }));
             }
         }
         self.order

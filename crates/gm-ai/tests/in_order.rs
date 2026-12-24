@@ -365,18 +365,29 @@ fn a_room_that_is_down_stands_again_for_one_who_needs_it() {
             panic!("{returning:?}")
         };
         assert_eq!((r.encounter, r.by, r.bare), ("hall", needs, false));
-        assert_eq!(r.here, [done, needs]);
+        assert_eq!(r.here, [(done, false), (needs, true)]);
         let left = r.at.wrapping_sub(s.zone.tick);
         assert_eq!(left, s.rate.ms_to_ticks(CALL_MS));
     }
-    // He goes out again before they are there: nobody comes.
+    // He goes away again before they are there: nobody comes.
     s.run(3.0, &[]);
-    s.stand(needs, 1100.0);
+    s.stand(needs, 500.0);
     assert_eq!(s.back_after("hall", 10.0), None);
     s.stand(needs, 1300.0);
     let secs = s.back_after("hall", 10.0).expect("they come back");
     assert!((secs - CALL_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
     assert!(s.director.returning(&s.zone).is_empty());
+
+    // He has run through the empty room to the door it opens: they come back behind him.
+    s.fell(done, "hall");
+    s.run(30.0, &[]);
+    s.stand(needs, 500.0);
+    s.fell(done, "hall");
+    s.run(30.0, &[]);
+    s.stand(needs, KEEP.0 - 17.0);
+    let secs = s.back_after("hall", 10.0).expect("they come back");
+    assert!((secs - CALL_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
+    s.stand(needs, 1300.0);
 
     // Right after a fight whoever did not pass has time to read why, and no longer.
     s.fell(done, "hall");

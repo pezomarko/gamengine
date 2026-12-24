@@ -1,7 +1,8 @@
 use super::*;
+use crate::notice::Tone;
 use gm_core::collide::Aabb;
 use gm_net::control::Returning;
-use gm_words::{W, num, order, say};
+use gm_words::order;
 
 /// Nearer than this to its edge the own body is at the door of a room that is shut to it:
 /// the zone's mover and the prediction stop it there, so it can come no nearer.
@@ -35,25 +36,22 @@ pub(crate) struct OrderState {
 }
 
 impl OrderState {
-    /// What the tracker says under the task: the way on is shut and what opens it, or that
-    /// the room's enemies are coming back and when.
+    /// What the tracker says under the task: that the way on is shut and what opens it, that
+    /// the room's enemies are coming back and when, or both.
     pub(super) fn note(&self, c: &ClientState) -> Option<String> {
         let door = c.nearest_ward().filter(|(_, gap)| *gap <= BEFORE_THE_DOOR);
-        if let Some(room) = door.and_then(|(i, _)| self.shut.get(i)) {
-            return Some(order::shut(&room.place, &room.opens));
+        let shut = door
+            .and_then(|(i, _)| self.shut.get(i))
+            .map(|room| order::shut(&room.place, &room.opens));
+        let own = self.returning.as_ref().filter(|(r, _)| r.who.is_empty());
+        let back = own.map(|(r, since)| {
+            let gone = since.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
+            order::back_in(&r.stage, r.in_ms.saturating_sub(gone))
+        });
+        match (shut, back) {
+            (Some(shut), Some(back)) => Some(format!("{shut} {back}")),
+            (shut, back) => shut.or(back),
         }
-        let (returning, since) = self.returning.as_ref()?;
-        if !returning.who.is_empty() {
-            return None;
-        }
-        let gone = since.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
-        // (Whole seconds, and the last one is a second, not nothing.)
-        let left = returning.in_ms.saturating_sub(gone).div_ceil(1000).max(1);
-        let secs = num::secs(left * 1000);
-        Some(say(
-            W::SaidRoomBackInText,
-            &[("secs", secs.as_str().into())],
-        ))
     }
 }
 

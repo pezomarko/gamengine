@@ -2930,7 +2930,9 @@ text = "The enemies of {room} come back for {who}."               # the same, to
 [said.room_bare]
 text = "So soon they carry nothing."                              # after either of the two, for the Warden
 [said.room_back_in]
-text = "Its enemies are back in {secs}."                          # the tracker's countdown under the stage's task
+text = "The enemies of {room} are back in {secs}."                # the tracker's countdown under the stage's task
+[said.room_bare_fight]
+text = "The enemies of {room} came back early. They carry nothing this time."   # as a fight with the called-back Warden begins
 
 # ---------- the Essence (smithy.rs:394-402; economy infuse) ----------
 [said.essence_none]

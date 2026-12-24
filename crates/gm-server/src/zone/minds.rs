@@ -201,6 +201,11 @@ impl Run {
                 EncounterState::Cleared { secs } => control::EncounterState::Cleared { secs },
             },
         });
+        // One that came back before its time carries nothing (START.md 5, "In order"): said
+        // to whoever begins the fight, who may not have been there when it was called.
+        if state == EncounterState::Engaged && self.director.bare(&self.zone, &name) {
+            zone_line(s, self.order.bare_words(base));
+        }
         // A fight that has role trials: they are for one player and a squad, and a
         // party of people is told so when it begins, not after the kill. (The ladder's
         // steps have no such condition and pass everyone who did its part: START.md 5.)

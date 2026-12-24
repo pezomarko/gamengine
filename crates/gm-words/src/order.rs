@@ -49,6 +49,19 @@ pub fn returns(room: &str, who: &str, bare: bool) -> String {
     }
 }
 
+/// The fight that begins is with enemies that came back early: they drop nothing.
+pub fn bare_fight(room: &str) -> String {
+    say(W::SaidRoomBareFightText, &[("room", the(room).into())])
+}
+
+/// The tracker's countdown: the enemies of a room are back in `ms`.
+pub fn back_in(room: &str, ms: u32) -> String {
+    // (Whole seconds, and the last one is a second, not nothing.)
+    let secs = crate::num::secs(ms.div_ceil(1000).max(1) * 1000);
+    let args = [("room", the(room).into()), ("secs", secs.as_str().into())];
+    say(W::SaidRoomBackInText, &args)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,6 +87,17 @@ mod tests {
         assert_eq!(
             returns("warden", "Ana", true),
             "The enemies of the Warden's Chamber come back for Ana. So soon they carry nothing."
+        );
+        assert_eq!(
+            bare_fight("warden"),
+            "The enemies of the Warden's Chamber came back early. They carry nothing this time."
+        );
+        assert_eq!(
+            [back_in("hall", 4_200), back_in("hall", 1)],
+            [
+                "The enemies of the Hall are back in 5 s.",
+                "The enemies of the Hall are back in 1 s."
+            ]
         );
     }
 }
