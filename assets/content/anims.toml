@@ -52,6 +52,11 @@
 #           nearest the ability's (a quick bolt plays the short cast). Under a blow, a cast
 #           or a guard of a body that covers ground, the legs are the stride's.
 # [holds]   the props of each hold, by prop key; a prop in no list is `other`.
+# Three clips are played by their keys, not by a row, since no stance chooses them (MODELS.md
+# 9.1, FEEL.md 3.6): `hit`, a struck body's flinch laid over whatever it is doing, and
+# `hit_heavy`, its flinch under a heavy blow or a shove (the light one while there is none);
+# `get_up`, played at 2.5 times its speed when a knockdown ends. The knockdown's fall is a
+# row: `state = "down"`, a clip that ends lying.
 
 # The library's idle stands with its arms a hand's breadth off its sides, as a man ready for
 # something: beside dressed people at ease it read as "arms held out" (the director,

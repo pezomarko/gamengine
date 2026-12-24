@@ -112,8 +112,16 @@ A picture and a sound belong together when they are made from the same moment. T
    landed (the number, the spark, the sound, the struck body's hold) waits for the word. In
    the first person the view model is held with the own body. A heavy blow (the row's
    `heavy`, or a wind-up of 250 ms or more in the zone's ticks) and a shove (a knockback of
-   200 or more) are told apart by their numbers alone. Nothing of the simulation, of the
-   prediction or of the frames sent reads a hold.
+   200 or more) are told apart by their numbers alone. The body struck **flinches** after its
+   hold: a clip laid over whatever it is doing, for the clip's own length (the set's `hit`;
+   `hit_heavy`, when the set has it, under a heavy blow or a shove from in front of it), not
+   under a blow a guard took part of, nor on a thing, a body on the ground or a stagger,
+   whose own row lays the flinch. What the zone says of a blow on the own body (a hit of
+   another's hand, the own parry) is felt **as it comes** (the architect's F2, 2026-12-24:
+   the own stagger, the bar and the knock-back come with the snapshot already): the own
+   body's hold, its flinch and the camera's jolt are made then, by the striker's newest
+   record; the striker's hold still waits for its drawn strike. Nothing of the simulation,
+   of the prediction or of the frames sent reads a hold or a flinch.
 
 ## 4. Where a look and a sound come from
 
@@ -656,6 +664,31 @@ that is not marked "by design, because".
   Rejected: a hold of the simulation or of the prediction; a hold of the camera; testing the
   bodies at the drawn strike (the zone tests them where they stood at the press's view tick,
   `Swing::view_tick`; at the strike they had moved by the wind-up).
+- 2026-12-24. Rule 6's flinch (AP10). `Animator::flinch` lays the clip's motion since its
+  first frame over the pose the stance gives (a clip's or the procedural one), bone by bone,
+  whole for 60% of the clip and let go over the rest, so that it ends where it began (the
+  library's hit ends with the chest 19 degrees and the hips 10 degrees off its first frame);
+  its clock is the stance's, so a hold holds it and it begins when the hold ends. The clips
+  are found by their keys (`FLINCH`, `FLINCH_HEAVY`, `GET_UP`, MODELS.md 9.1): no stance
+  chooses them, and the play table names stances only. Tested on the bundle's own `hit`
+  over fourteen stances (the head nods 15 degrees and more, the pose is the stance's again
+  by the clip's end), a made-up heavy clip, the light one where the set has no heavy one,
+  none on the ground, in the stagger or on a thing, none during a hold; the fall as a `down`
+  row whose clip ends lying (the bundle's `death` standing in: held at its last frame, the
+  hips 0.93 of their height down) and the getting up when the knockdown ends (`get_up` at 2.5
+  times, cut by a wind-up). The rows that will make the Soldier's heavy flinch, fall and
+  getting up are the designer's (SOLDIER-KIT.md 8.2, `clips.toml`): `[[clip]]` rows keyed
+  `hit_heavy`, `fall` and `get_up`, and `[[play]] state = "down", clip = "fall"`; no field of
+  the table is added (the draft's `exit = "get_up"` is not needed). Decided by the coder,
+  for the architect to confirm:
+  1. A blow's word alone makes a body flinch: a bolt's, an area's and a pulse's do not (their
+     striker is drawn in no blow, and a burn's flinch every second would read as a tic);
+     the spells' kit says what their impact does to a body.
+  2. The own body struck is held and flinches as the word comes (F2), by the striker's
+     newest record (its wind-up or its swing names the ability), where the striker is held
+     on its drawn strike as before.
+  3. The stagger keeps its row's `hit` over the reel; a heavy blow that staggers flinches
+     with it too, not with `hit_heavy` (the row does not know the blow), until a row can.
 - 2026-12-24. Two rows' holds (AP10; the architect's answer 3 on A6's report, SOLDIER-KIT.md
   2.3): the Downcut (`sword_3`) 40 to 60 ms and Mighty Strike (`overhead`) 30 to 60 ms of
   `hit_stop_ms`. At 20 ticks a second a hold is whole ticks: every blow of the town held one

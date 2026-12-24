@@ -384,6 +384,16 @@ fn walks_under(state: u8) -> bool {
     )
 }
 
+/// Whether the row a stance plays lays its clip over the procedural pose (`play::OVER`:
+/// the stagger's flinch), by the hand `Animator::played` reads it with.
+fn own_over(set: &ClipSet, i: &AnimInput, motion: &Motion<'_>) -> bool {
+    let shielded = matches!(i.state, anim::GUARD | anim::PARRY) && motion.off != hold::EMPTY;
+    let held = if shielded { motion.off } else { motion.hold };
+    let windup = motion.act.map(|a| a.windup);
+    set.play(i.state, held, motion.ability, motion.look, windup)
+        .is_some_and(|p| p.flags & crate::clips::play::OVER != 0)
+}
+
 /// Ground speeds (units a second) between which the stride takes over the legs of a
 /// stance: none of it under the first, all of it over the second.
 const STRIDE_UNDER: (f32, f32) = (40.0, 100.0);
@@ -551,6 +561,51 @@ impl Hold {
     }
 }
 
+/// The clips the animator plays by their keys (MODELS.md 9.1), not by a row of the play
+/// table, since no stance chooses them: a struck body's flinch, light and heavy (FEEL.md 3.6),
+/// and the getting up of a body whose knockdown has ended.
+pub const FLINCH: &str = "hit";
+pub const FLINCH_HEAVY: &str = "hit_heavy";
+pub const GET_UP: &str = "get_up";
+/// The getting up is played this many times as fast as its clip was made (SOLDIER-KIT.md 2.4:
+/// lying to standing in 0.45 s).
+pub const GET_UP_RATE: f32 = 2.5;
+/// A flinch's motion is laid on whole for this share of its clip, then let go, so that it
+/// ends where it began whatever the clip's last frame is (the library's hit ends bent).
+const FLINCH_WHOLE: f32 = 0.6;
+
+/// A clip the animator plays beside a stance (a flinch, a getting up): which of the set's,
+/// and how far into it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Beside {
+    clip: u16,
+    t: f32,
+    /// Begun this frame: its clock runs from the next (as a hold does, it begins once the
+    /// frame it is told in is drawn).
+    fresh: bool,
+}
+
+impl Beside {
+    fn begun(clip: usize) -> Beside {
+        Beside {
+            clip: clip as u16,
+            t: 0.0,
+            fresh: true,
+        }
+    }
+
+    /// A frame of `dt` seconds of the stance's clock.
+    fn run(slot: &mut Option<Beside>, dt: f32) {
+        if let Some(b) = slot {
+            if b.fresh {
+                b.fresh = false;
+            } else {
+                b.t += dt;
+            }
+        }
+    }
+}
+
 /// Per-entity animation state: the running clock, the run phase and the cross-fade.
 #[derive(Clone, Copy, Debug)]
 pub struct Animator {
@@ -570,6 +625,11 @@ pub struct Animator {
     speed: f32,
     /// The hold of the pose a blow's landing asked for (FEEL.md 3.6), if any.
     hold: Hold,
+    /// The flinch laid over the stance (FEEL.md 3.6), while it lasts.
+    flinch: Option<Beside>,
+    /// The getting up from a knockdown, played in place of the idle or the stride it ended
+    /// in, while it lasts.
+    rising: Option<Beside>,
 }
 
 impl Default for Animator {
@@ -593,7 +653,32 @@ impl Animator {
             phase: 0.0,
             speed: 0.0,
             hold: Hold::default(),
+            flinch: None,
+            rising: None,
         }
+    }
+
+    /// A blow's word is shown on this body (FEEL.md 3.6): it flinches with the set's
+    /// `FLINCH_HEAVY` under a heavy blow when the set has that clip, else with `FLINCH`, laid
+    /// over whatever it is doing for the clip's own length, again from its start when one is
+    /// under way. Its clock is the stance's (a hold holds it: the flinch follows the hold).
+    /// Nothing without the set or the clip; a thing, a body on the ground and a stance whose
+    /// own row lays a clip over it (the stagger's) show none.
+    pub fn flinch(&mut self, set: Option<&ClipSet>, heavy: bool) {
+        let Some(set) = set else { return };
+        let index = |key: &str| set.clips.iter().position(|c| c.key == key);
+        let clip = heavy
+            .then(|| index(FLINCH_HEAVY))
+            .flatten()
+            .or_else(|| index(FLINCH));
+        if let Some(clip) = clip {
+            self.flinch = Some(Beside::begun(clip));
+        }
+    }
+
+    /// Whether a flinch is under way.
+    pub fn flinching(&self) -> bool {
+        self.flinch.is_some()
     }
 
     pub fn state(&self) -> u8 {
@@ -782,6 +867,54 @@ impl Animator {
         p
     }
 
+    /// The getting up's pose while it lasts (`GET_UP` at `GET_UP_RATE`); when it is over the
+    /// stance's own pose comes in from where it left the body, as at a change of stance.
+    fn risen(&mut self, i: &AnimInput, motion: &Motion<'_>) -> Option<Pose> {
+        let r = self.rising?;
+        let clip = motion.clips.and_then(|set| set.clips.get(r.clip as usize));
+        let at = r.t * GET_UP_RATE;
+        match clip {
+            Some(clip) if at < clip.seconds() => Some(clip.sample(at, i.hips_z)),
+            _ => {
+                self.rising = None;
+                self.from = self.current;
+                self.fade = 0.0;
+                self.fade_over = FADE_SECS;
+                None
+            }
+        }
+    }
+
+    /// The flinch laid over the pose (FEEL.md 3.6): what its clip has moved since its first
+    /// frame, bone by bone, whole for `FLINCH_WHOLE` of its length and let go over the rest;
+    /// over with its clip. Not on a thing, a body on the ground or getting up, nor over a
+    /// stance whose own row lays a clip over it (the stagger lays the flinch itself).
+    fn lay_flinch(&mut self, p: &mut Pose, i: &AnimInput, motion: &Motion<'_>) {
+        let Some(f) = self.flinch else { return };
+        let clip = motion.clips.and_then(|set| set.clips.get(f.clip as usize));
+        let Some(clip) = clip.filter(|c| f.t < c.seconds()) else {
+            self.flinch = None;
+            return;
+        };
+        let laid = motion.clips.is_some_and(|set| own_over(set, i, motion));
+        // (Nothing has moved yet on the frame it is told in, nor while a hold holds it.)
+        if f.t <= 0.0 || motion.rigid || lies(i.state) || self.rising.is_some() || laid {
+            return;
+        }
+        let u = f.t / clip.seconds();
+        let w = if u < FLINCH_WHOLE {
+            1.0
+        } else {
+            ease((1.0 - u) / (1.0 - FLINCH_WHOLE))
+        };
+        let (first, now) = (clip.sample(0.0, i.hips_z), clip.sample(f.t, i.hips_z));
+        for b in 0..crate::clips::DRIVEN {
+            let moved = first.rot[b].inverse() * now.rot[b];
+            p.rot[b] = (p.rot[b] * Quat::IDENTITY.slerp(moved, w)).normalize();
+        }
+        p.offset += (now.offset - first.offset) * w;
+    }
+
     /// `advance_posture`, with what lets a stance be drawn from an authored clip
     /// (MODELS.md 9.1): the set, the hold, the acted ability's times. Without a set, or
     /// for a stance the set has no clip for, the procedural pose, as before.
@@ -798,6 +931,18 @@ impl Animator {
         motion: &Motion<'_>,
     ) -> Pose {
         if state != self.state {
+            // A knockdown that ends gets the body up (SOLDIER-KIT.md 2.4), when the set has
+            // the clip; a stance but the idle and the stride cuts the getting up.
+            let up = self.state == anim::DOWN && !motion.rigid;
+            self.rising = match motion.clips {
+                Some(set) if up => set
+                    .clips
+                    .iter()
+                    .position(|c| c.key == GET_UP)
+                    .map(Beside::begun),
+                _ if matches!(state, anim::IDLE | anim::RUN) => self.rising,
+                _ => None,
+            };
             self.from = self.current;
             self.fade = 0.0;
             self.fade_over = fade_secs(state);
@@ -837,7 +982,13 @@ impl Animator {
             weight,
             crouched,
         };
-        let target = self.target(&input, distance, motion);
+        let mut target = self.target(&input, distance, motion);
+        Beside::run(&mut self.rising, dt);
+        if let Some(rise) = self.risen(&input, motion) {
+            target = rise;
+        }
+        Beside::run(&mut self.flinch, dt);
+        self.lay_flinch(&mut target, &input, motion);
         self.current = if self.fade >= 1.0 {
             target
         } else {
@@ -1244,6 +1395,244 @@ mod tests {
         assert!(!h.holding());
         h.tell(f32::NAN);
         assert!(!h.holding(), "nonsense holds nothing");
+    }
+
+    /// The bundle's own clips (MODELS.md 9.1): the library's hit, the flinch, and its death,
+    /// which ends lying on the ground as the knockdown's fall will.
+    fn shipped(key: &str, bytes: &[u8]) -> Clip {
+        Clip::from_source(key, bytes).expect("a clip of the bundle's sources")
+    }
+
+    /// The made-up set with the bundle's `hit` as the flinch, and with or without a heavy
+    /// one (the chest thrown back eight degrees a frame for five frames), the knockdown's
+    /// fall (the bundle's death) and a getting up (the hips from lying to standing).
+    fn flinch_set(heavy: bool) -> ClipSet {
+        use crate::clips::{DRIVEN, Play, pack_frame};
+        let mut set = made_up_set();
+        set.clips[3] = shipped(
+            FLINCH,
+            include_bytes!("../../../assets/content/anims/hit.gmk"),
+        );
+        let frames = |n: usize, f: &dyn Fn(usize) -> ([Quat; DRIVEN], Vec3)| {
+            let mut data = Vec::new();
+            for i in 0..n {
+                let (rot, offset) = f(i);
+                data.extend_from_slice(&pack_frame(&rot, offset));
+            }
+            data
+        };
+        if heavy {
+            let back = frames(6, &|i| {
+                let mut rot = [Quat::IDENTITY; DRIVEN];
+                rot[CHEST] = ry(-8.0 * i as f32);
+                (rot, Vec3::ZERO)
+            });
+            set.clips
+                .push(Clip::new(FLINCH_HEAVY, 30, false, 0.0, back));
+        }
+        let fall = set.clips.len() as u16;
+        set.clips.push(shipped(
+            "fall",
+            include_bytes!("../../../assets/content/anims/death.gmk"),
+        ));
+        set.plays.push(Play::plain(anim::DOWN, hold::ANY, fall, 0));
+        let up = frames(31, &|i| {
+            let lying = 1.0 - i as f32 / 30.0;
+            ([Quat::IDENTITY; DRIVEN], Vec3::new(0.0, 0.0, -0.93 * lying))
+        });
+        set.clips.push(Clip::new(GET_UP, 30, false, 0.0, up));
+        set
+    }
+
+    /// FEEL.md 3.6: a struck body flinches whatever it is doing, for the clip's own length,
+    /// and ends where it began; harder under a heavy blow when the set has the heavy clip,
+    /// with the light one when it has not; after a hold, never during it. A thing, a body on
+    /// the ground and a stance whose own row lays the flinch (the stagger) show none of it.
+    #[test]
+    fn a_struck_body_flinches_over_every_stance_it_can_be_struck_in() {
+        let frame = 1.0 / 60.0;
+        let flinched = |state: u8, set: &ClipSet, heavy: bool, rigid: bool| {
+            let motion = Motion {
+                clips: Some(set),
+                hold: BLADE,
+                act: Some(Act {
+                    windup: 0.5,
+                    active: 0.5,
+                    recover: 0.5,
+                }),
+                rigid,
+                ..Motion::NONE
+            };
+            let (mut a, mut b) = (Animator::new(state), Animator::new(state));
+            let mut poses = Vec::new();
+            for n in 0..40 {
+                if n == 2 {
+                    a.flinch(Some(set), heavy);
+                }
+                let pa = a.advance_motion(state, false, frame, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
+                let pb = b.advance_motion(state, false, frame, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
+                poses.push((pa, pb, a.flinching()));
+            }
+            poses
+        };
+        let light = flinch_set(false);
+        let heavy = flinch_set(true);
+        let most = |poses: &[(Pose, Pose, bool)], bone: usize| {
+            poses
+                .iter()
+                .map(|(a, b, _)| a.rot[bone].angle_between(b.rot[bone]).to_degrees())
+                .fold(0.0f32, f32::max)
+        };
+        for state in [
+            anim::IDLE,
+            anim::RUN,
+            anim::AIR,
+            anim::WINDUP,
+            anim::SWING,
+            anim::RECOVER,
+            anim::DASH,
+            anim::GUARD,
+            anim::PARRY,
+            anim::CAST,
+            anim::RELOAD,
+            anim::USE,
+            anim::SIT,
+            anim::COMMAND,
+        ] {
+            let poses = flinched(state, &light, false, false);
+            // The told frame is drawn as before; the library's hit nods the head nearly 20
+            // degrees; over by its 0.367 s (22 frames), and the pose is the stance's again.
+            assert_eq!(poses[2].0, poses[2].1, "state {state}: the told frame");
+            let head = most(&poses, HEAD);
+            assert!(head > 15.0, "state {state}: the head moved {head}");
+            assert!(
+                poses[30].0 == poses[30].1 && !poses[30].2,
+                "state {state}: over"
+            );
+            // Heavy: the heavy clip, where the set has it (its chest thrown back); else the
+            // light one.
+            let thrown = flinched(state, &heavy, true, false);
+            assert!(most(&thrown, CHEST) > 10.0, "state {state}: heavy");
+            assert!(
+                thrown != flinched(state, &heavy, false, false),
+                "state {state}"
+            );
+            assert!(
+                flinched(state, &light, true, false) == poses,
+                "state {state}: no heavy clip, the light one"
+            );
+        }
+        // None of it on the ground, in the stagger (whose row lays the made-up flinch), or
+        // on a thing.
+        for (state, rigid) in [
+            (anim::DOWN, false),
+            (anim::DEAD, false),
+            (anim::STAGGER, false),
+            (anim::IDLE, true),
+            (anim::STAGGER, true),
+        ] {
+            let poses = flinched(state, &light, false, rigid);
+            assert!(
+                poses.iter().all(|(a, b, _)| a == b),
+                "state {state}, rigid {rigid}"
+            );
+        }
+        // A hold first: the flinch begins when the hold is over.
+        let motion = Motion {
+            clips: Some(&light),
+            ..Motion::NONE
+        };
+        let (mut a, mut c) = (Animator::new(anim::IDLE), Animator::new(anim::IDLE));
+        a.hold(0.1);
+        c.hold(0.1);
+        a.flinch(Some(&light), false);
+        for n in 0..20 {
+            let pa = a.advance_motion(
+                anim::IDLE,
+                false,
+                frame,
+                Vec3::ZERO,
+                0.0,
+                29.0,
+                0.0,
+                &motion,
+            );
+            let pc = c.advance_motion(
+                anim::IDLE,
+                false,
+                frame,
+                Vec3::ZERO,
+                0.0,
+                29.0,
+                0.0,
+                &motion,
+            );
+            // Six whole frames of the 100 ms hold, and the told one: the same.
+            if n <= 6 {
+                assert_eq!(pa, pc, "frame {n} of the hold");
+            } else if n >= 9 {
+                assert_ne!(pa, pc, "frame {n}: flinching");
+            }
+        }
+    }
+
+    /// A knockdown's fall is a row of the set (`state = "down"`) whose clip ends lying, held
+    /// at its last frame; the getting up is its `GET_UP` clip at `GET_UP_RATE`, played when
+    /// the knockdown ends into the idle or the stride, cut by any other stance. A thing lies in
+    /// its procedural pose and gets up by the fade.
+    #[test]
+    fn a_fall_ends_lying_and_the_getting_up_comes_when_the_knockdown_ends() {
+        let set = flinch_set(false);
+        let motion = Motion {
+            clips: Some(&set),
+            ..Motion::NONE
+        };
+        let frame = 1.0 / 60.0;
+        let hips = 29.0;
+        let run = |a: &mut Animator, state: u8, n: usize| {
+            let mut p = Pose::REST;
+            for _ in 0..n {
+                p = a.advance_motion(state, false, frame, Vec3::ZERO, 0.0, hips, 0.0, &motion);
+            }
+            p
+        };
+        let mut a = Animator::new(anim::IDLE);
+        run(&mut a, anim::IDLE, 10);
+        let lying = run(&mut a, anim::DOWN, 180);
+        assert!(
+            lying.offset.z < -0.9 * hips,
+            "on the ground: {}",
+            lying.offset.z
+        );
+        assert_eq!(run(&mut a, anim::DOWN, 30), lying, "held at its last frame");
+        // Up: half way through the 0.4 s (1.0 s of clip at 2.5 times) the hips are half way.
+        let rising = run(&mut a, anim::IDLE, 12);
+        assert!(
+            (rising.offset.z + 0.93 * hips * 0.5).abs() < 0.12 * hips,
+            "{}",
+            rising.offset.z
+        );
+        let stood = run(&mut a, anim::IDLE, 60);
+        let idle = run(&mut Animator::new(anim::IDLE), anim::IDLE, 70);
+        assert!(stood.offset.z.abs() < 1.0, "standing: {}", stood.offset.z);
+        assert!(stood.rot[UPPER_ARM_R].angle_between(idle.rot[UPPER_ARM_R]) < 0.05);
+        // A blow begun as it rises cuts the rise: the wind-up's own pose comes in.
+        let mut b = Animator::new(anim::IDLE);
+        run(&mut b, anim::DOWN, 60);
+        run(&mut b, anim::IDLE, 3);
+        let cut = run(&mut b, anim::WINDUP, 30);
+        let mut plain = Animator::new(anim::WINDUP);
+        assert_eq!(cut, run(&mut plain, anim::WINDUP, 30));
+        // A thing lies as it is made to and has no getting up.
+        let thing = Motion {
+            clips: Some(&set),
+            rigid: true,
+            ..Motion::NONE
+        };
+        let mut d = Animator::new(anim::DOWN);
+        d.advance_motion(anim::DOWN, false, 0.5, Vec3::ZERO, 0.0, hips, 0.0, &thing);
+        d.advance_motion(anim::IDLE, false, frame, Vec3::ZERO, 0.0, hips, 0.0, &thing);
+        assert!(d.rising.is_none());
     }
 
     #[test]

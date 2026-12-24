@@ -311,6 +311,116 @@ pub(super) fn blow_of<'a>(
     blow_arc(ability).map(|_| (ability, e.anim == anim::SWING))
 }
 
+/// Whether a word is the zone's about a blow on the own body (the architect's F2 of
+/// 2026-12-24): a hit of another's hand on it, or its parry of another's blow. It is felt as
+/// it comes (`own_struck_of`), not on the striker's drawn strike: the own stagger, the bar
+/// and the knock-back come with the snapshot already.
+pub(super) fn about_own(w: &crate::fx::Word, me: u32) -> bool {
+    match w.said {
+        crate::fx::Said::Hit { on, .. } => on == me && w.by != me,
+        crate::fx::Said::Parried => true,
+        crate::fx::Said::Healed { .. } => false,
+    }
+}
+
+/// What a word about a blow on the own body does to the own body as it comes (F2; FEEL.md
+/// 3.6): how long its pose and the view model are held, and whether it flinches and how hard
+/// (`flinch_of`'s rule). The blow is the striker's as its newest record says (`striker`: it
+/// winds up still, or swings, as the word comes); `me_at` where the own body stands and the
+/// way it faces; the parry holds the parrier `PARRY_HOLD_MS`.
+pub(super) fn own_struck_of(
+    w: &crate::fx::Word,
+    striker: Option<&gm_net::snapshot::EntityState>,
+    pack: Option<&ContentPack>,
+    me_at: (Vec3, f32),
+    rate: TickRate,
+) -> (Option<f32>, Option<bool>) {
+    let dt = rate.dt();
+    let blow = striker
+        .filter(|e| gm_core::sim::anim::acts(e.anim))
+        .and_then(|e| (e.acting as usize).checked_sub(1))
+        .and_then(|i| pack?.abilities.get(i))
+        .map(|d| &d.ability)
+        .filter(|a| blow_arc(a).is_some());
+    match w.said {
+        crate::fx::Said::Hit {
+            amount, absorbed, ..
+        } if amount > 0 && absorbed == 0 => {
+            let Some(blow) = blow else {
+                return (None, None);
+            };
+            let weight = weight_of(blow, dt);
+            let front = striker.is_some_and(|e| {
+                let from = Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
+                let to = (from - me_at.0).truncate().normalize_or_zero();
+                let (facing, _) = gm_core::movement::yaw_vectors(me_at.1);
+                to.dot(facing.truncate()) >= 0.0
+            });
+            (
+                hit_stop_of(blow, dt),
+                Some((weight.heavy || weight.shove) && front),
+            )
+        }
+        crate::fx::Said::Parried => (Some(rate.ms_to_ticks(PARRY_HOLD_MS) as f32 * dt), None),
+        _ => (None, None),
+    }
+}
+
+/// Whom a word of a hit makes flinch once it is shown (FEEL.md 3.6), by the avatars' keys,
+/// and whether hard: the body a blow took health from, unless a guard took part of it (its
+/// shield jolts instead, SOLDIER-KIT.md 2.6) or it was the death blow; hard under a heavy
+/// blow or a shove that came from in front of it (its striker within 90 degrees of its
+/// facing: thrown back toward a striker behind it, it would read wrong), light otherwise. A
+/// blow's word alone: a bolt's, an area's and a pulse's make none (their striker is drawn in
+/// no blow). `own`: the own blow a word of the own hand is of; `me_at`: where the own body is
+/// drawn and the way it faces.
+pub(super) fn flinch_of(
+    w: &crate::fx::Word,
+    me: u32,
+    others: &[gm_net::client::RenderEntity],
+    pack: Option<&ContentPack>,
+    own: Option<&gm_core::vocab::Ability>,
+    me_at: (Vec3, f32),
+    rate: TickRate,
+) -> Option<(u32, bool)> {
+    let crate::fx::Said::Hit {
+        on,
+        amount,
+        absorbed,
+        killed,
+        ..
+    } = w.said
+    else {
+        return None;
+    };
+    if amount == 0 || absorbed > 0 || killed {
+        return None;
+    }
+    let blow = if w.by == me {
+        own?
+    } else {
+        blow_of(w.by, others, pack)?.0
+    };
+    let weight = weight_of(blow, rate.dt());
+    let at = |id: u32| {
+        if id == me {
+            Some(me_at)
+        } else {
+            others.iter().find(|e| e.id == id).map(|e| (e.pos, e.yaw))
+        }
+    };
+    let front = match (at(on), at(w.by)) {
+        (Some((pos, yaw)), Some((from, _))) => {
+            let to = (from - pos).truncate().normalize_or_zero();
+            let (facing, _) = gm_core::movement::yaw_vectors(yaw);
+            to.dot(facing.truncate()) >= 0.0
+        }
+        _ => false,
+    };
+    let key = if on == me { OWN } else { on };
+    Some((key, (weight.heavy || weight.shove) && front))
+}
+
 /// Whose poses a word of the zone's holds once it is shown (FEEL.md 3.6), and for how long,
 /// by the keys of the avatars' tracks (`OWN` for the own body): a hit's striker when it is
 /// another body drawn in its swing, for its blow's `hit_stop` (a hold never reaches into a
@@ -1348,11 +1458,13 @@ impl App {
                 if let Some(o) = self.online.as_mut()
                     && let Some(c) = o.client.as_ref()
                 {
-                    o.told.push(crate::fx::Word {
+                    let word = crate::fx::Word {
                         stamp: c.newest_tick,
                         by: other,
                         said: crate::fx::Said::Parried,
-                    });
+                    };
+                    o.told.push(word);
+                    self.own_struck(&word);
                 }
             }
             FromZone::Impact { at, normal } => {
@@ -1961,7 +2073,7 @@ impl App {
         if let Some(o) = self.online.as_mut()
             && let Some(c) = o.client.as_ref()
         {
-            o.told.push(crate::fx::Word {
+            let word = crate::fx::Word {
                 stamp: c.newest_tick,
                 by: attacker,
                 said: crate::fx::Said::Hit {
@@ -1972,7 +2084,36 @@ impl App {
                     matchup,
                     killed: false,
                 },
-            });
+            };
+            o.told.push(word);
+            self.own_struck(&word);
+        }
+    }
+
+    /// A word about a blow on the own body, as it comes (F2): the own pose and the view model
+    /// held, the own body's flinch (FEEL.md 3.6).
+    fn own_struck(&mut self, w: &crate::fx::Word) {
+        let Some(o) = self.online.as_mut() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref() else { return };
+        if !about_own(w, c.my_id) {
+            return;
+        }
+        let striker = c.tracks().get(&w.by).and_then(|t| t.samples.back());
+        let me_at = (c.mover.mv.origin, c.mover.yaw);
+        let (hold, flinch) =
+            own_struck_of(w, striker.map(|(_, e)| e), o.pack.as_ref(), me_at, o.rate);
+        if let Some(secs) = hold {
+            o.view_hold.tell(secs);
+        }
+        if let Some(a) = self.active.as_mut() {
+            if let Some(secs) = hold {
+                a.avatars.hold(OWN, secs);
+            }
+            if let Some(heavy) = flinch {
+                a.avatars.flinch(OWN, heavy);
+            }
         }
     }
 
@@ -2503,13 +2644,33 @@ impl App {
             .and_then(|b| c.sheet.kit.abilities.get(b.ability as usize));
         for w in due {
             // Whose poses it holds (FEEL.md 3.6), in the picture alone.
+            // (The own body's part of a word about a blow on it was made as it came.)
+            let mine = about_own(&w, me);
             for (key, secs) in held_by(&w, me, &seen.others, o.pack.as_ref(), own_blow, o.rate) {
+                if key == OWN && mine {
+                    continue;
+                }
                 if key == OWN {
                     o.view_hold.tell(secs);
                 }
                 if let Some(a) = self.active.as_mut() {
                     a.avatars.hold(key, secs);
                 }
+            }
+            // And who flinches, how hard (FEEL.md 3.6).
+            let me_at = (seen.centre, c.mover.yaw);
+            let felt = flinch_of(
+                &w,
+                me,
+                &seen.others,
+                o.pack.as_ref(),
+                own_blow,
+                me_at,
+                o.rate,
+            )
+            .filter(|(key, _)| *key != OWN || !mine);
+            if let (Some((key, heavy)), Some(a)) = (felt, self.active.as_mut()) {
+                a.avatars.flinch(key, heavy);
             }
             self.scene.combo = combo_counted(self.scene.combo, &w, me, Instant::now());
             match w.said {

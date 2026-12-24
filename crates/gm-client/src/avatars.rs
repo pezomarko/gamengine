@@ -493,6 +493,14 @@ impl Avatars {
         }
     }
 
+    /// A blow's word is shown on a body (FEEL.md 3.6): it flinches, `heavy` or not, with the
+    /// set's clips (`gm_model::anim::FLINCH`, `FLINCH_HEAVY`), over whatever it is doing.
+    pub fn flinch(&mut self, body: u32, heavy: bool) {
+        if let Some(t) = self.tracks.get_mut(&body) {
+            t.animator.flinch(self.clips.as_ref(), heavy);
+        }
+    }
+
     /// An official avatar's atlas, kept on the CPU under its slot (LOOK.md 6.6): the
     /// patches baked for `key` are laid into a copy of it when a body wears them.
     /// The look in a slot is a thing and no person (a creature's `rigid`): the animator

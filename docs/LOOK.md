@@ -1220,6 +1220,10 @@ health the frame knew showed a second spark and its light when its health droppe
   from the frame its word is shown; the view model stops with the own body. What never
   holds: the camera, the effects (a slash runs on across its arc, a spark and a number fly
   as before), the sound, every other body, and a thing (the dummy plays no clip).
+- **The struck body flinches** after its hold (FEEL.md 3.6): the library's hit, a nod of the
+  head and the chest, over whatever it was doing, for a third of a second, harder (the set's
+  `hit_heavy`, when it has one) under a heavy blow or a shove from in front; nothing under a
+  blow its guard took part of, on a thing, on the ground.
 
 ### 13.4 Names over bodies
 

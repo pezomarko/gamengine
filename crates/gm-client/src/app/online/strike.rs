@@ -297,7 +297,10 @@ fn told_step(
     let due = told.due(t, OWN_ID, hold, stance, |at| effects.inbound(at));
     let mut holds = Vec::new();
     for w in due {
-        holds.extend(held_by(&w, OWN_ID, others, pack, None, rate));
+        // (The own body's part of a word about a blow on it is made as it comes, F2.)
+        let mine = about_own(&w, OWN_ID);
+        let held = held_by(&w, OWN_ID, others, pack, None, rate);
+        holds.extend(held.into_iter().filter(|(key, _)| *key != OWN || !mine));
         *combo = combo_counted(*combo, &w, OWN_ID, Instant::now());
         if let Some(s) = show_hit(w, OWN_ID, own, others, effects) {
             scene.struck(s);
@@ -365,11 +368,16 @@ fn holds_wrong(
     let Some(on) = on else {
         return Some("no frame showed the word".into());
     };
+    // (The own body struck holds as its word comes, F2: not here.)
+    let struck_here = (struck != OWN).then_some(struck);
     let wanted: Vec<u32> = if unsampled {
-        vec![struck]
+        struck_here.into_iter().collect()
     } else {
-        vec![striker, struck]
+        std::iter::once(striker).chain(struck_here).collect()
     };
+    if wanted.is_empty() && told.is_empty() {
+        return None;
+    }
     let keys: Vec<u32> = told.iter().map(|(_, k, _)| *k).collect();
     if keys != wanted || told.iter().any(|(f, _, _)| *f != on) {
         return Some(format!("held {told:?}, wanted {wanted:?} on frame {on}"));
@@ -1890,8 +1898,9 @@ fn a_word_holds_its_striker_and_the_body_struck() {
         assert_eq!(
             held(&hit(7, OWN_ID, 0), &swinging, None),
             vec![(7, span), (OWN, span)],
-            "the own body struck is held as `OWN`"
+            "the own body struck is held as `OWN` (as its word comes: `own_struck_of`)"
         );
+        assert!(about_own(&hit(7, OWN_ID, 0), OWN_ID) && !about_own(&hit(OWN_ID, 7, 0), OWN_ID));
         assert_eq!(
             held(&hit(7, TARGET_ID, 5), &swinging, None),
             vec![(7, span)],
@@ -1929,6 +1938,159 @@ fn a_word_holds_its_striker_and_the_body_struck() {
             vec![(OWN, parried), (7, parried)]
         );
     }
+}
+
+/// FEEL.md 3.6: whom a word makes flinch, and how hard (`flinch_of`): the body a blow took
+/// health from, hard under a heavy blow or a shove from in front of it, light from behind
+/// and under a light blow; nobody for a blow a guard took part of, a death blow, or a word
+/// whose striker is drawn in no blow. The own body struck flinches and holds as the word
+/// comes (`own_struck_of`, F2), by its striker's newest record.
+#[test]
+fn a_word_makes_the_body_struck_flinch_by_its_weight() {
+    let rate = TickRate::COMBAT;
+    let dt = rate.dt();
+    let pack = test_content::pack(rate);
+    let find = |key: &str| pack.find(key).expect(key) as u16 + 1;
+    let drawn = |id: u32, stance: u8, acting: u16, x: f32, yaw: f32| RenderEntity {
+        id,
+        kind: EntityKind::Player,
+        spawn: SpawnInfo::Player {
+            frame: 1,
+            team: 2,
+            aspects: 1,
+        },
+        pos: Vec3::new(x, 0.0, 24.0),
+        yaw,
+        pitch: 0.0,
+        anim: stance,
+        acting,
+        flags: flags::ALIVE,
+        status: 0,
+        health: None,
+        vel: Vec3::ZERO,
+    };
+    let hit = |absorbed: u32, killed: bool| Word {
+        stamp: 10,
+        by: 7,
+        said: Said::Hit {
+            on: TARGET_ID,
+            at: Vec3::ZERO,
+            amount: AMOUNT as u32,
+            absorbed,
+            matchup: None,
+            killed,
+        },
+    };
+    // The striker at x 0, the body struck at x 50 facing it (yaw 180) or away (yaw 0).
+    let felt = |w: &Word, blow: &str, stance: u8, facing: f32| {
+        let others = [
+            drawn(7, stance, find(blow), 0.0, 0.0),
+            drawn(TARGET_ID, anim::IDLE, 0, 50.0, facing),
+        ];
+        flinch_of(
+            w,
+            OWN_ID,
+            &others,
+            Some(&pack),
+            None,
+            (Vec3::ZERO, 0.0),
+            rate,
+        )
+    };
+    let sword = &pack.abilities[pack.find("sword").unwrap() as usize].ability;
+    let overhead = &pack.abilities[pack.find("overhead").unwrap() as usize].ability;
+    assert_eq!(weight_of(sword, dt), Weight::default());
+    assert!(weight_of(overhead, dt).heavy, "a wind-up of 350 ms");
+    assert_eq!(
+        felt(&hit(0, false), "sword", anim::SWING, 180.0),
+        Some((TARGET_ID, false))
+    );
+    assert_eq!(
+        felt(&hit(0, false), "overhead", anim::SWING, 180.0),
+        Some((TARGET_ID, true))
+    );
+    assert_eq!(
+        felt(&hit(0, false), "overhead", anim::SWING, 0.0),
+        Some((TARGET_ID, false)),
+        "from behind: the light one"
+    );
+    assert_eq!(
+        felt(&hit(0, false), "overhead", anim::RECOVER, 180.0),
+        Some((TARGET_ID, true))
+    );
+    // A shove that is no heavy blow flinches hard from in front, where the pack has one.
+    if let Some(d) = pack.abilities.iter().find(|d| {
+        weight_of(&d.ability, dt)
+            == Weight {
+                heavy: false,
+                shove: true,
+            }
+    }) {
+        assert_eq!(
+            felt(&hit(0, false), &d.key, anim::SWING, 180.0),
+            Some((TARGET_ID, true))
+        );
+    }
+    assert_eq!(
+        felt(&hit(5, false), "overhead", anim::SWING, 180.0),
+        None,
+        "blocked"
+    );
+    assert_eq!(
+        felt(&hit(0, true), "overhead", anim::SWING, 180.0),
+        None,
+        "a death blow"
+    );
+    assert_eq!(
+        felt(&hit(0, false), "overhead", anim::WINDUP, 180.0),
+        None,
+        "a bolt's"
+    );
+    // The own body struck, as the word comes: by the striker's newest record.
+    let mine = |acting: &str, stance: u8, absorbed: u32| {
+        let w = Word {
+            said: Said::Hit {
+                on: OWN_ID,
+                at: Vec3::ZERO,
+                amount: AMOUNT as u32,
+                absorbed,
+                matchup: None,
+                killed: false,
+            },
+            ..hit(0, false)
+        };
+        let striker = EntityState {
+            acting: find(acting),
+            ..record(7, 2, 50.0, stance, 0)
+        };
+        own_struck_of(&w, Some(&striker), Some(&pack), (Vec3::ZERO, 0.0), rate)
+    };
+    let held = hit_stop_of(overhead, dt);
+    assert_eq!(held, Some(rate.ms_to_ticks(60) as f32 * dt));
+    assert_eq!(mine("overhead", anim::WINDUP, 0), (held, Some(true)));
+    assert_eq!(mine("overhead", anim::SWING, 0), (held, Some(true)));
+    assert_eq!(
+        mine("sword", anim::SWING, 0),
+        (hit_stop_of(sword, dt), Some(false))
+    );
+    assert_eq!(
+        mine("overhead", anim::SWING, 5),
+        (None, None),
+        "blocked: no hold, no flinch"
+    );
+    assert_eq!(
+        mine("overhead", anim::IDLE, 0),
+        (None, None),
+        "no blow's word"
+    );
+    let parry = Word {
+        said: Said::Parried,
+        ..hit(0, false)
+    };
+    assert_eq!(
+        own_struck_of(&parry, None, Some(&pack), (Vec3::ZERO, 0.0), rate),
+        (Some(rate.ms_to_ticks(60) as f32 * dt), None)
+    );
 }
 
 /// The test pack's sword holds 30 ms: whole ticks of the rate.
