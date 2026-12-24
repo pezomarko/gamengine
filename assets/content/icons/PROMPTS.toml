@@ -21,7 +21,8 @@ six reference icons. One single bold motif, centred, filling about three quarter
 lit from the upper left, with a crisp silhouette and a bright edge, on a plain very dark warm \
 brown ground that fills the whole square to its edges. No text, no letters, no numbers, no \
 border, no frame, no rounded corners. It must read clearly when shrunk to 64 pixels: few large \
-shapes, strong contrast, no fine detail. The motif: """
+shapes, strong contrast, no fine detail; bright, light colours for the motif. Keep the upper left \
+corner of the square empty and dark. The motif: """
 
 [[icon]]
 key = "ab_charge"
@@ -62,14 +63,14 @@ seed = 1
 [[icon]]
 key = "ab_dash"
 kind = "skill"
-motif = "a running figure seen from the side, leaning far forward, two fading afterimages behind"
-seed = 1
+motif = "a pale gold running figure seen from the side, leaning far forward, bright, with two fainter afterimages behind it"
+seed = 2
 
 [[icon]]
 key = "ab_slip"
 kind = "skill"
-motif = "a hooded figure stepping aside, half of the body dissolving into grey mist"
-seed = 1
+motif = "a hooded figure in a pale grey cloak stepping to the left, the right half of the body dissolving into bright white mist"
+seed = 2
 
 [[icon]]
 key = "ab_greataxe"
@@ -116,8 +117,8 @@ seed = 2
 [[icon]]
 key = "ab_wand"
 kind = "attack"
-motif = "a short slender wooden wand, its tip throwing a small star of white light"
-seed = 1
+motif = "a short wooden wand, large and diagonal, its tip at the upper right throwing a bright four-pointed star of white light"
+seed = 2
 
 [[icon]]
 key = "ab_spear"
@@ -128,8 +129,8 @@ seed = 1
 [[icon]]
 key = "ab_dagger"
 kind = "attack"
-motif = "a short curved dagger in a quick stab, a small sharp slash mark beside it"
-seed = 1
+motif = "a short broad dagger with a bright steel blade, large and diagonal across the square, point up and to the right, a bright crescent slash mark beside it"
+seed = 2
 
 [[icon]]
 key = "ab_musket"
@@ -344,8 +345,8 @@ seed = 1
 [[icon]]
 key = "ab_brace"
 kind = "guard"
-motif = "a forearm raised across the body behind a round dome of pale blue light"
-seed = 1
+motif = "a large round dome of bright pale blue light like a shield of glass, a small raised open hand behind it"
+seed = 2
 
 [[icon]]
 key = "ab_blink"
@@ -386,8 +387,8 @@ seed = 1
 key = "ab_briar"
 kind = "spell"
 element = "grass"
-motif = "a low patch of tangled thorny vines covering the ground"
-seed = 1
+motif = "a low mound of tangled thorny vines with bright green leaves and pale thorns, large, filling the lower two thirds of the square"
+seed = 2
 
 [[icon]]
 key = "ab_vanish"
@@ -454,8 +455,8 @@ seed = 2
 [[icon]]
 key = "ab_arrow_rain"
 kind = "signature"
-motif = "many arrows falling steeply from the sky onto the ground"
-seed = 1
+motif = "a dense volley of bright arrows with white feathers falling steeply from the upper right to the lower left, pale gold, large and bold"
+seed = 2
 
 [[icon]]
 key = "ab_venom_bolt"
