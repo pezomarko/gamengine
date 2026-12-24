@@ -158,6 +158,10 @@ impl Raid {
                         frame: frame_of(frame),
                         team,
                         party,
+                        commander: match kind {
+                            BodyKind::Companion { owner } => owner,
+                            _ => 0,
+                        },
                         alive: e.alive(),
                         anim: e.anim,
                         crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,

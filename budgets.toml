@@ -67,6 +67,10 @@ max_tick_p99_us = 4000      # 16 humans + 48 companions + 3 creatures; measured 
 min_clear_s = 45            # the Warden, engaged to dead, for the reference squad
 max_clear_s = 300           # (also the trial's limit)
 max_bytes_per_player_s = 30720  # as [net]; measured 17,900 mean with 67 bodies in the dungeon
+raid_s = 600                # a whole raid, and how many are played before the gate fails. Offline, the
+raids = 2                   # gate's leader (blade, fights), 300 raids (2026-12-24): the Warden is down
+                            # after 239 s (median), 535 s (95 of 100), 895 s (99). By 420 s, the time
+                            # until then, 87 of 100; by 600 s 97, and one of two raids 99.9
 
 [hub]
 # HUB.md 5: the hub's share of login -> zone -> handoff -> logout on loopback, milliseconds.

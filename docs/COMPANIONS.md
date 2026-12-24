@@ -390,6 +390,18 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   dead are released to respawn. This is PLAN.md 5.2's stasis, per party: nobody finishes a
   boss another party softened, and a party that throws itself away undoes only its own work,
   never anyone else's. A released party that comes back starts from nothing.
+- **A boss is opened by a commander** (9.1, 2026-12-24). On the owner's stack the Warden was
+  already fighting the squad in the Antechamber when the player got there. A boss does not
+  notice a companion by sight, and the companion does not go for the boss, until its party faces
+  him: its commander and the boss are in each other's view within 900 u, or one of the party's
+  people is on the boss's threat table. A companion under an `Attack` order naming the boss opens
+  the fight as before; so does one that is struck, and a boss within 350 u of one of a squad is
+  fought whoever has seen him. Offline, 8 starter bodies and 100 seeds each, a leader who gives no
+  orders (as a player, who has none to give): the Warden woke before the Antechamber was cleared in
+  6.9% of the first tries (34 of 55 won, against 87 of 100) and in 3.5% with the rule. The rest is he and the
+  commander seeing each other up and down the stair: the map's. Tried and left out, for no gain in
+  800 runs each: a revived squad that waits by its commander until it stands together, or is healed
+  as well; the tank sent, or walking, ahead of the commander at the sight of a foe.
 - **Reset**: when the last party is out, or no creature has dealt or taken damage for 15 s,
   or the encounter has been engaged for **15 minutes** (nobody is held hostage by a kiter).
   Every creature is put back on its post at once and restored (alive, health, statuses,
