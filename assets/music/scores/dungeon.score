@@ -1,0 +1,56 @@
+# The dungeon. Composed 2026-12-24 (package C2) for gamengine; how it was built is in
+# SET-NOTES.md 4. A aeolian, 4/4, 144 eighths a minute (a bar is 3.33 s), 24 bars, 80 s,
+# and the whole of it repeats. It is written on the note of the dungeon's own air (the
+# patch `drone`: 55, 55.5 and 110 Hz, the note A) and is mostly rests above it.
+#
+#   A      1-8    a drum stroke; over the fifth A and E the violas give the cell four times
+#                 slower: C, E, D, and B left hanging. The harp answers each note once,
+#                 late and high: the room's echo
+#   B      9-16   a drum stroke and two bars of the low A alone; then a high B held over
+#                 it, and under that the celli fall F to E (F against that B is the
+#                 piece's one hard sound, and E takes it away)
+#   A2    17-24   a drum stroke; the cell an octave lower in the celli, its last note left
+#                 out: the high B has it. The last bar is the air alone.
+#
+# A fight is heard as the danger round (danger-8.score) laid over it on A, E and G.
+
+piece   dungeon
+centre  A
+mode    aeolian
+metre   4/4
+unit    1/8
+tempo   144
+gain    10.5
+loop    1 24
+plays   2
+rest    24
+danger  A2 E2 G2
+
+track harp    harp         base    gain  0    pan -0.25
+track vln     violins      base    gain  0    pan -0.35
+track vla     violas       base    gain  0    pan  0.15
+track vc      celli        base    gain  0    pan  0.35
+track cb      basses       base    gain  0    pan  0.10
+track drum    drum         base    gain  0    pan  0.00
+
+== A 1
+drum   | pp C2 r:7 | r:8 | r:8 | r:8 | r:8 | r:8 | r:8 | r:8 |
+cb     | pp A1:8~ | A1:8 | A1:8~ | A1:8 | A1:8~ | A1:8 | A1:8~ | A1:8 |
+vc     | pp E3:8~ | E3:8 | E3:8~ | E3:8 | E3:8~ | E3:8 | E3:8~ | E3:6 r:2 |
+vla    | r:8 | p C4:8~ | C4:8 | E4:8 | D4:8 | B3:8~ | B3:8 | r:8 |
+harp   | r:8 | r:8 | r:3 p C5 r:4 | r:5 E5 r:2 | r:5 D5 r:2 | r:8 | r:2 B4 r:5 | r:8 |
+
+== B 9
+drum   | pp C2 r:7 | r:8 | r:8 | r:8 | r:8 | r:8 | r:8 | r:8 |
+cb     | pp A1:8~ | A1:8 | A1:8~ | A1:8 | A1:8~ | A1:8 | A1:8~ | A1:8 |
+vln    | r:8 | r:8 | pp B5:8~ | B5:8 | B5:8~ | B5:8 | B5:8~ | B5:6 r:2 |
+vc     | r:8 | r:8 | r:8 | r:8 | p F3:8~ | F3:8 | E3:8~ | E3:6 r:2 |
+harp   | r:8 | r:8 | r:8 | r:8 | r:8 | r:8 | r:8 | r:2 p E5 r:5 |
+
+== A2 17
+drum   | pp C2 r:7 | r:8 | r:8 | r:8 | r:8 | r:8 | r:8 | r:8 |
+cb     | pp A1:8~ | A1:8 | A1:8~ | A1:8 | A1:8~ | A1:8 | A1:8 | r:8 |
+vla    | pp E4:8~ | E4:8 | E4:8~ | E4:8 | E4:8~ | E4:8 | E4:8 | r:8 |
+vc     | r:8 | p C3:8~ | C3:8 | E3:8 | D3:8 | r:8 | r:8 | r:8 |
+vln    | r:8 | r:8 | r:8 | r:8 | r:8 | pp B5:8~ | B5:8 | r:8 |
+harp   | r:8 | r:8 | r:3 p C5 r:4 | r:5 E5 r:2 | r:5 D5 r:2 | r:8 | r:8 | r:8 |

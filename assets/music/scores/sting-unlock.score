@@ -1,0 +1,21 @@
+# A sting: a stage of the journey opened. Composed 2026-12-24 (package C2); SET-NOTES.md 6.
+# Heard once over whatever plays. Only D, E and A: D and A have no semitone to any note
+# of the set's one scale, and E passes in a fifth of a second.
+# The harp runs up D A D E to the A above; the flute takes that A with it and holds it:
+# it ends open, and the piece goes on.
+
+piece   unlock
+kind    sting
+centre  D
+mode    dorian
+metre   4/4
+unit    1/8
+tempo   300
+gain    4
+
+track harp    harp         base    gain  0    pan -0.20
+track flute   flute        base    gain  0    pan  0.10
+
+== run 1
+harp   | mf D4 A4 D5 E5 A5:4 | r:8 |
+flute  | r:4 mf A5:4~ | A5:6 r:2 |
