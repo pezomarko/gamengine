@@ -293,7 +293,8 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `bag/` | `mod.rs` (state, the frame, what the pages share), `items.rs` (names, coin, tooltips), `asks.rs` (the hub's answers), `inventory.rs`, `storage.rs` (and the price), `stall.rs`, `tests.rs` |
 | `menu/` | `mod.rs`, `pages.rs` (main, keys, travel, settings), `title.rs`, `chat.rs`, `tests.rs` |
 | `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs`, `tavern.rs`, `answers.rs`, `tests.rs` |
-| `app/hud_view/` | `mod.rs` (the view, `build_hud`, the next step), `cells.rs` (what the hotbar holds), `layout.rs` (rectangles), `own.rs` (own bars, statuses, squad, party), `bar.rs` (the hotbar drawn), `target.rs` (target and messages), `world.rs` (tags, numbers, the crosshair), `fingers.rs` (touch controls), `kit_tests.rs` |
+| `app/hud_view/` | `mod.rs` (the view, `build_hud`, the next step), `cells.rs` (what the hotbar holds), `layout.rs` (rectangles), `own.rs` (own bars, statuses, squad, party), `bar.rs` (the hotbar drawn), `target.rs` (the target), `world.rs` (tags, numbers, the crosshair), `fingers.rs` (touch controls), `kit_tests.rs` |
+| `notice.rs` | the queue and the five lanes (4.7), with `notice/layout.rs` (where the lanes stand), `draw.rs` (a function a lane), `demo.rs` (`GM_NOTICE_DEMO`), `tests.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
 ## 4. Screens
@@ -453,9 +454,10 @@ The HUD as before, and:
   from it the trade window (which also comes up by itself when the zone opens a trade)
   and the tavern. Under the squad the HUD shows the party's other members, with the
   health the wire carries for those who are here.
-- Bottom right while nothing else is there: where this is and the two keys nothing else
-  tells of, `town  Esc menu  Enter chat`; and above it, standing at a stall, whose it is
-  and its key, `Keeper's stall  E look`.
+- Bottom right while nothing else is there, in a frame wide enough for it: where this is
+  and the two keys nothing else tells of, each drawn as a key (`Town [Esc] Menu [Enter]
+  Chat`). What stands in reach is the prompt lane's (4.7); until 2026-12-24 both were two
+  lines of words in that corner (`town  Esc menu  Enter chat`, `Keeper's stall  E look`).
 
 **Leave** hangs up on the zone (which saves the character through the hub) and shows 4.2
 again. **Quit** logs out of the hub and ends the program. Closing the window is Quit.
@@ -475,17 +477,87 @@ and down, fullscreen (not in a browser: the page has its own
 button). Applied at once and saved within a second. Every button pressed on any screen
 clicks (SOUND.md 3).
 
+### 4.7 What the game says: five lanes (2026-12-24)
+
+Until now everything the game told a player while playing was a line in one stack at the top
+middle (`Online::say`: `yard: engaged`, `loot (warden): core/iron`, `trial passed: ...`), in
+the order it happened, each for nine seconds, cut to the frame. `notice.rs` replaces it: a
+notice is `{ lane, priority, id, ttl, payload }`, and a lane is a place on the screen with
+its own life (START.md 13, mockups 05 to 07):
+
+| Lane | Where | Shows | Life |
+|---|---|---|---|
+| card | the middle, the world dimmed | a card its owner draws in the slot (the trial's result, death, the rite) | until answered |
+| banner | upper middle | one at a time, four waiting: an unlock, a stage done, the place's name on arrival | 5 s; a place's name 3 s |
+| teaching | over the hotbar | one lesson, its keys drawn as keys | until done, or 20 s |
+| prompt | under the aim, right of the own body in third person | the thing in reach: its key, its name, what the key does | while in reach |
+| toast | the right edge, under the tracker | three lines: bought, loot, a refusal with its reason, a heal from another | 5 s |
+
+The rules, each held by a test of `notice/tests.rs`:
+
+- **A notice waits for its lane.** Among those waiting the higher priority is first, equals
+  in the order they came; nothing cuts what is up, least of all a card. Past the lane's line
+  (four banners, eight toasts) the least urgent, latest one is dropped: the chat log has it.
+- **The same id is not said twice.** A toast said again while it is up is counted (`×2`),
+  takes the newest words and stays its five seconds again; a banner or a card that is up or
+  waiting stays as it is.
+- **A lane's clock runs only while the lane is drawn.** With a window up (the menu, the
+  bag, a page) only a card is drawn; under a card, only the card; before the body is in the
+  world (4.4: the first snapshot) nothing. What was not drawn has its whole time when it is.
+- **Everything shown is in the chat log too** (5), once, as the game's own line: a toast
+  and a banner when they are said, a lesson when it is first drawn (with the keys of who
+  plays), a card by the line its owner gives it. A prompt is of the moment and is not.
+- **Words.** A notice is a sentence of the words table or a server's own; `{k.action}` in
+  either is filled from the action map for the style played and what the hands are on
+  (`App::toast`, the lesson's lane), and a lesson's and the corner's keys are drawn as key
+  caps.
+
+Where the lanes stand is a `HudLayout`, in pixels: `HudLayout::of(size, scale, touch)`
+places them as the mockups do (the banner 75 dots from the top between the own plate and
+the tracker; in a frame under 760 dots wide, where there is no room between them, 30% down;
+toasts 150 dots down, 160 in a narrow frame; the lesson standing 98 dots over the foot; the
+prompt at 61% across and 59% down, 50% across in first person), and the HUD moves an anchor
+by writing its field. A phone has its buttons at the right edge: no toasts there (the chat
+plate has the line) and no corner plate.
+
+**What goes where today.** Toasts: a refusal of the zone's (an order, a travel, a build, a
+report, a wearing), something bought, forged or worn whose window is no longer up, what a
+fight gave (`loot.*`), what is in the hands after a change of gear, the game master's
+grant. A banner: the name of a zone newly come to, and a trial passed (one sentence, until
+its card is built). The prompt: the shrine, the forge, the smith, a stall (`use.*`,
+`person.*`), a campfire with the key that sits. **An encounter's state is not said at
+all** (`yard: engaged` was the most printed line of the old stack and told a player
+nothing). The ledger's own words for a trial (`Standing`'s and `Failure`'s) go to the
+program's log and not to the screen: its card says them in words when it lands.
+
+On the record (3): `notice.prompt`, `notice.teach`, `notice.banner`, `notice.toast.0` to
+`.2` and `notice.corner`, each with the whole line as its text, and `game.zone`, the name of
+the zone the body is in, whether or not a plate says it (9). `GM_NOTICE_DEMO=1` on a desktop
+client fills every lane from the words table once the body is in the world: the page the
+lanes are judged on, as `GM_UI_GALLERY` is the kit's.
+
+Rejected: toasts over an open window (a window says its own answers where the button was
+pressed, and a refusal is never only a toast: START.md 13); a notice that cuts in (a banner
+replaced after one second is read by nobody); the lanes on the HUD's own canvas calls (they
+would not be on the record: no script and no words' lint would see them); clocks on the
+wall's time (a banner would run out behind the bag).
+
 ## 5. Chat
 
-`Enter` opens a line at the bottom left; `Enter` sends it, `Escape` drops it. While the
+`Enter` opens a line at the bottom left; `Enter` sends it, `Escape` drops it. The log stands
+on a plate of its own there (since 2026-12-24, mockup 05: 10 dots from the left and 12 from
+the foot, 215 wide; over the hotbar, 90 dots up and 200 wide, in a frame under 760 dots wide
+or 440 high), in the small face. While the
 line is open the keys are text and the body stands. A line is 1 to 200 characters after
 trimming. The field takes what the font can draw; whatever else another client sends is
 drawn as `?`, and the zone relays nothing that cannot be seen (a control character, a
 zero-width or a directional mark).
 
 The log shows `name: text` for 12 seconds per line, the last 8 rows, and the last 30 while
-the line is open. A line of the zone itself (a refusal, a notice) is marked `* ` and drawn
-in another colour: no name can begin with a star (7), and a long line's later rows are
+the line is open (fewer where the frame has no room for them). A line of the game itself (a
+refusal, a notice: everything the lanes of 4.7 show) is marked `* ` and drawn in another
+colour (the dim ink since 2026-12-24; the warning's red until then, when every such line
+was a refusal): no name can begin with a star (7), and a long line's later rows are
 indented, so nothing a person types can look like a line of the zone or of somebody else.
 One message takes four rows at most.
 
@@ -663,6 +735,12 @@ dump                          print `ui-script: dump #id kind state "words"` for
 
 The text forms above stay for what has no id of its own or is told by its words: a
 player's name in a list, a line of chat, a price.
+
+What the game says while it is played is on the record by its lane (4.7), and so is where
+the body is: `expect #game.zone says "Town"` is how a script knows the body is in the world
+and in which zone (until 2026-12-24: `expect "Town · Esc"`, the corner's words, which a
+narrow frame no longer draws), `expect #notice.prompt says "Keeper's stall"` that it stands
+at the stall, `expect #notice.toast.0 says "..."` what the newest toast says.
 
 (The desktop client has more, for pictures and for the game itself: 9.1.)
 

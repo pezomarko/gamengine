@@ -473,8 +473,9 @@ no other.
 
 ### 6.4 A stall
 
-Standing at a stall (in reach by the zone's own rule, 5), the corner of the screen says
-whose it is and `E look`; of several in reach it is the nearest. `E` opens it (not in the
+Standing at a stall (in reach by the zone's own rule, 5), the prompt under the aim says
+the key and whose it is (`[E] Look at Keeper's stall`, CLIENT.md 4.7; the corner of the
+screen until 2026-12-24); of several in reach it is the nearest. `E` opens it (not in the
 tactical view, which has its own use for the keys around it): the keeper's name, the
 buyer's purse, and what is for sale, one row each (what it is called, the strongest thing
 it does, its price). The picked one in full as in 6.1, beside what the buyer wears, and its
@@ -510,8 +511,8 @@ crafting fee." Built (`smithy.rs`, two screens named `smithy` and `forge`):
   120 u) of which the forge is used. The client draws the fire there every frame (the
   coals' flickering glow and embers rising out of the mouth, `fx`, LOOK.md 13.1).
 - **`E`** opens, in this order, the forge in reach, the smith in reach (`TRAINER_REACH`,
-  160 u), the stall in reach; the corner says which (`Forge  E craft`, `Blacksmith  E
-  talk`, `Keeper's stall  E look`). The smith stands out of the forge's reach so that
+  160 u), the stall in reach; the prompt says which (`[E] Forge  Use the forge`, `[E]
+  Smith  Talk to the smith`, `[E] Look at Keeper's stall`: CLIENT.md 4.7). The smith stands out of the forge's reach so that
   each has its spot.
 - **The shop**: the purse and the picked part's price on one line; a shelf a layer
   (cores, frames, catalysts, gems), every priced material of `items.toml` as a cell with

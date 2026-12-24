@@ -270,7 +270,7 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
         .into_iter()
         .filter(|t| !t.is_empty())
         .collect::<Vec<_>>()
-        .join("  ");
+        .join(w(W::RulesJoin));
     saw(ui, id!("notice.prompt"), &said, r, Style::Text);
 }
 

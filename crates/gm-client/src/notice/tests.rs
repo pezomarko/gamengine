@@ -283,6 +283,7 @@ fn nothing_is_said_before_the_body_is_in_the_world() {
     };
     let (state, _) = lanes_on(&mut canvas, &mut n, &away, false);
     assert!(state.seen.is_empty(), "{:?}", state.seen);
+    assert!(state.find_id("game.zone").is_none());
     // The clocks stood still: a minute later everything is still to come.
     let later = Frame {
         playing: false,
@@ -305,7 +306,10 @@ fn nothing_is_said_before_the_body_is_in_the_world() {
         ..open(60.2)
     };
     let (state, _) = lanes_on(&mut canvas, &mut n, &covered, false);
-    assert!(state.seen.is_empty(), "{:?}", state.seen);
+    let drawn: Vec<_> = state.seen.iter().filter(|s| !s.text.is_empty()).collect();
+    // (Where the body is stays on the record under a window: it is not drawn.)
+    assert_eq!(drawn.len(), 1, "{drawn:?}");
+    assert_eq!(state.find_id("game.zone").map(|z| z.text.as_str()), Some("Town"));
     let typing = Frame {
         typing: true,
         ..open(60.3)
