@@ -696,7 +696,7 @@ the canvas.
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings -D clippy::ignore_without_reason
 scripts/check-budgets.sh && scripts/check-budgets.sh --self-test
 scripts/check-binary-size.sh && scripts/check-binary-size.sh --self-test
 scripts/check-perf.sh                 # windowed, real GPU
@@ -721,6 +721,7 @@ scripts/check-screens.sh --browser    # also both browser builds: the page's for
 scripts/check-items.sh                # the gear term, the item content, the inventory and stall screens; with a database the hub and a zone with clients by hand
 scripts/check-items.sh --desktop      # also a bot that keeps a stall, and a buyer through the windowed client: looks, buys, wears; then E and I from a real keyboard
 scripts/check-items.sh --browser      # the same purchase in both browser builds
+scripts/check-smithy.sh --desktop     # the smith's shop and the forge through the windowed client: iron and oak bought, a sword forged (needs a database; the items job runs it)
 scripts/check-party.sh                # the split with people in it, the wire's two types, the people, trade and tavern screens; with a database the hub's parties and two zones with clients by hand
 scripts/check-party.sh --online       # also two bots: a party in the town, the dungeon cleared together, the loot split by the hub
 scripts/check-party.sh --desktop      # also the windowed client: a party by the page, its line and a whisper, a trade for what the other looted, a hire
@@ -758,6 +759,17 @@ returns early passed, and says nothing of it. Two rules keep that out of the lan
 | gm-server `counterpick`: the counter-pick pays (sixteen matches a side) | nightly, the matrix job (`check-matrix.sh`) |
 | gm-ai `dungeon`: `every_starter_…`, two tests | nightly, the journey job (`check-journey.sh`, release) |
 | gm-ai `dungeon`: `gate_tuning_matrix`, `own_part_…`; gm-bot `arena`: `round_robin`, `open_hands` | nobody: they print a table for whoever tunes, and judge nothing |
+
+A gate is a script that a workflow runs: `check-smithy.sh` was in none until 2026-12-24.
+
+**A test measures the game, not the machine (2026-12-24).** Three tests passed on GitHub and
+failed in a quarter to a half of their runs beside a dozen builds (load 400 to 500), each for
+an assumption about time that the test itself had made: a walk that went on for as long as the
+hub took to answer, a sixth line of chat expected to be over a limit that gives one back every
+two seconds, a practice begun within reach of whoever strikes first, a budget of two seconds by
+the wall. What helped was never a longer wait: do in one go what must happen at once, steer
+until the end instead of once, begin out of reach, take off what the machine kept
+(`handoff.rs`, `Kept`), have a stand-in zone say that it lives (`bots::beats`).
 
 **The client's size: the cap and the baseline.** `check-binary-size.sh` holds the release
 client to two numbers: the cap (`[client] max_binary_bytes`, 12 MiB) and one MiB over
