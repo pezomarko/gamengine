@@ -3179,7 +3179,7 @@
 "origin" "832 256 -176"
 "key" "antechamber"
 "size" "512 640 160"
-"fog_density" "0.002"
+"fog_density" "0.0012"
 "fog_color" "14 30 12"
 }
 {
