@@ -758,10 +758,15 @@ town alone is 130 MB). The software GPU (llvmpipe, 1280x720, 120 frames, load 14
 | **96,000 (3 km)** | 7.3 (9.3), 7.0 (8.7), 7.4 (9.0) ms | 155 | 309 to 312 MB |
 | 160,000 (5 km) | 10.5 (11.4), 10.3 (11.2), 11.4 (16.6) ms | 400 | 359 to 405 MB |
 
-All three hold `max_software_frame_ms_720p` (40 ms) here, where the town takes 9 to 10 ms
-on a quiet hour and 33 to 40 loaded (LOOK.md 14.4); at load 21 the 5 km plane's 99th
-percentile was 39 to 41 ms. The software GPU's horizon is 3 km: it costs less than the
-town there, so a machine that holds the line on the town holds it on land, and it stays
+All three hold `max_software_frame_ms_720p` (40 ms) on this machine; at load 21 the 5 km
+plane's 99th percentile was 39 to 41 ms. The town's Square at the same hour (load 14.6,
+`--map town --start 0,-420,40,90`): 0.26 ms on the GTX, 0.95 ms on the integrated GPU and
+2.7 ms on llvmpipe (99th 4.4), peak RSS 165, 145 and 236 MB. So on a GPU land costs what
+the town costs, and on the software GPU 1.9 times the town to 1.5 km, 2.7 times to 3 km
+and 4 times to 5 km. The 40 ms line was set where the town took 9.7 ms on that GPU
+(`budgets.toml`), 3.6 times this machine's: by that ratio, which nobody measured, land
+would take about 26 ms there to 3 km and about 40 ms to 5 km. The software GPU's horizon
+is therefore 3 km: it has room under the frame's line where 5 km has none, and it stays
 under the memory line, which 5 km does not. Lost at 3 km: the Bell Tower from the corner
 zones and from the tunnel (4.1 km), and the mountains from the City. How fine the far
 ground is, at the hills and the street (integrated GPU 1080p; llvmpipe 720p to 160,000):
@@ -783,8 +788,17 @@ script on a stage's display, the software GPU, `--report`): from the fork down t
 Road 615 m in 61 s at 320 u/s in every second, on the ground in every one, never more than
 3.1 m from the road's line; from the gate down North Street 120 m, 0.1 m from its line.
 **Today's maps are the same bytes** (15 captures, five views on three adapters, before and
-after), and both browser builds have the same functions, the same code size and fill the
-same memory. The native client grows by 268,400 bytes to 12,132,224.
+after; again on main f527c832 with the package rebased onto it). **Both browser builds**
+have the same functions, the same code size and fill the same memory with the same number
+of data segments (22 and 24 function bodies differ in a few bytes each, none in length:
+the line numbers of the files both builds share); each file is one byte smaller (2,069,792
+and 4,049,124 on f527c832), because the runs of zeros that `wasm-opt` leaves out of the
+data fall differently round those line numbers. A trial build with the land in the
+browser builds (every `cfg` taken off, a page's assets opening a land; not committed)
+adds 112,939 bytes to the WebGPU build and 118,981 to the WebGL2 build, 35,839 and 36,129
+packed: the WebGL2 build would stand at 4,157,461 of its 4,194,304 and at 1,289,162 of
+its 1,310,720 packed, before anything that fetches a tile. The native client grows by
+273,392 bytes to 12,148,352 (on f527c832; 268,400 on 673404b5).
 
 **What it lacks to the eye** (looked at on 19 captures at 1920x1080,
 `/home/jrakic/Documents/gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
@@ -972,7 +986,9 @@ that every zone's inputs share.
      0.77 to 0.94 ms), the software GPU at 720p (7.0 to 7.4 ms to 3 km), the client's peak
      RSS on land (228 to 312 MB by adapter, against `[art]`'s 320 MiB; `[client]`'s 200 MiB
      is the test room's and land is over it), the seconds to the first frame (0.3).
-  4. The native client is 12,132,224 of 12,582,912 bytes: 450,688 left.
+  4. The native client is 12,148,352 of 12,582,912 bytes (on main f527c832): 434,560
+     left. The WebGL2 build has room for the land's 118,981 bytes today and for nothing
+     after it (8): its two caps move before land is drawn in a browser.
 
 ## 14. The land on disk
 
