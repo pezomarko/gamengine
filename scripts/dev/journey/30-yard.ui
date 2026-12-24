@@ -11,12 +11,23 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 sleep 1.5
 
 step the dummies
 wait frames 3
 shot 32-yard-practice-ground
+
+# The HUD, by its ids (LOOK.md 3): the own plate's three bars, the bar's first cell and
+# the kit on its item cell, the objective's paper; nobody is fought yet.
+step the HUD before a blow
+expect #hud.hp
+expect #hud.st
+expect #hud.mp
+expect #hud.cell.1 on
+expect #hud.item.f says "Bandage"
+expect #hud.tracker
+expect no #hud.target
 @action hold W 0.3
 @rpg hold W 0.3
 @fps hold W 0.12
@@ -30,6 +41,10 @@ step a blow on a dummy
 @rpg hold 1 0.15
 sleep 0.5
 shot 34-yard-blow
+# The one the own hand hit has its plate; the first blow is the arrival's, and the
+# objective is the Yard's from there.
+expect #hud.target says "Training Dummy"
+expect #hud.tracker says "The Yard"
 sleep 1.5
 
 quit

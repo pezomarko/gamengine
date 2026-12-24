@@ -36,6 +36,8 @@ pub struct Camera {
     pub yaw: f32,
     /// Positive looks down, as a view's pitch.
     pub pitch: f32,
+    /// The lens: the game's field of view divided by this. 1 is the game's own.
+    pub zoom: f32,
     pub drift: Option<(Vec3, f32)>,
 }
 
@@ -109,6 +111,7 @@ pub fn cameras_in(entities: &[Entity]) -> Vec<Camera> {
             origin: e.origin()?,
             yaw: e.f32("angle").unwrap_or(0.0),
             pitch: e.f32("pitch").unwrap_or(0.0),
+            zoom: e.f32("zoom").filter(|z| *z >= 1.0).unwrap_or(1.0),
             drift: e.vec3("to").zip(e.f32("secs").filter(|s| *s > 0.0)),
         })
     })
@@ -159,6 +162,11 @@ impl Bsp {
     /// The map's `gm_stage`s ([`stages_in`]).
     pub fn stages(&self) -> Vec<Stage> {
         stages_in(&self.entities)
+    }
+
+    /// The stage called `name`, if the map has one.
+    pub fn stage(&self, name: &str) -> Option<Stage> {
+        self.stages().into_iter().find(|s| s.name == name)
     }
 
     /// The map's `gm_flame`s ([`flames_in`]).

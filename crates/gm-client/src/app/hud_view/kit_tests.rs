@@ -178,25 +178,32 @@ fn the_hud_says_why_a_kit_was_refused_for_a_second() {
     assert_eq!(KIT_FULL, "at full health");
 }
 
-/// LOOK.md 3.2: the item cells sit after the abilities, a wider gap between, and the
-/// bar as a whole stays centred.
+/// LOOK.md 3.2: the cells stand 52 dots apart in a narrow frame and 60 in a wide one;
+/// the item cells sit after the abilities, a wider gap between, and the bar as a whole
+/// stays centred, a cell and its name plate over the margin.
 #[test]
 fn the_item_cells_follow_the_abilities_a_gap_apart() {
     let s = 2.0;
-    let rects = hotbar_rects((1280.0, 720.0), s, 7 + 4, 4);
+    let cell_h = 80.0 * s;
+    let rects = hotbar_rects((1280.0, 720.0), s, 7 + 4, 4, cell_h);
     assert_eq!(rects.len(), 11);
     let step = rects[1].x - rects[0].x;
-    assert_eq!(step, 43.0 * s);
+    assert_eq!(step, 52.0 * s);
+    assert_eq!(rects[0].w, CELL * s);
     assert_eq!(
         rects[7].x - rects[6].x,
-        step + 14.0 * s,
+        step + 10.0 * s,
         "the gap before the items"
     );
     assert_eq!(rects[8].x - rects[7].x, step);
     let left = rects[0].x;
     let right = 1280.0 - (rects[10].x + rects[10].w);
     assert!((left - right).abs() <= 1.0, "{left} vs {right}");
-    // Without items, as before.
-    let plain = hotbar_rects((1280.0, 720.0), s, 7, 0);
+    assert!(left >= 0.0, "eleven cells fit 640 dots");
+    assert_eq!(rects[0].y, 720.0 - MARGIN * s - cell_h);
+    // Without items, as before; and in a wide frame the cells stand further apart.
+    let plain = hotbar_rects((1280.0, 720.0), s, 7, 0, cell_h);
     assert_eq!(plain[6].x - plain[5].x, step);
+    let wide = hotbar_rects((1920.0, 1080.0), s, 7, 1, cell_h);
+    assert_eq!(wide[1].x - wide[0].x, 60.0 * s);
 }

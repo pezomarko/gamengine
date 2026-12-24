@@ -141,6 +141,7 @@ async fn avatars_and_stalls_in_the_town() {
     let zone_identity = Identity::generate(&["localhost"]).unwrap();
     let world = Arc::new(ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built"));
     assert_eq!(world.stall_grids.len(), 1, "the town has a market");
+    let market = world.stall_grids[0];
     let zone_endpoint = quinn::Endpoint::server(
         server_config(&zone_identity).unwrap(),
         "127.0.0.1:0".parse().unwrap(),
@@ -162,16 +163,19 @@ async fn avatars_and_stalls_in_the_town() {
     })
     .await
     .expect("the zone registers");
+    let (close, closing) = tokio::sync::oneshot::channel::<()>();
     let zone_task = tokio::spawn(gm_server::run(
         ZoneConfig {
-            max_ticks: Some(64 * 60),
+            max_ticks: Some(64 * 300),
             content,
             hub: Some(link),
             ..ZoneConfig::default()
         },
         world,
         zone_endpoint,
-        std::future::pending(),
+        async {
+            let _ = closing.await;
+        },
     ));
 
     // A moderator, and six accounts each with a character wearing its own approved model.
@@ -185,6 +189,22 @@ async fn avatars_and_stalls_in_the_town() {
             .unwrap()
     );
     let mut models: Vec<ModelId> = Vec::new();
+    // The two keepers stand before the first market tile, the strollers about the square
+    // where play.sh stands its own (gm-bot/src/stroll.rs): from the Yard's gateway, where a
+    // new character arrives, a keeper walks two thousand units, and how long a loaded
+    // machine takes over that is not what is tested.
+    let front = glam::Vec2::from_angle(market.yaw.to_radians()).extend(0.0);
+    let aside = front.cross(glam::Vec3::Z) * 40.0;
+    let counter = market.origin + front * 100.0 + glam::Vec3::Z * 25.0;
+    let square = |x: f32, y: f32| glam::Vec3::new(x, y, 25.0);
+    let places = [
+        counter - aside,
+        counter + aside,
+        square(-220.0, 120.0),
+        square(200.0, 220.0),
+        square(-160.0, -300.0),
+        square(300.0, -160.0),
+    ];
     for i in 0..BOTS {
         let email = format!("avatar-{i}@bots.test");
         let s = session(&hub, &email).await;
@@ -206,6 +226,11 @@ async fn avatars_and_stalls_in_the_town() {
         else {
             panic!("create")
         };
+        assert!(
+            db.place(c.id, "town", places[i].to_array(), market.yaw)
+                .await
+                .unwrap()
+        );
         let upload = gm_ingest::synth::avatar(i as u64, frame, 64).build();
         let HubResponse::ModelAccepted { model, status } = hub
             .upload(
@@ -246,15 +271,38 @@ async fn avatars_and_stalls_in_the_town() {
 
     // Everyone walks into the town. Bots 0 and 1 both head for the first market tile: one
     // gets it, the other takes the next.
+    let entered = std::time::Instant::now();
     let mut flows: Vec<tokio::task::JoinHandle<anyhow::Result<HubFlowReport>>> = Vec::new();
     for i in 0..BOTS {
         let stall = (i < 2).then_some(0);
         flows.push(tokio::spawn(run_hub_flow(flow(
-            hub_addr, &hub_cert, i, stall, 14,
+            hub_addr, &hub_cert, i, stall, 300,
         ))));
     }
-    // In the middle of it, the last bot's model is taken down.
-    tokio::time::sleep(Duration::from_secs(5)).await;
+    // In the middle of it, the last bot's model is taken down: once everybody is in the town
+    // and both stalls stand, however long the machine takes over that (until 2026-12-24 it was
+    // five seconds after the start, and on a busy one the takedown or the late arrival came
+    // before them), and a moment later, when everybody has been told of everybody.
+    let econ = gm_hub::economy::Economy::new(db.pool().clone());
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        let here: i64 = sqlx::query_scalar(
+            "select count(*) from characters where location_kind = 'zone' and location_zone = 'town'",
+        )
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+        let stalls = econ.stalls_in("town", None).await.unwrap().len();
+        if here == BOTS as i64 && stalls == 2 {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "{here} of {BOTS} are in the town and {stalls} stalls stand"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    tokio::time::sleep(Duration::from_secs(6)).await;
     hub.ok(&HubRequest::Mod {
         session: moderator,
         op: ModOp::Takedown {
@@ -286,14 +334,20 @@ async fn avatars_and_stalls_in_the_town() {
     assert_eq!(late.own_model, None);
     assert_eq!(late.stalls_seen, 2, "a joiner is told about the market");
 
+    // The town closes, and everybody goes home: not at a time of their own, so that nobody
+    // left before the rest of this had happened.
+    let left = Duration::from_secs(14).saturating_sub(entered.elapsed());
+    tokio::time::sleep(left).await;
+    close.send(()).unwrap();
     let mut reports = Vec::new();
     for f in flows {
         reports.push(f.await.unwrap().expect("hub flow").reports.remove(0));
     }
     for (i, r) in reports.iter().enumerate() {
         println!(
-            "{}: model {} models_seen {} revocations {} stall {} stalls_seen {} snapshots {} corrections {}",
+            "{}: walked {:.0} u, model {} models_seen {} revocations {} stall {} stalls_seen {} snapshots {} corrections {}",
             r.name,
+            r.travelled,
             r.own_model.is_some(),
             r.models_seen,
             r.revocations,
@@ -308,7 +362,13 @@ async fn avatars_and_stalls_in_the_town() {
             r.name,
             r.client.snapshots
         );
-        assert!(r.travelled > 100.0, "{} moved {:.0} u", r.name, r.travelled);
+        // (A keeper's walk is to its tile, and the stall there is the proof of it.)
+        assert!(
+            i < 2 || r.travelled > 100.0,
+            "{} moved {:.0} u",
+            r.name,
+            r.travelled
+        );
         assert_eq!(r.client.decode_errors, 0);
         // Everyone saw every model, heard the takedown, and nobody was announced wearing
         // the revoked one afterwards.
@@ -328,7 +388,6 @@ async fn avatars_and_stalls_in_the_town() {
 
     // The stalls outlive their keepers (48 h), on two different tiles; the taken-down model
     // is on nobody.
-    let econ = gm_hub::economy::Economy::new(db.pool().clone());
     let stalls = econ.stalls_in("town", None).await.unwrap();
     assert_eq!(stalls.len(), 2);
     assert_ne!((stalls[0].1, stalls[0].2), (stalls[1].1, stalls[1].2));

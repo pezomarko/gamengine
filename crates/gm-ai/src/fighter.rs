@@ -79,6 +79,12 @@ pub struct Fighter {
     /// The body being walked round, on which side (1 = to its right), and until when that
     /// choice stands.
     round: Option<(EntityId, f32, Tick)>,
+    /// Look for a place with a clear line when a friend stands in the shot's way, as a
+    /// person with a bow does (a player's stand-in: `raider`). A companion or a creature
+    /// steps aside at random instead: their fights are balanced as they are.
+    pub lanes: bool,
+    /// The side it is walking to such a place on, and until when that choice stands.
+    lane: Option<(f32, Tick)>,
 }
 
 /// Yaw and pitch that look from `eye` at `point` (positive pitch looks down).
@@ -122,6 +128,8 @@ impl Fighter {
             guard_until: 0,
             waiting: None,
             round: None,
+            lanes: false,
+            lane: None,
         }
     }
 
@@ -340,6 +348,50 @@ impl Fighter {
         })
     }
 
+    /// The way round the target to the nearest place its body can be shot at from past every
+    /// friend, when one stands in the line now; `None`: the line is clear, or no better
+    /// place is near. The side is kept for a while: whom it walks round is moving too.
+    fn walk_clear(
+        &mut self,
+        s: &Senses<'_>,
+        t: &Body,
+        ally: &dyn Fn(&Body) -> bool,
+    ) -> Option<Vec3> {
+        if !Self::line_blocked(s, s.eye(), t.centre(), t.id, ally) {
+            self.lane = None;
+            return None;
+        }
+        let me = s.pos();
+        let out = (me - t.pos).truncate();
+        let to = |angle: f32| {
+            let p = t.pos.truncate() + glam::Vec2::from_angle(angle.to_radians()).rotate(out);
+            p.extend(me.z)
+        };
+        let clear = |side: f32| {
+            (1..=5).map(|k| k as f32 * 14.0).find(|a| {
+                let p = to(side * a);
+                s.nav.walkable_line(s.world, me, p)
+                    && !Self::line_blocked(s, p + (s.eye() - me), t.centre(), t.id, ally)
+            })
+        };
+        let kept = self
+            .lane
+            .filter(|(side, until)| tick_delta(s.tick, *until) < 0 && clear(*side).is_some())
+            .map(|(side, _)| side);
+        let side = match kept {
+            Some(side) => side,
+            None => {
+                let far = |side: f32| clear(side).unwrap_or(f32::INFINITY);
+                let side = if far(1.0) <= far(-1.0) { 1.0 } else { -1.0 };
+                clear(side)?;
+                self.lane = Some((side, s.tick.wrapping_add(s.ticks(1500))));
+                side
+            }
+        };
+        let way = (to(side * clear(side)?) - me).truncate();
+        Some(way.extend(0.0).normalize_or_zero())
+    }
+
     /// An ally inside the wedge a swing of `reach` and `arc` would sweep, with a margin for
     /// where it will be when the swing lands.
     fn wedge_blocked(
@@ -523,6 +575,15 @@ impl Fighter {
             }
         } else {
             f.wish = side * (self.strafe * 0.25);
+        }
+
+        if self.lanes
+            && seen
+            && keep_range
+            && d >= e.range - 110.0
+            && let Some(way) = self.walk_clear(s, t, e.ally)
+        {
+            f.wish = way;
         }
 
         // ---- the tether: a held post or a leash ----
