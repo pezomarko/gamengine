@@ -89,8 +89,7 @@ fn flow(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn avatars_and_stalls_in_the_town() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     const BOTS: usize = 6;
