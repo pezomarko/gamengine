@@ -26,6 +26,9 @@ pub struct Raid {
     bodies: Vec<Body>,
     areas: Vec<AreaSight>,
     seed: u64,
+    /// A raid on one encounter alone (`Raid::of`): the creatures its posts name. Any
+    /// other creature of the map (a town's dummies, its people) is nobody to fight.
+    only: Option<Vec<String>>,
     /// Fight beside the squad instead of leading from the back. A raid's leader does
     /// (START.md 5: a step is not cleared for somebody who does nothing: a leader that
     /// never acts passes none, and the gates measure a party whose leader takes part).
@@ -61,12 +64,14 @@ impl Raid {
     /// A raid on the posts of one encounter alone (`only`: its name before any `#`, as a
     /// trial names it): the Yard's masters, say, among a town's dummies and people.
     pub fn of(world: &Bsp, seed: u64, only: Option<&str>) -> Raid {
-        let posts: Vec<(String, Vec3)> = world
+        let of_it: Vec<_> = world
             .creature_posts()
             .into_iter()
             .filter(|p| only.is_none_or(|name| gm_ai::encounter_base(&p.encounter) == name))
-            .map(|p| (p.encounter, p.origin))
             .collect();
+        let only = only.map(|_| of_it.iter().map(|p| p.creature.clone()).collect());
+        let posts: Vec<(String, Vec3)> =
+            of_it.into_iter().map(|p| (p.encounter, p.origin)).collect();
         Raid {
             nav: flood(world),
             raider: None,
@@ -76,6 +81,7 @@ impl Raid {
             bodies: Vec::new(),
             areas: Vec::new(),
             seed,
+            only,
             fights: true,
         }
     }
@@ -128,6 +134,16 @@ impl Raid {
                                 .find(|m| m.id == e.id)
                                 .map(|m| m.max_health),
                         ),
+                        // A creature this raid is not for is a body in the way.
+                        BodyKind::Creature { def }
+                            if self.only.as_ref().is_some_and(|keys| {
+                                pack.creatures
+                                    .get(def as usize)
+                                    .is_none_or(|c| !keys.contains(&c.key))
+                            }) =>
+                        {
+                            (0, None, None)
+                        }
                         BodyKind::Creature { def } => (
                             0,
                             Some(def),

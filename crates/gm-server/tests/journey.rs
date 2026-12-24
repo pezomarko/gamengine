@@ -534,12 +534,16 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         ("yard", gm_core::build::opens::SECOND)
     );
     assert!(ability.is_some());
-    // A client is never told a post's number, and never of the dummies' encounters.
+    // A client is never told a post's number, and never of the dummies' encounters (the
+    // partner in the practice ground is a master too, and falls to who strikes him).
     assert!(
-        b.cleared.iter().all(|(name, _)| name == "yard"),
+        b.cleared
+            .iter()
+            .all(|(name, _)| name == "yard" || name == "spar"),
         "{:?}",
         b.cleared
     );
+    assert!(b.cleared.iter().any(|(name, _)| name == "yard"));
 }
 
 /// The whole shipped content, the journey in it, is one control message with room to

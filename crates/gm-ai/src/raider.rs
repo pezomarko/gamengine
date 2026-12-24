@@ -428,11 +428,7 @@ impl Raider {
                     // fights from where a companion of its kind does; one that swings
                     // closes in, whatever it can also throw (a dagger's knife).
                     let shoots = matches!(self.fighter.plan.primary, Some((_, Use::Shot { .. })));
-                    let range = if shoots {
-                        crate::companion::RANGE
-                    } else {
-                        0.0
-                    };
+                    let range = if shoots { crate::companion::RANGE } else { 0.0 };
                     let input = self.fighter.fight(
                         s,
                         &Engage {
