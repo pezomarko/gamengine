@@ -138,6 +138,14 @@ impl Chat {
         self.written = true;
     }
 
+    /// Whether the plate may give way to a lesson (CLIENT.md 4.10): the line is closed and
+    /// nobody has spoken for as long as a line stays; the game's own lines can wait.
+    pub fn folds(&self) -> bool {
+        let person = |voice: &Voice| !matches!(voice, Voice::Zone | Voice::Game);
+        let fresh = |at: &Instant| at.elapsed().as_secs_f32() <= CHAT_SECS;
+        !self.open && !self.log.iter().any(|l| person(&l.1) && fresh(&l.0))
+    }
+
     /// Everything of this character's (a leave, another character): nothing of it is
     /// kept for the next.
     pub fn clear(&mut self) {
@@ -260,8 +268,8 @@ impl Chat {
         lines
     }
 
-    /// One frame of the chat, on its plate bottom left (mockup 05): the log, and the line
-    /// when it is open. Returns what the line that was sent asks for.
+    /// `frame_in` where the lanes have the chat's plate in a frame with nothing else.
+    #[cfg(test)]
     pub fn frame<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -271,8 +279,10 @@ impl Chat {
         self.frame_in(ui, ignored, room)
     }
 
-    /// The same, the plate standing on the foot of `room` and as wide as it (the HUD's
-    /// layout says where: `HudLayout::chat`).
+    /// One frame of the chat, on its plate bottom left (mockup 05): the log, and the line
+    /// when it is open; the plate stands on the foot of `room` and is as wide as it (the
+    /// HUD's layout says where: `HudLayout::chat`). Returns what the line that was sent
+    /// asks for.
     pub fn frame_in<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,

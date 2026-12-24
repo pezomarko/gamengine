@@ -706,6 +706,11 @@ impl App {
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
             FromZone::Unlocked { cell, .. } => self.hud_unlocked(cell),
             FromZone::TrialResult(result) => self.hud_trial_result(&result),
+            FromZone::Moment { kind, .. } => {
+                if kind == gm_net::control::MomentKind::Parried {
+                    self.screens.lessons.parried();
+                }
+            }
             FromZone::Loot {
                 encounter,
                 items,
@@ -1350,6 +1355,9 @@ impl App {
             .map(|c| c.my_id);
         let matchup = self.hud_hit(attacker, target, amount);
         if me == Some(target) {
+            if absorbed > 0 {
+                self.screens.lessons.blocked();
+            }
             return;
         }
         if me != Some(attacker) {

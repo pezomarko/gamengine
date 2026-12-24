@@ -74,6 +74,7 @@ mod hud_view;
 mod input;
 #[cfg(test)]
 pub(crate) mod keys_pin;
+mod lessons;
 mod looks;
 mod online;
 mod report;
@@ -254,6 +255,8 @@ struct Screens {
     chat: Chat,
     /// What the game says while it is played (CLIENT.md 4.7): the five lanes.
     notices: crate::notice::Notices,
+    /// What a newcomer is told once, in the teaching lane (CLIENT.md 4.10).
+    lessons: crate::teach::Lessons,
     /// The inventory or a stall, when one is open (ITEMS.md 6).
     bag: Option<Bag>,
     /// The smith's shop and the forge (ITEMS.md 6.6), when one is open.

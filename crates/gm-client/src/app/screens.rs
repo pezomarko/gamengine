@@ -1035,7 +1035,11 @@ impl App {
     ) {
         let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
         if playing {
-            actions.said = self.screens.chat.frame(ui, &mut self.settings.ignored);
+            let room = HudLayout::of(ui.size(), ui.scale, ui.touch);
+            if !self.chat_folds(&room) {
+                let ignored = &mut self.settings.ignored;
+                actions.said = self.screens.chat.frame_in(ui, ignored, room.chat);
+            }
         } else if self.screens.chat.open {
             // Between two zones nothing is drawn of it: nor does it keep the keys.
             self.screens.chat.drop_line();
@@ -1075,6 +1079,7 @@ impl App {
             .then(|| self.use_prompt().or_else(|| self.rest_prompt()))
             .flatten();
         self.screens.notices.prompt(prompt);
+        self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
         if playing {
             self.screens.notices.arrive(here);
@@ -1092,14 +1097,11 @@ impl App {
         let frame = crate::notice::Frame {
             time: self.clock.started.elapsed().as_secs_f32(),
             keys: self.style(),
-            platform: if self.pointer.fingers.seen {
-                Platform::Touch
-            } else {
-                self.input.platform()
-            },
+            platform: self.hands(),
             playing,
             covered,
             typing: self.screens.chat.open,
+            idle: self.screens.lessons.idle(),
             here,
         };
         // (The card's owner draws it in the slot handed back: `cards.rs`, when it lands.)

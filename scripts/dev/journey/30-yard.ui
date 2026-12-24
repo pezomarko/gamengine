@@ -45,6 +45,21 @@ shot 34-yard-blow
 # objective is the Yard's from there.
 expect #hud.target says "Training Dummy"
 expect #hud.tracker says "The Yard"
+
+# The lessons go on (CLIENT.md 4.10): the blow was the last one's end; the body's own skill
+# is the next, then where to read what comes after.
+step the lesson of the body's skill
+expect #notice.teach says "your body's skill"
+wait frames 3
+shot 34b-lesson-skill
+@action hold 1 0.15
+@fps hold 4 0.15
+@rpg hold 3 0.15
+
+step the lesson of what to do next
+expect #notice.teach says "What to do next"
+wait frames 3
+shot 34c-lesson-next
 sleep 1.5
 
 quit
