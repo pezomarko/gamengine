@@ -609,9 +609,9 @@ Closed the same day by the owner: the Whelp's age (section 1).
   MODELS.md 11 carries the pending line; `scripts/check-avatars.sh --gate-fps` on a quiet machine
   settles it.
 - **The own part with people at the keys.** Measured with the harness's bot on 2026-12-24
-  (COMPANIONS.md 11): three melee bodies pass every step, the ranged ones and the Thief do
-  not, and a body that stands in the fight and never acts is given a part by the blows aimed at
-  it. How a person plays those bodies is not measured.
+  (COMPANIONS.md 11): the four melee bodies pass every step, the ranged ones do not, and a
+  body that stands in the fight and never acts is given a part by the blows aimed at it. How a
+  person plays the ranged bodies is not measured.
 - **First Person through the ladder is thin.** A musket has no Second move, no Weapon skill and no
   Essence form, so three unlocks bring its owner nothing. The banners say so, the Yard's shot is
   free and the Hall refills the pouch. Making it rich needs new abilities, which are out of scope.

@@ -512,7 +512,8 @@ a leader who never acts in 8 of 8; let every body through every step in 7 of 8).
 
 `own = 50` on all five is therefore a stopgap, not the measured number: it passes the four
 melee bodies everywhere, the Sorceress but for the Antechamber, the Elder at the Warden
-alone, and a body that is merely hit at the Gate in 25 of 31 runs. The decision is the
+alone, and a body that is merely hit in 26 of 31 runs at the Gate, 14 of 31 in the Hall and 4
+of 29 in the Antechamber. The decision is the
 director's (asked 2026-12-24).
 
 **The measure is the bot's play, not a person's.** The raider brain is a melee leader's
