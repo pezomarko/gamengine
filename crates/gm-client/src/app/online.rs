@@ -53,6 +53,9 @@ pub(crate) struct Online {
     /// from the zone's `Welcome` on the zone's (once that map is here).
     pub(super) map_hash: u64,
     pub(super) respec_note: String,
+    /// The travel of a change of build to the zone (START.md 3.1): what my character's
+    /// window shows before the zone has answered, and why its controls are off.
+    pub(super) build_link: crate::character::BuildLink,
     /// Why the last press of an item key used nothing, and when (MODES.md 11.3): the HUD
     /// says it in yellow for `KIT_NOTE_SECS` over the item cells.
     pub(super) kit_note: Option<(Instant, &'static str)>,
@@ -152,6 +155,7 @@ pub(super) fn online(
         heals: Vec::new(),
         map_hash,
         respec_note: String::new(),
+        build_link: Default::default(),
         kit_note: None,
         bar: vec![None; gm_core::sim::BAR_CELLS],
         bar_wanted: false,
@@ -1060,12 +1064,17 @@ impl App {
         let Some(o) = self.online.as_mut() else {
             return;
         };
+        o.build_link.applied();
         let changed = o.client.as_ref().is_some_and(|c| c.sheet.build != build);
         if changed && let Some(pack) = &o.pack {
             let name = o.build_name_of(pack, &build);
             let sheet = Sheet::wearing(build, o.worn.clone(), pack, o.team);
             if let Some(c) = &mut o.client {
+                // The zone's body kept each cooldown with its ability (MATRIX.md 25.1):
+                // so does the prediction, as when what is worn changes.
+                let was = c.sheet.kit.clone();
                 c.set_sheet(sheet);
+                c.mover.rearm(&was, &c.sheet, c.tick);
             }
             o.build_name = name;
             o.respec_note = format!("now {}", o.build_name);
@@ -1085,6 +1094,12 @@ impl App {
             return;
         }
         o.worn = worn;
+        // What is worn changed, and perhaps not by the inventory's asking (a change of
+        // control style puts other things in the hands, MATRIX.md 25.2): the list an
+        // open inventory shows is asked for again.
+        if let Some(bag) = &mut self.screens.bag {
+            bag.look_again();
+        }
         if let (Some(pack), Some(c)) = (&o.pack, &mut o.client) {
             let sheet = Sheet::wearing(c.sheet.build.clone(), o.worn.clone(), pack, o.team);
             let was = c.sheet.kit.clone();
@@ -1113,6 +1128,20 @@ impl App {
         let Some(o) = self.online.as_mut() else {
             return;
         };
+        // The answer to a change my character's window asked for is said there, under
+        // its strip (WORDS.md 3.7); a refusal that finds the window closed is a notice.
+        let own = o.client.as_ref().map(|c| &c.sheet.build);
+        if own.is_some_and(|zone| o.build_link.answered(&result, zone, Instant::now())) {
+            if let Err(why) = &result {
+                log::info!("build not changed: {why}");
+                let refused = o.build_link.said().filter(|(_, bad)| *bad);
+                if let (Some((said, _)), None) = (refused, &self.screens.character_page) {
+                    let said = said.to_string();
+                    self.toast("build", Tone::Bad, said);
+                }
+            }
+            return;
+        }
         let (note, tone) = match result {
             Ok(()) => (w(W::SaidBuildSavedText).to_string(), Tone::Good),
             Err(e) => (crate::goods::heard(&e), Tone::Bad),
@@ -1353,6 +1382,13 @@ impl App {
             .as_ref()
             .and_then(|o| o.client.as_ref())
             .map(|c| c.my_id);
+        // A blow given or taken: the zone holds the body to be in a fight for a while,
+        // and so does my character's window (MATRIX.md 25.1).
+        if (me == Some(target) || me == Some(attacker))
+            && let Some(o) = self.online.as_mut()
+        {
+            o.build_link.fought(Instant::now());
+        }
         let matchup = self.hud_hit(attacker, target, amount);
         if me == Some(target) {
             return;

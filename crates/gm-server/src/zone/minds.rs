@@ -50,6 +50,7 @@ impl Run {
                 ),
             }
         }
+        self.tell_parts();
         // Squads that changed: their commanders are told, once, what the squad is now.
         for commander in self.squads_dirty.drain(..) {
             let entries = squad_entries(&self.director, &self.zone, commander);
@@ -58,6 +59,51 @@ impl Run {
             {
                 s.squad_told = entries.clone();
                 s.send_control(FromZone::Squad(entries));
+            }
+        }
+    }
+
+    /// `FromZone::Part` (START.md 5, COMPANIONS.md 11): every body on the ledger of an
+    /// engaged encounter that a trial of this map with `own` above 0 judges is told its
+    /// own part, four times a second at most and only when it changed; `None` once no
+    /// such rule applies to it any more. The measure is the ledger's: a client cannot
+    /// make it from the hits it sees.
+    fn tell_parts(&mut self) {
+        let every = (self.zone.rate.hz() / 4).max(1);
+        if !self.zone.tick.is_multiple_of(every) {
+            return;
+        }
+        let pm = |v: u32| v.min(1000) as u16;
+        let mut now: BTreeMap<EntityId, control::TakingPart> = BTreeMap::new();
+        for (human, encounter, standing, holding) in self.director.taking_part(&self.zone) {
+            // A fight somebody practised in passes no trial (START.md 5): no part is told.
+            if self.practised.marked(encounter).is_some() {
+                continue;
+            }
+            let base = encounter_base(encounter);
+            let asks = self
+                .pack
+                .trials
+                .iter()
+                .find(|t| t.own > 0 && t.map == self.world.name && t.encounter == base);
+            if let Some(trial) = asks {
+                now.insert(
+                    human,
+                    control::TakingPart {
+                        key: trial.key.clone(),
+                        part: pm(standing.own),
+                        need: trial.own,
+                        mix: standing.mix.into(),
+                        holding,
+                    },
+                );
+            }
+        }
+        for (id, s) in self.sessions.iter_mut() {
+            let part = now.remove(id);
+            if s.part_told != part {
+                s.part_told = part.clone();
+                s.send_control(FromZone::Part(part));
             }
         }
     }
@@ -246,6 +292,12 @@ impl Run {
         if passed {
             self.report.trials_passed += 1;
         }
+        // The fight is over for it: the live part goes before the verdict comes.
+        if let Some(s) = self.sessions.get_mut(&human)
+            && s.part_told.take().is_some()
+        {
+            s.send_control(FromZone::Part(None));
+        }
         let pm = |v: u32| v.min(1000) as u16;
         let helpers = helpers
             .iter()
@@ -264,6 +316,7 @@ impl Run {
             first: false,
             secs,
             own_part: pm(standing.own),
+            mix: standing.mix.into(),
             last_blow: standing.last_blow,
             party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
             helpers,

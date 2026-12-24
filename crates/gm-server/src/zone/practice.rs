@@ -643,6 +643,7 @@ impl Run {
                     target,
                     status,
                     source,
+                    ..
                 } => {
                     marks.extend(self.mark_between(source, true, target));
                     marks.extend(self.mark_between(target, false, source));
@@ -1034,6 +1035,7 @@ mod tests {
             target: master,
             status: gm_core::vocab::Status::Slow,
             source: id,
+            fresh: true,
         }]);
         assert!(run.practised.marked(POST).is_some());
         over(&mut run);
@@ -1083,6 +1085,7 @@ mod tests {
                 target: other,
                 status,
                 source: id,
+                fresh: true,
             }]);
         };
         assert_eq!(run.practice_ask(id, PracticeAsk::Begin), Ok(()));

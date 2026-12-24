@@ -1943,6 +1943,14 @@ last_blow = "The last blow was yours."
 counted = "It counts: you fought in it."
 not_counted = "It does not count yet: your squad fought it without you."
 not_counted_how = "Strike, guard against its blows or heal an ally yourself, and it is yours."
+# What a part is made of (TakingPart.mix, TrialResult.mix: each a share of the player's own
+# work) and the live line of the tracker; a tank and a healer should know themselves in it.
+part_how = "Strike, guard or heal."
+part_holding = "Your guard counts."
+part_fought = "Fought: {pct}"
+part_guarded = "Guarded: {pct}"
+part_mended = "Mended: {pct}"
+part_helped = "Helped: {pct}"
 details = "Details"
 detail_damage = "Damage dealt by you: {pct}"
 detail_blows = "Of the enemy's blows, aimed at you: {pct}"
@@ -2275,6 +2283,27 @@ tab_skills = "Skills"
 tab_journey = "Journey"
 subtitle = "{body}, {style}, {binding}"
 close = "Close"
+# the Build tab (character/me.rs): what is free, what is for good, and what a change does
+strip = "Points, elements and control style are yours to change, out of a fight, until the Rite."
+to_bind = "Bind this build at the altar in the Dungeon, once the Warden is dead. Body and name are for good already."
+costume = "A change made in the Arena is worn here and is not kept."
+points = "Points"
+elements = "Elements"
+style = "Control style"
+pools = "What it comes to"
+base_note = "The mark on a bar is {body}'s base. No attribute goes under it."
+suggested_tip = "{body}'s own points: the ones you began with."
+reset_tip = "Every point back in your hand, to place again."
+one_more = "One more point:"
+one_less = "One point less:"
+style_note = "Your keys change with the style. Try it on the training dummies."
+changing = "Changing..."
+wait = "Wait for the answer to your last change."
+dead = "Not while you are dead."
+# the Journey tab (character/journey.rs)
+journey_done = "{n} of {max} done"
+show_way = "Show the way"
+map = "Journey map"
 
 # ---------- skills tab (character.rs:1413-1439: "in hand and in the body", "the weapon", ...) ----------
 [ui.skills]
@@ -2288,6 +2317,11 @@ with_item = "With {item}"
 locked = "Locked: earned at {stage}"
 try_in_yard = "You can try it in the Yard now."
 none_for_weapon = "This weapon has none."
+on_bar = "On your bar"
+keys_of = "Keys of the {style} style"
+its_key = "Its key"
+no_signature = "Woken at the Rite, in the weapon you hold then."
+item = "Set in your inventory. Its key uses one."
 
 # ---------- gear tab and inventory (bag.rs:1047-1319) ----------
 [ui.gear]
@@ -2296,6 +2330,12 @@ take_off = "Take off"
 nothing = "Empty"
 wearing_nothing = "You wear nothing here."
 both_hands = "Both hands"
+worn = "What you wear"
+brings = "What it brings"
+hint = "Drag a thing from your inventory onto its place, or pick it there and press Wear."
+pick = "Pick a place to see what is worn there."
+waiting = "Asking what you carry..."
+no_list = "What you wear is not known here."
 
 [ui.inventory]
 title = "Inventory"
@@ -2512,7 +2552,7 @@ back = "Back"
 walk_slow = "Walk quietly, at half speed"
 quick_skill = "First skill, held"
 gear = "Gear"
-skills_window = "Skills and points"
+skills_window = "Skills"
 
 # ---------- the HUD (hud_view.rs) ----------
 [ui.hud]

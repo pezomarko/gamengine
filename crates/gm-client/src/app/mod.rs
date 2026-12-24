@@ -40,7 +40,7 @@ use winit::window::{CursorIcon, Window, WindowId};
 
 use crate::avatars::{Avatars, Body, DOLL, OWN, stall_boxes, stall_keeper, stall_stand};
 use crate::bag::{Bag, BagAction};
-use crate::character::{CharacterAction, CharacterPage, CharacterView};
+use crate::character::{MyCharacter, SheetOut, Tab};
 use crate::characters::CharacterDraw;
 use crate::content::Content;
 use crate::front::{Action, Auto, Front, PANEL_UNITS};
@@ -78,6 +78,7 @@ mod looks;
 mod online;
 mod report;
 mod screens;
+mod sheet_view;
 mod start;
 mod view;
 mod window;
@@ -264,8 +265,8 @@ struct Screens {
     /// The game master's page (GM.md 4): the native client's alone (WEB.md 9).
     #[cfg(not(target_arch = "wasm32"))]
     gm_page: Option<GmPage>,
-    /// The character's page (MATRIX.md 9.1): `K`, or the menu.
-    character_page: Option<CharacterPage>,
+    /// My character's window (CLIENT.md 4.5): `C`, `O` or `K`, each on its tab.
+    character_page: Option<MyCharacter>,
     /// The toolkit's memory, and what happened since the last frame for it.
     ui: UiState,
     ui_input: UiInput,

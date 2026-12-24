@@ -23,28 +23,39 @@ wait screen inventory
 wait frames 3
 shot 21-inventory
 
-step the equipment
+# My character's window (CLIENT.md 4.5) beside the inventory, then alone on each of its
+# tabs: the gear by its key, the build, the skills, the journey.
+step the gear
 key O
+wait #sheet.place.weapon
+pointer 4 4
 wait frames 3
-shot 22-inventory-and-equipment
+shot 22-inventory-and-gear
 key I
-wait screen equipment
-wait frames 3
-shot 23-equipment
-
-step the stats
-key C
-wait screen sheet
-wait frames 3
-shot 24-stats
-key Escape
-wait screen game
-
-step the character
-key K
 wait screen character
+wait #sheet.take_off
 wait frames 3
-shot 25-character
+shot 23-gear
+
+step the build
+key C
+wait #sheet.points.str
+pointer 4 4
+wait frames 3
+shot 24-build
+
+step the skills
+key K
+wait #sheet.skill.0
+wait frames 3
+shot 25-skills
+
+step the journey
+click #sheet.tab.journey
+wait #sheet.stage.0
+pointer 4 4
+wait frames 3
+shot 25-journey
 key Escape
 wait screen game
 

@@ -349,22 +349,67 @@ After it the map points at what the world offers next: the arena, the smith, hir
   still: UX-18, SD-14, PM-11). It is not a damage check.
   - **Where it is asked**: at the Yard, at the Gate (the first room) and at the Warden (the long
     fight). Nobody finishes the journey without them: the rite asks for all six stages. **The
-    Hall and the Antechamber ask nothing**, until they are measured with people: beside the lent
-    squad their fights last 6 to 30 seconds, and a newcomer with a bow who fumbles for fifteen
-    must not be sent back to a room whose foes are already dead.
-  - **What is asked**: that the character took part, or struck the last blow. The part is its own
-    work (the damage it dealt, the healing it is credited for, and the blows the creatures aimed
-    at it if it did either of the two: what the loot's split counts, of a body that acted)
-    against the same of its whole party: itself, its party's people, their lent companions. A
-    body that neither strikes nor heals has no part, wherever it stands and whatever hits it. Each
-    of a party's people is asked the same. The last blow makes any stage one's own.
+    Hall and the Antechamber ask for any work at all** (`own` 1; work above nothing is never
+    told as less): beside the lent squad their fights last 6 to 30 seconds, and a newcomer with
+    a bow who fumbles for fifteen and lands one arrow must not be sent back to a room whose foes
+    are already dead. Somebody who was elsewhere while a squad or a friend cleared the room, or
+    stood in it and did nothing, passes nothing and is paid nothing (decided 2026-12-24 on the
+    reviews' S-06 and E-07; until then these two rooms asked nothing and passed everybody on the
+    ledger).
+  - **What is asked**: that the character took part, or struck the last blow. Taking part is one
+    measure for the whole game (the loot's share reads the same; COMPANIONS.md 11 has its
+    rules): what the character **fought** (damage dealt), **guarded** (the blows the foes aimed
+    at it while it held the fight: guarding, using its skills, its taunt standing; a blocked or
+    a parried blow in full), **mended** (healing that was needed) and **helped** (a cleanse that
+    took something off an ally, a boon on an ally who then fought, a control put on a foe;
+    worth little a time, and capped), against the same of its whole party: itself, its party's
+    people, their lent companions. The owner, 2026-12-24: "Tank and healer should really not
+    have to deal damage for 'pass', taking damage and healing should also count towards
+    contribution." So a tank that never deals damage and a healer that only heals have taken
+    part. A body that never acts has not, wherever it stands and whatever hits it, and one
+    press of a button is not holding a fight. Each of a party's people is asked the same. The
+    last blow makes any stage one's own. Rejected: counting the blows aimed at a body only if it
+    also dealt damage or healed (that morning's rule: it kept the idle body out by making a
+    tank swing first).
+  - **What is no part**: what a body gives itself. A kit drunk, one's own Regen, one's own
+    mending spell on oneself mend the body and are nobody's work and no act: a bystander who
+    stands in the swings and drinks has done nothing for the fight (the reviews' S-01, S-14).
+  - **Against whom**: the candidate's own party; and when the candidate is a party of one (no
+    squad, no people), everybody who fought that encounter, so that a friend outside the party
+    carries nobody further than one inside it would.
+  - **What a player is told**: its own part, live, while a stage asks for one
+    (`FromZone::Part`: the part, what is asked, what the part is made of, and whether its
+    guard counts right now), and what the part was made of on the result. A client does not
+    work it out from the hits it sees.
+  - **Measured** (2026-12-24, 8 seeds each on the real dungeon with bots that do one thing;
+    COMPANIONS.md 11 has the full tables, the window's measure and what the bots do). Passes
+    of 8 at the Gate and at the Warden:
+
+    | Who | Beside the lent squad | Beside a second person who fights, and both squads |
+    |---|---|---|
+    | The Elder, mending and cleansing only | 8 and 8 | 7 and 8 |
+    | The Veteran, guarding and bellowing only | 7; the Warden's fight is never won | 7 and 8 |
+    | The Soldier, guarding only | 8; the Warden 1 of 1, 7 runs never won | 5; the Warden 6 of 6 |
+    | Standing in the swings and drinking kits | 0; never reaches the Warden | 0 and 0 of 4 |
+    | One press of the guard, then nothing | 0; never reaches the Warden | 0 and 0 |
+    | Standing in the fight | 0; never reaches the Warden | 0; never judged at the Warden |
+    | Standing back | 0 and 0 | 0 and 0 |
+
+    A new character that never strikes loses the Warden with the lent squad alone: the squad is
+    a fighter short. Where that fight was lost the tank's part was above what is asked in 49 of
+    58. The Soldier has no taunt, and beside a person who fights the Gate's shield-bearer does
+    not always turn on him: a guard nothing swings at is not counted. At the Hall and the
+    Antechamber ("any work"): the eight bodies fighting pass 64 and 63 of 64; nobody idle
+    passes; a pure healer beside a second person has nothing to mend in 2 Halls of 8 and 2
+    Antechambers of 6, and the Soldier who only guards is not swung at in 3 and 2 of 8.
   - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): **10
     at the Yard, the Gate and the Warden** (decided 2026-12-24). The number's only job is to say
     "you took part": a body that never acts sits at exactly 0 wherever it stands, so any number
     above nothing keeps it out, and a higher one only walls the bodies that do least beside the
     lent squad (at 20 a new Elder passed the Gate in 5 runs of 8). Nothing a player reads names a
     fraction of its own: the tracker and the result card take the number from the data, and show
-    no part and no rule for a stage that asks nothing.
+    no part and no rule for a trial that asks nothing (since J15 every stage of the dungeon asks
+    something; a role trial does not).
   - **Measured** with the rule and the number as decided (offline, the real dungeon, 8 seeds a
     body, a new character with the weapon it was given beside the three lent companions;
     COMPANIONS.md 11 has all of it). Passes of 8 at the Gate and at the Warden:

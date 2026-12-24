@@ -249,7 +249,11 @@ with `gm_core::loot::split` and asks the hub to create the items (source → cha
    the party's average contribution is skipped (the leech floor). Since Phase 12 a member's
    contribution here is its **work**: the damage it and its companions dealt, the healing
    they are credited with and the blows the creatures aimed at them, in points of health
-   (PARTY.md 2); between parties, step 1, damage alone counts.
+   (PARTY.md 2); between parties, step 1, damage alone counts. Since 2026-12-24 work is
+   the one measure of taking part (COMPANIONS.md 11): the blows count while the body
+   holds the fight (an idle one's do not), support that mattered counts a little, what
+   a body gives itself (a kit) is no work, and a member's contribution is its own work:
+   its companions' work is the party's, not the member's.
 5. Coin drops are tiny and go the same way (source → holders): a boss's `coin` (content) is
    the whole kill's, split between the people it pays (COMPANIONS.md 10); the Warden's is 2
    silver (12.1). The hub refuses a single grant above 5 gold (`max_coin_grant`, 500 silver).

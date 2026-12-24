@@ -1197,8 +1197,8 @@ to the client of the character they are about, and to nobody else.
   credited for and, if it did either, the blows the creatures aimed at it), per mille of
   the same of its whole party (itself, its party's people, their companions; another
   party's is not counted). It is what the trial's `own` asks of, the same number of each
-  of a party's people. **A trial whose `own` is 0 asks nothing** (the Hall, the
-  Antechamber, every role trial): `own_part` is still sent as a fact, but a client shows
+  of a party's people. **A trial whose `own` is 0 asks nothing** (every role
+  trial; until v40 the Hall and the Antechamber, which ask 1 since: any work at all): `own_part` is still sent as a fact, but a client shows
   neither the part nor a rule for such a trial; it reads `own` from the pack
   (`ContentPack.trials`, by `key`) and says the rule only where `own` is above 0 (10 per mille is 1%), and
   never as a share: at 1% the rule is "you took part", so the tracker says "Strike or heal to
@@ -1307,3 +1307,35 @@ companion or a creature is told nothing.
 
 The hub's `StallSummary` gains `body` and `worn` (the templates by place) for it: hub
 protocol 26.
+
+## 46. Changes in v40 (taking part, 2026-12-24)
+
+`PROTOCOL_VERSION` 40 (START.md 5, COMPANIONS.md 11: one measure of taking part, in which
+a tank and a healer need deal no damage). A client can no longer make its own part from
+the `Hit` and `Healed` it sees (it does not see which blows counted, nor support), so the
+zone tells it.
+
+- **`PartMix { fought, guarded, mended, helped }`**: what a body's own work is made of, each
+  per mille of that work; the four add up to 1000, or all are 0 for a body that has done
+  nothing.
+- **`FromZone::Part(Option<TakingPart>)`**, appended: `TakingPart { key, part, need, mix,
+  holding }`: the trial that asks (a stage's), the own work per mille of the party's work
+  now, the trial's `own`, the mix, and whether the blows aimed at the body count for it
+  right now. To the body it is about and nobody else, while it is on the ledger of an
+  engaged encounter that a trial of this map with `own` above 0 judges (the Yard's
+  masters and every room of the dungeon: `need` is 10, or 1 at the Hall and the
+  Antechamber, where any work passes; never a dummy, and not while somebody practises in
+  the fight: it passes no trial). `part` is of the body's party's
+  work, or of everybody's who fights the encounter when the body is a party of one, and
+  is at least 1 when the body has done any work. The zone
+  looks four times a second and sends when anything changed, so the first comes within a
+  quarter of a second of `Encounter { state: Engaged }`. `Part(None)`: no rule applies any
+  more (cleared, reset, or its party went out); at a clear it goes before `TrialResult`.
+  The last blow is not in it: only the result knows whose it was.
+- **`TrialResult` gains `mix: PartMix`** after `own_part`: what the final part was made of.
+  `own_part` is the own work per mille of the party's work, as before; `OwnShare { have,
+  need }` is unchanged.
+- *Rejected:* a client that goes on counting hits (it would show a tank 0% while the zone
+  passes it); the mix as four raw numbers of health (the client would need the party's
+  total to make anything of them).
+

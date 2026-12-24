@@ -1,4 +1,4 @@
-use super::*;
+use super::shared::*;
 
 /// What an element is to a player (MATRIX.md 5), for the pointer on its picture: a
 /// line of what it does, what the pack lets it cast, and the matrix as strengths and

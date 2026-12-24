@@ -111,17 +111,20 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   it has beaten the Yard. A stage no fight passes (the first blow, the rite) holds
   nothing back, so a character from before 2026-12-24 keeps its cells.
 - **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
-  `warden` (dungeon). Three of them ask for **the player's own part** (`own` in trials.toml,
-  per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; nothing at the Hall
-  and the Antechamber** (decided 2026-12-24, START.md 5; the measure is COMPANIONS.md 11).
-  The part is the candidate's own work in that fight (`Entry::part`: the damage it dealt,
-  the healing it is credited for and, if it did either, the blows the creatures aimed at
-  it) against the same of its whole party (itself, its party's people, their companions),
-  or the blow that felled the encounter's last creature (`Ledger::felled`, `Standing.own`,
-  `Standing.last_blow`, `Failure::OwnShare`). The squad's work is not its commander's, and
-  a body that neither struck nor healed has no part whatever was aimed at it (the loot's
-  split, `Entry::work`, still counts those blows: ECONOMY.md 9 is not changed). A role
-  trial (`warden_leader` and the three others) asks for its lens instead.
+  `warden` (dungeon). They ask for **the player's own part** (`own` in trials.toml,
+  per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; 1 at the Hall
+  and the Antechamber, which is any work at all** (decided 2026-12-24, START.md 5; the
+  measure is COMPANIONS.md 11). What a body gives itself (a kit, its own Regen) is no part;
+  a party of one is measured against everybody who fought the encounter.
+  The part is the candidate's own work in that fight (`Entry::work`, one measure with the
+  loot's share since 2026-12-24: what it fought, what it guarded while it held the fight,
+  what it mended and what it helped; COMPANIONS.md 11) against the same of its whole
+  party (itself, its party's people, their companions), or the blow that felled the
+  encounter's last creature (`Ledger::felled`, `Standing.own`, `Standing.last_blow`,
+  `Failure::OwnShare`). The squad's work is not its commander's; a tank that never deals
+  damage and a healer that only heals have their part; a body that never acts has none
+  whatever was aimed at it. A role trial (`warden_leader` and the three others) asks for
+  its lens instead.
 - **Among people.** The part is of the candidate's own party's work, and each of a
   party's people is asked the same number. Rejected: the part of everybody's work (two
   friends who are not a party, each with a squad at the Warden, would thin each other,

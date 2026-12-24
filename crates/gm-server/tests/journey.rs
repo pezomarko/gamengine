@@ -538,6 +538,29 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         assert!(again.passed && !again.first, "{again:?}");
         assert_eq!(again.reward, Default::default());
     }
+    // Nearly all of it fought (a blow that staggers the master is a little help too).
+    assert!(first.mix.fought >= 900, "{first:?}");
+    let mix = first.mix;
+    assert_eq!(mix.fought + mix.guarded + mix.mended + mix.helped, 1000);
+    // While it fought the master it was told its own part, by the zone's measure: the
+    // trial that asks, what is asked, and all of the work its own; and when the master
+    // fell, that no rule applies any more.
+    let told: Vec<_> = b.parts.iter().flatten().collect();
+    assert!(!told.is_empty(), "the own part, told while a rule applied");
+    assert!(
+        told.iter().all(|p| p.key == "yard" && p.need == 10),
+        "{told:?}"
+    );
+    assert!(
+        told.iter().any(|p| p.part == 1000 && p.mix.fought >= 900),
+        "{told:?}"
+    );
+    let first_told = b.parts.iter().position(Option::is_some).unwrap();
+    assert!(
+        b.parts[first_told..].iter().any(Option::is_none),
+        "{:?}",
+        b.parts
+    );
     // And what it opened, once, after the verdict: the second move.
     assert_eq!(b.unlocked.len(), 1, "{:?}", b.unlocked);
     let (stage, cell, ability) = &b.unlocked[0];
