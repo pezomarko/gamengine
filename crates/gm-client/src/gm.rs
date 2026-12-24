@@ -274,7 +274,7 @@ impl GmPage {
                 vec![
                     format!("{}{}", def.ability.name, if tuned { " *" } else { "" }),
                     opt(n.cast),
-                    format!("{}/{}/{}", opt(n.windup), opt(n.active), opt(n.recovery)),
+                    [n.windup, n.active, n.recovery].map(opt).join(" \u{b7} "),
                     n.cooldown.to_string(),
                 ]
             })
@@ -287,7 +287,7 @@ impl GmPage {
             (0.86, W::UiGmCooldown),
         ] {
             let at = head.x + head.w * x;
-            ui.label(at, head.y, head.w * 0.3, ui::FAINT, w(text));
+            ui.label(at, head.y, head.w * 0.31, ui::FAINT, w(text));
         }
         ui.focus_default(&id!("gm.ability"));
         ui.row_keys(v.pack.abilities.iter().map(|d| d.key.as_str()));

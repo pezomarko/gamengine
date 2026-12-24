@@ -554,8 +554,8 @@ so the form and the status line are there when the client asks for them. A page 
 zoomed by its reader: `user-scalable=no` is gone (2026-12-24), and a finger on the canvas is
 still the game's (`touch-action: none`, 3.5). `boot.js` picks the build (3.2), reads `config.json` and the query
 string, leaves the options in `globalThis.gmOptions` and imports the build; the client
-reports to the page through `globalThis.gmStatus(kind, text)` (`status`, `error`, `stats`,
-`done`, since Phase 10 `login`, `login-wait`, `screen` and `say`, and since 3.6 `field` and
+reports to the page through `globalThis.gmStatus(kind, text)` (`status`, `error`, `ended`,
+`stats`, `done`, since Phase 10 `login`, `login-wait`, `screen` and `say`, and since 3.6 `field` and
 `no-field`, the text field of the canvas that has the keys, and since 3.7 `fullscreen`); and what the client leaves for
 the page (`globalThis.gmFields`) and the page for the client (`gmLogin`, `gmTyped`).
 
@@ -588,14 +588,17 @@ in `scripts/build-web.sh`:
   `login.show_password`, `login.submit`, and `login.offline` for the walk without a server.
   `scripts/web-run.mjs --login` fills the form by them.
 
-**What went wrong is said in the table's words.** The client's own reason (`gmStatus("error",
-...)`: a file's name, a transport, a panic's place) goes to the console as `GM-ERROR ...`,
-where the gates read it; the page shows one sentence on a paper card: the client's, when it
-sent one of the table's ("This page is out of date. Reload it to play."); `ui.web.no_draw`
-when neither build can draw; `ui.web.disconnected` for a lost connection;
-`ui.web.download_failed` before the client's first frame and `ui.web.stopped` after it. What
-the client says it is waiting for (a map, a zone) shows as "Loading the game..." until it
-says nothing. The form checks what it can by itself in the native login's sentences (no
+**What went wrong is said in the table's words**, on a paper card, and is of two kinds
+(2026-12-24). `gmStatus("ended", ...)` carries a sentence of the table and the page shows it as
+it comes: the zone's own when it refused the character or put it out, "This page is out of
+date. Reload it to play.", `ui.web.disconnected` for a line that was lost. `gmStatus("error",
+...)` carries a reason of the machine's (a file's name, a device, a panic's place), and the page
+picks the sentence: `ui.web.no_draw` when neither build can draw, `ui.web.download_failed`
+before the client's first frame and `ui.web.stopped` after it. Both go to the console as
+`GM-ERROR ...`, where the gates read them. (Until then there was `error` alone, and the page
+knew an old client and a lost line by patterns in the machine's words.) What the client waits
+for (a map, a zone) it says in the table's words too: "Loading the game...", until it says
+nothing. The form checks what it can by itself in the native login's sentences (no
 name, a short password, two passwords that differ): the browser's own bubbles are off
 (`novalidate`). The line under the fields is the game server's last refusal, as the client
 worded it.
@@ -647,7 +650,7 @@ faces' URLs, and `boot.js` carries it to the module it imports, to the wasm it h
 (`module_or_path`) and to the words it fetches. A browser revalidates the page itself
 on every visit; the files under it are cached by heuristics (a file not changed in three
 days is kept for hours) and would otherwise be an old client against a new zone, which is
-`Reject("protocol version mismatch ...: reload the page")` and a ticket spent for nothing
+`Reject("This page is out of date. Reload it to play.")` and a ticket spent for nothing
 (the character is "still in a zone" for the hub's transit sweep, a minute). Only the stamp
 is required of the server; the play stack's servers (`scripts/dev/play.sh web`) also send
 `Cache-Control: no-cache`, so that a `build-web.sh` without a changed stamp is seen too.

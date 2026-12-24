@@ -513,7 +513,7 @@ impl App {
             }
         }
         if nobody {
-            self.toast("report", Tone::Bad, w(W::SaidReportLookText));
+            self.refused(w(W::SaidReportLookText));
         }
     }
 
@@ -904,7 +904,7 @@ impl App {
             // else in a toast.
             FromZone::TravelRefused(reason) => {
                 if !self.travel_refused(&reason) {
-                    self.refused("refused", &reason);
+                    self.refused(&reason);
                 }
             }
             FromZone::Roster(players) => self.on_roster(players),
@@ -930,7 +930,7 @@ impl App {
                     o.squad = entries;
                 }
             }
-            FromZone::OrderRefused(why) => self.refused("order", &why),
+            FromZone::OrderRefused(why) => self.refused(&why),
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
             // The bar's cell lit, then the banner or the card's word of it.
             FromZone::Unlocked {
@@ -1086,9 +1086,10 @@ impl App {
         crate::words::caps(text, self.style(), platform)
     }
 
-    /// A refusal in a server's own sentence, as a toast.
-    fn refused(&mut self, id: &str, why: &str) {
-        self.toast(id, Tone::Bad, why);
+    /// A refusal in a sentence, a server's own as it comes, as a toast: the same one again
+    /// is counted on its line, another has a line of its own.
+    fn refused(&mut self, why: &str) {
+        self.toast(why, Tone::Bad, why);
     }
 
     /// Everyone in the zone, as the zone lists them at the start.
@@ -1205,16 +1206,16 @@ impl App {
         };
         let opened = std::mem::take(&mut o.stall_opened);
         match result {
-            Ok(()) if opened => self.toast("stall", Tone::Good, w(W::SaidStallOpenedText)),
-            Ok(()) => self.toast("stall", Tone::Good, w(W::SaidStallTakenDownText)),
-            Err(why) => self.refused("stall", &why),
+            Ok(()) if opened => self.toast("stall.open", Tone::Good, w(W::SaidStallOpenedText)),
+            Ok(()) => self.toast("stall.closed", Tone::Good, w(W::SaidStallTakenDownText)),
+            Err(why) => self.refused(&why),
         }
     }
 
     fn on_report_result(&mut self, result: Result<(), String>) {
         match result {
             Ok(()) => self.toast("report", Tone::Good, w(W::SaidReportSentText)),
-            Err(why) => self.refused("report", &why),
+            Err(why) => self.refused(&why),
         }
     }
 

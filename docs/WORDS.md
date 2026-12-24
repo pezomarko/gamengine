@@ -413,8 +413,9 @@ Try again."
 
 A content key or id (`fire_blow`, `core/iron`, `great_helm`, `yard`); an underscore; an engine
 unit (`u`, `u/s`, ticks, per mille); a bare multiplier (`x0.84`); a ledger row; an internal
-state (`engaged`, `reset`, `cooling`, `unaffordable`); a debug title; a file name or a flag
-(`config.json`, `--hub`); another screen's name for the same number; anything a player did not
+state (`engaged`, `reset`, `cooling`, `unaffordable`); a debug title (the window's is the game's
+name, and the frame rate and the prediction's numbers stand in it under `--report` alone); a
+file name or a flag (`config.json`, `--hub`); a transport's word for its own end ("timed out"); another screen's name for the same number; anything a player did not
 do and cannot act on (someone else's fight starting). The banned list is `assets/words/lint.toml`.
 
 ## 4. The table
@@ -578,6 +579,22 @@ what` and `.does` are rows of the table filled from the content's numbers
 (`gm-content/src/item_words.rs`), and a screen draws them as they come. The client's parsers of
 the hub's old lines (`goods.rs`) are gone with the lines.
 
+**A connection that ends** (2026-12-24, S4). `gm-client/src/net/mod.rs` `Ended` is what the
+zone said (`Said`: its refusal at the door, or why it put the player out, a row of the table) or
+the transport's own reason (`Lost`: "timed out", "stream read failed"), which is the log's: the
+player reads `said.disconnected`, or `said.no_answer` where the zone had not let him in yet. He
+reads it at his characters, still logged in, so these sentences send him to Play and not to the
+login. The client puts no prefix before a server's sentence any more (`kicked: `, `rejected: `).
+A client of another build is told so by the zone and by the hub alike, in one sentence by where
+it runs: `ui.login_error.old_client` natively, `old_page` in a browser. (Until then the login
+of an old client said that the game server did not answer.)
+
+**A key that asks the zone for something answers on the screen.** F9 (report), B and N (a stall
+of one's own) are a player's, stand on the Controls page and answer in a toast; their answers
+were in the window's title and the log. T (travel to the zone the command line names) and F1 to
+F4 (the pack's builds, which only a team's arena grants) are a developer's: no page offers
+them, and what was asked is in the log.
+
 ### 5.5 Plurals
 
 An entry may be `{ one = "...", other = "..." }`; a language that needs it adds `few`.
@@ -624,7 +641,9 @@ and exits 1 with the list of what is wrong. `cargo test -p gm-words -p gm-tools`
 same: the shipped table breaks no rule; a banned term, an over-limit string, a missing row and
 an orphan each fail.
 
-`lint::drawn(text, &lists)` is the same rule set for a string a screen drew, and
+`lint::drawn(text, &lists)` is the same rule set for a string a screen drew (and it refuses a
+line of the chat log that goes on in lower case, `* not hearing Bojan`: the shape of a fragment
+some code wrote; elsewhere a lower-case start may be a wrapped row), and
 `lint::key(text)` fails a drawn string that *is* a content key (`parry` on a hotbar; `Parry`
 passes). Two nets call them:
 
@@ -635,7 +654,8 @@ passes). Two nets call them:
   field's value; a picture's key is no text). **The debt only shrinks**: a screen's package
   deletes its lines as it takes its copy from the table, and `scripts/check-words-debt.sh`
   (CI runs it after the tests) fails on a line no test draws any more and on a breach that is
-  in no line; `--write` rewrites the file after a screen's literals are gone.
+  in no line; `--write` rewrites the file after a screen's literals are gone. **It is empty since
+  2026-12-24** (164 lines the day it went up, 20 in the end, all of them the game master's page).
 - **What the real client drew.** `gm-client --words-log FILE` writes every distinct string
   that reaches the screen, the HUD's too (it is drawn outside the toolkit until it is
   rebuilt); `gm-tools words lint --log FILE` judges them (`--count` to count). It is the only
@@ -658,24 +678,29 @@ line) is not the game's word and is not judged.
 3. *(Built, W2.)* What the real client drew: section 6. The capture harness can lint a whole
    journey with it.
 4. **The servers' sweep** (5.4): text-only hunks in `gm-server` and `gm-hub`, no wire change.
-   *(Built, 2026-12-24: the zone, the hub, the item words. To come: the rite's sentences with
-   the rite (`gm-hub/src/rite.rs` and the constants of its `words.rs`), the squad's order
-   refusals (`gm-ai` `director.rs`; no key gives an order today), and the client's leftovers in
-   `app/online.rs`: the reasons of a connection that ended, the answers that only the window's
-   title says.)*
-5. *(The module is built, 2026-12-23; no screen calls it yet.)* `describe.rs` has the rules
-   line (3.6), the build's rows with their names, formats and baselines (2.3), `seconds`,
-   `cooldown` and coin. The screens' packages switch `character::words_of`,
-   `character::stat_rows`, the character page's cooldowns and `bag::coin_words` to it, and its
-   `allow(dead_code)` goes with the last of them.
+   *(Built, 2026-12-24: the zone, the hub, the item words, and the client's leftovers in
+   `app/online.rs`, 5.4. To come: the rite's sentences with the rite (`gm-hub/src/rite.rs` and
+   the constants of its `words.rs`), and the squad's order refusals (`gm-ai` `director.rs`; no
+   key gives an order today).)*
+5. *(Built; every screen asks it since 2026-12-24.)* `describe.rs` has the rules line (3.6), the
+   build's rows with their names, formats and baselines (2.3), `seconds`, `cooldown` and coin.
+   The game master's page was the last with words of its own; it prints milliseconds, being for
+   whoever tunes them (GM.md 4).
 6. *(Built, W7, 2026-12-23.)* The people of the play stack have names on a fresh database
    (`scripts/dev/play.sh` `names`: sellers by trade, "Weapon Seller Mara"; the rest by first
    name; a database with the old bots keeps `Keeper` and `Walker000`, no row is renamed), and
    the web page takes `ui.login`, `ui.login_error` and `ui.web` by key from a JSON the build writes (`gm-tools web`, WEB.md 5; a test of `gm-tools` holds every key the page names to the table).
-7. The tables lose `name` and `blurb`; the debt file is deleted; the nets are strict.
+7. The tables lose `name` and `blurb`; the debt file (empty) and its script are deleted; the nets
+   are strict.
 
 ## 8. Rejected
 
+- **The numbers in the window's title of a debug build** (2026-12-24). A developer
+  plays the release build as everybody does, so the flag that already prints the numbers,
+  `--report`, shows them there too.
+- **The page telling the client's reasons apart by their words** (until 2026-12-24, two
+  patterns in `boot.js`): a reason for the player comes as `ended`, one of the machine's as
+  `error` (WEB.md 5).
 - **Names and lines as fields of each content table.** Nine files to rename the world, no home
   for interface strings, and every table is being edited by another change this month.
 - **The words compiled into the wasm.** 40 KB of text into a build with 75 KB left.
@@ -690,6 +715,12 @@ line) is not the game's word and is not judged.
   of Steel and Break Armor (the director's names, borrowed with their spelling); four "two
   sentences in a prompt" (two short sentences read better than one long one for a reader whose
   first language is not English: the rule says so now); "Place every point first" as a blame.
+- **Review by Gemini 3.1 Pro of the client's last sentences (2026-12-24, findings only, 10).**
+  Taken: "Refused:" and two separators on the game master's page, its longest sentence cut in
+  two, "Your way in has run out" (now "The way in has closed."). Not taken: the past tense as a
+  fault ("You were away too long and were put out of the game": it happened); "Weak!" without
+  its mark (it quotes the number on the screen); a full stop in "Strike, or take their blows on
+  your guard, and the fight is yours", which would promise the fight to nobody in particular.
 - **Review by Gemini 3.1 Pro of the hub's and the items' sentences (2026-12-24, findings only,
   11).** Taken: a full trade told "Make room" to whoever accepted last, who may not be the one
   without it; "The most one can carry is" became "The limit is"; the overfull storage said more
