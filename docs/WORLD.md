@@ -672,6 +672,17 @@ What it found at the collider's edges, and what each fix makes true:
   walked from end to end; when the country has more pieces than some fifty, they go into
   buckets as the solids are (not built: the solids' grid of 512 units would cost a
   country's few pieces megabytes, so it wants a bucket side of its own).
+- **The oracle judges a point** (F8, `tests/common/mod.rs`). Point 5's claim was not shown
+  for the point hull: the oracle shrinks a box's footprint so that touching a cliff is not
+  being in it, a point's footprint shrunk is inside out, and its depth was minus infinity
+  wherever it was, so a third of point 5's 11,918 sweeps were judged by the collider alone.
+  A point is now judged by the ground under it, and the same 11,918 sweeps pass with it
+  (the nearest end 0.0096 clear, as before). The review's own check has joined them
+  (`tests/property.rs`, `no_point_sweep_ends_under_unbroken_ground_or_names_an_upright_plane`):
+  points swept over the same rough land without its holes, mostly shallow as a bolt flies,
+  judged by the height under the point: of 400,000 (the ignored full count; the suite runs
+  20,000) 108,385 stopped, none ended under the ground, none passed through it, none named
+  an upright plane. So point 5 holds for a point too.
 
 ## 5. The border between zones (proposed)
 
