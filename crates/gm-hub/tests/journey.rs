@@ -12,7 +12,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Mode;
 use gm_hub::protocol::{
     BodyChoice, BuildChoice, CharacterId, CharacterState, CharacterSummary, GearReading, HubError,
-    HubRequest, HubResponse, Journey, SessionId, TrialPass,
+    HubRequest, HubResponse, Journey, SessionId, TrialPass, ZoneEconOp,
 };
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::control::{ARRIVAL, RITE, WARDEN};
