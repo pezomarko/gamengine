@@ -161,8 +161,9 @@ impl MyCharacter {
             (None, _) => w(W::JourneyNothingLeft).to_string(),
             (_, 0) => String::new(),
             (_, own) => {
-                let pct = num::pct(own as f32 / 1000.0);
-                say(W::UiMeJourneyRule, &[("pct", pct.as_str().into())])
+                // (The tracker's own line: the rule is said one way.)
+                let need = num::pct(own as f32 / 1000.0);
+                say(W::UiHudShareRule, &[("need", need.as_str().into())])
             }
         };
         // What the picked stage asks, with the place when it is elsewhere, and under it

@@ -56,9 +56,6 @@ pub(crate) struct Online {
     /// The travel of a change of build to the zone (START.md 3.1): what my character's
     /// window shows before the zone has answered, and why its controls are off.
     pub(super) build_link: crate::character::BuildLink,
-    /// Where the character stands on its journey, as the zone last said; `None` before
-    /// it has (a zone without a hub never does).
-    pub(super) journey: Option<gm_net::control::Journey>,
     /// Why the last press of an item key used nothing, and when (MODES.md 11.3): the HUD
     /// says it in yellow for `KIT_NOTE_SECS` over the item cells.
     pub(super) kit_note: Option<(Instant, &'static str)>,
@@ -159,7 +156,6 @@ pub(super) fn online(
         map_hash,
         respec_note: String::new(),
         build_link: Default::default(),
-        journey: None,
         kit_note: None,
         bar: vec![None; gm_core::sim::BAR_CELLS],
         bar_wanted: false,
@@ -1128,11 +1124,16 @@ impl App {
             return;
         };
         // The answer to a change my character's window asked for is said there, under
-        // its strip (WORDS.md 3.7), and nowhere else.
+        // its strip (WORDS.md 3.7); a refusal that finds the window closed is a notice.
         let own = o.client.as_ref().map(|c| &c.sheet.build);
         if own.is_some_and(|zone| o.build_link.answered(&result, zone, Instant::now())) {
             if let Err(why) = &result {
                 log::info!("build not changed: {why}");
+                let refused = o.build_link.said().filter(|(_, bad)| *bad);
+                if let (Some((said, _)), None) = (refused, &self.screens.character_page) {
+                    let said = said.to_string();
+                    self.toast("build", Tone::Bad, said);
+                }
             }
             return;
         }

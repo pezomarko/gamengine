@@ -4,7 +4,6 @@
 
 use super::*;
 use crate::character::{GearFacts, MyCharacter, SheetAction, SheetOut, SheetView, SkillCell, Tab};
-use gm_core::build::{locked, opens};
 
 /// What the window is shown beside the zone's own state.
 pub(super) struct SheetFacts<'a> {
@@ -15,6 +14,8 @@ pub(super) struct SheetFacts<'a> {
     pub hands: crate::bag::Hands,
     pub gear: GearFacts<'a>,
     pub dock: Option<f32>,
+    /// The map's marks: how far the stage's place is, as the tracker says it.
+    pub marks: &'a hud_view::HudMarks,
 }
 
 /// One frame of the window, for the body `o` plays.
@@ -25,6 +26,9 @@ pub(super) fn sheet_frame<C: ui::Canvas>(
     facts: SheetFacts<'_>,
 ) -> SheetOut {
     let cells = skill_cells(o, facts.manifest, facts.hands);
+    // Where the tracker points, and how far: said on the stage's row past "here".
+    let way = hud_view::way_now(o, facts.marks)
+        .and_then(|(stage, far)| Some((stage, far.filter(|far| *far > hud_view::HERE_UNITS)?)));
     let (Some(c), Some(pack)) = (&o.client, &o.pack) else {
         return SheetOut::default();
     };
@@ -37,8 +41,8 @@ pub(super) fn sheet_frame<C: ui::Canvas>(
         name: facts.name,
         build: &c.sheet.build,
         worn: &o.worn,
-        journey: o.journey.as_ref(),
-        struck: false,
+        journey: o.hud.journey.as_ref(),
+        struck: o.hud.struck,
         alive: c.own_alive,
         // The one team zone there is: a change is worn there and not kept (MATRIX.md 25).
         costume: o.zone_name == "arena",
@@ -46,47 +50,29 @@ pub(super) fn sheet_frame<C: ui::Canvas>(
         cells: &cells,
         gear: facts.gear,
         zone: &o.zone_name,
-        goal: None,
-        ways: false,
+        goal: way.as_ref().map(|(stage, far)| (stage.as_str(), *far)),
+        ways: true,
         dock: facts.dock,
         now: Instant::now(),
     };
     sheet.frame(ui, &view, &mut o.build_link)
 }
 
-/// The bar's cells as the Skills tab lists them: the HUD's own reading (`hotbar`), each
-/// with its kind and its picture, and the cells not earned yet in their places.
+/// The bar's cells as the Skills tab lists them: the HUD's own (`hud_view::shown_cells`:
+/// what each key does, the cells not earned yet in their places and the stage that opens
+/// each), with the cap of the hands that hold the window and the bundle's picture.
 fn skill_cells(
     o: &Online,
     manifest: Option<&gm_model::manifest::Manifest>,
     hands: crate::bag::Hands,
 ) -> Vec<SkillCell> {
-    let (Some(c), Some(pack)) = (&o.client, &o.pack) else {
+    let Some(pack) = &o.pack else {
         return Vec::new();
     };
-    let build = &c.sheet.build;
-    let key_of = |index: Option<u16>| {
-        index
-            .and_then(|i| pack.abilities.get(i as usize))
-            .map(|d| d.key.as_str())
-    };
-    let mut cells: Vec<SkillCell> = hud_view::hotbar(o)
+    hud_view::shown_cells(o)
         .into_iter()
-        .filter(|cell| cell.count.is_none() || cell.ability != "-")
         .map(|cell| {
-            use keys::Action;
-            let is = |index: Option<u16>| key_of(index) == Some(cell.ability.as_str());
-            let kind = match cell.action {
-                Action::Second | Action::Weapon(2) => "second",
-                Action::Guard => "guard",
-                Action::Item(_) => "item",
-                Action::Skill(_) if is(o.worn.signature) => "signature",
-                Action::Skill(_) if is(o.worn.spell) => "spell",
-                Action::Skill(_) if is(build.body_skill(pack)) => "skill",
-                Action::Skill(_) => "spell",
-                _ => "attack",
-            };
-            let icon = match kind {
+            let icon = match cell.kind {
                 "item" => manifest
                     .and_then(|m| m.template(&cell.ability))
                     .and_then(|t| t.icon.clone()),
@@ -94,105 +80,21 @@ fn skill_cells(
                     .and_then(|m| m.ability(&cell.ability))
                     .and_then(|a| a.icon.clone()),
             };
+            // (A locked cell whose ability is not known yet, the signature before the
+            // Rite, has no key of the pack's.)
+            let known = cell.kind == "item" || pack.abilities.iter().any(|d| d.key == cell.ability);
             SkillCell {
                 cap: keys::cap(cell.action, hands.style, hands.platform),
-                kind,
-                key: cell.ability,
+                kind: cell.kind,
+                locked: cell.locked(),
+                count: cell.count.map(u32::from),
+                key: if known { cell.ability } else { String::new() },
                 name: cell.name,
                 icon,
-                locked: false,
-                earned_at: None,
-                count: cell.count.map(u32::from),
+                earned_at: cell.earned_at,
             }
         })
-        .collect();
-    // The cells not earned yet (SKILLS.md 5), until the HUD's bar lists them itself: the
-    // second move after the attack, the weapon's skill and the signature after the
-    // skills that are there.
-    let fps = hands.style == gm_core::vocab::Mode::Fps;
-    let waiting = [
-        (
-            o.worn.locked & locked::SECOND != 0,
-            "second",
-            Some(o.worn.secondary.unwrap_or(build.secondary)),
-            opens::SECOND,
-        ),
-        // (The body's own skill, while a zone older than the ladder still locks it.)
-        (
-            o.worn.locked & locked::TRICK != 0,
-            "skill",
-            build.body_skill(pack),
-            locked::TRICK,
-        ),
-        (
-            o.worn.locked & locked::SPELL != 0 && o.worn.spell.is_some(),
-            "spell",
-            o.worn.spell,
-            opens::SPELL,
-        ),
-        (
-            build.body.is_some() && o.worn.essence.is_none(),
-            "signature",
-            None,
-            opens::SIGNATURE,
-        ),
-    ];
-    for (is_locked, kind, index, bit) in waiting {
-        if !is_locked || cells.iter().any(|cell| cell.kind == kind) {
-            continue;
-        }
-        let skills = cells
-            .iter()
-            .filter(|cell| matches!(cell.kind, "skill" | "spell" | "signature"))
-            .count();
-        let at = match kind {
-            "second" => 1.min(cells.len()),
-            _ => cells
-                .iter()
-                .position(|cell| cell.kind == "item")
-                .unwrap_or(cells.len()),
-        };
-        let action = match (kind, fps) {
-            ("second", true) => keys::Action::Weapon(2),
-            ("second", false) => keys::Action::Second,
-            _ => keys::Action::Skill(skills as u8 + 1),
-        };
-        let def = index.and_then(|i| pack.abilities.get(i as usize));
-        let slot = match kind {
-            "second" => "secondary",
-            "skill" => "body",
-            "spell" => "weapon",
-            other => other,
-        };
-        cells.insert(
-            at,
-            SkillCell {
-                cap: keys::cap(action, hands.style, hands.platform),
-                kind,
-                key: def.map_or_else(String::new, |d| d.key.clone()),
-                name: def.map_or_else(
-                    || {
-                        gm_words::find("cell", slot, "name")
-                            .unwrap_or("")
-                            .to_string()
-                    },
-                    |d| crate::words::ability_name(&d.key, &d.ability.name),
-                ),
-                icon: def
-                    .zip(manifest)
-                    .and_then(|(d, m)| m.ability(&d.key))
-                    .and_then(|a| a.icon.clone()),
-                locked: true,
-                earned_at: pack
-                    .stages
-                    .iter()
-                    .find(|stage| stage.opens & bit != 0)
-                    .map(|stage| stage.key.clone()),
-                count: None,
-            },
-        );
-    }
-    cells
+        .collect()
 }
 
 impl App {
@@ -266,8 +168,18 @@ impl App {
         match out.action {
             SheetAction::None => {}
             SheetAction::Close => self.close_sheet(),
-            // (No waypoint on main yet: the HUD's package brings it.)
-            SheetAction::ShowWay(_) => {}
+            // The tracker and the waypoint turn to that stage (the one the character
+            // stands at: back to following the journey), and the world is shown.
+            SheetAction::ShowWay(stage) => {
+                if let Some(o) = &mut self.online {
+                    o.hud.way_to = None;
+                    let own = hud_view::way_now(o, &self.hud_kept.marks);
+                    if !own.is_some_and(|(at, _)| at == stage) {
+                        o.hud.way_to = Some(stage);
+                    }
+                }
+                self.close_sheet();
+            }
             SheetAction::Open(action) => {
                 if let Some(key) = keys::screen_key(action) {
                     self.close_sheet();

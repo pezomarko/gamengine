@@ -533,23 +533,22 @@ fn a_refusal_is_said_under_the_strip() {
     let mut bench = Bench::new(Scene::of("elder"), Tab::Me);
     bench.click("sheet.style.fps");
     bench.link.poll("elder", bench.scene.now).expect("asked");
-    let full = Err("your inventory is full: make room for two things and change again".to_string());
+    // (A sentence the table has no line for is the zone's own, as a sentence.)
+    let zone = "your inventory is full: make room for two things and change again";
+    let said = crate::goods::heard(zone);
+    let full = Err(zone.to_string());
     assert!(
         bench
             .link
             .answered(&full, &bench.scene.build, bench.scene.now)
     );
     bench.look();
-    assert!(
-        bench.st.shows(w(W::SaidBuildNoRoomText)),
-        "{}",
-        bench.st.dump()
-    );
+    assert!(bench.st.shows(&said), "{}", bench.st.dump());
     assert!(!bench.st.shows("#sheet.style.fps picked"));
     assert!(!bench.st.shows(w(W::UiMeToBind)));
     bench.click("sheet.points.str.minus");
     bench.look();
-    assert!(!bench.st.shows(w(W::SaidBuildNoRoomText)));
+    assert!(!bench.st.shows(&said));
 }
 
 /// The tabs turn by a press; the window's own button and Escape close it; the strip says
@@ -649,7 +648,7 @@ fn the_journey_is_a_record_of_its_stages() {
     // The Yard is where the character stands: its trial asks 20 per mille.
     assert!(bench.st.shows("#sheet.stage.1 picked"));
     assert!(
-        bench.st.shows("when you do 2% of your party"),
+        bench.st.shows("2% of your party's work"),
         "{}",
         bench.st.dump()
     );

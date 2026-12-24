@@ -2289,7 +2289,6 @@ wait = "Wait for the answer to your last change."
 dead = "Not while you are dead."
 # the Journey tab (character/journey.rs)
 journey_done = "{n} of {max} done"
-journey_rule = "Yours when you do {pct} of your party's work in the fight, or land the last blow."
 show_way = "Show the way"
 map = "Journey map"
 

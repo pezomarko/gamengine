@@ -82,10 +82,6 @@ const ZONE_SAYS: &[(&str, W)] = &[
     ),
     ("not now", W::SaidNotNowText),
     (
-        "your inventory is full: make room for two things and change again",
-        W::SaidBuildNoRoomText,
-    ),
-    (
         "your build was bound at the rite and cannot change",
         W::SaidBuildBoundText,
     ),
@@ -104,21 +100,12 @@ fn is_fight(said: &str) -> bool {
 }
 
 /// A refusal as the page says it: the table's sentence where the zone's is known, else
-/// the zone's own with a capital and a full stop.
+/// the zone's own as every server's is said (`goods::heard`).
 fn said_of(said: &str) -> String {
-    if let Some((_, table)) = ZONE_SAYS.iter().find(|(zone, _)| *zone == said) {
-        return w(*table).to_string();
+    match ZONE_SAYS.iter().find(|(zone, _)| *zone == said) {
+        Some((_, table)) => w(*table).to_string(),
+        None => crate::goods::heard(said),
     }
-    let mut out = String::with_capacity(said.len() + 1);
-    let mut chars = said.chars();
-    if let Some(first) = chars.next() {
-        out.extend(first.to_uppercase());
-        out.push_str(chars.as_str());
-    }
-    if !out.ends_with(['.', '!', '?']) {
-        out.push('.');
-    }
-    out
 }
 
 /// The live build between a page and its zone.

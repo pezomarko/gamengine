@@ -1132,6 +1132,7 @@ impl App {
             ui.fit_window(crate::character::WIDE, crate::character::HIGH);
         }
         let hub_pack = self.screens.front.as_ref().and_then(|f| f.pack());
+        let marks = &self.hud_kept.marks;
         let mut out = crate::character::SheetOut::default();
         let mut beside =
             |ui: &mut Ui<'_, C>, gear: crate::character::GearFacts<'_>, dock: Option<f32>| {
@@ -1145,6 +1146,7 @@ impl App {
                     hands,
                     gear,
                     dock,
+                    marks,
                 };
                 out = sheet_view::sheet_frame(sheet, o, ui, facts);
                 std::mem::take(&mut out.gear)
@@ -1281,6 +1283,7 @@ impl App {
                 hands,
                 gear: Default::default(),
                 dock: None,
+                marks: &self.hud_kept.marks,
             };
             actions.character = sheet_view::sheet_frame(sheet, o, ui, facts);
         }

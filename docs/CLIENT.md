@@ -620,7 +620,9 @@ build the page's (the sheet is compiled then and again at the `Worn` that follow
 of style, the prediction rearmed by ability each time, and an open inventory asks for its
 list again). A refusal puts the page back on the zone's build and is said under the strip
 in red, in the table's sentence (`said.build_*`; a sentence the client does not know is
-shown as the zone wrote it), until the next press: never as a toast. "No answer yet" is
+shown as the zone wrote it, `goods::heard`: so is "make room", whose wording is the
+zone's to correct), until the next press; where the answer finds the window closed, the
+refusal is a notice (`App::toast`, 4.7). "No answer yet" is
 pending, not refused: the controls are off ("Wait for the answer to your last change.")
 until the build arrives. A body that is down wears what the zone took when it stands up.
 The page never offers what the zone would refuse: for fifteen seconds after the own body
@@ -650,17 +652,22 @@ layers are the frame's, so two windows cannot overlap.) Escape closes the invent
 window first.
 
 **Skills** (`skills.rs`). Every cell of the bar in its order (`sheet.skill.<n>`), as the
-HUD reads it (`hud_view::hotbar`): the key's cap in the style played, the picture, the
+HUD reads it (`hud_view::shown_cells`: the same cells, locks and stages as the bar's): the key's cap in the style played, the picture, the
 name, the cell's own name (Attack, Second move, Guard, Body skill, Weapon skill,
 Signature, Item), and when it is back (`describe::cooldown`, from the hub's pack at
 `describe::RATE`); a cell not earned yet with "Earned at the Yard". The picked one: where
 it comes from, the table's line, the rules line (`describe::rules_line`), its key.
 
 **Journey** (`journey.rs`). The pack's stages in the order they are walked
-(`sheet.stage.<n>`): done, now, later, by the zone's `Journey`; what each asks and gives
-(`stage.<key>.do`, `.gives`, with the ability these hands would get); for the picked stage
-the own part its trial asks for, with the pack's number (`TrialDef::own`), only where the
-trial asks one; "Show the way" (`sheet.way`) and, once the journey map is built, its
+(`sheet.stage.<n>`): done, now, later, by the zone's `Journey` as the HUD keeps it
+(`o.hud.journey`, `o.hud.struck`: one reading for the tracker and the tab); what each asks
+and gives (`stage.<key>.name`, `.do`, `.gives`, with the ability these hands would get: the
+table's lines the tracker says); on the row of the stage the tracker is on, how far its
+place is (`hud_view::way_now`, past "here"); for the picked stage the own part its trial
+asks for, in the tracker's own line (`ui.hud.share_rule`, the pack's `TrialDef::own`), only
+where the trial asks one; "Show the way" (`sheet.way`): the tracker and the waypoint turn
+to that stage (`o.hud.way_to`; the stage the character stands at: back to following the
+journey) and the window closes on the world; and, once the journey map is built, its
 button (`sheet.map`).
 
 Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
