@@ -460,7 +460,7 @@ the Gate): the client draws it for as long. A sink and fade after some seconds w
 
 `gm-tools budget check`: the characters' share is the heaviest 14 bodies, the heaviest
 wardrobe, the props and the clips. On a phone 5,059,642 of 5,242,880 bytes are used (183 KB
-left); on a desktop 6,185,916 of 8,388,608. The interface's share is 1,258,482 of 1,441,792 (183 KB
+left); on a desktop 6,185,916 of 8,388,608. The interface's share is 1,260,046 of 1,441,792 (182 KB
 left): the eight bodies' portraits are baked into every interface atlas; every other look's
 goes to the icon sheets (2026-12-24, 6 KB a face on a phone; CONTENT.md 5.3), whose share has room. A new cast model lighter than the 14th-heaviest adds nothing to the share and
 about 200 KB to what a session downloads.

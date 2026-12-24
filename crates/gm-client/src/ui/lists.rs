@@ -36,7 +36,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let focused = self.focusable(&id);
         let (row_h, face) = match faces.is_empty() {
             true => (self.line() + 2.0 * s, 0.0),
-            false => (self.face_row(), self.face_row() - 2.0 * s),
+            false => (self.face_row(), self.face_row() - s),
         };
         let room = ((r.h - 2.0 * s) / row_h).floor().max(1.0) as usize;
         let mut event = ListEvent::None;

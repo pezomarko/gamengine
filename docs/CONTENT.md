@@ -660,7 +660,7 @@ is not done).
 new row gets one with the next `content build`. The eight bodies' stay in the skin's
 atlas, since creation and the account's characters show them before anything else is
 fetched; **a named look's goes to the icon sheets** (8.3), as art met in the world alone.
-That took the cast's eight out of the interface's part of the bundle (130,260 bytes of
+That took the cast's eight out of the interface's part of the bundle (128,711 bytes of
 its densest atlas) and put thirteen into the sheets (the bytes are in 8.3).
 
 **The picture** keeps what stands on a head: where a model has something over the frame
@@ -1309,10 +1309,10 @@ is baked from a model (items, the eight bodies' portraits).
 creatures', the lent Ironclad's and the five traders', are baked and go here too: they are
 met in the world alone, where the sheet has long arrived. Measured: the
 atlases of 1 to 4 texels a dot went from 177,370 / 459,796 / 828,850 / 1,208,650 bytes to
-164,296 / 415,691 / 745,760 / 1,078,390 with eight portraits fewer, and the sheets from
-174,307 / 592,301 / 1,236,015 / 1,952,832 to 196,791 / 671,235 / 1,379,560 / 2,168,665 with
-thirteen more (1.7 / 6.1 / 11.0 / 16.6 KB a face): the phone's share of the icons is 671,235
-of 1,572,864, the desktop's 2,168,665 of 5,242,880.
+164,311 / 415,734 / 745,910 / 1,079,939 with eight portraits fewer, and the sheets from
+174,307 / 592,301 / 1,236,015 / 1,952,832 to 197,112 / 671,734 / 1,380,373 / 2,169,809 with
+thirteen more (1.8 / 6.1 / 11.1 / 16.7 KB a face): the phone's share of the icons is 671,734
+of 1,572,864, the desktop's 2,169,809 of 5,242,880.
 
 The client asks for the sheet of its UI scale after the atlas, on its own
 (`Content::want_icons`; **a phone asks for the second whatever its scale**), and the HUD
