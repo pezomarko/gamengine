@@ -41,6 +41,21 @@ pub fn file_name(density: u8) -> String {
 }
 const ICON_BYTES: usize = 4 + 2 + 2;
 
+/// The file of the icon sheet of a density, in the bundle (CONTENT.md 8): `icons.gma`,
+/// `icons2.gma`, ... The same format with icons alone: no piece, no face. It is art and
+/// is fetched on its own after the skin's atlas, so a client draws before it is there.
+pub fn sheet_name(density: u8) -> String {
+    match density {
+        0 | 1 => "icons.gma".to_string(),
+        d => format!("icons{d}.gma"),
+    }
+}
+
+/// Texels between two icons of a sheet, and round the sheet's edge: an icon is drawn
+/// larger or smaller than it is painted, with a filter that reads its neighbours, so each
+/// is laid with its own edge repeated a texel outward (`Atlas::sheet`).
+pub const SHEET_GAP: u16 = 2;
+
 /// FNV-1a over the key's UTF-8: what the tables are keyed by.
 pub fn hash(key: &str) -> u32 {
     let mut h = 0x811c_9dc5u32;
@@ -125,6 +140,62 @@ impl Atlas {
 
     pub fn icon(&self, key: &str) -> Option<Cell> {
         self.icons.get(&hash(key)).copied()
+    }
+
+    /// An icon sheet of `density` texels a dot from pictures by key, each `ICON × density`
+    /// square RGBA8, in the order given: rows of as many as fit `MAX_SIDE`, each with its
+    /// edge texels repeated once outward into the gap. Refuses a picture of another size,
+    /// two keys that hash alike, and more than fit.
+    pub fn sheet(density: u8, pictures: &[(&str, &[u8])]) -> Result<Atlas, AtlasError> {
+        let side = ICON as usize * density.max(1) as usize;
+        let step = side + SHEET_GAP as usize;
+        let per_row = ((MAX_SIDE as usize - SHEET_GAP as usize) / step).max(1);
+        let cols = pictures.len().clamp(1, per_row);
+        let rows = pictures.len().div_ceil(cols).max(1);
+        let (w, h) = (
+            cols * step + SHEET_GAP as usize,
+            rows * step + SHEET_GAP as usize,
+        );
+        if h > MAX_SIDE as usize || pictures.len() > MAX_ICONS {
+            return Err(AtlasError::Range("icons"));
+        }
+        let mut out = Atlas {
+            density: density.max(1),
+            w: w as u16,
+            h: h as u16,
+            texels: vec![0u8; w * h * 4],
+            ..Default::default()
+        };
+        for (i, (key, rgba)) in pictures.iter().enumerate() {
+            if rgba.len() != side * side * 4 {
+                return Err(AtlasError::Range("an icon"));
+            }
+            let (x0, y0) = (
+                SHEET_GAP as usize + (i % cols) * step,
+                SHEET_GAP as usize + (i / cols) * step,
+            );
+            // With its edge repeated: the texel at (x, y) of the padded square is the
+            // picture's nearest.
+            for y in 0..side + 2 {
+                let sy = y.saturating_sub(1).min(side - 1);
+                for x in 0..side + 2 {
+                    let sx = x.saturating_sub(1).min(side - 1);
+                    let from = (sy * side + sx) * 4;
+                    let to = ((y0 + y - 1) * w + x0 + x - 1) * 4;
+                    out.texels[to..to + 4].copy_from_slice(&rgba[from..from + 4]);
+                }
+            }
+            let cell = Cell {
+                x: x0 as u16,
+                y: y0 as u16,
+                w: side as u16,
+                h: side as u16,
+            };
+            if out.icons.insert(hash(key), cell).is_some() {
+                return Err(AtlasError::Collision(key.to_string()));
+            }
+        }
+        Ok(out)
     }
 
     /// Texels per dot, as a factor.
@@ -545,5 +616,54 @@ mod tests {
         // FNV-1a's published vector.
         assert_eq!(hash(""), 0x811c_9dc5);
         assert_eq!(hash("a"), 0xe40c_292c);
+    }
+
+    /// CONTENT.md 8: an icon sheet is an atlas of icons alone, each with its edge repeated
+    /// a texel outward, and it reads back; a picture of another size is refused.
+    #[test]
+    fn a_sheet_of_icons_reads_back_with_every_edge_repeated() {
+        let side = ICON as usize * 2;
+        let red: Vec<u8> = [200u8, 10, 10, 255].repeat(side * side);
+        let blue: Vec<u8> = [10u8, 10, 200, 255].repeat(side * side);
+        let sheet = Atlas::sheet(2, &[("ab_sword", &red), ("ab_parry", &blue)]).unwrap();
+        assert_eq!(sheet.density, 2);
+        assert!(sheet.pieces.is_empty() && sheet.faces.is_empty());
+        let back = Atlas::decode(&sheet.encode().unwrap()).unwrap();
+        assert_eq!(back, sheet);
+        let at = |x: u16, y: u16| {
+            let o = (y as usize * back.w as usize + x as usize) * 4;
+            [
+                back.texels[o],
+                back.texels[o + 1],
+                back.texels[o + 2],
+                back.texels[o + 3],
+            ]
+        };
+        let (a, b) = (
+            back.icon("ab_sword").unwrap(),
+            back.icon("ab_parry").unwrap(),
+        );
+        assert_eq!((a.w, a.h), (side as u16, side as u16));
+        assert_eq!(at(a.x, a.y), [200, 10, 10, 255]);
+        // The texel outside each edge is the edge's own; the one between two icons' edges
+        // belongs to its nearer icon, and the far corner of the gap is empty.
+        assert_eq!(at(a.x - 1, a.y - 1), [200, 10, 10, 255]);
+        assert_eq!(at(a.x + a.w, a.y + a.h), [200, 10, 10, 255]);
+        assert_eq!(at(b.x - 1, b.y), [10, 10, 200, 255]);
+        assert_eq!(at(0, 0), [0, 0, 0, 0]);
+        assert_eq!(sheet_name(1), "icons.gma");
+        assert_eq!(sheet_name(3), "icons3.gma");
+        assert_eq!(
+            Atlas::sheet(2, &[("ab_sword", &red[..16])]),
+            Err(AtlasError::Range("an icon"))
+        );
+        // As many as fit a row of the widest texture, then another row.
+        let small: Vec<u8> = vec![7u8; ICON as usize * ICON as usize * 4];
+        let keys: Vec<String> = (0..70).map(|i| format!("k{i}")).collect();
+        let many: Vec<(&str, &[u8])> = keys.iter().map(|k| (k.as_str(), &small[..])).collect();
+        let big = Atlas::sheet(1, &many).unwrap();
+        assert_eq!(big.icons.len(), 70);
+        assert!(big.w <= MAX_SIDE && big.h > ICON + 2 * SHEET_GAP);
+        big.validate().unwrap();
     }
 }

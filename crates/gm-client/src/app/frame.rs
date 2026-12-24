@@ -690,6 +690,13 @@ impl App {
         if let Some(atlas) = self.content.take_atlas() {
             a.renderer.hud.set_atlas(&a.gpu, atlas);
         }
+        // The pictures of abilities and statuses (CONTENT.md 8), after the atlas and on
+        // their own: a phone takes the second sheet whatever its scale.
+        let touch = self.pointer.fingers.seen;
+        self.content.want_icons(if touch { 2 } else { scale as u8 });
+        if let Some(sheet) = self.content.take_icons() {
+            a.renderer.hud.set_icons(&a.gpu, sheet);
+        }
         a.renderer.hud.begin((a.config.width, a.config.height));
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(p) = &self.playback {

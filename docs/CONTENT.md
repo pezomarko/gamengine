@@ -875,12 +875,91 @@ pipeline adds to `sources.toml` is credited by running the script.
 ## 8. Pictures: icons and the skin
 
 Same indifference: a PNG is a PNG. The baked icons (5.3) are the floor for items and
-creatures. Abilities have no model to bake from; their floor is the **glyph from the verbs**
-(LOOK.md 3.4). For a set that looks like one hand drew it, the plan is an **image model**
-(`gemini-3-pro-image`, offered in Phase 3 and unused since) prompted with one style sheet,
-one icon per call, the results committed under `icons/` as any artist's would be, replaced
-one file at a time when a person draws better ones. The skin (frames, slot wells, bars,
-cursor) the same way, or by hand in any paint program; LOOK.md 2.2 says what pieces exist.
+creatures; the skin is LOOK.md 2.5's, drawn by script. Abilities and statuses have no model
+to bake from: since 2026-12-24 they have **painted pictures, in sheets of their own**.
+
+### 8.1 What has a picture (2026-12-24)
+
+What a newcomer meets in the first hour, counted from the tables (`abilities.toml`,
+`bodies.toml`, `journey.toml`): **71 abilities** (the eight bodies' own skills; 27 attacks:
+the starter weapons' blows, the staff's six bolts, the bare hands' nine; 13 second moves; the
+three guards; 12 weapon skills; the eight signatures a starter's weapon can wake), six chain
+steps that show their first step's picture (`sword_2`, `fists_2`: a cell is the next stage's
+in a chain's window), **the 18 statuses** that are ever shown (`cleanse` and `dispel` are
+applied at once and never stored), and **the kit and the shot**. 20 abilities have none and
+show their kind's glyph (LOOK.md 2.5): the nine blows and five moves of weapons no body starts
+with (hammer, axe, mace, katana, claymore, greatsword, warhammer, scythe), the pistol, the
+retired backstab and the creatures' four.
+
+### 8.2 The table and the script
+
+`assets/content/icons/PROMPTS.toml` has **one row a picture**: its key (`ab_<ability>`,
+`it_<template>`, `status_<name>`), its kind, and either
+
+- `motif` and `seed`: **painted**. `scripts/art/icons-gen.py paint KEY` sends the image
+  model the table names (`gemini-3.1-flash-image`, Google AI Studio) the table's one style
+  text, the six element pictures as references (without the frames their maker drew: a
+  framed reference makes framed icons) and the row's motif words, with the row's seed, and
+  nothing else. What comes back is cut to the largest square whose edge is dark all round
+  (a picture on a light ground is refused and the row is painted again with another seed),
+  its edge is drawn into the ground's colour, and it is filed as a **master** of 128 pixels,
+  `icons/src/<key>.png`; or
+- `shapes`: **flat**, drawn by the script from SVG paths in a 24-unit square
+  (`scripts/art/glyphs.py`, the skin's own drawing): the statuses, bone on the cell's dark
+  ground, because at the 24 dots of a status a painted picture is mud.
+
+`icons-gen.py build` writes every row at 32, 64, 96 and 128 pixels beside the table
+(`<key>.png`, `@2x`, `@3x`, `@4x`): a painted one from its master with **the element's colour
+as a rim one dot wide** where the row names an element (the palette's six, LOOK.md 2.5), a
+status with a red rim (a harm) or a green one (a boon). `icons-gen.py contact FILE` is the
+sheet a person judges: every icon at 64 pixels in a cell's frame, with its key, by kind.
+
+The test of a picture is not how it looks at 512 pixels: **it must read at 38 dots on a
+hotbar cell, and two of one kind must not be mistaken for each other there.** One that
+fails gets a new seed or other words in the table and `paint KEY` again; a clear flat icon
+beats a muddy painted one, so a row may be turned into `shapes`. **To replace one by hand**,
+put a 128-pixel PNG at its master's path and `build`: the build does not care who painted
+it. Masters, prompts and seeds are committed; what the model returned at 1024 pixels is not.
+The pictures are this project's (LICENSES.md).
+
+`abilities.toml` names a picture with `icon = "ab_<key>"`, `items.toml` with `icon =
+"it_<key>"`; a status takes `icons/status_<name>.png` when the file is there.
+
+### 8.3 The sheets
+
+The painted pictures are **art, not interface**: they go to **icon sheets**, `icons.gma`,
+`icons2.gma`, `icons3.gma`, `icons4.gma`, one a density, and not to the skin's atlas, which a
+client waits for before its first screen. A sheet is the atlas's own format (`GMA2`,
+`gm_model::atlas`) with icons alone: rows of 32-dot squares two texels apart, each with its
+edge repeated a texel outward, because a sheet's picture is drawn larger and smaller than it
+was painted (32 dots in today's cell, 38 in the mockups') through a smooth sampler.
+`Manifest.icons` names them (format 8). What stays in the atlas is what must be drawn
+before a sheet arrives: the kinds' glyphs, the elements' pictures, the materials', and what
+is baked from a model (items, portraits).
+
+The client asks for the sheet of its UI scale after the atlas, on its own
+(`Content::want_icons`; **a phone asks for the second whatever its scale**), and the HUD
+binds it as a **second texture** beside the atlas's (`Hud::set_icons`): one pipeline, one
+draw a layer as before; a quad says which texture it is of in its `u` (two to the right of
+the atlas's own). `Hud::icon(key)`, which is what the toolkit's `Ui::icon` and the old HUD's
+cells call, looks in the sheet first and in the atlas next, so nothing that draws an icon
+knows where it lives; until the sheet is here the call says no and the caller draws its
+glyph or its word, as it does for an ability without a picture.
+
+They are charged to `[art]`'s icons' share (`max_icons_bytes_desktop` 5 MiB for the densest
+sheet, `max_icons_bytes_phone` 1.5 MiB for the second; `gm-tools budget check`), and the
+interface's cap does not move with them (the manifest, which is of the interface, grew 1,425
+bytes by their names). Measured with the first 91 pictures: 173,129 / 593,874 / 1,246,864 /
+1,962,832 bytes at one to four texels a dot; a painted picture is about 2.3 / 8.0 / 16.9 / 26.6 KB
+and a flat one 0.3 / 0.6 / 1.0 / 1.4 KB.
+
+**Rejected.** The pictures in the skin's atlas (97 of them did not fit 2048 squared at four
+texels a dot, and every client would wait for them before its first screen). A texture
+array or a second pipeline for the sheet (one more binding and a branch in the fragment
+shader is the whole of it, on WebGL2 too). A per-vertex flag for the texture (four more
+bytes a vertex of every quad of the HUD; the `u` has room). Painted statuses (unreadable at
+24 dots). Elements told by the motif's colour alone (a rim of the palette's own colour is
+the same on every picture, and a colour-blind player still has the motif).
 
 ## 9. Looking at content
 

@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 7;
+pub const MANIFEST_VERSION: u32 = 8;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -38,6 +38,10 @@ pub struct Manifest {
     /// The clips of the shared animation set (MODELS.md 9.1; format 7, 2026-12-23), when
     /// the bundle has them: a client without the file plays the procedural poses.
     pub clips: Option<ClipsEntry>,
+    /// The icon sheets, one per density (CONTENT.md 8; format 8, 2026-12-24), thinnest
+    /// first: the pictures of abilities, statuses and the things used with a key. Art,
+    /// fetched on its own after the atlas; a client without one draws the kinds' glyphs.
+    pub icons: Vec<AtlasEntry>,
 }
 
 /// `clips.gmk` of the bundle (`gm_model::clips::ClipSet`).
@@ -238,6 +242,7 @@ impl Manifest {
             m.statuses.len(),
             m.portraits.len(),
             m.atlases.len(),
+            m.icons.len(),
         ]
         .iter()
         .any(|n| *n > MAX_ENTRIES)
@@ -255,6 +260,16 @@ impl Manifest {
             .filter(|a| a.density <= scale.max(1))
             .max_by_key(|a| a.density)
             .or_else(|| self.atlases.iter().min_by_key(|a| a.density))
+    }
+
+    /// The icon sheet of `density` texels a dot: that one, else the densest under it, else
+    /// the thinnest there is; none in a bundle without pictures.
+    pub fn icon_sheet(&self, density: u8) -> Option<&AtlasEntry> {
+        self.icons
+            .iter()
+            .filter(|a| a.density <= density.max(1))
+            .max_by_key(|a| a.density)
+            .or_else(|| self.icons.iter().min_by_key(|a| a.density))
     }
 
     pub fn template(&self, key: &str) -> Option<&TemplateEntry> {
