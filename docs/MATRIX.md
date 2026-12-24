@@ -965,15 +965,14 @@ the build's rules read now.
   up, for tuning.
   Whether a bound character may wear the arena's presets at all is the owner's to decide
   (START.md 14). A game master's respec (GM.md 2) is a costume of the same kind.
-- **Refused, in words** (`gm-server/src/zone/words.rs`): a preset or a whole build asked
-  for in the world (`only your own build changes here: its points, elements and mode`);
-  another body (`a body is for keeps: ...`); actives (`nothing is bought: ...`); in a
-  fight (`not in a fight: wait a moment`); while its encounter or its squad's is engaged
-  (`not while the fight goes on: you or your squad are in it`, 25.1); dead or between
-  zones (`not now`); an earlier ask unanswered (`one thing at a time: try again in a
-  moment`); the hub slow to answer (`no answer yet: your build changes when it comes`,
-  25.1); bound (`your build was bound at the rite and cannot change`); and what the build
-  itself breaks, in `BuildError`'s words (the points, a floor, the elements).
+- **Refused, in the words table's sentences** (the zone's and the hub's are the same rows,
+  WORDS.md 5.4): a preset or a whole build asked for in the world (`said.build_own_only`);
+  another body (`said.build_body_kept`); actives (`said.build_nothing_bought`); in a fight
+  (`said.not_in_fight`); while its encounter or its squad's is engaged
+  (`said.build_fight_goes_on`, 25.1); dead or between zones (`said.not_now`); an earlier ask
+  unanswered (`said.one_at_a_time`); the hub slow to answer (`said.build_late`, 25.1); bound
+  (`said.build_bound`); and what the build itself breaks (the points, a floor, the elements:
+  `gm_content::words::build_refused` words a `BuildError` for both servers).
 
 Rejected: a fee for each change (SD-08's proposal: it taxes the people who know least); a
 time limit (the commit should be an act, not a clock); a trainer to stand by (gone since
