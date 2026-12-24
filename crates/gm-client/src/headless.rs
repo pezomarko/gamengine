@@ -235,7 +235,8 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         for body in &bodies {
             avatars.push(body, dt, &bsp, &renderer.characters, &mut boxes);
         }
-        avatars.push_crowd(time, dt, camera, &bsp, &renderer.characters, &mut boxes);
+        let n = counted as u64;
+        avatars.push_crowd(time, n, dt, camera, &bsp, &renderer.characters, &mut boxes);
         // A stall is the pack's model where the adapter draws it, else its boxes.
         renderer.scenery.extras.clear();
         for stall in &stalls {
@@ -250,6 +251,8 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         }
         // The bodies' shadows on the ground (LOOK.md 14), as the windowed frame lays them.
         crate::fx::blobs(&bsp, &avatars.shadows, camera, &mut renderer.fx);
+        // The crowd's fight over them (`--crowd-fx`), and what the effects come to (LOOK.md 13.6).
+        avatars.effects_made(n, &mut renderer.fx);
         // A still picture is in its room's air at once (LOOK.md 14.7).
         renderer.air_at(camera, f32::INFINITY);
         let vp = view_proj(camera, cam_yaw, cam_pitch, w as f32 / h as f32);
