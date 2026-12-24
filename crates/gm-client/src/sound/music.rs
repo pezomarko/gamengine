@@ -141,6 +141,9 @@ pub enum Order {
     Stands,
     /// The music's gain (MUSIC.md 10.2: `(music / 100)^2`).
     Gain(f32),
+    /// The "no music" box: nothing is read while it is ticked; unticked, the place's piece
+    /// begins.
+    Off(bool),
     /// A zone left (7.7): everything fades over a second and every reader stops.
     Quiet,
 }
@@ -502,6 +505,17 @@ impl Conductor {
             Order::Gain(g) => {
                 let len = self.secs(0.05);
                 self.gain.go(now, g.max(0.0), len);
+            }
+            Order::Off(off) => {
+                if off == self.off {
+                    return;
+                }
+                self.off = off;
+                if off {
+                    self.quiet(self.secs(0.25));
+                } else {
+                    self.begin_place();
+                }
             }
             Order::Quiet => {
                 self.quiet(self.secs(1.0));
@@ -1136,6 +1150,12 @@ pub fn place_of(map: &str, said: &gm_bsp::MapMusic) -> Place {
 /// on the wire).
 pub struct Music {
     queue: super::mixer::Queue,
+    /// Where the installation's set is read from, once the music is on.
+    #[cfg(not(target_arch = "wasm32"))]
+    assets: Option<std::path::PathBuf>,
+    loaded: bool,
+    gain: Option<f32>,
+    off: bool,
     zone_name: String,
     zone: Place,
     title: bool,
@@ -1152,6 +1172,11 @@ impl Music {
     pub fn new(queue: super::mixer::Queue) -> Music {
         Music {
             queue,
+            #[cfg(not(target_arch = "wasm32"))]
+            assets: None,
+            loaded: false,
+            gain: None,
+            off: false,
             zone_name: String::new(),
             zone: Place::default(),
             title: false,
@@ -1171,16 +1196,42 @@ impl Music {
         let _ = (o, &self.queue);
     }
 
-    /// The installation's bank and streams (natively read at start, MUSIC.md 4.3): the music
-    /// may begin. Without them the game plays without music, and says so.
+    /// The installation's assets, where the bank and the streams are read from (natively, at
+    /// start: MUSIC.md 4.3), and the music's settings.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn load(&mut self, assets: &std::path::Path, gain: f32) {
-        match load(assets) {
-            Ok(set) => {
-                self.send(Order::Gain(gain));
-                self.send(Order::Set(SetRef(set)));
+    pub fn start(&mut self, assets: std::path::PathBuf, music: u8, off: bool) {
+        self.assets = Some(assets);
+        self.set_volume(music, off);
+    }
+
+    /// The music's volume (0 to 100, its gain `(music / 100)^2`) and the "no music" box
+    /// (MUSIC.md 10.2): with the box ticked nothing is read, and the bank is not read until it
+    /// is not.
+    pub fn set_volume(&mut self, music: u8, off: bool) {
+        let v = f32::from(music.min(100)) / 100.0;
+        if self.gain != Some(v * v) {
+            self.gain = Some(v * v);
+            self.send(Order::Gain(v * v));
+        }
+        if off != self.off {
+            self.off = off;
+            self.send(Order::Off(off));
+        }
+        if !off && !self.loaded {
+            self.fetch();
+        }
+    }
+
+    /// The bank and the streams: natively read from the installation; without them the game
+    /// plays without music, and says so.
+    fn fetch(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(assets) = &self.assets {
+            self.loaded = true;
+            match load(assets) {
+                Ok(set) => self.send(Order::Set(SetRef(set))),
+                Err(e) => log::warn!("music: none ({e})"),
             }
-            Err(e) => log::warn!("music: none ({e})"),
         }
     }
 

@@ -383,13 +383,44 @@ fn settings_body<C: Canvas>(
         settings.volume = next.clamp(0, 100) as u8;
         changed = true;
     }
+    // The music's own volume, as the sound's (MUSIC.md 10.2); the two boxes share a row below
+    // it, so that the page stays within the tallest panel under fingers.
+    let music = settings.music.min(100) as i32;
+    let said = say(W::UiSettingsVolumeValue, &[("n", music.into())]);
+    let step = number_row(
+        ui,
+        col.take(h),
+        &id!("settings.music"),
+        W::UiSettingsMusic,
+        &said,
+        (music == 0, music == 100),
+    );
+    if step != 0 {
+        let next = if step > 0 {
+            (music / 10 + 1) * 10
+        } else {
+            (music + 9) / 10 * 10 - 10
+        };
+        settings.music = next.clamp(0, 100) as u8;
+        changed = true;
+    }
+    let boxes = ui::Row::new(col.take(h), 5.0 * s).split(2);
     changed |= ui.checkbox(
         id!("settings.no_sound"),
-        col.take(h),
+        boxes[0],
         w(W::UiSettingsMute),
         &mut settings.mute,
     );
-    rule(ui, col.take(5.0 * s));
+    changed |= ui.checkbox(
+        id!("settings.no_music"),
+        boxes[1],
+        w(W::UiSettingsNoMusic),
+        &mut settings.no_music,
+    );
+    // (Under fingers the music's row leaves no room for the rule: the window fits 352 dots.)
+    if !ui.touch {
+        rule(ui, col.take(5.0 * s));
+    }
     let speed = speed_of(settings.sensitivity);
     let said = say(W::UiSettingsSensitivityValue, &[("n", speed.into())]);
     let step = number_row(

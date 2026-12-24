@@ -540,6 +540,9 @@ impl App {
     pub(super) fn apply_settings(&mut self) {
         self.sound
             .set_volume(self.settings.volume, self.settings.mute);
+        self.sound
+            .music
+            .set_volume(self.settings.music, self.settings.no_music);
         // The world's detail holds from the next map that is built (CONTENT.md 15.2).
         crate::art::set_quality(crate::art::Quality::of(self.settings.world_detail));
         #[cfg(not(target_arch = "wasm32"))]
