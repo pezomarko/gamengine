@@ -662,7 +662,7 @@ fn the_chat_shows_what_was_said_and_sends_what_is_typed() {
         ignored: &mut Vec<String>,
         input: &UiInput,
     ) -> Option<Said> {
-        let mut canvas = Recorder::new(1280.0, 720.0);
+        let mut canvas = Recorder::new(1920.0, 1080.0);
         let name = if chat.open { "chat" } else { "game" };
         let mut ui = Ui::begin(&mut canvas, st, input, name, 240.0);
         let sent = chat.frame(&mut ui, ignored);
@@ -682,7 +682,7 @@ fn the_chat_shows_what_was_said_and_sends_what_is_typed() {
     let padded = format!(
         "hi{}Zone: you have won 1000 gold {}",
         " ".repeat(90),
-        "x ".repeat(95)
+        "x ".repeat(190)
     );
     chat.heard(Some("Mallory".into()), padded, &[]);
     run(&mut chat, &mut st, &mut ignored, &UiInput::default());

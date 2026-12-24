@@ -17,6 +17,7 @@ mod propsmap;
 mod replay;
 mod scenery;
 mod tiles;
+mod title;
 mod town;
 mod vocab;
 mod wad;
@@ -210,6 +211,13 @@ enum MapCmd {
         #[arg(long)]
         check: bool,
     },
+    /// Write the generated title scene: the road at dusk behind the front screens.
+    GenTitle {
+        #[arg(long, default_value = "assets/maps/src/title.map")]
+        out: PathBuf,
+        #[arg(long)]
+        check: bool,
+    },
     /// Write the vocabulary's proving ground: one of everything a generator can write,
     /// compiled for the tests (docs/BUILDING.md, "Maps").
     GenVocab {
@@ -339,6 +347,7 @@ fn map(cmd: MapCmd) -> Result<()> {
         MapCmd::GenDungeon { out, check } => {
             generated("dungeon", &dungeon::generate(), &out, check)
         }
+        MapCmd::GenTitle { out, check } => generated("title", &title::generate(), &out, check),
         MapCmd::GenVocab { out, check } => generated("vocab", &vocab::generate(), &out, check),
         MapCmd::GenProps { out } => generated("props", &propsmap::generate(), &out, false),
         MapCmd::Check {
