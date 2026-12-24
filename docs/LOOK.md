@@ -1966,6 +1966,26 @@ end and the alcove are plain from the entry, still green and still deeper than t
 own air; from the middle the Chamber's red brick shows through its door, where it was a
 dark green shape.
 
+### 14.8 The far plane, the depth and the sky on land (2026-12-24, WORLD.md 8)
+
+A map is what this section says: its sky is its `sky*` faces, its far plane 8,192 units,
+its depth 0 at the near plane and 1 at the far one, and its pictures are the same to the
+byte as before land was drawn (15 captures on three adapters). Land (`--land DIR`, the
+native client) has its own of each, asked of `render::Depth` by every pipeline, clear and
+projection: a far plane of 160,000 units (96,000 on an adapter that is a CPU), the depth
+reversed (1 at the near plane, 0 at the far one, greater is nearer: an f32 keeps two faces
+a hand apart at 5 km, where a map's range holds them 250 units apart), and the sky as one
+triangle over the frame at the far depth, drawn after everything solid and before the
+effects, by the same function as a map's sky (the two colours, the grain, the sun's disc
+and glow; the plain air's sky has no sun and no grain, 14.6). Two rules are land's own.
+The fog closes on its own colour over the last fifth before the far plane, by the distance
+from the eye; and the sky is the fog's colour at the horizon and below it, and its own
+from 7 degrees up. So the far edge of the land is never a line against the sky, and a
+mountain past the far plane is not there rather than cut. On land the fog is worked out
+at every vertex on every adapter: a cell of ground is 4 to 32 m and the fog changes by 1
+in 80,000 a unit. Under a sky the rule of 14.2 stands (the fog a notch darker than the
+horizon): the band between them is that notch.
+
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
 The faces of the maps wear tiles (CONTENT.md 15 is the contract: the files, the pack, what

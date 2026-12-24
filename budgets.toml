@@ -38,7 +38,7 @@ max_lightmap_bytes = 16777216
 # fit in what was left: native 10,390,792 of 10,485,760, WebGL2 3,464,316 of 3,538,944,
 # JavaScript 185,123 of 196,608. Streamed art has a budget of its own, [art]. Every client pull
 # request reports what it adds to the native client and to both browser builds (PLAN.md 2.6).
-max_binary_bytes = 12582912     # 12 MiB absolute, from 10 MiB (Phase 1 acceptance) on 2026-12-23
+max_binary_bytes = 12582912     # 12 MiB absolute, from 10 MiB (Phase 1 acceptance) on 2026-12-23; measured 12,132,224 with the land drawn (2026-12-24, WORLD.md 8: 268,400 of it), 450,688 left
 max_regression_bytes = 1048576  # 1 MiB over ci/baselines/gm-client-size fails (moving the baseline: docs/BUILDING.md)
 max_rss_bytes = 209715200       # 200 MiB (Phase 1 acceptance); product ceiling is 500 MiB
 min_fps = 60                    # on the reference iGPU; only checked on a self-hosted runner
@@ -234,11 +234,11 @@ max_zone_scenery_triangles_phone = 100000    # with those marked detail dropped
 max_map_bytes = 1572864               # .bsp + .lit of one zone as fetched; measured 1,286,680 (town, 2026-12-24: no pixels in it since the tiles)
 # Memory, the browser's store and frames, for check-art.sh when there is art to run it on: the
 # town with its tier, its scenery and 48 bodies.
-max_rss_bytes_desktop = 335544320     # 320 MiB; measured 121 MB before the art; with the tiles the town alone is 130.5 MB on the iGPU and 218.7 MB on the software GPU, which is given them decoded (2026-12-24)
+max_rss_bytes_desktop = 335544320     # 320 MiB; on land (WORLD.md 8, 2026-12-24, the pair to 5 km from the fork) 228 to 253 MB on the integrated GPU, 248 to 300 MB on the GTX 1070 Ti, and 309 to 312 MB on the software GPU to its 3 km (359 to 405 MB to 5 km: why its horizon is 3); measured 121 MB before the art; with the tiles the town alone is 130.5 MB on the iGPU and 218.7 MB on the software GPU, which is given them decoded (2026-12-24)
 max_store_bytes_desktop = 67108864    # the browser's art store
 max_store_bytes_phone = 25165824
 min_fps_reference = 60                # 1080p on the reference iGPU (--gate-fps)
-max_software_frame_ms_720p = 40       # the software GPU, no bodies; measured 9.7 before the art; with the air and the tiles the town is what main's is by difference (24.8 and 23.4 ms turn about on a machine at load 30: CONTENT.md 15.6)
+max_software_frame_ms_720p = 40       # the software GPU, no bodies; on land to its 3 km 7.0 to 7.4 ms at load 15, to 5 km 10.3 to 11.4 ms (WORLD.md 8, 2026-12-24); measured 9.7 before the art; with the air and the tiles the town is what main's is by difference (24.8 and 23.4 ms turn about on a machine at load 30: CONTENT.md 15.6)
 
 [journey]
 # START.md 2 and 5 (scripts/check-journey.sh): the start phase played by a bot that has just
