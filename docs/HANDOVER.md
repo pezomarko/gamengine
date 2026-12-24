@@ -8,19 +8,14 @@ The last section is about models made by a generator on a graphics card, for who
 go on with that.
 
 **State of main on the day.** The start-phase campaign has stopped working in these three
-areas. One pull request was still landing when this was written; the text below describes it
-as merged:
+areas, and nothing of it is open in their files. The last changes are on main: clip set version
+3 with the town's standing poses, weapons sheathed out of a fight, a shield that stays on the
+arm, and the Warden drawn and hit at 1.3 (pull request 150); the town's well, signposts,
+lanterns, anvil, rack and fence as scenery models, with its stalls drawn as the pack's `stall`
+and `stall_cart` (168); the Antechamber's haze at 0.0012 with the dungeon rebuilt (175).
 
-- 150: clip set version 3 (`[[play]] model = ...`), the clips `arms_folded`, `talk` and
-  `akimbo`, the idle's arms at the sides, a sheath for lent companions, a shield that stays on
-  the arm when the weapon is sheathed, the Warden drawn and hit at 1.3.
-
-The last changes to a map are on main: the town's well, signposts, lanterns, anvil, rack and
-fence as scenery models with its stalls drawn as the pack's `stall` and `stall_cart` (pull
-request 168), and the Antechamber's haze at 0.0012 with the dungeon rebuilt (175).
-
-Nothing else is open in these files, and nothing new of the campaign depends on the town's
-layout: its tests build their own scenes or find things by key.
+Nothing new of the campaign depends on the town's layout: its tests build their own scenes or
+find things by key.
 
 ---
 
@@ -401,38 +396,61 @@ gm-tools budget check                                                 # must end
 
 ### 2.2 What each state plays, and what is missing
 
-States with rows: idle (with the blade, heavy, spear and gun holds, and the looks' own), run
-(walk, jog and sprint blended by speed), air, blow (per hold), cast, guard and parry (per
-hold and shield), stagger (over the procedural), use, dead.
+The table is `assets/content/anims.toml`; MODELS.md 9.1 has the judgement of every clip and
+the file format. 35 clips, 92 KB packed (as merged by PR 150). Choice of a row, first that exists: the acted
+ability's own; the look's for the hold; the look's for any hold; the hold's; anybody's.
 
-**Still procedural** (never the bind pose; a test holds that every body and state resolves
-to a clip or a procedure): dash, charge, leap, knockdown and lying down, reload, command,
-sit, strafing and backwards legs.
+| State (snapshot `anim`) | Plays |
+|---|---|
+| idle | `idle` (arms at the sides since pull request 150); by hold `idle_blade`, `idle_heavy`, `idle_spear` (the last two carried on the move), gun `aim`; by look: smith, quartermaster, weaponsmith, sparring master (weapon sheathed) `arms_folded`; keeper, outfitter `talk`; armourer `akimbo` |
+| run | `walk` (31 u/s), `jog` (172), `sprint` (264), blended by ground speed, phase by distance |
+| air | `air` |
+| windup, swing, recover | per hold: `slash`, `cut`, `smash`, `smash_two`, `thrust`, `stab`, `jab`, `punch`, `shoot`, `throw`, `bash`, `kick`, `draw`; stretched to the ability's own ticks |
+| cast | `cast`, `bolt`, `zap` (nearest wind-up) |
+| guard, parry | `block`, `block_two`, `block_spear`, `shield_up` (the left hand's hold) |
+| stagger | `hit` over the procedural reel |
+| use | `drink` |
+| dead | `death` |
+| dash, down, reload, command, sit | procedural (no library clip fits: MODELS.md "Still procedural") |
 
-**Missing from the free library** (MODELS.md 9.1 "Still procedural"): a hammer blow at an
-anvil, hands on a counter, a seat, a lean, a second and third "talking", a bow's draw (keyed
-by hand today), strafes.
+A weapon sheathed makes the hold `empty`: a lent companion and a `sheathes = true` creature
+are sheathed by the zone out of a fight (LOOK.md 6.7), so they play empty-hand rows.
+**Never the bind pose**: `gm-tools` test `no_stance_of_any_hold_is_the_bind_pose` (every
+frame x stance x hold, with clips and without). **Missing** (free tiers have none): a hammer
+blow at an anvil, hands on a counter, a seat, a lean, more than one "talking", strafes and
+backward steps (the stride's legs are the forward loops whichever way a body moves), a
+bow's draw (keyed by hand), a reload, a knockdown and getting up.
 
-A skill has no clip of its own: an ability plays its state's clip for the weapon's hold
-(a blow, a cast, a guard), and its look in the air is the effect code (`crates/gm-client/src/fx.rs`).
-A clip per skill would be new rows in `anims.toml` keyed by ability, and the choice in
-`gm-model/src/anim.rs`.
+A skill has no clip of its own unless a row names it: the choice above starts with "the acted
+ability's own", so a clip for one skill is a `[[play]]` row keyed by that ability in
+`anims.toml` and nothing else. Without one an ability plays its state's clip for the weapon's
+hold, stretched to its own ticks; its look in the air (a bolt, an area, a spark) is the effect
+code in `crates/gm-client/src/fx.rs`, not a clip.
 
 ### 2.3 What is still wrong, body by body
 
+Rows marked * were seen on earlier captures and not looked at again.
+
 | Who | Still wrong |
 |---|---|
-| Soldier, Brute, Veteran | nothing known but the Veteran's crossbow in first person (unchecked) |
-| Huntress | the bow is carried in the right hand with no string hand; no arrow is drawn on a shot |
-| Sorceress | the staff's orb is the pack's bright green; her mantle clips the staff on her back |
-| Elder | the book in a guard is held up beside the shoulder, not before her |
-| Whelp | an adult's mesh scaled (the Teen base is in the paid tier) |
-| Thief | one dagger; the second belt is empty |
-| Smith | stands with his back to his anvil (the map's post) and has no hammer blow |
-| Keeper and the four sellers | three idles between five; `talk` loops in 3 s |
-| Lent Mender and Frostweaver | no look of their own: they wear a body's |
+| Soldier | at ease his shield hangs on his left arm (it no longer goes to his back); nothing else known |
+| Brute | the greataxe's head now rests beside his left shoulder in the armed idle: checked as sticks, not on a dressed body |
+| Veteran | the crossbow's `fit` is rolled level (fitting room only); its first-person `fit_view` is NOT rolled and not looked at |
+| Huntress * | the bow is carried in the right hand with no string hand; no quiver arrows drawn on a shot |
+| Sorceress * | staff's orb is the pack's bright green; her mantle clips the staff on her back |
+| Elder | the book (ours, small, brown) is carried by its spine; in a guard it is held up beside her shoulder, not before her |
+| Whelp | an adult's mesh scaled (the Teen base is in the paid tier: 2.5) |
+| Thief * | one dagger; the second belt is empty |
+| Sparring master | at ease arms folded, sword on his back, the buckler on the folded arm before his chest (passable) |
+| Smith | arms folded, hammer over the shoulder; his back is to his anvil (the map's post) and there is no hammer blow |
+| Keeper, quartermaster, armourer, weaponsmith, outfitter | three idles between five; `talk` loops in 3 s |
+| Ironclad | everybody's idle, tower shield at his side (`akimbo` swung it across his belly: row removed). The lent Mender and Frostweaver wear a body's look, so no row can name them |
 | Shield-bearer, cutthroat, venomer | fine at fighting distance; identical to each other in a pack |
-| Warden | black iron before a black dais in a dark room: his size reads beside somebody and in daylight, not alone from his door. A light on his post or lighter tints on his row |
+| Warden | wears main's generated great pauldrons and maul (PR 169) at 1.3. Black iron before a black dais in a dark room: his size reads beside somebody and in daylight, not alone from his door (700 u). A light on his post (the world's file) or lighter `tints` on his row |
+| Dummy | fine (`rigid`) |
+
+The ring the HUD draws under a boss is not widened with him: the number it needs is
+`app::looks::drawn_scale(pack, kind)`.
 
 A body that falls stays on the ground until its encounter's creatures stand again (600 s at
 the Gate): the client draws it for as long. A sink and fade after some seconds would be in
@@ -441,9 +459,11 @@ the Gate): the client draws it for as long. A sink and fade after some seconds w
 ### 2.4 Budgets
 
 `gm-tools budget check`: the characters' share is the heaviest 14 bodies, the heaviest
-wardrobe, the props and the clips. On a phone about 235 KB of 5,242,880 are left; on a
-desktop 6.14 of 8 MiB are used. A portrait is baked into every interface atlas for every
-look, which is why `[[look]]` rows get none.
+wardrobe, the props and the clips. On a phone 5,046,326 of 5,242,880 bytes are used (196 KB
+left); on a desktop 6.17 of 8 MiB. The interface's share is 1,401,671 of 1,441,792 (40 KB
+left): a portrait is baked into every interface atlas for every look, which is why `[[look]]`
+rows get none. A new cast model lighter than the 14th-heaviest adds nothing to the share and
+about 200 KB to what a session downloads.
 
 ### 2.5 Paid packs that would help (all CC0, from the kits' maker)
 
