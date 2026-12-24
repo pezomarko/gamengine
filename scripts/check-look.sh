@@ -261,17 +261,20 @@ key I
 wait screen inventory
 expect image item/sword
 click #bag.gear
-expect "weapon: sword"
+wait #sheet.place.weapon
+expect #sheet.place.weapon says "Sword"
 say inventory
-drag #bag.item.dagger #bag.place.weapon
-expect "weapon: dagger"
-drag "Sword  Slash damage +4%" #bag.place.weapon
-expect "weapon: sword"
+drag #bag.item.dagger #sheet.place.weapon
+expect #sheet.place.weapon says "Dagger"
+drag "Sword  Slash damage +4%" #sheet.place.weapon
+expect #sheet.place.weapon says "Sword"
 expect "Sword  Slash damage +4%  Worn"
 say worn
 hover #bag.item.cuirass
 expect "tooltip: Jerkin"
 say tooltip
+key Escape
+wait screen character
 key Escape
 wait screen game
 say armed

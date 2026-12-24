@@ -19,8 +19,9 @@ sleep 1
 shot 71-hud-after-the-rite
 
 step the character after the rite
-key K
+key C
 wait screen character
+expect "Bound"
 pointer 4 4
 wait frames 3
 shot 72-character-after-the-rite

@@ -81,6 +81,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `view.rs` | the offline `Sim`, the cameras, the facings, the script's fight |
 | `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks; which key is what it asks the action map (`keys.rs`, 6.1) |
 | `hud_view/` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
+| `sheet_view.rs` | my character's window in the app (4.5.1): what it is shown of the zone's body, its keys, and the asks of a change of build sent to the zone |
 | `looks.rs` | what a body holds and wears, as slots of the renderer (LOOK.md 6) |
 | `window.rs` | the surface, the renderer, the fitting rooms, the pointer grab, the map switch |
 | `screens.rs` | opening and acting on the screens, the settings kept, the UI script, the page (a browser) |
@@ -302,7 +303,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 |---|---|
 | `ui/` | `mod.rs` (the canvas, the colours, the state, a frame's start and end, focus), `layout.rs` (scale, `Rect`, `Column`), `text.rs`, `widgets.rs` (panel, buttons, choice, picture box, checkbox, slider, portrait, bar, paperdoll), `fields.rs`, `lists.rs`, `grid.rs` (slots, drag and drop), `tests.rs` (the recorder, `tidy`) |
 | `front/` | `mod.rs` (the screens' state and frame), `words.rs` (refusals in words), `session.rs` (what is asked of the hub and what it answers), `login.rs`, `roster.rs` (the characters), `create.rs` (the new character and its build), `tests.rs` |
-| `character/` | `mod.rs` (sizes), `editor.rs` (the build editor), `kit.rs` (the kit's lists), `describe.rs` (rules and abilities in words), `page.rs` (the K page, the sheet's rows), `tests.rs` |
+| `character/` | my character's window (4.5.1): `window.rs` (the frame, what it is shown), `me.rs`, `gear.rs`, `skills.rs`, `journey.rs` (its tabs), `link.rs` (the live build's travel to the zone); and the game master's and creation's build editor: `mod.rs` (sizes), `editor.rs`, `kit.rs` (the kit's lists), `describe.rs` (rules and abilities in words); `tests.rs` |
 | `bag/` | `mod.rs` (state, the frame, what the pages share), `items.rs` (names, coin, tooltips), `asks.rs` (the hub's answers), `inventory.rs`, `storage.rs` (and the price), `stall.rs`, `tests.rs` |
 | `menu/` | `mod.rs`, `pages.rs` (main, keys, travel, settings), `title.rs`, `chat.rs`, `tests.rs` |
 | `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs` (what a trade does), `trade_view.rs` (how it is drawn), `tavern.rs`, `answers.rs`, `tests.rs` |
@@ -448,22 +449,14 @@ The HUD as before, and:
   everybody, the gun's `R` and the RPG mode's `Tab` beside the action mode's dodge.
 - **Enter** opens the chat line (5).
 - **I** opens the inventory (ITEMS.md 6.1; under its grid the item bar's four cells, LOOK.md
-  3.2, arranged by drag), **O** the equipment (EQUIPMENT.md 4: the body with its places,
-  beside the bag when that is up), **C** the character sheet (EQUIPMENT.md 4.6: the
-  equipment with every stat beside it; `X` holds the guard and the crouch `C` held, and
-  since 2026-10-22 Ctrl crouches in every mode, Shift in a browser, MODES.md 12), and
-  **E** the stall the body stands at (ITEMS.md 6): screens like the menu's, with the body
-  standing while one is up.
-- **K** opens the character (MATRIX.md 20, since 2026-10-20): a sheet, read, never
-  edited. Left, the body: `Soldier  |  striker  |  action mode`, its elements, then
-  `attributes   30 of 30 points` over five rows of `STR  7  floor 7   blows x0.88`. Right,
-  "in hand and in the body": the kit as it plays now, slot by slot, each ability read
-  from its script (`character::words_of`: the slot, stamina or focus, cooldown, the
-  aspect it needs, and what it does). Close is the one button. Until 2026-10-20 the page
-  was the build editor with "Wear it" beside the trainer (MATRIX.md 9.1; the editor's
-  rules, `character::why_not` and the grey button that says why, live on in the game
-  master's Build tab, GM.md 4, and the creation screen, BODIES.md 6.7); the git history
-  of this bullet has the words.
+  3.2, arranged by drag) and **E** the stall the body stands at (ITEMS.md 6): screens like
+  the menu's, with the body standing while one is up.
+- **C**, **O** and **K** open **my character** (4.5.1) on its build, its gear and its
+  skills. (`X` holds the guard and the crouch `C` held; since 2026-10-22 Ctrl crouches in
+  every mode, Shift in a browser, MODES.md 12.) Until 2026-12-24 they opened three
+  things: a sheet of sixteen rows beside the equipment (`C`), the equipment's panel
+  (`O`), both drawn by the inventory's screen, and a page that read the build and never
+  changed it (`K`, MATRIX.md 20); the git history of this bullet has their words.
 - **P** opens the people (PARTY.md 8): the party, who asks something, who else is here;
   from it the trade window (which also comes up by itself when the zone opens a trade)
   and the tavern. Under the squad the HUD shows the party's other members, with the
@@ -480,6 +473,90 @@ with a person at it shows 4.2 with the reason; when the hub says the session is 
 valid, 4.1. A client on autopilot or `--connect` ends, as before. While a zone is played
 the client asks the hub something every ten minutes, so that the session (which lives a
 day past its last use, 7) is still there when the zone is left.
+
+### 4.5.1 My character (2026-12-24)
+
+One window (`character/`, id `sheet`, screen name `character`), 620 by 352 dots, with four
+tabs; `C` opens it on the build, `O` on the gear, `K` on the skills; a tab's own key closes
+it, another's turns to its tab, Escape or its button closes it. The bar says whose it is
+(`ui.me.subtitle`: body, control style, Unbound or Bound). It replaces the K page, the C
+sheet and the O panel of the inventory's screen.
+
+**Build** (`sheet.tab.me`, `me.rs`). A strip of paper says what is free ("Points, elements
+and control style are yours to change, out of a fight, until the Rite."), the line under it
+where the build is bound (the altar, after the Warden; the body and the name are for good
+already). Five attributes: the name, the points between a minus and a plus
+(`sheet.points.<str|agi|con|int|spr>.minus/.plus`), a bar with the body's base marked
+(`Ui::meter`'s tick; no attribute goes under it, and the minus says so), and the numbers the
+attribute moves, of Weapon damage, Spell damage, Weapon defence, Spell defence, Dodge,
+Speed and Poise. Which ones it moves is asked of `gm-core` (the rows of
+`describe::build_rows` that differ between the attribute at its least and at its most):
+the client holds no table of effects. A plus or a minus with the pointer or the keyboard on
+it says beside it what the point would change, every number as `build.preview` writes it
+(`Health 86 → 90`), and "What it comes to" (the three pools) shows the same arrow.
+"Suggested" places the thirty as the body suggests (where the character began), "Reset
+points" puts them all back in hand. Six elements (`sheet.element.<name>`: none, one or
+two; a third says "Two elements at most"), with the words of the one pointed at in the box
+under them; three control styles (`sheet.style.<action|rpg|fps>`). Every number is shown
+once and has a tip that says what it means.
+
+**The live build** (`link.rs`, START.md 3.1, MATRIX.md 25). While the character is unbound,
+alive and out of a fight, a press changes what the page shows at once (the numbers are the
+build's as `Build::of_body` makes it, by the code the zone runs) and is asked of the zone:
+`FromClient::Respec(BuildChoice::Body)` with the body's own key and no ability. The zone
+takes one ask of the kind in a second and answers each once, so asks go one at a time, not
+sooner than 1.1 s after the last; presses that come faster are gathered into the next.
+`RespecResult(Ok)` is "Build saved." under the strip; `BuildApplied` makes the zone's
+build the page's (the sheet is compiled then and again at the `Worn` that follows a change
+of style, the prediction rearmed by ability each time, and an open inventory asks for its
+list again). A refusal puts the page back on the zone's build and is said under the strip
+in red, in the table's sentence (`said.build_*`; a sentence the client does not know is
+shown as the zone wrote it), until the next press: never as a toast. "No answer yet" is
+pending, not refused: the controls are off ("Wait for the answer to your last change.")
+until the build arrives. A body that is down wears what the zone took when it stands up.
+The page never offers what the zone would refuse: for fifteen seconds after the own body
+gave or took a blow (the zone's fight lock is ten, and an encounter stays engaged fifteen
+after the last blow) every control is off and says "Not during a fight."; a refusal for a
+fight the client did not see (its squad's) holds them five seconds. Bound: the same page
+with no control drawn, the strip "Bound at the Rite. This build is yours for good." (the
+wire carries no date of the Rite). In the Arena the line under the strip says that a change
+is worn there and not kept.
+
+**Gear** (`gear.rs`). The body from the front in a well (`Ui::paperdoll_open`), its six
+places at its sides (`sheet.place.<weapon|off|armour|head|legs|accessory>`: `drop_slot`s
+with the skin's ghosts), the six again as a list with what is worn in each
+(`sheet.worn.<n>`: the pick is the list's, since a screen cannot ask the toolkit which slot
+was pressed), the picked place's thing in the table's words, and for a hand what it brings
+to the bar with its locks. Take off (`sheet.take_off`) and the inventory's button
+(`sheet.inventory`). What is carried and worn is the inventory's (`bag`): it exists,
+unseen, whenever the window is up, asks the hub, and every Wear and TakeOff goes through
+it (`Bag::frame_with`'s `beside`: the inventory draws its own window, then hands the
+window beside it `GearFacts` and takes back `GearEvents`). With the inventory's window up
+(`I`) the two stand side by side where the frame is wide enough (910 dots: 1080p); where
+it is not (a 640-dot frame) my character's window is cut at the inventory's left edge,
+which leaves the well and its places in sight for a drag from the grid. (The canvas's
+layers are the frame's, so two windows cannot overlap.) Escape closes the inventory's
+window first.
+
+**Skills** (`skills.rs`). Every cell of the bar in its order (`sheet.skill.<n>`), as the
+HUD reads it (`hud_view::hotbar`): the key's cap in the style played, the picture, the
+name, the cell's own name (Attack, Second move, Guard, Body skill, Weapon skill,
+Signature, Item), and when it is back (`describe::cooldown`, from the hub's pack at
+`describe::RATE`); a cell not earned yet with "Earned at the Yard". The picked one: where
+it comes from, the table's line, the rules line (`describe::rules_line`), its key.
+
+**Journey** (`journey.rs`). The pack's stages in the order they are walked
+(`sheet.stage.<n>`): done, now, later, by the zone's `Journey`; what each asks and gives
+(`stage.<key>.do`, `.gives`, with the ability these hands would get); for the picked stage
+the own part its trial asks for, with the pack's number (`TrialDef::own`), only where the
+trial asks one; "Show the way" (`sheet.way`) and, once the journey map is built, its
+button (`sheet.map`).
+
+Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
+beginning", "melee damage": WORDS.md 2); a number on both a row and the totals (WORDS.md
+3.5: never twice on a screen); "one more: +20%" inline (the table's `build.preview` in a
+tip holds every number a point moves, and a row has room for two); a controls-on page
+that lets the zone refuse in a fight (the brief: never offer what will be refused).
 
 ### 4.6 Settings
 
@@ -682,8 +759,9 @@ player's name in a list, a line of chat, a price.
 (The desktop client has more, for pictures and for the game itself: 9.1.)
 
 Screens are named `login`, `characters`, `new character`, `entering`, `game`, `chat`,
-`menu`, `travel`, `settings`, `keys`, `title`, `inventory`, `equipment` (the inventory
-with the bag's grid hidden, EQUIPMENT.md 4), `sheet` (the equipment with the stats beside it, 4.6), `storage`, `price`, `stall` (ITEMS.md 6),
+`menu`, `travel`, `settings`, `keys`, `title`, `inventory`, `character` (my character's
+window, 4.5.1; `inventory` while the inventory's window is up beside it; `equipment` and `sheet` were the
+inventory's two panels until 2026-12-24), `storage`, `price`, `stall` (ITEMS.md 6),
 and `people`, `trade`, `tavern` (PARTY.md 8). A line that waits (`wait`, `expect`, `click`,
 `where`) gives up after 30 seconds (longer than the screens themselves keep trying): the
 script then fails with its line and what the screen showed instead, and the client exits

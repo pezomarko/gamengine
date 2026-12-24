@@ -289,8 +289,12 @@ impl Bag {
 
     /// The list is to be asked for again: what is worn changed without this screen
     /// asking (a change of control style puts other things in the hands, MATRIX.md 25.2).
+    /// (Not while this screen waits for the zone's word on a wear of its own, or for
+    /// the hub's on a list: then it asks again by itself.)
     pub fn look_again(&mut self) {
-        self.look_again = Some(self.now);
+        if !self.wearing.waiting() && self.asks.is_empty() {
+            self.look_again = Some(self.now);
+        }
     }
 
     /// The stall the body stands at.
