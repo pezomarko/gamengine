@@ -11,9 +11,10 @@ written from the page alone) made a rule of the game by the architect's answers 
 Code follows this document; a change to either goes in one commit. What is built
 (2026-12-24, package M1): sections 2 to 6 as code both builds share
 (`gm-model/src/music/`), the streams made from their scores and the bank, checked by the
-fast lane (13). Sections 7 to 11 are rules for the client's mixer, its next package; the
-reader already answers what they ask of it (which notes a piece wants at a moment: 7 and 8).
-Nobody has heard a note of it: the director is the ear, and judges from files (13.3).
+fast lane (13). Sections 7 to 11 are built in the client (2026-12-25, package M2): one
+conductor of their rules, run natively in the mixer's callback and in a browser on the frame
+ahead of its audio clock (`gm-client/src/sound/music.rs`, `music_web.rs`; 15 says how). The
+director is the ear, and judges from files (13.3, 13.5).
 
 ## 1. Principles
 
@@ -388,6 +389,9 @@ passed, `death` when the own body died.
   then the place's piece begins from tick 0.
 - A sting that begins while another sounds: the older one's reader stops and its held voices
   are let go. Its notes are D, E, G and A only, so it is right over any piece.
+- (2026-12-25, M2.) A trial whose pass opens a cell sends both words at once: an `unlock` within
+  a `trial`'s length (6.4 s) of it is not played, the trial's sting stands for both (else the
+  unlock would cut the trial off at its first note).
 
 ## 10. Levels
 
@@ -428,13 +432,17 @@ passed, `death` when the own body died.
 **A place's piece is data** (decided 2026-12-24): a map names its music in its worldspawn as
 it names its air, **`gm_music`** (a piece's key, or `none`), and a round with
 **`gm_danger`** (8.2); on the land they are among a zone's keys of the air (WORLD.md 2.4).
-`music "holy"` is a key of `gm_area`. Until a map or a zone says it, by name:
+`music "holy"` is a key of `gm_area`. The client reads them as it reads the air
+(`gm_bsp::music`): a map loaded says its own over its name. A fight is what the client already
+knows as one: an encounter it was told of engaged (`FromZone::Encounter`), the lock the HUD's
+fight holds; the own body's death and its standing again are its `own_alive`. Until a map or
+a zone says it, by name:
 
 | Place | Piece | A fight |
 |---|---|---|
 | the map `title` | `title` | none there |
-| Monastery Valley (`monastery_valley`) | `valley`; `holy` inside the monastery's walls | `danger-6` on D, A, C |
-| the City (`city`; the map `town` until the land replaces it) | `city` | `danger-8` on G, D, F |
+| Monastery Valley (`monastery_valley`; the map `town` until the valley takes it over: the town is where the valley's first half hour is played, decided 2026-12-24, the architect's brief M2) | `valley`; `holy` inside the monastery's walls | `danger-6` on D, A, C |
+| the City (`city`, on the land) | `city` | `danger-8` on G, D, F |
 | the map `dungeon` | `dungeon` | `danger-8` on A, E, G |
 | High Moor, Quarry Hills, Old Forest, Lake Country, Salt Marsh, River Mouth, Sea Cliffs | **none: the air alone** (decided 2026-12-24: a place without music of its own does not borrow another's) | the round alone, `danger-8` |
 | the maps `arena`, `test_room`, `vocab` | none | none |
@@ -562,13 +570,39 @@ begins a comment (directly after a note's letter it is a sharp).
 6. The sizes: the streams (6,885 bytes), the bank (1,950,828 bytes, `budgets.toml`
    `[sound] max_music_bank_bytes`, 2 MiB: its own line, outside a first session's files).
 
-## 15. Open
+## 15. The player (decided 2026-12-25, package M2)
 
-For the client's package: where the reader runs (the mixer's callback, which allocates
-nothing and reads five to seven bytes a note from a slice, or the frame thread, giving
-voices their start 150 ms ahead); the bank in memory as `i16` (1.95 MB) or `f32` (3.9 MB);
-what the block costs with 32 more voices; the bytes the player adds to the native client
-and both browser builds.
+What the client's package found open, as built (`gm-client/src/sound/music.rs`):
+
+1. **The rules are one conductor**, run a block of 512 samples at a time on the music's own
+   clock: it reads every happening up to the block's end and the reading ahead (3.5), queues
+   the voices, and says each bus's gain (a piece's `base`, its `holy`, its round, the sting).
+   **Natively it runs in the mixer's callback** (the dump's frame clock without a device), whose
+   count of samples is the clock: a frame that stalls moves no note. **In a browser it runs on
+   the frame**, 0.1 s ahead of the audio context's clock, and every voice is started by that
+   clock at its sample (6.4); 15.6 says what may differ.
+2. **The bank natively stays `i16` as read** (1,950,828 bytes; the nine streams' events 14,280
+   more, read); a browser holds it as its own audio buffers, `f32`, twice it.
+3. **The voices read ahead wait in a queue of 64 places** (`gm_model::music::queue`, made
+   once): the fullest moment of the set has 13 waiting at once (the valley with its
+   choir, the round and a trial's sting, at 44,100 Hz). A voice that finds it full
+   is not played, and counted.
+4. **The block's cost** (release, 44,100 Hz, the whole valley with its choir and the round and
+   a trial's sting, every game voice busy; AMD Ryzen 9 9950X, load 20 to 35): **96 to 105 µs**
+   a 512-frame block with 20 or more of the music's voices and the game's 32, of which the
+   game's 32 alone are 46 to 54; 121 to 130 in the ten blocks with 29. Under SOUND.md 8's 200,
+   by half; the music is about 50 µs of it.
+5. **Times.** A piece's first tick is the reading ahead (150 ms) after the order that begins
+   it, so that no held voice loses its lead; a sting's too (9: "at once" is 150 ms). An order
+   takes hold at the next sample rendered; a gain moves in a straight line between two points
+   of a block (its first sample, or the order's, and its end): "ramped inside the block"
+   (10.4). The old piece's way out is `cos` of a quarter turn over 3 s (7.6); every other fade
+   and duck is a straight line in amplitude (a duck from 1 to 0.708 or to 0.355), to nothing
+   or back; the ducks of 10.4 multiply, which is to add their decibels.
+6. **Pieces at once**: the place's and two on their way out; a fourth frees the one whose
+   fade ends first. The holy layer's catch-up (8.1) keeps the last 16 held notes it read
+   while out; coming in, those whose end is to come start: at their time if it is to come,
+   at once from their first sample if it has passed.
 
 ## 16. Review log
 

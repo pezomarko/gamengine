@@ -22,6 +22,7 @@ mod trace;
 // The map vocabulary the client and the tools read (docs/BUILDING.md, "Maps").
 pub mod atmosphere;
 pub mod marks;
+pub mod music;
 pub mod scenery;
 
 use std::path::Path;
@@ -39,6 +40,7 @@ pub use format::{
 };
 pub use lightmap::{FaceLightmap, LightmapStats};
 pub use marks::{Camera, Flame, Sign, Stage, Travel};
+pub use music::{HolyPlace, MapMusic};
 pub use posts::{CreaturePost, MAX_CREATURE_POSTS, creature_posts_in, points_in};
 pub use rooms::{Room, needed_room, shut_rooms};
 pub use scenery::{PropPost, When};

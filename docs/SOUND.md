@@ -411,6 +411,11 @@ scales what it measured to 512 frames. It renders from:
   callback). A queue nobody drains (no device) drops its oldest past 1,024. The callback
   allocates nothing: a test renders ten thousand blocks under an allocator that panics on
   an allocation (`assert_no_alloc`, a dev-dependency).
+- **The music** (MUSIC.md 15, since 2026-12-25): its own 32 voices and gain, a player the mixer
+  renders into the block first (`music.rs`), the cues and the loops added to it, then the master
+  and the soft clip; its orders are one more command (`Music`), and `Quiet` fades it over a
+  second. The callback allocates nothing with it playing (its test renders the whole valley with
+  its choir and the round, a sting and every game voice busy under the same allocator).
 - **No device** (CI, a server, a headless run): the mixer exists and is rendered by nobody;
   cues are counted all the same, and `--sound-dump FILE` (7) renders it from the frame
   clock at 22,050 Hz into a WAV instead (at full gain, without the air: what the gate

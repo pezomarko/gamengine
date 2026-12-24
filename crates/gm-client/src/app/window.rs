@@ -331,6 +331,7 @@ impl App {
         if let Some(air) = ambience_of(&bsp) {
             self.sound.air_named(air);
         }
+        self.sound.music.map_loaded(&bsp);
         let mesh = world::build(&bsp, &self.world.palette);
         crate::marks::mark("zone_mesh");
         self.world.faces_total = mesh

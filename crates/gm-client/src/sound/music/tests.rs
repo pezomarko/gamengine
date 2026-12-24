@@ -1,0 +1,437 @@
+//! The music's player: the same samples as the reference render, nothing allocated in the
+//! callback, the block's cost, and every rule of MUSIC.md 7 to 10 on a scripted run.
+
+use super::*;
+use crate::sound::mixer::{Command, Mixer, Queue, hold_all};
+use crate::sound::synth::{Cue, render_all};
+
+pub(crate) fn set() -> &'static Set {
+    load(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets"
+    )))
+    .expect("the set is committed")
+}
+
+fn n(name: &str) -> u8 {
+    Set::index(name).unwrap()
+}
+
+/// A player at `rate` with the set and a music gain of 1.
+fn player(rate: u32) -> Player {
+    let mut p = Player::new(rate);
+    p.apply(Order::Set(SetRef(set())));
+    p.apply(Order::Gain(1.0));
+    p
+}
+
+fn valley() -> Order {
+    Order::Place {
+        piece: Some(n("valley")),
+        round: Some(n("danger-6")),
+    }
+}
+
+/// Render `secs` seconds in blocks of `frames`.
+fn run(p: &mut Player, secs: f64, frames: usize) -> Vec<f32> {
+    let rate = p.conductor.rate;
+    let total = (secs * f64::from(rate)) as usize;
+    let mut out = vec![0.0f32; 2 * total];
+    for part in out.chunks_mut(2 * frames) {
+        p.render(part);
+    }
+    out
+}
+
+fn said(p: &mut Player) -> Vec<(i64, Said)> {
+    std::iter::from_fn(|| p.conductor.log.take()).collect()
+}
+
+fn secs(p: &Player, s: f64) -> i64 {
+    (s * f64::from(p.conductor.rate)).round() as i64
+}
+
+/// MUSIC.md 7.1 and 3: the place's piece played by the player, its tick 0 at the reading
+/// ahead, is the reference render (`render::render`, what `gm-tools music render` writes) to
+/// the bit, whatever the lengths of the blocks it is asked for.
+#[test]
+fn the_player_plays_a_piece_as_the_reference_render_does() {
+    let set = set();
+    let valley = &set.streams[usize::from(n("valley"))];
+    let o = gm_model::music::render::Options {
+        rate: 22_050,
+        pre_secs: 3_308.0 / 22_050.0,
+        ..Default::default()
+    };
+    let want = gm_model::music::render::render(valley, None, &set.bank, &o).unwrap();
+    for frames in [512, 441, 1_000] {
+        let mut p = player(22_050);
+        p.apply(valley_order());
+        let got = run(&mut p, 40.0, frames);
+        let differ = got
+            .iter()
+            .zip(&want.samples)
+            .filter(|(a, b)| a != b)
+            .count();
+        assert_eq!(differ, 0, "blocks of {frames}: {differ} samples differ");
+        assert!(got.iter().any(|s| s.abs() > 0.05), "it plays");
+    }
+}
+
+fn valley_order() -> Order {
+    valley()
+}
+
+/// SOUND.md 4 and MUSIC.md 6.1: with the music at its fullest (the valley with its choir and
+/// the round, a trial's sting over it) and every game voice busy, the callback allocates
+/// nothing; and what its block costs, 32 game voices and the music's.
+#[test]
+fn the_callback_allocates_nothing_with_the_music_playing_and_its_block_is_measured() {
+    let mut m = Mixer::new(std::sync::Arc::new(hold_all(&render_all())), 44_100);
+    let q = Queue::default();
+    let mut out = vec![0.0f32; 2 * 512];
+    for o in [
+        Order::Set(SetRef(set())),
+        Order::Gain(0.49),
+        valley(),
+        Order::Holy(true),
+        Order::Danger(true),
+    ] {
+        q.send(Command::Music(o));
+    }
+    m.render(&q, &mut out);
+    // The same 32 game voices without the music: the music's cost is the difference.
+    let mut alone = Mixer::new(std::sync::Arc::new(hold_all(&render_all())), 44_100);
+    let (mut most, mut full, mut busy, mut game) = (0, (0u32, 0.0f64), (0u32, 0.0f64), 0.0f64);
+    // The whole valley (183 s): the round in, a sting at 100 s, every game voice kept busy.
+    let blocks = 15_800;
+    for b in 0..blocks {
+        let cue = Command::Cue {
+            cue: Cue::Death,
+            left: 0.3,
+            right: 0.3,
+            pitch: 1.0,
+        };
+        q.send(cue);
+        if b == 8_613 {
+            q.send(Command::Music(Order::Sting(TRIAL)));
+        }
+        let began = web_time::Instant::now();
+        assert_no_alloc::assert_no_alloc(|| m.render(&q, &mut out));
+        let took = began.elapsed().as_secs_f64() * 1e6;
+        let sounding = m.music.sounding();
+        most = most.max(sounding);
+        if sounding >= 29 {
+            full = (full.0 + 1, full.1 + took);
+        }
+        if sounding >= 20 {
+            busy = (busy.0 + 1, busy.1 + took);
+        }
+        assert!(out.iter().all(|s| s.is_finite() && s.abs() < 1.0));
+        alone.apply(cue);
+        let began = web_time::Instant::now();
+        alone.render_block(&mut out);
+        game += began.elapsed().as_secs_f64() * 1e6;
+    }
+    let mean = |(n, us): (u32, f64)| us / f64::from(n.max(1));
+    println!(
+        "music block (this build, 44.1 kHz): {:.1} us per 512-frame block with 32 game voices and 29 to {most} of the music's ({} blocks), {:.1} with 20 or more ({} blocks); the 32 game voices alone {:.1}",
+        mean(full),
+        full.0,
+        mean(busy),
+        busy.0,
+        game / f64::from(blocks)
+    );
+    assert!(most >= 29, "the fullest moment has 29 voices: {most}");
+    assert_eq!(m.music.conductor.waits.dropped, 0);
+}
+
+/// MUSIC.md 7.2, 7.3: the loop twice, its close, a rest of `rest` bars, and again from tick 0;
+/// the reader's ends at the render's samples.
+#[test]
+fn a_piece_plays_twice_closes_rests_and_begins_again() {
+    let mut p = player(22_050);
+    p.apply(valley());
+    let set = set();
+    let valley = &set.streams[usize::from(n("valley"))];
+    let o = gm_model::music::render::Options {
+        rate: 22_050,
+        pre_secs: 3_308.0 / 22_050.0,
+        ..Default::default()
+    };
+    let end = gm_model::music::render::render(valley, None, &set.bank, &o)
+        .unwrap()
+        .end
+        .unwrap();
+    let rest = 60.0 * f64::from(valley.rest_bars) * f64::from(valley.units_per_bar)
+        / f64::from(valley.tempo);
+    let _ = run(&mut p, end as f64 / 22_050.0 + rest + 1.0, 512);
+    let said = said(&mut p);
+    let rests: Vec<i64> = said
+        .iter()
+        .filter_map(|(at, s)| matches!(s, Said::Rests(_)).then_some(*at))
+        .collect();
+    assert_eq!(rests, [end]);
+    let again = said
+        .iter()
+        .find_map(|(at, s)| matches!(s, Said::Again(_)).then_some(*at))
+        .expect("it begins again");
+    assert!(
+        ((again - end) as f64 / 22_050.0 - rest).abs() < 1e-3,
+        "{again} {end} {rest}"
+    );
+    // Nothing of the round and no choir while it rests.
+    let voices_in_rest = said
+        .iter()
+        .filter(|(at, s)| matches!(s, Said::Voice { .. }) && *at > end + 22_050 && *at < again)
+        .count();
+    assert_eq!(voices_in_rest, 0);
+}
+
+/// MUSIC.md 7.5 and 7.6: the same piece at another place goes on; another piece begins at once
+/// and the old one fades over 3 s by a quarter turn of `cos`, its voices then freed.
+#[test]
+fn another_place_fades_the_old_piece_and_the_same_piece_goes_on() {
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 10.0, 512);
+    // The town names the valley's piece too: nothing begins.
+    p.apply(Order::Place {
+        piece: Some(n("valley")),
+        round: Some(n("danger-6")),
+    });
+    let _ = run(&mut p, 1.0, 512);
+    assert_eq!(
+        said(&mut p)
+            .iter()
+            .filter(|(_, s)| matches!(s, Said::Began(_)))
+            .count(),
+        1
+    );
+    let now = p.now();
+    p.apply(Order::Place {
+        piece: Some(n("dungeon")),
+        round: Some(n("danger-8")),
+    });
+    // Slot 0 was the valley: its base at the quarter turn's half, a second and a half on.
+    let half = p.conductor.gain(0, now + secs(&p, 1.5));
+    assert!(
+        (half - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-3,
+        "{half}"
+    );
+    let _ = run(&mut p, 3.2, 512);
+    assert_eq!(p.conductor.gain(0, p.conductor.pos), 0.0);
+    let said = said(&mut p);
+    assert!(
+        said.contains(&(now, Said::Stopped(n("valley")))),
+        "{said:?}"
+    );
+    assert!(said.contains(&(now + p.conductor.ahead, Said::Began(n("dungeon")))));
+    // The valley's voices are freed: what sounds is the dungeon's.
+    assert!(
+        p.pool.voices_tagged(0b111) == 0,
+        "the old piece's voices are freed"
+    );
+}
+
+/// MUSIC.md 8.2 and 10.4: engaged, the round comes in on the piece's first bar line at least
+/// the reading ahead away, at full level, the piece 3 dB down over half a second from it;
+/// cleared, the round goes to nothing over two bars and the piece comes back up.
+#[test]
+fn the_round_comes_in_on_a_bar_line_and_goes_out_over_two_bars() {
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 12.3, 512);
+    let now = p.now();
+    p.apply(Order::Danger(true));
+    let line = said(&mut p)
+        .iter()
+        .find_map(|(at, s)| (*s == Said::RoundIn).then_some(*at))
+        .expect("the round comes in");
+    assert!(line >= now + p.conductor.ahead, "{line} {now}");
+    // On a bar line of the valley: 6 units of 48 ticks at 144 units a minute, 2.5 s a bar,
+    // counted from its first tick.
+    let bar = 22_050.0 * 2.5;
+    let from_tick0 = (line - p.conductor.ahead) as f64;
+    assert!(
+        (from_tick0 / bar - (from_tick0 / bar).round()).abs() < 1e-4,
+        "{from_tick0}"
+    );
+    assert_eq!(p.conductor.gain(2, line), 1.0);
+    assert_eq!(p.conductor.gain(0, line), 1.0);
+    let down = p.conductor.gain(0, line + secs(&p, 0.5));
+    assert!((down - 10f32.powf(-3.0 / 20.0)).abs() < 1e-4, "{down}");
+    let _ = run(&mut p, 6.0, 512);
+    assert!(
+        said(&mut p)
+            .iter()
+            .any(|(_, s)| matches!(s, Said::Voice { bus: 2, .. }))
+    );
+    let cleared = p.now();
+    p.apply(Order::Danger(false));
+    let two_bars = (2.0 * bar).round() as i64;
+    let g = p.conductor.gain(2, cleared + two_bars / 2);
+    assert!((g - 0.5).abs() < 1e-3, "half way out: {g}");
+    assert_eq!(p.conductor.gain(2, cleared + two_bars + 1), 0.0);
+    assert_eq!(p.conductor.gain(0, cleared + two_bars + 1), 1.0);
+    // Its notes go on through the two bars and none start after.
+    let _ = run(&mut p, 8.0, 512);
+    let round: Vec<i64> = said(&mut p)
+        .iter()
+        .filter_map(|(at, s)| matches!(s, Said::Voice { bus: 2, .. }).then_some(*at))
+        .collect();
+    assert!(round.iter().any(|&at| at > cleared + p.conductor.ahead));
+    assert!(
+        round.iter().all(|&at| at < cleared + two_bars + 22_050 / 4),
+        "{round:?}"
+    );
+}
+
+/// MUSIC.md 7.4: engaged during the rest, the rest ends and the piece begins again at once,
+/// the round with it.
+#[test]
+fn an_encounter_during_the_rest_begins_the_piece_again() {
+    let mut p = player(22_050);
+    p.apply(valley());
+    let set = set();
+    let valley = &set.streams[usize::from(n("valley"))];
+    let o = gm_model::music::render::Options {
+        rate: 22_050,
+        pre_secs: 3_308.0 / 22_050.0,
+        ..Default::default()
+    };
+    let end = gm_model::music::render::render(valley, None, &set.bank, &o)
+        .unwrap()
+        .end
+        .unwrap();
+    let _ = run(&mut p, end as f64 / 22_050.0 + 20.0, 512);
+    let now = p.now();
+    let _ = said(&mut p);
+    p.apply(Order::Danger(true));
+    let said = said(&mut p);
+    let began = said
+        .iter()
+        .find_map(|(at, s)| (*s == Said::Began(n("valley"))).then_some(*at))
+        .expect("it begins again");
+    assert_eq!(began, now + p.conductor.ahead);
+    assert!(said.contains(&(began, Said::RoundIn)), "{said:?}");
+}
+
+/// MUSIC.md 9 and 10.4: `unlock` takes everything else 9 dB down over 0.1 s, until its stream
+/// has ended, and back up over a second; `death` fades everything over 2 s, and nothing begins
+/// until the body stands again, when the place's piece begins from its first tick.
+#[test]
+fn a_sting_ducks_the_piece_and_a_death_silences_it_until_the_body_stands() {
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 5.0, 512);
+    let now = p.now();
+    p.apply(Order::Sting(UNLOCK));
+    let at = now + p.conductor.ahead;
+    let ducked = p.conductor.gain(0, at + secs(&p, 0.1));
+    assert!((ducked - 10f32.powf(-9.0 / 20.0)).abs() < 1e-4, "{ducked}");
+    assert_eq!(p.conductor.gain(STING, at), 1.0);
+    let _ = run(&mut p, 6.0, 512);
+    let end = said(&mut p)
+        .iter()
+        .find_map(|(at, s)| (*s == Said::Began(UNLOCK)).then_some(*at))
+        .unwrap();
+    assert_eq!(end, at);
+    // 3.2 s at its tempo; back up a second after.
+    let back = p.conductor.gain(0, at + secs(&p, 3.2) + secs(&p, 1.0) + 2);
+    assert!((back - 1.0).abs() < 1e-6, "{back}");
+    let died = p.now();
+    p.apply(Order::Died);
+    let g = p.conductor.gain(0, died + secs(&p, 1.0));
+    assert!(
+        (g - 0.5).abs() < 1e-3,
+        "a second into the death's fade: {g}"
+    );
+    let _ = run(&mut p, 10.0, 512);
+    assert_eq!(p.conductor.gain(0, p.conductor.pos), 0.0);
+    let after: Vec<Said> = said(&mut p).into_iter().map(|(_, s)| s).collect();
+    assert!(after.contains(&Said::Began(DEATH)));
+    assert!(
+        !after.contains(&Said::Began(n("valley"))),
+        "nothing begins while dead"
+    );
+    p.apply(Order::Place {
+        piece: Some(n("city")),
+        round: Some(n("danger-8")),
+    });
+    let _ = run(&mut p, 1.0, 512);
+    assert!(
+        !said(&mut p)
+            .iter()
+            .any(|(_, s)| *s == Said::Began(n("city")))
+    );
+    p.apply(Order::Stands);
+    let _ = run(&mut p, 1.0, 512);
+    assert!(
+        said(&mut p)
+            .iter()
+            .any(|(_, s)| *s == Said::Began(n("city")))
+    );
+}
+
+/// MUSIC.md 8.1: in a holy place the choir comes in over 2 s, its held notes already begun
+/// started at once from their first sample; out, it goes over 2 s and its voices are freed.
+#[test]
+fn the_choir_comes_in_with_its_notes_already_begun() {
+    let mut p = player(22_050);
+    p.apply(valley());
+    // The choir's first notes are in the valley's loop: past its first pass's beginning.
+    let _ = run(&mut p, 40.0, 512);
+    let _ = said(&mut p);
+    let now = p.now();
+    p.apply(Order::Holy(true));
+    let g = p.conductor.gain(1, now + secs(&p, 1.0));
+    assert!((g - 0.5).abs() < 1e-3, "{g}");
+    let _ = run(&mut p, 0.1, 512);
+    let caught: Vec<i64> = said(&mut p)
+        .iter()
+        .filter_map(|(at, s)| matches!(s, Said::Voice { bus: 1, .. }).then_some(*at))
+        .collect();
+    assert!(!caught.is_empty() && caught[0] == now, "{caught:?}");
+    let _ = run(&mut p, 10.0, 512);
+    let out = p.now();
+    p.apply(Order::Holy(false));
+    let _ = run(&mut p, 2.1, 512);
+    assert_eq!(p.conductor.gain(1, out + secs(&p, 2.0)), 0.0);
+    assert_eq!(
+        p.pool.voices_tagged(1 << 1),
+        0,
+        "the choir's voices are freed"
+    );
+}
+
+/// MUSIC.md 7.7: a zone left, everything fades over a second and nothing reads on; the next
+/// place's piece begins at its first tick. A round alone (8.2) plays only while engaged.
+#[test]
+fn a_zone_left_fades_everything_and_a_round_alone_plays_while_engaged() {
+    let mut p = player(22_050);
+    p.apply(valley());
+    let _ = run(&mut p, 3.0, 512);
+    let _ = said(&mut p);
+    let now = p.now();
+    p.apply(Order::Quiet);
+    assert!((p.conductor.gain(0, now + secs(&p, 0.5)) - 0.5).abs() < 1e-3);
+    let _ = run(&mut p, 1.2, 512);
+    assert_eq!(p.sounding(), 0);
+    let _ = said(&mut p);
+    p.apply(Order::Place {
+        piece: None,
+        round: Some(n("danger-8")),
+    });
+    let _ = run(&mut p, 2.0, 512);
+    assert!(
+        !said(&mut p)
+            .iter()
+            .any(|(_, s)| matches!(s, Said::Voice { .. }))
+    );
+    p.apply(Order::Danger(true));
+    let _ = run(&mut p, 5.0, 512);
+    let said = said(&mut p);
+    assert!(said.iter().any(|(_, s)| *s == Said::Began(n("danger-8"))));
+    assert!(said.iter().any(|(_, s)| matches!(s, Said::Voice { .. })));
+}

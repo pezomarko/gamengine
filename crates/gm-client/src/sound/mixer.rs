@@ -65,6 +65,8 @@ pub enum Command {
     Master(f32),
     /// Stop every voice and loop at once (a zone left).
     Quiet,
+    /// The music's own (MUSIC.md 7 to 11: `music.rs`).
+    Music(super::music::Order),
 }
 
 /// The queue between the frame thread and the renderer.
@@ -159,6 +161,8 @@ pub struct Mixer {
     out_rate: f32,
     /// What a declick is multiplied by each output sample.
     declick_fall: f32,
+    /// The music: its own voices and gain, mixed before the master (MUSIC.md 10.2).
+    pub music: super::music::Player,
 }
 
 /// A voice's sample now, interpolated between two held samples and converted back (at a
@@ -184,6 +188,7 @@ impl Mixer {
             step: RATE as f32 / out_rate as f32,
             out_rate: out_rate as f32,
             declick_fall: (-1.0 / (DECLICK_SECS * out_rate as f32)).exp(),
+            music: super::music::Player::new(out_rate),
         }
     }
 
@@ -252,7 +257,9 @@ impl Mixer {
             Command::Quiet => {
                 self.voices = [SILENT; VOICES];
                 self.loops = [EMPTY; LOOP_SLOTS];
+                self.music.apply(super::music::Order::Quiet);
             }
+            Command::Music(o) => self.music.apply(o),
         }
     }
 
@@ -266,8 +273,10 @@ impl Mixer {
     /// Render interleaved stereo into `out` from what the mixer holds now.
     pub fn render_block(&mut self, out: &mut [f32]) {
         let fade = LOOP_FADE_PER_SEC / self.out_rate;
+        // The music first, into `out`: the cues and the loops are added to it.
+        self.music.render(out);
         for frame in out.chunks_exact_mut(2) {
-            let (mut l, mut r) = (0.0_f32, 0.0_f32);
+            let (mut l, mut r) = (frame[0], frame[1]);
             for v in self.voices.iter_mut() {
                 let Some(cue) = v.cue else { continue };
                 let Some(s) = sample_of(&self.patches[cue as usize], v.cursor) else {

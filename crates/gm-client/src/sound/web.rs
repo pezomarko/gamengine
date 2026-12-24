@@ -282,6 +282,8 @@ impl Audio {
                 right,
                 pitch,
             } => self.play_cue(cue, left, right, pitch),
+            // (The browser's music is its own nodes: `music_web.rs`.)
+            Command::Music(_) => true,
         }
     }
 

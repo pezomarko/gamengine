@@ -293,6 +293,8 @@ impl App {
         watching: bool,
         bench: bool,
     ) -> Option<(Vec3, f32, f32)> {
+        // The front screens' piece while they stand (MUSIC.md 11).
+        self.sound.music.title(self.screens.front_up);
         if watching {
             #[cfg(not(target_arch = "wasm32"))]
             {

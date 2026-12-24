@@ -44,11 +44,17 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
     };
     let touch = opts.touch;
     let now = Instant::now();
-    let sound = crate::sound::Sound::new(
+    #[allow(unused_mut)]
+    let mut sound = crate::sound::Sound::new(
         start.settings.volume,
         start.settings.mute,
         opts.sound_dump.clone(),
     );
+    // The music's bank and streams, from the installation (MUSIC.md 4.3).
+    #[cfg(not(target_arch = "wasm32"))]
+    sound
+        .music
+        .load(&crate::install_root().join(&opts.assets), 0.49);
     App {
         content: start.content,
         screens: Screens {

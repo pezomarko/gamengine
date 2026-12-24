@@ -66,6 +66,12 @@ pub(super) struct Moments {
 }
 
 impl App {
+    /// An encounter the own body is in is engaged: the HUD's lock of a fight, and the
+    /// music's danger round (MUSIC.md 11).
+    pub(super) fn in_fight(&self) -> bool {
+        !self.screens.moments.fights.is_empty()
+    }
+
     /// Seconds since the client started: the lanes' own clock.
     fn seconds(&self) -> f32 {
         self.clock.started.elapsed().as_secs_f32()

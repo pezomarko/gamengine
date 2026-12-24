@@ -8,6 +8,7 @@ pub mod device;
 #[cfg(test)]
 mod fight;
 pub mod mixer;
+pub mod music;
 pub mod sets;
 pub mod synth;
 #[cfg(target_arch = "wasm32")]
@@ -168,6 +169,8 @@ impl Counts {
 pub struct Sound {
     scene: Scene,
     queue: Queue,
+    /// The music (MUSIC.md): what the client knows of it, told to its player.
+    pub music: music::Music,
     #[cfg(not(target_arch = "wasm32"))]
     out: Out,
     #[cfg(target_arch = "wasm32")]
@@ -229,6 +232,7 @@ impl Sound {
         let _ = dump;
         let mut sound = Sound {
             scene: Scene::new(1.0 / 64.0),
+            music: music::Music::new(queue.clone()),
             queue,
             #[cfg(not(target_arch = "wasm32"))]
             out,
@@ -394,6 +398,9 @@ impl Sound {
         if let Out::Dump(d) = &mut self.out {
             self.block = Some((self.frame.0, d.meter.frames.load(Ordering::Relaxed)));
             d.advance(frame_dt);
+            if let Some(t) = &mut self.trace {
+                music::traced(d.music_log(), t, self.frame, synth::RATE);
+            }
         }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(t) = &mut self.trace {
@@ -479,6 +486,7 @@ impl Sound {
     /// frame.
     pub fn quiet(&mut self) {
         self.scene.clear();
+        self.music.quiet();
         self.air = [None, None];
         self.send(Command::Quiet);
         // (The trace says so: a voice sent before it and not yet rendered never sounds.)
@@ -534,6 +542,7 @@ impl Sound {
         if let Some((mean, max)) = self.block_us() {
             line.push_str(&format!(" block_us_mean={mean:.1} block_us_max={max}"));
         }
+        line.push_str(&music::report());
         #[cfg(not(target_arch = "wasm32"))]
         if let Out::Device(d) = &self.out {
             line.push_str(&format!(
