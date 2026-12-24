@@ -398,7 +398,7 @@ impl Newcomer {
                     let line = self.line(&stage);
                     // A stage passed before keeps what its pass was.
                     if r.first || !r.passed || line.own.is_none() {
-                        line.own = Some(r.own_damage);
+                        line.own = Some(r.own_part);
                         line.last_blow = Some(r.last_blow);
                         line.paid = Some((r.reward.coin, r.reward.kits, r.reward.ammo));
                     }

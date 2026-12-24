@@ -1572,34 +1572,198 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
     sound(&econ).await;
 }
 
+/// The game's tables, as the hub reads them at its start.
+fn tables() -> (gm_content::items::ItemContent, gm_core::build::ContentPack) {
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+    (
+        gm_content::items::load_items(dir).unwrap(),
+        gm_content::load_dir(dir, gm_core::tick::TickRate::COMBAT).unwrap(),
+    )
+}
+
+/// SKILLS.md 5, START.md 5: the cells are the stages' to open (`journey.toml`): the Yard
+/// the second move, the Gate the weapon's spell; a cell waits for every fought stage
+/// before its own. The body skill is no stage's: it is never locked.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_ladder_opens_its_cells_in_order() {
-    use gm_core::build::locked::{SECOND, SPELL, TRICK};
+    use gm_core::build::locked::{SECOND, SPELL};
     let Some(econ) = setup().await else { return };
-    let content = gm_content::items::load_items(std::path::Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/content"
-    )))
-    .unwrap();
+    let (content, pack) = tables();
+    let econ = econ.with_ladder(&pack);
     let me = player(&econ, 0).await;
     assert_eq!(
         econ.gear(me, &content).await.unwrap().locked,
-        SECOND | TRICK | SPELL
+        SECOND | SPELL
     );
     for (trial, locked) in [
-        ("yard", TRICK | SPELL),
-        ("hall", TRICK | SPELL),
-        ("gate", 0),
+        ("gate", SECOND | SPELL),
+        ("hall", SECOND | SPELL),
+        ("yard", 0),
     ] {
-        sqlx::query(
-            "insert into trials (character_id, trial, zone, secs) values ($1, $2, 'test', 0)",
-        )
-        .bind(me)
-        .bind(trial)
-        .execute(econ_pool(&econ))
+        let passed = econ
+            .pass_trial(me, trial, "test", 0, |_| None, |_| None)
+            .await
+            .unwrap();
+        assert!(passed.first, "{trial}");
+        let left = econ.gear(me, &content).await.unwrap().locked;
+        assert_eq!(left, locked, "after {trial}: the gate waits for the yard");
+    }
+    // In the order they are walked: the Yard, then the Gate.
+    let other = player(&econ, 0).await;
+    for (trial, locked) in [("arrival", SECOND | SPELL), ("yard", SPELL), ("gate", 0)] {
+        econ.pass_trial(other, trial, "test", 0, |_| None, |_| None)
+            .await
+            .unwrap();
+        let left = econ.gear(other, &content).await.unwrap().locked;
+        assert_eq!(left, locked, "after {trial}");
+    }
+    sound(&econ).await;
+}
+
+/// START.md 5: a stage pays once, at its first pass: the Yard 30 silver; the Hall 20
+/// silver, 3 kits (to the stack's cap) and the shot of the firearm in hand filled. A
+/// pass reported again pays nothing and keeps the faster time; the books stay sound.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stage_pays_its_reward_once() {
+    use gm_core::build::Reward;
+    let Some(econ) = setup().await else { return };
+    let (content, pack) = tables();
+    let econ = econ.with_stacks(&content).with_ladder(&pack);
+    let stack = |items: &[gm_hub::economy::Item], template: &str| -> u32 {
+        items
+            .iter()
+            .filter(|i| i.template == template)
+            .map(|i| i.quantity)
+            .sum()
+    };
+    let me = player(&econ, 0).await;
+    // The first blow pays nothing.
+    let arrival = econ
+        .pass_trial(me, "arrival", "town", 0, |_| None, |_| None)
         .await
         .unwrap();
-        let left = econ.gear(me, &content).await.unwrap().locked;
-        assert_eq!(left, locked, "after {trial}: the hall waits for the gate");
-    }
+    assert!(arrival.first && arrival.paid == Reward::default());
+    let yard = econ
+        .pass_trial(me, "yard", "town", 40, |_| None, |_| None)
+        .await
+        .unwrap();
+    assert!(yard.first);
+    assert_eq!(
+        yard.paid,
+        Reward {
+            coin: 30,
+            ..Reward::default()
+        }
+    );
+    assert_eq!(coin(&econ, me).await, 30);
+    // Again, faster: nothing more, and the faster time is the one kept.
+    let again = econ
+        .pass_trial(me, "yard", "town", 25, |_| None, |_| None)
+        .await
+        .unwrap();
+    assert!(!again.first);
+    assert_eq!(again.paid, Reward::default());
+    assert_eq!(coin(&econ, me).await, 30);
+    let secs: i32 =
+        sqlx::query_scalar("select secs from trials where character_id = $1 and trial = 'yard'")
+            .bind(me)
+            .fetch_one(econ_pool(&econ))
+            .await
+            .unwrap();
+    assert_eq!(secs, 25);
+    // The Hall, with four kits carried (the cap is five) and a musket in hand with
+    // seven balls: one kit, the balls to thirty.
+    econ.grant_stack(me, "kit", 4).await.unwrap();
+    econ.grant_stack(me, "ball", 7).await.unwrap();
+    let parts = ["core/iron".to_string(), "frame/oak".to_string()];
+    let musket = econ.grant_item(me, "musket", &parts, None).await.unwrap();
+    hold(&econ, me, musket).await;
+    let ammo_of = |template: &str| (template == "musket").then(|| "ball".to_string());
+    let hall = econ
+        .pass_trial(me, "hall", "dungeon", 90, ammo_of, |_| None)
+        .await
+        .unwrap();
+    assert_eq!(
+        hall.paid,
+        Reward {
+            coin: 20,
+            kits: 1,
+            ammo: true
+        }
+    );
+    let (silver, items) = econ.inventory(me).await.unwrap();
+    assert_eq!(silver, 50);
+    assert_eq!((stack(&items, "kit"), stack(&items, "ball")), (5, 30));
+    let ledger: Vec<(i64, i64)> =
+        sqlx::query_as("select amount, ref from coin_ledger where reason = 'journey' order by id")
+            .fetch_all(econ_pool(&econ))
+            .await
+            .unwrap();
+    assert!(
+        ledger.contains(&(30, 2)) && ledger.contains(&(20, 4)),
+        "{ledger:?}"
+    );
+    // A melee character with nothing: the three kits in a new stack, and no shot.
+    let other = player(&econ, 0).await;
+    let hall = econ
+        .pass_trial(other, "hall", "dungeon", 90, ammo_of, |_| None)
+        .await
+        .unwrap();
+    assert_eq!(
+        hall.paid,
+        Reward {
+            coin: 20,
+            kits: 3,
+            ammo: false
+        }
+    );
+    assert_eq!(stack(&econ.inventory(other).await.unwrap().1, "kit"), 3);
+    // A full stack of kits (a new character holds 3 of 5 and may have bought two): the
+    // kits that do not fit are not paid, and the rest of the reward is, never refused.
+    let full = player(&econ, 0).await;
+    econ.grant_stack(full, "kit", 5).await.unwrap();
+    let hall = econ
+        .pass_trial(full, "hall", "dungeon", 90, ammo_of, |_| None)
+        .await
+        .unwrap();
+    assert_eq!(
+        hall.paid,
+        Reward {
+            coin: 20,
+            kits: 0,
+            ammo: false
+        }
+    );
+    assert_eq!(coin(&econ, full).await, 20);
+    assert_eq!(stack(&econ.inventory(full).await.unwrap().1, "kit"), 5);
+    // A trial that is no stage's pays nothing.
+    let role = econ
+        .pass_trial(other, "warden_leader", "dungeon", 90, ammo_of, |_| None)
+        .await
+        .unwrap();
+    assert!(role.first && role.paid == Reward::default());
+    // The Essence wakes with a pass that may wake it, in the weapon in hand, once: the
+    // same transaction as the pass (the Warden's fall, until the rite is an act).
+    let musket_takes_none = |_: &str| None::<String>;
+    let warden = econ
+        .pass_trial(me, "warden", "dungeon", 150, ammo_of, musket_takes_none)
+        .await
+        .unwrap();
+    assert!(warden.first && warden.woke.is_none());
+    let sword = econ.grant_item(me, "sword", &parts, None).await.unwrap();
+    hold(&econ, me, sword).await;
+    let form_of = |template: &str| (template == "sword").then(|| "break_armor".to_string());
+    let again = econ
+        .pass_trial(me, "warden", "dungeon", 140, ammo_of, form_of)
+        .await
+        .unwrap();
+    assert!(!again.first);
+    assert_eq!(again.woke.as_deref(), Some("break_armor"));
+    let third = econ
+        .pass_trial(me, "warden", "dungeon", 140, ammo_of, form_of)
+        .await
+        .unwrap();
+    assert_eq!(third.woke, None, "once");
+    assert_eq!(essence(&econ, me).await, Some(("break_armor".into(), true)));
+    sound(&econ).await;
 }

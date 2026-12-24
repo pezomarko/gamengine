@@ -43,3 +43,9 @@ pub const BODY_FOR_KEEPS: &str = "a body is for keeps: only its points, elements
 /// Abilities slotted by hand (MATRIX.md 20).
 pub const NOTHING_BOUGHT: &str =
     "nothing is bought: a build is its points, its elements and its mode";
+
+/// A pass the hub could not be given (START.md 5): the fight was won and is not on the
+/// books. `name`: the trial's.
+pub fn pass_not_recorded(name: &str) -> String {
+    format!("{name}: your pass could not be recorded (the hub did not take it). Fight it again.")
+}

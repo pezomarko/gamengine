@@ -93,13 +93,58 @@ refusals; the kit; rearm.
 
 ## 5. The ladder
 
-**2026-12-23:** START.md 5 changes what each step opens and asks for the player's own share; package J4 rewrites this section.
+As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
 
-- The steps are trials: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`
-  (dungeon), `rite` (dungeon, `warden`). The hub turns the passes into a stage and sends it
-  in the gear reading; it rides in `Worn` (the zone and the client compile the same kit), and
-  `Build::kit_slots_in` drops what is not earned: the second move needs `yard`, the trick
-  `gate`, the spell `hall`; the signature needs the Essence.
+- **The body skill is no step's.** A character has its Attack, its Guard and its Body skill
+  from the first second (`Build::kit_slots_in`: nothing locks the body skill; `locked::TRICK`
+  is a bit nobody sets). Rejected: "the Gate opens the trick" (the trick *is* the body
+  skill).
+- **What opens what is data**: `assets/content/journey.toml`, a stage's `opens`. The Yard
+  opens the Second move, the Gate the Weapon skill (the code's `spell`), the rite the
+  Signature and the arena. The hub reads the stages from the pack (`gm_hub::ladder`; the
+  constant `LADDER` is gone) and sends what is still locked in the gear reading; it rides
+  in `Worn` (the zone and the client compile the same kit), and `Build::kit_slots_in` drops
+  what is not earned. The signature needs the Essence.
+- **In order.** A cell opens once its stage's trial and the trial of every *fought* stage
+  before it have passed: a character carried through the Gate has no Weapon skill until
+  it has beaten the Yard. A stage no fight passes (the first blow, the rite) holds
+  nothing back, so a character from before 2026-12-24 keeps its cells.
+- **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
+  `warden` (dungeon). Three of them ask for **the player's own part** (`own` in trials.toml,
+  per mille; 0: not asked): **20 at the Yard, the Gate and the Warden; nothing at the Hall
+  and the Antechamber** (decided 2026-12-24, START.md 5; the measure is COMPANIONS.md 11).
+  The part is the candidate's own work in that fight (`Entry::part`: the damage it dealt,
+  the healing it is credited for and, if it did either, the blows the creatures aimed at
+  it) against the same of its whole party (itself, its party's people, their companions),
+  or the blow that felled the encounter's last creature (`Ledger::felled`, `Standing.own`,
+  `Standing.last_blow`, `Failure::OwnShare`). The squad's work is not its commander's, and
+  a body that neither struck nor healed has no part whatever was aimed at it (the loot's
+  split, `Entry::work`, still counts those blows: ECONOMY.md 9 is not changed). A role
+  trial (`warden_leader` and the three others) asks for its lens instead.
+- **Among people.** The part is of the candidate's own party's work, and each of a
+  party's people is asked the same number. Rejected: the part of everybody's work (two
+  friends who are not a party, each with a squad at the Warden, would thin each other,
+  and a stranger who hits hard could fail a newcomer's step); splitting the number among
+  a party's people.
+- **A stage pays once**, at the first pass of its trial (`Economy::pass_trial`: the trial's
+  row and the pay in one transaction, under `journey` in the coin ledger and the item
+  log): the Yard 30 silver; the Hall 20 silver, 3 kits (to the stack's cap of 5) and the
+  shot of the firearm in hand filled to its cap. What finds no room is not paid.
+- **Arrival** is the first blow: the zone reports the trial `arrival` when a character that
+  has not passed it lands a hit on any other body in the town, whatever it hit and however.
+- **The zone says it in facts**: `Unlocked { stage, cell, ability }` when a reading opens a
+  cell, the signature or the arena, and `TrialResult` at every verdict (PROTOCOL.md 44).
+  The chat lines of before ("You have earned ...") stay until a client draws them.
+- **Three masters.** A post named `yard#2` is another post of the encounter `yard`: its
+  clearing is judged by the trial `yard` (`gm_ai::encounter_base`). A client is never
+  sent a name with `#`.
+- **Whose news.** `Encounter { name, state }` goes to the people of the parties on the
+  encounter's ledger and to nobody else: `Engaged` when one's party first deals or takes
+  a blow there (its squad's count), `Reset` or `Cleared` to those who were told, `Reset`
+  to a party that goes out while others fight on. An encounter whose creatures only
+  stand (a dummy's) tells nobody. Rejected: "everybody within the leash and 1024 units",
+  as built before (a newcomer in the gateway read "yard: engaged" and "yard#2: engaged"
+  for other people's fights).
 - HUD: the MP bar after `yard`; one line saying what to do next.
 - The arena runs with `--requires warden,rite` since 2026-12-24 (any one of a zone's trials
   opens it): `rite` is being bound, and until the rite is an act a player can perform
@@ -114,7 +159,10 @@ refusals; the kit; rearm.
   "Insert: sit"); the Warden was the rite until 2026-12-23 (START.md 3.2). Maps and
   content rebuilt.
 
-Tests: the kit by passes; the arena's refusal; the gm-ai map tests moved with the rooms.
+Tests: the kit by passes (`gm-content` `the_ladder_locks_the_cells_not_earned`, `gm-hub`
+`cells_open_in_the_order_of_the_stages`, `the_ladder_opens_its_cells_in_order`,
+`a_stage_pays_its_reward_once`); the ledger's last blow and helpers (`gm-core`); whose news
+and the second master (`gm-ai` `tests/ladder.rs`); the arena's refusal; the gm-ai map tests.
 
 As built (the rooms as rebuilt on 2026-12-23, COMPANIONS.md 12): the shield-bearer stands in
 the gate's portal and the pack of three in the hall, leashed to it, so the steps come in their order on the walk; `antechamber` passes a

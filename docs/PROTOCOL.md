@@ -1076,8 +1076,8 @@ key, name, text, zone, needs }`: what the world offers once the rite is done) an
 (`StartDef`: what the starter things are made of, the purse, the kits, the FPS firearm and
 its shot). A body carries `suggested` (a spread of thirty points), `element`, `mode` and
 `start` (`BodyStart`: the templates it holds and wears). A trial carries `own` (per mille of
-the damage dealt to its encounter that the candidate itself must have dealt, or the last
-blow; 0: not asked) and may name no encounter (an act: the first blow, the rite). The
+its party's work in the fight that must be the candidate's own, or the last blow; 0: not
+asked) and may name no encounter (an act: the first blow, the rite). The
 shipped pack is 10,947 bytes on the wire (`MAX_MESSAGE_BYTES` is 65,535).
 
 **Where a character stands**: `Journey { passed: Vec<String>, bound: bool }`, the keys of
@@ -1129,7 +1129,7 @@ Appended to `FromZone`:
 |---|---|
 | `Journey(Journey)` | after `Content` at a join (to a character of a hub), and whenever a reading of the hub changes it |
 | `Unlocked { stage, cell, ability }` | a stage's pass opened `cell` (bits of `gm_core::build::opens`: second 1, spell 4, signature 8, arena 16); `ability` is what now sits in it, an index into the pack (`None`: the weapon in hand and the body's element bring nothing there). The key is the client's to name |
-| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_damage` (per mille), `last_blow`, `party_deaths`, `helpers` (at most 5: `name`, `companion`, `damage`, `healing` per mille), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
+| `TrialResult(TrialResult)` | a verdict as facts: `key`, `passed`, `first`, `secs`, `own_part` (per mille), `last_blow`, `party_deaths`, `helpers` (at most 5: `name`, `companion`, `damage`, `healing` per mille), `reward` (what this pass pays: the stage's on a first pass, else nothing), `failure` (`TrialFailure`: `OwnShare`, `TooSlow`, `Deaths`, `Humans`, `Role { lens, .. }`, `Practised`, with their numbers) |
 | `Death(Death)` | to the one who died: `killer` (0 the world), `by` (`Delivery`: melee, projectile, area, over time), `dtype`, `heavy`, `advice` (`Advice`: none, use a kit, guard, dodge the heavy blow, step out, cleanse, close in), `kits_left` |
 | `Moment { kind, other }` | to the two bodies of a moment: `Parried`, `WasParried`, `GuardBroke`, `BrokeGuard`, `Staggered` |
 | `Practice(Result<Option<PracticeState>, String>)` | the own practice state (`weapon`, `off`, `form`, `rack`: what the rack in reach lends), or why not |
@@ -1142,7 +1142,8 @@ sentence, as every refusal of the zone is, kept in `gm-server/src/zone/words.rs`
 `gm-hub/src/words.rs` until the words table takes them. Rejected for now: refusal codes
 (decided 2026-12-23: the servers keep sentences for this campaign).
 
-The hub's messages moved with it (HUB.md 3.9: `HUB_VERSION` 25, `PLAYER_VERSION` 17).
+The hub's messages moved with it (HUB.md 3.9: `HUB_VERSION` 25, `PLAYER_VERSION` 17; 28
+since 2026-12-24 for the answer to a zone's `Trial`).
 
 **The map's entities** the journey reads (one vocabulary for the zone, the client and the
 map tools, agreed with the world's plan on 2026-12-23; `gm-bsp/src/areas.rs`):
@@ -1154,15 +1155,69 @@ map tools, agreed with the world's plan on 2026-12-23; `gm-bsp/src/areas.rs`):
 | `gm_rack` | `origin`, `family` (optional) | zone, client | where a practising body takes a weapon |
 | `gm_altar` | `origin` | zone, client | where the rite is performed |
 | `gm_spawn` | + `first "1"` | zone | where a character that has never landed a blow arrives when it has no place of its own in the zone |
-| `gm_creature` | `encounter "yard#2"` | zone | a second post of the trial `yard` (the part before `#`; not read so yet) |
+| `gm_creature` | `encounter "yard#2"` | zone | a second post of the trial `yard` (the part before `#`); a client is told `yard` |
 
 A stage's marker: the `gm_goal` of the stage's key in this map; if the stage's zone is
 another, `gm_goal` `to:<zone>`; else the first `gm_creature` whose `encounter` is the
 stage's trial's; else none.
 
 As built in v38: `Journey` is sent and kept true; `Practice`, `Altar` and `Bind` are
-answered `that is not built yet`; `Unlocked`, `TrialResult` and `Bound` are not sent yet
-(the old `Trial` and the lines of the zone still say what they said).
+answered `that is not built yet`; `Bound` is not sent yet.
+
+**`Unlocked` and `TrialResult` are sent since 2026-12-24** (the ladder, SKILLS.md 5; no
+shape changed, no version byte moved; `gm-server/src/zone/gear.rs`, `minds.rs`). Both go
+to the client of the character they are about, and to nobody else.
+
+- `TrialResult`: once for every trial judged for this client, pass or fail (a trial is
+  judged for every person on the encounter's ledger when the encounter is cleared; the
+  Warden's fall brings five: `warden` and the four role trials). A failure is sent at
+  once. A pass of a hub's character is sent **when the hub has recorded it** (the zone
+  reports it until the hub answers, some milliseconds as a rule, up to eight seconds
+  against a hub in trouble); if the hub could not be given it, no `TrialResult` is sent
+  and a line of the zone says so in words. A body without a hub is told at once. It comes
+  right before the old `Trial { key, name, passed, detail, secs }`, which is still sent
+  (its sentence is what the client prints today; it goes when a client draws the result).
+  `first`: the hub's answer: this report wrote the pass (always false for a failure and
+  for a body without a hub). `own_part` (called `own_damage` until 2026-12-24; the same place on the
+  wire): the candidate's own part: its own work (the damage it dealt, the healing it is
+  credited for and, if it did either, the blows the creatures aimed at it), per mille of
+  the same of its whole party (itself, its party's people, their companions; another
+  party's is not counted). It is what the trial's `own` asks of, the same number of each
+  of a party's people. **A trial whose `own` is 0 asks nothing** (the Hall, the
+  Antechamber, every role trial): `own_part` is still sent as a fact, but a client shows
+  neither the part nor a rule for such a trial; it reads `own` from the pack
+  (`ContentPack.trials`, by `key`) and words "at least `own` of your party's work, or the
+  last blow" only where `own` is above 0 (20 per mille is 2%). `last_blow`: its own hand felled the last creature of the
+  encounter to fall. `party_deaths`: deaths among it and its companions. `helpers`: the
+  other bodies of its party on the ledger (companions, and the people of its party), the
+  most damage first, five at most, each with its share of the party's damage and of the
+  party's credited healing; other parties are not named. `reward`: what the hub paid for this pass: the stage's reward at its first
+  pass, less what found no room (kits over the stack's cap, shot with no firearm in
+  hand); else empty. The reading that follows carries the coin and the stacks. `failure`:
+  the first condition that failed (`OwnShare { have, need }` for a step whose candidate
+  had neither its part nor the last blow; `have` is `own_part`, `need` the trial's `own`). `Practised` is never sent yet (the practice
+  state is not built).
+- `Unlocked`: when a reading of the hub taken by a body already in the zone opens
+  something it did not have, after the `Worn` that fits the kit (so the ability is on the
+  bar when the banner shows): one message for each bit. `cell` is one bit of `opens`;
+  `stage` is the key of the first stage whose `opens` names it; `ability` is what sits in
+  the cell now, an index into the pack: for the second move what the kit plays there (the
+  weapon's, the left hand's, or the bare hands' kick), for the spell and the signature
+  what the weapon in hand brings (`None`: nothing, as for a musket's spell or an Essence
+  that sits in another weapon), for the arena always `None`. Second and spell: the
+  reading's `locked` lost the bit. Signature: the character had no Essence and has one.
+  Arena: it was not bound and is. Never at a join (the client reads `Journey` and `Worn`
+  there), and never for the body skill, which no stage gives. The order with
+  `TrialResult` is fixed: the verdict (`TrialResult`, `Trial`), then, from the reading
+  that came with the hub's answer, `Journey`, the chat line of before, `Worn`,
+  `Unlocked`.
+- The first blow: the trial `arrival` has no encounter and no `TrialResult`; the client
+  learns of it from `Journey` (the reading in the hub's answer to the zone's report). It
+  is reported once a body, from the town alone (the hub takes a trial from a zone of its
+  map), whatever was hit and however.
+- `Encounter { name, state }` is sent only to the people of the parties on the
+  encounter's ledger (SKILLS.md 5): never to a bystander, never for creatures that only
+  stand, and `name` never carries a post's `#` number (nor does `Loot.encounter`).
 
 **`Death` and `Moment` are sent since 2026-12-23** (no shape changed, no version byte moved;
 `gm-server/src/zone/outcomes.rs`). Both go to clients only, a hub's character or not; a

@@ -137,6 +137,10 @@ pub struct BotReport {
     pub loot: Vec<String>,
     pub coin: u32,
     pub trials: Vec<(String, bool, String)>,
+    /// Every verdict as the zone told it in facts (`FromZone::TrialResult`), and what
+    /// its passes opened (`FromZone::Unlocked`: stage, cell, ability), in the order told.
+    pub results: Vec<gm_net::control::TrialResult>,
+    pub unlocked: Vec<(String, u8, Option<u16>)>,
     pub raid_done: bool,
     /// The zone took this bot's report (ANTICHEAT.md 5).
     pub report_accepted: bool,
@@ -377,7 +381,11 @@ impl BotRun {
         let mut brain = Brain::new(cfg.seed, cfg.behaviour);
         brain.hz = rate.hz();
         let aimer = crate::aim::Aimer::new(cfg.aim, cfg.seed);
-        let raid = (cfg.behaviour == Behaviour::Raid).then(|| Raid::new(&world, cfg.seed));
+        let raid = match cfg.behaviour {
+            Behaviour::Raid => Some(Raid::new(&world, cfg.seed)),
+            Behaviour::Yard => Some(Raid::of(&world, cfg.seed, Some("yard"))),
+            _ => None,
+        };
         let tiles: Vec<glam::Vec3> = world
             .stall_grids()
             .iter()
@@ -874,6 +882,26 @@ impl BotRun {
                     EncounterState::Reset => self.report.resets += 1,
                     EncounterState::Engaged => {}
                 }
+            }
+            FromZone::TrialResult(result) => {
+                info!(
+                    name = %self.cfg.name,
+                    trial = %result.key,
+                    passed = result.passed,
+                    first = result.first,
+                    own_part = result.own_part,
+                    last_blow = result.last_blow,
+                    "trial result"
+                );
+                self.report.results.push(result);
+            }
+            FromZone::Unlocked {
+                stage,
+                cell,
+                ability,
+            } => {
+                info!(name = %self.cfg.name, stage = %stage, cell, ?ability, "unlocked");
+                self.report.unlocked.push((stage, cell, ability));
             }
             FromZone::Loot { items, coin, .. } => {
                 info!(name = %self.cfg.name, ?items, coin, "loot");

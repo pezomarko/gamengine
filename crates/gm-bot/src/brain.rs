@@ -34,6 +34,10 @@ pub enum Behaviour {
     /// A dungeon: lead a squad through the creature posts of the map (`raid::Raid` thinks
     /// instead of this brain).
     Raid,
+    /// A newcomer in the town's Yard (START.md 5): the raid brain on the posts of the
+    /// trial `yard` alone (`yard`, `yard#2`, ...): it walks to each sparring master and
+    /// beats him with its own hand.
+    Yard,
     /// Somebody new, on its journey (START.md 5; `journey::Newcomer` thinks instead of this
     /// brain): the first blow, the rack and a master in the town, the posts and the altar
     /// in a dungeon.
@@ -57,6 +61,7 @@ impl Behaviour {
             "skirmisher" => Behaviour::Skirmisher,
             "stroll" => Behaviour::Stroll,
             "raid" => Behaviour::Raid,
+            "yard" => Behaviour::Yard,
             "spar" => Behaviour::Spar,
             "journey" => Behaviour::Journey,
             _ => return None,
@@ -259,8 +264,9 @@ impl Brain {
     pub fn think(&mut self, v: &View<'_>) -> Input {
         let (me, tick) = (v.me.mv.origin, v.tick);
         let mut input = self.decide(v);
-        // Against something (see `move_check`); the goal walk keeps its own check.
-        if self.goal.is_none() && v.alive {
+        // Against something (see `move_check`); the goal walk keeps its own check, and a
+        // stroller turns round instead (`stroll::Stroll`): a townsman does not hop.
+        if self.goal.is_none() && self.behaviour != Behaviour::Stroll && v.alive {
             if input.forward > 0.0 {
                 if tick >= self.move_check.0 {
                     if (me - self.move_check.1).truncate().length() < 6.0 {
@@ -333,8 +339,7 @@ impl Brain {
         let shot = shot_of(v.kit);
         match self.behaviour {
             // A raid leader that lost its `raid::Raid` (it never does) stands still.
-            Behaviour::Raid => {}
-            Behaviour::Journey => {}
+            Behaviour::Raid | Behaviour::Yard | Behaviour::Journey => {}
             Behaviour::Hold => {
                 if let Some((e, d)) = nearest {
                     self.face(eye, e.pos);
