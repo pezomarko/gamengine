@@ -235,6 +235,10 @@ async fn a_stage_s_coin_is_paid_once_an_account() {
         "the account was paid"
     );
     assert_eq!(paid.coin_went_to.as_deref(), Some("Ana"));
+    // The report again, its first answer lost: the same is said.
+    let again = pass(&econ, second, "yard").await;
+    assert_eq!((again.first, again.paid), (false, nothing));
+    assert_eq!(again.coin_went_to.as_deref(), Some("Ana"));
     assert_eq!(carries(&econ, second).await.0, 0);
     // What the stage opens is the character's own all the same.
     let cells = econ.gear(second, &items).await.unwrap().locked;

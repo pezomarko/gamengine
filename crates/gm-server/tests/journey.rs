@@ -1147,6 +1147,7 @@ mod reports {
             first,
             paid: PAID,
             age_ms,
+            coin_went_to: None,
             gear: None,
         }))
     }

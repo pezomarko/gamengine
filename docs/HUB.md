@@ -440,17 +440,18 @@ it does not know goes on to the next: one stream, one notice.
   trial, pays the stage's reward in the same transaction (`Economy::pass_trial`: coin out of
   the source under the reason `journey`, once an account (`journey_paid`), the stage's
   place on the journey as the reference; the `kit` stack filled up to the reward's
-  `kits`; the stack of the firearm in hand filled to its cap; a stack that would need a slot the inventory lacks is not paid; the
-  Essence's waking at the Warden's fall, while that lasts, is in it too). The reward is
+  `kits`; the stack of the firearm in hand filled to its cap; a stack that would need a slot
+  the inventory lacks is not paid; the Essence's waking at the Warden's fall, while that lasts, is in it too). The reward is
   paid only by the statement that inserted the row: a second report of the same pass pays
   nothing and keeps the faster time.
 - **A pass answered** (`HUB_VERSION` 28, 2026-12-24; review finding J-03). `Trial` is
-  answered `Passed(TrialPass { first, paid, coin_went_to, gear })`: whether this report wrote the row,
-  what it paid, the name of the account's other character that had the stage's coin when
-  this one is paid none for that (`coin_went_to`, `HUB_VERSION` 29, ECONOMY.md 9.2), and,
+  answered `Passed(TrialPass { first, paid, coin_went_to, gear })`: whether this report wrote
+  the row, what it paid, the name of the account's other character that had the stage's coin when
+  this one is paid none for that (`coin_went_to`, `HUB_VERSION` 30, ECONOMY.md 9.2), and,
   for a stage's trial of a character still playing in the reporting
   zone, the reading after it (the zone takes it from the answer, so its player is told
-  the verdict before what it opened; no separate notice is sent then). A character that
+  the verdict before what it opened; no separate notice is sent then). A second report
+  names it too. A character that
   has gone on to another zone has that zone told instead. The hub takes a `Trial` from
   the zone the character plays in **or was in last** (its place belongs to it, or it is in
   transit out of it): a pass in the moment of a leaving save or a handoff is a pass; any

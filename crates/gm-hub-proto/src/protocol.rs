@@ -1465,7 +1465,7 @@ pub struct TrialPass {
     /// said so was lost. v29.
     pub age_ms: u64,
     /// A stage's coin is paid once an account: the name of the account's other character
-    /// that had this one's. `None`: the stage pays no coin, or it was this character's.
+    /// that had this one's. `None`: the stage pays no coin, or it was this character's. v30.
     pub coin_went_to: Option<String>,
     /// The character's reading after the pass, when it still plays in the reporting
     /// zone and the trial is a stage's (the cells it opened, the journey, the coin and
@@ -1478,7 +1478,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 29;
+pub const HUB_VERSION: u8 = 30;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

@@ -328,10 +328,10 @@ them but that purse and what the Hall gave beyond a third kit.
    (kits, shot) are not marked: they merge with bought ones, and are used up.
 4. **Before the Yard nothing leaves a character** (`Economy::past_the_yard`: the trial
    `yard`). Until it has beaten a sparring master a character puts nothing on its side of a
-   trade (it may be given to), lists nothing at a stall, stores nothing, leaves nothing in a
-   guild's chest or on the ground, hires nobody, buys at no stall, posts and fills no buy
-   order, posts and accepts no contract: "That opens after the Yard. Beat the Sparring
-   Master there first." The smith and the forge are open, for they are nobody's purse. A
+   trade (it may be given to), lists nothing at a stall, stores nothing, hires nobody and buys
+   at no stall: "That opens after the Yard. Beat the Sparring Master there first." The doors
+   no player has a screen for (10: a guild's chest, the ground, buy orders, contracts) ask the
+   same, for the day one of them gets one. The smith and the forge are open, for they are nobody's purse. A
    play stack's own characters hold the row (`scripts/dev/play.sh`, `pass_bots`).
 5. **An address makes five accounts a day** (`gm-hub --accounts-per-day`, HUB.md 2), beside
    the login limiter.

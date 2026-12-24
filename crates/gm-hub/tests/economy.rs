@@ -1954,22 +1954,24 @@ async fn a_stack_that_shrinks_under_an_accept_clears_it() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_stack_that_grows_under_an_accept_clears_it() {
     let Some(econ) = stacked().await else { return };
-    let econ = econ.with_ladder(&tables().1);
+    // (The journey is known to the one that pays the stage: these two are no newcomers, and
+    // the Yard is not what is asked here.)
+    let journey = econ.clone().with_ladder(&tables().1);
     let (a, b) = (player(&econ, 0).await, player(&econ, 10).await);
     let away = econ.grant_stack(a, "kit", 1).await.unwrap();
     econ.storage_deposit(a, away).await.unwrap();
     let kits = econ.grant_stack(a, "kit", 1).await.unwrap();
 
-    // The Hall falls to the seller while the buyer's accept stands: three kits.
+    // The Hall falls to the seller while the buyer's accept stands: its one kit is three.
     let trade = accepted_by_the_buyer(&econ, a, kits, b).await;
-    let hall = econ
+    let hall = journey
         .pass_trial(a, "hall", "dungeon", 90, |_| None, |_| None)
         .await
         .unwrap();
-    assert_eq!(hall.paid.kits, 3);
+    assert_eq!(hall.paid.kits, 2);
     asked_again(&econ, trade, a, b).await;
     econ.trade_cancel(trade.0, a).await.unwrap();
-    econ.consume(a, kits, 3).await.unwrap();
+    econ.consume(a, kits, 2).await.unwrap();
 
     let trade = accepted_by_the_buyer(&econ, a, kits, b).await;
     econ.grant_stack(a, "kit", 1).await.unwrap();
@@ -2049,7 +2051,7 @@ async fn two_stacks_of_one_kind_cross() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_changed_count_takes_the_trade_before_the_stack() {
     let Some(econ) = stacked().await else { return };
-    let econ = econ.with_ladder(&tables().1);
+    let journey = econ.clone().with_ladder(&tables().1);
     for what in ["a use", "a grant", "a stage's pay", "a merge"] {
         let (a, b) = (player(&econ, 0).await, player(&econ, 0).await);
         let away = econ.grant_stack(a, "kit", 1).await.unwrap();
@@ -2064,12 +2066,12 @@ async fn a_changed_count_takes_the_trade_before_the_stack() {
                 .fetch_one(&mut *changing)
                 .await
                 .unwrap();
-        let e = econ.clone();
+        let (e, journey) = (econ.clone(), journey.clone());
         let moving = tokio::spawn(async move {
             match what {
                 "a use" => e.consume(a, kits, 1).await,
                 "a grant" => e.grant_stack(a, "kit", 1).await.map(|_| ()),
-                "a stage's pay" => e
+                "a stage's pay" => journey
                     .pass_trial(a, "hall", "dungeon", 90, |_| None, |_| None)
                     .await
                     .map(|_| ()),
@@ -2145,15 +2147,15 @@ async fn a_repeated_report_says_what_the_first_pass_paid() {
     let Some(econ) = stacked().await else { return };
     let econ = econ.with_ladder(&tables().1);
     let me = player(&econ, 0).await;
-    // Four kits carried: one of the Hall's three finds room.
-    let kits = econ.grant_stack(me, "kit", 4).await.unwrap();
+    // Two kits carried: the Hall fills them to three.
+    let kits = econ.grant_stack(me, "kit", 2).await.unwrap();
     let hall = || econ.pass_trial(me, "hall", "dungeon", 90, |_| None, |_| None);
     let first = hall().await.unwrap();
     assert!(first.first);
     assert_eq!((first.paid.kits, first.paid.ammo), (1, false));
     assert!(first.paid.coin > 0);
     // The kits are used up before the report comes again.
-    econ.consume(me, kits, 5).await.unwrap();
+    econ.consume(me, kits, 3).await.unwrap();
     let before = coin(&econ, me).await;
     let again = hall().await.unwrap();
     assert!(!again.first);
