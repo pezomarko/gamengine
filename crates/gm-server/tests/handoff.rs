@@ -448,13 +448,13 @@ async fn login_zone_handoff_logout_round_trip() {
             ask(HubRequest::Logout { session }).await,
             HubResponse::Ok
         ));
-        let session = match ask(HubRequest::Login {
+        let (session, account) = match ask(HubRequest::Login {
             email: "web@example.com".into(),
             password: "a browser's password".into(),
         })
         .await
         {
-            HubResponse::Session { session, .. } => session,
+            HubResponse::Session { session, account } => (session, account),
             other => panic!("{other:?}"),
         };
         let ticket = match ask(HubRequest::Enter {
@@ -500,7 +500,7 @@ async fn login_zone_handoff_logout_round_trip() {
         assert_eq!(map, "arena");
         assert!(report.client.snapshots > 60, "{}", report.client.snapshots);
         assert_eq!(report.client.decode_errors, 0);
-        let rows = db.characters_of(2).await.unwrap();
+        let rows = db.characters_of(account).await.unwrap();
         assert!(
             rows.iter().any(|r| r.name == "Webby"),
             "the web account's character is in the database: {rows:?}"
