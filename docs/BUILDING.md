@@ -319,8 +319,8 @@ cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits
 `play.sh` gives it and a dungeon a character; a Soldier, a Huntress and an Elder play side by
 side (`--bodies all`: the eight); each step is judged on the hub's books and on those lines,
 and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
-minutes and a fresh dungeon each (100 runs a body offline: 85 Soldiers in 100 are through by
-then, 97 Huntresses, 99 Elders): what it passed stays passed, as a person's would. **A step whose package
+minutes and a fresh dungeon each (100 runs a body offline: 91 Soldiers are through by
+then, 97 Huntresses, 98 Elders): what it passed stays passed, as a person's would. **A step whose package
 is not merged is printed as SKIPPED with the package's name**, never left out: `WAITS` at the
 top of the script lists them, and whoever merges one takes its word out. A budget missed on a
 machine with more than two runnable threads a core is printed as LATE and fails nothing.

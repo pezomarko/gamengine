@@ -232,7 +232,7 @@ max_software_frame_ms_720p = 40       # the software GPU, no bodies; measured 9.
 max_first_blow_s = 60       # from the arrival to the first blow (START.md 2, goal 3)
 max_yard_s = 300            # from the arrival to the Yard's pass: the first unlock (goal 3)
 town_limit_s = 300          # the most a try may take in the town
-dungeon_limit_s = 600       # and in the dungeon: offline, 100 seeds a body, a try ends in 225-328 s
-                            # (median) and 85-100 of 100 are done by then; one that is not has
+dungeon_limit_s = 600       # and in the dungeon: offline, 100 seeds a body, a try takes 216-308 s
+                            # (median) and 88-100 of 100 are done by then; one that is not has
                             # wiped, and a fresh dungeon serves it better than more time
-dungeon_tries = 4           # a Soldier, the unluckiest of the gate's three, misses 15 of 100
+dungeon_tries = 4           # a Soldier, the unluckiest of the gate's three, misses 9 of 100

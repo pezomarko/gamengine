@@ -622,32 +622,39 @@ unchanged. A fighting leader does part of the damage itself, so it passes `warde
 less surely (the blade preset: 5 of 8; a new character, whose own damage is small: 7 or 8
 of 8): the gates ask for the four steps and take whichever role's trial comes with them.
 
-**The stand-in plays the ranged bodies as people would** (J8, 2026-12-24). Three changes in the
-raider brain, for a leader who fights alone (companions and creatures play as they did): with
-a friend in the line of a shot it walks round the target to the nearest place with a clear one
-(`Fighter::lanes`; before, it stepped left or right at random until one opened); it shoots from
-250 units instead of 380; a kit that mends (the Elder's focus) mends the worst hurt of its
-squad under 80% whenever the mend is ready, and shoots in between. Own part, median (lowest),
-24 seeds a body, before and after:
+**The stand-in plays the ranged bodies as people would** (J8, 2026-12-24). Four changes in the
+raider brain, for a leader who fights alone (companions and creatures play as they did):
+
+- With a friend in the line of a shot it walks round the target to the nearest place with a
+  clear one (`Fighter::lanes`; before, it stepped left or right at random until one opened).
+- It shoots from 250 units instead of 380.
+- A kit that mends (the Elder's focus) mends the worst hurt of its squad under 80% whenever the
+  mend is ready, and shoots in between.
+- It counts a post cleared when nothing has lived there for 6 s, also where it cannot see it. The
+  Antechamber's post is a gallery: a leader below its edge walked round and round there until
+  the creatures came back, in one run of six.
+
+Median own part, and the runs of 100 that reached 20 per mille or the last blow, before and after
+(100 seeds a body, main `b1e54b4`; at the Warden, of the runs that felled him in 900 s):
 
 | Body | Gate | Hall | Antechamber | Warden |
 |---|---|---|---|---|
-| Sorceress | 14.9% (4.0) → 27.6% (7.6) | 12.6% (0) → 17.6% (0) | 9.2% (0) → 18.6% (0) | 20.4% (6.5) → 28.1% (21.3) |
-| Huntress | 6.8% (2.2) → 11.4% (4.4) | 9.4% (2.0) → 15.0% (2.0) | 10.1% (0) → 12.5% (0) | 7.4% (6.2) → 8.7% (7.3) |
-| Veteran | 7.8% (0) → 8.1% (5.2) | 5.8% (0) → 7.8% (2.5) | 4.3% (0) → 7.0% (0) | 7.8% (4.5) → 9.3% (5.9) |
-| Elder | 4.5% (1.1) → 16.6% (5.2) | 3.9% (0.5) → 15.9% (1.7) | 1.9% (0) → 7.2% (0) | 7.8% (6.2) → 12.6% (9.6) |
+| Sorceress | 10.4% (87) → 30.9% (100) | 13.9% (95) → 19.4% (97) | 19.4% (83) → 27.4% (91) | 21.2% (96 of 96) → 27.9% (100 of 100) |
+| Huntress | 5.9% (91) → 13.4% (99) | 8.7% (95) → 12.6% (99) | 13.6% (92) → 17.4% (96) | 7.1% (97 of 97) → 8.3% (99 of 99) |
+| Veteran | 5.4% (82) → 9.0% (100) | 6.2% (95) → 9.1% (100) | 12.6% (77) → 15.8% (86) | 7.0% (98 of 98) → 8.8% (99 of 99) |
+| Elder | 4.0% (84) → 11.4% (100) | 6.0% (89) → 13.6% (98) | 5.0% (73) → 9.1% (84) | 8.1% (93 of 93) → 12.5% (98 of 98) |
 
-The Gate and the Warden (own 20) pass in 24 of 24 for all four (before: the Veteran and the Elder
-22 at the Gate); the four that close in are unchanged and pass all theirs. `cargo test --release
--p gm-ai --test dungeon -- --ignored every_starter` holds seven of eight for every body. The
-Antechamber is still over in 8 to 10 s, and some runs end before a ranged body has done
-anything (the Veteran 7 of 24, the Elder 6, the Huntress 3, the Sorceress 2): a reason to go on
-asking nothing there. (The Sorceress's Attack is the staff's Firebolt, a shot: she was not
-swinging the staff, as the paragraph above has it, but standing behind her squad.)
+The four that close in play as they did and passed the Gate in 100 of 100. `cargo test --release
+-p gm-ai --test dungeon -- --ignored every_starter` holds the Gate and the Warden at seven of
+eight for every body. In the Antechamber a ranged body still does nothing at all in 4 to 14 runs
+of 100, because the squad is done in ten seconds: a reason to go on asking nothing there. (The
+Sorceress's Attack is the staff's Firebolt, a shot: she was not swinging the staff, as the
+paragraph above has it, but standing behind her squad.)
 
-How long the whole dungeon takes such a leader (100 seeds a body, seconds, median; done within
-600): Sorceress 225 (100), Veteran 256 (98), Elder 269 (99), Huntress 270 (97), Soldier 298 (85),
-Brute 300 (94), Thief 320 (80), Whelp 328 (90). The long ones are wipes at the Warden.
+How long the whole dungeon takes such a leader (seconds, median; runs of 100 done within 600):
+Sorceress 216 (100), Veteran 255 (99), Elder 265 (98), Huntress 265 (97), Brute 276 (94), Thief
+284 (88), Soldier 292 (91), Whelp 308 (90). The long ones wiped at the Warden: the squad comes
+back a body at a time, walks into him again within seconds, and seldom recovers.
 
 ## 12. The tutorial dungeon
 

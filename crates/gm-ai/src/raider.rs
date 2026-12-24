@@ -33,9 +33,9 @@ const REORDER_MS: u32 = 4000;
 /// A second creature seen after the orders went out is answered no sooner than this.
 const RESPLIT_MS: u32 = 1000;
 /// Where a leader whose Attack is a shot fights from: nearer than a companion of its kind
-/// (380), who has the whole fight to itself. Past a squad in the way few shots land from
-/// there (measured over 24 seeds a body, COMPANIONS.md 11: at 380 a Veteran did nothing in 2
-/// Gates of 24, at 250 every ranged body does its part in 24; nearer than that they die more).
+/// (380). Past a squad in the way few shots land from there (COMPANIONS.md 11, 100 seeds a
+/// body: from 380 the ranged bodies did their part at the Gate in 88 to 95, from 250 in 99 to
+/// 100).
 const RANGE: f32 = 250.0;
 /// A companion with less than this of its health (per mille) is mended by a leader who can.
 const HURT: u16 = 800;
