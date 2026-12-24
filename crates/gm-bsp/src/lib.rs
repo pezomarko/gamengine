@@ -30,7 +30,7 @@ use glam::Vec3;
 pub use areas::{Area, Goal, Rack};
 pub use atmosphere::{Atmosphere, RoomFog};
 pub use entity::Entity;
-pub use forges::{ForgePost, MAX_FORGE_POSTS};
+pub use forges::{ForgePost, MAX_FORGE_POSTS, forge_posts_in};
 pub use format::{
     BspError, Header, LUMP_CLIPNODES, LUMP_EDGES, LUMP_ENTITIES, LUMP_FACES, LUMP_LEAVES,
     LUMP_LIGHTING, LUMP_MARKSURFACES, LUMP_MODELS, LUMP_NODES, LUMP_PLANES, LUMP_SURFEDGES,
@@ -38,9 +38,9 @@ pub use format::{
 };
 pub use lightmap::{FaceLightmap, LightmapStats};
 pub use marks::{Camera, Flame, Sign, Stage, Travel};
-pub use posts::{CreaturePost, MAX_CREATURE_POSTS};
+pub use posts::{CreaturePost, MAX_CREATURE_POSTS, creature_posts_in, points_in};
 pub use scenery::{PropPost, When};
-pub use stalls::StallGrid;
+pub use stalls::{StallGrid, stall_grids_in};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Plane {
@@ -229,11 +229,16 @@ impl Bsp {
         if f.side { -n } else { n }
     }
 
-    /// Point entity origin of the first `info_player_start`, if any.
+    /// Point entity origin of the first `info_player_start`, if any ([`player_start_in`]).
     pub fn player_start(&self) -> Option<(Vec3, f32)> {
-        self.entities
-            .iter()
-            .find(|e| e.classname() == "info_player_start")
-            .and_then(|e| Some((e.origin()?, e.f32("angle").unwrap_or(0.0))))
+        player_start_in(&self.entities)
     }
+}
+
+/// The origin and angle of the first `info_player_start` among `entities`, if any.
+pub fn player_start_in(entities: &[Entity]) -> Option<(Vec3, f32)> {
+    entities
+        .iter()
+        .find(|e| e.classname() == "info_player_start")
+        .and_then(|e| Some((e.origin()?, e.f32("angle").unwrap_or(0.0))))
 }
