@@ -122,10 +122,13 @@ struct Seen {
     peak_z: f32,
     parry_since: Option<f32>,
     kind: Kind,
+    /// A projectile that is the zone's copy of a shot the own prediction made: heard as it
+    /// was let go and where its drawn flight ended (FEEL.md 3.4), so silent itself.
+    predicted: bool,
 }
 
 impl Seen {
-    fn new(s: &Sample, at: f32) -> Seen {
+    fn new(s: &Sample, at: f32, predicted: bool) -> Seen {
         Seen {
             tick: s.tick,
             anim: s.anim,
@@ -138,6 +141,7 @@ impl Seen {
             peak_z: s.pos.z,
             parry_since: (s.anim == anim::PARRY).then_some(at),
             kind: s.kind,
+            predicted,
         }
     }
 }
@@ -212,7 +216,10 @@ impl Scene {
     pub fn sample(&mut self, s: Sample) -> bool {
         let at = s.tick as f32 * self.dt;
         let Some(mut seen) = self.seen.get(&s.id).copied() else {
-            self.seen.insert(s.id, Seen::new(&s, at));
+            let predicted = s.kind == Kind::Projectile
+                && self.own_id == Some(s.owner)
+                && self.shots.contains(&s.shot);
+            self.seen.insert(s.id, Seen::new(&s, at, predicted));
             match s.kind {
                 // Made here, by somebody in sight: heard where it began (the muzzle: the
                 // own body is the listener).
@@ -341,13 +348,15 @@ impl Scene {
 
     /// An entity is gone. A projectile that was going somewhere lands where it was: on the
     /// world, if its way on from its last sample hits it (`hits_world`), or on a body it
-    /// vanished beside; one that merely went out of sight is silent.
+    /// vanished beside; one that merely went out of sight is silent, and so is the zone's
+    /// copy of an own shot the prediction made, whose impact was heard where its drawn
+    /// flight ended (`landed`, FEEL.md 3.4).
     pub fn removed(&mut self, id: u32, hits_world: &dyn Fn(Vec3, Vec3) -> bool) {
         self.hit_at.remove(&id);
         let Some(seen) = self.seen.remove(&id) else {
             return;
         };
-        if seen.kind != Kind::Projectile {
+        if seen.kind != Kind::Projectile || seen.predicted {
             return;
         }
         let way = seen.prev_pos.map_or(Vec3::ZERO, |p| seen.pos - p);
@@ -461,6 +470,12 @@ impl Scene {
         if struck {
             self.cue(Cue::Swing, None, self.own_id.unwrap_or(0));
         }
+    }
+
+    /// An own bolt's drawn flight ended on the world or on a body this frame, at `at`
+    /// (FEEL.md 3.4): its impact.
+    pub fn landed(&mut self, at: Vec3) {
+        self.cue(Cue::Impact, Some(at), self.own_id.unwrap_or(0));
     }
 
     /// A blow the zone told of, shown this frame (FEEL.md 3.5): a hit on a body whose
@@ -842,6 +857,30 @@ mod tests {
             [Cue::Launch],
             "not predicted: heard as it comes"
         );
+        // Their ends, both on a wall: the predicted shot's impact was heard where its drawn
+        // flight ended (`landed`, FEEL.md 3.4), so its copy goes silently; the other one
+        // lands as any bolt does.
+        s.sample(Sample {
+            id: 95,
+            owner: 42,
+            shot: 700,
+            ..bolt(22, 1940.0)
+        });
+        s.sample(Sample {
+            id: 96,
+            owner: 42,
+            shot: 705,
+            ..bolt(22, 1940.0)
+        });
+        let far_wall = |from: Vec3, to: Vec3| from.x < 1960.0 && to.x >= 1960.0;
+        s.removed(95, &far_wall);
+        assert!(s.take(o).is_empty(), "heard where it was drawn to end");
+        s.removed(96, &far_wall);
+        assert_eq!(cues(&s.take(o)), [Cue::Impact]);
+        s.landed(Vec3::new(1950.0, 0.0, 30.0));
+        let h = s.take(o);
+        assert_eq!(cues(&h), [Cue::Impact]);
+        assert_eq!(h[0].at, Some(Vec3::new(1950.0, 0.0, 30.0)));
         // A harmful area by somebody in sight bursts; a helpful one, or a stranger's, is
         // silent.
         let area = |id: u32, owner: u32, harmful: bool| Sample {

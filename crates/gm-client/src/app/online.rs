@@ -156,6 +156,36 @@ fn struck_stance(was: Option<u8>, drawn: u8) -> u8 {
     }
 }
 
+/// What the zone says of the own bolts, told to the ones drawn from the hand (LOOK.md
+/// 13.8): each zone's bolt of an own shot, the first place it was seen at, and, once it is
+/// gone, the last and how much of its way was unseen after it. `dt`: a tick's seconds.
+fn heard_own_bolts(c: &ClientState, effects: &mut crate::fx::Effects, dt: f32) {
+    let place =
+        |e: &gm_net::snapshot::EntityState| Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
+    for (&id, track) in c.tracks() {
+        let (Some((_, first)), Some((at, last))) = (track.samples.front(), track.samples.back())
+        else {
+            continue;
+        };
+        let SpawnInfo::Projectile {
+            owner, input_tick, ..
+        } = first.spawn
+        else {
+            continue;
+        };
+        if owner != c.my_id {
+            continue;
+        }
+        // In no newer table: it met something, or its time was up, within a tick of the
+        // last one it was in.
+        let gone = (track.removed_at.is_some() || track.seen != c.newest_tick).then(|| {
+            let more = gm_core::sim::tick_delta(track.seen, *at) + 1;
+            (place(last), more as f32 * dt)
+        });
+        effects.heard(input_tick, id, place(first), gone);
+    }
+}
+
 /// Where the own body takes a blow in the frame: its chest, and over its head, where its
 /// number floats from.
 #[derive(Clone, Copy, Debug)]
@@ -2482,7 +2512,8 @@ impl App {
     }
 
     /// The own bolts in the air (LOOK.md 13.8): each is told what the zone says of its own
-    /// (the first place it was seen at, the last once it is gone), and flies on.
+    /// (`heard_own_bolts`), and flies on; one whose drawn flight ended on the world or on
+    /// a body this frame is heard there, this frame (FEEL.md 3.4).
     fn own_bolts(&mut self, dt: f32) {
         let Some(o) = self.online.as_ref() else {
             return;
@@ -2490,37 +2521,14 @@ impl App {
         let Some(c) = o.client.as_ref().filter(|_| self.scene.effects.flying()) else {
             return;
         };
-        let place =
-            |e: &gm_net::snapshot::EntityState| Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
-        for (&id, track) in c.tracks() {
-            let (Some((_, first)), Some((at, last))) =
-                (track.samples.front(), track.samples.back())
-            else {
-                continue;
-            };
-            let SpawnInfo::Projectile {
-                owner, input_tick, ..
-            } = first.spawn
-            else {
-                continue;
-            };
-            if owner != c.my_id {
-                continue;
-            }
-            // In no newer table: it met something, or its time was up, within a tick of the
-            // last one it was in.
-            let gone = (track.removed_at.is_some() || track.seen != c.newest_tick).then(|| {
-                let more = gm_core::sim::tick_delta(track.seen, *at) + 1;
-                (place(last), more as f32 * dt)
-            });
-            let effects = &mut self.scene.effects;
-            effects.heard(input_tick, id, place(first), gone);
-        }
+        heard_own_bolts(c, &mut self.scene.effects, dt);
         let bodies: Vec<_> = rpg_bodies_of(c, o.team)
             .iter()
             .map(|b| (b.id, b.capsule()))
             .collect();
-        self.scene.effects.fly(&self.bsp, &bodies);
+        for at in self.scene.effects.fly(&self.bsp, &bodies) {
+            self.sound.landed(at);
+        }
     }
 
     /// A bolt the own body let go this frame flies from the hand at once (the zone's

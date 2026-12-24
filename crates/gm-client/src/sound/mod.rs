@@ -307,6 +307,12 @@ impl Sound {
         self.scene.struck(s);
     }
 
+    /// An own bolt's drawn flight ended on the world or a body this frame (FEEL.md 3.4):
+    /// `Scene::landed`.
+    pub fn landed(&mut self, at: Vec3) {
+        self.scene.landed(at);
+    }
+
     /// The end of a frame: the cues read this frame start, as the listener hears them,
     /// and what renders by the frame clock advances.
     pub fn end_frame(&mut self, frame_dt: f32, listener: Listener) {

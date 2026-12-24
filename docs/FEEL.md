@@ -80,7 +80,10 @@ A picture and a sound belong together when they are made from the same moment. T
    running before its strike (the zone's stagger, a refusal, a death) never struck: it is
    neither drawn nor heard.
 4. **A thing is heard once.** One's own bolt sounds at its predicted release and not again
-   when the zone's copy arrives; its impact sounds when its drawn flight ends.
+   when the zone's copy arrives; its impact sounds when its drawn flight ends: on the
+   frame the bolt drawn from the hand meets the world or a body in the picture, or comes
+   to where the zone's bolt stopped short of its time, there; and not again when the
+   zone's copy goes (the client tick that fired the shot tells them apart).
 5. **A message is shown when the picture reaches it.** What the zone says on its reliable
    stream about a blow (a hit, a heal, a parry, a broken guard) is stamped on arrival
    with the newest snapshot tick and shown, in every form it takes (spark, flash, number,
@@ -172,6 +175,14 @@ that is not marked "by design, because".
   way), says the hit then, and staggers the body and lowers its health from that tick:
   42 cases, every form on the frame the word comes, once, after the drawn strike and
   before the struck body's drawn reaction. All 42 failed before (9).
+  `the_own_bolt_is_heard_where_its_drawn_flight_ends`: an own bolt drawn from the hand
+  (`Effects::launch`, `heard_own_bolts`, `Effects::fly`, as `App::own_bolts`), the zone's
+  copy spawned when the input comes and stepped forward by the shooter's lag (PROTOCOL.md
+  7.4), ending on a wall in both pictures, on a body in both (with the zone's word of the
+  hit), where the zone's bolt met something this client does not draw, or in the air with
+  its time up; both rates, every frame rate and offset: 168 cases. The impact falls on
+  the last frame the bolt is drawn, once (the air: never), and the hit on a body on that
+  frame too. 118 failed before (9).
 - **The reel**: for every ability a contact sheet of 1920x1080 frames (wind-up, strike,
   impact) and a line in a script that plays all of them in order for a person.
 - **The kit's WAV**: one sound file per body's kit, rendered by the game
@@ -283,15 +294,29 @@ that is not marked "by design, because".
      the frames before its drawn strike; a bolt's, an area's or a pulse's, with no
      wind-up to wait on, show that much early. The words are dropped when the zone is
      left or changed, and no more than 256 are kept.
+- 2026-12-24. Rule 4's second half kept (AP4). The drawn bolt (`fx::Tracer`) says where
+  its flight ended on something, once, on the last frame it is drawn (`Effects::fly`): a
+  wall or a body in this client's picture, or the place the zone's bolt stopped short of
+  its time (an end the zone's word set at least half a tick before the bolt's life: the
+  zone spends the forward step out of the lifetime, so a bolt whose time ran out ends
+  within a millisecond of it); `App::own_bolts`, now run before the words and the sound of
+  the frame, hands those to the sound as impacts; the zone's copy of a shot the
+  prediction made goes silently, told apart by the client tick that fired it. What
+  moved, by the strike test before: the impact was the copy's removal at render time, 1
+  to 3 frames (7 to 33 ms) after the drawn end on a wall at 64 Hz and 1 to 6 (33 to 67
+  ms) at 20 Hz; on a body 1 or 2 frames (14 to 33 ms) after it, or never (the copy's last
+  sample further than 48 units from the body): 13 of 21 cases wrong at 64 Hz, 4 of them
+  never, and all 21 at 20 Hz, 19 never; and never where only the zone's bolt met
+  something: 118 of 168 cases wrong; after, none.
+  The forward step makes the copy's removal come near the drawn end, which is why it was
+  this close. A flight whose end the zone's word sets after the drawn bolt has passed it
+  is heard on the frame it is no longer drawn, where it was last drawn (not in the cases:
+  the copy is ahead of the drawn bolt by the forward step). Rejected: hearing the copy's
+  removal by the cue's own rule and dropping only a doubled one (two clocks for one
+  impact); an impact for an end the zone set within its time (an end of time, or the
+  copy gone from sight).
 - Open, for the architect, after AP3:
-  1. rule 4's second half, the own bolt's impact heard when its drawn flight ends, is not
-     done: the drawn flight is `fx::Tracer`, in `crates/gm-client/src/fx.rs`, which tells
-     nobody when or where it ends, and the package was not given that file. The impact is
-     still heard at the zone's removal at render time, as before. What it takes: the
-     effects report the own bolts whose drawn flight ended on the world or a body this
-     frame, and where; `online.rs` hands them to the sound as impacts; the zone's
-     removal of a predicted shot's copy is then silent (the shot tick tells it, as
-     above);
+  1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
      its first sample before the render tick reaches it), a render delay (94 to 250 ms)
      before its burst is heard; drawing it from its tick, as a bolt is drawn since

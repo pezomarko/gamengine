@@ -795,6 +795,241 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
     found
 }
 
+/// How the own bolt's flight ends, in its cases.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum End {
+    /// On a wall, in the client's picture as in the zone.
+    Wall,
+    /// On a body, in both; and the zone says the hit.
+    Body,
+    /// Where the zone's bolt met something the client's picture does not have.
+    Unseen,
+    /// In the air, its time up: nothing to hear.
+    Air,
+}
+
+/// What a case of the own bolt found: the last frame the bolt was drawn (its drawn flight
+/// ended there), the frames its impact and its hit's spark were made, how many impacts.
+struct Bolt {
+    ended: Option<usize>,
+    impact: Option<usize>,
+    impacts: u32,
+    hit: Option<usize>,
+}
+
+/// One case of the own bolt (FEEL.md 3.4): let go from the hand at 1,200 units a second,
+/// drawn from there by this client (`Effects::launch`, `heard_own_bolts`, `Effects::fly`)
+/// and heard as `App::own_bolts` hands what it met to the sound. The zone's copy of the
+/// shot is spawned when the input comes and stepped forward by the shooter's lag
+/// (PROTOCOL.md 7.4: to the tick the client was looking at), so it is ahead of the drawn
+/// bolt; its samples end at the tick it meets what it meets, and it is gone from the next.
+fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
+    const SPEED: f32 = 1200.0;
+    const RADIUS: f32 = 3.0;
+    const SHOT: u32 = 700;
+    let mut world = BoxWorld::floor();
+    if end == End::Wall {
+        world.push(
+            Vec3::new(600.0, -400.0, -10.0),
+            Vec3::new(632.0, 400.0, 300.0),
+        );
+    }
+    let hits_world = |from: Vec3, to: Vec3| {
+        use gm_core::trace::CollisionWorld;
+        world.trace(Hull::Point, from, to).fraction < 1.0
+    };
+    let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+    let dt = rate.dt();
+    let frame_dt = 1.0 / fps;
+    let from = Vec3::new(0.0, 0.0, 40.0);
+    let life = if end == End::Air { 0.3 } else { 1.0 };
+    // The body in its way, as both pictures have it (`rpg_bodies_of`'s capsule).
+    let target = (end == End::Body).then(|| EntityState {
+        health: Some(100),
+        ..record(TARGET_ID, 3, 400.0, anim::IDLE, 0)
+    });
+    let capsule = crate::rpg::Body {
+        id: TARGET_ID,
+        origin: Vec3::new(400.0, 0.0, 24.0),
+        frame: crate::rpg::frame_of(1),
+        crouched: false,
+        enemy: true,
+    }
+    .capsule();
+    // Where the zone's bolt stops: what it meets, or its whole way (its time up).
+    let far = from + Vec3::X * SPEED * 10.0;
+    let stop_x = match end {
+        End::Wall => 600.0,
+        End::Body => {
+            let t = gm_core::geom::sweep_sphere_capsule(from, far, RADIUS, &capsule)
+                .expect("in its way");
+            from.x + (far.x - from.x) * t
+        }
+        End::Unseen => 500.0,
+        End::Air => f32::INFINITY,
+    };
+    let others = |bolt: Option<EntityState>| -> Vec<EntityState> {
+        target.into_iter().chain(bolt).collect()
+    };
+    c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &others(None)))
+        .expect("a snapshot");
+    assert!(c.synced());
+    let mut effects = Effects::default();
+    let mut scene = Scene::new(dt);
+    let mut told = Told::default();
+    let mut mesh = FxMesh::default();
+    let mut found = Bolt {
+        ended: None,
+        impact: None,
+        impacts: 0,
+        hit: None,
+    };
+    // The zone's copy: from the tick it spawns, where it is each tick, until it stops.
+    let mut zone: Option<(u32, f32)> = None;
+    let mut gone = false;
+    let mut next = 2;
+    let mut arrived = 0.0;
+    let fired_at = 0.3;
+    let mut fired = false;
+    for frame in 0..(3.0 * fps) as usize {
+        let now = phase / fps + frame as f32 * frame_dt;
+        while next as f32 * dt + LATENCY <= now {
+            // The zone's bolt at tick `next`: on its line, `view` ticks of time behind the
+            // tick, from the tick it was spawned on, until it stops.
+            let bolt = zone.and_then(|(spawned, view)| {
+                // (Its forward step is taken out of its lifetime, as the zone's is.)
+                let age = (next as f32 - view) * dt;
+                let x = from.x + SPEED * age;
+                let alive = x < stop_x && age < life;
+                (next >= spawned && alive).then(|| EntityState {
+                    id: 500,
+                    spawn: SpawnInfo::Projectile {
+                        owner: OWN_ID,
+                        def: 0,
+                        input_tick: SHOT,
+                    },
+                    pos: quant::quantize_pos3([x, from.y, from.z]),
+                    yaw: quant::yaw_to_wire(0.0),
+                    pitch: quant::pitch_to_wire(0.0),
+                    vel: Some(quant::quantize_vel3([SPEED, 0.0, 0.0])),
+                    anim: 0,
+                    acting: 0,
+                    health: None,
+                    flags: 0,
+                    status: 0,
+                })
+            });
+            // The zone says the hit on the tick its bolt met the body, before its snapshot.
+            if let (End::Body, Some((spawned, view))) = (end, zone) {
+                let x = |k: u32| from.x + SPEED * (k as f32 - view) * dt;
+                if next > spawned && x(next) >= stop_x && x(next - 1) < stop_x {
+                    let at = Vec3::new(stop_x, from.y, from.z);
+                    told.push(word_of(&c, OWN_ID, TARGET_ID, at));
+                }
+            }
+            let mut s = Snapshot::new(next);
+            s.own = OwnState {
+                stamina: c.sheet.derived.stamina as u16,
+                focus: c.sheet.derived.focus as u16,
+                ..OwnState::default()
+            };
+            s.entities = others(bolt);
+            s.normalize(None);
+            // Gone once, on the tick after its last.
+            if bolt.is_none() && !gone && zone.is_some_and(|(spawned, _)| next > spawned) {
+                gone = true;
+                s.removed = vec![500];
+            }
+            c.on_snapshot(&world, &s.encode(None)).expect("a snapshot");
+            arrived = next as f32 * dt + LATENCY;
+            next += 1;
+        }
+        let t = c.render_tick((now - arrived) / dt);
+        effects.begin(frame_dt);
+        let seen = c.others_at(t);
+        // `App::own_bolts`, then `App::told`.
+        if effects.flying() {
+            heard_own_bolts(&c, &mut effects, dt);
+            let bodies: Vec<_> = rpg_bodies_of(&c, 1)
+                .iter()
+                .map(|b| (b.id, b.capsule()))
+                .collect();
+            for at in effects.fly(&world, &bodies) {
+                scene.landed(at);
+            }
+        }
+        let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
+        told_step(
+            &mut told,
+            t,
+            rate,
+            &seen,
+            OwnSpot::of(feet, false),
+            &mut effects,
+            &mut scene,
+        );
+        // `App::hear`.
+        read_tracks(&mut scene, c.tracks(), t, &hits_world);
+        let mut actions = Vec::new();
+        if !fired && now >= fired_at {
+            fired = true;
+            actions.push((
+                SHOT,
+                Action::Fire {
+                    ability: 1,
+                    step: 0,
+                    turn: (0.0, 0.0),
+                    kick: (0.0, 0.0),
+                    cone_deg: 0.0,
+                    headshot: 1.0,
+                    target: 0,
+                },
+            ));
+            // The zone runs the shot when the input comes, and steps it forward to the
+            // tick the client was looking at as it let go.
+            let spawned = ((now + LATENCY) / dt).ceil() as u32;
+            zone = Some((spawned, t));
+        }
+        let me = OwnNow {
+            id: OWN_ID,
+            pos: c.mover.mv.origin,
+            on_ground: true,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        };
+        scene.own(now, me, &[], &actions);
+        let heard: Vec<Cue> = scene.take(Vec3::ZERO).iter().map(|h| h.cue).collect();
+        let n = heard.iter().filter(|c| **c == Cue::Impact).count() as u32;
+        mark(&mut found.impact, frame, n > 0);
+        found.impacts += n;
+        // `App::own_launches`: the bolt flies from the hand the frame it is let go.
+        if !actions.is_empty() {
+            effects.launch(crate::fx::Shot {
+                tick: SHOT,
+                from,
+                vel: Vec3::X * SPEED,
+                fall: 0.0,
+                radius: RADIUS,
+                life,
+                pierce: 0,
+                ink: crate::fx::BOLT,
+            });
+        }
+        // `App::marks`: what is drawn.
+        mesh.clear();
+        effects.draw(Vec3::new(0.0, -300.0, 60.0), &mut mesh);
+        effects.end();
+        mark(&mut found.hit, frame, effects.sparked > 0);
+        if effects.bolts_drawn() > 0 {
+            found.ended = Some(frame);
+        }
+        c.prune(t);
+    }
+    assert!(fired, "let go");
+    found
+}
+
 /// The cases that went wrong, said (`--nocapture` shows them all).
 fn say(who: &str, counted: usize, wrong: &[String], more: &str) {
     println!(
@@ -979,4 +1214,48 @@ fn the_own_hit_is_shown_as_its_word_comes() {
         );
     }
     verdict("the own hand's hit", counted, &wrong, "");
+}
+
+/// FEEL.md 3.4: the own bolt's impact is heard on the frame its drawn flight ends, where it
+/// met the world or a body in this client's picture or where the zone's bolt stopped
+/// before its time was up, and once: the zone's copy of a shot the prediction made is
+/// silent as it goes, as it is when it comes. A flight that runs out in the air is not
+/// heard. The own hand's hit on a body is shown on the same frame (rule 5).
+#[test]
+fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
+    let mut wrong = Vec::new();
+    let mut counted = 0;
+    for end in [End::Wall, End::Body, End::Unseen, End::Air] {
+        for rate in [TickRate::COMBAT, TickRate::TOWN] {
+            let hz = rate.hz();
+            for fps in FPS {
+                for p in 0..PHASES {
+                    let found = own_bolt_case(rate, fps, p as f32 / PHASES as f32, end);
+                    counted += 1;
+                    let fine = match end {
+                        End::Air => found.impacts == 0,
+                        End::Body => {
+                            found.impacts == 1
+                                && found.impact == found.ended
+                                && found.hit == found.ended
+                        }
+                        End::Wall | End::Unseen => {
+                            found.impacts == 1 && found.impact == found.ended
+                        }
+                    };
+                    if !fine {
+                        wrong.push(format!(
+                            "own bolt, {end:?}, {hz} Hz, {fps} fps, phase {p}: drawn to frame \
+                             {}, impact {}, {} impacts, hit {}",
+                            frame_of(found.ended),
+                            frame_of(found.impact),
+                            found.impacts,
+                            frame_of(found.hit)
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    verdict("the own bolt", counted, &wrong, "");
 }

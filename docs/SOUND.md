@@ -125,7 +125,7 @@ correction), not travel.
 |---|---|
 | a projectile's first sample with its owner's body **behind it on its line of flight** (the bolt's direction is on the wire; the body within **96 units** of the line and no more than **1,500** back): it was launched here. A bolt's first sample is its shooter's lag ahead of the muzzle (PROTOCOL.md 7.4's forward step: hundreds of units), so no distance from the body would do | `launch`, at the owner's body |
 | the own body's projectile's first sample (the own body is not among the samples, and is always here), of a shot its prediction did not make; one it made was heard as it was let go (`cast`, below) and its copy from the zone is not heard again (FEEL.md 3.4, since 2026-12-24): the two are told apart by the client tick that fired it, as the drawing tells them apart | `launch`, at the listener |
-| a projectile gone, whose way on (twice its last step) hits the world, or that vanished within **48 units** of a body: it landed (the own bolt's too, for now: FEEL.md 9) | `impact`, where it was last |
+| a projectile gone, whose way on (twice its last step) hits the world, or that vanished within **48 units** of a body: it landed; not the zone's copy of a shot the own prediction made, whose impact is its drawn flight's (below; since 2026-12-24, FEEL.md 3.4) | `impact`, where it was last |
 | a projectile gone otherwise (it went out of sight), or first seen with no owner in sight behind it (it came into sight) | nothing |
 | a harmful area's first sample while its owner is in sight (the own body, or a body in the samples) | `burst` |
 
@@ -136,6 +136,7 @@ correction), not travel.
 |---|---|
 | a predicted `Action::Swing`, on the first frame whose predicted tick has reached its `active_from`, while its script still runs (at most one a frame): its strike, the frame its swing is drawn (FEEL.md 3.2, 3.3; it was heard as its arc step began, a wind-up early, until 2026-12-24) | `swing` |
 | a predicted `Action::Fire` or `Action::Area`, as it is let go | `cast` |
+| its bolt, drawn from the hand, ended on the world or on a body in the picture, or where the zone's bolt stopped short of its time: on the frame it is last drawn (`Effects::fly`, FEEL.md 3.4; the zone's copy's removal was heard until 2026-12-24) | `impact`, where it ended |
 | the zone's word on it became `STAGGER` / `DEAD` (`ClientState::own_anims`: every snapshot's state since the last frame, so that none between two snapshots of one frame is missed) | `stagger` / `death` |
 | landing and steps as for the bodies, from the mover's own ticks: the travel of each tick predicted this frame, measured across that tick alone (a reconciliation snaps the body between ticks and replays into a sink of its own: neither is travel, and nothing is heard twice) | `land`, `step_a` / `step_b` |
 

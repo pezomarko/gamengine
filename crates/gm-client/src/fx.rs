@@ -458,6 +458,10 @@ struct Tracer {
     /// Bodies it went through.
     through: Vec<u32>,
     over: bool,
+    /// Its end is where it met something: a wall or a body in this picture, or what the
+    /// zone's bolt met before its time was up (`heard`); and whether that was heard yet.
+    met: bool,
+    sounded: bool,
 }
 
 impl Tracer {
@@ -471,8 +475,18 @@ impl Tracer {
             bent: 0.0,
             through: Vec::new(),
             over: false,
+            met: false,
+            sounded: false,
             shot,
         }
+    }
+
+    /// Where its drawn flight ended on something, the first time this is asked after it
+    /// did: its impact (FEEL.md 3.4).
+    fn landed(&mut self) -> Option<Vec3> {
+        let first = self.met && !self.sounded;
+        self.sounded |= first;
+        first.then_some(self.pos)
     }
 
     fn at(&self, age: f32) -> Vec3 {
@@ -493,15 +507,23 @@ impl Tracer {
     }
 
     /// `dt` on: along its way until the first wall or body that stops it, where it is drawn
-    /// once more; the frame after that it is over.
-    fn fly(&mut self, dt: f32, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) {
+    /// once more; the frame after that it is over. Returns where its drawn flight ended
+    /// this frame, when it ended on something (`landed`): the frame it is drawn at its end,
+    /// or, when the zone's word of its end came after the drawn bolt had passed that place,
+    /// the frame it is no longer drawn.
+    fn fly(
+        &mut self,
+        dt: f32,
+        world: &dyn CollisionWorld,
+        bodies: &[(u32, Capsule)],
+    ) -> Option<Vec3> {
         if self.id.is_none() && self.age > UNHEARD_SECS {
             self.end = self.end.min(self.age);
         }
         self.over |= self.age >= self.end;
         self.age += dt;
         if self.over {
-            return;
+            return self.landed();
         }
         if self.id.is_some() {
             self.bent = (self.bent + dt / BEND_SECS).min(1.0);
@@ -529,6 +551,12 @@ impl Tracer {
         self.pos = was.lerp(next, stop);
         if stop < 1.0 {
             self.end = self.age;
+            self.met = true;
+        }
+        if self.age >= self.end {
+            self.landed()
+        } else {
+            None
         }
     }
 }
@@ -983,15 +1011,25 @@ impl Effects {
     }
 
     /// The own bolts in the air fly on by this frame's time, among the bodies as drawn.
-    pub fn fly(&mut self, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) {
-        for t in &mut self.tracers {
-            t.fly(self.dt, world, bodies);
-        }
+    /// Returns where the drawn flights that ended on the world or on a body this frame
+    /// ended: the own bolts' impacts, heard there and then (FEEL.md 3.4).
+    pub fn fly(&mut self, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) -> Vec<Vec3> {
+        let dt = self.dt;
+        self.tracers
+            .iter_mut()
+            .filter_map(|t| t.fly(dt, world, bodies))
+            .collect()
     }
 
     /// Whether an own bolt is in the air, or was a moment ago.
     pub fn flying(&self) -> bool {
         !self.tracers.is_empty()
+    }
+
+    /// The own bolts this frame draws: what the strike test asks of the drawn flight.
+    #[cfg(test)]
+    pub(crate) fn bolts_drawn(&self) -> usize {
+        self.tracers.iter().filter(|t| !t.over).count()
     }
 
     /// Whether an own bolt drawn from the hand is still on its way to `at` (LOOK.md 13.8:
@@ -1033,8 +1071,15 @@ impl Effects {
                 t.bend = aside - aside.project_onto(t.shot.vel);
             }
         }
+        // Gone short of its time (half a tick of slack: the zone's bolt flies its lifetime
+        // whole, its forward step included): it met something there, which this client's
+        // picture may not have.
         if let Some((last, more)) = gone {
-            t.end = t.end.min(t.time_to(last) + more);
+            let stopped = t.time_to(last) + more;
+            if stopped < t.end {
+                t.end = stopped;
+                t.met |= stopped < t.shot.life - more * 0.5;
+            }
         }
     }
 
@@ -1712,6 +1757,58 @@ mod tests {
             }
         });
         assert!((frames.last().unwrap().1[0].x - 240.0).abs() < 1.0);
+    }
+
+    /// FEEL.md 3.4: the drawn bolt says where its flight ended on something, on the frame
+    /// it is drawn there, once: a body (or a wall) in this picture, or where the zone's bolt
+    /// stopped short of its time though nothing is there here; not where its time ran out.
+    #[test]
+    fn the_own_bolt_says_where_it_landed() {
+        let body = Capsule {
+            a: Vec3::new(300.0, 0.0, 16.0),
+            b: Vec3::new(300.0, 0.0, 56.0),
+            radius: 16.0,
+        };
+        let ends = |bodies: &[(u32, Capsule)], told: &dyn Fn(&mut Effects, f32)| {
+            let world = gm_core::collide::BoxWorld::floor();
+            let mut fx = Effects::default();
+            fx.launch(Shot {
+                pierce: 0,
+                ..slash()
+            });
+            let mut ends = Vec::new();
+            for n in 1..120 {
+                fx.begin(1.0 / 60.0);
+                told(&mut fx, n as f32 / 60.0);
+                for at in fx.fly(&world, bodies) {
+                    ends.push((at, fx.bolts_drawn()));
+                }
+            }
+            ends
+        };
+        // A body: once, at its near side, its own size before it, drawn there that frame.
+        let e = ends(&[(3, body)], &|_, _| {});
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!((e[0].0.x - 272.0).abs() < 1.0 && e[0].1 == 1, "{e:?}");
+        // Its time up in the air: nothing.
+        assert!(ends(&[], &|_, _| {}).is_empty());
+        // The zone's bolt stopped at 240, short of its time: there.
+        let last = Vec3::new(240.0, 0.0, 40.0);
+        let e = ends(&[], &|fx, now| {
+            if now > 0.1 {
+                fx.heard(7, 31, last, Some((last, 0.0)));
+            }
+        });
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!((e[0].0.x - 240.0).abs() < 1.0 && e[0].1 == 1, "{e:?}");
+        // The zone's bolt flew its whole time: nothing.
+        let whole = Vec3::new(480.0, 0.0, 40.0);
+        let e = ends(&[], &|fx, now| {
+            if now > 0.1 {
+                fx.heard(7, 31, whole, Some((whole, 0.0)));
+            }
+        });
+        assert!(e.is_empty(), "{e:?}");
     }
 
     /// The zone's word of a hit comes before the own bolt is drawn at the wound: the word
