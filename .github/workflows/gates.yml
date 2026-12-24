@@ -86,8 +86,13 @@ jobs:
           - name: screens (every screen at every size; by UI script and by real keys and clicks)
             run: KEEP="$RUNNER_TEMP/logs" scripts/check-screens.sh --desktop
             logs: screens-desktop
-          - name: items (the gear term, worn items at the hub and in a zone; a stall and a sword through the client)
-            run: KEEP="$RUNNER_TEMP/logs" scripts/check-items.sh --desktop
+          # (The smithy's gate was in no lane until 2026-12-24. Its tests are the fast lane's, its
+          # binaries the ones check-items.sh has built.)
+          - name: items (the gear term, worn items at the hub and in a zone; a stall, a sword, the smith and the forge through the client)
+            run: |
+              KEEP="$RUNNER_TEMP/logs" scripts/check-items.sh --desktop || bad=1
+              SKIP_BUILD=1 SKIP_TESTS=1 KEEP="$RUNNER_TEMP/logs/smithy" scripts/check-smithy.sh --desktop || bad=1
+              exit "${bad:-0}"
             logs: items-desktop
           - name: people (parties at the hub and in two zones; a party, a trade and a hire through the client)
             run: KEEP="$RUNNER_TEMP/logs" scripts/check-party.sh --desktop
