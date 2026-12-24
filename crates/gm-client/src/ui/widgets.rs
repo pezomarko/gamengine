@@ -6,7 +6,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let s = self.scale;
         self.ground = Ground::Wood;
         self.canvas.layer(LAYER_PLATES);
-        if !self.canvas.frame(r.x, r.y, r.w, r.h, "panel", s, [1.0; 4]) {
+        if !self.canvas.frame(r.x, r.y, r.w, r.h, "window", s, [1.0; 4]) {
             self.canvas.rect(r.x, r.y, r.w, r.h, PLATE);
             self.outline(r, EDGE);
         }
@@ -31,10 +31,16 @@ impl<'a, C: Canvas> Ui<'a, C> {
         };
         let tw = self.canvas.width_in(self.title_face, s, &shown);
         self.canvas.layer(LAYER_PLATES);
-        let bar = Rect::new(r.x + 3.0 * s, r.y + 3.0 * s, r.w - 6.0 * s, title_h + pad);
+        // The bar inside the window's three lines, ending four dots over the first row.
+        let bar = Rect::new(
+            r.x + 3.0 * s,
+            r.y + 3.0 * s,
+            r.w - 6.0 * s,
+            title_h + pad - 3.0 * s,
+        );
         let framed = self
             .canvas
-            .frame(bar.x, bar.y, bar.w, bar.h, "panel_title", s, [1.0; 4]);
+            .frame(bar.x, bar.y, bar.w, bar.h, "window_bar", s, [1.0; 4]);
         self.canvas.layer(LAYER_INK);
         self.canvas.text_in(
             self.title_face,
@@ -383,7 +389,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if changed {
             *value = !*value;
         }
-        let side = self.ascent() + 4.0 * s;
+        // The skin's box is 14 dots: drawn at its own size, never stretched.
+        let side = (14.0 * s).min(r.h);
         let b = Rect::new(r.x, (r.y + (r.h - side) * 0.5).round(), side, side);
         self.canvas.layer(LAYER_PLATES);
         let piece = if *value { "check_on" } else { "check_off" };
@@ -512,7 +519,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.outline(r, EDGE);
         }
         self.canvas.layer(LAYER_INK);
-        let inner = r.inset(6.0 * s);
+        let inner = r.inset(3.0 * s);
         let drawn = icon.is_some_and(|k| {
             self.canvas
                 .icon(inner.x, inner.y, inner.w.min(inner.h), k, [1.0; 4])
@@ -542,18 +549,22 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.canvas.layer(LAYER_PLATES);
         let framed = self
             .canvas
-            .frame(r.x, r.y, r.w, r.h, "bar_frame", s, [1.0; 4]);
-        let inner = if framed { r.inset(3.0 * s) } else { r.inset(s) };
+            .frame(r.x, r.y, r.w, r.h, "bar_track", s, [1.0; 4]);
+        let inner = r.inset(s);
         if !framed {
-            self.canvas.rect(r.x, r.y, r.w, r.h, [0.0, 0.0, 0.0, 0.55]);
+            self.canvas.rect(r.x, r.y, r.w, r.h, WELL);
         }
         let w = (inner.w * frac.clamp(0.0, 1.0)).round();
-        if w > 0.0
-            && !self
+        if w > 0.0 {
+            if !self
                 .canvas
                 .image(inner.x, inner.y, w, inner.h, "bar_fill", fill)
-        {
-            self.canvas.rect(inner.x, inner.y, w, inner.h, fill);
+            {
+                self.canvas.rect(inner.x, inner.y, w, inner.h, fill);
+            }
+            // The fill's lit upper edge.
+            self.canvas
+                .rect(inner.x, inner.y, w, (2.0 * s).min(inner.h * 0.5), SHINE);
         }
         self.canvas.layer(LAYER_INK);
         if !text.is_empty() {

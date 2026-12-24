@@ -210,11 +210,15 @@ colour: `ui.text(Style::Head, Ink::Gold, x, y, "Vesna")`, `ui.measure(style, tex
 `ui.line_of(style)`. The styles are `Small`, `Text`, `Head`, `Big`, `Title`, `Display`; the
 inks `Bone`, `Dim`, `Off`, `Gold`, `Good`, `Bad`; the grounds `Wood` (a panel, `ui.plate`)
 and `Paper` (`ui.paper`: where the game speaks). `ui/theme.rs` maps them to what the bundle
-has. Until the skin's package gives each its own: `Small` is the text face at half the
-scale, `Text` and `Head` the text face, `Big`, `Title` and `Display` the title face; both
-grounds take today's colours; `paper` falls back to the panel's piece and `plate` to the
-tooltip's, and either to a flat plate without a bundle. The older calls (`label`, `ink`,
-`heading`, `small`, `paragraph` with a colour) stay until each screen is redone.
+has. Since the skin (LOOK.md 2.3 and 2.5, the same evening) each style is a face of its
+own, drawn at the whole scale (`Small` 18 px at 1080p, `Text` 22, `Head` 28, `Big` 40,
+`Title` 35 and `Display` 60 in the title face, for fixed strings only); an ink is a colour
+of the palette **by its ground** (bone on wood is ink on paper, gold on wood the red ink),
+every pair at 4.5 to 1 or better; `paper` and `plate` are pieces of the skin, flat without
+a bundle. The words on a piece stand on the piece (`theme::ground_on`: a key cap on wood is
+paper). The older calls (`label`, `ink`, `paragraph` with a colour) stay until each screen
+is redone; `small` draws in the small face and `heading` (a name over a body) in the head
+face.
 
 **The kit (2026-12-23, `ui/kit.rs`, `ui/tips.rs`, `ui/measure.rs`, `ui/layout.rs`).** What the
 redesigned screens are made of, on top of the widgets above:
@@ -292,19 +296,20 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 
 ### 4.1 Login
 
-Fields: email, password. A box: **show the password**. Buttons: **Log in**, **New
+Fields: account name, password. A box: **show the password**. Buttons: **Log in**, **New
 account**, **Quit**. "New account" shows a second password field (there is no reset by
-mail: a typo would lock the account away) and a line that says so: *the address is only a
-name: no mail is sent to it, and a lost password stays lost*. A password is 8 to 256
-characters, whatever the keyboard gives (said before sending). The email of the last
+mail: a typo would lock the account away) and a line that says what a name is made of and
+that a lost password stays lost. A new name is held to the hub's rule before it is sent
+(HUB.md 4); a login's is only looked up. A password is 8 to 256
+characters, whatever the keyboard gives (said before sending). The account name of the last
 successful login is remembered in the settings; a password never is, and it is cleared from
 memory when the hub has answered.
 
-What the hub can answer is said in words: wrong email or password; an account with this
-email exists; too many attempts; **banned, with the reason and the day it ends**
+What the hub can answer is said in words: wrong account name or password; the name is
+taken; too many attempts; **banned, with the reason and the day it ends**
 (ANTICHEAT.md 6); the hub does not answer.
 
-**In a browser** the login screen is the page's own form (`web/index.html`: email,
+**In a browser** the login screen is the page's own form (`web/index.html`: account name,
 password, "new account", which asks for the password twice like the desktop's), so that
 the browser can fill and remember them. The client runs
 behind it from the start and tells the page what it wants through `gmStatus`: `login`
@@ -599,7 +604,7 @@ through the same entry points as real events:
 
 ```
 wait screen characters        until that screen is up
-field email                   give the field with that label the keyboard (a click on it)
+field "Account name"          give the field with that label the keyboard (a click on it); #login.account is its id
 type someone@example.com      characters, as if typed
 key Enter                     Enter | Escape | Tab | BackTab | Backspace | Delete | Left | Right | Up | Down | Home | End | PageUp | PageDown
                               | I | O | E | P | K | C | G (the game's own keys that open a screen; G natively only, GM.md 4)

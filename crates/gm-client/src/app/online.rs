@@ -1771,9 +1771,8 @@ impl App {
             let swing = acted.and_then(|d| swing_of(&d.ability, predicted.dt));
             // The times of what it acts, for the clip it plays (MODELS.md 9.1).
             if let (Some(d), Some(a)) = (acted, self.active.as_mut()) {
-                a.avatars
-                    .acts
-                    .insert(e.id, gm_model::anim::Act::of(&d.ability, predicted.dt));
+                let act = gm_model::anim::Act::of(&d.ability, predicted.dt);
+                a.avatars.acting(e.id, act, Some(&d.key));
             }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
@@ -1836,7 +1835,7 @@ impl App {
         if anim != e.anim
             && let Some(a) = self.active.as_mut()
         {
-            a.avatars.acts.insert(e.id, SMITHING);
+            a.avatars.acting(e.id, SMITHING, Some("smithing"));
         }
         self.scene.bodies.push(Body {
             key: e.id,
@@ -2142,24 +2141,31 @@ impl App {
         }
     }
 
-    /// The fires of the map: in every forge (ITEMS.md 6.6) and on every campfire (SKILLS.md
-    /// 5), the coals' glow, flickering, and embers rising and dying as they go; drawn every
-    /// frame like the rest of the effects (LOOK.md 13.1: nothing is kept).
-    fn fires(&mut self, eye: Vec3) {
+    /// The fires of the map: in every forge (ITEMS.md 6.6), on every campfire (SKILLS.md
+    /// 5) and at every `gm_flame`, the coals' glow, flickering, and embers rising and dying
+    /// as they go; drawn every frame like the rest of the effects (LOOK.md 13.1: nothing
+    /// is kept).
+    pub(super) fn fires(&mut self, eye: Vec3) {
         let t = self.clock.started.elapsed().as_secs_f32();
         // A forge's bed of coals lies behind the mouth, a hand above the hearth's floor, as
         // wide as the hearth; a campfire's is on the ground, a third as wide.
         let forges = self.forges.iter().map(|f| {
             let yaw = f.yaw.to_radians();
             let facing = Vec3::new(yaw.cos(), yaw.sin(), 0.0);
-            (f.origin - facing * 40.0 + Vec3::Z * 20.0, yaw, 9.0)
+            (f.origin - facing * 40.0 + Vec3::Z * 20.0, yaw, 9.0, 0.0)
         });
         let camps = self
             .campfires
             .iter()
-            .map(|&c| (c + Vec3::Z * 4.0, 0.0, 3.0));
-        let beds: Vec<(Vec3, f32, f32)> = forges.chain(camps).collect();
-        for (n, (bed, yaw, spread)) in beds.into_iter().enumerate() {
+            .map(|&c| (c + Vec3::Z * 4.0, 0.0, 3.0, 0.0));
+        // A `gm_flame` (BUILDING.md, "Maps") burns where it stands: a torch's (size 1) is
+        // a third of a campfire's across, and a tongue where theirs are beds of coals.
+        let flames = self.bsp.flames();
+        let flames = flames.iter().map(|f| (f.origin, 0.0, f.size, 1.8 * f.size));
+        let beds: Vec<(Vec3, f32, f32, f32)> = forges.chain(camps).chain(flames).collect();
+        for (n, (bed, yaw, spread, tall)) in beds.into_iter().enumerate() {
+            // A fire smaller than a campfire has smaller glints and embers that rise less.
+            let small = (spread / 3.0).clamp(0.35, 1.0);
             let facing = Vec3::new(yaw.cos(), yaw.sin(), 0.0);
             let across = Vec3::new(-yaw.sin(), yaw.cos(), 0.0);
             if (bed - eye).length() > 1600.0 {
@@ -2171,10 +2177,11 @@ impl App {
                 let flicker = 0.6 + 0.4 * (t * (5.0 + kf * 0.7) + kf * 1.9 + seed).sin();
                 let at = bed
                     + across * ((kf - 3.0) * spread)
-                    + facing * (((kf * 2.1 + seed).sin()) * spread * 1.3);
+                    + facing * (((kf * 2.1 + seed).sin()) * spread * 1.3)
+                    + Vec3::Z * (tall * (3.0 - (kf - 3.0).abs()));
                 self.scene.fx.glint(
                     at,
-                    7.0 + 5.0 * flicker,
+                    (7.0 + 5.0 * flicker) * small,
                     eye,
                     [1.0, 0.55 + 0.25 * flicker, 0.12, 0.55 * flicker],
                 );
@@ -2183,8 +2190,8 @@ impl App {
             for k in 0..6 {
                 let kf = k as f32;
                 let phase = (t * 0.55 + kf * 0.17 + seed * 0.1).fract();
-                let rise = 70.0 * phase;
-                let sway = 6.0 * (t * 2.3 + kf * 2.7 + seed).sin();
+                let rise = 70.0 * phase * small;
+                let sway = 6.0 * small * (t * 2.3 + kf * 2.7 + seed).sin();
                 let at = bed
                     + across * ((kf - 2.5) * spread * 0.8 + sway)
                     + facing * (spread + 14.0 * phase)
@@ -2205,17 +2212,21 @@ impl App {
     /// The own body's times of what it acts (MODELS.md 9.1): the running script's, as the
     /// prediction has it, a round trip before the zone says so.
     fn own_act(&mut self, dt: f32) {
-        let act = self
-            .online
-            .as_ref()
-            .and_then(|o| o.client.as_ref())
-            .and_then(|c| {
-                let s = c.mover.script?;
-                c.sheet.kit.abilities.get(s.ability as usize)
-            })
-            .map(|ability| gm_model::anim::Act::of(ability, dt));
-        if let (Some(act), Some(a)) = (act, self.active.as_mut()) {
-            a.avatars.acts.insert(OWN, act);
+        let Some(o) = self.online.as_ref() else {
+            return;
+        };
+        let acted = o.client.as_ref().and_then(|c| {
+            let s = c.mover.script?;
+            c.sheet.kit.abilities.get(s.ability as usize)
+        });
+        // The kit's ability is the pack's by its id: its key is the pack's.
+        let key = acted
+            .and_then(|ability| (ability.id.0 as usize).checked_sub(1))
+            .and_then(|i| o.pack.as_ref()?.abilities.get(i))
+            .map(|d| d.key.as_str());
+        if let (Some(ability), Some(a)) = (acted, self.active.as_mut()) {
+            a.avatars
+                .acting(OWN, gm_model::anim::Act::of(ability, dt), key);
         }
     }
 

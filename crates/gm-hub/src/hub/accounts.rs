@@ -1,6 +1,9 @@
 //! Accounts and sessions (HUB.md 2): registering, logging in and out.
 
+use gm_hub_proto::names::{ADDRESS_MOST, account_key, check_account};
+
 use super::*;
+use crate::words;
 
 /// `HubRequest::Register`.
 pub(super) async fn register(
@@ -12,7 +15,7 @@ pub(super) async fn register(
     if !hub.auth_allowed(remote.ip()) {
         return Err(HubError::Busy);
     }
-    let email = normalize_email(&email)?;
+    let email = check_account(&email).map_err(|fault| HubError::Invalid(words::account(fault)))?;
     if password.chars().count() < 8 || password.len() > 256 {
         return Err(HubError::Invalid(
             "a password is 8 characters or more, and 256 bytes at most".into(),
@@ -45,10 +48,16 @@ pub(super) async fn login(
     if !hub.auth_allowed(remote.ip()) {
         return Err(HubError::Busy);
     }
-    let email = normalize_email(&email)?;
-    // An email nobody registered costs what a wrong password costs: the answer's
+    // No rule but the lookup: a name that could not be registered is a name nobody has.
+    // A name nobody registered costs what a wrong password costs: the answer's
     // time does not say which accounts exist.
-    let found = hub.db.account_by_email(&email).await?;
+    let email = account_key(&email);
+    // (Neither is ever stored, and Postgres refuses a text with a NUL.)
+    let found = if email.len() > ADDRESS_MOST || email.contains('\0') {
+        None
+    } else {
+        hub.db.account_by_email(&email).await?
+    };
     let (account, hash) = match found {
         Some((account, hash)) => (Some(account), hash),
         None => (None, hub.decoy_hash.clone()),

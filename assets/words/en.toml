@@ -2023,7 +2023,7 @@ tagline = ""                  # empty until the story pass
 [ui.login]
 title = "{game}"
 account = "Account name"
-account_hint = "Looks like an email address. Nothing is ever sent to it."
+account_hint = "3 to 32 characters: letters, digits and . _ - @"   # HUB.md 4; an old name with an @ may be longer
 password = "Password"
 password_again = "Password again"
 show_password = "Show the password"
@@ -2042,7 +2042,7 @@ cancel = "Cancel"
 
 # login and account errors (front.rs:170-185 `words`, 773-777; HubError's Display, protocol.rs:1201-1215)
 [ui.login_error]
-not_email = "The account name must look like an email address: name@place."
+no_account = "Type your account name first."
 short_password = "A password needs at least 8 characters."
 passwords_differ = "The two passwords are not the same."
 wrong = "Wrong account name or password."
@@ -2435,6 +2435,16 @@ text = "The connection broke. Log in again."                    # zone/conduct.r
 text = "You lost the connection to the game. Log in again."     # online.rs:440, 500 "disconnected: {reason}"
 [said.wrong_map]
 text = "This copy of the game is out of date. Download the new one to play."   # online.rs:464-576 (map hash, unknown map)
+
+# ---------- a new account's name (gm-hub-proto names::check_account; HUB.md 4) ----------
+[said.account_short]
+text = "An account name needs at least {need} characters."
+[said.account_long]
+text = "That account name is too long: {limit} characters at most."
+[said.account_space]
+text = "An account name has no spaces in it. Use . _ or - instead."
+[said.account_character]
+text = "An account name cannot have {text} in it. Use letters a to z, digits and . _ - @"
 
 # ---------- travel (FromZone::TravelRefused; HubError::Locked; menu.rs:269-273) ----------
 [said.travel_locked_rite]

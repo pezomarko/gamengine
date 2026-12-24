@@ -108,6 +108,20 @@ fn torso(p: &mut Pose, lean: f32, twist: f32) {
 
 /// The pose of one state at one moment.
 pub fn pose(i: &AnimInput) -> Pose {
+    let mut p = stance(i);
+    if !lies(i.state) {
+        finish(&mut p, i);
+    }
+    p
+}
+
+/// A body on the ground: nothing is laid over it (no crouch, no look).
+fn lies(state: u8) -> bool {
+    matches!(state, anim::DEAD | anim::DOWN)
+}
+
+/// The procedural pose of a stance, before the crouch and the look are laid over it.
+fn stance(i: &AnimInput) -> Pose {
     let mut p = Pose::REST;
     let t = i.t;
     match i.state {
@@ -272,7 +286,6 @@ pub fn pose(i: &AnimInput) -> Pose {
             p.rot[HIPS] = rx(0.8 * (t * 0.8).sin());
         }
     }
-    finish(&mut p, i);
     p
 }
 
@@ -326,10 +339,13 @@ pub struct Motion<'a> {
     pub clips: Option<&'a ClipSet>,
     /// What the right hand holds (`clips::hold`).
     pub hold: u8,
-    /// Something is in the left hand (a shield): the guard is the shield arm's, which no
-    /// clip of the set raises yet.
-    pub off: bool,
+    /// What the left hand holds (a shield), `hold::EMPTY` for nothing: the guard and the
+    /// parry are that hand's when it holds something (a row for its hold, else the
+    /// procedural shield arm).
+    pub off: u8,
     pub act: Option<Act>,
+    /// The key of the ability being acted: a row of its own wins over the hold's.
+    pub ability: Option<&'a str>,
 }
 
 impl Motion<'_> {
@@ -337,9 +353,42 @@ impl Motion<'_> {
     pub const NONE: Motion<'static> = Motion {
         clips: None,
         hold: hold::EMPTY,
-        off: false,
+        off: hold::EMPTY,
         act: None,
+        ability: None,
     };
+}
+
+/// The stances a body may cover ground in while its arms do something else: under them
+/// the hips and the legs are the stride's (MODELS.md 9.1).
+fn walks_under(state: u8) -> bool {
+    matches!(
+        state,
+        anim::WINDUP
+            | anim::SWING
+            | anim::RECOVER
+            | anim::CAST
+            | anim::GUARD
+            | anim::PARRY
+            | anim::RELOAD
+            | anim::USE
+    )
+}
+
+/// Ground speeds (units a second) between which the stride takes over the legs of a
+/// stance: none of it under the first, all of it over the second.
+const STRIDE_UNDER: (f32, f32) = (40.0, 100.0);
+
+/// The hips, the legs and the body's offset of `lower` under the spine, the arms and the
+/// head of `upper`. The upper body keeps the lean and the turn it has in `upper` (its
+/// hips' with its spine's), whichever way the hips under it now stand: a guard authored
+/// in a crouch keeps its bladed chest on legs that stand, and a blow leans into its cut
+/// over legs that run.
+fn splice(upper: &Pose, lower: &Pose) -> Pose {
+    let mut p = *lower;
+    p.rot[SPINE..=HAND_R].copy_from_slice(&upper.rot[SPINE..=HAND_R]);
+    p.rot[SPINE] = (lower.rot[HIPS].inverse() * upper.rot[HIPS] * upper.rot[SPINE]).normalize();
+    p
 }
 
 /// Ground speeds (units a second) between which a stride is blended from two clips; a
@@ -538,7 +587,7 @@ impl Animator {
         let clip = |p: &crate::clips::Play| set.clips.get(p.clip as usize).map(|c| (p.speed, c));
         let mut slower: Option<(u16, &Clip)> = None;
         let mut faster: Option<(u16, &Clip)> = None;
-        for (speed, c) in set.plays(anim::RUN, held).filter_map(clip) {
+        for (speed, c) in set.plays(anim::RUN, held, None).filter_map(clip) {
             if (speed as f32) <= self.speed {
                 if slower.is_none_or(|(s, _)| speed >= s) {
                     slower = Some((speed, c));
@@ -567,30 +616,93 @@ impl Animator {
         })
     }
 
-    /// The stance's pose from the set, when the set has a clip for it.
-    fn clip_pose(&mut self, i: &AnimInput, distance: f32, motion: &Motion<'_>) -> Option<Pose> {
-        let set = motion.clips?;
-        // The shield arm's guard has no clip yet.
-        if i.state == anim::GUARD && motion.off {
+    /// The stance's pose from the row the set plays for it, when it has one, and whether
+    /// the pose stands on the clip's own hips (a row laid over the procedural pose stands
+    /// on that pose's).
+    fn played(&self, set: &ClipSet, i: &AnimInput, motion: &Motion<'_>) -> Option<(Pose, bool)> {
+        // A guard and a parry are the left hand's when it holds something: a row for its
+        // hold, else the procedural shield arm.
+        let shielded = matches!(i.state, anim::GUARD | anim::PARRY) && motion.off != hold::EMPTY;
+        let held = if shielded { motion.off } else { motion.hold };
+        let windup = motion.act.map(|a| a.windup);
+        let play = set.play(i.state, held, motion.ability, windup)?;
+        if shielded && play.hold != held && play.ability == crate::clips::NONE {
             return None;
         }
-        let mut p = if i.state == anim::RUN {
-            self.stride(set, motion.hold, distance, i.hips_z)?
-        } else {
-            let clip = set.play(i.state, motion.hold)?;
-            clip.sample(clip_seconds(clip, i.state, i.t, motion.act), i.hips_z)
-        };
-        if !matches!(i.state, anim::DEAD | anim::DOWN) {
-            // The squat is measured from hips that stand level over the feet: a clip's own
-            // sunk or turned hips under it would put the feet through the floor and the
-            // head off the crouched hitbox.
-            if i.crouched && i.state != anim::COMMAND {
-                p.offset = Vec3::ZERO;
-                p.rot[HIPS] = Quat::IDENTITY;
-            }
-            finish(&mut p, i);
+        let clip = set.clip_of(play)?;
+        let mut p = clip.sample(clip_seconds(clip, i.state, i.t, motion.act), i.hips_z);
+        if let Some(legs) = set.clips.get(play.legs as usize) {
+            p = splice(&p, &legs.sample(i.t, i.hips_z));
         }
-        Some(p)
+        if play.flags & crate::clips::play::OVER == 0 {
+            return Some((p, true));
+        }
+        // Laid over: what the clip has moved since its first frame, on the stance's own
+        // procedural pose.
+        let first = clip.sample(0.0, i.hips_z);
+        let mut over = stance(i);
+        for b in 0..crate::clips::DRIVEN {
+            over.rot[b] = (over.rot[b] * (first.rot[b].inverse() * p.rot[b])).normalize();
+        }
+        over.offset += p.offset - first.offset;
+        Some((over, false))
+    }
+
+    /// A stride's or a jump's pose with the arms of the hold's carry, when the hold's idle
+    /// row is one (`play::CARRY`): what is held in two hands stays in them on the move.
+    fn carried(&self, set: &ClipSet, i: &AnimInput, held: u8, mut p: Pose) -> Pose {
+        let carry = set
+            .plays(anim::IDLE, held, None)
+            .find(|row| row.flags & crate::clips::play::CARRY != 0)
+            .and_then(|row| set.clip_of(row));
+        if let Some(clip) = carry {
+            let arms = clip.sample(i.t, i.hips_z);
+            p.rot[CLAVICLE_L..=HAND_R].copy_from_slice(&arms.rot[CLAVICLE_L..=HAND_R]);
+        }
+        p
+    }
+
+    /// The pose the body is on its way to: the stance's clip or, without one, its
+    /// procedural pose; the stride's legs under it when the body covers ground in a
+    /// stance of the arms; the crouch and the look over it.
+    fn target(&mut self, i: &AnimInput, distance: f32, motion: &Motion<'_>) -> Pose {
+        let set = motion.clips;
+        let strides = i.state == anim::RUN || (walks_under(i.state) && self.speed > STRIDE_UNDER.0);
+        let stride = match set {
+            Some(set) if strides => self.stride(set, motion.hold, distance, i.hips_z),
+            _ => None,
+        };
+        let (mut p, mut clipped) = match (i.state, stride) {
+            (anim::RUN, Some(stride)) => (stride, true),
+            (_, stride) => {
+                let (base, clipped) = set
+                    .and_then(|set| self.played(set, i, motion))
+                    .unwrap_or_else(|| (stance(i), false));
+                let (from, to) = STRIDE_UNDER;
+                match stride {
+                    Some(stride) => {
+                        let w = ((self.speed - from) / (to - from)).clamp(0.0, 1.0);
+                        (base.blend(&splice(&base, &stride), w), clipped || w > 0.0)
+                    }
+                    None => (base, clipped),
+                }
+            }
+        };
+        if lies(i.state) {
+            return p;
+        }
+        if let (Some(set), true, anim::RUN | anim::AIR) = (set, clipped, i.state) {
+            p = self.carried(set, i, motion.hold, p);
+        }
+        // The squat is measured from hips that stand level over the feet: a clip's own
+        // sunk or turned hips under it would put the feet through the floor and the
+        // head off the crouched hitbox.
+        if i.crouched && i.state != anim::COMMAND && std::mem::take(&mut clipped) {
+            p.offset = Vec3::ZERO;
+            p.rot[HIPS] = Quat::IDENTITY;
+        }
+        finish(&mut p, i);
+        p
     }
 
     /// `advance_posture`, with what lets a stance be drawn from an authored clip
@@ -639,9 +751,7 @@ impl Animator {
             weight,
             crouched,
         };
-        let target = self
-            .clip_pose(&input, distance, motion)
-            .unwrap_or_else(|| pose(&input));
+        let target = self.target(&input, distance, motion);
         self.current = if self.fade >= 1.0 {
             target
         } else {
@@ -854,24 +964,40 @@ mod tests {
         blow.rest = 20;
         let slow = Clip::new("slow", 30, true, 2.0, frames(31, THIGH_L, 12.0));
         let fast = Clip::new("fast", 30, true, 6.0, frames(21, THIGH_L, 18.0));
-        let play = |state, held, clip, speed| Play {
-            state,
-            hold: held,
-            clip,
-            speed,
-        };
+        // A flinch: the head nods four degrees a frame for ten frames.
+        let flinch = Clip::new("flinch", 30, false, 0.0, frames(11, HEAD, 4.0));
         ClipSet {
-            clips: vec![blow, slow, fast],
+            clips: vec![blow, slow, fast, flinch],
             plays: vec![
-                play(anim::WINDUP, hold::BLADE, 0, 0),
-                play(anim::SWING, hold::BLADE, 0, 0),
-                play(anim::RECOVER, hold::BLADE, 0, 0),
-                play(anim::RUN, hold::ANY, 1, 60),
-                play(anim::RUN, hold::ANY, 2, 260),
+                Play::plain(anim::WINDUP, BLADE, 0, 0),
+                Play::plain(anim::SWING, BLADE, 0, 0),
+                Play::plain(anim::RECOVER, BLADE, 0, 0),
+                Play::plain(anim::RUN, hold::ANY, 1, 60),
+                Play::plain(anim::RUN, hold::ANY, 2, 260),
+                // The blow's arm over the slow stride's legs, for a staff's guard.
+                Play {
+                    legs: 1,
+                    ..Play::plain(anim::GUARD, STAFF, 0, 0)
+                },
+                // The flinch laid over the procedural stagger.
+                Play {
+                    flags: crate::clips::play::OVER,
+                    ..Play::plain(anim::STAGGER, hold::ANY, 3, 0)
+                },
+                // A staff's idle is the blow's arm, and it is carried on the move.
+                Play {
+                    flags: crate::clips::play::CARRY,
+                    ..Play::plain(anim::IDLE, STAFF, 0, 0)
+                },
             ],
-            holds: vec![("sword".into(), hold::BLADE)],
+            holds: vec![("sword".into(), BLADE), ("staff".into(), STAFF)],
+            abilities: Vec::new(),
         }
     }
+
+    /// The named holds of the made-up set.
+    const BLADE: u8 = 1;
+    const STAFF: u8 = 2;
 
     /// The right upper arm's turn in a pose of the made-up blow, in frames of that clip.
     fn blow_frame(p: &Pose) -> f32 {
@@ -901,9 +1027,9 @@ mod tests {
         ] {
             let motion = Motion {
                 clips: Some(&set),
-                hold: hold::BLADE,
-                off: false,
+                hold: BLADE,
                 act: Some(act),
+                ..Motion::NONE
             };
             let mut a = Animator::new(anim::IDLE);
             let step = 0.005;
@@ -956,18 +1082,17 @@ mod tests {
     #[test]
     fn without_the_set_or_a_clip_for_the_stance_the_pose_is_the_procedural_one() {
         let set = made_up_set();
-        let walked = Vec3::new(3.0, 0.0, 0.0);
+        let walked = Vec3::ZERO;
         for (state, held) in [
-            (anim::GUARD, hold::BLADE),
-            (anim::WINDUP, hold::STAFF),
+            (anim::GUARD, BLADE),
+            (anim::WINDUP, STAFF),
             (anim::IDLE, hold::EMPTY),
         ] {
             let (mut plain, mut with) = (Animator::new(state), Animator::new(state));
             let motion = Motion {
                 clips: Some(&set),
                 hold: held,
-                off: false,
-                act: None,
+                ..Motion::NONE
             };
             for _ in 0..20 {
                 let a = plain.advance_posture(state, false, 0.016, walked, 5.0, 29.0, 0.0);
@@ -976,6 +1101,7 @@ mod tests {
             }
         }
         // And a client without the set draws every stance as before.
+        let walked = Vec3::new(3.0, 0.0, 0.0);
         let (mut plain, mut none) = (Animator::new(anim::RUN), Animator::new(anim::RUN));
         let a = plain.advance_posture(anim::RUN, false, 0.016, walked, 0.0, 29.0, 0.0);
         let b = none.advance_motion(
@@ -996,9 +1122,7 @@ mod tests {
         let set = made_up_set();
         let motion = Motion {
             clips: Some(&set),
-            hold: hold::EMPTY,
-            off: false,
-            act: None,
+            ..Motion::NONE
         };
         let hips = 30.0;
         let thigh = |p: &Pose| p.rot[THIGH_L].angle_between(Quat::IDENTITY).to_degrees();
@@ -1077,6 +1201,87 @@ mod tests {
             (stride - 4.0 * hips).abs() < 2.0,
             "a stride of {stride} units"
         );
+    }
+
+    /// A row may take its legs from another clip, be laid over the procedural pose, and a
+    /// body that covers ground in a stance of the arms strides under it.
+    #[test]
+    fn legs_of_another_clip_a_clip_laid_over_and_the_stride_under_a_blow() {
+        let set = made_up_set();
+        let hips = 30.0;
+        let settle = |state: u8, held: u8, moved: f32| {
+            let motion = Motion {
+                clips: Some(&set),
+                hold: held,
+                ..Motion::NONE
+            };
+            let mut a = Animator::new(state);
+            let mut p = Pose::REST;
+            for _ in 0..40 {
+                p = a.advance_motion(state, false, 0.01, Vec3::X * moved, 0.0, hips, 0.0, &motion);
+            }
+            (p, a)
+        };
+        // The staff's guard: the blow's arm (raised to its strike mark, frame ten, and
+        // drifting on from there), on the slow stride's legs, which turn on with the time.
+        let (guard, _) = settle(anim::GUARD, STAFF, 0.0);
+        assert!(
+            (10.0..12.0).contains(&blow_frame(&guard)),
+            "{}",
+            blow_frame(&guard)
+        );
+        let thigh = guard.rot[THIGH_L]
+            .angle_between(Quat::IDENTITY)
+            .to_degrees();
+        assert!(
+            (thigh - 0.4 * 30.0 * 12.0).abs() < 1.0,
+            "the legs clip's thigh: {thigh}"
+        );
+        // The flinch over the stagger: the procedural stagger's own pose everywhere but in
+        // the head, which has the clip's forty degrees more.
+        let (staggered, a) = settle(anim::STAGGER, hold::EMPTY, 0.0);
+        let plain = stance(&AnimInput {
+            state: anim::STAGGER,
+            t: a.t,
+            hips_z: hips,
+            ..AnimInput::default()
+        });
+        assert!(staggered.rot[SPINE].angle_between(plain.rot[SPINE]) < 1e-3);
+        let more = staggered.rot[HEAD]
+            .angle_between(plain.rot[HEAD])
+            .to_degrees();
+        assert!((more - 40.0).abs() < 0.5, "{more}");
+        // A wind-up standing still keeps the clip's (still) legs; at a run the left thigh
+        // is the fast stride's, and the arm is still the blow's.
+        let (still, _) = settle(anim::WINDUP, BLADE, 0.0);
+        assert!(still.rot[THIGH_L].angle_between(Quat::IDENTITY) < 1e-3);
+        let (running, a) = settle(anim::WINDUP, BLADE, 2.6);
+        let want = a.phase * 360.0;
+        let want = if want > 180.0 { 360.0 - want } else { want };
+        let thigh = running.rot[THIGH_L]
+            .angle_between(Quat::IDENTITY)
+            .to_degrees();
+        assert!(
+            (thigh - want).abs() < 3.0,
+            "the stride's thigh {thigh} for {want}"
+        );
+        assert!((blow_frame(&running) - blow_frame(&still)).abs() < 0.2);
+        // A hold whose idle is carried keeps that idle's arms over the stride (0.4 s into
+        // the made-up clip: frame twelve); another hold's arms are the stride's own.
+        let (carried, _) = settle(anim::RUN, STAFF, 2.6);
+        assert!(
+            (blow_frame(&carried) - 12.0).abs() < 0.3,
+            "{}",
+            blow_frame(&carried)
+        );
+        assert!(
+            carried.rot[THIGH_L]
+                .angle_between(Quat::IDENTITY)
+                .to_degrees()
+                > 3.0
+        );
+        let (plain, _) = settle(anim::RUN, BLADE, 2.6);
+        assert!(blow_frame(&plain).abs() < 0.1);
     }
 
     #[test]

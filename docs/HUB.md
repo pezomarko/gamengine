@@ -205,7 +205,7 @@ SessionToken {
 
 ```
 CharacterState {
-    build: Build,                   // MATRIX.md 9, validated at every write
+    build: Build,                   // MATRIX.md 9; told at the claim; ignored in a save and a handoff since v25
     zone: Option<ZoneId>,           // where the position belongs; None = spawn
     position: [f32; 3], yaw: f32,
     viewport: u8,                   // last viewport preference
@@ -213,9 +213,13 @@ CharacterState {
 }
 ```
 
-The zone saves every **30 s**, on `Bye`, on disconnect, on handoff, when it stops, and at once
-when it takes a respec (MATRIX.md 9.1), telling the player only after the hub answered; `build`
-is the one the character chose, a build pending its respawn in a team zone included. The hub
+The zone saves every **30 s**, on `Bye`, on disconnect, on handoff and when it stops. **The
+build is not a save's to write** (MATRIX.md 25, 2026-12-23): the state still carries one, and
+the hub neither validates nor stores it. A build changes at creation, in the repair at `Enter`
+and by a zone's `SetBuild` (3.9), so what a body wore in a team zone (a preset from the arena's
+keys, a bot's counter-pick, a game master's respec) is never the character's. Until that day a
+save wrote the build, and a zone saved at once when it took a respec: a character came home from
+the arena as the preset it had put on, with another body. The hub
 accepts a `Save` or `Handoff` only from the zone the character is in (`location.zone` equals the
 zone authenticated by `ZoneHello`); a late save from an origin zone after a handoff, or a rogue
 zone writing someone else's character, is refused with `NotFound`. Streams are unordered, so this
@@ -372,8 +376,8 @@ it does not know goes on to the next: one stream, one notice.
   (`SESSION_LIFETIMES`), at its `Logout`, and at a ban; an account has eight at once, and
   a ninth login ends the one used longest ago. Sessions that have run out are forgotten
   once a minute.
-- **Login timing.** An email no account has costs the same password hash as one that has
-  (a fixed decoy), so the time to `Credentials` does not say which emails exist.
+- **Login timing.** A name no account has costs the same password hash as one that has
+  (a fixed decoy), so the time to `Credentials` does not say which accounts exist.
 - **Names** (`gm_hub_proto::names`): trimmed; two characters or more, 24 bytes at most; a
   letter first (ASCII or one of `č ć đ š ž` and their capitals); then letters, digits,
   and single spaces, hyphens and apostrophes between them. Not a reserved word (`zone`,
@@ -421,11 +425,17 @@ it does not know goes on to the next: one stream, one notice.
     `GearReading.journey`, read in the reading's transaction, and in
     `CharacterSummary.journey`. A pass of any stage's trial tells the character's zone a
     new reading, as a ladder step's did.
-  - On the wire and answered `that is not built yet`: `SetBuild { character, build }` from
-    the zone a character plays in (its points, elements and mode until the rite; never its
-    body; `HubError::Bound` after), `ZoneEconOp::RiteView { character }` (answered
-    `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }` (answered
-    `Gear`). `gm-hub/src/hub/build.rs` and `gm-hub/src/rite.rs` hold them.
+  - **`SetBuild { character, build }`** (built 2026-12-23, MATRIX.md 25;
+    `gm-hub/src/hub/build.rs`), from the zone a character plays in (any other is
+    `Unauthorized`): a bound character is refused (`HubError::Bound`); the build must name
+    the character's own body (`a body is for keeps: ...`) and slot nothing by hand
+    (`nothing is bought: ...`); of the rest the hub takes the mode, the attributes and the
+    aspects and makes the build of that body (`Build::of_body`), validates it and stores it
+    in one statement that a rite performed meanwhile wins (`Db::set_build_unbound`).
+    Answered `Gear`: the reading after the change. Logged as `build` in `zones_log`.
+  - On the wire and answered `that is not built yet`: `ZoneEconOp::RiteView { character }`
+    (answered `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }`
+    (answered `Gear`); `gm-hub/src/rite.rs` holds them.
   - **Until the bind is built, the Warden's fall is still the rite**: on a pass of
     `warden` the hub writes `rite` too and wakes the Essence in the weapon in hand, as
     SKILLS.md 4 has it. The bind takes this away.
@@ -620,9 +630,27 @@ ITEMS.md 2 and 3.3); Phase 12 adds `parties`, `party_members`, `party_invites`,
 start in order; the hub refuses to start on an unknown newer schema.
 
 Passwords: argon2id with the crate defaults (19 MiB, 2 iterations, parallelism 1), one hash per
-account, never logged. Emails are stored lowercase and trimmed. A `Register` with an existing
-email answers `Taken`: an address is not a secret here (nothing is ever mailed to it), and
-`Login` no longer tells which exist by its timing (3.8).
+account, never logged.
+
+**An account name is a name** (2026-12-23; `names::check_account`, asked by the hub at a
+`Register` and by the client before it sends one). 3 to 32 characters: the letters a to z, the
+digits, `.`, `_` and `-`. A name with an `@` is held to the rule of before instead (254 bytes at
+most, no spaces, no control characters), so every address that could be registered still can be,
+and no row was rewritten. The column and the messages keep the name `email`: the wire did not
+change.
+
+- **Case.** A name is kept and looked up trimmed and in small letters, as addresses always
+  were: `Pezo` and `pezo` are one account, by the unique index on the stored text.
+- **Refusals** are `Invalid` with a sentence of the words table (`said.account_short`, `_long`,
+  `_space`, `_character`, which names the character), and `Taken`. An account name is not a
+  secret here: `Register` says that one is taken.
+- **A login is held to no rule but the lookup.** A name nobody has, one that could not be
+  registered included, and a wrong password are one answer, `Credentials`, and cost one
+  password hash (3.8). Until now a login with a malformed address was refused before the hash.
+- **Rejected:** a real address, confirmed by mail (nothing is mailed, and there is no
+  recovery to use it for); spaces (two names would differ by what nobody sees); letters beyond
+  a to z in a plain name (look-alikes, and a keyboard without them locks its owner out);
+  cutting names with an `@` to 32 characters (the capture harness makes some of 34).
 
 ## 5. Budgets and acceptance (PLAN.md 11.8 Phase 4)
 

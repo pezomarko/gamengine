@@ -1,6 +1,7 @@
 //! The zone process: tick loop over `gm_core::sim::Zone`, sessions, snapshots and reports.
 
 mod arrivals;
+mod build;
 mod conduct;
 mod events;
 mod gear;
@@ -175,9 +176,9 @@ fn replay_event(ev: &ZoneEvent) -> Option<gm_replay::Event> {
             },
             absorbed,
         },
-        ZoneEvent::Killed { victim, killer } => Event::Killed { victim, killer },
+        ZoneEvent::Killed { victim, killer, .. } => Event::Killed { victim, killer },
         ZoneEvent::Parried { defender, attacker } => Event::Parried { defender, attacker },
-        ZoneEvent::GuardBroken(id) => Event::GuardBroken(id),
+        ZoneEvent::GuardBroken { defender: id, .. } => Event::GuardBroken(id),
         ZoneEvent::Respawned(id) => Event::Respawned(id),
         ZoneEvent::ProjectileSpawned {
             id,

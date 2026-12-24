@@ -34,7 +34,7 @@ or `Refused` with why.
 | `Ability(AbilityTuning)` | numbers set outright on one ability, in milliseconds: `cast_ms` (the last step's moment, earlier steps in proportion), `windup_ms`, `active_ms`, `recovery_ms`, `cooldown_ms`; each `None` leaves the tempo's value; all `None` forgets the ability. |
 | `ResetTuning` | the content as loaded. |
 | `Heal { everyone }` | full health, stamina and focus, every cooldown ready, every status gone, where the body stands; nothing for a dead body. |
-| `Respec(build)` | the build **now**, where the body stands, with full pools: validated as a respec is (the thirty points and the kit's budget of 40, MATRIX.md 9), told as a `Respawned` so the own prediction and everyone's picture of the body switch as they do at a respawn. |
+| `Respec(build)` | the build **now**, where the body stands, with full pools: validated as a respec is (the thirty points and the kit's budget of 40, MATRIX.md 9), told as a `Respawned` so the own prediction and everyone's picture of the body switch as they do at a respawn. Since 2026-12-23 (MATRIX.md 25) it is a costume for the stay in that zone: a save no longer writes a build, so the hub keeps the character's own. |
 
 A tuning is applied to the pack **as loaded** (`gm_core::tuning::Tuning::apply`), never to
 one already tuned, so every change is reversible; what comes out is validated as content is

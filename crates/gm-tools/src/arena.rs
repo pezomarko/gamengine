@@ -12,11 +12,13 @@ const CEILING: f32 = 320.0;
 
 const BAKE: Bake = Bake::indoors(10, [190, 200, 230]);
 
-/// No sky; the dust of the floor in the air.
+/// No sky; a little of the floor's dust in the air, dark, so that the far base is a tone
+/// further off and nobody is hidden in it. (Pale dust at 0.0003 turned the hall to mist:
+/// half the far wall's colour was fog. Seen in the first captures, LOOK.md 14.4.)
 const AIR: Air = Air {
     sky: None,
     sun_color: None,
-    fog: Some((0.0003, [150, 135, 110])),
+    fog: Some((0.00008, [96, 86, 72])),
 };
 
 /// The arena as `.map` text.

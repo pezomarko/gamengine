@@ -2,7 +2,7 @@
 
 step log in
 wait screen login
-field email
+field #login.account
 type {EMAIL}
 field password
 type {PASSWORD}
@@ -31,10 +31,13 @@ step the entry, with the squad
 @rpg look 0 20
 sleep 2
 shot 51-dungeon-entry
-hold W 1.2
+# Round the tank, which stands before its commander and is not walked through.
+hold D 0.5
+hold W 1.6
 sleep 0.5
 shot 52-dungeon-gate
-hold W 0.8
+hold A 0.6
+hold W 1.6
 sleep 2
 shot 53-dungeon-fight
 quit

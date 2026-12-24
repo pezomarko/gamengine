@@ -113,6 +113,14 @@ fn the_town_is_walkable_from_the_gateway_to_everything_in_it() {
             );
         }
     }
+    // The sound gate's walk (scripts/check-sound.sh, `--start -480,180,40,0`): five seconds
+    // of running, 1,600 units, against nothing.
+    let (from, to) = (
+        Vec3::new(-480.0, 180.0, 25.0),
+        Vec3::new(1600.0, 180.0, 25.0),
+    );
+    let run = bsp.trace(Hull::Player, from, to);
+    assert!(run.fraction >= 1.0, "the walk stops at {:?}", run.end);
     // Nobody walks into a gate's mouth, or out of the Yard's shut south gate.
     for shut in [
         Vec3::new(0.0, 1328.0, 24.0),
@@ -128,40 +136,98 @@ fn the_town_is_walkable_from_the_gateway_to_everything_in_it() {
 }
 
 #[test]
-fn the_dungeon_is_walkable_from_the_entry_to_the_warden() {
+fn the_dungeon_goes_down_room_by_room_from_the_entry_to_the_altar() {
     let (bsp, seeds) = load("dungeon");
     let t0 = Instant::now();
     let grid = NavGrid::build(&bsp, &seeds);
     let took = t0.elapsed();
     println!("dungeon: {} nodes in {took:?}", grid.len());
-    let entry = Vec3::new(-1900.0, 0.0, 24.0);
-    let hall = Vec3::new(96.0, 480.0, 24.0);
-    let warden = Vec3::new(1600.0, 352.0, 88.0);
-    let to_hall = grid.path_between(entry, hall).expect("the passage");
-    let to_warden = grid.path_between(entry, warden).expect("the stair");
-    println!(
-        "entry to the hall {:.0} u, entry to the Warden {:.0} u",
-        length(&to_hall),
-        length(&to_warden)
-    );
-    // Through the passage with its two turns, not through rock: well over the straight line.
-    assert!(length(&to_hall) > 2300.0, "{}", length(&to_hall));
+    // The rooms in the order they are met (`gm-tools`' dungeon.rs): a body on each floor.
+    let entry = Vec3::new(-1920.0, 0.0, 24.0);
+    let gate = Vec3::new(-1152.0, 0.0, -40.0);
+    let hall = Vec3::new(-128.0, 0.0, -136.0);
+    let antechamber = Vec3::new(832.0, 256.0, -232.0);
+    let warden = Vec3::new(1152.0, -960.0, -360.0);
+    let altar = Vec3::new(1152.0, -2032.0, -424.0);
+    let mut walked = 0.0;
+    for (name, from, to) in [
+        ("the gate", entry, gate),
+        ("the hall", gate, hall),
+        ("the antechamber", hall, antechamber),
+        ("the Warden", antechamber, warden),
+        ("the altar", warden, altar),
+    ] {
+        let path = grid.path_between(from, to).expect(name);
+        // Down by the stairs, not over an edge, and there is a way back up them.
+        let steps = path.windows(2).map(|w| w[0].z - w[1].z);
+        let steepest = steps.fold(0.0, f32::max);
+        assert!(steepest <= 18.0, "{name}: a drop of {steepest}");
+        assert!(grid.path_between(to, from).is_some(), "{name}: no way back");
+        walked += length(&path);
+        println!("{name}: {:.0} u, {walked:.0} from the entry", length(&path));
+    }
+    let to_warden = grid.path_between(entry, warden).expect("the descent");
+    println!("entry to the Warden: {:.0} u", length(&to_warden));
     assert!(
         (3800.0..5200.0).contains(&length(&to_warden)),
         "{}",
         length(&to_warden)
     );
-    // The stair is climbed: the path ends on the hall's raised floor.
-    assert!(to_warden.last().unwrap().z > 80.0);
-    assert!(
-        to_warden.iter().any(|p| p.z > 30.0 && p.z < 80.0),
-        "by the steps"
-    );
-    // The PVS cuts: the entry hall does not see the Warden's hall.
-    let a = bsp.leaf_for_point(entry + Vec3::Z * 22.0);
-    let b = bsp.leaf_for_point(warden + Vec3::Z * 22.0);
-    let row = bsp.decompress_pvs(a);
-    assert!(!Bsp::leaf_in_pvs(&row, b), "the entry hall sees the Warden");
+    // The venomers' gallery is climbed by its steps.
+    let gallery = Vec3::new(992.0, 64.0, -168.0);
+    let up = grid
+        .path_between(antechamber, gallery)
+        .expect("the gallery's steps");
+    assert!(up.last().unwrap().z > -180.0);
+
+    // The PVS cuts: the entry does not see the Warden. (Straight down the axis it sees
+    // through the portal into the Hall, and no farther.)
+    let eye = Vec3::Z * 22.0;
+    let row = bsp.decompress_pvs(bsp.leaf_for_point(entry + eye));
+    let leaf = bsp.leaf_for_point(warden + eye);
+    assert!(!Bsp::leaf_in_pvs(&row, leaf), "the entry sees the Warden");
+    let sight = bsp.trace(Hull::Point, entry + eye, antechamber + eye);
+    assert!(sight.fraction < 1.0, "the entry sees the Antechamber");
+    // Whoever stands at the shrine is out of the sight of both venomers' posts: stepping
+    // back to it is the Antechamber's lesson.
+    let shrine = Vec3::new(832.0, 512.0, -232.0);
+    let posts = bsp.creature_posts();
+    let venomers: Vec<_> = posts
+        .iter()
+        .filter(|p| p.encounter == "antechamber")
+        .collect();
+    assert_eq!(venomers.len(), 2);
+    for v in venomers {
+        for body in [Vec3::ZERO, Vec3::X * 14.0, Vec3::X * -14.0, eye] {
+            let sight = bsp.trace(Hull::Point, v.origin + eye, shrine + body);
+            assert!(sight.fraction < 1.0, "{:?} sees the shrine", v.origin);
+        }
+    }
+    // What the journey reads (`Bsp::areas`, `goals`, `points`): a place a room, none of them
+    // practice ground; a marker for each stage passed here, the shrine and the way back.
+    let areas = bsp.areas();
+    assert!(areas.iter().all(|a| !a.practice), "{areas:?}");
+    let in_area = |key: &str, at: Vec3| {
+        let area = areas.iter().find(|a| a.key == key).expect(key);
+        at.cmpge(area.min).all() && at.cmple(area.max).all()
+    };
+    let goals = bsp.goals();
+    for (goal, place) in [
+        ("to:town", "threshold"),
+        ("gate", "gate"),
+        ("hall", "hall"),
+        ("antechamber", "antechamber"),
+        ("shrine", "antechamber"),
+        ("warden", "warden"),
+        ("rite", "altar_room"),
+    ] {
+        let at = goals.iter().find(|g| g.key == goal).expect(goal).origin;
+        assert!(in_area(place, at), "{goal} at {at:?} is not in {place}");
+    }
+    assert_eq!((areas.len(), goals.len()), (6, 7));
+    let altars = bsp.points("gm_altar");
+    assert_eq!(altars.len(), 1);
+    assert!((altars[0] - altar).truncate().length() < 120.0, "in reach");
     #[cfg(not(debug_assertions))]
     assert!(took.as_millis() < 500, "nav build took {took:?}");
 }
