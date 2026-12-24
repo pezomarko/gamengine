@@ -272,6 +272,10 @@ async fn a_pass_before_its_turn_is_refused_and_said_so() {
         (ran.trials, essence),
         (["arrival", "gate", "yard"].map(String::from).to_vec(), None)
     );
+    // The zone has read the books again: his stage is the Hall, and he is out of the
+    // Warden's room for good (one fight, no more).
+    let fights = b.cleared.iter().filter(|(name, _)| name == "warden");
+    assert_eq!(fights.count(), 1, "{:?}", b.cleared);
     // The Warden drops his own two silver; the pass that was not written paid nothing.
     assert_eq!(ran.coin, 2);
     let warden = b.results.iter().find(|r| r.key == "warden");

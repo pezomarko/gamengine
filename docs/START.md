@@ -473,7 +473,14 @@ After it the map points at what the world offers next: the arena, the smith, hir
     Warden without a drop.
   - **A party of mixed progress**: each is held at his own stage. The room stands again for the one
     behind; those ahead are told for whom and may fight it beside him, and the rules of taking part
-    say whose pass it is. A missed stage is made up the same way.
+    say whose pass it is.
+  - **A missed stage is made up the same way**, and it is no rare thing. Measured offline (eight
+    starter bodies, twelve seeds each, the harness's leaders): under the morning's rule a later pass
+    was written over a missing earlier one in 2 of 96 runs alone, and in 15 of 56 beside a partner
+    who fights (the Thief and the Sorceress, whose partner is done before they have struck). In
+    order: none in 96 and none in 51; the ones who missed a room went back for it (2 and 7 runs), and
+    beside a partner everybody had all four stages at the end of every run (41 of 56 before). What it
+    costs: the runs beside a partner took 308 s in the median for 298, 369 for 329 at nine of ten.
   - **The dungeon's door**: the play stack opens it to who has passed the Yard (`--requires yard`),
     since its first room is shut to anybody else; the travel list says so before the walk.
   - Those who have passed everything, and the bound, walk everywhere.

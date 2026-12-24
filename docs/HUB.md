@@ -507,7 +507,8 @@ it does not know goes on to the next: one stream, one notice.
 - **A pass before its turn** (`HUB_VERSION` 31, 2026-12-24; START.md 5, "In order").
   `Passed(TrialPass { waits_for: Some(trial), .. })`: a fought stage before this trial's own is
   not passed, `trial` is the first of them, and nothing was written (no row, no pay, no waking;
-  logged as `out_of_turn` in `zones_log`). It is an answer and not a refusal, so that a zone does
+  logged as `out_of_turn` in `zones_log`); `gear` is the reading as the books have it, since a zone
+  that let the character get there had his journey wrong. It is an answer and not a refusal, so that a zone does
   not repeat it and can say why. Asked first in `Economy::pass_trial`, of every character, a
   marked bot's too (`play.sh` writes the whole journey for the stack's); not of a pass the
   character has, and not of one the rite has bound. Rejected: `HubError::Invalid` with a

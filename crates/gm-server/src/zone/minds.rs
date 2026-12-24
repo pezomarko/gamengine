@@ -413,6 +413,7 @@ impl Run {
             warn!(character, trial = %trial, %first, "a pass out of its turn: the hub did not write it");
             if let Some(body) = body {
                 self.out_of_turn(body, first, card);
+                self.read_with_pass(body, character, &pass.gear);
             }
             return;
         }
@@ -437,7 +438,18 @@ impl Run {
                 zone_line(s, why);
             }
         }
-        if let Some(reading) = &pass.gear
+        self.read_with_pass(body, character, &pass.gear);
+    }
+
+    /// The reading that came with the hub's answer to a pass, when it is newer than what
+    /// the body has.
+    fn read_with_pass(
+        &mut self,
+        body: EntityId,
+        character: CharacterId,
+        reading: &Option<GearReading>,
+    ) {
+        if let Some(reading) = reading
             && self
                 .hub_slots
                 .get(&body)

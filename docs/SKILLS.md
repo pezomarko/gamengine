@@ -211,6 +211,13 @@ creature posts' limit; the seat's eye drop named; the rest tests on one helper. 
 is: `test_content.rs` mirrors every new row (the fixture test asks it to); `Mover.away` (four
 places suffice, a kit has one signature); the `away`/`rearm` and the ladder's SQL.
 
+Gemini 3.1 Pro on the code of "In order" (START.md 5), 2026-12-24. Nothing taken; three
+findings, each read against the code: "a body at a corner of a shut room slides in along the
+other face" (it is within a unit of the nearer face all the way, which is along the outside);
+"the client is not sent the journey after a pass" (`take_reading` sends it, from the reading
+in the hub's answer); "a pass the hub could not be given leaves the client waiting" (it is told
+in words, `said.pass_not_recorded`, and the room comes back for it).
+
 Gemini 3.1 Pro on the plan with the code it touches, 2026-10-22. Taken:
 - `rearm` must move cooldowns by `AbilityId`, not by kit index (step 4 says so).
 - The kit cannot see trial passes: the ladder's stage rides in the gear reading and `Worn`.

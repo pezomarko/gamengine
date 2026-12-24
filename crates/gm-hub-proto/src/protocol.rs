@@ -1473,7 +1473,8 @@ pub struct TrialPass {
     /// elsewhere by now, and that zone was told.
     pub gear: Option<GearReading>,
     /// The pass came before its turn (START.md 5, "In order"): nothing of it was written,
-    /// and this is the trial of the stage that comes first. `None`: it is on the books. v31.
+    /// and this is the trial of the stage that comes first (`gear` is then the reading as
+    /// it is). `None`: it is on the books. v31.
     pub waits_for: Option<String>,
 }
 
