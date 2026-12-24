@@ -410,13 +410,16 @@ async fn a_reading_carries_the_journey() {
     ));
 }
 
-/// ECONOMY.md 12, the owner's scale of 2026-12-24 ("20 silver should be a lot in game,
+/// ECONOMY.md 12.1, the owner's scale of 2026-12-24 ("20 silver should be a lot in game,
 /// rewards should be more like 1-2 silver"): what a newcomer's purse holds after each
 /// stage of a first journey walked alone, over the hub's protocol and from the shipped
-/// content: 2 at creation, 3 after the Yard, 5 after the Hall, 7 once the Warden's drop
-/// is paid; no single payment above 2; and nothing made that the books do not name.
+/// content: nothing at creation, 1 after the Yard, 3 after the Hall, 5 once the Warden's
+/// drop is paid; no single payment above 2; and nothing made that the books do not name.
+/// **Nothing is given for making a character**: its ledger shows no coin before its
+/// first pass that pays (an account makes ten characters for nothing; a purse at
+/// creation is coin for clicking).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_first_journey_leaves_seven_silver_and_no_reward_is_above_two() {
+async fn a_first_journey_leaves_five_silver_and_none_of_it_before_a_fight() {
     let _database = DATABASE.lock().await;
     let Some(stand) = stand_up().await else {
         return;
@@ -424,12 +427,26 @@ async fn a_first_journey_leaves_seven_silver_and_no_reward_is_above_two() {
     let town = zone(&stand, "town").await;
     let dungeon = zone(&stand, "dungeon").await;
     let (client, session, c) = newcomer(&stand, "Mira", "huntress").await;
+    // Every payment the character was ever made, by the ledger.
+    let paid_so_far = || async {
+        sqlx::query_scalar::<_, i64>(
+            "select count(*) from coin_ledger l join holders h on h.id = l.to_holder \
+             where h.character_id = $1",
+        )
+        .bind(c.id)
+        .fetch_one(stand.db.pool())
+        .await
+        .unwrap()
+    };
     let mut purse = vec![("creation", silver(&stand, c.id).await)];
+    assert_eq!(paid_so_far().await, 0, "coin for making a character");
     let (state, _) = enter(&client, session, c.id, &town, "town").await;
-    for step in [ARRIVAL, "yard"] {
-        pass(&town, c.id, step).await.unwrap();
-        purse.push((step, silver(&stand, c.id).await));
-    }
+    assert_eq!(paid_so_far().await, 0, "coin for entering the town");
+    pass(&town, c.id, ARRIVAL).await.unwrap();
+    purse.push((ARRIVAL, silver(&stand, c.id).await));
+    assert_eq!(paid_so_far().await, 0, "coin before the first fight won");
+    pass(&town, c.id, "yard").await.unwrap();
+    purse.push(("yard", silver(&stand, c.id).await));
     leave(&town, c.id, &state).await;
     enter(&client, session, c.id, &dungeon, "dungeon").await;
     for step in ["gate", "hall", "antechamber", WARDEN] {
@@ -451,18 +468,18 @@ async fn a_first_journey_leaves_seven_silver_and_no_reward_is_above_two() {
     assert_eq!(
         purse,
         [
-            ("creation", 2),
-            (ARRIVAL, 2),
-            ("yard", 3),
-            ("gate", 3),
-            ("hall", 5),
-            ("antechamber", 5),
-            (WARDEN, 5),
-            ("the Warden's drop", 7),
+            ("creation", 0),
+            (ARRIVAL, 0),
+            ("yard", 1),
+            ("gate", 1),
+            ("hall", 3),
+            ("antechamber", 3),
+            (WARDEN, 3),
+            ("the Warden's drop", 5),
         ]
     );
     // On the books: three payments out of the source and their reasons, none above two
-    // silver, seven made in all and nothing burned.
+    // silver, five made in all and nothing burned.
     let ledger: Vec<(String, i64)> = sqlx::query_as(
         "select l.reason, l.amount from coin_ledger l join holders h on h.id = l.from_holder \
          where h.kind = 'source' order by l.id",
@@ -473,12 +490,12 @@ async fn a_first_journey_leaves_seven_silver_and_no_reward_is_above_two() {
     let ledger: Vec<(&str, i64)> = ledger.iter().map(|(r, a)| (r.as_str(), *a)).collect();
     assert_eq!(
         ledger,
-        [("starter", 2), ("journey", 1), ("journey", 2), ("drop", 2)]
+        [("journey", 1), ("journey", 2), ("drop", 2)]
     );
     let econ = gm_hub::economy::Economy::new(stand.db.pool().clone());
     assert_eq!(econ.audit().await.unwrap(), 0);
     let supply = econ.supply().await.unwrap();
-    assert_eq!((supply.created, supply.burned), (7, 0));
+    assert_eq!((supply.created, supply.burned), (5, 0));
 }
 
 /// Migration 0023 (HUB.md 3.9): a `rite` the interim rule of 2026-12-23 wrote beside a

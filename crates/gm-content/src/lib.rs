@@ -1781,8 +1781,8 @@ mod tests {
         }
         let stage = |key: &str| pack.stages.iter().find(|s| s.key == key).unwrap();
         assert_eq!(stage("yard").opens, opens::SECOND);
-        // The coin at the owner's scale of 2026-12-24 (ECONOMY.md 12): the Yard 1 and the
-        // Hall 2 (30 and 20 before), the purse 2 (20), the Warden's drop 2 (30).
+        // The coin at the owner's scale of 2026-12-24 (ECONOMY.md 12.1): the Yard 1 and the
+        // Hall 2 (30 and 20 before), no purse (20), the Warden's drop 2 (30).
         assert_eq!(stage("yard").reward.coin, 1);
         assert_eq!(stage("gate").opens, opens::SPELL);
         let hall = stage("hall");
@@ -1882,7 +1882,8 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{}: {e}", b.key));
         }
         let start = &pack.start;
-        assert_eq!((start.purse, start.kits), (2, 3));
+        // Nothing is given in coin for making a character (ECONOMY.md 12.1).
+        assert_eq!((start.purse, start.kits), (0, 3));
         assert_eq!(start.make, ["core/tin", "frame/oak"]);
         assert_eq!(start.fps_weapon, "musket");
         assert_eq!(items.stack(&start.fps_ammo).map(|(cap, _)| cap), Some(30));

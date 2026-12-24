@@ -132,10 +132,11 @@ holds() { q "select $2 from items i join holders h on h.id = i.holder_id join ch
 coin() { q "select h.coin from holders h join characters c on c.id = h.character_id where h.kind = 'character' and c.name = 'New$1'"; }
 paid() { q "select coalesce(sum(l.amount), 0) from coin_ledger l join holders h on h.id = l.to_holder join characters c on c.id = h.character_id where c.name = 'New$1' and l.reason = 'journey' and l.ref = $2"; }
 # The coin at the owner's scale (ECONOMY.md 12.1, 2026-12-24: "20 silver should be a lot in
-# game, rewards should be more like 1-2 silver"): the purse 2, the Yard 1, the Hall 2, the
-# Warden's drop 2 a kill, all of it this body's, which fells him alone with the lent squad.
-# (Until then: 20, 30, 20 and 30.) What the books say of it:
-PURSE=2; YARD=1; HALL=2; DROP=2; MOST=2
+# game, rewards should be more like 1-2 silver"): no purse at creation (nothing is given in
+# coin for making a character), the Yard 1, the Hall 2, the Warden's drop 2 a kill, all of
+# it this body's, which fells him alone with the lent squad. (Until then: 20, 30, 20 and
+# 30.) What the books say of it:
+PURSE=0; YARD=1; HALL=2; DROP=2; MOST=2
 # ledger BODY SQL-EXPRESSION [AND ...]: over every payment the body was made, in order.
 ledger() { q "select $2 from coin_ledger l join holders h on h.id = l.to_holder join characters c on c.id = h.character_id where c.name = 'New$1' ${3:-}"; }
 # The purse after each payment, in the order they were made: `creation 2, the Yard 3, ...`.
@@ -256,8 +257,9 @@ journey() { # BODY DUNGEON-PORT
   local kit; kit="$(holds "$body" "string_agg(i.template || case when i.quantity > 1 then ' x' || i.quantity else '' end, ', ' order by i.id)" "")"
   holds "$body" "string_agg(i.template, ',' order by i.id)" "" >"$tmp/$body.items"
   holds "$body" "coalesce(max(i.id), 0)" "" >"$tmp/$body.last"
-  check "$body" "the starter kit: a weapon in hand, 3 kits, $PURSE silver" "" \
+  check "$body" "the starter kit: a weapon in hand, 3 kits, no coin" "" \
     "$(is "$(q "select count(*) from worn w join characters c on c.id = w.character_id where c.name = 'New$body' and w.slot = 'weapon'") $(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") $(coin "$body")" "1 3 $PURSE")" "$kit; $(coin "$body") silver"
+  check "$body" "no coin for making a character" "" "$(is "$(ledger "$body" "count(*)")" 0)" "$(ledger "$body" "count(*)") payments on its ledger before it has played"
   before="$(knock "$body" arena-before)"
   check "$body" "the arena is shut to a newcomer" "" "$(is "$before" 0)" "asks for $REQUIRES${before:+: $before}"
   play "$body" "$port"

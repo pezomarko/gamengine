@@ -23,10 +23,10 @@ use gm_net::transport::{Identity, hub_server_config};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "starter-test-secret";
-/// The purse a new character arrives with, in silver (journey.toml `[start]`). Two since
-/// 2026-12-24, the owner's scale (ECONOMY.md 12: "rewards should be more like 1-2
-/// silver"); it was 20, which that scale calls a lot.
-const PURSE: i64 = 2;
+/// The purse a new character arrives with, in silver (journey.toml `[start]`): none since
+/// 2026-12-24 (ECONOMY.md 12.1: nothing is given for making a character; an account makes
+/// ten for nothing, and a purse at creation is coin for clicking). It was 20.
+const PURSE: i64 = 0;
 
 /// The tests share one database: one at a time.
 static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -456,7 +456,8 @@ async fn the_audit_is_sound_after_a_starter() {
     let supply = econ.supply().await.unwrap();
     assert_eq!(
         (supply.created, supply.circulating, supply.burned),
-        (8 * PURSE, 8 * PURSE, 0)
+        (0, 0, 0),
+        "eight kits and not a silver made"
     );
     let count = |sql: &'static str| {
         let pool = db.pool().clone();
@@ -473,9 +474,9 @@ async fn the_audit_is_sound_after_a_starter() {
         count(moves).await,
         count("select count(*) from items").await
     );
-    let ledger = "select count(*) from coin_ledger where reason = 'starter' and amount = 2";
-    assert_eq!(count(ledger).await, 8);
+    // No coin with a kit: the ledger has no row of it, for any of the eight.
     assert_eq!(i64::from(cfg.content.start.purse), PURSE);
+    assert_eq!(count("select count(*) from coin_ledger").await, 0);
 
     // A full bag: nothing, and still owed; with room, all of it.
     let id = from_before(&db, &cfg.content, "Full", "elder", Mode::Rpg).await;
@@ -643,7 +644,7 @@ async fn the_hub_s_start_serves_the_characters_of_before_once() {
         let has = ["sword (weapon)", "kit x5", "sword", "shield (off)"];
         assert_eq!(
             owns(&econ, rich).await,
-            (7 + PURSE, has.map(String::from).to_vec()),
+            (7, has.map(String::from).to_vec()),
             "start {start}"
         );
         assert_eq!(econ.audit().await.unwrap(), 0);

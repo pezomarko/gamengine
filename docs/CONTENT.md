@@ -406,7 +406,7 @@ silver); until then the Yard paid 30 silver, the Hall 20, and the purse below wa
 | Whelp | `spear` | – | none | action |
 | Thief | `dagger` | – | air | action |
 
-Everyone: 3 `kit`, 2 silver, every made thing of `core/tin` and `frame/oak`; in the FPS
+Everyone: 3 `kit`, no coin (`purse = 0` since 2026-12-24: nothing is given in coin for making a character, ECONOMY.md 12.1), every made thing of `core/tin` and `frame/oak`; in the FPS
 mode a `musket` and 30 `ball` beside it. **No armour** (decided the same day, on the
 characters' plan: a body's clothes are part of its model, not items): `chest`, `head` and
 `legs` of `start` are read and left empty, so a new character's numbers are a bare body's,

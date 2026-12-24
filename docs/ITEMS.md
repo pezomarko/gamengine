@@ -563,7 +563,7 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   of the craft's whole edge, five at least, so a plain iron sword on oak (40) cost 20 silver
   to forge and the best craft (195) 98; "proposed; tuned with the prices". On 2026-12-24 the
   owner set the scale (ECONOMY.md 12.1: "20 silver should be a lot in game, rewards should be
-  more like 1-2 silver"): a newcomer's first hour ends with 7 silver, and gear in the first
+  more like 1-2 silver"): a newcomer's first hour ends with 5 silver, and gear in the first
   days is forged from found parts. Twenty silver for the standard sword was three hours of
   that; forty-three for the Warden's own drop, six. The first four rows are set at that
   scale, about a tenth of what the made thing is worth. The last two keep the size the old

@@ -64,7 +64,7 @@ fn pack() -> ContentPack {
     let mut pack = test_content::pack(TickRate::COMBAT);
     pack.start = StartDef {
         make: vec!["core/tin".into(), "frame/oak".into()],
-        purse: 2,
+        purse: 20,
         kits: 3,
         fps_weapon: "musket".into(),
         fps_ammo: "ball".into(),

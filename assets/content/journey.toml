@@ -20,21 +20,23 @@
 # The kit's locks still follow the hub's `LADDER` until the ladder's own change lands
 # (SKILLS.md 5); `opens` is what that change will read.
 #
-# The coin is at the owner's scale of 2026-12-24 (ECONOMY.md 12: "20 silver should be a
+# The coin is at the owner's scale of 2026-12-24 (ECONOMY.md 12.1: "20 silver should be a
 # lot in game, rewards should be more like 1-2 silver"): no reward here is above 2 silver,
-# and a first journey, creation to the Warden's fall, leaves 7 silver in the purse of one
-# who walked it alone (2 at creation, 1 the Yard's, 2 the Hall's, 2 the Warden dropped:
-# creatures.toml). Until then the purse was 20, the Yard paid 30 and the Hall 20.
+# and a first journey, creation to the Warden's fall, leaves 5 silver in the purse of one
+# who walked it alone (1 the Yard's, 2 the Hall's, 2 the Warden dropped: creatures.toml).
+# Until then the purse was 20, the Yard paid 30 and the Hall 20.
 
 # What every new character is given beside its body's own things (bodies.toml `start`: a
 # weapon, and what the left hand holds; no armour, a body's clothes being its model's):
 # what the made things are made of (the smith's cheapest, so iron is the first upgrade),
-# the purse in silver (a meal or two: it buys no gear, which is found, earned or forged
-# from found parts in the first days), the kits, and the firearm an FPS character holds
-# with its shot.
+# the purse in silver, the kits, and the firearm an FPS character holds with its shot.
+# The purse is NOTHING, and stays nothing (decided 2026-12-24, ECONOMY.md 12.1): nothing
+# is given in coin for making a character. An account makes ten characters for nothing and
+# accounts are free, so a purse at creation is coin for clicking, and it leaves by the
+# trade window. A newcomer's first silver is the Yard's, won in a fight.
 [start]
 make = ["core/tin", "frame/oak"]
-purse = 2
+purse = 0
 kits = 3
 fps = { weapon = "musket", ammo = "ball", rounds = 30 }
 

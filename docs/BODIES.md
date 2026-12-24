@@ -440,7 +440,7 @@ names (START.md 4; how, ECONOMY.md 9.1), of tin and oak, worn.
 | Whelp | spear | musket | spear |
 | Thief | dagger | musket | dagger |
 
-Everyone has three kits and 2 silver (20 until 2026-12-24, ECONOMY.md 12.1) besides, in FPS 30 balls too. A later change of mode
+Everyone has three kits besides (and no coin: a purse of 20 until 2026-12-24, ECONOMY.md 12.1), in FPS 30 balls too. A later change of mode
 moves nothing between the hands and the bag: whoever goes back to the action or the RPG mode
 with the musket in hand fights as with empty hands until the body's own weapon is worn again
 (the first switch to FPS alone, which brings the musket, also puts it on).
