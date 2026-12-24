@@ -4,6 +4,8 @@
 //! 0023 made of the characters of before. Needs
 //! `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
+mod bots;
+
 use std::path::Path;
 
 use gm_core::build::{Build, ContentPack};
@@ -1106,6 +1108,7 @@ async fn a_name_is_asked_about_before_it_is_taken() {
     assert_eq!(ask("Aldric").await, Err(HubError::Busy));
     assert_eq!(ask("Aldric").await, Err(HubError::Busy));
     // What it says is what creation does: the taken name is refused, the free one made.
+    bots::mark("Željko@example.test", "correct horse battery").await;
     let create = |name: &str| HubRequest::CreateCharacter {
         session,
         name: name.into(),

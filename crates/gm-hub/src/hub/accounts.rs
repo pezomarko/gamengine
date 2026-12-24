@@ -1,9 +1,46 @@
-//! Accounts and sessions (HUB.md 2): registering, logging in and out.
+//! Accounts and sessions (HUB.md 2): registering, logging in and out; and the accounts
+//! that are bots' (HUB.md 2.1).
 
 use gm_hub_proto::names::{ADDRESS_MOST, account_key, check_account};
 
 use super::*;
 use crate::words;
+
+/// The end of a bot's account's name (HUB.md 2.1). It makes nobody a bot, the mark on the
+/// account does: these names are kept from everybody outside this machine, and the
+/// operator's command takes no other.
+const BOTS_DOMAIN: &str = "@bots.test";
+
+/// `gm-hub --bot-accounts`: these accounts are bots', and `password` is theirs. One that is
+/// not there is made. A name outside the bots' domain is refused, and nothing is done: it
+/// would shut a person out of the account.
+pub async fn bot_accounts(db: &Db, names: &[String], password: &str) -> anyhow::Result<()> {
+    let mut keys = Vec::with_capacity(names.len());
+    for name in names {
+        let key = check_account(name).map_err(|why| anyhow::anyhow!("{name:?}: {why:?}"))?;
+        anyhow::ensure!(
+            key.ends_with(BOTS_DOMAIN),
+            "{name:?} is not a name in {BOTS_DOMAIN}"
+        );
+        keys.push(key);
+    }
+    anyhow::ensure!(
+        password.len() >= 8,
+        "the bots' password has 8 characters or more"
+    );
+    db.make_bots(&keys, &hash_password(password)?).await?;
+    Ok(())
+}
+
+/// A password as it is kept (HUB.md 3.8).
+pub fn hash_password(password: &str) -> Result<String, HubError> {
+    let mut salt = [0u8; 16];
+    rand::fill(&mut salt);
+    Argon2::default()
+        .hash_password_with_salt(password.as_bytes(), &salt)
+        .map(|h: PasswordHash| h.to_string())
+        .map_err(|_| HubError::Internal)
+}
 
 /// `HubRequest::Register`.
 pub(super) async fn register(
@@ -20,6 +57,10 @@ pub(super) async fn register(
         return Err(HubError::Invalid(
             gm_words::w(gm_words::W::SaidPasswordLengthText).into(),
         ));
+    }
+    // Before anybody is looked up: the answer does not say whose names are taken.
+    if email.ends_with(BOTS_DOMAIN) && !own_machine(remote.ip()) {
+        return Err(HubError::Credentials);
     }
     let _permit = hub.hashing.try_acquire().map_err(|_| HubError::Busy)?;
     if !hub.account_allowed(remote.ip()) {
@@ -44,16 +85,9 @@ async fn make_account(
     email: &str,
     password: String,
 ) -> Result<AccountId, HubError> {
-    let hash = tokio::task::spawn_blocking(move || {
-        let mut salt = [0u8; 16];
-        rand::fill(&mut salt);
-        Argon2::default()
-            .hash_password_with_salt(password.as_bytes(), &salt)
-            .map(|h: PasswordHash| h.to_string())
-    })
-    .await
-    .map_err(|_| HubError::Internal)?
-    .map_err(|_| HubError::Internal)?;
+    let hash = tokio::task::spawn_blocking(move || hash_password(&password))
+        .await
+        .map_err(|_| HubError::Internal)??;
     hub.db.create_account(email, &hash).await
 }
 
@@ -77,9 +111,10 @@ pub(super) async fn login(
     } else {
         hub.db.account_by_email(&email).await?
     };
+    // A bot's account is nobody's outside this machine, whatever the password (HUB.md 2.1).
     let (account, hash) = match found {
-        Some((account, hash)) => (Some(account), hash),
-        None => (None, hub.decoy_hash.clone()),
+        Some((account, hash, bot)) if !bot || own_machine(remote.ip()) => (Some(account), hash),
+        _ => (None, hub.decoy_hash.clone()),
     };
     let _permit = hub.hashing.try_acquire().map_err(|_| HubError::Busy)?;
     let ok = tokio::task::spawn_blocking(move || {

@@ -219,14 +219,18 @@ cargo run --release -p gm-server -- --map assets/maps/built/arena.bsp --listen 1
 cargo run --release -p gm-server -- --map assets/maps/built/test_room.bsp --listen 127.0.0.1:4434 --cert-out zone-b.der \
     --hub 127.0.0.1:4400 --hub-cert hub-cert.der --zone-id room-b --zone-secret s3cret
 
-# terminal 4: you. --register creates the account the first time; the character is created with
-# the --build preset if it does not exist. GM_TRAVEL_TO=room-b makes the T key ask for a transfer.
-GM_TRAVEL_TO=room-b cargo run --release -p gm-client -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der \
-    --user you@example.com --password 'at least 8 chars' --register --character Pezo --zone arena-a --build blade
+# terminal 4: you. The client's own screens make the account and the character. (With --character
+# NAME --zone ID it enters with that character at once.) GM_TRAVEL_TO=room-b makes the T key ask
+# for a transfer.
+GM_TRAVEL_TO=room-b cargo run --release -p gm-client -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der
 
-# a bot that logs in, plays 4 s in arena-a, travels to room-b, plays on, logs out
-cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user bot@example.com --password botbotbot \
-    --register --character Botko --zone arena-a --travel-to room-b --travel-after 4 --secs 12 --behaviour duelist
+# a bot that logs in, plays 4 s in arena-a, travels to room-b, plays on, logs out. A preset
+# (--builds here, --build of gm-client) is made for a bot's account only: the first line makes
+# the account, by an operator's hand (HUB.md 2.1), and it logs in from this machine only.
+export GM_BOT_PASSWORD='at least 8 chars'
+cargo run --release -p gm-hub -- --database-url postgres://localhost/gamengine --bot-accounts botko@bots.test
+cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user botko@bots.test \
+    --character Botko --zone arena-a --travel-to room-b --travel-after 4 --secs 12 --behaviour duelist
 ```
 
 Zones started without `--hub` still run open (empty tokens, builds live for the session), which
@@ -382,6 +386,9 @@ cargo run --release -p gm-server -- --map assets/maps/built/town.bsp --listen 12
 
 # 100 distinct avatars at the budget ceiling, uploaded, approved and worn by avatar-000..099@bots.test
 cargo run --release -p gm-tools -- model synth --count 100 --out /tmp/avatars
+# (their accounts are bots', made by an operator first: HUB.md 2.1)
+GM_BOT_PASSWORD=avatar-password cargo run --release -p gm-hub -- --database-url postgres://localhost/gamengine \
+    --bot-accounts "$(printf 'avatar-%03d@bots.test,' $(seq 0 99))"
 cargo run --release -p gm-tools -- hub seed-avatars --dir /tmp/avatars --count 100 --user mod@example.com --password '...'
 
 # the bots stroll around the square; the first twelve open stalls
@@ -525,8 +532,9 @@ A stall is opened standing on a market tile (`B`; `N` closes it), filled from th
 it (`E`, **Buy**). A bot can keep one for a test:
 
 ```sh
+GM_BOT_PASSWORD=keeper-password $HUB --bot-accounts keeper@bots.test    # a bot's account (HUB.md 2.1)
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user keeper@bots.test \
-    --password keeper-password --register --character Keeper --zone town --bots 1 --stalls 1 --sell-at 12000 \
+    --password keeper-password --character Keeper --zone town --bots 1 --stalls 1 --sell-at 12000 \
     --secs 900 --behaviour stroll --maps-dir assets/maps/built
 # its log says where its stall stands ("stall stands ... x= y= z= yaw="); whatever it is
 # handed that can be worn, it lists at 1 g 20 s
@@ -548,10 +556,12 @@ body's party does not change, and nobody who left a fight comes back into it.
 A bot can be the other person:
 
 ```sh
+export GM_BOT_PASSWORD='at least 8 chars'
+cargo run --release -p gm-hub -- --database-url postgres://localhost/gamengine --bot-accounts ana@bots.test,bojan@bots.test
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user ana@bots.test \
-    --password ana-password --register --character Ana --zone town --behaviour hold --invite Bojan --secs 60
+    --character Ana --zone town --behaviour hold --invite Bojan --secs 60
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user bojan@bots.test \
-    --password bojan-password --register --character Bojan --zone town --behaviour hold --sociable \
+    --character Bojan --zone town --behaviour hold --sociable \
     --trade-for 300 --secs 900
 # --sociable: joins whoever invites, answers a party's line with "aye" and a whisper with
 # "psst yourself"; --trade-for SILVER: offers the newest thing it carries and accepts when
@@ -566,7 +576,7 @@ In a UI script the key is `key P`, and the pages are called `people`, `trade` an
 Hetzner Cloud server (cx23, Debian 13), the page at `https://game.nimbus-development.hr/`.
 It is `scripts/dev/play.sh` under another start: `play.sh run --public NAME`, as the user
 `gm` from `/home/gm/gamengine`, the play directory in `/home/gm/.local/share/gamengine/play`
-(the database, the hub's key, the zone secret, the logs). **Every account and character is in
+(the database, the hub's key, the zone secret, the bots' password, the logs). **Every account and character is in
 that directory's Postgres: nothing in the scripts wipes it, and `--fresh` is never passed
 there.**
 
@@ -594,7 +604,9 @@ What a public start differs in from `--lan` (play.sh `start --public NAME`):
   with from outside.
 - **Who gets in.** `--web-origin https://NAME`: sessions from that page only. The hub's own
   login limiter (10 a minute an address; `--lan` and a local stack pass 1000). The zone
-  secret is the stack's random one. `web` serves the page to Caddy on loopback and nothing
+  secret and the bots' password are the stack's random ones (`zone-secret`, `bots-password`
+  in the play directory), and the bots' accounts log in from the server itself only (HUB.md
+  2.1). `web` serves the page to Caddy on loopback and nothing
   else to the network (no page by address, no self-signed certificate). sshd takes keys only.
   A Hetzner Cloud Firewall (`cloud.sh firewall`, free) lets in 22, 80, 443/tcp, 443/udp, the
   game's eight UDP ports (24500 to 24507: the hub's QUIC and WebTransport, two a zone) and

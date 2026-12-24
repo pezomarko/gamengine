@@ -3,6 +3,8 @@
 //! by everything that moves or destroys items, the claim, the players' messages and the
 //! limit on them. Needs `GM_TEST_DATABASE_URL`; without it the test is skipped.
 
+mod bots;
+
 use std::path::Path;
 use std::time::Duration;
 
@@ -97,6 +99,7 @@ async fn player(
     else {
         panic!("register")
     };
+    bots::mark(&format!("{name}@example.test"), "correct horse battery").await;
     let HubResponse::Character(c) = client
         .request(&HubRequest::CreateCharacter {
             session,

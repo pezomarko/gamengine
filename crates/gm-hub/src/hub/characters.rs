@@ -27,6 +27,10 @@ pub(super) async fn create_character(
     let name =
         gm_hub_proto::names::character_name(&name).map_err(|why| HubError::Invalid(why.into()))?;
     let key = gm_hub_proto::names::skeleton(&name);
+    // The presets are the bots' (HUB.md 2.1): their abilities are bought like any.
+    if matches!(build, BuildChoice::Preset(_)) && !hub.db.is_bot(account).await? {
+        return Err(HubError::Invalid(crate::words::NOTHING_BOUGHT.into()));
+    }
     let build = hub.resolve_build(build)?;
     let row = hub
         .db

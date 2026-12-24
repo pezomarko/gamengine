@@ -2,6 +2,9 @@
 //! protocol on loopback, with the character's location checked in the database at every step.
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -188,6 +191,7 @@ async fn login_zone_handoff_logout_round_trip() {
 
     // The trip: register, create a character, enter A, travel to B after 3 s, play 3 s more,
     // log out. Meanwhile the character's location is checked at the hub.
+    bots::mark("pezo@example.com", "correct horse battery").await;
     let started = Instant::now();
     let flow = tokio::spawn(run_hub_flow(HubFlowConfig {
         hub: hub_addr,
@@ -416,6 +420,7 @@ async fn login_zone_handoff_logout_round_trip() {
             HubResponse::Session { session, .. } => session,
             other => panic!("{other:?}"),
         };
+        bots::mark("web@example.com", "a browser's password").await;
         let character = match ask(HubRequest::CreateCharacter {
             session,
             name: "Webby".into(),
@@ -444,13 +449,13 @@ async fn login_zone_handoff_logout_round_trip() {
             ask(HubRequest::Logout { session }).await,
             HubResponse::Ok
         ));
-        let session = match ask(HubRequest::Login {
+        let (session, account) = match ask(HubRequest::Login {
             email: "web@example.com".into(),
             password: "a browser's password".into(),
         })
         .await
         {
-            HubResponse::Session { session, .. } => session,
+            HubResponse::Session { session, account } => (session, account),
             other => panic!("{other:?}"),
         };
         let ticket = match ask(HubRequest::Enter {
@@ -496,7 +501,7 @@ async fn login_zone_handoff_logout_round_trip() {
         assert_eq!(map, "arena");
         assert!(report.client.snapshots > 60, "{}", report.client.snapshots);
         assert_eq!(report.client.decode_errors, 0);
-        let rows = db.characters_of(2).await.unwrap();
+        let rows = db.characters_of(account).await.unwrap();
         assert!(
             rows.iter().any(|r| r.name == "Webby"),
             "the web account's character is in the database: {rows:?}"

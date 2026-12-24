@@ -3,6 +3,8 @@
 //! holds what the hub holds in whatever order it hears it. Needs `GM_TEST_DATABASE_URL`;
 //! without it the test is skipped.
 
+mod bots;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -244,6 +246,7 @@ async fn person(
     else {
         panic!("register")
     };
+    bots::mark(&format!("{name}@example.test"), "correct horse battery").await;
     let HubResponse::Character(c) = client
         .request(&HubRequest::CreateCharacter {
             session,

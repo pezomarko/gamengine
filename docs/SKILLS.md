@@ -185,7 +185,7 @@ the gate's portal and the pack of three in the hall, leashed to it, so the steps
 trial and opens nothing. Venom Thorn bleeds 1 a second for 12 s, three deep; the shrine stands
 in an alcove of the antechamber out of the venomers' sight; the campfire is in the threshold, its fire drawn by
 the client as a forge's is. The arena's refusal is the zone gate the companions test proves
-(`requires`); play.sh passes its bots (`pass_bots`) and has `rite NAME FORM` for trying a
+(`requires`); play.sh passes its bots (`pass_bots`: the characters of the accounts it marked, HUB.md 2.1) and has `rite NAME FORM` for trying a
 signature. Minds: a shield that waits for an opening swings after 2 s; the raider counts a
 creature at the post nearest to it; after a post the raider sits 15–60 s, and a companion
 sits when its commander does (MATRIX.md 24).

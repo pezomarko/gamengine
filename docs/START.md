@@ -289,8 +289,8 @@ its Body skill from the first second and arrives with:
   on everyone would hide what tells the eight apart, and a newcomer's combat numbers stay a bare
   body's. Rejected: a jerkin or a robe with trousers for everyone (the first plan of the kit).
 - The hub grants it in one transaction, once a character, from the economy's source with the
-  reason `starter`. Existing unbound characters get it at the hub's first start. Presets, and so
-  the bots, get nothing.
+  reason `starter`. Existing unbound characters get it at the hub's first start. The bots
+  (the accounts an operator marked, HUB.md 2.1) get nothing.
 - **It is no faucet of coin** (it was, for a day: 20 silver a character, ten characters an
   account). What is left of it, three kits a character that is past the Yard, is counted in
   ECONOMY.md 9.2.

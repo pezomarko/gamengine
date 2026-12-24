@@ -328,7 +328,7 @@ last="$(ls -t "$BACKUPS"/*/*.dump "$BACKUPS"/*.dump 2>/dev/null | head -1)"
 echo "build: $(cat /home/gm/gamengine/BUILD 2>/dev/null || echo unknown)"
 as_gm /home/gm/gamengine/scripts/dev/play.sh status
 q() { as_gm psql -h "$GD/pgsock" -p 54330 -U gm -d gm_play -Atc "$1" 2>/dev/null; }
-echo "accounts: $(q "select count(*) from accounts") with $(q "select count(*) from characters") characters; not the stack's bots: $(q "select count(*) from accounts where email not like '%@bots.test'") with $(q "select count(*) from characters c join accounts a on a.id = c.account_id where a.email not like '%@bots.test'")"
+echo "accounts: $(q "select count(*) from accounts") with $(q "select count(*) from characters") characters; not the stack's bots: $(q "select count(*) from accounts where not bot") with $(q "select count(*) from characters c join accounts a on a.id = c.account_id where not a.bot")"
 echo "people: $(pgrep -u gm -c gm-bot) bot processes; disk $(df -h --output=pcent / | tail -1 | tr -d ' ') used, logs $(du -sh "$GD/log" | cut -f1)"
 EOF
 )

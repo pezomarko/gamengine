@@ -47,6 +47,39 @@ Section 8 records the independent design review this version went through.
   [--character NAME] [--zone ID]`; they log in, pick a character and a zone, receive a ticket,
   and connect to the zone with it. `--connect` without a hub still works for development.
 
+### 2.1 Bots (2026-12-24, migration 0026)
+
+**A bot is an account an operator marked**, `accounts.bot`, and not one that is called like
+one. `gm-hub --bot-accounts NAME,NAME,...`, run on the database's machine as
+`--grant-moderator` is, makes the accounts that are not there with the password in
+`GM_BOT_PASSWORD` and marks them; nothing else sets the column. The names it takes are in the
+bots' domain, `@bots.test`, so that a slip of the operator's hand cannot take a person's
+account. `scripts/dev/play.sh` runs it for every account it registers, by its exact name,
+before the hub is asked anything, and makes the password itself (`bots-password` in the play
+directory, mode 0600, beside `zone-secret`): it is in no file of the repository and on no
+command line.
+
+What the mark means, and what is asked for it:
+
+- **A marked account logs in from the hub's own machine only** (a peer on loopback, which the
+  stack's bots are on every stack), and a name in the bots' domain is **registered** there
+  only. Any other peer is answered `Credentials`: at the login with the right password as
+  with a wrong one, and after the same work; at the registration for a name that is taken
+  as for one that is not.
+- **A preset at creation is a marked account's.** Anybody else who names one is told what
+  buying an ability is told (`nothing is bought: ...`): a preset is a body with up to three
+  abilities that no stage of the journey locks.
+- Its characters are given the journey by the stack that runs them (`pass_bots` in play.sh)
+  and are owed no starter kit (START.md 4).
+
+Until then the bots' password was a word in `play.sh`, in a public repository, on the public
+server as on the LAN's; every character of every account whose name ended in `@bots.test` was
+given all seven trials, the rite with them, at each start of a stack; and anybody could
+register such a name. Rejected: a pattern on the name with the domain shut (whoever is
+already in stays in, and a name goes on deciding what an account is); a password alone (it
+says who may be a bot and leaves the hub unable to tell one, which creation needs); the mark
+for every account of the domain in the migration (it would have marked strangers).
+
 ## 3. Hub protocol
 
 Transport: QUIC with the idle timeout and keep-alive of PROTOCOL.md 1 (10 s, 2 s), **1,024**
@@ -76,7 +109,7 @@ enum HubRequest {
     Login { email: String, password: String },
     // accounts (session: the Login response's session id, 24 h, in-memory)
     Characters { session: SessionId },
-    CreateCharacter { session: SessionId, name: String, build: BuildChoice },  // a body with nothing bought, or a preset name; a whole build is refused since 2026-12-24 (BODIES.md 3.5)
+    CreateCharacter { session: SessionId, name: String, build: BuildChoice },  // a body with nothing bought; a preset's name from a bot's account (2.1); a whole build is refused since 2026-12-24 (BODIES.md 3.5)
     // (The players' `SetBuild` of an offline character went with `HUB_VERSION` 22, MATRIX.md 20;
     //  since 25 a zone asks `SetBuild { character, build }` for a character playing in it, 3.9.)
     ListZones { session: SessionId },

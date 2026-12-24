@@ -4,6 +4,9 @@
 //! not built yet is answered in words. Needs `GM_TEST_DATABASE_URL` (a Postgres the test
 //! may wipe); without it the database test is skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -518,6 +521,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         trade_for: None,
         hire: 0,
     };
+    bots::mark(&flow.email, &flow.password).await;
     let report = run_hub_flow(flow).await.expect("the newcomer plays");
     let b = &report.reports[0];
     println!(

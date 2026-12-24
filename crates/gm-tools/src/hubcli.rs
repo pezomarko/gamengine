@@ -241,7 +241,8 @@ pub enum HubCmd {
     },
     /// The acceptance run's setup (MODELS.md 11): for each .glb in DIR an account, a character
     /// of the model's frame, the upload, a moderator's approval and the model on the character.
-    /// `--user` is the moderator.
+    /// `--user` is the moderator. The accounts are bots', made by an operator first (HUB.md
+    /// 2.1: `gm-hub --bot-accounts`, with this password).
     SeedAvatars {
         #[arg(long)]
         dir: PathBuf,

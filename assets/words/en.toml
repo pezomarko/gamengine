@@ -2795,6 +2795,8 @@ text = "You cannot leave in the middle of a fight."
 # ---------- the build (FromZone::RespecResult; gm-core BuildError; character.rs:704-783) ----------
 [said.build_bound]
 text = "Your build was bound at the Rite and cannot change."     # zone/gear.rs:16 "a build is set at creation: there is no trainer"
+[said.build_arena]
+text = "In the Arena you can only switch to a ready-made build."   # zone/build.rs: a team zone under a hub takes a preset only
 [said.build_saved]
 text = "Build saved."                                            # online.rs:1004 "saved; worn at the next respawn"
 [said.build_points]
