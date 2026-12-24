@@ -1718,6 +1718,24 @@ async fn a_stage_pays_its_reward_once() {
         }
     );
     assert_eq!(stack(&econ.inventory(other).await.unwrap().1, "kit"), 3);
+    // A full stack of kits (a new character holds 3 of 5 and may have bought two): the
+    // kits that do not fit are not paid, and the rest of the reward is, never refused.
+    let full = player(&econ, 0).await;
+    econ.grant_stack(full, "kit", 5).await.unwrap();
+    let hall = econ
+        .pass_trial(full, "hall", "dungeon", 90, ammo_of, |_| None)
+        .await
+        .unwrap();
+    assert_eq!(
+        hall.paid,
+        Reward {
+            coin: 20,
+            kits: 0,
+            ammo: false
+        }
+    );
+    assert_eq!(coin(&econ, full).await, 20);
+    assert_eq!(stack(&econ.inventory(full).await.unwrap().1, "kit"), 5);
     // A trial that is no stage's pays nothing.
     let role = econ
         .pass_trial(other, "warden_leader", "dungeon", 90, ammo_of, |_| None)
