@@ -47,6 +47,9 @@ pub enum SeenKind {
     Slider,
     /// A picture: its text is the icon's or the piece's key.
     Image,
+    /// A cell of a bar (`Ui::cell`): pressed as a button is, its name under it on a plate
+    /// of its own (so a layout test does not hold the name to the box's width).
+    Cell,
     /// A widget that is off and gives no reason: found by its id only, never by its text.
     Off,
 }

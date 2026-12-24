@@ -247,8 +247,8 @@ redesigned screens are made of, on top of the widgets above:
   words)], &mut picked)`; `ui.pips(rect, n, of)`; `ui.meter(rect, label, part, value, fill,
   tick)` with the label and the value beside the bar, never on the fill; `ui.rows(&id,
   rect, n, row_h, &mut selected)` hands back the rows in view to draw into (wheel, arrows,
-  Enter); `ui.scroll(&id, rect, content_h)` is a scrolled offset with its bar (the canvas
-  does not clip: draw what lies inside).
+  Enter); `ui.scrolled(&id, rect, content_h, |ui, view| ..)` draws content taller than its
+  place, cut to it; `ui.scroll(&id, rect, content_h)` alone is the offset with its bar.
 - **Tips.** `ui.tip_on(&id, subject, Side::Right, || lines)` shows an opaque tip beside its
   subject (on the named side, else the opposite, else under or over; slid to stay in the
   frame, never over the subject) once the pointer or a held finger has rested there 150 ms,
@@ -276,10 +276,23 @@ on both grounds (`ui/gallery.rs`): the page the skin is judged on.
 **What the layout tests hold a screen to.** `tidy` at seven sizes (640×360, 1024×600,
 1280×720, 1366×768, 1560×720 which is a phone's 780×360 dots, 1920×1080, 3840×2160):
 inside its panel and the frame, a button's words inside the button, no two clickable
-things overlapping, no id twice. `Recorder::with_bundle` lays out with the committed
-atlas's real faces; `assert_contrast(&canvas, screen, 4.5, &[..])` holds every text to 4.5:1
-against what it was drawn on, laid over the brightest sky (a redesigned screen asserts it;
-a screen in today's colours does not pass where it writes in `OFF`).
+things overlapping, no id twice. On `Recorder::with_bundle` (the committed atlas: the real
+faces and the real pieces) `tidy` knows the skin: its panels are the windows, cards and
+plates drawn, a button's words are measured in the real face, and **every text is held to
+4.5:1 against what is really under it** (the piece's own colour; the brightest sky under a
+plate that is not opaque). A redesigned screen's test uses `with_bundle`; a screen still in
+the old flat stand-ins does not, and is not measured.
+
+**Clipping and fitting (2026-12-24).** `ui.clipped(rect, |ui| ..)` cuts what is drawn to a
+rectangle: the canvas cuts each quad and its texels on the way in (no scissor, no second
+draw call), the pointer does not reach what is cut away, and the record holds only what
+can be seen, so a script cannot click what a player cannot see. `ui.scrolled(&id, rect,
+content_h, |ui, view| ..)` is `scroll` and `clipped` together: `view` is where the whole
+content lies in the frame, and one draws all of it from there. The keyboard's focus does
+not scroll a thing into sight by itself (`rows` does, for rows). `ui.fit_window(need_w, need_h)`,
+first in a screen, steps the frame's scale down until a window of that many dots fits (a
+620-dot window in a 1024×768 frame is drawn at one pixel a dot): `scale_for` knows one
+width for every screen.
 
 **Where the code is (2026-12-23).** The files that had grown past what a reader holds were
 split by what they do (CONTRIBUTING.md), with no change of behaviour and every module path
@@ -292,7 +305,9 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `character/` | `mod.rs` (sizes), `editor.rs` (the build editor), `kit.rs` (the kit's lists), `describe.rs` (rules and abilities in words), `page.rs` (the K page, the sheet's rows), `tests.rs` |
 | `bag/` | `mod.rs` (state, the frame, what the pages share), `items.rs` (names, coin, tooltips), `asks.rs` (the hub's answers), `inventory.rs`, `storage.rs` (and the price), `stall.rs`, `tests.rs` |
 | `menu/` | `mod.rs`, `pages.rs` (main, keys, travel, settings), `title.rs`, `chat.rs`, `tests.rs` |
-| `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs`, `tavern.rs`, `answers.rs`, `tests.rs` |
+| `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs` (what a trade does), `trade_view.rs` (how it is drawn), `tavern.rs`, `answers.rs`, `tests.rs` |
+| `smithy/` | `mod.rs` (what the two screens share), `shop.rs`, `forge.rs` (what the forge does), `forge_view.rs` (how it is drawn), `tests.rs` |
+| `goods.rs` | an item's words and tip, a server's sentence in the table's words, a window's rectangle round its content |
 | `app/hud_view/` | `mod.rs` (the view, `build_hud`, the next step), `cells.rs` (what the hotbar holds), `layout.rs` (rectangles), `own.rs` (own bars, statuses, squad, party), `bar.rs` (the hotbar drawn), `target.rs` (target and messages), `world.rs` (tags, numbers, the crosshair), `fingers.rs` (touch controls), `kit_tests.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 

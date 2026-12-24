@@ -21,6 +21,8 @@ Every third-party file the art pipelines read (`scripts/art/sources.toml`; `scri
 | Source | Licence | From | File | Bytes | SHA-256 |
 |---|---|---|---|---|---|
 | *KayKit Adventurers 1.0* (Kay Lousberg) (`kaykit-adventurers`) | CC0 1.0 | https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/archive/672074b73ba276876a19e8816ecdc5241817ab47.zip | `KayKit-Character-Pack-Adventures-1.0-672074b.zip` | 6,147,593 | `00777a7b9811a7c7f8dd3fda4e56604f6a93b33673d64557153f354d677b47af` |
+| *Dirt Floor* (eye-candy.xyz (Poly Haven)) (`polyhaven-dirt-floor`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirt_floor/dirt_floor_diff_1k.jpg | `dirt_floor_diff_1k.jpg` | 903,417 | `6c2e7f1c5eab8239fec561f255c607d0e3a86046925ba3a8b9340805efc1ab62` |
+| *Rusty Metal 02* (Rob Tuytel (Poly Haven)) (`polyhaven-rusty-metal-02`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_diff_1k.jpg | `rusty_metal_02_diff_1k.jpg` | 564,932 | `adaf094391518b6afe787a123942110aa88ef521c844f970b124420f5ed5d3d9` |
 | *Universal Base Characters (Standard)* (Quaternius) (`quaternius-base-characters`) | CC0 1.0 | https://quaternius.itch.io/universal-base-characters | `Universal Base Characters[Standard].zip` | 128,968,391 | `fdbf1804c90dfc1ea03e992bff7da2dfd1a79318e13270a660180f9308455f40` |
 | *Modular Character Outfits - Fantasy (Standard)* (Quaternius) (`quaternius-fantasy-outfits`) | CC0 1.0 | https://quaternius.itch.io/modular-character-outfits-fantasy | `Modular Character Outfits - Fantasy[Standard].zip` | 294,347,394 | `c3468b18871cc8c8f05ab14df7712baf22cb9f389cbd870babf130e595187f70` |
 | *Fantasy Props MegaKit (Standard)* (Quaternius) (`quaternius-fantasy-props`) | CC0 1.0 | https://quaternius.itch.io/fantasy-props-megakit | `Fantasy_Props_MegaKit_Standard.zip` | 150,213,360 | `8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e` |
@@ -183,6 +185,26 @@ its `source` in `assets/scenery/scenery.toml`, which the rows below repeat by ki
 | `well_roof.glb`, `lantern_post.glb`, `brazier.glb` | parts of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`) and *Medieval Village MegaKit (Standard)* (`quaternius-medieval-village`): well_roof from `Bucket_Wooden_1`, `T_Trim_Furniture_BaseColor`, `Roof_RoundTile_2x1`, `T_WoodTrim_BaseColor`; lantern_post from `Lantern_Wall`, `T_RockTrim_BaseColor`, `T_WoodTrim_BaseColor`; brazier from `Cauldron`, `T_Trim_Metal_BaseColor`, `T_RockTrim_BaseColor` | CC0 1.0 |
 | `campfire_logs.glb` | parts of *Fantasy Props MegaKit (Standard)* (`quaternius-fantasy-props`) and *Stylized Nature MegaKit (Standard)* (`quaternius-stylized-nature`): campfire_logs from `T_Trim_Metal_BaseColor`, `Bark_NormalTree`, `Pebble_Round_1`, `Pebble_Round_3`, `Pebble_Square_1` | CC0 1.0 |
 
+## The world's tiles (`assets/textures/src/`)
+
+The pictures the maps' faces wear (CONTENT.md 15): each a 512×512 PNG made by
+`scripts/art/textures.py` from a sheet or a photograph named here, cut, graded, flattened so
+that it repeats without blotches, or painted over; five are drawn by the script itself.
+The archives are sources of `scripts/art/sources.toml`, and "The sources" above gives each
+its address, file, size and SHA-256; only what is made from them is in the repository.
+Each tile's source is its row in `assets/textures/textures.toml` (`source`, `from`), which
+the rows below repeat by source, and `gm-tools art check` fails a tile whose source has no
+credit here. `assets/textures/base.wad` (the stand-ins the map compilers and the editor
+read) and `assets/built/content/world/*.gmt` (what the client draws) are made from these
+pictures and carry the same licences.
+
+| Files | From | Licence |
+|---|---|---|
+| `cobble.png`, `cobble_worn.png`, `paving.png`, `market_tile.png`, `plaster_warm.png`, `plaster_pale.png`, `timber_wall.png`, `stone_wall.png`, `stone_trim.png`, `brick_red.png`, `roof_tile.png`, `roof_slate.png`, `wood_plank.png`, `wood_dark.png`, `soot_stone.png`, `dng_wall.png`, `dng_wall_damp.png`, `dng_block.png`, `dng_ashlar.png`, `dng_floor.png`, `dng_trim.png`, `dng_pillar.png`, `rune_stone.png`, `altar_stone.png` | *Medieval Village MegaKit (Standard)*, by Quaternius (`quaternius-medieval-village`): the base-colour sheets `T_Brick`, `T_UnevenBrick`, `T_RedBrick`, `T_Plaster`, `T_RoundTiles`, `T_WoodTrim`, `T_RockTrim` | CC0 1.0 |
+| `yard_sand.png`, `dirt.png`, `sand.png` | *Dirt Floor*, by eye-candy.xyz (Poly Haven) (`polyhaven-dirt-floor`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `metal_iron.png` | *Rusty Metal 02*, by Rob Tuytel (Poly Haven) (`polyhaven-rusty-metal-02`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
+
 ## The skin (`ui/*.png`) and icons (`icons/*.png`)
 
 Drawn for this project (`scripts/dev/skin-gen.py` writes the skin, each piece once per
@@ -194,7 +216,8 @@ colour) were drawn by a script of this project the same way (ITEMS.md 6.6).
 The pictures of abilities and of the things used with a key (`icons/ab_*.png`, `icons/it_*.png`
 and their masters in `icons/src/`, 2026-12-24) were painted for this project by an image model
 (Google's `gemini-3.1-flash-image`) from the prompts and seeds of `icons/PROMPTS.toml`, with
-the six element pictures (`icons/elem_*.png`, made the same way on 2026-10-19) as references,
+the six element pictures (`icons/elem_*.png`, made the same way on 2026-10-19; their masters
+are in `icons/src/` and the build cuts their makers' frames off) as references,
 and trimmed, lifted and rimmed by `scripts/art/icons-gen.py` (CONTENT.md 8); the statuses'
 (`icons/status_*.png`) were drawn by that script from the table's paths. All are this project's,
 under the licence of this section; a picture a person draws replaces a master file by file.

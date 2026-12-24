@@ -23,7 +23,7 @@
 
 ```sh
 scripts/fetch-ericw-tools.sh                                   # pinned ericw-tools into tools/
-cargo run -p gm-tools -- wad make                              # assets/textures/base.wad + palette.lmp
+cargo run -p gm-tools -- wad make                              # assets/textures/base.wad + palette.lmp, from the tiles' pictures
 cargo run -p gm-tools -- map build assets/maps/src/test_room.map
 cargo test --workspace
 cargo run --release -p gm-client -- --map assets/maps/built/test_room.bsp
@@ -69,7 +69,9 @@ file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 | Flag | Effect |
 |---|---|
 | `--map PATH` | BSP to load (default `assets/maps/built/test_room.bsp`) |
-| `--palette PATH` | 768-byte palette (default `assets/textures/palette.lmp`) |
+| `--palette PATH` | 768-byte palette (default `assets/textures/palette.lmp`): for a map that carries its own pixels (`test_room`) |
+| `--texture-tier base\|hi` | the world's tiles at 256 or at 512 a side, whatever the adapter is (CONTENT.md 15.2; the default: 512 on a GPU, 256 on a CPU adapter) |
+| `--air auto\|full\|plain` | the map's air worked out by pixel or by vertex (LOOK.md 14.6; the default: by vertex on a CPU adapter) |
 | `--bench N` | render N frames with the camera sweeping, print statistics, exit. Always uncapped and without vsync unless `--present` says otherwise |
 | `--no-vsync` | `AutoNoVsync` (Immediate, else Mailbox) |
 | `--present MODE` | force `fifo`, `relaxed`, `mailbox` or `immediate` |
@@ -220,6 +222,30 @@ machine's processes (a command line is theirs to read); `scripts/dev/play.sh` ma
 one per stack at its first start (`zone-secret` in the play directory, mode 0600) and passes it
 so. A hub that listens beyond loopback does not count this machine's own programs (its zones
 and bots, on loopback) in its login and zone-secret limiters (HUB.md 2).
+
+**When the hub is lost (2026-12-24).** A zone ends by itself when its connection to the hub
+ends (the hub stopped, crashed or restarted, or was not heard for ten seconds): it would
+save nothing and report nothing from then on, and no hub that starts again knows it (HUB.md
+2). A stack started by hand, `scripts/dev/play.sh start` (the LAN's), has no supervisor, so
+this is what is seen there:
+
+- **A player** is sent out of the game: the zone's last word (`zone stopped`) or a lost
+  connection, and the login. Entering again fails while the stack is down (no zone is up,
+  or no hub answers).
+- **The operator**: `play.sh status` says whether the hub is up and prints each zone's
+  last report, which no longer moves (it does not say that a zone's process is gone);
+  each zone's log (`log/town.log` and its like in the play directory) ends with `the
+  connection to the hub is lost (...): the zone ends`, and the hub's own log says why it
+  went. What was played since each character's last save (at most half a minute) is lost
+  with the hub, as before.
+- **To bring it back**: `play.sh stop`, then `play.sh start` with the arguments it had
+  (`--lan`). A `start` beside a hub that still runs does nothing; the zones do not connect
+  again by themselves and nothing starts them one by one.
+
+Until that day the zones stayed up without their hub and the stack looked alive: people
+played on, nothing was saved, nobody could enter, and only the zones' logs said so (`hub
+heartbeat failed`). No supervisor is built for the hand-started stack; `play.sh run` is the
+watched form (the public instance, below), which starts the stack again whole.
 
 Tests: `crates/gm-server/tests/handoff.rs` runs the whole trip (register → enter → travel →
 logout) against a database named by `GM_TEST_DATABASE_URL`, which it **wipes**; without the
@@ -543,7 +569,11 @@ What a public start differs in from `--lan` (play.sh `start --public NAME`):
   and exits 0; a `play.sh stop` run by hand beside it leaves a mark, and `run` then ends
   well too, so nothing starts the stack again under a hub that is being stopped
   (`cloud.sh restart` starts it). A hub that dies takes the zones' unsaved half minute
-  with it: they have nobody to save to. Rejected: a unit a
+  with it: they have nobody to save to. **Since 2026-12-24 a zone ends by itself when
+  its connection to the hub is lost** (HUB.md 2: `the connection to the hub is lost: the
+  zone ends` in its log, exit 1), so a zone that was only cut off from a hub that still
+  runs is seen by this loop too (`gone: town`), where it used to stay up deaf with every
+  process alive. Rejected: a unit a
   process (the zones cannot outlive the hub, above) and a timer for the people (bots
   started by a oneshot unit are either killed with it or left outside the stack).
 - **Dumps.** `gamengine-backup.timer`: `pg_dump` (custom format) at 03:10 UTC into
@@ -785,6 +815,16 @@ committing the `.map`, the `.bsp` and the `.lit` together. A zone and its client
 the same `.bsp` (PROTOCOL.md: the zone's hash of it), so a rebuilt map is deployed to
 servers, native clients and the page at once.
 
+A face's texture is a **tile** (CONTENT.md 15): `assets/textures/textures.toml` lists them
+and `base.wad` holds a stand-in for each, its span in units a side, which is what the
+compilers and TrenchBroom read. `map build` passes `-notex`, so a built map names its
+tiles and carries no pixels; the client draws them from the pack
+(`assets/built/content/world/*.gmt`, made by `gm-tools art build`). A map whose
+`worldspawn` has `"gm_embed_textures" "1"` keeps the stand-ins inside it and is drawn
+from them (`test_room`). After a change to a tile: `scripts/art/build.py textures`,
+`gm-tools wad make`, `gm-tools art build`, and every map that wears it rebuilt (its
+stand-in is in no `.bsp`, but its span is).
+
 CI (`assets` job) holds the committed files to that: `map gen-* --check` (the `.map` is its
 generator's output), `map build` into a scratch directory and `map same --light-drift`
 against the committed `.bsp` and `.lit` (above), and `map check` on every built map.
@@ -907,7 +947,8 @@ The banners and awnings are plain cloth and a dark band: `base.wad` has no red o
 A town that is not one open space needs its bots to find their way (`gm-bot`): a vendor
 walks to its tile by the nav grid; a stroller walks legs of it within 420 units of where it
 first stood, and never a way that comes within a fighting creature's sight and 64 units
-more (`stroll.rs`). `play.sh` stands its people in the Square: a character that has never
+more (`stroll.rs`). It never jumps, steps on nothing higher than 12 units, and turns to go
+elsewhere when somebody is in its way: the grid knows of walls, not of people. `play.sh` stands its people in the Square: a character that has never
 been anywhere arrives in the Yard.
 
 ### `gm-tools map check <bsp>...`
@@ -916,8 +957,10 @@ Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_p
 `model`, `gm_goal` without `key`, ...); a goal key, an area key, a camera or a stage name
 twice in one map; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
 model that is not a table of `assets/scenery/scenery.toml` (when that file exists); more than
-one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; no
-spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
+one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; more
+than 32 textures (one array); a texture without pixels in the map that is no tile and no
+older name of `assets/textures/textures.toml`, or whose size in the map is not its tile's
+span (the map was built before the tile changed); no spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
 or stall grid that a body cannot walk to from the map's first spawn on the nav grid
 (`gm-nav`, flooded from the spawns). It does not measure the gaps between colliders, and it
 does not know what a zone will ask of a key.

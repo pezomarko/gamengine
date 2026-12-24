@@ -511,6 +511,10 @@ struct HubSlot {
     /// The number of the hub's reading of its gear that the body has (ITEMS.md 3.3): a
     /// reading with a smaller number that arrives later changes nothing.
     gear_seq: u64,
+    /// The number of the build the body wears, or waits to wear (MATRIX.md 25.2): a
+    /// build of the hub's is applied only when its number is larger, and a reading that
+    /// names a larger one makes the zone ask for the build.
+    build_seq: u64,
     /// The templates worn by place (`PLACE_NAMES`), from the same reading (LOOK.md 6.2):
     /// what it holds and wears.
     worn: [String; gm_hub_proto::protocol::PLACES],

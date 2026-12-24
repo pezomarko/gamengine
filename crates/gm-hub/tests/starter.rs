@@ -1,7 +1,8 @@
 //! The starter kit over the hub protocol (START.md 4): what each body owns from its first
 //! second in each control style, that it is given once however it is asked for, that the
-//! books stay sound, who gets nothing, and the sweep at the hub's start. Needs
-//! `GM_TEST_DATABASE_URL`; without it the tests are skipped.
+//! books stay sound, who gets nothing, and the sweep at the hub's start; and the hands
+//! that follow the style at a change of build, with the build's number (MATRIX.md 25.2).
+//! Needs `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
 use std::path::Path;
 
@@ -12,8 +13,8 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Mode;
 use gm_hub::economy::Economy;
 use gm_hub::protocol::{
-    BodyChoice, BuildChoice, CharacterId, CharacterSummary, EconReply, GearReading, HubError,
-    HubRequest, HubResponse, SessionId,
+    BodyChoice, BuildChoice, CharacterId, CharacterSummary, GearReading, HubError, HubRequest,
+    HubResponse, SessionId,
 };
 use gm_hub::starter::{Granted, Starter};
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
@@ -210,7 +211,9 @@ async fn set_mode(
         .await
         .unwrap()
     {
-        HubResponse::Econ(EconReply::Gear(r)) => [r.templates[0].clone(), r.templates[1].clone()],
+        HubResponse::Build {
+            reading: Some(r), ..
+        } => [r.templates[0].clone(), r.templates[1].clone()],
         other => panic!("set build: {other:?}"),
     }
 }
@@ -640,4 +643,376 @@ async fn the_hub_s_start_serves_the_characters_of_before_once() {
         );
         assert_eq!(econ.audit().await.unwrap(), 0);
     }
+}
+
+// ---------- the hands follow the style, and the build's number (MATRIX.md 25.2) ----------
+
+/// A change of style asked for by the town, and the hub's whole answer: the build's
+/// number, the build as saved, the reading after.
+async fn restyle(
+    town: &HubClient,
+    character: CharacterId,
+    build: &Build,
+    mode: Mode,
+) -> Result<(u64, Build, GearReading), HubError> {
+    let build = Build {
+        mode,
+        ..build.clone()
+    };
+    match town
+        .request(&HubRequest::SetBuild { character, build })
+        .await
+    {
+        Ok(HubResponse::Build {
+            seq,
+            build,
+            reading: Some(reading),
+        }) => Ok((seq, build, reading)),
+        Err(HubClientError::Refused(e)) => Err(e),
+        other => panic!("set build: {other:?}"),
+    }
+}
+
+/// The items in a character's two hands, right and left, and what the hub remembers of
+/// its hands by class and slot (`hands_kept`).
+async fn hands(db: &Db, character: CharacterId) -> ([Option<i64>; 2], Vec<(String, String, i64)>) {
+    let worn: Vec<(String, i64)> = sqlx::query_as(
+        "select slot, item_id from worn where character_id = $1 and slot in ('weapon', 'off')",
+    )
+    .bind(character)
+    .fetch_all(db.pool())
+    .await
+    .unwrap();
+    let hand = |slot: &str| worn.iter().find(|(s, _)| s == slot).map(|(_, i)| *i);
+    let kept = sqlx::query_as(
+        "select class, slot, item_id from hands_kept where character_id = $1 order by class, slot",
+    )
+    .bind(character)
+    .fetch_all(db.pool())
+    .await
+    .unwrap();
+    ([hand("weapon"), hand("off")], kept)
+}
+
+/// The first of a character's items of `template`.
+async fn item_of(db: &Db, character: CharacterId, template: &str) -> i64 {
+    sqlx::query_scalar(
+        "select i.id from items i join holders h on h.id = i.holder_id \
+         where h.character_id = $1 and h.kind = 'character' and i.template = $2 order by i.id",
+    )
+    .bind(character)
+    .bind(template)
+    .fetch_one(db.pool())
+    .await
+    .unwrap()
+}
+
+/// A Soldier fights in the action style with a sword and a shield. The first-person
+/// style takes the sword out of its hand (it stays in the bag) and puts the starter's
+/// musket there; the shield stays on the arm, since a shield is nobody's weapon and the
+/// musket is held in one hand. Back in the action style the same sword is in the hand
+/// again and the musket in the bag; the first-person style again brings the same musket
+/// and no second one; and a change within a class (action to classic) moves nothing.
+/// Nothing is made, lost or moved between holders but the first grant: the books are
+/// sound.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_hands_follow_the_style_there_and_back() {
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let stand = serve(&db).await;
+    let cfg = config();
+    let econ = economy(&db, &cfg.items);
+    let town = zone(&stand, "town").await;
+    let (client, session) = account(&stand, "hands").await;
+    let pick = choice(&cfg.content, "soldier", Mode::Action);
+    let build = pick.build(&cfg.content).unwrap();
+    let c = create(&client, session, "Bran", BuildChoice::Body(pick)).await;
+    let claimed = enter(&client, session, c.id, &town).await;
+    assert_eq!(claimed.templates[..2], ["sword", "shield"]);
+    let (sword, shield) = (
+        item_of(&db, c.id, "sword").await,
+        item_of(&db, c.id, "shield").await,
+    );
+    assert_eq!(
+        hands(&db, c.id).await,
+        ([Some(sword), Some(shield)], vec![])
+    );
+    let things = owns(&econ, c.id).await.1.len();
+
+    // There: the musket, with its shot, once.
+    let (first, saved, r) = restyle(&town, c.id, &build, Mode::Fps).await.unwrap();
+    assert_eq!(saved.mode, Mode::Fps);
+    assert_eq!(
+        (r.build_seq, first),
+        (claimed.build_seq + 1, claimed.build_seq + 1)
+    );
+    assert_eq!(r.templates[..2], ["musket", "shield"]);
+    let musket = item_of(&db, c.id, "musket").await;
+    let kept = |class: &str, slot: &str, item: i64| (class.to_string(), slot.to_string(), item);
+    assert_eq!(
+        hands(&db, c.id).await,
+        (
+            [Some(musket), Some(shield)],
+            vec![kept("other", "off", shield), kept("other", "weapon", sword)]
+        )
+    );
+    let (_, has) = owns(&econ, c.id).await;
+    assert_eq!(has.len(), things + 2, "{has:?}");
+    assert!(has.contains(&"sword".to_string()), "in the bag: {has:?}");
+
+    // And back: the sword it had, in the hand it had it in.
+    let (second, _, r) = restyle(&town, c.id, &build, Mode::Action).await.unwrap();
+    assert_eq!(second, first + 1);
+    assert_eq!(r.templates[..2], ["sword", "shield"]);
+    let (now, remembered) = hands(&db, c.id).await;
+    assert_eq!(now, [Some(sword), Some(shield)]);
+    assert!(remembered.contains(&kept("gun", "weapon", musket)));
+    assert!(owns(&econ, c.id).await.1.contains(&"musket".to_string()));
+
+    // Within a class nothing moves, and nothing is remembered anew.
+    let (_, _, r) = restyle(&town, c.id, &build, Mode::Rpg).await.unwrap();
+    assert_eq!(r.templates[..2], ["sword", "shield"]);
+    assert_eq!(hands(&db, c.id).await, (now, remembered));
+
+    // There again: the same musket, and no second one.
+    let (_, _, r) = restyle(&town, c.id, &build, Mode::Fps).await.unwrap();
+    assert_eq!(r.templates[..2], ["musket", "shield"]);
+    assert_eq!(hands(&db, c.id).await.0, [Some(musket), Some(shield)]);
+    assert_eq!(owns(&econ, c.id).await.1.len(), things + 2);
+    assert_eq!(econ.audit().await.unwrap(), 0);
+}
+
+/// What was remembered and is no longer in the bag is passed by, and never worn: a sword
+/// put into storage, and one dropped for good. The hand takes the body's own weapon when
+/// the character carries one that is not the remembered one, and stays empty when it
+/// carries none (the zone tells the player to put one on).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_remembered_weapon_that_is_gone_is_passed_by() {
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let stand = serve(&db).await;
+    let cfg = config();
+    let econ = economy(&db, &cfg.items);
+    let town = zone(&stand, "town").await;
+    let (client, session) = account(&stand, "gone").await;
+    let pick = choice(&cfg.content, "soldier", Mode::Action);
+    let build = pick.build(&cfg.content).unwrap();
+    let c = create(&client, session, "Bran", BuildChoice::Body(pick)).await;
+    enter(&client, session, c.id, &town).await;
+    let (sword, shield) = (
+        item_of(&db, c.id, "sword").await,
+        item_of(&db, c.id, "shield").await,
+    );
+    restyle(&town, c.id, &build, Mode::Fps).await.unwrap();
+
+    // In storage: owned, and not carried. The right hand ends empty, the shield stays.
+    econ.storage_deposit(c.id, sword).await.unwrap();
+    let (_, _, r) = restyle(&town, c.id, &build, Mode::Action).await.unwrap();
+    assert_eq!(r.templates[..2], ["", "shield"]);
+    assert_eq!(hands(&db, c.id).await.0, [None, Some(shield)]);
+
+    // Another sword of its own in the bag (not the remembered one): the body's own
+    // weapon for the style is what an empty hand takes.
+    let other = econ
+        .grant_item(
+            c.id,
+            "sword",
+            &["core/iron".to_string(), "frame/oak".to_string()],
+            None,
+        )
+        .await
+        .unwrap();
+    restyle(&town, c.id, &build, Mode::Fps).await.unwrap();
+    let (_, _, r) = restyle(&town, c.id, &build, Mode::Action).await.unwrap();
+    assert_eq!(r.templates[..2], ["sword", "shield"]);
+    assert_eq!(hands(&db, c.id).await.0, [Some(other), Some(shield)]);
+
+    // Dropped for good while it was remembered: nobody's hand gets it back.
+    restyle(&town, c.id, &build, Mode::Fps).await.unwrap();
+    econ.drop_item(c.id, other, "town").await.unwrap();
+    let (_, _, r) = restyle(&town, c.id, &build, Mode::Action).await.unwrap();
+    assert_eq!(r.templates[..2], ["", "shield"]);
+    let worn: i64 = sqlx::query_scalar("select count(*) from worn where item_id = any($1)")
+        .bind(vec![sword, other])
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+    assert_eq!(worn, 0, "what is not in the bag is on nobody");
+    assert_eq!(econ.audit().await.unwrap(), 0);
+}
+
+/// Taking off needs no room (a worn thing lies in the bag all along), so a full bag
+/// stops one thing only: the first switch to the first-person style, whose musket and
+/// shot are two new things. Then the whole change is refused and nothing is half done:
+/// not the build, not its number, not the hands, not what is remembered. With room made,
+/// it goes through; and with the bag full again the hands follow the style as ever.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_full_bag_refuses_the_first_switch_and_nothing_is_half_done() {
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let stand = serve(&db).await;
+    let cfg = config();
+    let econ = economy(&db, &cfg.items);
+    let town = zone(&stand, "town").await;
+    let (client, session) = account(&stand, "full").await;
+    let pick = choice(&cfg.content, "soldier", Mode::Action);
+    let build = pick.build(&cfg.content).unwrap();
+    let c = create(&client, session, "Bran", BuildChoice::Body(pick)).await;
+    let claimed = enter(&client, session, c.id, &town).await;
+    let room = gm_hub::economy::INVENTORY_SLOTS as usize - owns(&econ, c.id).await.1.len();
+    let parts: Vec<(CharacterId, String)> = vec![(c.id, "gem/quartz".to_string()); room];
+    let filling = econ.grant_components("town", &parts, 0).await.unwrap();
+    let before = (hands(&db, c.id).await, owns(&econ, c.id).await);
+
+    assert_eq!(
+        restyle(&town, c.id, &build, Mode::Fps).await.unwrap_err(),
+        HubError::Full
+    );
+    assert_eq!((hands(&db, c.id).await, owns(&econ, c.id).await), before);
+    let (stored, seq): (serde_json::Value, i64) =
+        sqlx::query_as("select build, build_seq from characters where id = $1")
+            .bind(c.id)
+            .fetch_one(db.pool())
+            .await
+            .unwrap();
+    assert_eq!(stored["mode"], serde_json::json!("action"));
+    assert_eq!(seq as u64, claimed.build_seq);
+
+    // Two places made: the switch goes through, and is the first grant.
+    for part in &filling[..2] {
+        econ.drop_item(c.id, *part, "town").await.unwrap();
+    }
+    let (_, _, r) = restyle(&town, c.id, &build, Mode::Fps).await.unwrap();
+    assert_eq!(r.templates[..2], ["musket", "shield"]);
+    // The bag is full again, and the hands follow the style all the same.
+    assert_eq!(
+        owns(&econ, c.id).await.1.len(),
+        gm_hub::economy::INVENTORY_SLOTS as usize
+    );
+    let (_, _, r) = restyle(&town, c.id, &build, Mode::Action).await.unwrap();
+    assert_eq!(r.templates[..2], ["sword", "shield"]);
+    let (_, _, r) = restyle(&town, c.id, &build, Mode::Fps).await.unwrap();
+    assert_eq!(r.templates[..2], ["musket", "shield"]);
+    assert_eq!(econ.audit().await.unwrap(), 0);
+}
+
+/// A character that owns nothing for either style (one of before the kit that was
+/// counted as served) changes its style all the same: nothing is put into its hands and
+/// nothing is made for it. And a preset's character (every bot) is not touched at all:
+/// it has no build of its own to change.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_has_no_starter_keeps_empty_hands_and_a_preset_is_untouched() {
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let cfg = config();
+    let bare = from_before(&db, &cfg.content, "Bare", "soldier", Mode::Action).await;
+    // (Counted as served before the hub starts and sweeps.)
+    sqlx::query("update characters set starter_at = now(), starter_fps = true where id = $1")
+        .bind(bare)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    let stand = serve(&db).await;
+    let econ = economy(&db, &cfg.items);
+    let town = zone(&stand, "town").await;
+    // (Playing in the town by the test's own hand: its account has no password to enter by.)
+    sqlx::query(
+        "update characters set location_kind = 'zone', location_zone = 'town' where id = $1",
+    )
+    .bind(bare)
+    .execute(db.pool())
+    .await
+    .unwrap();
+    let build = choice(&cfg.content, "soldier", Mode::Action)
+        .build(&cfg.content)
+        .unwrap();
+    for mode in [Mode::Fps, Mode::Action, Mode::Fps] {
+        let (_, saved, r) = restyle(&town, bare, &build, mode).await.unwrap();
+        assert_eq!(saved.mode, mode);
+        assert_eq!(r.templates[..2], ["", ""]);
+    }
+    assert_eq!(owns(&econ, bare).await, (0, vec![]));
+    assert_eq!(hands(&db, bare).await, ([None, None], vec![]));
+
+    // A preset: refused in words, and what it wears and owns is as it was.
+    let (client, session) = account(&stand, "preset").await;
+    let bot = create(
+        &client,
+        session,
+        "Gunner",
+        BuildChoice::Preset("musketeer".into()),
+    )
+    .await;
+    enter(&client, session, bot.id, &town).await;
+    let before = (hands(&db, bot.id).await, owns(&econ, bot.id).await);
+    assert!(matches!(
+        restyle(&town, bot.id, &bot.build, Mode::Action).await,
+        Err(HubError::Invalid(_))
+    ));
+    assert_eq!(
+        (hands(&db, bot.id).await, owns(&econ, bot.id).await),
+        before
+    );
+    assert_eq!(econ.audit().await.unwrap(), 0);
+}
+
+/// The build's number: the claim and every reading carry it; a change raises it by one
+/// and says so; the build a character has already raises nothing; any other write of the
+/// build raises it too (the row's own trigger); and the zone the character plays in, and
+/// no other, is told the build with its number when it asks.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn every_write_of_a_build_raises_its_number() {
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let stand = serve(&db).await;
+    let cfg = config();
+    let town = zone(&stand, "town").await;
+    let dungeon = zone(&stand, "dungeon").await;
+    let (client, session) = account(&stand, "number").await;
+    let pick = choice(&cfg.content, "huntress", Mode::Action);
+    let build = pick.build(&cfg.content).unwrap();
+    let c = create(&client, session, "Mira", BuildChoice::Body(pick)).await;
+    let claimed = enter(&client, session, c.id, &town).await;
+    let ask =
+        async |zone: &HubClient| match zone.request(&HubRequest::Build { character: c.id }).await {
+            Ok(HubResponse::Build {
+                seq,
+                build,
+                reading: Some(reading),
+            }) => Ok((seq, build, reading.build_seq)),
+            Err(HubClientError::Refused(e)) => Err(e),
+            other => panic!("build: {other:?}"),
+        };
+    assert_eq!(
+        ask(&town).await,
+        Ok((claimed.build_seq, build.clone(), claimed.build_seq))
+    );
+    assert_eq!(ask(&dungeon).await, Err(HubError::Unauthorized));
+
+    let (seq, saved, r) = restyle(&town, c.id, &build, Mode::Rpg).await.unwrap();
+    assert_eq!((seq, r.build_seq), (claimed.build_seq + 1, seq));
+    assert_eq!(ask(&town).await, Ok((seq, saved.clone(), seq)));
+    // The build it has: the same number, nothing written.
+    let (again, _, r) = restyle(&town, c.id, &build, Mode::Rpg).await.unwrap();
+    assert_eq!((again, r.build_seq), (seq, seq));
+    // A write that is nobody's request (an operator's statement, a repair): counted.
+    sqlx::query(
+        "update characters set build = jsonb_set(build, '{mode}', '\"action\"') where id = $1",
+    )
+    .bind(c.id)
+    .execute(db.pool())
+    .await
+    .unwrap();
+    let told = ask(&town).await.unwrap();
+    assert_eq!(
+        (told.0, told.1.mode, told.2),
+        (seq + 1, Mode::Action, seq + 1)
+    );
+    // And one that writes the build it has does not count.
+    sqlx::query("update characters set build = build, updated = now() where id = $1")
+        .bind(c.id)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    assert_eq!(ask(&town).await.unwrap().0, seq + 1);
 }

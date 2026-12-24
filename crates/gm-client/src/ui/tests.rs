@@ -12,9 +12,21 @@ pub struct Recorder {
     pub inks: Vec<(usize, f32, f32, [f32; 4], String)>,
     /// The bundle's faces (`with_bundle`): the real metrics, not the built-in face's.
     pub faces: Option<gm_model::atlas::Atlas>,
+    /// The skin's grounds drawn (`with_bundle`): windows, cards, plates. `tidy`'s panels.
+    pub grounds: Vec<Rect>,
+    /// What is drawn is cut to this (`Canvas::clip`): what lies outside is not recorded.
+    pub clip: Option<Rect>,
 }
 
 impl Recorder {
+    /// What of `r` is inside the clip.
+    fn cut(&self, r: Rect) -> Option<Rect> {
+        match self.clip {
+            Some(c) => c.meet(r),
+            None => Some(r),
+        }
+    }
+
     pub fn new(w: f32, h: f32) -> Recorder {
         Recorder {
             size: (w, h),
@@ -62,11 +74,14 @@ pub fn tidy_in(canvas: &Recorder, state: &UiState, need: f32, whole: bool) {
     let panels: Vec<Rect> = if whole {
         vec![Rect::new(0.0, 0.0, w, h)]
     } else {
+        // Without the skin a panel is a rect in the plate's colour; with it (`with_bundle`),
+        // a window, a card or a plate.
         let plates: Vec<Rect> = canvas
             .rects
             .iter()
             .filter(|(_, c)| *c == PLATE)
             .map(|(r, _)| *r)
+            .chain(canvas.grounds.iter().copied())
             .collect();
         if plates.is_empty() {
             vec![canvas.rects.first().expect("a panel was drawn").0]
@@ -104,7 +119,11 @@ pub fn tidy_in(canvas: &Recorder, state: &UiState, need: f32, whole: bool) {
             seen.rect
         );
         if seen.kind == SeenKind::Button {
-            let tw = font::text_width(scale, &seen.text);
+            // With the bundle, the real face's width; else the built-in face's.
+            let tw = match &canvas.faces {
+                Some(_) => canvas.width_in(FaceId::Text, scale, &seen.text),
+                None => font::text_width(scale, &seen.text),
+            };
             assert!(
                 tw <= seen.rect.w - 2.0 * scale,
                 "{} at {w}x{h}: the button {:?} is {} wide and its text {tw}",
@@ -114,10 +133,17 @@ pub fn tidy_in(canvas: &Recorder, state: &UiState, need: f32, whole: bool) {
             );
         }
     }
+    // On the skin (`Recorder::with_bundle`) every text is held to its ground: 4.5 to 1
+    // against what is really under it. Without it the grounds are flat stand-ins and
+    // the measure would mean nothing.
+    if canvas.faces.is_some() {
+        assert_contrast(canvas, &state.screen, 4.5, &[]);
+    }
+    // (A picture is never the thing clicked: it lies inside one, a cell's icon in its cell.)
     let clickable: Vec<&Seen> = state
         .seen
         .iter()
-        .filter(|s| s.kind != SeenKind::Label && s.kind != SeenKind::Off)
+        .filter(|s| !matches!(s.kind, SeenKind::Label | SeenKind::Off | SeenKind::Image))
         .collect();
     for (i, a) in clickable.iter().enumerate() {
         for b in &clickable[..i] {
@@ -139,7 +165,12 @@ impl Canvas for Recorder {
         self.size
     }
     fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
-        self.rects.push((Rect::new(x, y, w, h), color));
+        if let Some(r) = self.cut(Rect::new(x, y, w, h)) {
+            self.rects.push((r, color));
+        }
+    }
+    fn clip(&mut self, r: Option<Rect>) {
+        self.clip = r;
     }
     /// With the bundle, a piece of the skin is there: what the words on it stand on is
     /// its middle texel (in linear light, as the canvas samples it), tinted.
@@ -175,7 +206,12 @@ impl Canvas for Recorder {
         }) else {
             return false;
         };
-        self.rects.push((Rect::new(x, y, w, h), fill));
+        if let Some(r) = self.cut(Rect::new(x, y, w, h)) {
+            self.rects.push((r, fill));
+            if matches!(piece, "window" | "paper" | "plate" | "tooltip" | "toast") {
+                self.grounds.push(r);
+            }
+        }
         true
     }
     fn image(&mut self, _x: f32, _y: f32, _w: f32, _h: f32, piece: &str, _c: [f32; 4]) -> bool {
@@ -187,6 +223,9 @@ impl Canvas for Recorder {
         self.faces.as_ref().is_some_and(|a| a.icon(key).is_some())
     }
     fn text(&mut self, x: f32, y: f32, _scale: f32, color: [f32; 4], text: &str) {
+        if self.clip.is_some_and(|c| !c.contains((x, y))) {
+            return;
+        }
         self.texts.push((x, y, text.to_string()));
         self.inks
             .push((self.rects.len(), x, y, color, text.to_string()));
@@ -1401,4 +1440,133 @@ fn the_record_as_a_table_has_a_line_a_thing_and_the_text_last() {
     );
     assert!(lines[2].starts_with("Label\t\t100\t200\t"));
     assert!(lines[2].ends_with("\tHead\tWood\t0\t0\ttwo words"));
+
+fn what_is_scrolled_out_of_sight_is_not_drawn_pressed_or_on_the_record() {
+    let mut state = UiState::default();
+    let r = Rect::new(100.0, 100.0, 300.0, 100.0);
+    let mut pressed = [false; 6];
+    let frame = |state: &mut UiState, input: &UiInput, pressed: &mut [bool; 6]| -> Vec<Rect> {
+        let mut canvas = Recorder::new(1280.0, 720.0);
+        let mut ui = Ui::begin(&mut canvas, state, input, "scroll", 300.0);
+        ui.scrolled(&id!("t.list"), r, 6.0 * 40.0, |ui, view| {
+            for (i, hit) in pressed.iter_mut().enumerate() {
+                let at = Rect::new(view.x, view.y + 40.0 * i as f32, view.w, 36.0);
+                *hit = ui.button(Id::n("t.b", i), at, "Go");
+            }
+        });
+        ui.end();
+        canvas.rects.iter().map(|(r, _)| *r).collect()
+    };
+    let rects = frame(&mut state, &UiInput::default(), &mut pressed);
+    for drawn in &rects {
+        assert!(
+            drawn.x >= r.x - 0.5
+                && drawn.y >= r.y - 0.5
+                && drawn.x + drawn.w <= r.x + r.w + 0.5
+                && drawn.y + drawn.h <= r.y + r.h + 0.5,
+            "{drawn:?} is drawn outside {r:?}"
+        );
+    }
+    // Three buttons are in sight, the third cut at the place's lower edge; the rest are
+    // not on the record.
+    assert!(state.shows("#t.b.0") && state.shows("#t.b.2") && !state.shows("#t.b.3"));
+    let third = state.find_id("t.b.2").expect("the third").rect;
+    assert_eq!(third.y + third.h, r.y + r.h);
+    // A press where the fourth would be, under the place, presses nothing; one on the
+    // first presses it.
+    frame(&mut state, &press_at((150.0, 235.0)), &mut pressed);
+    assert_eq!(pressed, [false; 6]);
+    frame(&mut state, &press_at((150.0, 110.0)), &mut pressed);
+    assert!(pressed[0]);
+    // The wheel over the place brings the rest into sight.
+    let wheel = UiInput {
+        cursor: (150.0, 150.0),
+        wheel: -10.0,
+        ..Default::default()
+    };
+    frame(&mut state, &wheel, &mut pressed);
+    assert!(state.shows("#t.b.5") && !state.shows("#t.b.0"));
+}
+
+#[test]
+fn a_window_too_large_for_the_frame_steps_the_scale_down() {
+    let scale_at = |w: f32, h: f32| {
+        let mut canvas = Recorder::new(w, h);
+        let mut state = UiState::default();
+        let input = UiInput::default();
+        let mut ui = Ui::begin(&mut canvas, &mut state, &input, "fit", 340.0);
+        let before = ui.scale;
+        (before, ui.fit_window(620.0, 352.0))
+    };
+    assert_eq!(scale_at(1920.0, 1080.0), (2.0, 2.0));
+    assert_eq!(scale_at(1280.0, 720.0), (2.0, 2.0));
+    // Four to three: the old panels fit at two pixels a dot, the window does not.
+    assert_eq!(scale_at(1024.0, 768.0), (2.0, 1.0));
+    assert_eq!(scale_at(3840.0, 2160.0), (4.0, 4.0));
+}
+
+/// A screen on the skin, as the screens' packages test theirs: a window, a card, a cell
+/// whose name is wider than its box. `tidy` takes the window and the card for its panels
+/// and holds every text to its ground.
+fn skinned(canvas: &mut Recorder, state: &mut UiState, wrong_ink: bool) {
+    let input = UiInput::default();
+    let mut ui = Ui::begin(canvas, state, &input, "skinned", 620.0);
+    let s = ui.scale;
+    let mut tab = 0;
+    let frame = Rect::centred(ui.size(), 600.0 * s, 300.0 * s);
+    let w = ui.window(&id!("t.win"), frame, (Style::Head, "Gear"), &[], &mut tab);
+    ui.button(
+        id!("t.go"),
+        Rect::new(w.inner.x, w.inner.y, 60.0 * s, 19.0 * s),
+        "Go",
+    );
+    let cell = CellView {
+        icon: None,
+        kind: "signature",
+        cap: "5",
+        name: "Seal of Silence",
+        note: "",
+        state: IconState::Ready,
+        next: false,
+        cooling: None,
+        count: None,
+    };
+    ui.cell(
+        &id!("t.cell"),
+        w.inner.x + 20.0 * s,
+        w.inner.y + 40.0 * s,
+        44.0 * s,
+        &cell,
+    );
+    let card = Rect::new(
+        w.inner.x + 200.0 * s,
+        w.inner.y + 30.0 * s,
+        200.0 * s,
+        100.0 * s,
+    );
+    let inner = ui.paper(card);
+    if wrong_ink {
+        ui.set_ground(Ground::Wood);
+    }
+    ui.text(Style::Text, Ink::Bone, inner.x, inner.y, "The Yard");
+    ui.end();
+}
+
+#[test]
+fn tidy_knows_a_skinned_screen_and_holds_it_to_contrast() {
+    for (w, h) in [(1280.0, 720.0), (1920.0, 1080.0)] {
+        let mut canvas = Recorder::with_bundle(w, h);
+        let mut state = UiState::default();
+        skinned(&mut canvas, &mut state, false);
+        tidy(&canvas, &state, 620.0);
+    }
+}
+
+#[test]
+#[should_panic(expected = "contrast")]
+fn tidy_fails_bone_words_on_paper() {
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let mut state = UiState::default();
+    skinned(&mut canvas, &mut state, true);
+    tidy(&canvas, &state, 620.0);
 }

@@ -98,7 +98,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let id = widget.as_str().to_string();
         let enabled = off.is_none();
         if let Some(why) = off.filter(|why| !why.is_empty()) {
-            let hot = r.contains(self.input.cursor);
+            let hot = self.over(r);
             let time = self.input.time;
             if hot && self.input.pressed {
                 self.state.explained = Some((id.clone(), time));
@@ -281,7 +281,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.claim(&id);
         let widget = id;
         let id = widget.as_str().to_string();
-        let hot = r.contains(self.input.cursor);
+        let hot = self.over(r);
         let (_, down, click) = self.clicked(&id, r);
         // The keyboard reaches a picture as it reaches a button: Tab to it, Enter picks.
         let focused = self.focusable(&id);
