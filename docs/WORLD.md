@@ -1098,6 +1098,66 @@ Hills' bounds, to the test's edge as W5 2.4 says. The check heights do not move;
 field wall stretches and the gate's four boxes there stand 2 to 6 units off the reference's
 table.
 
+**The checks hardened: what a body can do** (2026-12-25, package WG1, after the tester's
+report TW2 of 2026-12-24: four ways out of the pair on foot and two spawns in the gate's
+towers, none of which the checks above saw). The check now says what gm-core's own mover does,
+not what a triangle is; where the flood and the mover disagree, the mover is right (the
+architect's decision of 2026-12-24). Added, each with the tester's planted fault as its test
+(`crates/gm-tools/src/land/probe.rs`, `check.rs`, `tests.rs`):
+
+- **Holes.** Every hole of the ground lies under a piece's inner bounds; a hole no piece
+  covers is refused (a body falls out of the world there: TW2's holed North Road and its gate
+  piece moved 1,024 units off its hole).
+- **The flood crouches and drops.** A step is also open for the crouched hull (28 units tall)
+  at 18 and at 2 units over the ground, so a body crawling under what stands low is seen; and,
+  round by round, a body is walked off every reached triangle onto the steep one below it
+  (two seconds of the mover at 64 ticks a second) and the walkable triangles it comes down on
+  are flooded on from. A triangle reached outside the pair is a way out, named, and the flood
+  does not go on from it, so the rest of the check still judges the pair.
+- **Places.** A spawn's or the start's body is put at its origin: it must be in nothing, come
+  to rest on a floor within 48 units under it in two seconds, and rest on or beside a reached
+  triangle. Posts, signs and goals keep the old test (on or beside a reached cell).
+- **Barriers.** Every side of 32 units or more of every solid whose outside is in a zone, its
+  middle within 400 units of a zone's line, standing on the ground there (the tester's
+  `barrier`), is shot at by the mover, from ground the flood reaches, at 64 and 20 ticks a
+  second: a body set at full speed 48 units before its jump, the jump pressed once at 30 to 230
+  units before the side, the crouch at once in the air or none, at five places along the side
+  and five approaches from square to 45 degrees off (300 shots at 64, 200 at 20); a side whose
+  top stands 96 units or more over the highest reached ground within 12 m of it (the
+  architect's rule, see the edge of the test below) gets 18, as no jump reaches its top. And at
+  each end of every side, the joints: ten walks along it and square to it, standing and
+  crouched. A body more than 2 m past a zone's line with no corner of its box over reached
+  ground walks on away from the zone for three seconds: it is out of the pair if it gets 12 m
+  past the line (the flood's own allowance) or if it stood on a solid's top on its way (it came
+  over a barrier); else it is in a pocket by the line, counted and said (the river before the
+  east water gate's grille, 7.6 m outside the City's line: TW2's F5, which goes with the water
+  gates' move onto the wall's line). Its jump is gm-core's, measured on gm-core's own floor:
+  the feet 57.5 units over the floor at 64 ticks a second with the tuck in the air (the 59.6 of
+  the brief is the jump's continuous apex, 45.6, and the tuck, 14), 53.0 at 20.
+
+Measured on the pair as built on 2026-12-24 (`main` at f527c832, land `0xd9ae697889a6602e`;
+WG1 log 10): the check fails, naming every one of the tester's findings and nothing else: F2,
+10 triangles outside the City under the south water gate's grille, crouched, first at (-575,
+-1,473 m), and the mover's crouched walk there; F4, both spawns at (+-192, 48,000, 1,128) in
+a solid; F1, the field wall on the High Moor border (the beck, -1,843 to -1,770 m by 3,108 to
+4,095 m, and south of it, -1,529 to -1,466 m by 1,709 to 1,898 m), at the north-east corner
+(1,372, 1,377 m) and at the West Pass gate, its leaves and its stretches (1,574 to 1,575 m by
+2,988 to 3,027 m), at both rates: 1,037 sides of 513 solids, 91,498 fair shots at 64 ticks a
+second and 67,752 at 20; 391 and 96 of them out of the pair; 21 and 23 in the east water gate's
+pocket. The release build takes 6.0 s for the whole check on 8 threads (the barriers 2.5 s) at
+a load of 20 to 33, where it took 3.1 s before; a test's build 56 s (the barriers 29 s). The
+tester's planted faults (`tests.rs`): the City wall's joint opened by 48 and by 40 units is
+found by the shots at its joint, the field wall's by 40 at 66 degrees rightly is not (a body's
+box needs 42.4 units there); the holed road and the moved piece are refused; a spawn under the
+ground, in the City wall, in a trunk, 2 m inside a house and in its middle is refused.
+Rejected: the tester's whole grid of 1,176 shots a side (854,118 at each rate, minutes on 8
+threads): the fewer shots and the walks into the joints find all four places where the
+tester's grid crossed, and sides beside them it did not find; a fixed 12 m past the line
+for every body (the bodies that cross the field wall land 2 to 9 m past it and stop on the
+slope beyond, so they were not seen); a body judged over reached ground by its middle alone (a
+triangle whose middle lies within a body's half width of a solid is not reached, though a body
+stands on the rest of it: the river by the grilles).
+
 **The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
 its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass
 gate down to the fork, the North Road to the gate, through the gate piece and North Street to

@@ -656,19 +656,116 @@ pub fn pair_files() -> &'static (gm_land::land::Files, u64) {
     FILES.get_or_init(|| pair().source.files().expect("the pair's files"))
 }
 
+/// The pair as a check reads it, made once: its view, and its world and its flood.
+static VIEW: OnceLock<check::View> = OnceLock::new();
+
+fn pair_view() -> &'static check::View {
+    VIEW.get_or_init(|| check::View::of_files(&pair_files().0).unwrap())
+}
+
+fn judged() -> &'static (gm_land::LandWorld, check::Flood<'static>) {
+    static JUDGED: OnceLock<(gm_land::LandWorld, check::Flood<'static>)> = OnceLock::new();
+    JUDGED.get_or_init(|| {
+        let view = pair_view();
+        let world = check::world(view).unwrap();
+        let mut r = check::Report::default();
+        let flood = check::reach(view, &world, &pair().inputs, &mut r).unwrap();
+        (world, flood)
+    })
+}
+
+/// The first place a fault names, "(x, y m)".
+fn named_at(f: &str) -> Option<[f64; 2]> {
+    let end = f.find(" m)")?;
+    let open = f[..end].rfind('(')?;
+    let mut xy = f[open + 1..end].split(", ").map(|v| v.parse::<f64>());
+    Some([xy.next()?.ok()?, xy.next()?.ok()?])
+}
+
+/// What the hardened check names on the pair: (what, the fault's words, where: west, east,
+/// south and north in metres; none for a place, named by its origin).
+type Finding = (&'static str, &'static str, Option<[f64; 4]>);
+
+/// The tester's findings on the pair as the generator built it on 2026-12-24 (TW2's report
+/// F1, F2 and F4), each as the check names it, until the generator closes it.
+const FOUND: &[Finding] = &[
+    (
+        "F2: a crouched body walks under the south water gate's grille",
+        "the way out:",
+        Some([-600.0, -560.0, -1490.0, -1460.0]),
+    ),
+    (
+        "F2, by the mover: a crouched walk under the same grille",
+        "barriers:",
+        Some([-610.0, -540.0, -1475.0, -1440.0]),
+    ),
+    (
+        "F1: the field wall by the beck and on to the mountains",
+        "barriers:",
+        Some([-1850.0, -1765.0, 3100.0, 4100.0]),
+    ),
+    (
+        "F1: the field wall on the High Moor border",
+        "barriers:",
+        Some([-1535.0, -1460.0, 1700.0, 1915.0]),
+    ),
+    (
+        "F1: the north-east corner, the wall climbing from the City's corner tower",
+        "barriers:",
+        Some([1365.0, 1390.0, 1370.0, 1420.0]),
+    ),
+    (
+        "F1: the West Pass gate, its leaves and its stretches",
+        "barriers:",
+        Some([1570.0, 1580.0, 2980.0, 3045.0]),
+    ),
+    (
+        "F4: a spawn in the gate's west tower",
+        "places: the gm_spawn at -192 48000 1128: its body is in a solid",
+        None,
+    ),
+    (
+        "F4: a spawn in the gate's east tower",
+        "places: the gm_spawn at 192 48000 1128: its body is in a solid",
+        None,
+    ),
+];
+
+fn finding(f: &str, (_, words, at): &Finding) -> bool {
+    f.contains(words)
+        && at.is_none_or(|[w, e, s, n]| {
+            named_at(f).is_some_and(|[x, y]| x >= w && x <= e && y >= s && y <= n)
+        })
+}
+
 #[test]
 fn the_pair_passes_its_own_checks() {
-    // W5's diag and edgecheck on what is written (docs/WORLD.md 15): every tile read, no seam,
-    // no way out but the notch, every place reached, the roads' grades, the counts.
+    // W5's diag and edgecheck on what is written (docs/WORLD.md 15), and what a body can do
+    // on it: every tile read, no seam, every hole under a piece, no way out but the notch for
+    // a body that walks, crouches, drops off a ledge, or runs, jumps and crouches at a
+    // barrier or walks into its joints; every place a body stands; the roads' grades; the
+    // counts. Every fault is one of the tester's findings the generator has not yet closed
+    // (`FOUND`), and each of those is named.
     let b = pair();
-    let view = check::View::of_files(&pair_files().0).unwrap();
     let t0 = std::time::Instant::now();
-    let report = check::check(&view, &b.inputs, &check::PAIR);
+    let report = check::check(pair_view(), &b.inputs, &check::PAIR);
     for l in &report.lines {
         println!("land check: {l}");
     }
     println!("land check: {:.1} s", t0.elapsed().as_secs_f64());
-    assert!(report.faults.is_empty(), "{:?}", report.faults);
+    let stray: Vec<&String> = report
+        .faults
+        .iter()
+        .filter(|f| !FOUND.iter().any(|k| finding(f, k)))
+        .collect();
+    assert!(stray.is_empty(), "{stray:#?}");
+    for k in FOUND {
+        assert!(
+            report.faults.iter().any(|f| finding(f, k)),
+            "the check does not name {}",
+            k.0
+        );
+    }
 }
 
 /// The pair's source with one tile's heights changed by `f` (quarters, row by row).
@@ -703,7 +800,7 @@ fn faults_of(
     let (mut files, _) = src.files().unwrap();
     damage(&mut files);
     let view = check::View::of_files(&files).unwrap();
-    let report = check::check(&view, &pair().inputs, &check::PAIR);
+    let report = check::check_parts(&view, &pair().inputs, &check::PAIR, false);
     for f in &report.faults {
         println!("planted: {f}");
     }
@@ -774,8 +871,8 @@ fn a_land_with_a_planted_fault_of_each_kind_fails_its_checks() {
         faults.iter().any(|f| f.contains("the way out:")),
         "{faults:?}"
     );
-    // A spawn in the castle's shut court; a bump of 2 m on the North Road 700 m from the gate,
-    // at a tile's inner node.
+    // A spawn in the castle's shut court (put in its keep's solid: a body there is in it); a
+    // bump of 2 m on the North Road 700 m from the gate, at a tile's inner node.
     let mut src = b.source.clone();
     src.places = src.places.replacen(
         &format!("\"origin\" \"{}\"", spawn_origin(b)),
@@ -794,7 +891,7 @@ fn a_land_with_a_planted_fault_of_each_kind_fails_its_checks() {
     with_heights(&mut src, at, None, |q| q[j * 65 + i] += 2 * 128);
     let faults = faults_of(&src, |_| {});
     for want in [
-        "places: no body walks from the fork to the gm_spawn at 33120 32640",
+        "places: the gm_spawn at 33120 32640",
         "roads: road.north rises",
     ] {
         assert!(
@@ -803,7 +900,9 @@ fn a_land_with_a_planted_fault_of_each_kind_fails_its_checks() {
         );
     }
     assert!(
-        !faults.iter().any(|f| f.contains("the way out")),
+        !faults
+            .iter()
+            .any(|f| f.contains("the way out") && !FOUND.iter().any(|k| finding(f, k))),
         "{faults:?}"
     );
 }
@@ -980,4 +1079,271 @@ fn the_pair_is_its_pin() {
         "the pair is not its pin:\n{}",
         diff.join("\n")
     );
+}
+
+/// A solid's footprint corners in units.
+fn corners(s: &gm_land::Solid) -> Vec<geom::P> {
+    s.corners
+        .iter()
+        .map(|p| {
+            [
+                f64::from(s.at[0]) + f64::from(p[0]) / 4.0,
+                f64::from(s.at[1]) + f64::from(p[1]) / 4.0,
+            ]
+        })
+        .collect()
+}
+
+/// The middle of a four-cornered footprint, in units.
+fn middle(s: &gm_land::Solid) -> geom::P {
+    let c = corners(s);
+    [(c[0][0] + c[2][0]) / 2.0, (c[0][1] + c[2][1]) / 2.0]
+}
+
+/// The generator's solid of a kind whose middle is nearest a point (units).
+fn nearest(kind: &str, x: f64, y: f64) -> gm_land::Solid {
+    pair()
+        .things
+        .solids
+        .iter()
+        .filter(|p| p.kind == kind && p.solid.corners.len() == 4)
+        .min_by(|a, b| {
+            let d = |s: &gm_land::Solid| geom::dist(middle(s), [x, y]);
+            d(&a.solid).total_cmp(&d(&b.solid))
+        })
+        .map(|p| p.solid.clone())
+        .unwrap()
+}
+
+/// A four-cornered stretch shortened at one end (its shortest side) by `by` units along its
+/// length, leaving a gap at its joint (TW2's planted fault); the end's middle, moved.
+fn shortened(s: &gm_land::Solid, by: f64) -> (gm_land::Solid, geom::P) {
+    let c = corners(s);
+    let side = |k: usize| geom::dist(c[k], c[(k + 1) % 4]);
+    let end = (0..4).min_by(|a, b| side(*a).total_cmp(&side(*b))).unwrap();
+    let mut out = s.clone();
+    let mut moved = [0.0, 0.0];
+    for (e, o) in [(end, (end + 3) % 4), ((end + 1) % 4, (end + 2) % 4)] {
+        let d = [c[o][0] - c[e][0], c[o][1] - c[e][1]];
+        let l = d[0].hypot(d[1]);
+        let q = [c[e][0] + d[0] / l * by, c[e][1] + d[1] / l * by];
+        out.corners[e] = [
+            ((q[0] - f64::from(s.at[0])) * 4.0).round() as i32,
+            ((q[1] - f64::from(s.at[1])) * 4.0).round() as i32,
+        ];
+        moved = [moved[0] + c[e][0] / 2.0, moved[1] + c[e][1] / 2.0];
+    }
+    out.check().unwrap();
+    (out, moved)
+}
+
+/// The pair's world with one solid in place of another.
+fn world_with(old: &gm_land::Solid, new: &gm_land::Solid) -> gm_land::LandWorld {
+    let view = pair_view();
+    gm_land::LandWorld::from_parts(gm_land::Parts {
+        tiles: view
+            .tiles
+            .iter()
+            .map(|(t, d, _)| {
+                let mut d = d.clone();
+                for s in &mut d.solids {
+                    if s == old {
+                        *s = new.clone();
+                    }
+                }
+                (t.clone(), d)
+            })
+            .collect(),
+        pieces: view.pieces.clone(),
+        zones: view.manifest.zones.clone(),
+        waters: view.manifest.waters.clone(),
+        places: view.places.clone(),
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_gap_at_a_wall_s_joint_is_found_by_the_mover() {
+    // TW2's planted faults: the City wall's stretch nearest (800, -1300 m) shortened by 48 and
+    // by 40 units at one end (a gap at its joint: 901 and 624 of its shots left the pair at 64
+    // ticks a second), and the field wall's stretch nearest (-1850, 2500 m) shortened by 40
+    // (0 of 16,569: the stretch runs at 66 degrees, where a body's box needs 42.4 units). The
+    // barriers' shots by the joint find the first two and not the third.
+    let (_, flood) = judged();
+    let cases = [
+        ("wall", 25_600.0, -41_600.0, 48.0, true),
+        ("wall", 25_600.0, -41_600.0, 40.0, true),
+        ("field wall", -59_200.0, 80_000.0, 40.0, false),
+    ];
+    for (kind, x, y, by, found) in cases {
+        let old = nearest(kind, x, y);
+        let (new, joint) = shortened(&old, by);
+        let world = world_with(&old, &new);
+        let mut r = check::Report::default();
+        check::barriers(
+            pair_view(),
+            &world,
+            flood,
+            |f| {
+                let m = [(f.a[0] + f.b[0]) / 2.0, (f.a[1] + f.b[1]) / 2.0];
+                geom::dist(m, joint) < 900.0
+            },
+            &mut r,
+        );
+        for l in &r.lines {
+            println!("{kind} shortened by {by}: {l}");
+        }
+        assert_eq!(
+            r.faults.iter().any(|f| f.contains("barriers:")),
+            found,
+            "{kind} shortened by {by} at ({:.0}, {:.0} m): {:?}",
+            joint[0] / 32.0,
+            joint[1] / 32.0,
+            r.faults
+        );
+    }
+}
+
+#[test]
+fn a_hole_no_piece_covers_is_refused() {
+    // TW2's planted faults: 16 cells of the North Road holed just north of the gate's pad (a
+    // body walking north fell out of the world), and the gate's piece moved 1,024 units east
+    // of its hole (a body walking south at x -200 fell into it).
+    let view = pair_view();
+    let holed: Vec<(
+        gm_land::Tile,
+        gm_land::file::TileData,
+        gm_land::land::FileEntry,
+    )> = view
+        .tiles
+        .iter()
+        .filter(|(t, _, _)| {
+            let [cx, cy] = t.corner();
+            let side = i64::from(t.side());
+            cx <= 256 && cx + side >= -256 && cy <= 49_920 && cy + side >= 47_104
+        })
+        .map(|(t, d, f)| {
+            let mut t = t.clone();
+            let [cx, cy] = t.corner();
+            for j in 0..t.cells() {
+                for i in 0..t.cells() {
+                    let (x, y) = (cx + i64::from(i) * 128, cy + i64::from(j) * 128);
+                    if (-256..256).contains(&x) && (49_408..49_920).contains(&y) {
+                        t.set_hole(i, j, true);
+                    }
+                }
+            }
+            (t, d.clone(), *f)
+        })
+        .collect();
+    let mut moved = view.pieces.clone();
+    moved[0].offset[0] += 1024;
+    for (what, tiles, pieces) in [
+        ("the road holed", holed.clone(), view.pieces.clone()),
+        ("the piece moved", view.tiles.clone(), moved),
+    ] {
+        let fault = check::View {
+            manifest: view.manifest.clone(),
+            tiles,
+            pieces,
+            places: Vec::new(),
+            refused: Vec::new(),
+        };
+        let mut r = check::Report::default();
+        check::holes(&fault, &mut r);
+        println!("{what}: {:?}", r.lines);
+        assert!(
+            r.faults.iter().any(|f| f.contains("holes:")),
+            "{what}: {:?}",
+            r.faults
+        );
+    }
+    let mut r = check::Report::default();
+    check::holes(view, &mut r);
+    assert!(r.faults.is_empty(), "{:?}", r.faults);
+}
+
+#[test]
+fn a_spawn_in_a_solid_or_under_the_ground_is_refused() {
+    // TW2's planted faults: the first spawn moved 1,000 units under the ground, into the City
+    // wall, into a trunk, 2 m inside a house's wall and into its middle; each a body put
+    // there is in a solid (or falls, or rests where no body walks).
+    let (world, flood) = judged();
+    let view = pair_view();
+    let k = view
+        .places
+        .iter()
+        .position(|e| e.classname() == "gm_spawn")
+        .unwrap();
+    let o = view.places[k].origin().unwrap();
+    let ground = world.ground().height_at(o.x, o.y).unwrap();
+    let wall = nearest("wall", 25_600.0, -41_600.0);
+    let trunk = pair()
+        .things
+        .solids
+        .iter()
+        .find(|p| p.kind == "trunk")
+        .map(|p| p.solid.clone())
+        .unwrap();
+    let house = pair()
+        .things
+        .solids
+        .iter()
+        .filter(|p| p.kind == "house" && p.solid.corners.len() == 4)
+        .max_by(|a, b| {
+            let area = |s: &gm_land::Solid| {
+                let c = corners(s);
+                geom::dist(c[0], c[1]) * geom::dist(c[1], c[2])
+            };
+            area(&a.solid).total_cmp(&area(&b.solid))
+        })
+        .map(|p| p.solid.clone())
+        .unwrap();
+    let base = |s: &gm_land::Solid| f64::from(s.at[2]) + f64::from(s.base) / 4.0;
+    let on = |p: geom::P| f64::from(world.ground().height_at(p[0] as f32, p[1] as f32).unwrap());
+    let hc = corners(&house);
+    let (hm, edge) = (
+        middle(&house),
+        [(hc[0][0] + hc[1][0]) / 2.0, (hc[0][1] + hc[1][1]) / 2.0],
+    );
+    let l = geom::dist(hm, edge);
+    let inside = [
+        edge[0] + (hm[0] - edge[0]) / l * 64.0,
+        edge[1] + (hm[1] - edge[1]) / l * 64.0,
+    ];
+    let cases: [(&str, [f64; 3]); 5] = [
+        (
+            "under the ground",
+            [f64::from(o.x), f64::from(o.y), f64::from(ground) - 1000.0],
+        ),
+        ("in the City wall", {
+            let m = middle(&wall);
+            [m[0], m[1], base(&wall) + 232.0]
+        }),
+        ("in a trunk", {
+            let m = middle(&trunk);
+            [m[0], m[1], base(&trunk) + 64.0]
+        }),
+        (
+            "2 m inside a house",
+            [inside[0], inside[1], on(inside) + 40.0],
+        ),
+        ("in a house's middle", [hm[0], hm[1], on(hm) + 40.0]),
+    ];
+    for (what, at) in cases {
+        let mut places = view.places.clone();
+        let origin = format!("{} {} {}", at[0].round(), at[1].round(), at[2].round());
+        places[k].props.retain(|(key, _)| key != "origin");
+        places[k].props.push(("origin".into(), origin.clone()));
+        let mut r = check::Report::default();
+        check::places(&places, world, flood, &mut r);
+        println!("{what}: {:?}", r.faults);
+        assert!(
+            r.faults
+                .iter()
+                .any(|f| f.contains(&format!("gm_spawn at {origin}"))),
+            "{what} ({origin}): {:?}",
+            r.faults
+        );
+    }
 }

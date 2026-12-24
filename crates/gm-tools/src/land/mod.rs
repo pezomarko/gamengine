@@ -10,6 +10,7 @@ mod inputs;
 mod kinds;
 mod picture;
 mod pin;
+mod probe;
 mod surface;
 mod things;
 

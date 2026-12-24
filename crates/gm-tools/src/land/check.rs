@@ -1,12 +1,14 @@
 //! `gm-tools land check DIR`: study W5's own checks (its reference's `diag.mjs` and
-//! `edgecheck.mjs`) on what a land's directory holds: every tile read and of the smallest
-//! step that holds it; neighbours that agree along every edge; no walkable way out of the
-//! pair but the tunnel's notch; every spawn, post, sign and goal on walkable ground reached
-//! from the fork; the roads' grades; the counts of W5 section 10. What is checked is read
-//! from the files alone; what the specification fixes (the roads' lines, the fork, the
-//! notch, the counts) comes from the land's inputs.
+//! `edgecheck.mjs`) on what a land's directory holds, and what a body can do on it: every
+//! tile read and of the smallest step that holds it; neighbours that agree along every edge;
+//! every hole under a piece; no way out of the pair but the tunnel's notch, for a body that
+//! walks, crouches, drops off a ledge, or runs, jumps and crouches at a barrier or walks into
+//! its joints; every spawn and the start a place a body stands and comes to rest on reached
+//! ground, every post, sign and goal by reached ground; the roads' grades; the counts of W5
+//! section 10. What is checked is read from the files alone; what the specification fixes
+//! (the roads' lines, the fork, the notch, the counts) comes from the land's inputs.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use anyhow::{Context, Result, anyhow};
@@ -15,13 +17,14 @@ use gm_bsp::Entity;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_land::file::{self, TileData};
 use gm_land::land::{FileEntry, Manifest};
-use gm_land::regions::zone_at;
+use gm_land::regions::{Zone, zone_at};
 use gm_land::tile::MAX_RISE;
-use gm_land::{Ground, LandWorld, Parts, Piece, Scale, Tile};
+use gm_land::{Ground, LandWorld, Parts, Piece, Scale, Solid, Tile};
 
 use super::geom::{P, arcs, dist};
 use super::ground::crossing;
 use super::inputs::Inputs;
+use super::probe::{self, Lines};
 
 /// What the specification counts (W5 section 10), as this land carries it: one solid a house
 /// (walls and gable), the civic buildings 4 solids for 7 boxes, eight stretches more of the
@@ -79,8 +82,9 @@ const GRADE_MARGIN: f64 = 0.003;
 /// plan's water gates stand 3.6 and 8.2 m off the wall's line (the river's control points),
 /// and the strip of river between the line and a grille is the City's side of it.
 const BY_THE_LINE_M: f64 = 12.0;
-/// How many triangles outside the pair the flood finds before it stops: a way out is one.
-const OUT_CAP: usize = 500;
+/// The mark of a triangle the flood reached outside the pair: it is a way out, and the
+/// flood does not go on from it (so the rest of the check still judges the pair).
+const OUT_MARK: u8 = u8::MAX;
 
 /// Where a reached triangle lies.
 enum Where {
@@ -92,9 +96,18 @@ enum Where {
 
 /// A floor's least upward normal (docs/WORLD.md 4, point 3).
 const FLOOR: f32 = 0.7;
-/// How high a body steps (18) and how high it gets its feet by a jump and a step (45.6 + 18):
-/// a transition is open when a body's box clears what stands there at either height.
-const LIFTS: [f32; 2] = [18.0, 64.0];
+/// The bodies a step of the flood tries, each a hull with its feet over the ground: standing
+/// at a step's height (18) and at a jump's and a step's (45.6 + 18), crouched at a step's
+/// and just over the ground (a crouched body is 28 units tall: it walks under what stands
+/// 28 units over a level floor). A step is open when any of them clears what stands there.
+const BODIES: [(Hull, f32); 4] = [
+    (Hull::Player, 18.0),
+    (Hull::Player, 64.0),
+    (Hull::Crouch, 18.0),
+    (Hull::Crouch, 2.0),
+];
+/// How many rounds of bodies dropped off ledges the flood takes at most.
+const DROP_ROUNDS: u8 = 12;
 
 /// A land as read: its manifest, every tile with what its file holds, its pieces.
 pub struct View {
@@ -215,6 +228,27 @@ fn pair_tiles(view: &View) -> Vec<[i32; 2]> {
 
 /// Every check of the land against its inputs.
 pub fn check(view: &View, inp: &Inputs, want: &Counts) -> Report {
+    check_parts(view, inp, want, true)
+}
+
+/// The land as one world, as a zone reads it.
+pub fn world(view: &View) -> Result<LandWorld, gm_land::WorldError> {
+    LandWorld::from_parts(Parts {
+        tiles: view
+            .tiles
+            .iter()
+            .map(|(t, d, _)| (t.clone(), d.clone()))
+            .collect(),
+        pieces: view.pieces.clone(),
+        zones: view.manifest.zones.clone(),
+        waters: view.manifest.waters.clone(),
+        places: view.places.clone(),
+    })
+}
+
+/// Every check, the barriers' shots only when asked (the tests of the other checks leave
+/// them out: they are most of the check's time in a test's build).
+pub fn check_parts(view: &View, inp: &Inputs, want: &Counts, shots: bool) -> Report {
     let mut r = Report::default();
     tiles(view, &mut r);
     let ground = match Ground::new(view.tiles.iter().map(|(t, _, _)| t.clone()).collect()) {
@@ -235,31 +269,69 @@ pub fn check(view: &View, inp: &Inputs, want: &Counts) -> Report {
         r.say("not checked: the way out, the places, the roads (the land does not meet)".into());
         return r;
     }
-    let world = LandWorld::from_parts(Parts {
-        tiles: view
-            .tiles
-            .iter()
-            .map(|(t, d, _)| (t.clone(), d.clone()))
-            .collect(),
-        pieces: view.pieces.clone(),
-        zones: view.manifest.zones.clone(),
-        waters: view.manifest.waters.clone(),
-        places: view.places.clone(),
-    });
-    let world = match world {
+    let world = match world(view) {
         Ok(w) => w,
         Err(e) => {
             r.fault(format!("world: {e}"));
             return r;
         }
     };
-    if let Err(e) = reach(view, &world, inp, &mut r) {
-        r.fault(format!("the way out: {e:#}"));
+    holes(view, &mut r);
+    match reach(view, &world, inp, &mut r) {
+        Ok(flood) => {
+            places(&view.places, &world, &flood, &mut r);
+            if shots {
+                barriers(view, &world, &flood, |_| true, &mut r);
+            }
+        }
+        Err(e) => r.fault(format!("the way out: {e:#}")),
     }
     if let Err(e) = grades(&world, inp, &mut r) {
         r.fault(format!("roads: {e:#}"));
     }
     r
+}
+
+/// Every hole of the ground under a piece: a hole is a piece's floor (docs/WORLD.md 2.2), and
+/// where no piece's bounds cover it a body falls out of the world.
+pub fn holes(view: &View, r: &mut Report) {
+    let bounds: Vec<([f32; 3], [f32; 3])> = view.pieces.iter().map(Piece::bounds).collect();
+    let (mut n, mut open) = (0usize, Vec::new());
+    for (t, _, _) in &view.tiles {
+        let [cx, cy] = t.corner();
+        let s = i64::from(t.spacing());
+        for j in 0..t.cells() {
+            for i in 0..t.cells() {
+                if !t.is_hole(i, j) {
+                    continue;
+                }
+                n += 1;
+                let (x, y) = (cx + i64::from(i) * s, cy + i64::from(j) * s);
+                let covered = bounds.iter().any(|(lo, hi)| {
+                    f64::from(lo[0]) <= x as f64
+                        && (x + s) as f64 <= f64::from(hi[0])
+                        && f64::from(lo[1]) <= y as f64
+                        && (y + s) as f64 <= f64::from(hi[1])
+                });
+                if !covered {
+                    open.push([x as f64 / 32.0, y as f64 / 32.0]);
+                }
+            }
+        }
+    }
+    r.say(format!(
+        "holes: {n} cells of the ground are holes, {} of them under no piece",
+        open.len()
+    ));
+    if let Some(p) = open.first() {
+        r.fault(format!(
+            "holes: {} cells are holes that no piece's bounds cover (a body falls out of the \
+             world there), first at ({:.0}, {:.0} m)",
+            open.len(),
+            p[0],
+            p[1]
+        ));
+    }
 }
 
 /// Every tile read, of the smallest step that holds it; their bytes.
@@ -417,152 +489,167 @@ impl Mesh<'_> {
     }
 }
 
+/// What the flood reached, by where it lies.
+#[derive(Default)]
+struct Tally {
+    inside: usize,
+    notch: usize,
+    by_line: usize,
+    out: Vec<[f64; 2]>,
+}
+
 /// The flood of walkable triangles from the fork (W5's `edgecheck.mjs`), each step from a
-/// triangle into its neighbour across their shared edge open unless a body's box, at a
-/// step's height or a jump's over the ground, is stopped going from the one's middle to the
-/// edge's middle and on to the other's. Cells reached outside Quarry Hills and the City must
-/// lie by the tunnel's notch; every spawn, post, sign and goal must be on a reached cell.
-fn reach(view: &View, world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result<()> {
-    let side = i64::from(view.manifest.side);
-    let spacing = i64::from(view.manifest.spacing);
-    let cells = side / spacing;
-    let mesh = Mesh {
-        tiles: view.tiles.iter().map(|(t, _, _)| (t.at(), t)).collect(),
-        cells,
-        spacing: spacing as f32,
-    };
-    // Where something stands that may stop a body: the bounds of every solid and piece, in
-    // buckets of 16 cells.
-    let bucket = 16 * spacing;
-    let mut stands: BTreeMap<(i64, i64), ()> = BTreeMap::new();
-    let mut mark = |lo: [f32; 2], hi: [f32; 2]| {
-        let (x0, y0) = (
-            (lo[0] as i64 - 48).div_euclid(bucket),
-            (lo[1] as i64 - 48).div_euclid(bucket),
-        );
-        let (x1, y1) = (
-            (hi[0] as i64 + 48).div_euclid(bucket),
-            (hi[1] as i64 + 48).div_euclid(bucket),
-        );
-        for bx in x0..=x1 {
-            for by in y0..=y1 {
-                stands.insert((bx, by), ());
+/// triangle into its neighbour across their shared edge open unless every one of the
+/// `BODIES`, at its height over the ground, is stopped going from the one's middle to the
+/// edge's middle and on to the other's (traced only where a solid or a piece stands within
+/// reach); and, round by round, the triangles a body walked off a ledge comes down on
+/// (`probe::descend`), flooded on from. Each triangle keeps the round that reached it.
+pub struct Flood<'a> {
+    mesh: Mesh<'a>,
+    c0: i64,
+    r0: i64,
+    c1: i64,
+    r1: i64,
+    seen: Vec<u8>,
+    /// Buckets of 16 cells where something stands that may stop a body.
+    stands: BTreeSet<(i64, i64)>,
+    bucket: i64,
+    /// Each triangle row's crossings of every zone's outline (W5's scanline rule).
+    rows: Vec<Vec<Vec<f64>>>,
+    zones: &'a [Zone],
+    notch: [[f64; 2]; 2],
+    tally: Tally,
+}
+
+/// A third, the fractions of a triangle's middle.
+const THIRD: f32 = 1.0 / 3.0;
+
+impl<'a> Flood<'a> {
+    fn new(view: &'a View, world: &LandWorld, inp: &Inputs) -> Result<Flood<'a>> {
+        let side = i64::from(view.manifest.side);
+        let spacing = i64::from(view.manifest.spacing);
+        let cells = side / spacing;
+        let mesh = Mesh {
+            tiles: view.tiles.iter().map(|(t, _, _)| (t.at(), t)).collect(),
+            cells,
+            spacing: spacing as f32,
+        };
+        let bucket = 16 * spacing;
+        let mut stands = BTreeSet::new();
+        let mut mark = |lo: [f32; 2], hi: [f32; 2]| {
+            let (x0, y0) = (
+                (lo[0] as i64 - 48).div_euclid(bucket),
+                (lo[1] as i64 - 48).div_euclid(bucket),
+            );
+            let (x1, y1) = (
+                (hi[0] as i64 + 48).div_euclid(bucket),
+                (hi[1] as i64 + 48).div_euclid(bucket),
+            );
+            for bx in x0..=x1 {
+                for by in y0..=y1 {
+                    stands.insert((bx, by));
+                }
             }
-        }
-    };
-    for s in world.solids() {
-        let (lo, hi) = s.bounds_quarters();
-        mark(
-            [lo[0] as f32 / 4.0, lo[1] as f32 / 4.0],
-            [hi[0] as f32 / 4.0, hi[1] as f32 / 4.0],
-        );
-    }
-    for p in world.pieces() {
-        let (lo, hi) = p.bounds();
-        mark([lo[0], lo[1]], [hi[0], hi[1]]);
-    }
-    let near = |p: Vec3, q: Vec3| {
-        let (x0, x1) = (p.x.min(q.x) as i64, p.x.max(q.x) as i64);
-        let (y0, y1) = (p.y.min(q.y) as i64, p.y.max(q.y) as i64);
-        (x0.div_euclid(bucket)..=x1.div_euclid(bucket)).any(|bx| {
-            (y0.div_euclid(bucket)..=y1.div_euclid(bucket)).any(|by| stands.contains_key(&(bx, by)))
-        })
-    };
-    let clear = |from: Vec3, to: Vec3| {
-        LIFTS.iter().any(|lift| {
-            let up = Vec3::Z * (lift + 24.0);
-            let t = world.trace(Hull::Player, from + up, to + up);
-            !t.start_solid && t.fraction >= 1.0
-        })
-    };
-    // The cells of the land, from its south-west tile.
-    let c0 = mesh.tiles.keys().map(|a| a[0]).min().unwrap_or(0) as i64 * cells;
-    let r0 = mesh.tiles.keys().map(|a| a[1]).min().unwrap_or(0) as i64 * cells;
-    let c1 = (mesh.tiles.keys().map(|a| a[0]).max().unwrap_or(0) as i64 + 1) * cells;
-    let r1 = (mesh.tiles.keys().map(|a| a[1]).max().unwrap_or(0) as i64 + 1) * cells;
-    let (w, h) = (c1 - c0, r1 - r0);
-    let id =
-        |ci: i64, cj: i64, up: bool| (((cj - r0) * w + (ci - c0)) * 2 + i64::from(up)) as usize;
-    let mut seen = vec![false; (w * h * 2) as usize];
-    // Where a triangle is, by its middle: in a zone, in the tunnel's notch (or by it: the
-    // faces' walkable toes, W5 2.3), within a few metres of a zone's line (a cell the line
-    // crosses can hold a triangle reached on either side of a thin barrier on the line, the
-    // water gates' grilles), or out. Which zone holds a point is found row by row from each
-    // outline's crossings (W5's scanline rule; a point within 1/256 of a line may fall the
-    // other way than `regions::inside` puts it, which a triangle's middle never is here).
-    let third = 1.0 / 3.0;
-    let zones = &view.manifest.zones;
-    let notch_x = inp.f64s(&["north_tunnel", "notch", "x_m"])?;
-    let notch_y = inp.f64s(&["north_tunnel", "notch", "y_m"])?;
-    let outlines: Vec<Vec<P>> = zones
-        .iter()
-        .map(|z| {
-            z.outline
-                .iter()
-                .map(|p| [f64::from(p[0]), f64::from(p[1])])
-                .collect()
-        })
-        .collect();
-    let rows: Vec<Vec<Vec<f64>>> = (r0..r1)
-        .flat_map(|cj| [false, true].map(move |up| (cj, up)))
-        .map(|(cj, up)| {
-            let v = if up { 2.0 * third } else { third };
-            let y = f64::from((cj as f32 + v) * mesh.spacing);
-            outlines
-                .iter()
-                .map(|o| super::geom::crossings(o, y))
-                .collect()
-        })
-        .collect();
-    let place = |ci: i64, cj: i64, up: bool| -> Where {
-        let (u, v) = if up {
-            (third, 2.0 * third)
-        } else {
-            (2.0 * third, third)
         };
-        let (x, y) = (
-            (ci as f32 + u) * mesh.spacing,
-            (cj as f32 + v) * mesh.spacing,
-        );
-        let row = &rows[((cj - r0) * 2 + i64::from(up)) as usize];
-        if row
-            .iter()
-            .any(|xs| xs.partition_point(|&c| c < f64::from(x)) % 2 == 1)
-        {
-            return Where::Inside;
+        for s in world.solids() {
+            let (lo, hi) = s.bounds_quarters();
+            mark(
+                [lo[0] as f32 / 4.0, lo[1] as f32 / 4.0],
+                [hi[0] as f32 / 4.0, hi[1] as f32 / 4.0],
+            );
         }
-        let (mx, my) = (f64::from(x) / 32.0, f64::from(y) / 32.0);
-        if mx >= notch_x[0] - 8.0
-            && mx <= notch_x[1] + 8.0
-            && my >= notch_y[0] - 8.0
-            && my <= notch_y[1] + 8.0
-        {
-            Where::Notch
-        } else if zones
-            .iter()
-            .any(|z| z.distance(x, y) <= BY_THE_LINE_M * 32.0)
-        {
-            Where::ByTheLine
-        } else {
-            Where::Out([mx, my])
+        for p in world.pieces() {
+            let (lo, hi) = p.bounds();
+            mark([lo[0], lo[1]], [hi[0], hi[1]]);
         }
-    };
-    let fork = [-75.0f32 * 32.0, 2550.0 * 32.0];
-    let (fi, fj) = (
-        (fork[0] / mesh.spacing).floor() as i64,
-        (fork[1] / mesh.spacing).floor() as i64,
-    );
-    let mut stack = vec![(fi, fj, false)];
-    seen[id(fi, fj, false)] = true;
-    let (mut inside, mut by_notch, mut by_line, mut out) = (1usize, 0usize, 0usize, Vec::new());
-    // A triangle's middle; the middles of its three edges and the triangle across each.
-    'flood: while let Some((ci, cj, up)) = stack.pop() {
-        let mid = if up {
-            mesh.at(ci, cj, third, 2.0 * third)
+        let c0 = mesh.tiles.keys().map(|a| a[0]).min().unwrap_or(0) as i64 * cells;
+        let r0 = mesh.tiles.keys().map(|a| a[1]).min().unwrap_or(0) as i64 * cells;
+        let c1 = (mesh.tiles.keys().map(|a| a[0]).max().unwrap_or(0) as i64 + 1) * cells;
+        let r1 = (mesh.tiles.keys().map(|a| a[1]).max().unwrap_or(0) as i64 + 1) * cells;
+        let zones = &view.manifest.zones;
+        let notch_x = inp.f64s(&["north_tunnel", "notch", "x_m"])?;
+        let notch_y = inp.f64s(&["north_tunnel", "notch", "y_m"])?;
+        let outlines: Vec<Vec<P>> = zones
+            .iter()
+            .map(|z| {
+                z.outline
+                    .iter()
+                    .map(|p| [f64::from(p[0]), f64::from(p[1])])
+                    .collect()
+            })
+            .collect();
+        let rows: Vec<Vec<Vec<f64>>> = (r0..r1)
+            .flat_map(|cj| [false, true].map(move |up| (cj, up)))
+            .map(|(cj, up)| {
+                let v = if up { 2.0 * THIRD } else { THIRD };
+                let y = f64::from((cj as f32 + v) * mesh.spacing);
+                outlines
+                    .iter()
+                    .map(|o| super::geom::crossings(o, y))
+                    .collect()
+            })
+            .collect();
+        Ok(Flood {
+            seen: vec![0; ((c1 - c0) * (r1 - r0) * 2) as usize],
+            mesh,
+            c0,
+            r0,
+            c1,
+            r1,
+            stands,
+            bucket,
+            rows,
+            zones,
+            notch: [[notch_x[0], notch_x[1]], [notch_y[0], notch_y[1]]],
+            tally: Tally::default(),
+        })
+    }
+
+    /// Whether a cell is one of the land's.
+    pub fn on_land(&self, ci: i64, cj: i64) -> bool {
+        ci >= self.c0 && cj >= self.r0 && ci < self.c1 && cj < self.r1
+    }
+
+    fn id(&self, ci: i64, cj: i64, up: bool) -> usize {
+        (((cj - self.r0) * (self.c1 - self.c0) + (ci - self.c0)) * 2 + i64::from(up)) as usize
+    }
+
+    /// Whether the flood reached a triangle.
+    pub fn seen(&self, ci: i64, cj: i64, up: bool) -> bool {
+        self.on_land(ci, cj) && self.seen[self.id(ci, cj, up)] != 0
+    }
+
+    pub fn walkable(&self, ci: i64, cj: i64, up: bool) -> bool {
+        self.mesh.walkable(ci, cj, up)
+    }
+
+    /// A triangle's middle on the ground.
+    pub fn middle(&self, ci: i64, cj: i64, up: bool) -> Vec3 {
+        if up {
+            self.mesh.at(ci, cj, THIRD, 2.0 * THIRD)
         } else {
-            mesh.at(ci, cj, 2.0 * third, third)
-        };
-        let next: [(f32, f32, i64, i64, bool); 3] = if up {
+            self.mesh.at(ci, cj, 2.0 * THIRD, THIRD)
+        }
+    }
+
+    /// The triangle a point stands over.
+    pub fn triangle(&self, x: f32, y: f32) -> (i64, i64, bool) {
+        let s = self.mesh.spacing;
+        let (ci, cj) = ((x / s).floor() as i64, (y / s).floor() as i64);
+        (ci, cj, y / s - cj as f32 > x / s - ci as f32)
+    }
+
+    /// Whether the flood reached the triangle under a point within the pair (or by its
+    /// line), not as a way out.
+    pub fn reached(&self, x: f32, y: f32) -> bool {
+        let (ci, cj, up) = self.triangle(x, y);
+        self.on_land(ci, cj) && !matches!(self.seen[self.id(ci, cj, up)], 0 | OUT_MARK)
+    }
+
+    /// The three triangles across a triangle's edges, with the edge's middle (fractions of
+    /// the triangle's own cell).
+    fn across(ci: i64, cj: i64, up: bool) -> [(f32, f32, i64, i64, bool); 3] {
+        if up {
             [
                 (0.5, 0.5, ci, cj, false),
                 (0.5, 1.0, ci, cj + 1, false),
@@ -574,104 +661,437 @@ fn reach(view: &View, world: &LandWorld, inp: &Inputs, r: &mut Report) -> Result
                 (0.5, 0.0, ci, cj - 1, true),
                 (1.0, 0.5, ci + 1, cj, true),
             ]
-        };
-        for (u, v, ni, nj, nup) in next {
-            if ni < c0 || nj < r0 || ni >= c1 || nj >= r1 || seen[id(ni, nj, nup)] {
-                continue;
-            }
-            if !mesh.walkable(ni, nj, nup) {
-                continue;
-            }
-            let edge = mesh.at(ci, cj, u, v);
-            let there = if nup {
-                mesh.at(ni, nj, third, 2.0 * third)
-            } else {
-                mesh.at(ni, nj, 2.0 * third, third)
-            };
-            if near(mid, there) && !(clear(mid, edge) && clear(edge, there)) {
-                continue;
-            }
-            seen[id(ni, nj, nup)] = true;
-            match place(ni, nj, nup) {
-                Where::Inside => inside += 1,
-                Where::Notch => by_notch += 1,
-                Where::ByTheLine => by_line += 1,
-                Where::Out(p) => {
-                    out.push(p);
-                    // A way out is one: the flood stops when it has found enough of one.
-                    if out.len() >= OUT_CAP {
-                        break 'flood;
-                    }
-                }
-            }
-            stack.push((ni, nj, nup));
         }
     }
-    let leaked = out.len() >= OUT_CAP;
-    r.say(format!(
-        "the way out: from the fork {inside} triangles reached in Quarry Hills and the City, \
-         {by_notch} in the tunnel's notch, {by_line} within {BY_THE_LINE_M} m of a zone's line \
-         (the south water gate's grille stands 3.6 m outside it), {}{} anywhere else",
-        out.len(),
-        if leaked {
-            " (the flood stopped there)"
-        } else {
-            ""
+
+    pub fn neighbours(&self, ci: i64, cj: i64, up: bool) -> [(i64, i64, bool); 3] {
+        Self::across(ci, cj, up).map(|(_, _, i, j, u)| (i, j, u))
+    }
+
+    /// The triangles a round reached.
+    pub fn of_round(&self, round: u8) -> Vec<(i64, i64, bool)> {
+        let w = self.c1 - self.c0;
+        self.seen
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| **r == round)
+            .map(|(k, _)| {
+                let k = k as i64;
+                (self.c0 + (k / 2) % w, self.r0 + (k / 2) / w, k % 2 == 1)
+            })
+            .collect()
+    }
+
+    /// The highest ground of a triangle the flood reached within `reach` units of the
+    /// segment from `a` to `b`, on the side its normal `n` points to (and along it).
+    pub fn highest_near(&self, a: P, b: P, n: P, reach: f64) -> Option<f32> {
+        let s = f64::from(self.mesh.spacing);
+        let (x0, x1) = (a[0].min(b[0]) - reach, a[0].max(b[0]) + reach);
+        let (y0, y1) = (a[1].min(b[1]) - reach, a[1].max(b[1]) + reach);
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let l2 = (d[0] * d[0] + d[1] * d[1]).max(1e-9);
+        let mut best: Option<f32> = None;
+        for cj in (y0 / s).floor() as i64..=(y1 / s).floor() as i64 {
+            for ci in (x0 / s).floor() as i64..=(x1 / s).floor() as i64 {
+                for up in [false, true] {
+                    if !self.seen(ci, cj, up) {
+                        continue;
+                    }
+                    let m = self.middle(ci, cj, up);
+                    let q = [f64::from(m.x) - a[0], f64::from(m.y) - a[1]];
+                    if q[0] * n[0] + q[1] * n[1] < -16.0 {
+                        continue;
+                    }
+                    let t = ((q[0] * d[0] + q[1] * d[1]) / l2).clamp(0.0, 1.0);
+                    let e = [q[0] - d[0] * t, q[1] - d[1] * t];
+                    if e[0].hypot(e[1]) > reach {
+                        continue;
+                    }
+                    let Some((tile, i, j)) = self.mesh.tile_of(ci, cj) else {
+                        continue;
+                    };
+                    if tile.is_hole(i, j) {
+                        continue;
+                    }
+                    let [h00, h10, h01, h11] = tile.cell_corners(i, j);
+                    let top = h00.max(h11).max(if up { h01 } else { h10 });
+                    best = Some(best.map_or(top, |b| b.max(top)));
+                }
+            }
         }
+        best
+    }
+
+    /// Where a triangle is, by its middle: in a zone, in the tunnel's notch (or by it: the
+    /// faces' walkable toes, W5 2.3), within a few metres of a zone's line (a cell the line
+    /// crosses can hold a triangle reached on either side of a thin barrier on the line, the
+    /// water gates' grilles), or out. Which zone holds a point is found row by row from each
+    /// outline's crossings (W5's scanline rule; a point within 1/256 of a line may fall the
+    /// other way than `regions::inside` puts it, which a triangle's middle never is here).
+    fn place(&self, ci: i64, cj: i64, up: bool) -> Where {
+        let (u, v) = if up {
+            (THIRD, 2.0 * THIRD)
+        } else {
+            (2.0 * THIRD, THIRD)
+        };
+        let s = self.mesh.spacing;
+        let (x, y) = ((ci as f32 + u) * s, (cj as f32 + v) * s);
+        let row = &self.rows[((cj - self.r0) * 2 + i64::from(up)) as usize];
+        if row
+            .iter()
+            .any(|xs| xs.partition_point(|&c| c < f64::from(x)) % 2 == 1)
+        {
+            return Where::Inside;
+        }
+        let (mx, my) = (f64::from(x) / 32.0, f64::from(y) / 32.0);
+        let [nx, ny] = self.notch;
+        if mx >= nx[0] - 8.0 && mx <= nx[1] + 8.0 && my >= ny[0] - 8.0 && my <= ny[1] + 8.0 {
+            Where::Notch
+        } else if self
+            .zones
+            .iter()
+            .any(|z| z.distance(x, y) <= BY_THE_LINE_M * 32.0)
+        {
+            Where::ByTheLine
+        } else {
+            Where::Out([mx, my])
+        }
+    }
+
+    /// Flood on from `seeds` (each walkable and not yet reached), marking `round`; how many
+    /// triangles it reached. A triangle outside the pair is marked and not gone on from.
+    fn walk(&mut self, world: &LandWorld, seeds: &[(i64, i64, bool)], round: u8) -> usize {
+        let near = |stands: &BTreeSet<(i64, i64)>, bucket: i64, p: Vec3, q: Vec3| {
+            let (x0, x1) = (p.x.min(q.x) as i64, p.x.max(q.x) as i64);
+            let (y0, y1) = (p.y.min(q.y) as i64, p.y.max(q.y) as i64);
+            (x0.div_euclid(bucket)..=x1.div_euclid(bucket)).any(|bx| {
+                (y0.div_euclid(bucket)..=y1.div_euclid(bucket)).any(|by| stands.contains(&(bx, by)))
+            })
+        };
+        let clear = |from: Vec3, to: Vec3| {
+            BODIES.iter().any(|&(hull, lift)| {
+                let up = Vec3::Z * (lift + 24.0);
+                let t = world.trace(hull, from + up, to + up);
+                !t.start_solid && t.fraction >= 1.0
+            })
+        };
+        let mut stack = Vec::new();
+        let mut n = 0;
+        for &(ci, cj, up) in seeds {
+            if self.on_land(ci, cj) && !self.seen(ci, cj, up) && self.walkable(ci, cj, up) {
+                n += 1;
+                if self.mark(ci, cj, up, round) {
+                    stack.push((ci, cj, up));
+                }
+            }
+        }
+        while let Some((ci, cj, up)) = stack.pop() {
+            let mid = self.middle(ci, cj, up);
+            for (u, v, ni, nj, nup) in Self::across(ci, cj, up) {
+                if !self.on_land(ni, nj) || self.seen(ni, nj, nup) || !self.walkable(ni, nj, nup) {
+                    continue;
+                }
+                let edge = self.mesh.at(ci, cj, u, v);
+                let there = self.middle(ni, nj, nup);
+                if near(&self.stands, self.bucket, mid, there)
+                    && !(clear(mid, edge) && clear(edge, there))
+                {
+                    continue;
+                }
+                n += 1;
+                if self.mark(ni, nj, nup, round) {
+                    stack.push((ni, nj, nup));
+                }
+            }
+        }
+        n
+    }
+
+    /// Mark a triangle reached in `round` and count it by where it lies; whether the flood
+    /// goes on from it (not from outside the pair).
+    fn mark(&mut self, ci: i64, cj: i64, up: bool, round: u8) -> bool {
+        let k = self.id(ci, cj, up);
+        self.seen[k] = round;
+        match self.place(ci, cj, up) {
+            Where::Inside => self.tally.inside += 1,
+            Where::Notch => self.tally.notch += 1,
+            Where::ByTheLine => self.tally.by_line += 1,
+            Where::Out(p) => {
+                self.tally.out.push(p);
+                self.seen[k] = OUT_MARK;
+                return false;
+            }
+        }
+        true
+    }
+}
+
+/// The flood from the fork, walking and dropping off ledges (`Flood`): no triangle reached
+/// outside Quarry Hills and the City but in the tunnel's notch and within 12 m of a zone's
+/// line.
+pub fn reach<'a>(
+    view: &'a View,
+    world: &LandWorld,
+    inp: &Inputs,
+    r: &mut Report,
+) -> Result<Flood<'a>> {
+    let mut flood = Flood::new(view, world, inp)?;
+    let fork = [-75.0f32 * 32.0, 2550.0 * 32.0];
+    let s = flood.mesh.spacing;
+    let start = (
+        (fork[0] / s).floor() as i64,
+        (fork[1] / s).floor() as i64,
+        false,
+    );
+    let walked = flood.walk(world, &[start], 1);
+    let (mut drops, mut landed, mut round) = (0usize, 0usize, 1u8);
+    while round < DROP_ROUNDS {
+        let d = probe::descend(world, &flood, round);
+        drops += d.walked;
+        round += 1;
+        let n = flood.walk(world, &d.seeds, round);
+        landed += n;
+        if n == 0 {
+            break;
+        }
+    }
+    let t = &flood.tally;
+    r.say(format!(
+        "the way out: from the fork {} triangles reached in Quarry Hills and the City, {} in \
+         the tunnel's notch, {} within {BY_THE_LINE_M} m of a zone's line (the river between \
+         the City's line and its water gates' grilles), {} anywhere else (not gone on from); \
+         {walked} of them walking (standing, or crouched under what stands low), {landed} more \
+         in {} rounds of bodies walked off {drops} ledges",
+        t.inside,
+        t.notch,
+        t.by_line,
+        t.out.len(),
+        round - 1
     ));
-    if !out.is_empty() {
-        let first: Vec<String> = out
+    if !t.out.is_empty() {
+        let first: Vec<String> = t
+            .out
             .iter()
             .take(5)
             .map(|p| format!("({:.0}, {:.0} m)", p[0], p[1]))
             .collect();
         r.fault(format!(
             "the way out: {} triangles outside the pair are reached, first {}",
-            out.len(),
+            t.out.len(),
             first.join(", ")
         ));
     }
-    if leaked {
-        r.say("not checked: the places (the flood stopped at a way out)".into());
-        return Ok(());
-    }
-    // Every spawn, post, sign and goal on a reached cell, or by one.
-    let mut missed = Vec::new();
-    let mut checked = 0;
-    for e in &view.places {
+    Ok(flood)
+}
+
+/// Every spawn and the start a place where a body stands: its body put there is in nothing,
+/// comes to rest on a floor within 48 units under it (gm-core's own movement, 2 s) and rests
+/// on or beside a triangle the flood reached; every sign post, sign and goal on a reached
+/// cell or beside one.
+pub fn places(places: &[Entity], world: &LandWorld, flood: &Flood, r: &mut Report) {
+    let reached_by = |x: f32, y: f32| {
+        let s = flood.mesh.spacing;
+        let (ci, cj) = ((x / s).floor() as i64, (y / s).floor() as i64);
+        (-1..=1).any(|a| {
+            (-1..=1).any(|b| flood.seen(ci + a, cj + b, false) || flood.seen(ci + a, cj + b, true))
+        })
+    };
+    let (mut checked, mut bodies, mut missed) = (0, 0, Vec::new());
+    for e in places {
         let class = e.classname();
         let post = class == "gm_prop" && e.get("model") == Some("sign_post");
-        if !(post || ["gm_spawn", "info_player_start", "gm_sign", "gm_goal"].contains(&class)) {
+        let body = ["gm_spawn", "info_player_start"].contains(&class);
+        if !(post || body || ["gm_sign", "gm_goal"].contains(&class)) {
             continue;
         }
         let Some(o) = e.origin() else { continue };
         checked += 1;
-        let (ci, cj) = (
-            (o.x / mesh.spacing).floor() as i64,
-            (o.y / mesh.spacing).floor() as i64,
-        );
-        let ok = (-1..=1).any(|a| {
-            (-1..=1).any(|b| {
-                let (i, j) = (ci + a, cj + b);
-                i >= c0
-                    && j >= r0
-                    && i < c1
-                    && j < r1
-                    && (seen[id(i, j, false)] || seen[id(i, j, true)])
-            })
-        });
-        if !ok {
-            missed.push(format!("{class} at {} {} {}", o.x, o.y, o.z));
+        let what = format!("{class} at {} {} {}", o.x, o.y, o.z);
+        if body {
+            bodies += 1;
+            match probe::rest(world, o) {
+                Err(why) => missed.push(format!("{what}: {why}")),
+                Ok(at) if !reached_by(at.x, at.y) => missed.push(format!(
+                    "{what}: its body comes to rest at ({:.0}, {:.0}, {:.0}), where no body walks \
+                     from the fork",
+                    at.x, at.y, at.z
+                )),
+                Ok(_) => {}
+            }
+        } else if !reached_by(o.x, o.y) {
+            missed.push(format!("{what}: no body walks from the fork to it"));
         }
     }
     r.say(format!(
-        "places: {} of {checked} spawns, posts, signs and goals on ground reached from the fork",
+        "places: {} of {checked} spawns, the start, posts, signs and goals stand where a body \
+         walks from the fork ({bodies} spawns and the start each a body put at its place that \
+         stands clear and comes to rest on reached ground)",
         checked - missed.len()
     ));
     for m in missed {
-        r.fault(format!("places: no body walks from the fork to the {m}"));
+        r.fault(format!("places: the {m}"));
     }
-    Ok(())
+}
+
+/// Every barrier by the mover (`probe::faces`, `probe::shots`): a run-up, a jump and a crouch
+/// at every side of every solid that closes a zone, from ground the flood reaches, and walks
+/// into its joints, at 64 and 20 ticks a second; no body leaves the pair or goes deep into
+/// the other zone away from the North Gate. What each side's top stands over the ground
+/// within 12 m of it is said beside (the architect's rule: 96 units).
+pub fn barriers(
+    view: &View,
+    world: &LandWorld,
+    flood: &Flood,
+    keep: impl Fn(&probe::Face) -> bool,
+    r: &mut Report,
+) {
+    let t0 = std::time::Instant::now();
+    let lines = Lines::new(world.zones());
+    let faces: Vec<probe::Face> = probe::faces(world, &lines, flood)
+        .into_iter()
+        .filter(|f| keep(f))
+        .collect();
+    let keys: Vec<&str> = view
+        .manifest
+        .palette
+        .iter()
+        .map(|p| p.key.as_str())
+        .collect();
+    let mut paint: BTreeMap<&Solid, &str> = BTreeMap::new();
+    for (_, d, _) in &view.tiles {
+        for (k, s) in d.solids.iter().enumerate() {
+            let key = d
+                .looks
+                .get(k)
+                .and_then(|l| keys.get(usize::from(l.walls)))
+                .copied()
+                .unwrap_or("?");
+            paint.entry(s).or_insert(key);
+        }
+    }
+    let g = probe::Ground {
+        w: world,
+        lines: &lines,
+        flood,
+    };
+    let jobs: Vec<(usize, u32)> = (0..faces.len())
+        .flat_map(|k| probe::RATES.map(|rate| (k, rate)))
+        .collect();
+    let tallies = probe::shared(&jobs, |&(k, rate)| {
+        let f = &faces[k];
+        let mut t = probe::Tally::default();
+        for s in probe::shots(f, rate) {
+            let end = probe::shoot(&g, f, &s, rate);
+            match end {
+                probe::End::Unfair => continue,
+                probe::End::Held => {}
+                probe::End::Pocket(..) => t.pockets += 1,
+                probe::End::Out(..) => t.out += 1,
+                probe::End::Other(..) => t.other += 1,
+            }
+            t.fair += 1;
+            if t.first.is_none() && matches!(end, probe::End::Out(..) | probe::End::Other(..)) {
+                t.first = Some((s, rate, end));
+            }
+        }
+        t
+    });
+    let ruled = faces.iter().filter(|f| f.over >= probe::CLEAR_U).count();
+    let least = faces
+        .iter()
+        .min_by(|a, b| a.over.total_cmp(&b.over))
+        .map(|f| (f.over, f.a, f.b));
+    let (mut fair, mut out, mut other, mut pockets) = ([0u64; 2], [0u64; 2], [0u64; 2], [0u64; 2]);
+    let mut crossed: Vec<(usize, &probe::Tally)> = Vec::new();
+    for (&(k, rate), t) in jobs.iter().zip(&tallies) {
+        let i = usize::from(rate != probe::RATES[0]);
+        fair[i] += u64::from(t.fair);
+        out[i] += u64::from(t.out);
+        other[i] += u64::from(t.other);
+        pockets[i] += u64::from(t.pockets);
+        if t.out + t.other > 0 {
+            crossed.push((k, t));
+        }
+    }
+    let solids: BTreeSet<usize> = faces.iter().map(|f| f.solid).collect();
+    r.say(format!(
+        "barriers: {} sides of {} solids close a zone; {ruled} of them stand {} u or more over \
+         the ground the flood reaches within 12 m of them{}",
+        faces.len(),
+        solids.len(),
+        probe::CLEAR_U,
+        least.map_or(String::new(), |(over, a, b)| format!(
+            ", the least {over:.0} u at ({:.0}, {:.0} m)",
+            (a[0] + b[0]) / 64.0,
+            (a[1] + b[1]) / 64.0
+        ))
+    ));
+    for (i, rate) in probe::RATES.iter().enumerate() {
+        r.say(format!(
+            "barriers: at {rate} ticks a second (a body's feet {:.1} u over the floor it jumps \
+             from, crouched) {} shots from reached ground, {} out of the pair, {} deep into the \
+             other zone away from the gate; {} came down past a line where the flood does not \
+             reach and walked no farther than 12 m past it (the river before a water gate's \
+             grille)",
+            probe::jump_height(*rate),
+            fair[i],
+            out[i],
+            other[i],
+            pockets[i]
+        ));
+    }
+    for (k, t) in crossed {
+        let f = &faces[k];
+        let s = &world.solids()[f.solid];
+        let Some((shot, rate, end)) = t.first else {
+            continue;
+        };
+        let (how, at) = match end {
+            probe::End::Out(by, at) => (format!("{by:.0} u out of the pair"), at),
+            probe::End::Other(by, at) => (format!("{by:.0} u into the other zone"), at),
+            _ => continue,
+        };
+        let mid = [(f.a[0] + f.b[0]) / 64.0, (f.a[1] + f.b[1]) / 64.0];
+        r.fault(format!(
+            "barriers: a body crosses the {} solid's side at ({:.0}, {:.0} m), its top at {:.0} \
+             u, {:.0} u over the ground within 12 m: {} of {} shots at {rate} ticks a second \
+             leave the pair or its zone; the first, {}, ends {how} at ({:.0}, {:.0} m)",
+            paint.get(s).copied().unwrap_or("?"),
+            mid[0],
+            mid[1],
+            f.top,
+            f.over,
+            t.out + t.other,
+            t.fair,
+            shot_text(&shot),
+            at.x / 32.0,
+            at.y / 32.0
+        ));
+    }
+    r.say(format!(
+        "barriers: {:.1} s on {} threads",
+        t0.elapsed().as_secs_f64(),
+        std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .min(8)
+    ));
+}
+
+/// A shot in words.
+fn shot_text(s: &probe::Shot) -> String {
+    let at = format!(
+        "at {:.0}% along, {:+.0} degrees off square",
+        s.t * 100.0,
+        s.angle
+    );
+    match (s.launch, s.crouch) {
+        (None, None) => format!("a walk {at}"),
+        (None, Some(_)) => format!("a crouched walk {at}"),
+        (Some(l), None) => format!("a run-up and a jump {l:.0} u before the side {at}"),
+        (Some(l), Some(k)) => format!(
+            "a run-up, a jump {l:.0} u before the side and a crouch {k} ticks into the air {at}"
+        ),
+    }
 }
 
 /// The roads' grades where they are built (W5 2.4, `diag.mjs` 5): along each road's line,
