@@ -133,6 +133,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             bench_yaw0: sim.yaw,
             last_vp: None,
             facings: HashMap::new(),
+            wish: Vec3::ZERO,
+            course: Default::default(),
         },
         sim,
         online: start.online,

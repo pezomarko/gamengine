@@ -1609,6 +1609,8 @@ impl App {
                     o.kit_note = Some((Instant::now(), why));
                 }
             }
+            let (ahead, right) = yaw_vectors(input.yaw);
+            self.view.wish = ahead * input.forward + right * input.side;
             let before = c.mover.mv.origin;
             let datagram = c.local_tick(bsp, input);
             own_actions.extend(c.actions.iter().copied());
@@ -2669,7 +2671,14 @@ impl App {
         let locked = c.mover.lock_yaw.is_some();
         let look = if locked { c.mover.yaw } else { self.sim.yaw };
         let free = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg && !locked;
-        let travel = c.mover.mv.velocity;
+        // (In the air it goes where it jumped, whatever is held.)
+        let wish = if c.mover.mv.on_ground {
+            self.view.wish
+        } else {
+            Vec3::ZERO
+        };
+        let velocity = c.mover.mv.velocity;
+        let travel = self.view.course.travel(wish, velocity, frame_dt);
         let facing = self
             .view
             .facings

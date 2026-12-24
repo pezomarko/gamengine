@@ -185,6 +185,44 @@ impl Facing {
     }
 }
 
+/// The own body's velocity this far from the way its player steers it was not turned by him,
+/// or not yet,
+const OFF_COURSE_DEG: f32 = 20.0;
+/// and is believed once it has been so for this long: a slide along a wall is; a brush with a
+/// corner or a shoulder, a tick or two long, is not, nor is the moment a runner's old way
+/// takes to die down after a key was pressed.
+const OFF_COURSE_SECS: f32 = 0.25;
+
+/// The way the own body goes, for its drawing. Everybody else's is read from where they were;
+/// of the own one the client knows where it is steered, at once and whatever it runs into:
+/// drawn by its velocity alone it was swung to the wall and back at every touch.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Course {
+    off: f32,
+}
+
+impl Course {
+    /// The travel to turn it by after another `dt` seconds: along `wish`, the way it is
+    /// steered (nothing: it is let run out), or along `velocity` where that is the truth.
+    pub(crate) fn travel(&mut self, wish: Vec3, velocity: Vec3, dt: f32) -> Vec3 {
+        let (steered, goes) = (wish.truncate(), velocity.truncate());
+        if steered.length() < 0.01 || goes.length() <= STILL {
+            self.off = 0.0;
+            return velocity;
+        }
+        let off = steered.angle_to(goes).to_degrees().abs();
+        self.off = if off > OFF_COURSE_DEG {
+            self.off + dt
+        } else {
+            0.0
+        };
+        if self.off > OFF_COURSE_SECS {
+            return velocity;
+        }
+        (steered.normalize() * goes.length()).extend(velocity.z)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,6 +344,34 @@ mod tests {
             45.0,
             0.1
         ));
+    }
+
+    #[test]
+    fn the_own_body_goes_where_it_is_steered_until_it_slides() {
+        let ahead = Vec3::X;
+        let on = Vec3::X * 300.0;
+        // Held up by a corner for two ticks of a town's, it is still on its way.
+        let knocked = Vec3::Y * 200.0;
+        let mut c = Course::default();
+        let mut go = |wish: Vec3, velocity: Vec3, secs: f32| {
+            (0..(secs * 100.0).round() as u32)
+                .map(|_| c.travel(wish, velocity, 0.01))
+                .last()
+                .unwrap()
+        };
+        assert_eq!(go(ahead, on, 0.5), on);
+        for _ in 0..4 {
+            assert_eq!(go(ahead, knocked, 0.1), Vec3::X * 200.0);
+            assert_eq!(go(ahead, on, 0.1), on);
+        }
+        // Along a wall it goes the wall's way, and its own again once it is past it.
+        assert_eq!(go(ahead, knocked, 0.4), knocked);
+        assert_eq!(go(ahead, on, 0.02), on);
+        // A side-step is one from the frame the key is down, not when the run has died down.
+        assert_eq!(go(Vec3::Y, on, 0.01), Vec3::Y * 300.0);
+        // Let go of, it runs out the way it went; a fall keeps its fall.
+        assert_eq!(go(Vec3::ZERO, on, 0.5), on);
+        assert_eq!(go(ahead, on - Vec3::Z * 90.0, 0.1), on - Vec3::Z * 90.0);
     }
 
     #[test]
