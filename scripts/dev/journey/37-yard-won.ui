@@ -56,31 +56,8 @@ sleep 0.35
 @fps hold Mouse1 0.12
 @rpg hold 1 0.12
 sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-# (The banner stands eight seconds, longer than all these blows take.)
+# (He falls at the third or fourth. The banner stands eight seconds: where frames are slow,
+# sixteen blows outlasted it.)
 expect #notice.banner says "Second move unlocked"
 expect #hud.tracker says "The Gate"
 wait frames 2
