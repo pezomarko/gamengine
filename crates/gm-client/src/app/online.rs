@@ -43,11 +43,11 @@ pub(crate) struct Online {
     pub(super) social: Social,
     pub(super) kills: u32,
     pub(super) deaths: u32,
-    /// Blows the own hand landed, as the zone said (target, amount, absorbed): the
-    /// numbers the next frame floats over the bodies it finds (LOOK.md 13.8).
-    /// And what the own hand's Regen gave other bodies back (target, amount).
-    /// Healings the zone told of, waiting for the body's head in the frame: the body,
-    /// the amount, and whether the own hand gave it (LOOK.md 13.8, 13.13).
+    /// What the zone said of blows, heals and parries, until the picture reaches it
+    /// (FEEL.md 3.5).
+    pub(super) told: crate::fx::Told,
+    /// Healings due this frame, waiting for the body's head in it: the body, the amount,
+    /// and whether the own hand gave it (LOOK.md 13.8, 13.13).
     pub(super) heals: Vec<(u32, u16, bool)>,
     /// The hash of the map this connection plays on: the one loaded when it began, and
     /// from the zone's `Welcome` on the zone's (once that map is here).
@@ -101,6 +101,135 @@ pub(super) struct Entry {
 /// feet, a little under the crouched eye's 24.
 const SIT_DROP: f32 = 28.0;
 
+/// The own body's running script, as the prediction has it: the ability, and how many
+/// ticks into it the predicted tick is.
+fn own_script_of(c: &ClientState) -> Option<(&gm_core::vocab::Ability, u32)> {
+    let s = c.mover.script?;
+    let ability = c.sheet.kit.abilities.get(s.ability as usize)?;
+    let elapsed = gm_core::sim::tick_delta(c.tick, s.started).max(0) as u32;
+    Some((ability, elapsed))
+}
+
+/// The own body's stance as the frame draws it (LOOK.md 13): what the zone says of it,
+/// except that its own script is shown from the prediction, a round trip sooner, at the
+/// predicted tick (`own_script_of`): its swing on the tick the blow becomes active.
+fn own_anim_of(c: &ClientState) -> u8 {
+    use gm_core::sim::anim;
+    let said = c.own_anim;
+    if !c.synced() {
+        anim::IDLE
+    } else if !c.own_alive
+        || !(anim::acts(said) || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
+    {
+        // Dead, staggered, commanding, dashing, guarding: the zone's word.
+        said
+    } else if c.mover.seated() {
+        anim::SIT
+    } else if let Some((ability, elapsed)) = own_script_of(c) {
+        gm_core::sim::script_anim(ability, elapsed)
+    } else if !c.mover.mv.on_ground {
+        // The feet are predicted here, so their stance is too: a run that waited for the
+        // zone's word slid for a round trip before the legs moved (and the script over
+        // here and not yet there is the same case).
+        anim::AIR
+    } else if c.mover.ground_speed() > 10.0 {
+        anim::RUN
+    } else {
+        anim::IDLE
+    }
+}
+
+/// What the zone says of the own bolts, told to the ones drawn from the hand (LOOK.md
+/// 13.8): each zone's bolt of an own shot, the first place it was seen at, and, once it is
+/// gone, the last and how much of its way was unseen after it. `dt`: a tick's seconds.
+fn heard_own_bolts(c: &ClientState, effects: &mut crate::fx::Effects, dt: f32) {
+    let place =
+        |e: &gm_net::snapshot::EntityState| Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
+    for (&id, track) in c.tracks() {
+        let (Some((_, first)), Some((at, last))) = (track.samples.front(), track.samples.back())
+        else {
+            continue;
+        };
+        let SpawnInfo::Projectile {
+            owner, input_tick, ..
+        } = first.spawn
+        else {
+            continue;
+        };
+        if owner != c.my_id {
+            continue;
+        }
+        // In no newer table: it met something, or its time was up, within a tick of the
+        // last one it was in.
+        let gone = (track.removed_at.is_some() || track.seen != c.newest_tick).then(|| {
+            let more = gm_core::sim::tick_delta(track.seen, *at) + 1;
+            (place(last), more as f32 * dt)
+        });
+        effects.heard(input_tick, id, place(first), gone);
+    }
+}
+
+/// Where the own body takes a blow in the frame: its chest, and over its head, where its
+/// number floats from.
+#[derive(Clone, Copy, Debug)]
+struct OwnSpot {
+    chest: Vec3,
+    head: Vec3,
+}
+
+impl OwnSpot {
+    fn of(feet: Vec3, crouched: bool) -> OwnSpot {
+        let chest = feet + Vec3::Z * crate::fx::chest_of(crouched);
+        OwnSpot {
+            chest,
+            head: chest + Vec3::Z * 26.0,
+        }
+    }
+}
+
+/// A hit the zone told of, now that it is due (FEEL.md 3.5): a spark where it landed, the
+/// body it took health from lit (whether or not this client knows that body's health),
+/// the number: the own hand's in gold, another's small, the own body's loss in red with
+/// the frame's red edge. Its sound is handed back where the wire carries the struck body's
+/// health (the own body's always): a stranger's hit is heard only as the stagger it causes
+/// (SOUND.md 6), a blow all blocked not at all, a death blow as the death.
+fn show_hit(
+    w: crate::fx::Word,
+    me: u32,
+    own: OwnSpot,
+    others: &[gm_net::client::RenderEntity],
+    effects: &mut crate::fx::Effects,
+) -> Option<crate::sound::cues::Struck> {
+    use crate::sound::cues::Struck;
+    let crate::fx::Said::Hit {
+        on,
+        at,
+        amount,
+        absorbed,
+        matchup,
+        killed,
+    } = w.said
+    else {
+        return None;
+    };
+    let heard = amount > 0 && !killed;
+    if on == me {
+        effects.taken(own.chest, own.head, amount);
+        return heard.then_some(Struck::Own { tick: w.stamp });
+    }
+    if w.by == me {
+        effects.hit(at, on, amount, absorbed, matchup);
+    } else {
+        effects.seen_hit(at, on, amount);
+    }
+    let known = others.iter().any(|e| e.id == on && e.health.is_some());
+    (heard && known).then_some(Struck::Body {
+        id: on,
+        at,
+        tick: w.stamp,
+    })
+}
+
 /// How far a body's head is lower than standing (MODES.md 3.5): by its record's flag.
 fn crouch_drop_of(e: &gm_net::client::RenderEntity) -> f32 {
     if e.flags & gm_net::snapshot::flags::CROUCHED != 0 {
@@ -151,6 +280,7 @@ pub(super) fn online(
         gm_note: String::new(),
         kills: 0,
         deaths: 0,
+        told: Default::default(),
         heals: Vec::new(),
         map_hash,
         respec_note: String::new(),
@@ -398,6 +528,9 @@ impl App {
             return Some(self.here());
         };
         let seen = self.seen(frame_dt, &predicted);
+        // The own bolts fly first: a word of a bolt's hit waits for the drawn bolt.
+        self.own_bolts(predicted.dt);
+        self.told(&seen);
         self.script_target(&predicted, &seen);
         self.hud_views(&seen);
         self.others_in_sight(frame_dt, &predicted, &seen);
@@ -405,7 +538,6 @@ impl App {
         self.stalls_in_sight(&seen);
         let own_anim = self.own_stance(&predicted, &seen);
         self.own_act(predicted.dt);
-        self.own_bolts(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
@@ -772,6 +904,7 @@ impl App {
                 at,
                 matchup,
             } => self.on_hit((attacker, target), (amount, absorbed), at, matchup),
+            // (The own body's healing is its own health's to say.)
             FromZone::Healed {
                 source,
                 target,
@@ -781,7 +914,29 @@ impl App {
                     && let Some(c) = o.client.as_ref()
                     && target != c.my_id
                 {
-                    o.heals.push((target, amount, source == c.my_id));
+                    o.told.push(crate::fx::Word {
+                        stamp: c.newest_tick,
+                        by: source,
+                        said: crate::fx::Said::Healed {
+                            on: target,
+                            amount: amount as u32,
+                        },
+                    });
+                }
+            }
+            // The other moments have no look or sound of their own yet (FEEL.md 9).
+            FromZone::Moment {
+                kind: gm_net::control::MomentKind::Parried,
+                other,
+            } => {
+                if let Some(o) = self.online.as_mut()
+                    && let Some(c) = o.client.as_ref()
+                {
+                    o.told.push(crate::fx::Word {
+                        stamp: c.newest_tick,
+                        by: other,
+                        said: crate::fx::Said::Parried,
+                    });
                 }
             }
             FromZone::Impact { at, normal } => {
@@ -1379,10 +1534,11 @@ impl App {
         }
     }
 
-    /// A blow landed, the zone says. The own hand's: the number where it landed
-    /// (LOOK.md 13.11), not over the head (a headshot reads as one), and the combo
-    /// counter (MODES.md 4.6). Another's on another: a small number there (13.13). One
-    /// on the own body: nothing, the own health draws it.
+    /// A blow landed, the zone says, with its matchup (the zone's word on the blow: "Weak!").
+    /// What the HUD keeps of it is kept now: whom the own body fights, the fight my
+    /// character's window waits out, the combo counter of the own hand's blows (MODES.md
+    /// 4.6). What is seen and heard of it waits for the picture (FEEL.md 3.5): the word is
+    /// kept with its stamp, and `told` shows it when it is due (`show_hit` says how).
     fn on_hit(
         &mut self,
         (attacker, target): (u32, u32),
@@ -1403,21 +1559,25 @@ impl App {
             o.build_link.fought(Instant::now());
         }
         self.hud_hit(attacker, target, amount);
-        if me == Some(target) {
+        if let Some(o) = self.online.as_mut()
+            && let Some(c) = o.client.as_ref()
+        {
+            o.told.push(crate::fx::Word {
+                stamp: c.newest_tick,
+                by: attacker,
+                said: crate::fx::Said::Hit {
+                    on: target,
+                    at: Vec3::from_array(at),
+                    amount: amount as u32,
+                    absorbed: absorbed as u32,
+                    matchup,
+                    killed: false,
+                },
+            });
+        }
+        if me != Some(attacker) || me == Some(target) {
             return;
         }
-        if me != Some(attacker) {
-            self.scene
-                .effects
-                .seen_hit(Vec3::from_array(at), amount as u32);
-            return;
-        }
-        self.scene.effects.hit(
-            Vec3::from_array(at),
-            amount as u32,
-            absorbed as u32,
-            matchup,
-        );
         let now = Instant::now();
         self.scene.combo = match self.scene.combo {
             (n, Some(last)) if now.duration_since(last).as_secs_f32() < COMBO_SECS => {
@@ -1431,6 +1591,8 @@ impl App {
         let Some(o) = self.online.as_mut() else {
             return;
         };
+        // The blow told just before was the death blow: it sounds as a death.
+        o.told.killed(victim);
         let me = o.client.as_ref().map(|c| c.my_id);
         if Some(killer) == me && victim != killer {
             o.kills += 1;
@@ -1488,6 +1650,8 @@ impl App {
                 self.session.leaving.push((old, Instant::now()));
                 o.welcome = None;
                 o.client = None;
+                // The words of this zone are stamped by its clock.
+                o.told.clear();
                 o.pack = None;
                 o.names.clear();
                 o.kinds.clear();
@@ -1896,6 +2060,42 @@ impl App {
         });
     }
 
+    /// What the zone told of that is due this frame (FEEL.md 3.5, `Told::due`), before the
+    /// bodies are drawn, so that a body lit by a blow is lit in this frame: a hit in its
+    /// forms (`show_hit`), a healing over its body's head when the frame finds it, the own
+    /// parry's sound.
+    fn told(&mut self, seen: &Seen) {
+        let Some(o) = self.online.as_mut() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref() else { return };
+        let me = c.my_id;
+        let hold = gm_net::bands::band_interval(o.rate, f32::INFINITY);
+        let effects = &mut self.scene.effects;
+        let stance = |id: u32| seen.others.iter().find(|e| e.id == id).map(|e| e.anim);
+        let due = o
+            .told
+            .due(seen.t, me, hold, stance, |at| effects.inbound(at));
+        let own = OwnSpot::of(
+            seen.centre + Vec3::Z * Hull::Player.mins().z,
+            c.mover.crouched,
+        );
+        for w in due {
+            match w.said {
+                crate::fx::Said::Hit { .. } => {
+                    if let Some(s) = show_hit(w, me, own, &seen.others, effects) {
+                        self.sound.struck(s);
+                    }
+                }
+                crate::fx::Said::Healed { on, amount } => {
+                    o.heals
+                        .push((on, amount.min(u16::MAX as u32) as u16, w.by == me));
+                }
+                crate::fx::Said::Parried => self.sound.struck(crate::sound::cues::Struck::Parried),
+            }
+        }
+    }
+
     /// Every other entity at the interpolation time: the bodies with their looks and
     /// their names over them, the bolts and the areas as effects.
     fn others_in_sight(&mut self, frame_dt: f32, predicted: &Predicted, seen: &Seen) {
@@ -2179,12 +2379,22 @@ impl App {
                 health: c.own_health,
                 alive: c.own_alive,
             };
+            let actions: Vec<(u32, gm_core::sim::Action)> = predicted
+                .own_ticks
+                .iter()
+                .copied()
+                .zip(predicted.own_actions.iter().copied())
+                .collect();
             self.sound.own(
                 self.clock.started.elapsed().as_secs_f32(),
                 me,
                 &anims,
-                &predicted.own_actions,
+                &actions,
             );
+            // The own blows at their strike: the predicted tick the own stance is drawn
+            // at (`own_anim_of`), so its swing is heard on the frame it is drawn.
+            self.sound
+                .predicted(c.tick, c.mover.script.map(|s| s.ability));
         }
         let yaw = self.sim.yaw;
         let listener = crate::sound::Listener {
@@ -2260,38 +2470,8 @@ impl App {
             return gm_core::sim::anim::IDLE;
         };
         let feet_under = Vec3::Z * Hull::Player.mins().z;
-        let own_script = c.mover.script.and_then(|s| {
-            let ability = c.sheet.kit.abilities.get(s.ability as usize)?;
-            let elapsed = gm_core::sim::tick_delta(c.tick, s.started).max(0) as u32;
-            Some((ability, elapsed))
-        });
-        let own_anim = {
-            use gm_core::sim::anim;
-            let said = c.own_anim;
-            if !c.synced() {
-                anim::IDLE
-            } else if !c.own_alive
-                || !(anim::acts(said) || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
-            {
-                // Dead, staggered, commanding, dashing, guarding: the zone's word.
-                said
-            } else if c.mover.seated() {
-                anim::SIT
-            } else if let Some((ability, elapsed)) = own_script {
-                gm_core::sim::script_anim(ability, elapsed)
-            } else {
-                // The feet are predicted here, so their stance is too: a run that waited
-                // for the zone's word slid for a round trip before the legs moved (and
-                // the script over here and not yet there is the same case).
-                if !c.mover.mv.on_ground {
-                    anim::AIR
-                } else if c.mover.ground_speed() > 10.0 {
-                    anim::RUN
-                } else {
-                    anim::IDLE
-                }
-            }
-        };
+        let own_script = own_script_of(c);
+        let own_anim = own_anim_of(c);
         if c.synced() {
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
@@ -2312,7 +2492,8 @@ impl App {
     }
 
     /// The own bolts in the air (LOOK.md 13.8): each is told what the zone says of its own
-    /// (the first place it was seen at, the last once it is gone), and flies on.
+    /// (`heard_own_bolts`), and flies on; one whose drawn flight ended on the world or on
+    /// a body this frame is heard there, this frame (FEEL.md 3.4).
     fn own_bolts(&mut self, dt: f32) {
         let Some(o) = self.online.as_ref() else {
             return;
@@ -2320,37 +2501,14 @@ impl App {
         let Some(c) = o.client.as_ref().filter(|_| self.scene.effects.flying()) else {
             return;
         };
-        let place =
-            |e: &gm_net::snapshot::EntityState| Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
-        for (&id, track) in c.tracks() {
-            let (Some((_, first)), Some((at, last))) =
-                (track.samples.front(), track.samples.back())
-            else {
-                continue;
-            };
-            let SpawnInfo::Projectile {
-                owner, input_tick, ..
-            } = first.spawn
-            else {
-                continue;
-            };
-            if owner != c.my_id {
-                continue;
-            }
-            // In no newer table: it met something, or its time was up, within a tick of the
-            // last one it was in.
-            let gone = (track.removed_at.is_some() || track.seen != c.newest_tick).then(|| {
-                let more = gm_core::sim::tick_delta(track.seen, *at) + 1;
-                (place(last), more as f32 * dt)
-            });
-            let effects = &mut self.scene.effects;
-            effects.heard(input_tick, id, place(first), gone);
-        }
+        heard_own_bolts(c, &mut self.scene.effects, dt);
         let bodies: Vec<_> = rpg_bodies_of(c, o.team)
             .iter()
             .map(|b| (b.id, b.capsule()))
             .collect();
-        self.scene.effects.fly(&self.bsp, &bodies);
+        for at in self.scene.effects.fly(&self.bsp, &bodies) {
+            self.sound.landed(at);
+        }
     }
 
     /// A bolt the own body let go this frame flies from the hand at once (the zone's
@@ -2803,3 +2961,6 @@ impl App {
 fn tone_of(good: bool) -> Tone {
     if good { Tone::Good } else { Tone::Bad }
 }
+
+#[cfg(test)]
+mod strike;

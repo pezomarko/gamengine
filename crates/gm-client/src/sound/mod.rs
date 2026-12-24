@@ -58,6 +58,69 @@ pub fn ears(listener: Listener, at: Option<Vec3>) -> Option<(f32, f32)> {
     Some((gain * angle.cos(), gain * angle.sin()))
 }
 
+/// What `Sound::feed` does, without a device: every new sample of every entity, in tick
+/// order, up to the render tick, read into the scene, and the removal of what the render
+/// tick has passed. A sample is read once the render tick has reached its tick, as the
+/// picture takes it (FEEL.md 3.1). Returns the entities first seen, by kind.
+pub(crate) fn read_tracks(
+    scene: &mut Scene,
+    tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
+    render_tick: f32,
+    hits_world: &dyn Fn(Vec3, Vec3) -> bool,
+) -> [u32; 3] {
+    use gm_net::quant::{dequantize_pos3, wire_to_pitch, wire_to_yaw};
+    use gm_net::snapshot::{SpawnInfo, flags};
+    let mut saw = [0; 3];
+    for (&id, track) in tracks {
+        if track.removed_at.is_some_and(|at| render_tick >= at as f32) {
+            // (Idempotent: an entity already let go of is not known.)
+            scene.removed(id, hits_world);
+            continue;
+        }
+        for &(tick, ref e) in &track.samples {
+            if tick as f32 > render_tick {
+                break;
+            }
+            let (kind, owner, harmful, shot) = match e.spawn {
+                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false, 0),
+                SpawnInfo::Projectile {
+                    owner, input_tick, ..
+                } => (cues::Kind::Projectile, owner, true, input_tick),
+                SpawnInfo::Area { owner, harmful, .. } => (cues::Kind::Area, owner, harmful, 0),
+            };
+            let first = scene.sample(Sample {
+                id,
+                kind,
+                tick,
+                pos: Vec3::from(dequantize_pos3(e.pos)),
+                anim: e.anim,
+                on_ground: e.flags & flags::ON_GROUND != 0,
+                owner,
+                harmful,
+                dir: if kind == cues::Kind::Projectile {
+                    gm_core::sim::view_dir(wire_to_yaw(e.yaw), wire_to_pitch(e.pitch))
+                } else {
+                    Vec3::ZERO
+                },
+                shot,
+            });
+            if first {
+                saw[e.spawn.kind() as usize] += 1;
+            }
+        }
+    }
+    // A track dropped before its removal was read (the tracks are pruned by the same
+    // clock): the entity is gone all the same.
+    let dropped: Vec<u32> = scene
+        .known()
+        .filter(|id| !tracks.contains_key(id))
+        .collect();
+    for id in dropped {
+        scene.removed(id, hits_world);
+    }
+    saw
+}
+
 /// What the client plays through.
 #[cfg(not(target_arch = "wasm32"))]
 enum Out {
@@ -220,60 +283,34 @@ impl Sound {
         render_tick: f32,
         hits_world: &dyn Fn(Vec3, Vec3) -> bool,
     ) {
-        use gm_net::quant::{dequantize_pos3, wire_to_pitch, wire_to_yaw};
-        use gm_net::snapshot::{SpawnInfo, flags};
-        for (&id, track) in tracks {
-            if track.removed_at.is_some_and(|at| render_tick >= at as f32) {
-                // (Idempotent: an entity already let go of is not known.)
-                self.scene.removed(id, hits_world);
-                continue;
-            }
-            for &(tick, ref e) in &track.samples {
-                if tick as f32 > render_tick {
-                    break;
-                }
-                let (kind, owner, harmful) = match e.spawn {
-                    SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false),
-                    SpawnInfo::Projectile { owner, .. } => (cues::Kind::Projectile, owner, true),
-                    SpawnInfo::Area { owner, harmful, .. } => (cues::Kind::Area, owner, harmful),
-                };
-                let first = self.scene.sample(Sample {
-                    id,
-                    kind,
-                    tick,
-                    pos: Vec3::from(dequantize_pos3(e.pos)),
-                    anim: e.anim,
-                    on_ground: e.flags & flags::ON_GROUND != 0,
-                    health: e.health,
-                    owner,
-                    harmful,
-                    dir: if kind == cues::Kind::Projectile {
-                        gm_core::sim::view_dir(wire_to_yaw(e.yaw), wire_to_pitch(e.pitch))
-                    } else {
-                        Vec3::ZERO
-                    },
-                });
-                if first {
-                    self.saw[e.spawn.kind() as usize] += 1;
-                }
-            }
-        }
-        // A track dropped before its removal was read (the tracks are pruned by the same
-        // clock): the entity is gone all the same.
-        let dropped: Vec<u32> = self
-            .scene
-            .known()
-            .filter(|id| !tracks.contains_key(id))
-            .collect();
-        for id in dropped {
-            self.scene.removed(id, hits_world);
+        let saw = read_tracks(&mut self.scene, tracks, render_tick, hits_world);
+        for (all, new) in self.saw.iter_mut().zip(saw) {
+            *all += new;
         }
     }
 
     /// The own body this frame (SOUND.md 3): what the zone said of it since the last
-    /// frame (each word with its tick), and what it did itself.
-    pub fn own(&mut self, now: f32, o: OwnNow, anims: &[(u32, u8)], actions: &[Action]) {
+    /// frame (each word with its tick), and what it did itself (each action with the
+    /// predicted tick it was done on).
+    pub fn own(&mut self, now: f32, o: OwnNow, anims: &[(u32, u8)], actions: &[(u32, Action)]) {
         self.scene.own(now, o, anims, actions);
+    }
+
+    /// The own body's prediction this frame: its tick, and the ability of the script it
+    /// runs. Its blows are heard when that tick reaches their strike (`Scene::predicted`).
+    pub fn predicted(&mut self, tick: u32, script: Option<u8>) {
+        self.scene.predicted(tick, script);
+    }
+
+    /// A blow the zone told of, shown this frame (FEEL.md 3.5): `Scene::struck`.
+    pub fn struck(&mut self, s: cues::Struck) {
+        self.scene.struck(s);
+    }
+
+    /// An own bolt's drawn flight ended on the world or a body this frame (FEEL.md 3.4):
+    /// `Scene::landed`.
+    pub fn landed(&mut self, at: Vec3) {
+        self.scene.landed(at);
     }
 
     /// The end of a frame: the cues read this frame start, as the listener hears them,
