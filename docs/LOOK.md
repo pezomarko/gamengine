@@ -1951,3 +1951,98 @@ the tavern's corner, its foot in the house's shade and its crown over it, stood 
 black against the pale paving. A model that a ball of more than 96 units holds (the
 trees) takes the light of rings 56, 112 and 176 units out instead, the darkest third
 dropped as before. Nothing else changed: a crate in the dark is dark.
+
+### 17.6 Looked at, and measured (2026-12-24)
+
+Looked at on 1080p captures (`/mnt/nvme/gm-build/campaign/shots/wld5b/`): a stage with
+the town's people, main's town with the stalls as boxes beside this
+(`sheet-online-1.png`, `sheet-online-2.png`; the stage draws on the software GPU, so a
+stall beyond 768 units is boxes in both), and offline on the iGPU with eight stalls open
+(`sheet-offline-1..3.png`): the market's street from the Square, a stall's counter with
+its seller, the well, a signpost, the anvil, the smith's tools, the rack, the range, a
+lantern, the tavern's sign, the Yard's arrival, the Square.
+
+- **The market** was frames under a flat cloth and is stalls: a counter of planks at
+  the seller's waist, a canopy over it, banners in the stall's colour, every third a
+  cart. A seller stands behind each, and nothing is on a counter yet.
+- **The well** has a tiled roof, a windlass and a bucket over the same ring; **a
+  signpost** is a post with pointed boards that lie where its signs point; **the anvil**
+  is an anvil on a log where a grey slab on a block was; **the rack** holds blades, axes
+  and staves between its two stands; **the fence** is a fence.
+- **Lit** as the rest: the anvil and the tools in the shed's shade are dim, the tools
+  nearly lost against the wall; the stalls take their tiles' light.
+- **Weak**: the stalls are small on tiles of 128 (2 m of counter, as the pack made
+  them for bodies of this size); the canopies are all the kit's brown; the lantern is a
+  dark cage until its flame is drawn (offline captures have none); on the software GPU
+  the far end of the market is boxes still.
+
+Counted (the `scenery:` line; eight stalls open; props drawn and their triangles):
+
+| View | Main, GPU | This, GPU | Main, software | This, software |
+|---|---|---|---|---|
+| the Yard's arrival | 35, 44,723 | 72, 74,383 | 8, 17,439 | 13, 19,076 |
+| the Square | 18, 20,801 | 36, 34,938 | 2, 4,449 | 11, 6,249 |
+| the market's street | 5, 5,647 | 14, 23,469 | 5, 5,647 | 13, 21,973 |
+
+The town has 75 props of 28 models, 66,367 triangles in all (44 of 19, 52,972), and
+the two stalls' models besides. Eight stalls are 16,345 triangles where they were 672
+of boxes: three carts of 2,955 and five stalls of 1,496.
+
+**The frame, by difference**: this client both ways, turn about, main being main's
+town with `--stall-boxes`; eight stalls; the median of each run's median frame. The
+machine was at load 130 to 150 throughout (main's arrival took 97 ms on the software
+GPU where the quiet sitting of 16.6 had 12, on the maps before their tiles), and no
+quiet sitting was to be had.
+
+| Median frame, ms | Main | This | Paired |
+|---|---|---|---|
+| Software GPU (lavapipe), 1280×720, 4 runs: the market's street | 92.0 | 111.7 | +20.6 |
+| the Square | 71.7 | 84.0 | +9.7 |
+| the Yard's arrival | 97.1 | 101.6 | +3.7 |
+| iGPU (RADV Renoir), 1920×1080, 5 runs: the market's street | 3.65 | 3.91 | |
+| the Square | 2.80 | 2.30 | |
+| the Yard's arrival | 2.90 | 3.33 | |
+
+Read: on a processor the market's street, the heaviest view the town has, is a fifth
+dearer with eight stalls of models in reach; the Square a seventh; the arrival hardly.
+By the quiet sitting's measure of the town (12 ms a frame, 16.6) a fifth is two to
+three milliseconds of a budget of 40, but that is reckoned, not measured: the town was
+not measured quiet on the tiled maps, before or after. On the iGPU the runs differ
+among themselves by more than the two towns do. If a gate ever says the market is too
+dear on a processor, the carts are the first to go: three of them are more than half
+the stalls' triangles.
+
+**Bytes.** The clients (CI's `sizes` job, this branch merged into main aba66fa against
+main aba66fa): native 11,085,800 against 11,063,112 (+22,688); the WebGPU wasm
+1,706,814 against 1,697,571 (+9,243; packed +2,623); the WebGL2 wasm 3,685,565 against
+3,676,068 (+9,497; packed +1,597); the page's JavaScript the same. Streamed: the pack
+is 48 models, 2,837,448 bytes on a desktop (2,739,900) and 2,359,840 in the 41 files a
+phone may take (2,267,459). The town streams 30 models where it streamed 19:
+2,040,099 bytes on a desktop (1,239,569), 1,697,951 on a phone (1,175,731; a phone no
+longer fetches the models it never draws, which were 157,797 of that), 303,258 and
+273,779 of it the two stalls. The town's map is 846,944 + 386,564 bytes (857,628 +
+418,292: an unseen face has no lightmap). `[art]`'s world share on a phone:
+**6,049,053 of 6,291,456** (main 6,000,997): 242,403 left where 290,459 were.
+
+### 17.7 Not done, and rejected
+
+- **A stall by its trade.** The colour is the stall's number's, as the boxes' cloth
+  was: what a stall sells is not in `StallEntry`. A weapon seller's blue wants a field
+  there (the wire's), or the hub's kind of keeper.
+- **Goods on the counter**: another's work; the counter's top is left free and 17.3
+  says where it is.
+- **The stall's cloth** is the kit's brown under any dye: only the two banners take the
+  colour. A dyed canopy wants the cloth marked in the model (a vertex's spare byte), not
+  guessed from its colour: the canopy's brown is too near the wood's.
+- **The anvil's iron** is longer than the anvil (17.2).
+- **The lantern's lamp is unlit glass**: the pack's lantern has no glow of its own; the
+  map's flame burns in it and lights the ground as before.
+- **The range's butts and straw** are brushes still: `hay_target` is two bales and a
+  shield, half the height of what stops an arrow there.
+- **Words on the hanging signs**: the tavern's and the smithy's boards have no `gm_sign`.
+- **A stall's shadow**: none, as the boxes had none; a prop the map does not place is in
+  no lightmap.
+- Rejected: **the pack's own `signpost`** for the town (four arms at right angles: the
+  town's signposts have one, two and four arms that point where the places are, and the
+  words would not lie on the boards); **cutting collision to the models** (the anvil:
+  the nav graph moved); **stalls as models at any distance on a processor** (17.6).
