@@ -83,7 +83,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--max-fps N` | CPU-side frame cap in normal play (default 250, 0 = uncapped) |
 | `--headless` | render offscreen, no window; used by CI |
 | `--software` | force the software Vulkan adapter (lavapipe) |
-| `--no-scenery` | the map's props are not drawn (LOOK.md 16): what they cost, by difference |
+| `--no-scenery` | the map's props are not drawn (LOOK.md 16): what they cost, by difference. A page of a dev build takes `?no-scenery=1` |
 | `--size WxH` | window or offscreen size (default 1280x720) |
 | `--screenshot out.ppm` | headless only: write the last frame as a binary PPM |
 | `--connect ADDR` | join a zone instead of playing offline (see Multiplayer) |

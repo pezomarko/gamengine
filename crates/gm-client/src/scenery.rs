@@ -216,7 +216,13 @@ pub fn cull(
             continue;
         }
         let (centre, radius) = p.ball(shape);
-        if centre.distance(viewer.eye) - radius > viewer.reach.of_prop(radius, p.detail) {
+        // A prop with a `when` says how the world stands (a gate barred or raised): it is
+        // drawn from as far as anything is, whatever its size.
+        let reach = match p.when {
+            Some(_) => viewer.reach.far,
+            None => viewer.reach.of_prop(radius, p.detail),
+        };
+        if centre.distance(viewer.eye) - radius > reach {
             continue;
         }
         if viewer
@@ -1007,6 +1013,23 @@ mod tests {
                 first: 0,
                 count: 1
             }]
+        );
+        // A gate's state is read from across a square on a processor too, where a thing
+        // of its size without a `when` is not drawn from 1,200 units.
+        let far_gate = Placed {
+            when: When::parse("locked:arena"),
+            ..prop(0, 1000.0)
+        };
+        assert_eq!(
+            run(&[far_gate], &shapes, |_| true, &[], &Reach::CPU)
+                .0
+                .len(),
+            1
+        );
+        assert!(
+            run(&[prop(0, 1000.0)], &shapes, |_| true, &[], &Reach::CPU)
+                .0
+                .is_empty()
         );
     }
 

@@ -579,6 +579,7 @@ fn page_options(page: &crate::web::PageOptions) -> Result<Options, String> {
         assets: page.string("assets").unwrap_or_else(|| "assets".into()),
         ui_script: page.string("ui-script"),
         touch: page.flag("touch"),
+        no_scenery: page.flag("no-scenery"),
         ..Options::default()
     };
     if let Some(zone) = page.string("zone") {

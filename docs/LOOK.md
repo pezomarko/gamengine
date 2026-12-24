@@ -1632,7 +1632,9 @@ Every frame, for every prop, in this order (a few hundred tests of a few numbers
    processor's cost is triangles and a thing's worth is its silhouette: a barrel is gone
    at 24 m, a tree stays across a square. (A first setting, 16 radii and at least 1,024,
    drew 20,080 triangles of props from the Yard's arrival, against the world's own 13,113;
-   16.6.)
+   16.6.) A prop with a `when` is outside this rule and drawn from as far as the
+   adapter draws anything: it says how the world stands, and on a processor the Arena
+   Gate read as open from the market, 1,200 units off, with its barred grille cut.
 4. **The view**: the ball that holds the model against the six planes.
 
 What is left is written to the instance buffer (when it differs from the last frame's)
@@ -1692,13 +1694,16 @@ the client or to bench it.
 
 ### 16.6 Looked at, and measured (2026-12-24)
 
-Looked at on 1080p captures of the release client, offline, main's maps without props
-beside this (`/mnt/nvme/gm-build/campaign/shots/wld5/`: `before/`, `after/`, `pairs/`;
-with a crowd, `after-crowd/`; on the software GPU, `after-software/`; the court,
-`props/`): the town from the Yard's arrival, the racks, the Yard's north side, the
-Square, the tavern's table, the market, the lane with the cart, the smithy, both gates
-and the altar; the dungeon's camp, gate, Hall from both ends, shrine, the Warden's
-Chamber and its altar.
+Looked at on 1080p captures of the release client: offline on the iGPU, main's maps
+without props beside this (`/mnt/nvme/gm-build/campaign/shots/wld5/textured/`:
+`before/`, `after/`, `pairs/`, five sheets; a few on the software GPU,
+`after-software/`), and in a stage with the town's people in it, which draws on the
+software GPU (`online/`: the Yard, the Square, the market's street and a stall's
+counter, the smithy, the Dungeon Gate). The same views before the world had its tiles
+are one directory up, with the court of all 45 (`props/`). The views: the town from the
+Yard's arrival, the racks, the Yard's north side, the Square, the tavern's table, the
+market, the lane with the cart, the smithy, both gates and the altar; the dungeon's
+camp, gate, Hall from both ends, shrine, the Warden's Chamber and its altar.
 
 - The racks' weapon stands were wooden blocks and are stands with two swords and an
   axe leaning in them; the cart was a floating slab and is a cart on its shafts; the
@@ -1707,18 +1712,25 @@ Chamber and its altar.
   portcullis up in its mouth and its braziers. The camp has barrels, a stack of crates,
   sacks, bedrolls and a ring of stones; both altars their cloth, chalice and candles.
 - **Lit**: a prop in the Hall is as dim as the Hall, the camp's by the fire warm, the
-  Yard's in the sun bright, the tree in the tavern's corner in the house's shade. Pale
-  things (the rubble at a pillar's foot, a sack) stand out of a dark floor more than the
-  floor's own stones do: their paint is pale, and their light is the mean of a ring 56
-  units wide, not their own spot's.
-- **Nothing floats or sinks** in either map; nothing faces away from where a body comes
-  from, as far as the captures go. A pine stands in the air seen from a place no body
-  reaches (behind the houses, where there is no ground to see).
+  Yard's in the sun bright, the tree in the tavern's corner in the house's shade and
+  nearly black against the pale paving there. Pale things (the rubble at a pillar's
+  foot, a sack) stand out of a dark floor more than the floor's own stones do: their
+  paint is pale, and their light is the mean of a ring 56 units wide, not their own
+  spot's.
+- **Nothing floats or sinks** in the views taken, and nothing faces away from where a
+  body comes from.
+- **Fog**: the Hall's far crates take the wall's tint behind them on the GPU (the
+  world's fog by pixel) and on the software GPU (by vertex, LOOK.md 14.6), side by side
+  in `fog-hall-software-before-after-gpu.png`. A prop's fog is by vertex on both: its
+  triangles are small.
 - **Shadows**: the solid props' baked shadows lie where they did (the boxes are the
-  same); a body's disc beside a barrel's baked shadow is the darker and the sharper of
-  the two. Props of the `detail` tier and the hanging ones cast none.
+  same): a soft patch under the cart, the crates and the racks. Props of the `detail`
+  tier and the hanging ones cast none. Beside a body's disc: not judged, no capture has
+  a body standing at a prop's foot in a dark room.
 - **The bare tree** from close by was shards and black slivers; it was baked again
-  (CONTENT.md 14.6a).
+  (CONTENT.md 14.6a) and reads as a dead tree, a crude one at arm's length.
+- **A stall** reads as a stall with its seller behind the counter, and is the town's
+  own brushes: posts, a plain cloth and a plain counter (16.5).
 
 Counted (the `scenery:` line), on a GPU and, after the comma, on the software GPU:
 
@@ -1732,7 +1744,7 @@ Counted (the `scenery:` line), on a GPU and, after the comma, on the software GP
 | dungeon, the camp | 14, 8 | 12,962, 8,986 |
 | the court of all 45 | 41 to 44, 14 to 16 | 46,148 to 50,074, 15,328 to 18,413 |
 
-The town's world is 13,113 triangles; its 44 props are 48,538 in all, of 19 models; the
+The town's world is 13,113 triangles; its 44 props are 52,972 in all, of 19 models; the
 dungeon's 55 are 56,599, of 15.
 
 Measured headless with the release client, turn about, "main" being this client with
