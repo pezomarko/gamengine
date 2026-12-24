@@ -433,7 +433,7 @@ it does not know goes on to the next: one stream, one notice.
   Essence's waking at the Warden's fall, while that lasts, is in it too). The reward is
   paid only by the statement that inserted the row: a second report of the same pass pays
   nothing and keeps the faster time.
-- **A pass answered** (`HUB_VERSION` 27, 2026-12-24; review finding J-03). `Trial` is
+- **A pass answered** (`HUB_VERSION` 28, 2026-12-24; review finding J-03). `Trial` is
   answered `Passed(TrialPass { first, paid, gear })`: whether this report wrote the row,
   what it paid, and, for a stage's trial of a character still playing in the reporting
   zone, the reading after it (the zone takes it from the answer, so its player is told

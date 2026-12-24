@@ -1142,7 +1142,7 @@ sentence, as every refusal of the zone is, kept in `gm-server/src/zone/words.rs`
 `gm-hub/src/words.rs` until the words table takes them. Rejected for now: refusal codes
 (decided 2026-12-23: the servers keep sentences for this campaign).
 
-The hub's messages moved with it (HUB.md 3.9: `HUB_VERSION` 25, `PLAYER_VERSION` 17; 27
+The hub's messages moved with it (HUB.md 3.9: `HUB_VERSION` 25, `PLAYER_VERSION` 17; 28
 since 2026-12-24 for the answer to a zone's `Trial`).
 
 **The map's entities** the journey reads (one vocabulary for the zone, the client and the
