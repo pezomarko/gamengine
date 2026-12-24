@@ -396,7 +396,7 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   the fight as before; so does one that is struck, and a boss within 350 u of one of a squad is
   fought whoever has seen him. Offline, 8 starter bodies and 100 seeds each, a leader who gives no
   orders (as a player, who has none to give): the Warden woke before the Antechamber was cleared in
-  7% of the first tries (won 60 of 100, against 87) and in 3% with the rule. The rest is he and the
+  6.9% of the first tries (34 of 55 won, against 87 of 100) and in 3.5% with the rule. The rest is he and the
   commander seeing each other up and down the stair: the map's. Tried and left out, for no gain in
   800 runs each: a revived squad that waits by its commander until it stands together, or is healed
   as well; the tank sent, or walking, ahead of the commander at the sight of a foe.
