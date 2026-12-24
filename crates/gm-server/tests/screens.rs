@@ -184,8 +184,7 @@ fn play(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn what_the_screens_lean_on() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");

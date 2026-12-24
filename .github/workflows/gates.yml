@@ -25,7 +25,9 @@ env:
 
 jobs:
   sim:
-    # The gates that need no display and no database: bots in a simulated or a real network.
+    # The gates that need no display: bots in a simulated or a real network. (The database is
+    # the companions' run's, in the dungeon job. It had none until 2026-12-24 and passed every
+    # night in no time, having asked nothing.)
     name: ${{ matrix.gate.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -44,6 +46,18 @@ jobs:
               cargo test -p gm-server --test companions --locked -- --ignored
               cargo test -p gm-server --test dungeon --locked -- --ignored
               SKIP_TESTS=1 LEADERS=4 scripts/check-dungeon.sh
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: gm
+          POSTGRES_PASSWORD: gm
+          POSTGRES_DB: gm_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U gm" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      GM_TEST_DATABASE_URL: postgres://gm:gm@localhost:5432/gm_test
     steps:
       - uses: actions/checkout@v4
         with:

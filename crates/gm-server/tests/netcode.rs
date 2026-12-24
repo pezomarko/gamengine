@@ -7,6 +7,13 @@ mod common;
 use common::{Match, net_budget, play, summarize};
 use gm_bot::Behaviour;
 
+/// The most snapshots a client may miss in a row (94 ms of them, what the interpolation
+/// delay covers). How many the wire takes in a row is its luck and not the game's doing: with
+/// 3% lost and 1% overtaken, five in one run of this test in 1,000, six in one of 27,000 and
+/// seven in one of some 700,000. The bar was four until 2026-12-24 and failed one run in 200
+/// (PROTOCOL.md 9).
+const MAX_GAP: u32 = 6;
+
 #[test]
 fn sixteen_players_at_150ms_and_3_percent_loss() {
     let secs = 30;
@@ -76,15 +83,34 @@ fn sixteen_players_at_150ms_and_3_percent_loss() {
         server_ticks_with_players
     );
 
-    // 3. Snapshot gaps: never more than 4 consecutive ticks missing.
+    // 3. Snapshots: the wire may lose them, the game may not. Every one the zone built left it
+    // (the last one may still wait where a session was open to the end), and every one that
+    // reached a client was used: shown, or late, a newer one having come. (A few may come as
+    // the bot hangs up.)
+    let r = &o.server;
+    let kept = r.snapshots_built - r.snapshots_left - r.send_failures;
+    assert!(
+        kept <= r.joins - r.leaves,
+        "{kept} snapshots never left the zone\n{text}"
+    );
     for b in &o.bots {
+        let used = b.client.snapshots + b.client.stale_snapshots;
         assert!(
-            b.client.max_gap <= 4,
-            "{}: max gap {}",
+            b.snapshots_arrived - used <= 4,
+            "{}: {} snapshots arrived, {used} used",
+            b.name,
+            b.snapshots_arrived
+        );
+        assert!(
+            b.client.max_gap <= MAX_GAP,
+            "{}: max gap {}\n{text}",
             b.name,
             b.client.max_gap
         );
     }
+    // (And the wire was as bad as it was asked to be.)
+    let lost = o.wire_lost as f64 / o.wire_sent as f64;
+    assert!((0.02..0.04).contains(&lost), "the wire lost {lost:.3}");
 
     // 1. Unexplained corrections (not a hit, death, respawn or body-block): fewer than one per
     // 10 s of movement per bot.

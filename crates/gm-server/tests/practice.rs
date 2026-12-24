@@ -6,6 +6,9 @@
 //! no trial, though its first blow counts. Needs `GM_TEST_DATABASE_URL` (a Postgres the
 //! test may wipe); without it the tests are skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -399,6 +402,29 @@ impl Hand {
         self.shared.lock().unwrap().forward = 0.0;
     }
 
+    /// Walk up to the body `id`, which may be coming too, until it is at arm's length.
+    async fn meet(&self, id: u32) {
+        let started = Instant::now();
+        loop {
+            self.face(id);
+            {
+                let mut s = self.shared.lock().unwrap();
+                let at = s.origin;
+                let near = |(other, pos): &(u32, Vec3)| *other == id && pos.distance(at) < 64.0;
+                if s.others.iter().any(near) {
+                    s.forward = 0.0;
+                    return;
+                }
+                s.forward = 1.0;
+                assert!(
+                    started.elapsed() < Duration::from_secs(20),
+                    "walked twenty seconds to the body {id} and stand at {at}"
+                );
+            }
+            tokio::time::sleep(Duration::from_millis(30)).await;
+        }
+    }
+
     /// Walk the way `yaw` looks until `there` says the body has arrived.
     async fn walk(&self, yaw: f32, what: &str, there: impl Fn(Vec3) -> bool) {
         {
@@ -635,8 +661,7 @@ struct Town {
 
 /// `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up() -> Option<Town> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return None;
     };
     let one_at_a_time = DATABASE.lock().await;
@@ -1538,11 +1563,17 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
         .expect("the town posts a sparring partner");
     assert!(town.practice_ground(partner.origin));
     let at = partner.origin + Vec3::X * 60.0;
-    let bran = town.newcomer("Bran", "soldier", at, 180.0).await;
+    // (Begun out of his sight: he does not wait for a slow machine to take the ask.)
+    let round = Vec3::new(-300.0, -1460.0, 40.0);
+    let away = Vec3::new(250.0, -1460.0, 40.0);
+    let bran = town.newcomer("Bran", "soldier", away, 180.0).await;
     let hand = town.join(&bran, "Bran", 180.0).await;
     let whole = hand.health();
     assert_eq!(bran.carried("kit").await, 3, "the starter's kits");
     hand.practising(PracticeAsk::Begin).await;
+    hand.go(round).await;
+    let him = hand.nearest_to(partner.origin).await;
+    hand.meet(him).await;
     hand.strike().await;
     let fight = Err::<Option<PracticeState>, String>(w(W::SaidPracticeFightText).to_string());
     assert_eq!(hand.practise(PracticeAsk::Form(true)).await, fight);
@@ -1570,12 +1601,8 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
 
     // Away from him, south of the dummies and east along the practice ground, until he
     // lets go (five seconds out of his reach): the practice begins again.
-    for to in [
-        Vec3::new(-300.0, -1460.0, 40.0),
-        Vec3::new(250.0, -1460.0, 40.0),
-    ] {
-        hand.go(to).await;
-    }
+    hand.go(round).await;
+    hand.go(away).await;
     assert!(town.practice_ground(hand.origin()));
     assert!(hand.origin().distance(at) > 650.0);
     let started = Instant::now();

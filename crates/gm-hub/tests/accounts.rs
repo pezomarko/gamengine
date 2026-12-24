@@ -3,6 +3,8 @@
 //! to every login that fails; and who may be a bot (HUB.md 2.1). Needs
 //! `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
+mod bots;
+
 use std::path::Path;
 
 use gm_core::tick::TickRate;
@@ -27,8 +29,7 @@ async fn stand_up(auth_per_minute: f64) -> Option<Stand> {
 }
 
 async fn stand_up_on(listen: &str, auth_per_minute: f64) -> Option<Stand> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return None;
     };
     let db = Db::connect(&url).await.expect("database");

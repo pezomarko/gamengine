@@ -119,8 +119,7 @@ struct Stand {
 
 /// `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up() -> Option<Stand> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return None;
     };
     let db = Db::connect(&url).await.expect("database");

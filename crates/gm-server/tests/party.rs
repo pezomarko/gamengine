@@ -598,8 +598,7 @@ async fn zone(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_parties() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     if let Ok(filter) = std::env::var("GM_TRACE") {
@@ -773,17 +772,35 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     );
     cvita_hand.say(FromClient::PartySay("anybody?".into()));
     assert_eq!(cvita_hand.line().await, w(W::SaidPartyNoneText));
-    // They are chat: an account's five lines are five of any kind, and the sixth is
-    // refused to its sender alone (Cvita has said three).
-    cvita_hand.say(whisper("Ana", "one"));
-    cvita_hand.say(FromClient::Chat("two".into()));
-    cvita_hand.say(whisper("Ana", "three"));
-    assert_eq!(cvita_hand.line().await, w(W::SaidChatTooFastText));
+    // They are chat: an account's five lines are five of any kind, and one over them is
+    // refused to its sender alone. (Seven at once: how many of the five are left after what
+    // Cvita has said is the machine's pace, for one comes back every two seconds.)
+    const LINES: [&str; 7] = ["one", "two", "three", "four", "five", "six", "seven"];
+    for text in LINES {
+        cvita_hand.say(match text {
+            "two" => FromClient::Chat(text.into()),
+            _ => whisper("Ana", text),
+        });
+    }
+    let mut refused = 0;
+    for _ in LINES {
+        // (Her own line back, or the refusal.)
+        let over = cvita_hand
+            .hears("what became of a line", |m| match m {
+                FromZone::ChatFrom { from: 0, text } => Some(text == w(W::SaidChatTooFastText)),
+                FromZone::ChatFrom { text, .. } => LINES.contains(&text.as_str()).then_some(false),
+                FromZone::Heard { channel, .. } => (*channel == CHANNEL_WHISPERED).then_some(false),
+                _ => None,
+            })
+            .await;
+        refused += u32::from(over);
+    }
+    assert!((1..=5).contains(&refused), "{refused} of seven refused");
     assert_eq!(ana_hand.heard_line(CHANNEL_WHISPER).await.1, "one");
     ana_hand
         .hears_no(
             "the line over the limit",
-            |m| matches!(m, FromZone::Heard { text, .. } if text == "three"),
+            |m| matches!(m, FromZone::Heard { text, .. } if text == "seven"),
         )
         .await;
 
@@ -979,6 +996,9 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     for hand in [&dane_hand, &ema_hand] {
         hand.within(Duration::from_secs(20), "a blow", |s| s.own < s.full)
             .await;
+        // (They stand where the fight found them: on a slow machine what follows takes long,
+        // and from the hall's far end the stair is not straight behind them.)
+        hand.go(0.0, buttons::PRIMARY);
     }
     // A third joins the party: for the hub at once, for the zone when the fight is over.
     assert_eq!(

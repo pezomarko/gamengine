@@ -738,6 +738,24 @@ once): `rm -rf target/debug/incremental` is safe at any time (a cache cargo rebu
 per-zone numbers with `--nocapture`. `check-matrix.sh` runs the offline 8v8 matches of
 MATRIX.md 11 (`crates/gm-bot/tests/arena.rs`).
 
+**Tests that pass without asking anything (2026-12-24).** `cargo test` calls a test that
+returns early passed, and says nothing of it. Two rules keep that out of the lanes:
+
+- A test that needs a database gets it from `bots::database_url()`
+  (`crates/gm-hub/tests/bots/mod.rs`). Without `GM_TEST_DATABASE_URL` it is skipped at a desk
+  and **fails where `CI` is set**: a job that runs it has a Postgres. (The nightly dungeon job
+  had none, and the companions' run was green in 0.00 s every night since 2026-10-15.)
+- A test that is `#[ignore]`d says why, and which lane runs it instead; clippy holds the fast
+  lane to that. They are:
+
+| Ignored in the fast lane | Run by |
+|---|---|
+| gm-server `companions`: a solo player clears the dungeon with three hired avatars | nightly, the dungeon job (COMPANIONS_TIME there) |
+| gm-server `dungeon`: a lone player with three companions, over the protocol | nightly, the dungeon job (12 s) |
+| gm-server `counterpick`: the counter-pick pays (sixteen matches a side) | nightly, the matrix job (`check-matrix.sh`) |
+| gm-ai `dungeon`: `every_starter_…`, two tests | nightly, the journey job (`check-journey.sh`, release) |
+| gm-ai `dungeon`: `gate_tuning_matrix`, `own_part_…`; gm-bot `arena`: `round_robin`, `open_hands` | nobody: they print a table for whoever tunes, and judge nothing |
+
 **The client's size: the cap and the baseline.** `check-binary-size.sh` holds the release
 client to two numbers: the cap (`[client] max_binary_bytes`, 12 MiB) and one MiB over
 `ci/baselines/gm-client-size`. The baseline does not move by itself, so the growth of every

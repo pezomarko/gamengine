@@ -546,10 +546,28 @@ loss each way, and asserts:
    caused by the server pushing the player (knockback, body-blocks against players whose
    positions the client only had a few ticks stale) are counted and reported but are legitimate.
 2. Input starvation: under 1% of server ticks per bot.
-3. Snapshot gaps seen by a bot: never more than 4 consecutive ticks (62 ms) missing.
+3. Snapshots: the wire may lose them, the game may not. Every snapshot the zone builds leaves
+   it (`ZoneReport::snapshots_built` and `snapshots_left`, the second by QUIC's count of
+   frames), and every one that reaches a client is shown, or is late, a newer one having come
+   (`BotReport::snapshots_arrived`). In a row a bot misses 6 at most (94 ms).
 4. Melee with lag compensation: a swing aimed at where the attacker *sees* a target moving at
    full speed registers on the server.
 5. Bytes per player per second in both directions under the budget.
+
+**The bar of 4 missing in a row, until 2026-12-24.** It failed on GitHub three times in two
+days ("max gap 5"), each time for another bot, and the question was whether a client drops
+good snapshots after a loss. It does not. In MEASURED_RUNS instrumented runs every missed snapshot was
+one the wire dropped (about 890 a run) or one a newer had overtaken (about 235), and the first
+to arrive after a gap was always decoded: its baseline is the client's own last ack, which no
+loss takes away. The gaps were the wire's luck, and this test's luck was bad: the zone's
+socket draws every client's losses from one seeded stream, and seed 7's loses the datagrams
+22,168, 22,186, 22,204 and 22,222. They are 18 apart, and the zone sends about 18 a tick (16
+snapshots and two of QUIC's own), so in one run of eleven they were four snapshots in a row of
+one client, whichever stood there, and now and then a neighbour was lost or late as well. By
+independent loss alone five in a row come in one run of 1,000, six in one of 27,000 and seven
+in one of some 700,000. So the bar is where luck does not reach, and what the game answers for is counted, not guessed
+from a gap. Rejected: another seed (the next stream has its own four), a loss model that
+spares a client (then it is not the independent loss of 11.8), a rerun.
 
 Expected at 64 Hz with 16 players in one room: snapshot ≈ 14 B header + 16 × ~6 B records ≈
 110 B payload + ~45 B QUIC/UDP/IP framing ≈ 155 B × 64 ≈ 10 KB/s down; inputs ≈ 46 B payload
