@@ -233,7 +233,7 @@ impl GmPage {
         }
         // (0% is as written: every windup, blow and cast time is that much longer.)
         let longer = num::signed_pct(self.tempo);
-        ui.slider_said(
+        ui.slider(
             id!("gm.tempo"),
             col.take(ui.field_height()),
             w(W::UiGmTempo),
@@ -314,7 +314,7 @@ impl GmPage {
         let slider = |ui: &mut Ui<'_, C>, r: Rect, what: (&str, W), value: &mut f32, range| {
             let said = say(W::UiGmMs, &[("n", (value.round() as i64).into())]);
             let id = Id::of("gm.slider", what.0);
-            ui.slider_said(id, r, w(what.1), value, range, &said);
+            ui.slider(id, r, w(what.1), value, range, &said);
             *value = (*value / 10.0).round() * 10.0;
         };
         let top = columns(col.take(fh), 2, gap);

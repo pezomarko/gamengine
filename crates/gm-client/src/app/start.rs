@@ -661,6 +661,7 @@ fn web_start(
     content: Content,
 ) -> Result<Start, String> {
     use crate::web::tell_page;
+    use gm_words::{W, w};
     let through_hub = opts.hub_web.is_some() && opts.connect_web.is_none();
     if through_hub {
         let hub = Hub::new(&ZoneAddr {
@@ -719,6 +720,7 @@ fn web_start(
 #[cfg(target_arch = "wasm32")]
 pub async fn run_web() -> Result<(), String> {
     use crate::web::{PageOptions, tell_page};
+    use gm_words::{W, w};
     use winit::platform::web::EventLoopExtWebSys;
 
     let page = PageOptions::read();

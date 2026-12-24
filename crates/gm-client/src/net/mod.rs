@@ -72,3 +72,29 @@ pub struct ZoneAddr {
     /// The WebTransport listener (browsers).
     pub web: Option<WebAddr>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_words::lint;
+
+    /// The transport's words are the log's; a player reads a sentence of the table, and the
+    /// zone's own as the zone said it.
+    #[test]
+    fn a_connection_that_ended_is_told_in_a_sentence() {
+        let lost = Ended::from("stream read failed: connection lost");
+        assert_eq!(lost.why(), "stream read failed: connection lost");
+        assert_eq!(lost.told(true), w(W::SaidDisconnectedText));
+        assert_eq!(lost.told(false), w(W::SaidNoAnswerText));
+        let said = Ended::Said(w(W::SaidKickedIdleText).to_string());
+        assert_eq!(
+            (said.why(), said.told(true)),
+            (said.told(false), said.why())
+        );
+        let lists = lint::shipped();
+        for told in [lost.told(true), lost.told(false), said.told(true)] {
+            assert!(told.ends_with('.'), "{told:?}");
+            assert!(lint::drawn(told, &lists).is_empty(), "{told:?}");
+        }
+    }
+}

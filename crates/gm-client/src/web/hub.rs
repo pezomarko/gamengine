@@ -202,7 +202,7 @@ async fn download(line: &Line, req: &PlayerRequest, max: usize) -> Result<Vec<u8
             return Err(FetchError::Failed("busy".into()));
         }
         Err(RpcError::Refused(e)) => return Err(FetchError::Refused(e.to_string())),
-        Err(RpcError::Other(e)) => return Err(FetchError::Failed(e)),
+        Err(e) => return Err(FetchError::Failed(e.to_string())),
     };
     let PlayerResponse::Blob { len } = resp else {
         return Err(FetchError::Failed(

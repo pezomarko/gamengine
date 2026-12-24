@@ -703,7 +703,8 @@ impl App {
         if let Some(ended) = ended {
             return Err(self.zone_gone(&ended, event_loop));
         }
-        match self.web.pending_fetch.borrow_mut().take() {
+        let fetched = self.web.pending_fetch.borrow_mut().take();
+        match fetched {
             None => {
                 o.backlog.retain(|e| !matches!(e, NetEvent::Snapshot(_)));
                 Err(Cut::Here)
