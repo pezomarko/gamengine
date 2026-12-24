@@ -32,6 +32,12 @@ const MEETING: f32 = 480.0;
 /// the walker has arrived beside them (and coasts some 40 units on, short of them).
 const AT_THE_END: f32 = 192.0;
 const BESIDE: f32 = 160.0;
+/// A walker that has come less than `GAINED` along its way in `HELD_STEPS` steps, within
+/// `NEAR_THE_END` of its end, is at the end: something stands across it (a way that ends at
+/// a shut gate, W5's East, South and West Gates).
+const GAINED: f32 = 32.0;
+const HELD_STEPS: u32 = 64;
+const NEAR_THE_END: f32 = 512.0;
 
 /// A line of points and the length along it at each.
 #[derive(Clone, Debug)]
@@ -112,6 +118,9 @@ pub struct Walker {
     patrol: bool,
     /// How far right of the way's line it walks.
     lane: f32,
+    /// Where along the way it last gained `GAINED`, and the steps since.
+    mark: f32,
+    since: u32,
     /// Times it has reached an end.
     pub ends: u32,
     /// The farthest it was from the way's line.
@@ -135,6 +144,8 @@ impl Walker {
             progress,
             patrol,
             lane,
+            mark: progress,
+            since: 0,
             ends: 0,
             off: 0.0,
         }
@@ -169,7 +180,15 @@ impl Walker {
             && others
                 .iter()
                 .any(|o| o.truncate().distance(p) < BESIDE && (o.z - me.z).abs() < 64.0);
+        if self.progress > self.mark + GAINED {
+            (self.mark, self.since) = (self.progress, 0);
+        } else {
+            self.since += 1;
+        }
+        let held = self.since > HELD_STEPS && p.distance(self.end_point()) < NEAR_THE_END;
+        let at_end = at_end || held;
         if self.progress >= self.way.length() - ARRIVED || at_end {
+            (self.mark, self.since) = (0.0, 0);
             if at_end {
                 self.progress = self.way.length();
             }
