@@ -2,40 +2,36 @@
 # (web-run.mjs filled it); what follows is drawn on the canvas. The browser builds have
 # the screens' commands alone (CLIENT.md 9): a picture is `say shot NAME`, taken by the
 # page's driver when it reads the line, so a sleep follows each.
-# (Creation as scripts/creation-steps.sh has it, with the pictures between its lines.)
-wait screen new character
-expect "attributes"
+# (Creation as scripts/creation-steps.sh has it, with the pictures between its lines.
+# Pictures 16 and 17 of the sets before 2026-12-24 were the points' screen and the list of
+# characters: creation asks for neither now.)
+wait screen create body
+expect #create.next on
 sleep 1
 say shot web-12-create-first-body
 sleep 1
-field name
-type {NAME}
-click {BODY}
-expect "{BODY_NAME}  |  "
+click #create.body.{BODY}
+expect #create.body.{BODY} picked
+expect "{BODY_NAME}"
 sleep 1
 say shot web-13-create-body
 sleep 1
-click Next
-wait screen new build
-expect "{NAME}, {BODY_NAME}"
-click "mode {MODE}"
-expect "mode {MODE}: on"
-expect "30 points still to place"
-click "Suggested spread"
-expect "attributes   0 of 30 points to place"
-click Fire
-# (Off the element: its tooltip would cover the page's right half.)
-hover Back
+click #create.next
+wait screen create style
+click #create.style.{MODE}
+expect #create.style.{MODE} picked
 sleep 1
-say shot web-16-create-build-ready
+say shot web-14-create-style
 sleep 1
-click Create
-wait screen characters
-expect "not yet in the world"
+click #create.next
+wait screen create name
+field #create.name
+type {NAME}
+expect "{NAME} is free."
 sleep 1
-say shot web-17-characters
+say shot web-15-create-name
 sleep 1
-click Play
+click #create.begin
 wait screen game
 expect #game.zone says "Town"
 sleep 3

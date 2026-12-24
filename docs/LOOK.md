@@ -1553,3 +1553,286 @@ raised camera in the windowed client:
   earth shows its specks from above. A second, larger layer is not needed yet.
 - **On the software GPU and in a browser today** the tiles are 256 a side: softer at the
   feet, the same from three metres.
+
+## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
+
+The maps have stood their props since the town and the dungeon were built to their plans
+(`gm_prop`, BUILDING.md "Props"; the models and their table, CONTENT.md 14), and no client
+drew one: a player saw the boxes that make a crate solid, in a plain texture. This section
+is the client drawing them.
+
+### 16.1 What is drawn
+
+- **Every `gm_prop` of the map**, as its model of the world's pack
+  (`<assets>/built/content/world/scenery/<key>.gmm`), where the map stands it: its foot at
+  the entity's origin, its front (+X) turned by `angle`, scaled by `scale`. After the world
+  and before the bodies, in the world's pass, opaque, into the depth.
+- **Never waited for.** A prop whose model has not arrived (a browser fetches them) or
+  which the pack lacks is not drawn; the lack is logged once.
+- **`when`.** A prop with `when "open:<zone>"` is drawn while the character may travel
+  there, one with `locked:<zone>` while it may not: the Arena Gate's raised portcullis and
+  its chained one stand in the same place. What is open is `Renderer::scenery.open`, set
+  from the journey the zone sends (`Journey::bound`: the arena asks for the rite). Until a
+  zone has said, nothing is open: offline, behind the front screens and for a new
+  character the gate is chained.
+- **`tier "detail"`** (dressing a place reads without: sacks, rubble, a bucket): from
+  3,072 units on a GPU, 384 on a processor, never on a phone (16.3).
+- **Signs.** A signpost's boards are part of the map or of its model; the words on them
+  are the interface's (`gm_sign`), not drawn here.
+
+### 16.2 How a prop is lit
+
+A prop takes **the map's own baked light where it stands, read once when the map is
+loaded**, under **the pass's key light**, the bodies' own arithmetic:
+
+- *The light.* Fourteen points in two rings about the prop's foot (24 and 56 units out,
+  12 up), each cast straight down to the ground it finds; points in the rock are left
+  out; the darkest third of what the rest read is dropped and the mean of the others,
+  doubled as the lightmap is (`lightmap_scale`), is the prop's light, no brighter than a
+  body may be (1.6). Rings and not the point under the prop, because under the prop lies
+  its own baked shadow (its `shadowed` box); the darkest third dropped, because that is
+  where the shadow falls and where a wall's foot is dirtied by the bake. **No floor**: a
+  body is never darker than 0.35 so that a silhouette stays readable; a crate in the
+  dungeon's dark is as dark as the floor it stands on.
+- *The key.* `0.45 × fill + 0.55 × wrap² × key` with `wrap = 0.5 + 0.5 n·key_dir`
+  (characters.rs): the direction of the baked sun in a map that has one, the old "high,
+  a little front and left" in one that has not. A cloth, a leaf, an awning is one layer
+  seen from both sides: the side away from the normal is shaded with the normal turned.
+- *The atlas* already holds each model's own occlusion (CONTENT.md 14.2): the underside of
+  a table is dark by its paint.
+- *Fog* per vertex, as on bodies.
+- *Shadows.* A prop's shadow on the ground is the map's (its `shadowed` and `shadow_only`
+  boxes, baked): the client draws none, and a body's disc lies over it as over any
+  ground.
+
+Rejected: the lightmap's texel under the prop (its own shadow: every solid prop would be
+dark); a light per vertex (fourteen casts a prop at load are nothing, some thousands a
+prop are a hitch on a zone change, and a prop is small beside a lightmap's 16 units a
+texel); a light grid (ericw-tools writes one into a BSPX lump the crouched hull's merge
+refuses, BUILDING.md); a light that follows the frame (nothing moves a prop, and the
+lightmap does not change).
+
+### 16.3 How it is culled
+
+Every frame, for every prop, in this order (a few hundred tests of a few numbers each):
+
+1. **The eye's leaf.** When the map is loaded each leaf gets a row of bits, a bit a
+   prop: set when the leaf's PVS holds any leaf the prop stands in (five heights over
+   its foot up to 240 units, and a ring at the lowest: a pine shows over a roof though
+   its foot is behind the house). The eye's leaf is found in the client's own copy of
+   the world's tree. From the rock (leaf 0) everything is seen, as the world is.
+2. **`when`** (16.1).
+3. **Reach**: how far the adapter is asked to draw it from.
+
+   | Adapter | A prop | A `detail` prop |
+   |---|---|---|
+   | a GPU that samples BC | 8,192 units (the far plane) | 3,072 |
+   | a GPU that samples ETC2 and not BC (a phone) | 4,096 | never |
+   | a processor playing the GPU (lavapipe, a browser's software GL) | 10 times its own radius, at least 768 and at most 3,072 | 384 |
+
+   The plan's rule for a processor was a flat 1,024 units. By size instead, because the
+   processor's cost is triangles and a thing's worth is its silhouette: a barrel is gone
+   at 24 m, a tree stays across a square. (A first setting, 16 radii and at least 1,024,
+   drew 20,080 triangles of props from the Yard's arrival, against the world's own 13,113;
+   16.6.) A prop with a `when` is outside this rule and drawn from as far as the
+   adapter draws anything: it says how the world stands, and on a processor the Arena
+   Gate read as open from the market, 1,200 units off, with its barred grille cut.
+4. **The view**: the ball that holds the model against the six planes.
+
+What is left is written to the instance buffer (when it differs from the last frame's)
+in the order of the map's models, so each model is one run of it.
+
+### 16.4 The code, and the backends
+
+`scenery.rs`, `scenery.wgsl` (after `globals.wgsl`, as every world shader). One pipeline
+(and its two-sided twin: the kits' models are all two-sided), two vertex buffers: the
+model's `.gmm` vertices as they are (the bones unread), and the instances, 64 bytes
+each: three rows of the matrix that takes a stored vertex to the world (the prop's turn
+and place times the model's size along each axis, so the model needs no uniform of its
+own) and the light. One `draw_indexed` a model with its run of the buffer bound from its
+start: no first instance, which not every backend has. Nothing a backend lacks: instanced
+arrays are WebGL2's own; no new texture format (an atlas goes up as BC1, as ETC2, or
+decoded without its largest level, by `Characters::upload_chain`, the bodies' path).
+
+`Renderer::new`, `set_world`, `render` and `render_with_doll` kept their signatures:
+`Renderer::scenery` is public, `scenery.prepare` reads the eye and the planes out of the
+view-projection, and the load sites say `scenery.set_map(&gpu, &bsp, base)` after the
+world is set (`app/window.rs` twice, `headless.rs`). Natively a model is read when the
+map is set; in a browser it is fetched (`<key>.etc.gmm` where the GPU wants ETC2, then
+`<key>.gmm` when the site has no such file: a cutout has no variant) and goes on the GPU
+one a frame. The files are not named in the bundle's manifest, so a fetched one is held
+to the strict reader alone and not to a hash; the world's own manifest (the texture
+pack's) is where that belongs.
+
+`--no-scenery` draws none (what the props cost is measured by difference); a bench ends
+with `scenery: props= models= instances= triangles= draws=` (the map's props, the pack's
+models on the GPU, and what the last frame drew).
+
+### 16.5 The maps
+
+Both generators wrote, while nothing drew a prop, a seen brush where a solid model stood
+(the dungeon its row's own boxes in a texture; the town a core in each solid model) and
+small brushes for what has no box (a torch's arm, a bowl's coals, a bedroll). With the
+models drawn these showed through every open thing, a rack's frame, a table's legs, a
+cart's bed, so both have `SCENERY_IS_DRAWN` on now and the town and the dungeon were
+generated and compiled again (the pinned tools, one thread): the boxes and the cores are
+the same brushes in `trigger`, solid and shadowing as before and unseen; the dungeon's
+small stand-ins, which were to see and never to stop anybody, are gone. `map check`
+finds the same nav graph in each as in main's map (the town 3,916 nodes from 137 spawns,
+the dungeon 2,819 from 10) and `gm-ai`'s map tests pass on them. The town is 859,664 +
+419,264 bytes (main's 861,692 + 424,988), the dungeon 311,968 + 273,476 (371,812 +
+282,800). The arena, the vocabulary's ground and the test room were compiled again in
+the same sitting and came out byte for byte main's.
+
+What is still made of brushes in the town is the town's own choice and stays so until
+its generator places the models: the well and its roof, the signposts, the market's
+stalls, the anvil, the long rack, the fence of the range, the lanterns (BUILDING.md,
+"The town"). The pack has `well_roof`, `signpost`, `stall`, `anvil_log`, `fence`,
+`lantern` and `lantern_post` for them (CONTENT.md 14.5).
+
+`gm-tools map gen-props` writes a court with every model of the table in rows, each
+with its row's colliders, the hanging ones on a wall and the altar's cloth on its
+block: not a game map and not committed; `map build` it to look at the whole pack in
+the client or to bench it.
+
+### 16.6 Looked at, and measured (2026-12-24)
+
+Looked at on 1080p captures of the release client: offline on the iGPU, main's maps
+without props beside this (`/mnt/nvme/gm-build/campaign/shots/wld5/textured/`:
+`before/`, `after/`, `pairs/`, five sheets; a few on the software GPU,
+`after-software/`), and in a stage with the town's people in it, which draws on the
+software GPU (`online/`: the Yard, the Square, the market's street and a stall's
+counter, the smithy, the Dungeon Gate). The same views before the world had its tiles
+are one directory up, with the court of all 45 (`props/`). The views: the town from the
+Yard's arrival, the racks, the Yard's north side, the Square, the tavern's table, the
+market, the lane with the cart, the smithy, both gates and the altar; the dungeon's
+camp, gate, Hall from both ends, shrine, the Warden's Chamber and its altar.
+
+- The racks' weapon stands were wooden blocks and are stands with two swords and an
+  axe leaning in them; the cart was a floating slab and is a cart on its shafts; the
+  Hall's cover was two plain boxes and is two tables on their sides; the Arena Gate's
+  mouth was open and dark and is barred, chained and locked; the Dungeon Gate has its
+  portcullis up in its mouth and its braziers. The camp has barrels, a stack of crates,
+  sacks, bedrolls and a ring of stones; both altars their cloth, chalice and candles.
+- **Lit**: a prop in the Hall is as dim as the Hall, the camp's by the fire warm, the
+  Yard's in the sun bright, the tree in the tavern's corner in the house's shade and
+  nearly black against the pale paving there. Pale things (the rubble at a pillar's
+  foot, a sack) stand out of a dark floor more than the floor's own stones do: their
+  paint is pale, and their light is the mean of a ring 56 units wide, not their own
+  spot's.
+- **Nothing floats or sinks** in the views taken, and nothing faces away from where a
+  body comes from.
+- **Fog**: the Hall's far crates take the wall's tint behind them on the GPU (the
+  world's fog by pixel) and on the software GPU (by vertex, LOOK.md 14.6), side by side
+  in `fog-hall-software-before-after-gpu.png`. A prop's fog is by vertex on both: its
+  triangles are small.
+- **Shadows**: the solid props' baked shadows lie where they did (the boxes are the
+  same): a soft patch under the cart, the crates and the racks. Props of the `detail`
+  tier and the hanging ones cast none. Beside a body's disc: not judged, no capture has
+  a body standing at a prop's foot in a dark room.
+- **The bare tree** from close by was shards and black slivers; it was baked again
+  (CONTENT.md 14.6a) and reads as a dead tree, a crude one at arm's length.
+- **A stall** reads as a stall with its seller behind the counter, and is the town's
+  own brushes: posts, a plain cloth and a plain counter (16.5).
+
+Counted (the `scenery:` line), on a GPU and, after the comma, on the software GPU:
+
+| View | Props drawn of the map's | Their triangles |
+|---|---|---|
+| town, the Yard's arrival | 35 of 44, 8 | 44,723, 17,439 |
+| town, the Square | 18, 2 | 20,801, 4,449 |
+| town, the market's street | 5, 5 | 5,647, 5,647 |
+| town, the Dungeon Gate | 9, 9 | 8,503, 8,503 |
+| dungeon, the Hall | 14 of 55, 5 | 15,158, 4,694 |
+| dungeon, the Hall from its far end | 35, 7 | 33,563, 8,107 |
+| dungeon, the camp | 14, 8 | 12,962, 8,986 |
+| the court of all 45 | 41 to 44, 14 to 16 | 46,148 to 50,074, 15,328 to 18,413 |
+
+The town's 44 props are 52,972 triangles in all, of 19 models; the dungeon's 55 are
+56,599, of 15.
+
+**The frame, by difference.** Headless with the release client, turn about, "main"
+being this client with `--no-scenery` on main's maps (their boxes drawn as brushes:
+what main draws): the median of each run's median frame, 600 frames a run on the iGPU
+with the camera sweeping 200 degrees from the view named, 150 on the software GPU. The
+quiet sitting was before the world had its tiles (the scenery's code the same but for
+the gate's reach, 16.3); the machine was never quiet again that day, and the sittings
+on the tiled maps are given for what they are.
+
+| Median frame, ms | Main | This |
+|---|---|---|
+| iGPU (RADV Renoir), 1920×1080, quiet machine (load 3), 7 runs: town | 0.510 | 0.571 |
+| dungeon | 0.422 | 0.474 |
+| town with 48 bodies | 1.762 | 1.913 |
+| the court of all 45 (against the court without) | 0.428 | 0.651 |
+| the same on the tiled maps under load 360 to 430, 5 runs: town | 3.564 | 4.056 |
+| dungeon | 3.473 | 3.622 |
+| town with 48 bodies | 7.162 | 6.535 |
+| Software GPU (lavapipe), 1280×720, quiet (load 3 to 14), 3 to 4 runs: town | 11.3 to 17.2 | 14.4 to 15.2 |
+| dungeon | 8.3 to 8.8 | 9.5 to 10.1 |
+| the court | 7.0 to 7.3 | 11.3 to 12.1 |
+| the same on the tiled maps under load 135 to 180, 4 runs: town | 52.1 | 62.5 |
+| dungeon | 51.6 | 52.3 |
+| the court | 39.4 | 55.0 |
+
+Read: on the iGPU the props of a view cost 0.05 to 0.06 ms in either map, 0.15 ms with
+a crowd of 48 in the town, and all 45 models at once 0.22 ms; under load the difference
+is lost in the noise. On the software GPU the town's frame is about 3 ms dearer by the
+quiet runs paired (15.0 against 12.0; `[art]`'s `max_software_frame_ms_720p` is 40),
+the dungeon's 1.2 ms, the court's 4.6 ms: a quarter more in the town, a fifth under
+load (10 ms of 52, where main's own frame is past 40 for the load). With 48 bodies the
+software frame is 100 to 120 ms quiet either way and the props are not seen in it. A
+first reach for the processor (16 radii, at least 1,024 units) measured the town at
+40.3 against 53.0 under load 55 to 90: that sitting says little of either number, and
+the reach was cut on the count of triangles alone (20,080 from the arrival, then
+14,775; 17,439 with the gates' grilles drawn from afar).
+
+**The browser builds** (the town offline from the Square, 1280×720, 24 s a run, three
+runs each way turn about, `?no-scenery=1` against none, on this branch's maps, where
+"without" draws neither boxes nor props; load 135 to 180):
+
+| Mean frame, ms | Without | With |
+|---|---|---|
+| WebGL2 on Chromium's software GL | 415.3, 430.0, 415.5 | 389.9, 539.1, 569.8 |
+| WebGPU on the iGPU, held to the display's rate | 17.6, 18.8, 18.1 | 19.4, 18.8, 17.9 |
+
+Both draw the props (`textured/web/`: the tree, the tavern's table, the Arena Gate's
+grille across the Square): 5 draws more a frame on the software GL (the processor's
+reach), 15 more on WebGPU. The WebGPU page runs at the display's rate either way. The
+software GL at two frames a second on a loaded machine is a third slower with the
+props in two runs of three and faster in one: a cost of the order the desktop's
+software GPU shows, not measured better than that.
+
+**Bytes** (CI's `sizes` job, this branch merged into main 9f68916 against main
+9f68916): the native client 11,069,672 against 11,020,584 (+49,088); the WebGPU wasm
+1,715,593 against 1,684,468 (+31,125; packed +10,409); the WebGL2 wasm 3,699,624
+against 3,667,434 (+32,190; packed +8,570, of a cap of 4,194,304); the page's
+JavaScript +14 bytes a build. The pack's weight is CONTENT.md 14's and did not change
+but for the tree (14.6a): the town's 19 models are 1,239,569 bytes on a desktop
+(1,175,731 where the ETC2 files are taken), the dungeon's 15 are 714,565 (673,401).
+
+### 16.7 Not done, and rejected
+
+- **A prop's own shadow.** A solid prop shadows by its collision boxes, baked into the
+  lightmap: a box's shadow under a cart, none under a `detail` prop or a hanging one. A
+  disc under each, as the bodies have, was not drawn: under a crate it would lie on the
+  baked shadow, and a bench against a wall wants none.
+- **Light across a prop.** One colour a prop: a fence half in a house's shade is all the
+  mean of both. A second sample for the far end of a long one, or the light by vertex,
+  when one is seen to be wrong; the lightmap is read once at load and never again, so a
+  light that changes (there is none in a map yet) would not reach a prop.
+- **Levels of detail and impostors.** 1,500 triangles a prop and the reach are the whole
+  of it; the software reach is cut by triangles counted, not by a second mesh.
+- **The gate's other zones.** `when "open:<zone>"` is honoured for any zone, and the only
+  zone the client knows open is the arena (`Journey::bound`, START.md 5). Offline, in a
+  replay and before the zone has said, the locked state is drawn.
+- **A sign's words.** A `gm_sign` is an entity of the interface (its `text` a key of the
+  words) and draws nothing here; the town's signposts are brushes, and when its
+  generator places `signpost` and `sign_hanging` they are props like the rest.
+- **The models' hash.** A fetched model is held to the strict reader and its size, not
+  to a hash: the files are not in the bundle's manifest (16.4).
+- **Sorting by depth** was rejected: cutouts discard, nothing blends, and the draw order
+  is the pack's key order so the instance buffer is written once a frame in one pass.
+- **One buffer for every model's vertices** (a single bind, base vertices) was rejected:
+  WebGL2 has no base vertex without an extension, and 19 binds a frame cost nothing
+  measurable (16.6).

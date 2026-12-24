@@ -1,16 +1,27 @@
 //! The models that stand in the town (`assets/scenery/scenery.toml`), each with the
 //! colliders its row gives.
 //!
-//! A client that draws no scenery must not let anybody walk into a thing nobody sees. So a
-//! solid model's own box is written as a `core`: a plain brush, seen, inside the model and
-//! hidden by it, in the place of the row's unseen `shadowed` box. (Inside that box it would
-//! have no faces: solid within solid.)
+//! A solid model's own box is its `core`: a brush inside the model, in the place of the
+//! row's `shadowed` box. While no client drew scenery (until 2026-12-24) a core wore a
+//! texture, so that nobody walked into a thing nobody saw; now that the models are drawn
+//! (LOOK.md 16) it is unseen, as a row's box is: an open thing (a rack, a table, a cart)
+//! would show its core between its legs. The brush is the same either way, and so is what
+//! a body walks into.
 
 use super::{places, surf};
 use crate::mapgen::{Collider, Map, Prop, Solid};
 use crate::scenery::{self, Tier};
 
 const SCENERY: &str = include_str!("../../../../assets/scenery/scenery.toml");
+
+/// Whether the client draws `gm_prop`s (the dungeon's generator has the same switch).
+pub(super) const SCENERY_IS_DRAWN: bool = true;
+
+/// What a core wears: its texture while nothing is drawn over it, else the unseen
+/// `trigger` of a row's `shadowed` box (solid, and it shadows the ground).
+pub(super) fn core_texture(texture: &'static str) -> &'static str {
+    if SCENERY_IS_DRAWN { "trigger" } else { texture }
+}
 
 struct Things(Vec<scenery::Row>);
 
@@ -66,7 +77,7 @@ impl Things {
         self.bare(m, model, at, yaw, None, &self.boxes(model, true));
         let (solid, mins, maxs) = (Solid::Shadowed, core.0, core.1);
         let part = Collider { solid, mins, maxs };
-        m.detail(|m| m.collider(&Prop::new(model, at, yaw), &part, surf::WOOD));
+        m.detail(|m| m.collider(&Prop::new(model, at, yaw), &part, core_texture(surf::WOOD)));
     }
 }
 

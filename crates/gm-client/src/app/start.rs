@@ -26,6 +26,10 @@ pub(super) struct Start {
 }
 
 pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, start: Start) -> App {
+    // What decides how fine the world is drawn (CONTENT.md 15.2), before its first map
+    // goes on the GPU: a phone never takes the level above the base chain.
+    crate::art::set_phone(opts.touch);
+    crate::art::set_quality(crate::art::Quality::of(start.settings.world_detail));
     let mesh = world::build(&bsp, &palette);
     let faces_total = mesh
         .face_ranges
@@ -455,6 +459,9 @@ fn run_end(mut app: App) -> Result<(), Error> {
             app.world.faces_total,
             draws,
         );
+        if let Some(a) = &app.active {
+            crate::stats::print_bench_scenery(&a.renderer);
+        }
     } else if report.frames > 0 {
         let (_, peak) = crate::stats::rss_bytes();
         log::info!(
@@ -522,8 +529,9 @@ pub(super) async fn fetch_map(
         {
             bsp.attach_lit(&lit).map_err(|e| format!("{url}: {e}"))?;
         }
-        // The tiles the map wears, before it is built (CONTENT.md 15).
-        crate::art::fetch_for(assets, &bsp).await;
+        // The pack's index, once: which of the map's textures are tiles, and their
+        // colours until their files come in behind the frames (WEB.md 4.1).
+        crate::art::fetch_index(assets).await;
         Ok((bsp, fnv1a64(&bytes)))
     };
     crate::web::timeout_ms(FETCH_MS, fetch)
@@ -577,6 +585,7 @@ fn page_options(page: &crate::web::PageOptions) -> Result<Options, String> {
         assets: page.string("assets").unwrap_or_else(|| "assets".into()),
         ui_script: page.string("ui-script"),
         touch: page.flag("touch"),
+        no_scenery: page.flag("no-scenery"),
         ..Options::default()
     };
     if let Some(zone) = page.string("zone") {

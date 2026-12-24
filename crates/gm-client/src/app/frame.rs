@@ -579,6 +579,8 @@ impl App {
                 |model| Some(characters.add_model(gpu, model)),
                 |patch| Some(avatars.add_patch(patch.clone())),
             );
+            // And the world's tiles that came (WEB.md 4.1).
+            a.renderer.pump_art(&a.gpu);
         }
         // The official avatars of the bundle (CONTENT.md 3.2) stand in for the mannequins
         // of their frame: natively a file is read the first time it is asked for, in a

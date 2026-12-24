@@ -29,6 +29,7 @@ pub use companion::{Companion, Order, Squad};
 pub use creature::Creature;
 pub use director::{
     BodyKind, CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState, LootGrant,
+    encounter_base,
 };
 pub use fighter::{Engage, Fighter};
 pub use kit::{KitPlan, Role, Use};

@@ -333,6 +333,15 @@ fn the_settings_say_their_numbers_in_words_and_change_at_once() {
         assert_eq!(b.click(id, None), MenuAction::Changed, "{id}");
         assert_eq!(b.set.ui_scale, scale, "{id}");
     }
+    // The world's detail is the device's or one of two.
+    for (id, detail) in [
+        ("settings.detail.low", 1),
+        ("settings.detail.high", 2),
+        ("settings.detail.device", 0),
+    ] {
+        assert_eq!(b.click(id, None), MenuAction::Changed, "{id}");
+        assert_eq!(b.set.world_detail, detail, "{id}");
+    }
     // The window's own button and Escape go back to the menu.
     b.click("settings.close", None);
     assert_eq!(b.menu.page, Page::Main);
