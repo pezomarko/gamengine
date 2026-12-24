@@ -4,6 +4,7 @@
 //! opened is as the zone says it.
 
 use super::*;
+use crate::cards::later::{self, Later, Now, Tell};
 use crate::cards::{self, Blows, CardAction, Rise, Who, death, pay, result, rite, unlock};
 use crate::notice::{Banner, CARD_DEATH, CARD_RESULT, CARD_RITE, Card, Tone};
 use gm_core::build::opens;
@@ -44,8 +45,8 @@ pub(super) struct Moments {
     waits: Option<(result::Facts, f32)>,
     /// What the last fight gave (its encounter, in words, when).
     dropped: Option<(String, String, f32)>,
-    /// Results that came while another fight went on: their cards come when it is over.
-    results: Vec<result::Facts>,
+    /// Results whose cards wait for calm.
+    later: Later,
     /// When the own body last struck or was struck.
     struck: f32,
     /// The rite was performed: the form its Essence took and the weapon it woke in, until
@@ -177,7 +178,7 @@ impl App {
             self.screens.moments.waits = Some((facts, until));
             return;
         }
-        self.result_card(facts);
+        self.screens.moments.later.wait(facts);
     }
 
     /// A role's trial against the Warden (COMPANIONS.md 11): for the bound, and one line. A
@@ -227,44 +228,40 @@ impl App {
         result::Facts::of(r, &around)
     }
 
-    /// The card of a stage's verdict, now or when it is calm.
-    fn result_card(&mut self, facts: result::Facts) {
-        if self.calm() {
-            self.raise_result(facts);
-            return;
-        }
-        // The squad has gone on into the next fight: the news in a line now (an unlock's
-        // banner says it with the skill), the card when there is time to read it.
-        let told = facts.passed && self.opens(&facts.trial) & CELLS != 0;
-        if !told {
-            let line = match facts.passed {
-                true => facts.pay.sentences().join(" "),
-                false => facts.why.clone(),
-            };
-            self.screens.notices.banner(
-                &format!("result.{}", facts.stage),
-                Banner::news(facts.title.clone(), line),
-            );
-        }
-        self.screens.moments.results.push(facts);
-    }
-
-    /// What the stage of a trial opens (bits of `opens`).
-    fn opens(&self, trial: &str) -> u8 {
-        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
-        pack.and_then(|pack| pack.stage_of(trial))
-            .map_or(0, |(_, stage)| stage.opens)
-    }
-
-    /// Nothing is being fought: a card may take the pointer and the keys.
-    fn calm(&self) -> bool {
+    /// How things stand: a card takes the pointer and the keys.
+    fn around(&self) -> Now {
         let m = &self.screens.moments;
-        let alive = self
-            .online
-            .as_ref()
-            .and_then(|o| o.client.as_ref())
-            .is_some_and(|c| c.own_alive);
-        alive && m.fights.is_empty() && self.seconds() - m.struck > CALM_SECS
+        let client = self.online.as_ref().and_then(|o| o.client.as_ref());
+        if !m.fights.is_empty() || !client.is_some_and(|c| c.own_alive) {
+            Now::Busy
+        } else if self.seconds() - m.struck > CALM_SECS {
+            Now::Calm
+        } else {
+            Now::Soon
+        }
+    }
+
+    /// The results that wait: news while a fight goes on, cards when it is calm.
+    fn later_frame(&mut self) {
+        let now = self.around();
+        for tell in self.screens.moments.later.step(now) {
+            // What was said before of the same stage goes: the skill's word came after it,
+            // or the card says it all.
+            let notices = &mut self.screens.notices;
+            match tell {
+                Tell::News(id, banner) => {
+                    notices.withdraw(&id);
+                    match banner.icon {
+                        Some(_) => notices.unlock(&id, *banner),
+                        None => notices.banner(&id, *banner),
+                    }
+                }
+                Tell::Card(facts) => {
+                    notices.withdraw(&later::news_id(&facts.stage));
+                    self.raise_result(*facts);
+                }
+            }
+        }
     }
 
     fn raise_result(&mut self, facts: result::Facts) {
@@ -303,7 +300,7 @@ impl App {
         let m = &mut self.screens.moments;
         let waiting = m.waits.iter_mut().map(|(facts, _)| facts);
         let told = waiting
-            .chain(&mut m.results)
+            .chain(m.later.facts())
             .chain(self.screens.cards.results())
             .find(|facts| facts.trial == key && facts.pay.owed);
         if let Some(facts) = told.filter(|_| passed) {
@@ -338,32 +335,20 @@ impl App {
             card.unlock = Some(facts);
             return;
         }
-        // Its card waits for a fight to end: the skill is good for that fight, so the banner
-        // tells of it now, and the card again among the rest.
-        let later = m.results.iter_mut().find(|card| card.stage == stage);
-        let mut paid = Vec::new();
-        if let Some(card) = later {
-            card.unlock = Some(facts.clone());
-            paid = card.pay.sentences();
+        if m.later.unlocked(stage, &facts) {
+            return;
         }
-        // The pass it came with, if that waited for this word.
-        let waited = m.waits.take_if(|(pass, _)| pass.stage == stage);
-        let trial = pack
-            .stages
-            .iter()
-            .find(|s| s.key == stage)
-            .map_or("", |s| s.trial.as_str());
-        let sentence = |text: &str| say(W::StagecardGetsText, &[("text", text.into())]);
-        let mut done = vec![sentence(find("stage", stage, "done").unwrap_or_default())];
-        done.extend(waited.iter().flat_map(|(pass, _)| pass.pay.sentences()));
-        done.extend(paid);
-        let next = result::next_stage(pack, self.passed(), trial, &o.zone_name)
-            .map(|(name, _)| say(W::StagecardNext, &[("stage", name.as_str().into())]))
-            .unwrap_or_default();
-        let banner = facts.banner(done.join(" "), next);
-        self.screens
-            .notices
-            .unlock(&format!("unlock.{stage}.{cell}"), banner);
+        // The pass it came with, if that waited for this word: fought alone, it is all said
+        // by the banner. (No verdict is there: the skill alone is news.)
+        let id = later::news_id(stage);
+        let banner = match m.waits.take_if(|(pass, _)| pass.stage == stage) {
+            Some((mut pass, _)) => {
+                pass.unlock = Some(facts);
+                pass.news()
+            }
+            None => facts.banner(String::new(), String::new()),
+        };
+        self.screens.notices.unlock(&id, banner);
     }
 
     // ---------- the rite ----------
@@ -785,13 +770,9 @@ impl App {
             .waits
             .take_if(|(_, until)| now >= *until)
         {
-            self.result_card(facts);
+            self.screens.moments.later.wait(facts);
         }
-        if !self.screens.moments.results.is_empty() && self.calm() {
-            for facts in std::mem::take(&mut self.screens.moments.results) {
-                self.raise_result(facts);
-            }
-        }
+        self.later_frame();
         let m = &mut self.screens.moments;
         let Some(fallen) = &mut m.fallen else {
             return;

@@ -19,6 +19,7 @@ use crate::notice::{Card, Frame};
 use crate::ui::{self, Canvas, Ink, Rect, Style, Ui};
 
 pub(crate) mod death;
+pub(crate) mod later;
 pub(crate) mod pay;
 pub(crate) mod result;
 pub(crate) mod rite;

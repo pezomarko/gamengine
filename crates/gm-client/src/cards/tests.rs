@@ -662,6 +662,50 @@ fn a_card_is_answered_by_its_button_enter_and_escape_and_not_by_the_last_blow() 
     }
 }
 
+/// A squad runs on into the next room: the card does not take the keys there. Its news is a
+/// banner, once, and again with the skill when that is told of; then the card, once.
+#[test]
+fn a_result_waits_for_calm_and_its_news_is_said_meanwhile() {
+    use super::later::{Later, Now, Tell};
+    let pack = pack();
+    let gate = facts(&pack, &result("gate", true), None);
+    let mut later = Later::default();
+    later.wait(gate.clone());
+    // The last blow has only just fallen: nothing is said that a card says at once after.
+    assert!(later.step(Now::Soon).is_empty());
+    let news = |tells: Vec<Tell>| match tells.as_slice() {
+        [Tell::News(id, banner)] => (id.clone(), (**banner).clone()),
+        other => panic!("one line of news, not {other:?}"),
+    };
+    let (id, plain) = news(later.step(Now::Busy));
+    assert_eq!(
+        (id.as_str(), plain.name.as_str()),
+        ("result.gate", "The Gate is open")
+    );
+    assert_eq!(plain.line, w(W::StagecardNoCoin));
+    assert!(later.step(Now::Busy).is_empty(), "said once");
+    let skill = unlocked(&pack, opens::SPELL, Some("firebolt"));
+    assert!(later.unlocked("gate", &skill) && !later.unlocked("hall", &skill));
+    let (_, banner) = news(later.step(Now::Busy));
+    assert_eq!(banner.name, "Firebolt");
+    assert_eq!(banner.done, "The Gate is open. This stage pays no coin.");
+    assert_eq!(banner.next, "Next: The Hall.");
+    let cards = later.step(Now::Calm);
+    let whole = result::Facts {
+        unlock: Some(skill),
+        ..gate
+    };
+    assert_eq!(cards, [Tell::Card(Box::new(whole))]);
+    assert!(later.step(Now::Calm).is_empty());
+    // A fight that did not count: its news is why.
+    later.wait(facts(&pack, &result("gate", false), None));
+    let (_, lost) = news(later.step(Now::Busy));
+    assert_eq!(
+        (lost.name.as_str(), lost.line.as_str()),
+        ("The Gate: not yet", w(W::StagecardNotCounted))
+    );
+}
+
 #[test]
 fn who_did_what_unfolds_and_folds_and_moves_nothing() {
     let pack = pack();

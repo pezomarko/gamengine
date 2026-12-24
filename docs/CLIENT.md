@@ -326,7 +326,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `goods.rs` | an item's words and tip, a server's sentence in the table's words, a window's rectangle round its content |
 | `app/hud_view/` | LOOK.md 3: `mod.rs` (the HUD's frame of the toolkit, `build_hud`), `facts.rs` (what it says, read from the zone's state), `state.rs` (what it keeps of a zone: the journey, the one fought, the own part), `cells.rs` (what the hotbar holds), `layout.rs` (where everything stands, the lanes' anchors, a finger's controls), `own.rs` (the own plate, the squad, statuses), `bar.rs` (the hotbar drawn), `foe.rs` (the one fought), `tracker.rs` (the objective and the way), `world.rs` (tags, signs, numbers, the crosshair), `fingers.rs` (touch controls), `tests.rs`, `kit_tests.rs` |
 | `notice.rs` | the queue and the five lanes (4.7), with `notice/layout.rs` (where the lanes stand), `draw.rs` (a function a lane), `demo.rs` (`GM_NOTICE_DEMO`), `tests.rs` |
-| `cards.rs` | the cards (4.8): who holds the slot and the pieces they share, with `cards/result.rs`, `pay.rs`, `death.rs`, `rite.rs`, `unlock.rs` (the banner of a new skill, and its block on a card), `tests.rs`; their facts are made in `app/moments.rs` |
+| `cards.rs` | the cards (4.8): who holds the slot and the pieces they share, with `cards/result.rs`, `later.rs`, `pay.rs`, `death.rs`, `rite.rs`, `unlock.rs` (the banner of a new skill, and its block on a card), `tests.rs`; their facts are made in `app/moments.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
 
 ## 4. Screens
@@ -857,11 +857,12 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   the chat's plate wait under it) and waits itself while the chat's line is open. It is
   answered by its buttons, by Enter and by Escape, and by nothing in its first half second:
   the blow that won the fight is not an answer.
-- **A result waits for calm.** A squad runs on into the next room, and a card that took the
-  keys there killed its reader: it comes when no encounter one is in goes on, the body
-  stands and nothing was struck either way for 2.5 s. Until then a small banner has the
-  news. The same for the unlock's word: it is a banner at once when it opens a cell for the
-  fight that is on, and on the card as well.
+- **A result waits for calm** (`cards/later.rs`). A squad runs on into the next room, and a
+  card that took the keys there killed its reader: it comes when no encounter one is in goes
+  on, the body stands and nothing was struck either way for 2.5 s. While another fight goes on
+  a banner has the news, once, and once more with the skill when the unlock's word comes: it is
+  good for that fight. The card takes the banner's place when it comes, so nothing is said
+  twice in a row; in the moment after a last blow nothing is said that the card says at once.
 - **Every pass says what it paid**, in words and numbers with the things' pictures
   (`cards/pay.rs`): the coin, the bandages, the shot, from `TrialResult::reward`, which is
   what went into the inventory. **Where it paid none it says why**: the stage pays no coin,

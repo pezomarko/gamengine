@@ -127,6 +127,21 @@ fn a_lane_shows_what_it_has_room_for_and_the_rest_waits_by_priority() {
     assert!(ids(&n, Lane::Banner).is_empty());
 }
 
+/// What a card says now is not said by the banner behind it as well.
+#[test]
+fn a_banner_withdrawn_leaves_the_lane_to_the_next() {
+    let mut n = Notices::default();
+    n.banner("result.gate", Banner::line("The Gate is open", ""));
+    n.banner("place.town", Banner::line("Town", ""));
+    n.banner("result.hall", Banner::line("The Hall is clear", ""));
+    n.tick(0.0, all);
+    n.withdraw("result.gate");
+    n.withdraw("result.hall");
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Banner), [("place.town".to_string(), 1)]);
+    assert_eq!(n.waiting(Lane::Banner), 0);
+}
+
 #[test]
 fn the_same_toast_is_counted_and_not_repeated() {
     let mut n = Notices::default();

@@ -10,7 +10,7 @@ use super::pay::Pay;
 use super::{CardAction, height, lead, middle, plain, rule, unarmed};
 use crate::id;
 use crate::keys::{self, Action};
-use crate::notice::Frame;
+use crate::notice::{Banner, Frame};
 use crate::ui::{Canvas, Ink, Key, Rect, Style, Ui};
 
 /// Foes that are back within this can be waited for; for longer the card says so, and that
@@ -132,6 +132,11 @@ pub(crate) fn next_stage(
     Some((name.to_string(), todo))
 }
 
+/// "Next: The Hall."
+pub(crate) fn next_line(name: &str) -> String {
+    say(W::StagecardNext, &[("stage", name.into())])
+}
+
 impl Facts {
     /// The card of a stage's verdict; `None` for a trial that is no stage (a role's).
     pub(crate) fn of(r: &TrialResult, around: &Around<'_>) -> Option<Facts> {
@@ -166,6 +171,26 @@ impl Facts {
             facts.lost(r, around);
         }
         Some(facts)
+    }
+
+    /// The banner that says it: of a pass nobody fought in beside one, and of any while there
+    /// is no time for a card. The skill it opened with what was done, paid and is next; else
+    /// what it paid, or why it did not count.
+    pub(crate) fn news(&self) -> Banner {
+        let pay = self.pay.sentences().join(" ");
+        let Some(unlock) = &self.unlock else {
+            let line = if self.passed { &pay } else { &self.why };
+            return Banner::news(self.title.clone(), line.clone());
+        };
+        let mut done = say(
+            W::StagecardGetsText,
+            &[("text", self.title.as_str().into())],
+        );
+        if !pay.is_empty() {
+            done = format!("{done} {pay}");
+        }
+        let next = self.next.as_ref().map(|(name, _)| next_line(name));
+        unlock.banner(done, next.unwrap_or_default())
     }
 
     fn won(&mut self, r: &TrialResult, stage: &StageDef, around: &Around<'_>, asks: bool) {
@@ -423,7 +448,7 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
     }
     if let Some((name, todo)) = &facts.next {
         y = rule(ui, r, y);
-        let name = say(W::StagecardNext, &[("stage", name.as_str().into())]);
+        let name = next_line(name);
         let x = r.x + ui.text(Style::Text, Ink::Bone, r.x, y, &name) + 5.0 * s;
         // What to do there beside the name where it fits, else under it.
         if x + ui.measure(Style::Text, todo) <= r.x + r.w {

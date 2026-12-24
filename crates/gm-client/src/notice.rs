@@ -307,6 +307,13 @@ impl Notices {
         self.serial
     }
 
+    /// A banner that is moot (what it said is on a card now): it goes, up or waiting.
+    pub(crate) fn withdraw(&mut self, id: &str) {
+        let q = self.queue(Lane::Banner);
+        q.shown.retain(|e| e.notice.id != id);
+        q.waiting.retain(|e| e.notice.id != id);
+    }
+
     /// A toast: one line, by what it is about.
     pub(crate) fn toast(&mut self, id: &str, tone: Tone, text: impl Into<String>) {
         self.toast_from(id, tone, text, "");
