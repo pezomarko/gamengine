@@ -399,7 +399,7 @@ pub fn heard(text: &str) -> String {
         "a part is no longer in the inventory" => W::SaidForgePartGoneText,
         "that is not made at a forge" => W::SaidForgeNotMadeText,
         "one thing at a time: try again in a moment" => W::SaidOneAtATimeText,
-        "not now" | "you cannot buy now" | "you cannot craft now" => W::SaidNotNowText,
+        "not now" => W::SaidNotNowText,
         "you are between zones: try again in a moment" => W::SaidBetweenPlacesText,
         "the hub is busy: try again" => W::SaidTryAgainText,
         "the hub could not be asked: try again" => W::SaidNoAnswerText,
