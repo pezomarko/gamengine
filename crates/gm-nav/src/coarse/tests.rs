@@ -127,3 +127,49 @@ fn a_long_way_is_walked_a_tile_at_a_time_and_is_nearly_the_shortest() {
         tiles.drop_unused();
     }
 }
+
+#[test]
+fn a_navigator_walks_a_body_along_a_long_way_across_the_tiles() {
+    // A mind's steering on the tiles, gm-core's movement under it: leg by leg, at 64 ticks a
+    // second, from the south-west corner to the north-east, through the wall's door.
+    use crate::Navigator;
+    use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+    let (tiles, g, _) = graph();
+    let nav = TiledNav {
+        tiles: &tiles,
+        land: land(),
+    };
+    let world = crate::testland::world();
+    let on = |x: f32, y: f32| Vec3::new(x, y, (land().ground)(x, y).unwrap() + 24.0);
+    let (from, to) = (on(150.0, 150.0), on(2900.0, 2900.0));
+    let best = length(&nav.path_between(from, to).expect("the fine way"));
+    let mut way = LongWay::find(&g, &nav, from, to).expect("a long way");
+    let mut navigator = Navigator::default();
+    // On its node's floor: the ground under the box, which a slope raises over its centre's.
+    let mut st = PlayerState::new(nav.pos(nav.nearest(from).unwrap()) + Vec3::Z);
+    let mut ticks = 0u32;
+    loop {
+        ticks += 1;
+        let goal = way.leg(tiles.tile_of(st.origin));
+        let s = navigator.steer(&nav, world, st.origin, goal, 24.0, ticks, 64);
+        assert!(!s.blocked, "blocked at {:?}", st.origin);
+        if s.arrived && way.on_last_leg() {
+            break;
+        }
+        let to_go = s.toward - st.origin;
+        let input = MoveInput {
+            yaw: to_go.y.atan2(to_go.x).to_degrees(),
+            forward: 1.0,
+            side: 0.0,
+            jump: false,
+        };
+        player_move(world, &MoveVars::QUAKE, &mut st, &input, 1.0 / 64.0);
+        assert!(ticks < 64 * 30, "still walking at {:?}", st.origin);
+    }
+    let secs = ticks as f32 / 64.0;
+    println!(
+        "walked in {secs:.2} s; the fine grid's shortest way is {best:.0} u, {:.2} s at 320 u/s",
+        best / 320.0
+    );
+    assert!(secs < best / 320.0 * 1.2, "{secs} s");
+}

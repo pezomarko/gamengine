@@ -757,6 +757,29 @@ but other rules than the fine grid's: a coarse way the fine grid cannot walk); t
 as the walker goes, from the tiles it has built (a way to the North Gate from the west would
 learn the City's wall a tile at a time).
 
+**As built: a mind on tiles (2026-12-24, `gm_nav::Nav`, package WN1).** What a mind asks
+of the grid is four questions (`gm_nav::Nav`): the floor nearest a point, whether a straight
+line can be walked, the way between two points, whether there is one at all. A map's whole
+grid and the tiles (`TiledNav`) both answer them; a mind is shown either (`Senses::nav`,
+`ZoneView::senses`), its `Navigator` steers on either, and so do a companion's places and a
+raider's objectives. On a map nothing changes: every mind asks the same `NavGrid` the same
+questions, and every test of gm-nav and gm-ai passes as it was. A creature's post holds the
+tiles within its leash and a chase's margin (`Tiles::hold`), a companion's would hold those
+around whom it follows. Measured (`cargo test -p gm-ai --test land`, `cargo test -p
+gm-nav`): a creature of the test content, leashed at a post in a wood of trunks 12 units
+across and about 64 apart (four by four tiles of 1,024 units), hurt by a body that runs out
+of the wood, chases it through the trunks to its tether (645 units, the tether 644) and holds
+there; with the body gone it walks back to its post in 3.7 s, never a whole second without
+coming on (its slowest second 46 units: a trunk held it until the navigator stepped it
+aside), and no tile is built but its post's 16. On the built pair (the same test with
+`GM_LAND`, in its densest wood, eight trunks to a square of 600 units there): out to 845 of
+a tether of 844 and back in 2.7 s, its slowest second 294 units, one tile held, none built
+besides (`/home/jrakic/.cache/gamengine/logs/WN1/` log 13). A navigator walking a body with
+gm-core's movement along a long way across the tests' small land, leg by leg, takes 12.20 s
+where the fine grid's shortest way is 12.24 s at 320 u/s. Not in this package: the zone's
+director on land (it builds one whole grid at start and holds `NavGrid` for its orders), a
+bot's walk over the wire, creatures placed on land, the client's click-to-walk on land
+(section 13).
 
 ## 8. Drawing
 

@@ -549,6 +549,57 @@ impl NavGrid {
     }
 }
 
+/// What a mind asks of a navigation grid (COMPANIONS.md 7): a map's whole grid
+/// ([`NavGrid`]) and the land's tiles ([`tiles::TiledNav`]) answer alike, so a mind, its
+/// [`Navigator`] and its routes walk either.
+pub trait Nav {
+    /// The floor nearest to `p` among its cell and two rings of cells round it, not more than
+    /// a body's height away: the hull origin of a body standing there.
+    fn floor_near(&self, p: Vec3) -> Option<Vec3>;
+    /// Whether a body may walk the straight line from `a` to `b`.
+    fn walkable_line(&self, world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool;
+    /// The way between two points (snapped to their nearest floors), ending at `to` itself.
+    fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>>;
+    /// Whether `to` can be walked to from `from` at all.
+    fn reachable(&self, from: Vec3, to: Vec3) -> bool;
+}
+
+impl Nav for NavGrid {
+    fn floor_near(&self, p: Vec3) -> Option<Vec3> {
+        self.nearest(p).map(|n| self.pos(n))
+    }
+
+    fn walkable_line(&self, world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool {
+        NavGrid::walkable_line(self, world, a, b)
+    }
+
+    fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>> {
+        NavGrid::path_between(self, from, to)
+    }
+
+    fn reachable(&self, from: Vec3, to: Vec3) -> bool {
+        NavGrid::reachable(self, from, to)
+    }
+}
+
+impl Nav for tiles::TiledNav<'_> {
+    fn floor_near(&self, p: Vec3) -> Option<Vec3> {
+        self.nearest(p).map(|n| self.pos(n))
+    }
+
+    fn walkable_line(&self, world: &dyn CollisionWorld, a: Vec3, b: Vec3) -> bool {
+        tiles::TiledNav::walkable_line(self, world, a, b)
+    }
+
+    fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>> {
+        tiles::TiledNav::path_between(self, from, to)
+    }
+
+    fn reachable(&self, from: Vec3, to: Vec3) -> bool {
+        tiles::TiledNav::reachable(self, from, to)
+    }
+}
+
 /// What a mind does with a path: where to walk right now.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Steer {
@@ -600,7 +651,7 @@ impl Navigator {
     #[allow(clippy::too_many_arguments)]
     pub fn steer(
         &mut self,
-        nav: &NavGrid,
+        nav: &dyn Nav,
         world: &dyn CollisionWorld,
         pos: Vec3,
         goal: Vec3,

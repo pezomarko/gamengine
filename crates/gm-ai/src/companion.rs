@@ -11,7 +11,10 @@ use gm_core::vocab::EntityId;
 
 use crate::fighter::{Engage, Fighter};
 use crate::kit::{KitPlan, Role};
-use crate::nav::{CELL, NavGrid};
+use crate::nav::{CELL, Nav};
+// The tests below build a map's whole grid (they reach it through `use super::*`).
+#[cfg(test)]
+use crate::nav::NavGrid;
 use crate::sense::{Body, Senses};
 
 /// How far a companion perceives.
@@ -136,10 +139,10 @@ pub fn beside(pos: Vec3, yaw: f32, (ahead, right): (f32, f32)) -> Vec3 {
 }
 
 /// A place on the floor there is: his own height, or a flight of stairs up or down.
-fn place_of(nav: &NavGrid, c: &Body, i: u8) -> Option<Vec3> {
+fn place_of(nav: &dyn Nav, c: &Body, i: u8) -> Option<Vec3> {
     let at = beside(c.pos, c.yaw, PLACES[i as usize % PLACES.len()]);
     [0.0, 48.0, -48.0, 96.0, -96.0].into_iter().find_map(|up| {
-        let floor = nav.pos(nav.nearest(at + Vec3::Z * up)?);
+        let floor = nav.floor_near(at + Vec3::Z * up)?;
         ((floor - at).truncate().length() <= CELL).then_some(at.with_z(floor.z))
     })
 }
@@ -451,7 +454,7 @@ impl Companion {
             && self.post.is_none()
         {
             let (input, arrived) = self.fighter.go(s, point, 24.0);
-            if arrived || s.nav.nearest(point).is_none() {
+            if arrived || s.nav.floor_near(point).is_none() {
                 self.post = Some(me);
             }
             self.doing = Doing::Move;
