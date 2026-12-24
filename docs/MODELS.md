@@ -451,7 +451,7 @@ three: the largest component dropped and made positive, the other three in 15 bi
 error) and the offset as three `i16` of 1/8192 of a hips' height. The bundle's
 `clips.gmk` (`gm_model::clips::ClipSet`, named with its hash in the manifest's `clips`,
 manifest format 7; the set's own version is 4 since 2026-12-25, AP13: a clip's third mark,
-`contact`; it was 3 since 2026-12-24, CH-11: a play may be a look's own, and 2 since CH-13):
+`contact`, and a play's `after`; it was 3 since 2026-12-24, CH-11: a play may be a look's own, and 2 since CH-13):
 
 ```
 magic "GMK1" | version u16 (4) | flags u16 (0) | raw_len u32
@@ -463,8 +463,9 @@ payload, one zlib stream:
   per play:    state u8, hold u8 (255 any, 0 empty, 254 other, 1.. the holds of the
                table in its order), clip u16, speed u16, legs u16 (a clip; 0xffff none),
                ability u16 (an index into the abilities; 0xffff any), look u16 (an
-               index into the looks; 0xffff anybody's), flags u8 (1 laid over the
-               procedural pose, 2 carried on the move), 1 zero byte
+               index into the looks; 0xffff anybody's), after u16 (a clip; 0xffff
+               none), flags u8 (1 laid over the procedural pose, 2 carried on the
+               move), 1 zero byte
   per hold:    hold u8, prop key (u8 length + bytes)
   per ability: key (u8 length + bytes)
   per look:    key (u8 length + bytes)
@@ -507,6 +508,15 @@ and `[holds]`.
 - **`carry = true`**, on an idle row: the arms (clavicles to hands) keep that idle's pose
   while the body strides or is in the air. A two-hander stays in two hands and a crossbow
   stays levelled on the run; the stride's own torso and legs carry them.
+- **`after = "CLIP"`** (2026-12-25, AP13): when the row's stance ends into the idle or the
+  stride, the clip is played on once over that stance's own pose: the row's own clip goes on
+  from where the stance left it, at its own speed (a release's follow-through, a gesture
+  after an ability of one tick), another clip begins (a kick after a shot). It is whole for
+  60% of what is left of it and eased out into the stance's pose over the rest, stands on
+  the stride's legs while the body covers ground, and is cut by any stance but the idle and
+  the stride, as the getting up is; it never delays a stance. A stance that ended before
+  its clip's strike (a cast the zone stopped in its wind-up, an `on_damage` spell struck)
+  plays nothing on: what never left shows no follow-through.
 
 **What a clip is made of** is in its `[[clip]]` row too, for the pipeline
 (`scripts/art/clips.py`, CONTENT.md 7.3): a `source` (a clip of a library, or several one
@@ -545,7 +555,8 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
 - **A cast.** `[0, strike)` over the ticks to the script's first step (the bolt leaves at
   the mark), then the clip's own speed. A projectile's script ends at its bolt
   (`script_duration`), so what follows the mark is seen only through the fade back to the
-  idle: a shot's clip is its raise, and the kick of a crossbow is not seen.
+  idle (a shot's clip is its raise, and the kick of a crossbow is not seen) unless its row
+  names a clip to play on after it (`after`, above).
 - **A stride.** The phase of the loop advances by the ground covered over the stride
   (`stride × the body's hips' height`), not by time, so feet do not slide and the speed is
   the simulation's. The clips whose speeds lie round the body's (smoothed over 150 ms) are

@@ -103,6 +103,9 @@ struct PlayToml {
     /// On an idle row: the arms keep this clip's hold on the move.
     #[serde(default)]
     carry: bool,
+    /// The clip played on once after the row's stance ends into the idle or the stride
+    /// (MODELS.md 9.1): the row's own goes on from where the stance left it.
+    after: Option<String>,
 }
 
 fn any() -> String {
@@ -258,6 +261,10 @@ fn play_of(
         Some(key) => clip(key).ok_or(format!("no clip `{key}` for its legs"))? as u16,
         None => clips::NONE,
     };
+    let after = match &row.after {
+        Some(key) => clip(key).ok_or(format!("no clip `{key}` to play after it"))? as u16,
+        None => clips::NONE,
+    };
     let ability = match &row.ability {
         Some(key) if !abilities.contains(&key.as_str()) => {
             return Err(format!("no ability `{key}`"));
@@ -299,6 +306,7 @@ fn play_of(
         legs,
         ability,
         model,
+        after,
         flags,
     };
     Ok(states.iter().map(play).collect())
@@ -467,6 +475,9 @@ pub fn report(built: &Built, bytes: usize, all: &[Stretch]) {
         }
         if p.flags & clips::play::CARRY != 0 {
             more += "  and carried on the move";
+        }
+        if let Some(after) = set.clips.get(p.after as usize) {
+            more += &format!("  and {} played on after it", after.key);
         }
         println!(
             "{:<10} {:<10} {:<14}{more}",
@@ -862,6 +873,36 @@ mod tests {
         }
         std::fs::write(dir.join("anims.toml"), table).expect("the table");
         dir
+    }
+
+    /// A play row's `after` (MODELS.md 9.1) names a clip of the table, the row's own or
+    /// another, kept as its index; a key that is no clip's is a problem and the row is left out.
+    #[test]
+    fn a_play_row_s_after_names_a_clip() {
+        let table = "[[clip]]\nkey = \"cast\"\nsource = \"x\"\nstrike = 0.3\n\
+                     [[clip]]\nkey = \"kick\"\nsource = \"x\"\n\
+                     [[play]]\nstate = \"cast\"\nclip = \"cast\"\nafter = \"cast\"\n\
+                     [[play]]\nstate = \"reload\"\nclip = \"cast\"\nafter = \"kick\"\n\
+                     [[play]]\nstate = \"idle\"\nclip = \"cast\"\n\
+                     [[play]]\nstate = \"use\"\nclip = \"cast\"\nafter = \"nothing\"\n";
+        let dir = scratch("after", table, &["cast", "kick"]);
+        let mut problems = Vec::new();
+        let built = build(&dir, &[], &[], &[], &mut problems).expect("it reads");
+        std::fs::remove_dir_all(&dir).ok();
+        let set = built.expect("a set").set;
+        let after: Vec<(u8, u16)> = set.plays.iter().map(|p| (p.state, p.after)).collect();
+        assert_eq!(
+            after,
+            [
+                (anim::CAST, 0),
+                (anim::RELOAD, 1),
+                (anim::IDLE, clips::NONE)
+            ]
+        );
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("no clip `nothing` to play after it"));
+        let bytes = set.encode().expect("the writer takes it");
+        assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
     }
 
     /// A clip's `contact` (FEEL.md 3.6) is a mark as `strike` and `rest` are: seconds in the

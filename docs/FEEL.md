@@ -968,6 +968,23 @@ that is not marked "by design, because".
   4. In the first person no clip is drawn: the view model's hold and the own jolt wait for
      the bite as the own body's would (`Avatars::bite_secs` of the frames that drew it last;
      the swing's first frame when no third-person frame has drawn it lately).
+- 2026-12-25. A clip played on past its stance (AP13; decided by the architect: `after =
+  "CLIP"` on a `[[play]]` row, MODELS.md 9.1): the Sorceress's Quickening (one tick) shows its
+  gesture after its tick, and a release has its follow-through, at the clip's own speed; the
+  stances, their ticks and their clocks are the same frame for frame with it and without it
+  (gm-model's `a_clip_is_played_on_after_its_stance`). Decided by the coder, for the
+  architect to confirm:
+  1. Whole for 60% of what is left of the clip when the stance ends, eased out into the
+     stance's own pose over the rest (the flinch's form); the clips of the Sorceress's kit
+     end within 13 degrees of the idle in every bone (CLIPS-AS-BUILT.md 4), so the ease is
+     the last of that.
+  2. A stance that ended before its clip's strike plays nothing on. Firebolt, the Fireball,
+     the Seal and the Fire Blow are `on_damage`: a hit in the wind-up ends the cast into the
+     idle, and a follow-through there would show a release that never was.
+  3. On the stride's legs while the body covers ground, as under a cast; the crouch and the
+     look over it as over any clip.
+  4. Not built: the riposte after a met parry (a parry is not told to the animator; no
+     stance carries the riposte, CLIPS-AS-BUILT.md 5).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

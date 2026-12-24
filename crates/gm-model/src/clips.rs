@@ -27,7 +27,7 @@ pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
 /// (3 since 2026-12-24, CH-11: a play may be a look's own, so that a smith stands as a
 /// smith and a keeper as a keeper.)
 /// (4 since 2026-12-25, AP13: a clip has a third mark, `contact`, where the blade passes
-/// the reach.)
+/// the reach, and a play may name a clip played on after its stance, `after`.)
 pub const SET_VERSION: u16 = 4;
 /// No clip, no ability: what a play's `legs` and `ability` hold when it names none.
 pub const NONE: u16 = u16::MAX;
@@ -119,6 +119,10 @@ pub struct Play {
     /// idle, a keeper's): the key of an official look, as the zone names it (`Look.body`,
     /// CONTENT.md 3.2); `NONE`: anybody's.
     pub model: u16,
+    /// The clip played on once after the row's stance ends into the idle or the stride
+    /// (`anim::Animator`, MODELS.md 9.1): the row's own clip goes on from where the stance
+    /// left it, another begins; `NONE`: none.
+    pub after: u16,
     /// `play::OVER`, `play::CARRY`.
     pub flags: u8,
 }
@@ -134,6 +138,7 @@ impl Play {
             legs: NONE,
             ability: NONE,
             model: NONE,
+            after: NONE,
             flags: 0,
         }
     }
@@ -506,10 +511,13 @@ impl ClipSet {
         if self.plays.iter().any(|p| {
             !clip(p.clip)
                 || (p.legs != NONE && !clip(p.legs))
+                || (p.after != NONE && !clip(p.after))
                 || (p.ability != NONE && p.ability as usize >= self.abilities.len())
                 || (p.model != NONE && p.model as usize >= self.models.len())
         }) {
-            return Err(ClipError::Range("a play's clip, legs, ability or look"));
+            return Err(ClipError::Range(
+                "a play's clip, legs, ability, look or after",
+            ));
         }
         let mut keys = self
             .holds
@@ -551,6 +559,7 @@ impl ClipSet {
             raw.extend_from_slice(&p.legs.to_le_bytes());
             raw.extend_from_slice(&p.ability.to_le_bytes());
             raw.extend_from_slice(&p.model.to_le_bytes());
+            raw.extend_from_slice(&p.after.to_le_bytes());
             raw.push(p.flags);
             raw.push(0);
         }
@@ -637,6 +646,7 @@ impl ClipSet {
                 legs: r.u16()?,
                 ability: r.u16()?,
                 model: r.u16()?,
+                after: r.u16()?,
                 flags: r.u8()?,
             };
             r.take(1)?;
@@ -727,6 +737,7 @@ mod tests {
                 Play {
                     legs: 1,
                     ability: 0,
+                    after: 1,
                     flags: play::OVER,
                     ..Play::plain(3, hold::ANY, 0, 0)
                 },
@@ -811,6 +822,9 @@ mod tests {
         let mut bad = set.clone();
         bad.clips[0].rest = 2;
         assert!(bad.encode().is_err());
+        let mut bad = set.clone();
+        bad.plays[2].after = 9;
+        assert!(bad.encode().is_err(), "an after that names no clip");
         // A contact outside the active part, or past the clip, is refused; at either end of
         // it, taken.
         for (contact, ok) in [(3, false), (4, true), (8, true), (9, false), (12, false)] {
