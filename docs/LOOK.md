@@ -932,7 +932,13 @@ check`'s verdict, with a self-check that one byte over the cap fails and that cl
 count; every atlas's and every prop's bytes against `[content]`; (2) the unit tests of the format, the ingestion, the baked icons, the looks,
 the grids and the scripts; (3) the offline town with 48 synthetic avatars, all holding the
 sword, against the same crowd bare: the prop draw cost (`--gate-fps`: on the real GPU, with
-the fps budget); (4) `--desktop`: own Xvfb, own hub and town, a walker with a hammer build;
+the fps budget); and (since 2026-12-24) the same crowd in a fight (`--crowd-fx all`, 13.6)
+against it with none of the fight's effects (`--crowd-fx none`: the same bodies), at
+1920×1080, five pairs (of 240 frames on the software GPU, 1,200 on a GPU, whose frames are ten
+times shorter) and the middle of the differences: the effects' cost, printed with the
+triangles and bytes a frame of the fight drew and uploaded (`--gate-fps`: against
+`max_fx_draw_ms`); a fight that drew nothing, or a calm half that drew something, fails;
+(4) `--desktop`: own Xvfb, own hub and town, a walker with a hammer build;
 a character made by script, handed a sword and a cuirass; by UI script it opens the
 inventory (a grid of pictures: `expect image item/sword`), **drags the sword onto the weapon
 slot** and the zone answers `worn`, hovers for a tooltip; its last `--report` line says the

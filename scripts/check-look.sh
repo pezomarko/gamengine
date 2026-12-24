@@ -8,8 +8,11 @@
 #                                      format, the ingestion of props, the baked icons, the
 #                                      toolkit's grids and the screens; the offline town with
 #                                      an armed crowd against the same crowd unarmed (the
-#                                      prop draw cost), on the software GPU unless --gate-fps
+#                                      prop draw cost), and the crowd in a fight against it
+#                                      without the fight's effects (their cost, at 1920x1080),
+#                                      on the software GPU unless --gate-fps
 #   scripts/check-look.sh --gate-fps   the offline runs on the real GPU with the fps budget
+#                                      and the effects' (budgets.toml [look] max_fx_draw_ms)
 #   scripts/check-look.sh --desktop    also the desktop client on a display of its own (Xvfb,
 #                                      the software GPU): a hub and a town, a character made
 #                                      by script and handed a sword and a cuirass; by UI
@@ -21,8 +24,12 @@
 #                                      (--software: on Chromium's software GPU)
 # --desktop and --browser need GM_TEST_DATABASE_URL (a Postgres this run wipes).
 # Environment: SKIP_BUILD=1, SKIP_TESTS=1, CHROME (default chromium), KEEP=DIR (keep logs
-# and screenshots there).
+# and screenshots there), PAIRS (of each measure by difference, default 5), FX_SIZE (the
+# effects' frames, default 1920x1080).
 set -euo pipefail
+# The differences are written with a point whatever the machine's locale: with a comma (a
+# Croatian LC_NUMERIC, 2026-12-24) they were no numbers to the checks below.
+export LC_NUMERIC=C
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
@@ -176,6 +183,33 @@ if [[ -n "$bare" && -n "$armed" ]]; then
     atleast "$(field "$armed" fps_avg)" "$(budget look min_fps)" "average fps with every body armed"
   else
     ok "milliseconds a frame $COUNT held props add on the software GPU: $cost (gated on the real GPU, --gate-fps)"
+  fi
+fi
+# The same crowd in a fight against it with none of the fight's effects (LOOK.md 13.6): each
+# body's round of a blow, a cast and its bolt, an area and a blow landing on it, by the frame's
+# number (`--crowd-fx`), the bodies the same in both halves; at the size a frame is looked at.
+FX_SIZE="${FX_SIZE:-1920x1080}"; fx_costs=()
+# On a GPU a frame of the town is 2 or 3 ms: 1,200 of them give the difference the steadiness 240
+# give it on the software GPU, whose frames are ten times as long (the last --bench is the one read).
+fx_more=(); (( GATE_FPS )) && fx_more=(--bench 1200)
+for _ in $(seq 1 "$PAIRS"); do
+  calm="$(bench calm --crowd-fx none --size "$FX_SIZE" ${fx_more[@]+"${fx_more[@]}"})"
+  fight="$(bench fight --crowd-fx all --size "$FX_SIZE" ${fx_more[@]+"${fx_more[@]}"})"
+  [[ -n "$calm" && -n "$fight" ]] || break
+  fx_costs+=("$(awk -v a="$(field "$calm" frame_ms_avg)" -v b="$(field "$fight" frame_ms_avg)" 'BEGIN { printf "%.3f", b - a }')")
+done
+if [[ -n "$calm" && -n "$fight" ]]; then
+  fx_cost="$(printf '%s\n' "${fx_costs[@]}" | LC_ALL=C sort -g | sed -n "$(( (${#fx_costs[@]} + 1) / 2 ))p")"
+  drawn() { /usr/bin/grep -a '^bench: fx_' "$tmp/bench-$1.log" | tail -1; }
+  fx="$(drawn fight)"
+  echo "look: crowd=$COUNT size=$FX_SIZE calm_frame_ms=$(field "$calm" frame_ms_avg) fight_frame_ms=$(field "$fight" frame_ms_avg) fx_cost_ms=$fx_cost (the middle of: ${fx_costs[*]}) fx_tris_avg=$(field "$fx" fx_tris_avg) fx_tris_max=$(field "$fx" fx_tris_max) fx_bytes_avg=$(field "$fx" fx_bytes_avg) fx_bytes_max=$(field "$fx" fx_bytes_max)"
+  # The fight was drawn, and none of it in the calm half: a pair that measures nothing fails.
+  equal "$(field "$(drawn calm)" fx_tris_max)" 0 "the calm crowd's effects, triangles at most"
+  atleast "$(field "$fx" fx_tris_avg)" 1000 "the fight's effects, triangles a frame"
+  if (( GATE_FPS )); then
+    atmost "$fx_cost" "$(budget look max_fx_draw_ms)" "milliseconds a frame the effects of $COUNT bodies in a fight add"
+  else
+    ok "milliseconds a frame the effects of $COUNT bodies in a fight add on the software GPU: $fx_cost (gated on the real GPU, --gate-fps)"
   fi
 fi
 [[ "$DESKTOP" == 1 || "$BROWSER" == 1 ]] || exit $status
