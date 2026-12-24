@@ -504,6 +504,9 @@ it does not know goes on to the next: one stream, one notice.
   already: the row's age is the database's, the reporting's length the zone's, and neither
   is compared with the other's time of day).
 
+- **A face for the tavern** (PARTY.md 7; `PLAYER_VERSION` 18, 2026-12-24): `TavernRow` and
+  `HireRow` carry `body` and `frame` of the build listed, which the client finds the portrait
+  by. Nothing between hub and zone changed.
 - **The keeper's look** (LOOK.md 6.1; `HUB_VERSION` 26, protocol v39, 2026-12-23):
   `StallSummary` carries the keeper's `body` and `worn`, the templates by place, read with
   the stall, so that a zone shows who minds it and with what. Read when the stall opens

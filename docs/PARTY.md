@@ -345,6 +345,9 @@ A page of the menu (ECONOMY.md 11 is the rule; the hub had the requests since Ph
 - **In the hub's words**: what somebody is (`ironclad: colossus`; `in plate` until 2026-10-16, when the class became the chest piece's, GEAR.md 3) and the role a
   mind will play it in (`tank`), which the hub reads from the build as the zone's minds do
   (`gm_ai::Role::of`). No client works either out.
+- **With a face** (the players' messages v18, 2026-12-24): a row carries the body and the
+  frame of the build it is of, so the page shows who is hired as they will stand beside the
+  hirer: the companion of a hire is drawn as its own body (CONTENT.md 3.2).
 - The requests (the players' messages v3): `Tavern`, `Hires`, `HireListed`, `Hire { avatar,
   price }`, `Dismiss { hire }`, `HireList { price }`, `HireUnlist`.
 - The page says, before anybody pays, what ECONOMY.md 11 rules: the owner may take the
@@ -371,6 +374,8 @@ Two lists. **Party** (`people.party.<name>`): the other members, the leader firs
 is made. **Players here** (`people.near.<name>`): whoever asked something, then every other
 player of the zone; beside a name `Invites you`, `Wants to trade`, `Elsewhere` (asking from
 another zone), `Gone` (left while the page was up); a row that waits for an answer is lit.
+Each row begins with the face of who it is (LOOK.md 2.4), the first letter of the name for
+one who is not in this zone.
 
 **Who is not listed (2026-12-24).** The interface's decision: party, players here, and nothing
 else. Creatures and people of the content (the smith, the masters) have never been in the list:
@@ -407,7 +412,7 @@ and `away` when no body of its is here.
 
 ### 8.3 Trade (`trade`; opened by the zone's `TradeOpened`, over whatever screen was up)
 
-On the left the two offers one above the other, each a row of six slots (`trade.yours`,
+The other's face stands in the window's bar before the title. On the left the two offers one above the other, each a row of six slots (`trade.yours`,
 `trade.theirs`) under whose it is and `Accepted` when they have, its coin on a line of its own
 (`Coin: 50 silver`). On the right the inventory to offer from (`trade.carried`), four rows of
 six; what is worn or offered already is dim. A thing is offered by picking it and **Offer**, or by

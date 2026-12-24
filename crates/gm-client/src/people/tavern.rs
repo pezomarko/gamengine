@@ -28,7 +28,9 @@ struct Picks {
 
 /// The tavern as it is to be drawn.
 struct View {
+    /// The rows of who is for hire and of who is hired, and their faces.
     for_hire: Vec<Vec<String>>,
+    faces: [Vec<Option<String>>; 2],
     /// The picked companion in full: what they do, and the whole price.
     told: [String; 2],
     hires: Vec<Vec<String>>,
@@ -78,8 +80,9 @@ fn draw<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, v: &View, p: &mut Picks) -> Opti
     ui.paragraph(col.take(2.0 * line), ui::FAINT, w(W::UiTavernRule));
     heading(ui, col.take(line), w(W::UiTavernForHire));
     let columns = [0.0, 0.38, 0.55, 0.78];
-    let place = col.take(ui.list_height(4));
+    let place = col.take(ui.face_list_height(4));
     ui.row_keys(v.for_hire.iter().map(|r| r[0].as_str()));
+    ui.row_faces(v.faces[0].iter().cloned());
     ui.list(id!("tavern.row"), place, &columns, &v.for_hire, &mut p.row);
     let mut row = Row::new(col.take(2.0 * line), gap);
     let at = row.take_right(BUTTONS * s).centre_in(BUTTONS * s, h);
@@ -98,7 +101,7 @@ fn draw<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, v: &View, p: &mut Picks) -> Opti
     }
 
     heading(ui, col.take(line), w(W::UiTavernYours));
-    let mut row = Row::new(col.take(ui.list_height(2)), gap);
+    let mut row = Row::new(col.take(ui.face_list_height(2)), gap);
     let at = row.take_right(BUTTONS * s).centre_in(BUTTONS * s, h);
     let place = row.rest();
     if v.hires.is_empty() {
@@ -107,6 +110,7 @@ fn draw<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, v: &View, p: &mut Picks) -> Opti
     } else {
         let columns = [0.0, 0.48, 0.7];
         ui.row_keys(v.hires.iter().map(|r| r[0].as_str()));
+        ui.row_faces(v.faces[1].iter().cloned());
         ui.list(id!("tavern.hired"), place, &columns, &v.hires, &mut p.hired);
     }
     let why = &v.off[1];
@@ -172,7 +176,12 @@ impl People {
         self.ask(hub, What::Listed, PlayerEcon::HireListed);
     }
 
-    fn tavern_view(&self, picked: Option<&TavernRow>, unix: u64) -> View {
+    fn tavern_view(
+        &self,
+        picked: Option<&TavernRow>,
+        unix: u64,
+        looks: crate::bag::ItemLooks<'_>,
+    ) -> View {
         let t = &self.tavern;
         let for_hire = t.list.as_deref().unwrap_or_default();
         let hires = t.hires.as_deref().unwrap_or_default();
@@ -217,6 +226,13 @@ impl People {
         let list = price.is_none().then_some(W::UiTavernWhyPrice);
         let withdraw = (!t.listed.is_some_and(|p| p > 0)).then_some(W::UiTavernWhyNotListed);
         View {
+            faces: [
+                for_hire
+                    .iter()
+                    .map(|r| looks.face(r.body, r.frame))
+                    .collect(),
+                hires.iter().map(|r| looks.face(r.body, r.frame)).collect(),
+            ],
             for_hire: for_hire
                 .iter()
                 .map(|r| {
@@ -247,6 +263,7 @@ impl People {
         ui: &mut Ui<'_, C>,
         hub: &dyn HubApi,
         unix: u64,
+        looks: crate::bag::ItemLooks<'_>,
     ) -> PeopleAction {
         let t = &self.tavern;
         let row = |list: &Option<Vec<TavernRow>>| {
@@ -263,7 +280,7 @@ impl People {
             price: t.price.clone(),
         };
         let picked = t.list.as_ref().and_then(|l| l.get(p.row)).cloned();
-        let v = self.tavern_view(picked.as_ref(), unix);
+        let v = self.tavern_view(picked.as_ref(), unix, looks);
         let wide = endless(WIDE * ui.scale);
         let size = ui.dry_run(|ui| {
             draw(ui, wide, &v, &mut p.clone());

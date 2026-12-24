@@ -331,6 +331,14 @@ pub fn icon(model: &Model, side: usize) -> Vec<u8> {
     out
 }
 
+/// Over the highest thing on the head a portrait keeps this part of its side free.
+const PORTRAIT_AIR: f32 = 0.03;
+/// The mean brightness (of 255) a portrait's head has at the least, and how much brighter
+/// than it is lit it is made for that, in 1/256ths: a face under a hood is still a face at
+/// the 36 dots of the HUD's frame.
+const PORTRAIT_HEAD: u32 = 48;
+const PORTRAIT_GAIN: u32 = 384;
+
 /// A body's portrait (CONTENT.md 5.3): the head and shoulders from the front, `side` square.
 pub fn portrait(model: &Model, side: usize) -> Vec<u8> {
     let head = model.pivot(crate::rig::bone::HEAD);
@@ -338,8 +346,17 @@ pub fn portrait(model: &Model, side: usize) -> Vec<u8> {
     // From the collarbones to a little over the hair, as wide as it is tall: the face
     // fills half the picture (until 2026-12-23 it was a quarter, over a bare chest and the
     // arms of the T-pose).
-    let z1 = head.z + (head.z - chest.z) * 0.75;
     let z0 = head.z - (head.z - chest.z) * 0.5;
+    let soup = ModelSoup::new(model);
+    // What stands higher on the head than hair (a crest, a tall helm) is in the picture
+    // too, which then shows that much more of the shoulders.
+    let mut z1 = head.z + (head.z - chest.z) * 0.75;
+    let near = (z1 - z0) * 0.5;
+    let top = soup.positions.iter().filter(|p| p.y.abs() < near);
+    let top = top.fold(z1, |top, p| top.max(p.z));
+    if top > z1 {
+        z1 = z0 + (top - z0) / (1.0 - PORTRAIT_AIR);
+    }
     let half = (z1 - z0) * 0.5;
     let big = side * ICON_OVER;
     let window = Window {
@@ -350,7 +367,6 @@ pub fn portrait(model: &Model, side: usize) -> Vec<u8> {
         width: big,
         height: big,
     };
-    let soup = ModelSoup::new(model);
     let cut = model.cutout();
     let opaque = |u: f32, v: f32| !cut || sample(model, u, v)[3] >= 128;
     let (right, toward) = Dir::Front.axes();
@@ -382,6 +398,23 @@ pub fn portrait(model: &Model, side: usize) -> Vec<u8> {
                 }
                 out[o + 3] = (c * 255 / (ICON_OVER * ICON_OVER) as u32) as u8;
             }
+        }
+    }
+    // The head: the middle half of the upper three fifths.
+    let (mut sum, mut n) = (0u32, 0u32);
+    for y in 0..side * 3 / 5 {
+        for x in side / 4..side * 3 / 4 {
+            let p = &out[(y * side + x) * 4..][..4];
+            if p[3] > 0 {
+                sum += (54 * p[0] as u32 + 183 * p[1] as u32 + 19 * p[2] as u32) / 256;
+                n += 1;
+            }
+        }
+    }
+    let gain = (PORTRAIT_HEAD * 256 * n / sum.max(1)).clamp(256, PORTRAIT_GAIN);
+    for p in out.chunks_exact_mut(4) {
+        for c in &mut p[..3] {
+            *c = (*c as u32 * gain / 256).min(255) as u8;
         }
     }
     out

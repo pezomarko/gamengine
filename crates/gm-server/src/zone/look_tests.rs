@@ -103,6 +103,24 @@ fn a_lent_companion_holds_what_its_preset_says() {
     assert_eq!(said(&looks, of(own)), [Some("greatsword"), None, None]);
 }
 
+/// Somebody hired bears their own name and has their own face: of the lent Ironclad's build
+/// they hold what it holds, and are drawn as the body they are.
+#[test]
+fn a_hired_companion_is_drawn_as_its_own_body() {
+    let (looks, pack) = content();
+    let mut zone = zone(&pack);
+    let sheet = Sheet::new(pack.build("ironclad").unwrap().clone(), &pack, 1);
+    let id = zone.add_body(sheet, Vec3::ZERO, 0.0, Driver::Mind);
+    let kind = gm_ai::BodyKind::Companion { owner: 7 };
+    let look = directed_look_as(&looks, &pack, &zone, id, (kind, true), None);
+    assert_eq!(
+        said(&looks, look),
+        [Some("greatsword"), Some("tower_shield"), None]
+    );
+    let body = zone.player(id).and_then(|p| p.body()).expect("a body");
+    assert_eq!(pack.bodies[body as usize].key, "brute");
+}
+
 #[test]
 fn a_body_that_rests_draws_when_the_sheath_pass_says_so() {
     let (looks, pack) = content();
@@ -111,7 +129,7 @@ fn a_body_that_rests_draws_when_the_sheath_pass_says_so() {
     let id = zone.add_body(sheet, Vec3::ZERO, 0.0, Driver::Mind);
     let kind = gm_ai::BodyKind::Companion { owner: 7 };
     let look = |sheaths: &HashMap<EntityId, bool>| {
-        directed_look_as(&looks, &pack, &zone, id, kind, Some(sheaths))
+        directed_look_as(&looks, &pack, &zone, id, (kind, false), Some(sheaths))
     };
     let mut sheaths = HashMap::new();
     assert!(look(&sheaths).sheathed, "not judged yet: at ease");
@@ -135,7 +153,9 @@ fn a_body_that_rests_draws_when_the_sheath_pass_says_so() {
     let warden = zone.add_body(sheet, Vec3::ZERO, 0.0, Driver::Mind);
     sheaths.insert(warden, true);
     let kind = gm_ai::BodyKind::Creature { def: def as u16 };
-    assert!(!directed_look_as(&looks, &pack, &zone, warden, kind, Some(&sheaths)).sheathed);
+    assert!(
+        !directed_look_as(&looks, &pack, &zone, warden, (kind, false), Some(&sheaths)).sheathed
+    );
 }
 
 #[test]

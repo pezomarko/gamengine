@@ -177,12 +177,14 @@ impl Bag {
             act_off,
         };
         // A name is data: the head face, or the text face for one too long for the bar.
-        let room = (PACK_W - 60.0) * ui.scale;
-        let face = match ui.measure(Style::Head, &title) <= room {
+        let keeper = stall.face.as_deref();
+        let taken = if keeper.is_some() { 82.0 } else { 60.0 };
+        let style = match ui.measure(Style::Head, &title) <= (PACK_W - taken) * ui.scale {
             true => Style::Head,
             false => Style::Text,
         };
-        let (_, closed, events) = docked(ui, &id!("stall"), (face, title.as_str()), &page);
+        let title = (style, title.as_str());
+        let (_, closed, events) = docked(ui, &id!("stall"), keeper, title, &page);
         if !listings.is_empty() {
             let before = stall.picked;
             stall.picked = events

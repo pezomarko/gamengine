@@ -801,25 +801,25 @@ tints = { MI_Ranger = [0.80, 1.0, 1.45] }
 
 # The market's other three traders (2026-12-24): five stalls in a row are five people.
 [[person]]
-key = "armourer"          # the armour's seller: a strong woman, black hair cropped, an iron-grey jerkin, a shoulder plate, bracers
+key = "armourer"          # the armour's seller: a strong woman, dark red hair to the jaw, an iron-grey bodice over steel-blue sleeves, a shoulder plate, bracers (cropped hair and the ranger's padded jerkin read as a man over a counter: 2026-12-24)
 cast = true
 frame = "striker"
 base = "woman"
 skin = "dark"
 skin_grey = 0.0
 head = 1.0
-hair = "Hair_BuzzedFemale"
+hair = "Hair_Long"
 beard = false
-hair_tint = [0.10, 0.09, 0.08]
-scale = [1.04, 1.0, 1.02]
-clothes = ["coat", "long_sleeves", "legs", "boots"]
+hair_tint = [0.34, 0.15, 0.10]
+scale = [1.03, 1.0, 1.02]
+clothes = ["shirt", "sleeves", "legs", "boots"]
 cloth = "P1"
-cloth_tint = [0.62, 0.66, 0.72]
+cloth_tint = [0.80, 0.84, 0.94]
 markers = ["pauldron", "bracers", "belt"]
 ratios = {}
 armour = []
 holds = ""
-greys = { MI_Ranger = 0.88 }
+greys = { MI_Ranger = 0.88, MI_Peasant = 0.75 }
 tints = { MI_Ranger = [1.05, 1.02, 1.10] }
 
 [[person]]

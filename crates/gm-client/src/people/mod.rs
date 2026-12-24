@@ -107,6 +107,13 @@ pub struct Here {
     pub near: bool,
     /// Keeps an open stall: a merchant, not somebody to list among the players (8.1).
     pub sells: bool,
+    /// The picture of their face (`app::faces`), when the bundle has it.
+    pub face: Option<String>,
+}
+
+/// The face of somebody by their name, of those who are here.
+fn face_in(here: &[Here], name: &str) -> Option<String> {
+    here.iter().find(|h| h.name == name)?.face.clone()
 }
 
 /// What the hub was asked.
@@ -324,8 +331,8 @@ impl People {
         social.forget(now);
         let action = match (self.page, hub) {
             (Page::People, _) => self.people_page(ui, hub, me, social, here, word),
-            (Page::Trade, Some(hub)) => self.trade_page(ui, hub, looks),
-            (Page::Tavern, Some(hub)) => self.tavern_page(ui, hub, unix),
+            (Page::Trade, Some(hub)) => self.trade_page(ui, hub, here, looks),
+            (Page::Tavern, Some(hub)) => self.tavern_page(ui, hub, unix, looks),
             (_, None) => PeopleAction::Close,
         };
         // Answers are taken when the frame has been drawn: a page changes between two

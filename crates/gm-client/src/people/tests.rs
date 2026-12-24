@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 
+use gm_core::vocab::ArchetypeFrame;
 use gm_hub_proto::protocol::{PLACE_NONE, PLACE_WEAPON};
 
 use super::*;
@@ -205,6 +206,8 @@ impl HubApi for Hub {
                         d.hires.push(HireRow {
                             hire: 900 + avatar,
                             name: row.name,
+                            body: row.body,
+                            frame: row.frame,
                             what: row.what,
                             role: row.role,
                             ends_at: 1_000 + 12 * 3600,
@@ -264,6 +267,7 @@ impl Run {
             name: name.into(),
             near,
             sells: false,
+            face: None,
         });
     }
 
@@ -866,6 +870,8 @@ fn the_tavern_hires_at_the_price_shown_and_lists_this_character() {
     let row = |character, name: &str, what: &str, role: &str, price, hires| TavernRow {
         character,
         name: name.into(),
+        body: None,
+        frame: ArchetypeFrame::Colossus,
         what: what.into(),
         role: role.into(),
         price,
@@ -1006,6 +1012,8 @@ fn every_page_is_whole_at_every_size() {
             for_hire: vec![TavernRow {
                 character: 11,
                 name: longest_name.into(),
+                body: None,
+                frame: ArchetypeFrame::Infiltrator,
                 what: "frostweaver: infiltrator".into(),
                 role: "tank".into(),
                 price: dearest,
@@ -1014,6 +1022,8 @@ fn every_page_is_whole_at_every_size() {
             hires: vec![HireRow {
                 hire: 3,
                 name: longest_name.into(),
+                body: None,
+                frame: ArchetypeFrame::Infiltrator,
                 what: "frostweaver: infiltrator".into(),
                 role: "tank".into(),
                 ends_at: 1_000 + 11 * 3600 + 59 * 60,

@@ -23,9 +23,10 @@ enum Do {
     Tavern,
 }
 
-/// A list: the names, the row made of each, and which of them wait for an answer.
+/// A list: the names and faces, the row made of each, and which of them wait for an answer.
 struct Names {
     who: Vec<String>,
+    faces: Vec<Option<String>>,
     rows: Vec<Vec<String>>,
     marks: Vec<RowMark>,
 }
@@ -148,6 +149,7 @@ fn names<C: Canvas>(
         .unwrap_or(NONE);
     let mut at = was;
     ui.row_keys(list.who.iter().map(String::as_str));
+    ui.row_faces(list.faces.iter().cloned());
     ui.list_marked(id, r, &[0.0, 0.5], &list.rows, &list.marks, &mut at);
     if at != was {
         *picked = list.who.get(at).cloned();
@@ -171,7 +173,7 @@ fn draw<C: Canvas>(
         }
     };
     let mut col = Column::new(r, gap);
-    let top = col.take(line + gap + ui.list_height(NEAR_ROWS));
+    let top = col.take(line + gap + ui.face_list_height(NEAR_ROWS));
     let mut cols = Row::new(top, 14.0 * s);
     let mut left = Column::new(cols.take(PARTY_WIDE * s), gap);
     let head = left.take(line);
@@ -181,7 +183,7 @@ fn draw<C: Canvas>(
         let x = head.x + head.w - ui.measure(Style::Text, words);
         ui.text(Style::Text, Ink::Dim, x, head.y, words);
     }
-    let place = left.take(ui.list_height(PARTY_ROWS));
+    let place = left.take(ui.face_list_height(PARTY_ROWS));
     if v.party.who.is_empty() {
         let inner = ui.inset(place);
         ui.paragraph(inner, ui::FAINT, w(W::UiPeopleHowParty));
@@ -202,7 +204,7 @@ fn draw<C: Canvas>(
 
     let mut right = Column::new(cols.rest(), gap);
     heading(ui, right.take(line), w(W::UiPeopleHere));
-    let place = right.take(ui.list_height(NEAR_ROWS));
+    let place = right.take(ui.face_list_height(NEAR_ROWS));
     if v.near.who.is_empty() {
         let inner = ui.inset(place);
         ui.paragraph(inner, ui::FAINT, w(W::UiPeopleNobody));
@@ -249,6 +251,7 @@ impl People {
 
     fn people_view(&self, known: &Known<'_>, account: bool, word: Option<&str>) -> View {
         let listed = |who: Vec<String>| Names {
+            faces: who.iter().map(|who| face_in(known.here, who)).collect(),
             rows: who
                 .iter()
                 .map(|who| vec![who.clone(), known.note(who)])

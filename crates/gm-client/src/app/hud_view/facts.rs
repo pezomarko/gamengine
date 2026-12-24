@@ -286,7 +286,7 @@ impl HudFacts {
                 Platform::HERE
             },
             own: Some(own_facts(o, c, pack, seen)),
-            squad: mates(o, pack, seen),
+            squad: mates(o, seen),
             statuses: statuses(c, seen.manifest),
             fresh: o.hud.fresh_cells(),
             tip,
@@ -317,10 +317,7 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
             find("body", &b.key, "name").unwrap_or(&b.name).to_string()
         }),
         bound: body.and(o.hud.journey.as_ref()).map(|j| j.bound),
-        portrait: seen
-            .manifest
-            .and_then(|m| portrait_key(m, Some(pack), build))
-            .map(str::to_string),
+        portrait: face_of(o, seen.manifest, c.my_id),
         pools: [
             (c.own_health.max(0) as f32, d.health.max(1) as f32),
             (c.mover.stamina, d.stamina.max(1.0)),
@@ -330,18 +327,10 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
 }
 
 /// The squad's rows, then the party's other people.
-fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
+fn mates(o: &Online, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
     let mut out = Vec::new();
     for (i, m) in o.squad.iter().enumerate() {
         let (health, alive) = seen.squad.get(i).copied().unwrap_or((None, false));
-        // A companion is a preset by its name: the face of that build's look.
-        let portrait = seen.manifest.and_then(|manifest| {
-            let build = pack
-                .builds
-                .iter()
-                .find(|b| b.name.eq_ignore_ascii_case(&m.name))?;
-            portrait_key(manifest, Some(pack), &build.build).map(str::to_string)
-        });
         out.push(MateFacts {
             id: Id::n("hud.squad", i + 1),
             name: companion_name(&m.name),
@@ -352,7 +341,7 @@ fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts>
                 MateState::Down
             },
             health: health.map(|h| h as f32 / m.max_health.max(1) as f32),
-            portrait,
+            portrait: face_of(o, seen.manifest, m.id),
         });
     }
     for (i, (name, here)) in seen.party.iter().enumerate() {
@@ -366,7 +355,7 @@ fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts>
                 None => MateState::Away,
             },
             health: None,
-            portrait: None,
+            portrait: person_named(o, name).and_then(|id| face_of(o, seen.manifest, id)),
         });
     }
     out
@@ -414,10 +403,7 @@ fn target_facts(
     TargetFacts {
         name: name_of(o, t.id),
         health: t.health.zip(def.map(|d| d.health)),
-        portrait: def
-            .zip(manifest)
-            .and_then(|(d, m)| portrait_key(m, Some(pack), &d.build))
-            .map(str::to_string),
+        portrait: face_of(o, manifest, t.id),
         foe: !friend && def.is_none_or(|d| !d.npc),
         elements: aspects.iter().collect(),
         weak: against(|m| m > 1.0),

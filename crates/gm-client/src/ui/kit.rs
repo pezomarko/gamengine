@@ -53,6 +53,9 @@ pub struct CellView<'v> {
     pub count: Option<u32>,
 }
 
+/// What a face takes of a window's bar (`Ui::window_of`), in dots: the bar's height.
+const BAR_FACE: f32 = 28.0;
+
 /// What a kit button looks like, and its pieces by state (at rest, hot, down, off).
 #[derive(Clone, Copy)]
 enum Look {
@@ -147,6 +150,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
         tabs: &[(&str, &str)],
         tab: &mut usize,
     ) -> Window {
+        self.window_of(id, r, None, title, tabs, tab)
+    }
+
+    /// A window about somebody (whose stall it is, whom one trades with): their face stands
+    /// in the bar before the title. Without a picture the bar is as any window's.
+    pub fn window_of(
+        &mut self,
+        id: &Id,
+        r: Rect,
+        face: Option<&str>,
+        title: (Style, &str),
+        tabs: &[(&str, &str)],
+        tab: &mut usize,
+    ) -> Window {
         let s = self.scale;
         self.ground = Ground::Wood;
         self.canvas.layer(LAYER_PLATES);
@@ -154,7 +171,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let bar = Rect::new(r.x + 3.0 * s, r.y + 3.0 * s, r.w - 6.0 * s, 28.0 * s);
         self.piece(bar, &["window_bar"], WELL, None);
         self.canvas.layer(LAYER_INK);
-        let pad = 10.0 * s;
+        let mut pad = 10.0 * s;
+        if let Some(face) = face {
+            let side = (BAR_FACE - 4.0) * s;
+            let at = Rect::new(bar.x + 3.0 * s, bar.y + (bar.h - side) * 0.5, side, side);
+            self.portrait(at, Some(face), title.1);
+            pad = BAR_FACE * s + 4.0 * s;
+        }
         let tw = self.measure(title.0, title.1);
         let at = Rect::new(bar.x + pad, bar.y, tw, bar.h);
         self.put(title.0, Ink::Gold, at, title.1);

@@ -30,10 +30,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let s = self.scale;
         self.claim(&id);
         let keys = std::mem::take(&mut self.keys);
+        let faces = std::mem::take(&mut self.faces);
         let ids = Self::ids_of(&id, rows.len(), |i| keys.get(i).map_or("", String::as_str));
         let id = id.as_str().to_string();
         let focused = self.focusable(&id);
-        let row_h = self.line() + 2.0 * s;
+        let (row_h, face) = match faces.is_empty() {
+            true => (self.line() + 2.0 * s, 0.0),
+            false => (self.face_row(), self.face_row() - 2.0 * s),
+        };
         let room = ((r.h - 2.0 * s) / row_h).floor().max(1.0) as usize;
         let mut event = ListEvent::None;
         let before = *selected;
@@ -152,11 +156,19 @@ impl<'a, C: Canvas> Ui<'a, C> {
             } else if over && !off {
                 self.canvas.rect(rr.x, rr.y, rr.w, rr.h, BUTTON);
             }
+            if face > 0.0 {
+                let at = Rect::new(rr.x + s, rr.y + s, face, face);
+                let key = faces.get(i).and_then(|f| f.as_deref());
+                self.row_face(at, key, row.first().map_or("", String::as_str));
+            }
             for (c, cell) in row.iter().enumerate() {
                 let from = columns.get(c).copied().unwrap_or(0.0);
                 let to = columns.get(c + 1).copied().unwrap_or(1.0);
-                let x = rr.x + 4.0 * s + (rr.w - 8.0 * s) * from;
-                let shown = self.fit_text((rr.w - 8.0 * s) * (to - from) - 2.0 * s, cell);
+                // The first column stands after the face; the others where they always do.
+                let after = if c == 0 { face } else { 0.0 };
+                let x = rr.x + 4.0 * s + (rr.w - 8.0 * s) * from + after;
+                let room = (rr.w - 8.0 * s) * (to - from) - 2.0 * s - after;
+                let shown = self.fit_text(room, cell);
                 if shown.len() < cell.len() {
                     self.cut.push(cell.clone());
                 }
@@ -168,8 +180,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     RowMark::Plain | RowMark::Picked if c == 0 => TEXT,
                     RowMark::Plain | RowMark::Picked => FAINT,
                 };
-                self.canvas
-                    .text_in(self.face, x, rr.y + 2.0 * s, s, ink, &shown);
+                let y = rr.y + ((row_h - self.line()) * 0.5).round() + s;
+                self.canvas.text_in(self.face, x, y, s, ink, &shown);
             }
             if marks.get(i) == Some(&RowMark::Struck) {
                 let y = rr.y + rr.h * 0.5;
@@ -195,6 +207,26 @@ impl<'a, C: Canvas> Ui<'a, C> {
             event = ListEvent::Picked;
         }
         event
+    }
+
+    /// The small head a row of people begins with: the picture on the well's dark, without
+    /// the frame, which would leave of a head this small a few dots.
+    fn row_face(&mut self, r: Rect, icon: Option<&str>, name: &str) {
+        self.canvas.layer(LAYER_PLATES);
+        self.canvas.rect(r.x, r.y, r.w, r.h, WELL);
+        self.canvas.layer(LAYER_INK);
+        match icon {
+            Some(key) if self.canvas.icon(r.x, r.y, r.w, key, [1.0; 4]) => {
+                self.note(SeenKind::Image, key, r);
+            }
+            _ => {
+                let initial: String = name.chars().take(1).collect();
+                let x = r.x + (r.w - self.canvas.width_in(self.face, self.scale, &initial)) * 0.5;
+                let y = r.y + (r.h - self.ascent()) * 0.5;
+                self.canvas
+                    .text_in(self.face, x.round(), y.round(), self.scale, FAINT, &initial);
+            }
+        }
     }
 
     /// The row of the list `id` the cursor is over, once that list was drawn

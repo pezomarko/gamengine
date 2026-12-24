@@ -82,6 +82,16 @@ pub enum ContentCmd {
         #[arg(long)]
         clip: Option<String>,
     },
+    /// Every look of the bundle beside its face (CONTENT.md 5.3): `<key>.png`, the portrait
+    /// as the sheets of the densest atlas have it, and `<key>_body.png`, the model it was
+    /// baked from, whole, from the front and from its left.
+    Faces {
+        #[arg(long, default_value = "assets/content")]
+        dir: PathBuf,
+        /// The directory the pictures go to.
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Write one of the tool's own flat-coloured props as a .glb (CONTENT.md 7: the
     /// procedural source): sword, greatsword, shield, hammer, musket, pistol.
     Synth {
@@ -177,6 +187,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             println!("content: {key} {place}, {w} x {h} -> {}", out.display());
             Ok(())
         }
+        ContentCmd::Faces { dir, out } => faces(&build(&dir)?, &out),
         ContentCmd::Synth { what, out } => {
             let glb = match what.as_str() {
                 "sword" => gm_ingest::synth::sword_prop(0.85),
@@ -197,6 +208,38 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// `gm-tools content faces --out DIR`: every look's face and the body it is of.
+fn faces(b: &Bundle, out: &Path) -> Result<()> {
+    std::fs::create_dir_all(out)?;
+    let side = atlas::ICON as usize * atlas::MAX_DENSITY as usize;
+    let mut n = 0;
+    for (name, model) in &b.avatars {
+        let Some(a) = b.manifest.avatars.iter().find(|a| {
+            a.file
+                .strip_prefix("avatars/")
+                .and_then(|f| f.strip_suffix(".gmm"))
+                == Some(name)
+        }) else {
+            continue;
+        };
+        let face = gm_ingest::raster::portrait(model, side);
+        let height = model.pivot(rig::bone::HEAD).z * 1.05;
+        let body = gm_ingest::raster::preview(model, height);
+        let edge = gm_ingest::raster::PREVIEW_SIDE as u32;
+        std::fs::write(
+            out.join(format!("{}.png", a.key)),
+            gm_ingest::write::png(side as u32, side as u32, &face),
+        )?;
+        std::fs::write(
+            out.join(format!("{}_body.png", a.key)),
+            gm_ingest::write::png(2 * edge, edge, &body),
+        )?;
+        n += 1;
+    }
+    println!("content: {n} looks and their faces -> {}", out.display());
+    Ok(())
 }
 
 /// `gm-tools content import KIND KEY FILE`: the file packed and put where the standard
@@ -1218,17 +1261,18 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         baked.push(icon.clone());
         Some(icon)
     };
+    // The eight bodies' are drawn before the game (creation, the account's characters), so
+    // they are the atlas's; the cast's and the traders' are met in the world alone and are
+    // art like an ability's picture: they go to the icon sheets (CONTENT.md 8.3).
     for a in manifest.avatars.clone() {
-        // A trader's look (`[[look]]`) has no portrait: a trader is a character, and no
-        // screen shows a face by its look; five of them were 91 KB of the interface.
-        if looks.named.iter().any(|l| l.model == a.key) {
-            continue;
-        }
         let name = a
             .file
             .trim_start_matches("avatars/")
             .trim_end_matches(".gmm");
         if let Some(icon) = face(&a.key, IconSource::Avatar(name.to_string())) {
+            if a.named {
+                sheet.insert(icon.clone());
+            }
             manifest.portraits.push(IconEntry { key: a.key, icon });
         }
     }
