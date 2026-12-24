@@ -1857,8 +1857,9 @@ files that is there: a file that is missing leaves a flat colour, not a hole.
 `scripts/art/textures.py`, run as `scripts/art/build.py textures` (with `--verify` in the
 on-demand `art` workflow): a recipe a tile, from a base-colour sheet of the village kit
 (cut, graded, low frequencies flattened so that it repeats without blotches across a
-square), from a photograph of Poly Haven's painted over (a median, a mode, an unsharp mask,
-fuller colour: grain gone, shapes kept), or drawn by the script. The archives are rows of
+square) or, for the land's straw, bark and leaves, of the fantasy props and stylized
+nature kits (15.7), from a photograph of Poly Haven's painted over (a median, a mode, an
+unsharp mask, fuller colour: grain gone, shapes kept), or drawn by the script. The archives are rows of
 `scripts/art/sources.toml`; the credits are `assets/content/LICENSES.md`, "The world's
 tiles"; everything is CC0. `--verify` compares pixels, not file bytes (a PNG's bytes
 depend on the zlib that wrote it), and the table's `pixels_sha256` is what `gm-tools art
@@ -1966,3 +1967,94 @@ outside the package that moved the cap.
 **Not done**: a second, larger-scale layer over the big ground planes against repetition (LOOK.md
 15.4: not needed at these spans); normal maps (the kit has them; the renderer has no
 light to use them with); the arena's own choice of tiles (its package's).
+
+### 15.7 The land's thirteen (2026-12-24, team World's W9)
+
+The starting valley wants grounds the town never had ("a forest needs tiles that do not
+exist yet": the director's order; the rows are team World's look and inventory, W4 2.2).
+Thirteen rows of `TILES` follow `grass`, so the pack is 47 tiles of 48 (`worldpack::MAX_TILES`,
+`[art] max_textures`). The average is the one the pack's index holds (`world.gmw`, linear
+light, as sRGB); the flat colour is W4 5.2's for that ground, what a blocked-out zone wears.
+The direction is the picture's axis a mark runs along: on a floor qbsp lays the picture's x
+along the world's x and its y along y; on a wall its y is up.
+
+| Tile | Span | From | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|---|
+| `meadow` | 256 | drawn | `grass`'s blades in fresher tones over a greener ground, a few clover and buttercups | 107 128 61 | `bo_grass` 112 140 72 | none |
+| `field_soil` | 256 | Farm Soil | painted; a furrow every 32 texels (half a metre): a trough and a crest | 104 70 41 | `bo_field` 196 176 104 | furrows along x |
+| `field_crop` | 256 | Farm Soil | `field_soil` under a row of green-gold strokes every 64 texels (a metre), on every other crest | 120 109 51 | `bo_field` | rows along x |
+| `earth_road` | 128 | Stony Dirt Path | painted pale at the photograph's own 1k (the stones kept); two ruts at a quarter and three quarters (2 m apart: a cart's wheels), packed smooth by a median over 7 and 9 texels; a grassy crown, a few tufts at the edges | 162 142 111 | `bo_road` 176 156 120 | ruts along x; one repeat across (4 m) is one road |
+| `mud` | 256 | Brown Mud | painted, darker and fuller than `dirt`, wetter patches | 78 56 33 | none | none |
+| `forest_floor` | 256 | Forest Leaves 02 | painted, flattened to 4 % of its low frequencies, dulled toward olive | 96 83 43 | `bo_forest` 76 82 50 | none |
+| `rock` | 256 | Rock Face | painted at 1k (the cracks kept), flattened over 14 texels, a cool grey | 136 129 123 | `bo_rock` 138 134 128 | its streaks along y: upright on a face |
+| `scree` | 256 | Rocky Trail | painted at 1k (the stones kept), greyed toward `rock` | 153 142 131 | `bo_quarry` 186 180 168 | none |
+| `gravel` | 192 | River Small Rocks | painted at 1k, browner and finer than `scree` | 137 120 99 | `bo_quarry` | none |
+| `stone_rough` | 192 | village, `T_RockTrim` | the dungeon's rough courses (`rock_rows`) in a warm grey | 135 128 119 | `bo_stone` 140 140 144 | courses along x |
+| `thatch` | 192 | props, `T_Trim_Props` | the straw strip, its twine left out, on end as each course's ground; fine straws drawn over it in its own tones; eight courses, a shadow under each, the butts above it pale | 143 118 69 | `bo_thatch` 150 128 80 | straws along y, courses along x (as `roof_tile`'s) |
+| `bark` | 128 | nature, `Bark_NormalTree` | the trees' own bark, a notch duller and browner | 103 75 64 | `bo_trunk` 92 72 56 | grooves along y |
+| `leaves` | 256 | nature, `Leaves_NormalTree_C` | the leaf cluster stamped 460 times at random turns and sizes over a dark green, the deeper the darker, recoloured to a summer crown, flattened over 24 texels | 55 85 36 | `bo_canopy` 60 84 44 | none |
+
+Meadow, the road, the forest floor, rock, thatch, bark and leaves lie within 20 of their
+flat colours in every channel (the forest floor's red 20 over: its litter). `stone_rough` is
+warmer than `bo_stone` (blue 25 under). `scree` is 33 to 38 darker than `bo_quarry` and
+within 15 of `bo_rock`; `gravel` is browner and darker still. The two fields are far below
+`bo_field`: a ploughed strip is brown and a growing one green-gold, and the flat colour is a
+field seen from afar at harvest (a grade of `field_crop`, W4 says, not a tile). Mud has no
+flat colour.
+
+**Measured.** A tile's four files are 349,552 bytes as before: the thirteen add 2,272,088
+bytes to a desktop's world share (BC1, both levels), 568,048 to a phone's (ETC2, the base
+chain) and 2,043 to the index (5,622 → 7,665). The pack is now 8,214,472 bytes on a desktop
+and 2,053,712 on a phone; `base.wad` grows from 1,749,636 to 2,637,292 bytes (60 stand-ins),
+and the repository by 4.5 MB of pack files and 4.7 MB of pictures. No map wears them yet,
+so they are in no first session (4.1): `gm-tools budget check` counts them in "the rest of
+the world" (3,606,062 bytes on a desktop and 1,184,738 on a phone with them, measured and
+not capped until the land's own bytes are known) and a first session's world share moves
+only by the index's 2,043 bytes (9,806,734 of 12,582,912 on a desktop, 5,311,658 of
+6,291,456 on a phone). Counted as the gate counted until that day, the whole pack to every
+first session, they would have taken the share over by 829,884 and 204,940 bytes: that is
+why the count was changed first. 47 of 64 names (15.6; the index holds 48,
+`worldpack::MAX_TILES`), 56 of 64 models. Built twice, the 189 files of the pack are the
+same bytes, and so is the WAD.
+
+**Looked at.** The release client of the day (offline, headless, 1920×1080, on a discrete
+GPU) drew each tile on the town as it is built, from a scratch installation whose pack lends
+a new tile to a name the town wears at the same span: the Yard's earth (256) for the grounds,
+its cobbles (128) for the road, the Arena Road's worn way (128, one road wide) for the road
+laid along a road, the Square's paving (192) for gravel, the Yard's wall (192) for rough
+stone, the roofs (192) for thatch, the plastered and timbered storeys (256, 128) for rock,
+leaves and bark. The pinned Blender drew each tile on a 4 by 4 patch beside a 1.75 m figure
+from 2 m and from 30 m at a body's eye, and the pairs that will lie side by side, from the
+BC1 level a desktop samples, decoded (unlit; Cycles' samples in place of the client's mips
+and anisotropy). What was seen: no seam at native pixels on any of them; meadow and grass
+two clear greens, the pasture lighter; the road a cart road with its crown, from 2 m to
+35 m; scree grey and gravel brown; the crag lighter at its scree foot; furrows and rows that
+read at walking pace and become a brown and a green-gold from afar. Pale flakes and dark marks
+of the rock face, and darker streaks the stamps' order left in the leaves, laid a lattice over
+a face of 4 by 4 repeats seen from 30 m: both were flattened harder until it went.
+
+**Decided.**
+
+- `gravel` is a tile of its own and not folded into `scree`: side by side they are two
+  grounds (a stream bed's brown and rounded, spoil's grey and angular). A zone's 32 layers
+  choose which they wear; the valley may leave it out.
+- `rock` is Poly Haven's rock face, the fallback W4 named: the nature kit's rock sheet is an
+  atlas of painted facets for its rock models, islands with smeared gutters between them and
+  one large island of moss, which repeated as a face across 2 by 2 tiles, greyed or not.
+- A stony photograph is painted at its own 1,024 and fitted after (`earth(..., stones=True)`):
+  at 512 the paint's median takes the pebbles. Every new photograph is fitted wrapped
+  (`fit_wrapped`), its edges resampled from the other side; measured, that changes little
+  (the step across the edge against the median step inside: 1.26 → 1.20 for brown mud,
+  1.01 → 1.00 for farm soil) and is kept because it is the right operation.
+- `grass` is now `blades()` called with its own numbers and seeds; its pixels and the other
+  33 tiles' are what they were (`textures.py --verify`).
+
+**Rejected.** The kit's rock sheet (above). The rough band at the top of `T_RockTrim` for
+`stone_rough`: smaller, more irregular stones, but an atlas region with smeared corners.
+The straw strip alone for `thatch`: it read as bamboo blinds and carried its twine binding as
+crosses. Ruts blurred (out of focus) or painted by a mode filter (blocks). The leaves and the
+rock as they first came (the lattice).
+
+**Not done.** The land's blending of two tiles a triangle and its projection on steep
+slopes (the land renderer's: hand-over notes in W9's report); a harvest grade of
+`field_crop`; the valley's choice of its 32 layers.

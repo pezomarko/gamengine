@@ -21,8 +21,15 @@ Every third-party file the art pipelines read (`scripts/art/sources.toml`; `scri
 | Source | Licence | From | File | Bytes | SHA-256 |
 |---|---|---|---|---|---|
 | *KayKit Adventurers 1.0* (Kay Lousberg) (`kaykit-adventurers`) | CC0 1.0 | https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/archive/672074b73ba276876a19e8816ecdc5241817ab47.zip | `KayKit-Character-Pack-Adventures-1.0-672074b.zip` | 6,147,593 | `00777a7b9811a7c7f8dd3fda4e56604f6a93b33673d64557153f354d677b47af` |
+| *Brown Mud* (Rob Tuytel (Poly Haven)) (`polyhaven-brown-mud`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud/brown_mud_diff_1k.jpg | `brown_mud_diff_1k.jpg` | 501,955 | `df3f135c899f10a3b018738343b222cbc67d13e7c76c5d8da834a3d34c984417` |
 | *Dirt Floor* (eye-candy.xyz (Poly Haven)) (`polyhaven-dirt-floor`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirt_floor/dirt_floor_diff_1k.jpg | `dirt_floor_diff_1k.jpg` | 903,417 | `6c2e7f1c5eab8239fec561f255c607d0e3a86046925ba3a8b9340805efc1ab62` |
+| *Farm Soil* (Amal Kumar (Poly Haven)) (`polyhaven-farm-soil`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/farm_soil/farm_soil_diff_1k.jpg | `farm_soil_diff_1k.jpg` | 735,837 | `bfa2850109d1018ecb25342d9f17a5a81e826f7c67edfcaa7c878b60e62cc010` |
+| *Forest Leaves 02* (Rob Tuytel (Poly Haven)) (`polyhaven-forest-leaves-02`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_02/forest_leaves_02_diffuse_1k.jpg | `forest_leaves_02_diffuse_1k.jpg` | 437,891 | `2bac85cdc76927fa7dc311037bbbc4dfa2633ea56eb0a24c9cabe163a68c9aa5` |
+| *River Small Rocks* (Rob Tuytel and Rico Cilliers (Poly Haven)) (`polyhaven-river-small-rocks`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/river_small_rocks/river_small_rocks_diff_1k.jpg | `river_small_rocks_diff_1k.jpg` | 1,028,735 | `adbcaae1f1445d5b49797c71ea2c3f43ccaf7b109f933a427f0d0993d1dbbc51` |
+| *Rock Face* (Greg Zaal and Dario Barresi (Poly Haven)) (`polyhaven-rock-face`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_diff_1k.jpg | `rock_face_diff_1k.jpg` | 732,721 | `cce4b50517161264bdef196f5e247e328ca3739083cd6044ad3cc54d88cb82e2` |
+| *Rocky Trail* (Amal Kumar (Poly Haven)) (`polyhaven-rocky-trail`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_trail/rocky_trail_diff_1k.jpg | `rocky_trail_diff_1k.jpg` | 1,076,180 | `7f20d83cd4a67f9c38abf72f39f5a3749a962e90bdc156998be027b1227a5bd6` |
 | *Rusty Metal 02* (Rob Tuytel (Poly Haven)) (`polyhaven-rusty-metal-02`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_diff_1k.jpg | `rusty_metal_02_diff_1k.jpg` | 564,932 | `adaf094391518b6afe787a123942110aa88ef521c844f970b124420f5ed5d3d9` |
+| *Stony Dirt Path* (eye-candy.xyz (Poly Haven)) (`polyhaven-stony-dirt-path`) | CC0 1.0 | https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stony_dirt_path/stony_dirt_path_diff_1k.jpg | `stony_dirt_path_diff_1k.jpg` | 1,234,067 | `a662000ff3f7f64e23c25d2b8cd5947b9c8fd893510c5ed49c0daa2847004758` |
 | *Universal Base Characters (Standard)* (Quaternius) (`quaternius-base-characters`) | CC0 1.0 | https://quaternius.itch.io/universal-base-characters | `Universal Base Characters[Standard].zip` | 128,968,391 | `fdbf1804c90dfc1ea03e992bff7da2dfd1a79318e13270a660180f9308455f40` |
 | *Modular Character Outfits - Fantasy (Standard)* (Quaternius) (`quaternius-fantasy-outfits`) | CC0 1.0 | https://quaternius.itch.io/modular-character-outfits-fantasy | `Modular Character Outfits - Fantasy[Standard].zip` | 294,347,394 | `c3468b18871cc8c8f05ab14df7712baf22cb9f389cbd870babf130e595187f70` |
 | *Fantasy Props MegaKit (Standard)* (Quaternius) (`quaternius-fantasy-props`) | CC0 1.0 | https://quaternius.itch.io/fantasy-props-megakit | `Fantasy_Props_MegaKit_Standard.zip` | 150,213,360 | `8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e` |
@@ -211,7 +218,7 @@ or picture is in them. All are this project's, CC-BY-SA 4.0 with the content.
 
 The pictures the maps' faces wear (CONTENT.md 15): each a 512×512 PNG made by
 `scripts/art/textures.py` from a sheet or a photograph named here, cut, graded, flattened so
-that it repeats without blotches, or painted over; five are drawn by the script itself.
+that it repeats without blotches, or painted over; seven are drawn by the script itself.
 The archives are sources of `scripts/art/sources.toml`, and "The sources" above gives each
 its address, file, size and SHA-256; only what is made from them is in the repository.
 Each tile's source is its row in `assets/textures/textures.toml` (`source`, `from`), which
@@ -222,10 +229,19 @@ pictures and carry the same licences.
 
 | Files | From | Licence |
 |---|---|---|
-| `cobble.png`, `cobble_worn.png`, `paving.png`, `market_tile.png`, `plaster_warm.png`, `plaster_pale.png`, `timber_wall.png`, `stone_wall.png`, `stone_trim.png`, `brick_red.png`, `roof_tile.png`, `roof_slate.png`, `wood_plank.png`, `wood_dark.png`, `soot_stone.png`, `dng_wall.png`, `dng_wall_damp.png`, `dng_block.png`, `dng_ashlar.png`, `dng_floor.png`, `dng_trim.png`, `dng_pillar.png`, `rune_stone.png`, `altar_stone.png` | *Medieval Village MegaKit (Standard)*, by Quaternius (`quaternius-medieval-village`): the base-colour sheets `T_Brick`, `T_UnevenBrick`, `T_RedBrick`, `T_Plaster`, `T_RoundTiles`, `T_WoodTrim`, `T_RockTrim` | CC0 1.0 |
+| `cobble.png`, `cobble_worn.png`, `paving.png`, `market_tile.png`, `plaster_warm.png`, `plaster_pale.png`, `timber_wall.png`, `stone_wall.png`, `stone_trim.png`, `brick_red.png`, `roof_tile.png`, `roof_slate.png`, `wood_plank.png`, `wood_dark.png`, `soot_stone.png`, `dng_wall.png`, `dng_wall_damp.png`, `dng_block.png`, `dng_ashlar.png`, `dng_floor.png`, `dng_trim.png`, `dng_pillar.png`, `rune_stone.png`, `altar_stone.png`, `stone_rough.png` | *Medieval Village MegaKit (Standard)*, by Quaternius (`quaternius-medieval-village`): the base-colour sheets `T_Brick`, `T_UnevenBrick`, `T_RedBrick`, `T_Plaster`, `T_RoundTiles`, `T_WoodTrim`, `T_RockTrim` | CC0 1.0 |
+| `thatch.png` | *Fantasy Props MegaKit (Standard)*, by Quaternius (`quaternius-fantasy-props`): the straw strip of the trim sheet `T_Trim_Props`, straws drawn over it in its own tones | CC0 1.0 |
+| `bark.png`, `leaves.png` | *Stylized Nature MegaKit (Standard)*, by Quaternius (`quaternius-stylized-nature`): the sheets `Bark_NormalTree` and `Leaves_NormalTree_C` (its leaf cluster, stamped) | CC0 1.0 |
 | `yard_sand.png`, `dirt.png`, `sand.png` | *Dirt Floor*, by eye-candy.xyz (Poly Haven) (`polyhaven-dirt-floor`): the 1k diffuse photograph, painted over | CC0 1.0 |
 | `metal_iron.png` | *Rusty Metal 02*, by Rob Tuytel (Poly Haven) (`polyhaven-rusty-metal-02`): the 1k diffuse photograph, painted over | CC0 1.0 |
-| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
+| `field_soil.png`, `field_crop.png` | *Farm Soil*, by Amal Kumar (Poly Haven) (`polyhaven-farm-soil`): the 1k diffuse photograph, painted over, furrows drawn (and over the crop's, its rows) | CC0 1.0 |
+| `earth_road.png` | *Stony Dirt Path*, by eye-candy.xyz (Poly Haven) (`polyhaven-stony-dirt-path`): the 1k diffuse photograph, painted over, two ruts and a grassy crown drawn | CC0 1.0 |
+| `mud.png` | *Brown Mud*, by Rob Tuytel (Poly Haven) (`polyhaven-brown-mud`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `forest_floor.png` | *Forest Leaves 02*, by Rob Tuytel (Poly Haven) (`polyhaven-forest-leaves-02`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `rock.png` | *Rock Face*, by Greg Zaal and Dario Barresi (Poly Haven) (`polyhaven-rock-face`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `scree.png` | *Rocky Trail*, by Amal Kumar (Poly Haven) (`polyhaven-rocky-trail`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `gravel.png` | *River Small Rocks*, by Rob Tuytel and Rico Cilliers (Poly Haven) (`polyhaven-river-small-rocks`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png`, `grass.png`, `meadow.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
 
 ## The skin (`ui/*.png`) and icons (`icons/*.png`)
 

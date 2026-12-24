@@ -1980,6 +1980,19 @@ unsharp mask to keep the shapes, the colour fuller and then graded): a photograp
 is, under painted bodies, was looked at in the plan's experiment and rejected. Five tiles
 are drawn by the script: coals, three cloths, a pane of warm glass.
 
+The land (2026-12-24, CONTENT.md 15.7) keeps the rule and widens the family to the other
+two kits the props come from: rough dry-stone courses from the village kit's trim sheet,
+thatch from the fantasy props kit's straw strip (the straw the Yard's hay targets are made
+of), bark and leaves from the stylized nature kit's own bark and leaf cluster, so that a
+log or a hedge and the kit's trees beside it agree. No kit has a sheet of open ground, so
+the fields, a cart road, mud, a wood's floor, rock, scree and gravel are seven more of Poly
+Haven's photographs through the paint filter, the stony ones painted at their own size
+first so that the stones keep their shapes. The nature kit's rock sheet, the obvious source
+for crags, is an atlas of its rock models' facets and does not tile; a rock face's
+photograph is used instead. The pasture beside the existing rough grass is drawn by the
+script with the same strokes in fresher colours. Of the 47 tiles, 28 are cut from the kits'
+sheets, 12 come from 9 photographs and 7 are drawn.
+
 ### 15.2 Size
 
 A tile is 512 texels a side on a GPU and covers 64 to 256 units (1.6 to 6.5 m): 2 to 8
