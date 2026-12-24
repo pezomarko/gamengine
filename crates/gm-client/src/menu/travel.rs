@@ -366,7 +366,13 @@ impl Travel {
             W::UiTravelBack
         };
         let close_at = buttons.take(78.0 * s);
-        let close = ui.button(id!("travel.close"), close_at, w(close_words));
+        let close = key_button(
+            ui,
+            (id!("travel.close"), close_at),
+            w(close_words),
+            None,
+            caps.then_some(KeyCode::Escape),
+        );
         // Why Go is off, said by the button itself: the place's own reason, or none picked.
         let off = match (&self.going, picked) {
             (Some(_), _) => self.status(None, place).map(|(words, _)| words),
@@ -376,17 +382,44 @@ impl Travel {
                 .and_then(|shut| self.status(Some(shut), place))
                 .map(|(words, _)| words),
         };
-        let go_at = buttons.rest();
-        let go = ui.button_or(id!("travel.go"), go_at, w(W::UiTravelGo), off.as_deref());
-        if caps {
-            for (at, code) in [(close_at, KeyCode::Escape), (go_at, KeyCode::Enter)] {
-                let cap = keys::cap_of(keys::Input::Key(code));
-                let wide = (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
-                ui.keycap(at.x + at.w - wide - 4.0 * s, at.y + 4.0 * s, cap);
-            }
-        }
+        let go = key_button(
+            ui,
+            (id!("travel.go"), buttons.rest()),
+            w(W::UiTravelGo),
+            off.as_deref(),
+            caps.then_some(KeyCode::Enter),
+        );
         (go, close)
     }
+}
+
+/// A button with the cap of the screens' key that presses it at its right end (mockup
+/// 17's "Close [Esc]", "Go [Enter]"), off for a reason or on. The kit's `button_key` and
+/// `button_lead_key` (its second pull request) take its place in a line each.
+fn key_button<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    (id, at): (Id, Rect),
+    words: &str,
+    off: Option<&str>,
+    key: Option<KeyCode>,
+) -> bool {
+    let s = ui.scale;
+    let pressed = ui.button_or(id, at, words, off);
+    if let Some(code) = key {
+        let cap = keys::cap_of(keys::Input::Key(code));
+        let wide = (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
+        ui.keycap(at.x + at.w - wide - 4.0 * s, at.y + 4.0 * s, cap);
+    }
+    pressed
+}
+
+/// The mark of the journey's next place at the right of its row, its right edge at
+/// `right`: red words until the kit's `chip` draws mockup 17's. Returns its left edge.
+fn next_mark<C: Canvas>(ui: &mut Ui<'_, C>, right: f32, y: f32) -> f32 {
+    let words = w(W::UiTravelNext);
+    let x = (right - ui.measure(Style::Small, words)).round();
+    ui.text(Style::Small, Ink::Bad, x, y, words);
+    x
 }
 
 /// `text` wrapped to `room.2` pixels from `(room.0, room.1)`, a line of the style under
@@ -449,15 +482,14 @@ fn row<C: Canvas>(
             Ink::Dim,
         ),
     };
-    let note_w = ui.measure(Style::Small, &note.0);
-    let note_x = at.x + at.w - 6.0 * s - note_w;
-    ui.text(
-        Style::Small,
-        note.1,
-        note_x.round(),
-        mid(ui, Style::Small, at),
-        &note.0,
-    );
+    let (right, y) = (at.x + at.w - 6.0 * s, mid(ui, Style::Small, at));
+    let note_x = if next && shut.is_none() {
+        next_mark(ui, right, y)
+    } else {
+        let x = (right - ui.measure(Style::Small, &note.0)).round();
+        ui.text(Style::Small, note.1, x, y, &note.0);
+        x
+    };
     let room = (x, at.y + 18.0 * s, note_x - 8.0 * s - x);
     match shut {
         Some(Shut::Locked(when)) => {

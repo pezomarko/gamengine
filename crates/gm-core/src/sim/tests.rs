@@ -4885,3 +4885,48 @@ fn a_build_set_where_the_body_stands_keeps_pools_rounds_and_cooldowns() {
     assert!(!zone.set_build(a, was).unwrap());
     assert_eq!(zone.player(a).unwrap().sheet.build, swapped);
 }
+
+/// PROTOCOL.md 7.5: a commander and its companions walk through each other; nobody else
+/// walks through either, and two companions do not walk through each other.
+#[test]
+fn a_commander_walks_through_its_own_companion_and_a_stranger_does_not() {
+    use crate::collide::BoxWorld;
+    // A doorway one body wide along x, the companion standing in it.
+    let mut world = BoxWorld::floor();
+    world.push(Vec3::new(-32.0, -600.0, 0.0), Vec3::new(32.0, -20.0, 200.0));
+    world.push(Vec3::new(-32.0, 20.0, 0.0), Vec3::new(32.0, 600.0, 200.0));
+    // How far along x a walker gets in two seconds of holding forward.
+    let walk = |walker_leads: bool, walker_follows: bool, both_follow: bool| {
+        let rate = TickRate::COMBAT;
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let mut body = |x: f32| zone.add_player_at(build.clone(), 0, Vec3::new(x, 0.0, 24.0), 0.0);
+        let (walker, stander, other) = (body(-150.0), body(0.0), body(-900.0));
+        if walker_leads {
+            zone.set_commander(stander, walker);
+        }
+        if walker_follows {
+            zone.set_commander(walker, stander);
+        }
+        if both_follow {
+            zone.set_commander(walker, other);
+            zone.set_commander(stander, other);
+        }
+        for t in 1..=128 {
+            let input = Input {
+                forward: 1.0,
+                ..Input::default()
+            };
+            zone.queue_input(walker, t, input, 0);
+            zone.queue_input(stander, t, Input::default(), 0);
+            zone.step(&world);
+        }
+        let stood = zone.player(stander).unwrap().mover.mv.origin;
+        assert!(stood.truncate().length() < 1.0, "it was pushed: {stood}");
+        zone.player(walker).unwrap().mover.mv.origin.x
+    };
+    assert!(walk(true, false, false) > 100.0, "the commander");
+    assert!(walk(false, true, false) > 100.0, "the companion");
+    assert!(walk(false, false, false) < -31.0, "a stranger");
+    assert!(walk(false, false, true) < -31.0, "two of one squad");
+}

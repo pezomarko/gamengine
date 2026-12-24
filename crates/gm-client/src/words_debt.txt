@@ -24,23 +24,6 @@ entering | entering a-zone-with-a-long-name
 entering | waiting for the zone
 equipment | Bag
 equipment | asking the hub
-forge | a craft needs exactly one core and one frame
-forge | armour
-forge | catalyst
-forge | core
-forge | cuirass
-forge | edge 30 of 250  the standard
-forge | forge
-forge | frame
-forge | frame: nothing
-forge | frame: oak
-forge | iron  a core, for crafting
-forge | makes: sword  a weapon, 40 of 250
-forge | oak  a frame, for crafting
-forge | opal  a gem, for crafting
-forge | put a core and a frame in, from the parts beside
-forge | sword
-forge | weapon
 gm body | Full health, stamina and focus, every cooldown ready, every status gone. A dead body respawns as it does.
 gm build | Brute  |  colossus  |  body skill: Charge
 gm build | The weapon in your right hand is your blow and your second move; the thing in your left is your guard. Empty-handed: Greatsword, Shield bash and Shield wall.  Body skill: Charge, always the first active, at no cost.
@@ -128,11 +111,6 @@ sheet | ward
 sheet | x0.67
 sheet | x0.80
 sheet | x1.20
-smithy | asking the hub
-smithy | edge 30 of 250  the standard
-smithy | frames
-smithy | iron  a core, for crafting
-smithy | opal  a gem, for crafting
 stall | asking the hub
 stall | crossbow
 stall | electric -11.1%  other elements -9.9%
@@ -144,10 +122,3 @@ storage | slash +11.0%  electric +9.5%
 storage | storage
 storage | sword
 storage | you wear: slash +11.0%  air +9.5%
-tavern | frostweaver: infiltrator in leather, support
-tavern | hired 12x
-tavern | tavern
-trade | coin  100,000,000 g
-trade | coin  100,000,000 g  new
-trade | crossbow
-trade | cuirass
