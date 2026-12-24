@@ -64,6 +64,11 @@ tiles, 128 spawns; the tutorial dungeon of Phase 7, SKILLS.md 5; and the vocabul
 ground, below). Each takes `--check`, which writes nothing and fails unless the committed
 file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 
+`map gen-props [--out PATH]` (default `target/maps/props.map`) writes a court with every
+model of the scenery table standing in it with its row's colliders (LOOK.md 15.5): for
+looking at the pack in the client and for the bench, not a game map and never committed.
+`map build` it with `--out` beside it.
+
 ## Client flags
 
 | Flag | Effect |
