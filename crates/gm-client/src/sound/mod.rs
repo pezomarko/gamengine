@@ -58,6 +58,67 @@ pub fn ears(listener: Listener, at: Option<Vec3>) -> Option<(f32, f32)> {
     Some((gain * angle.cos(), gain * angle.sin()))
 }
 
+/// What `Sound::feed` does, without a device: every new sample of every entity, in tick
+/// order, up to the render tick, read into the scene, and the removal of what the render
+/// tick has passed. A sample is read once the render tick has reached its tick, as the
+/// picture takes it (FEEL.md 3.1). Returns the entities first seen, by kind.
+pub(crate) fn read_tracks(
+    scene: &mut Scene,
+    tracks: &std::collections::BTreeMap<u32, gm_net::client::Track>,
+    render_tick: f32,
+    hits_world: &dyn Fn(Vec3, Vec3) -> bool,
+) -> [u32; 3] {
+    use gm_net::quant::{dequantize_pos3, wire_to_pitch, wire_to_yaw};
+    use gm_net::snapshot::{SpawnInfo, flags};
+    let mut saw = [0; 3];
+    for (&id, track) in tracks {
+        if track.removed_at.is_some_and(|at| render_tick >= at as f32) {
+            // (Idempotent: an entity already let go of is not known.)
+            scene.removed(id, hits_world);
+            continue;
+        }
+        for &(tick, ref e) in &track.samples {
+            if tick as f32 > render_tick {
+                break;
+            }
+            let (kind, owner, harmful) = match e.spawn {
+                SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false),
+                SpawnInfo::Projectile { owner, .. } => (cues::Kind::Projectile, owner, true),
+                SpawnInfo::Area { owner, harmful, .. } => (cues::Kind::Area, owner, harmful),
+            };
+            let first = scene.sample(Sample {
+                id,
+                kind,
+                tick,
+                pos: Vec3::from(dequantize_pos3(e.pos)),
+                anim: e.anim,
+                on_ground: e.flags & flags::ON_GROUND != 0,
+                health: e.health,
+                owner,
+                harmful,
+                dir: if kind == cues::Kind::Projectile {
+                    gm_core::sim::view_dir(wire_to_yaw(e.yaw), wire_to_pitch(e.pitch))
+                } else {
+                    Vec3::ZERO
+                },
+            });
+            if first {
+                saw[e.spawn.kind() as usize] += 1;
+            }
+        }
+    }
+    // A track dropped before its removal was read (the tracks are pruned by the same
+    // clock): the entity is gone all the same.
+    let dropped: Vec<u32> = scene
+        .known()
+        .filter(|id| !tracks.contains_key(id))
+        .collect();
+    for id in dropped {
+        scene.removed(id, hits_world);
+    }
+    saw
+}
+
 /// What the client plays through.
 #[cfg(not(target_arch = "wasm32"))]
 enum Out {
@@ -220,53 +281,9 @@ impl Sound {
         render_tick: f32,
         hits_world: &dyn Fn(Vec3, Vec3) -> bool,
     ) {
-        use gm_net::quant::{dequantize_pos3, wire_to_pitch, wire_to_yaw};
-        use gm_net::snapshot::{SpawnInfo, flags};
-        for (&id, track) in tracks {
-            if track.removed_at.is_some_and(|at| render_tick >= at as f32) {
-                // (Idempotent: an entity already let go of is not known.)
-                self.scene.removed(id, hits_world);
-                continue;
-            }
-            for &(tick, ref e) in &track.samples {
-                if tick as f32 > render_tick {
-                    break;
-                }
-                let (kind, owner, harmful) = match e.spawn {
-                    SpawnInfo::Player { .. } => (cues::Kind::Body, 0, false),
-                    SpawnInfo::Projectile { owner, .. } => (cues::Kind::Projectile, owner, true),
-                    SpawnInfo::Area { owner, harmful, .. } => (cues::Kind::Area, owner, harmful),
-                };
-                let first = self.scene.sample(Sample {
-                    id,
-                    kind,
-                    tick,
-                    pos: Vec3::from(dequantize_pos3(e.pos)),
-                    anim: e.anim,
-                    on_ground: e.flags & flags::ON_GROUND != 0,
-                    health: e.health,
-                    owner,
-                    harmful,
-                    dir: if kind == cues::Kind::Projectile {
-                        gm_core::sim::view_dir(wire_to_yaw(e.yaw), wire_to_pitch(e.pitch))
-                    } else {
-                        Vec3::ZERO
-                    },
-                });
-                if first {
-                    self.saw[e.spawn.kind() as usize] += 1;
-                }
-            }
-        }
-        // A track dropped before its removal was read (the tracks are pruned by the same
-        // clock): the entity is gone all the same.
-        let dropped: Vec<u32> = self
-            .scene
-            .known()
-            .filter(|id| !tracks.contains_key(id))
-            .collect();
-        for id in dropped {
-            self.scene.removed(id, hits_world);
+        let saw = read_tracks(&mut self.scene, tracks, render_tick, hits_world);
+        for (all, new) in self.saw.iter_mut().zip(saw) {
+            *all += new;
         }
     }
 

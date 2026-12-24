@@ -75,6 +75,9 @@ pub(crate) struct Online {
     pub(super) awaiting_map: Option<u64>,
     /// What the HUD keeps of the zone (LOOK.md 3): `app/hud_view/state.rs`.
     pub(super) hud: HudState,
+    /// The stance each body was drawn in the frame before, the own one's under `OWN`:
+    /// what tells a blow that struck between two frames (`struck_stance`).
+    pub(super) drawn: HashMap<u32, u8>,
 }
 
 impl Online {
@@ -100,6 +103,58 @@ pub(super) struct Entry {
 /// How far a seat brings the own eye under the standing one (SKILLS.md 2): 18 u over the
 /// feet, a little under the crouched eye's 24.
 const SIT_DROP: f32 = 28.0;
+
+/// The own body's running script, as the prediction has it: the ability, and how many
+/// ticks into it the predicted tick is.
+fn own_script_of(c: &ClientState) -> Option<(&gm_core::vocab::Ability, u32)> {
+    let s = c.mover.script?;
+    let ability = c.sheet.kit.abilities.get(s.ability as usize)?;
+    let elapsed = gm_core::sim::tick_delta(c.tick, s.started).max(0) as u32;
+    Some((ability, elapsed))
+}
+
+/// The own body's stance as the frame draws it (LOOK.md 13): what the zone says of it,
+/// except that its own script is shown from the prediction, a round trip sooner, at the
+/// predicted tick (`own_script_of`): its swing on the tick the blow becomes active.
+fn own_anim_of(c: &ClientState) -> u8 {
+    use gm_core::sim::anim;
+    let said = c.own_anim;
+    if !c.synced() {
+        anim::IDLE
+    } else if !c.own_alive
+        || !(anim::acts(said) || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
+    {
+        // Dead, staggered, commanding, dashing, guarding: the zone's word.
+        said
+    } else if c.mover.seated() {
+        anim::SIT
+    } else if let Some((ability, elapsed)) = own_script_of(c) {
+        gm_core::sim::script_anim(ability, elapsed)
+    } else if !c.mover.mv.on_ground {
+        // The feet are predicted here, so their stance is too: a run that waited for the
+        // zone's word slid for a round trip before the legs moved (and the script over
+        // here and not yet there is the same case).
+        anim::AIR
+    } else if c.mover.ground_speed() > 10.0 {
+        anim::RUN
+    } else {
+        anim::IDLE
+    }
+}
+
+/// The stance the effects are told a body is in this frame (FEEL.md 3.2): the drawn one,
+/// except that a blow drawn in its wind-up the frame before (`was`) and in its recovery now
+/// struck in between, as the sound hears it (SOUND.md 3): its swing was shorter than a
+/// frame, or than its band's interval, so no frame drew it. It is told as the swing, so its
+/// slash is made on the frame its clip passes the strike and its swing is heard.
+fn struck_stance(was: Option<u8>, drawn: u8) -> u8 {
+    use gm_core::sim::anim;
+    if was == Some(anim::WINDUP) && drawn == anim::RECOVER {
+        anim::SWING
+    } else {
+        drawn
+    }
+}
 
 /// How far a body's head is lower than standing (MODES.md 3.5): by its record's flag.
 fn crouch_drop_of(e: &gm_net::client::RenderEntity) -> f32 {
@@ -163,6 +218,7 @@ pub(super) fn online(
         zone_name: entry.zone_name,
         backlog: VecDeque::new(),
         awaiting_map: None,
+        drawn: HashMap::new(),
     })
 }
 
@@ -1968,6 +2024,7 @@ impl App {
                 let act = gm_model::anim::Act::of(&d.ability, predicted.dt);
                 a.avatars.acting(e.id, act, Some(&d.key));
             }
+            let was = o.drawn.insert(e.id, e.anim);
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: e.id,
@@ -1975,7 +2032,7 @@ impl App {
                     chest: crate::fx::chest_of(e.flags & gm_net::snapshot::flags::CROUCHED != 0)
                         * size,
                     yaw: e.yaw,
-                    anim: e.anim,
+                    anim: struck_stance(was, e.anim),
                     swing,
                     // (A stranger's swing hurts whom it meets, as a foe's does.)
                     side: if side == BodySide::Friend {
@@ -2253,46 +2310,17 @@ impl App {
     /// script is shown from the prediction, a round trip sooner; and so is the place its
     /// swing lands, which is what a hand aims with. Returns the stance.
     fn own_stance(&mut self, predicted: &Predicted, seen: &Seen) -> u8 {
-        let Some(o) = self.online.as_ref() else {
+        let Some(o) = self.online.as_mut() else {
             return gm_core::sim::anim::IDLE;
         };
         let Some(c) = o.client.as_ref() else {
             return gm_core::sim::anim::IDLE;
         };
         let feet_under = Vec3::Z * Hull::Player.mins().z;
-        let own_script = c.mover.script.and_then(|s| {
-            let ability = c.sheet.kit.abilities.get(s.ability as usize)?;
-            let elapsed = gm_core::sim::tick_delta(c.tick, s.started).max(0) as u32;
-            Some((ability, elapsed))
-        });
-        let own_anim = {
-            use gm_core::sim::anim;
-            let said = c.own_anim;
-            if !c.synced() {
-                anim::IDLE
-            } else if !c.own_alive
-                || !(anim::acts(said) || matches!(said, anim::IDLE | anim::RUN | anim::AIR))
-            {
-                // Dead, staggered, commanding, dashing, guarding: the zone's word.
-                said
-            } else if c.mover.seated() {
-                anim::SIT
-            } else if let Some((ability, elapsed)) = own_script {
-                gm_core::sim::script_anim(ability, elapsed)
-            } else {
-                // The feet are predicted here, so their stance is too: a run that waited
-                // for the zone's word slid for a round trip before the legs moved (and
-                // the script over here and not yet there is the same case).
-                if !c.mover.mv.on_ground {
-                    anim::AIR
-                } else if c.mover.ground_speed() > 10.0 {
-                    anim::RUN
-                } else {
-                    anim::IDLE
-                }
-            }
-        };
+        let own_script = own_script_of(c);
+        let own_anim = own_anim_of(c);
         if c.synced() {
+            let was = o.drawn.insert(OWN, own_anim);
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: OWN,
@@ -2300,7 +2328,7 @@ impl App {
                     // Under the eye in the first person, so the slash crosses the view.
                     chest: crate::fx::chest_of(c.mover.crouched),
                     yaw: c.mover.yaw,
-                    anim: own_anim,
+                    anim: struck_stance(was, own_anim),
                     swing: own_script.and_then(|(ability, _)| swing_of(ability, predicted.dt)),
                     side: crate::fx::Side::Own,
                     health: Some(c.own_health.clamp(0, u16::MAX as i32) as u16),
@@ -2587,6 +2615,9 @@ impl App {
             .chain([OWN])
             .collect();
         self.view.facings.retain(|k, _| drawn.contains(k));
+        if let Some(o) = self.online.as_mut() {
+            o.drawn.retain(|k, _| drawn.contains(k));
+        }
     }
 
     /// The own body as the viewport shows it: in the first person the view model
@@ -2803,3 +2834,6 @@ impl App {
 fn tone_of(good: bool) -> Tone {
     if good { Tone::Good } else { Tone::Bad }
 }
+
+#[cfg(test)]
+mod strike;

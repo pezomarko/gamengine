@@ -58,14 +58,23 @@ What is dressed, in the order it happens. Each beat has a look and a sound.
 A picture and a sound belong together when they are made from the same moment. The rules:
 
 1. **A sample's state takes effect at its own tick.** A body's discrete state in a
-   snapshot (its stance, the ability it acts) takes effect when the render tick reaches
-   that sample's tick: for the drawn pose, for the effects and for the sound alike.
-   (Before this contract the picture took the nearer of two samples, half an interval
-   early, and the sound waited for the tick: up to 47 ms apart for a far body at 64 Hz.)
+   snapshot (its stance, the ability it acts, the flags that switch its look, its
+   statuses, the health the wire carries for it) takes effect when the render tick
+   reaches that sample's tick: for the drawn pose, for the effects and for the sound
+   alike. Its place and its angles still glide between the two samples around the render
+   tick (PROTOCOL.md 7.3). (Before this contract the picture took the nearer of two
+   samples, half an interval early, and the sound waited for the tick: up to 47 ms apart
+   for a far body at 64 Hz.)
 2. **The strike is the swing's first tick.** For another body it is the tick of the
-   sample that turns its stance to the swing. For one's own body it is the predicted tick
-   on which the blow becomes active. The clip's strike mark, the slash and the strike's
-   sound are made on the first frame whose render tick has reached it.
+   sample that turns its stance to the swing, or, for a blow shorter than its band's
+   interval, whose wind-up's next sample is its recovery's, the tick of that sample. For
+   one's own body it is the predicted tick on which the blow becomes active. The clip's
+   strike mark, the slash and the strike's sound are made on the first frame whose tick
+   has reached it: the render tick for another body, for one's own the predicted tick the
+   frame shows it at. A blow whose swing no frame drew (it was shorter than a frame)
+   struck between two frames: the frame that draws its recovery makes its slash, as its
+   clip passes the strike and its sound starts there (a wind-up straight to a recovery is
+   a swing, as SOUND.md 3 hears it).
 3. **The own body is heard when it strikes, not when it begins.** A wind-up may have a
    sound of its own; the strike's sound is at the strike.
 4. **A thing is heard once.** One's own bolt sounds at its predicted release and not again
@@ -108,13 +117,28 @@ that is not marked "by design, because".
 
 ## 8. How it is proved
 
-- **The strike test** (`gm-client`, beside the cue tests): one scripted body (idle, a
+- **The strike test** (`gm-client`, `app/online/strike.rs`): one scripted body (idle, a
   wind-up, a swing, a recovery, idle) sampled as the wire samples it in every update band,
   at 64 Hz and at 20 Hz, drawn at 30, 60 and 144 frames a second. On every frame the drawn
   state, the effects and the sound are asked what they do. The clip's strike, the slash
   and the strike's sound fall in the same frame, and that frame is the first whose render
   tick has reached the swing's tick. The same for one's own predicted body, and for a hit
   that arrives before its blow is drawn.
+
+  As built (2026-12-24), `another_body_s_strike_is_one_frame`: the sword's and the
+  dagger's ticks of the test pack (swings of 4 and 3 ticks at 64 Hz, 2 and 1 at 20 Hz);
+  every band at both rates and every phase of each band's schedule, with the rest sample,
+  each snapshot 40 ms on its way; seven offsets of the first snapshot within a frame at
+  each frame rate: 546 cases. Each frame is drawn as `online_frame` draws it: the render
+  tick from the time since the newest snapshot, the drawn state of
+  `ClientState::others_at`, the effects of `Effects::fighter` (told the stance
+  `struck_stance` gives it, which makes rule 2's last sentence), an `Animator` over a
+  made-up blow that stands still to its strike mark and moves after it (the first frame
+  whose pose has moved is the frame the clip passed its strike, whatever the fades), and
+  the same samples read into a sound scene (`read_tracks`, which `Sound::feed` is). It
+  sits beside `online.rs` because it draws with what lives there; `check-sound.sh`'s test
+  lines do not run it, the fast lane does. On the branch before rules 1 and 2 were kept,
+  504 of its cases failed (9).
 - **The reel**: for every ability a contact sheet of 1920x1080 frames (wind-up, strike,
   impact) and a line in a script that plays all of them in order for a person.
 - **The kit's WAV**: one sound file per body's kit, rendered by the game
@@ -131,6 +155,34 @@ that is not marked "by design, because".
   the strike off the server's tick); sound sets and effect recipes as content tables with
   the patches kept as code (rejected: patches as data, a change of docs/SOUND.md 1.2 for
   no gain yet).
+- 2026-12-24. Rules 1 and 2 kept for other bodies (package AP3, coder seat). The drawn
+  state takes the sample the render tick has reached (`ClientState::others_at`); nothing
+  else read the nearer sample but the replay viewer (below). What is drawn later than
+  before: every change of another body's stance, acted ability, flags, statuses and
+  health, by half its band's interval, which is when it was already heard: 7.8 ms to 512
+  units, 15.6 ms to 1,536 and 46.9 ms beyond at 64 Hz; 25 ms to 1,536 units and 50 ms
+  beyond at 20 Hz. Bots read at whole render ticks, where within the full-rate band both
+  rules give the same state (the rest sample puts a change a tick after its last sample),
+  so their guard and their sparring, which look within 420 units, are unchanged; a far
+  body's change reaches them one tick later (the half band at 64 Hz, the far band at
+  20 Hz) or three (the far band at 64 Hz). Measured by the strike test on the branch
+  before: 504 of its 546 cases of another body wrong, the slash and the clip 1 to 8
+  frames (7 to 67 ms) before the sound, and 127 with no slash at all; after: none.
+  Decided by the coder, for the architect to confirm: a blow whose swing no frame drew
+  (126 of those cases had no sample of the swing in the far bands; one had a 2-tick
+  swing between two frames at 30 fps) is told to the effects as its swing on
+  the frame that draws its recovery, by the sound's own rule (`struck_stance`). Rejected:
+  leaving it without a slash; the same rule inside `fx.rs`, a file this package was not
+  given (it would read better there, and does the same).
+- Open, for the architect, after AP3:
+  1. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
+     its first sample before the render tick reaches it), a render delay (94 to 250 ms)
+     before its burst is heard; drawing it from its tick, as a bolt is drawn since
+     2026-12-24, keeps rule 1 for areas and shows every area that much later, its
+     telegraph included;
+  2. the replay viewer keeps the nearer sample (`crates/gm-replay/src/play.rs:22`); it is
+     silent and draws no slash, so nothing disagrees with it, and its stances turn half a
+     tick early.
 - Open, for the owner:
   1. what "a sound of its own" means: families of patches by kind with each ability its
      own pitch, gain and layers (fits the 2 MiB of patches) or a patch an ability (about

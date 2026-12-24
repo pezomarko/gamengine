@@ -101,7 +101,11 @@ two consecutive samples of one entity**, so that a body standing in a state make
 sound, a frame drawn twice makes none twice, two snapshots that arrived between two
 frames both sound, and nothing depends on the frame rate or the render time's jitter.
 The first sample of an entity reads no transition: nothing is inferred about what was
-not seen (a body that came into sight mid-swing does not swing).
+not seen (a body that came into sight mid-swing does not swing). Since 2026-12-24 the
+picture takes a sample's state at the same tick (FEEL.md 3.1; it took the nearer of two
+samples, half a band's interval earlier): a body's swing is drawn, its slash made and its
+clip at its strike on the frame its `swing` starts, and a blow whose wind-up goes straight
+to its recovery between two frames is a swing for the effects as it is here.
 
 | Change in a body's samples | Cue |
 |---|---|
