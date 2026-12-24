@@ -149,7 +149,15 @@ fn own_anim_of(c: &ClientState) -> u8 {
 /// What the zone says of the own bolts, told to the ones drawn from the hand (LOOK.md
 /// 13.8): each zone's bolt of an own shot, the first place it was seen at, and, once it is
 /// gone, the last and how much of its way was unseen after it. `dt`: a tick's seconds.
-fn heard_own_bolts(c: &ClientState, effects: &mut crate::fx::Effects, dt: f32) {
+/// `in_sight`: whether a place is in what the own eye sees (its leaf's PVS): the zone sends
+/// a bolt only while it is (`gm-server`'s session, by the eye's PVS), so one whose way on left it went out of
+/// sight, and met nothing to be heard (FEEL.md 9: review RA1, F3).
+fn heard_own_bolts(
+    c: &ClientState,
+    effects: &mut crate::fx::Effects,
+    dt: f32,
+    in_sight: &dyn Fn(Vec3) -> bool,
+) {
     let place =
         |e: &gm_net::snapshot::EntityState| Vec3::from(gm_net::quant::dequantize_pos3(e.pos));
     for (&id, track) in c.tracks() {
@@ -172,6 +180,14 @@ fn heard_own_bolts(c: &ClientState, effects: &mut crate::fx::Effects, dt: f32) {
             let more = gm_core::sim::tick_delta(track.seen, *at) + 1;
             (place(last), more as f32 * dt)
         });
+        // Its way on from its last sample, out of the eye's sight: gone from sight, not met.
+        let before = track
+            .samples
+            .iter()
+            .rev()
+            .nth(1)
+            .map_or(place(last), |(_, e)| place(e));
+        let gone = gone.filter(|(last, _)| in_sight(*last + (*last - before)));
         effects.heard(input_tick, id, place(first), gone);
     }
 }
@@ -2617,7 +2633,14 @@ impl App {
         let Some(c) = o.client.as_ref().filter(|_| self.scene.effects.flying()) else {
             return;
         };
-        heard_own_bolts(c, &mut self.scene.effects, dt);
+        // (The eye's row of the PVS, made only when a bolt is gone from the snapshots.)
+        let (bsp, eye) = (&self.bsp, c.mover.eye());
+        let row = std::cell::OnceCell::new();
+        let in_sight = |p: Vec3| {
+            let row = row.get_or_init(|| bsp.decompress_pvs(bsp.leaf_for_point(eye)));
+            gm_bsp::Bsp::leaf_in_pvs(row, bsp.leaf_for_point(p))
+        };
+        heard_own_bolts(c, &mut self.scene.effects, dt, &in_sight);
         let bodies: Vec<_> = rpg_bodies_of(c, o.team)
             .iter()
             .map(|b| (b.id, b.capsule()))

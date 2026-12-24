@@ -628,6 +628,19 @@ that is not marked "by design, because".
   body's on its striker's drawn strike, as before. Rejected (the architect's): holding the
   stagger, its sound and the bar to the word's frame (the knock-back cannot be held, so the
   body would move before it is seen to be struck).
+- 2026-12-24. An own bolt gone from sight is not heard to land (package AP6a, part 0; review
+  RA1, F3). Rule 4's second half rejected "an impact for an end the zone set within its
+  time (an end of time, or the copy gone from sight)", but the code took every zone's bolt
+  missing from the newest snapshot for a meeting, and the zone sends a bolt only while its
+  leaf is in the PVS of the client's eye: a bolt let go down a street whose shooter stepped
+  behind a corner was heard to land in the air where it was last seen. Now a zone's bolt
+  whose way on from its last sample (one step more) is out of the own eye's PVS went out of
+  sight (`heard_own_bolts`, the client's own `Bsp::leaf_in_pvs`): its drawn bolt flies on by
+  the client's picture and is heard only where that ends on something. The strike test's
+  own bolt has the case (`End::LeftSight`, the wire of `End::Unseen` with the way on out of
+  sight): 210 cases, 0 wrong; heard as a meeting, its 42 were wrong. Not kept: a bolt seen
+  by a squad member's eye only (the zone sends those too), which this client would take for
+  gone from sight; a party's eyes are not the client's to know.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

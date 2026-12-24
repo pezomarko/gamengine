@@ -911,6 +911,9 @@ enum End {
     Unseen,
     /// In the air, its time up: nothing to hear.
     Air,
+    /// Gone from the zone's snapshots where `Unseen` is, because its way on left what the own
+    /// eye sees (review RA1, F3): no meeting, nothing to hear where it was last seen.
+    LeftSight,
 }
 
 /// What a case of the own bolt found: the last frame the bolt was drawn (its drawn flight
@@ -975,7 +978,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
                 .expect("in its way");
             from.x + (far.x - from.x) * t
         }
-        End::Unseen => 500.0,
+        End::Unseen | End::LeftSight => 500.0,
         End::Air => f32::INFINITY,
     };
     let others = |bolt: Option<EntityState>| -> Vec<EntityState> {
@@ -1064,7 +1067,10 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         let seen = c.others_at(t);
         // `App::own_bolts`, then `App::told`.
         if effects.flying() {
-            heard_own_bolts(&c, &mut effects, dt);
+            // (A box world has no PVS: everything is in sight, but where the case says the
+            // bolt left it.)
+            let in_sight = |p: Vec3| end != End::LeftSight || p.x < 500.0;
+            heard_own_bolts(&c, &mut effects, dt, &in_sight);
             let bodies: Vec<_> = rpg_bodies_of(&c, 1)
                 .iter()
                 .map(|b| (b.id, b.capsule()))
@@ -1432,7 +1438,7 @@ fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
     // How many frames (and milliseconds) the word of the hit came before the drawn bolt ended
     // on the body: what the combo counter was early by when it counted on the word's coming.
     let mut early: Vec<(i64, f32)> = Vec::new();
-    for end in [End::Wall, End::Body, End::Unseen, End::Air] {
+    for end in [End::Wall, End::Body, End::Unseen, End::Air, End::LeftSight] {
         for rate in [TickRate::COMBAT, TickRate::TOWN] {
             let hz = rate.hz();
             for fps in FPS {
@@ -1440,7 +1446,7 @@ fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
                     let found = own_bolt_case(rate, fps, p as f32 / PHASES as f32, end);
                     counted += 1;
                     let fine = match end {
-                        End::Air => found.impacts == 0 && found.combo == 0,
+                        End::Air | End::LeftSight => found.impacts == 0 && found.combo == 0,
                         End::Body => {
                             found.impacts == 1
                                 && found.impact == found.ended
