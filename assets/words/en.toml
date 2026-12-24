@@ -1854,7 +1854,7 @@ text = "You are {effect}: the red plate over the bar. It runs out by itself."
 
 [teach.cleanse]
 text = "You are {effect}. Go to the shrine and press {k.use} to wash it off."
-text_touch = "You are {effect}. Go to the shrine and tap E to wash it off."
+text_touch = "You are {effect}. Go to the shrine to wash it off."
 
 [teach.next_target]
 text = "{k.next} chooses the next enemy in sight."
