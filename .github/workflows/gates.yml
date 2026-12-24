@@ -43,9 +43,10 @@ jobs:
             run: BOTS=32 SECS=10 scripts/check-swarm.sh
           - name: dungeon (a leader and three companions clear it on a real zone; 4 leaders at once)
             run: |
-              cargo test -p gm-server --test dungeon --locked -- --ignored
-              SKIP_TESTS=1 LEADERS=4 scripts/check-dungeon.sh
-              cargo test -p gm-server --test companions --locked -- --ignored
+              cargo test -p gm-server --test dungeon --locked -- --ignored || bad=1
+              SKIP_TESTS=1 LEADERS=4 scripts/check-dungeon.sh || bad=1
+              cargo test -p gm-server --test companions --locked -- --ignored || bad=1
+              exit "${bad:-0}"
     services:
       postgres:
         image: postgres:16
