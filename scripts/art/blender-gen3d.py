@@ -13,7 +13,7 @@
 #   2. drops the crumbs (every island under a fiftieth of the faces);
 #   3. flattens its colours: a palette of the row's `colours` (k-means in Oklab from a fixed
 #      start), every vertex given its nearest; a vertex the picture's viewer could not see
-#      takes what the viewer saw along the same line (the generator guesses a back, and
+#      takes what the viewer saw at its mirror image (the generator guesses a back, and
 #      guesses it dark); then the majority of its neighbours' a few times over, so that a
 #      colour is an area with an edge and not a noise;
 #   4. makes the low mesh: relaxed (the cubes' steps), collapsed to the row's `triangles`;
@@ -43,6 +43,7 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location('blender_scenery', os.path.join(HERE, 'blender-scenery.py'))
@@ -133,6 +134,21 @@ def oklab(srgb):
                      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s], axis=1)
 
 
+def vivid(srgb, by):
+    """Colours with their chroma times `by` (Oklab), their lightness kept: a generator's
+    colours are a photograph's, a kit's are a painter's."""
+    lab = oklab(srgb)
+    lab[:, 1:] *= by
+    l = lab[:, 0] + 0.3963377774 * lab[:, 1] + 0.2158037573 * lab[:, 2]
+    m = lab[:, 0] - 0.1055613458 * lab[:, 1] - 0.0638541728 * lab[:, 2]
+    s = lab[:, 0] - 0.0894841775 * lab[:, 1] - 1.2914855480 * lab[:, 2]
+    l, m, s = l ** 3, m ** 3, s ** 3
+    lin = np.stack([4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+                    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+                    -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s], axis=1)
+    return S.to_srgb(np.clip(lin, 0.0, 1.0))
+
+
 def palette(col, k, light=1.0):
     """k colours for the mesh and every vertex's: k-means in Oklab (lightness weighed by
     `light`: under 1 a lit and a shaded side of one paint fall together), started from the
@@ -174,32 +190,32 @@ def voted(label, k, tris, rounds):
     return label
 
 
-def seen_from_the_front(pos, tris, col, label, away=0.15):
+def back_as_front(pos, tris, col, label, away=0.15):
     """A generator sees one side of a thing and guesses the rest, darker and duller than it
     saw. Every vertex that faces away from the picture's viewer (who stands on -Y) takes
-    the label and the colour of what the viewer sees along the same line of sight: the back
-    of a basket is painted as its front is."""
+    the label and the colour of the seen vertex nearest its mirror image in the thing's
+    middle plane: the back of a basket is painted as its front is, the far wall of a crate
+    as the near one."""
     a, b, c = pos[tris[:, 0]], pos[tris[:, 1]], pos[tris[:, 2]]
     fn = np.cross(b - a, c - a)
     vn = np.zeros_like(pos)
     for k in range(3):
         np.add.at(vn, tris[:, k], fn)
     vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-12)[:, None]
-    tree = BVHTree.FromPolygons([tuple(p) for p in pos], [tuple(int(i) for i in t) for t in tris])
-    front = pos[:, 1].min() - 1.0
+    seen = np.nonzero(vn[:, 1] < -away)[0]
+    if len(seen) == 0:
+        return label, col, 0
+    tree = KDTree(len(seen))
+    for n, i in enumerate(seen):
+        tree.insert(Vector(pos[i]), n)
+    tree.balance()
+    middle = (pos[:, 1].min() + pos[:, 1].max()) / 2
     label, col = label.copy(), col.copy()
-    way = Vector((0.0, 1.0, 0.0))
-    moved = 0
-    for i in np.nonzero(vn[:, 1] > away)[0]:
-        hit, _, face, _ = tree.ray_cast(Vector((pos[i, 0], front, pos[i, 2])), way)
-        if hit is None:
-            continue
-        corners = tris[face]
-        near = corners[int(np.argmin(((pos[corners] - np.array(hit)) ** 2).sum(axis=1)))]
-        if near != i:
-            label[i], col[i] = label[near], col[near]
-            moved += 1
-    return label, col, moved
+    hidden = np.nonzero(vn[:, 1] > away)[0]
+    for i in hidden:
+        _, n, _ = tree.find(Vector((pos[i, 0], 2 * middle - pos[i, 1], pos[i, 2])))
+        label[i], col[i] = label[seen[n]], col[seen[n]]
+    return label, col, len(hidden)
 
 
 def edges_of(tris):
@@ -378,6 +394,14 @@ def place(o, piece, transform_raw):
     else:
         at = (lo + hi) / 2
     m = Matrix.Diagonal(Vector((scale, scale, scale, 1.0))) @ Matrix.Translation(-at)
+    if kind == 'prop' and piece.get('girth', 1.0) != 1.0:
+        # A generator fattens what is thin: a shaft is taken in across its length.
+        g = piece['girth']
+        m = Matrix.Diagonal(Vector((g, g, 1.0, 1.0))) @ m
+    if kind == 'prop':
+        # As the hand holds it: an ability's prop has no `fit` (CONTENT.md 3.1), so the lean
+        # a row of items.toml would give it (the staff's is -20 about Y) is the mesh's.
+        m = Euler([math.radians(a) for a in piece.get('hold', (0, 0, 0))], 'XYZ').to_matrix().to_4x4() @ m
     o.data.transform(m)
     o.data.update()
     transform_raw(np.array(m))
@@ -606,9 +630,10 @@ def make(piece, out_dir):
     pos, tris = arrays(high)
     seen = col
     k = piece['colours']
-    colours, label = palette(col, k, piece.get('light', 0.3))
+    colours, label = palette(col, k, piece.get('light', 0.2))
+    colours = vivid(colours, piece.get('vivid', 1.0))
     if piece.get('back', 'front') == 'front':
-        label, col, moved = seen_from_the_front(pos, tris, col, label)
+        label, col, moved = back_as_front(pos, tris, col, label)
         log('BACK %s %d of %d vertices painted as the front is' % (key, moved, len(pos)))
     label = voted(label, k, tris, piece.get('votes', VOTES))
     # The row's own turn, now that the colours no longer ask where the viewer stood.

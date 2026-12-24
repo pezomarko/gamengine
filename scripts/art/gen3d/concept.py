@@ -85,10 +85,12 @@ def ask(doc, row, tries=4):
     return None, why
 
 
-def cut(img, tolerance=26):
+def cut(img, tolerance=26, holes=False):
     """The object without its ground: everything the picture's edge reaches over pixels
-    near the ground's colour (the corners' median) is ground. Then the object centred in a
-    square of SIDE pixels, its longest side FILL of it, on nothing."""
+    near the ground's colour (the corners' median) is ground; with `holes`, so is every
+    patch of that colour of two hundred pixels or more that the object encloses (the eye of
+    a jug's handle: not for a thing whose own colour is the ground's). Then the object
+    centred in a square of SIDE pixels, its longest side FILL of it, on nothing."""
     rgb = np.asarray(img.convert("RGB")).astype(np.int16)
     h, w, _ = rgb.shape
     corners = np.concatenate([rgb[:8, :8].reshape(-1, 3), rgb[:8, -8:].reshape(-1, 3),
@@ -107,6 +109,22 @@ def cut(img, tolerance=26):
             continue
         out[y, x] = True
         todo.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
+    if holes:
+        seen = out.copy()
+        for y0, x0 in zip(*np.nonzero(near & ~out)):
+            if seen[y0, x0]:
+                continue
+            patch, todo = [], deque([(y0, x0)])
+            while todo:
+                y, x = todo.popleft()
+                if y < 0 or x < 0 or y >= h or x >= w or seen[y, x] or not near[y, x]:
+                    continue
+                seen[y, x] = True
+                patch.append((y, x))
+                todo.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
+            if len(patch) >= 200 * (h * w) / (1024 * 1024):
+                for y, x in patch:
+                    out[y, x] = True
     alpha = Image.fromarray((~out * 255).astype(np.uint8))
     # A pixel of soft edge; specks the flood left alone are not the object.
     alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
@@ -135,7 +153,7 @@ def main():
     CONCEPTS.mkdir(exist_ok=True)
     if args.cut:
         (key,) = args.keys
-        page = cut(Image.open(args.cut))
+        page = cut(Image.open(args.cut), holes=rows[key].get('holes', False))
         page.save(CONCEPTS / f"{key}.png", optimize=True)
         return
     keys = [k for k in rows if not (CONCEPTS / f"{k}.png").exists()] if args.missing else args.keys
@@ -149,7 +167,7 @@ def main():
         if args.raw:
             args.raw.mkdir(parents=True, exist_ok=True)
             img.save(args.raw / f"{key}-seed{rows[key]['seed']}.png")
-        page = cut(img)
+        page = cut(img, holes=rows[key].get('holes', False))
         if page is None:
             sys.exit(f"{key}: the picture is all ground")
         page.save(CONCEPTS / f"{key}.png", optimize=True)

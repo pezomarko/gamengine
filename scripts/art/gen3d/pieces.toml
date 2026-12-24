@@ -26,12 +26,18 @@
 #                      of scenery.toml
 # motif     what the picture shows, after the style
 # seed      the image model's
+# holes     true: ground the object encloses is cut out too (concept.py)
 # triangles the budget the mesh is decimated to
 # colours   how many flat colours the piece keeps (the kit's pieces have two to eight)
 # height    metres, its tallest side after turning (a prop: its length)
 # turn      degrees about x, y, z applied to the raw mesh before anything else (the
 #           generator stands a thing as the picture shows it)
 # grip      a prop: where the fist closes, as a share of its length from its low end
+# hold      a prop: degrees about x, y, z it is turned in the hand (an ability's prop has no
+#           `fit`: the kit staff's fit leans it -20 about Y, so a staff's row says the same)
+# girth     a prop: its size across its length, times this (a generator fattens a shaft)
+# vivid     the flat colours' chroma, times this (default 1: a generator's colours are a
+#           photograph's; the kits' are stronger)
 # smooth    the angle under which neighbouring faces shade as one surface (degrees)
 
 model = "gemini-3.1-flash-image"
@@ -66,11 +72,15 @@ key = "thorn_staff"
 kind = "prop"
 motif = "a venom cultist's staff, standing upright: a long, gnarled, dark brown wooden shaft, thick as a wrist, slightly crooked, that splits at the top into three thick claw-like branches gripping a rough sickly green crystal the size of a fist; four or five big dark thorns jut from the upper shaft."
 seed = 1
+holes = true
 triangles = 900
 colours = 6
-height = 1.55
+vivid = 1.9
+height = 1.75
+girth = 0.8
 turn = [0, 0, 0]
-grip = 0.42
+grip = 0.36
+hold = [0, -20, 0]
 smooth = 50
 
 [[piece]]
@@ -83,3 +93,91 @@ colours = 5
 height = 0.45
 turn = [0, 0, 0]
 smooth = 80
+
+[[piece]]
+key = "maul"
+kind = "prop"
+motif = "a dungeon warden's great two-handed war maul, standing upright with its head at the top: a massive block-shaped head of dark pitted iron, as big as a man's chest, square striking faces with bevelled corners, bound by two thick iron bands with big square studs, on a long thick shaft of dark wood wrapped with a rust-red leather grip below the middle and ending in an iron cap."
+seed = 1
+triangles = 900
+colours = 5
+vivid = 1.3
+height = 2.2
+girth = 0.85
+turn = [0, 0, 0]
+grip = 0.3
+smooth = 40
+
+[[piece]]
+key = "breastplate"
+kind = "plate"
+motif = "a medieval knight's steel breastplate and backplate joined as one empty cuirass, off the body, standing upright by itself, seen from the front: a broad chest of plate with a raised ridge down the middle, a rounded gorget collar rim at the neck, wide arm holes, a row of big rivets along the edges, and a flared skirt of two plate bands at the waist; dull grey steel with darker edges."
+seed = 1
+triangles = 600
+colours = 3
+light = 1.0
+votes = 12
+height = 0.62
+turn = [0, 0, 0]
+smooth = 50
+
+[[piece]]
+key = "fish_crate"
+kind = "scenery"
+motif = "a fishmonger's shallow wooden crate of rough pale planks, packed full with a dozen big silver-grey fish lying side by side in two rows on their sides, heads all one way, each fish as long as a forearm with a darker blue-grey back, a pale belly and a simple round eye."
+seed = 1
+triangles = 1400
+colours = 5
+vivid = 1.3
+height = 0.26
+turn = [0, 0, 0]
+smooth = 60
+
+[[piece]]
+key = "cloth_bolts"
+kind = "scenery"
+motif = "a draper's stack of five thick rolled bolts of cloth lying in a pyramid, three below and two on top, each roll a plain strong colour: deep red, mustard yellow, forest green, royal blue and cream; the cloth's spiral shows at the rolls' round ends and one loose end of the red cloth hangs down in front."
+seed = 1
+triangles = 1200
+colours = 7
+vivid = 1.3
+height = 0.38
+turn = [0, 0, 0]
+smooth = 60
+
+[[piece]]
+key = "pots"
+kind = "scenery"
+motif = "a potter's wares standing together in a tight group: one tall two-handled terracotta amphora, one round-bellied glazed dark green jug with a handle, one squat ochre cooking pot with a lid, and two small plain clay bowls stacked in front; thick-walled simple pottery."
+seed = 1
+holes = true
+triangles = 1400
+colours = 5
+vivid = 1.3
+height = 0.5
+turn = [0, 0, 0]
+smooth = 70
+
+[[piece]]
+key = "cheese"
+kind = "scenery"
+motif = "a cheesemonger's display on a thick round wooden board: two big whole wheels of yellow cheese with a darker waxed rind stacked one on the other, a third wheel beside them with a large wedge cut out showing the pale inside, and the cut wedge lying in front."
+seed = 1
+triangles = 1000
+colours = 5
+vivid = 1.3
+height = 0.3
+turn = [0, 0, 0]
+smooth = 60
+
+[[piece]]
+key = "bell"
+kind = "scenery"
+motif = "a great bronze church bell hanging from a short thick oak headstock beam: the bell is wide-mouthed and heavy with a flared lip, two raised bands round its waist and a thick loop crown at the top bolted to the beam with two iron straps; a round iron clapper shows just below the lip. Dull golden brown bronze, dark wood."
+seed = 1
+triangles = 1200
+colours = 5
+vivid = 1.3
+height = 1.3
+turn = [0, 0, 0]
+smooth = 60

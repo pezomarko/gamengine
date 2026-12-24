@@ -26,7 +26,7 @@ HOMES = {'prop': os.path.join(ROOT, 'assets', 'content', 'models', 'props'),
          'scenery': os.path.join(ROOT, 'assets', 'scenery', 'src'),
          'plate': os.path.join(HERE, 'made')}
 PASSED = ('key', 'kind', 'triangles', 'colours', 'height', 'turn', 'frame', 'grip', 'smooth', 'texture', 'relax',
-          'votes', 'keep', 'light', 'ao', 'ao_reach', 'soft', 'pair', 'back', 'angle', 'island_margin')
+          'votes', 'keep', 'light', 'hold', 'girth', 'vivid', 'ao', 'ao_reach', 'soft', 'pair', 'back', 'angle', 'island_margin')
 
 
 def main():
