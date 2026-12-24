@@ -64,7 +64,7 @@ The kingdom. Chapter 5 (the realm) has its offices, kindreds and clergy.
 
 ## 3. The Faithless
 
-*Nevjerni.* Zvonimir's men: those who swore the people's kingdom away with him to the
+*Nevjernici.* Zvonimir's men: those who swore the people's kingdom away with him to the
 foreign king and took the gold, and everyone who has since found it easier to follow them
 than to swear. The oath turned on them: yellow as gold, their own Essence against them, and
 the earth will not take them. They hide their faces, and they take the stones so that

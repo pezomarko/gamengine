@@ -54,7 +54,7 @@ of them standing in his hall with little to do, and each is somebody to talk to.
 | Ban | *ban* | The king's second and his general. He will lead what is left after Gvozd. |
 | County head | *župan* | One for each land round Pomer, of one kindred or another. A land's hub answers to him. |
 | Palace steward | *dvorski župan* | Runs the hall; knows who owes what. |
-| Captain | *satnik* | Radovan of the Yard: the Sparring Master. |
+| Captain | *satnik* | The *satnik* of the Yard: the Sparring Master. |
 | Shield-bearer, sword-bearer | *štitonoša*, *mačonoša* | The king's own guard. The game's Shield-bearer was one, once. |
 | Cupbearer, chamberlain | *peharnik*, *postelnik* | The two who stood closest to Zvonimir, and did not swear with him. One of them knows who did. |
 | Master of horse | *konjušnik* | Horses are the kingdom's pride and there are too few. |

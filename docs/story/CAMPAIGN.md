@@ -31,7 +31,7 @@ Friends show their faces (START.md 9).
 | Who | What | Where |
 |---|---|---|
 | **Petar Svačić** | The king. Chosen by the kindreds, not born to it; a soldier; he knows how it ends and goes on. | Pomer |
-| **Radovan**\*, the *satnik* | Captain of the Yard: the game's Sparring Master, with a name. He taught the king. | The Yard |
+| **The *satnik* of the Yard** | Captain of the Yard: the game's Sparring Master. He taught the king. His name is the content's to give (`content/PEOPLE.md`). | The Yard |
 | **Držiha**, the Writer | A Glagolite who cuts the people's letters. The name is the one on the kingdom's most famous stone. | The Bell Tower |
 | **Dobrovit**, the Builder | Abbot of the Vale's monastery; he rebuilds what burns. The same stone names him. | Queen's Vale |
 | **Tvrdan**\* | King of the Stonefolk. He holds Klukas's stone as a pledge. | Quarry Hills |
@@ -56,17 +56,15 @@ And against them:
 
 ### The Five Hands
 
-Five men set their hands to the king's bargain, each for a price. It was sworn at the Five
-Churches, on a sword as an oath is but behind a shut door, and struck as a bargain is, hand
-on hand.
+Five men set their hands to the king's bargain, each for a price.
 
 | Hand | What his hand did | Where he ran | What he became |
 |---|---|---|---|
-| **The Bar**\* | Shut the church door while it was sworn | Queen's Vale, the Black Mill | A vukodlak, miller by day |
-| **The Grip**\* | Held the sword it was sworn on | The Saltmarsh, the Sunken Court | A man who cannot drown and cannot leave the water |
-| **The First Blow**\* | Struck hands on it first | Mirine, the Prefect's House | Steward to a dead governor |
-| **The Last Blow**\* | Struck hands on it last, which closed it | The Unsworn Shore, the Brass Caves | A genie's property |
-| **The Witness**\* | Watched, and took the crown when the king fell | The Ponor, the Pit's Mouth | Whatever the Lame One made of him |
+| **The Seal** | Pressed the kingdom's seal on the bargain | Queen's Vale, the Black Mill | A vukodlak, miller by day |
+| **The Ford** | Showed the foreign host where to cross | The Saltmarsh, the Sunken Court | A man who cannot drown and cannot leave the water |
+| **The Pen** | Wrote the bargain in Latin | Mirine, the Prefect's House | Steward to a dead governor |
+| **The Purse** | Counted the gold | The Unsworn Shore, the Brass Caves | A genie's property |
+| **The Witness** | Stood witness, and took the crown in 1089 | The Ponor, the Pit's Mouth | Whatever the Lame One made of him |
 
 ## 3. Act I: the Yard and the Stone (built)
 
@@ -96,9 +94,9 @@ speak, and it is never only a fight.
 | Tuga's | The Five Churches | Defiled | Act III. |
 
 Beside each stone's line run the land's own troubles (the quests), and in five lands the
-hunt for a Hand. A Hand is found by what he left behind: each took something from one of
-the five churches on the day the bargain was sworn, and each thing is a proof that opens
-that church's door at the field.
+hunt for a Hand. A Hand is found by what he left behind: each carried off something of the
+kingdom's, and what is won back from him is a proof that opens one church door at the
+field.
 
 **What the elder peoples decide.** The Stonefolk and the Green Court are judging the people
 all through act II. Their judgement is the act's second ending: if the dwarves are paid and
@@ -176,6 +174,7 @@ and not all of them are people.
   of croatians, he was the enemy in this story". He is answered, and then he is fought.
 - **Lifting the curse by beating him.** The game needs everyone to get up again, and the
   book needs Gvozd. His fall ends act III, not the curse (COSMOLOGY.md 6).
+- **The Bar, The Grip, The First Blow, The Last Blow.** Hands of a killing, not a bargain.
 - **A traitor among the named friends.** The Faithless are traitors enough, and the story's
   subject is people who keep their word.
 - **A different ending for a server that does everything.** The date holds. What differs is

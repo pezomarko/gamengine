@@ -23,7 +23,7 @@ when.
   | the sworn | Queen's Vale, Quarry Hills |
   | whoever has made one stone speak | the Saltmarsh, Mirine |
   | two stones | Perun's Brow, the Unsworn Shore, the Ponor |
-  | all six, and the Five Hands dead | the Five Churches |
+  | five stones (every silent one but Tuga's, which is inside), and the Five Hands dead | the Five Churches |
 
   An unsworn character may walk anywhere a gate lets it; nothing there counts for it.
 - **A stone, a Hand, a deep place.** Six lands have a silent stone to make speak (act II).
