@@ -102,7 +102,7 @@ impl Run {
 
     /// The old body of a character that joins again: what it wore is kept for the new
     /// one (the claim's reading may be the older of the two), and it leaves.
-    fn drop_rejoined(&mut self, old: EntityId, character: CharacterId) {
+    pub(super) fn drop_rejoined(&mut self, old: EntityId, character: CharacterId) {
         if let (Some(slot), Some(p)) = (self.hub_slots.get(&old), self.zone.player(old)) {
             let reading = GearReading {
                 seq: slot.gear_seq,
@@ -113,8 +113,16 @@ impl Run {
                 essence: slot.essence.clone(),
                 locked: slot.locked,
                 journey: slot.journey.clone(),
+                build_seq: slot.build_seq,
             };
             self.gear_kept.insert(character, (reading, Instant::now()));
+            // And its build, with its number: the new body's claim may have been read
+            // before the hub wrote a change this body has already been given.
+            let build = p
+                .pending_build
+                .clone()
+                .unwrap_or_else(|| p.sheet.build.clone());
+            self.keep_build(character, slot.build_seq, build);
         }
         // (Its party's reading is kept the same way, by `parties`.)
         self.parties.left(character, Instant::now());
@@ -226,6 +234,7 @@ impl Run {
                 locked: reading.locked,
                 journey: reading.journey.clone(),
                 rounds: Vec::new(),
+                build_seq: h.build_seq,
                 character: h.character,
                 joined: Instant::now(),
                 play_seconds_before: h.play_seconds,
@@ -248,6 +257,10 @@ impl Run {
         self.refit(id, &templates);
         // Then the stacks: a gun's reserve is the stack of the gun it holds.
         self.zone.set_stacks(id, &stacks_of(&reading), &reading.bar);
+        // Its build, when the claim's is not the hub's any more (MATRIX.md 25.2): one
+        // this zone was given for the character while it had no body here, or the one
+        // the reading's number says the hub has by now.
+        self.catch_up_build(id, h.character, reading.build_seq);
     }
 
     /// The session admitted: a game master's word (GM.md 1, the hub's or the zone's own
