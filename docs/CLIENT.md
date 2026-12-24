@@ -541,11 +541,13 @@ places at its sides (`sheet.place.<weapon|off|armour|head|legs|accessory>`: `dro
 with the skin's ghosts), the six again as a list with what is worn in each
 (`sheet.worn.<n>`: the pick is the list's, since a screen cannot ask the toolkit which slot
 was pressed), the picked place's thing in the table's words, and for a hand what it brings
-to the bar with its locks. Take off (`sheet.take_off`) and the inventory's button
-(`sheet.inventory`). What is carried and worn is the inventory's (`bag`): it exists,
+to the bar with its locks. Take off (`sheet.take_off`) and the inventory's button with
+its key in it (`sheet.inventory`, the kit's `button_key`). What is carried and worn is the inventory's (`bag`): it exists,
 unseen, whenever the window is up, asks the hub, and every Wear and TakeOff goes through
 it (`Bag::frame_with`'s `beside`: the inventory draws its own window, then hands the
-window beside it `GearFacts` and takes back `GearEvents`). With the inventory's window up
+window beside it `GearFacts` and takes back `GearEvents`; a wear or a take-off waits its
+turn in the inventory's line, `bag/wants.rs`, and a thing on its way is shown in its
+place and said to be on its way). With the inventory's window up
 (`I`) the two stand side by side where the frame is wide enough (910 dots: 1080p); where
 it is not (a 640-dot frame) my character's window is cut at the inventory's left edge,
 which leaves the well and its places in sight for a drag from the grid. (The canvas's
