@@ -1950,6 +1950,19 @@ above it cost another 2 to 5 ms and nobody looks at a software GPU's picture.
 - **The level above the base chain is a file of its own** holding that level alone, so a
   desktop reads two files a tile and a phone one, and nothing is stored twice.
 
+**Sixty-four names** (2026-12-24, the architect, under Josip's delegation): `[art]`'s
+`max_textures` went from 48 to 64 names in the pack. The pack has 34 tiles, 47 with the
+land's thirteen (`world/valley-tiles`), and the valley's dressing and the City want more.
+One map's array stays 32 (`max_zone_textures`) and the memory lines stay, so nothing a
+client holds for a map grows; what every client reads more is the index, 150 bytes and the
+name a tile (5,622 bytes with 34 tiles, 7,665 with 47), which the world's share of a first
+session carries (4.1). The pack's format does not hold 64 yet:
+`gm_model::worldpack::MAX_TILES` is 48, and the client's index (`Pack::decode`) and the
+textures table (`Table::problems`, read by `wad make`, `art build` and `art check`) are held
+to it, so a 49th tile is not built, and an index of more fails `budget check`'s `pack` line
+(a client would refuse it and draw no tile). Raising it is one constant of gm-model,
+outside the package that moved the cap.
+
 **Not done**: a second, larger-scale layer over the big ground planes against repetition (LOOK.md
 15.4: not needed at these spans); normal maps (the kit has them; the renderer has no
 light to use them with); the arena's own choice of tiles (its package's).
