@@ -351,9 +351,8 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             ("antechamber", secs_of("antechamber")),
             ("gate", secs_of("gate")),
             ("hall", secs_of("hall")),
-            // Until the rite is an act of its own (START.md 3.2), the hub writes it with
-            // the Warden's fall, as before: the arena opens on it.
-            ("rite", warden),
+            // The Warden's fall and nothing with it: no `rite` (START.md 3.2: the rite
+            // is an act, and nobody is bound unasked).
             ("warden", warden),
             ("warden_leader", warden)
         ]

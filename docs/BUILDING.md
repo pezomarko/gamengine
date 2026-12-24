@@ -736,10 +736,12 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
   drawn is clicked. `key Escape` closes whatever is up.
 - The world's own lines (the objective, `yard: engaged`, a name over a head, the bars)
   are drawn, not *seen*: `expect` finds the screens' widgets, the chat's lines and the
-  corner's hint (`town  Esc menu`), which is how a script knows which zone it stands in.
+  corner's hint (`Town · Esc`), which is how a script knows which zone it stands in (the
+  zone is named once the body is in it).
 - A character is where it quit (the zone saves it then: end with `quit`), and
-  `place` moves it only while it is offline. The camera keeps its own way: `look YAW
-  [PITCH]` after entering. `hold W 0.3` walks about 90 units; a walk's end differs by a
+  `place` moves it only while it is offline. The view starts the way it was placed (since
+  2026-12-24, CLIENT.md 4.4; until then at the map's start angle): `look YAW [PITCH]` after
+  entering is for another way. `hold W 0.3` walks about 90 units; a walk's end differs by a
   few units from run to run, a `place` does not.
 - A zone lets nobody back whose fight there is not over ("the fight you left here is not
   over"): a part that quits in a fight is followed by `NN sleep 8` in `journey.conf`
@@ -897,8 +899,16 @@ Rejected: the three range dummies on one line (the plan's: the 8 m target hid th
 two); a drawn town wall outside the houses (seen from nowhere); a signpost on the axis
 north of the arch (it stood in the first view).
 
-A town that is not one open space needs its bots to find their way: a vendor bot walks to its
-tile by the nav grid (`gm-bot`), and `play.sh` stands its people in the Square.
+The market's awnings are on the houses round it: a stall brings its own roof, and one of
+brushes over a tile gave every occupied stall two. The boards on the signposts and over the
+tavern's and the smithy's doors are blank until the interface draws the `gm_sign` words.
+The banners and awnings are plain cloth and a dark band: `base.wad` has no red or blue one.
+
+A town that is not one open space needs its bots to find their way (`gm-bot`): a vendor
+walks to its tile by the nav grid; a stroller walks legs of it within 420 units of where it
+first stood, and never a way that comes within a fighting creature's sight and 64 units
+more (`stroll.rs`). `play.sh` stands its people in the Square: a character that has never
+been anywhere arrives in the Yard.
 
 ### `gm-tools map check <bsp>...`
 

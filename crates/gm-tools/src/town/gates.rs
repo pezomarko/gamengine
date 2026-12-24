@@ -113,10 +113,13 @@ impl Gatehouse {
     }
 
     /// A banner on each tower's face.
-    fn banners(&self, m: &mut Map, tex: [&str; 2]) {
-        for (v, tex) in [(-224.0f32, tex[0]), (224.0, tex[1])] {
+    fn banners(&self, m: &mut Map) {
+        for v in [-224.0f32, 224.0] {
             m.cloth(|m| {
-                self.put(m, [-6.0, -4.0], [v - 28.0, v + 28.0], [120.0, 280.0], tex);
+                for (z0, z1, tex) in super::BANNER {
+                    let z = [120.0 + 160.0 * z0, 120.0 + 160.0 * z1];
+                    self.put(m, [-6.0, -4.0], [v - 28.0, v + 28.0], z, tex);
+                }
             });
             m.detail(|m| {
                 let rod = [v - 34.0, v + 34.0];
@@ -142,7 +145,7 @@ pub fn build(m: &mut Map) {
     };
     arena.walls(m);
     arena.barred(m);
-    arena.banners(m, [surf::RED, surf::BLUE]);
+    arena.banners(m);
     south_gate(m);
     bell_tower(m);
 }

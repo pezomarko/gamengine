@@ -15,10 +15,6 @@ shot 20-characters-in-town
 click Play
 wait screen game
 expect "Town · Esc"
-# (The operator put the character on the square; the camera keeps its own way.)
-@action look 90
-@fps look 90
-@rpg look 90 20
 sleep 1
 
 step the inventory

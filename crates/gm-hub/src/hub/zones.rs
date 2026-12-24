@@ -74,11 +74,12 @@ pub(super) async fn trial(
     {
         super::tell_zone_of_items(hub, character).await;
     }
-    // Until the rite is an act of its own (START.md 3.2: the altar, the card, the bind),
-    // the Warden's fall is the rite, as it was (SKILLS.md 4): the character is bound, the
-    // arena opens, and the Essence wakes in the weapon in hand. The bind takes this away.
+    // The Warden's fall binds nobody (START.md 3.2, 2026-12-24): bound is the trial
+    // `rite`, and only the rite as an act writes it (the altar, the card, the bind; not
+    // built yet). Until that act exists the Essence still wakes here, in the weapon in
+    // hand, as it did (SKILLS.md 4), and the arena opens to who has `warden` (its zone
+    // asks for `warden` or `rite`, play.sh). The bind takes both away.
     if trial == WARDEN {
-        hub.db.trial_pass(character, RITE, &zone, secs).await?;
         if let Some(form) = hub
             .econ
             .awaken(character, |t| super::form_of(hub, t))
