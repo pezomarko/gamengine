@@ -30,6 +30,8 @@ struct Screen { size: vec4<f32> };
 @group(0) @binding(0) var<uniform> screen: Screen;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
 @group(0) @binding(2) var atlas_sampler: sampler;
+@group(0) @binding(3) var sheet: texture_2d<f32>;
+@group(0) @binding(4) var sheet_sampler: sampler;
 struct VsIn { @location(0) pos: vec2<f32>, @location(1) uv: vec2<f32>, @location(2) color: vec4<f32> };
 struct VsOut { @builtin(position) clip: vec4<f32>, @location(0) uv: vec2<f32>, @location(1) color: vec4<f32> };
 @vertex fn vs_main(in: VsIn) -> VsOut {
@@ -40,7 +42,14 @@ struct VsOut { @builtin(position) clip: vec4<f32>, @location(0) uv: vec2<f32>, @
     return out;
 }
 @fragment fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let texel = textureSample(atlas, atlas_sampler, in.uv);
+    // A quad of the icon sheet says so in its u, two to the right of the atlas's own
+    // (`SHEET_U`); neither texture has smaller levels, so level 0 is the texture.
+    var texel: vec4<f32>;
+    if (in.uv.x >= 1.5) {
+        texel = textureSampleLevel(sheet, sheet_sampler, in.uv - vec2<f32>(2.0, 0.0), 0.0);
+    } else {
+        texel = textureSampleLevel(atlas, atlas_sampler, in.uv, 0.0);
+    }
     return vec4<f32>(in.color.rgb * texel.rgb, in.color.a * texel.a);
 }
 "#;
@@ -78,10 +87,20 @@ pub enum FaceId {
 /// The layers a frame's quads go to (LOOK.md 2.1), drawn in this order.
 pub const LAYERS: usize = 5;
 
+/// What a quad of the icon sheet adds to its u (the shader's choice of texture: a vertex
+/// carries no other word for it).
+const SHEET_U: f32 = 2.0;
+
 pub struct Hud {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
+    /// The icon sheet's sampler: its pictures are drawn larger and smaller than they are
+    /// painted (a 32-dot picture in a 38-dot cell), so it is smooth both ways.
+    smooth: wgpu::Sampler,
+    /// The two textures' views: the atlas's, and the icon sheet's (one clear texel until
+    /// a sheet arrives).
+    views: [wgpu::TextureView; 2],
     bind_group: wgpu::BindGroup,
     screen_buf: wgpu::Buffer,
     vertex_buf: wgpu::Buffer,
@@ -93,6 +112,9 @@ pub struct Hud {
     ranges: [(u32, u32); LAYERS],
     /// What the texture holds: pieces, faces, icons, and its size.
     pub atlas: Atlas,
+    /// The icon sheet's table and size (CONTENT.md 8), its texels on the GPU alone; none
+    /// until the bundle's arrives, and then a picture is looked for there first.
+    sheet: Option<Atlas>,
     /// The frame's size in pixels: what the layout is made for.
     pub size: (f32, f32),
     /// The bundle's atlas is the texture (not the built-in one).
@@ -209,7 +231,29 @@ impl Hud {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
             ],
+        });
+        let smooth = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("hud icons"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("hud"),
@@ -268,11 +312,17 @@ impl Hud {
             mapped_at_creation: false,
         });
         let atlas = fallback_atlas();
-        let bind_group = Self::upload(gpu, &layout, &sampler, &screen_buf, &atlas, false);
+        let views = [
+            Self::upload(gpu, (atlas.w, atlas.h), &atlas.texels),
+            Self::upload(gpu, (1, 1), &[0; 4]),
+        ];
+        let bind_group = Self::bind(gpu, &layout, [&sampler, &smooth], &screen_buf, &views);
         Hud {
             pipeline,
             layout,
             sampler,
+            smooth,
+            views,
             bind_group,
             screen_buf,
             vertex_buf,
@@ -281,32 +331,21 @@ impl Hud {
             layer: 0,
             ranges: [(0, 0); LAYERS],
             atlas,
+            sheet: None,
             size: (1.0, 1.0),
             skinned: false,
         }
     }
 
-    fn upload(
-        gpu: &Gpu,
-        layout: &wgpu::BindGroupLayout,
-        sampler: &wgpu::Sampler,
-        screen_buf: &wgpu::Buffer,
-        atlas: &Atlas,
-        skinned: bool,
-    ) -> wgpu::BindGroup {
-        let mut texels = atlas.texels.clone();
-        if skinned {
-            // The solid texel (see `solid_uv`).
-            let n = texels.len();
-            texels[n - 4..].copy_from_slice(&[255, 255, 255, 255]);
-        }
+    /// A texture of the HUD on the GPU: `size` texels of RGBA8.
+    fn upload(gpu: &Gpu, size: (u16, u16), texels: &[u8]) -> wgpu::TextureView {
         let texture = gpu.device.create_texture_with_data(
             &gpu.queue,
             &wgpu::TextureDescriptor {
                 label: Some("hud atlas"),
                 size: wgpu::Extent3d {
-                    width: atlas.w as u32,
-                    height: atlas.h as u32,
+                    width: size.0 as u32,
+                    height: size.1 as u32,
                     depth_or_array_layers: 1,
                 },
                 mip_level_count: 1,
@@ -317,27 +356,42 @@ impl Hud {
                 view_formats: &[],
             },
             wgpu::util::TextureDataOrder::LayerMajor,
-            &texels,
+            texels,
         );
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        texture.create_view(&wgpu::TextureViewDescriptor::default())
+    }
+
+    /// The HUD's one bind group: the frame's size, the atlas with its sampler, the icon
+    /// sheet with its own.
+    fn bind(
+        gpu: &Gpu,
+        layout: &wgpu::BindGroupLayout,
+        samplers: [&wgpu::Sampler; 2],
+        screen_buf: &wgpu::Buffer,
+        views: &[wgpu::TextureView; 2],
+    ) -> wgpu::BindGroup {
+        let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("hud"),
             layout,
             entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: screen_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
+                entry(0, screen_buf.as_entire_binding()),
+                entry(1, wgpu::BindingResource::TextureView(&views[0])),
+                entry(2, wgpu::BindingResource::Sampler(samplers[0])),
+                entry(3, wgpu::BindingResource::TextureView(&views[1])),
+                entry(4, wgpu::BindingResource::Sampler(samplers[1])),
             ],
         })
+    }
+
+    fn rebind(&mut self, gpu: &Gpu) {
+        self.bind_group = Self::bind(
+            gpu,
+            &self.layout,
+            [&self.sampler, &self.smooth],
+            &self.screen_buf,
+            &self.views,
+        );
     }
 
     /// Texels per dot of the atlas in use.
@@ -352,16 +406,24 @@ impl Hud {
             log::warn!("the bundle's atlas has no face 0; the built-in one stays");
             return;
         }
-        self.bind_group = Self::upload(
-            gpu,
-            &self.layout,
-            &self.sampler,
-            &self.screen_buf,
-            &atlas,
-            true,
-        );
+        // The solid texel (see `solid_uv`).
+        let mut texels = atlas.texels.clone();
+        let n = texels.len();
+        texels[n - 4..].copy_from_slice(&[255, 255, 255, 255]);
+        self.views[0] = Self::upload(gpu, (atlas.w, atlas.h), &texels);
+        self.rebind(gpu);
         self.atlas = atlas;
         self.skinned = true;
+    }
+
+    /// The bundle's icon sheet (CONTENT.md 8) is the HUD's second texture from here on:
+    /// the pictures of abilities, statuses and the things used with a key, looked for
+    /// before the atlas's own icons. Its texels go to the GPU and are not kept.
+    pub fn set_icons(&mut self, gpu: &Gpu, mut sheet: Atlas) {
+        self.views[1] = Self::upload(gpu, (sheet.w, sheet.h), &sheet.texels);
+        self.rebind(gpu);
+        sheet.texels = Vec::new();
+        self.sheet = Some(sheet);
     }
 
     /// Start a frame's HUD for a target of `size` pixels.
@@ -460,8 +522,24 @@ impl Hud {
         }
     }
 
-    /// An icon by key, `side` pixels square; nothing when the atlas lacks it.
+    /// An icon by key, `side` pixels square: the icon sheet's picture when it has one
+    /// (CONTENT.md 8), else the atlas's; nothing when neither has it.
     pub fn icon(&mut self, x: f32, y: f32, side: f32, key: &str, color: [f32; 4]) -> bool {
+        if let Some((cell, w, h)) = self
+            .sheet
+            .as_ref()
+            .and_then(|s| Some((s.icon(key)?, s.w as f32, s.h as f32)))
+        {
+            let [x, y, side, _] = [x, y, side, 0.0].map(f32::round);
+            let (u0, v0) = (cell.x as f32 / w, cell.y as f32 / h);
+            let (u1, v1) = ((cell.x + cell.w) as f32 / w, (cell.y + cell.h) as f32 / h);
+            self.quad_uv(
+                [x, y, side, side],
+                [u0 + SHEET_U, v0, u1 + SHEET_U, v1],
+                color,
+            );
+            return true;
+        }
         match self.atlas.icon(key) {
             Some(cell) => {
                 self.quad_cell([x, y, side, side], cell, color);
