@@ -99,6 +99,11 @@ def main():
             if r["kind"] not in WORDED or not r["text"].strip():
                 continue
             rect = tuple(float(r[k]) for k in ("x", "y", "w", "h"))
+            # Two records describe a thing and are not words drawn: the body in a window
+            # (the label "paperdoll") and a slot (a row as tall as it is wide: its record
+            # says what is in it, "head: nothing"; what is drawn is a picture).
+            if r["text"] == "paperdoll" or (r["kind"] == "Row" and rect[2] < 3 * rect[3]):
+                continue
             got = probe(img, rect, s)
             if got is None:
                 continue
