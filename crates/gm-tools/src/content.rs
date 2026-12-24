@@ -1140,6 +1140,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         sounds: sounds.entries(),
         inks: recipes.ink_entries(),
         fx: recipes.entries(),
+        points: recipes.points.clone(),
         ..Default::default()
     };
     // The pictures that go to the icon sheets and not to the skin's atlas (CONTENT.md 8):
@@ -2485,6 +2486,13 @@ fn report(b: &Bundle) {
     println!("{:<20} core, main, edge (linear light)", "ink");
     for i in &b.manifest.inks {
         println!("{:<20} {:?} {:?} {:?}", i.key, i.core, i.main, i.edge);
+    }
+    for p in &b.manifest.points {
+        let hand = if p.left { "left" } else { "right" };
+        println!(
+            "point {:<14} of the {hand} hand's prop at {:?}, at rest {:?}",
+            p.key, p.at, p.rest
+        );
     }
     println!();
     let thin = &b.atlases[0];

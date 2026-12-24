@@ -1730,8 +1730,9 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 
 | Field | Means |
 |---|---|
-| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from`, `turn`) |
-| `at` | where it stands: `feet`, `chest` (the acting body's, in the beats of a body); `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`) |
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); and, for the kits (below): `tongue`, `ring` |
+| `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r` and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`) |
+| `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
 | `alpha` | how much it covers, 0 to 1; two for the two edges |
 | `fade` | its strength over the beat, a term from 0 to 1: times both alphas |
@@ -1756,6 +1757,44 @@ curve of `((t − after) / over)` held to 0..1 (a span no shorter than 0.02 s), 
 of `t · RATE`; the value is `A · (1 − p) + B · p`, a side that is 0 left out; then `C` is
 added; then the whole is held within `limit`. An alpha at a vertex is `(taper · fade) · alpha`,
 held to 0..1. That order is today's code's: the verbs' recipes are drawn to the bit of 13.2.
+
+**What the two kits need** (SORCERESS-KIT.md 6 #2 to #4, SOLDIER-KIT.md 6 #1 and #3), each
+triangles of the same kind in the same draw, each held by a test of its geometry
+(`fx/recipes.rs`):
+
+- `tongue`, a flame: one triangle facing the eye, its base `half` either side of its anchor in
+  its first colour, its apex `height` up in its second, `lean` degrees out from its anchor,
+  over a `dark` copy a quarter larger in its ink's edge tone (two triangles); `flicker` on its
+  height is the kit's: a fifth either way, ten times a second, no two copies in step.
+- `ring`: `n` streaks end to end at `r`, facing the eye, `skip` the pieces left out (a blunt
+  hit's ring, a mark's broken ring).
+- `step = 15` on a sector or a band: half the triangles of 7.5, for the circles of 64 units
+  and more.
+- a band made the blow's own: `sweeps = "left"` (from its left edge), a `z` that runs `along`
+  the arc from the edge the sweep begins at (a blade's way that rises or falls), `tip` (it
+  thins to a point over so many degrees at each end).
+- copies: a glint or a tongue stands `n` times round its anchor, `out` units from it, in the
+  plane facing the eye or on the floor (`round`), the first turned by `turn`, going round at
+  `spin` turns a second.
+- `flare`, a curve: up to the first value over the first quarter of the span, then on to the
+  second (the kits write "12 -> 4 flare" without saying where it begins; this reading is from
+  nothing).
+- **anchors on the pose** (MODELS.md 9): `palm_l` and `palm_r` are the `prop_l` and `prop_r`
+  pivots as posed; a **point** is a row of the table (`[[point]]`: a key, the hand, where it is
+  in the space of what that hand holds, where it rests in the body's frame), so that a staff's
+  head or a blade's tip is content beside the recipes that stand on it. The frame keeps each
+  body's pose as it draws it (`Avatars::push`), and once the bodies are posed asks for the
+  points of those whose beats stand on them (`Effects::posing`, `Avatars::points`) and draws
+  those layers (`Effects::posed`): the glow is where the hand is in the frame that draws the
+  hand. A body no pose is drawn for (the own one in the first person, one out of the models'
+  reach) has its points at rest. A moment keeps the points it was made on.
+
+Not built, and what each waits for: the telegraphs' own shapes (teeth and dashes on a rim,
+the straight sides as standing bands, a line and a lane on the floor, a cone's true
+footprint, the aim's twin; the next package), a strip through a blade's last instants (it
+asks the animator for the clip a moment ago: with the hold of a pose), marks on a body
+(statuses), a mark left on the surface a bolt met (its facing is known for one's own bolt
+alone), and what is flung and falls (embers, sparks: a term of a throw).
 
 **The inks** are rows of the same table (`[[ink]]`): a key and three tones, `core`, `main` and
 `edge` (IDENTITY: C the hottest point, M the main ink, E the dark edge), written in sRGB 0 to
@@ -1815,9 +1854,10 @@ would have made `all` none in a release build).
 **What the check refuses** (`gm_content::fx`, CONTENT.md 5.1), each in a sentence that names
 its recipe, its beat and its layer: an unknown recipe (a row's `fx`, a `like`), shape, ink,
 anchor (and one the beat's thing has not), curve, unit (and one the beat's row has not), field
-(and one the shape does not take); a number out of its range (an alpha or a fade outside 0..1,
-a size outside 0..4096 units, a lift beyond 256, `lasts` not over 0 or over 30 s, more than 64
-rays); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
+(and one the shape does not take), an anchor that is no point of the table; a number out of
+its range (an alpha or a fade outside 0..1, a size outside 0..4096 units, a lift or an `off`
+beyond 256, `lasts` not over 0 or over 30 s, more than 64 copies, a step that is neither 7.5
+nor 15); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
 lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
 
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)

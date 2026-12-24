@@ -55,6 +55,20 @@ pub struct Manifest {
     /// abilities that name one draws (`AbilityEntry.fx`), and `verb/<verb>`, what a row
     /// without one is drawn by.
     pub fx: Vec<FxEntry>,
+    /// The points a recipe's layer may stand on (format 11): of what a hand holds, as the
+    /// pose has it (a staff's head, a blade's tip).
+    pub points: Vec<PointEntry>,
+}
+
+/// A point of what a hand holds (LOOK.md 13.14): its key, which hand, where it is in the
+/// prop's own space, and where it rests in the body's frame (forward, left, up from the
+/// feet) when no pose is drawn.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct PointEntry {
+    pub key: String,
+    pub left: bool,
+    pub at: [f32; 3],
+    pub rest: [f32; 3],
 }
 
 /// An ink of the effects: its key and its three tones (the core, the main ink, the edge),
@@ -363,6 +377,7 @@ impl Manifest {
             m.sounds.len(),
             m.inks.len(),
             m.fx.len(),
+            m.points.len(),
         ]
         .iter()
         .any(|n| *n > MAX_ENTRIES)

@@ -10,8 +10,8 @@
 
 use std::path::Path;
 
-use gm_model::fx::{Beat, Chosen, Layer, Term, linear};
-use gm_model::manifest::{FxBeatEntry, FxEntry, FxField, InkEntry};
+use gm_model::fx::{Anchor, Beat, Chosen, Layer, Term, linear};
+use gm_model::manifest::{FxBeatEntry, FxEntry, FxField, InkEntry, PointEntry};
 use gm_model::sound::VERBS;
 
 use crate::looks::{AbilityLook, valid_key};
@@ -54,11 +54,83 @@ pub struct Recipe {
     pub beats: Vec<BeatRow>,
 }
 
-/// The table: its inks and its recipes, in its order.
+/// The table: its inks, its points and its recipes, in its order.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FxTable {
     pub inks: Vec<InkRow>,
+    pub points: Vec<PointEntry>,
     pub recipes: Vec<Recipe>,
+}
+
+/// A point of what a hand holds: `[[point]]` with its key, `on` (`right` or `left`: the
+/// hand), `at` (where it is in the prop's own space) and `rest` (where it is in the body's
+/// frame, forward, left and up from the feet, when no pose is drawn).
+fn point_of(i: usize, row: &toml::Value, problems: &mut Vec<String>) -> Option<PointEntry> {
+    let Some(row) = row.as_table() else {
+        problems.push(format!("{FILE}: point {}: a row is a table", i + 1));
+        return None;
+    };
+    let Some(key) = row.get("key").and_then(|k| k.as_str()) else {
+        problems.push(format!(
+            "{FILE}: point {} has no `key`: a layer stands on it by it (`at`)",
+            i + 1
+        ));
+        return None;
+    };
+    let owner = format!("{FILE}: point {key}");
+    if !valid_key(key) || !matches!(Anchor::named(key), Some(Anchor::Point(_))) {
+        problems.push(format!(
+            "{FILE}: point `{key}`: the key is not a key (lowercase letters, digits, `_`, one \
+             `/`), or is an anchor's own name ({})",
+            Anchor::NAMED.map(|a| a.name().to_string()).join(", ")
+        ));
+        return None;
+    }
+    for k in row.keys() {
+        if !["key", "on", "at", "rest"].contains(&k.as_str()) {
+            problems.push(format!(
+                "{owner}: `{k}` is no field of a point (key, on, at, rest)"
+            ));
+        }
+    }
+    let left = match row.get("on").map(|v| v.as_str()) {
+        Some(Some("right")) => false,
+        Some(Some("left")) => true,
+        _ => {
+            problems.push(format!(
+                "{owner}: `on` is \"right\" or \"left\": the hand that holds it"
+            ));
+            false
+        }
+    };
+    let mut place = |name: &str| -> Option<[f32; 3]> {
+        let xyz: Option<Vec<f32>> = row
+            .get(name)
+            .and_then(|v| v.as_array())
+            .filter(|a| a.len() == 3)
+            .and_then(|a| {
+                a.iter()
+                    .map(|c| {
+                        text_of(c)
+                            .and_then(|t| t.parse::<f32>().ok())
+                            .filter(|c| c.abs() <= 256.0)
+                    })
+                    .collect()
+            });
+        if xyz.is_none() {
+            problems.push(format!(
+                "{owner}: {name} is three numbers within 256 units (forward, left, up)"
+            ));
+        }
+        xyz.map(|c| [c[0], c[1], c[2]])
+    };
+    let (at, rest) = (place("at"), place("rest"));
+    Some(PointEntry {
+        key: key.to_string(),
+        left,
+        at: at?,
+        rest: rest?,
+    })
 }
 
 /// A TOML value as a field's text: a string as it is, a number in its shortest form, a
@@ -302,10 +374,11 @@ impl FxTable {
         let mut table = FxTable::default();
         for (k, _) in doc
             .iter()
-            .filter(|(k, _)| !["ink", "fx"].contains(&k.as_str()))
+            .filter(|(k, _)| !["ink", "point", "fx"].contains(&k.as_str()))
         {
             problems.push(format!(
-                "{FILE}: `{k}` is no part of the table: its rows are `[[ink]]` and `[[fx]]`"
+                "{FILE}: `{k}` is no part of the table: its rows are `[[ink]]`, `[[point]]` and \
+                 `[[fx]]`"
             ));
         }
         let rows = |name: &str, problems: &mut Vec<String>| -> Vec<toml::Value> {
@@ -327,6 +400,18 @@ impl FxTable {
                     ));
                 } else {
                     table.inks.push(ink);
+                }
+            }
+        }
+        for (i, row) in rows("point", &mut problems).iter().enumerate() {
+            if let Some(point) = point_of(i, row, &mut problems) {
+                if table.points.iter().any(|p| p.key == point.key) {
+                    problems.push(format!(
+                        "{FILE}: point {}: two points have this key; a key is one point's",
+                        point.key
+                    ));
+                } else {
+                    table.points.push(point);
                 }
             }
         }
@@ -427,6 +512,18 @@ impl FxTable {
             }
             for b in &r.beats {
                 for (i, l) in b.layers.iter().enumerate() {
+                    if let Anchor::Point(key) = &l.layer.at
+                        && !self.points.iter().any(|p| &p.key == key)
+                    {
+                        problems.push(format!(
+                            "{FILE}: recipe {}, beat {}, layer {} ({}): at `{key}` is no anchor \
+                             and no point of the table (`[[point]]`)",
+                            r.key,
+                            b.beat.name(),
+                            i + 1,
+                            l.layer.shape.name()
+                        ));
+                    }
                     for ink in &l.layer.ink {
                         let missing: Vec<String> = match ink.chosen {
                             None => vec![ink.key.clone()],
@@ -691,7 +788,7 @@ layers = [{ shape = "glint", at = "impact", r = 12, ink = "fire.C", alpha = 0.8,
         let travel = table.beat("firebolt", Beat::Travel).unwrap();
         assert_eq!(travel.layers.len(), 2);
         let trail = &travel.layers[1].layer;
-        assert_eq!((trail.shape, trail.at), (Shape::Trail, Anchor::Bolt));
+        assert_eq!((trail.shape, &trail.at), (Shape::Trail, &Anchor::Bolt));
         assert_eq!(trail.alpha, [0.0, 0.9]);
         // Its own beats, and through `like` its verb's hit (and no cast: nobody has one).
         assert!(table.beat("firebolt", Beat::Hit).is_some());
@@ -767,10 +864,16 @@ layers = [{ shape = "glint", at = "impact", r = 12, ink = "fire.C", alpha = 0.8,
     #[test]
     fn an_unknown_anchor_is_refused_by_its_layer() {
         refused(
-            &glint("").replace("\"impact\", r", "\"hand\", r"),
+            &glint("").replace("\"impact\", r", "\"Hand\", r"),
             None,
             "recipe firebolt, beat impact, layer 1 (glint)",
-            "at `hand` is not an anchor this beat has",
+            "at `Hand` is not an anchor this beat has",
+        );
+        refused(
+            &glint("").replace("\"impact\", r", "\"staff_head\", r"),
+            None,
+            "recipe firebolt, beat impact, layer 1 (glint)",
+            "at `staff_head` is not an anchor this beat has",
         );
     }
 

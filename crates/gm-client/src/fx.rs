@@ -19,7 +19,7 @@ use gm_model::fx::{Beat, Row, Subject};
 
 pub mod recipes;
 pub use recipes::Of;
-use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Place};
+use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -188,6 +188,92 @@ impl FxMesh {
                 (at(u0, z1), high0),
             );
         }
+    }
+
+    /// A piece of a ring as `sector_with`, in segments of `step` degrees: the large circles
+    /// of a kit at 15 (SORCERESS-KIT.md 6: half the triangles of 7.5).
+    pub fn sector_step(
+        &mut self,
+        centre: Vec3,
+        (a0, a1): (f32, f32),
+        (r0, r1): (f32, f32),
+        step: f32,
+        ink: impl Fn(f32) -> (Rgba, Rgba),
+    ) {
+        if r1 <= r0 || a1 <= a0 {
+            return;
+        }
+        let steps = ((a1 - a0) / step).ceil().max(1.0) as usize;
+        let at = |u: f32, r: f32| {
+            let (sin, cos) = (a0 + (a1 - a0) * u).to_radians().sin_cos();
+            centre + Vec3::new(cos * r, sin * r, 0.0)
+        };
+        for i in 0..steps {
+            let (u0, u1) = (i as f32 / steps as f32, (i + 1) as f32 / steps as f32);
+            let ((in0, out0), (in1, out1)) = (ink(u0), ink(u1));
+            self.quad(
+                (at(u0, r0), in0),
+                (at(u0, r1), out0),
+                (at(u1, r1), out1),
+                (at(u1, r0), in1),
+            );
+        }
+    }
+
+    /// A band as `band_with`, in segments of `step` degrees, whose foot and top are a
+    /// function of the place along the angle (0 at `a0`, 1 at `a1`): a blade's way that
+    /// rises or falls as it crosses, thinned to a point at its ends (SOLDIER-KIT.md 2.2).
+    pub fn band_along(
+        &mut self,
+        centre: Vec3,
+        (a0, a1): (f32, f32),
+        r: f32,
+        step: f32,
+        z: impl Fn(f32) -> (f32, f32),
+        ink: impl Fn(f32) -> (Rgba, Rgba),
+    ) {
+        if a1 <= a0 {
+            return;
+        }
+        let steps = ((a1 - a0) / step).ceil().max(1.0) as usize;
+        let at = |u: f32, z: f32| {
+            let (sin, cos) = (a0 + (a1 - a0) * u).to_radians().sin_cos();
+            centre + Vec3::new(cos * r, sin * r, z)
+        };
+        for i in 0..steps {
+            let (u0, u1) = (i as f32 / steps as f32, (i + 1) as f32 / steps as f32);
+            let ((low0, high0), (low1, high1)) = (ink(u0), ink(u1));
+            let ((foot0, top0), (foot1, top1)) = (z(u0), z(u1));
+            self.quad(
+                (at(u0, foot0), low0),
+                (at(u1, foot1), low1),
+                (at(u1, top1), high1),
+                (at(u0, top0), high0),
+            );
+        }
+    }
+
+    /// A flame (SORCERESS-KIT.md 0.5): one triangle facing `eye`, its base `half` either
+    /// side of `base` in one colour, its apex at `tip` in another.
+    pub fn tongue(
+        &mut self,
+        base: Vec3,
+        tip: Vec3,
+        half: f32,
+        eye: Vec3,
+        base_ink: Rgba,
+        tip_ink: Rgba,
+    ) {
+        let side = (tip - base).cross(eye - base);
+        if side.length_squared() < 1e-9 {
+            return;
+        }
+        let side = side.normalize() * half;
+        self.tri(
+            (base - side, base_ink),
+            (base + side, base_ink),
+            (tip, tip_ink),
+        );
     }
 
     /// A line on the floor from `a` to `b`, `width` across.
@@ -417,6 +503,21 @@ struct Moment {
     ctx: Ctx,
     age: f32,
     lasts: f32,
+    /// The body that made it, when a layer of it stands on that body's pose; and the
+    /// pose's points as they were when it was made (none: at rest), once the body was posed.
+    owner: Option<u32>,
+    points: Option<Option<Vec<Vec3>>>,
+}
+
+/// A lasting beat of a body whose layers on its pose wait for the frame to pose it.
+struct Pending {
+    key: u32,
+    look: u16,
+    place: Place,
+    row: Row,
+    t: f32,
+    own: f32,
+    ctx: Ctx,
 }
 
 /// What a bolt is drawn by: the ability it is of, the kind of its damage where the frame
@@ -747,6 +848,8 @@ pub struct Effects {
     /// The moments in the air, by what they stand on: a body's (a slash), a hit's (a
     /// spark), a place's (a burst). Drawn in that order.
     moments: [Vec<Moment>; 3],
+    /// The beats of this frame whose layers stand on a pose (`posed` draws them).
+    pending: Vec<Pending>,
     /// Whose blow the next word shown is (`hit_of`): what it last acted.
     striker: Option<Of>,
     /// Where the eye was when the last frame's effects were drawn: what a body's beat
@@ -787,6 +890,7 @@ impl Effects {
         let dt = dt.clamp(0.0, 0.25);
         self.dt = dt;
         self.frame += 1;
+        self.pending.clear();
         for list in &mut self.moments {
             for m in list.iter_mut() {
                 m.age += dt;
@@ -862,7 +966,17 @@ impl Effects {
 
     /// A moment of `beat` is made: by the recipe of `of`, else of the verb that makes it;
     /// nothing where neither draws the beat.
-    fn moment(&mut self, beat: Beat, of: Of, maker: Maker, place: Place, row: Row, ctx: Ctx) {
+    #[allow(clippy::too_many_arguments)]
+    fn moment(
+        &mut self,
+        beat: Beat,
+        of: Of,
+        maker: Maker,
+        place: Place,
+        row: Row,
+        ctx: Ctx,
+        owner: Option<u32>,
+    ) {
         let Some(look) = self.book.find(of, beat, maker) else {
             return;
         };
@@ -878,7 +992,47 @@ impl Effects {
             ctx,
             age: 0.0,
             lasts: self.book.lasts(look, &row),
+            owner: owner.filter(|_| self.book.posed(look)),
+            points: None,
         });
+    }
+
+    /// The bodies whose beats have layers standing on their pose this frame (LOOK.md
+    /// 13.14): the frame poses each and says so (`posed`).
+    pub fn posing(&self) -> Vec<u32> {
+        let moments = self.moments.iter().flatten().filter_map(|m| m.owner);
+        let mut keys: Vec<u32> = self.pending.iter().map(|p| p.key).chain(moments).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        keys
+    }
+
+    /// The points of a pose the layers stand on: which hand's prop each is of (the first
+    /// two are the palms themselves) and where it is in the prop's space.
+    pub fn points(&self) -> Vec<(bool, Vec3)> {
+        self.book.points()
+    }
+
+    /// The body `key` is posed: the layers of its beats that stand on its pose are drawn,
+    /// on `points` (as `points` lists them) or at rest where no pose was drawn (the own
+    /// body in the first person, a body out of the models' reach). A moment keeps the
+    /// points it was made on.
+    pub fn posed(&mut self, key: u32, points: Option<&[Vec3]>, eye: Vec3, mesh: &mut FxMesh) {
+        let book = &self.book;
+        for p in self.pending.iter().filter(|p| p.key == key) {
+            let pass = Pass::Posed(points);
+            book.draw(
+                p.look, &p.place, &p.row, p.t, p.own, &p.ctx, eye, pass, mesh,
+            );
+        }
+        let moments = self.moments.iter_mut().flatten();
+        for m in moments.filter(|m| m.owner == Some(key)) {
+            let made = m.points.get_or_insert_with(|| points.map(<[Vec3]>::to_vec));
+            let pass = Pass::Posed(made.as_deref());
+            book.draw(
+                m.look, &m.place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
+            );
+        }
     }
 
     /// A spark where a blow landed: one a blow (FEEL.md 3.5), by the `hit` of what its
@@ -901,6 +1055,7 @@ impl Effects {
             place,
             Row::default(),
             ctx,
+            None,
         );
         #[cfg(test)]
         {
@@ -1090,8 +1245,29 @@ impl Effects {
                 ..Row::default()
             };
             if let Some(look) = self.book.find(of, Beat::Cast, Maker::First(PROJECTILE)) {
-                self.book
-                    .draw(look, &place, &row, since, cast, &ctx, self.eye.get(), mesh);
+                self.book.draw(
+                    look,
+                    &place,
+                    &row,
+                    since,
+                    cast,
+                    &ctx,
+                    self.eye.get(),
+                    Pass::Unposed,
+                    mesh,
+                );
+                if self.book.posed(look) {
+                    let (key, t, own) = (f.key, since, cast);
+                    self.pending.push(Pending {
+                        key,
+                        look,
+                        place,
+                        row,
+                        t,
+                        own,
+                        ctx,
+                    });
+                }
             }
         }
         let Some(swing) = f.swing else { return };
@@ -1113,12 +1289,33 @@ impl Effects {
                         swing.windup,
                         &ctx,
                         self.eye.get(),
+                        Pass::Unposed,
                         mesh,
                     );
+                    if self.book.posed(look) {
+                        let (key, t, own) = (f.key, since, swing.windup);
+                        self.pending.push(Pending {
+                            key,
+                            look,
+                            place,
+                            row,
+                            t,
+                            own,
+                            ctx,
+                        });
+                    }
                 }
             }
             _ if (f.anim == anim::SWING && entered) || unseen_swing => {
-                self.moment(Beat::Strike, of, Maker::Verb(MELEE), place, row, ctx);
+                self.moment(
+                    Beat::Strike,
+                    of,
+                    Maker::Verb(MELEE),
+                    place,
+                    row,
+                    ctx,
+                    Some(f.key),
+                );
                 #[cfg(test)]
                 {
                     self.slashed += 1;
@@ -1188,7 +1385,7 @@ impl Effects {
             damage: by.damage,
         };
         self.book
-            .draw(look, &place, &row, age, 0.0, &ctx, eye, mesh);
+            .draw(look, &place, &row, age, 0.0, &ctx, eye, Pass::Unposed, mesh);
     }
 
     /// The own body let a bolt go, as its prediction says: shown at once, from the hand.
@@ -1309,15 +1506,24 @@ impl Effects {
             } else {
                 Beat::Release
             };
-            self.moment(beat, of, Maker::Verb(AREA), place, row, ctx);
+            self.moment(beat, of, Maker::Verb(AREA), place, row, ctx, None);
             0.0
         } else {
             self.areas[&id].0 + self.dt
         };
         self.areas.insert(id, (age, frame));
         if let Some(look) = self.book.find(of, Beat::Stands, Maker::Verb(AREA)) {
-            self.book
-                .draw(look, &place, &row, age, 0.0, &ctx, self.eye.get(), mesh);
+            self.book.draw(
+                look,
+                &place,
+                &row,
+                age,
+                0.0,
+                &ctx,
+                self.eye.get(),
+                Pass::Unposed,
+                mesh,
+            );
         }
     }
 
@@ -1341,8 +1547,17 @@ impl Effects {
             self.bolt(t.pos, vel, shot.radius, shot.ink, (flown, t.age), eye, mesh);
         }
         for m in self.moments.iter().flatten() {
-            self.book
-                .draw(m.look, &m.place, &m.row, m.age, m.lasts, &m.ctx, eye, mesh);
+            self.book.draw(
+                m.look,
+                &m.place,
+                &m.row,
+                m.age,
+                m.lasts,
+                &m.ctx,
+                eye,
+                Pass::Unposed,
+                mesh,
+            );
         }
     }
 

@@ -21,8 +21,16 @@
 #          edges (the two straight sides of the row's arc, on the floor: r, width)
 #          wall (standing on a circle: r, height)     glint (a diamond facing the eye: r)
 #          trail (a bolt's streak back along its way: length, half)
-#          rays (n streaks out from a point, facing the eye: n, r, half, from, turn)
-#   at     feet chest (the acting body's) | bolt | impact (where a bolt ended, an area lies) | hit
+#          rays (n streaks out from a point, facing the eye: n, r, half, from or length, turn)
+#          tongue (a flame, facing the eye: height, half, dark its darker copy, lean)
+#          ring (n streaks end to end, facing the eye: n, r, half, turn, skip)
+#          a sector or a band may say step = 15 (its segments; 7.5 without); a band sweeps =
+#          "left", tip (degrees it thins to a point over at each end), and "along" in a term
+#          of its z (it runs along the arc, not over time); a glint or a tongue may stand n
+#          times round its anchor: n, round ("eye" or "floor"), out, turn, spin (turns a second)
+#   at     feet chest over eye spawn (the acting body's) | palm_l palm_r and a [[point]]'s key
+#          (on its pose) | bolt | impact (where a bolt ended, an area lies) | hit
+#   off    [forward, left, up] from the anchor, in the body's frame
 #   ink    an ink's key, with .C .M .E for its tone (M without); two for a shape's two edges
 #          (inner and outer, foot and top, tail and head). Chosen by what is drawn: `side`
 #          (side/own, side/ally, side/foe), `intent` (intent/harm, intent/help), `aspect`
@@ -34,8 +42,12 @@
 #   arc    "row" (the row's own arc about the facing) or "round"
 #   sweep  the share of the arc covered, from its right edge
 #   taper  [at the tail, what the leading edge adds]: along a swept arc, by the square
+# A point: [[point]] key, on ("right" or "left": the hand), at (where it is in the space of
+#          what that hand holds), rest (where it is in the body's frame, forward, left, up
+#          from the feet, when no pose is drawn): a staff's head, a blade's tip.
 # A term (a size, a fade, a sweep) is a number or, as the kits write it,
-#          "[C +] A [-> B] [lin|in|out] [over SPAN] [after SPAN] [loop RATE] [limit LO HI]"
+#          "[C +] A [-> B] [lin|in|out|flare] [over SPAN] [after SPAN] [loop RATE]
+#           [limit LO HI] [flicker] [along]"
 #          A, B: a number, or "[k x] reach|radius|speed|windup|active|sweep|cast [least F]":
 #          the row's own numbers (sweep: the active time, a tenth of a second at least)
 #          SPAN: seconds, or one of the row's times; without `over`, the beat's own time

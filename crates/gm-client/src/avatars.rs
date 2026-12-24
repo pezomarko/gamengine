@@ -126,6 +126,10 @@ struct Track {
     animator: Animator,
     last: Vec3,
     seen: u64,
+    /// As it was last drawn: the frame, its model's slot, its pose, where it stands in the
+    /// world, and whether what it holds rests on its back: what the points of its pose
+    /// are read from (`points`).
+    posed: Option<(u64, usize, Pose, Mat4, bool)>,
 }
 
 /// An official avatar's atlas kept on the CPU for the composites (`keep_body`).
@@ -477,6 +481,36 @@ impl Avatars {
             .map_or_else(|| "off".to_string(), |f| f.kinds.names())
     }
 
+    /// The points of the pose the body `key` is drawn in this frame (LOOK.md 13.14): for each
+    /// of `defs` (which hand's prop it is of, and where in the prop's own space; the first
+    /// two are the palms: the `prop_l` and `prop_r` pivots themselves) its place in the
+    /// world. None for a body not drawn this frame, or drawn as a mannequin of segments.
+    pub fn points(
+        &self,
+        key: u32,
+        characters: &Characters,
+        defs: &[(bool, Vec3)],
+    ) -> Option<Vec<Vec3>> {
+        let (frame, slot, pose, world, sheathed) = self.tracks.get(&key)?.posed?;
+        let info = characters.info(slot).filter(|_| frame == self.frame)?;
+        let skin = gm_model::skin_matrices(&info.pivots, info.mask, &pose);
+        let hand = |left: bool| match (left, sheathed) {
+            (false, false) => gm_model::pose::prop_attach(&info.pivots, &skin),
+            (false, true) => gm_model::pose::prop_attach_back(&info.pivots, &skin),
+            (true, false) => gm_model::pose::prop_attach_left(&info.pivots, &skin),
+            (true, true) => gm_model::pose::prop_attach_back_left(&info.pivots, &skin),
+        };
+        let palm = |bone: usize| world * skin[bone] * Mat4::from_translation(info.pivots[bone]);
+        let (right, left) = (world * hand(false), world * hand(true));
+        let points = defs.iter().enumerate().map(|(i, (of_left, at))| match i {
+            0 => palm(rig::bone::PROP_L).transform_point3(Vec3::ZERO),
+            1 => palm(rig::bone::PROP_R).transform_point3(Vec3::ZERO),
+            _ if *of_left => left.transform_point3(*at),
+            _ => right.transform_point3(*at),
+        });
+        Some(points.collect())
+    }
+
     /// What a body's right hand holds, as motion reads it (MODELS.md 9.1): nothing when
     /// the hand is empty or the weapon rests on the back.
     fn hold_of(&self, prop: Option<usize>, sheathed: bool) -> u8 {
@@ -703,6 +737,7 @@ impl Avatars {
             animator: Animator::new(body.anim),
             last: body.origin,
             seen: 0,
+            posed: None,
         });
         // A jump of more than a few metres is a respawn or a teleport, not a stride.
         let mut moved = body.origin - track.last;
@@ -735,6 +770,9 @@ impl Avatars {
         } else {
             self.veils.1
         };
+        if let Some(track) = self.tracks.get_mut(&body.key) {
+            track.posed = Some((self.frame, slot, pose, world, body.sheathed));
+        }
         self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
         // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight

@@ -254,16 +254,20 @@ pub enum Curve {
     Lin,
     In,
     Out,
+    /// Up fast, then down: from nothing to the first value over the first quarter of the
+    /// span (`out`), then from the first value to the second over the rest (`in`).
+    Flare,
 }
 
 impl Curve {
-    pub const ALL: [Curve; 3] = [Curve::Lin, Curve::In, Curve::Out];
+    pub const ALL: [Curve; 4] = [Curve::Lin, Curve::In, Curve::Out, Curve::Flare];
 
     pub fn name(self) -> &'static str {
         match self {
             Curve::Lin => "lin",
             Curve::In => "in",
             Curve::Out => "out",
+            Curve::Flare => "flare",
         }
     }
 
@@ -277,6 +281,11 @@ impl Curve {
             Curve::Lin => p,
             Curve::In => p * p,
             Curve::Out => 1.0 - (1.0 - p) * (1.0 - p),
+            // (Of the second part; `Term::at` makes the first.)
+            Curve::Flare => {
+                let q = ((p - 0.25) / 0.75).max(0.0);
+                q * q
+            }
         }
     }
 }
@@ -357,6 +366,12 @@ pub struct Term {
     /// Loops a second; 0: no loop.
     pub rate: f32,
     pub limit: Option<(f32, f32)>,
+    /// `flicker`: times a flame's flicker, ten a second, each copy out of step with the
+    /// next (SORCERESS-KIT.md 0.6).
+    pub flicker: bool,
+    /// `along`: the ramp runs along a swept arc, from its tail to its leading edge, not
+    /// over time.
+    pub along: bool,
 }
 
 impl Term {
@@ -370,6 +385,22 @@ impl Term {
             after: None,
             rate: 0.0,
             limit: None,
+            flicker: false,
+            along: false,
+        }
+    }
+
+    /// A flame's flicker for the copy `k` at the beat's time `t`: 0.6 to 1.
+    pub fn flickers(t: f32, k: u8) -> f32 {
+        0.80 + 0.20 * (std::f32::consts::TAU * 10.0 * t + 2.4 * k as f32).sin()
+    }
+
+    /// Its value at a place `u` along a swept arc (0 its tail, 1 its leading edge) for a
+    /// term that runs `along`; else its value at the beat's time.
+    pub fn along(&self, row: &Row, t: f32, own: f32, u: f32) -> f32 {
+        match (&self.b, self.along) {
+            (Some(b), true) => self.a.of(row) * (1.0 - u) + b.of(row) * u + self.plus,
+            _ => self.at(row, t, own),
         }
     }
 
@@ -399,7 +430,15 @@ impl Term {
             None => self.a.of(row),
             Some(b) => {
                 let p = self.progress(row, t, own);
-                if self.a.is_nothing() {
+                if self.curve == Curve::Flare {
+                    // Up to the first value in the first quarter, then on to the second.
+                    let first = match self.rate > 0.0 {
+                        true => (t * self.rate).fract(),
+                        false => (t / self.over.of(row, own).max(LEAST_SPAN)).clamp(0.0, 1.0),
+                    };
+                    let up = Curve::Out.at((first / 0.25).min(1.0));
+                    self.a.of(row) * up * (1.0 - p) + b.of(row) * p
+                } else if self.a.is_nothing() {
                     b.of(row) * p
                 } else if b.is_nothing() {
                     self.a.of(row) * (1.0 - p)
@@ -433,7 +472,7 @@ impl Term {
     /// Whether it needs a span of its own to run over: a ramp that names neither `over`
     /// nor `loop`.
     pub fn runs_over_the_beat(&self) -> bool {
-        self.b.is_some() && self.rate == 0.0 && self.over == Span::Own
+        self.b.is_some() && self.rate == 0.0 && self.over == Span::Own && !self.along
     }
 
     /// The least and the most it can be for row numbers within `0..=most` (a bound for the
@@ -540,6 +579,8 @@ impl Term {
                     }
                     (term.limit, i) = (Some((lo, hi)), i + 3);
                 }
+                "flicker" => (term.flicker, i) = (true, i + 1),
+                "along" => (term.along, i) = (true, i + 1),
                 w => match Curve::named(w) {
                     Some(curve) => (term.curve, i) = (curve, i + 1),
                     None => return Err(Problem::Word(w.to_string())),
@@ -551,7 +592,7 @@ impl Term {
             || term.over != Span::Own
             || term.after.is_some()
             || term.rate > 0.0;
-        if term.b.is_none() && ramps {
+        if term.b.is_none() && (ramps || term.along) {
             return Err(Problem::NoRamp);
         }
         Ok(term)
@@ -629,10 +670,15 @@ pub enum Shape {
     Trail,
     /// Streaks out from a point, in the plane facing the eye.
     Rays,
+    /// A flame: a triangle facing the eye, its base one colour and its tip another, over a
+    /// darker copy of itself a quarter larger (SORCERESS-KIT.md 0.5).
+    Tongue,
+    /// A ring facing the eye, of `n` streaks end to end; some may be left out.
+    Ring,
 }
 
 impl Shape {
-    pub const ALL: [Shape; 7] = [
+    pub const ALL: [Shape; 9] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -640,6 +686,8 @@ impl Shape {
         Shape::Glint,
         Shape::Trail,
         Shape::Rays,
+        Shape::Tongue,
+        Shape::Ring,
     ];
 
     pub fn name(self) -> &'static str {
@@ -651,6 +699,8 @@ impl Shape {
             Shape::Glint => "glint",
             Shape::Trail => "trail",
             Shape::Rays => "rays",
+            Shape::Tongue => "tongue",
+            Shape::Ring => "ring",
         }
     }
 
@@ -669,6 +719,7 @@ impl Shape {
                 ("width", false),
                 ("sweep", false),
                 ("taper", false),
+                ("step", false),
             ],
             Shape::Band => &[
                 ("arc", true),
@@ -676,17 +727,46 @@ impl Shape {
                 ("z", true),
                 ("sweep", false),
                 ("taper", false),
+                ("step", false),
+                ("sweeps", false),
+                ("tip", false),
             ],
             Shape::Edges => &[("r", true), ("width", true)],
             Shape::Wall => &[("r", true), ("height", true)],
-            Shape::Glint => &[("r", true)],
+            Shape::Glint => &[
+                ("r", true),
+                ("n", false),
+                ("round", false),
+                ("out", false),
+                ("turn", false),
+                ("spin", false),
+            ],
             Shape::Trail => &[("length", true), ("half", true)],
             Shape::Rays => &[
                 ("n", true),
                 ("r", true),
                 ("half", true),
                 ("from", false),
+                ("length", false),
                 ("turn", false),
+            ],
+            Shape::Tongue => &[
+                ("height", true),
+                ("half", true),
+                ("dark", false),
+                ("lean", false),
+                ("n", false),
+                ("round", false),
+                ("out", false),
+                ("turn", false),
+                ("spin", false),
+            ],
+            Shape::Ring => &[
+                ("n", true),
+                ("r", true),
+                ("half", true),
+                ("turn", false),
+                ("skip", false),
             ],
         }
     }
@@ -698,13 +778,24 @@ impl Shape {
 }
 
 /// Where a layer stands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Anchor {
     /// The acting body's feet.
     Feet,
     /// Its chest: where a blade passes.
     Chest,
+    /// Over its head, 66 units up: where a mark on a body hangs.
+    Over,
+    /// Its eye, 46 units over its feet: where the zone measures an arc from.
+    Eye,
+    /// Where its bolts begin: the eye and 16 forward, 4 right, 2 down.
+    Spawn,
+    /// Its left and its right palm, as its pose has them (the `prop_l` and `prop_r`
+    /// pivots).
+    PalmL,
+    PalmR,
+    /// A point of the table (`[[point]]`): of what a hand holds, as the pose has it.
+    Point(String),
     /// A bolt's place now.
     Bolt,
     /// Where a bolt ended, or where an area lies.
@@ -713,37 +804,67 @@ pub enum Anchor {
     Hit,
 }
 
+/// How far over a body's feet its eye is, and over its head a mark hangs.
+pub const EYE_UP: f32 = 46.0;
+pub const OVER_UP: f32 = 66.0;
+/// Where a body's bolts begin, from its eye: forward, left, up (`resolve_origin`).
+pub const SPAWN_OFF: [f32; 3] = [16.0, -4.0, -2.0];
+
 impl Anchor {
-    pub const ALL: [Anchor; 5] = [
+    pub const NAMED: [Anchor; 10] = [
         Anchor::Feet,
         Anchor::Chest,
+        Anchor::Over,
+        Anchor::Eye,
+        Anchor::Spawn,
+        Anchor::PalmL,
+        Anchor::PalmR,
         Anchor::Bolt,
         Anchor::Impact,
         Anchor::Hit,
     ];
 
-    pub fn name(self) -> &'static str {
+    pub fn name(&self) -> &str {
         match self {
             Anchor::Feet => "feet",
             Anchor::Chest => "chest",
+            Anchor::Over => "over",
+            Anchor::Eye => "eye",
+            Anchor::Spawn => "spawn",
+            Anchor::PalmL => "palm_l",
+            Anchor::PalmR => "palm_r",
+            Anchor::Point(key) => key,
             Anchor::Bolt => "bolt",
             Anchor::Impact => "impact",
             Anchor::Hit => "hit",
         }
     }
 
+    /// An anchor by its name; a name that is none of the anchors' is a point's key.
     pub fn named(name: &str) -> Option<Anchor> {
-        Anchor::ALL.into_iter().find(|a| a.name() == name)
+        let found = Anchor::NAMED.into_iter().find(|a| a.name() == name);
+        let key = |name: &str| {
+            !name.is_empty()
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '/')
+        };
+        found.or_else(|| key(name).then(|| Anchor::Point(name.to_string())))
     }
 
     /// What has this anchor.
-    pub fn subject(self) -> Subject {
+    pub fn subject(&self) -> Subject {
         match self {
-            Anchor::Feet | Anchor::Chest => Subject::Body,
             Anchor::Bolt => Subject::Bolt,
             Anchor::Impact => Subject::Place,
             Anchor::Hit => Subject::Hit,
+            _ => Subject::Body,
         }
+    }
+
+    /// Whether it is read from the pose a body is drawn in.
+    pub fn posed(&self) -> bool {
+        matches!(self, Anchor::PalmL | Anchor::PalmR | Anchor::Point(_))
     }
 }
 
@@ -924,6 +1045,27 @@ pub struct Layer {
     pub from: f32,
     /// How far the first ray is turned, in radians (the table says degrees).
     pub turn: f32,
+    /// Degrees of arc one segment of a sector or a band covers: 7.5, or 15 for the large.
+    pub step: f32,
+    /// A band swept from its left edge to its right (`sweeps = "left"`).
+    pub leftward: bool,
+    /// Degrees over which a band thins to a point at each of its ends.
+    pub tip: f32,
+    /// Copies laid round their anchor on the floor (`round = "floor"`); else in the plane
+    /// facing the eye.
+    pub floor: bool,
+    /// How far from the anchor each copy stands.
+    pub out: Term,
+    /// How fast the copies go round, in turns a second.
+    pub spin: f32,
+    /// How much a tongue's dark copy covers (its ink's edge tone); 0: none.
+    pub dark: f32,
+    /// Degrees a tongue leans away from its anchor.
+    pub lean: f32,
+    /// The pieces of a ring left out, a bit each.
+    pub skip: u64,
+    /// How far from its anchor it stands, in the body's frame: forward, left, up.
+    pub off: [f32; 3],
 }
 
 impl Layer {
@@ -942,7 +1084,7 @@ impl Layer {
         let shape = get("shape").ok_or(Problem::Missing("shape"))?;
         let shape = Shape::named(shape)
             .ok_or_else(|| Problem::Value("shape", shape.to_string(), "a shape of the effects"))?;
-        const EVERY: [&str; 7] = ["shape", "at", "ink", "alpha", "fade", "for", "lift"];
+        const EVERY: [&str; 8] = ["shape", "at", "ink", "alpha", "fade", "for", "lift", "off"];
         for (name, _) in fields {
             if !EVERY.contains(name) && !shape.fields().iter().any(|(f, _)| f == name) {
                 return Err(Problem::Field(name.to_string()));
@@ -999,6 +1141,18 @@ impl Layer {
                     )),
                 }
             };
+        let within = |name: &'static str,
+                      (lo, hi): (f32, f32),
+                      range: &'static str|
+         -> Result<f32, Problem> {
+            match get(name) {
+                None => Ok(0.0),
+                Some(text) => match number(name, text)? {
+                    v if (lo..=hi).contains(&v) => Ok(v),
+                    v => Err(Problem::Range(name, v, range)),
+                },
+            }
+        };
         let alpha = pair("alpha", [1.0; 2], true)?;
         for a in alpha {
             if !(0.0..=1.0).contains(&a) {
@@ -1196,6 +1350,75 @@ impl Layer {
             n,
             from,
             turn,
+            step: match get("step") {
+                None => 7.5,
+                Some(text) => match number("step", text)? {
+                    v if v == 7.5 || v == 15.0 => v,
+                    v => return Err(Problem::Range("step", v, "7.5 or 15 degrees")),
+                },
+            },
+            leftward: match get("sweeps") {
+                None | Some("right") => false,
+                Some("left") => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "sweeps",
+                        other.to_string(),
+                        "`left` or `right`: the edge the sweep begins at",
+                    ));
+                }
+            },
+            tip: within("tip", (0.0, 90.0), "from 0 to 90 degrees")?,
+            floor: match get("round") {
+                None | Some("eye") => false,
+                Some("floor") => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "round",
+                        other.to_string(),
+                        "`eye` (the plane facing the eye) or `floor`",
+                    ));
+                }
+            },
+            out: size("out")?,
+            spin: within("spin", (-20.0, 20.0), "within 20 turns a second")?,
+            dark: within("dark", (0.0, 1.0), "from 0 to 1")?,
+            lean: within("lean", (-90.0, 90.0), "within 90 degrees")?,
+            skip: {
+                let mut skip = 0;
+                for piece in list("skip") {
+                    match piece.parse::<u8>() {
+                        Ok(i) if i < n => skip |= 1 << i,
+                        _ => {
+                            return Err(Problem::Value(
+                                "skip",
+                                piece.to_string(),
+                                "a piece of the ring, counted from 0",
+                            ));
+                        }
+                    }
+                }
+                skip
+            },
+            off: match list("off")[..] {
+                [] => [0.0; 3],
+                [x, y, z] => {
+                    let off = [number("off", x)?, number("off", y)?, number("off", z)?];
+                    match off.into_iter().find(|v| v.abs() > 256.0) {
+                        Some(v) => {
+                            return Err(Problem::Range("off", v, "within 256 units of the anchor"));
+                        }
+                        None => off,
+                    }
+                }
+                _ => {
+                    return Err(Problem::Value(
+                        "off",
+                        list("off").join(" | "),
+                        "three numbers: forward, left, up",
+                    ));
+                }
+            },
         })
     }
 }
@@ -1456,8 +1679,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            (l.shape, l.at, l.arc),
-            (Shape::Sector, Anchor::Feet, Arc::Row)
+            (l.shape, &l.at, l.arc),
+            (Shape::Sector, &Anchor::Feet, Arc::Row)
         );
         assert_eq!((l.lift, l.alpha), ([0.7, 0.2], [0.7, 0.7]));
         assert_eq!(l.ink[0].chosen, Some(Chosen::Side));
@@ -1509,8 +1732,8 @@ mod tests {
         says(&[("shape", "sphere")], "shape `sphere` is not a shape");
         says(&[("shape", "")], "no `shape`");
         says(
-            &[("at", "hand")],
-            "at `hand` is not an anchor this beat has",
+            &[("at", "Hand")],
+            "at `Hand` is not an anchor this beat has",
         );
         says(
             &[("at", "feet")],

@@ -728,9 +728,11 @@ beat its name, a moment's `lasts` and its layers, a layer its fields in text as 
 them (a name and a value each, a list's values joined by ` | `). The client reads a layer with
 the reader the check read it with (`gm_model::fx::Layer::parse`), so what the check accepts is
 what is drawn, and a client draws the layers it can read of a newer table. An ability's entry
-carries its `fx` key. The seven recipes of today's look (23 layers, 14 inks) are 3,294 bytes
-of the manifest, 19,603 in all; they are the interface's part of the bundle, read with the
-manifest. `content report` prints every layer and every ink.
+carries its `fx` key, and `Manifest.points` the points a layer may stand on (of what a hand
+holds: its key, the hand, where in the prop's space, where at rest). The seven recipes of
+today's look (23 layers, 14 inks, no point) are 3,295 bytes of the manifest, 19,604 in all;
+they are the interface's part of the bundle, read with the manifest. `content report` prints
+every layer, every ink and every point.
 
 ### 5.3 Baking icons
 
