@@ -1,18 +1,204 @@
 use super::*;
 
-/// The hotbar's cells (LOOK.md 3.2): `n` squares of 40 dots, 3 apart, bottom centre, the
-/// last `items` of them (the item cells) a wider gap after the abilities.
-pub(crate) fn hotbar_rects(size: (f32, f32), s: f32, n: usize, items: usize) -> Vec<ui::Rect> {
-    let side = 40.0 * s;
-    let gap = 3.0 * s;
-    let wide = 14.0 * s;
+/// The HUD's margin, the side of a cell and how far apart cells stand, in dots (LOOK.md
+/// 3): 60 in a wide frame, 52 in a narrow one (under `NARROW_DOTS`, a 1280 x 720 frame).
+pub(crate) const MARGIN: f32 = 10.0;
+pub(crate) const CELL: f32 = 44.0;
+const PITCH: f32 = 60.0;
+const PITCH_NARROW: f32 = 52.0;
+/// The gap between the abilities' cells and the items'.
+const ITEM_GAP: f32 = 10.0;
+/// A frame under this many dots wide is narrow: no portraits on the squad and the one
+/// fought, no corner plate, cells closer.
+pub(crate) const NARROW_DOTS: f32 = 760.0;
+/// The player's plate.
+const OWN_W: f32 = 218.0;
+const OWN_H: f32 = 68.0;
+
+/// Where everything of the HUD stands this frame, in pixels (LOOK.md 3): its own plates,
+/// and what the lanes of what the game says are moved by (`lanes`; `notice.rs` draws
+/// those, the HUD only keeps their places clear).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct HudPlaces {
+    pub size: (f32, f32),
+    pub scale: f32,
+    /// Under `NARROW_DOTS` wide.
+    pub narrow: bool,
+    /// A finger's frame: no key caps, a finger's controls on the right.
+    pub touch: bool,
+    /// The player's plate, top left.
+    pub own: Rect,
+    /// The squad's plate under it: its place and width; it is as high as its rows.
+    pub squad: Rect,
+    /// The plate of the one fought, top middle (right of the own plate in a narrow frame).
+    pub target: Rect,
+    /// The tracker, top right: its place and width; its height is its content's
+    /// (`tracker_bottom` once it is drawn).
+    pub tracker: Rect,
+    pub tracker_bottom: f32,
+    /// The hotbar's cells, in the bar's order, and the top of the statuses' row over them.
+    pub cells: Vec<Rect>,
+    pub statuses: (f32, f32),
+    /// The teaching lane: the middle of its strip and its bottom edge, over the statuses.
+    pub teaching: (f32, f32),
+    /// The toast lane: its right edge and its top, under the tracker.
+    pub toast: (f32, f32),
+    /// The corner plate (the place, the menu's and the chat's keys): its right and bottom
+    /// edges; `None` where it would touch the bar (a narrow frame, a finger's).
+    pub corner: Option<(f32, f32)>,
+}
+
+impl HudPlaces {
+    /// The frame's layout for a bar of these cells (`true`: an item's cell).
+    pub(crate) fn of<C: ui::Canvas>(
+        ui: &Ui<'_, C>,
+        cells: impl Iterator<Item = bool>,
+        top: f32,
+    ) -> HudPlaces {
+        let items: Vec<bool> = cells.collect();
+        let n_items = items.iter().filter(|i| **i).count();
+        HudPlaces::at(
+            ui.size(),
+            ui.scale,
+            ui.touch,
+            items.len(),
+            n_items,
+            ui.cell_height(CELL * ui.scale),
+        )
+        .under(top)
+    }
+
+    /// The same from plain numbers: `cell_h` is a cell with its name plate (`Ui::cell_height`).
+    pub(crate) fn at(
+        size: (f32, f32),
+        s: f32,
+        touch: bool,
+        n: usize,
+        items: usize,
+        cell_h: f32,
+    ) -> HudPlaces {
+        let (w, h) = size;
+        let m = MARGIN * s;
+        let narrow = w / s < NARROW_DOTS;
+        let own = Rect::new(m, m, OWN_W * s, OWN_H * s);
+        let side_w = if narrow { 190.0 } else { OWN_W } * s;
+        let squad = Rect::new(m, own.y + own.h, side_w, 0.0);
+        let tracker = Rect::new(w - m - side_w.min(200.0 * s), m, side_w.min(200.0 * s), 0.0);
+        // The one fought: in the middle; where the middle lies under the own plate or the
+        // tracker (a narrow frame), between the two.
+        let target = {
+            let tw = 300.0 * s;
+            let mid = ((w - tw) * 0.5).round();
+            let (left, right) = (own.x + own.w + 8.0 * s, tracker.x - 8.0 * s);
+            if !narrow && mid >= left && mid + tw <= right {
+                Rect::new(mid, m, tw, 0.0)
+            } else {
+                Rect::new(left, m, (right - left).max(120.0 * s), 0.0)
+            }
+        };
+        let cells = hotbar_rects(size, s, n, items, cell_h);
+        let bar_top = cells.first().map_or(h - m - cell_h, |r| r.y);
+        let bar_left = cells.first().map_or(w * 0.5, |r| r.x);
+        // The statuses: over the key caps of the cells, from the bar's left end.
+        let statuses = (bar_left - 4.0 * s, bar_top - (5.0 + 4.0 + 22.0) * s);
+        let teaching = (w * 0.5, statuses.1 - 6.0 * s);
+        let bar_right = cells.last().map_or(w * 0.5, |r| r.x + r.w + 6.0 * s);
+        // The corner plate is about 150 dots wide: where the bar leaves it no room, none.
+        let corner =
+            (!narrow && !touch && bar_right + 160.0 * s <= w - m).then_some((w - m, h - m));
+        HudPlaces {
+            size,
+            scale: s,
+            narrow,
+            touch,
+            own,
+            squad,
+            target,
+            tracker,
+            tracker_bottom: tracker.y,
+            statuses,
+            teaching,
+            toast: (w - m, tracker.y + 8.0 * s),
+            corner,
+            cells,
+        }
+    }
+
+    /// The same with the top `top` pixels of the frame left free (a phone's page lays its
+    /// "fullscreen" bar across the top until it is taken, WEB.md 3.7): the own plate, the
+    /// squad, the one fought and the tracker begin under it.
+    pub(crate) fn under(mut self, top: f32) -> HudPlaces {
+        let top = top.max(0.0).round();
+        for plate in [
+            &mut self.own,
+            &mut self.squad,
+            &mut self.target,
+            &mut self.tracker,
+        ] {
+            plate.y += top;
+        }
+        self.tracker_bottom += top;
+        self.toast.1 += top;
+        self
+    }
+
+    /// The tracker was drawn down to `bottom`: what stands under it moves there.
+    pub(crate) fn under_tracker(&mut self, bottom: f32) {
+        self.tracker_bottom = bottom;
+        self.toast.1 = bottom + 12.0 * self.scale;
+    }
+}
+
+impl HudPlaces {
+    /// The lanes of what the game says (`notice.rs`), moved to where this frame's HUD
+    /// leaves them room: the toasts hang under the tracker's foot, the lesson's strip
+    /// stands over the statuses' row, the chat's plate keeps left of the bar, and the
+    /// corner's plate goes where the bar reaches it.
+    pub(crate) fn lanes(&self, at: &mut crate::notice::HudLayout) {
+        let s = self.scale;
+        if let Some(toasts) = &mut at.toasts {
+            let foot = toasts.y + toasts.h;
+            toasts.y = self.toast.1;
+            toasts.h = (foot - toasts.y).max(0.0);
+        }
+        at.teach.h = (self.teaching.1 - at.teach.y).max(0.0);
+        if self.corner.is_none() {
+            at.corner = None;
+        }
+        if let Some(first) = self.cells.first() {
+            let room = first.x - 12.0 * s - at.chat.x;
+            // Beside the bar while there is room for it there; else it stands over it.
+            if at.chat.y + at.chat.h > first.y - 8.0 * s && room < at.chat.w {
+                at.chat.h = (first.y - 8.0 * s - at.chat.y).max(0.0);
+            }
+        }
+    }
+}
+
+/// The hotbar's cells (LOOK.md 3.2): `n` squares of 44 dots, 60 apart (52 in a narrow
+/// frame), bottom centre, the last `items` of them (the item cells) a wider gap after the
+/// abilities; each stands `cell_h` (the box and its name plate) over the margin.
+pub(crate) fn hotbar_rects(
+    size: (f32, f32),
+    s: f32,
+    n: usize,
+    items: usize,
+    cell_h: f32,
+) -> Vec<ui::Rect> {
+    let side = CELL * s;
+    let pitch = if size.0 / s < NARROW_DOTS {
+        PITCH_NARROW
+    } else {
+        PITCH
+    } * s;
+    let wide = ITEM_GAP * s;
     let abilities = n.saturating_sub(items);
-    let mut total = n as f32 * (side + gap) - gap;
+    let mut total = n.saturating_sub(1) as f32 * pitch + side;
     if abilities > 0 && items > 0 {
         total += wide;
     }
     let x0 = ((size.0 - total) * 0.5).round();
-    let y0 = size.1 - 16.0 - side;
+    let y0 = (size.1 - MARGIN * s - cell_h).round();
     (0..n)
         .map(|i| {
             let shift = if i >= abilities && abilities > 0 {
@@ -20,66 +206,70 @@ pub(crate) fn hotbar_rects(size: (f32, f32), s: f32, n: usize, items: usize) -> 
             } else {
                 0.0
             };
-            ui::Rect::new(x0 + i as f32 * (side + gap) + shift, y0, side, side)
+            ui::Rect::new(x0 + i as f32 * pitch + shift, y0, side, side)
         })
         .collect()
 }
 
-/// The controls a finger may land on (MODES.md 5.6): the menu top right; in the action
-/// and gun modes the jump and the secondary bottom right, over the hotbar's line; and
-/// the hotbar's cells while a kit is played; and `E` above them while something is in
-/// reach to use (`use_in_reach`). Nothing without a finger seen.
+/// The controls a finger may land on (MODES.md 5.6): the menu and the rest under the
+/// tracker's corner, top right; in the action and gun styles the jump and the second
+/// move bottom right, over the bar's line where the bar reaches under them; `E` above
+/// them while something is in reach to use (`use_in_reach`); and the bar's cells, where
+/// the last frame's HUD drew them (`last`). Nothing without a finger seen.
 pub(crate) fn touch_controls(
     size: (f32, f32),
     s: f32,
-    online: Option<&Online>,
+    last: Option<&HudPlaces>,
     rpg: bool,
     use_in_reach: bool,
 ) -> Vec<(TouchButton, ui::Rect)> {
     let (w, h) = size;
+    let m = MARGIN * s;
     let mut out = Vec::new();
-    let menu = 36.0 * s;
+    let small = 36.0 * s;
+    let top = last.map_or(m, |l| l.tracker_bottom.max(m)) + 6.0 * s;
     out.push((
         TouchButton::Menu,
-        ui::Rect::new(w - 16.0 - menu, 16.0, menu, menu),
+        ui::Rect::new(w - m - small, top, small, small),
     ));
     out.push((
         TouchButton::Sit,
-        ui::Rect::new(w - 16.0 - menu, 16.0 + menu + 12.0 * s, menu, menu),
+        ui::Rect::new(w - m - small, top + small + 8.0 * s, small, small),
     ));
     let side = 60.0 * s;
-    let gap = 12.0 * s;
-    let y = h - 16.0 - side;
+    let gap = 10.0 * s;
+    // Over the cells' line where the bar reaches under them: a finger's buttons never lie
+    // on a cell or its name.
+    let cells: &[Rect] = last.map_or(&[], |l| &l.cells);
+    let bar_right = cells.last().map_or(0.0, |r| r.x + r.w + 8.0 * s);
+    let y = if bar_right > w - m - 2.0 * side - gap {
+        cells.first().map_or(h - m, |r| r.y) - 8.0 * s - side
+    } else {
+        h - m - side
+    };
     if rpg {
         out.push((
             TouchButton::Secondary,
-            ui::Rect::new(w - 16.0 - side, y, side, side),
+            ui::Rect::new(w - m - side, y, side, side),
         ));
     } else {
         out.push((
             TouchButton::Jump,
-            ui::Rect::new(w - 16.0 - side, y, side, side),
+            ui::Rect::new(w - m - side, y, side, side),
         ));
         out.push((
             TouchButton::Secondary,
-            ui::Rect::new(w - 16.0 - side - gap - side, y, side, side),
+            ui::Rect::new(w - m - side - gap - side, y, side, side),
         ));
     }
     if use_in_reach {
         out.push((
             TouchButton::Use,
-            ui::Rect::new(w - 16.0 - side, y - gap - side, side, side),
+            ui::Rect::new(w - m - side, y - gap - side, side, side),
         ));
     }
-    if let Some(o) = online {
-        let cells = hotbar(o);
-        let items = cells.iter().filter(|c| c.count.is_some()).count();
-        for (i, r) in hotbar_rects(size, s, cells.len(), items)
-            .into_iter()
-            .enumerate()
-        {
-            out.push((TouchButton::Hot(i as u8), r));
-        }
+    for (i, r) in cells.iter().enumerate() {
+        out.push((TouchButton::Hot(i as u8), *r));
     }
     out
 }

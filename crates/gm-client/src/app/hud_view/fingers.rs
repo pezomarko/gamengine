@@ -1,48 +1,88 @@
 use super::*;
+use gm_words::{W, w};
 
-/// A finger's controls (MODES.md 5.6): the stick where the finger landed, and the
-/// buttons in the corners, lit while held. The hotbar's cells are their own buttons.
-pub(super) fn hud_touch(hud: &mut Hud, touch: &TouchHud<'_>, s: f32, cap: f32) {
+/// A finger's controls (MODES.md 5.6): the stick where the finger landed, and round
+/// buttons in the corners, each with its word, lit while held. The bar's cells are their
+/// own buttons.
+pub(super) fn hud_touch<C: HudCanvas>(ui: &mut Ui<'_, C>, touch: &TouchHud<'_>, facts: &HudFacts) {
+    let s = ui.scale;
     if let Some((centre, knob)) = touch.stick {
         let reach = touch::STICK_DOTS * s;
         let c = Vec2::new(centre.0, centre.1);
-        hud.wedge(c, reach, 0.0, 1.0, [1.0, 1.0, 1.0, 0.12]);
+        ui.canvas.wedge(c, reach, 0.0, 1.0, [1.0, 1.0, 1.0, 0.12]);
         let len = (knob.0 * knob.0 + knob.1 * knob.1).sqrt();
         let k = if len > reach {
             Vec2::new(knob.0 / len * reach, knob.1 / len * reach)
         } else {
             Vec2::new(knob.0, knob.1)
         };
-        hud.wedge(c + k, reach * 0.4, 0.0, 1.0, [1.0, 1.0, 1.0, 0.35]);
+        ui.canvas
+            .wedge(c + k, reach * 0.4, 0.0, 1.0, [1.0, 1.0, 1.0, 0.35]);
     }
     for (button, r) in touch.buttons {
+        // What it does, in a word of the table; the second move by its own name.
+        let second = facts
+            .cells
+            .iter()
+            // (The gun style's button is the scope.)
+            .filter(|_| facts.style != gm_core::vocab::Mode::Fps)
+            .find(|c| c.kind == "second");
+        // A second move not earned yet is named as its cell is, and dim.
+        let locked = *button == TouchButton::Secondary && second.is_some_and(|c| c.locked());
+        let second = second.map(|c| {
+            if c.locked() {
+                cell_name("second")
+            } else {
+                c.name.as_str()
+            }
+        });
         let word = match button {
             TouchButton::Hot(_) => continue,
+            TouchButton::Menu => w(W::UiHudTouchMenu),
+            TouchButton::Sit => w(W::UiHudTouchSit),
+            TouchButton::Jump => w(W::UiHudTouchJump),
+            TouchButton::Secondary if second.is_some() => second.unwrap_or(""),
             other => keys::cap_of(keys::Input::Button(*other)),
         };
         let held = touch.held.contains(button);
-        let fill = if held {
-            [1.0, 0.85, 0.3, 0.55]
-        } else {
-            [0.0, 0.0, 0.0, 0.35]
-        };
-        if !hud.frame(r.x, r.y, r.w, r.h, "cell", s, hud::PLAIN) {
-            hud.rect(r.x, r.y, r.w, r.h, [0.1, 0.1, 0.12, 0.6]);
+        let centre = Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);
+        let radius = r.w.min(r.h) * 0.5;
+        // A round plate in a bronze line; gold while a finger holds it. (A square under
+        // it for a canvas that draws no disc: a test's.)
+        let rim = if held { ui::FOCUS } else { ui::palette::BRONZE };
+        if !ui.canvas.wedge(centre, radius, 0.0, 1.0, rim) {
+            ui.canvas.rect(r.x, r.y, r.w, r.h, ui::PLATE);
         }
-        hud.rect(
-            r.x + 2.0 * s,
-            r.y + 2.0 * s,
-            r.w - 4.0 * s,
-            r.h - 4.0 * s,
-            fill,
-        );
-        let tw = hud.width(s, word);
-        hud.print(
-            r.x + (r.w - tw) * 0.5,
-            r.y + (r.h - cap * s) * 0.5,
-            s,
-            hud::WHITE,
-            word,
-        );
+        ui.canvas.wedge(centre, radius - s, 0.0, 1.0, ui::PLATE);
+        ui.set_ground(ui::Ground::Wood);
+        // The words in the text face where they fit the plate on one line, else in
+        // small print, a word a line where two are too wide together.
+        let room = r.w - 8.0 * s;
+        let style = if ui.measure(Style::Text, word) <= room {
+            Style::Text
+        } else {
+            Style::Small
+        };
+        let lines = ui::wrap_measured(word, room, |t| ui.measure(style, t));
+        let line = ui.line_of(style);
+        let ink = if held {
+            Ink::Gold
+        } else if locked {
+            Ink::Dim
+        } else {
+            Ink::Bone
+        };
+        let top = r.y + (r.h - line * lines.len() as f32) * 0.5;
+        for (i, l) in lines.iter().enumerate() {
+            let tw = ui.measure(style, l);
+            text_mid(
+                ui,
+                style,
+                ink,
+                (r.x + (r.w - tw) * 0.5).round(),
+                (top + i as f32 * line, line),
+                l,
+            );
+        }
     }
 }
