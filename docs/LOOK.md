@@ -1295,6 +1295,22 @@ it was left, facing its last travel or the target it last turned to, and runs fa
 travel whichever way, S included; it turns to its look only for an action, where the zone
 fires.
 
+**The look and the travel are kept apart** (2026-12-24; `app/facing.rs`). The owner, after the
+strollers walked: "they stutter a bit, erratic micro turning of character is present". A
+running body was turned to its measured travel itself, at 720°/s, and the measure is of places
+told to a quarter of a unit (PROTOCOL.md 7.3): TABLE. Now the look, which is told to a
+tenth of a degree, is followed at once, and how far aside of it the travel is, is followed on its
+own: travel within 6° of the look is a walk straight ahead and is drawn as the look says; further
+round the body is drawn 6° short of it, so that nothing jumps at the line; and a turn is the
+calmer the less there is left of it (0.35 s for the last degrees, 0.05 s past twelve of them,
+720°/s at most). A side-step is held to 125° once it is one, and begins within 100° as before: who
+circles somebody has its travel a little past square to its look, now over the old line and now
+under it, and was turned round and back each time. A runner that covers no ground for a moment
+(the zone had no frame of its player that tick) goes on as it went instead of turning to its look
+and back. An RPG body has no look to go by; its travel, read over 180 ms, is followed calmly.
+Rejected: sending the travel's yaw (a byte and a half a body a tick for what the client can
+read), and a plain low-pass of the yaw (it trails a fighter's turn).
+
 ### 13.10 The gun in the hand (2026-10-07, the director played the gun mode)
 
 "FPS mode, for example when I take musket, musket is oriented wrong and gun has no model

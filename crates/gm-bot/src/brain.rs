@@ -12,6 +12,8 @@ use gm_core::vocab::{
 use gm_net::client::RenderEntity;
 use gm_net::snapshot::EntityKind;
 
+use crate::stroll::{heading, keeps, turned};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Behaviour {
     /// Stand still, face the nearest enemy, swing when it is in reach.
@@ -75,6 +77,11 @@ const SPAR_SIGHT: f32 = 420.0;
 const SPAR_LEASH: f32 = 260.0;
 /// How long a sparring partner keeps fighting after the last blow or windup aimed at it.
 const SPAR_SECS: u32 = 8;
+
+/// A bot on its way to its stall turns so fast, in degrees a second, and takes this long over
+/// a turn: a runner's curve, about a body wide.
+const WHEEL: f32 = 540.0;
+const WHEEL_SECS: f32 = 0.1;
 
 /// What the brain sees this tick.
 pub struct View<'a> {
@@ -200,9 +207,11 @@ pub struct Brain {
     pub goal: Option<Vec3>,
     /// The way to face once there (a keeper at its stall looks the way the stall does).
     pub goal_yaw: Option<f32>,
-    /// The next point of the way (the nav grid's, `bot.rs`): to the goal, where none walks
-    /// straight at it, or of a stroller's leg, where none stands.
+    /// The next point of the way to the goal (the nav grid's, `bot.rs`); where there is
+    /// none it walks straight at it.
     pub toward: Option<Vec3>,
+    /// A stroller's step (`stroll::Stroll`): the way it faces and how hard it pushes on.
+    pub stride: Option<(f32, f32)>,
     /// Progress towards the goal: where it stood a second ago, and a sidestep while stuck.
     goal_check: (u32, Vec3),
     sidestep_until: u32,
@@ -235,6 +244,7 @@ impl Brain {
             goal: None,
             goal_yaw: None,
             toward: None,
+            stride: None,
             goal_check: (0, Vec3::INFINITY),
             sidestep_until: 0,
             move_check: (0, Vec3::ZERO),
@@ -262,6 +272,20 @@ impl Brain {
         let horiz = to.truncate().length();
         self.yaw = to.y.atan2(to.x).to_degrees().rem_euclid(360.0);
         self.pitch = (-to.z).atan2(horiz).to_degrees().clamp(-89.0, 89.0);
+    }
+
+    /// Turned one tick on the way to `yaw`, as somebody who runs and does not fight; how far
+    /// off it is.
+    fn wheel(&mut self, yaw: f32) -> f32 {
+        let (yaw, off) = turned(self.yaw, yaw, WHEEL, WHEEL_SECS, self.hz);
+        self.yaw = yaw;
+        self.pitch = 0.0;
+        off
+    }
+
+    /// The way it faces.
+    pub fn yaw(&self) -> f32 {
+        self.yaw
     }
 
     pub fn think(&mut self, v: &View<'_>) -> Input {
@@ -308,10 +332,8 @@ impl Brain {
             }
             let d = (goal - me).truncate().length();
             if d > 12.0 {
-                let to = self.toward.unwrap_or(goal) - me;
-                self.yaw = to.y.atan2(to.x).to_degrees().rem_euclid(360.0);
-                self.pitch = 0.0;
-                forward = if d > 60.0 { 1.0 } else { 0.5 };
+                let off = self.wheel(heading(self.toward.unwrap_or(goal) - me));
+                forward = if d > 60.0 { 1.0 } else { 0.5 } * keeps(off);
                 // Where it stood a second ago: something is in the way; step around it.
                 if tick >= self.goal_check.0 {
                     if (me - self.goal_check.1).truncate().length() < 8.0 {
@@ -325,8 +347,7 @@ impl Brain {
                     forward = 0.2;
                 }
             } else if let Some(yaw) = self.goal_yaw {
-                self.yaw = yaw;
-                self.pitch = 0.0;
+                self.wheel(yaw);
             }
             return self.input(buttons, forward, side, ability);
         }
@@ -356,11 +377,10 @@ impl Brain {
             }
             // Where to, or to stand, is `stroll::Stroll`'s to say.
             Behaviour::Stroll => {
-                if let Some(to) = self.toward.filter(|_| v.alive) {
-                    let to = to - me;
-                    self.yaw = to.y.atan2(to.x).to_degrees().rem_euclid(360.0);
+                if let Some((yaw, push)) = self.stride.filter(|_| v.alive) {
+                    self.yaw = yaw;
                     self.pitch = 0.0;
-                    forward = crate::stroll::PACE;
+                    forward = push;
                 }
             }
             Behaviour::Wander => {

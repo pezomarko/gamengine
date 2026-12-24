@@ -80,7 +80,7 @@ pub fn came(snapshot: Option<&Snapshot>) {
 }
 
 /// A frame begins that shows the zone at `tick`.
-pub fn frame(dt: f32, tick: f32) {
+pub fn frame(dt: f32, tick: f64) {
     with(|t| {
         t.told.clear();
         let secs = t.began.elapsed().as_secs_f64();

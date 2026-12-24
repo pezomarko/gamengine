@@ -535,7 +535,9 @@ impl BotRun {
                 && self.client.own_alive
             {
                 let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
-                self.brain.toward = stroll.toward(&self.world, me, tick, self.rate.hz());
+                let yaw = self.brain.yaw();
+                let step = stroll.step(self.world.as_ref(), me, yaw, tick, self.rate.hz());
+                self.brain.stride = Some(step);
             }
             return self.brain.think(&View {
                 me: &self.client.mover,
@@ -669,7 +671,7 @@ impl BotRun {
 
     /// The local tick and its datagram; the next deadline (never catching up more than a
     /// second: the timeline is reset instead).
-    fn step(&mut self, t: f32, input: Input) {
+    fn step(&mut self, t: f64, input: Input) {
         let before = self.client.mover.mv.origin;
         let datagram = self.client.local_tick(self.world.as_ref(), input);
         let step = (self.client.mover.mv.origin - before).truncate().length();

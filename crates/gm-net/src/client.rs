@@ -44,6 +44,9 @@ pub fn max_delay(rate: TickRate) -> u32 {
         .max(base_delay(rate) + 2)
 }
 const TRACK_SAMPLES: usize = 64;
+/// How much farther off than it is here the zone may have a body when it picks its band: the
+/// own body is predicted, the other's place may be the baseline's.
+const BAND_DOUBT: f32 = 128.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ClientStats {
@@ -81,6 +84,79 @@ pub struct Track {
     /// Server tick at which the entity was removed for us (leaves at render time).
     pub removed_at: Option<u32>,
 }
+
+impl Track {
+    /// The newest sample at or before `t`, and the oldest after it.
+    fn around(&self, t: f64) -> (Option<&(u32, EntityState)>, Option<&(u32, EntityState)>) {
+        let after = self.samples.partition_point(|s| s.0 as f64 <= t);
+        let before = after.checked_sub(1).and_then(|i| self.samples.get(i));
+        (before, self.samples.get(after))
+    }
+
+    /// Where the entity is at `t`, between the samples round it.
+    fn place(&self, t: f64) -> Option<Vec3> {
+        let at = |s: &EntityState| Vec3::from(quant::dequantize_pos3(s.pos));
+        match self.around(t) {
+            (Some((ta, a)), Some((tb, b))) => Some(at(a).lerp(at(b), share(*ta, *tb, t))),
+            (Some((_, s)), None) | (None, Some((_, s))) => Some(at(s)),
+            (None, None) => None,
+        }
+    }
+}
+
+/// How far `t` is from tick `a` to tick `b`, 0 to 1.
+fn share(a: u32, b: u32, t: f64) -> f32 {
+    ((t - a as f64) / (b as f64 - a as f64).max(1.0)).clamp(0.0, 1.0) as f32
+}
+
+/// The tick others are shown at, from one frame to the next (PROTOCOL.md 7.3). What
+/// [`ClientState::render_tick`] says steps: a snapshot is read up to a frame after it came,
+/// it comes early or late by what the line and the zone's own clock wander, and the delay
+/// itself is grown and shrunk by whole ticks. Shown as it is said, every body jumped by as
+/// much as often as a snapshot came, twenty times a second in a town. Here time runs at the
+/// frames' own pace, a little faster or slower until it is where it should be.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Shown {
+    tick: Option<f64>,
+}
+
+/// An error in the shown tick is made good over this long,
+const SHOWN_SECS: f64 = 0.5;
+/// at a pace no further from the true one than this share of it,
+const SHOWN_PACE: f64 = 0.25;
+/// and one longer than this at once: the line was away, there is nothing to glide over.
+const SHOWN_RESET_SECS: f64 = 0.25;
+
+impl Shown {
+    /// The tick to show `secs` after the last call, where the client's word for it is
+    /// `want` and the newest snapshot is of `newest`: never past it, since nothing is known
+    /// of a body there.
+    pub fn after(&mut self, secs: f32, want: f64, newest: u32, rate: TickRate) -> f64 {
+        let hz = rate.hz() as f64;
+        let t = match self.tick {
+            Some(t) => {
+                let passed = secs as f64 * hz;
+                let off = want - (t + passed);
+                if off.abs() > SHOWN_RESET_SECS * hz {
+                    want
+                } else {
+                    let pace = (off / hz / SHOWN_SECS).clamp(-SHOWN_PACE, SHOWN_PACE);
+                    t + passed * (1.0 + pace)
+                }
+            }
+            None => want,
+        };
+        let t = t.min(newest as f64);
+        self.tick = Some(t);
+        t
+    }
+}
+
+/// Half of the time a body's travel is read over ([`ClientState::travel`]): a little under
+/// the interpolation delay, so that both ends are known.
+const TRAVEL_SECS: f64 = 0.09;
+/// A body that went faster than this was put there, and did not travel.
+const TRAVEL_MOST: f32 = 2000.0;
 
 /// An interpolated view of another entity.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -224,11 +300,14 @@ impl ClientState {
 
     /// Server tick the client displays for other entities, `extra_ticks` past the newest
     /// snapshot (the caller's sub-tick progress since it arrived, at most about one tick).
-    pub fn render_tick(&self, extra_ticks: f32) -> f32 {
+    /// (A double: a zone's ticks are counted from its start, and a stack that has run for a
+    /// day is at a number a single has only half ticks left for.) A client that draws reads
+    /// it through a [`Shown`], which does not jump when a snapshot comes early or late.
+    pub fn render_tick(&self, extra_ticks: f32) -> f64 {
         if self.newest_tick == 0 {
             return 0.0;
         }
-        self.newest_tick as f32 + extra_ticks.clamp(0.0, 1.5) - self.delay_ticks as f32
+        self.newest_tick as f64 + extra_ticks.clamp(0.0, 1.5) as f64 - self.delay_ticks as f64
     }
 
     /// `view_tick` for the next input datagram (PROTOCOL.md 4).
@@ -333,6 +412,10 @@ impl ClientState {
         self.adapt_delay();
 
         let my_eye = self.mover.eye();
+        let base = self
+            .snapshots
+            .iter()
+            .find(|s| s.server_tick == snap.baseline_tick);
         for e in &snap.entities {
             if e.id == self.my_id {
                 continue;
@@ -340,6 +423,17 @@ impl ClientState {
             let track = self.tracks.entry(e.id).or_default();
             track.removed_at = None;
             track.seen = snap.server_tick;
+            // A record that is the baseline's own was not on the wire. It says how the body
+            // is now if its band lists it this tick; else it says nothing, and is older
+            // than what is known: the baseline is what was acked, some ticks ago.
+            let carried = base.and_then(|b| b.find(e.id)).is_some_and(|b| b == e);
+            let listed = || {
+                let dist = (Vec3::from(quant::dequantize_pos3(e.pos)) - my_eye).length();
+                crate::bands::band_scheduled(self.rate, snap.server_tick, e.id, dist + BAND_DOUBT)
+            };
+            if carried && !track.samples.is_empty() && !listed() {
+                continue;
+            }
             match track.samples.back() {
                 // Carried forward, or truly unchanged: either way nothing new is known.
                 Some(&(_, last)) if last == *e => {}
@@ -751,42 +845,31 @@ impl ClientState {
     }
 
     /// Other entities interpolated at `t` (a value from `render_tick`).
-    pub fn others_at(&self, t: f32) -> Vec<RenderEntity> {
+    pub fn others_at(&self, t: f64) -> Vec<RenderEntity> {
         let mut out = Vec::with_capacity(self.tracks.len());
         for (&id, track) in &self.tracks {
-            if track.removed_at.is_some_and(|r| t >= r as f32) {
+            if track.removed_at.is_some_and(|r| t >= r as f64) {
                 continue;
             }
             let Some(&(_, last)) = track.samples.back() else {
                 continue;
             };
-            if (track.seen as f32) < t - 4.0 * max_delay(self.rate) as f32 {
+            if (track.seen as f64) < t - 4.0 * max_delay(self.rate) as f64 {
                 continue; // long stale, nothing to show
             }
             // A bolt is never drawn at rest (PROTOCOL.md 7.3): not before the tick it was let
             // go at, nor past the last tick that still had it.
             if last.spawn.kind() == EntityKind::Projectile
                 && let Some(&(first, _)) = track.samples.front()
-                && (t < first as f32 || (track.seen < self.newest_tick && t > track.seen as f32))
+                && (t < first as f64 || (track.seen < self.newest_tick && t > track.seen as f64))
             {
                 continue;
             }
-            // Bracket t: a = newest sample at or before t, b = oldest sample after t.
-            let mut a: Option<&(u32, EntityState)> = None;
-            let mut b: Option<&(u32, EntityState)> = None;
-            for s in &track.samples {
-                if s.0 as f32 <= t {
-                    a = Some(s);
-                } else {
-                    b = Some(s);
-                    break;
-                }
-            }
+            let (a, b) = track.around(t);
             let mut vel = Vec3::ZERO;
             let (pos, yaw, pitch, state) = match (a, b) {
                 (Some(&(ta, sa)), Some(&(tb, sb))) => {
-                    let alpha =
-                        ((t - ta as f32) / (tb as f32 - ta as f32).max(1.0)).clamp(0.0, 1.0);
+                    let alpha = share(ta, tb, t);
                     let pa = Vec3::from(quant::dequantize_pos3(sa.pos));
                     let pb = Vec3::from(quant::dequantize_pos3(sb.pos));
                     vel = (pb - pa) / ((tb as f32 - ta as f32).max(1.0) * self.rate.dt());
@@ -838,8 +921,26 @@ impl ClientState {
         out
     }
 
+    /// The way a body goes round `t` and how fast, for turning its drawing (LOOK.md 13.9):
+    /// from where it was `TRAVEL_SECS` before to where it is as long after. `vel` of
+    /// [`RenderEntity`] is what one tick covered, and a place is told to a quarter of a
+    /// unit: of the three units a stroller goes in a town's tick that is five degrees either
+    /// way, another five every tick. `None`: nobody of that id is known.
+    pub fn travel(&self, id: EntityId, t: f64) -> Option<Vec3> {
+        let track = self.tracks.get(&id)?;
+        let half = TRAVEL_SECS * self.rate.hz() as f64;
+        let (from, to) = (t - half, (t + half).min(track.seen as f64).max(t));
+        let secs = ((to - from) * self.rate.dt() as f64) as f32;
+        let went = (track.place(to)? - track.place(from)?) / secs;
+        Some(if went.length() > TRAVEL_MOST {
+            Vec3::ZERO
+        } else {
+            went
+        })
+    }
+
     /// Boxes of living other players at `t`, for drawing.
-    pub fn other_boxes(&self, t: f32) -> Vec<Aabb> {
+    pub fn other_boxes(&self, t: f64) -> Vec<Aabb> {
         self.others_at(t)
             .into_iter()
             .filter(|e| e.kind == EntityKind::Player && e.alive())
@@ -897,10 +998,10 @@ impl ClientState {
     }
 
     /// Forget tracks that left before `t` and have nothing newer.
-    pub fn prune(&mut self, t: f32) {
+    pub fn prune(&mut self, t: f64) {
         self.tracks.retain(|_, tr| {
             !tr.removed_at
-                .is_some_and(|r| t >= r as f32 && tr.samples.back().is_none_or(|(ts, _)| *ts < r))
+                .is_some_and(|r| t >= r as f64 && tr.samples.back().is_none_or(|(ts, _)| *ts < r))
         });
     }
 
@@ -1168,11 +1269,11 @@ mod tests {
                 .unwrap();
             // Every quarter of a tick anywhere near it, as frames fall.
             for q in 0..60 {
-                let t = 95.0 + q as f32 * 0.25;
-                if t <= tick as f32
+                let t = 95.0 + q as f64 * 0.25;
+                if t <= tick as f64
                     && let Some(e) = c.others_at(t).first()
                 {
-                    told.push((t, e.pos.x));
+                    told.push((t, e.pos.x as f64));
                 }
             }
         }
@@ -1242,6 +1343,213 @@ mod tests {
         assert_eq!(samples, [100, 106, 112, 300, 306]);
         let e = &c.others_at(303.0)[0];
         assert!((e.pos.x - 3150.0).abs() < 0.1, "{}", e.pos.x);
+    }
+
+    /// A body `far` away as a zone tells of it at the combat rate to a client whose acks are
+    /// three ticks old: by its band, and carried forward from the baseline on the ticks
+    /// between (`Session::build_snapshot`). `body` is it at a tick, `each` sees the client
+    /// after every tick.
+    fn told_by_band(
+        far: f32,
+        ticks: u32,
+        body: impl Fn(u32) -> EntityState,
+        mut each: impl FnMut(u32, &ClientState),
+    ) {
+        let world = BoxWorld::floor();
+        let mut c = client(1);
+        let own = own_state(Vec3::Z * 24.0, Vec3::ZERO, true, true);
+        let mut sent: Vec<Snapshot> = Vec::new();
+        for tick in 100..100 + ticks {
+            let base = sent.iter().rev().nth(2);
+            let carried = base
+                .and_then(|b| b.find(2))
+                .filter(|_| !crate::bands::band_scheduled(c.rate, tick, 2, far));
+            let record = carried.copied().unwrap_or_else(|| body(tick));
+            let told = snap(
+                tick,
+                base.map_or(0, |b| b.server_tick),
+                0,
+                vec![own, record],
+            );
+            c.on_snapshot(&world, &told.encode(base)).unwrap();
+            sent.push(told);
+            each(tick, &c);
+        }
+    }
+
+    #[test]
+    fn a_body_its_band_leaves_out_of_a_tick_is_not_put_back_to_the_baseline() {
+        // A runner in each band: 512 units, 1536, beyond.
+        for far in [300.0, 1000.0, 3000.0] {
+            let body = |tick: u32| EntityState {
+                id: 2,
+                vel: None,
+                health: None,
+                yaw: (tick % 3600) as u16,
+                ..own_state(
+                    Vec3::new(far, (tick - 100) as f32 * 4.5, 24.0),
+                    Vec3::ZERO,
+                    true,
+                    true,
+                )
+            };
+            let mut last = 0.0;
+            told_by_band(far, 200, body, |tick, c| {
+                let e = c.others_at(c.render_tick(0.0))[0];
+                let went = e.pos.y - last;
+                last = e.pos.y;
+                assert!(
+                    tick < 120 || (went - 4.5).abs() < 0.3,
+                    "{far} away, tick {tick}: it went {went:.2} units"
+                );
+            });
+        }
+    }
+
+    #[test]
+    fn a_body_that_is_again_as_the_baseline_had_it_is_shown_so() {
+        // It reels for two ticks and stands as before: the zone has nothing to list then,
+        // its baseline being from before the blow.
+        use gm_core::sim::anim;
+        for far in [300.0, 1000.0, 3000.0] {
+            let body = |tick: u32| EntityState {
+                id: 2,
+                vel: None,
+                health: None,
+                anim: if (150..152).contains(&tick) {
+                    anim::STAGGER
+                } else {
+                    anim::IDLE
+                },
+                ..own_state(Vec3::new(far, 0.0, 24.0), Vec3::ZERO, true, true)
+            };
+            let known = |c: &ClientState| c.tracks()[&2].samples.back().unwrap().1.anim;
+            let mut reeled = 0;
+            told_by_band(far, 80, body, |tick, c| {
+                reeled += (known(c) == anim::STAGGER) as u32;
+                assert!(
+                    tick < 158 || known(c) == anim::IDLE,
+                    "{far} away, tick {tick}"
+                );
+            });
+            assert!(reeled <= 8, "{far} away: {reeled} ticks");
+        }
+    }
+
+    /// A stroller of a 20 Hz town as frames of `fps` show it: walking `way` degrees at
+    /// `speed`, its snapshots read by the first frame after they came, each `late(tick)`
+    /// seconds after its tick, or never (`None`). A row a frame: how far time went on
+    /// against the clock, where the body is, the way it goes (by its travel, and by the one
+    /// tick's velocity).
+    fn stroll(
+        fps: f32,
+        way: f32,
+        speed: f32,
+        late: impl Fn(u32) -> Option<f32>,
+    ) -> Vec<(f64, Vec3, f32, f32)> {
+        let world = BoxWorld::floor();
+        let rate = TickRate::TOWN;
+        let mut c = ClientState::new(1, rate, test_content::phase2_sheet(rate));
+        let own = own_state(Vec3::ZERO, Vec3::ZERO, true, true);
+        let (sin, cos) = way.to_radians().sin_cos();
+        let at = |tick: u32| Vec3::new(cos, sin, 0.0) * (speed * tick as f32 * rate.dt());
+        let degrees = |v: Vec3| v.y.atan2(v.x).to_degrees();
+        let (mut shown, mut read_at, mut tick) = (Shown::default(), 0.0_f32, 0);
+        let (mut last, mut rows) = (None, Vec::new());
+        for frame in 0..(20.0 * fps) as u32 {
+            let now = frame as f32 / fps;
+            while late(tick + 1).map_or(now, |l| (tick + 1) as f32 * rate.dt() + l) <= now
+                && (tick + 1) as f32 * rate.dt() <= now
+            {
+                tick += 1;
+                if late(tick).is_none() {
+                    continue;
+                }
+                let body = EntityState {
+                    id: 2,
+                    vel: None,
+                    health: None,
+                    anim: gm_core::sim::anim::RUN,
+                    ..own_state(at(tick) + Vec3::Z * 24.0, Vec3::ZERO, true, true)
+                };
+                c.on_snapshot(&world, &snap(tick, 0, 0, vec![own, body]).encode(None))
+                    .unwrap();
+                read_at = now;
+            }
+            if tick == 0 {
+                continue;
+            }
+            let extra = (now - read_at) / rate.dt();
+            let t = shown.after(1.0 / fps, c.render_tick(extra), c.newest_tick, rate);
+            let others = c.others_at(t);
+            let e = others.first().expect("the stroller");
+            if let Some(last) = last.replace(t) {
+                let went = (t - last) * rate.dt() as f64 * fps as f64;
+                let travel = c.travel(2, t).expect("known");
+                rows.push((went, e.pos, degrees(travel), degrees(e.vel)));
+            }
+        }
+        // (The first three seconds: the clock finds its place, the body its first travel.)
+        rows.split_off((3.0 * fps) as usize)
+    }
+
+    #[test]
+    fn a_walker_is_shown_at_one_pace_whenever_its_snapshots_come() {
+        // On time but read by the next frame; up to twelve milliseconds late, now more and
+        // now less; and one in forty lost, which has the delay grow and shrink by a tick.
+        let wander = |tick: u32| (tick.wrapping_mul(2_654_435_761) >> 20) as f32 / 4096.0 * 0.012;
+        for fps in [60.0, 75.0, 144.0] {
+            for (what, most) in [("on time", 0.05), ("late", 0.05), ("lost", 0.26)] {
+                let rows = stroll(fps, 33.0, 60.0, |tick| match what {
+                    "on time" => Some(0.0),
+                    "lost" if tick % 40 == 7 => None,
+                    _ => Some(wander(tick)),
+                });
+                for (went, ..) in &rows {
+                    assert!(
+                        (went - 1.0).abs() < most,
+                        "{what} at {fps} fps: a frame's time went {went:.2} times as fast"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_way_a_walker_goes_is_read_over_more_than_a_tick() {
+        for way in [3.0, 17.0, 33.0, 59.0, 80.0] {
+            let rows = stroll(144.0, way, 60.0, |_| Some(0.0));
+            let worst = |of: fn(&(f64, Vec3, f32, f32)) -> f32| {
+                rows.iter().map(|r| (of(r) - way).abs()).fold(0.0, f32::max)
+            };
+            let (travel, tick) = (worst(|r| r.2), worst(|r| r.3));
+            assert!(travel < 3.0, "at {way} degrees: off by {travel:.1}");
+            assert!(
+                tick > travel,
+                "{tick:.1} by a tick, {travel:.1} by the travel"
+            );
+        }
+        // Whoever stands goes nowhere, and whoever was put elsewhere did not travel there.
+        assert!(
+            stroll(60.0, 0.0, 0.0, |_| Some(0.0))
+                .iter()
+                .all(|r| r.2 == 0.0)
+        );
+    }
+
+    #[test]
+    fn a_zone_that_has_run_for_a_week_is_shown_as_smoothly_as_one_begun_now() {
+        let rate = TickRate::COMBAT;
+        let start = 7 * 86_400 * rate.hz();
+        let (mut shown, mut last) = (Shown::default(), start as f64);
+        for frame in 0..1000 {
+            let ticks = frame as f64 / 144.0 * rate.hz() as f64;
+            let t = shown.after(1.0 / 144.0, start as f64 + ticks, start + 10_000, rate);
+            if frame > 0 {
+                assert!((t - last - rate.hz() as f64 / 144.0).abs() < 1e-3, "{t}");
+            }
+            last = t;
+        }
     }
 
     #[test]

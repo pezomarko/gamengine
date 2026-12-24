@@ -91,12 +91,9 @@ def read(path):
         except (ValueError, IndexError):
             continue  # the last line of a client that was stopped
     for i, b in bodies.items(): b.zone = came.get(i, [])
-    # The zone's clock against ours, and its rate: a line through what came.
-    n = len(hz_seen)
-    if n > 2:
-        mt = sum(s for s, _ in hz_seen) / n; mk = sum(k for _, k in hz_seen) / n
-        hz = sum((s - mt) * (k - mk) for s, k in hz_seen) / max(sum((s - mt) ** 2 for s, _ in hz_seen), 1e-9)
-    else: hz = 0.0
+    # The zone's rate, as its snapshots came: the middle of what every second of them says.
+    rates = sorted((k1 - k0) / (s1 - s0) for (s0, k0), (s1, k1) in zip(hz_seen, hz_seen[40:]) if s1 > s0 and k1 > k0)
+    hz = rates[len(rates) // 2] if rates else 0.0
     return bodies, frames, hz
 
 

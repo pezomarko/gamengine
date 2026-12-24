@@ -76,6 +76,21 @@ pub const ARRIVALS: [(f32, f32); 10] = {
 };
 /// A follower that stands well stays while it is within this of its commander.
 const STAY: f32 = 220.0;
+/// A follower sets out for its place once it is this much off it, and goes on until it is
+/// there: with one line for both it stopped and set out again at every step of a commander
+/// who walked slower than it runs.
+const SETS_OUT: f32 = 64.0;
+/// A commander faster than this is on the march; a follower within `SETS_OUT` of its place
+/// falls in beside him, and falls out when it is this far off it (a wall, somebody).
+const MARCH_SPEED: f32 = 40.0;
+const FALLS_OUT: f32 = 128.0;
+/// How much faster than its commander a follower goes for each unit it is behind, a second.
+const CATCH_UP: f32 = 3.0;
+/// The least of its speed it walks at: the last steps to its place.
+const LEAST_PACE: f32 = 0.3;
+/// A follower at its place looks the way its commander does, and turns after him once he has
+/// turned this far: not at every glance.
+const GLANCE_DEG: f32 = 40.0;
 /// Walls nearer than this to each other, on opposite sides of a body, make a doorway or a
 /// passage. (The dungeon's are 160 and 192 wide, its narrowest room 512.)
 const DOORWAY: f32 = 224.0;
@@ -155,6 +170,10 @@ pub struct Companion {
     /// Its place by the commander ([`PLACES`]); `None`: it stands well where it is.
     place: Option<u8>,
     next_place: Tick,
+    /// On its way there, or going beside him; and, once there, the way it looks.
+    going: bool,
+    beside: bool,
+    looks: f32,
     fighter: Fighter,
     target: Option<EntityId>,
     target_seen: Tick,
@@ -172,6 +191,9 @@ impl Companion {
             post: None,
             place: None,
             next_place: 0,
+            going: false,
+            beside: false,
+            looks: yaw,
             fighter: Fighter::new(seed, KitPlan::of(&sheet.kit), yaw),
             target: None,
             target_seen: 0,
@@ -287,17 +309,36 @@ impl Companion {
         let me = s.pos();
         let place = self.place.and_then(|i| place_of(s.nav, c, i));
         let (goal, near, arrive) = match place {
-            Some(at) => (at, 40.0, 24.0),
+            Some(at) => (at, SETS_OUT, 24.0),
             // It stands well, or there is no place at all and it keeps within reach.
             None => (c.pos, STAY, 100.0),
         };
-        if (goal - me).truncate().length() > near {
-            self.fighter.go(s, goal, arrive).0
+        let off = (goal - me).truncate();
+        let far = off.length();
+        let own = (s.sheet.derived.max_speed * s.me.statuses.speed_scale()).max(1.0);
+        // Beside him on the march it goes as he goes, and mends what it is off its place on
+        // the way: it falls in instead of running up and standing still by turns.
+        let marches = c.vel.truncate().length() > MARCH_SPEED && place.is_some();
+        self.beside = marches && far < if self.beside { FALLS_OUT } else { near };
+        self.going = self.beside || far > if self.going { arrive } else { near };
+        if self.beside {
+            self.looks = c.yaw;
+            let wish = (c.vel.truncate() + off * CATCH_UP) / own;
+            self.fighter.march(s, wish.extend(0.0))
+        } else if self.going {
+            self.looks = c.yaw;
+            let speed = c.vel.truncate().length() + (far - arrive) * CATCH_UP;
+            let pace = (speed / own).clamp(LEAST_PACE, 1.0);
+            self.fighter.amble(s, goal, arrive * 0.5, pace)
         } else if c.anim == anim::SIT {
             // The commander rests, and its squad with it (SKILLS.md 2).
             self.fighter.sit(s)
         } else {
-            self.fighter.idle(s, Some(s.eye() + c.facing() * 200.0))
+            let turned = (c.yaw - self.looks + 180.0).rem_euclid(360.0) - 180.0;
+            if turned.abs() > GLANCE_DEG {
+                self.looks = c.yaw;
+            }
+            self.fighter.stand(s, self.looks)
         }
     }
 
@@ -646,6 +687,120 @@ mod tests {
         let starts = [-40.0, -90.0, -140.0].map(|x| Vec3::new(x, 0.0, 88.0));
         for (p, _) in squad_round(&world, at, starts) {
             assert!(p.x < 0.0 && !in_a_doorway(&world, p), "{p}");
+        }
+    }
+
+    /// Three followers of a commander who walks as `lead` says (his yaw and his push, a
+    /// tick), past two pillars: a tick at a time, the way each faced and how fast it went.
+    fn following(ticks: u32, lead: impl Fn(u32) -> (f32, f32)) -> Vec<Vec<(f32, f32)>> {
+        let rate = TickRate::COMBAT;
+        let mut world = BoxWorld::floor();
+        for (x, y) in [(500.0, 90.0), (500.0, -200.0)] {
+            let at = Vec3::new(x, y, 0.0);
+            world.push(
+                at - Vec3::new(30.0, 30.0, 0.0),
+                at + Vec3::new(30.0, 30.0, 200.0),
+            );
+        }
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let at = |i: usize| Vec3::new(-80.0 * i as f32, 0.0, 24.0);
+        let leader = zone.add_player_at(build.clone(), 0, at(0), 0.0);
+        let sheet = zone.player(leader).unwrap().sheet.clone();
+        let nav = NavGrid::build(&world, &[at(0)]);
+        let mut squad: Vec<_> = (1..4)
+            .map(|i| {
+                let id = zone.add_player_at(build.clone(), 0, at(i), 0.0);
+                zone.set_commander(id, leader);
+                (id, Companion::new(i as u64, &sheet, 0.0), Vec::new())
+            })
+            .collect();
+        for t in 1..=ticks {
+            let (yaw, forward) = lead(t);
+            let input = Input {
+                yaw,
+                forward,
+                ..Input::default()
+            };
+            zone.queue_input(leader, t, input, 0);
+            let view = ZoneView::of(&zone, &|_| None);
+            for i in 0..squad.len() {
+                let taken: Vec<u8> = (0..squad.len())
+                    .filter(|j| *j != i)
+                    .filter_map(|j| squad[j].1.place())
+                    .collect();
+                let (id, mind, _) = &mut squad[i];
+                let s = view.senses(&zone, *id, &world, &nav).unwrap();
+                let commander = s.body(leader).copied();
+                let squad = Squad {
+                    commander: commander.as_ref(),
+                    foes: &[],
+                    taken: &taken,
+                };
+                let input = mind.think(&s, &squad);
+                zone.queue_input(*id, t, input, 0);
+            }
+            zone.step(&world);
+            for (id, _, told) in &mut squad {
+                let m = &zone.player(*id).unwrap().mover;
+                told.push((m.yaw, m.mv.velocity.truncate().length()));
+            }
+        }
+        squad.into_iter().map(|s| s.2).collect()
+    }
+
+    #[test]
+    fn a_follower_neither_twitches_nor_stops_and_starts() {
+        // How often a body turned more than half a degree and back within 300 ms, and how
+        // often it stopped for less than a third of a second or set off for as little.
+        let faults = |told: &[(f32, f32)]| {
+            let mut line = vec![told[0].0];
+            for (yaw, _) in told {
+                let last = *line.last().unwrap();
+                line.push(last + (yaw - last + 180.0).rem_euclid(360.0) - 180.0);
+            }
+            let (mut twitches, mut at) = (0, 1);
+            while at + 1 < line.len() {
+                let back = (at.saturating_sub(19)..at).any(|a| {
+                    (at + 1..(a + 20).min(line.len())).any(|c| {
+                        let (there, back) = (line[at] - line[a], line[at] - line[c]);
+                        there * back > 0.0 && there.abs().min(back.abs()) > 0.5
+                    })
+                });
+                twitches += back as u32;
+                // (The ticks round a twitch are the same one.)
+                at += if back { 10 } else { 1 };
+            }
+            let mut blips = 0;
+            let mut since = (told[0].1 > 10.0, 0);
+            for (t, (_, speed)) in told.iter().enumerate() {
+                let going = *speed > 10.0;
+                if going != since.0 {
+                    blips += (since.1 > 0 && t - since.1 < 21) as u32;
+                    since = (going, t);
+                }
+            }
+            (twitches, blips)
+        };
+        let secs = |t: u32| t as f32 / 64.0;
+        let walks: [(&str, fn(f32) -> (f32, f32)); 4] = [
+            ("straight on", |_| (0.0, 1.0)),
+            ("at a walk", |_| (0.0, 0.5)),
+            ("in a circle", |s| (s * 40.0 % 360.0, 1.0)),
+            ("on and off, there and back", |s| {
+                let leg = (s / 2.0) as u32;
+                (
+                    if leg % 4 < 2 { 0.0 } else { 180.0 },
+                    if s % 2.0 < 1.5 { 1.0 } else { 0.0 },
+                )
+            }),
+        ];
+        for (how, lead) in walks {
+            let all = following(12 * 64, |t| lead(secs(t)));
+            for (i, told) in all.iter().enumerate() {
+                let (twitches, blips) = faults(told);
+                println!("{how}, follower {i}: {twitches} twitches, {blips} stops and starts");
+            }
         }
     }
 

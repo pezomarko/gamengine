@@ -1,0 +1,298 @@
+//! Where a body is drawn facing, and whether it is drawn on its feet, on its way or in the
+//! air (LOOK.md 13.9).
+
+use glam::Vec3;
+use gm_core::sim::anim;
+
+/// A body turns toward its way of travel this fast when it is drawn.
+const TURN_DEG_PER_SEC: f32 = 720.0;
+
+/// A body runs facing its travel only while the travel is within this of where it
+/// looks: a side-step is a run to the side; backing off is a backpedal, the eyes on
+/// whom it backs off from.
+const BACKPEDAL_DEG: f32 = 100.0;
+/// One that is side-stepping goes on with it this much further round: whoever circles
+/// somebody has its travel a little past square to its look, now under the line and now over
+/// it, and was turned round and back each time.
+const BACKPEDAL_MORE_DEG: f32 = 25.0;
+
+/// Travel this near to the look is a walk straight ahead, and the body is drawn the way it
+/// looks, which is told to a tenth of a degree. (The travel is read from places told to a
+/// quarter of a unit: a walker's wanders by two degrees.) Further round than this, the body
+/// is drawn this much short of its travel, so that nothing jumps at the line.
+const AHEAD_DEG: f32 = 6.0;
+
+/// Ground speed under which there is no way of travel to face.
+const STILL: f32 = 10.0;
+
+/// A turn is slower the less there is left of it: this long for the last degrees, where the
+/// wander of a measured travel is, and this for what is wider than `WIDE_DEG`.
+const EASE_SECS: f32 = 0.35;
+const QUICK_SECS: f32 = 0.05;
+const WIDE_DEG: f32 = 12.0;
+
+/// A runner is drawn stopped, or fallen from an edge, once it has been so for this long: a
+/// step to the left after one to the right stands still for a tick, a kerb is a tick of
+/// falling, and the legs were let go and taken up again each time (a clip's fade is 0.12 s).
+const SETTLE_SECS: f32 = 0.12;
+/// But one that rises this fast has jumped.
+const RISES: f32 = 60.0;
+
+/// How a body is drawn turned and standing, kept from frame to frame.
+///
+/// Running or in the air, it faces its way of travel, so that a side-step is a run to the
+/// side and not a slide of a body running ahead; in every other stance where it looks, which
+/// is where its blow lands. The turn is quick, not a snap.
+///
+/// The two are kept apart: the look, which is exact and is followed at once, and how far
+/// aside of it the travel is, which is measured and is followed calmly. Until 2026-12-24 the
+/// body was turned to the measured travel itself, some degrees another way at every
+/// snapshot (the owner: "erratic micro turning of character").
+///
+/// An RPG body (`free`, MODES.md 5.1) does not turn with its camera: it runs facing its
+/// travel whichever way that is (no backpedal: `S` walks it toward the camera), turns to
+/// where it looks only for an action (the zone fires there, or at its target while the
+/// turn holds it, in which case the caller passes that yaw and `free` false), and in
+/// every other stance stands as it was left.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Facing {
+    /// Drawn so last frame.
+    yaw: f32,
+    /// How far from the look a side-step has it turned.
+    aside: f32,
+    /// Drawn running last frame, and for how long the zone has said otherwise.
+    ran: bool,
+    settling: f32,
+}
+
+/// The short way round from `from` to `to`, in degrees.
+fn between(from: f32, to: f32) -> f32 {
+    (to - from + 180.0).rem_euclid(360.0) - 180.0
+}
+
+/// So much of a turn of `off` degrees as is made in `dt` at the quickest.
+fn quick(off: f32, dt: f32) -> f32 {
+    let step = TURN_DEG_PER_SEC * dt;
+    off.clamp(-step, step)
+}
+
+/// And so much of it when it is made calmly.
+fn calm(off: f32, dt: f32) -> f32 {
+    let wide = (off.abs() / WIDE_DEG).min(1.0);
+    let secs = EASE_SECS + (QUICK_SECS - EASE_SECS) * wide;
+    quick(off * (1.0 - (-dt / secs).exp()), dt)
+}
+
+impl Facing {
+    /// Put there so, or seen so for the first time.
+    pub(crate) fn placed(yaw: f32) -> Facing {
+        Facing {
+            yaw: yaw.rem_euclid(360.0),
+            aside: 0.0,
+            ran: false,
+            settling: 0.0,
+        }
+    }
+
+    /// The stance to draw one in that the zone has in `anim` and that goes `travel`: its
+    /// own, but for a runner's that breaks off for less than `SETTLE_SECS`.
+    pub(crate) fn stance(&mut self, anim: u8, travel: Vec3, dt: f32) -> u8 {
+        let breaks_off = match anim {
+            anim::IDLE => true,
+            anim::AIR => travel.z < RISES,
+            _ => false,
+        };
+        self.settling = if breaks_off { self.settling + dt } else { 0.0 };
+        let goes_on = self.ran && breaks_off && self.settling < SETTLE_SECS;
+        let drawn = if goes_on { anim::RUN } else { anim };
+        self.ran = drawn == anim::RUN;
+        drawn
+    }
+
+    /// The first frame of a body: turned already.
+    pub(crate) fn first(look: f32, travel: Vec3, anim: u8, free: bool) -> Facing {
+        let mut f = Facing::placed(look);
+        for _ in 0..8 {
+            f.turn(look, travel, anim, free, 0.25);
+        }
+        f
+    }
+
+    /// One frame of `dt` seconds of a body that looks along `look`, goes `travel` units a
+    /// second and stands in `anim`: the yaw to draw it with.
+    pub(crate) fn turn(&mut self, look: f32, travel: Vec3, anim: u8, free: bool, dt: f32) -> f32 {
+        let dt = dt.max(0.0);
+        let running = matches!(anim, anim::RUN | anim::AIR);
+        let flat = travel.truncate();
+        let way = (running && flat.length() > STILL).then(|| flat.y.atan2(flat.x).to_degrees());
+        let step = if free {
+            self.aside = 0.0;
+            match way {
+                Some(way) => calm(between(self.yaw, way), dt),
+                None if anim::acts(anim) => quick(between(self.yaw, look), dt),
+                None => 0.0,
+            }
+        } else {
+            // (A runner that is not getting on is one whose frames the zone has not got yet:
+            // it goes on as it went.)
+            let want = match way {
+                Some(way) => self.sidestep(between(look, way)),
+                None if running => self.aside,
+                None => 0.0,
+            };
+            let off = want - self.aside;
+            self.aside += if running {
+                calm(off, dt)
+            } else {
+                quick(off, dt)
+            };
+            quick(between(self.yaw, look + self.aside), dt)
+        };
+        self.yaw = (self.yaw + step).rem_euclid(360.0);
+        self.yaw
+    }
+
+    /// How far aside of its look a body is drawn whose travel is `off` degrees from it.
+    fn sidestep(&self, off: f32) -> f32 {
+        let more = if self.aside.abs() > BACKPEDAL_DEG * 0.5 {
+            BACKPEDAL_MORE_DEG
+        } else {
+            0.0
+        };
+        if off.abs() > BACKPEDAL_DEG + more {
+            0.0
+        } else {
+            off.signum() * (off.abs() - AHEAD_DEG).max(0.0)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A body drawn at `from`, `secs` later.
+    fn after(from: f32, look: f32, travel: Vec3, anim: u8, free: bool, secs: f32) -> f32 {
+        let mut f = Facing::placed(from);
+        for _ in 0..(secs * 100.0) as u32 {
+            f.turn(look, travel, anim, free, 0.01);
+        }
+        f.yaw
+    }
+
+    fn near(a: f32, b: f32, within: f32) -> bool {
+        between(a, b).abs() <= within
+    }
+
+    #[test]
+    fn a_running_body_faces_its_travel_and_an_acting_one_its_aim() {
+        let side = Vec3::new(0.0, 200.0, 0.0);
+        // Looking along +x and stepping to the left (+y): drawn running that way, turned
+        // to it over a few frames rather than at once.
+        assert!(near(
+            Facing::first(0.0, side, anim::RUN, false).yaw,
+            90.0,
+            AHEAD_DEG + 0.1
+        ));
+        let turned = after(0.0, 0.0, side, anim::RUN, false, 0.05);
+        assert!((30.0..37.0).contains(&turned), "{turned}");
+        let there = after(0.0, 0.0, side, anim::RUN, false, 1.5);
+        assert!(near(there, 90.0, AHEAD_DEG + 0.5), "{there}");
+        // Winding up a blow: back to the aim, where the blow lands, as quickly as a turn
+        // goes. In the air, the travel.
+        assert_eq!(after(90.0, 0.0, side, anim::WINDUP, false, 0.13), 0.0);
+        assert!(near(
+            after(90.0, 0.0, side, anim::AIR, false, 1.5),
+            90.0,
+            AHEAD_DEG + 0.5
+        ));
+        // Standing still, or guarding: the aim. Backing off: a backpedal, the aim kept.
+        for (travel, anim) in [(Vec3::ZERO, anim::RUN), (side, anim::GUARD)] {
+            assert_eq!(Facing::first(30.0, travel, anim, false).yaw, 30.0);
+        }
+        let back = Vec3::new(-200.0, 50.0, 0.0);
+        assert_eq!(Facing::first(0.0, back, anim::RUN, false).yaw, 0.0);
+        // Straight ahead is the look, whatever the measure of the travel says.
+        let ahead = Vec3::new(60.0, 5.0, 0.0);
+        assert_eq!(after(0.0, 0.0, ahead, anim::RUN, false, 1.0), 0.0);
+        // The turn takes the short way round.
+        let on = after(
+            350.0,
+            0.0,
+            Vec3::new(200.0, 60.0, 0.0),
+            anim::RUN,
+            false,
+            0.02,
+        );
+        assert!(!(12.0..=350.0).contains(&on), "{on}");
+    }
+
+    #[test]
+    fn an_rpg_body_stands_as_it_was_left_and_turns_only_for_an_action() {
+        let still = Vec3::ZERO;
+        // Standing, the camera orbits (the look turns): the body stays where it was drawn.
+        assert_eq!(after(90.0, 0.0, still, anim::IDLE, true, 0.25), 90.0);
+        assert_eq!(after(90.0, 180.0, still, anim::GUARD, true, 0.25), 90.0);
+        // Never drawn yet: the look, once.
+        assert_eq!(Facing::first(30.0, still, anim::IDLE, true).yaw, 30.0);
+        // Walking toward the camera (S): a run that way, not a backpedal.
+        let back = Vec3::new(-200.0, 0.0, 0.0);
+        assert_eq!(after(180.0, 0.0, back, anim::RUN, true, 0.25), 180.0);
+        assert_eq!(after(180.0, 0.0, back, anim::RUN, false, 0.26), 0.0);
+        // An action without a target fires the camera's way: the body turns to it.
+        assert_eq!(after(90.0, 0.0, still, anim::CAST, true, 0.25), 0.0);
+        // A target-action's turn: the caller passes the mover's yaw and no freedom.
+        assert_eq!(after(90.0, 45.0, still, anim::IDLE, false, 0.25), 45.0);
+    }
+
+    #[test]
+    fn a_runner_that_breaks_off_for_a_tick_is_drawn_running_on() {
+        let on = Vec3::new(200.0, 0.0, 0.0);
+        // What the zone says, for how long, and what is drawn at the end of it.
+        let mut f = Facing::placed(0.0);
+        let mut after = |anim: u8, travel: Vec3, secs: f32| {
+            (0..(secs * 100.0).round() as u32)
+                .map(|_| f.stance(anim, travel, 0.01))
+                .last()
+                .unwrap()
+        };
+        assert_eq!(after(anim::IDLE, Vec3::ZERO, 0.01), anim::IDLE, "it stands");
+        assert_eq!(after(anim::RUN, on, 0.5), anim::RUN);
+        // A tick of standing, of falling off a kerb: the run goes on.
+        assert_eq!(after(anim::IDLE, Vec3::ZERO, 0.05), anim::RUN);
+        assert_eq!(after(anim::RUN, -on, 0.1), anim::RUN);
+        assert_eq!(after(anim::AIR, on - Vec3::Z * 40.0, 0.1), anim::RUN);
+        assert_eq!(after(anim::RUN, on, 0.1), anim::RUN);
+        // A stop, a fall and a jump are drawn; a jump at once, and what is done with the
+        // arms too.
+        assert_eq!(after(anim::IDLE, Vec3::ZERO, 0.15), anim::IDLE);
+        assert_eq!(after(anim::RUN, on, 0.1), anim::RUN);
+        assert_eq!(after(anim::AIR, on - Vec3::Z * 90.0, 0.15), anim::AIR);
+        assert_eq!(after(anim::RUN, on, 0.1), anim::RUN);
+        assert_eq!(after(anim::AIR, on + Vec3::Z * 200.0, 0.01), anim::AIR);
+        assert_eq!(after(anim::RUN, on, 0.1), anim::RUN);
+        assert_eq!(after(anim::WINDUP, on, 0.01), anim::WINDUP);
+        assert_eq!(after(anim::IDLE, Vec3::ZERO, 0.01), anim::IDLE);
+    }
+
+    #[test]
+    fn whoever_circles_somebody_is_not_turned_round_and_back() {
+        // A side-step whose travel wanders about square to the look and ten degrees past it.
+        let mut f = Facing::placed(0.0);
+        let travel = |i: u32| {
+            let off = 100.0 + 8.0 * (i as f32 * 0.4).sin();
+            let (sin, cos) = off.to_radians().sin_cos();
+            Vec3::new(cos, sin, 0.0) * 180.0
+        };
+        let start = Vec3::new(0.0, 180.0, 0.0);
+        (0..200).for_each(|_| drop(f.turn(0.0, start, anim::RUN, false, 0.01)));
+        for i in 0..1000 {
+            let yaw = f.turn(0.0, travel(i), anim::RUN, false, 0.01);
+            assert!((70.0..110.0).contains(&yaw), "{yaw}");
+        }
+        // Backing away and to the side is a backpedal still.
+        let back = Vec3::new(-130.0, 130.0, 0.0);
+        (0..200).for_each(|_| drop(f.turn(0.0, back, anim::RUN, false, 0.01)));
+        assert_eq!(f.yaw, 0.0);
+    }
+}
