@@ -33,8 +33,9 @@ Code follows this document; a change to either goes in one commit.
    cannot be started (no device, the browser's audio not yet allowed, every voice busy) is
    dropped or steals a quieter one: the game plays the same without it.
 5. **Old-school.** 22,050 Hz, a few dozen patches (twenty in v1, thirty-seven since
-   2026-12-24: 2), thirty-two voices: what a 1998 engine did, done on purpose. Nothing here is a music system. Which patch an ability's beat plays, at
-   what pitch and gain, is content since 2026-12-24 (2.1); the patches stay code.
+   2026-12-24: 2), thirty-two voices: what a 1998 engine did, done on purpose. Nothing
+   here is a music system. Which patch an ability's beat plays, at what pitch and gain, is
+   content since 2026-12-24 (2.1); the patches stay code.
 
 ## 2. How a sound is made
 
@@ -676,3 +677,15 @@ before the gate's click at 3 s are counted and dropped: 114–190), steals a cha
 of them, and the context is `running`; the analyser's loudest RMS 0.076–0.156.
 
 **Tests.** 88 in the client (23 of them the sound's).
+
+**2026-12-24, the first two kits' patches** (FEEL.md 9's AP7a; another machine: AMD Ryzen 9
+9950X, 32 threads, GTX 1070 Ti, other teams' jobs on it, the load beside each number). **37
+patches, 758,626 bytes** held natively in 16 bits (1,517,252 as floats, what a browser
+holds), rendered in 9.6 to 11.0 ms (five runs of the memory test, which builds `gm_model` at
+opt-level 2; load 11) and 11.3 ms (release, load 27 to 33). Their hash, `0xe22d1cdc4c14eeba`,
+is the native build's and both browser builds' (`check-sound.sh --browser`, load 17 to 12):
+WebGPU started 661 cues and WebGL 749, none stolen; the native fight's block 22.0 µs mean a
+512 frames, the walk's 13.3. Sizes, the native client built alone and the browser builds raw
+and packed (brotli 11): from 681b6f0c (11,697,136; 1,968,201 and 656,436; 3,948,458 and
+1,222,217) the package adds 5,168 bytes natively, 4,051 (2,114 packed) to WebGPU and 4,053
+(2,620 packed) to WebGL; the seventeen's tables are 3,858 and 3,851 of it.

@@ -508,7 +508,7 @@ that is not marked "by design, because".
   before alike in 45 of 45, the first before and the first after in 44 of 45, the two after
   in 43 of 45 and 49). The WAVs differ by their onsets. The byte-for-byte proof is the
   scripted fight's.
-- 2026-12-24. The first two kits' patches (package AP7a, coder seat; SOUND.md 2, 3 and 8).
+- 2026-12-24. The first two kits' patches (package AP7a, coder seat; SOUND.md 2, 3, 8, 11).
   1. The own drawn bolt's end is heard by its own shot (AP5's item 4 above, made exact):
      `Effects::fly` hands each end with the client tick that let its bolt go (`Shot::tick`),
      the sound keeps its last 32 own shots with their kit's slots and plays the end by that
@@ -550,6 +550,34 @@ that is not marked "by design, because".
      for 0xf1bccacd0551a88c): 51,295 of its 441,000 samples moved, each by one step of the
      file's 16 bits (−90.3 dBFS), the moves' RMS −99.7 dBFS, 77.3 dB under the fight's RMS and
      the largest 88.6 dB under its peak; its trace is the same, voice for voice.
+  5. The proofs (the team's `audio/AP7a/`, its scripts in `drafts/abilities/AP7a/`):
+     - Every patch rendered by the game's own code (`every_patch_is_written`, by hand) as
+       float and 16-bit WAVs with a table (`patches/`). Against the designers' tables: every
+       length is theirs (46,217 and 26,081 samples), and the code's own table of parts, read
+       back, is theirs field for field (737 fields, 0 differ). Against their port, rerun in
+       double precision: fifteen renders differ by 59 to 109 dB under the patch's RMS,
+       `fire_charge` and `boon_land` by 43 and 44 dB; by the designers' own measures (their
+       energy in four bands and the centroid) the game's renders are the port's to three
+       decimals and one hertz. The cause, shown: the game computes in f32, the port in f64.
+       An emulation of the game's arithmetic step by step (`f32_port.py`) renders all
+       seventeen to the bit (72,298 samples, 0 differ). Most of the distance is the long
+       sweeps' per-sample ratio, rounded to f32 and multiplied in thousands of times (with the
+       game's ratios the f64 port comes within 84 to 117 dB of the game for every patch but
+       `fire_charge`, 56): their phase drifts by a fraction of a cycle and every sweep ends
+       within 0.74 cent of its target, far under what an ear tells. Rejected: sweeping in f64
+       (today's twenty pinned bits would move, for no sound).
+     - The kits' draft tables read by the real check (`GM_SOUNDS_CHECK`, gm-content's
+       `a_kit_s_table_reads`): the Sorceress's `sounds-as-content.toml` and the Soldier's
+       `sounds.toml`, no problem left in either (her 37 refusals were all her patches).
+     - The scripted fight (4) and `scripts/check-sound.sh --browser` at 4c3de415 with the
+       muted Chrome, exit 0 in 2 min 54 s (load 16.8 before, 11.6 after): the walk's 25 steps
+       and silences, the arena's 955 cues with nothing dropped, the block 13.3 µs (walk) and
+       22.0 µs (fight) a 512 frames; WebGPU 661 cues and WebGL 749 started, none stolen, and
+       both report the native build's all-patches hash, `0xe22d1cdc4c14eeba`.
+     - Sizes (SOUND.md 11): the package adds 5,168 bytes to the native client, 4,051 raw
+       (2,114 packed) to the WebGPU build and 4,053 raw (2,620 packed) to the WebGL build,
+       whose packed line has 85,883 bytes left (88,503 on 681b6f0c); the seventeen patches'
+       tables are most of it (3,851 raw).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
