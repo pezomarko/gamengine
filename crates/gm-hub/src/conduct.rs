@@ -513,7 +513,9 @@ impl Conduct {
         let reporter_account = self.account_of_character(reporter).await?;
         let target_account = self.account_of_character(target).await?;
         if reporter_account == target_account {
-            return Err(HubError::Invalid("nobody reports themselves".into()));
+            return Err(HubError::Invalid(
+                gm_words::w(gm_words::W::SaidReportSelfText).into(),
+            ));
         }
         let mut tx = self.pool.begin().await.map_err(internal)?;
         let open: i64 = sqlx::query(
