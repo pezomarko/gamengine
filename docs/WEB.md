@@ -81,7 +81,8 @@ the reviews and what running it found.
 - **Refusing and kicking.** A connection closed in the same instant as its last message can
   take the unread message with it, and a browser discards what a stream had queued when the
   session errors. So after `Reject` the zone finishes the stream and gives the client up to
-  one second to hang up before it closes; after `Kick` it closes half a second later. Both
+  one second to hang up before it closes; after `Kick` it closes half a second later (a zone
+  that stops: as soon as everybody has hung up, half a second at most). Both
   hold for QUIC clients too. `wtransport` closes a session with a QUIC close, so a page sees
   its session end without a code: the reason a player reads is the `Reject` or `Kick` text.
 - **A client that sends nothing leaves.** A QUIC connection stays alive on keep-alives alone,
