@@ -11,6 +11,7 @@ use gm_hub_proto::protocol::{
     CharacterId, HubError, INVITE_SECS, INVITES_WAITING, PARTY_MAX, PartyNews, PartyReading,
     PartyState, SayTo, ZoneId,
 };
+use gm_words::{W, say, w};
 use sqlx::{PgPool, Row};
 
 type Tx<'a> = sqlx::Transaction<'a, sqlx::Postgres>;
@@ -346,12 +347,12 @@ impl Parties {
     ) -> Result<Invitation, HubError> {
         let (_writer, mut tx) = self.change().await?;
         let asker = here(&mut tx, from, zone).await?;
-        let nobody = || refuse(format!("nobody called {to} is in the game"));
+        let nobody = || refuse(say(W::SaidPartyNotInGameText, &[("who", to.into())]));
         let Some(target) = by_name(&mut tx, to).await? else {
             return nobody();
         };
         if target.id == from {
-            return refuse("that is you");
+            return refuse(w(W::SaidPartySelfText));
         }
         if !target.in_game() {
             return nobody();
@@ -359,16 +360,19 @@ impl Parties {
         let mut size = 1;
         if let Some((party, leader)) = membership(&mut tx, from).await? {
             if leader != from {
-                return refuse("only the party's leader invites");
+                return refuse(w(W::SaidPartyLeaderInvitesText));
             }
             let in_it = members(&mut tx, party).await?;
             if in_it.iter().any(|m| m.id == target.id) {
-                return refuse(format!("{} is in the party already", target.name));
+                return refuse(say(
+                    W::SaidPartyAlreadyInText,
+                    &[("who", (&target.name).into())],
+                ));
             }
             size = in_it.len();
         }
         if size >= PARTY_MAX {
-            return refuse("the party is full");
+            return refuse(w(W::SaidPartyFullText));
         }
         // The invitations of the last minute that concern either of the two: those that
         // wait for the target, and those the asker has out.
@@ -391,7 +395,10 @@ impl Parties {
             );
             if to_id == target.id && from_id == from {
                 // Answered or not: not again within its minute.
-                return refuse(format!("{} has been asked already", target.name));
+                return refuse(say(
+                    W::SaidPartyAskedAlreadyText,
+                    &[("who", (&target.name).into())],
+                ));
             }
             if !declined {
                 waiting += (to_id == target.id) as i64;
@@ -399,11 +406,14 @@ impl Parties {
             }
         }
         if waiting >= INVITES_WAITING {
-            return refuse(format!("{} has too many invitations waiting", target.name));
+            return refuse(say(
+                W::SaidPartyTooManyInvitesText,
+                &[("who", (&target.name).into())],
+            ));
         }
         // An invitation is for a place there is.
         if size + out >= PARTY_MAX {
-            return refuse("as many are asked as the party has room for: wait for an answer");
+            return refuse(w(W::SaidPartyRoomAskedText));
         }
         sqlx::query(
             "insert into party_invites (to_id, from_id) values ($1, $2) \
@@ -433,7 +443,7 @@ impl Parties {
     ) -> Result<Answered, HubError> {
         let (_writer, mut tx) = self.change().await?;
         let me = here(&mut tx, character, zone).await?;
-        let gone = || refuse("that invitation is gone");
+        let gone = || refuse(w(W::SaidPartyInviteGoneText));
         let Some(inviter) = by_name(&mut tx, from).await? else {
             return gone();
         };
@@ -467,16 +477,19 @@ impl Parties {
         }
         // A refusal from here leaves the invitation where it was.
         if membership(&mut tx, character).await?.is_some() {
-            return refuse("leave your party first");
+            return refuse(w(W::SaidPartyLeaveFirstText));
         }
         if !inviter.in_game() {
-            return refuse(format!("{} is not in the game any more", inviter.name));
+            return refuse(say(
+                W::SaidPartyGoneFromGameText,
+                &[("who", (&inviter.name).into())],
+            ));
         }
         let party = match membership(&mut tx, inviter.id).await? {
             Some((_, leader)) if leader != inviter.id => return gone(),
             Some((party, _)) => {
                 if members(&mut tx, party).await?.len() >= PARTY_MAX {
-                    return refuse("the party is full");
+                    return refuse(w(W::SaidPartyFullText));
                 }
                 party
             }
@@ -613,7 +626,7 @@ impl Parties {
         let (_writer, mut tx) = self.change().await?;
         here(&mut tx, character, zone).await?;
         let Some((party, _)) = membership(&mut tx, character).await? else {
-            return refuse("you are in no party");
+            return refuse(w(W::SaidPartyNoneText));
         };
         let news = Self::drop_member(&mut tx, party, character).await?;
         tx.commit().await.map_err(internal)?;
@@ -630,10 +643,10 @@ impl Parties {
         let (_writer, mut tx) = self.change().await?;
         here(&mut tx, leader, zone).await?;
         let Some((party, led_by)) = membership(&mut tx, leader).await? else {
-            return refuse("you are in no party");
+            return refuse(w(W::SaidPartyNoneText));
         };
         if led_by != leader {
-            return refuse("only the party's leader removes");
+            return refuse(w(W::SaidPartyLeaderRemovesText));
         }
         let key = skeleton(name);
         let Some(target) = members(&mut tx, party)
@@ -641,10 +654,10 @@ impl Parties {
             .into_iter()
             .find(|m| skeleton(&m.name) == key)
         else {
-            return refuse(format!("nobody called {name} is in the party"));
+            return refuse(say(W::SaidPartyNotInPartyText, &[("who", name.into())]));
         };
         if target.id == leader {
-            return refuse("that is you: leave instead");
+            return refuse(w(W::SaidPartySelfRemoveText));
         }
         let news = Self::drop_member(&mut tx, party, target.id).await?;
         tx.commit().await.map_err(internal)?;
@@ -794,7 +807,7 @@ impl Parties {
         let line = match to {
             SayTo::Party => {
                 let Some((party, _)) = membership(&mut tx, from).await? else {
-                    return refuse("you are in no party");
+                    return refuse(w(W::SaidPartyNoneText));
                 };
                 Line {
                     hearers: members(&mut tx, party)
@@ -810,10 +823,10 @@ impl Parties {
             SayTo::Whisper(name) => {
                 let target = by_name(&mut tx, name).await?.filter(|t| t.in_game());
                 let Some(target) = target else {
-                    return refuse(format!("nobody called {name} is in the game"));
+                    return refuse(say(W::SaidPartyNotInGameText, &[("who", name.into())]));
                 };
                 if target.id == from {
-                    return refuse("that is you");
+                    return refuse(w(W::SaidWhisperSelfText));
                 }
                 Line {
                     hearers: vec![target.whereabouts()],

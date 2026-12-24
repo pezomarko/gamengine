@@ -13,7 +13,7 @@ fn made(id: i64, name: &str) -> Answer {
 }
 
 #[test]
-fn every_step_opens_with_its_lead_button_lit() {
+fn the_steps_open_with_their_lead_button_lit_and_begin_waits_for_a_name() {
     let mut run = newcomer(vec![free()]);
     // Who are you? A body is picked as the screen opens, and Next leads on.
     assert_eq!(run.front.screen, Screen::Create(CreateStep::Body));
@@ -27,21 +27,30 @@ fn every_step_opens_with_its_lead_button_lit() {
     assert!(run.on("create.next"), "{}", run.state.dump());
     assert!(run.says("#create.style.action picked"));
     run.tidy();
-    // Your name: the field has the keyboard, and Begin is lit; pressed without a name
-    // it says what is missing.
+    // Your name: the field has the keyboard. Gold says "go", so Begin is off until there
+    // is a name to send, and says why; Enter sends nothing either.
     run.key(Key::Enter);
     assert_eq!(run.front.screen, Screen::Create(CreateStep::Name));
-    assert!(run.on("create.begin"), "{}", run.state.dump());
     assert_eq!(run.state.focus(), Some("create.name"));
+    assert!(run.says("#create.begin off"), "{}", run.state.dump());
+    assert!(
+        run.says("Begin (off: Type a name first.)"),
+        "{:?}",
+        run.said()
+    );
     run.tidy();
-    run.click("#create.begin");
-    assert!(run.says("Type a name first."), "{:?}", run.said());
+    run.key(Key::Enter);
     assert!(
         run.hub
             .asked()
             .iter()
             .all(|r| !matches!(r, PlayerRequest::CreateCharacter { .. }))
     );
+    // With a name the hub calls free, it is lit.
+    run.field("#create.name", "Vesna");
+    run.settle();
+    assert!(run.on("create.begin"), "{}", run.state.dump());
+    run.tidy();
 }
 
 #[test]
@@ -365,8 +374,13 @@ fn the_name_is_checked_as_it_is_typed() {
         Some(PlayerRequest::NameFree { session: S, name }) if name == "Aldric"
     ));
     assert!(run.says("That name is taken."), "{:?}", run.said());
-    // Begin does not send a name the hub has called taken.
-    run.click("#create.begin");
+    // Begin is off for a name the hub has called taken, and says so; Enter sends nothing.
+    assert!(
+        run.says("Begin (off: That name is taken.)"),
+        "{:?}",
+        run.said()
+    );
+    run.key(Key::Enter);
     assert!(
         run.hub
             .asked()
@@ -402,6 +416,7 @@ fn an_answer_about_an_older_name_is_dropped_and_a_busy_hub_is_left_alone() {
     run.hub.slow.set(true);
     run.field("#create.name", "Brena");
     assert!(run.says("Checking..."), "{:?}", run.said());
+    assert!(run.says("#create.begin off"), "not while the hub is asked");
     // The name changes while the question is on its way: its answer is about another.
     run.field("#create.name", "x");
     run.hub.answer(Ok(PlayerResponse::Name(NameAnswer::Taken)));
@@ -553,21 +568,19 @@ fn a_refusal_at_begin_is_said_where_it_can_be_mended() {
 
 #[test]
 fn the_bodies_are_asked_for_again_while_they_are_missing() {
-    // The content is lost on its way once (the hub does not answer), then comes.
+    // The content does not come (the hub does not answer, however often it is asked):
+    // the first step says what it waits for and leads nowhere.
     let mut run = Run::new(
         None,
-        vec![
-            session(),
-            Ok(PlayerResponse::Characters(Vec::new())),
-            Err(RpcError::Other("the hub does not answer".into())),
-            content(),
-        ],
+        vec![session(), Ok(PlayerResponse::Characters(Vec::new()))],
     );
     run.log_in();
     assert_eq!(run.front.screen, Screen::Create(CreateStep::Body));
     assert!(run.says("Asking for the bodies..."), "{:?}", run.said());
     assert!(run.says("#create.next off"));
     run.tidy();
+    // Then it comes, to one of the askings that follow by themselves.
+    run.hub.then(content());
     for _ in 0..500 {
         run.frame(&UiInput::default());
         if run.says("#create.body.brute") {
@@ -576,4 +589,10 @@ fn the_bodies_are_asked_for_again_while_they_are_missing() {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(run.on("create.next"), "{}", run.state.dump());
+    let asked = run.hub.asked();
+    let times = asked
+        .iter()
+        .filter(|r| matches!(r, PlayerRequest::Content { .. }))
+        .count();
+    assert!(times >= 2, "asked {times} times");
 }
