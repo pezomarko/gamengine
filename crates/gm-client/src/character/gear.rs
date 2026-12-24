@@ -100,27 +100,18 @@ impl MyCharacter {
     }
 }
 
-/// The inventory's button with its key: shows or hides its window beside this one.
+/// The inventory's button with its key inside (the kit's): shows or hides its window
+/// beside this one.
 fn inventory_button<C: Canvas>(ui: &mut Ui<'_, C>, row: &mut Row, v: &SheetView<'_>) -> bool {
     let s = ui.scale;
     let words = w(W::UiInventoryTitle);
     let cap = crate::keys::cap(Action::OpenBag, v.hands.style, v.hands.platform);
     let cap_w = match cap.is_empty() {
         true => 0.0,
-        false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 4.0 * s,
+        false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 6.0 * s,
     };
     let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s + cap_w);
-    let button = Rect::new(r.x, r.y, r.w - cap_w, r.h);
-    let pressed = ui.button(id!("sheet.inventory"), button, words);
-    let y = r.y + ((r.h - 16.0 * s) * 0.5).round();
-    ui.keycap_for(
-        button.x + button.w + 4.0 * s,
-        y,
-        Action::OpenBag,
-        v.hands.style,
-        v.hands.platform,
-    );
-    pressed
+    ui.button_key(&id!("sheet.inventory"), r, words, cap, None)
 }
 
 /// The well: the body in the open between two columns of places, each a slot that takes

@@ -230,7 +230,7 @@ pub(super) fn bar_coin<C: Canvas>(
     let s = ui.scale;
     let left = window.x + 13.0 * s + ui.measure(title.0, title.1) + 10.0 * s;
     let right = window.x + window.w - 34.0 * s;
-    let width = |ui: &Ui<'_, C>, parts: &[(String, [f32; 4])]| {
+    let width = |ui: &mut Ui<'_, C>, parts: &[(String, [f32; 4])]| {
         ui.dry_run(|ui| {
             ui.coins(0.0, 0.0, parts);
         })

@@ -132,21 +132,13 @@ impl MyCharacter {
             let cap = keys::cap(Action::OpenJourney, style, platform);
             let cap_w = match cap.is_empty() {
                 true => 0.0,
-                false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 4.0 * s,
+                false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 6.0 * s,
             };
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s + cap_w);
             let r = r.centre_in(r.w, ui.button_height());
-            let button = Rect::new(r.x, r.y, r.w - cap_w, r.h);
-            if ui.button(id!("sheet.map"), button, words) {
+            if ui.button_key(&id!("sheet.map"), r, words, cap, None) {
                 action = SheetAction::Open(Action::OpenJourney);
             }
-            ui.keycap_for(
-                button.x + button.w + 4.0 * s,
-                r.y + 2.0 * s,
-                Action::OpenJourney,
-                style,
-                platform,
-            );
         }
         if v.ways {
             let words = w(W::UiMeShowWay);

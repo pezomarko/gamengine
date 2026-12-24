@@ -2471,7 +2471,7 @@ back = "Back"
 walk_slow = "Walk quietly, at half speed"
 quick_skill = "First skill, held"
 gear = "Gear"
-skills_window = "Skills and points"
+skills_window = "Skills"
 
 # ---------- the HUD (hud_view.rs) ----------
 [ui.hud]

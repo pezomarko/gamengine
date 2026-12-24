@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use gm_hub_proto::protocol::PLACE_WEAPON;
+use gm_hub_proto::protocol::{PLACE_ARMOUR, PLACE_HEAD, PLACE_WEAPON};
 
 use super::*;
 use crate::character::Tab;
@@ -238,12 +238,11 @@ impl Run {
         if window.is_some() {
             ui.fit_window(crate::character::WIDE, crate::character::HIGH);
         }
-        let mut beside = |ui: &mut Ui<'_, Recorder>, gear: GearFacts<'_>, dock: Option<f32>| {
-            match window {
+        let mut beside =
+            |ui: &mut Ui<'_, Recorder>, gear: GearFacts<'_>, dock: Option<f32>| match window {
                 Some(bench) => bench.beside(ui, gear, dock),
                 None => GearEvents::default(),
-            }
-        };
+            };
         let action = bag.frame_with(&mut ui, hub, keeps, t, looks, hands, &mut beside);
         ui.end();
         if action != BagAction::None {
@@ -578,7 +577,11 @@ fn the_inventory_keeps_the_list_for_the_gear_when_its_window_is_closed() {
     assert!(!bag.show_grid);
     run.look(&mut bag, &hub);
     assert!(run.st.find_id("bag.item.sword").is_none());
-    assert!(run.shows("#sheet.place.weapon says \"Sword\""), "{}", run.st.dump());
+    assert!(
+        run.shows("#sheet.place.weapon says \"Sword\""),
+        "{}",
+        run.st.dump()
+    );
     assert!(run.shows("Main hand") && run.shows("Off hand") && run.shows("Accessory"));
     // The main hand is the place picked as the tab opens: its thing comes off.
     assert_eq!(
@@ -596,7 +599,10 @@ fn the_inventory_keeps_the_list_for_the_gear_when_its_window_is_closed() {
     assert!(run.shows("#sheet.take_off off"));
     assert!(run.shows(w(W::UiGearWearingNothing)));
     // The gear's own button brings the inventory's window back.
-    assert_eq!(run.click(&mut bag, "#sheet.inventory", &hub), BagAction::None);
+    assert_eq!(
+        run.click(&mut bag, "#sheet.inventory", &hub),
+        BagAction::None
+    );
     assert!(bag.show_grid);
     let escape = run.key(&mut bag, Key::Escape, &hub);
     assert_eq!(escape, BagAction::Close);
@@ -700,7 +706,11 @@ fn the_gear_stands_beside_the_inventory() {
     let docked = run.st.find_id("bag.close").expect("the window").rect;
     assert!(docked.x + docked.w <= 1280.0 - 2.0 * 10.0);
     for place in PLACE_NAMES {
-        let at = run.st.find_id(&format!("sheet.place.{place}")).expect("a place").rect;
+        let at = run
+            .st
+            .find_id(&format!("sheet.place.{place}"))
+            .expect("a place")
+            .rect;
         assert!(at.x + at.w < docked.x, "{place} is under the inventory");
     }
     // What the inventory covers is not there to press.
@@ -722,7 +732,11 @@ fn the_gear_stands_beside_the_inventory() {
     let mut bag = Bag::inventory(&hub, S, ME, wide.t);
     wide.look(&mut bag, &hub);
     let docked = wide.st.find_id("bag.close").expect("the window").rect;
-    let close = wide.st.find_id("sheet.close").expect("the window beside it").rect;
+    let close = wide
+        .st
+        .find_id("sheet.close")
+        .expect("the window beside it")
+        .rect;
     assert!(close.x + close.w < docked.x - 270.0 * 2.0 + 22.0 * 2.0);
 }
 
