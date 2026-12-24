@@ -105,33 +105,52 @@
   @container (max-width: 480px) { #tabs { padding: 0 8px; } .tab { padding: 0 10px; } }
   /* 720 lines: a new account's three fields fit without a scroll. */
   @container (max-height: 760px) { #fields { padding: 16px 24px 14px; gap: 8px; } #notice { min-height: 24px; } }
-  /* A low frame (a phone on its side, a keyboard over the page): everything closer, and
-     the corner's buttons beside the window. */
+  /* A low frame (a phone on its side, a keyboard over the page): everything closer. The
+     rows are a finger high (44 pixels, docs/WEB.md 3.5). */
   @container (max-height: 620px) {
-    #tabs { height: 44px; } .tab { height: 36px; } .tab[aria-selected=true] { height: 40px; }
-    #fields { padding: 10px 16px; gap: 6px; }
-    #fields input:not([type=checkbox]) { height: 40px; }
-    #notice { min-height: 24px; }
+    #tabs { height: 44px; padding: 0 12px; } .tab { height: 40px; } .tab[aria-selected=true] { height: 44px; }
+    #fields { padding: 6px 16px; gap: 6px; }
+    #fields label { line-height: 22px; } #fields label.check { font-size: 18px; line-height: 22px; }
+    #fields input:not([type=checkbox]) { height: 44px; }
+    #notice { min-height: 0; } #notice:empty { display: none; }
     .btn.lead { height: 48px; font-size: 22px; }
-    #corner .btn { height: 40px; padding: 0 12px; font-size: 18px; }
+    #corner .btn { height: 44px; padding: 0 12px; font-size: 18px; }
   }
-  @container (max-height: 620px) and (min-width: 700px) {
-    #front { flex-direction: row; }
-    #panel { flex: 0 1 580px; max-height: 100%; }
-    #corner { flex-direction: column; }
-    /* The name and the password side by side: the button stays in sight. */
-    #fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
-    #fields > :not(div) { grid-column: 1 / -1; }
+  /* Wide besides (a phone on its side): the window, and right of it the wordmark over the
+     corner's button; in the window the fields two by two and the lead button beside "Show
+     the password", so that both kinds of login fit in what a phone's browser leaves
+     (280 pixels of a Galaxy S23's 360) without a scroll. */
+  @container (max-height: 620px) and (min-width: 640px) {
+    #front { display: grid; grid-template: "panel title" 1fr "panel corner" auto / minmax(0, 580px) minmax(0, 190px);
+             align-items: center; justify-content: center; gap: 8px 12px; padding: 4px 12px; }
+    #panel { grid-area: panel; width: 100%; }
+    #title { grid-area: title; display: block; position: static; align-self: center; }
+    #title h1 { font-size: 38px; } #title .head { font-size: 18px; line-height: 24px; margin-top: 6px; } #title .dim { display: none; }
+    #corner { grid-area: corner; align-self: end; }
+    #fields { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6px 12px; }
+    #fields .hint { align-self: end; padding-bottom: 2px; line-height: 21px; }
+    #fields > #notice, #fields > .last { grid-column: 1 / -1; }
+    #fields > .last { order: 1; }
   }
-  /* A touch screen: fullscreen is a bar across the top, in the way on purpose (docs/WEB.md
-     3.7): a phone's browser bars take a third of the game, and the game's menu offers the
-     way back; gone once fullscreen is on. It stops short of the game's menu button, top
-     right. The login keeps clear of it. */
-  @media (pointer: coarse) {
-    #fullscreen { position: absolute; z-index: 3; left: 0; top: 0; right: 64px; width: auto; height: 48px; border-width: 0 2px 2px 0; }
-    #fullscreen:not([hidden]) ~ #front { padding-top: 54px; }
-    #stage:fullscreen #front { padding-top: 8px; }
-  }
+  /* A keyboard over a phone's page leaves the fields and nothing else. */
+  @container (max-height: 240px) { #tabs, #title, #corner { display: none; } }
+
+  /* A touch screen that is not fullscreen: the control is a strip down the right edge,
+     BESIDE the picture and never over it (boot.js makes `#view` that much narrower), with
+     the whole edge to hit (docs/WEB.md 3.7). Along the height, because a phone on its side
+     has width to spare and no height. */
+  #stage.strip #view { right: 48px; }
+  #stage.strip > #fullscreen { position: absolute; right: 0; top: 0; bottom: 0; width: 48px; min-width: 0; height: auto; padding: 0;
+                               writing-mode: vertical-rl; text-align: center; }
+  #stage:not(.strip) > #fullscreen { display: none; }
+  /* A phone held upright: the game is wide. The card says to turn it, and where the browser
+     can turn the picture itself the button does. */
+  #turn { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--shade-deep); }
+  #turn > div { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 24px 22px; text-align: center; color: var(--ink); background: var(--paper);
+                border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 4px var(--paper-edge), 0 6px 0 var(--shade); }
+  #turn i { width: 104px; height: 52px; border: 4px solid var(--ink); box-shadow: inset 12px 0 0 var(--paper-edge), inset -8px 0 0 var(--paper-edge); }
+  #front > .turn { display: none; }
+  @container (max-width: 600px) and (min-height: 480px) { #stage.finger #front > .turn { display: block; text-align: center; } }
 </style>
 </head>
 <body>
@@ -143,7 +162,6 @@
 <div id="stage">
 <div id="view">
 <canvas id="gm-canvas" tabindex="0" role="application" aria-label="Gamengine"></canvas>
-<button id="fullscreen" class="btn" type="button" hidden></button>
 <div id="front" hidden>
   <div id="title">
     <h1 data-w="game.name"></h1>
@@ -158,7 +176,7 @@
     <div id="fields">
       <div><label for="login.account" data-w="ui.login.account"></label>
         <input id="login.account" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254"></div>
-      <p class="new small dim" data-w="ui.login.account_hint"></p>
+      <p class="new small dim hint" data-w="ui.login.account_hint"></p>
       <div><label for="login.password" data-w="ui.login.password"></label>
         <input id="login.password" type="password" autocomplete="current-password" maxlength="256"></div>
       <div class="new"><label for="login.password_again" data-w="ui.login.password_again"></label>
@@ -166,14 +184,21 @@
       <label class="check"><input id="login.show_password" type="checkbox"><i></i><span data-w="ui.login.show_password"></span></label>
       <p id="notice" class="small" role="alert"></p>
       <button type="submit" class="btn lead" id="login.submit"></button>
-      <p class="small dim" data-w="ui.login.no_recovery"></p>
+      <p class="small dim last" data-w="ui.login.no_recovery"></p>
     </div>
   </form>
+  <p class="turn small dim" data-w="ui.web.turn_later"></p>
   <div id="corner"><button type="button" class="btn" id="login.offline" data-w="ui.login.offline"></button></div>
 </div>
+<div id="turn" hidden><div>
+  <i></i>
+  <p data-w="ui.web.turn"></p>
+  <button type="button" class="btn lead" id="turn.go"></button>
+</div></div>
 <div id="status" role="status"></div>
 <input id="keys" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-hidden="true" tabindex="-1">
 </div>
+<button id="fullscreen" class="btn" type="button" hidden></button>
 </div>
 <script type="module" src="boot.js"></script>
 </body>

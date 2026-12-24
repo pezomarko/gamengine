@@ -3,11 +3,23 @@
 //   node scripts/web-run.mjs --url URL [--seconds N] [--screenshot FILE [--at S]] [--software]
 //                            [--chrome BIN] [--size WxH] [--profile DIR] [--cache NAME]
 //                            [--login EMAIL --password PW [--register]] [--click-canvas S]
-//                            [--mobile [WxH@DPR]] [--touch S] [--throttle N] [--shots DIR]
+//                            [--mobile [WxH@DPR] [--bars N]] [--touch S] [--throttle N] [--shots DIR]
 // --shots DIR takes a picture of the page whenever its UI script says "shot NAME" (the line
 // `say shot NAME`, printed as "GM-SAY shot NAME") and writes DIR/NAME.png, then prints
 // "web-run: shot NAME". The page does not wait for it: a `sleep` after the line keeps the
 // screen still (docs/CLIENT.md 9.1; the desktop client's own `shot` needs none).
+// A page's script can also ask for what only a person's hand gives (docs/WEB.md 3.5): the
+// browser's own touch events and its keyboard, on a `--mobile` page.
+//   say finger tap                and then `where #id`: a finger down and up on that widget
+//   say finger hold SECS          and then `where #id`: the same, held
+//   say finger type WORDS         the phone's keyboard types into whatever has it
+//   say finger stick X Y SECS     the stick on the left, pushed by so many CSS pixels
+//   say finger swipe X Y          a drag of the look on the right, by so many CSS pixels
+//   say finger press X Y SECS     a finger at a share of the frame (0 to 1)
+//   say finger element ID         a tap on an element of the page itself
+//   say page upright              the phone turned: its two sides change places
+//   say page keyboard N           the phone's keyboard up, N CSS pixels high (0: away)
+//   say page elements             where the page's own elements lie, one line each
 // --cache NAME reads every entry of that Cache API cache back at the end and prints
 // "GM-CACHE entries=N bytes=M": what the browser holds, whatever the page believes.
 // --login fills the page's own form as a person would (docs/CLIENT.md 4.1): a click into the
@@ -17,7 +29,9 @@
 // the browser gave the pointer to, or "nothing"): the game asks for the pointer on a click.
 // --mobile makes the page a phone's (docs/WEB.md 3.5): a touch screen of W by H CSS pixels at
 // DPR device pixels each (a Galaxy S23 held sideways by default: 892x412@2.625, which is
-// 2340 by 1080 device pixels), with the browser's touch emulation. --touch S plays the
+// 2340 by 1080 device pixels), with the browser's touch emulation. --bars N: the browser's
+// own bars keep N CSS pixels of the height until the page is fullscreen, as on a phone.
+// --touch S plays the
 // phone's controls, S seconds in and once the client has reported, as fingers: the stick on
 // the left pushed forward and held, a swipe across the right over eight frames, the same
 // swipe back within one, a tap on the right. All of it is paced by the frames the page
@@ -57,10 +71,11 @@ const mobile = args.includes("--mobile")
       return m ? { width: +m[1], height: +m[2], dpr: +m[3] } : { width: 892, height: 412, dpr: 2.625 };
     })()
   : null;
+const bars = Number(opt("--bars", "0"));
 const touchAt = opt("--touch");
 const shotsDir = opt("--shots");
-// The pictures the page asked for and nobody took yet.
-const shotsAsked = [];
+// What the page asked for and nobody did yet, in its order: pictures, and what a hand does.
+const asked = [];
 
 // --profile DIR keeps the browser's storage between runs (the model cache lives there).
 const kept = opt("--profile");
@@ -167,8 +182,10 @@ async function main() {
     if (msg.method === "Runtime.consoleAPICalled") {
       const line = msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ");
       console.log(line);
-      const asked = /^GM-SAY shot ([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/.exec(line);
-      if (asked && shotsDir) shotsAsked.push(asked[1]);
+      const shot = /^GM-SAY shot ([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/.exec(line);
+      if (shot && shotsDir) asked.push(["shot", shot[1]]);
+      const hand = /^GM-SAY (finger|page|where) (.*)$/.exec(line);
+      if (hand && mobile) asked.push([hand[1], ...hand[2].split(" ")]);
       if (line.startsWith("GM-STATS")) { reports++; lastReport = line; }
       if (line.startsWith("GM-DONE")) verdict ??= 0;
       if (line.startsWith("GM-ERROR")) verdict ??= 1;
@@ -194,11 +211,19 @@ async function main() {
   await send("Runtime.enable");
   await send("Log.enable");
   await send("Page.enable");
-  if (mobile) {
+  // The phone as it is held: its sides, what the browser's bars and the keyboard leave.
+  const phone = mobile && { ...mobile, full: false, keyboard: 0 };
+  const holdPhone = async () => {
+    const wide = phone.width >= phone.height;
     await send("Emulation.setDeviceMetricsOverride", {
-      width: mobile.width, height: mobile.height, deviceScaleFactor: mobile.dpr, mobile: true,
-      screenOrientation: { type: "landscapePrimary", angle: 90 },
+      width: phone.width, height: phone.height - (phone.full ? 0 : bars) - phone.keyboard,
+      screenWidth: phone.width, screenHeight: phone.height,
+      deviceScaleFactor: phone.dpr, mobile: true,
+      screenOrientation: wide ? { type: "landscapePrimary", angle: 90 } : { type: "portraitPrimary", angle: 0 },
     });
+  };
+  if (mobile) {
+    await holdPhone();
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     console.log(`web-run: a phone of ${mobile.width}x${mobile.height} CSS pixels at ${mobile.dpr}`);
   }
@@ -211,56 +236,27 @@ async function main() {
   if (opt("--throttle")) await send("Emulation.setCPUThrottlingRate", { rate: Number(opt("--throttle")) });
   await send("Page.navigate", { url });
   const started = Date.now();
+  // A picture of the page as it is now.
+  const picture = async (name) => {
+    const png = await send("Page.captureScreenshot", { format: "png" });
+    if (!png.data) return;
+    mkdirSync(shotsDir, { recursive: true });
+    writeFileSync(join(shotsDir, `${name}.png`), Buffer.from(png.data, "base64"));
+    console.log(`web-run: shot ${name}`);
+  };
 
-  // The page's form, filled by input the browser cannot tell from a person's.
-  const login = opt("--login");
-  if (login) {
-    const evaluate = async (expression) =>
-      (await send("Runtime.evaluate", { expression, returnByValue: true })).result?.value;
-    const middle = (id) => evaluate(`(() => {
-      const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect();
-      return [r.left + r.width / 2, r.top + r.height / 2];
-    })()`);
-    const click = async (id) => {
-      const [x, y] = await middle(id);
-      for (const type of ["mousePressed", "mouseReleased"]) {
-        await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
-      }
-    };
-    const key = async (name, code, text) => {
-      const base = { key: name, code: name, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code };
-      await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...base, ...(text ? { text } : {}) });
-      await send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
-    };
-    let shown = false;
-    for (let i = 0; i < 300 && !shown && verdict === null; i++) {
-      shown = await evaluate(`(() => {
-        const front = document.getElementById("front"), account = document.getElementById("login.account");
-        return !!front && !front.hidden && !!account && !account.disabled;
-      })()`);
-      if (!shown) await new Promise((r) => setTimeout(r, 100));
-    }
-    if (!shown) {
-      fail("the page never showed its login form");
-    } else {
-      const password = opt("--password", "");
-      const register = args.includes("--register");
-      // A new account takes its tab first: the form then asks for the password twice.
-      // (The ids are the native login's, docs/WEB.md 5.)
-      if (register) await click("login.tab.new_account");
-      await click("login.account");
-      await send("Input.insertText", { text: login });
-      await key("Tab", 9);
-      await send("Input.insertText", { text: password });
-      if (register) {
-        await key("Tab", 9);
-        await send("Input.insertText", { text: password });
-      }
-      await key("Enter", 13, "\r");
-      const said = await evaluate(`document.getElementById("notice").textContent`);
-      console.log(`web-run: the login form was filled and sent (the form says: ${said})`);
-    }
-  }
+  const evaluate = async (expression) =>
+    (await send("Runtime.evaluate", { expression, returnByValue: true })).result?.value;
+  const middle = (id) => evaluate(`(() => {
+    const r = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  })()`);
+  const tap = async (x, y, ms = 60) => {
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 }] });
+    await new Promise((r) => setTimeout(r, ms));
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+
   // So many frames of the page, which are the client's: it draws once in each.
   const frames = async (n) => {
     for (let i = 0; i < n; i++) {
@@ -299,6 +295,115 @@ async function main() {
     while (reports < from + 2 && !finished) await new Promise((r) => setTimeout(r, 50));
     console.log(`web-run: ${what} ${lastReport}`);
   };
+  // Where the page's own elements lie, in CSS pixels, and what is on top of each one's
+  // middle: what the page shows over the game.
+  const elements = async (when) => {
+    const lines = await evaluate(`[...document.querySelectorAll("#stage button, #stage input, #stage p, #stage h1, #status, #panel, #gm-canvas")]
+      .filter((el) => el.offsetParent !== null || el === document.fullscreenElement)
+      .map((el) => { const r = el.getBoundingClientRect(); return [el.id || el.dataset.w || el.tagName, r.left, r.top, r.width, r.height]
+        .map((v) => typeof v === "number" ? Math.round(v) : v).join(" ") + " " + JSON.stringify((el.innerText || "").slice(0, 60)); })
+      .concat("view 0 0 " + innerWidth + " " + innerHeight + " " + JSON.stringify(document.fullscreenElement ? "fullscreen" : "not fullscreen"))
+      .join("\\n")`);
+    for (const line of String(lines).split("\n")) console.log(`web-run: element ${when} ${line}`);
+  };
+  // What a script asked of the hand or of the phone (`say finger ...`, `say page ...`).
+  let pending = null;
+  const handed = async (what, rest) => {
+    const n = rest.map(Number);
+    if (what === "where") {
+      // The place a `finger tap` or `finger hold` before it was for, in device pixels.
+      if (pending === null) return;
+      const ms = pending;
+      pending = null;
+      const [x, y] = [n[0] / phone.dpr, n[1] / phone.dpr];
+      // (What the game draws there may lie under something of the page's.)
+      const top = await evaluate(`document.elementFromPoint(${x}, ${y})?.id || ""`);
+      if (top !== "gm-canvas") console.log(`web-run: over ${rest.slice(2).join(" ")} at ${Math.round(x)} ${Math.round(y)} lies the page's #${top}`);
+      return tap(x, y, ms);
+    }
+    if (what === "page") {
+      if (rest[0] === "upright") [phone.width, phone.height] = [phone.height, phone.width];
+      else if (rest[0] === "keyboard") phone.keyboard = n[1];
+      else if (rest[0] === "elements") return elements(rest[1] || "page");
+      return holdPhone();
+    }
+    const [w, h] = [phone.width, phone.height - (phone.full ? 0 : bars)];
+    if (rest[0] === "tap") pending = 60;
+    else if (rest[0] === "hold") pending = n[1] * 1000;
+    else if (rest[0] === "type") await send("Input.insertText", { text: rest.slice(1).join(" ") });
+    else if (rest[0] === "stick") await finger(1, [w * 0.2, h * 0.6], [w * 0.2 + n[1], h * 0.6 + n[2]], 4, 0, n[3] * 1000);
+    else if (rest[0] === "swipe") await finger(2, [w * 0.6, h * 0.45], [w * 0.6 + n[1], h * 0.45 + n[2]], 8);
+    else if (rest[0] === "press") await tap(w * n[1], h * n[2], (n[3] || 0.06) * 1000);
+    else if (rest[0] === "element") await tap(...(await middle(rest[1])));
+    else console.log(`web-run: no such thing for a finger: ${rest.join(" ")}`);
+  };
+  // The page's form, filled by input the browser cannot tell from a person's.
+  const login = opt("--login");
+  if (login) {
+    const click = async (id) => {
+      const [x, y] = await middle(id);
+      if (mobile) return tap(x, y);
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+      }
+    };
+    const key = async (name, code, text) => {
+      const base = { key: name, code: name, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code };
+      await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...base, ...(text ? { text } : {}) });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+    };
+    let shown = false;
+    for (let i = 0; i < 300 && !shown && verdict === null; i++) {
+      shown = await evaluate(`(() => {
+        const front = document.getElementById("front"), account = document.getElementById("login.account");
+        return !!front && !front.hidden && !!account && !account.disabled;
+      })()`);
+      if (!shown) await new Promise((r) => setTimeout(r, 100));
+    }
+    if (!shown) {
+      fail("the page never showed its login form");
+    } else {
+      const password = opt("--password", "");
+      const register = args.includes("--register");
+      // On a phone the form has its pictures too: as it comes, with the keyboard up, filled.
+      const seen = async (name) => {
+        if (!mobile || !shotsDir) return;
+        await new Promise((r) => setTimeout(r, 400));
+        await picture(name);
+        await elements(name);
+      };
+      await seen("phone-01-form");
+      // A new account takes its tab first: the form then asks for the password twice.
+      // (The ids are the native login's, docs/WEB.md 5.)
+      if (register) await click("login.tab.new_account");
+      if (register) await seen("phone-02-new-account");
+      await click("login.account");
+      await send("Input.insertText", { text: login });
+      await key("Tab", 9);
+      await send("Input.insertText", { text: password });
+      if (register) {
+        await key("Tab", 9);
+        await send("Input.insertText", { text: password });
+      }
+      await seen("phone-03-form-filled");
+      if (mobile) {
+        // A finger has the button, not the Enter key; and one tap has to do.
+        let taps = 0;
+        const waits = () => evaluate(`document.getElementById("login.submit").disabled || document.getElementById("front").hidden`);
+        while (taps < 4 && !(await waits())) {
+          await click("login.submit");
+          taps++;
+          await new Promise((r) => setTimeout(r, 600));
+        }
+        console.log(`web-run: the form's button took ${taps} tap${taps === 1 ? "" : "s"}`);
+      } else {
+        await key("Enter", 13, "\r");
+      }
+      await seen("phone-04-form-sent");
+      const said = await evaluate(`document.getElementById("notice").textContent`);
+      console.log(`web-run: the login form was filled and sent (the form says: ${said})`);
+    }
+  }
   let touched = touchAt === undefined;
   const clickAt = opt("--click-canvas");
   let clicked = clickAt === undefined;
@@ -379,14 +484,19 @@ async function main() {
       console.log(`web-run: keyboard ${typed}`);
       verdict ??= 0;
     }
-    while (shotsAsked.length) {
-      const name = shotsAsked.shift();
-      const png = await send("Page.captureScreenshot", { format: "png" });
-      if (png.data) {
-        mkdirSync(shotsDir, { recursive: true });
-        writeFileSync(join(shotsDir, `${name}.png`), Buffer.from(png.data, "base64"));
-        console.log(`web-run: shot ${name}`);
+    if (phone && bars) {
+      // The bars go when the page is fullscreen, and come back when it is not.
+      const full = await evaluate("!!document.fullscreenElement");
+      if (full !== phone.full) {
+        phone.full = full;
+        await holdPhone();
+        console.log(`web-run: the page is ${full ? "" : "not "}fullscreen`);
       }
+    }
+    while (asked.length && !finished) {
+      const [what, ...rest] = asked.shift();
+      if (what === "shot") await picture(rest[0]);
+      else await handed(what, rest);
     }
     if (!shot && (Date.now() - started >= shotAt * 1000 || verdict !== null)) {
       shot = true;
