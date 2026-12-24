@@ -705,7 +705,8 @@ creature: `medal::MET`, a picture's choice and nothing more; a stage without one
 ability its pass opens, else the glyph of its kind); round it a ring: green and ticked when
 done, red in a gold halo where the character stands, dark with a padlock over a dimmed face
 when another comes first. Under it the name and what it gives. Between them a green line
-where the way was walked, red dots to the present stage, brown ones from there on. Where the
+where the way was walked, red dots to the present stage, brown ones from there on. The picked one stands in a box, narrow round the
+medallion on the descent, where the name of the stage before reaches in. Where the
 way passes from one place of the world into another a dotted line says so ("Town", "Dungeon":
 the stages' `zone`). A plate says "You are here" over the present stage, or "Your next stage"
 when that is in another place than the character. *After the Rite* (`journey.after`) is a box

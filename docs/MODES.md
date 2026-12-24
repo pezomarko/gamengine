@@ -380,7 +380,8 @@ screen plays every mode now, with the RPG mode the one made for it:
 `Sit` under the tracker's corner top right, the second move and the jump bottom right, over
 the bar's line where the bar reaches under them, `E` above them while something is in reach;
 the cells have no key caps, and `Hot(n)` is the `n`th cell the bar shows: a locked one does
-nothing.)
+nothing. The objective's paper is a control too: a finger on it opens the journey's map,
+CLIENT.md 4.5.2, which has no key on the glass.)
 
 The HUD and the screens are drawn larger on a touch screen (WEB.md 3.5: the device's pixel
 ratio as the scale, so a cell is finger-sized), and the controls appear from the first
