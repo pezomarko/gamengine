@@ -292,7 +292,13 @@ impl UiScript {
                 }
                 Ok(Vec::new())
             }
-            Cmd::Hover(text) => match ui.find(&text) {
+            // The pointer rests on anything that has an id, a button that is off too (its
+            // reason is what the picture is taken for): only a click needs a thing that
+            // takes one.
+            Cmd::Hover(text) => match text
+                .strip_prefix('#')
+                .map_or_else(|| ui.find(&text), |id| ui.find_id(id))
+            {
                 Some(seen) => {
                     self.next();
                     Ok(vec![Event::Move(seen.rect.centre())])

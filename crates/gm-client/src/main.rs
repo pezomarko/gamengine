@@ -26,6 +26,7 @@ mod headless;
 mod hub;
 mod hud;
 mod keys;
+mod marks;
 mod menu;
 mod net;
 mod notice;

@@ -491,6 +491,7 @@ impl App {
             Some(Ok((map, hash))) if hash == wanted => {
                 o.awaiting_map = None;
                 o.map_hash = hash;
+                crate::marks::mark("zone_map");
                 crate::web::tell_page("status", "");
                 self.world.pending_map = Some((map, hash));
                 // The world is replaced at the start of the next frame.
@@ -623,6 +624,7 @@ impl App {
         #[cfg(target_arch = "wasm32")]
         {
             log::info!("zone runs map {map}; fetching it");
+            crate::marks::mark("welcome");
             crate::web::tell_page("status", "loading the zone's map");
             o.awaiting_map = Some(map_hash);
             let (slot, assets) = (self.web.pending_fetch.clone(), self.opts.assets.clone());
