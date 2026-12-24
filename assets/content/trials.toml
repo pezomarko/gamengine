@@ -68,6 +68,11 @@ own = 10
 # who fumbles for fifteen and lands one arrow must not be sent back to a room whose foes
 # are already dead; one who was elsewhere, or stood and did nothing, passes nothing and is
 # paid nothing (the reviews of 2026-12-24, S-06, E-07).
+# `wash = true` (2026-12-24, the Antechamber: its lesson is the cleanse): the pass asks for
+# the wash as well: something harmful washed or cleansed off the candidate while the fight is
+# on, or a wash at the shrine once it is won; being poisoned there and washing it off is a
+# part by itself. `rest_s` (the Yard): beaten, the sparring master stays down this many
+# seconds in place of his `respawn_s`, and does not strike first at who beat him.
 # A role trial asks for its lens instead and has none. An
 # encounter posted more than once (`yard#2`, `yard#3`: three masters, so that newcomers do
 # not queue) counts for the trial of the name before the `#`.

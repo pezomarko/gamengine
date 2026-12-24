@@ -586,6 +586,9 @@ member share both read it (`Entry::part` of that morning is gone):
   least, 6 per mille. The Elder's Purify that takes the venom off two companions in the
   Antechamber is two applications; the Veteran's bellow that turns the shield-bearer is
   one, and the blows he then takes while the taunt stands are guarded.
+- **The wash** (2026-12-24, package J17): in the one fight whose trial asks for it (the
+  Antechamber: `TrialDef::wash`) a body that a creature poisoned and that washed or was
+  cleansed of it has taken part, whatever its work; START.md 5 has the rule.
 - **Against whom.** The part is the body's work per mille of its party's work (itself, its
   party's people, their companions). A candidate who is a party of one (no squad, no
   people) is measured against everybody who fought the encounter: a carrier outside the

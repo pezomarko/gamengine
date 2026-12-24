@@ -356,6 +356,18 @@ After it the map points at what the world offers next: the arena, the smith, hir
     stood in it and did nothing, passes nothing and is paid nothing (decided 2026-12-24 on the
     reviews' S-06 and E-07; until then these two rooms asked nothing and passed everybody on the
     ledger).
+  - **The Antechamber asks for its lesson too** (`wash` in `trials.toml`, 2026-12-24, package
+    J17). It passes for who took part (as above) **and** had something harmful washed or
+    cleansed off him while the fight was on (the shrine's `E`, his own Purify, a friend's), or
+    who washes at the shrine once the venomers are dead, whether anything is on him then or
+    not. Being poisoned there and washing it off is itself taking part: the newcomer who was
+    hit, did nothing in time and then goes to the shrine has learned what the room is for.
+    Who has won and not washed is told so at once and by the tracker ("The venomers are dead.
+    Wash off their venom at the shrine."), the way leads to the shrine, and the verdict comes
+    there; the debt lasts until he leaves the zone or fights there anew. Who was neither
+    poisoned nor took part gains nothing by washing. The lent healer has no cleanse, so with
+    the lent squad it is his to do. Rejected: the wash alone (his squad would clear the room for
+    him); a verdict of "not passed" at the clearing and a pass after it.
   - **What is asked**: that the character took part, or struck the last blow. Taking part is one
     measure for the whole game (the loot's share reads the same; COMPANIONS.md 11 has its
     rules): what the character **fought** (damage dealt), **guarded** (the blows the foes aimed
@@ -380,7 +392,18 @@ After it the map points at what the world offers next: the arena, the smith, hir
   - **What a player is told**: its own part, live, while a stage asks for one
     (`FromZone::Part`: the part, what is asked, what the part is made of, and whether its
     guard counts right now), and what the part was made of on the result. A client does not
-    work it out from the hits it sees.
+    work it out from the hits it sees. **What is asked is never said as a number** (2026-12-24:
+    "0% of your party's work, or the last blow, makes it yours" stood on the review build's
+    tracker): until something counts, a sentence of what would, for the body he is (a tank
+    guards, a healer heals, the others strike); then that it counts, and his part (LOOK.md
+    3.5).
+  - **A stage fought and not passed says why and what now** (2026-12-24; the review build said
+    "The Antechamber: not this time" and nothing more). The verdict carries it as facts
+    (`TrialFailure::NotThere`: his squad had won it before he was in it; `OwnShare`: he was
+    there and did too little; `role`: which sentence says what would have counted; `back`: the
+    seconds until the foes stand there again), and the words are one place's
+    (`gm_words::part`): "Your squad did the work while you stood by. Strike, or take their
+    blows on your guard: then it is yours. They stand again in 10 min."
   - **Measured** (2026-12-24, 8 seeds each on the real dungeon with bots that do one thing;
     COMPANIONS.md 11 has the full tables, the window's measure and what the bots do). Passes
     of 8 at the Gate and at the Warden:
@@ -433,6 +456,54 @@ After it the map points at what the world offers next: the arena, the smith, hir
     ranged newcomer through the short rooms); counting the blows an idle body takes (standing in
     the shield-bearer's swings was worth more than a bow's work at the Gate); lowering the number
     for the Warden alone (the gap was at every step).
+- **The fight is the player's: a lent squad lets its commander open it** (2026-12-24, package
+  J17, on the owner's review build: the squad killed the venomers in 12 to 22 seconds and the
+  player who arrived a few seconds late had passed nothing). In the fight of a stage he has not
+  passed, his squad waits until he has struck or been struck, until one of them is struck, or
+  until a creature has been after him for 4 seconds, and the creatures turn on him and not on
+  companions he has not brought into the fight. Then it fights as before. COMPANIONS.md 9.2 has
+  the rule to the letter. Another person of the party is no lent squad: he waits for nobody,
+  and nobody's squad waits for him.
+
+  **Measured** (2026-12-24; offline, the real dungeon, `own_part` of `gm-ai/tests/dungeon.rs`
+  with `GM_SILENT=1`, which is a leader who gives no orders, as a player, who has no key for
+  any; and `GM_LATE_MS`: he does nothing for that long once a room's creatures can see him).
+  The eight new bodies, 8 seeds each, main 7222bbe / with this package:
+
+  | He does nothing for | Gate | Hall | Antechamber | Warden, where won | Dungeon cleared | Its median time | Party deaths |
+  |---|---|---|---|---|---|---|---|
+  | 0 s | 64 / 64 of 64 | 64 / 64 | 63 / 63 of 63 | 60 of 61 / 60 of 60 | 61 / 59 | 273 / 269 s | 50 / 64 |
+  | 3 s | 64 / 64 | 64 / 64 | 64 / 64 | 59 of 59 / 58 of 58 | 59 / 57 | 275 / 284 s | 118 / 123 |
+  | 8 s | 64 / 64 | 62 / 64 | 63 / 64 | 62 of 62 / 61 of 61 | 62 / 61 | 284 / 294 s | 51 / 70 |
+  | 15 s | 63 / 63 | **51 / 60** | **43 / 64** | 60 of 60 / 62 of 62 | 60 / 62 | 283 / 294 s | 24 / 42 |
+
+  (The Antechamber's passes include the wash, which the bot does at the shrine once the room
+  is won.) Deaths and clears differ between two runs of the same rules by as much as these
+  columns do, so they were measured again at 32 seeds a body: at 0 s the dungeon cleared in
+  95.3% of the runs without the rule and 95.3% with it, with 1.07 and 0.97 deaths a run; at
+  3 s 94.9% and 94.1%, 1.40 and 1.32. No cost was found that the measure can see. Leaving the
+  Warden out of the rule (9.1 has one of his own) made no difference it could see either:
+  93.8% and 95.3%.
+  The other manners without orders, of 8 runs a body: the Elder who only mends passes all four
+  rooms in 8 of 8, before and after; the Soldier and the Veteran who only guard pass the Gate in
+  15 of 16 / 15 of 15 judged, the Hall in 14 of 16 / 15 of 15, the Antechamber in 14 of 16 / 15
+  of 15 (their Warden is won once in 16 runs, before and after: a squad a fighter short); one who stands in the
+  swings and one who stays out of sight pass nothing, before and after. **With orders** (the
+  raid bot of the gates) nothing changes, run for run: an order opens the fight.
+- **The sparring master rests** (2026-12-24, package J17; `rest_s` of the trial `yard`).
+  Beaten, he stays down 30 seconds, which the zone says ("The Sparring Master rests for 30 s.
+  Then he waits for your first blow."), says again when he is up, and he never strikes first at
+  who beat him, for as long as that one stays in the zone. Until then he stood again after five
+  seconds and struck the winner while he read: a Soldier who stood still lost 35 of his 109
+  health in a minute and a half. Thirty (the director's
+  number, kept): the banner and the lines under it stand five seconds each, and with three
+  masters nobody waits for one. The partner inside the practice
+  ground has no trial and is back after his five seconds, as is a master in whose fight
+  somebody practised.
+- **Nothing is earned at the arrival** (2026-12-24): what the first blow finds in his hands was
+  his from the first second. `stage.arrival.gives` is empty, and the tracker has no "Earns"
+  row there; the pass says what it is (`done`: "Your first blow"; `said`: a welcome, and the
+  way to the Yard).
 - **The passes are free of order; the rite is not** (decided 2026-12-24). The hub takes a pass
   of any stage at any time: a friend carried to the Hall has the Hall, and loses nothing by it. A
   cell of the kit waits all the same for the fought stages before its own (the Weapon skill for
