@@ -48,7 +48,7 @@ const RATE_SECS: f32 = 0.05;
 const PUT: f32 = 96.0;
 /// The own body is seen through when the eye is nearer to it than `WHOLE`, all but gone
 /// at `GONE` (units from the eye to the line from its feet to its crown).
-const WHOLE: f32 = 52.0;
+const WHOLE: f32 = 46.0;
 const GONE: f32 = 22.0;
 const FAINT: f32 = 0.12;
 /// Nothing of any body is drawn nearer to the third person's eye than this (units of
@@ -63,6 +63,15 @@ pub enum Follow {
     Shoulder,
     /// Round the body at this distance, the RPG style (MODES.md 5.5).
     Orbit(f32),
+}
+
+/// The eye as a thing with a size, its points from the eye's own.
+#[derive(Clone, Copy, Debug)]
+struct Lens {
+    /// The middle and the corners of the near plane: what nothing may stand before.
+    frame: [Vec3; 5],
+    /// The eye and corners a little wider: what is swept through the world.
+    swept: [Vec3; 5],
 }
 
 /// The body this frame, and the way one looks.
@@ -142,21 +151,29 @@ impl Seat {
         }
     }
 
-    /// The eye's own point and the corners of the near plane, from the eye.
-    fn lens(&self) -> [Vec3; 5] {
+    fn lens(&self) -> Lens {
         let ahead = view_dir(self.yaw, self.pitch);
         let (_, right) = yaw_vectors(self.yaw);
-        let up = right.cross(ahead);
-        // A little more than the frame shows, so that a wall alongside is not touched.
-        let (x, y) = (right * self.lens.x * 1.08, up * self.lens.y * 1.08);
+        let (x, y) = (right * self.lens.x, right.cross(ahead) * self.lens.y);
         let mid = ahead * crate::render::NEAR;
-        [
-            Vec3::ZERO,
-            mid + x + y,
-            mid - x + y,
-            mid + x - y,
-            mid - x - y,
-        ]
+        let corners = [x + y, y - x, x - y, -x - y];
+        Lens {
+            frame: [
+                mid,
+                mid + corners[0],
+                mid + corners[1],
+                mid + corners[2],
+                mid + corners[3],
+            ],
+            // A little more than the frame shows, so that a wall alongside is not touched.
+            swept: [
+                Vec3::ZERO,
+                mid + corners[0] * 1.08,
+                mid + corners[1] * 1.08,
+                mid + corners[2] * 1.08,
+                mid + corners[3] * 1.08,
+            ],
+        }
     }
 
     /// The body's box: the hull's sides and feet, the body's own top.
@@ -195,12 +212,19 @@ struct Rates {
     walk: Vec3,
 }
 
+impl Rates {
+    /// Nothing moves that a wall could come nearer by.
+    fn still(&self) -> bool {
+        self.turn.length() < 2.0 && self.walk.length() < 4.0
+    }
+}
+
 /// The free length of `by` for the lens swept along it from `from`, and the face that
 /// ends it.
-fn sweep(world: &dyn CollisionWorld, lens: &[Vec3; 5], from: Vec3, by: Vec3) -> (f32, Vec3) {
+fn sweep(world: &dyn CollisionWorld, lens: &Lens, from: Vec3, by: Vec3) -> (f32, Vec3) {
     let whole = by.length();
     let (mut free, mut face) = (1.0f32, Vec3::ZERO);
-    for p in lens {
+    for p in &lens.swept {
         let tr = world.trace(Hull::Point, from + *p, from + *p + by);
         if tr.start_solid {
             return (0.0, Vec3::ZERO);
@@ -217,7 +241,7 @@ fn sweep(world: &dyn CollisionWorld, lens: &[Vec3; 5], from: Vec3, by: Vec3) -> 
 }
 
 /// Where the lens gets to from `from` by `by`, along a wall it meets and not only to it.
-fn slide(world: &dyn CollisionWorld, lens: &[Vec3; 5], from: Vec3, by: Vec3) -> Vec3 {
+fn slide(world: &dyn CollisionWorld, lens: &Lens, from: Vec3, by: Vec3) -> Vec3 {
     let dir = by.normalize_or_zero();
     let (far, face) = sweep(world, lens, from, by);
     let at = from + dir * far;
@@ -232,6 +256,11 @@ fn slide(world: &dyn CollisionWorld, lens: &[Vec3; 5], from: Vec3, by: Vec3) -> 
 fn clear(world: &dyn CollisionWorld, from: Vec3, to: Vec3) -> bool {
     let tr = world.trace(Hull::Point, from, to);
     tr.fraction >= 1.0 && !tr.start_solid
+}
+
+/// Whether an eye there has a clear line to the head, and nothing before its near plane.
+fn sees(world: &dyn CollisionWorld, lens: &Lens, head: Vec3, eye: Vec3) -> bool {
+    clear(world, head, eye) && lens.frame.iter().all(|p| clear(world, eye, eye + *p))
 }
 
 /// Where a line enters and leaves a box, as lengths along `dir` from `from`.
@@ -253,6 +282,7 @@ fn through(from: Vec3, dir: Vec3, (lo, hi): (Vec3, Vec3)) -> Option<(f32, f32)> 
 
 /// A post as the walls let it stand, and the boom from it.
 struct Stand {
+    lens: Lens,
     /// The head, lowered from a ceiling the lens would touch.
     head: Vec3,
     foot: Vec3,
@@ -261,6 +291,8 @@ struct Stand {
     /// How long the boom may be here, and between which lengths it would end in the body.
     free: f32,
     body: Option<(f32, f32)>,
+    /// The eye may stand at the post itself.
+    good: bool,
 }
 
 impl Stand {
@@ -275,7 +307,7 @@ impl Stand {
     ) -> Option<Stand> {
         let lens = seat.lens();
         // The head under a ceiling lower than the lens is high: from a little lower.
-        let reach = lens.iter().fold(0.0f32, |a, p| a.max(p.z)) + SKIN;
+        let reach = lens.swept.iter().fold(0.0f32, |a, p| a.max(p.z)) + SKIN;
         let over = world.trace(Hull::Point, seat.head, seat.head + Vec3::Z * reach);
         let head = seat.head - Vec3::Z * (reach * (1.0 - over.fraction));
         // Out to the side, then up: a low ceiling costs height and not the side.
@@ -283,6 +315,15 @@ impl Stand {
         let out = ahead * at.x + right * at.y;
         let mut foot = slide(world, &lens, head, out);
         foot.z += sweep(world, &lens, foot, Vec3::Z * at.z).0;
+        // At the very edge of a wall the lens may still hang over it: a little nearer.
+        let mut good = sees(world, &lens, head, foot);
+        for _ in 0..4 {
+            if good {
+                break;
+            }
+            foot = head + (foot - head) * 0.75;
+            good = sees(world, &lens, head, foot);
+        }
         let boom = seat.boom(at);
         let (whole, dir) = (boom.length(), boom.normalize_or_zero());
         let mut free = sweep(world, &lens, foot, boom).0;
@@ -295,31 +336,37 @@ impl Stand {
             }
             free = free.min(enter);
         }
-        // Something thin beside the boom, before the head or in the lens: in front of it.
-        let sees = |far: f32| {
-            let eye = foot + dir * far;
-            clear(world, head, eye) && lens[1..].iter().all(|p| clear(world, eye, eye + *p))
-        };
-        if !sees(free) {
-            let (mut near, mut far) = (0.0, free);
-            for _ in 0..7 {
-                let mid = (near + far) * 0.5;
-                if sees(mid) {
-                    near = mid;
-                } else {
-                    far = mid;
-                }
-            }
-            free = near;
-        }
-        Some(Stand {
+        let mut stand = Stand {
+            lens,
             head,
             foot,
             dir,
             whole,
             free,
             body,
-        })
+            good,
+        };
+        stand.free = stand.before(world, free);
+        Some(stand)
+    }
+
+    /// The boom at this length, or as much of it as ends before something thin beside it,
+    /// which hides the head or stands in the lens.
+    fn before(&self, world: &dyn CollisionWorld, far: f32) -> f32 {
+        let good = |far: f32| sees(world, &self.lens, self.head, self.foot + self.dir * far);
+        if good(far) {
+            return far;
+        }
+        let (mut near, mut far) = (0.0, far);
+        for _ in 0..7 {
+            let mid = (near + far) * 0.5;
+            if good(mid) {
+                near = mid;
+            } else {
+                far = mid;
+            }
+        }
+        near
     }
 
     /// The share of the whole boom that is free.
@@ -328,8 +375,8 @@ impl Stand {
     }
 
     /// The eye with this share of the boom out: before the body or behind it, whichever is
-    /// nearer, where that would be in it.
-    fn eye(&self, share: f32) -> Vec3 {
+    /// nearer, where that would be in it. `None` where it may not be after all.
+    fn eye(&self, world: &dyn CollisionWorld, seat: &Seat, share: f32) -> Option<Vec3> {
         let mut far = (share * self.whole).min(self.free);
         if let Some((enter, leave)) = self.body
             && far > enter
@@ -338,7 +385,8 @@ impl Stand {
             let before = enter > 0.0 && (far - enter < leave - far || self.free < leave);
             far = if before { enter } else { leave };
         }
-        self.foot + self.dir * far
+        let eye = self.foot + self.dir * self.before(world, far);
+        (!seat.in_body(eye) && sees(world, &self.lens, self.head, eye)).then_some(eye)
     }
 }
 
@@ -390,9 +438,9 @@ impl Rig {
         });
         self.measure(seat, dt, fresh);
         self.choose(world, seat, dt, fresh);
-        self.reach(world, seat, dt, fresh);
+        let stand = self.reach(world, seat, dt, fresh);
         self.last = Some(*seat);
-        let eye = self.place(world, seat);
+        let eye = self.place(world, seat, stand);
         Shot {
             eye,
             body: body_seen(seat, eye),
@@ -405,7 +453,12 @@ impl Rig {
         if self.last.is_none() {
             return Rig::still(world, seat).eye;
         }
-        self.place(world, seat)
+        self.place(world, seat, self.stand(world, seat))
+    }
+
+    /// The post as it is now, for a seat.
+    fn stand(&self, world: &dyn CollisionWorld, seat: &Seat) -> Option<Stand> {
+        Stand::new(world, seat, self.at, (0.0, 0.0))
     }
 
     /// How the view turns and the body walks, from the last frame to this.
@@ -425,12 +478,15 @@ impl Rig {
     /// The post: the first of the style's with room now and a moment from now. One that is
     /// in use stays until a better one has had room for a while.
     fn choose(&mut self, world: &dyn CollisionWorld, seat: &Seat, dt: f32, fresh: bool) {
+        let moves = !self.rates.still();
         let soon = [AHEAD_SECS[1], AHEAD_SECS[3]].map(|s| seat.then(world, &self.rates, s));
-        let has = |s: &Seat, p: Post| Stand::new(world, s, p.at(s.crown), GROWN).is_some();
+        let has = |s: &Seat, p: Post| {
+            Stand::new(world, s, p.at(s.crown), GROWN).is_some_and(|stand| stand.good)
+        };
         let posts = seat.follow.posts();
         let first = posts
             .into_iter()
-            .find(|p| has(seat, *p) && soon.iter().all(|s| has(s, *p)))
+            .find(|p| has(seat, *p) && (!moves || soon.iter().all(|s| has(s, *p))))
             .or_else(|| posts.into_iter().find(|p| has(seat, *p)));
         let first = first.unwrap_or(Post::Front);
         let place = |p: Post| posts.iter().position(|q| *q == p);
@@ -465,23 +521,28 @@ impl Rig {
     }
 
     /// The boom: in before a wall that the turn or the walk is bringing, out when it has
-    /// gone. What is so now is `place`'s to hold.
-    fn reach(&mut self, world: &dyn CollisionWorld, seat: &Seat, dt: f32, fresh: bool) {
-        let share =
-            |s: &Seat| Stand::new(world, s, self.at, (0.0, 0.0)).map_or(0.0, |stand| stand.share());
-        let now = share(seat);
+    /// gone. What is so now is `place`'s to hold; the post as it is now goes with it.
+    fn reach(
+        &mut self,
+        world: &dyn CollisionWorld,
+        seat: &Seat,
+        dt: f32,
+        fresh: bool,
+    ) -> Option<Stand> {
+        let stand = self.stand(world, seat);
+        let now = stand.as_ref().map_or(0.0, Stand::share);
         if fresh {
             self.out = now;
-            return;
+            return stand;
         }
-        let still = self.rates.turn.length() < 2.0 && self.rates.walk.length() < 4.0;
         let mut most = 1.0f32;
-        if !still {
+        if !self.rates.still() {
             // Seen that far ahead, the wall is there no earlier than the step before.
             let mut from = 0.0;
             for secs in AHEAD_SECS {
-                let then = share(&seat.then(world, &self.rates, secs));
-                most = most.min(then + from / IN_SECS);
+                let then = self.stand(world, &seat.then(world, &self.rates, secs));
+                let share = then.map_or(0.0, |s| s.share());
+                most = most.min(share + from / IN_SECS);
                 from = secs;
             }
         }
@@ -494,29 +555,22 @@ impl Rig {
             }
         }
         self.out = self.out.min(now);
+        stand
     }
 
     /// The eye where the rig has it, held to what is so for this seat: outside the body,
     /// before every wall. Where the way between two posts has no room, at the post; where
     /// no post has any, in the head (the body is then not drawn).
-    fn place(&self, world: &dyn CollisionWorld, seat: &Seat) -> Vec3 {
-        let good = |eye: Vec3, head: Vec3| !seat.in_body(eye) && clear(world, head, eye);
-        if let Some(stand) = Stand::new(world, seat, self.at, (0.0, 0.0)) {
-            let eye = stand.eye(self.out);
-            if good(eye, stand.head) {
-                return eye;
-            }
-        }
-        for post in seat.follow.posts() {
-            if let Some(stand) = Stand::new(world, seat, post.at(seat.crown), GROWN) {
-                let eye = stand.eye(self.out);
-                if good(eye, stand.head) {
-                    return eye;
-                }
-                return stand.eye(1.0);
-            }
-        }
-        seat.head
+    fn place(&self, world: &dyn CollisionWorld, seat: &Seat, stand: Option<Stand>) -> Vec3 {
+        stand
+            .and_then(|s| s.eye(world, seat, self.out))
+            .or_else(|| {
+                let posts = seat.follow.posts().into_iter();
+                posts
+                    .filter_map(|p| Stand::new(world, seat, p.at(seat.crown), GROWN))
+                    .find_map(|s| s.eye(world, seat, self.out))
+            })
+            .unwrap_or(seat.head)
     }
 }
 
