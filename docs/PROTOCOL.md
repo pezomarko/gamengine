@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v38 (the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v42 (the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -456,7 +456,8 @@ enum FromZone {
 enum BodyKind { Human, Companion { owner: u32 }, Creature { def: u16 } }
 enum Order { Follow, Hold, MoveTo([f32; 3]), Attack(u32) }
 enum EncounterState { Engaged, Reset, Cleared { secs: u32 } }
-struct SquadEntry { id: u32, name: String, role: u8, order: Order, max_health: u16, recruit: bool }
+struct SquadEntry { id: u32, name: String, role: u8, order: Order, max_health: u16, recruit: bool, doing: Doing }
+enum Doing { Follow, Hold, Move, Fight(u32), Heal(u32), Wait(u32) }   // v42: 48
 struct PlayerEntry { id: u32, name: String, team: u8, model: Option<[u8; 32]>, kind: BodyKind }
 struct StallEntry { id: i64, pos: [f32; 3], yaw: f32, owner: String, frame: u8, armour: u8,
                     model: Option<[u8; 32]> }
@@ -1362,3 +1363,25 @@ that a stage that was fought and not passed can say why, what would have counted
   the shrine (two cards for one stage, the first of them a failure of somebody who had won).
 - The content pack's `TrialDef` has two fields more (`wash`, `rest_s`), and the pack is on
   the wire.
+
+## 48. Changes in v42 (the HUD tells the truth, 2026-12-24)
+
+`PROTOCOL_VERSION` 42 (LOOK.md 3.1, 13.4). Two things a client's HUD said by guessing, because
+no message told them:
+
+- **`SquadEntry` gains `doing: Doing`** after `recruit`: `Follow` (beside its commander or on
+  its way there), `Hold`, `Move`, `Fight(id)` (it fights this body, or goes for it),
+  `Heal(id)`, `Wait(id)` (it would fight this body and holds back: its commander is to open
+  that fight). It is what the companion's mind decided in its last frame
+  (`gm_ai::Companion::doing`). `Squad` goes out when who is in the squad or what they were
+  ordered changes, as before; for a change of `doing` alone, on the quarter seconds (four a
+  second at most). About 30 bytes a companion. Whether one is down, and how far away, the
+  snapshot says: a commander's own companions are always in it.
+- **`Hit` gains `matchup: Option<bool>`** at its end: how the blow's element met the target by
+  the matrix (`Aspects::matchup`): `Some(true)` where the target is weak to it, `Some(false)`
+  where it shrugs it off, `None` for a blow of no element and one that is neither. One byte a
+  blow at most.
+- *Rejected:* a client that reads what a companion does from the `Hit` and `Healed` it sees:
+  one that holds back looks like one with nothing to do, which is the thing a player must be
+  told; the ability's index in `Hit` (the client would then need the target's elements as the
+  zone counts them, and who a pulse of a status was cast by).
