@@ -1677,9 +1677,10 @@ generated and compiled again (the pinned tools, one thread): the boxes and the c
 the same brushes in `trigger`, solid and shadowing as before and unseen; the dungeon's
 small stand-ins, which were to see and never to stop anybody, are gone. `map check`
 finds the same nav graph in each as in main's map (the town 3,916 nodes from 137 spawns,
-the dungeon 2,819 from 10) and `gm-ai`'s map tests pass on them. The town is 967,808 +
-418,988 bytes (main's 969,836 + 424,712), the dungeon 376,876 + 273,476 (442,160 +
-282,800).
+the dungeon 2,819 from 10) and `gm-ai`'s map tests pass on them. The town is 859,664 +
+419,264 bytes (main's 861,692 + 424,988), the dungeon 311,968 + 273,476 (371,812 +
+282,800). The arena, the vocabulary's ground and the test room were compiled again in
+the same sitting and came out byte for byte main's.
 
 What is still made of brushes in the town is the town's own choice and stays so until
 its generator places the models: the well and its roof, the signposts, the market's
