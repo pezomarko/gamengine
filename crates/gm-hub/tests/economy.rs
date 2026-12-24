@@ -2,6 +2,8 @@
 //! economy through its public API against a real Postgres and ends with the ledger audit.
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the suite may wipe); without it the tests skip.
 
+mod bots;
+
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
@@ -19,10 +21,7 @@ static NEXT: AtomicU32 = AtomicU32::new(0);
 
 /// A fresh economy on the test database, or `None` when no database is configured.
 async fn setup() -> Option<Economy> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this suite may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     WIPED
         .get_or_init(|| async {
             let db = Db::connect(&url).await.expect("database");

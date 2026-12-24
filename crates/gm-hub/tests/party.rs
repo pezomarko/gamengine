@@ -54,6 +54,7 @@ impl Zone {
             .await
             .unwrap();
         assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+        bots::beats(&conn);
         let notices = Arc::new(Mutex::new(Vec::new()));
         let (reader, store) = (conn.clone(), notices.clone());
         tokio::spawn(async move {
@@ -388,8 +389,7 @@ impl Kept {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");

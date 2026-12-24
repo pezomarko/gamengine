@@ -25,10 +25,7 @@ static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// The test database, migrated and wiped. Call with `SERIAL` held.
 async fn database() -> Option<Db> {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return None;
-    };
+    let url = bots::database_url()?;
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -297,6 +294,7 @@ async fn models_from_upload_to_takedown() {
     })
     .await
     .unwrap();
+    bots::beats(&zone);
     let (notice_tx, mut notices) = tokio::sync::mpsc::unbounded_channel::<HubNotice>();
     {
         let zone = zone.clone();
