@@ -923,6 +923,7 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 | `max_page_ms` | 0.8 | inventory with the paperdoll, a frame on the iGPU (today 0.36–0.47 ms for a page) |
 | `max_hud_ms` | 0.15 | the hotbar, statuses, portrait and party frames, a frame on the iGPU |
 | `max_prop_draw_ms` | 0.5 | 100 bodies holding props in the town over the same scene without (the avatars gate's scene); the real GPU's number (`check-look.sh --gate-fps`): the software GPU pays per triangle, and the 712-triangle sword of 2026-10-13 costs it 13 ms over 48 bodies, reported there and not gated |
+| `max_fx_draw_ms` (2026-12-24) | 1.5 | the effects of 48 bodies in a fight (`--crowd-fx all`) over the same bodies with none (`--crowd-fx none`), the town at 1920×1080, on the reference iGPU (`check-look.sh --gate-fps`; on the build machine `WGPU_POWER_PREF=low`, whose default adapter is the GTX 1070 Ti): measured 0.84 ms there, and room for the first kit's recipes (13.6). The software GPU's cost is reported, not gated: it is fill, 5 ms near the camera |
 | `min_fps` | 60 | the avatars gate with every body armed |
 
 `scripts/check-look.sh [--desktop] [--browser] [--gate-fps]`: (1) `gm-tools content check
@@ -1314,6 +1315,110 @@ fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max= crowd_fx=`) and since the 
 (its round of stances by the clock, its shadows), and what an online frame draws through
 `fx.rs` is pinned by a test to its vertices' bits before the bench came
 (`the_online_frame_draws_what_it_drew`).
+
+**The effects' cost, measured (2026-12-24).** A kind's frame (`bench: frame_ms_avg`) against
+the same round's `none`, the middle of five rounds: the town from its start at 1920×1080, the
+gate's scene, with the synthetic avatars of `gm-tools model synth --count 48 --ingest --side
+256`; headless, `gm-client --map assets/maps/built/town.bsp --bench F --no-vsync --crowd N
+--crowd-dir DIR --headless --size 1920x1080 --crowd-fx KIND`, 240 frames a run on the software
+GPU (`--software`: llvmpipe, LLVM 20.1.2, on the 32 threads of the build machine's Ryzen 9
+9950X), 1,200 on the GTX 1070 Ti (wgpu's default adapter there, NVIDIA 580.159.03) and on the
+Ryzen's own iGPU (RADV Raphael, Mesa 25.2.8, chosen by `WGPU_POWER_PREF=low`). The client of
+7985ecc8 (of ac3f52a3, the same fight with a kind's start, for the software GPU's second pass
+and the first frames). The machine was never quiet (other agents' builds, a stage, a sampler): the
+one-minute load at the runs' start was 2.3 to 9 on the GPUs and 5 to 20 on the software GPU,
+whose single kinds of 48 bodies are not resolved from its noise (about ±0.7 ms: "~"). The
+triangles and the bytes uploaded are a frame's mean (its most), over a round.
+
+| 16 bodies | triangles | bytes uploaded | software GPU | GTX 1070 Ti | iGPU |
+|---|---|---|---|---|---|
+| none: the frame | 0 | 0 | 11.78 ms | 0.321 ms | 1.427 ms |
+| rings | 3,480 | 292,320 | +0.42 | +0.068 | +0.062 |
+| shadow | 384 | 32,256 | ~ | +0.035 | +0.052 |
+| wedge | 88 (152) | 7,392 | ~ | +0.016 | +0.013 |
+| slash | 381 (532) | 31,987 | ~ | +0.028 | +0.042 |
+| bolt | 32 (40) | 2,666 | ~ | +0.009 | +0.013 |
+| area | 1,760 (2,016) | 147,840 | +0.85 | +0.123 | +0.288 |
+| hit | 30 (48) | 2,509 | ~ | +0.009 | +0.008 |
+| all | 6,154 (6,472) | 516,970 (543,648) | +1.98 | +0.214 | +0.436 |
+
+| 48 bodies | triangles | bytes uploaded | software GPU | GTX 1070 Ti | iGPU |
+|---|---|---|---|---|---|
+| none: the frame | 0 | 0 | 24.59 ms | 0.429 ms | 1.809 ms |
+| rings | 9,624 | 808,416 | +0.80 | +0.164 | +0.180 |
+| shadow | 1,152 | 96,768 | ~ | +0.072 | +0.150 |
+| wedge | 264 (304) | 22,176 | ~ | +0.008 | +0.032 |
+| slash | 1,142 (1,448) | 95,962 | ~ | +0.028 | +0.086 |
+| bolt | 95 (120) | 7,997 | ~ | +0.007 | +0.041 |
+| area | 5,280 (5,760) | 443,520 | +1.19 | +0.206 | +0.480 |
+| hit | 90 (128) | 7,526 | ~ | +0.009 | +0.018 |
+| all | 17,647 (18,124) | 1,482,365 (1,522,416) | +3.67 | +0.490 | +0.787 |
+
+`all` ran from 0.420 to 0.564 ms over its five pairs on the 1070 Ti and from 0.267 to 1.532 on
+the iGPU; ten more pairs of 6,000 frames on the iGPU (load 1.0 to 4.4) gave 0.838 (0.753 to
+1.107) for 48 bodies and 0.461 for 16; a first pass on the software GPU 4.44 and 2.92 (load 7
+to 17). The kinds add up to `all` within the noise on every GPU.
+
+*Where the cost is.* (1) **Fill**, for the GPU's own part, on every GPU: the same 17,647
+triangles a frame drawn near the camera and some 36 times smaller on the screen (the arena
+from `--start -1250,0,40,0`, the crowd from 160 units out with `--crowd-at -1250,0,40,0` and
+from 960 with `--crowd-at -450,0,40,0`, seven pairs) cost the software GPU 5.12 ms near and
+0.21 far; the iGPU's wait for the GPU 0.59 near and 0.12 far (0.84 and 0.38 in all); the 1070
+Ti's 0.15 and 0.03 (0.43 and 0.31). The study's guess holds: on the software GPU the cost is
+large blended shapes near the camera, not triangles. The areas are a third of the triangles
+and most of the pixels, the dearest kind on every GPU. (2) **The processor**, building every
+vertex anew each frame (a sine and a cosine at the corners of every segment of a ring) and
+copying it for the upload: by `bench: cpu_ms_avg`'s difference 0.21 to 0.32 ms of the 48
+bodies' cost on the GPUs, the same near or far, two thirds of it on the 1070 Ti; about 5 ns
+a vertex (the rings: 28,872 vertices, 0.15 ms, and nearly nothing of the GPU's). On a 2014
+processor, three or so times slower a thread, that part would be about three times as long
+(an estimate: the director's PC was not run). (3) **The upload** as such, 1.48 MB a frame for
+48 bodies: its copy is in the processor's part, and no GPU here shows a cost that follows the
+bytes apart from the vertices. (4) **Triangles** as such are cheap: 17,647 of them far off cost
+the software GPU 0.2 ms.
+
+So for what comes: a telegraph in its true shape is cheaper than today's area for a cone (a
+cone of 60 or 70 degrees is drawn today as a disc of its length, five or six times its
+surface) and dearer where a footprint lies under a cast before its area lands (a floor shape
+more, for the cast's time); a mark on every body is processor time (30 triangles on each of
+48 bodies is 4,320 vertices, some 0.02 ms here); a large blended wall or dome near the camera
+is what the iGPU and the software GPU pay for most, the burst's wall being today's.
+
+*First frames* (asked after the tester saw frames of 150 to 220 ms on a stage when an area first
+appeared, the software GPU, a loaded machine). A kind begins at frame 120 (`--crowd-fx
+shadow,area@120` and its like, 48 bodies, 1920×1080, five runs each), and the bench line says
+its first frame against the middle of the 30 after it (`fx_first_ms`, `fx_after_ms`). Once
+any effect has been drawn, the first frame of an area (with its burst, which begins with it),
+of a slash or of a bolt costs nothing over the frames after it: −0.9 to −0.2 ms on the
+software GPU, −0.04 to +0.03 on the 1070 Ti, −0.12 to +0.01 on the iGPU (a first frame draws
+less: its burst's wall and its running ring start from nothing); the windowed client on a
+display of its own the same, within 3 ms. Two costs are paid once. The first draw with the
+effects' pipeline in a process, on the software GPU: 22.9 ms over its frame (22.6 to 24.6)
+with Mesa's shader cache empty, 3 ms with it warm, for llvmpipe compiles a pipeline's
+fragment shader when it is first drawn with, not when wgpu makes it; the GPUs compile it at
+the making (0.01 to 0.13 ms). And the effects' buffer growing past its 6,144 vertices
+(`render.rs`, `render_with_doll`): 0.09 to 0.13 ms on the 1070 Ti, nothing measurable on the
+iGPU or the software GPU. Neither is 150 ms, and in a zone the effects' pipeline is drawn
+with from the first frame that shows a body's shadow or a fire. What made the stage's frames
+was not found here; any pipeline first drawn with on the software GPU pays the compile, and
+the box at the head of another's bolt (`app/online.rs`, `other_projectile`) is drawn with the
+entities' pipeline, which a town may not have used before.
+
+*The line* (2026-12-24, for the architect to fix: FEEL.md 9). `[look] max_fx_draw_ms` 1.5,
+held by `check-look.sh --gate-fps` on the reference iGPU (on the build machine
+`WGPU_POWER_PREF=low scripts/check-look.sh --gate-fps`): today's 0.84 ms, and room for the
+first kit's recipes. By its designer's count of the busiest fight of 16 bodies (a draft
+nobody has reviewed) they lay some 60 % more on the floor (footprints and a circle under
+casts, a cone in its true shape) and draw some 40 % more triangles in small pieces (glows at
+the hands, marks, the teeth of a foe's shapes): by today's costs a kind, about 0.3 ms of fill
+and 0.1 of processor, 1.2 ms in all, with the gate's own noise between (its five pairs on a
+loaded machine: some 0.2 ms either way). Rejected: 1.0 (today and its noise; the first kit
+would not fit), 2.0 (two kits' worth: a line that would hold nothing for long), a cap of
+triangles beside it (the cost is fill and the processor's vertices, not triangles drawn).
+The gate itself held it on 2026-12-24, on the code this line came with
+(`WGPU_POWER_PREF=low scripts/check-look.sh --gate-fps`, load 2.4 to 4.5): 0.799 ms (0.781 to
+0.858 over its five pairs), the fight's 17,647 triangles and the calm half's none, beside the
+props' 0.115 ms and 719 fps.
 
 ### 13.7 Code review (Gemini 3.1 Pro, 2026-10-03, over the change's diff and `fx.rs`)
 
