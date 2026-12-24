@@ -757,6 +757,39 @@ caught = { patch = "impact", pitch = 1.2, vary = 0.05, gain = 0.6, most = 3 }
         assert_eq!(problems.len(), 3, "{problems:?}");
     }
 
+    /// By hand, on a table of a kit to come (`GM_SOUNDS_CHECK=FILE cargo test -p gm-content --
+    /// --ignored a_kit_s_table_reads`): every problem the check finds in it is printed, and
+    /// the test fails on any but a patch the synthesiser does not have yet (a kit's own
+    /// patches come with its package, A1 10.2 P7a). The verbs' sets are added when the file
+    /// has none.
+    #[test]
+    #[ignore = "a file of a kit to come, by hand"]
+    fn a_kit_s_table_reads() {
+        let Ok(path) = std::env::var("GM_SOUNDS_CHECK") else {
+            return;
+        };
+        let text = std::fs::read_to_string(&path).unwrap();
+        let text = if text.contains("verb/melee_arc") {
+            text
+        } else {
+            format!("{VERB_SETS}{text}")
+        };
+        let problems = SoundSets::load_str(&text, &[]).err().unwrap_or_default();
+        let (patches, other): (Vec<&String>, Vec<&String>) = problems
+            .iter()
+            .partition(|p| p.contains("is none of the synthesiser's"));
+        for p in &problems {
+            println!("{p}");
+        }
+        println!(
+            "{path}: {} problem(s): {} a patch to come, {} other",
+            problems.len(),
+            patches.len(),
+            other.len()
+        );
+        assert!(other.is_empty(), "{other:?}");
+    }
+
     /// A status's set and a set no row names are fine; a set may hold no line (it is silent).
     #[test]
     fn a_status_s_set_and_a_silent_set_are_sets() {

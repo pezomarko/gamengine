@@ -1402,7 +1402,14 @@ mod tests {
                 assert_eq!(p, pitch_of(key, count));
             }
         }
-        let spread: Vec<f32> = (0..20).map(|c| pitch_of(3, c)).collect();
-        assert!(spread.iter().any(|p| *p > 1.03) && spread.iter().any(|p| *p < 0.97));
+        let spread_of: Vec<f32> = (0..20).map(|c| pitch_of(3, c)).collect();
+        assert!(spread_of.iter().any(|p| *p > 1.03) && spread_of.iter().any(|p| *p < 0.97));
+        // A set's spread at 0.08 is the 8% every spread cue had before the sets, to the bit.
+        for key in 0..300u32 {
+            for count in 0..40u32 {
+                let (k, c) = (key.wrapping_mul(7919), count.wrapping_mul(104_729));
+                assert_eq!(spread(k, c, 0.08).to_bits(), pitch_of(k, c).to_bits());
+            }
+        }
     }
 }
