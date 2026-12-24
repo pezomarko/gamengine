@@ -244,6 +244,25 @@ phone() {
   [[ "$keyboard" == 'web-run: keyboard focused ab ["tc","kBackspace","kEnter"] let go empty' ]] \
     && echo "OK: the page's box relays the phone's keyboard" \
     || { echo "FAIL: the page's keyboard box: ${keyboard:-nothing reported}"; status=1; }
+  # The way to fullscreen (WEB.md 3.7): a strip beside the picture, a finger wide and never
+  # over it, and a tap on it makes the picture the whole screen.
+  el() { sed -n "s/^web-run: element $1 $2 \([-0-9]* [-0-9]* [-0-9]* [-0-9]*\) .*/\1/p" "$tmp/browser-phone.log" | tail -1; }
+  local cx cy cw ch sx sy sw sh fx fy fw fh vx vy vw vh
+  read -r cx cy cw ch <<<"$(el beside gm-canvas)" || true
+  read -r sx sy sw sh <<<"$(el beside fullscreen)" || true
+  if [[ -n "${sh:-}" && -n "${ch:-}" ]] && (( cx + cw <= sx && sw >= 44 && sh >= 44 )); then
+    echo "OK: the way to fullscreen stands beside the picture (at $sx, $sw wide; the picture ends at $((cx + cw)))"
+  else
+    echo "FAIL: the way to fullscreen ($(el beside fullscreen)) is not beside the picture ($(el beside gm-canvas))"; status=1
+  fi
+  read -r fx fy fw fh <<<"$(el fullscreen gm-canvas)" || true
+  read -r vx vy vw vh <<<"$(el fullscreen view)" || true
+  if /usr/bin/grep -aq '^web-run: element fullscreen view .*"fullscreen"' "$tmp/browser-phone.log" && [[ -z "$(el fullscreen fullscreen)" ]] \
+     && [[ "$fx $fy $fw $fh" == "$vx $vy $vw $vh" ]]; then
+    echo "OK: a tap on it makes the picture the whole screen ($fw by $fh)"
+  else
+    echo "FAIL: after a tap on it the picture is ${fx:-?} ${fy:-?} ${fw:-?} ${fh:-?} of a screen of ${vw:-?} ${vh:-?}, the strip '$(el fullscreen fullscreen)'"; status=1
+  fi
 }
 phone
 

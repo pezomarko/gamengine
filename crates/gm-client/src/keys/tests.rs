@@ -237,7 +237,10 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     let touch = page(Style::Rpg, Touch, true);
     assert_eq!(line(&touch, "walk there, pick a target"), Some("tap"));
     assert_eq!(line(&touch, "turn the camera"), Some("drag"));
-    assert_eq!(line(&touch, "the second move"), Some("2 or hold or bar"));
+    assert_eq!(
+        line(&touch, "the second move"),
+        Some("second or hold or bar")
+    );
     assert_eq!(line(&touch, "your skills"), Some("bar"));
     assert_eq!(line(&touch, "this menu"), Some("menu"));
     assert_eq!(line(&touch, "the journey map"), Some("journey"));
@@ -302,8 +305,9 @@ fn doc_table() -> String {
             for (_, platform) in PLATFORMS {
                 let mut caps: Vec<&str> = Vec::new();
                 for input in inputs(*action, style, platform) {
-                    if !caps.contains(&cap_of(input)) {
-                        caps.push(cap_of(input));
+                    let cap = cap_in(input, style);
+                    if !caps.contains(&cap) {
+                        caps.push(cap);
                     }
                 }
                 out.push_str(&format!(" {} |", caps.join(", ")));

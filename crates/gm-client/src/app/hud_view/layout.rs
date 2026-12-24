@@ -54,7 +54,6 @@ impl HudPlaces {
     pub(crate) fn of<C: ui::Canvas>(
         ui: &Ui<'_, C>,
         cells: impl Iterator<Item = bool>,
-        top: f32,
     ) -> HudPlaces {
         let items: Vec<bool> = cells.collect();
         let n_items = items.iter().filter(|i| **i).count();
@@ -66,7 +65,6 @@ impl HudPlaces {
             n_items,
             ui.cell_height(CELL * ui.scale),
         )
-        .under(top)
     }
 
     /// The same from plain numbers: `cell_h` is a cell with its name plate (`Ui::cell_height`).
@@ -123,24 +121,6 @@ impl HudPlaces {
             corner,
             cells,
         }
-    }
-
-    /// The same with the top `top` pixels of the frame left free (a phone's page lays its
-    /// "fullscreen" bar across the top until it is taken, WEB.md 3.7): the own plate, the
-    /// squad, the one fought and the tracker begin under it.
-    pub(crate) fn under(mut self, top: f32) -> HudPlaces {
-        let top = top.max(0.0).round();
-        for plate in [
-            &mut self.own,
-            &mut self.squad,
-            &mut self.target,
-            &mut self.tracker,
-        ] {
-            plate.y += top;
-        }
-        self.tracker_bottom += top;
-        self.toast.1 += top;
-        self
     }
 
     /// The tracker's paper as it was drawn; `None` in a frame without one.
@@ -220,10 +200,12 @@ pub(crate) fn hotbar_rects(
 }
 
 /// The controls a finger may land on (MODES.md 5.6): the menu and the rest under the
-/// tracker's corner, top right; in the action and gun styles the jump and the second
-/// move bottom right, over the bar's line where the bar reaches under them; `E` above
-/// them while something is in reach to use (`use_in_reach`); and the bar's cells, where
-/// the last frame's HUD drew them (`last`). Nothing without a finger seen.
+/// tracker's corner, top right (side by side where a long tracker leaves no room for one
+/// under the other); in the action and gun styles the jump and the second move bottom
+/// right, over the bar's line where the bar reaches under them; `E` above them while
+/// something is in reach to use (`use_in_reach`); and the bar's cells, where the last
+/// frame's HUD drew them (`last`). None is smaller than a cell of the bar: 44 dots, 7 to
+/// 8 mm on a phone. Nothing without a finger seen.
 pub(crate) fn touch_controls(
     size: (f32, f32),
     s: f32,
@@ -234,16 +216,8 @@ pub(crate) fn touch_controls(
     let (w, h) = size;
     let m = MARGIN * s;
     let mut out = Vec::new();
-    let small = 36.0 * s;
+    let small = CELL * s;
     let top = last.map_or(m, |l| l.tracker_bottom.max(m)) + 6.0 * s;
-    out.push((
-        TouchButton::Menu,
-        ui::Rect::new(w - m - small, top, small, small),
-    ));
-    out.push((
-        TouchButton::Sit,
-        ui::Rect::new(w - m - small, top + small + 8.0 * s, small, small),
-    ));
     // The objective's paper opens the journey's map.
     out.extend(
         last.and_then(HudPlaces::tracker_paper)
@@ -260,6 +234,19 @@ pub(crate) fn touch_controls(
     } else {
         h - m - side
     };
+    out.push((
+        TouchButton::Menu,
+        ui::Rect::new(w - m - small, top, small, small),
+    ));
+    // The rest stands under the menu, over whatever is lowest on that side; the room is
+    // counted with `E` there, so that it does not jump when something comes in reach.
+    let step = small + 8.0 * s;
+    let sit = if top + step + small <= y - gap - side - 4.0 * s {
+        ui::Rect::new(w - m - small, top + step, small, small)
+    } else {
+        ui::Rect::new(w - m - small - step, top, small, small)
+    };
+    out.push((TouchButton::Sit, sit));
     if rpg {
         out.push((
             TouchButton::Secondary,

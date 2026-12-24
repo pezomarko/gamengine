@@ -357,6 +357,9 @@ fn every_tab_is_whole_at_every_size() {
                     ui.end();
                     let what = format!("{body}, {state}, {tab:?} at {size:?}");
                     tidy(&canvas, &bench.st, WIDE);
+                    if size == (1560.0, 720.0) {
+                        crate::ui::tests::words_apart(&bench.st, &what);
+                    }
                     assert!(
                         bench.st.clipped.is_empty(),
                         "{what}: cut {:?}",

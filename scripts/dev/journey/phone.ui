@@ -1,0 +1,197 @@
+# The first session on a phone (stage.sh web --phone): the page is a Galaxy S23's on its
+# side, the form was filled and sent by a finger (web-run.mjs, pictures 01 to 04), and from
+# here on everything is a finger's: no line of this script presses a key or clicks by
+# itself (`say finger ...` and `say page ...` are played by the page's driver as the
+# browser's own touch events and keyboard). `where #id` after a `say finger tap` is where
+# the finger lands. (The browser builds have the screens' commands alone, CLIENT.md 9: a
+# picture is `say shot NAME`, with a sleep round it, and `dump` gives the driver every
+# widget's place.)
+# (The script starts with the page and a line waits thirty seconds at most: the first
+# seconds are the form's, and stage.sh says how many a build and its adapter need.)
+sleep {FORM}
+wait screen create body
+expect #create.next on
+sleep 2.5
+say shot phone-10-create-body
+sleep 1
+say finger tap
+where #create.body.{BODY}
+expect #create.body.{BODY} picked
+expect "{BODY_NAME}"
+sleep 1
+say shot phone-11-create-body-picked
+sleep 1
+say finger tap
+where #create.next
+
+wait screen create style
+sleep 2
+say finger tap
+where #create.card.{MODE}
+expect #create.style.{MODE} picked
+sleep 1
+say shot phone-12-create-style
+sleep 1
+say finger tap
+where #create.next
+
+# The name, by the phone's keyboard: the picture stays as large as it was.
+wait screen create name
+sleep 2
+say finger tap
+where #create.name
+sleep 1
+say page keyboard 170
+sleep 1.5
+say finger type {NAME}
+expect "{NAME} is free."
+sleep 1
+say shot phone-13-create-name-typed
+sleep 1
+say page keyboard 0
+sleep 2
+say shot phone-14-create-name
+sleep 1
+say finger tap
+where #create.begin
+
+# (The town on the software GPU of a busy machine takes longer than a line waits.)
+sleep {WAY_IN}
+wait screen game
+expect #game.zone says "Town"
+sleep 1
+say shot phone-20-town-first-frame
+sleep 4
+say shot phone-21-town
+sleep 1
+
+# The hands: the view turned, a walk.
+say finger swipe -120 0
+sleep 1
+@action say finger stick 0 -60 1.5
+@fps say finger stick 0 -60 1.5
+@rpg say finger press 0.5 0.66
+sleep 3
+say shot phone-22-after-a-walk
+sleep 1
+
+# Every window from the finger's menu, closed by its own cross.
+say finger tap
+where #hud.touch.menu
+wait screen menu
+sleep 1
+say shot phone-30-menu
+sleep 1
+say finger tap
+where #menu.inventory
+wait screen inventory
+sleep 2
+say shot phone-31-inventory
+sleep 1
+say finger tap
+where #bag.close
+wait screen game
+say finger tap
+where #hud.touch.menu
+wait screen menu
+sleep 0.5
+say finger tap
+where #menu.character
+wait screen character
+sleep 2
+say shot phone-32-character-build
+sleep 1
+say finger tap
+where #sheet.tab.gear
+wait #sheet.place.weapon
+sleep 1.5
+say shot phone-33-character-gear
+sleep 1
+say finger tap
+where #sheet.tab.skills
+wait #sheet.skill.0
+sleep 1
+say shot phone-34-character-skills
+sleep 1
+say finger tap
+where #sheet.tab.journey
+wait #sheet.stage.0
+sleep 1
+say shot phone-35-character-journey
+sleep 1
+say finger tap
+where #sheet.close
+wait screen game
+say finger tap
+where #hud.touch.menu
+wait screen menu
+sleep 0.5
+say finger tap
+where #menu.people
+wait screen people
+sleep 1
+say shot phone-36-people
+sleep 1
+say finger tap
+where #people.close
+wait screen game
+say finger tap
+where #hud.touch.menu
+wait screen menu
+sleep 0.5
+say finger tap
+where #menu.travel
+wait screen travel
+sleep 1
+say shot phone-37-travel
+sleep 1
+say finger tap
+where #travel.close
+wait screen menu
+sleep 0.5
+say finger tap
+where #menu.settings
+wait screen settings
+sleep 1
+say shot phone-38-settings
+sleep 1
+say finger tap
+where #settings.close
+wait screen menu
+sleep 0.5
+say finger tap
+where #menu.keys
+wait screen keys
+sleep 1
+say shot phone-39-controls
+sleep 1
+say finger tap
+where #keys.close
+wait screen menu
+sleep 0.5
+
+# The phone turned upright and back, and fullscreen left and taken again.
+say page upright
+sleep 2
+say shot phone-50-upright
+sleep 1
+say page upright
+sleep 2
+say finger tap
+where #menu.fullscreen
+sleep 2.5
+say shot phone-51-out-of-fullscreen
+sleep 1
+say finger element fullscreen
+sleep 2.5
+say finger tap
+where #hud.touch.menu
+wait screen menu
+sleep 0.5
+say finger tap
+where #menu.leave
+wait screen characters
+sleep 2.5
+say shot phone-52-characters
+sleep 1
+quit

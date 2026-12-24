@@ -563,6 +563,19 @@ impl<'a, C: Canvas> Ui<'a, C> {
         *picked != before
     }
 
+    /// A press anywhere on `r`, which somebody else drew (a card that picks what its head
+    /// says): nothing is drawn here and the keyboard does not stop at it. `words` is what
+    /// the record says of it.
+    pub fn pressed_on(&mut self, id: &Id, r: Rect, words: &str) -> bool {
+        self.claim(id);
+        let (_, _, click) = self.clicked(id.as_str(), r);
+        if click {
+            self.state.presses += 1;
+        }
+        self.note_widget(SeenKind::Row, id, words, r, false, false);
+        click
+    }
+
     /// `n` of `of` pips lit, from the left of `r` (a pip is 14 by 7 dots, 2 apart: the
     /// skin's picture at its own size).
     pub fn pips(&mut self, r: Rect, n: usize, of: usize) {
@@ -902,7 +915,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let cap_w = |ui: &Self, cap: &str| (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
         let cap_y = r.y + (r.h - 16.0 * s) * 0.5;
         match inside {
-            Inside::Words => self.put(style, ink, r, words),
+            // (No key does it here: under fingers none has a cap.)
+            Inside::Words | Inside::Cap("") => self.put(style, ink, r, words),
             Inside::Minus | Inside::Plus => {
                 let color = theme::ink_of(ink, self.ground);
                 let (cx, cy) = r.centre();
