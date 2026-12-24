@@ -538,8 +538,7 @@ impl Run {
             .is_some_and(|s| s.ghost_since.is_some())
         {
             if let Some(s) = self.sessions.remove(&id) {
-                self.report.oversize_drops += s.oversize_drops;
-                self.report.send_failures += s.send_failures;
+                fold_session(&mut self.report, &s);
             }
             // The body is still here: it leaves at the claim or the timeout.
             return;
@@ -593,8 +592,7 @@ impl Run {
         }
         let session = self.sessions.remove(&id);
         if let Some(s) = &session {
-            self.report.oversize_drops += s.oversize_drops;
-            self.report.send_failures += s.send_failures;
+            fold_session(&mut self.report, s);
             let st = s.conn.stats();
             info!(
                 entity = id,
