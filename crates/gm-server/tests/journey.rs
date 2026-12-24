@@ -684,12 +684,13 @@ async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
         .collect();
     let named = "The coin for this went to Novak: a stage pays an account once.";
     assert_eq!(said[0], named);
-    // And a line of the zone beside it, once, which today's client shows.
-    let lines = b
-        .heard
-        .iter()
-        .filter(|(from, text)| *from == 0 && text == named);
-    assert_eq!(lines.count(), 1, "{:?}", b.heard);
+    // There and nowhere else: the client says it where the pay would stand, and a line of
+    // the zone beside it said it twice (UI-07, 2026-12-24).
+    assert!(
+        !b.heard.iter().any(|(_, text)| text == named),
+        "{:?}",
+        b.heard
+    );
     // A master beaten again is no first pass, and says nothing of coin.
     assert!(!said[1..].contains(&named), "{said:?}");
     assert_eq!(b.unlocked.len(), 1, "what the stage opens is its own");

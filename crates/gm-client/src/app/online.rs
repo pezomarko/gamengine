@@ -1,6 +1,6 @@
 use super::facing::Facing;
 use super::*;
-use crate::notice::{Banner, Tone};
+use crate::notice::Tone;
 use gm_words::{W, find, say, w};
 
 /// Networked play: the zone connection plus the shared prediction state.
@@ -358,6 +358,7 @@ impl App {
         self.screens.close_gm();
         self.session.character = None;
         self.screens.chat.clear();
+        self.clear_moments();
         self.screens.notices.clear();
         self.scene.entities.clear();
         self.scene.bodies.clear();
@@ -931,9 +932,17 @@ impl App {
             }
             FromZone::OrderRefused(why) => self.refused("order", &why),
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
-            FromZone::Unlocked { cell, .. } => self.hud_unlocked(cell),
+            // The bar's cell lit, then the banner or the card's word of it.
+            FromZone::Unlocked {
+                stage,
+                cell,
+                ability,
+            } => {
+                self.hud_unlocked(cell);
+                self.on_unlocked(&stage, cell, ability)
+            }
             FromZone::Part(part) => self.hud_part(part),
-            FromZone::TrialResult(result) => self.stage_not_passed(&result),
+            FromZone::TrialResult(result) => self.on_trial_result(result),
             FromZone::Returning(news) => self.on_returning(news),
             FromZone::Loot {
                 encounter,
@@ -946,10 +955,14 @@ impl App {
                 passed,
                 detail,
                 ..
-            } => self.on_trial(&key, name, passed, detail),
+            } => self.on_trial(&key, &name, passed, &detail),
+            FromZone::Death(death) => self.on_death(death),
+            FromZone::Rite(answer) => self.on_rite(answer),
+            FromZone::Bound { form } => self.on_bound(form),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
             // What the world shows of it (the arena's gate), then what the HUD does.
             FromZone::Journey(journey) => {
+                self.on_journey_step(&journey);
                 self.on_journey(&journey);
                 self.hud_journey(journey)
             }
@@ -1135,6 +1148,7 @@ impl App {
     /// the log has it, and nothing is drawn.
     fn on_encounter(&mut self, name: String, state: EncounterState) {
         log::info!("encounter {name}: {state:?}");
+        self.fight_told(&name, state);
     }
 
     /// What a fight gave, in one line (the words table's; the trial's card will say more).
@@ -1160,31 +1174,8 @@ impl App {
                 ],
             ),
         };
+        self.fight_gave(&encounter, &text);
         self.toast(&format!("loot.{encounter}"), Tone::Good, text);
-    }
-
-    /// A trial's verdict in one sentence, until its card says the whole of it: a banner
-    /// for a pass, a toast for a role trial that was not; the ledger's own words are the
-    /// log's. (A stage not passed has said more by now: `stage_not_passed`.)
-    fn on_trial(&mut self, key: &str, name: String, passed: bool, detail: String) {
-        log::info!("trial {name}: passed {passed}: {detail}");
-        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
-        if !passed && pack.is_some_and(|p| p.stage_of(key).is_some()) {
-            return;
-        }
-        let trial = [("trial", name.as_str().into())];
-        if passed {
-            let line = say(W::TrialcardPassed, &trial);
-            self.screens
-                .notices
-                .banner(&format!("trial.{name}"), Banner::line(line, ""));
-        } else {
-            self.toast(
-                &format!("trial.{name}"),
-                Tone::Bad,
-                say(W::TrialcardFailed, &trial),
-            );
-        }
     }
 
     /// The hub revoked a model: nobody wears it from here on, and the renderer lets it
@@ -1322,9 +1313,7 @@ impl App {
             if let Some(c) = &mut o.client {
                 // The zone's body kept each cooldown with its ability (MATRIX.md 25.1):
                 // so does the prediction, as when what is worn changes.
-                let was = c.sheet.kit.clone();
-                c.set_sheet(sheet);
-                c.mover.rearm(&was, &c.sheet, c.tick);
+                c.rearm(sheet);
             }
             o.build_name = name;
             o.respec_note = format!("now {}", o.build_name);
@@ -1352,23 +1341,26 @@ impl App {
         }
         if let (Some(pack), Some(c)) = (&o.pack, &mut o.client) {
             let sheet = Sheet::wearing(c.sheet.build.clone(), o.worn.clone(), pack, o.team);
-            let was = c.sheet.kit.clone();
-            c.set_sheet(sheet);
-            c.mover.rearm(&was, &c.sheet, c.tick);
-            let name = |i: Option<u8>| {
-                i.and_then(|i| c.sheet.kit.abilities.get(i as usize))
-                    .map(|a| a.name.clone())
+            // What is in the two hands, in words.
+            let hands = |c: &ClientState| {
+                let kit = &c.sheet.kit;
+                let names: Vec<&str> = [kit.primary, kit.guard]
+                    .into_iter()
+                    .filter_map(|i| Some(kit.abilities.get(i? as usize)?.name.as_str()))
+                    .collect();
+                names.join(w(W::RulesJoin))
             };
-            let hands: Vec<String> = [c.sheet.kit.primary, c.sheet.kit.guard]
-                .into_iter()
-                .filter_map(name)
-                .collect();
-            let hands = hands.join(w(W::RulesJoin));
-            log::info!("worn: {hands}");
-            let lead = w(W::UiControlsWeaponInHand);
-            self.screens
-                .notices
-                .toast_from("worn", Tone::Plain, lead, hands);
+            let before = hands(c);
+            c.rearm(sheet);
+            let now = hands(c);
+            log::info!("worn: {now}");
+            // (A stage's pass changes the kit and not the hands: its banner says it.)
+            if now != before {
+                let lead = w(W::UiControlsWeaponInHand);
+                self.screens
+                    .notices
+                    .toast_from("worn", Tone::Plain, lead, now);
+            }
         }
     }
 
@@ -1646,6 +1638,7 @@ impl App {
         {
             o.build_link.fought(Instant::now());
         }
+        self.blow_told(attacker, target, amount);
         self.hud_hit(attacker, target, amount);
         if let Some(o) = self.online.as_mut()
             && let Some(c) = o.client.as_ref()
@@ -1752,6 +1745,7 @@ impl App {
                 self.screens.bag = None;
                 self.screens.people = None;
                 self.screens.close_gm();
+                self.clear_moments();
                 self.scene.entities.clear();
                 self.scene.bodies.clear();
             }

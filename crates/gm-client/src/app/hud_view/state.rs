@@ -31,6 +31,12 @@ pub(crate) struct HudState {
 }
 
 impl HudState {
+    /// A pass opened these cells: lit from now on for `NEW_SECS`, beside what is lit still
+    /// (the rite tells of the signature and, in the same breath, of the arena).
+    pub(crate) fn light(&mut self, cells: u8) {
+        self.fresh = Some((self.fresh_cells() | cells, Instant::now()));
+    }
+
     /// The cells lit as just earned (bits of `opens`), for `NEW_SECS` after their pass.
     pub(crate) fn fresh_cells(&self) -> u8 {
         match self.fresh {
@@ -80,7 +86,7 @@ impl App {
     /// `FromZone::Unlocked`: a pass opened cells of the kit: lit for a moment.
     pub(in crate::app) fn hud_unlocked(&mut self, cell: u8) {
         if let Some(o) = self.online.as_mut() {
-            o.hud.fresh = Some((cell, Instant::now()));
+            o.hud.light(cell);
         }
     }
 
@@ -89,42 +95,6 @@ impl App {
     pub(in crate::app) fn hud_part(&mut self, part: Option<gm_net::control::TakingPart>) {
         if let Some(o) = self.online.as_mut() {
             o.hud.part = part;
-        }
-    }
-
-    /// A stage that was fought and not passed says why, what would have counted for this
-    /// body and what now (START.md 5), until its result card says it (UI-07): a banner and
-    /// two lines under the tracker. A role trial's verdict is `on_trial`'s, and of a stage
-    /// that is his already nothing is said.
-    pub(in crate::app) fn stage_not_passed(&mut self, result: &gm_net::control::TrialResult) {
-        use gm_net::control::TrialFailure;
-        let there = match result.failure {
-            Some(TrialFailure::OwnShare { .. }) => true,
-            Some(TrialFailure::NotThere) => false,
-            _ => return,
-        };
-        let Some(o) = self.online.as_ref() else {
-            return;
-        };
-        let his = o.hud.journey.as_ref();
-        if his.is_some_and(|j| j.passed.contains(&result.key)) {
-            return;
-        }
-        let stage = o.pack.as_ref().and_then(|p| p.stage_of(&result.key));
-        let Some((_, stage)) = stage else {
-            return;
-        };
-        let name = gm_words::find("stage", &stage.key, "name").unwrap_or(&stage.name);
-        let title = gm_words::say(gm_words::W::StagecardTitleNot, &[("stage", name.into())]);
-        let id = format!("stage.{}", stage.key);
-        let banner = crate::notice::Banner::line(title, gm_words::part::why_not(there));
-        self.screens.notices.banner(&id, banner);
-        let mut say = |what: &str, text: String| {
-            self.toast(&format!("{id}.{what}"), crate::notice::Tone::Plain, text)
-        };
-        say("counts", gm_words::part::what_counts(result.role).into());
-        if let Some(secs) = result.back.filter(|s| *s > 0) {
-            say("back", gm_words::part::back_in(secs.into()));
         }
     }
 

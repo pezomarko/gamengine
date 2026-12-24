@@ -681,6 +681,9 @@ looks and the text for behaviour.
 - The browser builds lose the game master's page, the preset editor, the bench report and the
   fitting room, to make room for the rest.
 
+The unlock's banner, the stage's result, the death and the rite's card are built (2026-12-24):
+CLIENT.md 4.8 has the rule for each, and what was rejected.
+
 CLIENT.md 3, 4, 6 and 9 and LOOK.md 2 and 3 carry the details, package by package.
 
 ## 8. The world

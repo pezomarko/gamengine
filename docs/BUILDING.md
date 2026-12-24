@@ -884,7 +884,8 @@ master), `40-market.ui` (a stall), `50-dungeon.ui` (the lent squad, the Gate), `
 rite`: the character's page, the travel list, the arena). `{EMAIL} {PASSWORD} {NAME} {MODE}
 {BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
 that mode's alone. `journey.conf` holds what an operator does before a part: `NN place
-NAME ZONE X,Y,Z YAW`, `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
+NAME ZONE X,Y,Z YAW`, `NN before NAME ZONE CLASS KEY=VALUE DIST [UP]` (in front of that thing of
+the map, facing it, wherever the map has it: `scripts/dev/spot.py`), `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
 names its steps (`step the inventory`): a widget that is gone fails the run with the line,
 the step and the screen's words, thirty seconds after it was looked for. Pictures are
 named `NN-what`, the part's tens first, so a sheet reads in the order played.

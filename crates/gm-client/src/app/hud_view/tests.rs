@@ -656,6 +656,10 @@ fn what_was_fought_and_what_was_earned_fade() {
     assert_eq!(hud.fresh_cells(), 4);
     hud.fresh = Some((4, ago(NEW_SECS + 0.1)));
     assert_eq!(hud.fresh_cells(), 0);
+    // Two cells told of in one breath are both lit, and what is long lit is not brought back.
+    hud.light(1);
+    hud.light(8);
+    assert_eq!(hud.fresh_cells(), 1 | 8);
 }
 
 /// LOOK.md 3.2: one rule for every cell not earned yet: named as it will be (two lines
