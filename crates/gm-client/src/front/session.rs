@@ -176,6 +176,7 @@ impl Front {
 
     /// A refusal: on autopilot it ends the program; a person reads it and tries again.
     pub(super) fn refused(&mut self, step: Step, e: RpcError) -> Action {
+        log::info!("{step:?} refused: {e}");
         let text = words(step, &e);
         if self.auto.is_some() {
             return Action::Failed(text);

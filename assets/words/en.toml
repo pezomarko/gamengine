@@ -2918,22 +2918,14 @@ text = "Not during a fight. Wait until it is over."              # zone/gear.rs:
 text = "You are on your way somewhere. Try again when you arrive."   # hub_link.rs:361 "you are between zones"
 
 # ---------- connection (FromZone::Reject, Kick; net.rs:648-749; session.rs:282) ----------
-[said.old_client]
-text = "This copy of the game is out of date. Download the new one to play."   # "protocol version mismatch"
 [said.kicked_idle]
-text = "You were away too long and were logged out."             # zone/step.rs:112 "no input for {secs} seconds"
+text = "You were away too long and were put out of the game. Press Play to go back in."   # zone/step.rs:112 "no input for {secs} seconds"
 [said.kicked_stopped]
-text = "This place is closing for a moment. Log in again shortly."   # zone/run.rs:183 "zone stopped"
+text = "This place is closing for a moment. Press Play again shortly."   # zone/run.rs:183 "zone stopped"
 [said.kicked_elsewhere]
 text = "Your character entered another place. This window is done."  # zone/arrivals.rs:388 "claimed by another zone"
-[said.kicked_behind]
-text = "Your connection fell behind and was restarted."         # zone/step.rs:13 "fell behind; resynchronising"
-[said.kicked_bad]
-text = "The connection broke. Log in again."                    # zone/conduct.rs:12 "malformed datagrams"; "malformed token"
 [said.disconnected]
-text = "You lost the connection to the game. Log in again."     # online.rs:440, 500 "disconnected: {reason}"
-[said.wrong_map]
-text = "This copy of the game is out of date. Download the new one to play."   # online.rs:464-576 (map hash, unknown map)
+text = "You lost the connection to the game. Press Play to go back in."   # net/mod.rs `Ended::told`: whoever was in the game is back at the characters, still logged in
 
 # ---------- a new account's name (gm-hub-proto names::check_account; HUB.md 4) ----------
 [said.account_short]
@@ -3083,6 +3075,10 @@ text = "There is no market here. Stalls stand in the Town's Market."   # zone/ma
 text = "Stand on a free market tile to open a stall."            # zone/market.rs:43
 [said.stall_have_one]
 text = "You already have a stall."                               # zone/market.rs:48
+[said.stall_opened]
+text = "Your stall is open. Pick a thing in your inventory and press Sell."   # online.rs `on_stall_result`: {k.stall_open} on a market tile
+[said.stall_taken_down]
+text = "Your stall is closed. What was left is in your inventory, or your storage."   # the same, {k.stall_close}: gm-hub economy.rs `stall_close` puts it where there is room
 [said.stall_none]
 text = "You have no stall to close."
 [said.stall_overfull]
@@ -3328,11 +3324,11 @@ text = "The party is no more."
 [said.party_out]
 text = "You are out of the party."
 [said.join_no_ticket]
-text = "This place is entered through the login. Log in again."
+text = "Your way in has run out. Press Play again."
 [said.kicked_banned]
 text = "This account is banned. Reason: {reason}"
 [said.kicked_flood]
-text = "You wrote too fast and were logged out."
+text = "You wrote too fast and were put out of the game."
 [said.chat_too_fast]
 text = "Too many lines. Wait a moment."
 [said.no_coin_fee_plain]

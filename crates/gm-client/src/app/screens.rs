@@ -207,7 +207,7 @@ impl App {
                 self.screens.menu = None;
                 self.release_keys();
             }
-            None => self.note("there is nothing to buy without a hub"),
+            None => log::info!("there is nothing to buy without a hub"),
         }
     }
 
@@ -219,7 +219,7 @@ impl App {
                 self.screens.menu = None;
                 self.release_keys();
             }
-            None => self.note("there is nothing to forge without a hub"),
+            None => log::info!("there is nothing to forge without a hub"),
         }
     }
 
@@ -281,7 +281,7 @@ impl App {
                 self.screens.menu = None;
                 self.release_keys();
             }
-            None => self.note("there is no inventory without a hub"),
+            None => log::info!("there is no inventory without a hub"),
         }
     }
 
@@ -325,7 +325,7 @@ impl App {
             return;
         }
         if !o.gm {
-            self.note("the zone did not make this character a game master");
+            log::info!("the zone did not make this character a game master");
             return;
         }
         self.screens.gm_page = Some(GmPage::default());
@@ -382,15 +382,7 @@ impl App {
                 self.screens.menu = None;
                 self.release_keys();
             }
-            None => self.note("there is nothing to look at without a hub"),
-        }
-    }
-
-    /// A word in the window's title and the log, as the stall keys say theirs.
-    pub(super) fn note(&mut self, text: &str) {
-        log::info!("{text}");
-        if let Some(o) = &mut self.online {
-            o.respec_note = text.to_string();
+            None => log::info!("there is nothing to look at without a hub"),
         }
     }
 

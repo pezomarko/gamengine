@@ -235,12 +235,6 @@ pub fn tip_for(item: &ItemSummary, worn: Option<&[ItemSummary]>, style: Mode) ->
 
 // ---------- what a server said ----------
 
-/// A server's sentence, as it is said. (The zone's lines come through here still,
-/// `app/online.rs`; the last of the sweep takes them as they are, WORDS.md 7.4.)
-pub fn heard(text: &str) -> String {
-    text.to_string()
-}
-
 /// A refusal of the hub's in the table's words: its own sentence where it sent one, else
 /// the sentence for its code. (A screen that knows more of what was asked, whose room was
 /// short or what was no longer there, says its own before it asks this.)
@@ -255,6 +249,7 @@ pub fn refusal(e: &RpcError) -> String {
         RpcError::Refused(HubError::NotFound) => W::SaidNotPossibleText,
         RpcError::Refused(HubError::Unauthorized) => W::SaidTradeNotYoursText,
         RpcError::Refused(_) => W::SaidServerTroubleText,
+        RpcError::Version(hub) => crate::front::another_build(*hub),
         RpcError::Other(_) => W::SaidNoAnswerText,
     })
     .to_string()

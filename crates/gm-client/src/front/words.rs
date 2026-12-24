@@ -4,6 +4,7 @@
 
 use gm_core::build::{Build, ContentPack};
 use gm_hub_proto::names::{ACCOUNT_LEAST, AccountFault, NameFault};
+use gm_hub_proto::player::PLAYER_VERSION;
 use gm_words::{W, say, w};
 
 use super::*;
@@ -59,8 +60,10 @@ pub(super) fn name_fault(fault: NameFault) -> &'static str {
 
 /// A refusal in words a person can act on.
 pub(super) fn words(step: Step, e: &RpcError) -> String {
-    let RpcError::Refused(e) = e else {
-        return w(W::UiLoginErrorNoServer).into();
+    let e = match e {
+        RpcError::Refused(e) => e,
+        RpcError::Version(hub) => return w(another_build(*hub)).into(),
+        RpcError::Other(_) => return w(W::UiLoginErrorNoServer).into(),
     };
     match (step, e) {
         (_, HubError::Credentials) => w(W::UiLoginErrorWrong).into(),
@@ -82,6 +85,23 @@ pub(super) fn words(step: Step, e: &RpcError) -> String {
         (_, HubError::Unauthorized) => w(W::UiLoginErrorSessionOver).into(),
         (_, HubError::Invalid(what)) => what.clone(),
         _ => w(W::UiLoginErrorServerTrouble).into(),
+    }
+}
+
+/// What a player of an old copy reads: how to get the new one.
+pub const OLD_COPY: W = if cfg!(target_arch = "wasm32") {
+    W::UiLoginErrorOldPage
+} else {
+    W::UiLoginErrorOldClient
+};
+
+/// A hub of another build than this program: an old copy of the game is the player's to
+/// change, a game server that is not up to date yet is not.
+pub fn another_build(hub: u8) -> W {
+    if hub > PLAYER_VERSION {
+        OLD_COPY
+    } else {
+        W::UiLoginErrorServerTrouble
     }
 }
 

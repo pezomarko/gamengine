@@ -487,7 +487,7 @@ impl ApplicationHandler for App {
         }
         #[cfg(not(target_arch = "wasm32"))]
         let attrs = Window::default_attributes()
-            .with_title("gamengine")
+            .with_title(gm_words::w(gm_words::W::GameName))
             .with_inner_size(winit::dpi::PhysicalSize::new(
                 self.opts.width,
                 self.opts.height,
@@ -504,7 +504,7 @@ impl ApplicationHandler for App {
                 .and_then(|d| d.get_element_by_id("gm-canvas"))
                 .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok());
             Window::default_attributes()
-                .with_title("gamengine")
+                .with_title(gm_words::w(gm_words::W::GameName))
                 .with_canvas(canvas)
                 .with_prevent_default(true)
                 .with_focusable(true)

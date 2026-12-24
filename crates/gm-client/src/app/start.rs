@@ -689,7 +689,7 @@ fn web_start(
     }
     let online = match opts.connect_web.clone() {
         Some(web) => {
-            tell_page("status", "connecting to the zone");
+            tell_page("status", w(W::UiWebLoading));
             let entry = Entry {
                 zone: ZoneAddr {
                     addr: None,
@@ -739,7 +739,7 @@ pub async fn run_web() -> Result<(), String> {
     }
 
     crate::marks::mark("wasm");
-    tell_page("status", "loading the map");
+    tell_page("status", w(W::UiWebLoading));
     let (bsp, map_hash) = fetch_map(&opts.assets, &map, None).await?;
     crate::marks::mark("map");
     let palette = world::palette_from_bytes(

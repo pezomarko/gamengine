@@ -8,7 +8,7 @@ use std::pin::Pin;
 use std::rc::Rc;
 
 use gm_hub_proto::player::{
-    PLAYER_VERSION, PREAMBLE, PlayerRequest, PlayerResponse, version_words,
+    PLAYER_VERSION, PREAMBLE, PlayerRequest, PlayerResponse,
 };
 use gm_hub_proto::protocol::{HubError, MAX_MODEL_BYTES, SessionId};
 use gm_model::ModelId;
@@ -110,7 +110,7 @@ async fn exchange(
     // The hub's version first: a client of another build is told so, not garbled at.
     match reader.frame().await.map_err(other)?.as_deref() {
         Some([hub]) if *hub == PLAYER_VERSION => {}
-        Some([hub]) => return Err(RpcError::Other(version_words(*hub))),
+        Some([hub]) => return Err(RpcError::Version(*hub)),
         _ => {
             return Err(RpcError::Other(
                 "the hub closed the stream without an answer".into(),

@@ -686,10 +686,12 @@ async fn handshake(
     let reject = |reason: &str| FromZone::Reject(reason.to_string());
     let rejection = if version != PROTOCOL_VERSION as u16 {
         // An old page or client: say what to do, since the ticket it holds is spent.
-        Some(reject(&format!(
-            "protocol version mismatch (the zone speaks {PROTOCOL_VERSION}, this client {version}): \
-             the game was updated; reload the page or get the new client"
-        )))
+        info!("refused a client of protocol {version}: this zone speaks {PROTOCOL_VERSION}");
+        Some(reject(w(if conn.is_web() {
+            W::UiLoginErrorOldPage
+        } else {
+            W::UiLoginErrorOldClient
+        })))
     } else if token.is_empty() && (!cfg.open || cfg.hub.is_some()) {
         Some(reject(w(W::SaidJoinNoTicketText)))
     } else {
@@ -750,7 +752,7 @@ async fn handshake(
                 control,
             })),
             None => {
-                refuse(conn, send, &reject("invalid name")).await;
+                refuse(conn, send, &reject(w(W::SaidPartyNoSuchNameText))).await;
                 Ok(None)
             }
         },
