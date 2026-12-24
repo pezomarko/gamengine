@@ -1,4 +1,4 @@
-use super::pack::{BODY_LINES_MORE, Body, Detail, bar_coin, button_why, button_width, docked};
+use super::pack::{BODY_LINES_MORE, Body, Detail, PACK_W, button_why, button_width, docked};
 use super::*;
 use crate::ui::{Ink, Row, Style};
 
@@ -13,6 +13,8 @@ struct Wares<'v> {
     detail: Detail,
     /// The picked thing's price, whole: what a purchase is made at.
     price: Option<i64>,
+    /// The buyer's purse, once the hub has said.
+    coin: Option<i64>,
     style: gm_core::vocab::Mode,
     act: &'static str,
     /// Why the button is off.
@@ -27,10 +29,12 @@ struct WaresEvents {
 impl Body for Wares<'_> {
     type Out = WaresEvents;
 
-    /// Two rows of cells with a line for the price under each, the picked thing in
-    /// words, its price, the button.
+    /// What the buyer has (the bar is the keeper's name, as long as a name gets), two
+    /// rows of cells with a line for the price under each, the picked thing in words, its
+    /// price, the button.
     fn rows<C: Canvas>(&self, ui: &Ui<'_, C>) -> Vec<f32> {
         vec![
+            ui.line_of(Style::Text),
             2.0 * (ui.slot_side() + ui.line()) + 2.0 * ui.scale,
             Detail::height(ui, BODY_LINES_MORE),
             ui.line_of(Style::Text),
@@ -41,7 +45,12 @@ impl Body for Wares<'_> {
     fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, rows: &[Rect]) -> WaresEvents {
         let s = ui.scale;
         let under = ui.line();
-        let [grid, detail, priced, buttons] = [rows[0], rows[1], rows[2], rows[3]];
+        let [purse, grid, detail, priced, buttons] = [rows[0], rows[1], rows[2], rows[3], rows[4]];
+        if let Some(coin) = self.coin {
+            let coin = crate::describe::coin(coin);
+            let said = say(W::UiStallYouHave, &[("coin", (&coin).into())]);
+            ui.text(Style::Text, Ink::Dim, purse.x, purse.y, &said);
+        }
         let (listings, worn, style) = (self.listings, self.worn, self.style);
         let tips = |t: &SlotThing| {
             listings
@@ -162,13 +171,18 @@ impl Bag {
             sel: picked.as_ref().map(|l| l.id),
             detail: detail.saying(said),
             price: picked.as_ref().map(|l| l.price),
+            coin: self.coin,
             style,
             act,
             act_off,
         };
-        let titled = (Style::Head, title.as_str());
-        let (rect, closed, events) = docked(ui, &id!("stall"), titled, &page);
-        bar_coin(ui, rect, titled, self.coin);
+        // A name is data: the head face, or the text face for one too long for the bar.
+        let room = (PACK_W - 60.0) * ui.scale;
+        let face = match ui.measure(Style::Head, &title) <= room {
+            true => Style::Head,
+            false => Style::Text,
+        };
+        let (_, closed, events) = docked(ui, &id!("stall"), (face, title.as_str()), &page);
         if !listings.is_empty() {
             let before = stall.picked;
             stall.picked = events

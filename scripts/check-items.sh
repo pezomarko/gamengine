@@ -256,7 +256,7 @@ key Escape
 wait screen game
 key Escape
 wait screen menu
-click Inventory
+click #menu.inventory
 wait screen inventory
 expect "$SWORD  Worn"
 click #bag.storage

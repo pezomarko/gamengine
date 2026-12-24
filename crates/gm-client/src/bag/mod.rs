@@ -37,6 +37,8 @@ mod pack;
 pub use pack::Hands;
 mod stall;
 mod storage;
+mod wants;
+use wants::{Want, Wants};
 
 /// A colour for each unit of coin (ECONOMY.md 2: silver and gold, nothing smaller).
 pub const GOLD: [f32; 4] = crate::ui::palette::GOLD;
@@ -228,6 +230,10 @@ pub struct Bag {
     bar_filled: u32,
     /// Whose keys and hands (`Wearer::hands`), as the last frame was told.
     hands: Hands,
+    /// The wears and take-offs asked for faster than the zone takes them (`wants.rs`).
+    wants: Wants,
+    /// The bar's cells as last arranged, while the hub could not be told yet.
+    bar_wanted: Option<Vec<Option<String>>>,
     /// A stack was used from here: the inventory is asked for again at this time, when
     /// the zone has had the time to take one off it.
     look_again: Option<Instant>,
@@ -260,6 +266,8 @@ impl Bag {
             bar: None,
             bar_filled: 0,
             hands: Hands::default(),
+            wants: Wants::default(),
+            bar_wanted: None,
             look_again: None,
         }
     }

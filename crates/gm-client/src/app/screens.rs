@@ -100,7 +100,60 @@ impl App {
         if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
             return Some("Blacksmith  E talk".to_string());
         }
+        if let Some(way) = self.way_in_reach() {
+            return Some(Self::way_hint(way.as_deref(), self.style()));
+        }
         Self::stall_in_reach(self.online.as_ref()).map(|s| format!("{}'s stall  E look", s.owner))
+    }
+
+    /// A way out of the zone within the body's reach (CLIENT.md 4.6): a door of the map
+    /// (a `gm_travel`, with the zone it leads to) or a signpost (the place its `gm_sign`
+    /// boards hang on, with no zone of its own).
+    fn way_in_reach(&self) -> Option<Option<String>> {
+        let c = self.online.as_ref()?.client.as_ref()?;
+        let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
+        let door = self
+            .bsp
+            .travels()
+            .into_iter()
+            .find(|t| (t.origin - feet).truncate().length() <= t.radius);
+        match door {
+            Some(door) => Some(Some(door.to)),
+            None => self
+                .in_reach(self.bsp.signs().into_iter().map(|sign| sign.origin))
+                .then_some(None),
+        }
+    }
+
+    /// The corner's words for a way out: the key that takes it, and what it does.
+    fn way_hint(to: Option<&str>, style: Style) -> String {
+        use gm_words::{W, w};
+        let does = match to {
+            Some("dungeon") => W::UseDoorDungeon,
+            Some("arena") => W::UseDoorArena,
+            Some("town") => W::UseDoorTown,
+            _ => W::UseSignpost,
+        };
+        let cap = keys::cap(keys::Action::Use, style, Platform::HERE);
+        format!("{cap}  {}", w(does))
+    }
+
+    /// The card of the ways out (CLIENT.md 4.6), as `E` at a signpost or a door opens it;
+    /// `want` is the zone a door leads to.
+    fn open_ways(&mut self, want: Option<String>) {
+        if let Some((hub, session, _)) = self.owner() {
+            self.screens.menu = Some(GameMenu::at_sign(hub, session, want));
+            self.release_keys();
+        }
+    }
+
+    /// The zone refused a travel (`FromZone::TravelRefused`): said in the card that
+    /// asked for it; false when no card did.
+    pub(super) fn travel_refused(&mut self, reason: &str) -> bool {
+        self.screens
+            .menu
+            .as_mut()
+            .is_some_and(|menu| menu.travel.refused(reason))
     }
 
     /// `E`: the shrine, the forge, the smith or the stall the body stands at.
@@ -113,6 +166,8 @@ impl App {
             self.open_forge();
         } else if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
             self.open_smithy();
+        } else if let Some(way) = self.way_in_reach() {
+            self.open_ways(way);
         } else {
             self.open_stall();
         }
@@ -578,18 +633,20 @@ impl App {
         match menu {
             MenuAction::None => {}
             MenuAction::Resume => self.screens.menu = None,
-            MenuAction::Inventory => self.open_inventory(),
-            MenuAction::Equipment => self.open_equipment(),
-            MenuAction::People => self.open_people(),
-            #[cfg(not(target_arch = "wasm32"))]
-            MenuAction::Gm => self.open_gm(),
-            MenuAction::Character => self.open_character(),
+            // A row of the menu does what its key does in the game (`keys::screen_key`).
+            MenuAction::Open(action) => {
+                self.screens.menu = None;
+                if let Some(key) = keys::screen_key(action) {
+                    self.ui_key(key);
+                }
+            }
+            // The card stays up for the zone's answer: a ticket takes the body away (the
+            // card sees the place change and closes), a refusal is said in the card
+            // (`travel_refused`).
             MenuAction::Travel(zone) => {
                 if let Some(o) = &mut self.online {
-                    o.net.send_control(FromClient::Travel(zone.clone()));
-                    o.say(format!("travel to {zone} requested"), hud::DIM);
+                    o.net.send_control(FromClient::Travel(zone));
                 }
-                self.screens.menu = None;
             }
             MenuAction::Leave => self.leave_zone(""),
             MenuAction::Quit => event_loop.exit(),
@@ -980,11 +1037,20 @@ impl App {
             .as_ref()
             .is_some_and(|o| o.stalls.iter().any(|s| s.owner == me));
         let hands = self.hands();
+        let alive = self
+            .online
+            .as_ref()
+            .and_then(|o| o.client.as_ref())
+            .is_none_or(|c| c.own_alive);
         let (Some(bag), Some(hub), None) =
             (&mut self.screens.bag, &self.session.hub, &self.screens.menu)
         else {
             return;
         };
+        // What a dead body still wanted to put on is not wanted any more.
+        if !alive {
+            bag.drop_unsent();
+        }
         let looks = crate::bag::ItemLooks {
             manifest: self.content.manifest.as_ref(),
         };
@@ -1176,8 +1242,7 @@ impl App {
                     .map(|(hub, account)| (hub as &dyn HubApi, account.session));
                 // A page's tab is closed and made fullscreen by the browser.
                 let offers = Offers {
-                    inventory: playing && hub.is_some() && self.session.character.is_some(),
-                    equipment: playing && hub.is_some() && self.session.character.is_some(),
+                    character: playing && hub.is_some() && self.session.character.is_some(),
                     people: playing,
                     gm: cfg!(not(target_arch = "wasm32"))
                         && playing
@@ -1193,8 +1258,16 @@ impl App {
                     style,
                     platform,
                 };
-                let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
-                actions.menu = menu.frame(ui, hub, offers, here, &mut self.settings);
+                let place = crate::menu::Place {
+                    here: self.online.as_ref().map_or("", |o| o.zone_name.as_str()),
+                    character: self.session.character,
+                    stages: self
+                        .online
+                        .as_ref()
+                        .and_then(|o| o.pack.as_ref())
+                        .map_or(&[], |pack| pack.stages.as_slice()),
+                };
+                actions.menu = menu.frame(ui, hub, offers, place, &mut self.settings);
             }
             None if self.screens.bag.is_some()
                 || self.screens.smithy.is_some()

@@ -67,6 +67,12 @@ pub struct GearFacts<'a> {
     pub asking: bool,
     /// Why nothing may be put on or taken off now; `None`: it may.
     pub held: Option<&'a str>,
+    /// The things a wear or a take-off of which is on its way to the zone: their ids,
+    /// and what is said of each meanwhile (`Wearing...`).
+    pub busy: &'a [(i64, &'static str)],
+    /// What is on its way into a place, shown there before the zone has answered: the
+    /// place's code and the thing's id.
+    pub coming: &'a [(u8, i64)],
     /// What the inventory last said (an answer, a refusal), and whether it is a refusal.
     pub said: Option<(&'a str, bool)>,
     pub looks: ItemLooks<'a>,

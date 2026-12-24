@@ -82,6 +82,9 @@ impl MyCharacter {
         notice(ui, said, v);
         let off = match (picked, v.gear.held) {
             (None, _) => Some(w(W::UiGearWearingNothing)),
+            (Some(item), None) if v.gear.busy.iter().any(|(id, _)| *id == item.id) => {
+                Some(w(W::UiInventoryWhyWait))
+            }
             (Some(_), held) => held,
         };
         let mut row = Row::new(buttons, 6.0 * s);
@@ -185,12 +188,26 @@ fn places<C: Canvas>(
                 }),
                 (None, false) => None,
             };
+            // What is on its way into the place is shown in it before the zone has
+            // answered, and said to be on its way; so is what is on its way out of it.
+            let coming = v
+                .gear
+                .coming
+                .iter()
+                .find(|(place, _)| *place == code)
+                .and_then(|(_, id)| items.iter().find(|i| i.id == *id));
+            let thing = coming.map(|i| v.gear.looks.slot(i)).or(thing);
+            let moving = coming.or(worn_in(items, code)).and_then(|i| {
+                let busy = v.gear.busy.iter().find(|(id, _)| *id == i.id);
+                busy.map(|(_, words)| *words)
+            });
             let id = Id::of("sheet.place", place_name(code));
             let got = ui.drop_slot(id, r, place_name(code), thing.as_ref(), &tips);
             dropped.push((code, got));
-            let name = match ghost {
-                true => w(W::UiGearBothHands),
-                false => slot_name(code),
+            let name = match (moving, ghost) {
+                (Some(words), _) => words,
+                (None, true) => w(W::UiGearBothHands),
+                (None, false) => slot_name(code),
             };
             let nx = (x + (col_w - ui.measure(Style::Small, name)) * 0.5).round();
             ui.text(Style::Small, Ink::Dim, nx, r.y + side + s, name);

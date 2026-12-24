@@ -416,19 +416,23 @@ body stands while one is up, as with the menu. Three rules hold on all of them:
 **Since 2026-12-24 (the start phase's interface; mockup 15 of the plan)** all four are one
 window of the toolkit (`Ui::window`, CLIENT.md 3) that stands in one place: 270 dots wide,
 ten dots from the frame's right edge, in the middle of its height, as tall as a dry run of
-what is in it says (`bag/pack.rs` `docked`; the inventory is 352 dots at most, the limit of
-every window). It does not move when another window opens or another thing is picked.
+its rows are (`bag/pack.rs` `docked`: one list of row heights sizes the window and is what
+the page draws into; a dry run of a whole page was measured at 59 KB of client and 29 KB of
+each browser build, every widget built a second time for the canvas that measures). The
+inventory is 350 dots tall, of the 352 every window fits; a test holds each page to it. It does not move when another window opens or another thing is picked.
 What every page shares:
 
-- **Words from the table** (`bag/words.rs`, WORDS.md 2.11): an item is called by its
-  template's name in `assets/words/en.toml` (`Sword`, `Bandage ×3`; a part by its
-  material's, `Iron`), never by its id; its kind is `Weapon`, `Armour`, `Off hand`,
-  `Accessory`, `Supplies` or `Crafting part`; coin is `2 gold 15 silver`. The hub still
-  words what an item does itself (`ItemSummary::what` and `does`: `a weapon, 40 of 250`,
-  `slash +3.6%`, `heals 30, used with F`); until the servers take those sentences from the
-  table (WORDS.md 7.4), `words::fact` says each of today's shapes in the table's words
-  (`Slash damage +4%`: whole per cents, a half rounding up; `Quality 40 of 250`; `Heals 30
-  health`) and lets a line of any other shape through as the hub wrote it, with a capital.
+- **Words from the table** (`goods.rs`, one file with the people's and the smith's screens;
+  WORDS.md 2.11): an item is called by its template's name in `assets/words/en.toml`
+  (`Sword`, `Bandage ×3`; a part by its material's, `Iron`), never by its id; its kind is
+  `Weapon`, `Armour`, `Off hand`, `Accessory`, `Supplies`, or a part's layer (`Core`,
+  `Element Stone`); coin is `2 gold 15 silver`. The hub still words what an item does
+  itself (`ItemSummary::what` and `does`: `a weapon, 40 of 250`, `slash +3.6%`, `heals 30,
+  used with F`); until the servers take those sentences from the table (WORDS.md 7.4),
+  `goods::facts` says each of today's shapes in the table's words (`Slash damage +4%`,
+  `Quality 40 of 250`, `Heals 30 health`) and lets a line of any other shape through as the
+  hub wrote it, with a capital; a server's refusal goes through `goods::heard` the same
+  way, and a purchase refused for coin says what it costs and what one has.
   `hands: Blade, Ironclad` is gone: a weapon the hub says these hands cannot use
   (`fits`) says why **for this character**, in a sentence picked by its control style
   (`First Person has no use for Dagger. It takes bows and guns.`; in the other two
@@ -437,7 +441,7 @@ What every page shares:
 - **The picked thing in words** under the grid (`pack::Detail`): its picture (the
   bundle's; for a thing without one the atlas's glyph of its kind, never letters of its
   name), its name, a line of its kind and where it sits (`Weapon · Worn: Main hand`,
-  `Supplies · On your bar` with the cell's key cap, `Crafting part · In your storage`),
+  `Supplies · On your bar` with the cell's key cap, `Element Stone · In your storage`),
   and under them, each whole or not at all: why it does not fit, the table's line about it,
   what it does in numbers, and (storage and stall) what is worn in its place (`You wear
   Sword: Slash damage +2%`). Three lines of small print in the inventory, five in the
@@ -468,9 +472,11 @@ What every page shares:
   use is dim with the warning's rim; a stack shows how many;
 - the **picked thing in words** (above);
 - the **bar** (LOOK.md 3.2): its four cells as drop slots (`bag.quick.f`, `.8`, `.9`,
-  `.0`; a drag is from and onto `bar F` .. `bar 0`) with each key's cap from the action
-  map over its corner (none on a touch screen), each with the stack set on it (dim while
-  none is carried). A stack dragged from the grid onto a cell sets it (gear sets nothing;
+  `.0`) with each key's cap from the action map over it (none on a touch screen), each
+  with the stack set on it (dim while none is carried); an empty cell says nothing.
+  (Until 2026-12-24 a cell's drag was named `bar F` .. `bar 0`, and the drop slot wrote
+  that name into an empty cell; the cells share one name now, and the cell a drag left is
+  told by what was dragged.) A stack dragged from the grid onto a cell sets it (gear sets nothing;
   a kind sits on one cell, so it leaves the cell it was on), a cell dragged onto another
   swaps the two, a cell dragged into the grid empties it; each is `SetBar` to the hub
   (section 4), answered `The bar is set.`, and the HUD's cells follow at once. Right of

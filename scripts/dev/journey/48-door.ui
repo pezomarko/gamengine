@@ -1,0 +1,34 @@
+# A sitting at the Arena's gate: the door's own words in the corner, and the same card,
+# which does not open on a place that is shut.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field password
+type {PASSWORD}
+click "Log in"
+wait screen characters
+click Play
+wait screen game
+expect "Town · Esc"
+sleep 1
+
+step at the Arena's gate
+expect "Enter the Arena"
+pointer 4 4
+wait frames 3
+shot 48-arena-door
+
+step the card at a door
+key E
+wait screen travel
+expect #travel.row.arena
+expect #travel.row.arena says "Opens after the Warden or the Rite."
+expect #travel.row.dungeon picked
+pointer 4 4
+wait frames 3
+shot 49-arena-door-card
+key Escape
+wait screen game
+quit
