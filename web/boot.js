@@ -4,15 +4,41 @@
 const statusLine = document.getElementById("status");
 const stage = document.getElementById("stage");
 const view = document.getElementById("view");
+const front = document.getElementById("front");
 const panel = document.getElementById("panel");
 const canvas = document.getElementById("gm-canvas");
 const fullscreen = document.getElementById("fullscreen");
 const query = new URLSearchParams(location.search);
 const field = (id) => document.getElementById(id);
+// The build's stamp (index.html's `boot.js?v=`, written by scripts/build-web.sh) goes on
+// everything this file fetches: a browser that cached the last build fetches this one
+// instead of meeting the zone's "protocol version mismatch".
+const stamp = new URL(import.meta.url).searchParams.get("v");
+const v = stamp ? `?v=${encodeURIComponent(stamp)}` : "";
 
-function say(text, error = false) {
+// The page's words (docs/WEB.md 5): the login's and the page's own sections of the game's
+// table, by key, from the JSON the build writes. The one sentence written here is what the
+// page says when that file cannot be had; a test of gm-tools holds it to the table.
+const NO_WORDS = "The game did not finish loading. Reload the page.";
+let words = {};
+const T = (key) => words[key] || "";
+async function readWords() {
+  const r = await fetch(new URL(`./assets/page.en.json${v}`, import.meta.url));
+  if (!r.ok) throw new Error(`page.en.json: ${r.status}`);
+  words = await r.json();
+  for (const el of document.querySelectorAll("[data-w]")) {
+    el.textContent = T(el.dataset.w);
+    el.hidden = !el.textContent;
+  }
+}
+
+// The page's line: `passing` words (a refusal of the browser's) go by themselves.
+let passing = 0;
+function say(text, error = false, pass = false) {
+  clearTimeout(passing);
   statusLine.textContent = text;
   statusLine.classList.toggle("error", error);
+  if (pass) passing = setTimeout(() => say(""), 5000);
 }
 
 // Options a link may set: what a visitor sees, nothing that acts for them. Everything else
@@ -45,20 +71,31 @@ async function pickBuild() {
   return null;
 }
 
-// Whether the client runs, and whether it can take a login (it has a hub and has not died).
+// Whether the client runs, whether it has drawn (it asked for the form, or said it has a
+// screen), and whether it can take a login (it has a hub and has not died).
 let running = false;
+let drawn = false;
 let takesLogin = false;
 
-// The login screen of a browser is this page's form (docs/CLIENT.md 4.1): the browser can
-// fill it and remember it. The client says when it wants it and with what words; what is
-// typed is left for the client in `globalThis.gmLogin`, which the client empties.
+// The login screen of a browser is this page's form (docs/CLIENT.md 4.1, mockup 01): the
+// browser can fill it and remember it. The client says when it wants it and with what words;
+// what is typed is left for the client in `globalThis.gmLogin`, which the client empties.
+// The ids are the native login's, so a script that names `login.account` finds it here.
 const notice = field("notice");
-function form(shown, text = "", waiting = false) {
-  panel.hidden = !shown;
+const account = field("login.account");
+const password = field("login.password");
+const again = field("login.password_again");
+const tabs = [field("login.tab.log_in"), field("login.tab.new_account")];
+function tell(text, plain = false) {
   notice.textContent = text;
+  notice.classList.toggle("plain", plain);
+}
+function form(shown, text = "", waiting = false) {
+  front.hidden = !shown;
+  tell(waiting ? T("ui.login.asking") || T("ui.login.connecting") : text, waiting);
   for (const el of panel.querySelectorAll("input, button")) el.disabled = waiting;
   if (shown && !waiting) {
-    (field("user").value ? field("password") : field("user")).focus();
+    (account.value ? password : account).focus();
   } else if (!shown) {
     canvas.focus();
   }
@@ -67,40 +104,60 @@ function form(shown, text = "", waiting = false) {
 // A new account types its password twice (there is no reset: a typo would lock it away),
 // and the browser is told it is a new password, to offer one and to save it.
 function registering(on) {
-  field("register").checked = on;
-  field("again-row").hidden = !on;
-  field("again").required = on;
-  field("password").autocomplete = on ? "new-password" : "current-password";
-  field("enter").textContent = on ? "Create account" : "Log in";
+  panel.classList.toggle("new", on);
+  tabs.forEach((tab, i) => tab.setAttribute("aria-selected", String(on === (i === 1))));
+  password.autocomplete = on ? "new-password" : "current-password";
+  field("login.submit").textContent = T(on ? "ui.login.create_account" : "ui.login.log_in");
 }
-field("register").addEventListener("change", (e) => registering(e.target.checked));
+tabs.forEach((tab, i) => tab.addEventListener("click", () => {
+  registering(i === 1);
+  tell("");
+  (account.value ? password : account).focus();
+}));
+field("login.show_password").addEventListener("change", (e) => {
+  password.type = again.type = e.target.checked ? "text" : "password";
+});
 
 panel.addEventListener("submit", (e) => {
   e.preventDefault();
   if (!running || !takesLogin) return;
-  const password = field("password");
-  const again = field("again");
-  const register = field("register").checked;
-  if (register && password.value !== again.value) {
-    notice.textContent = "The two passwords are not the same.";
+  const register = panel.classList.contains("new");
+  // What the form can tell by itself, in the sentences the native login says it in; the
+  // rest is the game server's to refuse.
+  const fault = !account.value.trim() ? "no_account"
+    : [...password.value].length < 8 ? "short_password"
+    : register && password.value !== again.value ? "passwords_differ" : "";
+  if (fault) {
+    tell(T("ui.login_error." + fault));
     return;
   }
-  globalThis.gmLogin = { user: field("user").value.trim(), password: password.value, register };
+  globalThis.gmLogin = { user: account.value.trim(), password: password.value, register };
   // The client takes the password out of `gmLogin` once; the page keeps no copy.
   password.value = "";
   again.value = "";
-  form(true, "asking the hub", true);
+  form(true, "", true);
 });
-field("offline").addEventListener("click", () => {
+field("login.offline").addEventListener("click", () => {
   const q = new URLSearchParams(location.search);
   q.set("offline", "1");
   running = false;
   location.search = q.toString();
 });
 
+// What a player reads when the client has given up. The client's own reason is for whoever
+// reads the console (`GM-ERROR`): it names files, tables and transports. Here it is one of
+// the table's sentences: the client's, when it sent one; else by what was going on.
+function sentence(text, build) {
+  if (Object.values(words).includes(text)) return text;
+  if (/version mismatch/.test(text)) return T("ui.login_error.old_page");
+  if (/renderer setup failed/.test(text) && build === "webgl") return T("ui.web.no_draw");
+  if (/^disconnected/.test(text)) return T("ui.web.disconnected");
+  return T(drawn ? "ui.web.stopped" : "ui.web.download_failed") || NO_WORDS;
+}
+
 async function start(options, build) {
-  panel.hidden = true;
-  say("Loading the game...");
+  front.hidden = true;
+  say(T("ui.web.loading"));
   // A coarse pointer (a phone, a tablet): the client draws for a finger from its first
   // frame, not from the first tap (docs/WEB.md 3.5).
   options.touch = matchMedia("(pointer: coarse)").matches;
@@ -118,21 +175,26 @@ async function start(options, build) {
     if (kind === "done") {
       console.log("GM-DONE " + text);
       running = false;
-      say("The game has ended. Reload the page to play again.");
+      say(T("ui.web.ended"));
       return;
     }
     if (kind === "login") {
+      drawn = true;
       say("");
       form(true, text);
       return;
     }
     if (kind === "login-wait") {
-      form(true, "asking the hub", true);
+      form(true, "", true);
       return;
     }
     if (kind === "screen") {
-      // Logged in: the next time the form is asked for, it is to log in.
+      // Logged in: the next time the form is asked for, it is to log in, and it shows no
+      // password.
+      drawn = true;
       registering(false);
+      field("login.show_password").checked = false;
+      password.type = again.type = "password";
       form(false);
       return;
     }
@@ -165,20 +227,18 @@ async function start(options, build) {
       takesLogin = false;
       delete globalThis.gmLogin;
       form(false);
-      say(text, true);
+      say(sentence(text, build), true);
       return;
     }
-    say(text);
+    // The client's word on what it is waiting for (a map, a zone) is the machine's: the
+    // page says it is loading until the client says nothing.
+    if (!text) drawn = true;
+    say(text ? T("ui.web.loading") : "");
   };
   running = true;
   fullscreen.hidden = false;
   canvas.focus();
   try {
-    // The build's stamp (index.html's `boot.js?v=`, written by scripts/build-web.sh) goes on
-    // the module and the wasm too: a browser that cached the last build fetches this one
-    // instead of meeting the zone's "protocol version mismatch".
-    const stamp = new URL(import.meta.url).searchParams.get("v");
-    const v = stamp ? `?v=${encodeURIComponent(stamp)}` : "";
     // The words (docs/WORDS.md 5.3): the wasm carries none. Fetched beside it, with the
     // build's stamp, and handed over before the client starts; without them nothing is
     // started, and the page says so in its own line.
@@ -189,7 +249,7 @@ async function start(options, build) {
       globalThis.gmWords = new Uint8Array(await fetched);
     } catch (e) {
       console.warn("GM-NOTE no words: " + (e && e.message ? e.message : e));
-      globalThis.gmStatus("error", "The game did not finish loading. Reload the page.");
+      globalThis.gmStatus("error", T("ui.web.download_failed"));
       return;
     }
     console.log(`GM-BUILD ${build} ${stamp || ""}`);
@@ -206,7 +266,7 @@ async function start(options, build) {
 // Closing the tab mid-fight should take a second thought: Ctrl+W is one key from walking.
 // Not while the login form is up (nothing is being played), and not in a scripted run.
 addEventListener("beforeunload", (e) => {
-  if (running && panel.hidden && !query.has("script") && !query.has("ui-script")) e.preventDefault();
+  if (running && front.hidden && !query.has("script") && !query.has("ui-script")) e.preventDefault();
 });
 
 // A phone's keyboard (docs/WEB.md 3.6). The browser shows one only for a field of its own,
@@ -306,7 +366,7 @@ async function enterFullscreen() {
     canvas.focus();
   } catch (e) {
     console.warn("fullscreen refused: " + e.message);
-    say("This browser refused fullscreen.", true);
+    say(T("ui.web.fullscreen_refused"), true, true);
     return;
   }
   try {
@@ -320,14 +380,26 @@ async function leaveFullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
   } catch (e) {
     console.warn("leaving fullscreen refused: " + e.message);
-    say("This browser would not leave fullscreen. Press Escape.", true);
+    say(T("ui.web.fullscreen_stuck"), true, true);
   }
   canvas.focus();
 }
 fullscreen.addEventListener("click", enterFullscreen);
-if (coarse) fullscreen.textContent = "Tap here for fullscreen";
+// With a mouse the control stands beside the form, in its corner, and goes with it: in the
+// game the corner is the hint's (the place, Esc, Enter), and the game's menu has the
+// button. Under a finger it is the bar across the top until fullscreen is on (3.7).
+if (!coarse) field("corner").prepend(fullscreen);
 
 (async () => {
+  try {
+    await readWords();
+  } catch (e) {
+    console.warn("GM-NOTE no words for the page: " + (e && e.message ? e.message : e));
+    say(NO_WORDS, true);
+    return;
+  }
+  fullscreen.textContent = T(coarse ? "ui.web.tap_fullscreen" : "ui.web.fullscreen");
+  registering(false);
   if (typeof WebTransport === "undefined") {
     // Offline play needs no transport; say what is missing only when it is needed.
     console.log("GM-NOTE no WebTransport in this browser");
@@ -335,7 +407,7 @@ if (coarse) fullscreen.textContent = "Tap here for fullscreen";
   const build = await pickBuild();
   if (!build) {
     console.warn("neither WebGPU nor WebGL2");
-    say("This browser cannot draw the game. Use a current Chrome, Edge or Firefox.", true);
+    say(T("ui.web.no_draw"), true);
     return;
   }
   const cfg = await config();
@@ -353,11 +425,9 @@ if (coarse) fullscreen.textContent = "Tap here for fullscreen";
   }
   // Without a hub, or without a way to reach one, there is only the offline walk.
   if (!options.hub || typeof WebTransport === "undefined") {
-    panel.hidden = false;
-    for (const el of panel.querySelectorAll("input, #enter")) el.disabled = true;
-    notice.textContent = options.hub
-      ? "This browser cannot connect to the game. Use a current Chrome or Edge. Only the offline walk works here."
-      : "No game server is set up, so only the offline walk works here.";
+    front.hidden = false;
+    for (const el of panel.querySelectorAll("input, button")) el.disabled = true;
+    tell(options.hub ? `${T("ui.web.no_connect")} ${T("ui.web.offline_only")}` : T("ui.login_error.offline_only"), true);
     return;
   }
   takesLogin = true;

@@ -429,14 +429,65 @@ the native client):
 
 ## 5. The page
 
-`index.html` holds a stage with a canvas, a login form (account name, password, "new account", which
-asks for the password a second time), a status line and a fullscreen control; fullscreen
-takes the stage, so the form and the status line are there when the client asks for them. `boot.js` picks the build (3.2), reads `config.json` and the query
+`index.html` holds a stage with a canvas (`role="application"`, labelled with the game's
+name), the title and the login (two tabs, Log in and New account, which asks for the
+password a second time), a status line and a fullscreen control; fullscreen takes the stage,
+so the form and the status line are there when the client asks for them. A page may be
+zoomed by its reader: `user-scalable=no` is gone (2026-12-24), and a finger on the canvas is
+still the game's (`touch-action: none`, 3.5). `boot.js` picks the build (3.2), reads `config.json` and the query
 string, leaves the options in `globalThis.gmOptions` and imports the build; the client
 reports to the page through `globalThis.gmStatus(kind, text)` (`status`, `error`, `stats`,
 `done`, since Phase 10 `login`, `login-wait`, `screen` and `say`, and since 3.6 `field` and
 `no-field`, the text field of the canvas that has the keys, and since 3.7 `fullscreen`); and what the client leaves for
 the page (`globalThis.gmFields`) and the page for the client (`gmLogin`, `gmTyped`).
+
+**The page is the title and the login of the game, the same picture in HTML** (mockup 01,
+2026-12-24): the wordmark and the pitch on the left over the shaded scene, the window on
+the right. What it takes from the game's own data, by `gm-tools web --out target/web/assets`
+in `scripts/build-web.sh`:
+
+- **Its colours** are `assets/content/ui/palette.toml`'s, written once as CSS variables in
+  the page's `:root`; a test of gm-tools holds each to the palette and the page to no other
+  colour.
+- **Its two faces** are the game's (`skin.toml`'s `text` and `display`), cut to the
+  characters those faces are rasterised for in the atlas (`content::charset`: 308 for the
+  text face, 70 for the wordmark's) and written as `assets/fonts/gm-text.ttf` and
+  `gm-title.ttf`. The subsetter is gm-tools' own (`web.rs`, no tool to install): the wanted
+  glyphs and the parts of composite ones, renumbered, a `cmap` of its own, the `name` and
+  `OS/2` tables whole (who made the face and under which licence travels with it), no
+  hinting programs and none of `GPOS`, `GSUB`, `hdmx` (the atlas neither hints nor kerns, so
+  the page's text is set as the canvas's). A letter outside the set has no glyph and falls to
+  the browser's sans-serif. Sizes in 9.
+- **Its words** are the words table's: `assets/page.en.json` holds the sections `ui.login`,
+  `ui.login_error` and `ui.web` and `game.name` by key; an element says its key
+  (`data-w="ui.login.account"`), `boot.js` fills it before anything is shown (`T(key)` for
+  what it says itself), and an element whose key the table lacks stays hidden, so a line
+  the native login gains is the page's with no list to keep. One sentence is written in
+  `boot.js`, for the JSON that did not come; a test of gm-tools holds it, every key the
+  page names and the absence of any other sentence.
+- **Its ids** are the native login's (CLIENT.md 4.1): `login.tab.log_in`,
+  `login.tab.new_account`, `login.account`, `login.password`, `login.password_again`,
+  `login.show_password`, `login.submit`, and `login.offline` for the walk without a server.
+  `scripts/web-run.mjs --login` fills the form by them.
+
+**What went wrong is said in the table's words.** The client's own reason (`gmStatus("error",
+...)`: a file's name, a transport, a panic's place) goes to the console as `GM-ERROR ...`,
+where the gates read it; the page shows one sentence on a paper card: the client's, when it
+sent one of the table's ("This page is out of date. Reload it to play."); `ui.web.no_draw`
+when neither build can draw; `ui.web.disconnected` for a lost connection;
+`ui.web.download_failed` before the client's first frame and `ui.web.stopped` after it. What
+the client says it is waiting for (a map, a zone) shows as "Loading the game..." until it
+says nothing. The form checks what it can by itself in the native login's sentences (no
+name, a short password, two passwords that differ): the browser's own bubbles are off
+(`novalidate`). The line under the fields is the game server's last refusal, as the client
+worded it.
+
+**The fullscreen control keeps off the game's corner hint** (2026-12-24: it stood on it,
+bottom right). With a mouse it is a button beside "Walk around offline", in the corner of
+the title, and goes with the form: in the game the Esc menu has Fullscreen (3.7), and every
+edge of the frame is the HUD's. Under a finger it is still the bar across the top until
+fullscreen is on (3.7). A refusal of the browser's ("This browser refused fullscreen.")
+goes by itself after five seconds.
 
 **The form is the client's login screen** (CLIENT.md 4.1), so that the browser can fill and
 remember what goes into it. The client starts at once, behind the form, and says when it
@@ -472,9 +523,10 @@ client's settings (CLIENT.md 8) are one `localStorage` entry, `gamengine.setting
 email and character, the mouse, the size of text; never a password.
 
 **A new build reaches every browser** (2026-10-06): `scripts/build-web.sh` writes the
-build's stamp (twelve hex digits of the wasm's, the glue's and the loader's hash) on the
-page's `<script src="boot.js?v=...">`, and `boot.js` carries it to the module it imports
-and to the wasm it hands `init` (`module_or_path`). A browser revalidates the page itself
+build's stamp (twelve hex digits of the wasm's, the glue's, the loader's, the page's, the
+words' and the faces' hash) on the page's `<script src="boot.js?v=...">` and on its two
+faces' URLs, and `boot.js` carries it to the module it imports, to the wasm it hands `init`
+(`module_or_path`) and to the words it fetches. A browser revalidates the page itself
 on every visit; the files under it are cached by heuristics (a file not changed in three
 days is kept for hours) and would otherwise be an old client against a new zone, which is
 `Reject("protocol version mismatch ...: reload the page")` and a ticket spent for nothing

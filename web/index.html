@@ -2,77 +2,173 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Gamengine</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #101014; color: #d8d8e0; font: 14px/1.4 monospace; overflow: hidden; overscroll-behavior: none; }
+  /* The game's two faces (docs/WEB.md 5), cut by the build to the characters the game's own
+     faces draw: a letter outside them falls to the browser's sans-serif. */
+  @font-face { font-family: "GM Text"; src: url("assets/fonts/gm-text.ttf") format("truetype"); font-display: swap; }
+  @font-face { font-family: "GM Title"; src: url("assets/fonts/gm-title.ttf") format("truetype"); font-display: swap; }
+  /* The game's palette (assets/content/ui/palette.toml): a test of gm-tools holds each of
+     these to it, and the page to no colour written anywhere else. */
+  :root {
+    --oak: #241a14; --oak-deep: #15100d; --oak-rise: #35271d; --oak-line: #4d3a2b; --pit: #0c0907;
+    --plate: #1b1410f0; --rise-top: #46352a; --hot: #45342a; --hot-top: #574236;
+    --off-fill: #201812; --off-line: #382b20;
+    --bronze: #a8853f; --bronze-hi: #e3c57a; --bronze-lo: #5e4520;
+    --gold: #f3cf6a; --gold-hot: #f8dc8a; --gold-foot: #c9a13f; --lead-off: #a38d58; --lead-off-line: #b39d68;
+    --bone: #f4ecdb; --dim: #c2b49c; --off: #a39480; --bad: #ee7060;
+    --paper: #eadfc4; --paper-edge: #b9a57c; --ink: #2a2018;
+    --shade: #0c080673; --shade-deep: #0c0806b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--pit); color: var(--bone); overflow: hidden; overscroll-behavior: none;
+               font: 22px/30px "GM Text", sans-serif; -webkit-font-smoothing: antialiased; }
   /* The view inside the stage is the visible viewport: everything is placed in it, and
      boot.js shortens it while a phone's keyboard is up (docs/WEB.md 3.6), so the canvas and
      the form stay in view above the keyboard. (The stage itself is what goes fullscreen,
      and a browser sizes a fullscreen element to the screen whatever it is told.) */
   #stage { position: fixed; inset: 0; overflow: hidden; }
-  #view { position: absolute; inset: 0; }
+  #view { position: absolute; inset: 0; container-type: size; }
   /* A finger on the canvas is the game's (docs/WEB.md 3.5): no scrolling, no zooming, no
      selection and no tap flash of the browser's. */
   #gm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none;
                touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-  #panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 24em; padding: 1.2em 1.4em;
-           max-height: 100%; box-sizing: border-box; overflow-y: auto;
-           background: #1a1a22; border: 1px solid #3a3a4a; z-index: 2; }
   /* The phone's keyboard types into this box, which nobody sees; what it types goes to the
      canvas's text field (docs/WEB.md 3.6). */
   #keys { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; z-index: 1; }
-  #panel h1 { margin: 0 0 .6em; font-size: 16px; }
-  #panel label { display: block; margin: .5em 0 .1em; color: #9a9aaa; }
-  #panel input[type=text], #panel input[type=password] {
-    width: 100%; box-sizing: border-box; padding: .35em; background: #101014; color: #e8e8f0; border: 1px solid #3a3a4a; font: inherit; }
-  #panel .row { display: flex; gap: .6em; margin-top: 1em; }
-  #panel .row button { white-space: nowrap; }
-  #panel .hint { margin: .2em 0 0; color: #9a9aaa; }
-  #notice { margin: .8em 0 0; min-height: 1.4em; color: #ffb060; }
-  button { padding: .4em .9em; background: #2c2c3c; color: #e8e8f0; border: 1px solid #50506a; font: inherit; cursor: pointer; }
-  button:hover { background: #3a3a50; }
-  #status { position: absolute; left: 12px; bottom: 10px; z-index: 3; text-shadow: 0 0 3px #000; white-space: pre-wrap; max-width: 90vw; pointer-events: none; }
-  #status.error { color: #ff8070; }
-  #fullscreen { position: absolute; right: 10px; bottom: 8px; z-index: 3; opacity: .55; }
-  #fullscreen:hover { opacity: 1; }
   [hidden] { display: none !important; }
-  /* A touch screen: the fullscreen control large enough for a finger, the form no wider
-     than the screen. */
+  p, h1 { margin: 0; font-weight: 400; }
+  .small { font-size: 18px; line-height: 24px; }
+  .dim { color: var(--dim); }
+
+  /* The title and the login (mockup 01), in the mockup's pixels: two to a dot of the game
+     at 720 and 1080 lines. The game draws three and four dots on taller frames
+     (`ui::scale_for`), and so does this. */
+  #front { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end;
+           padding: 0 7.3% 8cqh; background: var(--shade-deep); }
+  #title { position: absolute; left: 7.3%; top: 27.8%; }
+  #title h1 { font: min(128px, 6.67cqw)/1.06 "GM Title", serif; color: var(--gold); }
+  #title p { max-width: min(640px, 33cqw); margin-top: 10px; }
+  #title .head { font-size: 28px; line-height: 36px; margin-top: 18px; }
+  #panel { width: min(580px, 100%); max-height: 100%; display: flex; flex-direction: column; padding: 6px;
+           background: var(--oak); border: 2px solid var(--oak-deep);
+           box-shadow: inset 0 0 0 2px var(--bronze), inset 0 0 0 4px var(--bronze-lo), inset 0 6px 0 0 var(--oak-rise), 0 6px 0 var(--shade); }
+  #tabs { flex: none; height: 56px; padding: 0 20px; display: flex; align-items: flex-end; gap: 4px;
+          background: var(--oak-deep); border-bottom: 2px solid var(--bronze-lo); }
+  .tab { height: 44px; padding: 0 20px; color: var(--dim); background: var(--oak); border: 2px solid var(--oak-line); border-bottom: 0; font: inherit; cursor: pointer; }
+  .tab[aria-selected=true] { height: 48px; color: var(--ink); background: var(--paper); border-color: var(--bronze); }
+  #fields { padding: 24px 24px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  #fields label { display: block; color: var(--dim); font-size: 18px; line-height: 26px; }
+  #fields input:not([type=checkbox]) { display: block; width: 100%; height: 52px; padding: 0 14px; border: 0; outline: 0; font: inherit; color: var(--bone);
+           background: var(--oak-deep); box-shadow: inset 0 0 0 2px var(--pit), inset 0 0 0 4px var(--oak-line); }
+  #fields input:focus-visible, .btn:focus-visible, .tab:focus-visible, .check input:focus-visible + i {
+           outline: 0; box-shadow: inset 0 0 0 2px var(--gold), inset 0 0 0 4px var(--bronze-lo); }
+  #fields label.check { display: flex; align-items: center; gap: 12px; color: var(--bone); font-size: 22px; line-height: 30px; cursor: pointer; }
+  /* The browser's own box is there for the keyboard and the reader; the game's is drawn. */
+  .check input { position: absolute; opacity: 0; }
+  .check i { width: 28px; height: 28px; background: var(--oak-deep); box-shadow: inset 0 0 0 2px var(--oak-line); }
+  .check input:checked + i { background: linear-gradient(var(--gold), var(--gold)) center / 12px 12px no-repeat var(--oak-deep); box-shadow: inset 0 0 0 2px var(--bronze); }
+  #panel:not(.new) .new { display: none; }
+  /* Two lines are kept for what the game server may answer, so the button does not jump. */
+  #notice { min-height: 48px; padding-left: 1em; text-indent: -1em; color: var(--bad); }
+  #notice.plain { padding-left: 0; text-indent: 0; color: var(--dim); }
+  #notice:not(.plain):not(:empty)::before { content: "× "; }
+  .btn { height: 48px; min-width: 120px; padding: 0 22px; font: inherit; color: var(--bone); cursor: pointer; white-space: nowrap;
+         background: var(--oak-rise); border: 2px solid var(--oak-deep); box-shadow: inset 0 0 0 2px var(--bronze-lo), inset 0 4px 0 0 var(--rise-top); }
+  .btn:hover { background: var(--hot); box-shadow: inset 0 0 0 2px var(--bronze), inset 0 4px 0 0 var(--hot-top); }
+  .btn.lead { flex: none; height: 60px; font-size: 28px; color: var(--ink); background: var(--gold); border-color: var(--bronze-lo);
+              box-shadow: inset 0 0 0 2px var(--bronze-hi), inset 0 -6px 0 0 var(--gold-foot); }
+  .btn.lead:hover { background: var(--gold-hot); }
+  .btn.lead:disabled { background: var(--lead-off); box-shadow: inset 0 0 0 2px var(--lead-off-line); cursor: default; }
+  input:disabled, .tab[aria-selected=false]:disabled { color: var(--off); cursor: default; }
+  #corner { position: absolute; right: 7.3%; bottom: 5.5%; display: flex; gap: 12px; }
+
+  /* The page's own line: loading on wood, in the middle; what went wrong on paper, the
+     game speaking. */
+  #status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; max-width: min(600px, 90%); padding: 10px 14px;
+            text-align: center; pointer-events: none; background: var(--plate); border: 2px solid var(--oak-deep); box-shadow: inset 0 0 0 2px var(--oak-line); }
+  #status.error { padding: 22px 28px; color: var(--ink); background: var(--paper); border-color: var(--ink);
+                  box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 4px var(--paper-edge), 0 6px 0 var(--shade); }
+  #status:empty { display: none; }
+  #stage:fullscreen #fullscreen { display: none; }
+  @media (min-height: 1300px) and (min-width: 1900px) { #front, #status { zoom: 1.5; } }
+  @media (min-height: 1900px) and (min-width: 2500px) { #front, #status { zoom: 2; } }
+  /* No room for the title beside the window (a narrow frame, a low one): the window alone,
+     in the middle, the corner's buttons under it; its fields scroll when it is short. */
+  @container (max-width: 1000px) or (max-height: 620px) {
+    #front { flex-direction: column; justify-content: center; gap: 8px; padding: 8px 12px; }
+    #title { display: none; }
+    #panel { flex: 0 1 auto; min-height: 0; }
+    #corner { position: static; flex: none; align-self: flex-end; }
+  }
+  /* A low frame (a phone on its side, a keyboard over the page): everything closer, and
+     the corner's buttons beside the window. */
+  @container (max-height: 620px) {
+    #tabs { height: 44px; } .tab { height: 36px; } .tab[aria-selected=true] { height: 40px; }
+    #fields { padding: 10px 16px; gap: 6px; }
+    #fields input:not([type=checkbox]) { height: 40px; }
+    #notice { min-height: 24px; }
+    .btn.lead { height: 48px; font-size: 22px; }
+    #corner .btn { height: 40px; padding: 0 12px; font-size: 18px; }
+  }
+  @container (max-height: 620px) and (min-width: 700px) {
+    #front { flex-direction: row; }
+    #panel { flex: 0 1 580px; max-height: 100%; }
+    #corner { flex-direction: column; }
+    /* The name and the password side by side: the button stays in sight. */
+    #fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+    #fields > :not(div) { grid-column: 1 / -1; }
+  }
+  /* A touch screen: fullscreen is a bar across the top, in the way on purpose (docs/WEB.md
+     3.7): a phone's browser bars take a third of the game, and the game's menu offers the
+     way back; gone once fullscreen is on. It stops short of the game's menu button, top
+     right. The login keeps clear of it. */
   @media (pointer: coarse) {
-    /* A bar across the top, in the way on purpose (docs/WEB.md 3.7): a phone's browser
-       bars take a third of the game, and the game's menu offers the way back; gone once
-       fullscreen is on. It stops short of the game's menu button, top right. */
-    #fullscreen { opacity: .95; font-size: 18px; font-weight: bold; padding: .8em 1em; left: 0; top: 0; right: 64px; bottom: auto;
-                  border-width: 0 1px 1px 0; background: #3a3a60; text-align: center; }
-    #stage:fullscreen #fullscreen { display: none; }
-    #panel { width: min(24em, 90vw); }
-    #panel .row { flex-wrap: wrap; }
-    button { padding: .6em 1.1em; }
+    #fullscreen { position: absolute; z-index: 3; left: 0; top: 0; right: 64px; width: auto; height: 48px; border-width: 0 2px 2px 0; }
+    #fullscreen:not([hidden]) ~ #front { padding-top: 54px; }
+    #stage:fullscreen #front { padding-top: 8px; }
   }
 </style>
 </head>
 <body>
 <!-- Everything a person looks at is inside the stage: fullscreen takes the stage, so the
-     form and the status line are still there when the client asks for them. -->
+     form and the status line are still there when the client asks for them. The words
+     come from the game's table by key (data-w): boot.js fills them from assets/page.en.json,
+     which the build writes, and an element whose key the table lacks stays hidden. The ids
+     are the native login's (docs/CLIENT.md 4.1). -->
 <div id="stage">
 <div id="view">
-<canvas id="gm-canvas" tabindex="0"></canvas>
-<form id="panel" hidden>
-  <h1>Gamengine</h1>
-  <label for="user">Account name</label><input id="user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required minlength="3" maxlength="254">
-  <p class="hint">3 to 32 characters: letters, digits and . _ - @</p>
-  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="256">
-  <div id="again-row" hidden>
-    <label for="again">Password again</label><input id="again" type="password" autocomplete="new-password" minlength="8" maxlength="256">
+<canvas id="gm-canvas" tabindex="0" role="application" aria-label="Gamengine"></canvas>
+<button id="fullscreen" class="btn" type="button" hidden></button>
+<div id="front" hidden>
+  <div id="title">
+    <h1 data-w="game.name"></h1>
+    <p class="head" data-w="ui.login.pitch"></p>
+    <p class="dim" data-w="ui.login.pitch_more"></p>
   </div>
-  <p class="hint">A lost password stays lost: there is no way to reset it.</p>
-  <label><input id="register" type="checkbox"> New account</label>
-  <p id="notice" aria-live="polite"></p>
-  <div class="row"><button type="submit" id="enter">Log in</button><button type="button" id="offline">Walk around offline</button></div>
-</form>
+  <form id="panel" novalidate>
+    <div id="tabs" role="tablist">
+      <button type="button" role="tab" class="tab" id="login.tab.log_in" aria-selected="true" data-w="ui.login.log_in"></button>
+      <button type="button" role="tab" class="tab" id="login.tab.new_account" aria-selected="false" data-w="ui.login.new_account"></button>
+    </div>
+    <div id="fields">
+      <div><label for="login.account" data-w="ui.login.account"></label>
+        <input id="login.account" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254"></div>
+      <p class="new small dim" data-w="ui.login.account_hint"></p>
+      <div><label for="login.password" data-w="ui.login.password"></label>
+        <input id="login.password" type="password" autocomplete="current-password" maxlength="256"></div>
+      <div class="new"><label for="login.password_again" data-w="ui.login.password_again"></label>
+        <input id="login.password_again" type="password" autocomplete="new-password" maxlength="256"></div>
+      <label class="check"><input id="login.show_password" type="checkbox"><i></i><span data-w="ui.login.show_password"></span></label>
+      <p id="notice" class="small" role="alert"></p>
+      <button type="submit" class="btn lead" id="login.submit"></button>
+      <p class="small dim" data-w="ui.login.no_recovery"></p>
+    </div>
+  </form>
+  <div id="corner"><button type="button" class="btn" id="login.offline" data-w="ui.login.offline"></button></div>
+</div>
 <div id="status" role="status"></div>
-<button id="fullscreen" type="button" hidden>Fullscreen</button>
 <input id="keys" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-hidden="true" tabindex="-1">
 </div>
 </div>
