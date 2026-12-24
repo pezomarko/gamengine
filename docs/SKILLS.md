@@ -95,7 +95,8 @@ Warden's until 2026-12-23, and its waking stayed there one day longer).
 - **Once.** A character whose Essence is awake keeps it, and its form is for good.
   Moving it into another weapon of the same form stays the smith's:
   `ZoneEconOp::Infuse { character, fee }` for `ESSENCE_FEE` (20 silver, a plain sword's
-  forging) to the sink.
+  forging when it was set; that forging is 2 silver since 2026-12-24 and this fee has not
+  followed: it is a constant both sides hold, ECONOMY.md 12.1) to the sink.
 - **Who woke at the Warden keeps it** (decided 2026-12-24). For some hours of that day
   (from the ladder's deploy to this one) a character that felled the Warden had its
   Essence woken in the weapon it held and no `rite`. Such a character is unbound with
@@ -163,8 +164,9 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   a party's people.
 - **A stage pays once**, at the first pass of its trial (`Economy::pass_trial`: the trial's
   row and the pay in one transaction, under `journey` in the coin ledger and the item
-  log): the Yard 30 silver; the Hall 20 silver, 3 kits (to the stack's cap of 5) and the
-  shot of the firearm in hand filled to its cap. What finds no room is not paid.
+  log): the Yard 1 silver; the Hall 2 silver, 3 kits (to the stack's cap of 5) and the
+  shot of the firearm in hand filled to its cap (30 and 20 silver until 2026-12-24: the
+  owner's scale, ECONOMY.md 12.1). What finds no room is not paid.
 - **Arrival** is the first blow: the zone reports the trial `arrival` when a character that
   has not passed it lands a hit on any other body in the town, whatever it hit and however.
 - **The zone says it in facts**: `Unlocked { stage, cell, ability }` when a reading opens a
