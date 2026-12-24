@@ -1032,8 +1032,8 @@ impl Effects {
         !self.tracers.is_empty()
     }
 
-    /// The own bolts this frame draws: what the strike test asks of the drawn flight.
-    #[cfg(test)]
+    /// The own bolts this frame draws: what the strike test and a script's `wait bolt` ask
+    /// of the drawn flight.
     pub(crate) fn bolts_drawn(&self) -> usize {
         self.tracers.iter().filter(|t| !t.over).count()
     }

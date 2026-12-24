@@ -827,18 +827,39 @@ impl App {
     /// What the script does this frame goes in where a person's events would (CLIENT.md 9).
     /// `false`: the script failed and the program is ending.
     pub(super) fn run_script(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.burst_written(event_loop) {
+            return false;
+        }
         let Some(script) = &mut self.screens.ui_script else {
             return true;
         };
         if !std::mem::take(&mut self.screens.ui_drawn) {
             return true;
         }
-        // A picture asked for and not yet taken: the lines after it wait for it.
+        // A picture asked for and not yet taken (a shot, a burst): the lines after it wait
+        // for it.
         #[cfg(not(target_arch = "wasm32"))]
-        if self.screens.shot.is_some() {
-            return true;
-        }
+        let events = {
+            let busy = self.screens.shot.is_some() || self.screens.burst.is_some();
+            script.run(
+                &self.screens.ui,
+                &self.scene.script_seen,
+                Instant::now(),
+                busy,
+            )
+        };
+        // (The browser's path as it was, to the byte: WEB.md 9.)
+        #[cfg(target_arch = "wasm32")]
         let events = match script.step(&self.screens.ui, Instant::now()) {
+            Ok(events) => events,
+            Err(e) => {
+                self.fail(event_loop, &e);
+                return false;
+            }
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let events = match events {
             Ok(events) => events,
             Err(e) => {
                 self.fail(event_loop, &e);
@@ -877,6 +898,14 @@ impl App {
                     }
                     self.screens.shot = Some((name, Instant::now()));
                 }
+                // The frame being made now is the burst's first (`App::present`).
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::script::Event::Burst(n, name) => {
+                    if let Err(e) = self.ask_burst(n, name) {
+                        self.fail(event_loop, &e);
+                        return false;
+                    }
+                }
                 crate::script::Event::Quit => {
                     log::info!("ui-script: ok");
                     #[cfg(not(target_arch = "wasm32"))]
@@ -896,6 +925,58 @@ impl App {
             }
         }
         true
+    }
+
+    /// A burst asked for (CLIENT.md 9.1): refused without `--shots`, or when its frames
+    /// would keep more than `shot::BURST_MOST_BYTES` on the GPU.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn ask_burst(&mut self, n: u32, name: String) -> Result<(), String> {
+        if self.opts.shots.is_none() {
+            return Err(format!("shots {n} {name}: no --shots DIR was given"));
+        }
+        let (w, h) = self
+            .active
+            .as_ref()
+            .map_or((0, 0), |a| (a.config.width, a.config.height));
+        let bytes = crate::shot::burst_bytes(n, w, h);
+        if bytes > crate::shot::BURST_MOST_BYTES {
+            return Err(format!(
+                "shots {n} {name}: {n} frames of {w}x{h} would keep {} MiB; a burst keeps {} MiB at most",
+                bytes >> 20,
+                crate::shot::BURST_MOST_BYTES >> 20
+            ));
+        }
+        self.screens.burst = Some(crate::shot::Taking::Keeping(crate::shot::Burst::new(
+            name, n,
+        )));
+        Ok(())
+    }
+
+    /// A burst's pictures written: each is told (`ui-script: shot NAME-01`, as a `shot`'s
+    /// is, so that `stage.sh` packs and checks it) and the script goes on. `false`: one
+    /// could not be written, and the run ends in an error.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn burst_written(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        let Some(crate::shot::Taking::Writing(w)) = &self.screens.burst else {
+            return true;
+        };
+        let Some(written) = w.done() else {
+            return true;
+        };
+        self.screens.burst = None;
+        match written {
+            Ok(names) => {
+                for name in names {
+                    log::info!("shot {name}");
+                    println!("ui-script: shot {name}");
+                }
+                true
+            }
+            Err(e) => {
+                self.fail(event_loop, &format!("shots: {e}"));
+                false
+            }
+        }
     }
 
     /// The scale the HUD and the screens are drawn at this frame (CLIENT.md 3).
