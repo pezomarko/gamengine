@@ -24,13 +24,13 @@ grade = "holds"
 key = "axe_steel"
 of = "axe_iron"
 change = "the head of bright polished silver-grey steel with an engraved dark line, the haft of black wood, the grip wrapped in red leather"
-grade = "weak"
-note = "sky blue where steel was asked; painted again"
+grade = "holds"
 
 [[piece]]
 key = "axe_dragonbone"
 height = 0.90
 motif = "an axe of dragonbone: a broad ivory-white bone blade with a jagged edge tied with red leather strips to a dark thick wooden haft, a dragon claw at the back of the head."
+grade = "holds"
 
 [[piece]]
 key = "axe_stone"

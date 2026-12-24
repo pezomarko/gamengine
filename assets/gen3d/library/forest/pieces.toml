@@ -22,11 +22,13 @@ grade = "holds"
 key = "stump_axe"
 height = 0.95
 motif = "a chopping block: a wide tree stump with a woodcutter's axe stuck in its flat top, split firewood lying round it."
+grade = "holds"
 
 [[piece]]
 key = "stump_hollow"
 height = 1.1
 motif = "a tall broken hollow tree stump with a jagged top, a dark hole in its front like a little cave, thick roots, green moss."
+grade = "holds"
 
 [[piece]]
 key = "log_fallen"

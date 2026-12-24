@@ -24,13 +24,13 @@ grade = "holds"
 key = "dagger_steel"
 of = "dagger_iron"
 change = "the blade of bright polished silver-grey steel, guard and pommel silver, the grip wrapped in black leather"
-grade = "weak"
-note = "the painter made the steel sky blue; painted again"
+grade = "holds"
 
 [[piece]]
 key = "dagger_dragonbone"
 height = 0.50
-motif = "a dagger made of one big curved ivory-white dragon tooth set in a dark iron ring guard, a grip wrapped in dark red leather, an iron cap."
+motif = "a dagger whose blade is one big wide ivory-white dragon tooth with a notched edge, a plain thick dark iron crossguard, a thick grip wrapped in dark red leather, a round iron pommel."
+seed = 2
 
 [[piece]]
 key = "dagger_curved"

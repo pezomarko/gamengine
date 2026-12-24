@@ -31,16 +31,19 @@ grade = "holds"
 key = "shield_kite"
 height = 1.05
 motif = "a knight's kite shield: a tall curved steel shield, rounded at the top and pointed at the foot, painted royal blue with one big golden lion, a thick steel rim."
+grade = "holds"
 
 [[piece]]
 key = "shield_kite_red"
 of = "shield_kite"
 change = "painted deep red with one big white eagle in the place of the lion, the rim gold"
+grade = "holds"
 
 [[piece]]
 key = "shield_kite_plain"
 of = "shield_kite"
 change = "unpainted plain grey iron with a raised ridge down the middle and no picture on it, scratched"
+grade = "holds"
 
 [[piece]]
 key = "shield_heater"

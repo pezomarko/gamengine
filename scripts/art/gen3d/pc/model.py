@@ -825,23 +825,36 @@ def bake(work, piece):
     inside = ndimage.distance_transform_edt(picture.alpha > 0.9)
     depth = sampled(inside, px, py)
     sure = np.where(ok, np.clip((face_on - 0.1) / 0.35, 0, 1) * np.clip(depth / 5, 0, 1), 0)
+    # Beside something nearer the picture may show that and not this (it lies a pixel or two off
+    # the shape): what is seen through a gap is not to be believed, nor painted with.
+    origin, look = eye.rays(picture.side, 2)
+    met, spot = rays.first(origin, look)
+    stand = eye.middle + eye.back * eye.far
+    n = picture.side // 2
+    away = np.where(met >= 0, np.linalg.norm(spot - stand, axis=1), np.inf).reshape(n, n)
+    nearest = ndimage.minimum_filter(away, 5)
+    cell = nearest[np.clip(py / 2, 0, n - 1).astype(int), np.clip(px / 2, 0, n - 1).astype(int)]
+    sure *= np.clip(1.5 - (np.linalg.norm(where - stand, axis=1) - cell) / (0.05 * rays.size), 0, 1)
     seen = sure > 0.05
     if seen.sum() < 0.05 * len(seen):
         raise RuntimeError("the picture shows nothing of the piece")
     lab = np.zeros((len(where), 3))
     lab[seen] = to_lab(sampled(picture.rgb, px[seen], py[seen]))
     lab[seen] = unlit(lab[seen], normal[seen], piece.get("unlit", 0.9))
-    lab, how = filled(lab, sure, where, normal, dent, rays.size, piece)
+    # How open each point lies (asked at one texel of the atlas in four): the occlusion that is
+    # painted in below, and a warning to the fill: a dark gap's paint is no paint for a side.
+    ground = hv[:, 2].min() - 0.002 * rays.size if piece["kind"] == "scenery" else None
+    few = (ty % FINE == 0) & (tx % FINE == 0)
+    open_ = np.ones(owner.shape)
+    open_[ty[few], tx[few]] = rays.occlusion(where[few], normal[few], ground, 0.35 * rays.size)
+    lies = open_[ty - ty % FINE, tx - tx % FINE]
+    lab, how = filled(lab, sure, where, normal, dent, lies, rays.size, piece)
     if str(piece.get("back", "")).startswith("#"):
         # A shield's back, a sign's: what faces away from the front and was not seen is plain.
         plain = to_lab(np.array([[int(piece["back"][i:i + 2], 16) / 255 for i in (1, 3, 5)]]))[0]
         away = np.clip((normal[:, 1] - 0.25) / 0.3, 0, 1) * (~seen)
         lab = lab * (1 - away[:, None]) + plain * away[:, None]
-    ground = hv[:, 2].min() - 0.002 * rays.size if piece["kind"] == "scenery" else None
     dark = piece.get("ao", AO)
-    few = (ty % FINE == 0) & (tx % FINE == 0)
-    open_ = np.ones(owner.shape)
-    open_[ty[few], tx[few]] = rays.occlusion(where[few], normal[few], ground, 0.35 * rays.size)
     lab[:, 1:] *= piece.get("vivid", 1.0)
     page = np.zeros(owner.shape + (3,))
     page[ty, tx] = to_linear(from_lab(lab))
@@ -945,7 +958,7 @@ def evened(lab, at, seen, size, much=0.85):
     return as_strong(out, lab)
 
 
-def filled(lab, sure, where, normal, dent, size, piece):
+def filled(lab, sure, where, normal, dent, lies, size, piece):
     """The colours of what the picture did not show. A thing is mostly the same on its other
     sides: an unseen point asks the seen ones where a turn or a mirroring takes it, and takes
     the paint of the turn whose surface lies and faces as its own does and which the picture
@@ -963,7 +976,7 @@ def filled(lab, sure, where, normal, dent, size, piece):
     out = lab.copy()
     if len(todo) == 0:
         return out, (0.0, 0.0)
-    colours, worth = lab[seen], sure[seen]
+    colours, worth = lab[seen], sure[seen] * np.clip((lies[seen] - 0.3) / 0.4, 0.08, 1)
     # And as they lie in a groove or out of one: a dark line of the picture goes to a groove.
     dent = np.clip(dent, -0.01, 0.01)[:, None] * 2.5 * size
     tree = cKDTree(np.concatenate([q[seen], normal[seen] * pull, dent[seen]], 1))
@@ -1017,7 +1030,7 @@ def filled(lab, sure, where, normal, dent, size, piece):
         known = np.concatenate([q[seen], mine[firm]])
         way = np.concatenate([normal[seen], facing[firm]])
         have = np.concatenate([colours, mixed[firm]])
-        trust = np.concatenate([worth, np.full(int(firm.sum()), 0.5)])
+        trust = np.concatenate([worth, 0.5 * np.clip((lies[todo][firm] - 0.3) / 0.4, 0.08, 1)])
         lie = np.concatenate([dent[seen], deep[firm]])
         some = slice(None, None, max(1, len(known) // 12000))
         known, way, have, trust, lie = (a[some] for a in (known, way, have, trust, lie))

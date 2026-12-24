@@ -27,11 +27,13 @@ grade = "holds"
 key = "potion_gold"
 of = "potion_red"
 change = "the liquid glowing golden yellow, the cord and cork wrapped in gold foil"
+grade = "holds"
 
 [[piece]]
 key = "potion_purple"
 of = "potion_red"
 change = "the liquid deep purple, the cork sealed with black wax"
+grade = "holds"
 
 [[piece]]
 key = "potion_big"

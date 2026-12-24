@@ -24,19 +24,19 @@ grade = "holds"
 key = "bow_whalebone"
 height = 1.3
 pose = "standing upright, seen flat from the side"
-motif = "an archer's bow curved like a crescent moon: one strongly bent very thick limb of ivory-white whalebone bound with blue cord, a dark leather grip in its middle, tips that curl outwards, a straight white string between the two tips."
+motif = "an archer's bow curved like a crescent moon: one strongly bent very thick limb of ivory-white whalebone bound with blue cord, a dark leather grip in its middle, tips that curl outwards, without any string."
 
 [[piece]]
 key = "bow_elven"
 height = 1.4
 pose = "standing upright, seen flat from the side"
-motif = "an elven archer's bow curved like a crescent moon: one strongly bent very thick limb of silver-green wood carved with golden leaves, a white leather grip with a green gem in its middle, tips like curled leaves, a straight golden string between the two tips."
+motif = "an elven archer's bow curved like a crescent moon: one strongly bent very thick limb of silver-green wood carved with golden leaves, a white leather grip with a green gem in its middle, tips like curled leaves, without any string."
 
 [[piece]]
 key = "bow_dragon"
 height = 1.4
 pose = "standing upright, seen flat from the side"
-motif = "a dragon archer's bow curved like a crescent moon: two very thick strongly bent dragon horns, black turning red at the tips, joined by a golden dragon head grip in the middle, a straight red string between the two tips."
+motif = "a dragon archer's bow curved like a crescent moon: two very thick strongly bent dragon horns, black turning red at the tips, joined by a golden dragon head grip in the middle, without any string."
 
 [[piece]]
 key = "crossbow_oak"

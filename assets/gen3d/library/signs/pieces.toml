@@ -23,6 +23,7 @@ grade = "holds"
 key = "sign_potion"
 height = 0.75
 motif = "a hanging alchemist's sign: a thick wooden board with a big red round potion bottle carved on it, a green painted rim, two short iron straps at its top edge."
+grade = "holds"
 
 [[piece]]
 key = "sign_bow"

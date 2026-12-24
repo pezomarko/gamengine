@@ -11,25 +11,27 @@ shape_seed = 3
 height = 0.12
 pose = "standing upright, its face to the viewer"
 motif = "one very thick big gold coin with a raised rim and a crown on its face."
-grade = "weak"
-note = "it stands in the shadow its picture had; made again"
+grade = "holds"
 
 [[piece]]
 key = "coin_silver"
 of = "coin_gold"
 change = "of bright silver"
-grade = "weak"
-note = "the same shadow"
+grade = "holds"
 
 [[piece]]
 key = "coins_gold"
 height = 0.14
 motif = "three short stacks of thick gold coins side by side with a few loose coins lying in front."
+grade = "weak"
+note = "behind, the gaps between the coins were painted over the coins"
 
 [[piece]]
 key = "coins_silver"
 of = "coins_gold"
 change = "all coins of bright silver"
+grade = "weak"
+note = "the same dark gaps behind"
 
 [[piece]]
 key = "coin_heap"

@@ -24,13 +24,13 @@ grade = "holds"
 key = "hammer_steel"
 of = "hammer_iron"
 change = "the head of bright polished silver-grey steel with a blue enamel stripe, the haft of black wood"
-grade = "weak"
-note = "white and blue where steel was asked; painted again"
+grade = "holds"
 
 [[piece]]
 key = "hammer_dragonbone"
 height = 0.85
 motif = "a hammer of dragonbone: a massive knuckle of ivory-white bone for a head, bound with black iron bands to a thick dark wooden haft wrapped with red leather."
+grade = "holds"
 
 [[piece]]
 key = "hammer_smith"

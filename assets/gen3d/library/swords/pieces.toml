@@ -24,11 +24,13 @@ grade = "holds"
 key = "sword_bronze"
 of = "sword_iron"
 change = "the blade, guard and pommel of warm golden brown bronze, the grip wrapped in red leather"
+grade = "holds"
 
 [[piece]]
 key = "sword_steel"
 of = "sword_iron"
 change = "the blade of bright polished silver-grey steel, guard and pommel of dark blued steel, the grip wrapped in black leather with silver wire"
+grade = "holds"
 
 [[piece]]
 key = "sword_dragonbone"
@@ -39,11 +41,13 @@ motif = "a sword of dragonbone: a wide ivory-white bone blade with a jagged back
 key = "sword_rusty"
 of = "sword_iron"
 change = "old and ruined: the blade orange brown with rust and chipped along both edges, the leather of the grip torn"
+grade = "holds"
 
 [[piece]]
 key = "sword_gold"
 of = "sword_iron"
 change = "a king's: polished pale steel blade, guard and pommel of bright gold with a big red gem in the pommel, the grip wrapped in blue leather"
+grade = "holds"
 
 [[piece]]
 key = "short_sword"

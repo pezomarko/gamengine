@@ -21,6 +21,7 @@ grade = "holds"
 key = "altar_elven"
 height = 1.0
 motif = "an elven altar: a wide bowl-shaped pale stone table grown round by thick golden-green roots and leaves, a round glowing pale green crystal lying in its middle."
+grade = "holds"
 
 [[piece]]
 key = "shrine_road"

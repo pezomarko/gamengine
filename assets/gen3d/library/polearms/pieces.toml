@@ -26,13 +26,13 @@ grade = "holds"
 key = "spear_steel"
 of = "spear_iron"
 change = "the head of bright polished silver-grey steel, the shaft of black wood, the cloth under it white"
-grade = "weak"
-note = "sky blue where steel was asked; painted again"
+grade = "holds"
 
 [[piece]]
 key = "spear_bone"
 height = 1.9
 motif = "a tribal spear: a big jagged ivory-white bone head tied with hide and three feathers to a thick crooked wooden shaft."
+grade = "holds"
 
 [[piece]]
 key = "halberd"

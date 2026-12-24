@@ -21,11 +21,13 @@ grade = "holds"
 key = "lantern_elven"
 height = 0.55
 motif = "an elven lantern: a teardrop-shaped solid glowing pale green glass held by four thick curved golden leaves, a leaf-shaped hook on top."
+grade = "holds"
 
 [[piece]]
 key = "lantern_elven_blue"
 of = "lantern_elven"
 change = "the glass glowing pale blue, the leaves silver"
+grade = "holds"
 
 [[piece]]
 key = "lantern_elven_post"

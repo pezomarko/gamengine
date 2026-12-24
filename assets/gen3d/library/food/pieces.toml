@@ -28,6 +28,7 @@ grade = "holds"
 key = "cake"
 height = 0.24
 motif = "a round two-layer cake with white icing dripping down its sides and big red strawberries on top, on a round wooden board."
+grade = "holds"
 
 [[piece]]
 key = "ham"

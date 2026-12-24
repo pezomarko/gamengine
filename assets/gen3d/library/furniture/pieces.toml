@@ -21,11 +21,13 @@ grade = "holds"
 key = "table_elven"
 height = 0.80
 motif = "an elven table: an oval pale wood top edged with a golden vine, standing on one thick twisted living tree trunk with roots."
+grade = "holds"
 
 [[piece]]
 key = "table_stump"
 height = 0.60
 motif = "a table made of a huge flat tree stump with bark and roots, a smooth polished top showing its rings."
+grade = "holds"
 
 [[piece]]
 key = "stool_round"

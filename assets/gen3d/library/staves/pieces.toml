@@ -24,6 +24,7 @@ grade = "holds"
 key = "staff_rime"
 height = 1.75
 motif = "a frost mage's staff: a thick pale grey wooden shaft, at the top a big cluster of thick light blue ice crystals growing out of a silver crown, silver rings below it."
+grade = "holds"
 
 [[piece]]
 key = "staff_thunder"

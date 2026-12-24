@@ -21,11 +21,13 @@ grade = "holds"
 key = "cart_hand"
 height = 1.1
 motif = "a two-wheeled wooden hand cart standing level: a deep box of thick planks full of yellow hay, two big solid wooden wheels, two thick handles."
+grade = "holds"
 
 [[piece]]
 key = "cart_goods"
 of = "cart_hand"
 change = "loaded with brown sacks and red apples in the place of the hay"
+grade = "holds"
 
 [[piece]]
 key = "wagon_covered"

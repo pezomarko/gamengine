@@ -22,6 +22,7 @@ grade = "holds"
 key = "key_rusty"
 of = "key_iron"
 change = "orange brown with rust"
+grade = "holds"
 
 [[piece]]
 key = "key_skull"

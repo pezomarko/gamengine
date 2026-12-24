@@ -28,6 +28,7 @@ grade = "holds"
 key = "core_steel"
 of = "core_iron"
 change = "of bright polished silver-grey steel"
+grade = "holds"
 
 [[piece]]
 key = "core_dragonbone"

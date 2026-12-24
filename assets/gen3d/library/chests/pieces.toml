@@ -31,11 +31,14 @@ grade = "holds"
 key = "chest_gold"
 of = "chest"
 change = "a king's: deep red lacquered wood, all bands, corners, studs and the lock plate of bright yellow gold"
+grade = "holds"
+note = "the gold runs into the red behind"
 
 [[piece]]
 key = "chest_elven"
 of = "chest"
 change = "elven: pale silvery birch wood, bands and corners of green patinated bronze shaped like leaves, a round pale green gem in the place of the lock"
+grade = "holds"
 
 [[piece]]
 key = "chest_open"

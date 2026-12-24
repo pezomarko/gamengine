@@ -28,6 +28,8 @@ note = "its back is blotched"
 key = "powder_keg"
 height = 0.60
 motif = "a small stout gunpowder keg standing upright: dark staves with black iron hoops, a painted red band round its belly with a simple white flame mark, a short thick rope fuse in the lid."
+grade = "holds"
+note = "its flame came out twice"
 
 [[piece]]
 key = "ale_keg"
