@@ -260,6 +260,16 @@ fn what_stands_on_the_pair_is_counted() {
     println!("solids by kind: {by:?}; total {}", b.things.solids.len());
     println!("trees: pines {}, broadleaves {}", trees(0), trees(1));
     println!("places: {}", b.places.len());
+    // The boxes of wall.csv the barrier's rule moved (docs/WORLD.md 15), for the designer's
+    // next correction of the table.
+    let boxes: Vec<_> = rows("wall.csv")
+        .into_iter()
+        .filter(|r| r.1 != "kind=wall" && r.1 != "kind=parapet")
+        .collect();
+    MOVED.lock().unwrap().clear();
+    let (n, _, _, _) = match_rows(b, &["tower", "shut gate", "water gate"], &boxes, 0.0, 1.5);
+    let moved = std::mem::take(&mut *MOVED.lock().unwrap());
+    println!("wall.csv: {n} boxes matched; moved by the barrier's rule (foot, top): {moved:?}");
 }
 
 /// A solid's shape in units: the middle of its middle line, the line's length (between the
@@ -321,8 +331,9 @@ fn rows(name: &str) -> Vec<(std::collections::BTreeMap<String, f64>, String)> {
 }
 
 /// The rows whose heights `match_rows` found more than a unit from the table's: their middles
-/// (m) and by how much.
-static MOVED: std::sync::Mutex<Vec<([f64; 2], f64)>> = std::sync::Mutex::new(Vec::new());
+/// (m) and the solid's foot and top less the table's (units).
+type Moved = ([f64; 2], f64, f64);
+static MOVED: std::sync::Mutex<Vec<Moved>> = std::sync::Mutex::new(Vec::new());
 
 /// Match each row of a table (its middle, a length less `extra`, foot and top) to the solid
 /// of `kind` whose middle is nearest, within `near` units, each solid once at most: how many
@@ -362,7 +373,10 @@ fn match_rows(
         worst_len = worst_len.max((s.len - (r["len"] - extra)).abs());
         let dz = (s.z0 - r["z0"]).abs().max((s.z1 - r["z1"]).abs());
         if dz > 1.0 {
-            MOVED.lock().unwrap().push(([cx / 32.0, cy / 32.0], dz));
+            MOVED
+                .lock()
+                .unwrap()
+                .push(([cx / 32.0, cy / 32.0], s.z0 - r["z0"], s.z1 - r["z1"]));
         }
         worst_z = worst_z.max(dz);
     }
@@ -529,11 +543,26 @@ fn the_castle_the_arena_and_the_field_wall_are_the_reference_s_chords_mitred() {
     assert_eq!((n, spare), (219, 0));
     assert!(len < 1.5, "{len}");
     // The moor road is formed to its gate (the reference stopped 24 m short of it): there,
-    // and only there, the ground under the wall is not the reference's.
+    // and only there, the ground under the wall is not the reference's. Elsewhere the feet
+    // are the table's, and a top is the table's or higher: the barrier's rule (docs/WORLD.md
+    // 15) raises it where the ground a body walks within 12 m stands higher than W5 1.3's 80
+    // units over the ground under the stretch; nothing is lowered.
     let gate = [-1823.97, 2814.21];
-    for (at, dz) in &moved {
-        assert!(geom::dist(*at, gate) < 40.0 && *dz <= 8.0, "{at:?} {dz}");
+    let by_gate = |at: &[f64; 2], d: f64, by: f64| geom::dist(*at, gate) < by && d.abs() <= 8.0;
+    for (at, foot, top) in &moved {
+        assert!(
+            foot.abs() <= 1.0 || by_gate(at, *foot, 40.0),
+            "{at:?} foot {foot}"
+        );
+        assert!(*top >= -1.0 || by_gate(at, *top, 40.0), "{at:?} top {top}");
     }
+    let raised: Vec<f64> = moved.iter().map(|m| m.2).filter(|t| *t > 1.0).collect();
+    println!(
+        "field wall: {} of 219 stretches raised by the barrier's rule, by {:.0} to {:.0} u",
+        raised.len(),
+        raised.iter().copied().fold(f64::INFINITY, f64::min),
+        raised.iter().copied().fold(0.0, f64::max)
+    );
     let gates: Vec<_> = edge
         .iter()
         .filter(|r| r.1.contains("post") || r.1.contains("leaf"))
@@ -548,8 +577,14 @@ fn the_castle_the_arena_and_the_field_wall_are_the_reference_s_chords_mitred() {
     );
     assert_eq!((n, spare), (8, 0));
     assert!(len < 1.0, "{len}");
-    for (at, dz) in &moved {
-        assert!(geom::dist(*at, gate) < 10.0 && *dz <= 8.0, "{at:?} {dz}");
+    // By the barrier's rule against the road as it is formed: the posts' and the leaves'
+    // tops raised, the leaves' feet 32 units under the ground under them; nothing lowered.
+    for (at, foot, top) in &moved {
+        assert!(
+            *foot <= 1.0 || by_gate(at, *foot, 10.0),
+            "{at:?} foot {foot}"
+        );
+        assert!(*top >= -1.0 || by_gate(at, *top, 10.0), "{at:?} top {top}");
     }
 }
 
@@ -687,7 +722,9 @@ fn named_at(f: &str) -> Option<[f64; 2]> {
 type Finding = (&'static str, &'static str, Option<[f64; 4]>);
 
 /// The tester's findings on the pair as the generator built it on 2026-12-24 (TW2's report
-/// F1, F2 and F4), each as the check names it, until the generator closes it.
+/// F1, F2 and F4), each as the check names it, until the generator closes it: F1 (the field
+/// wall on the High Moor border, at the north-east corner and at the West Pass gate) closed
+/// by the barrier's rule.
 const FOUND: &[Finding] = &[
     (
         "F2: a crouched body walks under the south water gate's grille",
@@ -698,26 +735,6 @@ const FOUND: &[Finding] = &[
         "F2, by the mover: a crouched walk under the same grille",
         "barriers:",
         Some([-610.0, -540.0, -1475.0, -1440.0]),
-    ),
-    (
-        "F1: the field wall by the beck and on to the mountains",
-        "barriers:",
-        Some([-1850.0, -1765.0, 3100.0, 4100.0]),
-    ),
-    (
-        "F1: the field wall on the High Moor border",
-        "barriers:",
-        Some([-1535.0, -1460.0, 1700.0, 1915.0]),
-    ),
-    (
-        "F1: the north-east corner, the wall climbing from the City's corner tower",
-        "barriers:",
-        Some([1365.0, 1390.0, 1370.0, 1420.0]),
-    ),
-    (
-        "F1: the West Pass gate, its leaves and its stretches",
-        "barriers:",
-        Some([1570.0, 1580.0, 2980.0, 3045.0]),
     ),
     (
         "F4: a spawn in the gate's west tower",

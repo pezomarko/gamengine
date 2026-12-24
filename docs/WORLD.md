@@ -37,7 +37,11 @@ Code follows this document; a change to either goes in one commit.
    town until the switch-over, are sealed BSP maps built by ericw-tools and none of their
    paths change. Land is a second kind of world beside them.
 7. **No invisible walls.** Mountains, a gorge, the sea, a river and a city's wall close the
-   world. Where a body cannot go, something it can see stops it.
+   world. Where a body cannot go, something it can see stops it. A barrier that closes it (a
+   wall, a gate, a grille) stands at least 96 units over the highest ground a body can walk
+   within 12 m of it, on the zone's side and along it, so that no run-up, jump and crouch
+   puts a body on its top and no joint leaves a step to it; it reaches 32 units under the
+   lowest ground under it (the architect's decision of 2026-12-24; measured in 15).
 
 ## 2. What the land is made of
 
@@ -1157,6 +1161,32 @@ for every body (the bodies that cross the field wall land 2 to 9 m past it and s
 slope beyond, so they were not seen); a body judged over reached ground by its middle alone (a
 triangle whose middle lies within a body's half width of a solid is not reached, though a body
 stands on the rest of it: the river by the grilles).
+
+**The barrier's rule** (2026-12-25, package WG1; the architect's decision of 2026-12-24,
+principle 7). W5 1.3 set each stretch of the field wall 80 units over the highest ground under
+its own 1 m footprint; a body jumps from other ground: a slope rising away from the wall (the
+beck), the next stretch's ground where the wall climbs (the north-east corner), the road as
+formed at a gate, and the crouch adds 14 units to the jump. Now the field wall's stretches,
+its gates' posts and leaves, the City's wall and the boxes of `wall.csv` (but the water gates'
+arches) stand at least 96 units over the highest corner of every walkable triangle (a normal's
+z of 0.7 or more) whose middle lies within 12 m of their sides and along them, on Quarry Hills'
+side for the field wall, either side for the rest; a gate's leaves and a box reach 32 units
+under the lowest ground under them (`things.rs`, `surface.rs` `walkable_high`). Measured: 210
+of the field wall's 219 stretches raised, by 17 to 345 units (the most where it meets the
+mountains, (-1,776, 4,087 m), the ground a body walks within 12 m standing 8 m over the ground
+under the stretch); the West Pass and moor gates' posts by 18 and 39 units, their leaves by 34
+and 55, the leaves' feet lowered by 11 to 29 units; the City's wall, its towers and its shut
+gates stood by the rule already (12 m over the ground); nothing is lowered. On the built pair
+all 1,037 sides that close a zone stand 96 units or more over the ground the flood reaches
+within 12 m of them (the least, 96, at (-1,858, 2,966 m)) and no shot leaves the pair over a
+barrier at either rate. **For the designer's next correction of `test-edge.csv`:** every
+field-wall stretch's top (the generator's test prints each with its change) and the eight
+gate boxes' feet and tops above; its specification and reference are not edited. Rejected:
+raising `params.toml`'s 80 to 96 (the ground under the footprint is not the ground a body
+jumps from: the beck and the joints stay open); every triangle within 12 m, walkable or not
+(the mountain's face would raise the wall at its foot by the face's height); measuring from
+the wall's line rather than its sides (the check measures from the sides, and 25 of them stood
+60 to 95 units over the ground so measured).
 
 **The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
 its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass
