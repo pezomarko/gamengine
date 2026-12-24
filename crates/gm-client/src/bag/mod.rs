@@ -15,6 +15,8 @@
 //!   an empty list.
 
 use crate::id;
+use gm_words::{W, say, w};
+
 use gm_hub_proto::player::{PlayerEcon, PlayerEconReply, PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{
     CharacterId, HubError, ItemSummary, ListingSummary, PLACE_ACCESSORY, PLACE_ARMOUR, PLACE_HEAD,
@@ -22,8 +24,7 @@ use gm_hub_proto::protocol::{
 };
 use web_time::{Duration, Instant};
 
-use crate::font::ADVANCE;
-use crate::front::PANEL_UNITS;
+use crate::goods::{self, carried, compared, facts, fit, item_name, kind, line, slot_name, title};
 use crate::hub::{Answer, HubApi, Pending, RpcError};
 use crate::ui::{self, Canvas, Column, Field, Id, Key, NONE, Rect, SlotMark, SlotThing, Ui};
 
@@ -31,8 +32,12 @@ mod items;
 pub use items::*;
 mod asks;
 mod inventory;
+mod pack;
+pub use pack::Hands;
 mod stall;
 mod storage;
+mod wants;
+use wants::{Want, Wants};
 
 /// A colour for each unit of coin (ECONOMY.md 2: silver and gold, nothing smaller).
 pub const GOLD: [f32; 4] = crate::ui::palette::GOLD;
@@ -51,12 +56,8 @@ const STALL_SLOTS: usize = 12;
 /// answers is given up after `PATIENCE`.
 const ZONE_GAP: Duration = Duration::from_millis(1100);
 const PATIENCE: Duration = Duration::from_secs(12);
-/// What a row has room for of a price: the units that do not fit are in the line under
-/// the list, and the row says that there are more.
-const PRICE_CHARS: usize = 14;
-/// The two panels of the inventory, in units (EQUIPMENT.md 4): the bag, and the
-/// equipment with the body between two columns of places, `EQUIP_ROWS` slots tall.
-pub const BAG_UNITS: f32 = 300.0;
+/// The equipment's panel, in units (EQUIPMENT.md 4): the body between two columns of
+/// places, `EQUIP_ROWS` slots tall. (The inventory's own window is `pack::PACK_W`.)
 pub const EQUIP_UNITS: f32 = 300.0;
 /// The character sheet's stats panel (EQUIPMENT.md 4.6), beside the equipment.
 pub const STATS_UNITS: f32 = 200.0;
@@ -74,6 +75,9 @@ pub struct Wearer<'a> {
     /// then everything they come to, as `character::stat_rows` lists them; empty where
     /// nothing is known.
     pub stats: &'a [(String, String)],
+    /// Its control style and the platform it is played on: the keys' caps, and the
+    /// sentence for a weapon its hands cannot use.
+    pub hands: Hands,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +122,10 @@ pub enum BagAction {
     },
     TakeOff {
         item: i64,
+    },
+    /// Use one of the stack on this cell of the bar (0-based), as its key does.
+    Use {
+        cell: usize,
     },
 }
 
@@ -237,6 +245,15 @@ pub struct Bag {
     /// sets it, a cell dragged into the grid empties it, two cells swap.
     bar: Option<Vec<Option<String>>>,
     bar_filled: u32,
+    /// Whose keys and hands (`Wearer::hands`), as the last frame was told.
+    hands: Hands,
+    /// The wears and take-offs asked for faster than the zone takes them (`wants.rs`).
+    wants: Wants,
+    /// The bar's cells as last arranged, while the hub could not be told yet.
+    bar_wanted: Option<Vec<Option<String>>>,
+    /// A stack was used from here: the inventory is asked for again at this time, when
+    /// the zone has had the time to take one off it.
+    look_again: Option<Instant>,
 }
 
 impl Bag {
@@ -267,6 +284,10 @@ impl Bag {
             now,
             bar: None,
             bar_filled: 0,
+            hands: Hands::default(),
+            wants: Wants::default(),
+            bar_wanted: None,
+            look_again: None,
         }
     }
 
@@ -411,16 +432,23 @@ impl Bag {
         self.now = now;
         // The zone takes one request of a kind in a second and may drop what comes
         // sooner; a screen does not wait for ever for an answer that is not coming.
-        if self.buying.gave_up(now) {
-            self.say("the keeper did not answer: try again", true);
+        if self.buying.gave_up(now) || self.wearing.gave_up(now) {
+            self.say(w(W::SaidNoAnswerText), true);
         }
-        if self.wearing.gave_up(now) {
-            self.say("the zone did not answer: try again", true);
+        self.hands = wearer.hands;
+        // Fingers have no keys: no cap is drawn for them (MODES.md 5.6).
+        if ui.touch {
+            self.hands.platform = crate::keys::Platform::Touch;
+        }
+        // One of a stack was used a moment ago: how many are left is the hub's to say.
+        if self.look_again.is_some_and(|at| now >= at) && self.asks.is_empty() {
+            self.look_again = None;
+            self.read(hub, List::Inventory);
         }
         let action = match self.page {
             Page::Inventory => self.inventory_page(ui, hub, keeps_stall, looks, wearer),
             Page::Storage => self.storage_page(ui, hub, looks),
-            Page::Price => self.price_page(ui, hub),
+            Page::Price => self.price_page(ui, hub, looks),
             Page::Stall => self.stall_page(ui, hub, looks),
         };
         // Answers are taken when the frame has been drawn: a page changes between two
@@ -438,82 +466,62 @@ impl Bag {
             && !self.old.contains(&true)
     }
 
-    /// The two lines under the lists: what is being waited for or the last thing said,
-    /// and that a list may be old.
-    fn notice_lines<C: Canvas>(&self, ui: &mut Ui<'_, C>, r: Rect) {
-        let (text, color) = if self.buying.waiting.is_some() {
-            ("asking the keeper", ui::FAINT)
-        } else if self.wearing.waiting.is_some() {
-            ("asking the zone", ui::FAINT)
-        } else if !self.asks.is_empty() {
-            ("asking the hub", ui::FAINT)
-        } else if self.bad {
-            (self.notice.as_str(), ui::WARN)
-        } else {
-            (self.notice.as_str(), ui::TEXT)
+    /// What there is to say under a list: the last thing said (the answer to what was
+    /// done, or why it was not), and that a list may be out of date. `None`: nothing.
+    fn said(&self) -> Option<(String, ui::Ink)> {
+        let waiting = !self.asks.is_empty() || self.buying.waiting() || self.wearing.waiting();
+        let mut said = match waiting {
+            true => String::new(),
+            false => self.notice.clone(),
         };
-        let mut said = text.to_string();
-        if self.old.contains(&true) && self.asks.is_empty() {
+        let stale = self.old.contains(&true) && self.asks.is_empty();
+        if stale {
             if !said.is_empty() {
-                said.push_str(". ");
+                said.push(' ');
             }
-            said.push_str("This may be old: close it and look again");
+            said.push_str(w(W::UiInventoryStale));
         }
-        if !said.is_empty() {
-            ui.paragraph(r, color, &said);
-        }
-    }
-
-    /// `label`, then an amount of coin in its colours (nothing while it is not known).
-    pub(crate) fn purse<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, label: &str, coin: Option<i64>) {
-        ui.label(r.x, r.y, 0.0, ui::FAINT, label);
-        if let Some(coin) = coin {
-            let x = r.x + ui.text_width(label) + 2.0 * ADVANCE * ui.scale;
-            ui.coins(x, r.y, &coin_parts(coin));
-        }
-    }
-
-    /// What is picked, in full (five lines): what it is, what it does, what is worn in
-    /// its place now, and what it is made of. `worn` is the inventory, when the hub has
-    /// said it.
-    pub(crate) fn detail<C: Canvas>(
-        ui: &mut Ui<'_, C>,
-        r: Rect,
-        item: Option<&ItemSummary>,
-        worn: Option<&[ItemSummary]>,
-        nothing: &str,
-    ) {
-        let line = ui.line();
-        let Some(item) = item else {
-            ui.label(r.x, r.y, r.w, ui::FAINT, nothing);
-            return;
+        let ink = match (self.bad || stale, said.is_empty()) {
+            (_, true) => return None,
+            (true, _) => ui::Ink::Bad,
+            (false, _) => ui::Ink::Good,
         };
-        ui.label(r.x, r.y, r.w, ui::TEXT, &item.what);
-        ui.label(r.x, r.y + line, r.w, ui::TEXT, &item.does.join("  "));
-        // Beside what is worn in its place (PLAN.md 6: a thing is judged against what
-        // one has), once the hub has said what that is.
-        let mut y = r.y + 2.0 * line;
-        if let (true, Some(worn)) = (item.place != PLACE_NONE && !item.worn, worn) {
-            let now = worn
-                .iter()
-                .find(|w| w.worn && w.place == item.place && w.id != item.id);
-            let said = match now {
-                Some(w) => format!("you wear: {}", w.does.join("  ")),
-                None => "you wear nothing in its place".to_string(),
-            };
-            ui.label(r.x, y, r.w, ui::FAINT, &said);
-            y += line;
-        }
-        let rest = Rect::new(r.x, y, r.w, r.y + r.h - y);
-        ui.paragraph(rest, ui::FAINT, &made_of(item));
+        Some((said, ink))
     }
 
-    /// What to say where a list's picked thing would be shown, when nothing is.
-    fn nothing(known: bool, empty: bool, none: &'static str) -> &'static str {
+    /// The same as two lines of the equipment's panel (EQUIPMENT.md 4), which is drawn as
+    /// it was until the character's window takes it.
+    fn notice_lines<C: Canvas>(&self, ui: &mut Ui<'_, C>, r: Rect) {
+        // (Two lines there: what was said, or failing that that the list may be out of
+        // date, never both.)
+        let said = match self.said() {
+            Some((_, ink)) if !self.notice.is_empty() => Some((self.notice.clone(), ink)),
+            other => other,
+        };
+        if let Some((said, ink)) = said {
+            ui.paragraph(r, ui::ink_of(ink, ui::Ground::Wood), &said);
+        }
+    }
+
+    /// Why nothing acts on what is shown now: something is being waited for, or a list
+    /// may be out of date. `None`: a button may act.
+    fn held(&self) -> Option<&'static str> {
+        if self.old.contains(&true) && self.asks.is_empty() {
+            Some(w(W::UiInventoryStale))
+        } else if !self.ready() {
+            Some(w(W::UiInventoryWhyWait))
+        } else {
+            None
+        }
+    }
+
+    /// What to say where a list's picked thing would be shown, when nothing is: nothing
+    /// until the hub has said, that the list is empty, or to pick.
+    fn nothing(known: bool, empty: bool, none: W, pick: W) -> pack::Detail {
         match (known, empty) {
-            (false, _) => "",
-            (true, true) => none,
-            (true, false) => "pick one to see it",
+            (false, _) => pack::Detail::default(),
+            (true, true) => pack::Detail::nothing(w(none)),
+            (true, false) => pack::Detail::nothing(w(pick)),
         }
     }
 }

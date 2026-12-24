@@ -1583,6 +1583,23 @@ are black under a margin of 8 or 16 texels, which no face smaller than a texel r
 A new model should say it. The set is six hero models now; desktop **2,739,900 bytes**,
 phone (38 files) **2,267,459**.
 
+### 14.6b Three for the town, and the rubble (2026-12-24, WLD-5b)
+
+The town's own things became models of the pack (LOOK.md 17), and three of them the
+pack did not have, all made by recipe of the kits' wood and weapons:
+
+| Model | What | Triangles, atlas | Bytes (ETC2) |
+|---|---|---|---|
+| `sign_post` | a post of 96 units and a cap | 24, 256 | 9,053 (5,958) |
+| `sign_arm` | one pointed board, 40 by 10, on edge, reaching along +X from a post at the origin | 16, 256 | 18,893 (18,179) |
+| `rack_long` | the Yard's long rack: a beam, three posts, two rails, and blades, axes and staves leaning on them | 1,477, 256 | 70,631 (68,244) |
+
+A signpost of any number of arms, each its own way, is a post and an arm a place (the
+kit-made `signpost` has four at right angles and is the title road's). The `rubble` was
+baked again a notch darker (`tint` 0.6: 47,599 bytes): the kit's pale brick stood out
+of the dungeon's dark floors. The set is 48 models, six of them hero; desktop
+**2,837,448 bytes**, phone (41 files) **2,359,840**.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out

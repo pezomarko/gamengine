@@ -1060,3 +1060,124 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
     assert_eq!(yard.paid, Some((1, 0, false)));
     assert_eq!(report.coin, 1, "the Yard's pay, a newcomer's first silver");
 }
+
+/// A pass's report (START.md 5), to a hub that says what the test tells it to: what the
+/// zone makes of an error, of a lost answer and of a pass that really was the second.
+mod reports {
+    use std::collections::VecDeque;
+    use std::sync::Mutex;
+
+    use gm_core::build::Reward;
+    use gm_hub::protocol::{HUB_PREAMBLE, HubError, TrialPass};
+
+    use super::*;
+
+    /// What the hub does with a `Trial`: the answer, or none (the stream breaks off).
+    type Script = Vec<Option<HubResponse>>;
+
+    fn passed(first: bool, age_ms: u64) -> Option<HubResponse> {
+        Some(HubResponse::Passed(TrialPass {
+            first,
+            paid: PAID,
+            age_ms,
+            gear: None,
+        }))
+    }
+
+    const PAID: Reward = Reward {
+        coin: 2,
+        kits: 3,
+        ammo: false,
+    };
+
+    /// A zone's link to a hub that follows `script`, and how many reports it has had.
+    async fn link(script: Script) -> (Arc<HubLink>, Arc<Mutex<u32>>) {
+        let identity = Identity::generate(&[gm_hub::HUB_SERVER_NAME, "localhost"]).unwrap();
+        let cert = identity.cert_der().to_vec();
+        let endpoint = quinn::Endpoint::server(
+            hub_server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let addr = endpoint.local_addr().unwrap();
+        let had = Arc::new(Mutex::new(0));
+        let count = had.clone();
+        tokio::spawn(async move {
+            let mut script = VecDeque::from(script);
+            let conn = endpoint.accept().await.unwrap().await.unwrap();
+            while let Ok((mut send, mut recv)) = conn.accept_bi().await {
+                control::recv_frame(&mut recv).await.unwrap();
+                let asked = control::recv_any(&mut recv).await.unwrap().unwrap();
+                let answer = match asked {
+                    HubRequest::ZoneHello { .. } => Some(HubResponse::Registered {
+                        public_key: HubKey::generate().public_key(),
+                    }),
+                    HubRequest::Trial { .. } => {
+                        *count.lock().unwrap() += 1;
+                        script.pop_front().expect("no report was expected")
+                    }
+                    other => panic!("{other:?}"),
+                };
+                let Some(answer) = answer else {
+                    send.reset(0u32.into()).unwrap();
+                    continue;
+                };
+                send.write_all(&HUB_PREAMBLE).await.unwrap();
+                control::send_any(&mut send, &answer).await.unwrap();
+                send.finish().unwrap();
+            }
+        });
+        let link = HubLink::connect(HubLinkConfig {
+            addr,
+            cert_der: cert,
+            zone: "dungeon".into(),
+            secret: SECRET.into(),
+            map: "dungeon".into(),
+            map_hash: 0,
+            public_addr: "127.0.0.1:9".parse().unwrap(),
+            zone_cert_der: vec![1],
+            web: None,
+            min_trust: 0,
+            requires: Vec::new(),
+            max_players: 1,
+        })
+        .await
+        .expect("the zone registers");
+        (link, had)
+    }
+
+    async fn report(link: &HubLink) -> Result<(bool, Reward), String> {
+        let pass = link.trial(1, "hall".into(), 90).await?;
+        Ok((pass.first, pass.paid))
+    }
+
+    /// One error of the hub's database, and one moment without a free connection, do not
+    /// lose a pass: the report is made again, as it is to a hub that was busy.
+    #[tokio::test]
+    async fn a_pass_is_reported_again_after_the_hub_s_own_error() {
+        let broke = || Some(HubResponse::Err(HubError::Internal));
+        let (link, had) = link(vec![broke(), broke(), passed(true, 0)]).await;
+        assert_eq!(report(&link).await, Ok((true, PAID)));
+        assert_eq!(*had.lock().unwrap(), 3);
+    }
+
+    /// What will not change by asking again is not asked again.
+    #[tokio::test]
+    async fn a_refused_pass_is_reported_once() {
+        let (link, had) = link(vec![Some(HubResponse::Err(HubError::Unauthorized))]).await;
+        assert!(report(&link).await.is_err());
+        assert_eq!(*had.lock().unwrap(), 1);
+    }
+
+    /// The hub wrote the pass and its answer was lost: the report made again finds the row
+    /// it wrote itself a moment ago, and the card says the first pass and what it paid. A
+    /// row older than the report is another pass's: not the first, and nothing paid.
+    #[tokio::test]
+    async fn a_report_whose_answer_was_lost_is_still_the_first_pass() {
+        let hour = 3_600_000;
+        let (link, had) = link(vec![None, passed(false, 200), passed(false, hour)]).await;
+        assert_eq!(report(&link).await, Ok((true, PAID)));
+        assert_eq!(*had.lock().unwrap(), 2);
+        assert_eq!(report(&link).await, Ok((false, Reward::default())));
+    }
+}

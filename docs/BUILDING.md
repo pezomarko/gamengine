@@ -84,6 +84,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--headless` | render offscreen, no window; used by CI |
 | `--software` | force the software Vulkan adapter (lavapipe) |
 | `--no-scenery` | the map's props are not drawn (LOOK.md 16): what they cost, by difference. A page of a dev build takes `?no-scenery=1` |
+| `--stalls N` | headless and offline: N stalls open on the first tiles of the map's market, as a zone would tell them (LOOK.md 17.3): a market street to look at and to measure. With `--stall-boxes` (or `--no-scenery`) they are the boxes a stall was; `--stall-boxes` does the same to a zone's stalls |
 | `--size WxH` | window or offscreen size (default 1280x720) |
 | `--screenshot out.ppm` | headless only: write the last frame as a binary PPM |
 | `--connect ADDR` | join a zone instead of playing offline (see Multiplayer) |
@@ -744,6 +745,45 @@ explain. The browser builds have caps and no baseline (`[web]`, `SIZES_ONLY=1
 scripts/check-web.sh`); every client pull request reports what it adds to the native client
 and to both of them.
 
+## CI's binaries: fetched, not built again (2026-12-24)
+
+The fast lane (`ci.yml`) builds the release client and both browser builds on every push to a
+pull request and to `main`, to measure them. It keeps them now, with the servers beside them,
+as three artifacts named by the head commit, for **three days**:
+
+| Artifact | Made by | Holds |
+|---|---|---|
+| `client-SHA` | the `sizes` job, also when a size gate failed | `gm-client` |
+| `web-SHA` | the `sizes` job | what a page serves of `target/web/`: `index.html`, `boot.js`, both `.wasm` with their glue, `assets/` |
+| `servers-SHA` | the job `release servers and tools` | `gm-hub`, `gm-ingest-worker`, `gm-server`, `gm-bot`, `gm-tools`, `examples/clipboard` (the screens gate's) |
+
+```sh
+scripts/dev/ci-bin.sh 176 target/ci-176                    # a pull request, a pushed branch or commit, or HEAD
+scripts/dev/ci-bin.sh HEAD target/ci-mine client           # the client alone (also: servers, web)
+scripts/dev/stage.sh up  --slot 6 --bin target/ci-176      # and run, journey, web: the same --bin
+
+# the gate scripts run target/release and target/web: in a worktree with no release build of its own
+mkdir -p target/release && ln -sfn "$PWD"/target/ci-176/{gm-*,examples} target/release/ && ln -sfn ci-176/web target/web
+SKIP_BUILD=1 SKIP_TESTS=1 scripts/check-items.sh --desktop
+```
+
+- An artifact is there as soon as its own job is done: ask before the tests have finished.
+  Exit 3 means "not built yet", 4 "GitHub has none" (expired, the job failed, a run older than
+  the artifacts), each with what to do about it.
+- **What a pull request builds is its head merged with the `main` of that moment**, not the
+  head. `DIR/BUILT-FROM` names all three commits. A stage plays the maps and content of
+  `DIR/../..` when there are some there, so a directory under the checkout's `target/` plays
+  that checkout's; when they are not the ones the binaries were built with, `ci-bin.sh` says so
+  and names the merge that makes them the same.
+- A directory holds one commit's binaries: another commit's are refused, and so is a directory
+  with binaries that did not come from there. A new push is a new directory; `cargo clean`
+  takes them all.
+- The servers' job is not one of `main`'s required checks and no gate: a merge does not wait
+  for it. It reads the cache the desktop gates write on `main` and writes none (the
+  repository's 10 GB of cache are full). An upload that fails does not fail the `sizes` job.
+
+Still built here: a debug build for the tests, and a branch that is not pushed.
+
 ## A stage per slot: the whole game, played by script, in pictures (2026-12-23)
 
 `scripts/dev/stage.sh` is how a change to a screen, a map or a model is **looked at**: a
@@ -774,13 +814,13 @@ scripts/dev/stage.sh down --slot 6
 
 | Command | What it does |
 |---|---|
-| `up --slot S [--bin DIR] [--fresh] [--people "GROUPS"]` | The stack on the slot. The town gets a stall keeper, Bojan, two strollers, and the arena four duelists (`--people` names other groups of `play.sh`'s `GM_PLAY_PEOPLE`; `""` nobody); the dummies, the smith and the sparring master are the zone's own. `--fresh` wipes the slot's accounts and characters. `--bin DIR`: another checkout's `target/release`; its maps and content are then played too (`DIR/../..`), and later commands on the slot use the same binaries. |
+| `up --slot S [--bin DIR] [--fresh] [--people "GROUPS"]` | The stack on the slot. The town gets a stall keeper, Bojan, two strollers, and the arena four duelists (`--people` names other groups of `play.sh`'s `GM_PLAY_PEOPLE`; `""` nobody); the dummies, the smith and the sparring master are the zone's own. `--fresh` wipes the slot's accounts and characters. `--bin DIR`: another checkout's `target/release`; its maps and content are then played too (`DIR/../..`), and later commands on the slot use the same binaries. A directory `scripts/dev/ci-bin.sh` filled is one too ("CI's binaries" above). |
 | `down --slot S`, `status --slot S` | |
 | `run --slot S --script FILE --out DIR [--size WxH] [--settings FILE] [--name NAME] [--timeout SECS] [-- CLIENT ARGS]` | An Xvfb of the run's size on the slot's display, the client on the software GPU with no sound and a settings file of this run alone (the slot's hub in it; `--settings` gives another), playing `FILE` with `--shots DIR`. The pictures are packed after the run (the client stores them, 6 MB each) and each is checked: there, decodable, not one flat colour. The client's log is `DIR/NAME.log`. Exit 0 only when the script reached `quit` and every picture is good; a failure prints the script's line, the step it was in and what the screen showed. `-- --offline --map assets/maps/built/town.bsp` runs without a stack. |
 | `journey --slot S --out DIR [--mode action\|rpg\|fps] [--body KEY] [--only "NN NN"] [--character NAME]` | The parts of `scripts/dev/journey/` in order, with what an operator does between them (below). A new account and character each time (`Sola175513`: body, mode, the time), so it runs again without `--fresh`. `--only "20 30" --character NAME` runs those parts for a character an earlier journey into the same `DIR` made. |
 | `sheet DIR [--out FILE] [--cols N]` | A contact sheet (`DIR/sheet.png`), 480-wide thumbnails, four a row. |
 | `diff DIR DIR...` | Per picture of the first directory: the share of pixels that differ from the same name in the others (a channel more than 8 of 255 apart) and the box around them. |
-| `web --slot S --out DIR [--build webgl\|webgpu]` | The first beats in a browser build (`scripts/build-web.sh` first; Node 22 or later): the page's own form, a body, the build, the list, the town, the menu, in headless Chromium at a 1920×1080 page. `webgl` (the default) runs on Chromium's software GPU; `webgpu` on the machine's GPU, because the software GPU leaves a WebGPU canvas white in a picture of the page. A page's pictures are its driver's: `say shot NAME` in `journey/web.ui`, taken by `web-run.mjs --shots DIR` when it reads the line, so a `sleep` stands on both sides of each. |
+| `web --slot S --out DIR [--build webgl\|webgpu] [--bin DIR]` | The first beats in a browser build (`scripts/build-web.sh` first, or `--bin DIR` with a `web/` in it from `scripts/dev/ci-bin.sh`; Node 22 or later): the page's own form, a body, the build, the list, the town, the menu, in headless Chromium at a 1920×1080 page. `webgl` (the default) runs on Chromium's software GPU; `webgpu` on the machine's GPU, because the software GPU leaves a WebGPU canvas white in a picture of the page. A page's pictures are its driver's: `say shot NAME` in `journey/web.ui`, taken by `web-run.mjs --shots DIR` when it reads the line, so a `sleep` stands on both sides of each. |
 | `place --slot S NAME ZONE X,Y,Z YAW`, `play --slot S ARGS...` | An offline character put somewhere (asked again for six seconds while the zone it left still holds it); `play.sh` on the slot (`give NAME`, `rite NAME FORM`, `gm EMAIL`, `hub ARGS`, `psql ARGS`). |
 
 **The journey** is small scripts, one a sitting of a player, that whoever changes a screen
@@ -1213,8 +1253,16 @@ Dungeon Road and its gate.
 - **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
   one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
   down) and `open:arena` (raised): the client draws the one the character's journey says
-  (LOOK.md 16.1). What is made of brushes stays so: the well, the signposts (their arms point
-  where the places are), the fence, the long rack, the lanterns, the awnings, the signs.
+  (LOOK.md 16.1).
+- **What was brushes and is a model is both** (LOOK.md 17): the well's roof, the signposts,
+  the lanterns, the two hanging signs, the anvil, the smith's tools, the long rack and the
+  range's fence are built of the brushes they were, every face `trigger` (`unseen(..)`:
+  solid, shadowing, not drawn), and `props.rs` stands the pack's model over them without a
+  collider of its own. So the nav graph is what it was (3,916 nodes) and a model is scaled
+  to its brushes, not the other way. A new thing of this kind in the town is written the
+  same way only if something already stands on its ground; else it is a prop with its
+  row's colliders, as the cart is. An unseen brush must be a detail (`m.detail`): one of
+  the world cuts a hole in the floor under it.
 - **Surfaces** are one table (`surf` in `town.rs`): new tiles are put in there.
 - **What no eye reaches is `skip`** (`houses.rs`, `BEHIND`; the far slopes marked
   `unseen`): solid, undrawn, no lightmap. Drawing it cost 0.5 MB. Whoever opens a new view
@@ -1225,9 +1273,10 @@ Rejected: the three range dummies on one line (the plan's: the 8 m target hid th
 two); a drawn town wall outside the houses (seen from nowhere); a signpost on the axis
 north of the arch (it stood in the first view).
 
-The market's awnings are on the houses round it: a stall brings its own roof, and one of
-brushes over a tile gave every occupied stall two. The boards on the signposts and over the
-tavern's and the smithy's doors are blank until the interface draws the `gm_sign` words.
+The market's awnings are on the houses round it: a stall brings its own roof (the pack's `stall`, drawn by the client where a keeper opens one: LOOK.md
+17.3), and one of brushes over a tile gave every occupied stall two. The boards on the
+signposts are blank until the interface draws the `gm_sign` words on them (where each
+board is: LOOK.md 17.4); the tavern's and the smithy's hanging signs have no words.
 The banners and awnings are plain cloth and a dark band: `base.wad` has no red or blue one.
 
 A town that is not one open space needs its bots to find their way (`gm-bot`): a vendor
