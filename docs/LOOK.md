@@ -51,7 +51,7 @@ v9).
 | `frame(rect, piece)` | a **nine-slice**: the piece's corners unscaled (a texel a pixel at the atlas's own scale), its edges stretched one way, its middle both ways; insets come from the atlas's piece table |
 | `wedge(centre, radius, from, to, colour)` | a filled circular sector in sixteenths of a turn, as a fan of triangles: the cooldown sweep |
 | `layer(n)` | everything after this goes to layer `n` (0 plates and wells, 1 bodies drawn into the screen (5), 2 pictures and text, 3 the tooltip and the dragged icon, 4 the cursor, unused); the HUD issues one draw per layer in order. The game's own HUD (3) stays on layer 0 in call order, so a screen's plates cover it as they covered the bars before there were layers |
-| `text` with a `font` | `Font::Small` (the five-by-seven of today), `Font::Text` (the atlas's proportional face, a line of 12 dots), `Font::Title` (a line of 18); a face not in the atlas falls back to `Small` |
+| `text_in` a face | `FaceId::Small` (the built-in five-by-seven: what there is before a bundle) and the skin's six (2.3); a face not in the atlas falls back to `Small`. A screen names a `ui::Style`, not a face (2.5) |
 
 An icon drawn in a slot or a portrait is recorded as `Seen { kind: Image, text: <icon key>
 }` (`item/sword`, `portrait/striker_mail`), so a test or a script asks `expect image
@@ -84,61 +84,93 @@ at start and asks every frame for the atlas of the scale it draws at
 once (in a browser: fetches it), and until it is here the HUD draws with what it has, the
 same layout, coarser. A scale without an atlas takes the densest one under it. The
 sampler magnifies with nearest (a nine-slice's middle, a thinner atlas standing in) and
-minifies with linear (small print at half the scale, a panel that had to give way to a
-small window).
+minifies with linear (a panel that had to give way to a small window). Nothing is drawn at
+a part of the scale any more (2026-12-23): small print is a face of its own (2.3).
 
 The five-by-seven glyphs of `font.rs` are copied into each too (a dot a square of the
 density), so the client draws with one texture whether an atlas loaded or not: the
 **built-in fallback atlas is made as RGBA8 at start** from the same glyph bitmaps (white,
 the dot as alpha), at density 1.
 
-Pieces the toolkit asks for, by name (`skin.toml` maps each to a picture and its insets):
+The pieces the toolkit asks for, by name, are the skin's (2.5: 88 of them; `skin.toml` maps
+each to a picture and its insets in dots, and the tool refuses a piece its list does not
+know, and a list entry the skin lacks). A missing piece draws its fallback (a flat plate
+or a line in the palette's colours): what is drawn before the bundle is here.
 
-`panel` `panel_title` `well` `button` `button_hot` `button_down` `button_off` `field`
-`field_focus` `slot` `slot_hot` `slot_picked` `slot_worn` `slot_off` `bar_frame` `bar_fill`
-`portrait_frame` `hotbar_cell` `hotbar_key` `tooltip` `check_off` `check_on` `slider_rail`
-`slider_knob` `scroll_rail` `scroll_knob` `cursor` `cursor_drag` `coin_gold` `coin_silver`
-`mark_new` `mark_taken` `mark_worn`
-
-A missing piece draws its fallback (a plate or a line of today's colours). A tint is the
-colour the old toolkit used (the skin may be greyscale and tinted, or painted).
-
-A piece is `name.png` at one texel a dot, with `name@2x.png`, `name@3x.png` and
+A piece is `name.png` at one texel a dot, and may have `name@2x.png`, `name@3x.png` and
 `name@4x.png` beside it: the same piece drawn finer, each exactly that many times the
 first one's size (the tool refuses another size). A density without a file of its own is
-the first picture enlarged, so one picture is enough to begin with. `skin.toml`'s insets
-are in dots. A nine-slice's middle is stretched, so nothing in a middle may vary along the
-way it is stretched: v1's grain became squares the size of a fingernail; the pieces are
-shaded top to bottom instead (`scripts/dev/skin-gen.py` draws all four densities, each
-four times oversampled).
+the first picture enlarged, each texel a square: for a piece of straight lines counted in
+dots that is no loss, so since 2026-12-23 only the pieces with a slope or a curve have the
+three finer files. A nine-slice's middle is stretched, so nothing in a middle may vary
+along the way it is stretched (v1's grain became squares the size of a fingernail).
 
 ### 2.3 Fonts
 
-Two faces rasterised by the tool from font files in `assets/content/ui/` (OFL or CC0 only,
-named in LICENSES.md), **once per density from the outlines**, with the coverage the
-rasteriser gives as alpha: `Text` (**Fira Sans Medium**) and `Title` (MedievalSharp), each
-for the **same generic set of characters** (13.12, since 2026-10-08; before it ASCII and
-Gaj's ten letters, and a stack read `kit ?3 of 5`): printable ASCII; of the Latin-1
-Supplement the signs `¡ § « ° ± · » ¿` and everything from `À` to `ÿ` (the accented
-letters of the western tongues, `×` and `÷` among them); Latin Extended-A whole, `Ā` to `ž`
-(Gaj's letters, and the Polish, Czech, Slovak, Hungarian, Romanian, Turkish and the rest);
-and the typographic marks the game and its players write, `– — ‘ ’ “ ” … ‹ › • − → €`: 308
-characters (`gm_tools::content::charset`). A character the font has no glyph for is left
-out of that face rather than baked as the font's box (MedievalSharp lacks `→`), and the
-client draws what a face lacks as `?`, as before. `skin.toml` gives each its height in dots
-from the top of its ascenders to the bottom of its descenders (15.5 and 20). The metrics
-are made for layouts and are the same at every density: the **ascent** is the height of
-the face's capitals to the nearest dot (9 and 14: the baseline lies that far under the
-line's top, and an accent stands over the line), the **line** is that and the descent (12
-and 19), an **advance** is the outline's own to the nearest quarter of a dot (the pen
-runs in quarters and each glyph lands on a whole pixel). The client knows nothing of
-TrueType. The scale rule is CLIENT.md 3's (whole dots, 1–4 by the frame or the setting);
-layouts count in dots as before.
+**Six faces** (2026-12-23; two until then: Text at 15.5 and Title at 20, both with all 308
+characters) rasterised by the tool from the font files in `assets/content/ui/` (OFL or CC0
+only, named in LICENSES.md), **once per density from the outlines**, with the coverage the
+rasteriser gives as alpha. `skin.toml` gives each its height in dots from the top of its
+ascenders to the bottom of its descenders (Fira Sans: 1.2 em, so 13.2 is an em of 11 dots,
+22 px at 1080p, where a dot is two pixels). The tool's `FACES` gives each its id in the
+atlas and **what it is rasterised for: as few characters as the strings it carries allow**,
+because a glyph is paid for in all four atlases. Measured by `gm-tools content report
+--atlas` (each atlas assembled again without the face; bytes at 1 / 2 / 3 / 4 texels a dot;
+the atlases whole are 162,438 / 410,637 / 731,659 / 1,067,461, under their caps of 262,144 /
+524,288 / 917,504 / 1,310,720; they were 141,823 / 378,887 / 689,707 / 995,058 with two faces):
 
-The words of the game's own HUD (the bars' numbers, the hotbar's keys and names, the
-squad, the messages, the corner hints) are in the text face too when the atlas has it
-(`Hud::print`, `Hud::label`), and small print (the corner hint, a slot's name that is
-wider than the slot) is the same face at half the scale, never under one. The
+| `ui::Style` | `FaceId` (atlas id) | Font, `skin.toml` size | px at 1080p | Line / capitals (dots) | Characters | Bytes in the atlases |
+|---|---|---|---|---|---|---|
+| `Small` | `Caption` (3) | Fira Sans Medium 10.8 | 18 | 9 / 7 | 118: `Words` | 5,763 / 13,070 / 20,193 / 27,668 |
+| `Text` | `Text` (1) | Fira Sans Medium 13.2 | 22 | 11 / 8 | 308: `All` | 17,416 / 39,612 / 60,569 / 84,328 |
+| `Head` | `Head` (4) | Fira Sans Medium 16.8 | 28 | 14 / 10 | 118: `Words` | 9,956 / 21,453 / 30,966 / 44,627 |
+| `Big` | `Big` (5) | Fira Sans Medium 24 | 40 | 19 / 14 | 88: `Fixed` | 11,927 / 24,910 / 37,396 / 50,463 |
+| `Title` | `Title` (2) | Gamengine Title 20 | 35 | 19 / 14 | 88: `Fixed` | 11,384 / 26,840 / 41,144 / 58,369 |
+| `Display` | `Display` (6) | Gamengine Title 34 | 60 | 31 / 23 | 70: `Headline` | 17,287 / 39,730 / 62,298 / 88,324 |
+
+- `All` (the text face alone: what a person may type, and what another tongue needs):
+  printable ASCII; of the Latin-1 Supplement the signs `¡ § « ° ± · » ¿` and everything
+  from `À` to `ÿ` (`×` and `÷` among them); Latin Extended-A whole, `Ā` to `ž`; and the
+  typographic marks `– — ‘ ’ “ ” … ‹ › • − → €` (13.12).
+- `Words` (the game's own words and people's names: captions, key caps, names): printable
+  ASCII, Gaj's ten letters (all a name may hold beyond ASCII, CLIENT.md 7) and the marks
+  the game writes, `° · × – — ‘ ’ “ ” … • − →`. A tongue with other letters adds them to
+  `charset`.
+- `Fixed` (a title, a name on a banner, a number over a body): letters, Gaj's, digits, the
+  space and `. , ! ? ' - : & ( ) / + % × −`.
+- `Headline`: letters, digits, the space and `. , ! ? ' - :`.
+
+A character the font has no glyph for is left out of that face rather than baked as the
+font's box (the title font lacks `→`), and the client draws what a face lacks as `?`: so
+**chat and anything typed is drawn in `Text`**, and a name from data never in `Title` or
+`Display`. The metrics are made for layouts and are the same at every density: the
+**ascent** is the height of the face's capitals to the nearest dot (the baseline lies that
+far under the line's top, and an accent stands over the line), the **line** is that and the
+descent, an **advance** is the outline's own to the nearest quarter of a dot (the pen runs
+in quarters and each glyph lands on a whole pixel). The client knows nothing of TrueType.
+The scale rule is CLIENT.md 3's (whole dots, 1 to 4 by the frame or the setting); every
+face is drawn at the whole scale, so a texel is a pixel: the least text on any screen is
+`Small`, 18 px at 1080p.
+
+**The title face** is "Gamengine Title" (`gm_title.ttf`): MedievalSharp with a small `w`
+that reads. MedievalSharp's own is the uncial one, a `u` with a second bowl: at the Title
+and the Display size "Town" read as "Toun", "Bow" as "Bou", "How do you play?" as "Hou do
+you play?", "Show me the way" as "Shou me the uay", "New character" as "Neu character"
+(rendered and looked at on 2026-12-23; "Who are you?" and "The Warden" read, their `W`
+being the capital). `scripts/dev/title-face.py` (fontTools) gives the small `w` the
+capital's own construction, two of the font's small `v` crossed, and renames the font,
+"MedievalSharp" being a reserved font name of its licence (LICENSES.md). Rejected: sending
+each misreading string to the head face (the place the game opens in is "Town": the title
+face would have been the exception on its own screens); Almendra Bold, Macondo, IM Fell
+English SC, New Rocker and Metamorphous (rendered beside it: the first four read, but each
+changes the look the mockups are drawn in; Metamorphous's `d` is uncial and misreads). The
+rule stays: **fixed strings only** (stages, places, a window's or a card's title), never a
+name from data, which is `Head` (`ui.heading`, a name over a body, is in the head face).
+
+The words of the game's own HUD are in these faces too when the atlas has them: its lines
+in `Text` (`Hud::print`, `Hud::label`), its small print (a key's cap, a count, a bar's
+label and numbers, a name over a body, the corner hint) in `Caption` (`Hud::small`), the
+own name in `Head`, a number over a body in `Big`, `Head` or `Text` by whose it is. The
 five-by-seven face remains what is drawn without a bundle.
 
 ### 2.4 Widgets
@@ -168,7 +200,98 @@ Kept: label, button, field, list, check, slider, paragraph. New:
   the held prop, idle, turning as the pointer drags across it.
 - **Portrait**: a 32-dot icon from the manifest (CONTENT.md 5.3: the look the body is
   drawn in, head and shoulders) in a `portrait_frame`.
-- **Bar** with a frame piece and a tinted fill, numbers inside.
+- **Bar** with a track piece and a tinted fill, numbers inside. (The HUD's own bars have
+  their label before and their numbers after the track since 2026-12-23: never on the fill.)
+
+### 2.5 The skin (2026-12-23)
+
+**The rule: wood holds your things, paper is the game speaking.** Dark oak windows and
+plates with a bronze line for tools (bars, the hotbar, the bag, the character); parchment
+with ink for what the game tells (a tracker, a prompt, a card, the map). The contract is
+the mockups (`campaign/specs/ui-mockups/`, 2026-12-23): everything is flat and counted in
+dots, lines one dot wide, no curve, no gradient along a stretched middle.
+
+**The palette** is one table, `assets/content/ui/palette.toml` (54 colours with what each
+is for). `scripts/dev/skin-gen.py` draws the pieces from it and writes it as the client's
+constants (`ui/theme/palette.rs`, in linear light: the HUD's shader multiplies in linear
+light and the surface is sRGB, so a colour of the table and a piece painted in it are the
+same pixel); `ui/theme.rs` names the roles (`TEXT` is bone, `FAINT` dim, `FOCUS` gold,
+`WARN` the red of a loss, `PLATE`, `WELL`, `PICKED`, `HEALTH`, `STAMINA`, `MANA`, `SHINE`)
+and two tests hold it: `the_theme_is_the_palette`, and `every_ink_reads_on_its_ground`,
+which computes WCAG's contrast of every ink on every shade of its ground and refuses one
+under 4.5 to 1:
+
+| Ink (`ui::Ink`) | On wood | oak `#241a14` | well `#15100d` | button `#35271d` | picked row `#3a2c1f` | a plate over white | On paper | paper `#eadfc4` | inset `#dccfae` |
+|---|---|---|---|---|---|---|---|---|---|
+| `Bone` | `#f4ecdb` | 14.5 | 16.1 | 12.2 | 11.5 | 13.3 | `#2a2018` | 12.0 | 10.3 |
+| `Dim` | `#c2b49c` | 8.4 | 9.3 | 7.1 | 6.6 | 7.7 | `#5a4b39` | 6.3 | 5.4 |
+| `Off` | `#a39480` | 5.8 | 6.4 | 4.9 | 4.6 | 5.3 | `#665743` | 5.3 | 4.5 |
+| `Gold` | `#f3cf6a` | 11.3 | 12.5 | 9.6 | 8.9 | 10.4 | `#9a2a1f` (the red ink) | 5.8 | 5.0 |
+| `Good` | `#7cc25e` | 7.9 | 8.8 | 6.7 | 6.2 | 7.3 | `#296427` | 5.4 | 4.6 |
+| `Bad` | `#ee7060` | 5.8 | 6.4 | 4.9 | 4.6 | 5.3 | `#9a2a1f` | 5.8 | 5.0 |
+
+Three colours differ from the mockups' `mock.css` for this: `bad` (`#e5604f` was 3.9 on the
+picked row and 4.2 on a button), the green ink (`#2c6a2a` was 4.2 on the inset) and the
+lead button when off (`#8f7b4c` held ink at 3.9; now `#a38d58`, 4.9). A plate is `#1b1410`
+at 94%: nothing informational stands on a see-through ground (the old `hud::SHADE`, black
+at 55%, is gone). The words on a piece stand on the piece: a key cap on wood is paper and
+carries ink, the open tab, the picked segment and the lead button carry ink, a button
+carries bone even on a card (`theme::ground_on`).
+
+**The pieces** (88; names are what the toolkit asks for):
+
+- wood: `window` (a dark line, a bronze line, a dark bronze line, the lit upper edge),
+  `window_bar`, `tab`, `tab_on`, `plate`, `well`, `tooltip` and its pointer `tooltip_tip`
+  (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `chip_good`, `chip_bad`, `row_on`;
+- buttons and choices: `button`, `button_hot`, `button_down`, `button_off`, the one lead
+  button of a screen `button_lead` (`_hot`, `_down`, `_off`: gold with a darker foot, ink
+  words), `focus_ring`, `seg`, `seg_on`, `step`, `step_on`, `step_done`, `keycap` (paper,
+  ink, a two-dot foot: a key is drawn as a key) and `keycap_dark` (the same on paper),
+  `field`, `field_focus`, `check_off`, `check_on` (and `_paper` of both), `pip`, `pip_on`,
+  `slider_rail`, `slider_knob`, `scroll_rail`, `scroll_knob`;
+- bars: `bar_track`, `bar_track_paper`, `bar_fill` (white, tinted), `bar_tick`;
+- cells, slots, portraits: `cell`, `cell_locked`, `cell_next` (gold line: the next to be
+  earned), `cell_new` (gold halo), `slot`, `slot_hot`, `slot_picked`, `slot_worn`,
+  `slot_off`, `slot_ghost_<place>` (six silhouettes, gm-content's `Place`),
+  `portrait_frame`, `portrait_foe`;
+- paper: `paper`, `paper_inset`, `stud` (a card's four corner studs), `row_on_paper`;
+- marks: `lock`, `mark_done`, `mark_here` (white, tinted), `mark_new`, `mark_taken`,
+  `mark_worn`, `waypoint`, `edge_arrow` (`_down`, `_left`, `_up`), `ring_self` (solid),
+  `ring_ally` (dashed), `ring_foe` (double: shape as well as colour), `coin_gold`,
+  `coin_silver`, `cursor`, `cursor_drag`.
+
+The old skin's `panel`, `panel_title`, `bar_frame`, `hotbar_cell` and `hotbar_key` are gone
+(their call sites ask for `window`, `window_bar`, `bar_track`, `cell`, `keycap`). All 88
+together cost 8,079 / 15,876 / 23,044 / 36,264 bytes in the four atlases (measured as the
+faces are, 2.3); the three rings alone were 16 KB over the four atlases at 32 dots and are 24.
+
+**The glyphs of kinds** are icons, not pieces (`icons/kind_<kind>.png`, key `kind/<kind>`;
+gm-tools `KINDS`: attack, second, guard, skill, spell, signature, item): what a cell shows
+of an ability or a thing that has no picture of its own, a bone mark on the cell's own
+ground. The same script draws them; the icon sheets to come may repaint them.
+
+**To change the skin**: edit `palette.toml` or `scripts/dev/skin-gen.py`, then
+
+```sh
+scripts/dev/skin-gen.py            # Pillow: the pieces, skin.toml, the kinds, ui/theme/palette.rs
+scripts/dev/title-face.py          # fontTools: only when the title font's source changes
+cargo run -q -p gm-tools -- content build
+cargo run -q -p gm-tools -- content report --atlas    # what each face and the pieces cost
+cargo test -p gm-client theme                          # the palette held, every contrast computed
+```
+
+No picture of the skin is edited by hand: the PNGs are the script's output, and the script
+removes a PNG in `assets/content/ui/` that it did not write.
+
+**Rejected.** Fractional UI scales (a hairline of 1.5 px, two more atlases; the type scale
+gives the sizes between). Keeping the old piece names as second names of the new pictures
+(a leftover is a thing to explain). A fill with its lit edge painted in (a tinted picture
+can only darken: the body of a bar would be off its palette colour; the edge is `SHINE`
+laid over, white at 22%). The pieces at four drawn densities each (a flat piece enlarged is
+the same picture: 178 files where there would be 352). A dimmer ink for a row that is off
+(`OFF_DIM`: anything under `off` is below 4.5 to 1; it is `off` now). The title and big
+faces with every ASCII sign (the 19 signs no title holds, and rings of 32 dots where 24
+do, were 67 KB over the four atlases).
 
 UI scripts (CLIENT.md 9) gain `hover NAME` (the pointer there), `drag NAME TARGET` (a
 press on the first, the pointer moved a quarter of the way a frame, let go on the second:
@@ -184,7 +307,10 @@ runs unchanged.
 
 ### 3.1 Top left: the own body
 
-A `portrait_frame` with the own portrait, the name, and the three bars (health, stamina,
+(2026-12-23, with the skin: one `plate` holds the portrait in its `portrait_frame`, the
+name in the head face, and each bar in a `bar_track` with its label before it and its
+numbers after it, in small print, never on the fill. The rest of this paragraph is as it
+was.) A `portrait_frame` with the own portrait, the name, and the three bars (health, stamina,
 focus) in `bar_frame`s with numbers, as today's bars but framed; aspects as the two element
 colours on the frame's rim; the armour class as the frame's metal. Under it, **party
 frames**: one per other member present (PARTY.md 8; health is on the wire for party
@@ -197,7 +323,8 @@ One cell per ability of the kit in the order a hand finds them: `LMB` primary, `
 secondary, `X` guard (`C` until 2026-10-22), `1`–`4` the actives (Shift is also 1: `sim_input`); `app::hotbar`
 makes the cells, and `--report` prints them (`hotbar=LMB:sword:ready:1.00,...`: key,
 ability, state, how ready). Each cell: the
-ability's icon (CONTENT.md 3), its key in a `hotbar_key` tab, and its state, read from the
+ability's icon (CONTENT.md 3), its key on a `keycap` at the cell's upper left corner (ink
+on paper, in small print; a `hotbar_key` tab until 2026-12-23), and its state, read from the
 own predicted mover (`Mover::cooldowns[slot]` against the predicted tick, the ability's
 `cooldown.ticks`, its `cost`, the own stamina and focus, `statuses.silenced()` for an
 elemental):
@@ -252,8 +379,10 @@ with green.
 ### 3.4 Glyphs
 
 An ability or status without a picture is drawn by the client as its name in the cell
-(`sword`, `firebolt`, `parry`; whole, all the hotbar's names in small print when any of
-them is wider than a cell; a status's as much as fits), in the HUD's words: plain on
+(`sword`, `firebolt`, `parry`; all the hotbar's names in the small face, a word a line (a
+key's `_` parts are words), when any of them is wider than a cell in the text face: at
+half the scale and cut, "illusion_sl", until 2026-12-23; a status's as much as fits), in
+the HUD's words: plain on
 purpose, so that a missing picture is seen and fixed, but a new ability has a cell the
 moment it exists. (v0 proposed glyphs by verb kind; the letters say more for
 less, and the pictures are the plan: CONTENT.md 8.) An item with a model gets its icon
@@ -599,7 +728,7 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 
 | Number | Proposed | Why |
 |---|---|---|
-| `max_bundle_bytes` | 1,441,792 (2026-12-23; 2.5 MiB for the props and the clips too until then) | the interface's part of the bundle as one client fetches it: the manifest, `ui.gma` and the largest other atlas; measured 1,149,418. The art of the bundle is `[art]`'s alone (CONTENT.md 4) |
+| `max_bundle_bytes` | 1,441,792 (2026-12-23; 2.5 MiB for the props and the clips too until then) | the interface's part of the bundle as one client fetches it: the manifest, `ui.gma` and the largest other atlas; measured 1,149,418, and 1,242,436 with the skin's six faces (2.3). The art of the bundle is `[art]`'s alone (CONTENT.md 4) |
 | `max_prop_gmm_bytes` | 131,072 | CONTENT.md 4 |
 | `max_atlas_bytes_1` to `_4` (2026-12-23) | 262,144 / 524,288 / 917,504 / 1,310,720 | one atlas at one to four texels a dot, in place of the single `max_atlas_bytes` (917,504 at the end, 524,288 here at first), which gated only the finest and was removed the same day: a client fetches `ui.gma` before the first screen and the one of its scale after; measured 130,586 / 339,166 / 606,322 / 863,359. The skin and the faces; icon sheets of their own (`icons*.gma`) are art (`[art]`, CONTENT.md 4) |
 | `max_webgpu_wasm_bytes` (WEB.md 9) | 2,097,152 | raised from 1 MiB by the director (9); the phase reports what it added |
