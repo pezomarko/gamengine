@@ -217,57 +217,60 @@ wait screen game
 expect "Aldric: hello from the screens"
 key Escape
 wait screen menu
-click Keys
+click #menu.keys
 wait screen keys
-expect "keys: action style"
-expect "your first skill, too"
-expect "say something"
-click Back
+expect "Control style: Action"
+expect "First skill, held"
+expect "Say something"
+click #keys.close
 wait screen menu
-click Settings
+click #menu.settings
 wait screen settings
-click "size of text 2"
-click Back
+expect #settings.volume says "70%"
+click #settings.size.medium
+click #settings.close
 wait screen menu
-click Travel
+click #menu.travel
 wait screen travel
-click "arena  arena"
-click Go
+click #travel.row.arena
+expect #travel.go on
+click #travel.go
 wait screen game
 expect "Arena · Esc"
 key Escape
 wait screen menu
-click Travel
+click #menu.travel
 wait screen travel
-expect "arena  arena  here"
-click "town  town"
-click Go
+expect #travel.row.arena
+expect "You are here"
+click #travel.row.town
+click #travel.go
 wait screen game
 expect "Town · Esc"
 key Escape
 wait screen menu
-click Travel
+click #menu.travel
 wait screen travel
-expect "town  town  here"
-click "arena  arena"
-click Go
+click #travel.row.arena
+key Enter
 wait screen game
 expect "Arena · Esc"
 key Escape
 wait screen menu
-click Travel
+click #menu.travel
 wait screen travel
-expect "arena  arena  here"
-click Back
+click #travel.row.arena
+expect #travel.go off
+click #travel.close
 wait screen menu
-click Leave
+click #menu.leave
 wait screen characters
 expect "Elder  |  "
 expect "in arena  |  played"
 say rounds begin
 EOF
     for _ in $(seq 1 "$ROUNDS"); do
-      printf 'click Play\nwait screen game\nkey Escape\nwait screen menu\nclick Leave\nwait screen characters\n'
+      printf 'click Play\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.leave\nwait screen characters\n'
     done
     printf 'say rounds end\nexpect "in arena  |  played"\nsleep 1\nquit\n'
   } > "$tmp/cold.ui"
@@ -340,7 +343,7 @@ where Play
 wait screen game
 say playing
 wait screen menu
-where Quit
+where #menu.quit
 EOF
   "${on[@]}" target/release/examples/clipboard "a long password" 120 > "$tmp/clipboard.log" 2>&1 &
   pids+=("$!")
@@ -364,7 +367,7 @@ EOF
     "${x[@]}" click 1
     told "playing" || return 1
     "${x[@]}" key Escape
-    for _ in $(seq 1 600); do at="$(spot Quit)"; [[ -n "$at" ]] && break; kill -0 $pid 2>/dev/null || return 1; sleep 0.05; done
+    for _ in $(seq 1 600); do at="$(spot '#menu.quit')"; [[ -n "$at" ]] && break; kill -0 $pid 2>/dev/null || return 1; sleep 0.05; done
     [[ -n "$at" ]] || return 1
     # shellcheck disable=SC2086
     "${x[@]}" mousemove $at
@@ -383,7 +386,7 @@ EOF
     echo "note: this build ships a client.toml (a hub of its own): the screen for no hub was not run"
   else
     : > "$tmp/nohub.toml"
-    printf 'wait screen title\nexpect "No hub is named"\nclick "Walk around offline"\nwait screen game\nkey Escape\nwait screen menu\nclick Quit\nsleep 30\n' > "$tmp/nohub.ui"
+    printf 'wait screen title\nexpect "No game server"\nclick #title.walk_around_offline\nwait screen game\nkey Escape\nwait screen menu\nclick #menu.quit\nsleep 30\n' > "$tmp/nohub.ui"
     if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "$ROOT/target/release/gm-client" --software \
          --settings "$tmp/nohub.toml" --ui-script "$tmp/nohub.ui") > "$tmp/nohub.log" 2>&1; then
       ok "with no hub named: the screen that says so, the offline walk, the menu, Quit"
@@ -415,10 +418,10 @@ browser() {
     # follows it is drawn on the canvas.
     script="$(creation_steps "$name" soldier Soldier action; printf '%s\n' 'click Play' 'wait screen game' \
       "expect \"Crier$build: hello from a bot\"" 'key Enter' 'wait screen chat' "type hello from $build" 'key Enter' \
-      'wait screen game' 'key Escape' 'wait screen menu' 'click Travel' 'wait screen travel' \
-      'click "arena  arena"' 'click Go' 'wait screen game' 'expect "Arena · Esc"' 'key Escape' 'wait screen menu' \
-      'click Travel' 'wait screen travel' 'expect "arena  arena  here"' 'click Back' 'wait screen menu' \
-      'click Leave' 'wait screen characters' 'expect "Soldier  |  "' 'expect "in arena  |  played"' 'quit')"
+      'wait screen game' 'key Escape' 'wait screen menu' 'click #menu.travel' 'wait screen travel' \
+      'click #travel.row.arena' 'click #travel.go' 'wait screen game' 'expect "Arena · Esc"' 'key Escape' 'wait screen menu' \
+      'click #menu.travel' 'wait screen travel' 'click #travel.row.arena' 'expect #travel.go off' 'click #travel.close' 'wait screen menu' \
+      'click #menu.leave' 'wait screen characters' 'expect "Soldier  |  "' 'expect "in arena  |  played"' 'quit')"
     local query; query="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$script")"
     local extra=""; [[ "$build" == webgl ]] && extra="&gl=1"
     crier "Crier$build" 150 "$tmp/crier-$build.log"

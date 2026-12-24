@@ -682,7 +682,12 @@ impl App {
                 token,
                 web,
             } => self.on_travel_ticket(zone, addr, cert_der, token, web),
-            FromZone::TravelRefused(reason) => self.zone_noted(format!("travel refused: {reason}")),
+            // Said in the card that asked for the travel, when one did (CLIENT.md 4.6).
+            FromZone::TravelRefused(reason) => {
+                if !self.travel_refused(&reason) {
+                    self.zone_noted(format!("travel refused: {reason}"));
+                }
+            }
             FromZone::Roster(players) => self.on_roster(players),
             FromZone::PlayerInfo {
                 id,

@@ -98,7 +98,7 @@ the same format with icons alone, fetched after the atlas and bound as the HUD's
 texture (`Hud::set_icons`); `Hud::icon` looks there first. The atlas keeps what is drawn
 before a sheet arrives: the kinds' glyphs, the elements, the materials, what is baked.
 
-The pieces the toolkit asks for, by name, are the skin's (2.5: 88 of them; `skin.toml` maps
+The pieces the toolkit asks for, by name, are the skin's (2.5: 92 of them; `skin.toml` maps
 each to a picture and its insets in dots, and the tool refuses a piece its list does not
 know, and a list entry the skin lacks). A missing piece draws its fallback (a flat plate
 or a line in the palette's colours): what is drawn before the bundle is here.
@@ -231,7 +231,7 @@ under 4.5 to 1:
 |---|---|---|---|---|---|---|---|---|---|
 | `Bone` | `#f4ecdb` | 14.5 | 16.1 | 12.2 | 11.5 | 13.3 | `#2a2018` | 12.0 | 10.3 |
 | `Dim` | `#c2b49c` | 8.4 | 9.3 | 7.1 | 6.6 | 7.7 | `#5a4b39` | 6.3 | 5.4 |
-| `Off` | `#a39480` | 5.8 | 6.4 | 4.9 | 4.6 | 5.3 | `#665743` | 5.3 | 4.5 |
+| `Off` | `#a39480` | 5.8 | 6.4 | 4.9 | 4.6 | 5.3 | `#625340` | 5.6 | 4.8 |
 | `Gold` | `#f3cf6a` | 11.3 | 12.5 | 9.6 | 8.9 | 10.4 | `#9a2a1f` (the red ink) | 5.8 | 5.0 |
 | `Good` | `#7cc25e` | 7.9 | 8.8 | 6.7 | 6.2 | 7.3 | `#296427` | 5.4 | 4.6 |
 | `Bad` | `#ee7060` | 5.8 | 6.4 | 4.9 | 4.6 | 5.3 | `#9a2a1f` | 5.8 | 5.0 |
@@ -244,17 +244,18 @@ at 55%, is gone). The words on a piece stand on the piece: a key cap on wood is 
 carries ink, the open tab, the picked segment and the lead button carry ink, a button
 carries bone even on a card (`theme::ground_on`).
 
-**The pieces** (88; names are what the toolkit asks for):
+**The pieces** (92; names are what the toolkit asks for):
 
 - wood: `window` (a dark line, a bronze line, a dark bronze line, the lit upper edge),
   `window_bar`, `tab`, `tab_on`, `plate`, `well`, `tooltip` and its pointer `tooltip_tip`
   (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `chip_good`, `chip_bad`, `row_on`;
 - buttons and choices: `button`, `button_hot`, `button_down`, `button_off`, the one lead
   button of a screen `button_lead` (`_hot`, `_down`, `_off`: gold with a darker foot, ink
-  words), `focus_ring`, `seg`, `seg_on`, `step`, `step_on`, `step_done`, `keycap` (paper,
+  words), `focus_ring`, `seg`, `seg_on` (on a card `seg_paper` and `seg_on_paper`: there the
+  picked one is the dark one, so that it stands out from its ground as on wood), `step`, `step_on`, `step_done`, `keycap` (paper,
   ink, a two-dot foot: a key is drawn as a key) and `keycap_dark` (the same on paper),
   `field`, `field_focus`, `check_off`, `check_on` (and `_paper` of both), `pip`, `pip_on`,
-  `slider_rail`, `slider_knob`, `scroll_rail`, `scroll_knob`;
+  `slider_rail`, `slider_knob`, `scroll_rail`, `scroll_knob` (and `_paper` of both);
 - bars: `bar_track`, `bar_track_paper`, `bar_fill` (white, tinted), `bar_tick`;
 - cells, slots, portraits: `cell`, `cell_locked`, `cell_next` (gold line: the next to be
   earned), `cell_new` (gold halo), `slot`, `slot_hot`, `slot_picked`, `slot_worn`,

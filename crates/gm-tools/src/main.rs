@@ -20,6 +20,7 @@ mod title;
 mod town;
 mod vocab;
 mod wad;
+mod web;
 mod words;
 
 use std::path::PathBuf;
@@ -90,6 +91,19 @@ enum Cmd {
     Art {
         #[command(subcommand)]
         cmd: scenery::ArtCmd,
+    },
+    /// The browser page's share of the game's data (docs/WEB.md 5): its strings as
+    /// `page.en.json` and its two faces, cut to the characters the game's own faces draw,
+    /// as `fonts/*.ttf`.
+    Web {
+        #[arg(long, default_value = "assets/words/en.toml")]
+        words: PathBuf,
+        /// The interface's directory: `skin.toml` and the faces it names.
+        #[arg(long, default_value = "assets/content/ui")]
+        ui: PathBuf,
+        /// The directory to write under, `target/web/assets` by custom.
+        #[arg(long)]
+        out: PathBuf,
     },
 }
 
@@ -358,6 +372,7 @@ fn main() -> Result<()> {
         Cmd::Content { cmd } => content::run(cmd),
         Cmd::Art { cmd } => scenery::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
+        Cmd::Web { words, ui, out } => web::run(&words, &ui, &out),
         Cmd::Wad {
             cmd:
                 WadCmd::Make {

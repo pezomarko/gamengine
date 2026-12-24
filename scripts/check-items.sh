@@ -244,7 +244,7 @@ key Escape
 wait screen game
 key Escape
 wait screen menu
-click Inventory
+click #menu.inventory
 wait screen inventory
 expect "sword  slash +3.6%  worn"
 click Storage
