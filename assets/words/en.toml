@@ -3303,13 +3303,13 @@ text = "The coin for this went to {who}: a stage pays an account once."   # the 
 [said.room_shut]
 text = "{place} is shut to you until {stage} is yours."            # at the edge of a room behind one's own stage's
 [said.out_of_turn]
-text = "{stage} comes first. This fight counts for you once that is yours."   # the hub's refusal of a pass that came too early
+text = "{stage} comes first. Win there, then fight here again."   # the hub's refusal of a pass that came too early
 [said.room_empty]
 text = "{place} is empty. Its enemies come back for you."          # a cleared room somebody needs, as it enters
 [said.room_returns_for]
 text = "The enemies of {place} come back for {who}."               # the same, to everybody else who stands there
 [said.room_bare]
-text = "So soon they carry nothing."                              # after either of the two, for the Warden
+text = "They carry nothing this time."                              # after either of the two, for the Warden
 [said.room_back_in]
 text = "Its enemies are back in {secs}."                          # the tracker's countdown, right under the stage's task
 [said.room_bare_fight]

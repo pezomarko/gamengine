@@ -77,7 +77,7 @@ mod tests {
         );
         assert_eq!(
             out_of_turn("yard"),
-            "The Yard comes first. This fight counts for you once that is yours."
+            "The Yard comes first. Win there, then fight here again."
         );
         assert_eq!(
             returns("hall", "", false),
@@ -85,7 +85,7 @@ mod tests {
         );
         assert_eq!(
             returns("warden", "Ana", true),
-            "The enemies of the Warden's Chamber come back for Ana. So soon they carry nothing."
+            "The enemies of the Warden's Chamber come back for Ana. They carry nothing this time."
         );
         assert_eq!(
             bare_fight("warden"),
