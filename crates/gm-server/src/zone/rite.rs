@@ -1,24 +1,274 @@
 //! The rite as an act (START.md 3.2): `E` at a `gm_altar` asks the hub for the rite's
 //! card; the bind fixes the build, wakes the Essence in the weapon chosen and opens the
-//! arena. The zone vouches for the place and the moment (alive, in person, at an altar,
-//! out of a fight); the hub does the rest in one transaction.
+//! arena. The zone vouches for the place and the moment (a hub's character, alive, in
+//! person, at an altar, out of a fight, its own and its squad's); the hub does the rest
+//! in one transaction (`gm-hub/src/rite.rs`).
 //!
-//! Not built yet: both asks are answered `words::NOT_BUILT`.
+//! **The card and the bind are tied.** The hub sends, with the card, the number of the
+//! build it shows; the zone keeps it for the body and the bind carries it back, so the
+//! hub binds the build that was shown or nothing. A bind no card came before is refused
+//! here.
+//!
+//! **A bind is asked once and its answer is waited for**, however late: the player is
+//! told once that it is late, nothing else is asked for the character meanwhile (the
+//! gate it shares with a change of build), and when the answer comes the rite is done
+//! or it is not, and the player is told which. What the client reads after a bind, in
+//! this order: `Bound { form }`, then what the reading after it brings (`take_reading`):
+//! `Journey` (bound), `Worn` when the kit changed (the signature, when the weapon in
+//! hand holds the Essence), `Unlocked` for the signature when an Essence woke, and
+//! `Unlocked` for the arena.
+//!
+//! Every sentence here is the words table's (`said.*`).
 
+use super::words::{W, because, w};
 use super::*;
+use crate::hub_link::BindAnswer;
 
 impl Run {
-    /// `ClientEvent::Altar`.
+    /// Who may ask an altar for anything, and of whom: a hub's character, alive and in
+    /// person, within reach of a `gm_altar` (the stall's rule), out of the fight lock,
+    /// and neither it nor its squad on an engaged encounter's ledger. `Err`: the words
+    /// for the player.
+    fn at_altar(&self, id: EntityId) -> Result<(Arc<HubLink>, CharacterId), &'static str> {
+        let (Some(link), Some(slot)) = (self.cfg.hub.clone(), self.hub_slots.get(&id)) else {
+            return Err(w(W::SaidNotNowText));
+        };
+        let p = self
+            .zone
+            .player(id)
+            .filter(|p| p.alive && !p.ghost)
+            .ok_or(w(W::SaidNotNowText))?;
+        let feet = p.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
+        if !self
+            .world
+            .altars
+            .iter()
+            .any(|&altar| stall_in_reach(altar.into(), feet.into()))
+        {
+            return Err(w(W::SaidRiteFarText));
+        }
+        let fight = self
+            .zone
+            .rate
+            .ms_to_ticks(self.cfg.gear_after_fight.as_millis() as u32);
+        if p.fought_within(self.zone.tick, fight) {
+            return Err(w(W::SaidNotInFightText));
+        }
+        if self.director.engaged(id) {
+            return Err(w(W::SaidBuildFightGoesOnText));
+        }
+        Ok((link, slot.character))
+    }
+
+    /// `ClientEvent::Altar`: the card is asked of the hub. Looking changes nothing and
+    /// may be done as often as wanted; an answer that does not come in the zone's
+    /// patience is said so and dropped.
     pub(super) fn on_altar(&mut self, id: EntityId) {
-        if let Some(session) = self.sessions.get(&id) {
-            session.send_control(FromZone::Rite(Err(words::NOT_BUILT.into())));
+        let asked = self.at_altar(id);
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let (link, character) = match asked {
+            Ok(ok) => ok,
+            Err(why) => {
+                session.send_control(FromZone::Rite(Err(why.into())));
+                return;
+            }
+        };
+        if self.build_asks.contains(&character) || !session.begin_gear_request() {
+            session.send_control(FromZone::Rite(Err(w(W::SaidOneAtATimeText).into())));
+            return;
+        }
+        let tx = self.event_tx.clone();
+        tokio::spawn(async move {
+            let result = tokio::time::timeout(HUB_PATIENCE, link.rite_view(character))
+                .await
+                .unwrap_or_else(|_| Err(w(W::SaidNoAnswerText).to_string()));
+            let _ = tx
+                .send(ClientEvent::RiteShown {
+                    id,
+                    character,
+                    result,
+                })
+                .await;
+        });
+    }
+
+    /// `ClientEvent::RiteShown`: the hub's card goes to the client that asked, and the
+    /// number of the build it shows is kept for the body's bind. The card is the hub's
+    /// word on the character, so two things the zone may have missed are caught up
+    /// from it: a newer build than the body wears, and a rite whose answer never came.
+    pub(super) fn on_rite_shown(
+        &mut self,
+        id: EntityId,
+        character: CharacterId,
+        result: Result<(control::RiteCard, u64), String>,
+    ) {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        if !session.end_gear_request() {
+            return;
+        }
+        let (card, seq) = match result {
+            Ok(shown) => shown,
+            Err(why) => {
+                session.send_control(FromZone::Rite(Err(why)));
+                return;
+            }
+        };
+        let Some(slot) = self
+            .hub_slots
+            .get_mut(&id)
+            .filter(|slot| slot.character == character)
+        else {
+            return;
+        };
+        slot.rite_card = Some(seq);
+        let missed_the_rite = card.bound && !slot.journey.bound;
+        let newer_build = seq > slot.build_seq;
+        session.send_control(FromZone::Rite(Ok(card)));
+        if newer_build {
+            self.catch_up_build(id, character, seq);
+        }
+        if missed_the_rite {
+            self.read_again(character);
         }
     }
 
-    /// `ClientEvent::Bind`.
-    pub(super) fn on_bind(&mut self, id: EntityId, _item: Option<i64>) {
-        if let Some(session) = self.sessions.get(&id) {
-            session.send_control(FromZone::Rite(Err(words::NOT_BUILT.into())));
+    /// `ClientEvent::Bind`: the rite is asked of the hub, for the build of the card this
+    /// body was last shown.
+    pub(super) fn on_bind(&mut self, id: EntityId, item: Option<i64>) {
+        let asked = self.at_altar(id);
+        let shown = self.hub_slots.get(&id).and_then(|slot| slot.rite_card);
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let refuse = |session: &Session, why: &str| {
+            session.send_control(FromZone::Rite(Err(why.to_string())));
+        };
+        let (link, character) = match asked {
+            Ok(ok) => ok,
+            Err(why) => return refuse(session, why),
+        };
+        let Some(seq) = shown else {
+            return refuse(session, w(W::SaidRiteNoCardText));
+        };
+        // One ask at a time, of the session and of the character (the gates a change of
+        // build holds): the bind and a change of build do not cross here either.
+        if self.build_asks.contains(&character) || !session.begin_gear_request() {
+            return refuse(session, w(W::SaidOneAtATimeText));
         }
+        self.build_asks.insert(character);
+        let tx = self.event_tx.clone();
+        let patience = self.cfg.build_patience;
+        tokio::spawn(async move {
+            let bound = |result, tell| ClientEvent::RiteBound {
+                id,
+                character,
+                result,
+                tell,
+            };
+            let asked = link.bind(character, item, seq);
+            tokio::pin!(asked);
+            match tokio::time::timeout(patience, &mut asked).await {
+                Ok(result) => {
+                    let _ = tx.send(bound(result, true)).await;
+                }
+                Err(_) => {
+                    // The player is told, once. The hub may have performed the rite or
+                    // may perform it yet: what it answers in the end is what happened.
+                    let _ = tx.send(ClientEvent::RiteLate { id }).await;
+                    let late = asked.await;
+                    let _ = tx.send(bound(late, false)).await;
+                }
+            }
+        });
+    }
+
+    /// `ClientEvent::RiteLate`: the zone's patience with the hub is over. The player is
+    /// told; the gates stay shut until the answer is in (`on_rite_bound`).
+    pub(super) fn on_rite_late(&mut self, id: EntityId) {
+        if let Some(s) = self.sessions.get(&id) {
+            s.send_control(FromZone::Rite(Err(w(W::SaidRiteLateText).into())));
+        }
+    }
+
+    /// `ClientEvent::RiteBound`: the hub's answer to a bind, in time (`tell`) or after
+    /// the player was told that it is late. Done: `Bound` goes to the client of the
+    /// body the character has now, first; then the reading after the rite is taken
+    /// (`Journey`, `Worn`, `Unlocked` follow from it), or asked for when the hub could
+    /// not make one. Refused: in words, as the answer to the bind, or in a line of the
+    /// zone when the player had been told to wait.
+    pub(super) fn on_rite_bound(
+        &mut self,
+        id: EntityId,
+        character: CharacterId,
+        result: Result<BindAnswer, String>,
+        tell: bool,
+    ) {
+        self.build_asks.remove(&character);
+        let waited = self
+            .sessions
+            .get_mut(&id)
+            .is_some_and(|s| s.end_gear_request());
+        match result {
+            Ok(BindAnswer { form, reading }) => {
+                let form = form.as_deref().and_then(|key| self.pack.find(key));
+                info!(character, ?form, late = !tell, "the rite is done");
+                if let Some(body) = self.body_of(character) {
+                    if let Some(slot) = self.hub_slots.get_mut(&body) {
+                        slot.rite_card = None;
+                    }
+                    if let Some(s) = self.sessions.get(&body) {
+                        s.send_control(FromZone::Bound { form });
+                    }
+                }
+                match reading {
+                    // (To the body the character has now, if it is the newer; kept for
+                    // the one that arrives otherwise: as any reading.)
+                    Some(reading) => self.on_worn(id, character, 0, Ok(reading), false),
+                    None => self.read_again(character),
+                }
+            }
+            Err(why) => {
+                let Some(s) = self.sessions.get(&id).filter(|_| waited) else {
+                    return;
+                };
+                if tell {
+                    s.send_control(FromZone::Rite(Err(why)));
+                } else {
+                    zone_line(s, because(W::SaidRiteLateRefusedText, &why));
+                }
+            }
+        }
+    }
+
+    /// The hub is asked what it holds for `character` (its build and a reading), when
+    /// the zone knows it has missed something: the answer is taken as any word of the
+    /// hub's on a build (`on_build_set`). Nothing is asked while an ask for the
+    /// character is out: that answer brings a reading too.
+    fn read_again(&mut self, character: CharacterId) {
+        let Some(link) = self.cfg.hub.clone() else {
+            return;
+        };
+        if !self.build_asks.insert(character) {
+            return;
+        }
+        let tx = self.event_tx.clone();
+        tokio::spawn(async move {
+            let result = link.build(character).await;
+            if let Err(why) = &result {
+                warn!(character, %why, "the hub was asked for a reading after the rite");
+            }
+            let _ = tx
+                .send(ClientEvent::BuildSet {
+                    id: 0,
+                    character,
+                    result,
+                    tell: false,
+                })
+                .await;
+        });
     }
 }

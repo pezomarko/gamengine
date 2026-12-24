@@ -178,9 +178,8 @@ start() {
     echo $! >>"$D/pids"
   }
   zone town $((P + 2)) --hz 20
-  # The arena is for the bound (the trial `rite`). Until the rite is an act a player can
-  # perform (START.md 3.2), the Warden's fall opens it too: any one of the two.
-  zone arena $((P + 4)) --replay-dir "$D/replays" --requires warden,rite
+  # The arena is for the bound (the trial `rite`: the rite at an altar, START.md 3.2).
+  zone arena $((P + 4)) --replay-dir "$D/replays" --requires rite
   zone dungeon $((P + 6)) --squads --recruits ironclad,mender,frostweaver --arrive-at-entry
   # The zones are up when each has written its certificate and ticks (a loaded machine
   # takes longer than the second and a half this used to sleep: the people then found

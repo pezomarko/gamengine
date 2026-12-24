@@ -9,14 +9,15 @@ use std::time::Duration;
 use gm_core::build::Build;
 use gm_hub_proto::protocol::{
     CharacterId, CharacterState, EconReply, GearReading, HiredAvatar, HubError, HubNotice,
-    HubRequest, HubResponse, ModelRef, PartyReading, PartyReply, SessionToken, StallSummary,
-    TokenPayload, TrialPass, ZoneEconOp, ZoneId, ZonePartyOp, ZoneTicket, now_secs,
+    HubRequest, HubResponse, ModelRef, PartyReading, PartyReply, RiteCard, SessionToken,
+    StallSummary, TokenPayload, TrialPass, ZoneEconOp, ZoneId, ZonePartyOp, ZoneTicket, now_secs,
 };
 use gm_hub_proto::{HubClient, HubClientError, TokenError, TokenVerifier};
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 
 use crate::net::ClientEvent;
+use crate::zone::words::{W, w};
 
 /// A kill is reported this many times at most, a quarter of a second apart at first and
 /// twice as long each time (eight seconds in all).
@@ -75,6 +76,15 @@ pub struct Claimed {
 pub struct BuildAnswer {
     pub seq: u64,
     pub build: Build,
+    pub reading: Option<GearReading>,
+}
+
+/// The hub's answer to a bind (START.md 3.2): the rite is done. The form of the
+/// character's Essence after it (an ability key; none: bound without one), and the
+/// reading made after (none: the hub could not read it).
+#[derive(Clone, Debug, PartialEq)]
+pub struct BindAnswer {
+    pub form: Option<String>,
     pub reading: Option<GearReading>,
 }
 
@@ -364,6 +374,68 @@ impl HubLink {
                 other => Self::words(&other, "infuse"),
             }),
             other => Err(Self::trouble("infuse", &format!("{other:?}"))),
+        }
+    }
+
+    /// The rite's card for a character the zone saw at an altar (START.md 3.2), and the
+    /// number of the build it shows: what a bind must name. `Err`: the words for the
+    /// player. Asked again at will: looking changes nothing.
+    pub async fn rite_view(&self, character: CharacterId) -> Result<(RiteCard, u64), String> {
+        let op = ZoneEconOp::RiteView { character };
+        match self.client.request(&HubRequest::ZoneEcon(op)).await {
+            Ok(HubResponse::Econ(EconReply::Rite { card, build_seq })) => Ok((card, build_seq)),
+            Err(HubClientError::Refused(e)) => Err(Self::rite_words(e, "rite card")),
+            other => {
+                warn!("the hub on a rite card: {other:?}");
+                Err(w(W::SaidNoAnswerText).to_string())
+            }
+        }
+    }
+
+    /// The rite, for a character the zone saw at an altar, alive and out of a fight
+    /// (START.md 3.2): its build, the one of the card numbered `build_seq`, is bound,
+    /// and its Essence wakes in the carried weapon `item` (none: bound without one).
+    /// `Err`: the words for the player.
+    ///
+    /// Asked once and never repeated by itself: a second bind is answered "done", not
+    /// with what the first one did. Where no answer came the rite may be done all the
+    /// same, and the words say how to learn it: the card, asked again, shows `bound`.
+    pub async fn bind(
+        &self,
+        character: CharacterId,
+        item: Option<i64>,
+        build_seq: u64,
+    ) -> Result<BindAnswer, String> {
+        let op = ZoneEconOp::Bind {
+            character,
+            item,
+            build_seq,
+        };
+        match self.client.request(&HubRequest::ZoneEcon(op)).await {
+            Ok(HubResponse::Econ(EconReply::Bound { form, reading })) => {
+                Ok(BindAnswer { form, reading })
+            }
+            Err(HubClientError::Refused(e)) => Err(Self::rite_words(e, "bind")),
+            other => {
+                warn!(character, "the hub on a bind, which may be done: {other:?}");
+                Err(w(W::SaidRiteNoAnswerText).to_string())
+            }
+        }
+    }
+
+    /// What a player is told when the hub refused a request of the rite: the hub's own
+    /// sentence, or the table's for a refusal that is not about the rite.
+    fn rite_words(e: HubError, what: &str) -> String {
+        match e {
+            HubError::Invalid(sentence) => sentence,
+            // The hub does not have the character in this zone: it is on its way
+            // somewhere, or its ghost has only just come back.
+            HubError::Unauthorized => w(W::SaidBetweenPlacesText).to_string(),
+            HubError::Busy => w(W::SaidTryAgainText).to_string(),
+            other => {
+                warn!("the hub on a {what}: {other}");
+                w(W::SaidServerTroubleText).to_string()
+            }
         }
     }
 

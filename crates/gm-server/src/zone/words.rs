@@ -152,7 +152,9 @@ mod tests {
         // What a closed connection carries as its reason is the transport's, and the
         // client's to word (`said.kicked_bad`).
         let transport = ["malformed datagrams"];
-        for file in ["market", "smithy", "social", "conduct", "step", "shrine"] {
+        for file in [
+            "market", "smithy", "social", "conduct", "step", "shrine", "rite",
+        ] {
             let source = std::fs::read_to_string(zone.join(format!("{file}.rs"))).unwrap();
             for quoted in spoken(&source).split('"').skip(1).step_by(2) {
                 let words = quoted.split(' ').filter(|w| w.len() > 1).count();
