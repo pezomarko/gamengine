@@ -1126,6 +1126,22 @@ sound begins in the dumped WAV (samples and seconds, with `--sound-dump`) and th
 still loading. The script's next line runs once every file is whole. A burst has no
 `.seen.tsv`.
 
+**The sound's trace** (2026-12-24, FEEL.md 8): `--sound-trace FILE` writes a line for every
+voice the mixer starts, tabs between: `frame` (the frames presented before it, as a burst's
+table numbers them), `run_s` (when that frame began), `sample` and `wav_s` (where the voice
+begins in the `--sound-dump` WAV: its first sample at 22,050 Hz, and in seconds; `-`
+without a dump), `rule` (what made it, SOUND.md 3: `stance` another body's stance turned,
+`parry-met`, `landing`, `step`, `bolt-made`, `bolt-gone`, `area-made`, `own-shot`,
+`own-area`, `own-strike`, `own-bolt-end`, `own-stagger`, `own-death`, `own-landing`,
+`own-step`, `word-hit`, `word-hurt`, `word-parried` the zone's word of a blow shown, and
+`screen`), `patch`, `pitch`, `left` and `right` (its gain in each ear, written so that
+they read back to the bit), `whose` (`own`, `body`, `bolt`, `area`, `screen`) and `id`
+(the entity), and where (`x y z`, `-` at the listener). With a dump the place is exact: the
+dump takes the queue at the start of the next block it renders, so the voice's first
+sample is the one the trace names (a test renders a dump and finds every traced patch
+there, to the sample, the sample before it silent). Nothing about when or what a cue
+plays changed for it: the cue tests and the twenty patch hashes stand.
+
 **`look` and `hold`** are the game's side of a script: rule 3 of section 6, which the
 screens' commands never reached (`key` is a screen's key). `hold` puts the key into the
 same set the keyboard does (`App::hold_key`, the fingers' way), so the body walks, dodges

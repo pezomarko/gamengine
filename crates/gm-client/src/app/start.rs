@@ -445,6 +445,11 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = app(opts, bsp, palette, sim, start);
+    if let Some(path) = &app.opts.sound_trace {
+        app.sound
+            .trace_into(path)
+            .map_err(|e| format!("--sound-trace {}: {e}", path.display()))?;
+    }
     app.playback = playback;
     app.screens.title = title;
     app.prefs.path = settings_path;

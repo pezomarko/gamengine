@@ -193,6 +193,12 @@ impl App {
         let now = Instant::now();
         let frame_dt = (now - self.clock.last_frame).as_secs_f32();
         self.clock.last_frame = now;
+        // The frame's number and time, for the sound's trace (CLIENT.md 9.1).
+        #[cfg(not(target_arch = "wasm32"))]
+        self.sound.frame_begins(
+            self.clock.presented,
+            (now - self.clock.started).as_secs_f64(),
+        );
         #[cfg(not(target_arch = "wasm32"))]
         self.pasted();
         if !self.run_script(event_loop) {
@@ -1006,7 +1012,7 @@ impl App {
                     secs: (self.clock.last_frame - self.clock.started).as_secs_f64(),
                     render_tick: self.scene.script_seen.render_tick,
                     predicted_tick: self.scene.script_seen.predicted_tick,
-                    wav_sample: None,
+                    wav_sample: self.sound.frame_sample(self.clock.presented),
                     pending: a.avatars.cache.as_ref().map_or(0, |c| c.pending()),
                 };
                 b.keep(row, grab);
