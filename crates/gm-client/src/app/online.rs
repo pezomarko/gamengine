@@ -2666,8 +2666,8 @@ impl App {
         // on since, by another step every frame, and at the next tick the two would meet
         // again (twenty times a second in a town).
         let turned = if free { 0.0 } else { look - c.mover.yaw };
-        let travel = Mat4::from_rotation_z(turned.to_radians())
-            .transform_vector3(c.mover.mv.velocity);
+        let travel =
+            Mat4::from_rotation_z(turned.to_radians()).transform_vector3(c.mover.mv.velocity);
         let facing = self
             .view
             .facings

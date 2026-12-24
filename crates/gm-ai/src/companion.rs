@@ -781,11 +781,13 @@ mod tests {
             (twitches, blips)
         };
         let secs = |t: u32| t as f32 / 64.0;
-        let walks: [(&str, fn(f32) -> (f32, f32)); 4] = [
-            ("straight on", |_| (0.0, 1.0)),
-            ("at a walk", |_| (0.0, 0.5)),
-            ("in a circle", |s| (s * 40.0 % 360.0, 1.0)),
-            ("on and off, there and back", |s| {
+        // (Before 2026-12-24: 1, 2, 39 and 16 twitches at most. There and back the places
+        // round him change sides, and a follower turns to its new one and back with him.)
+        let walks: [(&str, u32, fn(f32) -> (f32, f32)); 4] = [
+            ("straight on", 0, |_| (0.0, 1.0)),
+            ("at a walk", 0, |_| (0.0, 0.5)),
+            ("in a circle", 0, |s| (s * 40.0 % 360.0, 1.0)),
+            ("on and off, there and back", 8, |s| {
                 let leg = (s / 2.0) as u32;
                 (
                     if leg % 4 < 2 { 0.0 } else { 180.0 },
@@ -793,11 +795,12 @@ mod tests {
                 )
             }),
         ];
-        for (how, lead) in walks {
+        for (how, most, lead) in walks {
             let all = following(14 * 64, |t| lead(secs(t)));
             for (i, told) in all.iter().enumerate() {
                 let (twitches, blips) = faults(told);
-                println!("{how}, follower {i}: {twitches} twitches, {blips} stops and starts");
+                let what = format!("{how}, follower {i}: {twitches} twitches, {blips} blips");
+                assert!(twitches <= most && blips <= 2, "{what}");
             }
         }
     }
