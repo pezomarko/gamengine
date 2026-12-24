@@ -1201,10 +1201,9 @@ to the client of the character they are about, and to nobody else.
   trial; until v40 the Hall and the Antechamber, which ask 1 since: any work at all): `own_part` is still sent as a fact, but a client shows
   neither the part nor a rule for such a trial; it reads `own` from the pack
   (`ContentPack.trials`, by `key`) and says the rule only where `own` is above 0 (10 per mille is 1%), and
-  never as a share: at 1% the rule is "you took part", so the tracker says "Strike or heal to
-  make this fight yours." until the player has, "This fight counts for you." after, and a
-  result that did not count says "Strike an enemy or heal an ally yourself, and it is yours."
-  (`stagecard.join_in`, `took_part`, `not_counted_how`, `trialcard.own`; WORDS.md). `last_blow`: its own hand felled the last creature of the
+  never as a share: the rule is "you took part". The sentences are `gm_words::part`'s since
+  v41 (section 47): what counts, by `role`, until the player has a part, that it counts
+  after, and why a fight that was won did not pass. `last_blow`: its own hand felled the last creature of the
   encounter to fall. `party_deaths`: deaths among it and its companions. `helpers`: the
   other bodies of its party on the ledger (companions, and the people of its party), the
   most damage first, five at most, each with its share of the party's damage and of the
