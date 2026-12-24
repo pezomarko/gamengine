@@ -223,6 +223,22 @@ Assembly Mound; the School, which has no door by day.
 **Closed way.** The King's Road north, up into the Gvozd. The word means a wooded mountain:
 the wall that closes the north of the map is the Gvozd itself, and the last king dies on it.
 
+## What the Mudflood left
+
+One trace in each land (`FLOOD.md` 3). The director's, provisional; the content places them.
+
+| Land | The trace |
+|---|---|
+| Pomer | The Undercroft's lowest course: blocks no engine could set. |
+| Quarry Hills | The quarrymen cut through red earth to the white stone, and sometimes reach a rib. |
+| Perun's Brow | The Brow is a brow: the people say the mountain is a forehead. |
+| Five Churches | Five low mounds in a row under the five churches: the knuckles of a hand. |
+| The Saltmarsh | The Sunken Court is a first floor under the mud; its upper windows are its doors. |
+| Mirine | The empire's walls stand on older ones, of blocks five times the size. |
+| The Unsworn Shore | A reef that is a spine, running out to sea: the corsairs' breakwater. |
+| Queen's Vale | The long hill by the mill is called the Sleeper. Children are told not to dig there. |
+| The Ponor | The swallow-hole where the mud of this country drained, with whatever went down in it. |
+
 ## 11. Rejected
 
 - **Real towns inside the nine lands.** Nin, Knin, Biograd, Solin, Split and Zadar lie

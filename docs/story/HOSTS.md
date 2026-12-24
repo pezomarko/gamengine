@@ -277,6 +277,14 @@ a lair or a hunt, never as a field of them.
 A player is therefore seldom the only one fighting a host. Where two meet, there is a third
 thing to do: watch, pick a side for an hour, or take what both are fighting over.
 
+## The Buried: the Giants
+
+The first host is dead. The Giants of the Making (*stari divovi*, fifty metres tall) lie
+under the Mudflood's earth in every land, and are places, not creatures (`FLOOD.md`). Every
+living thing this chapter calls a giant, a cyclops or a titan is of the short kin or a
+thing made in a Giant's image. Their bone, their buried houses and what crawls in them are
+for the lands and the bosses to use.
+
 ## 17. Rejected
 
 - **Croatian folklore only.** It was the director's first plan; Josip widened it the same

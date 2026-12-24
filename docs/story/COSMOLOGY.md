@@ -8,6 +8,10 @@ what is scholars' reconstruction and what is ours is sorted in the research doss
 
 Status (2026-12-24): v0, the director's. Nothing in the game changes with it.
 
+**Read `FLOOD.md` first.** The Making is God's (Josip, 2026-12-24): he made men and the
+Giants, and buried the vile in the Mudflood. The old faith tells the same making and does
+not say the name; its seven powers hold the world, they did not make it.
+
 ## 1. The Tree
 
 The world is an oak.

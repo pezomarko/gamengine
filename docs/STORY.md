@@ -39,7 +39,16 @@ city in the middle of the map is Pomer; and the creatures, the bosses, the heroe
 strangers come from the whole fantasy repertoire, with Croatia's own folklore among it and
 not instead of it.
 
+A fourth instruction came the same day: the Making, the Giants and the Mudflood. It is
+quoted in full in `docs/story/FLOOD.md` 1 and is canon.
+
 ## 2. The story in one page
+
+**Before all of it** (Josip, 2026-12-24; `docs/story/FLOOD.md`). Ten thousand years ago God
+made men, and Giants fifty metres tall to help them build the world. The Giants and most
+men turned vile, and God buried them in a flood of mud over the whole earth. One man in a
+hundred lived. Everything below is the history of their children, on ground that is that
+mud, among hills that are Giants.
 
 The Croats came to a ruined land and took it by an oath. Seven led them, five brothers and
 two sisters, and where each of them swore, a stone was set. For four hundred years the oath
@@ -121,6 +130,9 @@ that Zvonimir died in his bed. The world is built on the legend, and says so: la
   green year, thunder of the one above, stone of the one below, wind of the one who scatters.
 
 ## 5. The Chronicle in six ages
+
+Before the six ages stands the first, ten thousand years back: the Making, the Giants and
+the Mudflood (`docs/story/FLOOD.md`).
 
 | Age | Years | What it is | What it left in the land |
 |---|---|---|---|
@@ -232,6 +244,7 @@ is the unforgiving ecosystem of PLAN.md 0, as a story.
 |---|---|---|
 | The foundation | this file | v0, 2026-12-24 |
 | The research dossier: the Chronicle, the realm, myth and folklore, the fantasy archetypes and their local anchors, the genre's structure, names, seeds | `docs/story/research/` | written: seven files, 2026-12-24 |
+| The Making, the Giants and the Mudflood | `docs/story/FLOOD.md` | v0, 2026-12-24 |
 | The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24 |
 | Creatures, bosses, people, quests | `docs/story/content/` | being written |
 
@@ -245,6 +258,8 @@ Nothing waits for these.
 - **Where each land lies on the real map.** Only Pomer and Quarry Hills are fixed; section 7
   assumes the starting valley is south, because the Yard's gateway faces south.
 - **Whether the king is met in person**, and where his hall stands in Pomer.
+- **The Giants.** Whether one still lives under the mud, what the vileness was, and who
+  made the elder peoples (`docs/story/FLOOD.md` 6).
 - **The king's name.** Josip wrote Svačić, as every street does. The dossier
   (`research/01-chronicle.md` 3.23) shows it is a nineteenth-century misreading of Snačić,
   his kindred, and that the sources call him Petar and nothing more. Proposed: in the world
