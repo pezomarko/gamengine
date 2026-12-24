@@ -412,7 +412,7 @@ pub fn check_avatar(path: &Path) -> Result<Report> {
 
 /// The frame of one of the cast (CONTENT.md 3.2, 7.3): `models/creatures/<model>.glb` is
 /// ingested for the frame of the row that names it, a creature's or a preset's (by its
-/// `model`, or by the row's own name).
+/// `model`, or by the row's own name), or a `[[look]]` of avatars.toml (a trader's).
 fn cast_frame(path: &Path, name: &str) -> Result<Option<gm_core::vocab::ArchetypeFrame>> {
     // (A creature is named by its `key`, a preset by its `name`.)
     #[derive(Deserialize)]
@@ -428,12 +428,14 @@ fn cast_frame(path: &Path, name: &str) -> Result<Option<gm_core::vocab::Archetyp
         creature: Vec<Row>,
         #[serde(default)]
         build: Vec<Row>,
+        #[serde(default)]
+        look: Vec<Row>,
     }
     let Some(root) = path.parent().and_then(Path::parent).and_then(Path::parent) else {
         return Ok(None);
     };
     let mut rows = Vec::new();
-    for table in ["creatures.toml", "builds.toml"] {
+    for table in ["creatures.toml", "builds.toml", "avatars.toml"] {
         let file = root.join(table);
         if !file.exists() {
             continue;
@@ -444,6 +446,7 @@ fn cast_frame(path: &Path, name: &str) -> Result<Option<gm_core::vocab::Archetyp
             toml::from_str(&text).with_context(|| format!("parsing {}", file.display()))?;
         rows.extend(parsed.creature);
         rows.extend(parsed.build);
+        rows.extend(parsed.look);
     }
     // (A model made before its row names it is still the row's of its own name.)
     let named = rows
@@ -660,9 +663,13 @@ mod tests {
             frame("ironclad"),
             Some(gm_core::vocab::ArchetypeFrame::Colossus)
         );
-        // The keeper is nobody's row yet.
-        assert_eq!(frame("keeper"), None);
+        // A trader's is a `[[look]]` of avatars.toml; a model no row names has no frame.
+        assert_eq!(
+            frame("keeper"),
+            Some(gm_core::vocab::ArchetypeFrame::Striker)
+        );
+        assert_eq!(frame("nobody"), None);
         let report = check_creature(&dir.join("keeper.glb")).expect("the file reads");
-        assert!(report.violations.is_empty() && report.summary.contains("no row names it yet"));
+        assert!(report.violations.is_empty(), "{:?}", report.violations);
     }
 }

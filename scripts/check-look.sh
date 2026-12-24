@@ -195,7 +195,7 @@ stamp() { # log, text, pid
 hp=$((20000 + RANDOM % 20000))
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
-  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --start-zone town \
+  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
   --web-listen 127.0.0.1:$((hp + 1)) --web-info-out "$tmp/hub-web.json" > "$tmp/hub.log" 2>&1 &
 hub_pid=$!; pids+=("$hub_pid")
 for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && break; kill -0 $hub_pid 2>/dev/null || break; sleep 0.1; done
@@ -219,7 +219,10 @@ started $town_pid "the town" "$tmp/town.log"
 # 2026-10-13 a hand holds what is worn in it and nothing else, LOOK.md 6.1, and a bot
 # wears nothing; the props held and loaded are the character's own sword and the hammer of the
 # town's smith.)
-target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-password --register --character Walker \
+# (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+GM_BOT_PASSWORD=walker-password "${hub[@]}" --bot-accounts walker@bots.test > "$tmp/mark.log" 2>&1 \
+  || { show "$tmp/mark.log"; echo "FAIL: the walker's account was not made"; exit 1; }
+target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-password --character Walker \
   --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold --maps-dir assets/maps/built > "$tmp/walker.log" 2>&1 &
 pids+=("$!")
 # What the operator does for a character made by a client: a place before the smith, facing
@@ -249,7 +252,9 @@ provide() { # character
 # 3.6% more dealt and 40 / 1140 = 3.5% less taken since MATRIX.md 19, 2026-10-19; both 2.0%
 # before. The slot holds the soldier's own tin sword from its first second, START.md 4,
 # 2026-12-24. The iron one is the same model and no change of look, so the dagger goes into
-# the hand between them: two changes for the zone to announce.)
+# the hand between them: two changes for the zone to announce. The inventory's cells by
+# their ids since 2026-12-24, and the iron sword, beside the tin one of its template, by
+# what its cell says: 3.6% is "+4%" in whole per cents, WORDS.md 3.5.)
 dressing() {
   cat <<'EOS'
 wait screen game
@@ -258,18 +263,21 @@ say in the town
 key I
 wait screen inventory
 expect image item/sword
-click Equipment
-expect "weapon: sword"
+click #bag.gear
+wait #sheet.place.weapon
+expect #sheet.place.weapon says "Sword"
 say inventory
-drag "dagger  slash +3.6%" weapon
-expect "weapon: dagger"
-drag "sword  slash +3.6%" weapon
-expect "weapon: sword"
-expect "sword  slash +3.6%  worn"
+drag #bag.item.dagger #sheet.place.weapon
+expect #sheet.place.weapon says "Dagger"
+drag "Sword  Slash damage +4%" #sheet.place.weapon
+expect #sheet.place.weapon says "Sword"
+expect "Sword  Slash damage +4%  Worn"
 say worn
-hover "cuirass  physical -3.5%"
-expect "tooltip: cuirass"
+hover #bag.item.cuirass
+expect "tooltip: Jerkin"
 say tooltip
+key Escape
+wait screen character
 key Escape
 wait screen game
 say armed

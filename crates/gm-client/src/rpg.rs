@@ -114,6 +114,9 @@ pub struct RpgFrame {
     pub buttons: u16,
     pub ability: u8,
     pub target: u32,
+    /// The action let go on this tick because no path leads to where it would reach: the
+    /// player is told (MODES.md 5.3).
+    pub no_way: Option<Act>,
 }
 
 impl Rpg {
@@ -291,7 +294,7 @@ impl Rpg {
     }
 
     /// The kit's slot an action names.
-    fn slot_of(kit: &Kit, act: Act) -> Option<u8> {
+    pub fn slot_of(kit: &Kit, act: Act) -> Option<u8> {
         match act {
             Act::Primary => kit.primary,
             Act::Secondary => kit.secondary,
@@ -415,8 +418,9 @@ impl Rpg {
                     self.walk = None;
                 }
                 if steer.blocked {
-                    self.act = None;
-                    self.placed = None;
+                    let act = self.act.take().map(|(act, _)| act);
+                    let placed = self.placed.take().map(|(act, _)| act);
+                    out.no_way = act.or(placed);
                 }
             } else {
                 let wish = (steer.toward - pos).truncate().normalize_or_zero();
@@ -449,6 +453,9 @@ pub fn orbit_camera(
         desired
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod reach_tests;
 
 #[cfg(test)]
 mod tests {

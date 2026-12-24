@@ -12,8 +12,9 @@
 # Decided 2026-12-23 (the director, on the journey lead's plan): the body skill is the
 # character's from the first second, so the ladder has three cells to give: the Yard opens
 # the second move and pays 1 silver; the Gate opens the weapon's spell (earned before the
-# Hall's pack, where it is used); the Hall pays the spoils (3 kits, 2 silver, the shot
-# filled: used in the Antechamber and at the Warden); the Antechamber is the cleanse
+# Hall's pack, where it is used); the Hall pays the spoils (2 silver, and a refill: the kits
+# up to 3, the shot to a full stack, for the Antechamber and the Warden; who carries that
+# much is given none, ECONOMY.md 12.1); the Antechamber is the cleanse
 # lesson; the Warden's fall lets the rite be performed; the rite opens the signature and
 # the arena. Rejected: the Gate opening "the trick" (the trick is the body skill, which is
 # no longer earned) and the spell at the Hall (it would arrive after the fight it is for).
@@ -22,6 +23,7 @@
 #
 # The coin is at the owner's scale of 2026-12-24 (ECONOMY.md 12.1: "20 silver should be a
 # lot in game, rewards should be more like 1-2 silver"): no reward here is above 2 silver,
+# a stage's is paid once an account (9.2; its other characters pass, and are paid none),
 # and a first journey, creation to the Warden's fall, leaves 5 silver in the purse of one
 # who walked it alone (1 the Yard's, 2 the Hall's, 2 the Warden dropped: creatures.toml).
 # Until then the purse was 20, the Yard paid 30 and the Hall 20.

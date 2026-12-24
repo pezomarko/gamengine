@@ -83,7 +83,7 @@ pub(super) async fn trial(
     hub.db
         .log(&zone, "trial", &format!("{character} {trial} {secs}s"))
         .await;
-    if passed.paid != gm_core::build::Reward::default() {
+    if passed.first && passed.paid != gm_core::build::Reward::default() {
         let p = passed.paid;
         hub.db
             .log(
@@ -121,6 +121,8 @@ pub(super) async fn trial(
     Ok(HubResponse::Passed(TrialPass {
         first: passed.first,
         paid: passed.paid,
+        age_ms: passed.age_ms,
+        coin_went_to: passed.coin_went_to,
         gear,
     }))
 }

@@ -105,7 +105,7 @@ started() { # pid, name, log
 }
 hp=$((20000 + RANDOM % 20000))
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
-  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --start-zone town \
+  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
   --web-listen 127.0.0.1:$((hp + 1)) --web-info-out "$tmp/hub-web.json" > "$tmp/hub.log" 2>&1 &
 hub_pid=$!; pids+=("$hub_pid")
 for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && break; kill -0 $hub_pid 2>/dev/null || break; sleep 0.1; done
@@ -133,7 +133,10 @@ started $arena_pid "the arena" "$tmp/arena.log"
 # hears it.
 crier_pid=
 crier() { # name, seconds, log
-  target/release/gm-bot "${link[@]}" --user "$1@bots.test" --password crier-password --register --character "$1" \
+  # (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+  GM_BOT_PASSWORD=crier-password target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --bot-accounts "$1@bots.test" > "$tmp/mark.log" 2>&1 \
+    || { show "$tmp/mark.log"; fail "the account of $1 was not made"; }
+  target/release/gm-bot "${link[@]}" --user "$1@bots.test" --password crier-password --character "$1" \
     --zone town --bots 1 --secs "$2" --behaviour hold --maps-dir assets/maps/built \
     --say "hello from a bot" --say-every 3 > "$3" 2>&1 &
   crier_pid=$!; pids+=("$crier_pid")

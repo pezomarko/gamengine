@@ -5,6 +5,9 @@
 //! under does not change in the middle of a fight. Needs `GM_TEST_DATABASE_URL` (a
 //! Postgres the test may wipe); without it the test is skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -445,6 +448,7 @@ impl Someone {
         else {
             panic!("register")
         };
+        bots::mark(&format!("{name}@example.test"), PASSWORD).await;
         let HubResponse::Character(c) = hub
             .request(&HubRequest::CreateCharacter {
                 session,
@@ -625,6 +629,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
@@ -649,6 +654,11 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     let ana = Someone::new(hub_addr, &hub_cert, "Ana").await;
     let bojan = Someone::new(hub_addr, &hub_cert, "Bojan").await;
     let cvita = Someone::new(hub_addr, &hub_cert, "Cvita").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: these are past it.)
+    for id in [ana.character, bojan.character] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
     let grid = town.world.stall_grids[0];
     let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
     let up = Vec3::Z * (1.0 - Hull::Player.mins().z);

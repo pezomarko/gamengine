@@ -3,8 +3,9 @@
 //! FPS mode, a firearm with its shot (`journey.toml`), out of the source under the reason
 //! `starter`. One transaction gives whatever is owed and marks it given on the
 //! character's row, which it holds from its first statement: asked twice, at once or
-//! years apart, it gives once. A preset's character (every bot) and one the rite has bound
-//! are owed nothing.
+//! years apart, it gives once. The made things are marked (`items.starter`) and stay with
+//! the character (ECONOMY.md 9.2); the stacks are not. A bot's character and one the rite
+//! has bound are owed nothing.
 
 use gm_content::items::{ItemContent, Place};
 use gm_core::build::{Build, ContentPack};
@@ -14,18 +15,18 @@ use tracing::{info, warn};
 
 use crate::economy::{
     Component, EconError, Economy, Holding, Tx, character_holder, check_parts, create_item_n, fits,
-    has_room, internal, lock_holders, material_layer, move_coin, singleton,
+    has_room, internal, lock_holders, material_layer, move_coin, recount_offers, singleton,
 };
 use crate::hub::{HubConfig, firearm_props, shooter_props};
 
 /// The reason in the coin ledger and the item log.
 pub const REASON: &str = "starter";
 
-/// Who is owed something: an unbound character with a body of its own that has had no
-/// kit, or that is of the FPS mode and has had no firearm. A preset is a body too
-/// (BODIES.md 7.5), told apart by the abilities slotted on it: a player's build has had
-/// none since MATRIX.md 20, and every preset has some (a test below holds it to that).
-const OWED: &str = "jsonb_typeof(c.build->'body') = 'number' and c.build->'actives' = '[]' \
+/// Who is owed something: an unbound character with a body of its own, on an account no
+/// operator marked as a bot's (HUB.md 2.1), that has had no kit, or that is of the FPS
+/// mode and has had no firearm.
+const OWED: &str = "jsonb_typeof(c.build->'body') = 'number' \
+     and not exists (select 1 from accounts a where a.id = c.account_id and a.bot) \
      and (c.starter_at is null or (c.build->>'mode' in ('fps', 'gun') and not c.starter_fps)) \
      and not exists (select 1 from trials t where t.character_id = c.id and t.trial = 'rite')";
 
@@ -240,12 +241,32 @@ impl Economy {
         let source = singleton(tx, "source").await?;
         let inv = character_holder(tx, character).await?;
         lock_holders(tx, &[inv]).await?;
-        if !has_room(tx, inv, (pieces.len() + stacks.len()) as i64).await? {
+        // A place for each made thing, and for a stack only where none of its kind is
+        // carried: one that is takes the new ones up (`stack_up`).
+        let mut places = pieces.len() as i64;
+        for (template, _) in &stacks {
+            let carried: bool = sqlx::query_scalar(
+                "select exists (select 1 from items where holder_id = $1 and template = $2)",
+            )
+            .bind(inv)
+            .bind(template)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(internal)?;
+            places += i64::from(!carried);
+        }
+        if !has_room(tx, inv, places).await? {
             return Err(EconError::Full);
         }
         for p in &pieces {
             check_parts(&parts, p.template, starter.items.layers(p.template))?;
             let item = create_item_n(tx, inv, p.template, &parts, 1).await?;
+            // It stays with its character (ECONOMY.md 9.2; migration 0027).
+            sqlx::query("update items set starter = true where id = $1")
+                .bind(item)
+                .execute(&mut **tx)
+                .await
+                .map_err(internal)?;
             moved(tx, item, source, inv, 0).await?;
             put_on(tx, character, starter, build.mode, p, item).await?;
         }
@@ -274,7 +295,7 @@ impl Economy {
             .ok_or_else(|| EconError::Invalid(format!("{template:?} is not a stack")))?;
         let there: Option<(i64, i32)> = sqlx::query_as(
             "select id, quantity from items where holder_id = $1 and template = $2 \
-             order by id limit 1 for update",
+             order by id limit 1",
         )
         .bind(inv)
         .bind(template)
@@ -286,6 +307,8 @@ impl Economy {
         if more == 0 {
             return Ok(());
         }
+        // Before the row's lock: trades before items (`recount_offers`).
+        recount_offers(tx, &[inv], template).await?;
         let item = match there {
             Some((id, _)) => {
                 sqlx::query("update items set quantity = quantity + $2 where id = $1")
@@ -402,18 +425,4 @@ async fn put_on(
         .await
         .map_err(internal)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    /// What `OWED` tells a preset's character by.
-    #[test]
-    fn every_preset_has_abilities_of_its_own() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
-        let rate = gm_core::tick::TickRate::COMBAT;
-        let pack = gm_content::load_dir(std::path::Path::new(dir), rate).expect("content");
-        for b in &pack.builds {
-            assert!(!b.build.actives.is_empty(), "{}", b.name);
-        }
-    }
 }

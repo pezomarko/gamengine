@@ -46,7 +46,7 @@ impl Run {
         let hired = hub.as_ref().map(|h| h.squad.clone()).unwrap_or_default();
         let hub_gm = hub.as_ref().is_some_and(|h| h.gm);
         if let Some(h) = hub {
-            self.adopt_reading(id, h);
+            self.adopt_reading(id, h, &name);
         }
         let worn = self
             .zone
@@ -106,7 +106,7 @@ impl Run {
         if let (Some(slot), Some(p)) = (self.hub_slots.get(&old), self.zone.player(old)) {
             let reading = GearReading {
                 seq: slot.gear_seq,
-                gear: p.gear,
+                gear: slot.hub_gear(p.gear),
                 templates: slot.worn.clone(),
                 stacks: slot.stacks.clone(),
                 bar: slot.bar.clone(),
@@ -211,7 +211,7 @@ impl Run {
     /// claim's reading, or a newer one the zone was told of before the body was here; the
     /// number its body carries follows before this tick is simulated, unless its party is
     /// in a fight here. The slot keeps the hub's books from here on.
-    fn adopt_reading(&mut self, id: EntityId, h: HubJoin) {
+    fn adopt_reading(&mut self, id: EntityId, h: HubJoin, name: &str) {
         let mut reading = h.gear.clone();
         if let Some((kept, _)) = self.gear_kept.remove(&h.character)
             && kept.seq > reading.seq
@@ -233,6 +233,7 @@ impl Run {
                 journey: reading.journey.clone(),
                 arrival_reported: false,
                 rounds: Vec::new(),
+                practice: None,
                 build_seq: h.build_seq,
                 character: h.character,
                 joined: Instant::now(),
@@ -242,6 +243,14 @@ impl Run {
                     - Duration::from_secs((id % SAVE_EVERY.as_secs() as u32) as u64),
                 ghost_since: None,
                 claimed_elsewhere: false,
+                // A trader is drawn as a trader (the zone's `keeper_looks`): the hub's
+                // character of that name, at its stall and away from it.
+                look: self
+                    .cfg
+                    .keeper_looks
+                    .iter()
+                    .find(|(who, _)| who == name)
+                    .map_or(Look::NONE, |(_, key)| self.cfg.looks.prop_index(key)),
             },
         );
         // The kit its worn things bring (GEAR.md 2), before the client is greeted with it.
@@ -365,7 +374,14 @@ impl Run {
                     team: self.zone.player(body).map_or(0, |p| p.team()),
                     model: self.companion_models.get(&body).map(|m| m.id),
                     kind: wire_kind(kind),
-                    look: directed_look(&self.cfg.looks, &self.pack, &self.zone, body, kind),
+                    look: directed_look_as(
+                        &self.cfg.looks,
+                        &self.pack,
+                        &self.zone,
+                        body,
+                        kind,
+                        Some(&self.sheaths),
+                    ),
                     body: self.zone.player(body).and_then(|p| p.body()),
                 }),
         );
@@ -390,7 +406,15 @@ impl Run {
             self.sessions[&id].send_control(FromZone::Stalls(
                 self.stalls
                     .values()
-                    .filter_map(|s| stall_entry(&self.cfg.looks, &self.world, s, &self.revoked))
+                    .filter_map(|s| {
+                        stall_entry(
+                            &self.cfg.looks,
+                            &self.cfg.keeper_looks,
+                            &self.world,
+                            s,
+                            &self.revoked,
+                        )
+                    })
                     .collect(),
             ));
         }

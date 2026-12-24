@@ -133,7 +133,7 @@ HZ="${HZ:-20}"; STALLS="${STALLS:-12}"; BOT_SECS=60
 hub_port=$((20000 + RANDOM % 20000)); zone_port=$((hub_port + 1))
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hub_port \
   --cert-out "$tmp/hub.der" --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" \
-  --auth-per-minute 100000 > "$tmp/hub.log" 2>&1 &
+  --auth-per-minute 100000 --accounts-per-day 100000 > "$tmp/hub.log" 2>&1 &
 pids+=("$!")
 for _ in $(seq 1 50); do [[ -s "$tmp/hub.der" ]] && break; sleep 0.1; done
 sleep 0.5
@@ -145,6 +145,10 @@ sleep 1
 hub=(--hub 127.0.0.1:$hub_port --hub-cert "$tmp/hub.der")
 target/release/gm-tools hub register "${hub[@]}" --user moderator@gm.test --password moderator-password
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --grant-moderator moderator@gm.test > /dev/null 2>&1
+# (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+GM_BOT_PASSWORD=avatar-password target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" \
+  --bot-accounts "viewer@bots.test,$(printf 'avatar-%03d@bots.test,' $(seq 0 $((COUNT - 1))))" > "$tmp/mark.log" 2>&1 \
+  || { cat "$tmp/mark.log"; echo "FAIL: the bots' accounts were not made"; exit 1; }
 target/release/gm-tools hub seed-avatars --dir "$avatars" --count "$COUNT" "${hub[@]}" \
   --user moderator@gm.test --password moderator-password
 stored="$(find "$tmp/models" -name '*.gmm' | wc -l)"
@@ -158,7 +162,7 @@ zone_log() { sed 's/\x1b\[[0-9;]*m//g' "$tmp/zone.log"; }
 for _ in $(seq 1 120); do zone_log | grep -q "zone report .* players=$COUNT " && break; sleep 0.5; done
 zone_log | grep -q "zone report .* players=$COUNT " || { tail -5 "$tmp/bots.log"; echo "FAIL: the $COUNT bots never were all in the town"; exit 1; }
 
-target/release/gm-client "${hub[@]}" --user viewer@gm.test --password viewer-password --register \
+target/release/gm-client "${hub[@]}" --user viewer@bots.test --password avatar-password \
   --character Viewer --build blade --zone town --third-person --seconds 25 \
   --cache-dir "$tmp/cache" --cache-mb "$CACHE_MB" > "$tmp/client.log" 2>&1 &
 client=$!; pids+=("$client")

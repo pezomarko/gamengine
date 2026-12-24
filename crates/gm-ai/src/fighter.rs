@@ -85,6 +85,10 @@ pub struct Fighter {
     pub lanes: bool,
     /// The side it is walking to such a place on, and until when that choice stands.
     lane: Option<(f32, Tick)>,
+    /// Health, per mille, under which an ally is thrown the mending dart: 800 for a
+    /// companion, which has a fight of its own to mind; more for somebody who does nothing
+    /// but mend.
+    pub mends_below: u16,
 }
 
 /// Yaw and pitch that look from `eye` at `point` (positive pitch looks down).
@@ -130,6 +134,7 @@ impl Fighter {
             round: None,
             lanes: false,
             lane: None,
+            mends_below: 800,
         }
     }
 
@@ -967,7 +972,7 @@ impl Fighter {
         )) = self.plan.secondary
             && s.ready(slot)
             && seen
-            && hurt < 800
+            && hurt < self.mends_below
             && !ally.has(Status::Regen)
             && d < 700.0
         {

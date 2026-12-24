@@ -27,6 +27,7 @@ impl Run {
                 }
                 DirectorEvent::Trial {
                     human,
+                    encounter,
                     key,
                     name,
                     verdict,
@@ -36,6 +37,9 @@ impl Run {
                 } => self.directed_trial(
                     human,
                     Judged {
+                        // A fight a practising body took part in passes no trial, its
+                        // own or anybody's (START.md 3.3).
+                        practised: self.practised.marked(&encounter),
                         key,
                         name,
                         verdict,
@@ -46,6 +50,7 @@ impl Run {
                 ),
             }
         }
+        self.tell_parts();
         // Squads that changed: their commanders are told, once, what the squad is now.
         for commander in self.squads_dirty.drain(..) {
             let entries = squad_entries(&self.director, &self.zone, commander);
@@ -54,6 +59,51 @@ impl Run {
             {
                 s.squad_told = entries.clone();
                 s.send_control(FromZone::Squad(entries));
+            }
+        }
+    }
+
+    /// `FromZone::Part` (START.md 5, COMPANIONS.md 11): every body on the ledger of an
+    /// engaged encounter that a trial of this map with `own` above 0 judges is told its
+    /// own part, four times a second at most and only when it changed; `None` once no
+    /// such rule applies to it any more. The measure is the ledger's: a client cannot
+    /// make it from the hits it sees.
+    fn tell_parts(&mut self) {
+        let every = (self.zone.rate.hz() / 4).max(1);
+        if !self.zone.tick.is_multiple_of(every) {
+            return;
+        }
+        let pm = |v: u32| v.min(1000) as u16;
+        let mut now: BTreeMap<EntityId, control::TakingPart> = BTreeMap::new();
+        for (human, encounter, standing, holding) in self.director.taking_part(&self.zone) {
+            // A fight somebody practised in passes no trial (START.md 5): no part is told.
+            if self.practised.marked(encounter).is_some() {
+                continue;
+            }
+            let base = encounter_base(encounter);
+            let asks = self
+                .pack
+                .trials
+                .iter()
+                .find(|t| t.own > 0 && t.map == self.world.name && t.encounter == base);
+            if let Some(trial) = asks {
+                now.insert(
+                    human,
+                    control::TakingPart {
+                        key: trial.key.clone(),
+                        part: pm(standing.own),
+                        need: trial.own,
+                        mix: standing.mix.into(),
+                        holding,
+                    },
+                );
+            }
+        }
+        for (id, s) in self.sessions.iter_mut() {
+            let part = now.remove(id);
+            if s.part_told != part {
+                s.part_told = part.clone();
+                s.send_control(FromZone::Part(part));
             }
         }
     }
@@ -119,6 +169,11 @@ impl Run {
             }
         };
         info!(encounter = %name, ?state, "encounter");
+        // Its fight is over: so are the marks of who practised in it (the trials of a
+        // clearing were judged before this, `directed_trial`).
+        if state != EncounterState::Engaged {
+            self.practised.over(&name);
+        }
         for id in tell {
             if let Some(s) = self.sessions.get(&id) {
                 s.send_control(FromZone::Encounter {
@@ -216,6 +271,7 @@ impl Run {
     /// pays the stage's reward at the first one and says whether it was the first.
     pub(super) fn directed_trial(&mut self, human: EntityId, judged: Judged) {
         let Judged {
+            practised,
             key,
             name,
             verdict,
@@ -223,7 +279,7 @@ impl Run {
             helpers,
             secs,
         } = judged;
-        let passed = verdict.is_ok();
+        let passed = verdict.is_ok() && practised.is_none();
         info!(
             human,
             trial = %key,
@@ -235,6 +291,12 @@ impl Run {
         );
         if passed {
             self.report.trials_passed += 1;
+        }
+        // The fight is over for it: the live part goes before the verdict comes.
+        if let Some(s) = self.sessions.get_mut(&human)
+            && s.part_told.take().is_some()
+        {
+            s.send_control(FromZone::Part(None));
         }
         let pm = |v: u32| v.min(1000) as u16;
         let helpers = helpers
@@ -254,16 +316,26 @@ impl Run {
             first: false,
             secs,
             own_part: pm(standing.own),
+            mix: standing.mix.into(),
             last_blow: standing.last_blow,
             party_deaths: standing.party_deaths.min(u8::MAX as u32) as u8,
             helpers,
             reward: Default::default(),
-            failure: verdict.err().map(Into::into),
+            failure: match practised {
+                Some(_) => Some(control::TrialFailure::Practised),
+                None => verdict.err().map(Into::into),
+            },
         };
         // Why not; or, for a pass, what the ledger said.
-        let detail = verdict
-            .err()
-            .map_or_else(|| standing.to_string(), |f| f.to_string());
+        let detail = match practised {
+            Some(who) if who == human => {
+                words::w(words::W::SaidPracticeProvesNothingText).to_string()
+            }
+            Some(_) => words::w(words::W::SaidPracticeHelpedText).to_string(),
+            None => verdict
+                .err()
+                .map_or_else(|| standing.to_string(), |f| f.to_string()),
+        };
         let card = Box::new((result, name, detail));
         let reported = passed && self.report_pass(human, key.clone(), secs, Some(card.clone()));
         if !reported && let Some(s) = self.sessions.get(&human) {
@@ -335,7 +407,19 @@ impl Run {
         if let (Some(mut card), Some(s)) = (card, self.sessions.get(&body)) {
             card.0.first = pass.first;
             card.0.reward = pass.paid;
+            // A stage's coin is an account's, once (ECONOMY.md 9.2): a pass that is paid
+            // none for that says whose it was, in the verdict's sentence for the client
+            // that draws the result, and in a line of the zone until one does.
+            let had = pass.coin_went_to.as_deref().filter(|_| pass.first);
+            let had =
+                had.map(|who| words::said(words::W::SaidStageCoinHadText, &[("who", who.into())]));
+            if let Some(why) = &had {
+                card.2.clone_from(why);
+            }
             tell_verdict(s, *card);
+            if let Some(why) = had {
+                zone_line(s, why);
+            }
         }
         if let Some(reading) = &pass.gear
             && self
@@ -374,6 +458,9 @@ fn tell_verdict(s: &Session, (result, name, detail): (control::TrialResult, Stri
 
 /// What a trial said of its candidate (`DirectorEvent::Trial`).
 pub(super) struct Judged {
+    /// Who practised in this fight, the candidate or another: no pass, whatever the
+    /// ledger says.
+    pub practised: Option<EntityId>,
     pub key: String,
     pub name: String,
     pub verdict: Result<(), gm_core::trial::Failure>,

@@ -958,6 +958,11 @@ the build's rules read now.
   arena's keys and a bot's counter-pick are worn there at the next respawn, as before,
   and nothing of them is saved. Found while building this: until now it was saved, so a
   character came home from the arena as the preset it had put on, with another body.
+  Since 2026-12-24 (S-11) the choice under a hub is **one of the content's presets**
+  and nothing else (`In the Arena you can only switch to a ready-made build.`): a whole
+  build sent by a changed client was worn as it came, three abilities of its choosing with
+  it, against people in builds a player can have. A zone without a hub takes any that adds
+  up, for tuning.
   Whether a bound character may wear the arena's presets at all is the owner's to decide
   (START.md 14). A game master's respec (GM.md 2) is a costume of the same kind.
 - **Refused, in words** (`gm-server/src/zone/words.rs`): a preset or a whole build asked
@@ -1013,6 +1018,10 @@ holds now, and what was decided where the review left a choice:
   encounter is engaged until it is cleared or resets: fifteen seconds after its last
   damage, or five after nobody of the party stands alive within its leash. At the Yard's
   dummies that can be fifteen seconds after the last blow, where the lock alone was ten.
+  **A practising body is asked less** (START.md 3.3, 2026-12-24): neither the fight lock nor
+  an encounter of creatures that only stand holds its change; only a fight with something
+  that fights back does (`Director::fighting`), as it holds the rack. The Yard's promise is
+  a spread, an element or a style tried between two blows at a dummy.
 - **A cooldown follows its ability** (`Zone::set_build` rearms the body as a change of
   gear does, `Mover::rearm`, SKILLS.md 4): in both kits, it runs on wherever the ability
   now sits; gone from the kit while cooling, it is set aside and found again when a later
