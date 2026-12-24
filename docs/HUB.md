@@ -421,7 +421,29 @@ it does not know goes on to the next: one stream, one notice.
   2026-10-22): `GearReading.locked` holds the kit's cells whose trial is not passed
   (`LADDER`: `yard` opens the second move, `gate` the trick, `hall` the spell). A pass of a
   ladder trial tells the character's zone, which rearms the body. Migration 0021 gives every
-  character made before it the three passes.
+  character made before it the three passes. **Since 2026-12-24** (no version moved) the
+  constant is gone: the hub reads the journey's stages from the pack (`gm_hub::ladder`,
+  `Economy::with_ladder`): `locked` holds the cells some stage opens (`second`, `spell`)
+  whose stage has not passed, or which wait for a fought stage before it; the body skill is
+  never locked. `HubRequest::Trial` records the pass and, at the first pass of a stage's
+  trial, pays the stage's reward in the same transaction (`Economy::pass_trial`: coin out of
+  the source under the reason `journey`, the stage's place on the journey as the
+  reference; kits onto the `kit` stack up to its cap; the stack of the firearm in hand
+  filled to its cap; a stack that would need a slot the inventory lacks is not paid; the
+  Essence's waking at the Warden's fall, while that lasts, is in it too). The reward is
+  paid only by the statement that inserted the row: a second report of the same pass pays
+  nothing and keeps the faster time.
+- **A pass answered** (`HUB_VERSION` 28, 2026-12-24; review finding J-03). `Trial` is
+  answered `Passed(TrialPass { first, paid, gear })`: whether this report wrote the row,
+  what it paid, and, for a stage's trial of a character still playing in the reporting
+  zone, the reading after it (the zone takes it from the answer, so its player is told
+  the verdict before what it opened; no separate notice is sent then). A character that
+  has gone on to another zone has that zone told instead. The hub takes a `Trial` from
+  the zone the character plays in **or was in last** (its place belongs to it, or it is in
+  transit out of it): a pass in the moment of a leaving save or a handoff is a pass; any
+  other zone is `Unauthorized`. Passes are taken in any order (START.md 5). A zone repeats
+  the report until it is answered (`HubLink::trial`, as `grant_kill`); `Busy` is repeated,
+  any other refusal is final.
 
 - **The keeper's look** (LOOK.md 6.1; `HUB_VERSION` 26, protocol v39, 2026-12-23):
   `StallSummary` carries the keeper's `body` and `worn`, the templates by place, read with
