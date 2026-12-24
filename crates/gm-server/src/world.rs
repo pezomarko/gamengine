@@ -1,4 +1,4 @@
-//! The zone's world: what it moves bodies on (a sealed BSP map; docs/WORLD.md 5 adds a land),
+//! The zone's world: what it moves bodies on (a sealed BSP map, or a land: docs/WORLD.md 5),
 //! its places (spawns, areas, posts, forges, ...), and the hash clients must match.
 //!
 //! Everything the simulation, the minds and the arrivals ask of the world goes through
@@ -6,24 +6,30 @@
 //! sent whom reads the map itself (its PVS, [`ZoneWorld::map`]).
 
 use std::path::Path;
+use std::time::Instant;
 
 use glam::Vec3;
 use gm_bsp::{Area, Bsp, CreaturePost, Entity, ForgePost, Goal, Rack, StallGrid};
 use gm_core::sim::Spawn;
 use gm_core::trace::CollisionWorld;
+use gm_land::{LandDir, LandWorld};
 use gm_net::transport::fnv1a64;
 
 /// What a zone moves bodies on.
 pub enum Geometry {
     /// A sealed BSP map: its hull tracer, and its PVS for who is sent whom (PLAN.md 1.2).
     Map(Bsp),
+    /// A land (docs/WORLD.md 14): its ground, solids and pieces as one collider, and its
+    /// zones; who is sent whom is the open sky's rule (WORLD.md 6).
+    Land(LandWorld),
 }
 
 pub struct ZoneWorld {
     pub geometry: Geometry,
-    /// Map name sent in `Welcome` (the file stem).
+    /// Map name sent in `Welcome` (the file stem; a land's directory's name).
     pub name: String,
-    /// FNV-1a 64 of the `.bsp` bytes (PROTOCOL.md 8).
+    /// FNV-1a 64 of the `.bsp` bytes (PROTOCOL.md 8); a land's is its manifest's
+    /// (WORLD.md 14), which holds every file's.
     pub hash: u64,
     /// Every `info_player_start` (team 0) and `gm_spawn` (its `team` key, 0 = any).
     pub spawns: Vec<Spawn>,
@@ -72,6 +78,28 @@ impl ZoneWorld {
         Ok(ZoneWorld::from_bsp(bsp, &name, fnv1a64(&bytes)))
     }
 
+    /// The land in the directory `dir`, read once, whole (WORLD.md 5: one process holds the
+    /// land it is given), and how long that took. Its places are the manifest's (`PLAC`); a
+    /// piece's own entities (the North Gate's `gm_spawn`, there for `map check`) are not
+    /// read: the land's spawns are its places' (WORLD.md 15).
+    pub fn load_land(dir: &Path) -> anyhow::Result<(ZoneWorld, f64)> {
+        let started = Instant::now();
+        let fail = |e: gm_land::LandError| anyhow::anyhow!("the land in {}: {e}", dir.display());
+        let land = LandDir::open(dir).map_err(fail)?;
+        let world = land.world().map_err(fail)?;
+        let secs = started.elapsed().as_secs_f64();
+        let name = dir
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "land".into());
+        Ok((ZoneWorld::from_land(world, &name, land.hash), secs))
+    }
+
+    pub fn from_land(land: LandWorld, name: &str, hash: u64) -> ZoneWorld {
+        let places = land.places().to_vec();
+        ZoneWorld::of_places(Geometry::Land(land), &places, name, hash)
+    }
+
     pub fn from_bsp(bsp: Bsp, name: &str, hash: u64) -> ZoneWorld {
         let places = bsp.entities.clone();
         ZoneWorld::of_places(Geometry::Map(bsp), &places, name, hash)
@@ -117,6 +145,7 @@ impl ZoneWorld {
     pub fn collision(&self) -> &dyn CollisionWorld {
         match &self.geometry {
             Geometry::Map(bsp) => bsp,
+            Geometry::Land(land) => land,
         }
     }
 
@@ -124,7 +153,50 @@ impl ZoneWorld {
     pub fn map(&self) -> Option<&Bsp> {
         match &self.geometry {
             Geometry::Map(bsp) => Some(bsp),
+            Geometry::Land(_) => None,
         }
+    }
+
+    /// The land, where the zone runs on one.
+    pub fn land(&self) -> Option<&LandWorld> {
+        match &self.geometry {
+            Geometry::Map(_) => None,
+            Geometry::Land(land) => Some(land),
+        }
+    }
+
+    /// The spawns of a place of a land, by its name: a zone of the land (its outline holds
+    /// them) or a `gm_area` (its box does); in the places' order. Empty on a map, or for a
+    /// name that is no place.
+    pub fn spawns_of(&self, place: &str) -> Vec<Spawn> {
+        let Some(land) = self.land() else {
+            return Vec::new();
+        };
+        let zone = land.zones().iter().find(|z| z.key == place);
+        let area = self.areas.iter().find(|a| a.key == place);
+        self.spawns
+            .iter()
+            .filter(|s| {
+                zone.is_some_and(|z| z.holds(s.origin.x, s.origin.y))
+                    || area.is_some_and(|a| a.contains(s.origin))
+            })
+            .copied()
+            .collect()
+    }
+
+    /// Where the `n`th arrival on a land is put when nothing else says (WORLD.md 5): a
+    /// spawn of the places named, in turn (arrival `n` at the place `n` modulo their
+    /// number, the place's spawns in turn), or the first spawn. `None` on a map, whose
+    /// arrivals take a free spawn of their team as before.
+    pub fn land_arrival(&self, places: &[String], n: usize) -> Option<Spawn> {
+        self.land()?;
+        if places.is_empty() {
+            return self.spawns.first().copied();
+        }
+        let spawns = self.spawns_of(&places[n % places.len()]);
+        spawns
+            .get((n / places.len()) % spawns.len().max(1))
+            .copied()
     }
 
     /// The map of a zone that is known to run on one (tests, tools). Panics otherwise.

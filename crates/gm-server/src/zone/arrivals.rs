@@ -194,7 +194,17 @@ impl Run {
                     .spot_near(self.world.collision(), s.origin, Hull::Player);
                 Some((at, s.yaw))
             });
-        let id = match resume.or(first) {
+        // On land, the place the zone was told to put arrivals at, or its first spawn
+        // (WORLD.md 5); on a map nothing, and a free spawn of the team below.
+        let land = || {
+            let n = self.report.joins as usize;
+            let s = self.world.land_arrival(&self.cfg.arrive_at, n)?;
+            let at = self
+                .zone
+                .spot_near(self.world.collision(), s.origin, Hull::Player);
+            Some((at, s.yaw))
+        };
+        let id = match resume.or(first).or_else(land) {
             Some((origin, yaw)) => {
                 build.validate(&self.zone.content).map_err(|e| unfit(&e))?;
                 self.zone.add_player_at(build.clone(), team, origin, yaw)

@@ -102,6 +102,10 @@ pub struct ZoneConfig {
     /// Every arrival starts at the map's spawns; a saved position is not resumed. For
     /// dungeons: nobody logs out past the gate and comes back at the boss's feet.
     pub arrive_at_entry: bool,
+    /// On land (docs/WORLD.md 5): the places an arrival that has no place of its own is put
+    /// at, in turn, by name (a zone of the land or a `gm_area`'s key); none: the first spawn.
+    /// A map's arrivals take a free spawn of their team, as before.
+    pub arrive_at: Vec<String>,
     /// Record fights between players and reports as replays (ANTICHEAT.md 3); the live aim
     /// statistics run with it.
     pub replay: Option<ReplayConfig>,
@@ -151,6 +155,7 @@ impl Default for ZoneConfig {
             squads: false,
             recruits: Vec::new(),
             arrive_at_entry: false,
+            arrive_at: Vec::new(),
             replay: None,
             gear_after_fight: GEAR_AFTER_FIGHT,
             keeper_looks: Vec::new(),

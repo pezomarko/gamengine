@@ -639,6 +639,30 @@ in more than one copy, as zones are sharded today (PLAN.md 2.2).
 
 One tick rate and one content pack for every region a body can walk between.
 
+**As built: a zone on land (2026-12-24, package WS1).** `gm-server --land DIR` in place of
+`--map PATH`: the land's directory is read once and whole (`LandDir::world`), and the zone's
+world is a map or a land (`ZoneWorld::geometry`). The simulation, the minds, the arrivals and
+the sight statistics trace it through `CollisionWorld` as they traced the map, so every map's
+results are what they were (gm-server's and gm-core's tests, no pin changed); only who is sent
+whom reads the map itself (section 6). Measured (release build, Ryzen 9 9950X, load 18): the
+pair's 1,482 tiles, 16,832 solids, its piece and 134 places are read in 0.09 to 0.13 s, and the
+zone holds 31.6 MB resident after it (36 MB at its peak over a run of two seconds). The places
+are the manifest's `PLAC`, read by gm-bsp's readers as a map's entities are: the pair's 32
+spawns (W5's 31 `gm_spawn` and the start). A piece's own entities are not read: the North
+Gate's `gm_spawn`, there for `map check`, is no spawn of the land. A body arrives at its
+saved position (the hub's, where it is a place to stand), else at a `first` spawn, else at a
+spawn of the places named by `--arrive-at PLACE,...` in turn (a place is a zone of the land,
+whose outline holds the spawn, or a `gm_area`, whose box does), else at the first spawn: never
+at a random spawn of the country, as a map's arrival is. The arrival is put at the first free
+spot within 160 units of the spawn, as a journey's first arrival is. Not yet: the hub's record
+of a place on land, where a body gets up after dying (a random spawn of the land, as on a map),
+creatures and their minds (`--squads` is refused on land: WORLD.md 7). A bot cannot ask for its
+place: `Hello` has no field for one (section 13).
+
+Rejected: one geometry trait object for the zone's world (`Box<dyn ...>`): the PVS and the
+leaves are a map's alone, and an enum says which one the zone has where it matters; a random
+spawn of the land for an arrival (W2 2.6: "a random place in 3 km").
+
 Rejected: a process a zone with a seam along every line (twelve lines, each kilometres of
 open ground, a second connection and rules at the line wherever a player walks).
 

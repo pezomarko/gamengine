@@ -1670,6 +1670,7 @@ dependencies = [
  "gm-hub",
  "gm-hub-proto",
  "gm-ingest",
+ "gm-land",
  "gm-model",
  "gm-net",
  "gm-replay",
