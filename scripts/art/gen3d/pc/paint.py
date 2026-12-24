@@ -8,7 +8,7 @@ JOBS.json is a list of {"prompt", "seed", "width", "height", "out", "refs": [pic
 job without `refs` paints from its words; one with them edits (the first is "image 1"). A job
 whose `out` exists is skipped, so a batch that was stopped goes on where it was. Jobs of one
 size and one number of references run in one process: every prompt is encoded first, then the
-pictures are painted one after another, each written as it is done.
+pictures are painted four at a time, each four written as they are done.
 """
 import argparse
 import ctypes
@@ -45,13 +45,16 @@ fn references(job, vae) {
     return {seen = map(job.refs, process = reference, vae = vae, rng = make_rng("cuda", seed = job.seed))}
 }
 
-fn paint(job, model, conditions, refs, base, vae) {
+fn paint(job, model, conditions, refs, base) {
 %(mine)s    predict = %(predict)s
     sigmas = make_sigmas(predict, latent = base, steps = %(steps)d, scheduler = "flux2")
     rng = make_rng("cuda", seed = job.seed)
     start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
-    latent = sample(start, sigmas, predict = predict, method = "euler", rng = rng)
-    return image::save(job.out, vae_decode(vae, dit_to_vae_latents(vae, latent)))
+    return sample(start, sigmas, predict = predict, method = "euler", rng = rng)
+}
+
+fn decode(job, latents, first, vae) {
+    return image::save(job.out, vae_decode(vae, dit_to_vae_latents(vae, latents[job.i - first])))
 }
 
 fn main() {
@@ -61,8 +64,7 @@ fn main() {
     base = tensor::zeros(latent_shape(vae, width = %(w)d, height = %(h)d))
     conditions = map(jobs, process = encode, text = text)
     refs = %(refs)s
-    saved = map(jobs, process = paint, model = model, conditions = conditions, refs = refs, base = base, vae = vae)
-    return {first = saved[0]}
+%(rounds)s    return {done = saved0[0]}
 }
 """
 
@@ -98,7 +100,12 @@ def run(jobs, steps):
         Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
         refs = f", refs = [{', '.join(text(str(r)) for r in job['refs'])}]" if edits else ""
         rows.append(f"{{i = {i}, prompt = {text(job['prompt'])}, seed = {int(job['seed'])}, out = {text(job['out'])}{refs}}}")
+    # Four sampled, then the four decoded: the two models change places on the card that often.
+    rounds = "".join(
+        f"    latents{a} = map(jobs[{a}:{a + 4}], process = paint, model = model, conditions = conditions, refs = refs, base = base)\n"
+        f"    saved{a} = map(jobs[{a}:{a + 4}], process = decode, latents = latents{a}, first = {a}, vae = vae)\n" for a in range(0, len(jobs), 4))
     program = PROGRAM % {
+        "rounds": rounds,
         "jobs": "[\n        " + ",\n        ".join(rows) + "\n    ]",
         "w": w, "h": h, "steps": steps, "dit": text(str(DIT)), "text": text(str(TEXT)), "vae": text(str(VAE)),
         "predict": ('predictor(model, conditions[job.i], ref_latents = mine.seen, ref_index_mode = "increase")'

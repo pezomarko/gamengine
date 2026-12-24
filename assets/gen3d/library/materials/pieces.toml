@@ -9,7 +9,7 @@ beside = "crate"
 [[piece]]
 key = "core_iron"
 height = 0.14
-motif = "two thick bars of dark grey iron lying crosswise on each other: sloped sides like cast ingots, a hammer mark stamped on top."
+motif = "a small pyramid of three metal ingots, two lying side by side below and one on top: each a plain thick brick-shaped bar of dark grey iron with sloped sides."
 
 [[piece]]
 key = "core_tin"

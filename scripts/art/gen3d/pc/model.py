@@ -190,6 +190,8 @@ class Rays:
         self.v, self.f = v, f
         self.normal = vertex_normals(v, f)
         self.size = float(np.linalg.norm(v.max(0) - v.min(0)))
+        # How deep each point lies in a groove (or stands out: less than nothing), in sizes.
+        self.dent = ((smoothed(v, f, 6, 0.5, 0.0) - v) * self.normal).sum(1) / self.size
         self.scene = trimesh.ray.ray_pyembree.RayMeshIntersector(trimesh.Trimesh(v, f, process=False))
 
     def first(self, origin, way):
@@ -214,6 +216,10 @@ class Rays:
         w = weights(where, a, b, c)
         n = sum(self.normal[self.f[face, k]] * w[:, k, None] for k in range(3))
         return n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+
+    def depth_of(self, face, where):
+        w = weights(where, *(self.v[self.f[face, k]] for k in range(3)))
+        return sum(self.dent[self.f[face, k]] * w[:, k] for k in range(3))
 
     def occlusion(self, where, normal, ground, reach):
         """How much of the half-sphere over each point is open (cosine-weighted), 0..1."""
@@ -638,8 +644,9 @@ def find_eye(rays, picture, piece):
     azimuths = range(-60, 61, 6) if flat else range(-180, 180, 9)
     heights = (-6, 4, 14) if flat else (4, 14, 24, 34, 46)
     # The model was taught to stand things with their front to the picture's viewer: a camera
-    # behind the piece has to be clearly better.
-    behind = lambda az: 0.02 * max(0.0, abs((az + 180) % 360 - 180) - 75) / 105
+    # behind the piece has to be clearly better (a barrel fits from everywhere).
+    def behind(az):
+        return 0.09 * max(0.0, abs((az + 180) % 360 - 180) - 50) / 130
     found = []
     for az in azimuths:
         for el in heights:
@@ -698,10 +705,11 @@ def from_lab(lab):
                              -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s], 1))
 
 
-def paints(lab, k=8):
-    """Which of `k` paints each colour is, by its hue and chroma more than its lightness
-    (k-means from a fixed start: the colour farthest from those chosen so far)."""
-    x = lab * np.array([0.45, 1, 1])
+def paints(lab, k=7):
+    """Which of `k` paints each colour is, by its hue and chroma far more than its lightness:
+    the lit and the shaded side of one plank are one paint (k-means from a fixed start: the
+    colour farthest from those chosen so far)."""
+    x = lab * np.array([0.22, 1, 1])
     some = x[:: max(1, len(x) // 6000)]
     centres = [some.mean(0)]
     for _ in range(k - 1):
@@ -713,7 +721,7 @@ def paints(lab, k=8):
     return np.argmin(((x[:, None] - centres[None]) ** 2).sum(2), 1)
 
 
-def unlit(lab, normal, much=0.75):
+def unlit(lab, normal, much=0.9):
     """The picture's light taken out of its paint: within each paint, what of the lightness
     goes with the way the surface faces is the light's, and `much` of it goes."""
     out = lab.copy()
@@ -751,7 +759,7 @@ def bake(work, piece):
     ty, tx = np.nonzero(owner >= 0)
     face, ww = owner[ty, tx], w[ty, tx]
     at = (lv[lf[face]] * ww[:, :, None]).sum(1)
-    where, normal = under(rays, lv, lf, face, at)
+    where, normal, dent = under(rays, lv, lf, face, at)
     # What the picture saw.
     px, py = eye.pixel(where)
     way = eye.way(where)
@@ -767,9 +775,9 @@ def bake(work, piece):
         raise RuntimeError("the picture shows nothing of the piece")
     lab = np.zeros((len(where), 3))
     lab[seen] = to_lab(sampled(picture.rgb, px[seen], py[seen]))
-    lab[seen] = unlit(lab[seen], normal[seen], piece.get("unlit", 0.75))
-    lab, how = filled(lab, sure, where, normal, rays.size, piece)
-    if piece.get("back"):
+    lab[seen] = unlit(lab[seen], normal[seen], piece.get("unlit", 0.9))
+    lab, how = filled(lab, sure, where, normal, dent, rays.size, piece)
+    if str(piece.get("back", "")).startswith("#"):
         # A shield's back, a sign's: what faces away from the front and was not seen is plain.
         plain = to_lab(np.array([[int(piece["back"][i:i + 2], 16) / 255 for i in (1, 3, 5)]]))[0]
         away = np.clip((normal[:, 1] - 0.25) / 0.3, 0, 1) * (~seen)
@@ -815,27 +823,61 @@ def under(rays, lv, lf, face, at):
     out = rays.size * 0.03
     hit, where = rays.first(at + fn * out, -fn)
     lost = (hit < 0) | (np.linalg.norm(where - at, axis=1) > out * 1.5)
-    normal = np.empty_like(where)
+    normal, dent = np.empty_like(where), np.zeros(len(where))
     normal[~lost] = rays.shading(hit[~lost], where[~lost])
+    dent[~lost] = rays.depth_of(hit[~lost], where[~lost])
     if lost.any():
         _, near = cKDTree(rays.v).query(at[lost])
-        where[lost], normal[lost] = rays.v[near], rays.normal[near]
-    return where, normal
+        where[lost], normal[lost], dent[lost] = rays.v[near], rays.normal[near], rays.dent[near]
+    return where, normal, dent
 
 
-def turns_of(q, normal, size):
-    """The turns and mirrorings a thing may look the same after, likeliest first: left for
-    right, front for back, both; and for one as wide as it is deep, every twelfth of a turn
-    (a barrel; a chest and a lantern at the quarters: a turn that does not fit its shape finds
-    no surface where it leads and is not taken)."""
-    out = [np.diag([-1.0, 1, 1]), np.diag([1.0, -1, 1]), np.diag([-1.0, -1, 1])]
+def turns_of(q, piece):
+    """The turns and mirrorings a thing may look the same after, likeliest first, as (where a
+    point goes, which way it faces then): left for right, front for back, both; and for one as
+    wide as it is deep, every twelfth of a turn (a barrel; a chest and a lantern at the
+    quarters: a turn that does not fit its shape finds no surface where it leads and is not
+    taken). A row's `back = "side"` says that the front is the only one of its kind (a chest's
+    lock, a bookcase's books): behind it looks as at its sides, stretched to fit."""
+    flips = [np.diag([-1.0, 1, 1]), np.diag([1.0, -1, 1]), np.diag([-1.0, -1, 1])]
     span = q.max(0) - q.min(0)
+    if piece.get("back") == "side":
+        out = [(flips[0], flips[0])]
+        s = np.diag([1 / span[0], 1 / span[1], 1.0])
+        for a in (90, 270):
+            for f in (np.eye(3), flips[1]):
+                r = rotation((0, 0, a)) @ f
+                out.append((np.linalg.inv(s) @ r @ s, r))
+        return out
+    out = [(t, t) for t in flips]
     if 0.8 < span[0] / max(span[1], 1e-9) < 1.25:
-        out += [rotation((0, 0, a)) for a in (90, 270, 30, 330, 60, 300, 120, 240, 150, 210)]
+        out += [(r, r) for r in (rotation((0, 0, a)) for a in (90, 270, 30, 330, 60, 300, 120, 240, 150, 210))]
     return out
 
 
-def filled(lab, sure, where, normal, size, piece):
+def evened(lab, at, seen, size, much=0.7):
+    """Paint brought together from several places, its lightness made one: where a stretch of
+    one paint is lighter or darker than that paint is on the whole where the picture saw it,
+    `much` of the difference goes. (The grain stays: it is the stretch that is compared.)"""
+    both = np.concatenate([seen, lab])
+    group = paints(both)
+    whole, mine = group[:len(seen)], group[len(seen):]
+    out = lab.copy()
+    for g in np.unique(mine):
+        i = np.nonzero(mine == g)[0]
+        if len(i) < 40:
+            continue
+        level = np.median(seen[whole == g, 0]) if (whole == g).sum() > 60 else np.median(lab[i, 0])
+        few = i[:: max(1, len(i) // 3000)]
+        dist, near = cKDTree(at[few]).query(at[i], k=min(40, len(few)), distance_upper_bound=0.1 * size)
+        there = np.isfinite(dist)
+        near = np.minimum(near, len(few) - 1)
+        stretch = (lab[few, 0][near] * there).sum(1) / np.maximum(there.sum(1), 1)
+        out[i, 0] = lab[i, 0] - much * (stretch - level)
+    return out
+
+
+def filled(lab, sure, where, normal, dent, size, piece):
     """The colours of what the picture did not show. A thing is mostly the same on its other
     sides: an unseen point asks the seen ones where a turn or a mirroring takes it, and takes
     the paint of the turn whose surface lies and faces as its own does and which the picture
@@ -843,6 +885,8 @@ def filled(lab, sure, where, normal, size, piece):
     piece. What no turn explains takes the paint round it."""
     seen = sure > 0.05
     middle = np.array([(where[:, 0].min() + where[:, 0].max()) / 2, (where[:, 1].min() + where[:, 1].max()) / 2, 0])
+    if piece["kind"] == "prop":
+        middle = np.zeros(3)            # a haft's own middle, whatever its head reaches out to
     q = where - middle
     # Two points are as far apart as they lie and as their surfaces face: 18 degrees count as
     # much as a sixtieth of the size.
@@ -852,22 +896,24 @@ def filled(lab, sure, where, normal, size, piece):
     if len(todo) == 0:
         return out, (0.0, 0.0)
     colours, worth = lab[seen], sure[seen]
-    tree = cKDTree(np.concatenate([q[seen], normal[seen] * pull], 1))
-    mine, facing = q[todo], normal[todo]
+    # And as they lie in a groove or out of one: a dark line of the picture goes to a groove.
+    dent = np.clip(dent, -0.01, 0.01)[:, None] * 2.5 * size
+    tree = cKDTree(np.concatenate([q[seen], normal[seen] * pull, dent[seen]], 1))
+    mine, facing, deep = q[todo], normal[todo], dent[todo]
 
     def ask(points, way, reach, k=6):
         """The paint of the seen points within `reach`, how far the nearest is, how squarely seen."""
-        dist, near = tree.query(np.concatenate([points, way * pull], 1), k=min(k, len(colours)), distance_upper_bound=reach)
+        dist, near = tree.query(np.concatenate([points, way * pull, deep], 1), k=min(k, len(colours)), distance_upper_bound=reach)
         there = np.isfinite(dist)
         near = np.minimum(near, len(colours) - 1)
         w = np.where(there, worth[near] / (dist + 0.004 * size) ** 2, 0)
         total = np.maximum(w.sum(1), 1e-12)
         return (colours[near] * w[:, :, None]).sum(1) / total[:, None], dist[:, 0], (worth[near] * w).sum(1) / total
-    turns = turns_of(q, normal, size)
+    turns = turns_of(q, piece)
     reach = 0.016 * size
     paint, cost = [], []
-    for i, t in enumerate(turns):
-        c, dist, square = ask(mine @ t.T, facing @ t.T, reach)
+    for i, (move, turn) in enumerate(turns):
+        c, dist, square = ask(mine @ move.T, facing @ turn.T, reach)
         paint.append(c)
         cost.append(np.where(np.isfinite(dist), np.maximum(dist, 0.008 * size) / size / (0.5 + square) * (1 + 0.04 * i), np.inf))
     paint, cost = np.stack(paint), np.stack(cost)
@@ -881,7 +927,7 @@ def filled(lab, sure, where, normal, size, piece):
     many = np.maximum(there.sum(1), 1)
     dear = 0.08
     shared = np.stack([(np.minimum(c, dear)[few][round_] * there).sum(1) / many for c in cost])
-    pick = np.argmin(np.where(np.isfinite(cost), 0.35 * cost + shared, np.inf), 0)
+    pick = np.argmin(np.where(np.isfinite(cost), 0.2 * cost + shared, np.inf), 0)
     at = np.arange(len(todo))
     mixed, wild = paint[pick, at], ~np.isfinite(cost[pick, at])
     # Close to a seen point of the same facing, that one: no seam round the picture's edge.
@@ -903,14 +949,15 @@ def filled(lab, sure, where, normal, size, piece):
         known = np.concatenate([q[seen], mine[firm]])
         way = np.concatenate([normal[seen], facing[firm]])
         have = np.concatenate([colours, mixed[firm]])
+        trust = np.concatenate([worth, np.full(int(firm.sum()), 0.5)])
         some = slice(None, None, max(1, len(known) // 12000))
-        known, way, have = known[some], way[some], have[some]
+        known, way, have, trust = known[some], way[some], have[some], trust[some]
         # Things are painted in layers from the foot up: what is as high counts as nearer.
         tall = np.array([1.0, 1.0, 2.0])
         dist, n2 = cKDTree(np.concatenate([known * tall, way * pull], 1)).query(np.concatenate([mine[wild] * tall, facing[wild] * pull], 1), k=min(16, len(known)))
-        w = 1 / (dist + 0.01 * size) ** 2
+        w = trust[n2] ** 1.5 / (dist + 0.01 * size) ** 2 + 1e-9
         mixed[wild] = (have[n2] * w[:, :, None]).sum(1) / w.sum(1)[:, None]
-    out[todo] = mixed
+    out[todo] = evened(mixed, mine, lab[seen], size)
     # A soft join: where the picture saw a surface aslant its paint gives way to firmer paint
     # close by.
     edge = seen & (sure < 0.6)

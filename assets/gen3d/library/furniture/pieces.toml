@@ -72,6 +72,7 @@ motif = "a bench made of half a thick log, flat side up, lying on two short roun
 
 [[piece]]
 key = "bookcase"
+back = "side"
 height = 1.9
 motif = "a tall solid dark wooden bookcase with a closed back and four shelves packed full of thick red, blue, green and brown books, a few scrolls."
 
@@ -82,16 +83,19 @@ change = "old and dusty: grey cracked wood, only a few torn grey and brown books
 
 [[piece]]
 key = "shelf_potion"
+back = "side"
 height = 1.7
 motif = "an alchemist's wooden shelf with a closed back and three shelves full of round bottles of red, blue, green and yellow potions, a skull on top."
 
 [[piece]]
 key = "cupboard"
+back = "side"
 height = 1.7
 motif = "a heavy oak cupboard with two closed doors with iron hinges and round knobs, a carved top edge, thick short feet."
 
 [[piece]]
 key = "dresser"
+back = "side"
 height = 1.0
 motif = "a chest of drawers: brown wood, three wide drawers with round brass knobs, thick short feet, a white cloth and a candle on top."
 
@@ -112,11 +116,13 @@ motif = "a scribe's desk with a slanted top and solid sides, an open book and an
 
 [[piece]]
 key = "desk_alchemy"
+back = "side"
 height = 1.2
 motif = "an alchemist's work table: a thick wooden top on solid sides, on it a round glass flask with green liquid, a stone mortar, a red bottle, an open book."
 
 [[piece]]
 key = "rack_weapon"
+back = "side"
 height = 1.4
 motif = "a solid wooden weapon rack with a closed back board holding three swords and two axes hung on it side by side."
 
@@ -132,6 +138,7 @@ motif = "a seat made of a short cut barrel with a round red cushion on top, iron
 
 [[piece]]
 key = "counter_shop"
+back = "side"
 height = 1.0
 motif = "a shop counter: a wide heavy closed wooden counter with a thick top, panelled front, a brass scale and a small stack of coins on it."
 

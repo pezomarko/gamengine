@@ -7,9 +7,12 @@
                                                     the queue on the GPU machine: sent there and
                                                     started, if it is not running already
     scripts/art/gen3d/library.py status             what is made there
+    scripts/art/gen3d/library.py tend               all night: starts the queue again whenever the
+                                                    machine is there and it is not running (it was
+                                                    switched off, or the queue was ended), pulls
+                                                    what is new, until everything is made
     scripts/art/gen3d/library.py stop               the queue stopped (it goes on with `start`)
     scripts/art/gen3d/library.py pull               the results to $GM_ART_LIBRARY
-    scripts/art/gen3d/library.py file [KEY...]      the finished models into the repository
 
 The tables are assets/gen3d/library/<family>/pieces.toml; CONTENT.md 7.9 is the reference of
 a row. $GM_GEN3D_HOST is user@host of the machine with the GPU
@@ -19,6 +22,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -92,6 +96,11 @@ def plan(only=()):
             rounds.append((i, whole))
     rounds.sort(key=lambda r: r[0])
     rows = [r for _, r in rounds]
+    # The pictures for their own sake (pictures.toml) after the second round.
+    doc = tomllib.loads((HERE / "pictures.toml").read_text())
+    extra = [{"key": f"picture_{r['key']}", "kind": "picture", "family": "pictures", "seed": r.get("seed", 1), "wide": r.get("wide", 768),
+              "high": r.get("high", 768), "prompt": " ".join((doc["styles"][r["style"]].format(motif=r["motif"])).split())} for r in doc["picture"]]
+    rows[2 * len(families()):2 * len(families())] = extra
     if only:
         want = set(only) | {r["of"] for r in rows if r["key"] in only and "of" in r}
         missing = want - {r["key"] for r in rows}
@@ -116,9 +125,40 @@ def start(words):
     book = STORE / "plan.json"
     book.write_text(json.dumps(plan(only), indent=1))
     subprocess.run(["rsync", "-a", "--exclude", "__pycache__", f"{HERE}/pc/", f"{host()}:gm-ai/gen3d/"], check=True)
-    subprocess.run(["rsync", "-a", str(book), f"{host()}:gm-ai/work/plan.json"], check=True)
+    subprocess.run(["rsync", str(book), f"{host()}:gm-ai/work/plan.json"], check=True)
+    # A running queue takes the new plan up by itself, between two batches.
+    if there("mkdir -p ~/gm-ai/work/library && flock -n ~/gm-ai/work/library/queue.lock true").returncode:
+        print("library: the queue is running; it has the new plan")
+        return
     # Detached, and started once: the queue itself holds a lock.
     there(". ~/gm-ai/env.sh; cd ~/gm-ai; nohup nice -n 19 python3 gen3d/run.py work/plan.json " + " ".join(flags) + " >> work/queue.log 2>&1 < /dev/null & sleep 2; tail -n 2 ~/gm-ai/work/queue.log")
+
+
+def pull():
+    ok = True
+    for d in ("done", "cut", "pic", "clay", "logs"):
+        ok &= subprocess.run(["rsync", "-a", "--exclude", "*.want", f"{host()}:gm-ai/work/library/{d}/", f"{STORE}/{d}/"]).returncode == 0
+    return ok & (subprocess.run(["rsync", "-a", "--include", "*.json", "--exclude", "*", f"{host()}:gm-ai/work/library/low/", f"{STORE}/low/"]).returncode == 0)
+
+
+def tend(every=300):
+    """The machine is its owner's: it may be off for hours. Nothing here wakes it."""
+    while True:
+        got = there("flock -n ~/gm-ai/work/library/queue.lock true && echo idle || echo busy; cd ~/gm-ai && python3 gen3d/run.py work/plan.json --status",
+                    capture_output=True, text=True)
+        now = time.strftime("%H:%M:%S")
+        if got.returncode:
+            print(now, "tend: the machine does not answer; asking again", flush=True)
+        else:
+            state, told = got.stdout.split("\n", 1)
+            told = json.loads(told)
+            print(now, f"tend: {state}, pictures {told['picture']}, shapes {told['shape']}, finished {told['finish']} of {told['pieces']}", flush=True)
+            pull()
+            if told["finish"] == told["pieces"]:
+                return
+            if state == "idle":
+                start([])
+        time.sleep(every)
 
 
 def main():
@@ -138,9 +178,9 @@ def main():
         # The queue and all it started are one process group; gpu-job.sh ends its job itself.
         there("g=$(ps -o pgid= -p $(cat ~/gm-ai/work/library/queue.pid) | tr -d ' '); [ -n \"$g\" ] && kill -TERM -- -$g; sleep 4; tail -n 1 ~/gm-ai/work/queue.log")
     elif what == "pull":
-        for d in ("done", "cut", "pic", "clay", "logs"):
-            subprocess.run(["rsync", "-a", f"{host()}:gm-ai/work/library/{d}/", f"{STORE}/{d}/"], check=True)
-        subprocess.run(["rsync", "-a", "--include", "*.json", "--exclude", "*", f"{host()}:gm-ai/work/library/low/", f"{STORE}/low/"], check=True)
+        sys.exit(0 if pull() else 1)
+    elif what == "tend":
+        tend()
     else:
         sys.exit(__doc__)
 

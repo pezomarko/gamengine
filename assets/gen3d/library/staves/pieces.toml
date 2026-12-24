@@ -5,7 +5,7 @@ kind = "prop"
 triangles = 900
 beside = "staff"
 grip = 0.38
-pose = "standing upright, its head at the top, seen from the front, with a thick shaft"
+pose = "standing upright and very tall and slender like a wizard's walking staff, its small head at the top, its shaft seven times as long as its head, seen from the front"
 
 [[piece]]
 key = "staff_oak"
@@ -74,48 +74,56 @@ motif = "an elven staff: a thick smooth pale birch shaft, its top divided into t
 
 [[piece]]
 key = "wand_oak"
+pose = "standing upright, its tip at the top, seen from the front"
 height = 0.42
 grip = 0.2
 motif = "a short wizard's wand: a thick smooth brown wooden stick, thicker at the handle, with a carved spiral groove, a brass ring and a small round amber stone at the tip."
 
 [[piece]]
 key = "wand_ember"
+pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short fire wand: a thick black wooden stick with copper rings, a big glowing orange crystal at the tip held in small claws, a red leather handle."
 
 [[piece]]
 key = "wand_rime"
+pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short frost wand: a thick white wooden stick with silver rings, a big faceted light blue ice crystal at the tip, a blue leather handle."
 
 [[piece]]
 key = "wand_thunder"
+pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short storm wand: a thick dark blue stick with golden rings, a big golden lightning bolt at the tip, a purple handle."
 
 [[piece]]
 key = "wand_umbra"
+pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short dark wand: a thick twisted black stick, a small horned skull with glowing purple eyes at the tip, a black leather handle with a silver ring."
 
 [[piece]]
 key = "wand_star"
+pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a fairy's wand: a thick white stick with a pink ribbon, a big chunky golden five-pointed star at the tip."
 
 [[piece]]
 key = "wand_nature"
+pose = "standing upright, its tip at the top, seen from the front"
 height = 0.45
 grip = 0.2
 motif = "a short druid's wand: a thick knotty brown twig with a green vine wound round it, a big closed pink flower bud with two green leaves at the tip."
 
 [[piece]]
 key = "wand_bone"
+pose = "standing upright, its tip at the top, seen from the front"
 height = 0.42
 grip = 0.2
 motif = "a short bone wand: a thick yellowed bone with dark carved rings, a glowing green stone set in its split tip, a handle wrapped with hide."

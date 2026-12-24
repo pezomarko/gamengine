@@ -1168,6 +1168,116 @@ the nearest point never does); painting the back by the first thing the viewer s
 the same line (a crate's far wall came out as fish); levelling by the least height (it
 lays an amphora down).
 
+### 7.9 The library of generated pieces: `assets/gen3d/library/` (2026-12-24, GEN-2)
+
+The owner saw what 7.8 made of nine pictures and asked for it in volume: chests, weapons,
+goods, furniture, what a forest town needs. The library is TABLE_PIECES pieces in
+TABLE_FAMILIES families, made unattended on his GTX 1060 in one night. **Nothing of it is in
+the game**: no content table, no map, no budget names a piece of it. It is a shelf to choose
+from, and the page it is judged on is built by `looks.py page`.
+
+The recipe is not 7.8's any more. Its three weak points were the shapes (lumpy, tipped, a
+guessed back), the paint (blotchy, taken from the shape generator) and the price of a
+picture; each has another answer now, and 7.8 stays as the record of what the Ironclad's
+plates and the two weapons were made with.
+
+#### 7.9.1 The chain, and whose it is
+
+| Step | Made by | Licence, as read on 2026-12-24 |
+|---|---|---|
+| the picture | **FLUX.2 [klein] 4B** (Black Forest Labs, `black-forest-labs/FLUX.2-klein-4B`, in unsloth's 6-bit GGUF) with its text encoder **Qwen3-4B** (Alibaba, `Qwen/Qwen3-4B-GGUF`, 6-bit), run by **stable-diffusion.cpp** (leejet, release `master-1300-43c763e`, the prebuilt Vulkan binary) | the model card: "Open weights available for commercial use under the Apache 2.0 license"; Qwen3-4B: Apache-2.0; the runner: MIT |
+| the shape | **TripoSG** (VAST-AI-Research, commit `a2fce335`, weights `VAST-AI/TripoSG`), with DINOv2-large as its eye | the readme: "TripoSG Code & Model Weights: Released under the MIT License (including the released checkpoints ...)"; DINOv2: Apache-2.0 |
+| the finished piece | `scripts/art/gen3d/pc/model.py`: ours, on numpy, scipy, Pillow, fast_simplification (MIT), xatlas (MIT), trimesh (MIT), Embree (Apache-2.0) | ours |
+
+**Kept out, though they lie in the same repositories**: TripoSG's `flashvdm` decoder (Tencent's
+community licence, which "excludes the European Union, United Kingdom, and South Korea", and
+`diso`, CC BY-NC 4.0) and its demo's background remover (BRIA's RMBG-1.4, non-commercial).
+Neither is installed nor called. FLUX.3 Image Klein, the painter's successor, is under a
+licence with a revenue cap: not used. The pieces are this project's (CC-BY-SA 4.0 with the
+content).
+
+**The painter, against the yardstick.** The same ten pieces were painted by klein and by
+Gemini (`gemini-3.1-flash-image`, 7.8's). Gemini's are more painterly; klein's have cleaner
+outlines, flatter colours and fewer liberties, which is what a shape is made from and what the
+kits look like. klein is used for everything: 26 to 32 s a picture on the 1060 and nothing to
+pay, against 9 to 14 s and $0.067. Gemini cost this package $0.68 in all (ten pictures: 2,210
+tokens in, 11,200 of image, 3,106 of text).
+
+#### 7.9.2 What each step does
+
+1. **The picture** (`paint.py`): the row's `motif` in one style sentence, 512 pixels, four
+   steps, one seed. A **variant** (`of` and `change`) is the base's picture repainted by the
+   same model in its editing mode ("the same chest of iron"): outline and camera stay.
+2. **The cut** (`cut.py`): the ground is a plane fitted to the picture's border, so a slow
+   gradient is still ground; what the border reaches is cut away, and enclosed ground (the eye
+   of a key) too. A variant is cut to its base's outline.
+3. **The shape** (`shape.py`): 20 steps, 1,024 tokens, guidance 7. TripoSG's authors ask for
+   8 GB; it runs in **3.0 GB** here because the eye, the transformer and the decoder take turns
+   on the card, and because the decoder is asked only round the surface (a 65-cube whole, then
+   129 and 257 where a surface is near: 2 to 2.5 million points in the place of 17). What
+   comes out is closed, crisp, upright, with its front to the front and a back that is right:
+   7.8's `tilt`, `level` and `turn` have no use here.
+4. **The finish** (`model.py`): crumbs off, Taubin smoothing, quadric decimation to the row's
+   triangles, one 256 atlas (xatlas). Then the paint, **which no generator makes**: the camera
+   the picture was painted from is found (`find_eye`: 200 views tried, the best four climbed;
+   the outlines' overlap plus how the shape's creases lie on the picture's edges), and the
+   picture itself is laid on the shape through it. Its light is taken out first (within one
+   paint, what of the lightness goes with the way the surface faces). What the picture did not
+   see is painted by the shape's own sameness: an unseen point is turned and mirrored (left for
+   right, front for back, quarters and twelfths of a turn for a round thing) and takes the paint
+   where it lands on a surface that lies and faces as its own; the neighbours have a say, so a
+   side is of one piece. What no turn explains takes the paint round it. Ambient occlusion last.
+   The atlas is written in 256 colours: BC1 keeps no more, and the file is half as large.
+
+Tried and dropped: **painting a clay model with the painter's editing mode** (four grey views
+on one sheet, the picture as the second reference). It keeps the outlines (0.98 overlap) but
+its colours wander from view to view (gold planks on one side of the chest, grey on the next),
+and a sheet costs 227 s against nothing.
+
+#### 7.9.3 The tables
+
+`assets/gen3d/library/<family>/pieces.toml`: a `[family]` with what its pieces share, and a
+`[[piece]]` each: `key`; `motif` and `height` (metres), or `of` and `change`; and where the
+family's word does not do: `pose` (how the picture shows it), `kind` (`scenery` stands in a
+map, `prop` is held: grip at the origin, length along +Z, the fist at `grip` of its length),
+`triangles`, `seed`, `shape_seed`, `flat` (a blade, a sign: seen from its face), `back` (what
+the unseen back is: a colour, or `"side"`: as at its sides), `girth`, `unlit`, `vivid`, `ao`,
+`smooth`, `beside` (the kit's piece it is pictured with), and **`grade`** with its `note`: the
+builder's judgement, `holds`, `weak` or `failed`. Only what holds or is weak has its files
+beside the table: `<key>.glb` and a small `<key>.jpg` of its picture. `sources.json` has the
+SHA-256 of every picture and raw mesh; they stay outside the repository.
+`scripts/art/build.py check` (CI's art lane) holds the files to the rows and the whole to
+40 MB.
+
+#### 7.9.4 The commands
+
+```sh
+scripts/art/gen3d/setup.sh user@host && scripts/art/gen3d/setup-library.sh user@host    # once
+export GM_GEN3D_HOST=user@host GM_ART_LIBRARY=DIR
+scripts/art/gen3d/library.py check                 # the tables
+scripts/art/gen3d/library.py start [KEY...]        # the queue there; a running one takes the new plan
+scripts/art/gen3d/library.py tend                  # all night: starts it again whenever it can, pulls
+scripts/art/gen3d/library.py status | stop | pull
+gm-tools map build court.map --out ...             # any sunlit map to look at things in
+export GM_CLIENT=.../gm-client GM_TOOLS=.../gm-tools GM_LOOK_MAP=.../court.bsp
+scripts/art/gen3d/looks.py shoot                   # pictures from the game's renderer
+scripts/art/gen3d/looks.py sheet OUT.jpg KEY...    # to grade by
+scripts/art/gen3d/looks.py page DIR                # the catalogue
+scripts/art/gen3d/looks.py file                    # what the grades keep, into the repository
+```
+
+**The queue** (`pc/run.py`) remembers nothing but files: beside each result lies a stamp of
+what it was made from, so it goes on where it stopped and makes again what a changed row
+changes. Every job on the card goes through `gpu-job.sh`, which waits for the card, holds the
+campaign's lock, and since this package also **watches**: when a program that is not the job's
+puts the card to work (a quarter of it, three looks running) or takes a gigabyte of it, the
+job is stopped and asked for again later. The machine is its owner's.
+
+**The fitting room**: `gm-client --headless --pieces FILE` (`pieces.rs`) stands loose `.gmm`
+files in a map, or puts one in a body's hand, and writes a picture a line of the file, all in
+one run: four pictures a piece, half a second a piece on the build machine's iGPU. `gm-tools
+gen3d ingest` makes the `.gmm` files without a row in any table.
+
 ## 8. Pictures: icons and the skin
 
 Same indifference: a PNG is a PNG. The baked icons (5.3) are the floor for items and

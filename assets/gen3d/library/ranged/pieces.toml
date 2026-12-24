@@ -9,8 +9,8 @@ grip = 0.5
 [[piece]]
 key = "bow_ash"
 height = 1.3
-pose = "standing upright, seen flat from the side, without a string"
-motif = "a hunter's bow without a string: one thick curved limb of pale ash wood shaped like a wide letter D, a leather-wrapped grip in the middle, dark horn tips."
+pose = "standing upright, seen flat from the side"
+motif = "an archer's longbow of pale ash wood: a tall gently curved thick wooden limb with a leather-wrapped grip in its middle and dark horn tips, a straight thick white bowstring from tip to tip."
 
 [[piece]]
 key = "bow_yew"
@@ -20,20 +20,20 @@ change = "of deep red-brown yew wood with green leather at the grip and golden t
 [[piece]]
 key = "bow_whalebone"
 height = 1.3
-pose = "standing upright, seen flat from the side, without a string"
-motif = "a recurve bow without a string: thick limbs of ivory-white whalebone bent like a wide letter M on its side, bound with blue cord, a dark leather grip in the middle."
+pose = "standing upright, seen flat from the side"
+motif = "an archer's recurve bow of ivory-white whalebone: tall thick limbs whose tips curl forward, bound with blue cord, a dark leather grip in the middle, a straight thick white bowstring from tip to tip."
 
 [[piece]]
 key = "bow_elven"
 height = 1.4
-pose = "standing upright, seen flat from the side, without a string"
-motif = "an elven bow without a string: thick graceful double-curved limbs of silver-green wood carved with golden leaves, a white leather grip with a green gem."
+pose = "standing upright, seen flat from the side"
+motif = "an elven archer's bow: tall thick graceful double-curved limbs of silver-green wood carved with golden leaves, a white leather grip with a green gem, a straight thick golden bowstring from tip to tip."
 
 [[piece]]
 key = "bow_dragon"
 height = 1.4
-pose = "standing upright, seen flat from the side, without a string"
-motif = "a dragon bow without a string: two thick curved dragon horns, black turning red at the tips, joined by a golden dragon head grip."
+pose = "standing upright, seen flat from the side"
+motif = "a dragon archer's bow: two tall thick curved dragon horns, black turning red at the tips, joined by a golden dragon head grip in the middle, a straight thick red bowstring from tip to tip."
 
 [[piece]]
 key = "crossbow_oak"

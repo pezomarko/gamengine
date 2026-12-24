@@ -50,7 +50,8 @@ class Piece:
     # What each result is made from.
     def picture_stamp(self):
         r = self.row
-        return stamp("picture", r["prompt"], r["seed"], self.base.picture_stamp() if self.base else None)
+        size = [r[k] for k in ("side", "wide", "high") if k in r]
+        return stamp("picture", r["prompt"], r["seed"], self.base.picture_stamp() if self.base else None, *([size] if size else []))
 
     def shape_stamp(self):
         s = self.base or self
@@ -65,6 +66,8 @@ class Piece:
         return WORK / name
 
     def made(self, step):
+        if self.row["kind"] == "picture" and step != "picture":
+            return True             # a picture for its own sake
         f = self.file(step)
         note = f.with_suffix(".id")
         return f.exists() and note.exists() and note.read_text() == getattr(self, step + "_stamp")()
@@ -72,9 +75,26 @@ class Piece:
     def note(self, step):
         self.file(step).with_suffix(".id").write_text(getattr(self, step + "_stamp")())
 
+    def begin(self, step):
+        """Before a batch: what the file will be made from, so that one that was finished in a
+        batch that was not is known for what it is."""
+        self.drop(step)
+        self.file(step).with_suffix(".want").write_text(getattr(self, step + "_stamp")())
+
+    def rescue(self, step):
+        f = self.file(step)
+        want = f.with_suffix(".want")
+        if not self.made(step) and f.exists() and want.exists() and want.read_text() == getattr(self, step + "_stamp")() and whole(f):
+            self.note(step)
+
     def drop(self, step):
         for f in (self.file(step), self.file(step).with_suffix(".id")):
             f.unlink(missing_ok=True)
+
+
+def whole(f):
+    """A picture's file has its end; a mesh is renamed into place and is always whole."""
+    return f.suffix != ".png" or f.read_bytes()[-8:-4] == b"IEND"
 
 
 def load(plan):
@@ -103,8 +123,8 @@ def gpu(name, command, log):
 def pictures(todo):
     jobs = []
     for p in todo:
-        p.drop("picture")
-        job = {"prompt": p.row["prompt"], "seed": p.row["seed"], "width": p.row.get("side", 512), "height": p.row.get("side", 512), "out": str(p.file("picture"))}
+        p.begin("picture")
+        job = {"prompt": p.row["prompt"], "seed": p.row["seed"], "width": p.row.get("wide", p.row.get("side", 512)), "height": p.row.get("high", p.row.get("side", 512)), "out": str(p.file("picture"))}
         if p.base:
             job["refs"] = [str(p.base.file("picture"))]
         jobs.append(job)
@@ -112,7 +132,7 @@ def pictures(todo):
     spec.write_text(json.dumps(jobs))
     t = time.time()
     gpu(f"{len(jobs)} pictures", [sys.executable, HERE / "paint.py", spec, "--batch", PICTURES], "paint.log")
-    good = [p for p in todo if p.file("picture").exists()]
+    good = [p for p in todo if p.file("picture").exists() and whole(p.file("picture"))]
     for p in good:
         p.note("picture")
         (WORK / "cut" / f"{p.key}.png").unlink(missing_ok=True)
@@ -138,7 +158,7 @@ def shapes(todo):
     if not todo:
         return
     for p in todo:
-        p.drop("shape")
+        p.begin("shape")
         for f in (WORK / "raw" / "steps").glob(f"{p.key}.*.pt"):
             f.unlink()
     t = time.time()
@@ -179,13 +199,19 @@ def finish(p):
 
 # The words of a row that shape the mesh; and the finisher itself: a changed one makes all again.
 SHAPING = ("kind", "triangles", "height", "turn", "grip", "girth", "relax", "smooth", "flat", "views")
-FINISHER = "2"
+FINISHER = "5"
 
 
-def finishing(pieces, stop, only_pictures):
-    """The processor's half: whatever has its picture and its shape is finished, in the plan's order."""
+def finishing(every, turn, stop):
+    """The processor's half: whatever has its picture and its shape is finished, in the plan's
+    order, one hand on every other piece. A shape is taken as soon as it is carved, before its
+    batch is through."""
     failed = {}
     while True:
+        pieces = [p for p in every[turn::2] if p.row["kind"] != "picture"]
+        for p in pieces:
+            if p.base is None and not p.made("shape"):
+                p.rescue("shape")
         ready = [p for p in pieces if p.made("picture") and p.made("shape") and not p.made("finish")
                  and failed.get(p.key) != p.finish_stamp()]
         if not ready:
@@ -196,7 +222,7 @@ def finishing(pieces, stop, only_pictures):
         p = ready[0]
         t = time.time()
         if finish(p):
-            say(f"finished: {p.key} in {time.time() - t:.0f} s ({sum(q.made('finish') for q in pieces)} of {len(pieces)})")
+            say(f"finished: {p.key} in {time.time() - t:.0f} s ({sum(q.made('finish') for q in every)} of {len(every)})")
         else:
             failed[p.key] = p.finish_stamp()
             say(f"finished: {p.key} FAILED (logs/finish.log)")
@@ -225,8 +251,12 @@ def main():
         sys.exit("run.py: a queue is running already")
     (WORK / "queue.pid").write_text(str(os.getpid()))
     say(f"queue: {len(pieces)} pieces")
+    for p in pieces:
+        if p.row["kind"] != "picture":
+            p.rescue("shape") if p.base is None else None
+        p.rescue("picture")
     stop = threading.Event()
-    hands = [threading.Thread(target=finishing, args=(pieces[i::2], stop, args.pictures)) for i in range(0 if args.pictures else 2)]
+    hands = [threading.Thread(target=finishing, args=(pieces, i, stop)) for i in range(0 if args.pictures else 2)]
     for h in hands:
         h.start()
     tries = {}
@@ -239,7 +269,13 @@ def main():
         for p in todo:
             k = (p.key, step, getattr(p, step + "_stamp")())
             tries[k] = tries.get(k, 0) + 1
+    plan_file, read = Path(args.plan), Path(args.plan).stat().st_mtime
     while True:
+        # A plan that was sent while the queue ran is taken up here: changed rows and new ones.
+        if plan_file.stat().st_mtime != read:
+            read = plan_file.stat().st_mtime
+            pieces[:] = load(args.plan)
+            say(f"queue: a new plan, {len(pieces)} pieces")
         # The next batch of pictures, words first and repaints of what is there; then the
         # shapes that wait for nothing else.
         want = [p for p in pieces if open_(p, "picture") and (p.base is None or p.base.made("picture"))]

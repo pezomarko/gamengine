@@ -5,7 +5,7 @@ kind = "prop"
 triangles = 800
 beside = "spear"
 grip = 0.4
-pose = "standing upright, its head at the top, seen flat from the front, with a thick shaft"
+pose = "standing upright and very tall and slender, its small head at the top, its shaft six times as long as its head, seen flat from the front"
 flat = true
 
 [[piece]]

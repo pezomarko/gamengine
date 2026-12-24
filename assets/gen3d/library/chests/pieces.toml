@@ -5,6 +5,7 @@ kind = "scenery"
 triangles = 1400
 beside = "crate"
 pose = "seen from the front at a three quarter angle and slightly from above, its long front side with the lock towards the viewer"
+back = "side"
 
 [[piece]]
 key = "chest"

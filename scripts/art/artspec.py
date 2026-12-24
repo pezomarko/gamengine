@@ -411,6 +411,39 @@ def check_props(src, bad):
             bad.append(f'{w}: a "split" prop says its face_ratio')
 
 
+LIBRARY_BYTES = 40 * 1000 * 1000        # what the generated library may add to the repository
+
+
+def check_library(bad):
+    """The generated library (CONTENT.md 7.9): every finished model has a row and a grade that
+    keeps it, every kept row its model and its picture, and the whole its size."""
+    home = os.path.join(ROOT, 'assets', 'gen3d', 'library')
+    total = 0
+    for family in sorted(d for d in os.listdir(home) if os.path.isdir(os.path.join(home, d))):
+        table = os.path.join(home, family, 'pieces.toml')
+        if not os.path.isfile(table):
+            bad.append(f'assets/gen3d/library/{family}: no pieces.toml')
+            continue
+        with open(table, 'rb') as f:
+            rows = {r['key']: r for r in tomllib.load(f)['piece']}
+        files = set(os.listdir(os.path.dirname(table))) - {'pieces.toml'}
+        total += sum(os.path.getsize(os.path.join(home, family, f)) for f in files)
+        for key, row in rows.items():
+            kept = row.get('grade') in ('holds', 'weak')
+            if row.get('grade') not in (None, 'holds', 'weak', 'failed'):
+                bad.append(f'{family}/{key}: a grade is "holds", "weak" or "failed"')
+            for f in (f'{key}.glb', f'{key}.jpg'):
+                if kept and f not in files:
+                    bad.append(f'assets/gen3d/library/{family}/{f} is not there, and its row says {row["grade"]}')
+                if not kept and f in files:
+                    bad.append(f'assets/gen3d/library/{family}/{f} is there, and its row does not keep it')
+        for f in files:
+            if os.path.splitext(f)[0] not in rows:
+                bad.append(f'assets/gen3d/library/{family}/{f} is of no row')
+    if total > LIBRARY_BYTES:
+        bad.append(f'assets/gen3d/library: {total} bytes, over its {LIBRARY_BYTES}')
+
+
 def problems():
     """Everything wrong with the tables, as lines; empty when CI's fast lane passes."""
     bad = []
@@ -435,6 +468,7 @@ def problems():
             bad.append(f'people.toml [{name}] triangles = {table["triangles"]} is over budgets.toml [character] '
                        f'max_triangles = {ceiling()}')
     check_props(src, bad)
+    check_library(bad)
     check_files(pp, bad)
     check_avatars(pp, bad)
     with open(os.path.join(ART, 'blender.sh')) as f:
