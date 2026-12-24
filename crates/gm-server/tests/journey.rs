@@ -1032,6 +1032,8 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
     assert!(yard.passed && yard.booked, "{yard:?}");
     assert_eq!(yard.opened, gm_core::build::opens::SECOND);
     assert_eq!(yard.unlocked.len(), 1, "{yard:?}");
-    assert_eq!(yard.paid, Some((30, 0, false)));
-    assert_eq!(report.coin, 50, "the starter's purse and the Yard's pay");
+    // (The owner's scale of 2026-12-24, ECONOMY.md 12.1: the Yard pays 1 silver on a purse
+    // of 2; they were 30 and 20.)
+    assert_eq!(yard.paid, Some((1, 0, false)));
+    assert_eq!(report.coin, 3, "the starter's purse and the Yard's pay");
 }

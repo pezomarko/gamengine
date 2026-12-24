@@ -252,7 +252,9 @@ After it the map points at what the world offers next: the arena, the smith, hir
 
   What that buys is ECONOMY.md 12.1: the forging of found parts (1 to 10 silver by the made
   thing's tier, ITEMS.md 6.6), one tin or oak part at the smith, and no gear. A healing kit is
-  sold at one stall of the play stacks, for a gold: the owner's to price (section 14).
+  sold at one stall of the play stacks, for 10 silver: the owner's to price (section 14).
+  The journey gate (`scripts/check-journey.sh`) holds every number of this table on the hub's
+  books, for three bodies.
 
 - **"The Gate opens the trick" was rejected**, though the first draft had it: the trick *is* the
   body skill, which is now there from the start. The Weapon skill moved to the Gate because at the
@@ -651,7 +653,7 @@ Nothing below is built, and nothing waits for it.
 - **Arena presets for bound characters**: may they be worn there at all?
 - **The coin's open ends** (ECONOMY.md 12.1, 2026-12-24). The Warden pays his 2 silver at every
   kill, and he stands again after two minutes: once a character, or every time? The stall that
-  sells kits asks a gold for one: a silver? And the top of the scale: is a top item 10 to 30 gold
+  sells kits asks 10 silver for one: a silver? And the top of the scale: is a top item 10 to 30 gold
   (2026-10-03), or does a hundred gold buy everything a few times over (2026-12-24), which makes
   the dear parts a third of what the smith asks?
 - **The game's name.**

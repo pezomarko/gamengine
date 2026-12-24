@@ -131,6 +131,25 @@ passed() { q "select count(*) from trials t join characters c on c.id = t.charac
 holds() { q "select $2 from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id where h.kind = 'character' and c.name = 'New$1' $3"; }
 coin() { q "select h.coin from holders h join characters c on c.id = h.character_id where h.kind = 'character' and c.name = 'New$1'"; }
 paid() { q "select coalesce(sum(l.amount), 0) from coin_ledger l join holders h on h.id = l.to_holder join characters c on c.id = h.character_id where c.name = 'New$1' and l.reason = 'journey' and l.ref = $2"; }
+# The coin at the owner's scale (ECONOMY.md 12.1, 2026-12-24: "20 silver should be a lot in
+# game, rewards should be more like 1-2 silver"): the purse 2, the Yard 1, the Hall 2, the
+# Warden's drop 2 a kill, all of it this body's, which fells him alone with the lent squad.
+# (Until then: 20, 30, 20 and 30.) What the books say of it:
+PURSE=2; YARD=1; HALL=2; DROP=2; MOST=2
+# ledger BODY SQL-EXPRESSION [AND ...]: over every payment the body was made, in order.
+ledger() { q "select $2 from coin_ledger l join holders h on h.id = l.to_holder join characters c on c.id = h.character_id where c.name = 'New$1' ${3:-}"; }
+# The purse after each payment, in the order they were made: `creation 2, the Yard 3, ...`.
+purse_by_stage() {
+  q "select coalesce(string_agg(what || ' ' || total, ', ' order by id), 'nothing paid') from (
+       select l.id, sum(l.amount) over (order by l.id) as total,
+              case when l.reason = 'starter' then 'creation'
+                   when l.reason = 'journey' and l.ref = 2 then 'the Yard'
+                   when l.reason = 'journey' and l.ref = 4 then 'the Hall'
+                   when l.reason = 'drop' then 'the Warden''s drop'
+                   else l.reason end as what
+       from coin_ledger l join holders h on h.id = l.to_holder join characters c on c.id = h.character_id
+       where c.name = 'New$1') t"
+}
 # What the bot was told of a stage: the pass if it had one, else the last word.
 stage() {
   local lines; lines="$(plain "$tmp/$1"-play*.log | grep "^stage New$1 $2:" || true)"
@@ -188,7 +207,7 @@ judge_town() {
   within "$body" "the Yard in time" "$(field "$y" at)" "$MAX_YARD"
   check "$body" "the Yard opens the second move" "" "$(is "$(field "$y" opened)" second)" "the next reading opened $(field "$y" opened)"
   check "$body" "the Yard says what it opened" "" "$([[ "$(field "$y" unlocked)" == second:?* ]] && echo 1 || echo 0)" "$(field "$y" unlocked)"
-  check "$body" "the Yard pays 30 silver, once" "" "$(is "$(paid "$body" 2)" 30)" "$(paid "$body" 2) silver"
+  check "$body" "the Yard pays $YARD silver, once" "" "$(is "$(paid "$body" 2)" "$YARD")" "$(paid "$body" 2) silver"
   check "$body" "travels from the town to the dungeon" "" "$(is "$(plain "$tmp/$body-play1.log" | grep -c 'travel ticket')" 1)" "by the town's ticket"
 }
 
@@ -202,9 +221,19 @@ judge_dungeon() {
   done
   local g h; g="$(stage "$body" gate)"; h="$(stage "$body" hall)"
   check "$body" "the Gate opens the Weapon skill" "" "$([[ "$(field "$g" unlocked)" == spell:* && "$(field "$g" opened)" == spell ]] && echo 1 || echo 0)" "opened $(field "$g" opened), said $(field "$g" unlocked)"
-  check "$body" "the Hall pays 20 silver, once" "" "$(is "$(paid "$body" 4)" 20)" "$(paid "$body" 4) silver"
+  check "$body" "the Hall pays $HALL silver, once" "" "$(is "$(paid "$body" 4)" "$HALL")" "$(paid "$body" 4) silver"
   check "$body" "the Hall fills the kits" "" "$(is "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")" 5)" \
     "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") kits, the cap is 5"
+  # The whole journey's coin: every kill of the Warden paid this body his whole drop, no
+  # payment was above the scale's two silver, and the purse is the sum (7 after one kill;
+  # a body that needed a second dungeon and felled him twice has his drop twice).
+  local kills drops most
+  kills="$(ledger "$body" "count(*)" "and l.reason = 'drop'")"; drops="$(ledger "$body" "coalesce(sum(l.amount), 0)" "and l.reason = 'drop'")"
+  most="$(ledger "$body" "coalesce(max(l.amount), 0)")"
+  check "$body" "the Warden drops $DROP silver a kill, all this body's" "" "$([[ "$kills" -ge 1 && "$drops" == $((DROP * kills)) ]] && echo 1 || echo 0)" "$drops silver of $kills kills"
+  check "$body" "no payment above $MOST silver" "" "$([[ "$most" -ge 1 && "$most" -le "$MOST" ]] && echo 1 || echo 0)" "the largest was $most"
+  check "$body" "the journey's purse: $((PURSE + YARD + HALL + DROP)) silver after one kill" "" "$(is "$(coin "$body")" "$((PURSE + YARD + HALL + DROP * kills))")" \
+    "$(coin "$body") silver: $(purse_by_stage "$body")"
   local w; w="$(altar "$body")"
   check "$body" "the altar is reached and answers" "" "$(some "$(field "$w" rite)" no)" "in the $(field "$w" map): $(field "$w" rite)"
   check "$body" "the card is ready" J5 "$(is "$(field "$w" ready)" true)" "ready $(field "$w" ready)"
@@ -227,8 +256,8 @@ journey() { # BODY DUNGEON-PORT
   local kit; kit="$(holds "$body" "string_agg(i.template || case when i.quantity > 1 then ' x' || i.quantity else '' end, ', ' order by i.id)" "")"
   holds "$body" "string_agg(i.template, ',' order by i.id)" "" >"$tmp/$body.items"
   holds "$body" "coalesce(max(i.id), 0)" "" >"$tmp/$body.last"
-  check "$body" "the starter kit: a weapon in hand, 3 kits, 20 silver" "" \
-    "$(is "$(q "select count(*) from worn w join characters c on c.id = w.character_id where c.name = 'New$body' and w.slot = 'weapon'") $(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") $(coin "$body")" "1 3 20")" "$kit; $(coin "$body") silver"
+  check "$body" "the starter kit: a weapon in hand, 3 kits, $PURSE silver" "" \
+    "$(is "$(q "select count(*) from worn w join characters c on c.id = w.character_id where c.name = 'New$body' and w.slot = 'weapon'") $(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") $(coin "$body")" "1 3 $PURSE")" "$kit; $(coin "$body") silver"
   before="$(knock "$body" arena-before)"
   check "$body" "the arena is shut to a newcomer" "" "$(is "$before" 0)" "asks for $REQUIRES${before:+: $before}"
   play "$body" "$port"
@@ -277,6 +306,8 @@ for body in "${BODY[@]}"; do
       "$(field "$l" own)" "$(field "$l" last_blow)" "$(field "$l" opened)" "$pay" "$(field "$l" tries)"
   done
 done
+echo; echo "the purse after each payment (silver, the hub's ledger):"
+for body in "${BODY[@]}"; do printf '%-10s %s\n' "$body" "$(purse_by_stage "$body")"; done
 audit="$("$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --audit 2>/dev/null | tail -1 || true)"
 echo; echo "${audit:-no audit}"
 if [[ "$audit" == *" unsound=0 "* ]]; then echo "OK: the hub's books are sound"; else echo "FAIL: the hub's books are not sound"; status=1; fi

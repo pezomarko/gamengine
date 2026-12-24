@@ -408,7 +408,7 @@ Set by `scripts/dev/play.sh`, not by the content; the coin goes to the bot, not 
 | What | Is | At his scale |
 |---|---|---|
 | The Keeper's, the Armourer's, the Weaponsmith's and the Outfitter's stalls: every thing, the plain make (iron on oak) and the fine (dragonbone, whalebone, a stone, opal) alike | 1 gold 20 (`--sell-at 120`) | plain: 20 to 50 silver (its parts and forging are 22). Fine: what its parts come to, 17 gold today, 5 to 6 under "a third" |
-| The Quartermaster's stacks: one kit; 10 balls; 16 pistol rounds; 30 carbine rounds | 1 gold a stack (`--sell-at 100`; the script's comment still says "1 s each", from the copper of before Phase 14) | **a silver a stack.** This is the one place a healing kit is sold, and the thing a newcomer's coin is for: at a gold a kit a first journey's 7 silver buys none |
+| The Quartermaster's stacks: one kit; 10 balls; 16 pistol rounds; 30 carbine rounds | 10 silver a stack (`--sell-at 10`; a gold until the journey gate's change of 2026-12-24, which counted on the Yard's 30) | **a silver a stack.** This is the one place a healing kit is sold, and the thing a newcomer's coin is for: at 10 silver a kit a first journey's 7 buys none |
 | The trading partner's ask for one thing | 3 gold (`--trade-for 300`) | 20 to 50 silver |
 | A recruit for twelve hours | 1 gold 50 (`--list-for-hire 150`) | 5 to 20 silver |
 
@@ -442,7 +442,7 @@ thing is 5 + 5 + 1). At the forge the forging of found parts: 1 or 2 for the sta
 the standard make, 5 on a better mount; the Warden's three parts (iron, ash, basalt) make
 one thing of 85 for 10, which is two more of his kills away. That is the scale's "gear is
 found, earned or forged from found parts in the first days". A healing kit: none, while the
-one stall that sells them asks a gold. There is no meal and no other small thing to buy.
+one stall that sells them asks 10 silver. There is no meal and no other small thing to buy.
 
 #### What had gone out before the change
 
