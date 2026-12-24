@@ -14,7 +14,9 @@ use super::link::{BuildLink, Choice};
 use super::window::{MyCharacter, SheetView, shown};
 use crate::describe::{self, Row as Stat};
 use crate::id;
-use crate::ui::{self, Canvas, Column, Ground, Id, Ink, Rect, Row, Side, Style, TipLines, Ui};
+use crate::ui::{
+    self, Canvas, Column, FaceId, Ground, Id, Ink, Rect, Row, Side, Style, TipLines, Ui,
+};
 
 /// The attributes' keys in their ids (`sheet.points.<key>`), in `Attributes::as_array`'s
 /// order, and the table's line of what a point of each buys.
@@ -311,9 +313,15 @@ fn strip<C: Canvas>(ui: &mut Ui<'_, C>, col: &mut Column, v: &SheetView<'_>) {
     let lines = ui::wrap_measured(sentence, room, |t| ui.measure(Style::Text, t)).len();
     let high = (lines.max(1) as f32 * line).max(ui.line_of(Style::Head)) + 8.0 * s;
     let inner = ui.paper(col.take(high));
-    let head_y = inner.y + ((inner.h - ui.line_of(Style::Head)) * 0.5).round();
+    // In the middle by their capitals: a line's own height has the gap under it.
+    let capitals = |ui: &Ui<'_, C>, style| {
+        let has = |face| ui.canvas.has_face(face);
+        let (face, part) = ui::face_of(style, has(FaceId::Text), has(FaceId::Title));
+        ui.canvas.metrics(face).1 * (s * part).max(1.0)
+    };
+    let head_y = inner.y + ((inner.h - capitals(ui, Style::Head)) * 0.5).round();
     ui.text(Style::Head, Ink::Bone, inner.x + 2.0 * s, head_y, tag);
-    let text_h = lines.max(1) as f32 * line;
+    let text_h = (lines.max(1) - 1) as f32 * line + capitals(ui, Style::Text);
     let at = Rect::new(
         inner.x + 2.0 * s + tag_w,
         inner.y + ((inner.h - text_h) * 0.5).round(),

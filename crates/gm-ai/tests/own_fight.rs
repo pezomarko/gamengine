@@ -7,6 +7,7 @@ mod common;
 
 use common::content;
 use glam::Vec3;
+use gm_ai::Doing;
 use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState};
 use gm_core::build::Sheet;
 use gm_core::collide::BoxWorld;
@@ -132,6 +133,11 @@ impl Scene {
         self.told.append(&mut self.director.events);
     }
 
+    /// What the lent companion does, as its commander is told.
+    fn doing(&self) -> Doing {
+        self.director.squad(self.me)[0].mind.doing()
+    }
+
     fn struck(&self, by: EntityId, target: EntityId) -> bool {
         self.hits.contains(&(by, target))
     }
@@ -166,6 +172,7 @@ fn hit(attacker: EntityId, target: EntityId, amount: i32) -> ZoneEvent {
         amount,
         absorbed: 0,
         at: Vec3::ZERO,
+        matchup: None,
     }
 }
 
@@ -184,7 +191,10 @@ fn poisoned(by: EntityId, target: EntityId) -> ZoneEvent {
 fn a_squad_waits_for_its_commander_to_open_a_stage_he_has_not_passed() {
     let mut s = Scene::new("dungeon", "cutthroat", "hall", &["yard", "gate"], true);
     s.put(s.mate, BEFORE);
-    s.run(1500, 0);
+    // It says so while it stands before the pack (LOOK.md 3.1).
+    s.run(100, 0);
+    assert_eq!(s.doing(), Doing::Wait(s.foe));
+    s.run(1400, 0);
     assert!(
         s.director.creature_target(s.foe).is_none(),
         "the pack does not turn on a squad alone"
@@ -223,6 +233,7 @@ fn a_squad_that_is_struck_or_sent_fights_whoever_opened() {
     s.event(hit(s.foe, s.mate, 1));
     s.run(4000, 0);
     assert!(s.struck(s.mate, s.foe), "it defends itself");
+    assert!(!matches!(s.doing(), Doing::Wait(_)), "{:?}", s.doing());
     let mut s = Scene::new("dungeon", "cutthroat", "hall", &["yard", "gate"], true);
     s.run(1000, buttons::COMMAND);
     s.put(s.mate, BEFORE);
