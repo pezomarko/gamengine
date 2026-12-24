@@ -772,6 +772,9 @@ mod tests {
         let leader = zone.add_player_at(build.clone(), 0, at(0.0), 0.0);
         let me = zone.add_player_at(build.clone(), 0, at(-90.0), 0.0);
         zone.set_commander(me, leader);
+        for id in [leader, me] {
+            zone.set_party(id, leader);
+        }
         let foe = zone.add_player_at(build, 0, at(500.0), 180.0);
         let sheet = zone.player(me).unwrap().sheet.clone();
         let nav = NavGrid::build(&world, &[at(0.0)]);
