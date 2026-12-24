@@ -133,13 +133,13 @@ impl Notices {
             if let Payload::Toast(t) = &notice.payload {
                 // One that would pass the lane's foot is not drawn (a low frame has
                 // the prompt and the lesson there): the chat plate has its line.
-                let high = ui.dry_run(|ui| {
-                    toast(ui, room, 0.0, n, t, count);
-                });
-                if y + high.1 > room.y + room.h {
+                let (rows, w, h) = toast_rows(ui, room, t, count);
+                if y + h > room.y + room.h {
                     break;
                 }
-                y += toast(ui, room, y, n, t, count) + 2.0 * ui.scale;
+                let r = Rect::new((room.x + room.w - w).round(), y.round(), w, h);
+                toast(ui, r, n, &rows);
+                y += h + 2.0 * ui.scale;
             }
         }
     }
@@ -309,17 +309,19 @@ fn lesson<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, sentence: &[Piece]) {
     ui.set_ground(ui::Ground::Wood);
 }
 
-/// One toast, its top at `y`, against the right edge of `room`. Returns its height.
-fn toast<C: Canvas>(
-    ui: &mut Ui<'_, C>,
+/// A toast's sizes in dots: between its words, inside its edge, a row.
+const TOAST: (f32, f32, f32) = (5.0, 6.0, 13.0);
+
+/// A toast laid out for a room: its rows of words, each in its ink, and its size. What
+/// does not fit a row is wrapped as one sentence, in the tone's ink.
+fn toast_rows<C: Canvas>(
+    ui: &Ui<'_, C>,
     room: Rect,
-    y: f32,
-    n: usize,
     t: &Toast,
     count: u32,
-) -> f32 {
+) -> (Vec<Vec<(Ink, String)>>, f32, f32) {
     let s = ui.scale;
-    let (gap, pad, row) = (5.0 * s, 6.0 * s, 13.0 * s);
+    let (gap, pad, row) = (TOAST.0 * s, TOAST.1 * s, TOAST.2 * s);
     let tone = match t.tone {
         Tone::Plain => Ink::Bone,
         Tone::Good => Ink::Good,
@@ -329,13 +331,12 @@ fn toast<C: Canvas>(
     let mut parts: Vec<(Ink, String)> = vec![(tone, t.lead.clone()), (Ink::Dim, t.rest.clone())];
     parts.extend(times.map(|times| (Ink::Gold, times)));
     parts.retain(|(_, text)| !text.is_empty());
-    let width = |ui: &Ui<'_, C>, parts: &[(Ink, String)]| {
+    let width = |parts: &[(Ink, String)]| {
         let words: f32 = parts.iter().map(|(_, t)| ui.measure(Style::Small, t)).sum();
         words + gap * parts.len().saturating_sub(1) as f32
     };
     let most = room.w - 2.0 * pad - 2.0 * s;
-    // What does not fit a row is wrapped as one sentence, in the tone's ink.
-    let rows: Vec<Vec<(Ink, String)>> = if width(ui, &parts) <= most {
+    let rows: Vec<Vec<(Ink, String)>> = if width(&parts) <= most {
         vec![parts]
     } else {
         let whole: Vec<&str> = parts.iter().map(|(_, text)| text.as_str()).collect();
@@ -344,14 +345,17 @@ fn toast<C: Canvas>(
             .map(|line| vec![(tone, line)])
             .collect()
     };
-    let widest = rows.iter().map(|r| width(ui, r)).fold(0.0, f32::max);
-    let (w, h) = (
-        widest + 2.0 * pad + 2.0 * s,
-        rows.len() as f32 * row + 4.0 * s,
-    );
-    let r = Rect::new((room.x + room.w - w).round(), y.round(), w.round(), h);
-    // Flat and opaque, a bronze line down its left (mockup 06). Opaque: a refusal's red
-    // is 3.8 to 1 on the HUD's see-through plate over the brightest sky, 6 to 1 on this.
+    let widest = rows.iter().map(|r| width(r)).fold(0.0, f32::max);
+    let high = rows.len() as f32 * row + 4.0 * s;
+    (rows, (widest + 2.0 * pad + 2.0 * s).round(), high)
+}
+
+/// One toast in `r`: flat and opaque, a bronze line down its left (mockup 06). Opaque: a
+/// refusal's red is 3.8 to 1 on the HUD's see-through plate over the brightest sky, 6 to
+/// 1 on this.
+fn toast<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, n: usize, rows: &[Vec<(Ink, String)>]) {
+    let s = ui.scale;
+    let (gap, pad, row) = (TOAST.0 * s, TOAST.1 * s, TOAST.2 * s);
     ui.canvas.layer(ui::LAYER_PLATES);
     ui.canvas.rect(r.x, r.y, r.w, r.h, palette::TOOLTIP);
     ui.canvas.rect(r.x, r.y, 2.0 * s, r.h, palette::BRONZE);
@@ -367,14 +371,8 @@ fn toast<C: Canvas>(
             said.push(text.as_str());
         }
     }
-    saw(
-        ui,
-        Id::n("notice.toast", n),
-        &said.join(" "),
-        r,
-        Style::Small,
-    );
-    h
+    let id = Id::n("notice.toast", n);
+    saw(ui, id, &said.join(" "), r, Style::Small);
 }
 
 /// The corner plate: where this is, and the two keys nothing else tells of.
