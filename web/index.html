@@ -132,6 +132,12 @@
     #fields > #notice, #fields > .last { grid-column: 1 / -1; }
     #fields > .last { order: 1; }
   }
+  /* With the browser's bars up (a Galaxy S23 on its side: 280 pixels) a new account's
+     form, the taller of the two, is whole as well. */
+  @container (max-height: 300px) and (min-width: 640px) {
+    #fields { gap: 3px 12px; } #fields label { line-height: 20px; } #fields input:not([type=checkbox]) { height: 40px; }
+    .btn.lead { height: 44px; }
+  }
   /* A keyboard over a phone's page leaves the fields and nothing else. */
   @container (max-height: 240px) { #tabs, #title, #corner { display: none; } }
 

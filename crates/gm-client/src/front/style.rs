@@ -234,8 +234,12 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     let small = ui.line_of(Style::Small);
     let mut y = r.y;
     // A line kept on every card, so that the three read level.
-    if view.touch && mode != Mode::Rpg {
-        ui.text(Style::Small, Ink::Dim, r.x, y, w(W::UiCreateStyleTouch));
+    if view.touch {
+        let (ink, words) = match mode {
+            Mode::Rpg => (Ink::Gold, W::UiCreateStyleEasiest),
+            _ => (Ink::Dim, W::UiCreateStyleTouch),
+        };
+        ui.text(Style::Small, ink, r.x, y, w(words));
     } else if mode == view.body.mode {
         ui.text(
             Style::Small,

@@ -2230,6 +2230,7 @@ in_hands = "In hand: {a} and {b}."
 gun_too = "In your inventory: {item} and {list}."
 gun_instead = "These hands take only what shoots: your {item} waits in your inventory, with {list}."
 touch = "Best with a mouse and a keyboard."
+easiest = "The easiest on a phone."
 not_sure = "Not sure? Take any. In the Yard you can switch as often as you like, until the Rite."
 
 # ---------- creation, step 3: the name (front.rs:934-944, 1074-1089) ----------
