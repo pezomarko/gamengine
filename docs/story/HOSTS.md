@@ -8,7 +8,9 @@ the genre has a place in a host, and every host has a root in the land's history
 Status (2026-12-24): v0, the director's. Names marked * are provisional until the research
 dossier (`research/03-myth-and-folk.md`, `research/04-archetypes.md`) has checked them.
 Croatian words are given with their marks; the words table gets the plain-letter form
-(Škrat is Skrat there).
+(Škrat is Skrat there). The folklore names come from collections of the last two centuries and
+are used as the land's own fantasy, not as what anyone in 1097 is recorded to have believed
+(`research/03-myth-and-folk.md` gives each one's date).
 
 ## 1. The rules of a host
 
@@ -70,8 +72,8 @@ that nobody can judge them. **Where:** under Pomer, and a camp in every land.
 
 ## 4. The Khagan's Horde
 
-*Obri.* The Avars held this land before the Coming and are remembered in the Slavic tongues
-as giants. Here they are that: a steppe horde of orcs and goblins under ogre lords, beaten by
+*Obri.* The Avars held this land before the Coming. The northern Slavs remember them as
+giants: their word for a giant is the Avars' name. Here they are that: a steppe horde of orcs and goblins under ogre lords, beaten by
 the Seven, broken by the Franks, never ended. **Want:** the land back. **Where:** the high
 ground of the north and a ruined ring-fort; raiding parties everywhere.
 
@@ -81,7 +83,7 @@ ground of the north and a ruined ring-fort; raiding parties everywhere.
 | II | orc | *ork*: the rank and file. The coast still frightens children with the Orko. |
 | III | wolf rider | an orc on a steppe wolf |
 | IV | shaman; troll | a *kam* who drums the storm; a troll kept for sieges |
-| V | ogre | an *Obar*, one of the true Obri |
+| V | ogre | an *Obar*, one of the true Obri: what the people themselves call a *div* |
 | VI | cyclops; warlord | a one-eyed stone-thrower; a *tudun*, the khagan's governor |
 | VII | behemoth; the khagan | the horde's great beast; **the Khagan**\* himself, asleep under the Ring |
 
@@ -176,7 +178,9 @@ Mostly traders and quest-givers; their own outcasts, and what they dug into, are
 
 Three kinds of learned stranger. The wandering wizards who finished the thirteenth school and
 ride dragons to drive the hail. The eastern emperor's artificers, whose throne room has
-bronze lions that roar. The Saracen binders of the south sea, who keep genies in brass.
+bronze lions that roar. The Saracen binders of the south sea, who keep genies in brass. (The
+thirteenth school is nineteenth-century folklore of the north, not medieval lore: it is
+fantasy here, and used as such.)
 **Want:** knowledge, the old empire's secrets in Mirine, and, for the emperor, his province
 back. **Where:** Mirine; the Unsworn Shore; a tower.
 
@@ -203,7 +207,7 @@ the Ponor is their gate.
 | III | evil eye | *urok*: the look that harms, grown a body |
 | IV | medusa | a snake-haired daughter of the old serpent-kings of this coast |
 | V | minotaur | *bikoglav* |
-| VI | manticore; dark elf lord | a *mrak*\*, of the vile who went under |
+| VI | manticore; dark elf lord | a lord of the vile who went under |
 | VII | the Lord of the Maze | the first bull-head, at the middle of the labyrinth |
 
 ## 12. The Marsh-kin
@@ -279,6 +283,6 @@ thing to do: watch, pick a side for an hour, or take what both are fighting over
   day. The folklore stays as the local face and as creatures of its own.
 - **The neighbours as monster races.** Franks, Venetians, Greeks, Magyars and Saracens are
   people, and their kings and envoys are met as people. Only the Avars became a host,
-  because the Slavic tongues themselves remember them as giants.
+  because other Slavic tongues themselves remember them as giants.
 - **Levels on creatures.** Ranks say what a fight asks for, and a rank I pack kills a
   careless veteran.

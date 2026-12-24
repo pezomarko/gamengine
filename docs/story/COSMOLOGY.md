@@ -71,6 +71,10 @@ story lends it to the old faith's half of the oath and says so. The Cross's half
 people's own: the covenant sworn on Saint Peter after the baptism, never to carry war into
 a foreign land, with the saint's help promised against whoever attacks them.)
 
+The people's letters have a curse of their own, cut in stone about 1100: whoever denies
+this, may God curse him, and the twelve apostles, the four evangelists and Saint Lucy. It
+is the mark set on the Faithless, and it is twelve again (REALM.md 2).
+
 Each of the three is in the game already. The Warden's men hide their faces (START.md 9).
 The Essence they once had is turned against them, which is why they wear no sign and why
 their iron rusts. And the Warden gets up two minutes after he is killed.

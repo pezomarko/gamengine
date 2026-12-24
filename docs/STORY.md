@@ -131,12 +131,14 @@ that Zvonimir died in his bed. The world is built on the legend, and says so: la
 | The Summit | 1058–1089 | Petar Krešimir IV and "our Dalmatian sea"; Zvonimir crowned at Solin; peace. | The bell, the crown, the best years anyone remembers. |
 | The Curse | 1089–1102 | The king killed; the last of the old line dead within two years; Slavonia lost; Petar Svačić chosen; Gvozd; the pact. | The present. |
 
-Each age gets its chapter in `docs/story/` with its rulers, its wars and what a player can
-still find of it.
+The dossier has every ruler and war with its sources (`research/01-chronicle.md`). What a
+player can still find of each age is in the lands (`docs/story/LAND.md`) and in the quests.
 
 ## 6. The present: the reign of the last king
 
-The year is the king's, between 1093 and 1097. Petar holds court in Pomer. History seats him
+The present is the king's last year. It opens in the winter of 1096, when a foreign army
+bound for the Holy Sepulchre crosses the land in fog, and it ends at Gvozd in the spring of
+1097. Petar holds court in Pomer. History seats him
 at Knin; the game seats him in the city of its map, which stands for all the royal towns at
 once (Nin, Knin, Biograd, Solin). The kingdom beyond the five closed ways is half lost: the
 north has a foreign king already.
@@ -229,9 +231,9 @@ is the unforgiving ecosystem of PLAN.md 0, as a story.
 | Part | Where | State |
 |---|---|---|
 | The foundation | this file | v0, 2026-12-24 |
-| The research dossier: the Chronicle, the realm, myth and folklore, the fantasy archetypes and their local anchors, the genre's structure, names, seeds | `docs/story/research/` | being written |
-| The Chronicle, the cosmology, the land, the hosts, the realm, the campaign, the words | `docs/story/` | next, in that order |
-| Creatures, people, quests, bosses | `docs/story/` | after the chapters |
+| The research dossier: the Chronicle, the realm, myth and folklore, the fantasy archetypes and their local anchors, the genre's structure, names, seeds | `docs/story/research/` | written: seven files, 2026-12-24 |
+| The shape of the world, the hosts, the land, the campaign, the realm | `docs/story/`: `COSMOLOGY.md`, `HOSTS.md`, `LAND.md`, `CAMPAIGN.md`, `REALM.md` | v0, 2026-12-24 |
+| Creatures, bosses, people, quests | `docs/story/content/` | being written |
 
 ## 11. Open with Josip
 

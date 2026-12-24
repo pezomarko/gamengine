@@ -109,8 +109,9 @@ The Five Churches open when the five Hands are dead and five stones speak.
 - **The School**: no door by day. Twelve go in. Nemir is found there, at his lesson: the
   Unsaying of the whole Knot, a people's oath said backwards.
 - **The stone**: Zvonimir, against it, still saying the curse. He cannot be fought, healed
-  or fled. The sworn answer him: in their own tongue, on their own weapons, the oath he
-  heard broken. He stops. The bell in Pomer rings once.
+  or fled. Twelve of the sworn answer him, as twelve oath-helpers stood by a king's oath: in
+  their own tongue, on their own weapons, the oath he heard broken. He stops. The bell in
+  Pomer rings once.
 
 That is all the victory there is: the curse is not lifted, it is heard to its end.
 
