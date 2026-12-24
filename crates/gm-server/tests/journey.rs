@@ -969,3 +969,92 @@ mod moments {
         assert!(moment <= 16 && death <= 20, "{moment} {death}");
     }
 }
+
+/// `gm-bot --body elder --behaviour journey`: the character is made as the creation screen
+/// makes one (the body's suggestion, no actives), arrives at the journey's first spawn,
+/// strikes a dummy, finds the rack not built, and beats one master; its report says what
+/// the stage was, paid and opened, as `scripts/check-journey.sh` reads it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
+    use gm_bot::{Behaviour, BotConfig, HubFlowConfig, Newborn, run_newcomer_flow};
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let flow = HubFlowConfig {
+        hub: stand.hub_addr,
+        hub_cert_der: stand.hub_cert.clone(),
+        email: "newborn@example.test".into(),
+        password: "correct horse battery".into(),
+        register: true,
+        character: "Novena".into(),
+        preset: "blade".into(),
+        zone: "town".into(),
+        travel_after: None,
+        travel_to: None,
+        maps_dir: Path::new(TOWN).parent().unwrap().into(),
+        bot: BotConfig {
+            name: String::new(),
+            seed: 7,
+            behaviour: Behaviour::Journey,
+            rate: TickRate::COMBAT,
+            run_ticks: 0,
+            build: None,
+            team: 0,
+            counter_pick: false,
+            travel_to: None,
+            travel_after_ticks: 0,
+            stall_tile: None,
+            aim: Default::default(),
+            report_after_ticks: 0,
+            say: None,
+            social: Default::default(),
+        },
+        play: Duration::from_secs(100),
+        list_for_hire: None,
+        sell_at: None,
+        trade_for: None,
+        hire: 0,
+    };
+    let newborn = Newborn {
+        body: "elder".into(),
+        mode: None,
+    };
+    let report = run_newcomer_flow(flow, newborn).await.expect("it plays");
+    let journey = report.reports[0].journey.as_ref().expect("its journey");
+    for line in journey.lines("Novena") {
+        println!("{line}");
+    }
+
+    let def = stand.content.bodies.iter().find(|b| b.key == "elder");
+    let def = def.expect("the elder ships");
+    let made = BodyChoice {
+        body: "elder".into(),
+        mode: def.mode,
+        attributes: def.suggested,
+        aspects: def.element.map_or(
+            gm_core::matrix::Aspects::NONE,
+            gm_core::matrix::Aspects::one,
+        ),
+        actives: Vec::new(),
+    };
+    let row = stand.db.character(report.character).await.unwrap();
+    let build = row.expect("it is on the books").build;
+    assert_eq!(build, made.build(&stand.content).unwrap());
+
+    let off = (journey.arrived - stand.first.origin).truncate().length();
+    assert!(off <= 128.0, "arrived {off} units from the first spawn");
+    assert!(journey.blow_s.is_some() && journey.done, "{journey:?}");
+    assert_eq!(
+        journey.practice,
+        gm_bot::journey::Asked::Refused(words::NOT_BUILT.into())
+    );
+    let stage = |key: &str| journey.stages.iter().find(|s| s.stage == key);
+    assert!(stage(ARRIVAL).is_some_and(|s| s.booked), "{journey:?}");
+    let yard = stage("yard").expect("the Yard");
+    assert!(yard.passed && yard.booked, "{yard:?}");
+    assert_eq!(yard.opened, gm_core::build::opens::SECOND);
+    assert_eq!(yard.unlocked.len(), 1, "{yard:?}");
+    assert_eq!(yard.paid, Some((30, 0, false)));
+    assert_eq!(report.coin, 50, "the starter's purse and the Yard's pay");
+}

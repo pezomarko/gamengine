@@ -18,7 +18,7 @@ pub(super) async fn register(
     let email = check_account(&email).map_err(|fault| HubError::Invalid(words::account(fault)))?;
     if password.chars().count() < 8 || password.len() > 256 {
         return Err(HubError::Invalid(
-            "a password is 8 characters or more, and 256 bytes at most".into(),
+            gm_words::w(gm_words::W::SaidPasswordLengthText).into(),
         ));
     }
     let _permit = hub.hashing.try_acquire().map_err(|_| HubError::Busy)?;
