@@ -428,6 +428,33 @@ impl<'a, C: Canvas> Ui<'a, C> {
         value: &mut f32,
         range: (f32, f32),
     ) -> bool {
+        self.slider_in(id, r, label, value, range, None)
+    }
+
+    /// A slider that says its value in its caller's words ("Volume" at the left, "70%"
+    /// at the right): `said` is what the value is to a player, never the number as stored.
+    #[allow(dead_code)]
+    pub fn slider_said(
+        &mut self,
+        id: Id,
+        r: Rect,
+        label: &str,
+        value: &mut f32,
+        range: (f32, f32),
+        said: &str,
+    ) -> bool {
+        self.slider_in(id, r, label, value, range, Some(said))
+    }
+
+    fn slider_in(
+        &mut self,
+        id: Id,
+        r: Rect,
+        label: &str,
+        value: &mut f32,
+        range: (f32, f32),
+        said: Option<&str>,
+    ) -> bool {
         let s = self.scale;
         self.claim(&id);
         let widget = id;
@@ -454,14 +481,26 @@ impl<'a, C: Canvas> Ui<'a, C> {
         *value = value.clamp(range.0, range.1);
         let t = (*value - range.0) / span;
         self.canvas.layer(LAYER_INK);
-        self.canvas.text_in(
-            self.face,
-            r.x,
-            r.y,
-            s,
-            FAINT,
-            &format!("{label}  {value:.2}"),
-        );
+        let seen = match said {
+            Some(said) => {
+                // The label at the left in the dim ink of the ground, what it says at the
+                // right in the bright one.
+                let (dim, bright) = (
+                    theme::ink_of(Ink::Dim, self.ground),
+                    theme::ink_of(Ink::Bone, self.ground),
+                );
+                self.canvas.text_in(self.face, r.x, r.y, s, dim, label);
+                let w = self.text_width(said);
+                self.canvas
+                    .text_in(self.face, r.x + r.w - w, r.y, s, bright, said);
+                format!("{label}: {said}")
+            }
+            None => {
+                let words = format!("{label}  {value:.2}");
+                self.canvas.text_in(self.face, r.x, r.y, s, FAINT, &words);
+                format!("{label}: {value:.2}")
+            }
+        };
         let mid = track.y + track.h * 0.5;
         self.canvas.layer(LAYER_PLATES);
         if !self.canvas.frame(
@@ -494,14 +533,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.outline(Rect::new(kx - s, ky, knob + 2.0 * s, kh), FOCUS);
         }
         self.canvas.layer(LAYER_INK);
-        self.note_widget(
-            SeenKind::Slider,
-            &widget,
-            &format!("{label}: {value:.2}"),
-            track,
-            false,
-            false,
-        );
+        self.note_widget(SeenKind::Slider, &widget, &seen, track, false, false);
         *value != before
     }
 

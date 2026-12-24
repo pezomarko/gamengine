@@ -308,7 +308,12 @@ impl Hand {
         let started = Instant::now();
         loop {
             match self.ask(msg.clone()).await {
-                Err(why) if why == FIGHT || why == GATE || why == words::ENGAGED => {
+                Err(why)
+                    if why == FIGHT
+                        || why == GATE
+                        || why == gm_words::w(gm_words::W::SaidOneAtATimeText)
+                        || why == words::ENGAGED =>
+                {
                     assert!(
                         started.elapsed() < Duration::from_secs(30),
                         "still \"{why}\" after thirty seconds"
@@ -814,7 +819,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     // Buying is done standing at the stall: across the square the zone says so, whatever
     // the purse holds. (A refusal of the zone's own costs nobody their second: asked
     // twice at once, it is told twice.)
-    let walk = Err("walk up to the stall to buy".to_string());
+    let walk = Err(gm_words::w(gm_words::W::SaidStallFarText).to_string());
     assert_eq!(
         far_hand
             .ask_all(vec![buy(listing, 12_000), buy(listing, 12_000)])
@@ -830,7 +835,10 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     two.sort();
     assert_eq!(
         two,
-        vec![Err(GATE.to_string()), Err("the price changed".to_string())]
+        vec![
+            Err(gm_words::w(gm_words::W::SaidOneAtATimeText).to_string()),
+            Err("the price changed".to_string())
+        ]
     );
     // Then, a second later each time: the purchase; not twice; not more than the purse
     // holds; not from oneself; not from a stall that is not there.
@@ -854,7 +862,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     };
     assert_eq!(
         buyer_hand.ask_when_calm(nowhere).await,
-        Err("that stall has closed".into())
+        Err(gm_words::w(gm_words::W::SaidStallClosedText).into())
     );
     let (coin, has) = buyer.inventory().await;
     assert_eq!((coin, has.len(), has[0].id), (500, 1, sword));

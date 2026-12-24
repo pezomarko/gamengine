@@ -15,6 +15,7 @@ glam = { workspace = true }
 gm-ai = { workspace = true }
 gm-bsp = { workspace = true }
 gm-content = { workspace = true }
+gm-words = { workspace = true }
 gm-core = { workspace = true }
 gm-hub-proto = { workspace = true }
 gm-net = { workspace = true, features = ["web"] }
