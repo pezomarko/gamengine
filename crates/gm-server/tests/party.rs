@@ -50,6 +50,8 @@ struct Shared {
     own: i32,
     full: i32,
     alive: bool,
+    /// Where its own body is, as it predicts it.
+    at: Vec3,
     synced: bool,
     heard: Vec<FromZone>,
     /// The bodies the zone announced, by name.
@@ -137,6 +139,7 @@ impl Hand {
                         let (input, say) = {
                             let mut s = seen.lock().unwrap();
                             s.alive = client.own_alive;
+                            s.at = client.mover.mv.origin;
                             s.own = client.own_health;
                             s.full = s.full.max(s.own);
                             s.synced = client.synced();
@@ -899,13 +902,13 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     let dane = Someone::of(hub_addr, &hub_cert, "Dane", "ironclad").await;
     let ema = Someone::of(hub_addr, &hub_cert, "Ema", "ironclad").await;
     let filip = Someone::new(hub_addr, &hub_cert, "Filip").await;
-    // At the corner of the passage, side by side and facing the hall down its last leg, out
-    // of the gate's and the hall's sight for as long as it takes to make a party; the third
-    // stays behind them.
+    // On the stair from the Gate down to the Hall, side by side and facing the Hall, out of
+    // the shield-bearer's sight (400) and the pack's (520) for as long as it takes to make a
+    // party; the third stays behind them. The heights are those of the steps under them.
     for (who, at) in [
-        (&dane, Vec3::new(-990.0, 600.0, 0.0)),
-        (&ema, Vec3::new(-990.0, 500.0, 0.0)),
-        (&filip, Vec3::new(-1040.0, 400.0, 0.0)),
+        (&dane, Vec3::new(-690.0, 48.0, -96.0)),
+        (&ema, Vec3::new(-690.0, -48.0, -96.0)),
+        (&filip, Vec3::new(-735.0, 0.0, -80.0)),
     ] {
         assert_eq!(
             dungeon.world.bsp.point_contents(Hull::Player, at + up),
@@ -944,7 +947,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     ema_hand
         .until("a member's health", |s| carries(s, dane_body))
         .await;
-    // East down the leg into the hall, swinging; a moment after the fight begins both have
+    // East down the stair into the hall, swinging; a moment after the fight begins both have
     // dealt or taken a blow.
     for hand in [&dane_hand, &ema_hand] {
         hand.go(1.0, buttons::PRIMARY);
@@ -986,10 +989,22 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         ema_hand.sees_health(dane_body),
         "still one party to the zone"
     );
-    // They walk away (or are finished off): when the fight is over, the bodies carry
-    // what the hub has held all along, and both who waited are told.
-    dane_hand.go(-1.0, 0);
-    ema_hand.go(-1.0, 0);
+    // They walk away, back up the stair to where they began (or are finished off): when the
+    // fight is over, the bodies carry what the hub has held all along, and both who waited
+    // are told. They stop there: a few steps on, the shield-bearer sees them.
+    for hand in [&dane_hand, &ema_hand] {
+        hand.go(-1.0, 0);
+    }
+    for hand in [&dane_hand, &ema_hand] {
+        hand.within(Duration::from_secs(20), "the stair", |s| {
+            let there = s.at.x < -680.0 || !s.alive;
+            if there {
+                s.forward = 0.0;
+            }
+            there
+        })
+        .await;
+    }
     over(&ema_hand, "the fight is over: you are on your own now").await;
     over(&filip_hand, "the fight is over: you are of the party now").await;
     // And the wire follows: no health of somebody who is no member any more.
@@ -1001,7 +1016,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     // a blow, and loses the connection: the zone does not let that character in again
     // until the fight it left is over.
     let gita = Someone::of(hub_addr, &hub_cert, "Gita", "ironclad").await;
-    let before_them = Vec3::new(-300.0, 544.0, 0.0);
+    let before_them = Vec3::new(-300.0, 0.0, -160.0);
     assert_eq!(
         dungeon
             .world
