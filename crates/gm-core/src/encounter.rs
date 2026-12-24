@@ -62,11 +62,17 @@ impl Rules {
     /// The rules for a zone of `hz` ticks a second and a fight against creatures of
     /// `health` points together.
     pub fn of(hz: u32, health: u64) -> Rules {
+        Rules::holding(hz, health, HOLD_GAP_MS, HOLD_SUSTAIN_MS)
+    }
+
+    /// The same with a gap and a sustain of one's own, in milliseconds (the measure that
+    /// set `HOLD_GAP_MS` and `HOLD_SUSTAIN_MS` tries others).
+    pub fn holding(hz: u32, health: u64, gap_ms: u32, sustain_ms: u32) -> Rules {
         let ticks = |ms: u32| (ms as u64 * hz as u64).div_ceil(1000) as Tick;
         let support = (health / SUPPORT_PER_HEALTH).max(1);
         Rules {
-            gap: ticks(HOLD_GAP_MS),
-            sustain: ticks(HOLD_SUSTAIN_MS),
+            gap: ticks(gap_ms),
+            sustain: ticks(sustain_ms),
             support,
             support_most: support * SUPPORT_MOST,
             boon_wait: ticks(BOON_WAIT_MS),
@@ -472,6 +478,7 @@ impl Ledger {
             ),
             own: pm(me.work(), all().filter(mine).map(|e| e.work()).sum()),
             mix: me.mix(),
+            held: pm(me.held, me.blows),
             last_blow: self.last_blow() == Some(candidate),
         })
     }

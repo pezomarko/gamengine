@@ -246,6 +246,9 @@ pub struct Director {
     kills: u64,
     seed: u64,
     pub events: Vec<DirectorEvent>,
+    /// The gap and the sustain of holding a fight, in milliseconds
+    /// (`gm_core::encounter::Rules`): the constants, but for the measure that set them.
+    pub hold_ms: (u32, u32),
 }
 
 /// Where a companion stands up beside a commander at `at` who faces `yaw`: the first of the
@@ -295,6 +298,10 @@ impl Director {
             kills: 0,
             seed,
             events: Vec::new(),
+            hold_ms: (
+                gm_core::encounter::HOLD_GAP_MS,
+                gm_core::encounter::HOLD_SUSTAIN_MS,
+            ),
         };
         for sp in spawns {
             let Some((def_index, def)) = zone.content.creature(&sp.creature) else {
@@ -1069,7 +1076,11 @@ impl Director {
             .filter_map(|&c| zone.player(self.creatures[c].id))
             .map(|p| p.max_health().max(0) as u64)
             .sum();
-        e.ledger = Ledger::with_rules(zone.tick, Rules::of(zone.rate.hz(), health));
+        let (gap, sustain) = self.hold_ms;
+        e.ledger = Ledger::with_rules(
+            zone.tick,
+            Rules::holding(zone.rate.hz(), health, gap, sustain),
+        );
         e.last_damage = zone.tick;
         e.out_since.clear();
         e.told.clear();

@@ -169,6 +169,11 @@ fn own_part_of_a_starter_beside_three_recruits() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
+    // `GM_MAX_SECS`: a run's time (900; 150 is enough for the Gate alone).
+    let max_secs: u32 = std::env::var("GM_MAX_SECS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(900);
     for how in leaders.split(',') {
         let leader = match how {
             "fights" => Leader::Fights,
@@ -185,7 +190,7 @@ fn own_part_of_a_starter_beside_three_recruits() {
                 .map_or_else(|| format!("body:{body}"), str::to_string);
             let (mut done, mut deaths, mut led) = (0, 0, 0);
             for seed in 1..=seeds {
-                let o = run_as(&REFERENCE, &who, leader, seed, 900);
+                let o = run_as(&REFERENCE, &who, leader, seed, max_secs);
                 done += o.done as u32;
                 deaths += o.party_deaths;
                 led += o.passed("warden_leader") as u32;
@@ -199,10 +204,11 @@ fn own_part_of_a_starter_beside_three_recruits() {
                         "M {body} {how} {step} {seed} {} {} {}",
                         s.own, s.last_blow as u8, s.secs
                     );
-                    // What the part was made of: fought, guarded, mended, helped.
+                    // What the part was made of: fought, guarded, mended, helped; and how
+                    // much of what was aimed at it counted.
                     println!(
-                        "X {body} {how} {step} {seed} {} {} {} {}",
-                        s.mix[0], s.mix[1], s.mix[2], s.mix[3]
+                        "X {body} {how} {step} {seed} {} {} {} {} {}",
+                        s.mix[0], s.mix[1], s.mix[2], s.mix[3], s.held
                     );
                     line.push_str(&format!(
                         " {step} {:.1}%{} {}s",
@@ -210,6 +216,14 @@ fn own_part_of_a_starter_beside_three_recruits() {
                         if s.last_blow { " last" } else { "" },
                         s.secs
                     ));
+                }
+                // A last fight the run did not win: the part so far (no verdict).
+                if let Some(s) = o.unfinished {
+                    println!(
+                        "U {body} {how} warden {seed} {} {} {} {} {} {}",
+                        s.own, s.mix[0], s.mix[1], s.mix[2], s.mix[3], s.held
+                    );
+                    line.push_str(&format!(" (warden unfinished {:.1}%)", s.own as f32 / 10.0));
                 }
                 println!(
                     "{line} | done {} resets {} deaths {}",

@@ -41,6 +41,8 @@ pub struct Outcome {
     pub trials: Vec<(String, bool, String)>,
     /// What the ledger said of the commander at each trial judged, by the trial's key.
     pub standings: Vec<(String, Standing)>,
+    /// What it says of the commander in the last fight, when that was still on at the end.
+    pub unfinished: Option<Standing>,
     /// Health the boss of the last objective had left.
     pub boss_health: i32,
     /// Simulated seconds until the raider was done, or the time ran out.
@@ -198,6 +200,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         zone.set_worn(commander, worn.clone());
     }
     let mut director = Director::new(&mut zone, world, setup.map, &[spawn], &setup.posts, seed);
+    // The measure of the holding rule tries other windows (COMPANIONS.md 11).
+    let ms = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
+    if let (Some(gap), Some(sustain)) = (ms("GM_HOLD_GAP_MS"), ms("GM_HOLD_SUSTAIN_MS")) {
+        director.hold_ms = (gap, sustain);
+    }
     for (i, name) in squad.iter().enumerate() {
         let id = director.add_companion(
             &mut zone,
@@ -474,6 +481,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             break;
         }
     }
+    // The last fight not won when the time ran out: what the ledger says of the
+    // commander in it now.
+    out.unfinished = director
+        .ledger(&last.encounter)
+        .and_then(|l| l.standing(commander, 0));
     out.boss_health = zone.player(boss).map_or(0, |p| p.health);
     out.minds_us = spent.as_secs_f64() * 1e6 / out.ticks.max(1) as f64;
     out

@@ -328,6 +328,16 @@ impl Raider {
                 (self.fighter.sit(s), None)
             }
             Phase::Advance => {
+                // A tank goes in first, so that the foe turns on it, and orders its squad
+                // in once it holds (the order is due `REORDER_MS` from now).
+                if self.manner == Manner::Tanks
+                    && let Some(first) = focus.or(seen.first().copied())
+                {
+                    self.phase = Phase::Watch;
+                    self.target = Some(first.id);
+                    self.last_order = s.tick;
+                    return (self.take_part(s, first, squad, &hostile), None);
+                }
                 if let Some(first) = focus.or(seen.first().copied()) {
                     self.phase = Phase::Command {
                         since: s.tick,

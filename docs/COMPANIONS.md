@@ -407,9 +407,11 @@ On `cleared`, for an encounter with a boss:
 1. Parties are the ledger's participants grouped by `party`. A party is **present** when a
    member is alive within the boss's leash (plus 256 u) of its post at the kill.
 2. A human member's contribution within its party is its own work plus the work of the
-   companions it commands: damage dealt, healing credited and blows the creatures aimed at
-   it (since Phase 12, PARTY.md 2: among people one holds the boss and one mends, and has
-   done its part; before, damage alone). Among the parties only damage counts, as before:
+   companions it commands (`Entry::work`, the one measure of taking part, section 11:
+   what it fought, guarded, mended and helped; since Phase 12, PARTY.md 2: among people
+   one holds the boss and one mends, and has done its part; before, damage alone; since
+   2026-12-24 the blows aimed at a body count while it holds the fight and not when it
+   only stands in them, and support counts a little). Among the parties only damage counts, as before:
    the floor and the shares of step 3 are by the damage each party dealt. A commander who
    fought from the stance is not a leech: its squad's work is its work. Companions are not
    members and receive nothing.
@@ -486,13 +488,132 @@ and a squad`, PARTY.md 2) rather than after a fight that could not count.
 **The journey's steps** (START.md 5, SKILLS.md 5; 2026-12-24) are trials too: `yard` (town),
 `gate`, `hall`, `antechamber` and `warden` (dungeon), with no limit of time, deaths or people
 and no lens. They carry `own` (per mille; 0: not asked) instead: the candidate's **own part**,
-its own work (`Entry::part`: damage dealt, healing credited and, if it did either, the blows
-the creatures aimed at it) against the same of its whole party, or the blow that felled the
-encounter's last creature. The squad's work is not its commander's; each of a party's people
+its own work (`Entry::work`): what it **fought** (damage dealt to the fight's creatures),
+what it **guarded** (the blows the creatures aimed at it while it held the fight; a blocked
+or a parried blow in full), what it **mended** (healing that was needed) and what it
+**helped** (support that mattered),
+against the same of its whole party, or the blow that felled the encounter's last creature
+("Taking part, the measure", below, has the rules and their numbers). The squad's work is not its commander's; each of a party's people
 is asked the same number. **`own` is 10 at the Yard, the Gate and the Warden, and 0 at the Hall
 and the Antechamber** (decided 2026-12-24). The rule is there so that the journey is not
 cleared for somebody who does nothing; what follows is the measure that decided where it is
 asked and what counts.
+
+### Taking part, the measure (2026-12-24)
+
+The owner, on reading the rule of that morning (the blows aimed at a body counted only for
+one that also dealt damage or healed): **"Tank and healer should really not have to deal
+damage for 'pass', taking damage and healing should also count towards contribution, make
+those mechanics and calculations better."** So there is one measure, `Entry::work` in
+`gm-core/src/encounter.rs`, in points of health, and a stage's own part and the loot's
+member share both read it (`Entry::part` of that morning is gone):
+
+    work = fought + guarded + mended + helped
+
+- **Fought**: the damage dealt to the encounter's creatures.
+- **Mended**: the healing credited: health actually restored (none past full), and only as
+  far as it mends what the creatures did to the target.
+- **Guarded**: the blows the creatures aimed at the body (a swing or a projectile, before
+  its block: a blocked blow in full, and a parried one for what it would have landed for
+  on an open guard) **while the body holds the fight**. Holding is a streak of acting. A
+  tick is an act when the body has an ability of its own running, its guard up (a block
+  held, a parry's window open), a taunt of its own standing on one of the fight's
+  creatures, or when it lands a blow, heals or gives support. Acts no further apart than
+  the gap (`HOLD_GAP_MS`) are one streak. Once a streak has lasted the sustain
+  (`HOLD_SUSTAIN_MS`), every blow aimed at the body since it began counts, and so does
+  every one until the gap after its last act. A streak that ends sooner counts nothing:
+  one press of the guard and nothing after earns nothing, and a body that never acts earns
+  nothing wherever it stands. The gap is 4 s and the
+  sustain 2 s, by measurement (below).
+- **Helped**: support that mattered, each application worth the health of the fight's
+  creatures over 200 (half a per cent of the foes; at least 1 point), at most 20 of them a
+  body a fight (`SUPPORT_PER_HEALTH`, `SUPPORT_MOST`): a control or a bane put **new** on
+  a creature of the fight (slow, root, chill, shock, silence, stagger, weaken, expose,
+  knockdown, launch, taunt; a dispel that takes a boon off it), where a refresh of one that
+  still stands is nothing; a cleanse that took at least one thing off an ally; a boon
+  (haste, fortify, fury) put new on an ally who then deals or takes a blow within 10 s. One's
+  own boons and one's own cleansing are not support. One application is by itself never a
+  part: against the Gate's shield-bearer (160 health) it is 1 point of a party's 161 at the
+  least, 6 per mille. The Elder's Purify that takes the venom off two companions in the
+  Antechamber is two applications; the Veteran's bellow that turns the shield-bearer is
+  one, and the blows he then takes while the taunt stands are guarded.
+- The lenses of the role trials are not the part and are as they were: `tank` is whom the
+  creatures aimed at, whatever that body did.
+- Not counted, and why: walking (keeping the foe by moving cannot be told from walking
+  about); a boon or a mend on somebody who did not need it; the same control pressed again
+  while it stands.
+
+What the client is told of it: `FromZone::Part` and `TrialResult.mix` (PROTOCOL.md 46).
+
+**Measured** (2026-12-24, the offline harness on the real dungeon, 8 seeds, a new character
+with the weapon it was given beside ironclad, mender and frostweaver; `own` is 10 per mille at
+the Gate and the Warden; logs `m3-*.log` and `w-*.log` of the package, the measure
+`own_part_of_a_starter_beside_three_recruits` with `GM_LEADERS`). The raider brain got manners
+that take part without attacking (`gm_ai::Manner`): **tanks** (goes in first, keeps its guard
+up, uses its body skill when that is no blow: the Veteran's bellow; orders its squad in after
+four seconds), **mends** (the Elder: her focus's mend and her Purify on whoever of the squad is
+hurt), **once** (one press of the guard when it first stands before the foe, then nothing),
+beside **stands** (in the fight, nothing) and **back** (out of sight, nothing).
+
+| Who | Gate: passes of 8, median part (range) | Warden |
+|---|---|---|
+| Soldier, tanks | **8**; 6.3% (2.1–25.8), all of it guarded; 76% of the blows aimed at him counted | 1 of 1 judged (8.9%); 7 fights not won in 900 s |
+| Veteran, tanks | **7**; 7.3% (0–21.0); 87% guarded, 13% his bellow and a blow or two it drew | 0 judged; 7 fights not won |
+| Elder, mends | **3**; 0% (0–14.5): in five runs nothing was left for her to mend | **8**; 5.3% (4.3–6.6), 99% mended |
+| Soldier, once | **0**; 0% in 8 of 8 | never reached (0% in the 4 last fights seen) |
+| Soldier, stands | **0**; 0% in 8 of 8 | never reached (0% in 8) |
+| Soldier, back | **0**; 0% in 8 of 8 | **0**; 0% in 8 of 8 |
+
+And the eight bodies fighting, as before (passes of 8 at the Gate / the Warden; what their
+work was made of at the Gate): Brute 8 / 6 of 6 (63% fought, 35% guarded, 2% helped), Soldier
+8 / 7 of 7 (57, 40, 3), Thief 8 / 7 of 7 (46, 52, 1), Whelp 8 / 8 (72, 27, 1), Sorceress 8 / 8
+(all fought), Huntress 8 / 7 of 7 (all fought), Veteran 7 / 8 (all fought), Elder 8 / 8 (all
+fought; at the Warden 5% of her work is mending). Nobody who passed before fails now.
+
+What the table says, and what it does not:
+
+- **A body that does not act earns nothing**, in the fight or out of it, and one press earns
+  nothing: 0 in every one of 80 fights judged.
+- **A tank that only guards passes the Gate** (8 and 7 of 8). The Veteran's one miss: a Gate
+  where the shield-bearer never turned on him.
+- **At the Warden the pure tanks' fights are not won.** A new character who only guards, in
+  front of the Warden, costs its squad the fight: in the runs watched the lent mender's
+  healing goes to the commander too, the ironclad dies after three to five minutes, and the
+  Warden is left with a few per cent of his health. That is the fight and the squad's minds,
+  not the measure: at the end of those fourteen unfinished fights the tank's part of its
+  party's work was at or above 1% in eleven (the Soldier 0 to 23.6%, the Veteran 0 to 5.4%),
+  and the one that was won passed. So the criterion "a pure tank passes the Warden in 7 of
+  8" is **not shown**: 1 of 1, and 14 without a verdict.
+- **A healer that only heals passes where there is something to heal**: the Warden, 8 of 8.
+  At the Gate, 3 of 8: the fight lasts about twenty seconds, the shield-bearer's blows are
+  mostly blocked, and what is left the lent mender has mended before her dart lands; healing
+  that was not needed is not counted, as decided. The criterion "a pure healer passes the
+  Gate in 7 of 8" is **not met** by this bot beside this squad.
+
+**The window** (the Gate alone, 8 seeds, tanks and the one press; the share of the blows aimed
+at the tank that counted, median):
+
+| Gap | Sustain | Soldier (holds a shield) | Veteran (parries, and bellows) | One press |
+|---|---|---|---|---|
+| 1 s | 2 s | 83% | 0% (1 of 7 passes) | 0 |
+| 2 s | 2 s | 83% | 71% (6 of 7) | 0 |
+| **4 s** | **2 s** | 83% | 82% (6 of 7) | 0 |
+| 8 s | 2 s | 83% | 82% | 0 |
+| 4 s | 0.5, 1 and 4 s | 83% | 82% | 0 |
+
+A gap of 1 s drops a tank that parries (a press every 0.7 s, a missed parry's recovery
+between); 2 s keeps most of him, 4 s all that 8 s keeps. The sustain made no difference
+between half a second and four for these bots: one press is a parry's window, a third of a
+second; 2 s is above one skill's script as well. The sixth that never counts are the blows
+that land before the streak has begun or in the seconds a body lies dead.
+
+**The loot's share** reads the same measure. For one person and a squad nothing moves: there
+is one member, and it is given everything. Among people, the blows aimed at a member who did
+nothing no longer count for that member (the member floor is 40% of the party's average:
+`gm-core` `a_tank_and_a_healer_take_part_without_a_blow_of_their_own`), and a member's
+support counts a little. The split among parties is by damage alone, as before. The offline
+party tests' splits did not change (`gm-ai/tests/party.rs`).
+
 
 **The first measure** (2026-12-24, with every step asking and the blows aimed at a body
 counted whatever it did: `cargo test -p gm-ai --test dungeon --

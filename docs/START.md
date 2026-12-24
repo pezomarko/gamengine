@@ -243,12 +243,25 @@ After it the map points at what the world offers next: the arena, the smith, hir
     Hall and the Antechamber ask nothing**, until they are measured with people: beside the lent
     squad their fights last 6 to 30 seconds, and a newcomer with a bow who fumbles for fifteen
     must not be sent back to a room whose foes are already dead.
-  - **What is asked**: that the character took part, or struck the last blow. The part is its own
-    work (the damage it dealt, the healing it is credited for, and the blows the creatures aimed
-    at it if it did either of the two: what the loot's split counts, of a body that acted)
-    against the same of its whole party: itself, its party's people, their lent companions. A
-    body that neither strikes nor heals has no part, wherever it stands and whatever hits it. Each
-    of a party's people is asked the same. The last blow makes any stage one's own.
+  - **What is asked**: that the character took part, or struck the last blow. Taking part is one
+    measure for the whole game (the loot's share reads the same; COMPANIONS.md 11 has its
+    rules): what the character **fought** (damage dealt), **guarded** (the blows the foes aimed
+    at it while it held the fight: guarding, using its skills, its taunt standing; a blocked or
+    a parried blow in full), **mended** (healing that was needed) and **helped** (a cleanse that
+    took something off an ally, a boon on an ally who then fought, a control put on a foe;
+    worth little a time, and capped), against the same of its whole party: itself, its party's
+    people, their lent companions. The owner, 2026-12-24: "Tank and healer should really not
+    have to deal damage for 'pass', taking damage and healing should also count towards
+    contribution." So a tank that never deals damage and a healer that only heals have taken
+    part. A body that never acts has not, wherever it stands and whatever hits it, and one
+    press of a button is not holding a fight. Each of a party's people is asked the same. The
+    last blow makes any stage one's own. Rejected: counting the blows aimed at a body only if it
+    also dealt damage or healed (that morning's rule: it kept the idle body out by making a
+    tank swing first).
+  - **What a player is told**: its own part, live, while a stage asks for one
+    (`FromZone::Part`: the part, what is asked, what the part is made of, and whether its
+    guard counts right now), and what the part was made of on the result. A client does not
+    work it out from the hits it sees.
   - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): **10
     at the Yard, the Gate and the Warden** (decided 2026-12-24). The number's only job is to say
     "you took part": a body that never acts sits at exactly 0 wherever it stands, so any number

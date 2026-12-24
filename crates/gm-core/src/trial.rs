@@ -58,6 +58,9 @@ pub struct Standing {
     /// What the own work is made of, per mille of it: fought, guarded, mended, helped
     /// (`Entry::mix`).
     pub mix: [u32; 4],
+    /// Of the blows the creatures aimed at the candidate, per mille: those that counted
+    /// (it held the fight when they came). 0 when none was aimed at it.
+    pub held: u32,
     /// The candidate struck the blow that felled the encounter's last creature.
     pub last_blow: bool,
 }
@@ -251,6 +254,7 @@ mod tests {
             command: 640,
             own: 200,
             mix: [1000, 0, 0, 0],
+            held: 0,
             last_blow: false,
         };
         assert_eq!(judge(&def, &good), Ok(()));

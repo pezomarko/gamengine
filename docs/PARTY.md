@@ -70,7 +70,10 @@ Code follows this document; a change to either goes in one commit.
   wrong for five people: somebody who heals or holds the boss deals little, and the 40%
   floor would pay such a member nothing at every kill. **Within a party** a member's
   contribution is now **what it and its companions did**: damage dealt, healing credited,
-  and blows taken (all three are points of health on the ledger already). **Among
+  and blows taken (all three are points of health on the ledger already). Since
+  2026-12-24 it is the one measure of taking part that the journey's stages read too
+  (`Entry::work`, COMPANIONS.md 11): the blows aimed at a body count while it holds the
+  fight, not when it only stands in them, and support that mattered counts a little. **Among
   parties** nothing changed: a party's eligibility (the 10% floor) and its share are by
   the damage it dealt alone, so that a stranger who stands in the boss's cleave for a
   minute, or mends another party's tank, earns no part of that party's kill (the code
