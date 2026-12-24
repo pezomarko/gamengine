@@ -414,7 +414,7 @@ What a build comes to in numbers is the character window's (4.5).
 Creation is identity (START.md 3): the body, the control style, the name. One screen state,
 `Screen::Create(step)`, three steps, each a screen of its own for a script (`create body`,
 `create style`, `create name`); the strip at the top shows the three with the one being
-taken lit and the ones done ticked. **Next** and **Back** keep everything chosen; Escape is
+taken lit and the ones done marked (`ui.steps`, `create.steps.<n>`). **Next** and **Back** keep everything chosen; Escape is
 Back. Points and elements are not asked for: the character starts with its body's suggested
 spread and element and may change them freely until the rite (4.5). The body shown always
 wears what the picked body starts with in the picked style, made again on every change of
