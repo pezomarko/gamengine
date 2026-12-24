@@ -44,7 +44,8 @@ jobs:
         run: |
           set -o pipefail
           export GM_ART_WORK="$RUNNER_TEMP/art-work"
-          scripts/art/build.py props --verify --skip-by-hand | tee "$RUNNER_TEMP/art.log"
+          scripts/art/build.py textures --verify | tee "$RUNNER_TEMP/art.log"
+          scripts/art/build.py props --verify --skip-by-hand | tee -a "$RUNNER_TEMP/art.log"
           scripts/art/build.py people --verify --skip-by-hand --jobs 2 | tee -a "$RUNNER_TEMP/art.log"
           grep '^build: SKIPPED' "$RUNNER_TEMP/art.log" | sed 's/^/::warning title=not rebuilt::/' || true
       - name: The work directory, when it failed
