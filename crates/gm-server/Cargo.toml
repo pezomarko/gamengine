@@ -26,6 +26,10 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 
+# The tick's own processor time (tick.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.5", default-features = false, features = ["std", "time"] }
+
 [dev-dependencies]
 gm-hub = { path = "../gm-hub" }
 sqlx = { workspace = true }
