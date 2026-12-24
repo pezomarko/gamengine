@@ -58,12 +58,13 @@ impl SheetView<'_> {
             ("signature", self.ability(self.worn.essence))
         };
         let cell = find("cell", cell, "name").unwrap_or("");
+        // (An ability not known yet is not named: `Signature. The Arena opens.`)
         match unlock {
             Some(unlock) => gm_words::fill(
                 line,
                 &[("cell", cell.into()), ("unlock", unlock.as_str().into())],
             ),
-            None => cell.to_string(),
+            None => gm_words::fill(&line.replace(": {unlock}", ""), &[("cell", cell.into())]),
         }
     }
 }
@@ -80,7 +81,7 @@ impl MyCharacter {
         let now = v.stage_now();
         let mut col = Column::new(inner, 0.0);
         head(ui, col.take(ui.line_of(Style::Text) + 5.0 * s), v);
-        let foot = col.take_bottom(ui.button_height() + 8.0 * s);
+        let foot = col.take_bottom(ui.button_height() + ui.line_of(Style::Small) + 10.0 * s);
         let list = col.rest();
         let mut picked = self
             .stage
@@ -117,7 +118,12 @@ impl MyCharacter {
     ) -> SheetAction {
         let s = ui.scale;
         ui.rule(Rect::new(at.x, at.y, at.w, s));
-        let line = Rect::new(at.x, at.y + 8.0 * s, at.w, ui.button_height());
+        let line = Rect::new(
+            at.x,
+            at.y + 6.0 * s,
+            at.w,
+            ui.button_height() + ui.line_of(Style::Small),
+        );
         let mut row = Row::new(line, 6.0 * s);
         let mut action = SheetAction::None;
         let (style, platform) = (v.hands.style, v.hands.platform);
@@ -129,6 +135,7 @@ impl MyCharacter {
                 false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 4.0 * s,
             };
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s + cap_w);
+            let r = r.centre_in(r.w, ui.button_height());
             let button = Rect::new(r.x, r.y, r.w - cap_w, r.h);
             if ui.button(id!("sheet.map"), button, words) {
                 action = SheetAction::Open(Action::OpenJourney);
@@ -144,6 +151,7 @@ impl MyCharacter {
         if v.ways {
             let words = w(W::UiMeShowWay);
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s);
+            let r = r.centre_in(r.w, ui.button_height());
             let done = v
                 .passed(stage)
                 .then(|| find("stage", &stage.key, "done").unwrap_or(""));
@@ -165,9 +173,21 @@ impl MyCharacter {
                 say(W::UiMeJourneyRule, &[("pct", pct.as_str().into())])
             }
         };
+        // What the picked stage asks, with the place when it is elsewhere, and under it
+        // how it is won.
         let rest = row.rest();
-        let y = rest.y + ((rest.h - ui.line_of(Style::Small)) * 0.5).round();
-        ui.text(Style::Small, Ink::Dim, rest.x, y, &said);
+        let task = crate::words::objective(&stage.key, &stage.zone, v.zone);
+        let task = task.as_deref().unwrap_or(&stage.task);
+        let y = rest.y + 3.0 * s;
+        let ink = if v.passed(stage) { Ink::Dim } else { Ink::Bone };
+        ui.text(Style::Small, ink, rest.x, y, task);
+        ui.text(
+            Style::Small,
+            Ink::Dim,
+            rest.x,
+            y + ui.line_of(Style::Small),
+            &said,
+        );
         action
     }
 }
@@ -234,19 +254,15 @@ fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, stage: &StageDef, state: State, 
     let top = mid(head + small);
     let name = find("stage", &stage.key, "name").unwrap_or(&stage.name);
     ui.text(Style::Head, name_ink, x, top, name);
-    let task = crate::words::objective(&stage.key, &stage.zone, v.zone);
-    ui.text(
-        Style::Small,
-        ink,
-        x,
-        top + head,
-        task.as_deref().unwrap_or(&stage.task),
-    );
+    // (What it asks, as the table says it; where it is done is said under the list
+    // for the picked one: a row has no room for the place before the longest task.)
+    let task = find("stage", &stage.key, "do").unwrap_or(&stage.task);
+    ui.text(Style::Small, ink, x, top + head, task);
     let gives = v.gives(stage);
     ui.text(
         Style::Small,
         ink,
-        at.x + (at.w * 0.46).round(),
+        at.x + (at.w * 0.52).round(),
         mid(small),
         &gives,
     );

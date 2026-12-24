@@ -1,11 +1,3 @@
-character | Brute  |  colossus  |  melee  |  action mode
-character | attributes   30 of 30 points
-character | floor 3   speed 267 u/s
-character | floor 3   spells x0.80
-character | floor 3   ward 20%
-character | floor 7   blows x1.20
-character | floor 9   health 130
-character | ground
 characters | Blade  |  striker  |  melee  |  water  |  action mode
 characters | DEF
 characters | HP 110 DEF 28%
@@ -22,7 +14,6 @@ characters | ward 10%
 characters | weapon
 entering | entering a-zone-with-a-long-name
 entering | waiting for the zone
-equipment | Bag
 gm body | Full health, stamina and focus, every cooldown ready, every status gone. A dead body respawns as it does.
 gm build | Brute  |  colossus  |  body skill: Charge
 gm build | The weapon in your right hand is your blow and your second move; the thing in your left is your guard. Empty-handed: Greatsword, Shield bash and Shield wall.  Body skill: Charge, always the first active, at no cost.
@@ -43,16 +34,6 @@ gm timing | recovery ms: 300.00
 gm timing | tempo  (every windup, window and cast time; 1 = as authored): 1.00
 gm timing | windup ms: 150.00
 gm timing | windup/active/recover
-inventory | 1000 u/s
-inventory | 14  +10.0/s
-inventory | Bag
-inventory | DEF
-inventory | evasion
-inventory | speed
-inventory | ward
-inventory | x0.67
-inventory | x0.80
-inventory | x1.20
 keys | fire
 keys | quick items from the bag
 keys | your points and your kit
@@ -92,16 +73,6 @@ new character | weapon
 new character | whelp
 settings | mouse sensitivity: 0.07
 settings | volume: 70.00
-sheet | 1000 u/s
-sheet | 14  +10.0/s
-sheet | Bag
-sheet | DEF
-sheet | evasion
-sheet | speed
-sheet | ward
-sheet | x0.67
-sheet | x0.80
-sheet | x1.20
 title | A hub is named in /home/somebody-with-a-long-name/.config/gamengine/settings.toml (hub = "address:port", hub_cert = "its certificate file"), or with --hub.
 title | No hub is named, so there is nobody to play with yet.
 title | The hub's certificate (/home/somebody-with-a-long-name/games/gamengine/hub-cert.der) cannot be read: No such file or directory (os error 2).

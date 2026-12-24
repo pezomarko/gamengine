@@ -45,6 +45,9 @@ struct Pressed {
     /// The attribute whose plus (`+1`) or minus (`-1`) shows its tip: the pools show the
     /// same change.
     weighed: Option<(usize, i8)>,
+    /// The sides of the steppers that are on: the attribute, plus or minus, and where
+    /// the button stands. Each has a tip that weighs its point (`weigh`).
+    live: Vec<(usize, i8, Rect)>,
 }
 
 /// The build's numbers a page shows: the pools, and the rest (what a build comes to
@@ -186,6 +189,7 @@ impl MyCharacter {
         let mut pressed = Pressed {
             to: None,
             weighed: None,
+            live: Vec::new(),
         };
         let numbers = Numbers::of(build, v);
         let names = describe::attribute_rows(choice.attributes);
@@ -194,10 +198,13 @@ impl MyCharacter {
             .map(|row| ui.measure(Style::Text, row.name))
             .fold(0.0, f32::max)
             + 6.0 * s;
-        let buttons = col.take_bottom(ui.button_height());
-        let note = col.take_bottom(ui.line_of(Style::Small) + 5.0 * s);
-        let rows = col.rest();
-        let pitch = (rows.h / 5.0).floor().min(29.0 * s);
+        // The rows as far apart as the column allows (the mockup's 29 dots, a little more
+        // where there is room), the note and the two presses right under them.
+        let under = ui.line_of(Style::Small) + 8.0 * s + ui.button_height();
+        let pitch = ((col.rest().h - under) / 5.0).floor().min(32.0 * s);
+        let rows = col.take(5.0 * pitch);
+        let note = col.take(ui.line_of(Style::Small) + 8.0 * s);
+        let buttons = col.take(ui.button_height());
         for (i, name) in names.iter().enumerate() {
             let at = Rect::new(rows.x, rows.y + i as f32 * pitch, rows.w, pitch);
             let cells = AttributeRow {
@@ -210,12 +217,13 @@ impl MyCharacter {
             };
             cells.draw(ui, at, v, choice, &numbers, &mut pressed);
         }
+        weigh(ui, v, choice, &mut pressed);
         let body = v.body_name();
         ui.text(
             Style::Small,
             Ink::Dim,
             note.x,
-            note.y,
+            note.y + 3.0 * s,
             &say(W::UiMeBaseNote, &[("body", body.into())]),
         );
         if !v.bound() {
@@ -338,6 +346,39 @@ fn notice<C: Canvas>(
     ui.text(Style::Small, ink, r.x, r.y, said);
 }
 
+/// What a point would change, said beside the plus or the minus that would place or free
+/// it: under the pointer once it rests there, else beside the one that has the keyboard.
+/// The pointer's tips are asked for first and by ids of their own (of two tips the first
+/// asked for in a frame is the one shown, and a tip asked for by a button's own id is
+/// raised by the keyboard too): a button pressed with the mouse keeps the keyboard, and
+/// its tip must not stand in the way of the one the pointer is on.
+fn weigh<C: Canvas>(ui: &mut Ui<'_, C>, v: &SheetView<'_>, choice: Choice, pressed: &mut Pressed) {
+    let live = std::mem::take(&mut pressed.live);
+    for pointer in [true, false] {
+        for (i, by, button) in &live {
+            let (i, by) = (*i, *by);
+            let (part, head, side) = match by {
+                1 => ("plus", W::UiMeOneMore, Side::Right),
+                _ => ("minus", W::UiMeOneLess, Side::Left),
+            };
+            let own = Id::of(Id::of("sheet.points", ATTRIBUTES[i].0), part);
+            // (The keyboard's tip stands at the button's far edge, where no pointer is:
+            // the pointer's own was asked for above.)
+            let (id, subject) = match (pointer, by) {
+                (true, _) => (Id::of(&own, "tip"), *button),
+                (false, 1) => (own, Rect::new(button.x + button.w, button.y, 0.0, button.h)),
+                (false, _) => (own, Rect::new(button.x, button.y, 0.0, button.h)),
+            };
+            ui.tip_on(&id, subject, side, || {
+                pressed.weighed = Some((i, by));
+                let lines = weighed(v, choice, i, by);
+                let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+                tip_of(w(head), &lines)
+            });
+        }
+    }
+}
+
 /// One attribute's row: its name, its points between a minus and a plus, the bar with the
 /// body's base marked, and the numbers it moves.
 struct AttributeRow<'r> {
@@ -389,25 +430,14 @@ impl AttributeRow<'_> {
             if step != 0 {
                 pressed.to = Some(with(choice, i, points.saturating_add_signed(step as i8)));
             }
-            // What a point would change, beside the side that would change it.
-            for (by, side_off, part, head) in [
-                (-1i8, minus, "minus", W::UiMeOneLess),
-                (1, plus, "plus", W::UiMeOneMore),
-            ] {
-                if side_off.is_some() {
-                    continue;
-                }
-                let x = match by {
-                    1 => stepper.x + stepper.w - side,
-                    _ => stepper.x,
-                };
-                let button = Rect::new(x, stepper.y, side, side);
-                ui.tip_on(&Id::of(&id, part), button, Side::Below, || {
-                    pressed.weighed = Some((i, by));
-                    let lines = weighed(v, choice, i, by);
-                    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-                    tip_of(w(head), &lines)
-                });
+            // The sides that are on weigh their point in a tip (`weigh`).
+            if minus.is_none() {
+                let button = Rect::new(stepper.x, stepper.y, side, side);
+                pressed.live.push((i, -1, button));
+            }
+            if plus.is_none() {
+                let button = Rect::new(stepper.x + stepper.w - side, stepper.y, side, side);
+                pressed.live.push((i, 1, button));
             }
         }
         row.take(6.0 * s);
@@ -497,7 +527,8 @@ fn spreads<C: Canvas>(
         ),
     ] {
         let r = row.take(ui.measure(Style::Text, words) + 20.0 * s);
-        let tip_id = id.clone();
+        // (A tip of its own id: the pointer's alone, not the keyboard's a press leaves.)
+        let tip_id = Id::of(&id, "tip");
         if ui.button_or(id, r, words, off) {
             to = Some(Choice {
                 attributes,

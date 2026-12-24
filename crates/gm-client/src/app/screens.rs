@@ -952,6 +952,7 @@ impl App {
         // stopped playing (a travel, the zone gone) has neither.
         if !playing {
             self.screens.bag = None;
+            self.screens.character_page = None;
             self.screens.smithy = None;
             self.screens.forge = None;
             self.screens.people = None;

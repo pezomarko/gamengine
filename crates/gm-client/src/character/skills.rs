@@ -96,8 +96,10 @@ impl SkillCell {
         if let Some(n) = self.count {
             return num::times(n);
         }
+        // When it is back, with its word (`Cooldown 0.7 s`): no bare number.
         self.def(v)
             .and_then(|def| describe::cooldown(def, v.described.1))
+            .map(|secs| say(W::SkillwordCooldown, &[("secs", secs.as_str().into())]))
             .unwrap_or_default()
     }
 }
@@ -153,11 +155,17 @@ fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, cell: &SkillCell, v: &SheetView<
     let ink = if cell.locked { Ink::Off } else { Ink::Bone };
     let x = picture.x + side + 7.0 * s;
     let (text, small) = (ui.line_of(Style::Text), ui.line_of(Style::Small));
-    let top = mid(text + small);
-    ui.text(Style::Text, ink, x, top, &cell.name);
     let (own, _) = cell_words(cell.kind);
     let under = if cell.locked { Ink::Off } else { Ink::Dim };
-    ui.text(Style::Small, under, x, top + text, own);
+    if cell.name == own {
+        // A cell whose ability is not known yet (the signature before the Rite) has
+        // its own name and nothing to say twice.
+        ui.text(Style::Text, ink, x, mid(text), &cell.name);
+    } else {
+        let top = mid(text + small);
+        ui.text(Style::Text, ink, x, top, &cell.name);
+        ui.text(Style::Small, under, x, top + text, own);
+    }
     let right = cell.right(v);
     if !right.is_empty() {
         let rx = at.x + at.w - 6.0 * s - ui.measure(Style::Small, &right);
