@@ -37,8 +37,11 @@ Code follows this document; a change to either goes in one commit.
 
 ## 2. How a sound is made
 
-`gm-client/src/sound/synth.rs`. A **patch** is a short program of a few **parts**, each
-rendered and summed into a mono buffer of `f32` samples at **22,050 Hz**, once at start:
+`gm-model/src/sound.rs` (in the client's `sound/synth.rs` until 2026-12-24, when it moved
+unchanged so that `gm-tools content check` knows the patches' names: FEEL.md 4; the client
+re-exports it, and its tests there pin the patches). A **patch** is a short program of a few
+**parts**, each rendered and summed into a mono buffer of `f32` samples at **22,050 Hz**,
+once at start:
 
 - a source: `Sine`, `Triangle`, `Saw` (band-limited: a wavetable whose harmonics stop under
   6 kHz), `Noise` (a 32-bit xorshift seeded by the patch's name and the part's index: the
@@ -53,7 +56,7 @@ rendered and summed into a mono buffer of `f32` samples at **22,050 Hz**, once a
   (the mix between patches: a step is quieter than a death).
 
 **The two builds make the same bytes.** The arithmetic is IEEE basics only: `sin`, `exp`,
-`ln` and `pow` are the module's own series (`synth::det`), not the platform's libm, whose
+`ln` and `pow` are the model crate's own series (`gm_model::det`), not the platform's libm, whose
 last bits differ between the desktop and the browser. A test pins every patch by a hash of
 its samples (whoever changes a sound changes the hash on purpose) and the browser's
 report carries the hash of all of them.
