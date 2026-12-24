@@ -271,6 +271,18 @@ fn the_journey_s_rooms_can_be_shut() {
                 own.all(|p| room.boxes.iter().any(|b| b.contains(p.origin))),
                 "{name}: a creature of {key} is posted outside its room"
             );
+            // A stage that asks for the wash has its shrine on this side of the next room,
+            // which stays shut until he has washed.
+            let washes = |t: &gm_core::trial::TrialDef| t.key == pack.stages[stage].trial && t.wash;
+            let mut shrines = bsp
+                .points("gm_shrine")
+                .into_iter()
+                .map(|p| p + Vec3::Z * 32.0);
+            assert!(
+                !pack.trials.iter().any(washes)
+                    || shrines.any(|p| room.boxes.iter().any(|b| b.contains(p))),
+                "{name}: {key} asks for the wash and has no shrine in its room"
+            );
         }
         for (i, a) in rooms.iter().enumerate() {
             for b in &rooms[i + 1..] {

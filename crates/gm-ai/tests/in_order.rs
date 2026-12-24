@@ -389,8 +389,13 @@ fn a_room_that_is_down_stands_again_for_one_who_needs_it() {
     assert!((secs - CALL_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
     s.stand(needs, 1300.0);
 
-    // Right after a fight whoever did not pass has time to read why, and no longer.
+    // Right after a fight whoever did not pass has time to read why, and no longer; and what
+    // he reads says how soon.
     s.fell(done, "hall");
+    let told = |id| s.director.returns_for(&s.zone, id, "hall");
+    assert_eq!(told(needs), Some(DOWN_MS / 1000));
+    let ordinary = told(done);
+    assert!(ordinary > Some(300), "{ordinary:?} s: he calls nobody");
     let secs = s.back_after("hall", 60.0).expect("they come back");
     assert!((secs - DOWN_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
     // A body on the post keeps them waiting, but not for ever; and what comes stands beside
@@ -408,6 +413,39 @@ fn a_room_that_is_down_stands_again_for_one_who_needs_it() {
             "{off} from whoever is on its post"
         );
     }
+}
+
+/// The Antechamber is won and its wash is left (START.md 5): his stage is not passed, and
+/// the venomers are not raised over his head while he looks for the shrine. For another who
+/// has not fought them they are.
+#[test]
+fn who_owes_only_the_wash_needs_nobody_again() {
+    let mut s = Scene::new(TickRate::COMBAT, &[("venomer", "antechamber", 1500.0)]);
+    let room = |encounter: &str, (from, to): (f32, f32)| Room {
+        encounter: encounter.into(),
+        boxes: vec![Aabb::new(
+            Vec3::new(from, -400.0, 0.0),
+            Vec3::new(to, 400.0, 256.0),
+        )],
+    };
+    let rooms = vec![
+        room("gate", GATE),
+        room("antechamber", HALL),
+        room("warden", KEEP),
+    ];
+    s.director.set_rooms(&mut s.zone, rooms);
+    let me = s.human(1300.0, K, H);
+    s.fell(me, "antechamber");
+    assert!(s.director.owes(me, "antechamber"));
+    assert_eq!(
+        s.director.returns_for(&s.zone, me, "antechamber"),
+        Some(600)
+    );
+    assert_eq!(s.back_after("antechamber", 60.0), None);
+    let other = s.human(1250.0, K, H);
+    let secs = s.back_after("antechamber", 10.0).expect("they come back");
+    assert!((secs - CALL_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
+    assert!(!s.director.owes(other, "antechamber"));
 }
 
 /// "No farm" (START.md 5): an hour of somebody who fells the Warden whenever he stands, and
