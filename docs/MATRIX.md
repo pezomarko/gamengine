@@ -926,11 +926,14 @@ the build's rules read now.
   keeps the body (of what it is sent it takes the mode, the points and the aspects, and
   makes the build of the character's own body: frame, body skill and bare hands are the
   body's and the content's), refuses the bound (`HubError::Bound`) and stores the build.
-  Then the zone puts it into the body where it stands (`Zone::respec_now`: everybody's
-  picture and the client's prediction switch as at a respawn, `BuildApplied`), **with the
-  health, the stamina, the focus and the rounds in the guns it had**: a change of build is
-  no rest, no heal and no reload. Cooldowns start ready (the kit is another) and statuses
-  are gone, as after a change of what is worn.
+  Then the zone puts it into the body where it stands (`Zone::set_build` since 2026-12-24,
+  section 25.1; `Zone::respec_now` before: everybody's picture and the client's prediction
+  switch as at a respawn, `BuildApplied`), **with the health, the stamina, the focus, the
+  item bar, the reserve and the rounds in the guns it had**: a change of build is no rest,
+  no heal and no reload. **A cooldown runs on with its ability** (changed 2026-12-24;
+  until then every cooldown started ready, "as the kit is another": a respec to the same
+  build was a cooldown reset inside a boss fight, cast, ask, cast again, once a second).
+  Statuses are gone, as after a change of what is worn.
 - **The mode changes live.** It is a field of the build: the same `BuildApplied` turns the
   camera and the keys, on the connection the client has (MODES.md 1). A weapon the new
   mode's hands do not hold brings nothing until one that fits is worn (GEAR.md 5.1).
@@ -946,10 +949,12 @@ the build's rules read now.
 - **Refused, in words** (`gm-server/src/zone/words.rs`): a preset or a whole build asked
   for in the world (`only your own build changes here: its points, elements and mode`);
   another body (`a body is for keeps: ...`); actives (`nothing is bought: ...`); in a
-  fight (`not in a fight: wait a moment`); dead or between zones (`not now`); an earlier
-  ask unanswered (`one thing at a time: try again in a moment`); bound (`your build was
-  bound at the rite and cannot change`); and what the build itself breaks, in
-  `BuildError`'s words (the points, a floor, the elements).
+  fight (`not in a fight: wait a moment`); while its encounter or its squad's is engaged
+  (`not while the fight goes on: you or your squad are in it`, 25.1); dead or between
+  zones (`not now`); an earlier ask unanswered (`one thing at a time: try again in a
+  moment`); the hub slow to answer (`no answer yet: your build changes when it comes`,
+  25.1); bound (`your build was bound at the rite and cannot change`); and what the build
+  itself breaks, in `BuildError`'s words (the points, a floor, the elements).
 
 Rejected: a fee for each change (SD-08's proposal: it taxes the people who know least); a
 time limit (the commit should be an act, not a clock); a trainer to stand by (gone since
@@ -962,3 +967,78 @@ Tests: `gm-hub/tests/journey.rs` (`an_unbound_character_s_build_is_set_and_a_bou
 `gm-server/tests/items.rs` (`a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept`,
 `a_build_is_not_changed_in_a_fight`, `the_mode_changes_live_and_the_client_is_told`,
 `a_team_zone_s_choice_is_worn_there_and_not_kept`).
+
+### 25.1 The change made safe (2026-12-24)
+
+A review of the merged code (J-02, J-05, J-08, J-09 and J-12 of the campaign's
+`review/journey-code-2026-12-24.md`) found four ways in which asking for a change and
+applying it went wrong. No shipped client could ask yet; the build screen will. What
+holds now, and what was decided where the review left a choice:
+
+- **What the hub took is the body's build, however late it says so.** The zone waits ten
+  seconds for the hub (`HUB_PATIENCE`), then tells the player once (`no answer yet: your
+  build changes when it comes`, the one `RespecResult` of that ask) and goes on waiting:
+  the answer that comes in the end is applied as any (`BuildApplied` says it; a refusal
+  that comes late is a line of the zone, `your build did not change: ...`). Until 2026-12-24
+  the zone dropped the ask at the ten seconds and told the player to try again, while the
+  hub went on and wrote the build: the player played one build and was bound to, or
+  logged in as, another.
+- **One ask at a time, of the character.** While an ask is out nothing else is asked for
+  that character (`one thing at a time: ...`), whichever body or session it has by then,
+  and its session wears nothing either (the gate it shares with wearing): two answers
+  cannot cross. The gate opens when the answer is in, not when the patience ends.
+- **The hub answers "saved" once it has written.** A reading that fails after the write
+  is answered `Econ(Done)` (saved, nothing read), which the zone takes as the build
+  applied with the reading it has. Until then such a change was an error to the player
+  and a fact in the database.
+- **The build a character has already is answered `Ok` and nothing is done**: the hub
+  writes nothing, the zone applies nothing, nobody is told `BuildApplied`.
+- **Refused while the fight goes on.** Besides the fight lock (damage dealt or taken, ten
+  seconds): while the body's encounter or its squad's is engaged (`Director::engaged`).
+  Whoever stands back at the Warden, or commands recruits that fight, is in the fight. At
+  a training dummy this is fifteen seconds after the last blow (the encounter's quiet),
+  where the lock alone was ten.
+- **A cooldown follows its ability** (`Zone::set_build` rearms the body as a change of
+  gear does, `Mover::rearm`, SKILLS.md 4): in both kits, it runs on wherever the ability
+  now sits; gone from the kit while cooling, it is set aside and found again when a later
+  build or weapon brings the ability back; new in the kit, ready. Rejected: dropping the
+  cooldown of what leaves the kit (two changes, away and back, would be the reset again).
+- **No reload.** The zone remembers the rounds in each firearm a body has held, by
+  ability, from just before every change of its kit (`HubSlot::rounds`): a gun that leaves
+  the hands and comes back, by a change of mode or by being taken off and put on, has no
+  more rounds in it than it left with; one the body never held comes loaded, as a gun is
+  issued (MODES.md 11.2). The reserve and the item bar are counted again from the hub's
+  last reading whenever the body is rearmed (`Run::restock`), so a reading that is
+  skipped because a newer one came first leaves the body with what it carries. Rejected:
+  clamping to what the hand held (a gun that comes into an empty hand would always come
+  empty, and one that left half full would come back empty: rounds lost by a switch).
+  The memory is the body's: a character that leaves and enters again has its guns issued
+  full, as before.
+- **Nobody is raised by a change of build.** An answer that finds the body dead leaves
+  it dead: the build waits (`pending_build`) and is worn at the respawn. One that finds
+  it on its way to another zone does nothing to it: a claim there brings the build from
+  the hub, and a body whose travel came to nothing wears it when it is in play again.
+  Until then the answer stood a dead body up where it fell with one point of health.
+
+Tests: `gm-core` `a_build_set_where_the_body_stands_keeps_pools_rounds_and_cooldowns`;
+`gm-server` `zone::build::tests` (the body that fell, the body on its way, the skipped
+reading) and `tests/items.rs` (`a_late_answer_of_the_hub_is_the_body_s_build_all_the_same`,
+`a_change_of_build_resets_no_cooldown_and_the_same_build_changes_nothing`,
+`a_build_is_not_changed_while_the_squad_fights`,
+`a_musket_fired_is_still_empty_after_a_switch_away_and_back`, and the four of section 25,
+of which the pools' now looks at stamina, focus, the item bar, the magazine and the
+reserve, and the team zone's really respawns); `gm-hub`
+`a_build_that_was_saved_is_answered_as_saved`.
+
+**Open, and what would close it.** The zone and the hub can still come to hold two builds
+in one case: the hub's answer arrives while the character has no body in the zone (it hung
+up and is entering again) and the claim of the new body was read before the hub wrote. The
+new body then wears the old build until its next claim. A build kept by the zone for the
+arriving body would close it only by guessing, since the zone cannot tell that claim from
+one made after a later change elsewhere. What closes it exactly is the build's number on
+the wire: a `build_seq` on the character's row, raised by every write of the build, carried
+in `HubResponse::Claimed` and in `GearReading`; the zone would apply a build only if its
+number is newer than the body's and ask for the build when a reading names a newer one.
+That is a change of `HUB_VERSION` (and of `PROTOCOL_VERSION` if the client is to see the
+number), not taken here. (An answer lost on the way is not this case: it is lost with the
+connection, and a zone that loses its hub ends, HUB.md 2.)
