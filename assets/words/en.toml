@@ -1764,8 +1764,8 @@ chat = "{k.chat} Chat"
 # {body_skill} {second} {weapon_skill} {signature} {guard} {item} are the names on the
 # character's own bar, {name} the creature's, {effect} what the body is (Bleeding).
 # Limits: at most 80 characters after everything is filled (a skill's line with its hint
-# too); never more than two short sentences; a key cap never ends one (the stop after it
-# stands alone). No row names where a thing stands in a map.
+# too); never more than two short sentences; no stop or comma right after a key cap (it
+# would stand alone). No row names where a thing stands in a map.
 
 # ---------- the first minute, in order ----------
 [teach.look]
@@ -1777,7 +1777,7 @@ text_touch_classic = "Drag to turn the camera. Pinch to zoom."
 
 [teach.move]
 text = "{k.move} to walk. {k.jump} to jump."
-text_classic = "Click the ground, or hold {k.move}, to walk."
+text_classic = "Click where you want to go, or hold {k.move} to walk."
 text_touch = "Drag on the left side of the screen to walk."
 text_touch_classic = "Tap the ground to walk there."
 
