@@ -7,6 +7,9 @@
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is
 //! skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -118,6 +121,7 @@ async fn statistics_replays_reports_reputation_and_bans() {
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
@@ -262,6 +266,7 @@ async fn statistics_replays_reports_reputation_and_bans() {
             play: Duration::ZERO,
             ..cfg.clone()
         };
+        bots::mark(&made.email, &made.password).await;
         run_hub_flow(made).await.expect("the character is made");
     }
     // (The stages that open a cell: `journey.toml`.)

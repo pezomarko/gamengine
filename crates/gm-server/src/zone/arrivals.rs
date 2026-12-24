@@ -46,7 +46,7 @@ impl Run {
         let hired = hub.as_ref().map(|h| h.squad.clone()).unwrap_or_default();
         let hub_gm = hub.as_ref().is_some_and(|h| h.gm);
         if let Some(h) = hub {
-            self.adopt_reading(id, h);
+            self.adopt_reading(id, h, &name);
         }
         let worn = self
             .zone
@@ -81,7 +81,7 @@ impl Run {
             && let Some(old) = self.body_of(h.character)
         {
             if self.director.engaged(old) {
-                return Err("your body here is still in a fight: come back when it is over".into());
+                return Err(w(W::SaidEnterFightNotOverText).into());
             }
             self.drop_rejoined(old, h.character);
         }
@@ -92,10 +92,10 @@ impl Run {
         if let Some(h) = hub
             && self.left_fights.contains_key(&h.character)
         {
-            return Err("the fight you left here is not over: come back when it is".into());
+            return Err(w(W::SaidEnterFightNotOverText).into());
         }
         if self.sessions.len() >= self.cfg.max_players {
-            return Err("zone full".into());
+            return Err(w(W::SaidPlaceFullText).into());
         }
         Ok(())
     }
@@ -106,7 +106,7 @@ impl Run {
         if let (Some(slot), Some(p)) = (self.hub_slots.get(&old), self.zone.player(old)) {
             let reading = GearReading {
                 seq: slot.gear_seq,
-                gear: p.gear,
+                gear: slot.hub_gear(p.gear),
                 templates: slot.worn.clone(),
                 stacks: slot.stacks.clone(),
                 bar: slot.bar.clone(),
@@ -194,15 +194,13 @@ impl Run {
             });
         let id = match resume.or(first) {
             Some((origin, yaw)) => {
-                build
-                    .validate(&self.zone.content)
-                    .map_err(|e| format!("invalid build: {e}"))?;
+                build.validate(&self.zone.content).map_err(|e| unfit(&e))?;
                 self.zone.add_player_at(build.clone(), team, origin, yaw)
             }
             None => self
                 .zone
                 .add_player(&self.world.bsp, build.clone(), team)
-                .map_err(|e| format!("invalid build: {e}"))?,
+                .map_err(|e| unfit(&e))?,
         };
         Ok((id, build, team))
     }
@@ -213,7 +211,7 @@ impl Run {
     /// claim's reading, or a newer one the zone was told of before the body was here; the
     /// number its body carries follows before this tick is simulated, unless its party is
     /// in a fight here. The slot keeps the hub's books from here on.
-    fn adopt_reading(&mut self, id: EntityId, h: HubJoin) {
+    fn adopt_reading(&mut self, id: EntityId, h: HubJoin, name: &str) {
         let mut reading = h.gear.clone();
         if let Some((kept, _)) = self.gear_kept.remove(&h.character)
             && kept.seq > reading.seq
@@ -235,6 +233,7 @@ impl Run {
                 journey: reading.journey.clone(),
                 arrival_reported: false,
                 rounds: Vec::new(),
+                practice: None,
                 build_seq: h.build_seq,
                 character: h.character,
                 joined: Instant::now(),
@@ -244,6 +243,14 @@ impl Run {
                     - Duration::from_secs((id % SAVE_EVERY.as_secs() as u32) as u64),
                 ghost_since: None,
                 claimed_elsewhere: false,
+                // A trader is drawn as a trader (the zone's `keeper_looks`): the hub's
+                // character of that name, at its stall and away from it.
+                look: self
+                    .cfg
+                    .keeper_looks
+                    .iter()
+                    .find(|(who, _)| who == name)
+                    .map_or(Look::NONE, |(_, key)| self.cfg.looks.prop_index(key)),
             },
         );
         // The kit its worn things bring (GEAR.md 2), before the client is greeted with it.
@@ -367,7 +374,14 @@ impl Run {
                     team: self.zone.player(body).map_or(0, |p| p.team()),
                     model: self.companion_models.get(&body).map(|m| m.id),
                     kind: wire_kind(kind),
-                    look: directed_look(&self.cfg.looks, &self.pack, &self.zone, body, kind),
+                    look: directed_look_as(
+                        &self.cfg.looks,
+                        &self.pack,
+                        &self.zone,
+                        body,
+                        kind,
+                        Some(&self.sheaths),
+                    ),
                     body: self.zone.player(body).and_then(|p| p.body()),
                 }),
         );
@@ -392,7 +406,15 @@ impl Run {
             self.sessions[&id].send_control(FromZone::Stalls(
                 self.stalls
                     .values()
-                    .filter_map(|s| stall_entry(&self.cfg.looks, &self.world, s, &self.revoked))
+                    .filter_map(|s| {
+                        stall_entry(
+                            &self.cfg.looks,
+                            &self.cfg.keeper_looks,
+                            &self.world,
+                            s,
+                            &self.revoked,
+                        )
+                    })
                     .collect(),
             ));
         }
@@ -410,7 +432,7 @@ impl Run {
             self.director.human_left(&mut self.zone, id);
             self.zone.remove_player(id);
             if let Some(s) = self.sessions.remove(&id) {
-                s.send_control(FromZone::Kick("claimed by another zone".into()));
+                s.send_control(FromZone::Kick(w(W::SaidKickedElsewhereText).into()));
                 s.conn.close(0, b"travelled");
             }
             self.hub_slots.remove(&id);
@@ -486,7 +508,7 @@ impl Run {
                 character,
                 "the hub does not have this character here: it leaves"
             );
-            s.kick("the hub no longer has this character here", 3);
+            s.kick(w(W::SaidKickedElsewhereText), 3);
         }
     }
 
@@ -602,4 +624,11 @@ impl Run {
         }
         self.report.leaves += 1;
     }
+}
+
+/// A build the zone's content does not take: what broke is the log's, the player is told
+/// what to do about it (WORDS.md 5.4).
+fn unfit(e: &impl std::fmt::Display) -> String {
+    warn!("an arriving build is not valid: {e}");
+    w(W::SaidBuildOldText).to_string()
 }

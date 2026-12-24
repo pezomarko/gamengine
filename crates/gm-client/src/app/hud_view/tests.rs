@@ -271,7 +271,8 @@ fn apart(a: Rect, b: Rect) -> bool {
 /// legible at 4.5 to 1 over the brightest sky, and no plate of its own lies on another.
 #[test]
 fn the_hud_is_whole_and_legible_at_every_size() {
-    for size in SIZES {
+    // (And at the owner's own 2560x1440, 853 dots at scale 3: neither narrow nor wide.)
+    for size in SIZES.into_iter().chain([(2560.0, 1440.0)]) {
         for (name, facts) in [("fight", fight()), ("arrival", arrival())] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
@@ -316,6 +317,18 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             assert_eq!(
                 lanes.corner.is_some(),
                 layout.corner.is_some() && lanes.corner.is_some()
+            );
+            // The log beside the bar, not on it: a cell's name is wider than the cell (at
+            // 2560x1440 it lay under the first one's, 2026-12-24), and it stays a column
+            // one can read.
+            let s = layout.scale;
+            for cell in &layout.cells {
+                let named = Rect::new(cell.x - 8.0 * s, cell.y, cell.w + 16.0 * s, size.1);
+                assert!(apart(lanes.chat, named), "{at}: {:?}, {cell:?}", lanes.chat);
+            }
+            assert!(
+                lanes.chat.w >= 150.0 * s && lanes.chat.h >= 30.0 * s,
+                "{at}"
             );
             assert_eq!(layout.narrow, size.0 / layout.scale < NARROW_DOTS, "{at}");
             // A locked cell is drawn and off; the cell to earn next is one of them.

@@ -136,29 +136,31 @@ impl Run {
                 result: Err(why.to_string()),
             });
         };
+        // A hand that holds a weapon of the rack takes nothing else (START.md 3.3).
+        if self.hub_slots.get(&id).is_some_and(|slot| slot.lent()) {
+            refuse(session, words::w(words::W::SaidPracticeWearText));
+            return;
+        }
         if !session.begin_gear_request() {
-            refuse(session, "one thing at a time: try again in a moment");
+            refuse(session, w(W::SaidOneAtATimeText));
             return;
         }
         // What a body wears changes while it stands alive and in person, and
         // not in a fight (ITEMS.md 5): only the zone knows either.
         let request = (|| {
-            let link = self.cfg.hub.clone().ok_or("nothing is worn in this zone")?;
-            let slot = self
-                .hub_slots
-                .get(&id)
-                .ok_or("nothing is worn in this zone")?;
+            let link = self.cfg.hub.clone().ok_or(w(W::SaidWearNotHereText))?;
+            let slot = self.hub_slots.get(&id).ok_or(w(W::SaidWearNotHereText))?;
             let p = self
                 .zone
                 .player(id)
                 .filter(|p| p.alive && !p.ghost)
-                .ok_or("not now")?;
+                .ok_or(w(W::SaidNotNowText))?;
             let fight = self
                 .zone
                 .rate
                 .ms_to_ticks(self.cfg.gear_after_fight.as_millis() as u32);
             if p.fought_within(self.zone.tick, fight) {
-                return Err("not in a fight: wait a moment");
+                return Err(w(W::SaidNotInFightText));
             }
             Ok((link, slot.character))
         })();
@@ -183,7 +185,7 @@ impl Run {
                             // The player is told and may ask again; what the
                             // hub answers in the end is still what the
                             // character wears, and is applied when it comes.
-                            let silent = Err(HUB_SILENT.to_string());
+                            let silent = Err(w(W::SaidNoAnswerText).to_string());
                             let _ = tx.send(worn(silent, true)).await;
                             let late = asked.await;
                             if late.is_ok() {
@@ -206,22 +208,27 @@ impl Run {
     /// after every reading, and after a respawn applied a build (the staff's bolt is the
     /// build's choice).
     pub(super) fn refit(&mut self, body: EntityId, templates: &[String]) {
+        // In the practice ground (START.md 3.3) a weapon of the rack that the build's
+        // style no longer holds goes back first: the kit is of the hands it ends with.
+        let put_back = self.lent_fits(body);
+        let templates = put_back.as_ref().map_or(templates, |hands| &hands[..]);
         let Some(p) = self.zone.player(body) else {
             return;
         };
         let mut worn =
             gm_content::worn::worn_of(&self.cfg.looks, &self.pack, &p.sheet.build, templates);
-        // The ladder's locks and the Essence (SKILLS.md 4, 5) are the hub's reading.
+        // The ladder's locks and the Essence (SKILLS.md 4, 5) are the hub's reading; in
+        // the practice ground the locks are lifted and the form may be the weapon's.
         if let Some(slot) = self.hub_slots.get(&body) {
-            worn.locked = slot.locked;
-            if let Some(e) = &slot.essence {
+            worn.locked = slot.locked_played();
+            if let Some((form, in_hand)) = slot.essence_played(&self.cfg.looks, templates) {
                 gm_content::worn::essence_of(
                     &mut worn,
                     &self.cfg.looks,
                     &self.pack,
                     templates,
-                    &e.form,
-                    e.in_hand,
+                    &form,
+                    in_hand,
                 );
             }
         }
@@ -285,10 +292,12 @@ impl Run {
     /// The stacks the hub last read for `body`, put into it again (`Zone::set_stacks`):
     /// the reserve behind each gun it holds and the item bar. After whatever rearmed the
     /// body, made a new one of it or changed what its hands hold; a body without a slot
-    /// of the hub carries nothing to count.
+    /// of the hub carries nothing to count. In the practice ground shot is free: the
+    /// reserve is the stack's cap (`practice_reserve`).
     pub(super) fn restock(&mut self, body: EntityId) {
         if let Some(slot) = self.hub_slots.get(&body) {
             self.zone.set_stacks(body, &slot.carried(), &slot.bar);
+            self.practice_reserve(body);
         }
     }
 
@@ -315,9 +324,16 @@ impl Run {
         // What the reading opens that the body did not have (START.md 5), bits of
         // `opens`: told as facts once the kit is fitted, below.
         let mut opened = 0u8;
+        // What the body plays of the reading: in the practice ground the rack's weapon
+        // stays in the hand and has no make (START.md 3.3).
+        let mut played = (reading.gear, reading.templates.clone());
         if let Some(slot) = self.hub_slots.get_mut(&body) {
             slot.gear_seq = reading.seq;
             slot.worn = reading.templates.clone();
+            played = (
+                slot.read_gear(&self.cfg.looks, reading.gear),
+                slot.templates().clone(),
+            );
             slot.stacks = reading.stacks.clone();
             slot.bar = reading.bar.clone();
             if slot.essence.is_none() && reading.essence.is_some() {
@@ -335,7 +351,7 @@ impl Run {
                 });
                 s.send_control(FromZone::ChatFrom {
                     from: 0,
-                    text: format!("The Essence wakes in your weapon: {name}."),
+                    text: words::said(W::SaidEssenceWakesText, &[("ability", name.into())]),
                 });
             }
             slot.essence = reading.essence.clone();
@@ -359,12 +375,16 @@ impl Run {
                 });
             }
         }
-        self.zone.set_gear(body, reading.gear);
+        self.zone.set_gear(body, played.0);
         // The kit first, then the stacks: a gun's reserve is the stack of the gun the body
         // holds now, not of what it held before the reading.
-        self.refit(body, &reading.templates);
-        self.zone
-            .set_stacks(body, &stacks_of(reading), &reading.bar);
+        self.refit(body, &played.1);
+        match self.hub_slots.contains_key(&body) {
+            true => self.restock(body),
+            false => self
+                .zone
+                .set_stacks(body, &stacks_of(reading), &reading.bar),
+        }
         self.tell_unlocked(body, opened);
         info!(
             character,
@@ -447,8 +467,8 @@ impl Run {
 fn opened_words(cells: u8) -> &'static str {
     use gm_core::build::locked;
     if cells & locked::SPELL != 0 {
-        "You have earned your Weapon skill: its key is next to your Body skill's."
+        w(W::SaidEarnedWeaponSkillText)
     } else {
-        "You have earned your Second move: the right button, or 2."
+        w(W::SaidEarnedSecondText)
     }
 }

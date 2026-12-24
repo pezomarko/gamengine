@@ -8,6 +8,7 @@
 //! of today's shapes over again; a line of a shape it does not know is let through with a
 //! capital.
 
+use gm_core::vocab::Mode;
 use gm_hub_proto::protocol::{
     HubError, ItemSummary, PLACE_ACCESSORY, PLACE_ARMOUR, PLACE_HEAD, PLACE_LEGS, PLACE_NONE,
     PLACE_OFF, PLACE_WEAPON,
@@ -283,11 +284,17 @@ fn quality(what: &str) -> Option<String> {
     Some(say(W::ItemfactQuality, &args))
 }
 
-/// Everything a thing does in numbers, the strongest first, then how good it is.
+/// Everything a thing does in numbers, the strongest first, then how good it is. (When
+/// the hub says a weapon does not fit, its last line is its own words for that: `fit`
+/// says it for the character who looks.)
 pub fn facts(item: &ItemSummary) -> Vec<String> {
     let part = is_part(item);
     let mut out = Vec::new();
-    for text in &item.does {
+    let said = match item.fits {
+        true => &item.does[..],
+        false => &item.does[..item.does.len().saturating_sub(1)],
+    };
+    for text in said {
         if let Some(said) = of_material(text) {
             out.extend(said);
         } else if let Some(said) = damage(text).or_else(|| of_craft(text)) {
@@ -299,6 +306,73 @@ pub fn facts(item: &ItemSummary) -> Vec<String> {
     }
     out.extend(quality(&item.what));
     out
+}
+
+/// How many of a stack are carried, of the most one may carry: `3 of 5 carried`.
+pub fn carried(item: &ItemSummary) -> Option<String> {
+    (item.cap > 0).then(|| {
+        let args = [
+            ("n", Arg::Int(item.quantity as i64)),
+            ("max", Arg::Int(item.cap as i64)),
+        ];
+        say(W::ItemfactCount, &args)
+    })
+}
+
+/// A place of the body by its name (`Main hand`).
+pub fn slot_name(place: u8) -> &'static str {
+    w(match place {
+        PLACE_WEAPON => W::SlotWeapon,
+        PLACE_OFF => W::SlotOff,
+        PLACE_ARMOUR => W::SlotArmour,
+        PLACE_HEAD => W::SlotHead,
+        PLACE_LEGS => W::SlotLegs,
+        _ => W::SlotAccessory,
+    })
+}
+
+/// Why a character of this control style cannot use a thing, when the hub says its hands
+/// cannot (ITEMS.md 2, GEAR.md 5.1: the First Person style takes what shoots and nothing
+/// else; the other two take anything but a gun). The hub decides; the style picks the
+/// sentence.
+pub fn fit(item: &ItemSummary, style: Mode) -> Option<String> {
+    if item.fits {
+        return None;
+    }
+    let name = item_name(item);
+    Some(match style {
+        Mode::Fps => say(
+            W::UiInventoryWearStyle,
+            &[
+                ("style", w(W::StyleFpsName).into()),
+                ("item", (&name).into()),
+            ],
+        ),
+        Mode::Action | Mode::Rpg => w(W::SaidBuildGunStyleText).to_string(),
+    })
+}
+
+/// What is worn in the place a thing would take, for judging it against what one has
+/// (PLAN.md 6); `None` for what is worn nowhere, what is worn already, and while what is
+/// worn (`worn`, the inventory) is not known.
+pub fn compared(item: &ItemSummary, worn: Option<&[ItemSummary]>) -> Option<String> {
+    let worn = worn.filter(|_| item.place != PLACE_NONE && !item.worn)?;
+    let now = worn
+        .iter()
+        .find(|w| w.worn && w.place == item.place && w.id != item.id);
+    Some(match now {
+        Some(now) => {
+            let name = item_name(now);
+            match facts(now).first() {
+                Some(first) => say(
+                    W::UiInventoryYouWear,
+                    &[("item", (&name).into()), ("text", first.into())],
+                ),
+                None => say(W::UiInventoryYouWearPlain, &[("item", (&name).into())]),
+            }
+        }
+        None => w(W::UiGearWearingNothing).to_string(),
+    })
 }
 
 /// What a script reads on a cell: the name, the first thing it does, and what is to be
@@ -362,6 +436,22 @@ pub fn tip(item: &ItemSummary) -> TipLines {
     lines
 }
 
+/// A thing's tip for the character who looks: `tip`, then why its hands cannot use it
+/// and what it wears in that place now.
+pub fn tip_for(item: &ItemSummary, worn: Option<&[ItemSummary]>, style: Mode) -> TipLines {
+    let mut lines = tip(item);
+    let more = [
+        (fit(item, style), ui::WARN),
+        (compared(item, worn), ui::FAINT),
+    ];
+    for (text, colour) in more {
+        for l in text.iter().flat_map(|t| ui::wrap(t, TIP_WIDE)) {
+            lines.push((l, colour));
+        }
+    }
+    lines
+}
+
 // ---------- what a server said ----------
 
 /// Somebody else's words with a capital.
@@ -378,17 +468,12 @@ pub fn sentence_start(text: &str) -> String {
 pub fn heard(text: &str) -> String {
     let known = match text {
         "not enough coin" | "not enough coin for the fee" => W::SaidNoCoinPlainText,
-        "the inventory is full" => W::SaidBagFullText,
         "the price changed: look again" | "the fee changed: look again" => W::SaidPriceChangedText,
         "the smith does not sell that" => W::SaidNotSoldHereText,
         "a craft needs exactly one core and one frame" => W::SaidForgeNeedsText,
         "a trinket needs exactly one catalyst" => W::SaidForgeRingNeedsText,
         "a part is no longer in the inventory" => W::SaidForgePartGoneText,
         "that is not made at a forge" => W::SaidForgeNotMadeText,
-        "one thing at a time: try again in a moment" => W::SaidOneAtATimeText,
-        "not now" => W::SaidNotNowText,
-        "you are between zones: try again in a moment" => W::SaidBetweenPlacesText,
-        "the hub is busy: try again" => W::SaidTryAgainText,
         "the hub could not be asked: try again" => W::SaidNoAnswerText,
         "you cannot hire your own character" => W::SaidHireOwnText,
         "that character is not for hire now: its owner must list it again"

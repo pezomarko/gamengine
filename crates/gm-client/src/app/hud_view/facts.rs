@@ -464,19 +464,6 @@ fn stage_now<'p>(
     pack.stages.iter().enumerate().find(|(_, s)| s.key == key)
 }
 
-/// The stage the character stands at, and its mark in this map (what the tracker says and
-/// the waypoint shows: the lessons ask it, `app/lessons.rs`).
-pub(crate) fn way_now<'p>(
-    o: &'p Online,
-    marks: &HudMarks,
-) -> (Option<&'p gm_core::build::StageDef>, Option<GoalFacts>) {
-    let stage = o.pack.as_ref().and_then(|pack| stage_now(o, pack));
-    let goal = stage
-        .zip(o.client.as_ref())
-        .and_then(|((_, s), c)| goal_of(o, c, s, marks));
-    (stage.map(|(_, s)| s), goal)
-}
-
 /// Where a stage is in this map (START.md 5): the goal of its own key, else the way to
 /// its zone. (The first creature of its encounter, the third place to look, is not
 /// known to a client: the zone does not say which creature is of which encounter.)
@@ -504,6 +491,16 @@ fn goal_of(
         name: name.to_string(),
         dist: (goal.origin - c.mover.mv.origin).length(),
     })
+}
+
+/// The stage the tracker is on and how far its place is from the own body, in the
+/// engine's units (`None` where this map has no mark for it): my character's window
+/// says the same (CLIENT.md 4.5.1).
+pub(crate) fn way_now(o: &Online, marks: &HudMarks) -> Option<(String, Option<f32>)> {
+    let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
+    let (_, stage) = stage_now(o, pack)?;
+    let far = goal_of(o, c, stage, marks).map(|goal| goal.dist);
+    Some((stage.key.clone(), far))
 }
 
 /// Nearer than this the tracker says "Here" and no waypoint is drawn: 3 m.

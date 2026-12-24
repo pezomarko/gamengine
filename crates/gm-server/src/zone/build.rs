@@ -2,8 +2,8 @@
 //! own build, its points, its elements and its mode, as often as it wants until the rite
 //! binds it: alive, in person, out of a fight; the hub holds the build and says whether;
 //! the body takes it where it stands, at once, with the pools it had. In a team zone a
-//! build is worn at the next respawn and is a costume for the visit: nothing of it is
-//! saved, whoever wears it.
+//! preset of the content is worn at the next respawn and is a costume for the visit:
+//! nothing of it is saved, whoever wears it.
 //!
 //! What the hub has taken is the character's build, whenever its answer comes: an answer
 //! that is late is waited for and applied all the same, a body that died meanwhile wears
@@ -23,8 +23,14 @@ impl Run {
     pub(super) fn on_respec(&mut self, id: EntityId, build: BuildChoice) {
         if !self.cfg.wild {
             // The arena's keys, a bot's counter-pick: worn at the next respawn, here.
-            let result = resolve_build(&self.cfg, &self.zone, Some(&build))
-                .and_then(|b| self.zone.request_respec(id, b).map_err(|e| e.to_string()));
+            // Under a hub one of the content's presets and nothing else: a build sent whole
+            // is any that adds up, with abilities no player's has.
+            let result = if self.cfg.hub.is_some() && !matches!(build, BuildChoice::Preset(_)) {
+                Err(words::w(words::W::SaidBuildArenaText).to_string())
+            } else {
+                resolve_build(&self.cfg, &self.zone, Some(&build))
+                    .and_then(|b| self.zone.request_respec(id, b).map_err(|e| e.to_string()))
+            };
             if let Some(s) = self.sessions.get(&id) {
                 s.send_control(FromZone::RespecResult(result));
             }
@@ -53,7 +59,7 @@ impl Run {
         // One ask at a time, of the session (the gate it shares with wearing) and of the
         // character: an ask the hub has not answered holds both, however long it takes.
         if self.build_asks.contains(&character) || !session.begin_gear_request() {
-            session.send_control(FromZone::RespecResult(Err(words::BUSY.into())));
+            session.send_control(FromZone::RespecResult(Err(w(W::SaidOneAtATimeText).into())));
             return;
         }
         self.build_asks.insert(character);
@@ -95,42 +101,49 @@ impl Run {
         choice: &BuildChoice,
     ) -> Result<(Build, Option<(Arc<HubLink>, CharacterId)>), String> {
         let BuildChoice::Body(choice) = choice else {
-            return Err(words::OWN_BUILD_ONLY.into());
+            return Err(w(W::SaidBuildOwnOnlyText).into());
         };
         let p = self
             .zone
             .player(id)
             .filter(|p| p.alive && !p.ghost)
-            .ok_or(words::NOT_NOW)?;
+            .ok_or(w(W::SaidNotNowText))?;
         let fight = self
             .zone
             .rate
             .ms_to_ticks(self.cfg.gear_after_fight.as_millis() as u32);
-        if p.fought_within(self.zone.tick, fight) {
-            return Err(words::IN_FIGHT.into());
+        // A practising body tries a build between two blows at a dummy (START.md 3.3):
+        // what only stands locks nothing there, and a fight with something that fights
+        // back does, as it locks the rack.
+        let practising = self.hub_slots.get(&id).is_some_and(|s| s.practising());
+        if practising && self.director.fighting(id) {
+            return Err(w(W::SaidBuildFightGoesOnText).into());
+        }
+        if !practising && p.fought_within(self.zone.tick, fight) {
+            return Err(w(W::SaidNotInFightText).into());
         }
         // The fight lock is damage dealt or taken. Whoever stands back in an encounter
         // that is engaged, or commands a squad that is in one, has neither and is in
         // the fight all the same.
-        if self.director.engaged(id) {
-            return Err(words::ENGAGED.into());
+        if !practising && self.director.engaged(id) {
+            return Err(w(W::SaidBuildFightGoesOnText).into());
         }
         let hub = match (&self.cfg.hub, self.hub_slots.get(&id)) {
             (Some(link), Some(slot)) => {
                 if slot.journey.bound {
-                    return Err(words::BOUND.into());
+                    return Err(w(W::SaidBuildBoundText).into());
                 }
                 Some((link.clone(), slot.character))
             }
-            (Some(_), None) => return Err(words::NOT_NOW.into()),
+            (Some(_), None) => return Err(w(W::SaidNotNowText).into()),
             (None, _) => None,
         };
         let build = choice.build(&self.zone.content)?;
         if p.sheet.build.body.is_none() || build.body != p.sheet.build.body {
-            return Err(words::BODY_FOR_KEEPS.into());
+            return Err(w(W::SaidBuildBodyKeptText).into());
         }
         if !build.actives.is_empty() {
-            return Err(words::NOTHING_BOUGHT.into());
+            return Err(w(W::SaidBuildNothingBoughtText).into());
         }
         build
             .validate(&self.zone.content)
@@ -260,7 +273,7 @@ impl Run {
     /// told; the gates stay shut until the answer is in (`on_build_set`).
     pub(super) fn on_build_late(&mut self, id: EntityId) {
         if let Some(s) = self.sessions.get(&id) {
-            s.send_control(FromZone::RespecResult(Err(words::LATE.into())));
+            s.send_control(FromZone::RespecResult(Err(w(W::SaidBuildLateText).into())));
         }
     }
 
@@ -292,7 +305,7 @@ impl Run {
             // Applied without a word: `BuildApplied` says it. A refusal that came late is
             // said in a line, since the player was told the build would change.
             (false, Ok(())) => {}
-            (false, Err(why)) => zone_line(s, format!("{}: {why}", words::LATE_REFUSED)),
+            (false, Err(why)) => zone_line(s, words::because(W::SaidBuildLateRefusedText, &why)),
         }
     }
 
@@ -369,8 +382,8 @@ impl Run {
             return;
         }
         let line = match p.sheet.build.mode {
-            gm_core::vocab::Mode::Fps => words::HANDS_EMPTY_GUN,
-            _ => words::HANDS_EMPTY,
+            gm_core::vocab::Mode::Fps => w(W::SaidBuildHandsEmptyGunText),
+            _ => w(W::SaidBuildHandsEmptyText),
         };
         if let Some(s) = self.sessions.get(&body) {
             zone_line(s, line);
@@ -502,6 +515,8 @@ mod tests {
                 locked: 0,
                 journey: Default::default(),
                 rounds: Vec::new(),
+                look: Look::NONE,
+                practice: None,
             },
         );
         run.restock(id);

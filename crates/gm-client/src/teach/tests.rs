@@ -58,7 +58,9 @@ fn quiet() -> Facts {
         shrine: false,
         squad: 0,
         goal: None,
-        elsewhere: None,
+        opened: false,
+        unbound: true,
+        sheet: false,
         map: false,
     }
 }
@@ -72,6 +74,8 @@ struct Play {
     notices: Notices,
     /// The view turns a hair each frame: somebody is there.
     there: bool,
+    /// The own blows say "Weak!" (`Some(true)`) or "Resisted".
+    tag: Option<bool>,
     /// Every lesson that came up, in order.
     said: Vec<String>,
 }
@@ -87,6 +91,7 @@ impl Play {
             taught: Taught::default(),
             notices: Notices::default(),
             there: true,
+            tag: None,
             said: Vec::new(),
         }
     }
@@ -107,6 +112,9 @@ impl Play {
             self.facts.view.1 = if self.facts.view.1 == 0.0 { 0.02 } else { 0.0 };
         }
         let was = self.up();
+        if let Some(strong) = self.tag {
+            self.lessons.tagged(strong);
+        }
         self.lessons
             .frame(self.who, &self.facts, &mut self.taught, &mut self.notices);
         // (One lane, one lesson: never two at once.)
@@ -188,14 +196,17 @@ const TRIGGERS: &[Trigger] = &[
         |f| f.signature = cell("Whirlwind", Action::Skill(3), How::Alone),
         |p| p.facts.signature.as_mut().expect("the skill").used = true,
     ),
+    // (What the zone tells of a blow is no fact of a frame: `Play::tag`.)
+    ("weak", |_| {}, |_| {}),
     (
-        "travel",
+        "cleanse",
         |f| {
-            f.elsewhere = Some("the Dungeon".to_string());
-            f.goal = Some(2000.0);
+            f.harm = Some("Bleeding".to_string());
+            f.shrine = true;
         },
-        |p| p.facts.goal = Some(120.0),
+        |_| {},
     ),
+    ("build", |f| f.opened = true, |p| p.facts.sheet = true),
     (
         "next_target",
         |f| {
@@ -217,7 +228,14 @@ const TRIGGERS: &[Trigger] = &[
     ("mana", |f| f.mana = 0.45, |_| {}),
     ("harm", |f| f.harm = Some("Bleeding".to_string()), |_| {}),
     ("squad", |f| f.squad = 3, |_| {}),
-    ("journey_map", |f| f.map = true, |_| {}),
+    (
+        "journey_map",
+        |f| {
+            f.map = true;
+            f.opened = true;
+        },
+        |_| {},
+    ),
 ];
 
 #[test]
@@ -238,6 +256,7 @@ fn every_lesson_comes_once_at_its_moment_and_goes_when_it_is_done() {
         }
         let calm = p.facts.clone();
         moment(&mut p.facts);
+        p.tag = (*id == "weak").then_some(false);
         p.run(2.0);
         assert_eq!(p.up().as_deref(), Some(*id));
         assert!(!p.had(id), "{id} is up and not had yet");
@@ -266,6 +285,7 @@ fn every_lesson_comes_once_at_its_moment_and_goes_when_it_is_done() {
         let mut later = Play::grown(quiet(), id);
         later.taught = p.taught.clone();
         moment(&mut later.facts);
+        later.tag = p.tag;
         later.facts.struck = true;
         later.run(30.0);
         assert!(later.said.is_empty(), "{id} for the same character");
@@ -315,10 +335,10 @@ fn the_first_minute_is_one_lesson_after_another() {
     p.run(2.0);
     assert_eq!(p.up().as_deref(), Some("objective"));
     p.run(NEWS_SECS + 1.0);
-    // Won: a banner first, then what it opened, then the way on.
+    // Won: a banner first, then what it opened, then what being unbound is.
     p.facts.banner = true;
     p.facts.second = cell("Shield Bash", Action::Second, How::Close);
-    p.facts.elsewhere = Some("the Dungeon".to_string());
+    p.facts.opened = true;
     p.facts.goal = Some(2200.0);
     p.run(4.0);
     assert_eq!(p.up(), None, "the banner is read first");
@@ -327,7 +347,14 @@ fn the_first_minute_is_one_lesson_after_another() {
     assert_eq!(p.up().as_deref(), Some("second"));
     p.facts.second.as_mut().expect("the move").used = true;
     p.run(3.0);
-    assert_eq!(p.up().as_deref(), Some("travel"));
+    assert_eq!(p.up().as_deref(), Some("build"));
+    // (The window covers the lane; when it closes, that was learned.)
+    (p.facts.sheet, p.facts.open) = (true, false);
+    p.run(5.0);
+    (p.facts.sheet, p.facts.open) = (false, true);
+    p.run(3.0);
+    assert_eq!(p.up(), None);
+    assert!(p.had("build"));
     // A lesson is no event: nothing of all this is in the chat log.
     let said = p.notices.take_said();
     assert!(said.is_empty(), "{said:?}");
@@ -423,13 +450,62 @@ fn a_new_character_of_an_old_name_is_taught_again() {
     assert_eq!(fresh.up().as_deref(), Some("look"));
 }
 
+/// The number's own word is explained once, by the word the first such blow had, while the
+/// blows are new; the next blow's other word does not turn the sentence round.
+#[test]
+fn what_weak_and_resisted_mean_is_said_by_the_first_blow_that_had_it() {
+    for (strong, says) in [(true, "hurts this foe more"), (false, "takes less from")] {
+        let mut p = Play::grown(quiet(), "weak");
+        p.lessons.tagged(strong);
+        p.run(1.0);
+        assert_eq!(p.up().as_deref(), Some("weak"));
+        p.lessons.tagged(!strong);
+        p.run(1.0);
+        let up = p.notices.shown(Lane::Teaching).next().expect("it").0;
+        let crate::notice::Payload::Teach(text) = &up.payload else {
+            panic!("{up:?}");
+        };
+        assert!(text.contains(says), "{text}");
+    }
+    // Behind another lesson the blow grows old: it is said at the next one.
+    let mut p = Play::grown(quiet(), "weak");
+    p.facts.open = false;
+    p.lessons.tagged(true);
+    p.run(TAG_SECS + 1.0);
+    p.facts.open = true;
+    p.run(2.0);
+    assert_eq!(p.up(), None);
+    p.lessons.tagged(true);
+    p.run(0.2);
+    assert_eq!(p.up().as_deref(), Some("weak"));
+}
+
+/// Where a shrine is near, that is what to do about it; the red plate is explained
+/// elsewhere, and each is said once.
+#[test]
+fn a_shrine_in_the_room_is_named_and_none_is_not() {
+    let mut p = Play::grown(quiet(), "harm");
+    p.taught.forget("Ana");
+    for l in LESSONS
+        .iter()
+        .filter(|l| !["harm", "cleanse"].contains(&l.id))
+    {
+        p.taught.learn("Ana", l.id);
+    }
+    p.facts.harm = Some("Bleeding".to_string());
+    p.run(NEWS_SECS + 2.0);
+    p.facts.shrine = true;
+    p.run(NEWS_SECS + 2.0);
+    assert_eq!(p.said, ["harm", "cleanse"]);
+}
+
 #[test]
 fn a_guard_that_parries_a_guard_that_holds_and_none_are_three_lessons() {
     let say = |guard: Option<Guard>, platform| {
         let mut f = quiet();
         (f.guard, f.platform, f.foe) = (guard, platform, Some(20.0));
         let l = LESSONS.iter().find(|l| l.id == "guard").expect("it");
-        crate::words::caps(&l.sentence(&f), f.style, f.platform)
+        crate::words::caps(&l.sentence(&f, &Did::default()), f.style, f.platform)
     };
     let guard = |name: &str, parry| {
         Some(Guard {
@@ -473,7 +549,6 @@ fn occasions() -> Vec<Facts> {
         dummy: Some(("Training Dummy".to_string(), 200.0)),
         kit: cell("Bandage", Action::Item(1), How::Alone),
         harm: Some("Bleeding".to_string()),
-        elsewhere: Some("the Dungeon".to_string()),
         ..quiet()
     };
     let mut out = Vec::new();
@@ -485,7 +560,6 @@ fn occasions() -> Vec<Facts> {
             attack: [Attack::Close, Attack::Shot, Attack::Scoped][i % 3],
             guard: [None, guard(false), guard(true)][i / 3 % 3].clone(),
             held: i % 2 == 0,
-            shrine: i % 2 == 0,
             body: cell(&name, Action::Skill(1), how),
             second: cell(&name, Action::Second, how),
             weapon: cell(&name, Action::Skill(2), how),
@@ -508,12 +582,16 @@ fn asked(facts: &Facts, style: Style, platform: Platform) -> Vec<(&'static str, 
         second.action = Action::Weapon(2);
         f.guard = None;
     }
+    let did = Did {
+        tag: facts.target.map(|_| (false, 0.0)),
+        ..Did::default()
+    };
     // What a keyboard in the Classic style alone is taught.
     let tab = style == Style::Rpg && platform != Platform::Touch;
     LESSONS
         .iter()
         .filter(|l| tab || l.id != "next_target")
-        .map(|l| (l.id, l.sentence(&f)))
+        .map(|l| (l.id, l.sentence(&f, &did)))
         .collect()
 }
 
@@ -578,7 +656,7 @@ fn the_strip_fits_every_frame() {
     for (size, touch) in SIZES
         .map(|s| (s, false))
         .into_iter()
-        .chain([((1560.0, 720.0), true)])
+        .chain([((2560.0, 1440.0), false), ((1560.0, 720.0), true)])
     {
         let platform = if touch {
             Platform::Touch

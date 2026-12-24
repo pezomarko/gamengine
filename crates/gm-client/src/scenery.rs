@@ -1,6 +1,6 @@
 //! Scenery drawn (LOOK.md 16): the `gm_prop`s of a map, each a model of the world's pack
 //! (`<assets>/built/content/world/scenery/<key>.gmm`, CONTENT.md 14). One draw a model, an
-//! instance a prop: 64 bytes a prop in a vertex buffer, no uniform block and no draw call
+//! instance a prop: 80 bytes a prop in a vertex buffer, no uniform block and no draw call
 //! of its own. What is drawn each frame is what the eye's leaf can see, what stands in
 //! the view, what the adapter is asked to carry (a processor that plays the GPU draws
 //! small things only from near) and what the character's journey shows (`when`).
@@ -29,6 +29,10 @@ const MAX_LIGHT: f32 = 1.6;
 /// Where the light around a prop is read: rings of points about its foot, each cast down
 /// to the ground. Not under the prop itself: there lies its own baked shadow.
 const LIGHT_RINGS: [(f32, usize); 2] = [(24.0, 6), (56.0, 8)];
+/// A tall thing (a tree: a ball of more than `TALL` holds it) stands in more light than
+/// its foot does: its crown is over the shade of the house it stands by. Its rings.
+const LIGHT_RINGS_WIDE: [(f32, usize); 3] = [(56.0, 8), (112.0, 10), (176.0, 12)];
+const TALL: f32 = 96.0;
 /// Heights over a prop's foot whose leaves it is seen through, with a ring at the first:
 /// a pine shows over a roof though its foot is behind the house.
 const SEEN_AT: [f32; 5] = [8.0, 48.0, 96.0, 160.0, 240.0];
@@ -39,6 +43,8 @@ const SEEN_AT: [f32; 5] = [8.0, 48.0, 96.0, 160.0, 240.0];
 pub struct Instance {
     rows: [[f32; 4]; 3],
     light: [f32; 4],
+    /// The colour a stall's banners are dyed (rgb; w = 1 when it has one).
+    dye: [f32; 4],
 }
 
 const INSTANCE_BYTES: u64 = std::mem::size_of::<Instance>() as u64;
@@ -138,21 +144,44 @@ pub struct Placed {
     pub scale: f32,
     pub detail: bool,
     pub when: Option<When>,
-    /// The map's light around it, linear, as the shader multiplies it in.
+    /// The map's light around it, linear, as the shader multiplies it in; and further
+    /// about it, which is a tall thing's (`TALL`).
     pub light: [f32; 3],
+    pub light_wide: [f32; 3],
+    /// A colour for the model's dyed cloth (a stall's banners), linear; the map's own
+    /// props have none.
+    pub dye: Option<[f32; 3]>,
 }
+
+/// A thing of the pack that a map does not place and the game does: a keeper's stall
+/// (ECONOMY.md 7), told every frame by whoever knows of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Extra {
+    pub model: &'static str,
+    pub at: Vec3,
+    pub yaw: f32,
+    pub scale: f32,
+    pub dye: Option<[f32; 3]>,
+}
+
+/// The models a map with a market draws without placing them: a stall is opened by its
+/// keeper, on any tile of the map's `gm_stall_grid`s.
+pub const STALLS: [&str; 2] = ["stall", "stall_cart"];
 
 impl Placed {
     fn instance(&self, shape: &Shape) -> Instance {
         let (s, c) = self.yaw.to_radians().sin_cos();
         let k = shape.scale.map(|v| v * self.scale);
+        let tall = shape.radius * self.scale > TALL;
+        let light = if tall { self.light_wide } else { self.light };
         Instance {
             rows: [
                 [c * k[0], -s * k[1], 0.0, self.at.x],
                 [s * k[0], c * k[1], 0.0, self.at.y],
                 [0.0, 0.0, k[2], self.at.z],
             ],
-            light: [self.light[0], self.light[1], self.light[2], 1.0],
+            light: [light[0], light[1], light[2], 1.0],
+            dye: self.dye.map_or([0.0; 4], |d| [d[0], d[1], d[2], 1.0]),
         }
     }
 
@@ -163,6 +192,34 @@ impl Placed {
         let centre = self.at + Vec3::new(c * m.x - s * m.y, s * m.x + c * m.y, m.z);
         (centre, shape.radius * self.scale)
     }
+}
+
+/// The frame's extras as props, by model (`keys`: the map's models): each in the light of
+/// the nearest place whose light was read (`spots`: a market's tiles), full light where
+/// there is none. One whose model the map does not have is left out.
+pub fn stood(extras: &[Extra], keys: &[String], spots: &[(Vec3, [f32; 3])]) -> Vec<Placed> {
+    let mut stood: Vec<Placed> = extras
+        .iter()
+        .filter_map(|e| {
+            let model = keys.iter().position(|k| k == e.model)?;
+            let far = |s: &(Vec3, [f32; 3])| s.0.distance_squared(e.at);
+            let near = spots.iter().min_by(|a, b| far(a).total_cmp(&far(b)));
+            let light = near.map_or([1.0; 3], |s| s.1);
+            Some(Placed {
+                model,
+                at: e.at,
+                yaw: e.yaw,
+                scale: e.scale,
+                detail: false,
+                when: None,
+                light,
+                light_wide: light,
+                dye: e.dye,
+            })
+        })
+        .collect();
+    stood.sort_by_key(|p| p.model);
+    stood
 }
 
 /// One draw of a frame: a model and its instances in the buffer.
@@ -245,12 +302,12 @@ pub fn cull(
     ranges
 }
 
-/// The map's light around a prop's foot: the mean of what the rings of `LIGHT_RINGS` find
-/// on the ground about it, without the darkest third: that is the prop's own baked shadow
-/// and the foot of the wall it stands against.
-pub fn light_around(bsp: &Bsp, at: Vec3) -> [f32; 3] {
+/// The map's light around a prop's foot: the mean of what `rings` of points find on the
+/// ground about it, without the darkest third: that is the prop's own baked shadow and
+/// the foot of the wall it stands against.
+pub fn light_around(bsp: &Bsp, at: Vec3, rings: &[(f32, usize)]) -> [f32; 3] {
     let mut found: Vec<[f32; 3]> = Vec::new();
-    for (k, (radius, n)) in LIGHT_RINGS.iter().enumerate() {
+    for (k, (radius, n)) in rings.iter().enumerate() {
         for i in 0..*n {
             let a = std::f32::consts::TAU * (i as f32 + 0.5 * k as f32) / *n as f32;
             let p = at + Vec3::new(a.cos() * radius, a.sin() * radius, 12.0);
@@ -425,6 +482,7 @@ pub struct Scenery {
     instances: wgpu::Buffer,
     capacity: usize,
     staging: Vec<Instance>,
+    staging_more: Vec<Instance>,
     uploaded: Vec<Instance>,
     ranges: Vec<Range>,
     reach: Reach,
@@ -432,6 +490,10 @@ pub struct Scenery {
     base: String,
     #[cfg(target_arch = "wasm32")]
     inbox: Inbox,
+    /// The light at each place an `Extra` may stand (a market's tiles), read at load.
+    spots: Vec<(Vec3, [f32; 3])>,
+    /// What the game stands in the map this frame (the open stalls): whoever knows says.
+    pub extras: Vec<Extra>,
     /// The zones the character may travel to (the `when` of a prop): none until whoever
     /// knows the journey says, so a gate stands locked.
     pub open: Vec<String>,
@@ -507,7 +569,8 @@ impl Scenery {
                             array_stride: INSTANCE_BYTES,
                             step_mode: wgpu::VertexStepMode::Instance,
                             attributes: &wgpu::vertex_attr_array![
-                                3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4
+                                3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
+                                7 => Float32x4
                             ],
                         }),
                     ],
@@ -569,12 +632,15 @@ impl Scenery {
             instances: instance_buffer(device, capacity),
             capacity,
             staging: Vec::new(),
+            staging_more: Vec::new(),
             uploaded: Vec::new(),
             ranges: Vec::new(),
             reach: Reach::of(gpu),
             base: String::new(),
             #[cfg(target_arch = "wasm32")]
             inbox: Default::default(),
+            spots: Vec::new(),
+            extras: Vec::new(),
             open: Vec::new(),
             drawn: Drawn::default(),
         }
@@ -587,6 +653,22 @@ impl Scenery {
         self.base = base.to_string();
         let posts = bsp.props();
         let mut keys: Vec<String> = posts.iter().map(|p| p.model.clone()).collect();
+        // A market's stalls stand where their keepers open them: the light of every tile
+        // is read now, and the stalls' models are the map's as its props' are.
+        self.spots.clear();
+        self.extras.clear();
+        for grid in bsp.stall_grids() {
+            for row in 0..grid.rows {
+                for col in 0..grid.cols {
+                    if let Some(at) = grid.centre(grid.base_x + col, grid.base_y + row) {
+                        self.spots.push((at, light_around(bsp, at, &LIGHT_RINGS)));
+                    }
+                }
+            }
+        }
+        if !self.spots.is_empty() {
+            keys.extend(STALLS.map(String::from));
+        }
         keys.sort();
         keys.dedup();
         let mut placed: Vec<Placed> = posts
@@ -597,8 +679,10 @@ impl Scenery {
                 yaw: p.yaw,
                 scale: p.scale,
                 detail: p.detail,
-                light: light_around(bsp, p.origin),
+                light: light_around(bsp, p.origin, &LIGHT_RINGS),
+                light_wide: light_around(bsp, p.origin, &LIGHT_RINGS_WIDE),
                 when: p.when,
+                dye: None,
             })
             .collect();
         // By model, so that a model's instances are one run of the buffer; a stable sort,
@@ -608,9 +692,15 @@ impl Scenery {
         self.placed = placed;
         self.keys = keys;
         self.uploaded.clear();
-        for key in self.keys.clone() {
-            if !self.slots.contains_key(&key) {
-                self.ask(gpu, &key);
+        for (i, key) in self.keys.clone().iter().enumerate() {
+            // A model that only `detail` props are of is never drawn where none is (a
+            // phone): it is not fetched there.
+            let mut of_it = self.placed.iter().filter(|p| p.model == i);
+            let dressing = self.reach.detail == 0.0
+                && !STALLS.contains(&key.as_str())
+                && of_it.all(|p| p.detail);
+            if !dressing && !self.slots.contains_key(key) {
+                self.ask(gpu, key);
             }
         }
     }
@@ -731,6 +821,20 @@ impl Scenery {
         self.arrived(gpu, &key, bytes.as_deref());
     }
 
+    /// Whether `model` would be drawn standing at `at` for an eye at `eye`: it is on the
+    /// GPU and within the adapter's reach. Whoever stands an [`Extra`] asks first, and
+    /// draws its own stand-in when not (a stall's boxes: far off on a processor, or while
+    /// the model is on its way).
+    pub fn shows(&self, model: &str, at: Vec3, scale: f32, eye: Vec3) -> bool {
+        match self.slots.get(model) {
+            Some(Slot::Ready(_, shape)) => {
+                let radius = shape.radius * scale;
+                at.distance(eye) - radius <= self.reach.of_prop(radius, false)
+            }
+            _ => false,
+        }
+    }
+
     /// What this frame draws, seen through `view_proj`, written to the instance buffer.
     pub fn prepare(&mut self, gpu: &Gpu, view_proj: Mat4) {
         #[cfg(target_arch = "wasm32")]
@@ -743,7 +847,7 @@ impl Scenery {
                 .count(),
             ..Drawn::default()
         };
-        if self.placed.is_empty() {
+        if self.placed.is_empty() && self.extras.is_empty() {
             self.ranges.clear();
             return;
         }
@@ -770,6 +874,22 @@ impl Scenery {
             &viewer,
             &mut self.staging,
         );
+        // What the game stands in the map, after the map's own: a model may be two runs.
+        let stood = stood(&self.extras, &self.keys, &self.spots);
+        let more = cull(
+            &stood,
+            &shapes,
+            |_| true,
+            |_| false,
+            &viewer,
+            &mut self.staging_more,
+        );
+        let first = self.staging.len() as u32;
+        self.staging.extend_from_slice(&self.staging_more);
+        self.ranges.extend(more.into_iter().map(|r| Range {
+            first: r.first + first,
+            ..r
+        }));
         for r in &self.ranges {
             let triangles = shapes[r.model].map_or(0, |s| s.triangles) as usize;
             self.drawn.instances += r.count as usize;
@@ -845,6 +965,8 @@ mod tests {
             detail: false,
             when: None,
             light: [0.5, 0.4, 0.3],
+            light_wide: [0.9, 0.8, 0.7],
+            dye: None,
         }
     }
 
@@ -1131,7 +1253,52 @@ mod tests {
     }
 
     #[test]
-    fn an_instance_is_sixty_four_bytes() {
-        assert_eq!(std::mem::size_of::<Instance>(), 64);
+    fn a_stall_stands_in_its_tile_s_light_and_wears_its_dye() {
+        let keys = ["barrel", "stall", "stall_cart"].map(String::from);
+        let spots = [
+            (Vec3::new(0.0, 0.0, 0.0), [0.2, 0.2, 0.2]),
+            (Vec3::new(160.0, 0.0, 0.0), [0.9, 0.8, 0.7]),
+        ];
+        let stand = |model, x: f32, dye| Extra {
+            model,
+            at: Vec3::new(x, 30.0, 0.0),
+            yaw: 270.0,
+            scale: 1.15,
+            dye,
+        };
+        let extras = [
+            stand("stall_cart", 10.0, None),
+            stand("stall", 150.0, Some([0.1, 0.3, 1.0])),
+            stand("well_roof", 0.0, None),
+        ];
+        // By model, the one the map has no model of left out.
+        let placed = stood(&extras, &keys, &spots);
+        assert_eq!(placed.iter().map(|p| p.model).collect::<Vec<_>>(), [1, 2]);
+        assert_eq!(placed[0].light, [0.9, 0.8, 0.7]);
+        assert_eq!(placed[1].light, [0.2, 0.2, 0.2]);
+        let shapes = [None, Some(BALL), Some(BALL)];
+        let (ranges, instances) = run(&placed, &shapes, |_| true, &[], &Reach::GPU);
+        assert_eq!(ranges.len(), 2);
+        assert_eq!(instances[0].dye, [0.1, 0.3, 1.0, 1.0]);
+        assert_eq!(instances[1].dye, [0.0; 4]);
+        assert_eq!(instances[0].light, [0.9, 0.8, 0.7, 1.0]);
+        // Without a tile's light (a map with no market): full light.
+        assert_eq!(stood(&extras, &keys, &[])[0].light, [1.0; 3]);
+    }
+
+    #[test]
+    fn a_tall_thing_takes_the_light_from_further_about_it() {
+        let p = prop(0, 0.0);
+        let tree = Shape {
+            radius: 150.0,
+            ..BALL
+        };
+        assert_eq!(p.instance(&BALL).light, [0.5, 0.4, 0.3, 1.0]);
+        assert_eq!(p.instance(&tree).light, [0.9, 0.8, 0.7, 1.0]);
+    }
+
+    #[test]
+    fn an_instance_is_eighty_bytes() {
+        assert_eq!(std::mem::size_of::<Instance>(), 80);
     }
 }

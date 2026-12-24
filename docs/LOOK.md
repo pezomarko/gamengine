@@ -797,6 +797,29 @@ itself. The fitting room of the sheath: `gm-tools content look KEY --back` on th
 mannequin, and offline `gm-client --offline --prop KEY --sheathed` (own body and crowd,
 `--headless` for a picture).
 
+**A shield stays on the arm** (2026-12-24, CH-11; the director, of the owner's stack: "a
+shield with legs"). Flat on the back a shield was all the camera behind a Soldier saw of
+him, in his first second and at the forge. Since then what the manifest calls a shield
+(`Avatars::flat`: the shields, and the focus) is not moved when the weapon is sheathed:
+it is drawn in the left hand as in a fight, and with the arm hanging at the side out of
+one it hangs there, edge on to the camera behind. The weapon goes to the back as before,
+and the stance is still the empty hand's (the hold is the right hand's). *Rejected:* a
+smaller shield on the back (it is the same shield in the hand a moment later, and at any
+size that still reads as a shield it hides the back it is on); at the hip (the rig has
+one bone for the back and none at the hip). `prop_attach_back_flat` is left in
+`gm_model::pose` for a later rule and has no caller.
+
+**The director's bodies that rest** (2026-12-24, CH-11). A lent companion and a creature
+whose row says `sheathes = true` (the sparring masters) carry theirs as a player does:
+on the back until the body swings, casts or is hit, in the hands for the fight lock's ten
+seconds after. The zone judges them by the same rule (`sheathed_now`) ten times a second,
+announces them at ease (`directed_look`: a body the pass has not judged stands at ease)
+and sends `FromZone::Look` when it changes. Before, a squad stood armed at the dungeon's
+door beside a player who was not, and a master waited for his pupil with his sword up.
+Every other creature stands ready, as before: the Warden's people are never at ease.
+With the weapon on the back the hand is empty, so the body plays the idle of an empty
+hand, or its look's own (MODELS.md 9.1).
+
 ## 7. The purse: silver and gold
 
 The director dropped copper (2026-10-03). The ledger's integer is **silver**; **100 silver =
@@ -1050,7 +1073,7 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 |---|---|
 | a body winds up a swing | **the wedge on the floor** at its feet: outline, a faint fill, and a brighter fill running out to the reach as the windup runs out |
 | the swing lands (the stance turns to `swing`) | **the slash**: the wedge lit, and at chest height a band standing at the reach and a flat ribbon inside it, sweeping from the right edge of the arc to the left in the active time (never under 0.10 s: a sword's 45 ms would be three frames), bright at its leading edge, gone 0.24 s after |
-| a bolt in flight | a streak along its way, never longer than it has flown (13.8), and a bright head in a halo five times its radius (seen end-on by whoever shot it); the own bolts in their damage's colour (the aspects' colours; steel for a blow), from the hand at once for 0.16 s, then the zone's |
+| a bolt in flight | a streak along its way, never longer than it has flown (13.8), and a bright head in a halo five times its radius (seen end-on by whoever shot it); the own bolts in their damage's colour (the aspects' colours; steel for a blow), from the hand at once and to the end of the flight (13.8), the zone's alone for everybody else's |
 | an area | a disc of its radius on the floor with a rim and a ring running outward, orange if it hurts and green if it helps; **a burst** when it appears: a wall rising on its edge and a flash, 0.35 s |
 | a body's health drops (where the frame knows it: the own, the party's, the squad's, a creature's) | a spark at its chest, the body lit for 0.14 s; the own: the frame's edge red for a third of a second, and the number lost (13.8) |
 | the zone says the own hand landed | the number dealt, in gold over the body hit (13.8) |
@@ -1220,6 +1243,23 @@ first seen (`Effects::bolts`, by the entity's id; the own tracer from where it w
 go), so it starts as a head at the hand and grows a tail. The own tracer also leaves from
 where the zone will spawn the bolt (`Origin::Weapon`'s offset in the body's yaw frame, as
 `resolve_origin`), not from a point in front of the eye.
+
+**The own bolt is one bolt** (2026-12-24). Until then the own tracer flew for 0.16 s and the
+zone's bolt took over. The two were on one line to a fifth of a unit, and not in one time: the
+zone steps a new bolt forward by what its shooter's view was behind (PROTOCOL.md 7.4), and the
+client draws the world a delay in the past. The owner threw Illusion Slash in the town (20
+ticks a second, 480 units in 0.4 s): the tracer flew 190 units and went out; at 0.11 s a second
+bolt stood at 360, hung there for 0.1 s, flew to 480 and hung again. With 125 ms of round trip
+nothing was drawn for a tenth of a second, then a bolt that hung at 480 for 0.28 s. "It doesn't
+move linearly", he said. Now the client draws its own bolt alone, from the hand at its own pace
+for the whole of its life, until the first wall or body in its picture that stops it
+(`fx::Tracer`). The zone's bolt of the same shot (the client tick on its record) is not drawn
+beside it: it says which way the shot truly went (its spread, or a target seen elsewhere), to
+which the drawn line eases over 0.1 s, and where it ended. One the zone says nothing of for
+0.6 s goes out. Rejected: easing the drawn bolt onto the zone's own time (it would speed up or
+slow down in the middle of its way, by the 98 units the two were apart in that cast). The zone's
+word of a hit comes before the drawn bolt is there (at 300 units in the town by a tenth of a
+second): the number and its spark wait for the bolt.
 
 Seen on the software GPU at 1920 × 1080 on a private stack (`look.sh` in the session's
 scratchpad: Xvfb, the fight script, two sparring bots): `50` and `67` in gold over
@@ -1588,8 +1628,8 @@ the eye's room that decides, not the body's, and the whole view takes it: a room
 through a door from outside is in the outside's fog. The sky, the sun and the light on
 bodies stay the map's. The first room with such fog that holds the eye wins.
 
-The dungeon's Antechamber is the one today: a green haze, 14 30 12 at 0.002, in a map
-whose own fog is 5 5 8 at 0.0007.
+The dungeon's Antechamber is the one today: a green haze, 14 30 12 at 0.0012 (0.002 at
+first: below), in a map whose own fog is 5 5 8 at 0.0007.
 
 Looked at on 1080p captures of the release client beside main's (2026-12-24): from inside
 the Antechamber the far end is in the haze, greener and dimmer, and the room has a depth
@@ -1599,6 +1639,12 @@ to the Warden's Chamber, 600 units off, the door stays a shape and the red room 
 it is veiled: at 0.002 the haze takes about seven tenths of what lies that far. If the way
 on should read through it, the room's density is the number to lower (about 0.0012 leaves
 half), in the dungeon's generator (`HAZE`).
+
+The director's word on it (2026-12-24): the way on must read through the haze. It is
+0.0012 since. Looked at from the room's entry and from its middle looking back: the far
+end and the alcove are plain from the entry, still green and still deeper than the map's
+own air; from the middle the Chamber's red brick shows through its door, where it was a
+dark green shape.
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
@@ -1962,3 +2008,191 @@ but for the tree (14.6a): the town's 19 models are 1,239,569 bytes on a desktop
 - **One buffer for every model's vertices** (a single bind, base vertices) was rejected:
   WebGL2 has no base vertex without an extension, and 19 binds a frame cost nothing
   measurable (16.6).
+
+## 17. The town's models (2026-12-24, the start-phase campaign, WLD-5b)
+
+The first sheet with tiles, sky, people and props in one frame (16.6) showed what was
+still a diagram: the town's own things, built of brushes before any client drew a model:
+the well's roof, the signposts, the lanterns, the anvil, the long rack, the range's
+fence; and the market's stalls, bare frames under a flat cloth, which are not the map's
+at all but the client's, drawn for each stall a keeper opens.
+
+### 17.1 What is a model now
+
+| Thing | Model of the pack | Placed |
+|---|---|---|
+| the well's roof, windlass and bucket | `well_roof` | at the origin, turned a quarter, 1.45 times the pack's size: its posts stand where the well's did, 46 units either side. The ring of stone and the water are the map's still |
+| a signpost | `sign_post` and a `sign_arm` a place it names (17.4) | four posts, nine arms |
+| a lantern in a corner of the Square | `lantern_post` | three, 1.3 times, the lamp towards the well; the map's fire burns in the lamp (43 out, 96 up) where it burnt on top of the post |
+| the tavern's sign, the smithy's | `sign_hanging` | 70 over the ground, out from the wall |
+| the anvil | `anvil_log` | before the shed, its horn to the south |
+| the smith's tools | `tool_rack`, twice | on the shed's back wall over the workbench (a `detail` model: not on a phone) |
+| the Yard's long rack | `rack_long` | 180 units, its weapons to the south, between the two `weapon_stand`s |
+| the range's fence | `fence`, eight lengths | 1.625 times: 104 units a length, 44 high as the fence was |
+| a keeper's stall | `stall`, every third `stall_cart` | by the client, where a stall is open (17.3) |
+
+Three models are new to the pack (CONTENT.md 14.6b): `sign_post`, `sign_arm`,
+`rack_long`. What is brushes still: the well's ring, the hearth and the quench trough,
+the range's butts and straw, the altar, the houses' awnings, the Yard's banners.
+
+### 17.2 Nothing moved
+
+A thing that became a model is built by the generator all the same, of the brushes it
+was, with every face `trigger` (`unseen(..)` in `town/places.rs` and `town/yard.rs`,
+which is `props::core_texture`): solid and shadowing as before, and not drawn. The
+town's source has the same 4,213 faces on the same planes in the same order as before,
+506 of them retextured, but for one brush: the anvil's log was a brush of the world and
+is a detail now, because an unseen brush of the world cuts the floor it stands on and
+leaves a hole. `map check` finds the nav graph it found on main, 3,916 nodes from 137
+spawns; no spawn, tile, mark or light was added or taken away (the three lanterns' fires
+moved into their lamps).
+
+So the models fit the brushes and not the other way: a model is scaled to stand where
+the brush stood (the well's posts, the fence's height), and where it does not fill the
+brush a body meets what it does not see. One place does: **the anvil's iron** is 72
+units long with its horn and the model 30; a body walking past it north or south is
+stopped 15 and 27 units before the anvil it sees, at the knee. Cut to the model's length
+the grid gained three nodes (3,919), so it was left.
+
+### 17.3 A keeper's stall
+
+The zone tells every open stall (`StallEntry`: its tile, the way its keeper faces); the
+client drew a counter, four posts and a cloth of boxes for each. It is the pack's model
+now (`avatars::stall_stand`, an `Extra` of `scenery.rs`): 1.15 times the pack's size, so
+that the counter is at a body's waist, its middle 34 units before the keeper, facing
+the buyer. Nothing of it is solid, as nothing of the boxes was: a tile is clear overhead
+and the keeper walks to its middle.
+
+- **Not five copies.** Two stalls of three are `stall`, whose two banners take the
+  colour the stall's number gives (the six the boxes' cloth had); the third is
+  `stall_cart`. The dye is the shader's: the banners are the one pure red of the stall's
+  atlas (in linear light nothing else of it is past nine tenths red over green), and an
+  instance with a dye has that red replaced, its folds kept. By trade it is not: a
+  `StallEntry` says who keeps the stall and not what it sells.
+- **The boxes are kept** for where the model is not drawn: before it has arrived (a
+  browser fetches it), and on a processor beyond the model's reach (16.3: 768 units for
+  a thing of its size), where a stall of 1,496 triangles would cost what the adapter
+  has least of and a stall of 84 says as well that somebody sells there.
+- **The counter's top is free**: a board of 66 units by 30, 32 over the tile's ground,
+  its middle 34 units before the keeper (the cart's the same height, 127 long). A good
+  shown on a stall stands there.
+- **Its light** is its tile's: the light of every tile of a map's `gm_stall_grid`s is
+  read when the map is loaded, as a prop's is.
+
+`--stalls N` (headless, offline) opens N stalls on the market's first tiles, to look
+at a market street and to measure it; with `--stall-boxes` they are the boxes.
+
+### 17.4 A signpost, and where its words go
+
+A signpost is a `sign_post` (96 units and a cap) and one `sign_arm` for each `gm_sign`
+at it, in the entities' order: a pointed board 40 units long and 10 high, on edge, 1.6
+thick, from 2 units off the post's axis the way the sign's `angle` points, its foot
+`80 - 12 i` units over the ground for the post's `i`th sign (`places::arm_foot`). So the
+words of the `i`th `gm_sign` at a post belong on a rectangle of 40 by 10 whose middle is
+22 units from the post along `angle` and `85 - 12 i` up, read from either side. The
+entity and its keys are what they were (`origin` at the post, `text`, `angle`).
+
+### 17.5 A tall thing's light
+
+A prop took the light of the ground within 56 units of its foot (16.2), and the tree in
+the tavern's corner, its foot in the house's shade and its crown over it, stood nearly
+black against the pale paving. A model that a ball of more than 96 units holds (the
+trees) takes the light of rings 56, 112 and 176 units out instead, the darkest third
+dropped as before. Nothing else changed: a crate in the dark is dark.
+
+### 17.6 Looked at, and measured (2026-12-24)
+
+Looked at on 1080p captures (`/mnt/nvme/gm-build/campaign/shots/wld5b/`): a stage with
+the town's people, main's town with the stalls as boxes beside this
+(`sheet-online-1.png`, `sheet-online-2.png`; the stage draws on the software GPU, so a
+stall beyond 768 units is boxes in both), and offline on the iGPU with eight stalls open
+(`sheet-offline-1..3.png`): the market's street from the Square, a stall's counter with
+its seller, the well, a signpost, the anvil, the smith's tools, the rack, the range, a
+lantern, the tavern's sign, the Yard's arrival, the Square.
+
+- **The market** was frames under a flat cloth and is stalls: a counter of planks at
+  the seller's waist, a canopy over it, banners in the stall's colour, every third a
+  cart. A seller stands behind each, and nothing is on a counter yet.
+- **The well** has a tiled roof, a windlass and a bucket over the same ring; **a
+  signpost** is a post with pointed boards that lie where its signs point; **the anvil**
+  is an anvil on a log where a grey slab on a block was; **the rack** holds blades, axes
+  and staves between its two stands; **the fence** is a fence.
+- **Lit** as the rest: the anvil and the tools in the shed's shade are dim, the tools
+  nearly lost against the wall; the stalls take their tiles' light.
+- **Weak**: the stalls are small on tiles of 128 (2 m of counter, as the pack made
+  them for bodies of this size); the canopies are all the kit's brown; the lantern is a
+  dark cage until its flame is drawn (offline captures have none); on the software GPU
+  the far end of the market is boxes still.
+
+Counted (the `scenery:` line; eight stalls open; props drawn and their triangles):
+
+| View | Main, GPU | This, GPU | Main, software | This, software |
+|---|---|---|---|---|
+| the Yard's arrival | 35, 44,723 | 72, 74,383 | 8, 17,439 | 13, 19,076 |
+| the Square | 18, 20,801 | 36, 34,938 | 2, 4,449 | 11, 6,249 |
+| the market's street | 5, 5,647 | 14, 23,469 | 5, 5,647 | 13, 21,973 |
+
+The town has 75 props of 28 models, 66,367 triangles in all (44 of 19, 52,972), and
+the two stalls' models besides. Eight stalls are 16,345 triangles where they were 672
+of boxes: three carts of 2,955 and five stalls of 1,496.
+
+**The frame, by difference**: this client both ways, turn about, main being main's
+town with `--stall-boxes`; eight stalls; the median of each run's median frame. The
+machine was at load 130 to 150 throughout (main's arrival took 97 ms on the software
+GPU where the quiet sitting of 16.6 had 12, on the maps before their tiles), and no
+quiet sitting was to be had.
+
+| Median frame, ms | Main | This | Paired |
+|---|---|---|---|
+| Software GPU (lavapipe), 1280×720, 4 runs: the market's street | 92.0 | 111.7 | +20.6 |
+| the Square | 71.7 | 84.0 | +9.7 |
+| the Yard's arrival | 97.1 | 101.6 | +3.7 |
+| iGPU (RADV Renoir), 1920×1080, 5 runs: the market's street | 3.65 | 3.91 | |
+| the Square | 2.80 | 2.30 | |
+| the Yard's arrival | 2.90 | 3.33 | |
+
+Read: on a processor the market's street, the heaviest view the town has, is a fifth
+dearer with eight stalls of models in reach; the Square a seventh; the arrival hardly.
+By the quiet sitting's measure of the town (12 ms a frame, 16.6) a fifth is two to
+three milliseconds of a budget of 40, but that is reckoned, not measured: the town was
+not measured quiet on the tiled maps, before or after. On the iGPU the runs differ
+among themselves by more than the two towns do. If a gate ever says the market is too
+dear on a processor, the carts are the first to go: three of them are more than half
+the stalls' triangles.
+
+**Bytes.** The clients (CI's `sizes` job, this branch merged into main aba66fa against
+main aba66fa): native 11,085,800 against 11,063,112 (+22,688); the WebGPU wasm
+1,706,814 against 1,697,571 (+9,243; packed +2,623); the WebGL2 wasm 3,685,565 against
+3,676,068 (+9,497; packed +1,597); the page's JavaScript the same. Streamed: the pack
+is 48 models, 2,837,448 bytes on a desktop (2,739,900) and 2,359,840 in the 41 files a
+phone may take (2,267,459). The town streams 30 models where it streamed 19:
+2,040,099 bytes on a desktop (1,239,569), 1,697,951 on a phone (1,175,731; a phone no
+longer fetches the models it never draws, which were 157,797 of that), 303,258 and
+273,779 of it the two stalls. The town's map is 846,944 + 386,564 bytes (857,628 +
+418,292: an unseen face has no lightmap). `[art]`'s world share on a phone:
+**6,049,053 of 6,291,456** (main 6,000,997): 242,403 left where 290,459 were. (Both
+on main aba66fa; with the title's map and its tile, which merged after, the share is
+6,179,496: **111,960 left**.)
+
+### 17.7 Not done, and rejected
+
+- **A stall by its trade.** The colour is the stall's number's, as the boxes' cloth
+  was: what a stall sells is not in `StallEntry`. A weapon seller's blue wants a field
+  there (the wire's), or the hub's kind of keeper.
+- **Goods on the counter**: another's work; the counter's top is left free and 17.3
+  says where it is.
+- **The stall's cloth** is the kit's brown under any dye: only the two banners take the
+  colour. A dyed canopy wants the cloth marked in the model (a vertex's spare byte), not
+  guessed from its colour: the canopy's brown is too near the wood's.
+- **The anvil's iron** is longer than the anvil (17.2).
+- **The lantern's lamp is unlit glass**: the pack's lantern has no glow of its own; the
+  map's flame burns in it and lights the ground as before.
+- **The range's butts and straw** are brushes still: `hay_target` is two bales and a
+  shield, half the height of what stops an arrow there.
+- **Words on the hanging signs**: the tavern's and the smithy's boards have no `gm_sign`.
+- **A stall's shadow**: none, as the boxes had none; a prop the map does not place is in
+  no lightmap.
+- Rejected: **the pack's own `signpost`** for the town (four arms at right angles: the
+  town's signposts have one, two and four arms that point where the places are, and the
+  words would not lie on the boards); **cutting collision to the models** (the anvil:
+  the nav graph moved); **stalls as models at any distance on a processor** (17.6).

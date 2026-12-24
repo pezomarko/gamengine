@@ -7,112 +7,66 @@ pub struct ItemLooks<'a> {
     pub manifest: Option<&'a gm_model::manifest::Manifest>,
 }
 
+/// The atlas's glyph for a thing without a picture of its own (`Ui::icon`'s `kind/item`).
+const KIND_GLYPH: &str = "kind/item";
+
 impl ItemLooks<'_> {
+    /// The key of an item's picture: the bundle's for its template (a part's for its
+    /// material), and where the bundle has none the glyph of its kind, never the first
+    /// letters of its name (the interface plan, 3.5).
     pub fn icon(&self, item: &ItemSummary) -> Option<String> {
-        let m = self.manifest?;
-        if item.place == PLACE_NONE {
-            let (_, material) = item.components.first()?;
-            m.material(material)?.icon.clone()
-        } else {
-            m.template(&item.template)?.icon.clone()
-        }
+        let pictured = || {
+            let m = self.manifest?;
+            match item.components.first() {
+                Some((_, material)) if item.place == PLACE_NONE && item.cap == 0 => {
+                    m.material(material)?.icon.clone()
+                }
+                _ => m.template(&item.template)?.icon.clone(),
+            }
+        };
+        pictured().or_else(|| Some(KIND_GLYPH.to_string()))
     }
 
-    /// The thing a grid shows for an item, said as its row was (`sword  slash +2.0%  worn`).
-    pub fn thing(&self, item: &ItemSummary) -> SlotThing {
-        let worn = if item.worn { "  worn" } else { "" };
+    /// The picture of a template nobody carries one of (a cell of the bar whose stack
+    /// ran out).
+    pub fn icon_of(&self, template: &str) -> Option<String> {
+        self.manifest
+            .and_then(|m| m.template(template)?.icon.clone())
+            .or_else(|| Some(KIND_GLYPH.to_string()))
+    }
+
+    /// The thing a grid of the inventory, the storage or a stall shows for an item:
+    /// `goods::thing` (its name from the words table, the strongest thing it does, how
+    /// many of a stack), with `Worn` said and marked when it is.
+    pub fn slot(&self, item: &ItemSummary) -> SlotThing {
+        let worn = match item.worn {
+            true => gm_words::w(gm_words::W::ItemfactWorn),
+            false => "",
+        };
         SlotThing {
-            id: item.id,
-            key: key(item),
-            name: name(item),
-            said: format!("{}  {}{worn}", name(item), headline(item)),
-            icon: self.icon(item),
             worn: item.worn,
             mark: item.worn.then_some(SlotMark::Worn),
-            // A weapon this build's hands are not for looks it (EQUIPMENT.md 2): dim,
-            // with the warning's rim. It is still picked, dragged (to store, to sell)
-            // and read.
+            // A weapon these hands are not for looks it (EQUIPMENT.md 2): dim, with the
+            // warning's rim. It is still picked, dragged (to store, to sell) and read.
             off: !item.fits,
             bad: !item.fits,
-            ..Default::default()
+            ..goods::thing(self, item, worn)
         }
     }
 }
 
-/// The lines of an item's tooltip (LOOK.md 2.4): what it is, what it does, what is made
-/// of; and what is worn in its place, when `worn` (the inventory) is known.
-pub(crate) fn tooltip_lines(
-    item: &ItemSummary,
-    worn: Option<&[ItemSummary]>,
-) -> Vec<(String, [f32; 4])> {
-    let mut lines = vec![(name(item), ui::FOCUS), (item.what.clone(), ui::TEXT)];
-    for d in &item.does {
-        lines.push((d.clone(), ui::TEXT));
-    }
-    // Whose hands a weapon is for (EQUIPMENT.md 2): the hub's words, true for everyone.
-    if !item.hands.is_empty() {
-        lines.push((format!("hands: {}", item.hands), ui::FOCUS));
-    }
-    if let (true, Some(worn)) = (item.place != PLACE_NONE && !item.worn, worn) {
-        let now = worn
-            .iter()
-            .find(|w| w.worn && w.place == item.place && w.id != item.id);
-        lines.push(match now {
-            Some(w) => (format!("you wear: {}", w.does.join("  ")), ui::FAINT),
-            None => ("you wear nothing in its place".to_string(), ui::FAINT),
-        });
-    }
-    lines.push((made_of(item), ui::FAINT));
-    lines
-}
-
-/// Silver as a person reads it (ECONOMY.md 2): its units, the largest first, each in its
-/// own colour, and never a long row of digits.
-pub fn coin_parts(silver: i64) -> Vec<(String, [f32; 4])> {
+/// Coin in words (`3 gold 20 silver`), each unit in its colour, for `Ui::coins`.
+pub(crate) fn coin_words(silver: i64) -> Vec<(String, [f32; 4])> {
     let silver = silver.max(0);
     let (gold, rest) = (silver / SILVER_PER_GOLD, silver % SILVER_PER_GOLD);
     let mut parts = Vec::new();
     if gold > 0 {
-        // Thousands of gold in threes: a digit more or less is seen.
-        let digits = gold.to_string();
-        let mut grouped = String::new();
-        for (i, c) in digits.chars().enumerate() {
-            if i > 0 && (digits.len() - i).is_multiple_of(3) {
-                grouped.push(',');
-            }
-            grouped.push(c);
-        }
-        parts.push((format!("{grouped} g"), GOLD));
+        parts.push((gm_words::num::coin(gold * SILVER_PER_GOLD), GOLD));
     }
     if rest > 0 || parts.is_empty() {
-        parts.push((format!("{rest} s"), SILVER));
+        parts.push((gm_words::num::coin(rest), SILVER));
     }
     parts
-}
-
-#[cfg(test)]
-pub(super) fn coin_words(silver: i64) -> String {
-    let parts: Vec<String> = coin_parts(silver).into_iter().map(|(t, _)| t).collect();
-    parts.join(" ")
-}
-
-/// A price for a row with room for `room` characters: whole when it fits; otherwise its
-/// largest units and a `+` that says there is more (the line under the list has all of it,
-/// and that is the price a purchase is made at). Never a number cut in the middle.
-pub fn coin_row(silver: i64, room: usize) -> String {
-    let mut parts: Vec<String> = coin_parts(silver).into_iter().map(|(t, _)| t).collect();
-    let whole = parts.join(" ");
-    if whole.chars().count() <= room {
-        return whole;
-    }
-    while parts.len() > 1 {
-        parts.pop();
-        let short = format!("{}+", parts.join(" "));
-        if short.chars().count() <= room {
-            return short;
-        }
-    }
-    format!("{}+", parts[0])
 }
 
 /// What two fields of gold and silver say, in silver (an empty field is none of that
@@ -141,10 +95,15 @@ pub(crate) fn coin_fields<C: Canvas>(
     fields: &mut [String; 2],
 ) {
     let w = (r.w - gap) / 2.0;
-    for (i, (label, digits)) in [("gold", 10), ("silver", 2)].into_iter().enumerate() {
+    let units = [
+        ("gold", gm_words::W::CoinFieldGold, 10),
+        ("silver", gm_words::W::CoinFieldSilver, 2),
+    ];
+    for (i, (unit, label, digits)) in units.into_iter().enumerate() {
         let at = Rect::new(r.x + i as f32 * (w + gap), r.y, w, r.h);
+        let label = gm_words::w(label);
         ui.text_field(
-            Id::of(id, label),
+            Id::of(id, unit),
             at,
             label,
             &mut fields[i],
@@ -168,28 +127,9 @@ pub(crate) fn key(item: &ItemSummary) -> String {
     }
 }
 
-pub(crate) fn name(item: &ItemSummary) -> String {
-    match (item.place, item.components.first()) {
-        // A stack says how many (MODES.md 11.1).
-        _ if item.cap > 0 => format!("{} ×{}", item.template, item.quantity),
-        (PLACE_NONE, Some((_, m))) => material(m),
-        _ => item.template.clone(),
-    }
-}
-
-/// The row's word for it: the strongest thing it does, or what it is.
 /// A place's name, as the equipment's slots and the UI scripts call it (EQUIPMENT.md 4).
-pub(super) fn place_name(code: u8) -> &'static str {
+pub(crate) fn place_name(code: u8) -> &'static str {
     place_index(code).map_or("", |i| PLACE_NAMES[i])
-}
-
-pub(crate) fn headline(item: &ItemSummary) -> &str {
-    item.does.first().unwrap_or(&item.what)
-}
-
-pub(crate) fn made_of(item: &ItemSummary) -> String {
-    let parts: Vec<String> = item.components.iter().map(|(_, m)| material(m)).collect();
-    format!("of {}", parts.join(", "))
 }
 
 /// The same thing stays picked when a list is filled again; when it is not in the list

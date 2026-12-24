@@ -17,25 +17,27 @@ expect #game.zone says "Town"
 step the inventory with things in it
 key I
 wait screen inventory
-expect "sword"
+expect "Sword"
 pointer 4 4
 wait frames 3
 shot 60-inventory-with-gifts
 # (The gift, by its number: a Soldier has a tin sword of its own in hand, START.md 4.)
-@action hover "sword  slash +3.6%"
-@rpg hover "sword  slash +3.6%"
-@fps hover pistol
+@action hover "Sword  Slash damage +4%"
+@rpg hover "Sword  Slash damage +4%"
+@fps hover #bag.item.pistol
 sleep 0.6
 shot 61-item-told
-@action click "sword  slash +3.6%"
-@rpg click "sword  slash +3.6%"
-@fps click pistol
-click Wear
-expect "  worn"
+@action click "Sword  Slash damage +4%"
+@rpg click "Sword  Slash damage +4%"
+@fps click #bag.item.pistol
+click #bag.wear
+expect "  Worn"
 key O
+wait #sheet.place.weapon
 pointer 4 4
 wait frames 3
 shot 62-weapon-worn
+key Escape
 key Escape
 wait screen game
 sleep 1

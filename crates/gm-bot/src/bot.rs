@@ -141,6 +141,9 @@ pub struct BotReport {
     /// its passes opened (`FromZone::Unlocked`: stage, cell, ability), in the order told.
     pub results: Vec<gm_net::control::TrialResult>,
     pub unlocked: Vec<(String, u8, Option<u16>)>,
+    /// Every word of the zone's about the own part (`FromZone::Part`), in the order told:
+    /// the live measure while a trial asks for one, `None` when the fight is over.
+    pub parts: Vec<Option<gm_net::control::TakingPart>>,
     pub raid_done: bool,
     /// The zone took this bot's report (ANTICHEAT.md 5).
     pub report_accepted: bool,
@@ -896,6 +899,7 @@ impl BotRun {
                 );
                 self.report.results.push(result);
             }
+            FromZone::Part(part) => self.report.parts.push(part),
             FromZone::Unlocked {
                 stage,
                 cell,
@@ -999,6 +1003,7 @@ impl BotRun {
             .collect();
         if let Some(own) = list.iter().find(|s| s.owner == self.cfg.name) {
             self.brain.goal = Some(glam::Vec3::from(own.pos));
+            self.brain.goal_yaw = Some(own.yaw);
             self.report.stall_opened = true;
             info!(name = %self.cfg.name, stall = own.id, "stall stands from before");
         } else if let Some(t) = self.stall_tile.as_mut()
@@ -1030,6 +1035,8 @@ impl BotRun {
         }
         if stall.owner == self.cfg.name {
             self.brain.goal = Some(glam::Vec3::from(stall.pos));
+            // A keeper looks over its counter at whoever comes to buy.
+            self.brain.goal_yaw = Some(stall.yaw);
             info!(
                 name = %self.cfg.name,
                 stall = stall.id,

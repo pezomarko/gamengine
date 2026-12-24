@@ -1,6 +1,12 @@
 //! The encounter ledger (COMPANIONS.md 9): who did what to an encounter's creatures and what
 //! the creatures did back. Pure bookkeeping: the zone feeds it the simulation's events and
 //! reads the loot parties (section 10) and the trial standings (section 11) out of it.
+//!
+//! **Taking part** (START.md 5, COMPANIONS.md 11) is one measure, `Entry::work`, read by a
+//! stage's own part and by the loot's member share alike: what a body fought, what it
+//! guarded, what it mended and what it helped, in points of health. A tank that never
+//! deals damage and a healer that only heals have done their part; a body that never acts
+//! has done none, wherever it stands.
 
 use std::collections::BTreeMap;
 
@@ -19,6 +25,70 @@ pub struct Who {
     pub human: bool,
 }
 
+/// How taking part is judged (START.md 5): when the blows aimed at a body count for it,
+/// and what an application of support is worth. Times are ticks of the zone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rules {
+    /// Acts no further apart than this are one streak of holding the fight, and the blows
+    /// aimed at a body count until this long after its streak's last act.
+    pub gap: Tick,
+    /// A streak counts once it has lasted this long: one press and nothing more is no
+    /// streak. When it has, the blows aimed at the body since it began count too.
+    pub sustain: Tick,
+    /// What one application of support that mattered is worth, in points of health.
+    pub support: u64,
+    /// The most support one body is credited with in one fight.
+    pub support_most: u64,
+    /// How long a boon put on an ally waits for that ally to deal or take a blow.
+    pub boon_wait: Tick,
+}
+
+/// The gap of `Rules::gap`, in milliseconds. Set by measurement (COMPANIONS.md 11): a
+/// tank that holds its guard and is knocked down, staggered or has its guard broken is
+/// acting again inside it; an idle body is not kept alive by it.
+pub const HOLD_GAP_MS: u32 = 4000;
+/// `Rules::sustain`, in milliseconds: longer than one parry's window or one skill's
+/// script, so that a single press earns nothing.
+pub const HOLD_SUSTAIN_MS: u32 = 2000;
+/// `Rules::boon_wait`, in milliseconds.
+pub const BOON_WAIT_MS: u32 = 10_000;
+/// One application of support is worth the health of the fight's creatures over this
+/// (half a per cent of the foes), and at least one point.
+pub const SUPPORT_PER_HEALTH: u64 = 200;
+/// A body is credited with at most this many applications a fight.
+pub const SUPPORT_MOST: u64 = 20;
+
+impl Rules {
+    /// The rules for a zone of `hz` ticks a second and a fight against creatures of
+    /// `health` points together.
+    pub fn of(hz: u32, health: u64) -> Rules {
+        Rules::holding(hz, health, HOLD_GAP_MS, HOLD_SUSTAIN_MS)
+    }
+
+    /// The same with a gap and a sustain of one's own, in milliseconds (the measure that
+    /// set `HOLD_GAP_MS` and `HOLD_SUSTAIN_MS` tries others).
+    pub fn holding(hz: u32, health: u64, gap_ms: u32, sustain_ms: u32) -> Rules {
+        let ticks = |ms: u32| (ms as u64 * hz as u64).div_ceil(1000) as Tick;
+        let support = (health / SUPPORT_PER_HEALTH).max(1);
+        Rules {
+            gap: ticks(gap_ms),
+            sustain: ticks(sustain_ms),
+            support,
+            support_most: support * SUPPORT_MOST,
+            boon_wait: ticks(BOON_WAIT_MS),
+        }
+    }
+}
+
+/// A run of acting (`Rules::gap`): since when, its last act, and the blows aimed at the
+/// body during it that do not count yet (it has not lasted `Rules::sustain`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Streak {
+    from: Tick,
+    last: Tick,
+    pending: u64,
+}
+
 /// One body's line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entry {
@@ -29,8 +99,15 @@ pub struct Entry {
     pub dealt: Vec<(EntityId, u64)>,
     /// Of that, what a companion dealt to a creature its commander had ordered it to attack.
     pub ordered: u64,
-    /// Melee and projectile damage the creatures aimed at this body, before its block.
+    /// Melee and projectile damage the creatures aimed at this body, before its block
+    /// (whom the creatures aimed at, whatever the body did: the vanguard's lens).
     pub blows: u64,
+    /// Of `blows`, those aimed at it while it held the fight (`Rules`): what it guarded.
+    /// A blocked or a parried blow is in it in full.
+    pub held: u64,
+    /// Support it is credited with (`Rules::support` a time), in points of health.
+    pub support: u64,
+    streak: Option<Streak>,
     /// Every damage the creatures dealt to this body (the cap on healing credit).
     pub taken: u64,
     /// Healing this body is credited for, as the healer.
@@ -45,23 +122,26 @@ impl Entry {
         self.dealt.iter().map(|(_, d)| *d).sum()
     }
 
-    /// What this body did in the fight, in points of health: the damage it dealt, the
-    /// healing it is credited for, and the blows the creatures aimed at it (PARTY.md 2).
-    /// Somebody who heals or holds the boss deals little, and has done its part.
+    /// What this body did in the fight, in points of health (START.md 5, PARTY.md 2): the
+    /// damage it dealt, the healing it is credited for, the blows it guarded (those aimed
+    /// at it while it held the fight) and the support it gave. The one measure of taking
+    /// part: a stage's own part and the loot's member share both read it. Somebody who
+    /// heals or holds the boss deals little, and has done its part; somebody who stands
+    /// in the swings and does nothing has done none.
     pub fn work(&self) -> u64 {
-        self.damage() + self.healing + self.blows
+        self.damage() + self.healing + self.held + self.support
     }
 
-    /// Its part of the fight, as a step of the journey counts it (START.md 5): its work,
-    /// when it acted: one that neither dealt damage nor healed has no part, whatever was
-    /// aimed at it (a body that only stands in the swings is at nothing wherever it
-    /// stands; one that holds the boss and strikes back keeps the blows it took).
-    pub fn part(&self) -> u64 {
-        if self.damage() + self.healing == 0 {
-            0
-        } else {
-            self.work()
+    /// What the work is made of, per mille of it: fought, guarded, mended, helped (all 0
+    /// for a body that has done nothing; else they add up to 1000).
+    pub fn mix(&self) -> [u32; 4] {
+        let work = self.work();
+        if work == 0 {
+            return [0; 4];
         }
+        let pm = |v: u64| (v * 1000 / work) as u32;
+        let (fought, mended, helped) = (pm(self.damage()), pm(self.healing), pm(self.support));
+        [fought, 1000 - fought - mended - helped, mended, helped]
     }
 }
 
@@ -85,15 +165,29 @@ pub struct Ledger {
     /// The creatures of the encounter that fell, in order, each with the body whose blow
     /// felled it (0: nobody's: the world, or a party that has gone out since).
     felled: Vec<(EntityId, EntityId)>,
+    rules: Rules,
+    /// Boons put on an ally that wait for the ally to fight: who gave it, to whom, when.
+    boons: Vec<(Who, EntityId, Tick)>,
 }
 
 impl Ledger {
+    /// A ledger with the rules of a 64 Hz zone and a fight of no particular size.
     pub fn new(engaged: Tick) -> Ledger {
+        Ledger::with_rules(engaged, Rules::of(64, 0))
+    }
+
+    pub fn with_rules(engaged: Tick, rules: Rules) -> Ledger {
         Ledger {
             engaged,
             entries: BTreeMap::new(),
             felled: Vec::new(),
+            rules,
+            boons: Vec::new(),
         }
+    }
+
+    pub fn rules(&self) -> Rules {
+        self.rules
     }
 
     fn entry(&mut self, who: &Who) -> &mut Entry {
@@ -125,18 +219,108 @@ impl Ledger {
         }
     }
 
-    /// A creature damaged `who`: `amount` is what landed, `raw` what was aimed (before the
-    /// block), `blow` whether it was a swing or a projectile (not an area, not a status).
-    pub fn struck(&mut self, who: &Who, amount: u32, raw: u32, blow: bool) {
+    /// A creature damaged `who` at `now`: `amount` is what landed, `raw` what was aimed
+    /// (before the block), `blow` whether it was a swing or a projectile (not an area, not
+    /// a status). A blow counts for the body while it holds the fight (`Rules`): at once
+    /// when its streak of acting has lasted, later when it comes to last, never when it
+    /// does not.
+    pub fn struck(&mut self, who: &Who, amount: u32, raw: u32, blow: bool, now: Tick) {
+        let rules = self.rules;
         let e = self.entry(who);
         e.taken += amount as u64;
-        if blow {
-            e.blows += raw as u64;
+        if !blow {
+            return;
+        }
+        e.blows += raw as u64;
+        if let Some(s) = &mut e.streak
+            && now.wrapping_sub(s.last) <= rules.gap
+        {
+            if s.last.wrapping_sub(s.from) >= rules.sustain {
+                e.held += raw as u64;
+            } else {
+                s.pending += raw as u64;
+            }
+        }
+    }
+
+    /// `who` acts at `now`: an ability of its own is running, its guard is up, a taunt of
+    /// its own stands on one of the fight's creatures, or it has just dealt damage or
+    /// healed. Acts no further apart than `Rules::gap` are one streak; once the streak
+    /// has lasted `Rules::sustain`, the blows aimed at the body during it count.
+    pub fn acted(&mut self, who: &Who, now: Tick) {
+        let rules = self.rules;
+        let e = self.entry(who);
+        match &mut e.streak {
+            Some(s) if now.wrapping_sub(s.last) <= rules.gap => s.last = now,
+            streak => {
+                *streak = Some(Streak {
+                    from: now,
+                    last: now,
+                    pending: 0,
+                })
+            }
+        }
+        if let Some(s) = &mut e.streak
+            && s.last.wrapping_sub(s.from) >= rules.sustain
+        {
+            e.held += std::mem::take(&mut s.pending);
+        }
+    }
+
+    /// Whether the blows aimed at `id` count for it at `now`: it is in a streak of acting
+    /// that has lasted.
+    pub fn holding(&self, id: EntityId, now: Tick) -> bool {
+        self.entries
+            .get(&id)
+            .and_then(|e| e.streak)
+            .is_some_and(|s| {
+                now.wrapping_sub(s.last) <= self.rules.gap
+                    && s.last.wrapping_sub(s.from) >= self.rules.sustain
+            })
+    }
+
+    /// `who` gave support that mattered (the caller has judged that it did: a control or
+    /// a bane put new on a creature of the fight, a cleanse or a dispel that took
+    /// something off an ally): worth `Rules::support`, up to `Rules::support_most` a
+    /// body a fight. Returns what was credited.
+    pub fn helped(&mut self, who: &Who) -> u64 {
+        let rules = self.rules;
+        let e = self.entry(who);
+        let credit = rules
+            .support
+            .min(rules.support_most.saturating_sub(e.support));
+        e.support += credit;
+        credit
+    }
+
+    /// `who` put a boon new on its ally `ally` at `now`: support once the ally deals or
+    /// takes a blow while the boon could still stand (`fought`), and nothing if it never
+    /// does.
+    pub fn boon(&mut self, who: &Who, ally: EntityId, now: Tick) {
+        self.boons.push((*who, ally, now));
+    }
+
+    /// `id` dealt or took a blow at `now`: the boons that waited for it are support of
+    /// who gave them.
+    pub fn fought(&mut self, id: EntityId, now: Tick) {
+        if self.boons.is_empty() {
+            return;
+        }
+        let wait = self.rules.boon_wait;
+        let (due, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.boons)
+            .into_iter()
+            .filter(|(_, _, at)| now.wrapping_sub(*at) <= wait)
+            .partition(|(_, ally, _)| *ally == id);
+        self.boons = rest;
+        for (who, _, _) in due {
+            self.helped(&who);
         }
     }
 
     /// `healer` restored `amount` health on `target`. Credited only as far as it mends what
-    /// the creatures did to that target; returns the credit.
+    /// the creatures did to that target; returns how much of it did. What a body gives
+    /// itself (a kit, its own Regen, its own spell) mends it and is nobody's work: a
+    /// bystander who drinks in the swings has done nothing for the fight.
     pub fn healed(&mut self, healer: &Who, target: EntityId, amount: u32) -> u32 {
         let Some(t) = self.entries.get_mut(&target) else {
             return 0;
@@ -146,7 +330,9 @@ impl Ledger {
             return 0;
         }
         t.mended += credit;
-        self.entry(healer).healing += credit;
+        if healer.id != target {
+            self.entry(healer).healing += credit;
+        }
         credit as u32
     }
 
@@ -213,8 +399,11 @@ impl Ledger {
     }
 
     /// The loot split's input (ECONOMY.md 9): one party per ledger party, its members the
-    /// humans, each credited with its own work and that of the companions it commands
-    /// (`Entry::work`: damage, healing and blows taken).
+    /// humans. A member's contribution is its own work (`Entry::work`: what it fought,
+    /// guarded, mended and helped: the measure a stage's own part reads too); what its
+    /// companions did counts for the party, in the damage that makes the party eligible
+    /// and sets its share, and not for the member: somebody idle beside a squad is under
+    /// the member floor where another person of the party worked.
     /// `present(party)`: a participant of the party is alive within the leash at the kill.
     /// `here(human)`: the human is still in the zone; one who left before the kill is no
     /// member any more, so its share goes to those who stayed instead of to nobody.
@@ -234,7 +423,7 @@ impl Ledger {
                         let squad = || self.entries.values().filter(|c| !c.human && c.owner == id);
                         loot::Member {
                             id: id as u64,
-                            contribution: e.work() + squad().map(|c| c.work()).sum::<u64>(),
+                            contribution: e.work(),
                             damage: e.damage() + squad().map(|c| c.damage()).sum::<u64>(),
                         }
                     })
@@ -282,6 +471,12 @@ impl Ledger {
         let all = || self.entries.values();
         let mine = |e: &&Entry| e.party == me.party;
         let squad = |e: &&Entry| !e.human && e.owner == candidate;
+        // The own part is of the party's work; of everybody's who fought the encounter
+        // when the candidate is a party of one (no squad, no people): a carrier outside
+        // the party is worth no more than one inside it. Work above nothing is never
+        // told as nothing: 1 per mille at the least.
+        let alone = all().filter(mine).count() == 1;
+        let of: u64 = all().filter(|e| alone || mine(e)).map(|e| e.work()).sum();
         Some(Standing {
             secs,
             party_deaths: me.deaths + all().filter(squad).map(|e| e.deaths).sum::<u32>(),
@@ -293,7 +488,9 @@ impl Ledger {
                 all().filter(squad).map(|e| e.ordered).sum(),
                 all().filter(mine).map(|e| e.damage()).sum(),
             ),
-            own: pm(me.part(), all().filter(mine).map(|e| e.part()).sum()),
+            own: pm(me.work(), of).max((me.work() > 0) as u32),
+            mix: me.mix(),
+            held: pm(me.held, me.blows),
             last_blow: self.last_blow() == Some(candidate),
         })
     }
@@ -324,15 +521,26 @@ mod tests {
         }
     }
 
+    /// `who` holds the fight from tick 0 to tick 200 (a streak of 3 s at 64 Hz): the
+    /// blows aimed at it until the gap after that count.
+    fn holds(l: &mut Ledger, who: &Who) {
+        l.acted(who, 0);
+        l.acted(who, 200);
+    }
+
+    /// A blow aimed at a body that holds the fight (`holds`).
+    const HELD: Tick = 210;
+
     #[test]
-    fn a_commander_is_credited_with_its_squad() {
+    fn a_squad_s_work_is_its_party_s_and_not_its_commander_s() {
         let mut l = Ledger::new(10);
         let (leader, tank, dps) = (human(1), companion(2, 1), companion(3, 1));
         // The leader fights from the stance: no damage of its own.
         l.dealt(&tank, BOSS, 300, true);
         l.dealt(&dps, BOSS, 500, true);
         l.dealt(&dps, ADD, 100, false);
-        l.struck(&tank, 40, 200, true);
+        holds(&mut l, &tank);
+        l.struck(&tank, 40, 200, true, HELD);
         // (A rival that did a tenth of the work and a little: over the party floor.)
         let rival = human(9);
         l.dealt(&rival, BOSS, 150, false);
@@ -345,10 +553,12 @@ mod tests {
         assert_eq!(parties[0].id, 1);
         assert_eq!(
             parties[0].members,
-            // What its squad dealt, and the blows its tank took.
+            // What its squad dealt is the party's damage (its share among the parties);
+            // the member's own work is nothing here. Alone in its party it is still the
+            // one the party's parts go to.
             vec![loot::Member {
                 id: 1,
-                contribution: 900 + 200,
+                contribution: 0,
                 damage: 900,
             }]
         );
@@ -381,7 +591,8 @@ mod tests {
         };
         let (tank, mender) = (member(1), member(2));
         l.dealt(&tank, BOSS, 300, false);
-        l.struck(&tank, 1200, 3000, true);
+        holds(&mut l, &tank);
+        l.struck(&tank, 1200, 3000, true, HELD);
         assert_eq!(l.healed(&mender, tank.id, 1100), 1100);
         for (id, dealt) in [(3, 2400), (4, 2300), (5, 2500)] {
             l.dealt(&member(id), BOSS, dealt, false);
@@ -418,9 +629,11 @@ mod tests {
         let (tank, striker) = (member(1), member(2));
         let (bystander, stranger_mender) = (human(8), human(9));
         l.dealt(&tank, BOSS, 1500, false);
-        l.struck(&tank, 1600, 2000, true);
+        holds(&mut l, &tank);
+        l.struck(&tank, 1600, 2000, true, HELD);
         l.dealt(&striker, BOSS, 6000, false);
-        l.struck(&bystander, 1000, 3600, true);
+        holds(&mut l, &bystander);
+        l.struck(&bystander, 1000, 3600, true, HELD);
         assert_eq!(l.healed(&stranger_mender, tank.id, 1500), 1500);
         let parties = l.loot_parties(|_| true, |_| true);
         assert_eq!(parties.len(), 3);
@@ -439,13 +652,13 @@ mod tests {
         let (healer, tank) = (human(1), companion(2, 1));
         // Nothing to mend yet: topping up a full body earns nothing.
         assert_eq!(l.healed(&healer, tank.id, 50), 0);
-        l.struck(&tank, 80, 400, true);
+        l.struck(&tank, 80, 400, true, 0);
         assert_eq!(l.healed(&healer, tank.id, 50), 50);
         // Only 30 of the next 50 mend what the boss did.
         assert_eq!(l.healed(&healer, tank.id, 50), 30);
         assert_eq!(l.healed(&healer, tank.id, 50), 0);
         // An area is damage taken but not a blow: it does not count for the tank lens.
-        l.struck(&healer, 70, 70, false);
+        l.struck(&healer, 70, 70, false, 0);
         let s = l.standing(1, 10).unwrap();
         assert_eq!(s.healing, 1000);
         assert_eq!(s.tank, 0);
@@ -475,36 +688,12 @@ mod tests {
             "its squad's blow is not its own"
         );
         // The leader's own hand: 10 of the 1000 everybody dealt (a role's lens), 10 of
-        // the 910 its party did (what a step's `own` asks of). The rival, alone in its
-        // party, has all of its own.
+        // the 910 its party did (what a step's `own` asks of). The rival is a party of
+        // one: its 90 are measured against the 1000 everybody did.
         let s = l.standing(1, 5).unwrap();
         assert_eq!((s.damage, s.own), (10, 10));
         let r = l.standing(9, 5).unwrap();
-        assert_eq!((r.damage, r.own), (90, 1000));
-        // The part is work, as the loot counts it, of a body that acted: one who holds
-        // the boss and strikes back has its blows and the blows it took; one who mends
-        // has its mending; one who only stands in the swings has nothing.
-        let mut w = Ledger::new(0);
-        let of_party = |id| Who {
-            id,
-            party: 1,
-            owner: id,
-            human: true,
-        };
-        let (tank, healer, idle) = (of_party(1), of_party(3), of_party(4));
-        let striker = companion(2, 1);
-        w.dealt(&striker, BOSS, 500, true);
-        w.dealt(&tank, BOSS, 100, false);
-        w.struck(&tank, 300, 300, true);
-        assert_eq!(w.healed(&healer, 1, 100), 100);
-        w.struck(&idle, 250, 250, true);
-        let part = |id| w.standing(id, 5).unwrap().own;
-        assert_eq!((part(1), part(3), part(4)), (400, 100, 0));
-        // The loot's split still counts what was aimed at the idle one (ECONOMY.md 9).
-        assert_eq!(
-            w.participants().find(|(id, _)| *id == 4).unwrap().1.work(),
-            250
-        );
+        assert_eq!((r.damage, r.own), (90, 90));
         // Who fought beside it: its companion, by its share of the party's damage; the
         // rival is another party.
         assert_eq!(
@@ -525,6 +714,183 @@ mod tests {
         m.felled(BOSS, 9);
         assert!(m.standing(9, 1).unwrap().last_blow);
         assert!(m.remove_party(9).len() == 1 && m.last_blow().is_none());
+    }
+
+    fn of_party(id: EntityId) -> Who {
+        Who {
+            id,
+            party: 1,
+            owner: id,
+            human: true,
+        }
+    }
+
+    /// START.md 5 (the owner, 2026-12-24: "tank and healer should really not have to deal
+    /// damage"): a tank that only guards and a healer that only heals have done their
+    /// part; a body that stands in the swings has done none, and one press earns nothing.
+    /// The loot reads the same measure.
+    #[test]
+    fn a_tank_and_a_healer_take_part_without_a_blow_of_their_own() {
+        let mut l = Ledger::new(0);
+        let (tank, healer, idle, once) = (of_party(1), of_party(3), of_party(4), of_party(5));
+        let striker = companion(2, 1);
+        l.dealt(&striker, BOSS, 500, true);
+        // The tank raises its shield and keeps it up: 300 aimed at it, 60 of it landing.
+        holds(&mut l, &tank);
+        l.struck(&tank, 60, 300, true, HELD);
+        assert_eq!(l.healed(&healer, 1, 60), 60);
+        // The idle one is aimed at as much and does nothing; another presses its guard
+        // once, just before a blow, and nothing after.
+        l.struck(&idle, 250, 250, true, HELD);
+        l.acted(&once, 205);
+        l.struck(&once, 250, 250, true, HELD);
+        let part = |id| l.standing(id, 5).unwrap().own;
+        // Of the party's 860: the tank's 300, the healer's 60.
+        assert_eq!((part(1), part(3), part(4), part(5)), (348, 69, 0, 0));
+        let s = l.standing(1, 5).unwrap();
+        assert_eq!(s.mix, [0, 1000, 0, 0], "all of it guarded");
+        assert_eq!(l.standing(3, 5).unwrap().mix, [0, 0, 1000, 0]);
+        assert_eq!(l.standing(4, 5).unwrap().mix, [0; 4]);
+        // The vanguard's lens is whom the creatures aimed at, whatever it did.
+        assert_eq!(l.standing(4, 5).unwrap().tank, 312);
+        // The loot's member share is the same work, and a member's own: the striker is
+        // the tank's companion, and its 500 are the party's damage, not the tank's work.
+        let parties = l.loot_parties(|_| true, |_| true);
+        let work: Vec<u64> = parties[0].members.iter().map(|m| m.contribution).collect();
+        assert_eq!(work, [300, 60, 0, 0]);
+        assert_eq!(parties[0].damage(), 500);
+        // Two parts of five: the tank and the healer, nothing for the two who did nothing.
+        assert_eq!(loot::split_members(5, &parties[0]), [(1, 3), (3, 2)]);
+    }
+
+    /// The reviews of 2026-12-24 (S-01, S-14): what a body gives itself is no part and no
+    /// act. A bystander who stands in the swings and drinks, twice and three seconds
+    /// apart, has mended itself and done nothing for the fight: no work, no streak, and
+    /// the blows aimed at it are not guarded.
+    #[test]
+    fn mending_oneself_is_no_part_of_the_fight() {
+        let mut l = Ledger::new(0);
+        let (drinker, healer) = (of_party(1), of_party(3));
+        l.dealt(&companion(2, 1), BOSS, 500, true);
+        l.struck(&drinker, 40, 40, true, 10);
+        // A kit: mended, and nobody's work. Nothing is left of it for the healer to mend.
+        assert_eq!(l.healed(&drinker, 1, 30), 30);
+        l.struck(&drinker, 40, 40, true, 200);
+        assert_eq!(l.healed(&drinker, 1, 30), 30);
+        assert!(!l.holding(1, 200));
+        l.struck(&drinker, 40, 40, true, 300);
+        let s = l.standing(1, 5).unwrap();
+        assert_eq!((s.own, s.mix, s.healing), (0, [0; 4], 0));
+        // The healer mends the 60 that are left, and that is work.
+        assert_eq!(l.healed(&healer, 1, 100), 60);
+        assert_eq!(l.standing(3, 5).unwrap().mix, [0, 0, 1000, 0]);
+        assert_eq!(l.standing(1, 5).unwrap().own, 0);
+    }
+
+    /// The reviews of 2026-12-24 (S-06): a candidate who is a party of one is measured
+    /// against everybody who fought the encounter, so that a carrier outside the party is
+    /// worth no more than one inside it; and work above nothing is never told as nothing.
+    #[test]
+    fn a_party_of_one_is_measured_against_everybody() {
+        let mut l = Ledger::new(0);
+        // A newcomer alone lands one arrow; a friend of another party and the friend's
+        // companion do the rest.
+        l.dealt(&human(1), BOSS, 5, true);
+        l.dealt(&human(7), BOSS, 600, true);
+        l.dealt(&companion(8, 7), BOSS, 395, true);
+        assert_eq!(l.standing(1, 5).unwrap().own, 5);
+        // The friend has a companion: a party of two, measured against its own.
+        assert_eq!(l.standing(7, 5).unwrap().own, 603);
+        // With a companion of its own the newcomer is measured against its party again.
+        l.dealt(&companion(2, 1), BOSS, 15, true);
+        assert_eq!(l.standing(1, 5).unwrap().own, 250);
+        // One point of 2,001 is work: 1 per mille, not 0.
+        let mut l = Ledger::new(0);
+        l.dealt(&of_party(1), BOSS, 1, true);
+        l.dealt(&of_party(3), BOSS, 2000, true);
+        assert_eq!(l.standing(1, 5).unwrap().own, 1);
+    }
+
+    /// Holding is a streak of acting (`Rules`): the blows aimed at a body before its
+    /// streak has lasted count once it has; a streak that ends too soon counts nothing;
+    /// after the gap the body has fallen out and must hold again.
+    #[test]
+    fn blows_count_while_a_body_holds_the_fight() {
+        let mut l = Ledger::new(0);
+        let rules = l.rules();
+        assert_eq!((rules.gap, rules.sustain), (256, 128));
+        let tank = of_party(1);
+        let held = |l: &Ledger| l.participants().next().unwrap().1.held;
+        // Guard up from tick 10; a blow at 40, before the streak has lasted.
+        l.acted(&tank, 10);
+        l.struck(&tank, 5, 50, true, 40);
+        assert!(!l.holding(1, 40));
+        assert_eq!(held(&l), 0);
+        // Still up at 138: two seconds of it. The blow of before counts now.
+        l.acted(&tank, 138);
+        assert!(l.holding(1, 138));
+        assert_eq!(held(&l), 50);
+        // Knocked down: no act for three seconds, and a blow in that time still counts
+        // (the gap is four).
+        l.struck(&tank, 40, 40, true, 138 + 192);
+        assert_eq!(held(&l), 90);
+        // Five seconds without an act: fallen out. A blow then is nobody's work, and a
+        // new streak starts from nothing.
+        assert!(!l.holding(1, 138 + 320));
+        l.struck(&tank, 30, 30, true, 138 + 320);
+        l.acted(&tank, 500);
+        l.struck(&tank, 30, 30, true, 510);
+        assert_eq!(held(&l), 90);
+        // An area or a poison is damage taken and no blow: never guarded.
+        l.acted(&tank, 700);
+        l.struck(&tank, 20, 20, false, 705);
+        assert_eq!(
+            held(&l),
+            90 + 30,
+            "the blow of tick 510, now that the streak lasted"
+        );
+        assert_eq!(l.participants().next().unwrap().1.blows, 150);
+    }
+
+    /// Support is worth a little and capped (`Rules::support`): half a per cent of the
+    /// foes' health a time, twenty times a fight; a boon counts when its ally then
+    /// fights, and not when it does not.
+    #[test]
+    fn support_that_mattered_is_work_modest_and_capped() {
+        let mut l = Ledger::with_rules(0, Rules::of(64, 1500));
+        assert_eq!((l.rules().support, l.rules().support_most), (7, 140));
+        let (elder, ally, late) = (of_party(1), of_party(2), of_party(3));
+        l.dealt(&ally, BOSS, 1500, false);
+        // A cleanse that took a poison off the ally; a slow put new on the boss.
+        assert_eq!(l.helped(&elder), 7);
+        assert_eq!(l.helped(&elder), 7);
+        // A haste on the ally, who strikes within its time: support. One on somebody
+        // who never fights in time: nothing.
+        l.boon(&elder, 2, 100);
+        l.boon(&elder, 3, 100);
+        l.fought(2, 300);
+        l.fought(3, 100 + 641);
+        let e = |l: &Ledger, id| l.participants().find(|(i, _)| *i == id).unwrap().1.clone();
+        assert_eq!(e(&l, 1).support, 21);
+        assert_eq!(e(&l, 1).mix(), [0, 0, 0, 1000]);
+        assert_eq!(l.standing(1, 5).unwrap().own, 13, "21 of the party's 1521");
+        // Twenty applications at most, however often the button is pressed.
+        for _ in 0..40 {
+            l.helped(&elder);
+        }
+        assert_eq!(e(&l, 1).support, 140);
+        assert_eq!(l.helped(&elder), 0);
+        assert!(
+            !l.is_participant(late.id),
+            "a boon nobody used puts nobody on the ledger"
+        );
+        // A small fight: one point a time, so that one application is never a part by
+        // itself (the Gate's shield-bearer has 160: 1 of at least 161 is under 10 per
+        // mille).
+        let mut gate = Ledger::with_rules(0, Rules::of(64, 160));
+        gate.dealt(&ally, BOSS, 160, false);
+        assert_eq!(gate.helped(&elder), 1);
+        assert_eq!(gate.standing(1, 5).unwrap().own, 6);
     }
 
     #[test]

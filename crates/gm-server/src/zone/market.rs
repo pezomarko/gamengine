@@ -10,7 +10,15 @@ impl Run {
         let entries: Vec<StallEntry> = self
             .stalls
             .values()
-            .filter_map(|s| stall_entry(&self.cfg.looks, &self.world, s, &self.revoked))
+            .filter_map(|s| {
+                stall_entry(
+                    &self.cfg.looks,
+                    &self.cfg.keeper_looks,
+                    &self.world,
+                    s,
+                    &self.revoked,
+                )
+            })
             .collect();
         info!(count = entries.len(), "market loaded");
         for s in self.sessions.values() {
@@ -72,9 +80,13 @@ impl Run {
     pub(super) fn on_stall_opened(&mut self, id: EntityId, result: Result<StallSummary, String>) {
         let answer = match result {
             Ok(stall) => {
-                if let Some(entry) =
-                    stall_entry(&self.cfg.looks, &self.world, &stall, &self.revoked)
-                {
+                if let Some(entry) = stall_entry(
+                    &self.cfg.looks,
+                    &self.cfg.keeper_looks,
+                    &self.world,
+                    &stall,
+                    &self.revoked,
+                ) {
                     for s in self.sessions.values() {
                         s.send_control(FromZone::StallOpened(entry.clone()));
                     }
@@ -183,7 +195,7 @@ impl Run {
                     let asked = link.stall_buy(character, stall, listing, price);
                     let result = tokio::time::timeout(HUB_PATIENCE, asked)
                         .await
-                        .unwrap_or_else(|_| Err(HUB_SILENT.to_string()));
+                        .unwrap_or_else(|_| Err(w(W::SaidNoAnswerText).to_string()));
                     let done = ClientEvent::StallBought {
                         id,
                         listing,
@@ -365,7 +377,7 @@ impl Run {
                     // Told, and a trade the hub opened in the end is still theirs: its
                     // window comes up late (and the asker's gate, freed by the first
                     // answer, is not freed again by the second).
-                    let silent = Err(HUB_SILENT.to_string());
+                    let silent = Err(w(W::SaidNoAnswerText).to_string());
                     let _ = tx.send(opened(silent, true)).await;
                     if let Ok(trade) = asked.await {
                         let _ = tx.send(opened(Ok(trade), false)).await;

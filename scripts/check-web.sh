@@ -263,7 +263,11 @@ art_twice() {
     echo "art, $visit visit: $(af art_here "$line") of $(af art_wanted "$line") files, $(af art_here_bytes "$line") bytes, $(af art_net_bytes "$line") over the network; first frame $(af first_frame_ms "$line") ms"
     check_min "$(af art_wanted "$line")" 1 "$visit visit: files of tiles the town asked for"
     check_min "$(af art_here "$line")" "$(af art_wanted "$line")" "$visit visit: files of tiles that came"
-    check_max "$(af first_frame_ms "$line")" "$(budget web max_first_frame_ms)" "$visit visit: ms to the town's first frame"
+    # The town is the map a newcomer enters, with its tiles and its scenery: its first
+    # frame has a budget of its own, and the stages before it are printed (WEB.md 9.1), so
+    # that a run over it says which one grew.
+    echo "art, $visit visit: the stages, ms from navigation: $(echo "$line" | sed -n 's/.* marks=\([^ ]*\).*/\1/p')"
+    check_max "$(af first_frame_ms "$line")" "$(budget web max_town_first_frame_ms)" "$visit visit: ms to the town's first frame"
     if [[ "$visit" == first ]]; then
       check_min "$(af art_net_bytes "$line")" 1 "first visit: bytes of tiles over the network"
     else
@@ -285,7 +289,7 @@ hub_run() {
     touch "$avatars/.stamp"
   fi
   target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
-    --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 \
+    --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 \
     --web-listen 127.0.0.1:$((hp + 1)) --web-info-out "$tmp/hub-web.json" > "$tmp/hub.log" 2>&1 &
   pids+=("$!")
   for _ in $(seq 1 50); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && break; sleep 0.1; done
@@ -302,6 +306,10 @@ hub_run() {
   sleep 1
   target/release/gm-tools hub register "${link[@]}" --user moderator@gm.test --password moderator-password > /dev/null
   target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --grant-moderator moderator@gm.test > /dev/null 2>&1
+  # (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+  GM_BOT_PASSWORD=avatar-password target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" \
+    --bot-accounts "web@bots.test,$(printf 'avatar-%03d@bots.test,' $(seq 0 $((count - 1))))" > "$tmp/mark.log" 2>&1 \
+    || { cat "$tmp/mark.log"; echo "FAIL: the bots' accounts were not made"; status=1; return; }
   target/release/gm-tools hub seed-avatars --dir "$avatars" --count "$count" "${link[@]}" \
     --user moderator@gm.test --password moderator-password | tail -1
   target/release/gm-bot "${link[@]}" --user 'avatar-{i}@bots.test' --password avatar-password --character 'Avatar{i}' \
@@ -316,7 +324,7 @@ hub_run() {
     sed 's/\x1b\[[0-9;]*m//g' "$tmp/town.log" | /usr/bin/grep -a "zone report .* players=$count " > /dev/null && break; sleep 0.5
   done
   local soft=(); [[ "$SOFTWARE" == 1 ]] && soft=(--software)
-  local base="http://127.0.0.1:$http/?user=web%40gm.test&password=web-password&character=Webby&zone=town&build=blade&report=1&third-person=1&cache-mb=$cache_mb"
+  local base="http://127.0.0.1:$http/?user=web%40bots.test&password=avatar-password&character=Webby&zone=town&build=blade&report=1&third-person=1&cache-mb=$cache_mb"
   # First visit: nothing cached; every model comes from the hub and the cache must evict.
   # Twenty seconds in, a click on the canvas, as a person's first: the game asks the browser
   # for the pointer on it (the page entered the game by itself, and a browser gives the

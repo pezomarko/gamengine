@@ -614,6 +614,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         selected: &mut usize,
     ) -> (Vec<(usize, Rect)>, ListEvent) {
         self.claim(id);
+        // By key where `row_keys` gave them (`travel.row.town`), else by number.
+        let keys = std::mem::take(&mut self.keys);
+        let ids = Self::ids_of(id, n, |i| keys.get(i).map_or("", String::as_str));
         let key = id.as_str().to_string();
         let focused = self.focusable(&key);
         let room = ((r.h / row_h.max(1.0)).floor() as usize).max(1);
@@ -656,7 +659,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         }
         first = first.min(n.saturating_sub(room));
         let mut out = Vec::new();
-        for i in first..n.min(first + room) {
+        for (i, row_id) in ids.iter().enumerate().take(first + room).skip(first) {
             let at = Rect::new(r.x, r.y + (i - first) as f32 * row_h, r.w, row_h);
             if self.input.pressed && self.over(at) {
                 *selected = i;
@@ -674,7 +677,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 }
                 self.canvas.layer(LAYER_INK);
             }
-            self.note_widget(SeenKind::Row, &Id::n(id, i), "", at, false, on);
+            self.note_widget(SeenKind::Row, row_id, "", at, false, on);
             out.push((i, at));
         }
         self.state.scrolls.insert(key, first);

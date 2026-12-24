@@ -1,7 +1,14 @@
 //! The Square and what opens on it: the well, the signposts, the altar under the Bell
 //! Tower, the tavern's front, the lanterns; the smithy (ITEMS.md 6.6); the market
 //! (ECONOMY.md 7).
+//!
+//! What the pack has a model of (the well's roof, a signpost, a lantern, a hanging sign,
+//! the anvil, the smith's tools: `props`) is built here all the same, of the brushes it
+//! was before the client drew models, and unseen (`unseen`): they are what a body walks
+//! into and what shadows the ground, so nothing of the town moved when the models came
+//! (LOOK.md 17).
 
+use super::props::core_texture as unseen;
 use super::{COLS, MARK, MARKET, PITCH, ROWS, TILE, block, surf};
 use crate::mapgen::{Fire, Map};
 
@@ -41,6 +48,16 @@ pub const SIGNPOSTS: &[Signpost] = &[
 pub const TREES: &[[f32; 2]] = &[[-430.0, -370.0], [440.0, -280.0]];
 pub const YARD_TREE: [f32; 2] = [-620.0, -720.0];
 pub const TABLE: [f32; 2] = [392.0, -400.0];
+/// The well's roof as the pack's model: its posts 32 units either side of its middle
+/// stand, at this size, where the well's own do (46 either side).
+pub const WELL_ROOF: f32 = 1.45;
+/// The tavern's sign, north of a wall that faces north; the smithy's, east of one that
+/// faces east: where the bracket leaves the wall.
+pub const TAVERN_SIGN: [f32; 2] = [252.0, -448.0];
+pub const SMITHY_SIGN: [f32; 2] = [-512.0, 244.0];
+/// The smithy's back wall (it faces east) and its anvil.
+pub const SMITHY_BACK: f32 = -960.0;
+pub const ANVIL: [f32; 2] = [-712.0, -60.0];
 
 pub fn build(m: &mut Map) {
     well(m);
@@ -54,7 +71,8 @@ pub fn build(m: &mut Map) {
     market(m);
 }
 
-/// The well at the origin: an eight-sided ring of stone, water in it, a roof on two posts.
+/// The well at the origin: an eight-sided ring of stone, water in it, a roof on two posts
+/// (the model's posts stand where these do: `WELL_ROOF`).
 fn well(m: &mut Map) {
     m.detail(|m| {
         let (r, half) = (50.0f32, 22.0);
@@ -73,32 +91,28 @@ fn well(m: &mut Map) {
             );
         }
         m.disc([0.0, 0.0], 48.0, 8, [0.0, 10.0], surf::DARK, surf::IRON);
+        // The posts, the windlass and the roof: `well_roof` is drawn over them.
+        let (wood, roof) = (unseen(surf::WOOD), unseen(surf::ROOF));
         for x in [-50.0, 42.0] {
-            block(m, [x, -4.0, 36.0], [x + 8.0, 4.0, 112.0], surf::WOOD);
+            block(m, [x, -4.0, 36.0], [x + 8.0, 4.0, 112.0], wood);
         }
-        block(m, [-42.0, -3.0, 88.0], [42.0, 3.0, 94.0], surf::WOOD);
-        m.gable_x(
-            -62.0,
-            62.0,
-            -36.0,
-            36.0,
-            112.0,
-            144.0,
-            surf::ROOF,
-            surf::WOOD,
-        );
+        block(m, [-42.0, -3.0, 88.0], [42.0, 3.0, 94.0], wood);
+        m.gable_x(-62.0, 62.0, -36.0, 36.0, 112.0, 144.0, roof, wood);
     });
+}
+
+/// How high the foot of a signpost's `i`th arm is: a board 10 high and 40 long, from 2
+/// units off the post's axis the way its `gm_sign` points; the words belong on it.
+pub fn arm_foot(i: usize) -> f32 {
+    80.0 - 12.0 * (i % 4) as f32
 }
 
 fn signpost(m: &mut Map, s: &Signpost) {
     let [x, y] = s.at;
+    // (A `sign_post` and a `sign_arm` an arm are drawn over these.)
+    let (wood, beam) = (unseen(surf::WOOD), unseen(surf::BEAM));
     m.detail(|m| {
-        block(
-            m,
-            [x - 3.0, y - 3.0, 0.0],
-            [x + 3.0, y + 3.0, 96.0],
-            surf::WOOD,
-        );
+        block(m, [x - 3.0, y - 3.0, 0.0], [x + 3.0, y + 3.0, 96.0], wood);
         for (i, (yaw, _)) in s.arms.iter().enumerate() {
             let yaw = *yaw as f32;
             let (sin, cos) = yaw.to_radians().sin_cos();
@@ -106,14 +120,14 @@ fn signpost(m: &mut Map, s: &Signpost) {
                 [
                     x + (22.0 * cos).round(),
                     y + (22.0 * sin).round(),
-                    80.0 - 12.0 * (i % 4) as f32,
+                    arm_foot(i),
                 ],
                 [20.0, 1.5],
                 10.0,
                 yaw,
-                surf::WOOD,
-                surf::BEAM,
-                surf::BEAM,
+                wood,
+                beam,
+                beam,
             );
         }
     });
@@ -175,9 +189,9 @@ fn tavern(m: &mut Map) {
             block(m, [x, y, 40.0], [x + 36.0, y + 6.0, 92.0], surf::LAMP);
         }
     });
-    hanging_sign(m, [252.0, y], true);
+    hanging_sign(m, TAVERN_SIGN, true);
     // The smithy's hangs at the corner of the house north of it.
-    hanging_sign(m, [-512.0, 244.0], false);
+    hanging_sign(m, SMITHY_SIGN, false);
 }
 
 /// A board on a bracket, standing out from a wall: north of a wall that faces north,
@@ -191,41 +205,54 @@ fn hanging_sign(m: &mut Map, [x, y]: [f32; 2], north: bool) {
         };
         m.detail(|m| block(m, mins, maxs, tex));
     };
-    put([-2.0, 2.0], [0.0, 56.0], [116.0, 120.0], surf::IRON);
-    put([-2.0, 2.0], [16.0, 52.0], [82.0, 112.0], surf::WOOD);
+    // (A `sign_hanging` is drawn over these.)
+    put([-2.0, 2.0], [0.0, 56.0], [116.0, 120.0], unseen(surf::IRON));
+    put([-2.0, 2.0], [16.0, 52.0], [82.0, 112.0], unseen(surf::WOOD));
 }
 
-/// A lantern on a post in each corner of the Square but the altar's, which has its fires.
+/// A lantern on a post in each corner of the Square but the altar's, which has its fires:
+/// where each stands and the way its lamp hangs, towards the well. The post is drawn by
+/// `lantern_post`, `LANTERN_SCALE` times the pack's size, and the fire burns in its lamp.
+pub const LANTERNS: [([f32; 2], f32); 3] = [
+    ([496.0, 432.0], 225.0),
+    ([496.0, -432.0], 135.0),
+    ([-496.0, -432.0], 45.0),
+];
+pub const LANTERN_SCALE: f32 = 1.3;
+/// The lamp of a `lantern_post` at that size: out from the post, and up.
+const LAMP: [f32; 2] = [43.0, 96.0];
+
 fn lanterns(m: &mut Map) {
-    for (x, y) in [(496.0, 432.0), (496.0, -432.0), (-496.0, -432.0)] {
+    let cap = unseen(surf::CAP);
+    for ([x, y], yaw) in LANTERNS {
         m.detail(|m| {
             block(
                 m,
                 [x - 4.0, y - 4.0, 0.0],
                 [x + 4.0, y + 4.0, 104.0],
-                surf::WOOD,
+                unseen(surf::WOOD),
             );
-            block(
-                m,
-                [x - 7.0, y - 7.0, 104.0],
-                [x + 7.0, y + 7.0, 108.0],
-                surf::CAP,
-            );
+            block(m, [x - 7.0, y - 7.0, 104.0], [x + 7.0, y + 7.0, 108.0], cap);
             for (dx, dy) in [(-7.0, -7.0), (5.0, -7.0), (-7.0, 5.0), (5.0, 5.0)] {
                 let (px, py) = (x + dx, y + dy);
-                block(m, [px, py, 108.0], [px + 2.0, py + 2.0, 124.0], surf::CAP);
+                block(m, [px, py, 108.0], [px + 2.0, py + 2.0, 124.0], cap);
             }
             m.pyramid(
                 [x - 9.0, y - 9.0],
                 [x + 9.0, y + 9.0],
                 124.0,
                 134.0,
-                surf::CAP,
-                surf::CAP,
+                cap,
+                cap,
             );
         });
+        let (sin, cos) = yaw.to_radians().sin_cos();
         m.fire(&Fire {
-            at: [x, y, 114.0],
+            at: [
+                x + (LAMP[0] * cos).round(),
+                y + (LAMP[0] * sin).round(),
+                LAMP[1],
+            ],
             light: 180,
             color: [255, 190, 120],
             size: 0.5,
@@ -238,7 +265,7 @@ fn lanterns(m: &mut Map) {
 /// within FORGE_REACH of it, and the smith stands out of that, so that E by him is his
 /// shop and E at the hearth the forge.
 fn smithy(m: &mut Map) {
-    let (back, front) = (-960.0, -736.0);
+    let (back, front) = (SMITHY_BACK, -736.0);
     m.ramp_x(front + 24.0, back, -224.0, 224.0, 152.0, 216.0, surf::ROOF);
     m.detail(|m| {
         for y in [-220.0, -78.0, 70.0, 212.0] {
@@ -256,21 +283,22 @@ fn smithy(m: &mut Map) {
             surf::BEAM,
             surf::BEAM,
         );
-        // Tools on the back wall.
+        // Tools on the back wall (`tool_rack`s are drawn over them).
         for i in 0..6 {
             let y = -184.0 + i as f32 * 22.0;
             let z = 60.0 - 8.0 * (i % 3) as f32;
-            block(m, [back, y, z], [back + 3.0, y + 4.0, 92.0], surf::IRON);
+            let iron = unseen(surf::IRON);
+            block(m, [back, y, z], [back + 3.0, y + 4.0, 92.0], iron);
         }
         block(
             m,
             [back, -196.0, 88.0],
             [back + 5.0, -56.0, 94.0],
-            surf::WOOD,
+            unseen(surf::WOOD),
         );
     });
     hearth(m, back, 64.0);
-    anvil(m, -712.0, -60.0);
+    anvil(m, ANVIL[0], ANVIL[1]);
     // The quench trough by the hearth.
     m.boxb(
         [back + 8.0, 136.0, 0.0],
@@ -321,26 +349,32 @@ fn hearth(m: &mut Map, x: f32, y: f32) {
     });
 }
 
+/// The anvil on its log (`anvil_log` is drawn over it, its horn to the south). The iron
+/// is the brushes it was, 72 units long with the horn where the model is 30: cut to the
+/// model's length the nav grid gained three nodes (3,919 for 3,916), so it is not cut,
+/// and a body meets iron it does not see for 15 units north of the model and 27 south, at
+/// the knee. (The log was a brush of the world and is a detail now: unseen, it would cut
+/// a hole in the floor it stands on.)
 fn anvil(m: &mut Map, x: f32, y: f32) {
-    m.boxb(
-        [x - 14.0, y - 14.0, 0.0],
-        [x + 14.0, y + 14.0, 16.0],
-        surf::WOOD,
-        surf::WOOD,
-        surf::WOOD,
-    );
+    let (wood, iron) = (unseen(surf::WOOD), unseen(surf::IRON));
     m.detail(|m| {
+        block(
+            m,
+            [x - 14.0, y - 14.0, 0.0],
+            [x + 14.0, y + 14.0, 16.0],
+            wood,
+        );
         block(
             m,
             [x - 10.0, y - 22.0, 16.0],
             [x + 10.0, y + 30.0, 30.0],
-            surf::IRON,
+            iron,
         );
         block(
             m,
             [x - 6.0, y - 42.0, 20.0],
             [x + 6.0, y - 22.0, 28.0],
-            surf::IRON,
+            iron,
         );
     });
 }

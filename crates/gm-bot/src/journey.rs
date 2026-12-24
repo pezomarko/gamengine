@@ -814,6 +814,7 @@ impl Newcomer {
                     frame: frame_of(frame),
                     team,
                     party: if creature.is_some() { 0 } else { e.id },
+                    commander: 0,
                     alive: e.alive(),
                     anim: e.anim,
                     crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,

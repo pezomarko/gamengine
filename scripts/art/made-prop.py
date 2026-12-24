@@ -4,7 +4,7 @@ from swept and lofted sections with one painted atlas (256 texels, 128 for what 
 seen closer than an arm away), straight into hand space.
 
     made-prop.py KEY OUT.glb        KEY: hammer, maul, practice_sword, thorn_staff,
-                                    musket, pistol
+                                    musket, pistol, focus
 
 Hand space, in metres: the fist closes on the origin, +Z is the business end (a blade's
 tip, a muzzle, a head), +X the way the knuckles strike (an edge, a hammer's face; for a gun,
@@ -468,7 +468,25 @@ def pistol(k):
     guard(k, 0.012, -0.013, 0.95)
 
 
-PROPS = {f.__name__: f for f in (hammer, maul, practice_sword, thorn_staff, musket, pistol)}
+def focus(k):
+    """The caster's focus: a closed book for one hand, in walnut boards with a leather spine,
+    brass at the corners and a brass clasp. Its axes are the book's it replaced (the pack's
+    spellbook, three times the size and pink): X through the covers, Y up the spine, Z from
+    the spine to the fore-edge, the middle at the origin; the row's `fit` stands it in a hand."""
+    t, h, w = 0.032, 0.13, 0.10
+    k.block((-t + 0.007, -h + 0.008, -w + 0.006), (t - 0.007, h - 0.008, w - 0.008), 'pale', 0.002, along=1)   # the leaves
+    for x0, x1 in ((-t, -t + 0.008), (t - 0.008, t)):                                                          # the boards
+        k.block((x0, -h, -w + 0.004), (x1, h, w), 'wood', 0.003, along=1)
+    k.block((-t - 0.003, -h - 0.002, -w - 0.006), (t + 0.003, h + 0.002, -w + 0.014), 'leather', 0.005, along=1)  # the spine
+    for y0, y1 in ((-h - 0.003, -h + 0.034), (h - 0.034, h + 0.003)):                                          # the corners
+        k.block((-t - 0.003, y0, w - 0.034), (t + 0.003, y1, w + 0.003), 'brass', 0.004, along=0)
+    k.block((-t - 0.004, -0.016, w - 0.040), (t + 0.004, 0.016, w + 0.005), 'brass', 0.004, along=0)             # the clasp
+    for x0, x1 in ((-t - 0.005, -t), (t, t + 0.005)):                                                          # a boss on each board
+        k.block((x0, -0.028, -0.028), (x1, 0.028, 0.028), 'brass', 0.006, along=0)
+    k.far()
+
+
+PROPS = {f.__name__: f for f in (hammer, maul, practice_sword, thorn_staff, musket, pistol, focus)}
 
 
 def main():

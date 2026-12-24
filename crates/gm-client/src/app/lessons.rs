@@ -6,6 +6,8 @@ use gm_core::vocab::{Guard as GuardVerb, Mode, Verb};
 const KIT: &str = "kit";
 /// How far a creature is one that may matter, in the engine's units (25 m).
 const SIGHT: f32 = 800.0;
+/// A shrine this near is one to go to, in the engine's units (30 m): the room's own.
+const SHRINE_NEAR: f32 = 960.0;
 /// Blows were traded this lately: a fight is on.
 const FIGHT_SECS: f32 = 4.0;
 /// An effect with less than this left is gone before a sentence about it is read.
@@ -114,7 +116,9 @@ impl App {
         let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
         let cells = shown_cells(o);
         let near = Self::creatures_near(o, c, pack);
-        let (stage, goal) = way_now(o, &self.hud_kept.marks);
+        // (Who has had the way to a stage shown knows what the tracker is: `way_to`.)
+        let shown = o.hud.way_to.is_some();
+        let goal = (!shown).then(|| way_now(o, &self.hud_kept.marks)).flatten();
         let style = c.sheet.kit.mode;
         let part = |now: f32, whole: f32| (now / whole.max(1.0)).clamp(0.0, 1.0);
         let d = &c.sheet.derived;
@@ -124,7 +128,7 @@ impl App {
         Some(Facts {
             time: self.clock.started.elapsed().as_secs_f32(),
             style,
-            platform: self.hands(),
+            platform: self.hands().platform,
             open,
             banner: self.screens.notices.announcing(),
             alive: c.own_alive,
@@ -154,27 +158,20 @@ impl App {
             reloading: c.mover.reloading(c.tick),
             target: self.rpg.target.filter(|_| style == Mode::Rpg),
             harm: harm(c),
-            shrine: !self.shrines.is_empty(),
+            shrine: self
+                .shrines
+                .iter()
+                .any(|at| (*at - c.mover.mv.origin).length() <= SHRINE_NEAR),
             squad: o.squad.len(),
-            goal: goal.map(|g| g.dist),
-            elsewhere: stage
-                .filter(|s| s.zone != o.zone_name)
-                .map(|s| crate::words::place(&s.zone).1.to_string()),
-            map: keys::screen_key(keys::Action::OpenJourney).is_some()
-                && journey.is_some_and(|j| {
-                    let opened = |s: &&gm_core::build::StageDef| s.opens != 0 && j.has(&s.trial);
-                    pack.stages.iter().any(|s| opened(&s))
-                }),
+            goal: goal.and_then(|(_, far)| far),
+            opened: journey.is_some_and(|j| {
+                let opened = |s: &gm_core::build::StageDef| s.opens != 0 && j.has(&s.trial);
+                pack.stages.iter().any(opened)
+            }),
+            unbound: journey.is_some_and(|j| !j.bound),
+            sheet: self.screens.character_page.is_some(),
+            map: keys::screen_key(keys::Action::OpenJourney).is_some(),
         })
-    }
-
-    /// What the hands are on.
-    pub(super) fn hands(&self) -> Platform {
-        if self.pointer.fingers.seen {
-            Platform::Touch
-        } else {
-            self.input.platform()
-        }
     }
 
     /// A frame of the lessons (CLIENT.md 4.10), before the lanes are drawn: for a character

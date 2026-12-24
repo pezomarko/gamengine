@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 
 use glam::Vec3;
+use gm_core::geom::{Capsule, sweep_sphere_capsule};
 use gm_core::sim::anim;
 use gm_core::trace::{CollisionWorld, Hull};
 
@@ -270,8 +271,10 @@ const BLOB_FLAT_BEYOND: f32 = 1400.0;
 /// does within a step (a stair, a kerb), so that it neither floats past an edge nor sinks
 /// into a riser. Where the ground under a point of its rim is further off than a step
 /// (a ledge, a wall), the shadow ends there.
-pub fn blobs(world: &dyn CollisionWorld, feet: &[Vec3], eye: Vec3, mesh: &mut FxMesh) {
-    for &at in feet {
+/// A body drawn larger than its frame (a boss, CONTENT.md 3.2) casts as much more.
+pub fn blobs(world: &dyn CollisionWorld, feet: &[(Vec3, f32)], eye: Vec3, mesh: &mut FxMesh) {
+    for &(at, size) in feet {
+        let radii = (BLOB_RADII.0 * size, BLOB_RADII.1 * size);
         let from = at + Vec3::Z * 8.0;
         let down = world.trace(Hull::Point, from, from - Vec3::Z * (BLOB_REACH + 8.0));
         if down.start_solid || down.fraction >= 1.0 {
@@ -289,7 +292,7 @@ pub fn blobs(world: &dyn CollisionWorld, feet: &[Vec3], eye: Vec3, mesh: &mut Fx
             let (sin, cos) = (i as f32 / BLOB_POINTS as f32 * std::f32::consts::TAU).sin_cos();
             let out = Vec3::new(cos, sin, 0.0);
             // The ground under this point of the rim, if it is within a step of the middle's.
-            let top = ground + out * BLOB_RADII.1 + Vec3::Z * BLOB_STEP;
+            let top = ground + out * radii.1 + Vec3::Z * BLOB_STEP;
             let under = if flat {
                 None
             } else {
@@ -304,8 +307,8 @@ pub fn blobs(world: &dyn CollisionWorld, feet: &[Vec3], eye: Vec3, mesh: &mut Fx
             let lift = Vec3::Z * BLOB_LIFT;
             rim[i] = Vec3::new(top.x, top.y, z) + lift;
             // The inner ring lies between the middle's ground and the rim's.
-            let k = BLOB_RADII.0 / BLOB_RADII.1;
-            let p = ground + out * BLOB_RADII.0;
+            let k = radii.0 / radii.1;
+            let p = ground + out * radii.0;
             mid[i] = (
                 Vec3::new(p.x, p.y, ground.z + (z - ground.z) * k) + lift,
                 share,
@@ -421,16 +424,113 @@ struct Spark {
     age: f32,
 }
 
-/// The own bolt between the hand and the zone's word of it: the frames a shot is aimed
-/// by, before the snapshot that carries the bolt arrives.
+/// A bolt the own body let go, as its prediction has it.
+#[derive(Clone, Debug)]
+pub struct Shot {
+    /// The client tick that let it go: the zone's bolt of it names the same (PROTOCOL.md 5).
+    pub tick: u32,
+    pub from: Vec3,
+    pub vel: Vec3,
+    /// What pulls it down, in units a second squared.
+    pub fall: f32,
+    pub radius: f32,
+    /// How long it flies, in seconds, and how many bodies it goes through.
+    pub life: f32,
+    pub pierce: u8,
+    pub ink: Rgba,
+}
+
+/// The own bolt, drawn by this client from the hand to its end: one bolt, at one pace. The
+/// zone's bolt of the same shot is never drawn beside it (LOOK.md 13.8): it says which way
+/// the shot truly went and where it ended.
+#[derive(Clone)]
 struct Tracer {
-    /// Where it left from: its streak never reaches back past the hand.
-    from: Vec3,
+    shot: Shot,
     pos: Vec3,
-    vel: Vec3,
-    radius: f32,
-    ink: Rgba,
     age: f32,
+    /// When it ends: its life, or sooner by what it met or what the zone said.
+    end: f32,
+    /// The zone's bolt of it, once known; how far that one's line leaves the predicted one,
+    /// in units a second; and how much of that is taken by now.
+    id: Option<u32>,
+    bend: Vec3,
+    bent: f32,
+    /// Bodies it went through.
+    through: Vec<u32>,
+    over: bool,
+}
+
+impl Tracer {
+    fn new(shot: Shot) -> Tracer {
+        Tracer {
+            pos: shot.from,
+            age: 0.0,
+            end: shot.life,
+            id: None,
+            bend: Vec3::ZERO,
+            bent: 0.0,
+            through: Vec::new(),
+            over: false,
+            shot,
+        }
+    }
+
+    fn at(&self, age: f32) -> Vec3 {
+        let v = self.shot.vel + self.bend * self.bent;
+        self.shot.from + v * age - Vec3::Z * (0.5 * self.shot.fall * age * age)
+    }
+
+    /// How long this bolt takes to a point of its way.
+    fn time_to(&self, p: Vec3) -> f32 {
+        (p - self.shot.from).length() / self.shot.vel.length().max(1.0)
+    }
+
+    /// How long until it is drawn at `at`, a place on its way that it has not come to yet.
+    fn until(&self, at: Vec3) -> Option<f32> {
+        let there = self.time_to(at);
+        let on_its_way = (at - self.at(there)).length() < 24.0;
+        (!self.over && on_its_way && there > self.age).then_some(there - self.age)
+    }
+
+    /// `dt` on: along its way until the first wall or body that stops it, where it is drawn
+    /// once more; the frame after that it is over.
+    fn fly(&mut self, dt: f32, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) {
+        if self.id.is_none() && self.age > UNHEARD_SECS {
+            self.end = self.end.min(self.age);
+        }
+        self.over |= self.age >= self.end;
+        self.age += dt;
+        if self.over {
+            return;
+        }
+        if self.id.is_some() {
+            self.bent = (self.bent + dt / BEND_SECS).min(1.0);
+        }
+        let was = self.pos;
+        let next = self.at(self.age.min(self.end));
+        let wall = world.trace(Hull::Point, was, next).fraction;
+        let mut met: Vec<(f32, u32)> = bodies
+            .iter()
+            .filter(|(id, _)| !self.through.contains(id))
+            .filter_map(|(id, cap)| {
+                sweep_sphere_capsule(was, next, self.shot.radius, cap).map(|f| (f, *id))
+            })
+            .filter(|(f, _)| *f <= wall)
+            .collect();
+        met.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut stop = wall;
+        for (f, id) in met {
+            if self.through.len() >= self.shot.pierce as usize {
+                stop = f;
+                break;
+            }
+            self.through.push(id);
+        }
+        self.pos = was.lerp(next, stop);
+        if stop < 1.0 {
+            self.end = self.age;
+        }
+    }
 }
 
 /// What a number over a body says (LOOK.md 13.8).
@@ -452,7 +552,8 @@ pub enum Blow {
     SeenHealed,
 }
 
-/// A number in the air: what a blow did, where, and for how long now.
+/// A number in the air: what a blow did, where, and for how long now (less than nothing:
+/// the bolt that did it is not there yet).
 struct Number {
     at: Vec3,
     amount: u32,
@@ -490,8 +591,13 @@ const SWEEP_SECS: f32 = 0.10;
 /// And what it leaves stays this long after.
 const SLASH_LINGER: f32 = 0.24;
 const SPARK_SECS: f32 = 0.22;
-/// A tracer flies this long: about what the zone's bolt takes to show.
-const TRACER_SECS: f32 = 0.16;
+/// An own bolt the zone has said nothing of is drawn this long: longer than a word of it
+/// takes over a bad line.
+const UNHEARD_SECS: f32 = 0.6;
+/// The zone's line is taken over this long, so that the bolt is never seen to jump to it.
+const BEND_SECS: f32 = 0.1;
+/// An own bolt that ended is remembered this long: the zone's bolt of it still comes.
+const TRACER_KEPT_SECS: f32 = 2.0;
 const BURST_SECS: f32 = 0.35;
 /// A body that was hit is lit for this long.
 const FLASH_SECS: f32 = 0.14;
@@ -543,11 +649,7 @@ impl Effects {
             s.age += dt;
         }
         self.sparks.retain(|s| s.age < SPARK_SECS);
-        for t in &mut self.tracers {
-            t.age += dt;
-            t.pos += t.vel * dt;
-        }
-        self.tracers.retain(|t| t.age < TRACER_SECS);
+        self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
         for b in &mut self.bursts {
             b.age += dt;
         }
@@ -584,15 +686,16 @@ impl Effects {
     /// `matchup`: how the blow's element met the body's (`Pop::matchup`).
     pub fn hit(&mut self, at: Vec3, amount: u32, absorbed: u32, matchup: Option<bool>) {
         // Since LOOK.md 13.11 `at` is where the blow landed, not the head: the number
-        // floats from the wound, and a spark marks it.
-        self.sparks.push(Spark { at, age: 0.0 });
-        if amount == 0 && absorbed > 0 {
-            self.number(at, 0, Blow::Blocked);
-        } else {
-            self.number(at, amount, Blow::Dealt);
-            if let Some(n) = self.numbers.last_mut() {
-                n.matchup = matchup;
-            }
+        // floats from the wound, and a spark marks it. The zone says so before the own bolt
+        // is drawn there (13.8): both wait for it.
+        let wait = self.tracers.iter().find_map(|t| t.until(at)).unwrap_or(0.0);
+        self.sparks.push(Spark { at, age: -wait });
+        let blocked = amount == 0 && absorbed > 0;
+        let blow = if blocked { Blow::Blocked } else { Blow::Dealt };
+        self.number(at, amount, blow);
+        if let Some(n) = self.numbers.last_mut() {
+            n.age = -wait;
+            n.matchup = matchup.filter(|_| !blocked);
         }
     }
 
@@ -633,6 +736,7 @@ impl Effects {
     pub fn numbers(&self) -> Vec<Pop> {
         self.numbers
             .iter()
+            .filter(|n| n.age >= 0.0)
             .map(|n| {
                 let t = (n.age / NUMBER_SECS).clamp(0.0, 1.0);
                 let left = ((NUMBER_SECS - n.age) / NUMBER_FADE).clamp(0.0, 1.0);
@@ -759,15 +863,58 @@ impl Effects {
     }
 
     /// The own body let a bolt go, as its prediction says: shown at once, from the hand.
-    pub fn launch(&mut self, pos: Vec3, vel: Vec3, radius: f32, ink: Rgba) {
-        self.tracers.push(Tracer {
-            from: pos,
-            pos,
-            vel,
-            radius,
-            ink,
-            age: 0.0,
-        });
+    pub fn launch(&mut self, shot: Shot) {
+        self.tracers.push(Tracer::new(shot));
+    }
+
+    /// The own bolts in the air fly on by this frame's time, among the bodies as drawn.
+    pub fn fly(&mut self, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) {
+        for t in &mut self.tracers {
+            t.fly(self.dt, world, bodies);
+        }
+    }
+
+    /// Whether an own bolt is in the air, or was a moment ago.
+    pub fn flying(&self) -> bool {
+        !self.tracers.is_empty()
+    }
+
+    /// Whether the own bolt let go at client tick `tick` is drawn from the hand (or was).
+    pub fn flies(&self, tick: u32) -> bool {
+        self.tracers.iter().any(|t| t.shot.tick == tick)
+    }
+
+    /// The zone's bolt `id` of the shot of `tick`: it was at `at` when first heard of, and,
+    /// once it is gone, last at `gone` with so many seconds of its way unseen after that.
+    /// The drawn one takes its line and its end, never its pace. A shot of several bolts
+    /// is drawn as one until they are heard of, then as each.
+    pub fn heard(&mut self, tick: u32, id: u32, at: Vec3, gone: Option<(Vec3, f32)>) {
+        let of_it = |t: &Tracer| t.shot.tick == tick;
+        let mut drawn = self.tracers.iter();
+        let i = match drawn.position(|t| of_it(t) && t.id.is_none_or(|known| known == id)) {
+            Some(i) => i,
+            None => {
+                let Some(first) = self.tracers.iter().find(|t| of_it(t)) else {
+                    return;
+                };
+                let mut another = Tracer::new(first.shot.clone());
+                (another.pos, another.age, another.over) = (first.pos, first.age, first.over);
+                self.tracers.push(another);
+                self.tracers.len() - 1
+            }
+        };
+        let t = &mut self.tracers[i];
+        if t.id.is_none() {
+            t.id = Some(id);
+            let age = t.time_to(at);
+            if age > 0.01 {
+                let aside = (at - t.at(age)) / age;
+                t.bend = aside - aside.project_onto(t.shot.vel);
+            }
+        }
+        if let Some((last, more)) = gone {
+            t.end = t.end.min(t.time_to(last) + more);
+        }
     }
 
     /// An area on the floor: a disc with a rim and a ring running outward; a burst the
@@ -821,18 +968,11 @@ impl Effects {
                 [0.02, 0.02, 0.02, 0.85 * left],
             );
         }
-        for t in &self.tracers {
-            let left = 1.0 - t.age / TRACER_SECS;
-            let flown = (t.pos - t.from).length();
-            bolt(
-                mesh,
-                t.pos,
-                t.vel,
-                t.radius,
-                fade(t.ink, left.sqrt()),
-                eye,
-                flown,
-            );
+        for t in self.tracers.iter().filter(|t| !t.over) {
+            let shot = &t.shot;
+            let vel = shot.vel + t.bend * t.bent - Vec3::Z * (shot.fall * t.age);
+            let flown = (t.pos - shot.from).length();
+            bolt(mesh, t.pos, vel, shot.radius, shot.ink, eye, flown);
         }
         for s in &self.slashes {
             let sweep = s.swing.active.max(SWEEP_SECS);
@@ -870,7 +1010,7 @@ impl Effects {
                 (fade(white, along(u) * 0.9), fade(ink, 0.0))
             });
         }
-        for s in &self.sparks {
+        for s in self.sparks.iter().filter(|s| s.age >= 0.0) {
             let t = s.age / SPARK_SECS;
             let r = 6.0 + 22.0 * t;
             mesh.glint(s.at, 9.0 * (1.0 - t) + 3.0, eye, [1.0, 1.0, 0.9, 1.0 - t]);
@@ -1227,20 +1367,162 @@ mod tests {
         let n = mesh.verts.len();
         fx.projectile(10, pos, Vec3::ZERO, 3.0, BOLT, eye, &mut mesh);
         assert_eq!(mesh.verts.len() - n, 24);
-        // The own shot is drawn from the hand at once, flies, trailing a streak that
-        // starts at the hand, and is gone when the zone's bolt has had time to show.
-        fx.launch(pos, vel, 3.0, BOLT);
-        let mut mesh = FxMesh::default();
-        fx.begin(0.05);
-        fx.draw(eye, &mut mesh);
-        let ahead = mesh.verts.iter().map(|v| v.pos[0]).fold(f32::MIN, f32::max);
-        assert!(ahead > pos.x + 40.0, "it flew: {ahead}");
-        let behind = mesh.verts.iter().map(|v| v.pos[0]).fold(f32::MAX, f32::min);
-        assert!(behind >= pos.x - 0.1, "from the hand: {behind}");
-        fx.begin(0.2);
-        let mut mesh = FxMesh::default();
-        fx.draw(eye, &mut mesh);
-        assert!(mesh.verts.is_empty());
+    }
+
+    /// The own Illusion Slash as the owner threw it (2026-12-24): 1200 units a second for
+    /// 0.4 s along +x.
+    fn slash() -> Shot {
+        Shot {
+            tick: 7,
+            from: Vec3::new(0.0, 0.0, 40.0),
+            vel: Vec3::new(1200.0, 0.0, 0.0),
+            fall: 0.0,
+            radius: 12.0,
+            life: 0.4,
+            pierce: 2,
+            ink: BOLT,
+        }
+    }
+
+    /// Frames of 60 a second until nothing is drawn: when, and where each bolt drawn is.
+    /// `told` is what the zone says that frame.
+    fn flight(
+        shot: Shot,
+        bodies: &[(u32, Capsule)],
+        mut told: impl FnMut(&mut Effects, f32),
+    ) -> Vec<(f32, Vec<Vec3>)> {
+        let world = gm_core::collide::BoxWorld::floor();
+        let mut fx = Effects::default();
+        fx.launch(shot);
+        let mut frames = vec![(0.0, vec![fx.tracers[0].pos])];
+        for n in 1..240 {
+            let now = n as f32 / 60.0;
+            fx.begin(1.0 / 60.0);
+            told(&mut fx, now);
+            fx.fly(&world, bodies);
+            let up: Vec<_> = fx.tracers.iter().filter(|t| !t.over).collect();
+            let mut mesh = FxMesh::default();
+            fx.draw(Vec3::new(0.0, -300.0, 60.0), &mut mesh);
+            assert_eq!(mesh.verts.is_empty(), up.is_empty(), "drawn as it is flown");
+            if !up.is_empty() {
+                frames.push((now, up.iter().map(|t| t.pos).collect()));
+            }
+        }
+        assert!(fx.tracers.is_empty(), "forgotten in the end");
+        frames
+    }
+
+    /// From the hand to its end at one pace, one bolt in every frame, whenever the zone's
+    /// word of it comes and however far on its way the zone has it by then.
+    #[test]
+    fn the_own_bolt_flies_one_line_at_one_pace() {
+        let at = |x: f32| Vec3::new(x, 0.0, 40.0);
+        // On a good line: heard of 0.11 s after the launch, 360 units out; gone at 480. With
+        // 125 ms of round trip: 0.26 s after it, at the end of its flight already.
+        for (first, when) in [(360.0, 0.11), (480.0, 0.26)] {
+            let frames = flight(slash(), &[], |fx, now| {
+                if now >= when {
+                    let gone = (now >= when + 0.15).then_some((at(480.0), 0.05));
+                    fx.heard(7, 31, at(first), gone);
+                }
+            });
+            for (now, bolts) in &frames {
+                assert_eq!(bolts.len(), 1, "one bolt at {now}");
+                let want = (1200.0 * now).min(480.0);
+                assert!((bolts[0] - at(want)).length() < 1.0, "{now}: {}", bolts[0]);
+            }
+            let (now, _) = frames.last().unwrap();
+            assert!((0.39..0.43).contains(now), "it ends with its life: {now}");
+        }
+        // One the zone never speaks of (it was not let go there) is not drawn for long.
+        let long = Shot {
+            life: 3.0,
+            ..slash()
+        };
+        let (now, _) = *flight(long, &[], |_, _| {}).last().unwrap();
+        assert!((0.55..0.65).contains(&now), "{now}");
+    }
+
+    /// It stops at the first body it does not go through, and where the zone's stopped.
+    #[test]
+    fn the_own_bolt_ends_where_it_met_something() {
+        let body = |x: f32| Capsule {
+            a: Vec3::new(x, 0.0, 16.0),
+            b: Vec3::new(x, 0.0, 56.0),
+            radius: 16.0,
+        };
+        let end = |shot: Shot, bodies: &[(u32, Capsule)]| {
+            flight(shot, bodies, |_, _| {}).last().unwrap().1[0].x
+        };
+        let bodies = [(3, body(100.0)), (4, body(200.0)), (5, body(300.0))];
+        // Two let it through: it ends at the third's near side, its own size before it.
+        assert!((end(slash(), &bodies) - 272.0).abs() < 1.0);
+        let stops = Shot {
+            pierce: 0,
+            ..slash()
+        };
+        assert!((end(stops.clone(), &bodies) - 72.0).abs() < 1.0);
+        // The zone's met something at about 240 that is not in this client's picture.
+        let last = Vec3::new(240.0, 0.0, 40.0);
+        let frames = flight(stops, &[], |fx, now| {
+            if now > 0.1 {
+                fx.heard(7, 31, last, Some((last, 0.0)));
+            }
+        });
+        assert!((frames.last().unwrap().1[0].x - 240.0).abs() < 1.0);
+    }
+
+    /// The zone's word of a hit comes before the own bolt is drawn at the wound: the number
+    /// and the spark wait for it. A blow of another kind is said at once.
+    #[test]
+    fn a_hit_is_shown_when_the_own_bolt_arrives() {
+        let world = gm_core::collide::BoxWorld::floor();
+        let mut fx = Effects::default();
+        fx.launch(slash());
+        let mut shown = Vec::new();
+        for n in 1..30 {
+            // (A frame hears the zone before its effects begin.)
+            if n == 6 {
+                fx.hit(Vec3::new(240.0, 3.0, 40.0), 6, 0, None);
+                fx.hit(Vec3::new(0.0, 80.0, 40.0), 9, 0, None);
+            }
+            fx.begin(1.0 / 60.0);
+            fx.fly(&world, &[]);
+            let texts: Vec<_> = fx.numbers().into_iter().map(|p| p.text).collect();
+            shown.push((n as f32 / 60.0, texts));
+        }
+        let first = |text: &str| {
+            let at = shown.iter().find(|(_, t)| t.iter().any(|t| t == text));
+            at.expect("shown").0
+        };
+        assert!((first("9") - 0.1).abs() < 0.001);
+        assert!((first("6") - 0.2).abs() < 0.02, "{}", first("6"));
+    }
+
+    /// The zone's spread: a shot of three is one bolt until the zone's are heard of, then
+    /// three, each eased onto its own line and none at another pace.
+    #[test]
+    fn the_own_bolts_take_the_zones_lines() {
+        let lines = [-4.0, 1.0, 5.0_f32];
+        let place = |k: usize, x: f32| Vec3::new(x, x * lines[k] / 200.0, 40.0);
+        let frames = flight(slash(), &[], |fx, now| {
+            if now >= 0.15 {
+                for k in 0..3 {
+                    fx.heard(7, 31 + k as u32, place(k, 200.0), None);
+                }
+            }
+        });
+        assert_eq!(frames[3].1.len(), 1);
+        let (now, bolts) = frames.last().unwrap();
+        assert_eq!(bolts.len(), 3);
+        for (k, b) in bolts.iter().enumerate() {
+            let want = place(k, (1200.0 * now).min(480.0));
+            assert!((*b - want).length() < 1.0, "{b} is not on {want}");
+        }
+        for pair in frames.windows(2) {
+            let (was, is) = (pair[0].1[0], pair[1].1[0]);
+            assert!((is.y - was.y).abs() < 4.0, "no jump aside: {was} to {is}");
+        }
     }
 
     #[test]

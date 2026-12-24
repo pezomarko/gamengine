@@ -10,6 +10,9 @@
 //! late its answer comes; a change is no reload and resets no cooldown; and a zone whose
 //! hub is gone ends.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -33,8 +36,8 @@ use gm_net::PROTOCOL_VERSION;
 use gm_net::client::ClientState;
 use gm_net::control::{self, BodyKind, FromClient, FromZone, StallEntry};
 use gm_net::transport::{Identity, SERVER_NAME, client_config, hub_server_config, server_config};
-use gm_server::zone::words;
 use gm_server::{HubLink, HubLinkConfig, ZoneConfig, ZoneReport, ZoneWorld};
+use gm_words::{W, w};
 use quinn::rustls::pki_types::CertificateDer;
 
 const TOWN: &str = concat!(
@@ -51,8 +54,13 @@ const PASSWORD: &str = "correct horse battery";
 /// The fight lock of this test's zone: long enough to run into on a machine that is doing
 /// other things, short enough to wait out.
 const LOCK: Duration = Duration::from_secs(3);
-const FIGHT: &str = "not in a fight: wait a moment";
-const GATE: &str = "one thing at a time: try again in a moment";
+/// The zone's "not during a fight" and "one thing at a time", as the words table has them.
+fn fight() -> &'static str {
+    w(W::SaidNotInFightText)
+}
+fn gate() -> &'static str {
+    w(W::SaidOneAtATimeText)
+}
 
 /// What a body has that a change of build must leave as it was (MATRIX.md 25).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -309,10 +317,7 @@ impl Hand {
         loop {
             match self.ask(msg.clone()).await {
                 Err(why)
-                    if why == FIGHT
-                        || why == GATE
-                        || why == gm_words::w(gm_words::W::SaidOneAtATimeText)
-                        || why == words::ENGAGED =>
+                    if why == fight() || why == gate() || why == w(W::SaidBuildFightGoesOnText) =>
                 {
                     assert!(
                         started.elapsed() < Duration::from_secs(30),
@@ -419,6 +424,9 @@ impl Someone {
         else {
             panic!("register")
         };
+        if matches!(build, BuildChoice::Preset(_)) {
+            bots::mark(&format!("{name}@example.test"), PASSWORD).await;
+        }
         let HubResponse::Character(c) = hub
             .request(&HubRequest::CreateCharacter {
                 session,
@@ -546,6 +554,7 @@ async fn add_zone(town: &Town, zone: &str, path: &str, wild: bool) -> Arc<ZoneWo
             hub: Some(link),
             gear_after_fight: LOCK,
             gm_names: Vec::new(),
+            keeper_looks: Vec::new(),
             tuning_file: None,
             wild,
             ..ZoneConfig::default()
@@ -599,6 +608,7 @@ async fn stand_up_with(
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
@@ -655,6 +665,7 @@ async fn stand_up_with(
         hub: Some(link),
         gear_after_fight: LOCK,
         gm_names: Vec::new(),
+        keeper_looks: Vec::new(),
         tuning_file: None,
         wild,
         ..ZoneConfig::default()
@@ -705,6 +716,11 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
     let buyer = Someone::new(hub_addr, &hub_cert, "Buyer", "blade").await;
     let far = Someone::new(hub_addr, &hub_cert, "Far", "blade").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: these are past it.)
+    for id in [smith.character, buyer.character, far.character] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
     let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
     // A hair above standing: a body exactly on the floor is in it, as far as a zone that
     // asks whether a saved place is still a place to stand can tell.
@@ -819,7 +835,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     // Buying is done standing at the stall: across the square the zone says so, whatever
     // the purse holds. (A refusal of the zone's own costs nobody their second: asked
     // twice at once, it is told twice.)
-    let walk = Err(gm_words::w(gm_words::W::SaidStallFarText).to_string());
+    let walk = Err(w(W::SaidStallFarText).to_string());
     assert_eq!(
         far_hand
             .ask_all(vec![buy(listing, 12_000), buy(listing, 12_000)])
@@ -836,7 +852,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     assert_eq!(
         two,
         vec![
-            Err(gm_words::w(gm_words::W::SaidOneAtATimeText).to_string()),
+            Err(w(W::SaidOneAtATimeText).to_string()),
             Err("the price changed".to_string())
         ]
     );
@@ -845,11 +861,11 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     assert_eq!(buyer_hand.ask_when_calm(buy(listing, 12_000)).await, Ok(()));
     assert_eq!(
         buyer_hand.ask_when_calm(buy(listing, 12_000)).await,
-        Err("it is no longer for sale here".into())
+        Err(w(W::SaidNotForSaleText).into())
     );
     assert_eq!(
         buyer_hand.ask_when_calm(buy(dear, 90_000)).await,
-        Err("not enough coin".into())
+        Err(w(W::SaidNoCoinPlainText).into())
     );
     assert_eq!(
         smith_hand.ask_when_calm(buy(dear, 90_000)).await,
@@ -862,7 +878,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     };
     assert_eq!(
         buyer_hand.ask_when_calm(nowhere).await,
-        Err(gm_words::w(gm_words::W::SaidStallClosedText).into())
+        Err(w(W::SaidStallClosedText).into())
     );
     let (coin, has) = buyer.inventory().await;
     assert_eq!((coin, has.len(), has[0].id), (500, 1, sword));
@@ -902,11 +918,11 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     // the keeper has just taken it.
     assert_eq!(
         buyer_hand.ask(FromClient::Wear { item: sword }).await,
-        Err(FIGHT.into())
+        Err(fight().into())
     );
     assert_eq!(
         smith_hand.ask(FromClient::Wear { item: cuirass }).await,
-        Err(FIGHT.into())
+        Err(fight().into())
     );
     // A moment later it does (asked again until the zone has stopped saying so), at once:
     // the sword's edge on its own kind is 220 per mille, and a place counts for half:
@@ -974,7 +990,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     assert_eq!(
         two,
         vec![
-            Err(GATE.to_string()),
+            Err(gate().to_string()),
             Err("that cannot be worn".to_string())
         ]
     );
@@ -1348,9 +1364,9 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
     // What is not its own build to change, in words; and nothing of it reaches the hub.
     let say = |words: &str| Err::<(), String>(words.to_string());
     let preset = FromClient::Respec(BuildChoice::Preset("blade".into()));
-    assert_eq!(hand.ask(preset).await, say(words::OWN_BUILD_ONLY));
+    assert_eq!(hand.ask(preset).await, say(w(W::SaidBuildOwnOnlyText)));
     let whole_build = FromClient::Respec(BuildChoice::Custom(now.clone()));
-    assert_eq!(hand.ask(whole_build).await, say(words::OWN_BUILD_ONLY));
+    assert_eq!(hand.ask(whole_build).await, say(w(W::SaidBuildOwnOnlyText)));
     let other_body = BodyChoice {
         body: "elder".into(),
         ..wanted.clone()
@@ -1362,12 +1378,18 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
         attributes: elder.suggested,
         ..other_body
     };
-    assert_eq!(hand.ask(ask(&other_body)).await, say(words::BODY_FOR_KEEPS));
+    assert_eq!(
+        hand.ask(ask(&other_body)).await,
+        say(w(W::SaidBuildBodyKeptText))
+    );
     let bought = BodyChoice {
         actives: vec![content.find("blink").unwrap()],
         ..wanted.clone()
     };
-    assert_eq!(hand.ask(ask(&bought)).await, say(words::NOTHING_BOUGHT));
+    assert_eq!(
+        hand.ask(ask(&bought)).await,
+        say(w(W::SaidBuildNothingBoughtText))
+    );
     let mut greedy = wanted.clone();
     greedy.attributes.con += 1;
     let refused = hand.ask(ask(&greedy)).await.unwrap_err();
@@ -1385,7 +1407,10 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
         .trial_pass(mage.character, "rite", &"town".to_string(), 1)
         .await
         .unwrap();
-    assert_eq!(hand.ask_when_calm(ask(&wanted)).await, say(words::BOUND));
+    assert_eq!(
+        hand.ask_when_calm(ask(&wanted)).await,
+        say(w(W::SaidBuildBoundText))
+    );
     assert_eq!(mage.stored_build(&town.db).await, was);
     println!("build: changed in the town, the hub holds it, the pools kept; bound: refused");
 }
@@ -1434,7 +1459,7 @@ async fn a_build_is_not_changed_in_a_fight() {
     wanted.attributes.int -= 4;
     wanted.attributes.spr += 4;
     let ask = FromClient::Respec(BuildChoice::Body(wanted.clone()));
-    assert_eq!(hand.ask(ask.clone()).await, Err(FIGHT.into()));
+    assert_eq!(hand.ask(ask.clone()).await, Err(fight().into()));
     assert_eq!(mage.stored_build(&town.db).await, was);
     // The lock passes (three seconds in this test's zone after the last damage) and so
     // does the dummy's encounter, which holds the change as well while it is engaged
@@ -1506,8 +1531,8 @@ async fn the_mode_changes_live_and_the_client_is_told() {
         .await;
 }
 
-/// A team zone's choice (the arena's keys, a bot's counter-pick) is worn there, at the
-/// next respawn, and is nobody's build: nothing of it is saved, for an unbound character
+/// A team zone's choice (the arena's keys, a bot's counter-pick), one of the content's
+/// presets and nothing else, is worn there, at the next respawn, and is nobody's build: nothing of it is saved, for an unbound character
 /// and for a bound one alike, and the character enters the town as itself. The respawn
 /// is a real one: somebody of the other team stands before it and cuts it down.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1561,18 +1586,32 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
         let ticket = student.ticket_for("arena").await;
         let hand = Hand::join(&ticket, "Student", faces, arena_map.clone()).await;
         assert_eq!(hand.shared.lock().unwrap().own.as_ref(), Some(&own));
-        // Another body's preset, and a whole build of one's own making: both taken for
-        // the next respawn here, and the hub is told neither.
+        // Another body's preset, and then another: both taken for the next respawn here,
+        // and the hub is told neither.
+        let chosen = content.build("blade").unwrap().clone();
+        let blade = FromClient::Respec(BuildChoice::Preset("blade".into()));
         assert_eq!(hand.ask(ironclad.clone()).await, Ok(()), "bound: {bound}");
         assert_eq!(student.stored_build(&town.db).await, own);
-        let mut chosen = content.build("blade").unwrap().clone();
-        chosen.attributes.str_ -= 1;
-        chosen.attributes.con += 1;
-        assert_eq!(
-            hand.ask(FromClient::Respec(BuildChoice::Custom(chosen.clone())))
-                .await,
-            Ok(())
-        );
+        assert_eq!(hand.ask(blade).await, Ok(()));
+        // A build of one's own making is not (S-11): neither a whole one, which could be
+        // any that adds up, nor a body's; and what was chosen before stands.
+        let mut made = chosen.clone();
+        made.attributes.str_ -= 1;
+        made.attributes.con += 1;
+        let elder = content.bodies.iter().find(|b| b.key == "elder").unwrap();
+        let body = BodyChoice {
+            body: "elder".into(),
+            mode: elder.mode,
+            attributes: elder.suggested,
+            aspects: gm_core::matrix::Aspects::NONE,
+            actives: vec![content.find("blink").unwrap()],
+        };
+        for making in [BuildChoice::Custom(made), BuildChoice::Body(body)] {
+            assert_eq!(
+                hand.ask(FromClient::Respec(making)).await,
+                Err("In the Arena you can only switch to a ready-made build.".to_string())
+            );
+        }
         // Worn there: it stands as itself until it falls, and what it stands up in is
         // the build it chose last, on the connection it has.
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -1652,16 +1691,19 @@ async fn a_late_answer_of_the_hub_is_the_body_s_build_all_the_same() {
     // Somebody holds the character's row: the hub's write waits behind it, longer than
     // the zone waits for the hub.
     let held = hold().await;
-    assert_eq!(hand.ask(ask(&wanted)).await, Err(words::LATE.into()));
+    assert_eq!(
+        hand.ask(ask(&wanted)).await,
+        Err(w(W::SaidBuildLateText).into())
+    );
     assert_eq!(mage.stored_build(&town.db).await, was);
     // The ask is still out, a second later too (the gate's own second is over by then):
     // nothing else is asked for the character, not its old build back and not a thing
     // to wear.
     tokio::time::sleep(Duration::from_millis(1200)).await;
-    assert_eq!(hand.ask(ask(&choice)).await, Err(GATE.into()));
+    assert_eq!(hand.ask(ask(&choice)).await, Err(gate().into()));
     assert_eq!(
         hand.ask(FromClient::Wear { item: 1 }).await,
-        Err(GATE.into())
+        Err(gate().into())
     );
     assert_eq!(mage.stored_build(&town.db).await, was);
     // The row is let go: the hub writes, and its answer, late as it is, is applied.
@@ -1689,7 +1731,7 @@ async fn a_late_answer_of_the_hub_is_the_body_s_build_all_the_same() {
     let mut held = hold().await;
     assert_eq!(
         hand.ask_when_calm(ask(&choice)).await,
-        Err(words::LATE.into())
+        Err(w(W::SaidBuildLateText).into())
     );
     let body = now.body.expect("a body's build") as i32;
     sqlx::query("update characters set build = jsonb_set(build, '{body}', '250') where id = $1")
@@ -1701,7 +1743,7 @@ async fn a_late_answer_of_the_hub_is_the_body_s_build_all_the_same() {
     hand.until("the late refusal, in a line", |s| {
         s.heard.iter().any(|m| {
             matches!(m, FromZone::ChatFrom { from: 0, text }
-                if text.starts_with(words::LATE_REFUSED))
+                if text.starts_with(w(W::SaidBuildLateRefusedText)))
         })
     })
     .await;
@@ -1894,7 +1936,10 @@ async fn a_build_is_not_changed_while_the_squad_fights() {
     wanted.attributes.spr -= 4;
     wanted.attributes.con += 4;
     let ask = FromClient::Respec(BuildChoice::Body(wanted));
-    assert_eq!(hand.ask(ask).await, Err(words::ENGAGED.into()));
+    assert_eq!(
+        hand.ask(ask).await,
+        Err(w(W::SaidBuildFightGoesOnText).into())
+    );
     assert_eq!(mage.stored_build(&town.db).await, was);
 }
 
@@ -2127,11 +2172,18 @@ async fn the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
     let (_, has) = bran.inventory().await;
     let blade = has.iter().find(|i| i.template == "sword").unwrap().id;
     let direct = Economy::new(town.db.pool().clone());
+    // (The starter's own stays with it for good, ECONOMY.md 9.2: here it stands for a sword
+    // that was found, which can go.)
+    sqlx::query("update items set starter = false where id = $1")
+        .bind(blade)
+        .execute(town.db.pool())
+        .await
+        .unwrap();
     direct.storage_deposit(bran.character, blade).await.unwrap();
     assert_eq!(hand.ask_when_calm(ask(Mode::Action)).await, Ok(()));
     hand.until("the line about empty hands", |s| {
         s.heard.iter().any(
-            |m| matches!(m, FromZone::ChatFrom { from: 0, text } if text == words::HANDS_EMPTY),
+            |m| matches!(m, FromZone::ChatFrom { from: 0, text } if text == w(W::SaidBuildHandsEmptyText)),
         )
     })
     .await;
@@ -2160,7 +2212,11 @@ async fn a_full_bag_refuses_the_first_switch_in_a_sentence() {
         mode: Mode::Fps,
         ..choice.clone()
     }));
-    assert_eq!(hand.ask(fps).await, Err(words::NO_ROOM.into()));
+    // The sentence names no number: how many places are wanted is one, two or more (a stack
+    // that is carried already takes the new ones up), and the refusal does not say.
+    let why = hand.ask(fps).await.unwrap_err();
+    assert_eq!(why, w(W::SaidBuildNoRoomText));
+    assert!(!why.contains("two"), "{why}");
     assert_eq!(bran.stored_build(&town.db).await, was);
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(told(&hand), "R", "nothing was applied, worn or shown");
@@ -2281,6 +2337,11 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
     } = stand_up(&url, false).await;
     let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
     let buyer = Someone::new(hub_addr, &hub_cert, "Buyer", "blade").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: these are past it.)
+    for id in [smith.character, buyer.character] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
     let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
     let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
     let (sin, cos) = grid.yaw.to_radians().sin_cos();
@@ -2466,5 +2527,77 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
         .unwrap();
     assert_eq!(healed_to, (hurt + heals).min(full));
     assert_eq!(left, [0, 0, 1, 0]);
+    assert_eq!(direct.audit().await, Ok(0));
+}
+
+/// A kit that was once in a trade is a kit (ECONOMY.md 6): put into the window, taken back
+/// with the trade called off, and used up. The use heals, the cell is empty, and the hub's
+/// next reading does not bring the kit back. (Until 2026-12-24 the trade's row kept the
+/// last unit alive: a kit for ever.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_kit_once_offered_is_gone_after_its_use() {
+    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
+        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+        return;
+    };
+    let _one_at_a_time = DATABASE.lock().await;
+    let Town {
+        db,
+        hub_addr,
+        hub_cert,
+        world: _,
+        map,
+        grid,
+    } = stand_up(&url, false).await;
+    let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
+    let owner = Someone::new(hub_addr, &hub_cert, "Owner", "blade").await;
+    let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
+    let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
+    let (sin, cos) = grid.yaw.to_radians().sin_cos();
+    let front = tile + Vec3::new(cos, sin, 0.0) * 52.0;
+    let back = grid.yaw + 180.0;
+    for (who, at, yaw) in [(&smith, tile, grid.yaw), (&owner, front, back)] {
+        let placed = db.place(who.character, "town", (at + up).into(), yaw).await;
+        assert!(placed.unwrap());
+    }
+    // One kit, offered in a trade that came to nothing.
+    let items = gm_content::items::load_items(Path::new(CONTENT)).expect("items");
+    let direct = Economy::new(db.pool().clone()).with_stacks(&items);
+    let kit = direct.grant_stack(owner.character, "kit", 1).await.unwrap();
+    let trade = direct
+        .trade_open(owner.character, smith.character)
+        .await
+        .unwrap();
+    direct
+        .trade_offer_item(trade, owner.character, kit)
+        .await
+        .unwrap();
+    direct.trade_cancel(trade, owner.character).await.unwrap();
+
+    let smith_hand = Hand::join(&smith.ticket().await, "Smith", grid.yaw, map.clone()).await;
+    let owner_hand = Hand::join(&owner.ticket().await, "Owner", back, map.clone()).await;
+    owner_hand
+        .until("the kit on the first cell", |s| s.bar == [1, 0, 0, 0])
+        .await;
+    let full = owner_hand.health();
+    smith_hand.swing().await;
+    let hurt = owner_hand
+        .until("the blow to land", |s| {
+            (s.health < full).then_some(s.health)
+        })
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    owner_hand.press_item(1).await;
+    let left = owner_hand
+        .until("the heal", |s| (s.health > hurt).then_some(s.bar))
+        .await
+        .unwrap();
+    assert_eq!(left, [0; 4], "the one kit is used");
+    // The hub's answer to the use is a reading of what is carried: it has no kit either,
+    // and the zone goes on having none.
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(owner_hand.shared.lock().unwrap().bar, [0; 4], "it is back");
+    assert_eq!(carried(&owner, "kit").await, 0);
     assert_eq!(direct.audit().await, Ok(0));
 }

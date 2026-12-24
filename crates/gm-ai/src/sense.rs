@@ -22,6 +22,8 @@ pub struct Body {
     pub frame: ArchetypeFrame,
     pub team: u8,
     pub party: u32,
+    /// Whom it follows, for a companion; 0 for everybody else.
+    pub commander: EntityId,
     pub alive: bool,
     /// `gm_core::sim::anim` state: a windup is visible.
     pub anim: u8,

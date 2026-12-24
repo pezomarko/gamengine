@@ -36,6 +36,8 @@ const QUIET_SECS: f32 = 1.0;
 const IDLE_SECS: f32 = 5.0;
 /// What only has to be read, with nothing to do, stays this long.
 const NEWS_SECS: f32 = 10.0;
+/// The number's own word ("Weak!", "Resisted") is news this long after the blow.
+const TAG_SECS: f32 = 4.0;
 
 /// What the weapon in hand asks for before it hits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -150,16 +152,20 @@ pub(crate) struct Facts {
     pub reloading: bool,
     /// The Classic style's target.
     pub target: Option<u32>,
-    /// A harmful effect that lasts, by its name, and whether this map has a shrine.
+    /// A harmful effect that lasts, by its name, and whether a shrine is near enough to
+    /// go to.
     pub harm: Option<String>,
     pub shrine: bool,
     /// How many companions follow the body.
     pub squad: usize,
     /// How far the objective's mark is in this map.
     pub goal: Option<f32>,
-    /// The objective is in another zone: its name in a sentence (`the Dungeon`).
-    pub elsewhere: Option<String>,
-    /// The journey's map opens on its key, and a stage that opened something was passed.
+    /// A stage that opened something was passed.
+    pub opened: bool,
+    /// The build is still free to change; and my character's window, where it is, is up.
+    pub unbound: bool,
+    pub sheet: bool,
+    /// The journey's map opens on its key.
     pub map: bool,
 }
 
@@ -184,6 +190,10 @@ struct Did {
     sat: bool,
     target: Option<u32>,
     chose: bool,
+    /// The own blow met an element it is strong or weak against, and how long ago.
+    tag: Option<(bool, f32)>,
+    /// My character's window was opened.
+    sheet: bool,
 }
 
 impl Did {
@@ -222,6 +232,10 @@ impl Did {
             acting |= used(cell);
         }
         self.sat |= f.seated;
+        self.sheet |= f.sheet;
+        if let Some((_, ago)) = &mut self.tag {
+            *ago += dt;
+        }
         self.idle = if acting { 0.0 } else { self.idle + dt };
         dt
     }
@@ -292,7 +306,7 @@ struct Lesson {
     /// There is nothing more to teach: the thing was done, or what only had to be read
     /// was up long enough (the last is how long it has been up).
     done: fn(&Facts, &Did, f32) -> bool,
-    words: fn(&Facts) -> Rows,
+    words: fn(&Facts, &Did) -> Rows,
     /// The cell it teaches, which says how far it reaches.
     cell: fn(&Facts) -> Option<&Cell>,
 }
@@ -302,7 +316,7 @@ impl Lesson {
         id: &'static str,
         due: fn(&Facts, &Did, bool) -> bool,
         done: fn(&Facts, &Did, f32) -> bool,
-        words: fn(&Facts) -> Rows,
+        words: fn(&Facts, &Did) -> Rows,
     ) -> Lesson {
         Lesson {
             id,
@@ -325,8 +339,8 @@ impl Lesson {
     }
 
     /// What it says, its key caps left in for the lane.
-    fn sentence(&self, f: &Facts) -> String {
-        let mut text = w((self.words)(f).row(f.style, f.platform)).to_string();
+    fn sentence(&self, f: &Facts, d: &Did) -> String {
+        let mut text = w((self.words)(f, d).row(f.style, f.platform)).to_string();
         if let Some(cell) = (self.cell)(f) {
             // The key is the cell's own: which number a skill has is the kit's word.
             text = text.replace("{k.cell}", &format!("{{k.{}}}", cell.action.name()));
@@ -353,7 +367,6 @@ impl Lesson {
                 ("signature", name(f.signature.as_ref())),
                 ("item", name(f.kit.as_ref())),
                 ("effect", f.harm.as_deref().unwrap_or("").into()),
-                ("the", f.elsewhere.as_deref().unwrap_or("").into()),
             ],
         )
     }
@@ -390,7 +403,7 @@ fn calm(f: &Facts, up: bool) -> bool {
 }
 
 /// How one strikes: by the style, and by what the weapon in hand asks for.
-fn attack_words(f: &Facts) -> Rows {
+fn attack_words(f: &Facts, _: &Did) -> Rows {
     let rows = match f.attack {
         Attack::Close => Rows::of(W::TeachAttackText).touch(W::TeachAttackTextTouch),
         // (The scope is the First Person style's: no other holds a gun.)
@@ -404,7 +417,7 @@ fn attack_words(f: &Facts) -> Rows {
 }
 
 /// A blow is coming: what the hands can do about it, and the ground that shows it.
-fn guard_words(f: &Facts) -> Rows {
+fn guard_words(f: &Facts, _: &Did) -> Rows {
     match &f.guard {
         None => Rows::of(W::TeachDodgeText),
         Some(g) if g.parry => Rows::of(W::TeachParryText).touch(W::TeachParryTextTouch),
@@ -430,14 +443,14 @@ const LESSONS: &[Lesson] = &[
         "kit",
         |f, _, up| f.kit.is_some() && (up || f.fighting) && f.health < if up { 0.8 } else { 0.6 },
         |_, d, _| d.kit,
-        |_| Rows::of(W::TeachKitText).touch(W::TeachKitTextTouch),
+        |_, _| Rows::of(W::TeachKitText).touch(W::TeachKitTextTouch),
     )
     .urgent(),
     Lesson::new(
         "look",
         |_, _, _| true,
         |_, d, _| d.turned >= 30.0,
-        |f| {
+        |f, _| {
             let first = if f.held {
                 W::TeachLookText
             } else {
@@ -453,7 +466,7 @@ const LESSONS: &[Lesson] = &[
         "move",
         |_, _, _| true,
         |_, d, _| d.walked >= 3.0 * METRE,
-        |_| {
+        |_, _| {
             Rows::of(W::TeachMoveText)
                 .classic(W::TeachMoveTextClassic)
                 .touch(W::TeachMoveTextTouch)
@@ -473,26 +486,37 @@ const LESSONS: &[Lesson] = &[
         "body_skill",
         |f, _, _| f.struck && !f.fighting && f.body.is_some(),
         |_, d, _| d.body,
-        |_| Rows::of(W::TeachBodySkillText).touch(W::TeachBodySkillTextTouch),
+        |_, _| Rows::of(W::TeachBodySkillText).touch(W::TeachBodySkillTextTouch),
     )
     .of(|f| f.body.as_ref()),
     Lesson::new(
         "reload",
         |f, _, up| f.style == Style::Fps && (up || f.reloading),
         |_, _, up| up >= NEWS_SECS,
-        |_| Rows::of(W::TeachReloadText),
+        |_, _| Rows::of(W::TeachReloadText),
     ),
     Lesson::new(
         "objective",
         |f, _, up| f.struck && calm(f, up) && f.goal.is_some_and(|far| far > 8.0 * METRE || up),
         |f, _, up| up >= NEWS_SECS || within(f.goal, 5.0),
-        |_| Rows::of(W::TeachObjectiveText),
+        |_, _| Rows::of(W::TeachObjectiveText),
+    ),
+    Lesson::new(
+        "weak",
+        |_, d, up| up || d.tag.is_some_and(|(_, ago)| ago <= TAG_SECS),
+        |_, _, up| up >= NEWS_SECS,
+        |_, d| {
+            Rows::of(match d.tag {
+                Some((false, _)) => W::TeachWeakTextResisted,
+                _ => W::TeachWeakText,
+            })
+        },
     ),
     Lesson::new(
         "second",
         |f, _, up| f.second.is_some() && told(f, up),
         |_, d, _| d.second,
-        |_| {
+        |_, _| {
             Rows::of(W::TeachSecondText)
                 .first(W::TeachSecondTextFirst)
                 .touch(W::TeachSecondTextTouch)
@@ -503,14 +527,14 @@ const LESSONS: &[Lesson] = &[
         "weapon_skill",
         |f, _, up| f.weapon.is_some() && told(f, up),
         |_, d, _| d.weapon,
-        |_| Rows::of(W::TeachWeaponSkillText).touch(W::TeachWeaponSkillTextTouch),
+        |_, _| Rows::of(W::TeachWeaponSkillText).touch(W::TeachWeaponSkillTextTouch),
     )
     .of(|f| f.weapon.as_ref()),
     Lesson::new(
         "signature",
         |f, _, up| f.signature.is_some() && told(f, up),
         |_, d, _| d.signature,
-        |_| Rows::of(W::TeachSignatureText).touch(W::TeachSignatureTextTouch),
+        |_, _| Rows::of(W::TeachSignatureText).touch(W::TeachSignatureTextTouch),
     )
     .of(|f| f.signature.as_ref()),
     Lesson::new(
@@ -520,43 +544,37 @@ const LESSONS: &[Lesson] = &[
             calm(f, up) && (f.health < low || f.mana < low - 0.35)
         },
         |_, d, up| d.sat && (up == 0.0 || up >= 2.0 * LEAST_SECS),
-        |_| Rows::of(W::TeachRestText).touch(W::TeachRestTextTouch),
+        |_, _| Rows::of(W::TeachRestText).touch(W::TeachRestTextTouch),
+    ),
+    Lesson::new(
+        "cleanse",
+        |f, _, _| f.harm.is_some() && f.shrine,
+        |_, _, up| up >= NEWS_SECS,
+        |_, _| Rows::of(W::TeachCleanseText).touch(W::TeachCleanseTextTouch),
     ),
     Lesson::new(
         "harm",
-        |f, _, _| f.harm.is_some(),
+        |f, _, up| f.harm.is_some() && (up || !f.shrine),
         |_, _, up| up >= NEWS_SECS,
-        |f| {
-            Rows::of(if f.shrine {
-                W::TeachHarmTextShrine
-            } else {
-                W::TeachHarmText
-            })
-        },
+        |_, _| Rows::of(W::TeachHarmText),
     ),
     Lesson::new(
         "stamina",
         |f, _, up| f.stamina < if up { 0.95 } else { 0.3 },
         |_, _, up| up >= NEWS_SECS,
-        |_| Rows::of(W::TeachStaminaText),
+        |_, _| Rows::of(W::TeachStaminaText),
     ),
     Lesson::new(
         "mana",
         |f, _, up| f.mana < if up { 1.0 } else { 0.6 },
         |_, _, up| up >= NEWS_SECS,
-        |_| Rows::of(W::TeachManaText).touch(W::TeachManaTextTouch),
-    ),
-    Lesson::new(
-        "travel",
-        |f, _, up| f.elsewhere.is_some() && f.goal.is_some() && calm(f, up),
-        |f, _, up| up >= NEWS_SECS || within(f.goal, 6.0),
-        |_| Rows::of(W::TeachTravelText),
+        |_, _| Rows::of(W::TeachManaText).touch(W::TeachManaTextTouch),
     ),
     Lesson::new(
         "squad",
         |f, _, up| f.squad > 0 && calm(f, up),
         |_, _, up| up >= NEWS_SECS,
-        |_| Rows::of(W::TeachSquadText),
+        |_, _| Rows::of(W::TeachSquadText),
     ),
     Lesson::new(
         "next_target",
@@ -566,13 +584,19 @@ const LESSONS: &[Lesson] = &[
                 && f.foes >= if up { 1 } else { 2 }
         },
         |_, d, up| up >= NEWS_SECS || d.chose,
-        |_| Rows::of(W::TeachNextTargetText),
+        |_, _| Rows::of(W::TeachNextTargetText),
+    ),
+    Lesson::new(
+        "build",
+        |f, _, up| f.unbound && f.opened && calm(f, up),
+        |_, d, _| d.sheet,
+        |_, _| Rows::of(W::TeachBuildText).touch(W::TeachBuildTextTouch),
     ),
     Lesson::new(
         "journey_map",
-        |f, _, up| f.map && calm(f, up),
+        |f, _, up| f.map && f.opened && calm(f, up),
         |_, _, up| up >= NEWS_SECS,
-        |_| Rows::of(W::TeachJourneyMapText).touch(W::TeachJourneyMapTextTouch),
+        |_, _| Rows::of(W::TeachJourneyMapText).touch(W::TeachJourneyMapTextTouch),
     ),
 ];
 
@@ -601,6 +625,14 @@ impl Lessons {
     /// The own guard took a blow.
     pub(crate) fn blocked(&mut self) {
         self.did.blocked = true;
+    }
+
+    /// The number of the own blow says "Weak!" (`strong`) or "Resisted". (The lesson that
+    /// is up about the one is not turned into the other by the next blow.)
+    pub(crate) fn tagged(&mut self, strong: bool) {
+        if self.up.is_none_or(|(i, _)| LESSONS[i].id != "weak") {
+            self.did.tag = Some((strong, 0.0));
+        }
     }
 
     /// Nobody has touched anything for a while: the lesson's twenty seconds are not
@@ -658,7 +690,7 @@ impl Lessons {
             if let Some(i) = next {
                 self.did.chose = false;
                 self.up = Some((i, 0.0));
-                notices.teach(Some((LESSONS[i].id, LESSONS[i].sentence(f))));
+                notices.teach(Some((LESSONS[i].id, LESSONS[i].sentence(f, &self.did))));
             }
         }
     }
@@ -692,7 +724,7 @@ impl Lessons {
                 secs
             };
             self.up = Some((i, seen));
-            notices.teach(Some((l.id, l.sentence(f))));
+            notices.teach(Some((l.id, l.sentence(f, &self.did))));
         }
     }
 

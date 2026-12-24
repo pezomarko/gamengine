@@ -29,3 +29,14 @@ click #create.begin
 wait screen game
 EOS
 }
+
+# A character has passed the Yard (by its name; the hub's database, GM_TEST_DATABASE_URL):
+# before it nothing leaves a character, and a stall, a trade and the tavern refuse it
+# (docs/ECONOMY.md 9.2). For a gate whose business is the stall and not the Yard.
+past_the_yard() { # name
+  local made
+  made="$(psql "$GM_TEST_DATABASE_URL" -qAtc "insert into trials (character_id, trial, zone, secs) \
+    select id, 'yard', 'gate', 0 from characters where name = '$1' \
+    on conflict (character_id, trial) do update set zone = trials.zone returning 1" 2>&1)" || true
+  [[ "$made" == 1 ]] || { echo "$1 was not taken past the Yard: ${made:-no such character}"; return 1; }
+}

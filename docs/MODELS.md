@@ -450,28 +450,32 @@ three: the largest component dropped and made positive, the other three in 15 bi
 ±1/√2, the dropped one's index in the top bits of the first two words; under 0.01° of
 error) and the offset as three `i16` of 1/8192 of a hips' height. The bundle's
 `clips.gmk` (`gm_model::clips::ClipSet`, named with its hash in the manifest's `clips`,
-manifest format 7; the set's own version is 2 since 2026-12-23, CH-13):
+manifest format 7; the set's own version is 3 since 2026-12-24, CH-11: a play may be a
+look's own; it was 2 since CH-13):
 
 ```
-magic "GMK1" | version u16 (2) | flags u16 (0) | raw_len u32
+magic "GMK1" | version u16 (3) | flags u16 (0) | raw_len u32
 payload, one zlib stream:
-  clip_count u16, play_count u16, hold_count u16, ability_count u16
+  clip_count u16, play_count u16, hold_count u16, ability_count u16, look_count u16
   per clip:    key (u8 length + bytes), rate u8, loop u8, frames u16,
                strike u16, rest u16 (frames; 0xffff for none), stride f32,
                frames × 132 B
   per play:    state u8, hold u8 (255 any, 0 empty, 254 other, 1.. the holds of the
                table in its order), clip u16, speed u16, legs u16 (a clip; 0xffff none),
-               ability u16 (an index into the abilities; 0xffff any), flags u8
-               (1 laid over the procedural pose, 2 carried on the move), 1 zero byte
+               ability u16 (an index into the abilities; 0xffff any), look u16 (an
+               index into the looks; 0xffff anybody's), flags u8 (1 laid over the
+               procedural pose, 2 carried on the move), 1 zero byte
   per hold:    hold u8, prop key (u8 length + bytes)
   per ability: key (u8 length + bytes)
+  per look:    key (u8 length + bytes)
 ```
 
 The reader checks every count and length against its bounds before it allocates, every
-mark inside its clip, every play's clip, legs and ability, and refuses a set of another
-version (the client then plays the procedural poses and says so once: a client of before
-CH-13 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
-raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903).
+mark inside its clip, every play's clip, legs, ability and look, and refuses a set of
+another version (the client then plays the procedural poses and says so once: a client of
+before CH-11 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
+raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903). With the three
+at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**.
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
 and `[holds]`.
@@ -546,6 +550,25 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   inside `[strike, rest)`; a parry is up at three times the speed.
 - **Idle, air** loop on the client's clock; a clip without marks (a death, a kit drunk)
   plays once and holds its last frame.
+- **A look's own rows** (2026-12-24, CH-11: nobody in town stands in a fighting stance).
+  A `[[play]]` row with `model = "<key>"` is for whoever is drawn in that official look
+  (CONTENT.md 3.2: the key the zone names in `Look.body`; the client hands the animator
+  the key of the body's named look, `Motion.look`). Of the rows a stance could play, in
+  this order: the acted ability's own; the look's for what the hand holds; the look's for
+  any hold; the hold's; anybody's. A look without a row for a stance plays everybody's, so
+  a smith who is hit reels as anybody does, and a row for `hold = "empty"` is a look's
+  stance while its weapon rests on its back and no longer once it is drawn (LOOK.md 6.7).
+  The stride goes by nobody's look: people walk alike. The tool refuses a `model` that is
+  no look of the content.
+- **Nobody is seen in the bind pose** (2026-12-24). A stance without a row is the
+  procedural pose, never the rig as it was bound; a test holds it (`gm-tools`,
+  `no_stance_of_any_hold_is_the_bind_pose`: every frame, every stance a zone reports of a
+  body on its feet, every hold in either hand, with the clips and without: both arms are
+  more than 15 degrees from where they were bound). What the director saw as "arms held
+  out" on a bot in the town was the library's idle itself, which stands with its arms a
+  hand's breadth off its sides: the `idle` clip turns each upper arm 13 degrees in (and
+  the free arm of `idle_blade`), so that everybody without a row of their own stands with
+  their arms at their sides.
 - **A thing** (2026-12-24: a look some creature's row calls `rigid`, the Yard's straw
   dummy) plays no clip at all: it stands as it was made in every stance, without breath,
   stride, crouch or look, reels by the procedural stagger and falls by the procedural
@@ -584,7 +607,10 @@ procedural pose for the same moments.
 | `shield_up` | library | a shield's guard and parry | the shield before the chest, standing; the procedural one held it edge on beside the head |
 | `hit` | library, laid over | the stagger | a nod of the head over the procedural reel; a small gain |
 | `drink` | library | using an item | the left hand to the mouth, the weapon kept |
-| `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run |
+| `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run. Since 2026-12-24 the two-hander's head lies beside the left shoulder and not before the face (it hid the Brute's on the creation screen) |
+| `arms_folded` | library | at ease: the smith (his hammer in his fist), the supplier, the second weapons' seller, the sparring master and nobody else | arms crossed on the chest, the weight on one leg; the smith's hammer stands over his shoulder out of the fold, which reads as a smith's |
+| `talk` | library | at ease: the weapons' seller and the fine goods' seller | the hands before the body, turning as somebody's who is telling a price; it loops in three seconds and is the same sentence every time |
+| `akimbo` | keyed | at ease: the armour's seller (the lent Ironclad had it for an hour: with his tower shield on that arm it swung across his belly) | the hands on the belt, elbows out and a little back; keyed on the idle, so the body breathes and the arms do not |
 
 **Tried and not shipped** (the clips are not in the set): the library's armed idle on
 standing legs (bowed forward with the arms spread: its lean belongs to its crouch), the
@@ -610,10 +636,17 @@ draws (the row's clip on its legs). A blow, a cast and a death pass through lowe
   way the body moves (the free tiers have no strafe); under a blow they are those too.
 - **A musket's shot**: its script is one tick long (the bolt at 0 ms), so no stance shows;
   what is seen of a gunman is the aim he stands and runs in.
-- **Town idles** (arms folded, talking): a row is chosen by state, hold and ability, and a
-  townsman is none of those. The zone names what a body is now (`Look.body`, CONTENT.md
-  3.2); what is missing is a play row that goes by it (`model = "smith"`, as `ability` is
-  a list of keys in the set: a version 3) and the look's key in `Motion`.
+- **A smith at work, a keeper at a counter, a body that sits or leans** (2026-12-24). The
+  town's people stand at ease by their looks' own rows (above), and that is all the free
+  tiers give a standing townsman: arms folded and talking. They have a man leaning on a
+  rail (it leans on nothing where no rail is, and a stall's counter is lower), a seated
+  man (a chair nobody has), a woodcutter's two-handed swing (sideways at a tree: not a
+  hammer's on an anvil) and farm work. What is missing: a one-handed hammer blow down on
+  an anvil and the anvil where the smith faces it (he stands with his back to it, the
+  map's post), hands on a counter at a counter's height, weighing or showing a ware, a
+  sweep, a lean against a wall, a seat on a bench, and a second and third "talking" so
+  that two sellers do not say the same sentence. A lent Mender and Frostweaver wear a
+  body's look, which no row can name: they stand in everybody's idle.
 - **The left hand on a two-hander during another hold's ability clip** (a kick with a
   greataxe is the idle's one-handed arm), and **fingers**, of which the rig has none.
 
@@ -725,6 +758,14 @@ in `format.rs`), and the client's own cap on GPU memory counts it at its size.
 > number in the table below is of the **old** ceiling (3,486 triangles). The new one has had only
 > `--software` and runs on a loaded machine, whose frame rates do not belong here. On a quiet
 > reference machine, `scripts/check-avatars.sh --gate-fps` gives the numbers that replace them.
+>
+> **2026-12-24, on the reference player machine** (the director's PC: A10-7800, GTX 1060 6 GB;
+> BUILDING.md, "The reference machine", has the method and every figure): the gate's scene at
+> the new ceiling, headless at 1920×1080 on a quiet machine, a hundred avatars of 8,364
+> triangles: 368 fps, a 99th percentile of 3.5 ms (3.3 to 4.7 over five runs), a slowest frame
+> of 5.7 ms, 171.9 MB of RSS, 87.8 MB of models on the GPU; at 2560×1440: 319 fps and 4.1 ms.
+> The official bodies of before the campaign against today's, a hundred in view: 2.03 against
+> 2.63 ms a frame. The windowed run on the reference iGPU is still pending.
 
 **Measured 2026-10-01, at the ceiling of 3,500 triangles,** on the reference machine (Ryzen 7 4800U, Radeon Vega iGPU, RADV;
 1280 × 720; PLAN.md 11.10 has the full list):

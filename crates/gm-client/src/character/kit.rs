@@ -1,4 +1,4 @@
-use super::*;
+use super::shared::*;
 
 /// The kit's lists side by side under its budget: the weapons; the secondaries over
 /// the guards (or none); the actives, in two lists where there is room. A click puts

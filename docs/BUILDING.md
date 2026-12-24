@@ -84,6 +84,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--headless` | render offscreen, no window; used by CI |
 | `--software` | force the software Vulkan adapter (lavapipe) |
 | `--no-scenery` | the map's props are not drawn (LOOK.md 16): what they cost, by difference. A page of a dev build takes `?no-scenery=1` |
+| `--stalls N` | headless and offline: N stalls open on the first tiles of the map's market, as a zone would tell them (LOOK.md 17.3): a market street to look at and to measure. With `--stall-boxes` (or `--no-scenery`) they are the boxes a stall was; `--stall-boxes` does the same to a zone's stalls |
 | `--size WxH` | window or offscreen size (default 1280x720) |
 | `--screenshot out.ppm` | headless only: write the last frame as a binary PPM |
 | `--connect ADDR` | join a zone instead of playing offline (see Multiplayer) |
@@ -125,6 +126,14 @@ parsed by `scripts/check-perf.sh` and `scripts/check-avatars.sh`. `slowest_frame
 of the frame behind `frame_ms_max`: a hitch at the start is a warm-up, one in the middle a stall.
 With a crowd wearing models, frames count once every model is on the GPU. Frame times
 in windowed mode are CPU-side (submit to submit) and, with vsync off, they track GPU throughput.
+A headless frame ends by waiting for the GPU to finish it, and since 2026-12-24 the headless
+bench says the two apart in one more line: `cpu_ms_*` (from the frame's start until its
+commands are submitted: the processor's work) and `gpu_wait_ms_*` (from there until the GPU is
+done), each as mean, median, 99th percentile and maximum, and `process_cpu_ms_avg`, the
+processor time the process was given a frame (user and system time of all its threads from
+`/proc/self/stat`, so the driver's too). The first two are by the clock and hold whatever
+time the client was kept off a busy processor; the third does not. No gate reads the line
+("The reference machine" below does).
 A monitor in DPMS standby lowers iGPU clocks; wake it (`xset dpms force on`) before measuring.
 
 Running from a terminal without a display (ssh, tty): set `DISPLAY=:0` to use the desktop
@@ -210,14 +219,18 @@ cargo run --release -p gm-server -- --map assets/maps/built/arena.bsp --listen 1
 cargo run --release -p gm-server -- --map assets/maps/built/test_room.bsp --listen 127.0.0.1:4434 --cert-out zone-b.der \
     --hub 127.0.0.1:4400 --hub-cert hub-cert.der --zone-id room-b --zone-secret s3cret
 
-# terminal 4: you. --register creates the account the first time; the character is created with
-# the --build preset if it does not exist. GM_TRAVEL_TO=room-b makes the T key ask for a transfer.
-GM_TRAVEL_TO=room-b cargo run --release -p gm-client -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der \
-    --user you@example.com --password 'at least 8 chars' --register --character Pezo --zone arena-a --build blade
+# terminal 4: you. The client's own screens make the account and the character. (With --character
+# NAME --zone ID it enters with that character at once.) GM_TRAVEL_TO=room-b makes the T key ask
+# for a transfer.
+GM_TRAVEL_TO=room-b cargo run --release -p gm-client -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der
 
-# a bot that logs in, plays 4 s in arena-a, travels to room-b, plays on, logs out
-cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user bot@example.com --password botbotbot \
-    --register --character Botko --zone arena-a --travel-to room-b --travel-after 4 --secs 12 --behaviour duelist
+# a bot that logs in, plays 4 s in arena-a, travels to room-b, plays on, logs out. A preset
+# (--builds here, --build of gm-client) is made for a bot's account only: the first line makes
+# the account, by an operator's hand (HUB.md 2.1), and it logs in from this machine only.
+export GM_BOT_PASSWORD='at least 8 chars'
+cargo run --release -p gm-hub -- --database-url postgres://localhost/gamengine --bot-accounts botko@bots.test
+cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user botko@bots.test \
+    --character Botko --zone arena-a --travel-to room-b --travel-after 4 --secs 12 --behaviour duelist
 ```
 
 Zones started without `--hub` still run open (empty tokens, builds live for the session), which
@@ -373,6 +386,9 @@ cargo run --release -p gm-server -- --map assets/maps/built/town.bsp --listen 12
 
 # 100 distinct avatars at the budget ceiling, uploaded, approved and worn by avatar-000..099@bots.test
 cargo run --release -p gm-tools -- model synth --count 100 --out /tmp/avatars
+# (their accounts are bots', made by an operator first: HUB.md 2.1)
+GM_BOT_PASSWORD=avatar-password cargo run --release -p gm-hub -- --database-url postgres://localhost/gamengine \
+    --bot-accounts "$(printf 'avatar-%03d@bots.test,' $(seq 0 99))"
 cargo run --release -p gm-tools -- hub seed-avatars --dir /tmp/avatars --count 100 --user mod@example.com --password '...'
 
 # the bots stroll around the square; the first twelve open stalls
@@ -516,8 +532,9 @@ A stall is opened standing on a market tile (`B`; `N` closes it), filled from th
 it (`E`, **Buy**). A bot can keep one for a test:
 
 ```sh
+GM_BOT_PASSWORD=keeper-password $HUB --bot-accounts keeper@bots.test    # a bot's account (HUB.md 2.1)
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user keeper@bots.test \
-    --password keeper-password --register --character Keeper --zone town --bots 1 --stalls 1 --sell-at 12000 \
+    --password keeper-password --character Keeper --zone town --bots 1 --stalls 1 --sell-at 12000 \
     --secs 900 --behaviour stroll --maps-dir assets/maps/built
 # its log says where its stall stands ("stall stands ... x= y= z= yaw="); whatever it is
 # handed that can be worn, it lists at 1 g 20 s
@@ -539,10 +556,12 @@ body's party does not change, and nobody who left a fight comes back into it.
 A bot can be the other person:
 
 ```sh
+export GM_BOT_PASSWORD='at least 8 chars'
+cargo run --release -p gm-hub -- --database-url postgres://localhost/gamengine --bot-accounts ana@bots.test,bojan@bots.test
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user ana@bots.test \
-    --password ana-password --register --character Ana --zone town --behaviour hold --invite Bojan --secs 60
+    --character Ana --zone town --behaviour hold --invite Bojan --secs 60
 cargo run --release -p gm-bot -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --user bojan@bots.test \
-    --password bojan-password --register --character Bojan --zone town --behaviour hold --sociable \
+    --character Bojan --zone town --behaviour hold --sociable \
     --trade-for 300 --secs 900
 # --sociable: joins whoever invites, answers a party's line with "aye" and a whisper with
 # "psst yourself"; --trade-for SILVER: offers the newest thing it carries and accepts when
@@ -557,7 +576,7 @@ In a UI script the key is `key P`, and the pages are called `people`, `trade` an
 Hetzner Cloud server (cx23, Debian 13), the page at `https://game.nimbus-development.hr/`.
 It is `scripts/dev/play.sh` under another start: `play.sh run --public NAME`, as the user
 `gm` from `/home/gm/gamengine`, the play directory in `/home/gm/.local/share/gamengine/play`
-(the database, the hub's key, the zone secret, the logs). **Every account and character is in
+(the database, the hub's key, the zone secret, the bots' password, the logs). **Every account and character is in
 that directory's Postgres: nothing in the scripts wipes it, and `--fresh` is never passed
 there.**
 
@@ -585,7 +604,9 @@ What a public start differs in from `--lan` (play.sh `start --public NAME`):
   with from outside.
 - **Who gets in.** `--web-origin https://NAME`: sessions from that page only. The hub's own
   login limiter (10 a minute an address; `--lan` and a local stack pass 1000). The zone
-  secret is the stack's random one. `web` serves the page to Caddy on loopback and nothing
+  secret and the bots' password are the stack's random ones (`zone-secret`, `bots-password`
+  in the play directory), and the bots' accounts log in from the server itself only (HUB.md
+  2.1). `web` serves the page to Caddy on loopback and nothing
   else to the network (no page by address, no self-signed certificate). sshd takes keys only.
   A Hetzner Cloud Firewall (`cloud.sh firewall`, free) lets in 22, 80, 443/tcp, 443/udp, the
   game's eight UDP ports (24500 to 24507: the hub's QUIC and WebTransport, two a zone) and
@@ -736,6 +757,45 @@ explain. The browser builds have caps and no baseline (`[web]`, `SIZES_ONLY=1
 scripts/check-web.sh`); every client pull request reports what it adds to the native client
 and to both of them.
 
+## CI's binaries: fetched, not built again (2026-12-24)
+
+The fast lane (`ci.yml`) builds the release client and both browser builds on every push to a
+pull request and to `main`, to measure them. It keeps them now, with the servers beside them,
+as three artifacts named by the head commit, for **three days**:
+
+| Artifact | Made by | Holds |
+|---|---|---|
+| `client-SHA` | the `sizes` job, also when a size gate failed | `gm-client` |
+| `web-SHA` | the `sizes` job | what a page serves of `target/web/`: `index.html`, `boot.js`, both `.wasm` with their glue, `assets/` |
+| `servers-SHA` | the job `release servers and tools` | `gm-hub`, `gm-ingest-worker`, `gm-server`, `gm-bot`, `gm-tools`, `examples/clipboard` (the screens gate's) |
+
+```sh
+scripts/dev/ci-bin.sh 176 target/ci-176                    # a pull request, a pushed branch or commit, or HEAD
+scripts/dev/ci-bin.sh HEAD target/ci-mine client           # the client alone (also: servers, web)
+scripts/dev/stage.sh up  --slot 6 --bin target/ci-176      # and run, journey, web: the same --bin
+
+# the gate scripts run target/release and target/web: in a worktree with no release build of its own
+mkdir -p target/release && ln -sfn "$PWD"/target/ci-176/{gm-*,examples} target/release/ && ln -sfn ci-176/web target/web
+SKIP_BUILD=1 SKIP_TESTS=1 scripts/check-items.sh --desktop
+```
+
+- An artifact is there as soon as its own job is done: ask before the tests have finished.
+  Exit 3 means "not built yet", 4 "GitHub has none" (expired, the job failed, a run older than
+  the artifacts), each with what to do about it.
+- **What a pull request builds is its head merged with the `main` of that moment**, not the
+  head. `DIR/BUILT-FROM` names all three commits. A stage plays the maps and content of
+  `DIR/../..` when there are some there, so a directory under the checkout's `target/` plays
+  that checkout's; when they are not the ones the binaries were built with, `ci-bin.sh` says so
+  and names the merge that makes them the same.
+- A directory holds one commit's binaries: another commit's are refused, and so is a directory
+  with binaries that did not come from there. A new push is a new directory; `cargo clean`
+  takes them all.
+- The servers' job is not one of `main`'s required checks and no gate: a merge does not wait
+  for it. It reads the cache the desktop gates write on `main` and writes none (the
+  repository's 10 GB of cache are full). An upload that fails does not fail the `sizes` job.
+
+Still built here: a debug build for the tests, and a branch that is not pushed.
+
 ## A stage per slot: the whole game, played by script, in pictures (2026-12-23)
 
 `scripts/dev/stage.sh` is how a change to a screen, a map or a model is **looked at**: a
@@ -766,13 +826,13 @@ scripts/dev/stage.sh down --slot 6
 
 | Command | What it does |
 |---|---|
-| `up --slot S [--bin DIR] [--fresh] [--people "GROUPS"]` | The stack on the slot. The town gets a stall keeper, Bojan, two strollers, and the arena four duelists (`--people` names other groups of `play.sh`'s `GM_PLAY_PEOPLE`; `""` nobody); the dummies, the smith and the sparring master are the zone's own. `--fresh` wipes the slot's accounts and characters. `--bin DIR`: another checkout's `target/release`; its maps and content are then played too (`DIR/../..`), and later commands on the slot use the same binaries. |
+| `up --slot S [--bin DIR] [--fresh] [--people "GROUPS"]` | The stack on the slot. The town gets a stall keeper, Bojan, two strollers, and the arena four duelists (`--people` names other groups of `play.sh`'s `GM_PLAY_PEOPLE`; `""` nobody); the dummies, the smith and the sparring master are the zone's own. `--fresh` wipes the slot's accounts and characters. `--bin DIR`: another checkout's `target/release`; its maps and content are then played too (`DIR/../..`), and later commands on the slot use the same binaries. A directory `scripts/dev/ci-bin.sh` filled is one too ("CI's binaries" above). |
 | `down --slot S`, `status --slot S` | |
 | `run --slot S --script FILE --out DIR [--size WxH] [--settings FILE] [--name NAME] [--timeout SECS] [-- CLIENT ARGS]` | An Xvfb of the run's size on the slot's display, the client on the software GPU with no sound and a settings file of this run alone (the slot's hub in it; `--settings` gives another), playing `FILE` with `--shots DIR`. The pictures are packed after the run (the client stores them, 6 MB each) and each is checked: there, decodable, not one flat colour. The client's log is `DIR/NAME.log`. Exit 0 only when the script reached `quit` and every picture is good; a failure prints the script's line, the step it was in and what the screen showed. `-- --offline --map assets/maps/built/town.bsp` runs without a stack. |
 | `journey --slot S --out DIR [--mode action\|rpg\|fps] [--body KEY] [--only "NN NN"] [--character NAME]` | The parts of `scripts/dev/journey/` in order, with what an operator does between them (below). A new account and character each time (`Sola175513`: body, mode, the time), so it runs again without `--fresh`. `--only "20 30" --character NAME` runs those parts for a character an earlier journey into the same `DIR` made. |
 | `sheet DIR [--out FILE] [--cols N]` | A contact sheet (`DIR/sheet.png`), 480-wide thumbnails, four a row. |
 | `diff DIR DIR...` | Per picture of the first directory: the share of pixels that differ from the same name in the others (a channel more than 8 of 255 apart) and the box around them. |
-| `web --slot S --out DIR [--build webgl\|webgpu]` | The first beats in a browser build (`scripts/build-web.sh` first; Node 22 or later): the page's own form, a body, the build, the list, the town, the menu, in headless Chromium at a 1920×1080 page. `webgl` (the default) runs on Chromium's software GPU; `webgpu` on the machine's GPU, because the software GPU leaves a WebGPU canvas white in a picture of the page. A page's pictures are its driver's: `say shot NAME` in `journey/web.ui`, taken by `web-run.mjs --shots DIR` when it reads the line, so a `sleep` stands on both sides of each. |
+| `web --slot S --out DIR [--build webgl\|webgpu] [--bin DIR]` | The first beats in a browser build (`scripts/build-web.sh` first, or `--bin DIR` with a `web/` in it from `scripts/dev/ci-bin.sh`; Node 22 or later): the page's own form, a body, the build, the list, the town, the menu, in headless Chromium at a 1920×1080 page. `webgl` (the default) runs on Chromium's software GPU; `webgpu` on the machine's GPU, because the software GPU leaves a WebGPU canvas white in a picture of the page. A page's pictures are its driver's: `say shot NAME` in `journey/web.ui`, taken by `web-run.mjs --shots DIR` when it reads the line, so a `sleep` stands on both sides of each. |
 | `place --slot S NAME ZONE X,Y,Z YAW`, `play --slot S ARGS...` | An offline character put somewhere (asked again for six seconds while the zone it left still holds it); `play.sh` on the slot (`give NAME`, `rite NAME FORM`, `gm EMAIL`, `hub ARGS`, `psql ARGS`). |
 
 **The journey** is small scripts, one a sitting of a player, that whoever changes a screen
@@ -832,6 +892,239 @@ hotbar identical to the bit in all ten; what differed was the world behind them 
 1.67% of a frame: strollers, a breathing body) and the backdrop of the characters'
 screen, which turns with the clock (32%). Ten offline runs of four pictures: forty files
 of four hashes.
+
+## The reference machine: the director's own PC (2026-12-24)
+
+The machine the game is played on is where its frames are measured: an AMD A10-7800 (four
+threads, a 2014 processor), 23 GB of memory, an NVIDIA GTX 1060 6 GB (driver 550.163.01,
+Vulkan), Arch Linux, two screens of 2560×1440. A slow processor and a decent GPU: what a
+player has. The build machine's own iGPU is the other reference (`--gate-fps` in the gate
+scripts, "the reference iGPU" in `budgets.toml`), and it is rarely quiet enough to measure on.
+
+```sh
+cargo build --release -p gm-client -p gm-tools --locked   # here; nothing is ever built on the PC
+scripts/dev/reference-pc.sh status                        # its GPU, its load, whether anything of ours runs there
+scripts/dev/reference-pc.sh run                           # copy, wait for a free GPU, measure, print the table
+scripts/dev/reference-pc.sh run --bin DIR --tree DIR      # another build: its binaries, and the checkout whose assets it draws
+scripts/dev/reference-pc.sh run --extra "--air plain"     # every scene with more client arguments: a variant to compare
+MAX_LOAD=2 scripts/dev/reference-pc.sh run --wait 120     # also wait for a quiet processor (a nightly run)
+scripts/dev/reference-pc.sh table DIR                     # the table again from a run's directory
+```
+
+**How a bench runs there without a window.** `gm-client --headless` renders into a texture
+of its own on whatever adapter wgpu gives it; `--software` only chooses the adapter, so
+nothing had to be untied. With no surface there is no window, no X connection, no settings
+file read, no sound device opened and no log beside his settings. On the PC the only Vulkan
+driver is NVIDIA's, which renders offscreen with no display server at all, so the adapter
+is the 1060 (`bench: mode=headless adapter="NVIDIA GeForce GTX 1060 6GB" backend=Vulkan
+device_type=DiscreteGpu`; the table refuses a row that says anything else). A headless
+frame ends by waiting for the GPU to finish it, so its time is the processor's work and the
+GPU's together, with no presentation and no vsync in it; since this date the bench also
+says them apart (`bench: cpu_ms_*`, `gpu_wait_ms_*`, `process_cpu_ms_avg`: "Client flags"
+above). What a headless bench does **not** draw: the HUD and the screens, a zone's effects,
+and the window's presentation. A window on that machine would be on his screen or on an X
+server of ours, which gets no GPU beside his: neither is done.
+
+**What the script does.** From the build machine it copies the release client, `assets/built`,
+`assets/maps/built`, `assets/textures`, a hundred generated avatars at the triangle ceiling
+(`gm-tools model synth`, made here, kept in `target/avatars/100` as `check-avatars.sh` keeps
+them) and itself to `~/gm-reference/` on the PC (`rsync` over SSH; the directory is 102 MB
+after a morning's runs; `--delete` only inside `build/` and `avatars/` there), then runs its
+other half there. The standard set, at 1920×1080 and at the size of his screen (read from
+`/var/log/Xorg.0.log`, a file anyone may read; his display is never asked):
+
+| Scene | What it is |
+|---|---|
+| town, arrival | where a newcomer first stands, in the Yard (`--start 0,-1632,40,90`); the camera turns once round in 1,080 frames |
+| town, the Square | `--start 0,-420,40,90`, once round |
+| dungeon, the Hall | `--start -520,0,-120,0`, once round |
+| dungeon, the Warden's Chamber | `--start 1152,-380,-344,270`, once round |
+| town, 48 bodies | the avatars gate's scene (`--crowd 48 --crowd-dir … --cache-mb 32`): 48 distinct avatars of 8,364 triangles, 1,200 frames |
+| town, 100 bodies | the same with 100: 836,400 triangles of bodies a frame |
+
+Each scene is run once without being timed (the files come off the disk, the driver's
+shader cache fills, the process's share of the GPU's memory is read five times a second
+with `nvidia-smi`, and the last frame is kept as a picture, so that what was measured can be
+looked at), then `--runs` times (three) with nothing reading over it. The table has the
+median of the timed runs for each figure of the client's `bench:` lines, the 99th percentile
+with the runs' lowest and highest, and the budgets beside them: `[client]` and `[avatars]`
+`min_fps` (60), `[avatars] max_frame_ms_p99` (16 ms), `[client] max_rss_bytes` (200 MiB).
+`--gate` makes a miss the script's exit status; by default it only says so. Everything is
+kept under `target/reference-pc/TIME/` (`results.tsv`, `table.md`, the client's logs, the
+pictures).
+
+**His session comes first.** The rules the script keeps, and anyone who runs anything there:
+
+- Nothing outside `~/gm-reference/` (and `~/gm-ai/` for the model-generation experiment).
+  The client he plays is `~/Downloads/gamengine-client`, which only `play.sh push` writes.
+  The driver's shader cache and anything a library would put in his home go to
+  `~/gm-reference/xdg/` (`XDG_CACHE_HOME` and its kin).
+- Never a `DISPLAY`, never his programs, no system package, no sudo. Nothing is built there.
+- Before every scene the GPU is read (`nvidia-smi`, the busiest of five readings a second
+  apart). More than 40 % busy, or less than 3 GB of its memory free: he is playing or
+  rendering, and the run waits, looks again every three minutes (`POLL`), and after an hour
+  in all (`--wait`) gives up, says what it saw and exits 3. `MAX_LOAD` adds the processor's
+  one-minute load to that test; it is off by default because he works on that machine all
+  day and a run would seldom start.
+- One campaign job on that GPU at a time: an exclusive `flock` on
+  `~/gm-reference/gpu.lock`, held for one scene at one size (seconds) and released between
+  scenes, so that another job can take its turn (`flock -w 3600
+  ~/gm-reference/gpu.lock nice -n 19 COMMAND` is all it needs). One reference run at a time:
+  `~/gm-reference/run.lock`.
+- Everything at `nice 19`. A client that does not end is killed after five minutes; when
+  the run ends, however it ends, nothing of ours is left running (`status` says so: it
+  lists every process whose program is under `~/gm-reference/`). The half on the PC says a
+  word a second to the half that started it, so a lost connection ends it and its client
+  within seconds (tried with `kill -9` of the local `ssh` in the middle of the hundred
+  bodies: client gone, lock free, cache empty 3 s later).
+- Removal: `rm -r ~/gm-reference` on the PC, by hand. The script writes nowhere else.
+
+Reviewed by Gemini (2026-12-24, the script alone): eight findings. Taken: what is left at
+the end is found by its program's path and ended, then killed; a client past its five
+minutes is killed if asking does not end it; temporary files go to `~/gm-reference/tmp`
+(`TMPDIR`); the table's Python does not fall over a run without frame times or an empty
+field; the cache's cap is checked before it is sent as an argument. Answered another way:
+"emptying the cache at the end races another run" by `run.lock`, since the cache is emptied
+for the next scene too.
+
+**Reading the numbers.** He works on that machine (his own builds and programs), so its
+four threads are seldom free, and at `nice 19` the client is the first to be put aside:
+the table's last column but one says what the GPU held and what the load was when the scene
+began. A median frame survives that; a 99th percentile and a maximum are upper bounds, and
+the lowest of the runs is the nearest to the machine alone. `process_cpu_ms_avg` is the
+processor time the frames were given, whoever else wanted the processor, and is the figure
+to compare two builds by.
+
+### Measured there (2026-12-24, main `aa2c79c8`: the air, the tiles, the 9,000-triangle bodies, the scenery drawn)
+
+A quiet hour on that machine (load 0.9 to 1.8 of four threads; the owner's desktop held
+1.2 GB of the GPU's memory and up to 8 % of the GPU), five timed runs a scene, this
+branch's release client (main with the bench's new line; 11,045,232 bytes). Milliseconds:
+
+| Scene | Size | fps | Frame: mean | median | p99 (the runs' lowest to highest) | max | To submit | GPU wait | CPU time | Peak RSS MB |
+|---|---|---|---|---|---|---|---|---|---|---|
+| town, arrival (35 props drawn) | 1920×1080 | 2,388 | 0.42 | 0.41 | 0.77 (0.54 to 0.79) | 2.45 | – | – | – | 156.6 |
+| | 2560×1440 | 1,497 | 0.67 | 0.63 | 1.14 (1.00 to 1.47) | 2.67 | 0.09 | 0.53 | 0.13 | 158.7 |
+| town, the Square (18 props) | 1920×1080 | 2,403 | 0.42 | 0.41 | 0.70 (0.51 to 0.90) | 2.48 | 0.08 | 0.32 | 0.10 | 158.4 |
+| | 2560×1440 | 1,466 | 0.68 | 0.64 | 1.46 (1.30 to 1.60) | 2.77 | 0.09 | 0.53 | 0.14 | 158.6 |
+| dungeon, the Hall (14 props) | 1920×1080 | 2,482 | 0.40 | 0.39 | 0.75 (0.72 to 0.85) | 2.50 | 0.08 | 0.31 | 0.10 | 154.8 |
+| | 2560×1440 | 1,550 | 0.65 | 0.60 | 1.34 (1.12 to 1.69) | 2.74 | 0.09 | 0.51 | 0.12 | 154.5 |
+| dungeon, the Warden's Chamber (8 props) | 1920×1080 | 2,627 | 0.38 | 0.36 | 0.77 (0.74 to 0.92) | 2.38 | 0.07 | 0.29 | 0.09 | 154.5 |
+| | 2560×1440 | 1,712 | 0.58 | 0.56 | 1.27 (1.04 to 2.17) | 3.22 | 0.07 | 0.48 | 0.10 | 155.1 |
+| town, 48 bodies (401,472 triangles of bodies) | 1920×1080 | 741 | 1.35 | 1.31 | 2.06 (1.82 to 4.15) | 4.79 | 0.75 | 0.53 | 0.82 | 171.2 |
+| | 2560×1440 | 512 | 1.96 | 1.86 | 3.70 (2.41 to 6.28) | 6.45 | 1.01 | 0.84 | 1.06 | 171.3 |
+| town, 100 bodies (836,400 triangles of bodies) | 1920×1080 | 375 | 2.67 | 2.64 | 3.35 (3.30 to 3.63) | 6.06 | 1.80 | 0.82 | 1.89 | 174.8 |
+| | 2560×1440 | 317 | 3.16 | 3.13 | 4.80 (3.56 to 6.47) | 7.57 | 1.99 | 1.11 | 2.11 | 175.9 |
+| **Budget** | | **≥ 60** | (16.7) | | **≤ 16** | | | | | **≤ 209.7** (200 MiB) |
+
+("To submit" and "GPU wait" are the median frame's two parts by the clock: the processor's
+work until the frame is handed to the GPU, and the wait until the GPU has finished it. "CPU
+time" is the processor time the process was given a frame, all its threads.)
+The first row is of the first quiet sitting, an hour earlier, with the scenery branch's
+client as it merged (`f013c8804ca5`, which has no parts in its bench): when this client's
+turn at that scene came, the owner's desktop had 39 % of the GPU and the row read 1,330 fps,
+a median of 0.61 ms and a 99th percentile of 3.30 ms (parts 0.18 and 0.39); the row under
+it, minutes later, was not disturbed.
+
+Every scene is inside every budget: the bare maps by forty times, a hundred bodies at the
+triangle ceiling by six in the mean and by more than three in the 99th percentile. The
+process holds 200 MiB of the GPU's 6 GB in every scene (the driver gives memory in blocks;
+the models of a hundred bodies are 87.8 MB of it by the client's own count). The budget
+with the least room is memory: 176 MB of 200 MiB with a hundred bodies. (The same town is
+130.5 MB on the build machine's iGPU, `budgets.toml [art]`: NVIDIA's driver maps some
+28 MB more into the process.)
+
+**Who pays for a frame.** A bare map is the GPU's: the processor hands the frame over in
+0.07 to 0.09 ms (0.09 to 0.14 of processor time, the driver's threads included) and then
+waits 0.3 ms at 1920×1080 and 0.5 at 2560×1440 for the picture to be filled. A crowd is the
+processor's: a hundred bodies take the A10 1.8 to 2.0 ms to pose, shadow and submit (18
+microseconds a body: the bones, the nine traces under each, a draw call each) and add 0.5 ms
+to the GPU's wait (5 microseconds a body for its 8,364 triangles). On this machine the 1060
+is never the limit; the A10 is the limit of how many bodies are in view, and of nothing
+else a bench draws. (What else the processor does in a played frame, the zone's messages,
+the prediction, the HUD, the sound, is not in a bench.)
+
+The first quiet sitting, an hour earlier with the scenery branch's client as it merged
+(`f013c8804ca5`, no parts in its bench), agrees: the Square 2,349 fps, the Hall 2,494, the
+Warden's Chamber 2,564, a hundred bodies 368 fps with a 99th percentile of 3.51 ms, at
+2560×1440 319 fps and 4.09 ms.
+
+What costs what, in that first sitting (load 0.7 to 2.4), as the median frame in
+milliseconds at 1920×1080 (one variant after another, five runs each; main as it is twice,
+to show what a sitting varies by):
+
+| | As main | again | `--no-scenery` | `--air plain` | `--texture-tier base` | at 320×180 | at 2560×1440 |
+|---|---|---|---|---|---|---|---|
+| town, arrival | 0.405 | 0.404 | 0.371 | 0.434 | 0.393 | 0.132 | 0.618 |
+| town, the Square | 0.411 | 0.406 | 0.355 | 0.415 | 0.391 | 0.161 | 0.647 |
+| dungeon, the Hall | 0.384 | 0.390 | 0.349 | 0.396 | 0.380 | 0.140 | 0.644 |
+| dungeon, the Warden's Chamber | 0.362 | 0.364 | 0.343 | 0.358 | 0.375 | 0.124 | 0.556 |
+| town, 48 bodies | 1.340 | 1.286 | 1.239 | 1.313 | 1.296 | 1.092 | 1.853 |
+| town, 100 bodies | 2.694 | 2.668 | 2.511 | 2.667 | 2.623 | 2.185 | 3.141 |
+
+- **The size of the picture** is most of a bare frame: 0.13 ms at 320×180, 0.40 at
+  1920×1080, 0.62 at 2560×1440, which is 0.13 ms and then 0.13 ms a million pixels. That
+  part is the GPU filling the screen (the tiles with 8× anisotropy, the lightmap, the fog
+  and the sky by pixel), and at his screens' own size it is three quarters of the frame.
+- **The air** (LOOK.md 14): by pixel or by vertex is within 0.03 ms, in either direction
+  (0.36 to 0.43 both ways). It costs this GPU nothing that can be measured.
+- **The tiles** (LOOK.md 15): 512 or 256 a side is 0.01 to 0.02 ms, in either direction,
+  and 3 MB of process memory (156.6 against 153.6 MB in the town).
+- **The scenery** (LOOK.md 16; 8 to 35 props drawn in these views, 10,269 to 44,723
+  triangles, 3 to 19 draws): 0.02 to 0.06 ms a frame on the bare scenes.
+- **A body** at the ceiling is 20 microseconds whatever the size of the picture (a hundred:
+  2.19 ms at 320×180 against 0.13 bare), and a hundred of them are most of their frame
+  (2.3 of 2.7 ms at 1920×1080).
+
+**The raised ceiling.** A hundred bodies wearing the eight official bodies in turn, the
+bodies of before the campaign (`76f3ba0`: 344,628 triangles in the frame) against today's
+(876,479), the same client, town and sitting, five runs each:
+
+| Median frame, ms (fps of the mean) | Before: 3,446 triangles a body | Today: 8,765 | |
+|---|---|---|---|
+| 100 bodies, 1920×1080 | 2.03 (474) | 2.63 (380) | +0.60 ms |
+| 100 bodies, 320×180 | 1.74 | 2.05 | +0.31 ms |
+| 48 bodies, 1920×1080 | 1.19 (828) | 1.30 (741) | +0.11 ms |
+| 48 bodies, 320×180 | 0.90 | 1.05 | +0.15 ms |
+
+Two and a half times the triangles are three tenths more frame with a hundred bodies in
+view and a tenth more with 48: 0.6 ms of the 16.7 a frame has. The 1060 and the A10 have
+no objection to the ceiling.
+
+The same pair once more with this branch's client, for the frame's parts, the owner at work
+again (load 4.6 and 6.2, his own programs on a third of the GPU; five runs each, medians):
+to submit 2.16 ms with either set of bodies, the processor time 2.19 against 2.26 ms a
+frame, the GPU's wait 0.64 against 0.92 ms. The triangles are the GPU's to pay (0.3 ms for
+a hundred bodies); the processor's part does not know how many triangles a body has.
+
+**While he works on it.** Most of the day the machine is not quiet: his own builds and
+programs, load 3 to 9.6 on four threads, and at times a third of the GPU and 2.3 GB of its
+memory for his desktop. Measured in that state the same morning (three runs a scene, main `9f689165` and `aa2c79c8`): the bare
+scenes' median frames 0.38 to 0.71 ms with 99th percentiles of 0.7 to 7 ms; a hundred bodies
+2.9 to 3.5 ms in the median, 3.3 to 4.5 in the mean, and a 99th percentile anywhere from 5
+to 33 ms, with single frames of 76 ms. That is the benches' `nice 19` standing behind his
+compiler, not the renderer: the machine quiet an hour later is the table above. A game he
+plays runs at his own priority and shares the four threads as an equal; what that does to
+a fight is not measured by a bench (see what is not measured, below).
+
+**Not measured**, and what would measure it: the frame of the game as played (the HUD and
+the screens, a zone's effects, the wire, the sound thread, presentation to his screens): a
+bench with a window needs his display. A recorded fight replayed without one (`--replay
+FILE.gmr --headless` draws its bodies, its projectiles and the replay's own HUD) is the
+next scene to add to the set. The old ceiling with a hundred *distinct* models (the gate's
+generator makes only today's 8,364 triangles; the comparison above cycles eight bodies).
+The browser builds on that GPU. Loading: the time from the program's start to the first
+frame, which is where a slow processor shows.
+
+**A nightly run** needs: the PC on at that hour and reachable (whether anything can wake
+it was not looked at); a timer on
+the build machine or a self-hosted runner there, since GitHub's runners cannot reach the
+PC (`MAX_LOAD=1.5 scripts/dev/reference-pc.sh run --bin … --tree … --wait 120 --gate`,
+with the shared release client of main); a place outside the repository where each night's
+`results.tsv` is kept, and a rule to compare with (the median frame or `process_cpu_ms_avg`
+a fifth over the median of the last seven nights; the 99th percentile against 16 ms only
+means something on a quiet machine, which `MAX_LOAD` waits for and may not get: exit 3 is
+"not measured", not a failure); and the owner's word that his nights are ours.
 
 ## Where the long code went (2026-10-15)
 
@@ -972,8 +1265,16 @@ Dungeon Road and its gate.
 - **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
   one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
   down) and `open:arena` (raised): the client draws the one the character's journey says
-  (LOOK.md 16.1). What is made of brushes stays so: the well, the signposts (their arms point
-  where the places are), the fence, the long rack, the lanterns, the awnings, the signs.
+  (LOOK.md 16.1).
+- **What was brushes and is a model is both** (LOOK.md 17): the well's roof, the signposts,
+  the lanterns, the two hanging signs, the anvil, the smith's tools, the long rack and the
+  range's fence are built of the brushes they were, every face `trigger` (`unseen(..)`:
+  solid, shadowing, not drawn), and `props.rs` stands the pack's model over them without a
+  collider of its own. So the nav graph is what it was (3,916 nodes) and a model is scaled
+  to its brushes, not the other way. A new thing of this kind in the town is written the
+  same way only if something already stands on its ground; else it is a prop with its
+  row's colliders, as the cart is. An unseen brush must be a detail (`m.detail`): one of
+  the world cuts a hole in the floor under it.
 - **Surfaces** are one table (`surf` in `town.rs`): new tiles are put in there.
 - **What no eye reaches is `skip`** (`houses.rs`, `BEHIND`; the far slopes marked
   `unseen`): solid, undrawn, no lightmap. Drawing it cost 0.5 MB. Whoever opens a new view
@@ -984,16 +1285,20 @@ Rejected: the three range dummies on one line (the plan's: the 8 m target hid th
 two); a drawn town wall outside the houses (seen from nowhere); a signpost on the axis
 north of the arch (it stood in the first view).
 
-The market's awnings are on the houses round it: a stall brings its own roof, and one of
-brushes over a tile gave every occupied stall two. The boards on the signposts and over the
-tavern's and the smithy's doors are blank until the interface draws the `gm_sign` words.
+The market's awnings are on the houses round it: a stall brings its own roof (the pack's `stall`, drawn by the client where a keeper opens one: LOOK.md
+17.3), and one of brushes over a tile gave every occupied stall two. The boards on the
+signposts are blank until the interface draws the `gm_sign` words on them (where each
+board is: LOOK.md 17.4); the tavern's and the smithy's hanging signs have no words.
 The banners and awnings are plain cloth and a dark band: `base.wad` has no red or blue one.
 
 A town that is not one open space needs its bots to find their way (`gm-bot`): a vendor
 walks to its tile by the nav grid; a stroller walks legs of it within 420 units of where it
 first stood, and never a way that comes within a fighting creature's sight and 64 units
-more (`stroll.rs`). It never jumps, steps on nothing higher than 12 units, and turns to go
-elsewhere when somebody is in its way: the grid knows of walls, not of people. `play.sh` stands its people in the Square: a character that has never
+more (`stroll.rs`). It walks: a fifth of its speed (`stroll::PACE`, some 60 units a
+second, which the stride draws as a walk; until 2026-12-24 three fifths, and the town
+jogged), and a leg may take 36 seconds. It never jumps, steps on nothing higher than 12
+units, and turns to go elsewhere when somebody is in its way: the grid knows of walls, not
+of people. `play.sh` stands its people in the Square: a character that has never
 been anywhere arrives in the Yard.
 
 ### The title scene (2026-12-24)

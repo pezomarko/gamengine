@@ -10,6 +10,7 @@ mod market;
 mod moderation;
 mod zones;
 
+pub use accounts::{bot_accounts, hash_password};
 use zones::Hello;
 
 use std::collections::HashMap;
@@ -69,6 +70,10 @@ pub struct HubConfig {
     pub session_secs: u64,
     /// `Register`/`Login` attempts per minute per source address.
     pub auth_per_minute: f64,
+    /// Accounts one address may make in a day (ECONOMY.md 9.2), beside `auth_per_minute`:
+    /// what the journey pays it pays every account, and an account costs nothing. Kept in
+    /// memory: a hub that starts again counts from nothing.
+    pub accounts_per_day: u32,
     /// Economy requests one account may make a second, with four seconds' worth in hand
     /// (ITEMS.md 4): each is a transaction, and a session is all it takes to ask.
     pub econ_per_second: f64,
@@ -140,6 +145,9 @@ pub const NAMES_BURST: f64 = 8.0;
 /// Wrong zone secrets one address may send before its hellos are refused unread.
 const ZONE_GUESSES: f64 = 5.0;
 
+/// How long an account counts against the address that made it (`accounts_per_day`).
+const A_DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
 /// Whether two secrets are the same, in a time that depends on their lengths only.
 fn same_secret(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
@@ -149,6 +157,11 @@ fn same_secret(a: &str, b: &str) -> bool {
         differ |= usize::from(std::hint::black_box(x));
     }
     differ == 0
+}
+
+/// Whether a peer is on this machine: one of the stack's own programs, its zones and bots.
+fn own_machine(ip: IpAddr) -> bool {
+    ip.to_canonical().is_loopback()
 }
 
 struct Bucket {
@@ -176,6 +189,8 @@ struct State {
     sessions: HashMap<SessionId, Session>,
     zones: HashMap<ZoneId, ZoneEntry>,
     buckets: HashMap<IpAddr, Bucket>,
+    /// When each address made its accounts of the last day (`Hub::account_allowed`).
+    accounts_made: HashMap<IpAddr, Vec<Instant>>,
     /// Wrong zone secrets, per source address (`Hub::zone_hello_allowed`).
     zone_buckets: HashMap<IpAddr, Bucket>,
     econ_buckets: HashMap<AccountId, Bucket>,
@@ -195,6 +210,8 @@ impl State {
             self.zone_buckets.retain(|_, b| fresh(b));
             self.econ_buckets.retain(|_, b| fresh(b));
             self.name_buckets.retain(|_, b| fresh(b));
+            self.accounts_made
+                .retain(|_, made| made.last().is_some_and(|t| now.duration_since(*t) < A_DAY));
             self.last_sweep = Some(now);
         }
     }
@@ -712,7 +729,7 @@ impl Hub {
 
     /// Whether the per-address limiters leave this peer alone (`own_machine_free`).
     fn unlimited(&self, ip: IpAddr) -> bool {
-        self.own_machine_free && ip.to_canonical().is_loopback()
+        self.own_machine_free && own_machine(ip)
     }
 
     /// Token bucket per source address for `Register` and `Login`.
@@ -729,6 +746,32 @@ impl Hub {
             last: now,
         });
         b.take(now, per_min / 60.0, per_min)
+    }
+
+    /// Whether this address may make one more account today (`accounts_per_day`). The one
+    /// asked for is counted here, so that of two asked for at once only one is the last;
+    /// `account_not_made` takes it back.
+    fn account_allowed(&self, ip: IpAddr) -> bool {
+        if self.unlimited(ip) {
+            return true;
+        }
+        let mut st = self.state.lock().unwrap();
+        let now = Instant::now();
+        let made = st.accounts_made.entry(ip.to_canonical()).or_default();
+        made.retain(|t| now.duration_since(*t) < A_DAY);
+        let allowed = made.len() < self.cfg.accounts_per_day as usize;
+        if allowed {
+            made.push(now);
+        }
+        allowed
+    }
+
+    /// The account last counted for this address was not made (its name was taken).
+    fn account_not_made(&self, ip: IpAddr) {
+        let mut st = self.state.lock().unwrap();
+        if let Some(made) = st.accounts_made.get_mut(&ip.to_canonical()) {
+            made.pop();
+        }
     }
 
     /// Whether a `ZoneHello` from this address is looked at: an address that sent
@@ -790,9 +833,8 @@ impl Hub {
 
     /// The build a new character is made with: a body's own with the points, the elements
     /// and the mode chosen (nothing bought, as in `SetBuild`: MATRIX.md 20 and 25), or a
-    /// preset by its name. A whole build of the asker's making is nobody's to send. (The
-    /// presets are the bots'. Nothing the hub can trust tells a bot's account from a
-    /// player's, so a preset is made for whoever names one.)
+    /// preset by its name (a bot's account: `create_character` asks). A whole build of the
+    /// asker's making is nobody's to send.
     fn resolve_build(&self, choice: BuildChoice) -> Result<Build, HubError> {
         let bought = || HubError::Invalid(crate::words::NOTHING_BOUGHT.into());
         let build = match choice {

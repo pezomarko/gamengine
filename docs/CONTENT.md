@@ -121,10 +121,12 @@ each the key of a file in 2:
 | `[[forge]]` (items.toml) | `edge`, `fee` | a tier of the forge's fee (ITEMS.md 6.6, 2026-12-24; it was a rule in `gm-content`): a craft whose whole edge is `edge` per mille or less, and above the row before, is forged for `fee` silver. Lowest first; a silver at least and no less than the row before; the last row's `edge` is the cap on a craft, 250, or more. Without a row the content has no forge. The scale the numbers are set against is ECONOMY.md 12.1 |
 | `[[creature]]` | `model` | who it is drawn as (3.2, 2026-12-23): the key of an official look, a row of `avatars.toml` or `models/creatures/<model>.glb`; absent: what stands in for its frame |
 | | `holds`, `off` | the templates in its right and left hand, drawn and nothing more (its blows are its abilities'); without `holds` the prop of its primary, with `""` nothing |
-| | `scale`, `rigid` | how large it is drawn (0.5 to 2, 1 as made; in the manifest, not drawn yet), and `true` for a thing that is no person: since 2026-12-24 its look stands as it was made, reels when it is hit and falls when it is killed, and nothing else (MODELS.md 9.1) |
+| | `scale`, `rigid` | `scale`: for a `boss` and nobody else (the pack refuses it on any other row), how large it is against its model, 0.5 to 2 and 1 as made: drawn that large about its feet with what it holds, and hit that large (3.2, since 2026-12-24; in the manifest and not drawn before). `rigid`: `true` for a thing that is no person: since 2026-12-24 its look stands as it was made, reels when it is hit and falls when it is killed, and nothing else (MODELS.md 9.1) |
+| | `sheathes` | `true`: out of a fight what it holds rests on its back as a player's does (LOOK.md 6.7; the sparring masters, since 2026-12-24). A lent companion's always does; everybody else of the director's stands ready |
 | | `icon` | its portrait; absent: baked from the model |
 | `[[build]]` | `model`, `holds`, `off` | as a creature's: a companion lent of the preset, which no hub dresses |
 | | `icon` | the archetype's picture on the new-character screen; absent: baked from the frame's avatar or mannequin |
+| `[[look]]` (`avatars.toml`, since 2026-12-24) | `model`, `frame` | an official look that no creature's and no preset's row names: `models/creatures/<model>.glb`, ingested for `frame` and listed as a named look (3.2). A trader's: the zone is told who wears it |
 | `[[avatar]]` (`avatars.toml`, since 2026-10-13) | `frame`, `armour`, `model` | `models/avatars/<model>.glb`: the official look of that frame in that armour class, worn by every character of the pair that has no model of its own; one row per pair at most |
 | | `body` | since 2026-10-23 (3.2): the key of the body (BODIES.md 3.1) whose look this row is, worn by every character of that body before the frame's row; one row per body, a model one row's |
 
@@ -247,6 +249,40 @@ in this order: a player's uploaded model, the look named, the body's, what stand
 frame, the mannequin while none has loaded. An older bundle without the look falls through
 to the next. What `holds` and `off` name is only drawn: the shield in the shield-bearer's
 hand is not what blocks.
+
+**A boss is larger than its frame** (2026-12-24, CH-11; the director, 2026-12-23: "bosses
+only"). `scale` on a `boss` creature's row (the Warden's: 1.3) is in the pack
+(`CreatureDef.scale`, `Derived.scale`) and in the manifest, and means two things that are
+kept one. *Drawn:* the client multiplies the body's world matrix by it about the feet
+(`Avatars::scaled`, told every frame from the creature's row, `looks::drawn_scale`), so
+the body, what it wears and what its hands hold are that much larger, and so is its blob
+shadow (`fx::blobs` takes each body's size); what stands over a body stands `(scale - 1) x`
+the frame's height higher (the name, the numbers of a heal) and a wound is drawn at the
+chest's height times it. *Hit:* the zone's hit capsule is the frame's times `scale` about
+the feet (`Capsule::scaled`, in `Player::capsule` and in every rewound capsule of the lag
+compensation), so a blade, a bolt and an area find the body where it is drawn. The Warden,
+a colossus of 18 by 60 units, is hit as 23.4 by 78. *Not scaled:* the hull it walks in
+(a BSP has its hulls: he goes where a colossus goes, and his drawn shoulders stand 7 units
+a side outside it), the radius the minds keep bodies apart by, its speed and what its
+abilities reach (a `reach` is the ability's, and a number of the fight: COMPANIONS.md 15).
+Any other creature with a `scale` is refused by the pack ("only a boss is larger than its
+frame"): a size is a claim about the fight, and the common creature makes none.
+
+**A trader's look** (2026-12-24). A trader is a character with a player's body, kept by a
+bot, so no row of the content says who it is. `[[look]]` rows of `avatars.toml` are
+official looks nobody's row names (the five traders': `keeper`, `quartermaster`,
+`armourer`, `weaponsmith`, `outfitter`, each a person of 7.3), ingested and listed as named
+looks like a creature's. The zone is told who wears which: `gm-server --keeper-look
+NAME=LOOK` (once a trader; `scripts/dev/play.sh` passes the five by the names its people
+have in that stack's database). A character of that name that the hub hands the zone is
+announced in that look (`Look.body`), at its stall and away from it, and so is the figure
+drawn at its stall while it is away. Nothing of the character changes, no row of a
+database is written, and a zone without the flag draws the trader as the body it is: the
+look is the stack's to give, like a game master's hand (`--gm`). *Rejected:* a preset
+`trader` with a `model` (the zone knows a companion's preset, not a character's: a stored
+build does not name the preset it was made from, and all five would be one preset's one
+look anyway); the look in the hub's stall summary (a migration and a protocol byte for
+five rows that a flag says).
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -385,13 +421,16 @@ Decided by the director on 2026-12-23, on the journey lead's plan:
 | Arrival | `arrival` | nothing: the Attack, the Guard and the Body skill are there from the start | – |
 | The Yard | `yard` | the Second move | 1 silver |
 | The Gate | `gate` | the Weapon skill (the weapon's spell), earned before the Hall's pack | – |
-| The Hall | `hall` | – | 3 kits, 2 silver, the shot filled |
+| The Hall | `hall` | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
 | The Antechamber | `antechamber` | – (the cleanse lesson) | – |
 | The Warden | `warden` | the rite may be performed | the Warden's loot |
 | The Rite | `rite` | the Signature, the arena | – |
 
 Rejected: "the Gate opens the trick" (the trick is the body skill, `locked::TRICK`, and it
 is no longer earned); the spell at the Hall (it would arrive after the fight it is for).
+A stage's `reward` is `{ coin, kits, ammo }`: `coin` is paid once an account; `kits` is **up to
+how many** the character carries after it, not how many are added; `ammo` fills the shot of the
+firearm in hand to its stack's cap (ECONOMY.md 9.2 and 12.1, 2026-12-24).
 The coin is at the owner's scale since 2026-12-24 (ECONOMY.md 12.1: a reward is 1 to 2
 silver); until then the Yard paid 30 silver, the Hall 20, and the purse below was 20.
 
@@ -803,7 +842,8 @@ pack meshes for the maul, the hammer and the greatsword (`Hammer_Double`, `Hamme
 `Sword_Big` are already the warhammer, the mace and the claymore: the same model twice under
 two names), a recoloured pack sword for the waster and a recoloured KayKit staff for the
 venomers (flat swatches; no thorns). Known: the `mace`, which the shield-bearer holds, is
-`Hammer_Small` and looks a hammer.
+`Hammer_Small` and looks a hammer. (2026-12-24: the `maul` and the `thorn_staff` are generated
+models now, 7.8; `made-prop.py` still knows how to make the two it made, and no row asks it to.)
 
 **The spec.** `people.toml` is the whole of what a person is to the pipeline: `[build]`
 (the triangle target, **8,900** since the dressed bodies, 3,450 before: the one number to
@@ -942,6 +982,191 @@ pipeline adds to `sources.toml` is credited by running the script.
   committing the sources (450 MB beside a bundle of megabytes; a mirror as release assets
   is the owner's to decide); making the soldier by the bodies' script now (he would
   come out different, and the dressed bodies' package replaces him anyway).
+
+### 7.8 Generated models: `scripts/art/gen3d/` (2026-12-24)
+
+What the free kits do not have (plate, a venomer's staff that is not a toy, a market's
+goods, a bell) is made by a generator: a concept picture painted by an image model, turned
+into a mesh by an image-to-3D model on a GPU, and brought to the kit's standard in Blender.
+It was tried as an experiment on the owner's PC (a GTX 1060 6 GB) with three pieces, one of
+each kind, judged in the game's renderer beside kit pieces; 7.8.6 is what was found.
+
+#### 7.8.1 The chain, and whose it is
+
+| Step | Made by | Licence of the maker | What is committed |
+|---|---|---|---|
+| the concept picture | Google's `gemini-3.1-flash-image` through the Gemini API, from the style and the row's `motif` and `seed` of `scripts/art/gen3d/pieces.toml` (`concept.py`) | Gemini API Additional Terms (2026-03-23): "Google won't claim ownership over that content"; the key is a paid one | the words, the seed, and the picture cut out of its ground at 512 pixels (`concepts/<key>.png`) |
+| the raw mesh | TripoSR (Stability AI and Tripo AI), commit `107cefdc`, weights `stabilityai/TripoSR` | MIT, code and weights | nothing: megabytes of a GPU's work, made again from the picture (`generate.sh`) |
+| the finished model | `scripts/art/blender-gen3d.py` in the pipelines' Blender (`finish.py`) | ours | the model, where its kind's pipeline reads it |
+
+The models are this project's (CC-BY-SA 4.0 with the content), as the icons are (8).
+
+**Chosen by licence first.** Only a generator whose code and weights both allow commercial
+use of what it makes, without a condition this project cannot meet, was a candidate. Read
+on 2026-12-24 from each repository's licence file and model card:
+
+| Generator | Code / weights | Stated GPU memory | |
+|---|---|---|---|
+| TripoSR | MIT / MIT | about 6 GB | **chosen**; measured here: 3,050 MiB |
+| TripoSG | MIT / MIT | 8 GB or more | geometry only (no colour); not tried |
+| Shap-E | MIT / MIT | not stated | older and blobbier; not tried |
+| InstantMesh | Apache-2.0 / Apache-2.0, but it needs Zero123++, whose weights are CC-BY-NC 4.0 | 16 GB and more reported | out: non-commercial weights |
+| Stable Fast 3D, SPAR3D | Stability AI Community License | 6 to 10 GB | out: free only under a revenue of one million dollars |
+| Hunyuan3D 2, 2mini, 2.1 | Tencent Hunyuan 3D Community License | 6 GB and more | out: "does not apply in the European Union, United Kingdom and South Korea" |
+| TRELLIS, TRELLIS.2 | MIT / MIT, but their export goes through `nvdiffrast` and `diffoctreerast`, both non-commercial | 16 and 24 GB | out twice |
+
+Two of TripoSR's own dependencies are left out on purpose: `rembg` (its default model since
+August 2026 is BRIA's, which is not free for commercial use: `concept.py` cuts the picture
+out of its plain ground itself, by a flood from the edge) and `torchmcubes` (MPL-2.0, built
+with a compiler: PyMCubes, BSD, does its one function). `pc/shim/` stands in for both, so
+the generator's source is used as it is published.
+
+#### 7.8.2 The table: `pieces.toml`
+
+One `[[piece]]` a model; the header of the file is the reference. `key`; `kind`: `plate`
+(a flat-coloured `.obj` for a `plate` marker of `people.toml`), `prop` (held in a hand) or
+`scenery` (stands in a map); `motif` and `seed` (the picture); `triangles`, `colours`,
+`height` (metres), `smooth`; and what a kind needs: a prop's `grip`, `hold` and `girth`, a
+plate's `pair`, a scenery piece's `tilt`; `turn`, `vivid`, `light`, `votes`, `back`,
+`holes` where the defaults do not do.
+
+#### 7.8.3 The commands
+
+```sh
+scripts/art/gen3d/setup.sh user@host        # once: the generator on a machine with an NVIDIA GPU
+scripts/art/gen3d/concept.py KEY            # the picture (a Google AI Studio key)
+GM_GEN3D_HOST=user@host GM_ART_WORK=DIR scripts/art/gen3d/generate.sh KEY ...
+GM_ART_WORK=DIR scripts/art/gen3d/finish.py KEY ...
+```
+
+`setup.sh` puts everything under `~/gm-ai` of that machine and nothing anywhere else: a
+standalone `uv`, a Python 3.11 of its own (the system's may be too new for the wheels),
+torch 2.4.1 for CUDA 12.1 (the last line of builds that still knows a Pascal card),
+TripoSR at its pinned commit, its weights (1.68 GB, with the first run), the caches.
+8.0 GB in all. No sudo, no system package, no service, no line in a shell profile, nothing
+that listens; `rm -r ~/gm-ai` removes it.
+
+`generate.sh` copies the pictures there and runs `pc/gen.py` under `pc/gpu-job.sh`, which
+waits while the card is more than 40 % busy or has less than 4 GB free (the machine is
+somebody's desktop: his use comes first), takes the one lock the campaign's jobs on that
+card share (`flock`), and runs at the lowest priority. The raw meshes come back to
+`$GM_ART_WORK/raw/`.
+
+`finish.py` runs `blender-gen3d.py` (through `blender.sh`) and files the results: a
+plate's `.obj` and `.mtl` in `scripts/art/gen3d/made/`, a prop's `.glb` in
+`models/props/`, a scenery piece's in `assets/scenery/src/`; and for a person to judge,
+`<key>_look_front.png` and `_back.png` in the work directory: the raw mesh, its flattened
+paint and the finished model side by side.
+
+#### 7.8.4 From a raw mesh to the kit's standard
+
+A raw mesh is 25 to 235 thousand triangles of marching cubes with a colour at every
+vertex: lit as the picture was, with crumbs floating beside it, its unseen side guessed
+(and guessed dark), and standing as it was pictured. `blender-gen3d.py`:
+
+1. reads the `.ply` itself and turns it to Blender's axes; drops every island under a
+   fiftieth of the faces;
+2. **flattens the colours**: a palette of the row's `colours` by k-means in Oklab from a
+   fixed start, lightness counting a fifth (`light`), so that the lit and the shaded side
+   of one paint are one colour; a cell's colour is its members' between the median and the
+   upper quartile of lightness, with its chroma times `vivid`; every vertex takes its
+   nearest, then twelve times the majority of its neighbours', so that a colour is an area
+   with an edge;
+3. **paints the unseen side** (`back`): a vertex facing away from the picture's viewer
+   keeps its area if it has a colour of its own and is painted plainly; a grey one, which
+   only its lightness could place, takes the area of the seen vertex at its mirror image
+   that faces as its mirror image does;
+4. **stands a scenery piece level**: the generator takes every picture as seen from
+   straight in front, so a thing pictured from above (a crate must show what is in it)
+   comes out tipped 17 to 38 degrees towards the viewer; it is turned back by the angle
+   that stands it on the most of itself, or by the row's `tilt` (a basket's round foot and
+   a hanging bell fool the search);
+5. makes the low mesh: four rounds of relaxing (the cubes' steps), a collapse to the row's
+   `triangles`; scaled to `height`; a prop's origin at `grip` of its length, taken in
+   across by `girth` (a generator fattens a shaft) and leaned by `hold` (an ability's prop
+   has no `fit`); a plate mirrored to a pair `pair` metres apart;
+6. **a prop or a scenery piece**: unwraps the low mesh (smart projection, 256 texels) and
+   paints the atlas texel by texel from the nearest point of the raw mesh: its area's flat
+   colour, six tenths of the soft gradient its own colour had (smoothed over the surface
+   and held to a narrow band: what a painter leaves, without the picture's highlights),
+   and the raw mesh's ambient occlusion (Cycles, baked to its vertices): the weave of a
+   basket and the gaps between loaves, which 1,400 triangles do not model, are painted in,
+   as they are in a hand-painted kit. The `.glb` is written by the scenery pipeline's own
+   writer (its container, its PNG);
+   **a plate**: every low face takes the colour most of the raw mesh under it has, and the
+   `.obj` has a material a colour: what a `plate` marker reads (7.3), so that it lands in
+   the person's palette cells like the knight pack's.
+
+Nothing in it reads a clock or a random source.
+
+#### 7.8.5 Where a kind enters its pipeline
+
+- **A plate**: `people.toml`'s `[dir]` has `gen3d = "ours:scripts/art/gen3d/made"` (a
+  directory of this repository, no source's) and a `[marker.*]` of `kind = "plate"` names
+  `gen3d/<key>.obj`; `build.py people` then makes the person as ever, and its bytes are
+  reproduced from the committed `.obj`.
+- **A prop**: a row of `props.toml` with `made = "gen3d"`. `build.py props` does not remake
+  it (the raw mesh is not in the repository) and says so; `build.py check` holds it to a
+  row of `pieces.toml`.
+- **A scenery piece**: a row of `scenery.toml` whose `source` is `gen:<key>`, of the kit
+  `gen` whose source is `ours:scripts/art/gen3d`; its licence is the content's.
+  `scenery.py` has no recipe for it and leaves it alone; `gm-tools art build` ingests it
+  and `art check` proves it like any other.
+
+**The same bytes?** The same picture gave the same raw mesh on the owner's PC every time
+it was asked (the pauldron three times, the bread basket twice: one SHA-256 each). That
+another GPU gives it is not proven and not expected. So a generated model is committed as
+made, like a given picture, and is remade only where it was made.
+
+#### 7.8.6 What was found
+
+Judged on 1920x1080 captures of the offline client (the town's sun, the dungeon's
+chamber, a court with the kit's stalls; near, and at about twenty metres), each piece
+beside the kit piece of its kind; the pictures are under the campaign's `shots/chai/`. One
+pair of eyes (the builder's); no second review was made.
+
+| Piece | Kind | Triangles | Bytes (BC1 / ETC2) | Verdict |
+|---|---|---|---|---|
+| `pauldron` | plate, a pair on the chest bone | 788 the pair | in the person: the Ironclad 206,948 / 187,505 (209,149 / 190,030 with the knight pack's plates) | **holds**: three stepped lames read as plate at twenty metres and close; beside the kit's flat wedges it is the better silhouette. Worn by the Ironclad, the shield-bearer (darkened) and the Warden (half as wide again) |
+| `thorn_staff` | prop | 886 | 42,483 / 41,209 (17,612 / 17,635 the one it replaces) | **holds**: gnarled wood and a crystal in three claws beside the kit's staff; its paint is softer than the kit's flat colours |
+| `maul` | prop | 886 | 44,808 / 42,542 (28,030 / 25,877) | **holds**: a block of dark iron on a wrapped haft; it had to be taken in to 0.62 across (as generated the head hid the Warden's face) |
+| `bread_basket` | scenery, detail | 1,378 | 59,877 / 61,109 | **holds from the front**, on a kit stall's counter and beside a kit barrel |
+| `fish_crate`, `cloth_bolts`, `pots`, `cheese` | scenery, detail | 1,378, 1,182, 1,378, 984 | 54,829 / 54,870, 55,910 / 55,204, 57,839 / 57,008, 49,981 / 49,013 | **hold from the front**, the same |
+| `bell` | scenery | 1,180 | 52,568 / 53,226 | holds standing in the court; **not judged hung in the tower** |
+| `breastplate` | plate | 590 | not shipped | **failed**: bound whole to the chest it stands off the coat like a paunch, the coat's straps come through at the collar, and nothing rigid can bend with a spine. Armour that wraps a body is not this method's |
+
+What it is good for: **rigid things seen from one side or held in a hand**: goods, a
+bell, weapons, a plate that sits on a body rather than round it. What it is not good for:
+**anything that must fit a body** (a cuirass, greaves, a robe: those need a mesh cut on the
+body's own skin, as the outfit pack's are), anything thin (a generator fattens a shaft and
+would close a cage or a chain), and anything seen from behind: **the back of every piece
+is a guess** (the mirror rule paints it plausibly, not rightly: the far side of the pots
+carries a patch of its neighbour's glaze), so a good stands with its front to the buyer
+and its back to a seller or a wall. Closer than about two metres the paint is blotchy
+where the kit's is drawn, and the silhouettes are lumpier than the kit's planes.
+
+Measured on the GTX 1060 (2026-12-24, the owner at his desktop with 0.7 to 1.6 GB of the
+card in use): a piece is 2.2 to 3.0 s of the model and 4.3 to 6.4 s of marching cubes at
+256; loading the model 14 to 22 s (164 s the first time, with the download); eight pieces
+in one run 78 s on the clock with the copying. Peak 2,379 MiB allocated, 3,050 MiB
+reserved, in 32-bit floats: it fits beside a desktop. A concept picture is 11 to 22 s.
+The Blender step is 30 to 60 s a piece on the loaded build machine.
+
+The cost in the shares of `[art]`: the five goods are `detail` and no phone fetches them
+(the budget's gate now knows the tier: it charged a phone for every model before, and
+would have failed the phone's world share by 42,979 bytes); the bell adds 53,226 bytes to
+a phone's world (5,871,947 of 6,291,456 with it). The two weapons add 40,239 bytes to a
+phone's characters (5,007,045 of 5,242,880) and 41,649 to a desktop's; the three people
+are 6,607 bytes lighter as a phone fetches them (6,055 on a desktop) than with the knight
+pack's plates.
+
+Decided and rejected. Taken: TripoSR's vertex colours as the only source of colour (no
+texture bake of its own, no second model). Rejected: the generator's colours as they come
+(a photograph's shading and a black back); per-face flat colours for props and scenery (a
+checked cloth cannot be faces); a ray from the low mesh to the raw one (thin parts miss:
+the nearest point never does); painting the back by the first thing the viewer saw along
+the same line (a crate's far wall came out as fish); levelling by the least height (it
+lays an amphora down).
 
 ## 8. Pictures: icons and the skin
 
@@ -1084,7 +1309,9 @@ x.png` draws the same mannequin in twelve moments of a clip instead of the stanc
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
 one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,
-`parry`, `hit`, `dash`, `use`, `dead`, `sit`), each member `LAG` seconds further into it than the one on its left, so one screenshot
+`parry`, `hit`, `dash`, `use`, `dead`, `sit`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
+rows that go by the look, and `--crowd-scales S,S,..` how large each is drawn, a boss's 1.3: the row then stands that much
+farther apart), each member `LAG` seconds further into it than the one on its left, so one screenshot
 is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same
 moments. A blow and a cast are stretched to a sword's and a bolt's times, as a zone's
 would be, or to `--crowd-act W,A,R[,KEY]`: an ability's own wind-up, active and recovery
@@ -1376,7 +1603,8 @@ BC1 file of the three cutouts), **2,223,919 bytes**. The plan's estimate was 2.7
 2.1 MB of a world budget of 12 MiB and 6 MiB. As `gm-tools budget check` counts the world's
 share today (scenery and five maps, no tiles yet): desktop 3,623,628 of 12,582,912 bytes;
 phone 3,465,762 of 6,291,456, where the gate counts all 45 models (2,536,638 bytes: it does
-not know the `detail` tier yet). The sources in the repository: 45 `.glb`,
+not know the `detail` tier yet). (2026-12-24: it does now: `budget check` reads the table and
+charges a phone for no `detail` model, 7.8.6.) The sources in the repository: 45 `.glb`,
 8,153,716 bytes. A file is 21,298 (`signpost`, ETC2) to 183,979 bytes (`weapon_stand`);
 the file cap is 196,608.
 
@@ -1395,6 +1623,23 @@ that was. Only the tree says so: the other 44 keep their bytes (their uncovered 
 are black under a margin of 8 or 16 texels, which no face smaller than a texel reads).
 A new model should say it. The set is six hero models now; desktop **2,739,900 bytes**,
 phone (38 files) **2,267,459**.
+
+### 14.6b Three for the town, and the rubble (2026-12-24, WLD-5b)
+
+The town's own things became models of the pack (LOOK.md 17), and three of them the
+pack did not have, all made by recipe of the kits' wood and weapons:
+
+| Model | What | Triangles, atlas | Bytes (ETC2) |
+|---|---|---|---|
+| `sign_post` | a post of 96 units and a cap | 24, 256 | 9,053 (5,958) |
+| `sign_arm` | one pointed board, 40 by 10, on edge, reaching along +X from a post at the origin | 16, 256 | 18,893 (18,179) |
+| `rack_long` | the Yard's long rack: a beam, three posts, two rails, and blades, axes and staves leaning on them | 1,477, 256 | 70,631 (68,244) |
+
+A signpost of any number of arms, each its own way, is a post and an arm a place (the
+kit-made `signpost` has four at right angles and is the title road's). The `rubble` was
+baked again a notch darker (`tint` 0.6: 47,599 bytes): the kit's pale brick stood out
+of the dungeon's dark floors. The set is 48 models, six of them hero; desktop
+**2,837,448 bytes**, phone (41 files) **2,359,840**.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

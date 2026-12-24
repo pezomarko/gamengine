@@ -486,6 +486,12 @@ def props(args):
         if k not in known:
             sys.exit(f'build: no row {k!r} in props.toml (the rows: {", ".join(known)})')
     rows = [p for p in rows if not args.keys or p['key'] in args.keys]
+    # A generated prop is made where its raw mesh is (scripts/art/gen3d/finish.py): the
+    # raw mesh is megabytes of a GPU's work and is not in the repository (CONTENT.md 7.8).
+    given = [p['key'] for p in rows if p['made'] == 'gen3d']
+    rows = [p for p in rows if p['made'] != 'gen3d']
+    if given:
+        print(f'build: NOT REMADE {", ".join(given)}: generated (scripts/art/gen3d), kept as committed')
     src, bad = artspec.sources(), []
     artspec.check_sources(src, bad)
     artspec.check_props(src, bad)

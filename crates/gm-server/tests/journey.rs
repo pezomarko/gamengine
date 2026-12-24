@@ -4,6 +4,9 @@
 //! not built yet is answered in words. Needs `GM_TEST_DATABASE_URL` (a Postgres the test
 //! may wipe); without it the database test is skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -143,6 +146,7 @@ async fn stand_up() -> Option<Stand> {
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: Duration::from_millis(300),
             party_away: Duration::from_secs(2),
@@ -196,6 +200,7 @@ async fn stand_up() -> Option<Stand> {
             looks: looks(),
             hub: Some(link),
             gm_names: Vec::new(),
+            keeper_looks: Vec::new(),
             tuning_file: None,
             wild: true,
             ..ZoneConfig::default()
@@ -327,7 +332,18 @@ async fn a_joiner_is_told_its_journey() {
             _ => None,
         })
         .await;
-    assert_eq!(practice, Err(words::NOT_BUILT.to_string()));
+    // (The practice ground is built, START.md 3.3, and the journey's first spawn is in
+    // it: the practice begins, nothing lent and no rack near, and ends when asked;
+    // `tests/practice.rs` has the rest.)
+    assert_eq!(practice, Ok(Some(Default::default())));
+    wire.say(FromClient::Practice(PracticeAsk::End)).await;
+    let ended = wire
+        .next("the practice's end", |m| match m {
+            FromZone::Practice(r) => Some(r),
+            _ => None,
+        })
+        .await;
+    assert_eq!(ended, Ok(None));
     // The hub's books move (its first blow and the sparring master, as a zone would have
     // reported them), and the next reading the zone is told carries it to the client.
     for trial in [ARRIVAL, "yard"] {
@@ -506,6 +522,7 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         trade_for: None,
         hire: 0,
     };
+    bots::mark(&flow.email, &flow.password).await;
     let report = run_hub_flow(flow).await.expect("the newcomer plays");
     let b = &report.reports[0];
     println!(
@@ -526,6 +543,29 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         assert!(again.passed && !again.first, "{again:?}");
         assert_eq!(again.reward, Default::default());
     }
+    // Nearly all of it fought (a blow that staggers the master is a little help too).
+    assert!(first.mix.fought >= 900, "{first:?}");
+    let mix = first.mix;
+    assert_eq!(mix.fought + mix.guarded + mix.mended + mix.helped, 1000);
+    // While it fought the master it was told its own part, by the zone's measure: the
+    // trial that asks, what is asked, and all of the work its own; and when the master
+    // fell, that no rule applies any more.
+    let told: Vec<_> = b.parts.iter().flatten().collect();
+    assert!(!told.is_empty(), "the own part, told while a rule applied");
+    assert!(
+        told.iter().all(|p| p.key == "yard" && p.need == 10),
+        "{told:?}"
+    );
+    assert!(
+        told.iter().any(|p| p.part == 1000 && p.mix.fought >= 900),
+        "{told:?}"
+    );
+    let first_told = b.parts.iter().position(Option::is_some).unwrap();
+    assert!(
+        b.parts[first_told..].iter().any(Option::is_none),
+        "{:?}",
+        b.parts
+    );
     // And what it opened, once, after the verdict: the second move.
     assert_eq!(b.unlocked.len(), 1, "{:?}", b.unlocked);
     let (stage, cell, ability) = &b.unlocked[0];
@@ -544,6 +584,97 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         b.cleared
     );
     assert!(b.cleared.iter().any(|(name, _)| name == "yard"));
+}
+
+/// ECONOMY.md 9.2, end to end: the account's first character was paid the Yard's coin; its
+/// second beats the master, passes for the first time, has the second move, is paid no coin,
+/// and the verdict's sentence names the one who was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
+    use gm_bot::{Behaviour, BotConfig, HubFlowConfig, run_hub_flow};
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let flow = |name: &str, register: bool, play: u64| HubFlowConfig {
+        hub: stand.hub_addr,
+        hub_cert_der: stand.hub_cert.clone(),
+        email: "two@example.test".into(),
+        password: "correct horse battery".into(),
+        register,
+        character: name.into(),
+        preset: "blade".into(),
+        zone: "town".into(),
+        travel_after: None,
+        travel_to: None,
+        maps_dir: Path::new(TOWN).parent().unwrap().into(),
+        bot: BotConfig {
+            name: String::new(),
+            seed: 7,
+            behaviour: Behaviour::Yard,
+            rate: TickRate::COMBAT,
+            run_ticks: 0,
+            build: None,
+            team: 0,
+            counter_pick: false,
+            travel_to: None,
+            travel_after_ticks: 0,
+            stall_tile: None,
+            aim: Default::default(),
+            report_after_ticks: 0,
+            say: None,
+            social: Default::default(),
+        },
+        play: Duration::from_secs(play),
+        list_for_hire: None,
+        sell_at: None,
+        trade_for: None,
+        hire: 0,
+    };
+    // (Presets, so a bot's account: HUB.md 2.1.)
+    bots::mark("two@example.test", "correct horse battery").await;
+    // The first passed as the hub's own books have it: the Yard, and its pay.
+    let first = run_hub_flow(flow("Novak", true, 0))
+        .await
+        .expect("it is made");
+    let econ = gm_hub::economy::Economy::new(stand.db.pool().clone()).with_ladder(&stand.content);
+    let paid = econ
+        .pass_trial(first.character, "yard", "town", 30, |_| None, |_| None)
+        .await
+        .unwrap();
+    assert!(paid.first && paid.paid.coin > 0, "{paid:?}");
+
+    let report = run_hub_flow(flow("Vesna", false, 60))
+        .await
+        .expect("it plays");
+    let b = &report.reports[0];
+    println!("{:.1} s, {:?}, {:?}", b.secs, b.results, b.trials);
+    assert_eq!(report.trials, [ARRIVAL, "yard"]);
+    assert_eq!(report.coin, 0);
+    let verdict = b
+        .results
+        .iter()
+        .find(|r| r.key == "yard")
+        .expect("a verdict");
+    assert!(verdict.passed && verdict.first, "{verdict:?}");
+    assert_eq!(verdict.reward, Default::default());
+    let said: Vec<&str> = b
+        .trials
+        .iter()
+        .filter(|(key, passed, _)| key == "yard" && *passed)
+        .map(|(_, _, detail)| detail.as_str())
+        .collect();
+    let named = "The coin for this went to Novak: a stage pays an account once.";
+    assert_eq!(said[0], named);
+    // And a line of the zone beside it, once, which today's client shows.
+    let lines = b
+        .heard
+        .iter()
+        .filter(|(from, text)| *from == 0 && text == named);
+    assert_eq!(lines.count(), 1, "{:?}", b.heard);
+    // A master beaten again is no first pass, and says nothing of coin.
+    assert!(!said[1..].contains(&named), "{said:?}");
+    assert_eq!(b.unlocked.len(), 1, "what the stage opens is its own");
 }
 
 /// The whole shipped content, the journey in it, is one control message with room to
@@ -1022,10 +1153,11 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
     let off = (journey.arrived - stand.first.origin).truncate().length();
     assert!(off <= 128.0, "arrived {off} units from the first spawn");
     assert!(journey.blow_s.is_some() && journey.done, "{journey:?}");
-    assert_eq!(
-        journey.practice,
-        gm_bot::journey::Asked::Refused(words::NOT_BUILT.into())
-    );
+    // At the rack (START.md 3.3): a weapon lent, every cell open with it in hand, and
+    // put back before the master (the Yard below is passed with its own).
+    assert_eq!(journey.practice, gm_bot::journey::Asked::Done);
+    assert!(!journey.lent.is_empty(), "{journey:?}");
+    assert_eq!(journey.locked_there, Some(0));
     let stage = |key: &str| journey.stages.iter().find(|s| s.stage == key);
     assert!(stage(ARRIVAL).is_some_and(|s| s.booked), "{journey:?}");
     let yard = stage("yard").expect("the Yard");
@@ -1036,4 +1168,126 @@ async fn a_newborn_bot_is_the_body_s_suggestion_and_walks_the_town_s_stages() {
     // character has no purse; they were 30 and 20.)
     assert_eq!(yard.paid, Some((1, 0, false)));
     assert_eq!(report.coin, 1, "the Yard's pay, a newcomer's first silver");
+}
+
+/// A pass's report (START.md 5), to a hub that says what the test tells it to: what the
+/// zone makes of an error, of a lost answer and of a pass that really was the second.
+mod reports {
+    use std::collections::VecDeque;
+    use std::sync::Mutex;
+
+    use gm_core::build::Reward;
+    use gm_hub::protocol::{HUB_PREAMBLE, HubError, TrialPass};
+
+    use super::*;
+
+    /// What the hub does with a `Trial`: the answer, or none (the stream breaks off).
+    type Script = Vec<Option<HubResponse>>;
+
+    fn passed(first: bool, age_ms: u64) -> Option<HubResponse> {
+        Some(HubResponse::Passed(TrialPass {
+            first,
+            paid: PAID,
+            age_ms,
+            coin_went_to: None,
+            gear: None,
+        }))
+    }
+
+    const PAID: Reward = Reward {
+        coin: 2,
+        kits: 3,
+        ammo: false,
+    };
+
+    /// A zone's link to a hub that follows `script`, and how many reports it has had.
+    async fn link(script: Script) -> (Arc<HubLink>, Arc<Mutex<u32>>) {
+        let identity = Identity::generate(&[gm_hub::HUB_SERVER_NAME, "localhost"]).unwrap();
+        let cert = identity.cert_der().to_vec();
+        let endpoint = quinn::Endpoint::server(
+            hub_server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let addr = endpoint.local_addr().unwrap();
+        let had = Arc::new(Mutex::new(0));
+        let count = had.clone();
+        tokio::spawn(async move {
+            let mut script = VecDeque::from(script);
+            let conn = endpoint.accept().await.unwrap().await.unwrap();
+            while let Ok((mut send, mut recv)) = conn.accept_bi().await {
+                control::recv_frame(&mut recv).await.unwrap();
+                let asked = control::recv_any(&mut recv).await.unwrap().unwrap();
+                let answer = match asked {
+                    HubRequest::ZoneHello { .. } => Some(HubResponse::Registered {
+                        public_key: HubKey::generate().public_key(),
+                    }),
+                    HubRequest::Trial { .. } => {
+                        *count.lock().unwrap() += 1;
+                        script.pop_front().expect("no report was expected")
+                    }
+                    other => panic!("{other:?}"),
+                };
+                let Some(answer) = answer else {
+                    send.reset(0u32.into()).unwrap();
+                    continue;
+                };
+                send.write_all(&HUB_PREAMBLE).await.unwrap();
+                control::send_any(&mut send, &answer).await.unwrap();
+                send.finish().unwrap();
+            }
+        });
+        let link = HubLink::connect(HubLinkConfig {
+            addr,
+            cert_der: cert,
+            zone: "dungeon".into(),
+            secret: SECRET.into(),
+            map: "dungeon".into(),
+            map_hash: 0,
+            public_addr: "127.0.0.1:9".parse().unwrap(),
+            zone_cert_der: vec![1],
+            web: None,
+            min_trust: 0,
+            requires: Vec::new(),
+            max_players: 1,
+        })
+        .await
+        .expect("the zone registers");
+        (link, had)
+    }
+
+    async fn report(link: &HubLink) -> Result<(bool, Reward), String> {
+        let pass = link.trial(1, "hall".into(), 90).await?;
+        Ok((pass.first, pass.paid))
+    }
+
+    /// One error of the hub's database, and one moment without a free connection, do not
+    /// lose a pass: the report is made again, as it is to a hub that was busy.
+    #[tokio::test]
+    async fn a_pass_is_reported_again_after_the_hub_s_own_error() {
+        let broke = || Some(HubResponse::Err(HubError::Internal));
+        let (link, had) = link(vec![broke(), broke(), passed(true, 0)]).await;
+        assert_eq!(report(&link).await, Ok((true, PAID)));
+        assert_eq!(*had.lock().unwrap(), 3);
+    }
+
+    /// What will not change by asking again is not asked again.
+    #[tokio::test]
+    async fn a_refused_pass_is_reported_once() {
+        let (link, had) = link(vec![Some(HubResponse::Err(HubError::Unauthorized))]).await;
+        assert!(report(&link).await.is_err());
+        assert_eq!(*had.lock().unwrap(), 1);
+    }
+
+    /// The hub wrote the pass and its answer was lost: the report made again finds the row
+    /// it wrote itself a moment ago, and the card says the first pass and what it paid. A
+    /// row older than the report is another pass's: not the first, and nothing paid.
+    #[tokio::test]
+    async fn a_report_whose_answer_was_lost_is_still_the_first_pass() {
+        let hour = 3_600_000;
+        let (link, had) = link(vec![None, passed(false, 200), passed(false, hour)]).await;
+        assert_eq!(report(&link).await, Ok((true, PAID)));
+        assert_eq!(*had.lock().unwrap(), 2);
+        assert_eq!(report(&link).await, Ok((false, Reward::default())));
+    }
 }

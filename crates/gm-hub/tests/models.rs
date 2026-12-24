@@ -2,6 +2,8 @@
 //! and the limits, against a real Postgres and the real ingestion worker (this crate's own
 //! binary). Needs `GM_TEST_DATABASE_URL`; without it the test is skipped.
 
+mod bots;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -64,6 +66,7 @@ async fn start_hub(db: &Db, ingest: IngestMode, timeout: Duration, tag: &str) ->
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
@@ -109,6 +112,7 @@ async fn register(hub: &TestHub, name: &str) -> Account {
     else {
         panic!("register")
     };
+    bots::mark(&email, "correct horse battery").await;
     Account {
         client,
         session,

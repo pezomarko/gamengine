@@ -1668,7 +1668,7 @@ async fn the_ladder_opens_its_cells_in_order() {
 }
 
 /// START.md 5: a stage pays once, at its first pass: the Yard 1 silver; the Hall 2
-/// silver, 3 kits (to the stack's cap) and the shot of the firearm in hand filled (30
+/// silver, the kits filled up to 3 and the shot of the firearm in hand to its cap (30
 /// and 20 silver until the owner's scale of 2026-12-24, ECONOMY.md 12). A pass reported
 /// again pays nothing and keeps the faster time; the books stay sound.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1710,7 +1710,10 @@ async fn a_stage_pays_its_reward_once() {
         .await
         .unwrap();
     assert!(!again.first);
-    assert_eq!(again.paid, Reward::default());
+    assert_eq!(
+        again.paid, yard.paid,
+        "what the first pass paid, not paid again"
+    );
     assert_eq!(coin(&econ, me).await, 1);
     let secs: i32 =
         sqlx::query_scalar("select secs from trials where character_id = $1 and trial = 'yard'")
@@ -1719,9 +1722,9 @@ async fn a_stage_pays_its_reward_once() {
             .await
             .unwrap();
     assert_eq!(secs, 25);
-    // The Hall, with four kits carried (the cap is five) and a musket in hand with
+    // The Hall, with two kits carried (it fills them to three) and a musket in hand with
     // seven balls: one kit, the balls to thirty.
-    econ.grant_stack(me, "kit", 4).await.unwrap();
+    econ.grant_stack(me, "kit", 2).await.unwrap();
     econ.grant_stack(me, "ball", 7).await.unwrap();
     let parts = ["core/iron".to_string(), "frame/oak".to_string()];
     let musket = econ.grant_item(me, "musket", &parts, None).await.unwrap();
@@ -1741,7 +1744,7 @@ async fn a_stage_pays_its_reward_once() {
     );
     let (silver, items) = econ.inventory(me).await.unwrap();
     assert_eq!(silver, 3);
-    assert_eq!((stack(&items, "kit"), stack(&items, "ball")), (5, 30));
+    assert_eq!((stack(&items, "kit"), stack(&items, "ball")), (3, 30));
     let ledger: Vec<(i64, i64)> =
         sqlx::query_as("select amount, ref from coin_ledger where reason = 'journey' order by id")
             .fetch_all(econ_pool(&econ))
@@ -1766,8 +1769,8 @@ async fn a_stage_pays_its_reward_once() {
         }
     );
     assert_eq!(stack(&econ.inventory(other).await.unwrap().1, "kit"), 3);
-    // A full stack of kits (a new character holds 3 of 5 and may have bought two): the
-    // kits that do not fit are not paid, and the rest of the reward is, never refused.
+    // More kits than the Hall's three (a new character holds 3 and may have bought two):
+    // none is given and none taken, and the rest of the reward is paid.
     let full = player(&econ, 0).await;
     econ.grant_stack(full, "kit", 5).await.unwrap();
     let hall = econ
@@ -1813,5 +1816,359 @@ async fn a_stage_pays_its_reward_once() {
         .unwrap();
     assert_eq!(third.woke, None, "once");
     assert_eq!(essence(&econ, me).await, Some(("break_armor".into(), true)));
+    sound(&econ).await;
+}
+
+// ---------- a stack in a trade (ECONOMY.md 6) ----------
+
+/// The economy of these tests with the content's stacks (a kit's cap is five).
+async fn stacked() -> Option<Economy> {
+    let econ = setup().await?;
+    Some(econ.with_stacks(&tables().0))
+}
+
+/// How many of `template` a character carries, and in how many rows.
+async fn carries(econ: &Economy, character: i64, template: &str) -> (u32, usize) {
+    let (_, items) = econ.inventory(character).await.unwrap();
+    let rows: Vec<u32> = items
+        .iter()
+        .filter(|i| i.template == template)
+        .map(|i| i.quantity)
+        .collect();
+    (rows.iter().sum(), rows.len())
+}
+
+/// A trade in which `a` offers its stack and `b` ten silver, accepted by `b`: the trade and
+/// the version both were shown.
+async fn accepted_by_the_buyer(econ: &Economy, a: i64, stack: i64, b: i64) -> (i64, i32) {
+    let t = econ.trade_open(a, b).await.unwrap();
+    econ.trade_offer_item(t, a, stack).await.unwrap();
+    econ.trade_set_coin(t, b, 10).await.unwrap();
+    cooldown(econ, t).await;
+    let v = econ.trade_version(t).await.unwrap();
+    assert_eq!(econ.trade_accept(t, b, v).await, Ok(TradeStatus::Waiting));
+    (t, v)
+}
+
+/// The seller's accept of the version both were shown does not commit, nobody paid, and
+/// the buyer is shown an offer it has not accepted.
+async fn asked_again(econ: &Economy, (t, v): (i64, i32), a: i64, b: i64) {
+    let now = econ.trade_view(t, b).await.unwrap();
+    assert!(!now.mine.1, "the buyer's accept is gone");
+    assert!(now.version > v, "{} is not a new offer", now.version);
+    let accept = econ.trade_accept(t, a, v).await;
+    assert!(matches!(accept, Err(EconError::State(_))), "{accept:?}");
+    assert_eq!(coin(econ, b).await, 10, "nothing was paid");
+}
+
+/// A stack that was in a trade once is used up like any other: its last unit is gone when
+/// it is spent, whether the trade was called off, or brought it here. (Until 2026-12-24
+/// the row the trade had kept of it refused the delete, and the last kit came back for
+/// ever.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stack_offered_and_taken_back_is_used_up_like_any() {
+    let Some(econ) = stacked().await else { return };
+    let (a, b) = (player(&econ, 0).await, player(&econ, 10).await);
+    let kit = econ.grant_stack(a, "kit", 1).await.unwrap();
+    let t = econ.trade_open(a, b).await.unwrap();
+    econ.trade_offer_item(t, a, kit).await.unwrap();
+    econ.trade_cancel(t, a).await.unwrap();
+    assert_eq!(econ.consume(a, kit, 1).await, Ok(()));
+    assert_eq!(carries(&econ, a, "kit").await, (0, 0));
+
+    // Traded to somebody who carried none: the same row, in other hands.
+    let kits = econ.grant_stack(a, "kit", 2).await.unwrap();
+    let (t, v) = accepted_by_the_buyer(&econ, a, kits, b).await;
+    assert_eq!(econ.trade_accept(t, a, v).await, Ok(TradeStatus::Committed));
+    assert_eq!(econ.consume(b, kits, 1).await, Ok(()));
+    assert_eq!(econ.consume(b, kits, 1).await, Ok(()));
+    assert_eq!(carries(&econ, b, "kit").await, (0, 0));
+
+    // The last one spent while it is offered: it leaves the offer, and the offer is new.
+    let last = econ.grant_stack(a, "kit", 1).await.unwrap();
+    econ.grant_coin(b, 10, 0).await.unwrap();
+    let trade = accepted_by_the_buyer(&econ, a, last, b).await;
+    assert_eq!(econ.consume(a, last, 1).await, Ok(()));
+    asked_again(&econ, trade, a, b).await;
+    assert!(
+        econ.trade_view(trade.0, b)
+            .await
+            .unwrap()
+            .theirs
+            .2
+            .is_empty()
+    );
+    sound(&econ).await;
+}
+
+/// The last line is the schema's (migration 0028): what finished trades wrote down of an
+/// item goes with the item, whatever path deletes it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_trade_s_row_goes_with_its_item() {
+    let Some(econ) = stacked().await else { return };
+    let (a, b) = (player(&econ, 0).await, player(&econ, 0).await);
+    let kit = econ.grant_stack(a, "kit", 1).await.unwrap();
+    let t = econ.trade_open(a, b).await.unwrap();
+    econ.trade_offer_item(t, a, kit).await.unwrap();
+    econ.trade_cancel(t, a).await.unwrap();
+    sqlx::query("delete from items where id = $1")
+        .bind(kit)
+        .execute(econ_pool(&econ))
+        .await
+        .expect("a finished trade holds no item back");
+    let left: i64 = sqlx::query_scalar("select count(*) from trade_items where item_id = $1")
+        .bind(kit)
+        .fetch_one(econ_pool(&econ))
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+/// The count is part of the offer: the seller of five kits who uses four of them after the
+/// buyer's accept has made another offer, and the buyer is asked again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stack_that_shrinks_under_an_accept_clears_it() {
+    let Some(econ) = stacked().await else { return };
+    let (a, b) = (player(&econ, 0).await, player(&econ, 10).await);
+    let kits = econ.grant_stack(a, "kit", 5).await.unwrap();
+    let trade = accepted_by_the_buyer(&econ, a, kits, b).await;
+    for _ in 0..4 {
+        econ.consume(a, kits, 1).await.unwrap();
+    }
+    asked_again(&econ, trade, a, b).await;
+    assert_eq!(carries(&econ, a, "kit").await, (1, 1));
+    // Shown one kit for ten silver, the buyer may still say yes.
+    cooldown(&econ, trade.0).await;
+    let v = econ.trade_version(trade.0).await.unwrap();
+    econ.trade_accept(trade.0, b, v).await.unwrap();
+    assert_eq!(
+        econ.trade_accept(trade.0, a, v).await,
+        Ok(TradeStatus::Committed)
+    );
+    assert_eq!(carries(&econ, b, "kit").await, (1, 1));
+    sound(&econ).await;
+}
+
+/// The same the other way: what lands on an offered stack (a stage's kits, an operator's
+/// hand, a stack taken out of the storage) is not sold for the price of the smaller one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stack_that_grows_under_an_accept_clears_it() {
+    let Some(econ) = stacked().await else { return };
+    // (The journey is known to the one that pays the stage: these two are no newcomers, and
+    // the Yard is not what is asked here.)
+    let journey = econ.clone().with_ladder(&tables().1);
+    let (a, b) = (player(&econ, 0).await, player(&econ, 10).await);
+    let away = econ.grant_stack(a, "kit", 1).await.unwrap();
+    econ.storage_deposit(a, away).await.unwrap();
+    let kits = econ.grant_stack(a, "kit", 1).await.unwrap();
+
+    // The Hall falls to the seller while the buyer's accept stands: its one kit is three.
+    let trade = accepted_by_the_buyer(&econ, a, kits, b).await;
+    let hall = journey
+        .pass_trial(a, "hall", "dungeon", 90, |_| None, |_| None)
+        .await
+        .unwrap();
+    assert_eq!(hall.paid.kits, 2);
+    asked_again(&econ, trade, a, b).await;
+    econ.trade_cancel(trade.0, a).await.unwrap();
+    econ.consume(a, kits, 2).await.unwrap();
+
+    let trade = accepted_by_the_buyer(&econ, a, kits, b).await;
+    econ.grant_stack(a, "kit", 1).await.unwrap();
+    asked_again(&econ, trade, a, b).await;
+    econ.trade_cancel(trade.0, a).await.unwrap();
+
+    let trade = accepted_by_the_buyer(&econ, a, kits, b).await;
+    econ.storage_withdraw(a, away).await.unwrap();
+    asked_again(&econ, trade, a, b).await;
+    assert_eq!(carries(&econ, a, "kit").await, (3, 1));
+    sound(&econ).await;
+}
+
+/// An offered stack that is put away onto another of its kind has left the offer: the
+/// buyer who accepted three kits does not pay for none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_offered_stack_that_is_put_away_clears_the_accept() {
+    let Some(econ) = stacked().await else { return };
+    let (a, b) = (player(&econ, 0).await, player(&econ, 10).await);
+    let away = econ.grant_stack(a, "kit", 1).await.unwrap();
+    econ.storage_deposit(a, away).await.unwrap();
+    let kits = econ.grant_stack(a, "kit", 3).await.unwrap();
+    let trade = accepted_by_the_buyer(&econ, a, kits, b).await;
+    econ.storage_deposit(a, kits).await.unwrap();
+    asked_again(&econ, trade, a, b).await;
+    sound(&econ).await;
+}
+
+/// A swap of two stacks of one kind is a swap: each side has what the other offered. What
+/// a side holds after the whole of it is held to the cap, and nothing in between is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_stacks_of_one_kind_cross() {
+    let Some(econ) = stacked().await else { return };
+    for (mine, theirs) in [(2, 3), (5, 4)] {
+        let (a, b) = (player(&econ, 0).await, player(&econ, 0).await);
+        let ours = econ.grant_stack(a, "kit", mine).await.unwrap();
+        let other = econ.grant_stack(b, "kit", theirs).await.unwrap();
+        let t = econ.trade_open(a, b).await.unwrap();
+        econ.trade_offer_item(t, a, ours).await.unwrap();
+        econ.trade_offer_item(t, b, other).await.unwrap();
+        cooldown(&econ, t).await;
+        let v = econ.trade_version(t).await.unwrap();
+        econ.trade_accept(t, a, v).await.unwrap();
+        assert_eq!(econ.trade_accept(t, b, v).await, Ok(TradeStatus::Committed));
+        assert_eq!(carries(&econ, a, "kit").await, (theirs, 1));
+        assert_eq!(carries(&econ, b, "kit").await, (mine, 1));
+    }
+    // One way, onto the stack the other side carries and did not offer: one row, to the
+    // cap; past it the trade is refused whole.
+    let (a, b) = (player(&econ, 0).await, player(&econ, 0).await);
+    let two = econ.grant_stack(a, "kit", 2).await.unwrap();
+    econ.grant_stack(b, "kit", 3).await.unwrap();
+    let give = async |stack: i64| {
+        let t = econ.trade_open(a, b).await.unwrap();
+        econ.trade_offer_item(t, a, stack).await.unwrap();
+        cooldown(&econ, t).await;
+        let v = econ.trade_version(t).await.unwrap();
+        econ.trade_accept(t, b, v).await.unwrap();
+        econ.trade_accept(t, a, v).await
+    };
+    assert_eq!(give(two).await, Ok(TradeStatus::Committed));
+    assert_eq!(carries(&econ, b, "kit").await, (5, 1));
+    let one = econ.grant_stack(a, "kit", 1).await.unwrap();
+    assert_eq!(
+        give(one).await,
+        Err(EconError::Invalid(gm_hub::economy::at_the_cap("kit")))
+    );
+    assert_eq!(carries(&econ, a, "kit").await, (1, 1));
+    assert_eq!(carries(&econ, b, "kit").await, (5, 1));
+    sound(&econ).await;
+}
+
+/// The one lock order (ECONOMY.md 5: holders, trades, items) with a stack in a trade: what
+/// changes its count takes the trade before the stack. While each of the four waits for a
+/// trade that somebody else is changing, the stack is free for that somebody, who may be a
+/// commit about to take it; held already, it would be a deadlock.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_changed_count_takes_the_trade_before_the_stack() {
+    let Some(econ) = stacked().await else { return };
+    let journey = econ.clone().with_ladder(&tables().1);
+    for what in ["a use", "a grant", "a stage's pay", "a merge"] {
+        let (a, b) = (player(&econ, 0).await, player(&econ, 0).await);
+        let away = econ.grant_stack(a, "kit", 1).await.unwrap();
+        econ.storage_deposit(a, away).await.unwrap();
+        let kits = econ.grant_stack(a, "kit", 1).await.unwrap();
+        let t = econ.trade_open(a, b).await.unwrap();
+        econ.trade_offer_item(t, a, kits).await.unwrap();
+        let mut changing = econ_pool(&econ).begin().await.unwrap();
+        let me: i32 =
+            sqlx::query_scalar("select pg_backend_pid() from trades where id = $1 for update")
+                .bind(t)
+                .fetch_one(&mut *changing)
+                .await
+                .unwrap();
+        let (e, journey) = (econ.clone(), journey.clone());
+        let moving = tokio::spawn(async move {
+            match what {
+                "a use" => e.consume(a, kits, 1).await,
+                "a grant" => e.grant_stack(a, "kit", 1).await.map(|_| ()),
+                "a stage's pay" => journey
+                    .pass_trial(a, "hall", "dungeon", 90, |_| None, |_| None)
+                    .await
+                    .map(|_| ()),
+                _ => e.storage_withdraw(a, away).await,
+            }
+        });
+        let waits = "select count(*) from pg_stat_activity where $1 = any(pg_blocking_pids(pid))";
+        let started = std::time::Instant::now();
+        while sqlx::query_scalar::<_, i64>(waits)
+            .bind(me)
+            .fetch_one(econ_pool(&econ))
+            .await
+            .unwrap()
+            == 0
+        {
+            assert!(!moving.is_finished(), "{what} did not wait for the trade");
+            assert!(started.elapsed() < Duration::from_secs(20), "{what}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        sqlx::query("select 1 from items where id = $1 for update nowait")
+            .bind(kits)
+            .execute(&mut *changing)
+            .await
+            .unwrap_or_else(|e| panic!("{what} holds the stack and waits for the trade: {e}"));
+        changing.rollback().await.unwrap();
+        assert_eq!(moving.await.unwrap(), Ok(()), "{what}");
+    }
+    sound(&econ).await;
+}
+
+/// A stack may be in more than one open trade (its last owner's beside its owner's), and
+/// two characters' stacks in the same ones: their counts change at once, and nobody is told
+/// `busy`, for the trades are taken ascending.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn stacks_in_the_same_trades_change_at_once_without_a_deadlock() {
+    let Some(econ) = stacked().await else { return };
+    let mut who = Vec::new();
+    for _ in 0..4 {
+        let c = player(&econ, 0).await;
+        who.push((c, econ.grant_stack(c, "kit", 2).await.unwrap()));
+    }
+    for (i, a) in who.iter().enumerate() {
+        for b in who.iter().skip(i + 1) {
+            for (one, other) in [(a, b), (b, a)] {
+                let t = econ.trade_open(one.0, other.0).await.unwrap();
+                econ.trade_offer_item(t, other.0, other.1).await.unwrap();
+                econ.trade_offer_item(t, one.0, one.1).await.unwrap();
+            }
+        }
+    }
+    let mut tasks = Vec::new();
+    for (me, kits) in who {
+        let e = econ.clone();
+        tasks.push(tokio::spawn(async move {
+            for _ in 0..40 {
+                e.grant_stack(me, "kit", 1).await?;
+                e.consume(me, kits, 1).await?;
+            }
+            Ok::<(), EconError>(())
+        }));
+    }
+    for t in tasks {
+        assert_eq!(t.await.unwrap(), Ok(()));
+    }
+    sound(&econ).await;
+}
+
+/// START.md 5: a pass that is reported again, because the answer to the first report was
+/// lost, is answered with what the first one paid: what really went into the bag then.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_repeated_report_says_what_the_first_pass_paid() {
+    use gm_core::build::Reward;
+    let Some(econ) = stacked().await else { return };
+    let econ = econ.with_ladder(&tables().1);
+    let me = player(&econ, 0).await;
+    // Two kits carried: the Hall fills them to three.
+    let kits = econ.grant_stack(me, "kit", 2).await.unwrap();
+    let hall = || econ.pass_trial(me, "hall", "dungeon", 90, |_| None, |_| None);
+    let first = hall().await.unwrap();
+    assert!(first.first);
+    assert_eq!((first.paid.kits, first.paid.ammo), (1, false));
+    assert!(first.paid.coin > 0);
+    // The kits are used up before the report comes again.
+    econ.consume(me, kits, 3).await.unwrap();
+    let before = coin(&econ, me).await;
+    let again = hall().await.unwrap();
+    assert!(!again.first);
+    assert_eq!(again.paid, first.paid, "what the first pass paid");
+    assert_eq!(coin(&econ, me).await, before, "and nothing more");
+    assert_eq!(carries(&econ, me, "kit").await, (0, 0));
+    // A trial that pays nothing says so both times.
+    for _ in 0..2 {
+        let gate = econ
+            .pass_trial(me, "gate", "dungeon", 60, |_| None, |_| None)
+            .await
+            .unwrap();
+        assert_eq!(gate.paid, Reward::default());
+    }
     sound(&econ).await;
 }

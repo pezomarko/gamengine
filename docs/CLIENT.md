@@ -90,6 +90,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | `view.rs` | the offline `Sim`, the cameras, the facings, the script's fight |
 | `input.rs` | the keys, the mouse, the fingers, the RPG mode's picks; which key is what it asks the action map (`keys.rs`, 6.1) |
 | `hud_view/` | the HUD of a frame, a function a part (COMPANIONS.md 6, LOOK.md 3) |
+| `sheet_view.rs` | my character's window in the app (4.5.1): what it is shown of the zone's body, its keys, and the asks of a change of build sent to the zone |
 | `looks.rs` | what a body holds and wears, as slots of the renderer (LOOK.md 6) |
 | `window.rs` | the surface, the renderer, the fitting rooms, the pointer grab, the map switch |
 | `screens.rs` | opening and acting on the screens, the settings kept, the UI script, the page (a browser) |
@@ -317,7 +318,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 |---|---|
 | `ui/` | `mod.rs` (the canvas, the colours, the state, a frame's start and end, focus), `layout.rs` (scale, `Rect`, `Column`), `text.rs`, `widgets.rs` (panel, buttons, choice, picture box, checkbox, slider, portrait, bar, paperdoll), `fields.rs`, `lists.rs`, `grid.rs` (slots, drag and drop), `tests.rs` (the recorder, `tidy`) |
 | `front/` | `mod.rs` (the screens' state and frame), `words.rs` (refusals in words, what a build is called), `session.rs` (what is asked of the hub and what it answers), `stage.rs` (the layout the body's screens share, what a body arrives with), `login.rs` (the title and the login), `roster.rs` (the characters), `create.rs`, `style.rs`, `name.rs` (creation's three steps), `tests.rs` with `tests/creation.rs` and `tests/layout.rs` |
-| `character/` | `mod.rs` (sizes), `editor.rs` (the build editor), `kit.rs` (the kit's lists), `describe.rs` (rules and abilities in words), `page.rs` (the K page, the sheet's rows), `tests.rs` |
+| `character/` | my character's window (4.5.1): `window.rs` (the frame, what it is shown), `me.rs`, `gear.rs`, `skills.rs`, `journey.rs` (its tabs), `link.rs` (the live build's travel to the zone); and the game master's build editor (the native client's alone since creation places no points): `editor.rs`, `kit.rs` (the kit's lists), `describe.rs` (rules and abilities in words), `shared.rs` (what the three share); `tests.rs` |
 | `bag/` | `mod.rs` (state, the frame, what the pages share), `items.rs` (names, coin, tooltips), `asks.rs` (the hub's answers), `inventory.rs`, `storage.rs` (and the price), `stall.rs`, `tests.rs` |
 | `menu/` | `mod.rs`, `pages.rs` (main, keys, travel, settings), `title.rs`, `chat.rs`, `tests.rs` |
 | `people/` | `mod.rs`, `social.rs`, `page.rs`, `trade.rs` (what a trade does), `trade_view.rs` (how it is drawn), `tavern.rs`, `answers.rs`, `tests.rs` |
@@ -556,22 +557,14 @@ The HUD as before, and:
   of 24 rows for everybody; until 2026-12-24 lines of text on a panel.)
 - **Enter** opens the chat line (5).
 - **I** opens the inventory (ITEMS.md 6.1; under its grid the item bar's four cells, LOOK.md
-  3.2, arranged by drag), **O** the equipment (EQUIPMENT.md 4: the body with its places,
-  beside the bag when that is up), **C** the character sheet (EQUIPMENT.md 4.6: the
-  equipment with every stat beside it; `X` holds the guard and the crouch `C` held, and
-  since 2026-10-22 Ctrl crouches in every mode, Shift in a browser, MODES.md 12), and
-  **E** the stall the body stands at (ITEMS.md 6): screens like the menu's, with the body
-  standing while one is up.
-- **K** opens the character (MATRIX.md 20, since 2026-10-20): a sheet, read, never
-  edited. Left, the body: `Soldier  |  striker  |  action mode`, its elements, then
-  `attributes   30 of 30 points` over five rows of `STR  7  floor 7   blows x0.88`. Right,
-  "in hand and in the body": the kit as it plays now, slot by slot, each ability read
-  from its script (`character::words_of`: the slot, stamina or focus, cooldown, the
-  aspect it needs, and what it does). Close is the one button. Until 2026-10-20 the page
-  was the build editor with "Wear it" beside the trainer (MATRIX.md 9.1; the editor's
-  rules, `character::why_not` and the grey button that says why, live on in the game
-  master's Build tab, GM.md 4, and the creation screen, BODIES.md 6.7); the git history
-  of this bullet has the words.
+  3.2, arranged by drag) and **E** the stall the body stands at (ITEMS.md 6): screens like
+  the menu's, with the body standing while one is up.
+- **C**, **O** and **K** open **my character** (4.5.1) on its build, its gear and its
+  skills. (`X` holds the guard and the crouch `C` held; since 2026-10-22 Ctrl crouches in
+  every mode, Shift in a browser, MODES.md 12.) Until 2026-12-24 they opened three
+  things: a sheet of sixteen rows beside the equipment (`C`), the equipment's panel
+  (`O`), both drawn by the inventory's screen, and a page that read the build and never
+  changed it (`K`, MATRIX.md 20); the git history of this bullet has their words.
 - **P** opens the people (PARTY.md 8): the party, who asks something, who else is here;
   from it the trade window (which also comes up by itself when the zone opens a trade)
   and the tavern. Under the squad the HUD shows the party's other members, with the
@@ -589,6 +582,102 @@ with a person at it shows 4.2 with the reason; when the hub says the session is 
 valid, 4.1. A client on autopilot or `--connect` ends, as before. While a zone is played
 the client asks the hub something every ten minutes, so that the session (which lives a
 day past its last use, 7) is still there when the zone is left.
+
+### 4.5.1 My character (2026-12-24)
+
+One window (`character/`, id `sheet`, screen name `character`), 620 by 352 dots, with four
+tabs; `C` opens it on the build, `O` on the gear, `K` on the skills; a tab's own key closes
+it, another's turns to its tab, Escape or its button closes it. The bar says whose it is
+(`ui.me.subtitle`: body, control style, Unbound or Bound). It replaces the K page, the C
+sheet and the O panel of the inventory's screen.
+
+**Build** (`sheet.tab.me`, `me.rs`). A strip of paper says what is free ("Points, elements
+and control style are yours to change, out of a fight, until the Rite."), the line under it
+where the build is bound (the altar, after the Warden; the body and the name are for good
+already). Five attributes: the name, the points between a minus and a plus
+(`sheet.points.<str|agi|con|int|spr>.minus/.plus`), a bar with the body's base marked
+(`Ui::meter`'s tick; no attribute goes under it, and the minus says so), and the numbers the
+attribute moves, of Weapon damage, Spell damage, Weapon defence, Spell defence, Dodge,
+Speed and Poise. Which ones it moves is asked of `gm-core` (the rows of
+`describe::build_rows` that differ between the attribute at its least and at its most):
+the client holds no table of effects. A plus or a minus with the pointer or the keyboard on
+it says beside it what the point would change, every number as `build.preview` writes it
+(`Health 86 → 90`), and "What it comes to" (the three pools) shows the same arrow.
+"Suggested" places the thirty as the body suggests (where the character began), "Reset
+points" puts them all back in hand. Six elements (`sheet.element.<name>`: none, one or
+two; a third says "Two elements at most"), with the words of the one pointed at in the box
+under them; three control styles (`sheet.style.<action|rpg|fps>`). Every number is shown
+once and has a tip that says what it means.
+
+**The live build** (`link.rs`, START.md 3.1, MATRIX.md 25). While the character is unbound,
+alive and out of a fight, a press changes what the page shows at once (the numbers are the
+build's as `Build::of_body` makes it, by the code the zone runs) and is asked of the zone:
+`FromClient::Respec(BuildChoice::Body)` with the body's own key and no ability. The zone
+takes one ask of the kind in a second and answers each once, so asks go one at a time, not
+sooner than 1.1 s after the last; presses that come faster are gathered into the next.
+`RespecResult(Ok)` is "Build saved." under the strip; `BuildApplied` makes the zone's
+build the page's (the sheet is compiled then and again at the `Worn` that follows a change
+of style, the prediction rearmed by ability each time, and an open inventory asks for its
+list again). A refusal puts the page back on the zone's build and is said under the strip
+in red, in the table's sentence (`said.build_*`; a sentence the client does not know is
+shown as the zone wrote it, `goods::heard`: so is "make room", whose wording is the
+zone's to correct), until the next press; where the answer finds the window closed, the
+refusal is a notice (`App::toast`, 4.7). "No answer yet" is
+pending, not refused: the controls are off ("Wait for the answer to your last change.")
+until the build arrives. A body that is down wears what the zone took when it stands up.
+The page never offers what the zone would refuse: for fifteen seconds after the own body
+gave or took a blow (the zone's fight lock is ten, and an encounter stays engaged fifteen
+after the last blow) every control is off and says "Not during a fight."; a refusal for a
+fight the client did not see (its squad's) holds them five seconds. Bound: the same page
+with no control drawn, the strip "Bound at the Rite. This build is yours for good." (the
+wire carries no date of the Rite). In the Arena the line under the strip says that a change
+is worn there and not kept.
+
+**Gear** (`gear.rs`). The body from the front in a well (`Ui::paperdoll_open`), its six
+places at its sides (`sheet.place.<weapon|off|armour|head|legs|accessory>`: `drop_slot`s
+with the skin's ghosts), the six again as a list with what is worn in each
+(`sheet.worn.<n>`: the pick is the list's, since a screen cannot ask the toolkit which slot
+was pressed), the picked place's thing in the table's words, and for a hand what it brings
+to the bar with its locks. Take off (`sheet.take_off`) and the inventory's button with
+its key in it (`sheet.inventory`, the kit's `button_key`). What is carried and worn is the inventory's (`bag`): it exists,
+unseen, whenever the window is up, asks the hub, and every Wear and TakeOff goes through
+it (`Bag::frame_with`'s `beside`: the inventory draws its own window, then hands the
+window beside it `GearFacts` and takes back `GearEvents`; a wear or a take-off waits its
+turn in the inventory's line, `bag/wants.rs`, and a thing on its way is shown in its
+place and said to be on its way). With the inventory's window up
+(`I`) the two stand side by side where the frame is wide enough (910 dots: 1080p); where
+it is not (a 640-dot frame) my character's window is cut at the inventory's left edge,
+which leaves the well and its places in sight for a drag from the grid. (The canvas's
+layers are the frame's, so two windows cannot overlap.) Escape closes the inventory's
+window first. For the same reason the chat log gives way to the window: it keeps the
+rows of its room that are under the window's foot (five at 1080p), and in a frame where
+the window stands over all of it (640 dots) it is not drawn while the window is up
+(`App::chat_under_window`).
+
+**Skills** (`skills.rs`). Every cell of the bar in its order (`sheet.skill.<n>`), as the
+HUD reads it (`hud_view::shown_cells`: the same cells, locks and stages as the bar's): the key's cap in the style played, the picture, the
+name, the cell's own name (Attack, Second move, Guard, Body skill, Weapon skill,
+Signature, Item), and when it is back (`describe::cooldown`, from the hub's pack at
+`describe::RATE`); a cell not earned yet with "Earned at the Yard". The picked one: where
+it comes from, the table's line, the rules line (`describe::rules_line`), its key.
+
+**Journey** (`journey.rs`). The pack's stages in the order they are walked
+(`sheet.stage.<n>`): done, now, later, by the zone's `Journey` as the HUD keeps it
+(`o.hud.journey`, `o.hud.struck`: one reading for the tracker and the tab); what each asks
+and gives (`stage.<key>.name`, `.do`, `.gives`, with the ability these hands would get: the
+table's lines the tracker says); on the row of the stage the tracker is on, how far its
+place is (`hud_view::way_now`, past "here"); for the picked stage the own part its trial
+asks for, in the tracker's own line (`ui.hud.share_rule`, the pack's `TrialDef::own`), only
+where the trial asks one; "Show the way" (`sheet.way`): the tracker and the waypoint turn
+to that stage (`o.hud.way_to`; the stage the character stands at: back to following the
+journey) and the window closes on the world; and, once the journey map is built, its
+button (`sheet.map`).
+
+Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
+beginning", "melee damage": WORDS.md 2); a number on both a row and the totals (WORDS.md
+3.5: never twice on a screen); "one more: +20%" inline (the table's `build.preview` in a
+tip holds every number a point moves, and a row has room for two); a controls-on page
+that lets the zone refuse in a fight (the brief: never offer what will be refused).
 
 ### 4.6 Settings
 
@@ -681,10 +770,10 @@ The rules, each held by a test of `notice/tests.rs`:
 - **A lane's clock runs only while the lane is drawn.** With a window up (the menu, the
   bag, a page) only a card is drawn; under a card, only the card; before the body is in the
   world (4.4: the first snapshot) nothing. What was not drawn has its whole time when it is.
-- **Everything shown is in the chat log too** (5), once, as the game's own line
-  (`Chat::told`): a toast and a banner when they are said, a lesson when it is first drawn
-  (with the keys of who plays), a card by the line its owner gives it. A prompt is of the
-  moment and is not. The other way round, a line the zone itself says in the chat (an
+- **What happened is in the chat log too** (5), once, as the game's own line
+  (`Chat::told`): a toast and a banner when they are said, a card by the line its owner
+  gives it. A prompt is of the moment and is not; nor is a lesson (4.10), which is no event
+  and stood beside its own copy in the log. The other way round, a line the zone itself says in the chat (an
   answer, a refusal: `ChatFrom` from nobody) is a toast as well (`Notices::echo`: the log
   has it already, as the zone said it).
 - **Words.** A notice is a sentence of the words table or a server's own, the latter in
@@ -708,7 +797,15 @@ with a smaller picture; toasts keep to the tracker's column (190 dots) from 152 
 to the lesson's top, and one that would pass that foot is not drawn (the chat plate has its
 line); the chat plate stands over the lesson's strip in the left column, two rows while its
 line is closed; the prompt keeps between the chat plate and the toasts' column and never
-under the lesson; the lesson has the frame's width to itself.
+under the lesson; the lesson has the frame's width to itself. While a lesson is up there the
+chat plate folds away (`Chat::folds`), unless the line is open or a person has spoken in the
+last twelve seconds: the game's own lines can wait, somebody who speaks cannot.
+
+The chat plate itself is drawn in the room these lanes give it once the HUD has moved them
+(`App::lanes_at`, `HudPlaces::lanes`): beside the hotbar, as wide as the bar's first name
+leaves it (down to 150 dots, under which it stands over the bar). Until 2026-12-24 it was
+drawn in the mockup's 215 dots whatever the bar did, and at 2560×1440 (853 dots) lay on the
+first cell's name.
 
 **What goes where today.** Toasts: a refusal of the zone's (an order, a build, a report,
 a wearing; a travel only when no card asked for it: 4.6 says it in the card), the zone's
@@ -735,6 +832,61 @@ pressed, and a refusal is never only a toast: START.md 13); a notice that cuts i
 replaced after one second is read by nobody); the lanes on the HUD's own canvas calls (they
 would not be on the record: no script and no words' lint would see them); clocks on the
 wall's time (a banner would run out behind the bag).
+
+### 4.10 The lessons (2026-12-24)
+
+What a newcomer is told while playing: one sentence with its key, the first time a thing
+matters, one at a time, in the teaching lane (4.7), and never again for that character
+(START.md 7.3). There is no tutorial mode, no window and no stop: a lesson is a strip of
+paper over the hotbar, and the game goes on under it.
+
+`teach.rs` is a table, `LESSONS`: a row a lesson, with what makes it due, what ends it and its
+rows of the words table (`[teach.*]`; a row for each style and for a finger where the hands
+differ). The first that is due is shown. What they are judged by is `Facts`, read from the
+client's state each frame (`app/lessons.rs`): kinds of things (a creature that only stands,
+one that fights and how far it sees), the bar's cells, the pools, the journey. **Nothing
+names a place of a map**, and a test holds the rows to it: a new town is taught by the same
+table.
+
+| Lesson | Due | Ends | Says (Action, a keyboard) |
+|---|---|---|---|
+| `look`, `move` | the first frame | the view turned 30°; walked 3 m | Move the mouse to look around. / `W A S D` to walk. `Space` to jump. |
+| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a Training Dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic) |
+| `body_skill` | after the first blow, out of a fight | the skill was used | `1` to try Mighty Strike, your body's skill. Use it up close. |
+| `objective` | after it, the goal further than 8 m | read; at the goal | What to do next is at the top right. The gold marker shows where. |
+| `weak` | a blow's number said "Weak!" or "Resisted" | read | "Weak!" means your element hurts this foe more. The icons at the top say which. |
+| `guard` (urgent) | one that fights would see the body two metres nearer | a blow blocked, or the guard held 2 s; a parry, where the guard is one; read, with no guard | Hold `X` to block, or step out of the red shape before the blow lands. / Tap `X` just before the blow lands to parry ... |
+| `kit` (urgent) | in a fight, under 60% health, a kit on the bar | the kit was used | You are hurt. `F` to use a Bandage. It gives health (HP) back. |
+| `second`, `weapon_skill`, `signature` | the cell is open and its banner was read | it was used | `Right click` to try Shield Bash, your second move. Use it up close. |
+| `build` | a stage that opened something was passed, unbound, calm | my character's window was opened | You are unbound: until the Rite, `C` changes your points and elements. |
+| `rest` | calm, health under 75% or mana under 40% | sat down | `Z` to sit down. Stay seated, and health and mana come back. |
+| `cleanse` | a harmful effect with over 3 s to go, a shrine within 30 m | read | You are Bleeding. Go to the shrine: `E` there washes it off. |
+| `harm` | the same with no shrine near | read | You are Bleeding: the red plate over the bar. It runs out by itself. |
+| `stamina`, `mana` | under 30%; under 60% | read | The yellow bar is stamina (ST). It fills again when you pause. |
+| `squad` | companions follow, calm | read | Your squad follows you. Strike a foe and it fights beside you. |
+| `reload`, `next_target` | First Person: the gun reloads; Classic: two that fight are about | read; another target chosen | The gun reloads itself after its last shot. ... / `Tab` chooses the next enemy in sight. |
+| `journey_map` | as `build`, once `J` opens the map | read | `J` opens your journey: every stage and what it gives. |
+
+- **Who does the thing before being told is not told.**
+- "Read" is ten seconds of the strip on the screen, with nothing to do. Every lesson leaves
+  after twenty (`TEACH_SECS`), done or not. Neither clock runs while nobody touches anything
+  for five seconds, or while a window or a card covers the lane.
+- A lesson is up a second at least, and a second passes between two. One whose moment goes
+  before it was up five seconds comes back with the next such moment.
+- The urgent two take the lane from the others: a blow is coming.
+- **What each character has had** is the settings' `taught` (8), by the character's name,
+  thirty characters, in the browser's store too; a server that began again is noticed (the
+  journey says no blow was ever landed, the marks say otherwise) and the marks of that name
+  are dropped. A client that plays by itself (a script without the hub, `--autopilot`) has
+  no lessons.
+- A sentence says "Left click" where the bar has room for `LMB` (`words::cap`).
+
+Rejected: the guard's lesson in one sentence for all ("Hold X to guard" is true of a shield
+and a focus alone: every other weapon a body begins with parries, a tap of 150 ms); a lesson
+that repeats the tracker on the way to the next zone, the unlock's banner or the prompt at a
+thing; a lesson's line in the chat log; the marks on the hub (START.md 7.3: the client's).
+Waiting for what they teach: `teach.rack` and `teach.styles` (the practice ground is built in
+the zone and no client asks for it yet), `teach.altar` (the rite).
 
 ## 5. Chat
 
@@ -878,6 +1030,7 @@ client itself:
 | `sensitivity`, `invert`, `fullscreen`, `ui_scale`, `world_detail` | 4.6 (`third_person` is read and dropped since 2026-10-07: the camera is the character's mode's, MODES.md 2) |
 | `volume`, `mute` | the sound (4.6, SOUND.md 3.2): 0 to 100 (70 to begin with), and off altogether |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
+| `taught` | the lessons each character has had (4.10): `Ana: look move; Brann: look` |
 
 No password, no session. A value is a text in double quotes (`\"` and `\\` inside), in
 single quotes, or a bare word, and may be followed by a `#` comment. A line whose key this
@@ -943,8 +1096,9 @@ at the stall, `expect #notice.toast.0 says "..."` what the newest toast says.
 
 Screens are named `login`, `characters`, `create body`, `create style`, `create name`
 (`new character` and `new build` until 2026-12-24), `entering`, `game`, `chat`,
-`menu`, `travel`, `settings`, `keys`, `title`, `inventory`, `equipment` (the inventory
-with the bag's grid hidden, EQUIPMENT.md 4), `sheet` (the equipment with the stats beside it, 4.6), `storage`, `price`, `stall` (ITEMS.md 6),
+`menu`, `travel`, `settings`, `keys`, `title`, `inventory`, `character` (my character's
+window, 4.5.1; `inventory` while the inventory's window is up beside it; `equipment` and `sheet` were the
+inventory's two panels until 2026-12-24), `storage`, `price`, `stall` (ITEMS.md 6),
 and `people`, `trade`, `tavern` (PARTY.md 8). A line that waits (`wait`, `expect`, `click`,
 `where`) gives up after 30 seconds (longer than the screens themselves keep trying): the
 script then fails with its line and what the screen showed instead, and the client exits
@@ -1030,6 +1184,22 @@ wait). Chromium's software GPU paints WebGL into such a picture and leaves a Web
 canvas white: the WebGPU build is pictured on the machine's GPU. The desktop client
 grew by 37,304 bytes (10,390,792 to 10,428,096, measured on main 76f3ba0);
 `Options::shots` and `Screens::shot` are the only state.
+
+**The record beside a picture (2026-12-24).** A `shot NAME` also leaves `NAME.seen.tsv`: the
+frame's record as a table, a line for everything the interface drew (`kind id x y w h style
+ground off picked text`, pixels, tabs between, the text last). Two tools read a picture by
+it. `scripts/dev/contrast-probe.py SHOT.png...` takes, inside each rectangle that holds
+words, the commonest colour for the ground and the colour furthest from it that enough
+pixels have for the ink, and gives WCAG's contrast of the two: a line for every text under
+4.5 to 1 and an error if there is one. It sees what the layout tests' own measure cannot
+(`ui/tests.rs` judges a text against the piece under it): words over the world, over a
+picture, a piece drawn in a colour nobody meant, a glyph too thin to read (a minus sign of
+eight pixels was found so). `scripts/dev/screens-run.sh --slot S --out DIR` runs the journey
+at 1920x1080 and 1280x720, lays every mockup of the plan beside the picture that shows its
+screen (`scripts/dev/screens/map.conf` says which; `DIR/side/`, a sheet a size) and runs
+the probe over those pictures; `--strict` fails while a mockup has no picture or a text is
+under 4.5 to 1. Whoever builds a screen adds its `shot` to the journey and its name to the
+map in the same pull request.
 
 Rejected: a codec for the PNGs (a dependency in the client for a tool's output); the
 frame drawn a second time into a texture of its own (the effects of a frame are uploaded

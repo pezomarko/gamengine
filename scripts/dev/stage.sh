@@ -9,7 +9,8 @@
 #       keeper, Bojan, two strollers, four duelists: `--people` names other groups of
 #       play.sh's, "" nobody). --fresh wipes the slot's accounts and characters first.
 #       --bin DIR: the release binaries of another checkout (DIR/../.. is then the
-#       checkout whose maps and content are played); default: this checkout's.
+#       checkout whose maps and content are played); default: this checkout's. A directory
+#       filled by scripts/dev/ci-bin.sh (what GitHub built of a pull request) is one too.
 #   scripts/dev/stage.sh down --slot S
 #   scripts/dev/stage.sh status --slot S
 #   scripts/dev/stage.sh run --slot S --script FILE --out DIR [--size WxH] [--settings FILE]
@@ -29,10 +30,11 @@
 #   scripts/dev/stage.sh diff DIR DIR...
 #       The pictures of the first directory against those of the same names in the
 #       others: how much of each frame differs and where (two runs, or before and after).
-#   scripts/dev/stage.sh web --slot S --out DIR [--build webgl|webgpu]
+#   scripts/dev/stage.sh web --slot S --out DIR [--build webgl|webgpu] [--bin DIR]
 #       The first beats in a browser build (headless Chromium, scripts/web-run.mjs) in a
-#       1920x1080 window. Needs scripts/build-web.sh to have run in this checkout, and
-#       Node 22+. webgl runs on Chromium's software GPU, webgpu on the machine's.
+#       1920x1080 window. Needs scripts/build-web.sh to have run in this checkout, or
+#       --bin DIR with a page in it (DIR/web, ci-bin.sh), and Node 22+. webgl runs on
+#       Chromium's software GPU, webgpu on the machine's.
 #   scripts/dev/stage.sh place --slot S NAME ZONE X,Y,Z YAW     an offline character, put there
 #   scripts/dev/stage.sh play --slot S ARGS...                  play.sh on the slot (give NAME,
 #                                                               rite NAME FORM, gm EMAIL, hub ..., psql ...)
@@ -52,7 +54,7 @@ if [[ -z "${GM_STAGE_ROOT:-}" ]]; then
 fi
 
 die() { echo "stage: $*" >&2; exit 2; }
-usage() { sed -n '2,46p' "$0"; exit 2; }
+usage() { sed -n '2,47p' "$0"; exit 2; }
 
 cmd="${1:-}"; [[ -n "$cmd" ]] || usage; shift
 SLOT=""; BIN=""; FRESH=0; SCRIPT=""; OUT=""; SIZE=1920x1080; SETTINGS=""; NAME=""; TIMEOUT=300
@@ -89,7 +91,8 @@ slot() {
   D="$GM_STAGE_ROOT/slot-$S"; P=$((26000 + 20 * S)); DISP=":$((100 + S))"
   mkdir -p "$D/log" "$D/run" || die "cannot make $D"
   # The binaries: named now, or the ones the stack was brought up with, or this checkout's.
-  if [[ -n "$BIN" ]]; then BIN="$(cd "$BIN" 2>/dev/null && pwd)" || die "--bin: no such directory"
+  BIN_NAMED=0
+  if [[ -n "$BIN" ]]; then BIN_NAMED=1; BIN="$(cd "$BIN" 2>/dev/null && pwd)" || die "--bin: no such directory"
   elif [[ "$cmd" != up && -s "$D/bin" ]]; then BIN="$(cat "$D/bin")"
   else BIN="$R/target/release"; fi
   # The checkout the binaries belong to: its maps and its content are what they play.
@@ -106,7 +109,7 @@ since() { awk -v a="$1" -v b="$(now)" 'BEGIN { printf "%.1f", b - a }'; }
 up() {
   slot
   for b in gm-hub gm-server gm-bot gm-client; do
-    [[ -x "$BIN/$b" ]] || die "missing $BIN/$b: cargo build --release first (RULES: CARGO_BUILD_JOBS=6)"
+    [[ -x "$BIN/$b" ]] || die "missing $BIN/$b: cargo build --release first, or scripts/dev/ci-bin.sh"
   done
   if hub_up; then
     [[ "$FRESH" == 1 ]] || { echo "slot $S is up already (status: $0 status --slot $S)"; return 0; }
@@ -395,10 +398,13 @@ web() {
     if "$n" -e 'process.exit(typeof WebSocket === "undefined" ? 1 : 0)' 2>/dev/null; then node="$n"; break; fi
   done
   [[ -n "$node" ]] || die "web needs Node 22 or later (NODE=/path/to/node)"
-  [[ -s "$R/target/web/gm-client-${BUILD}_bg.wasm" ]] || die "no browser build in $R/target/web: scripts/build-web.sh first"
+  # The page is this checkout's build, whoever's binaries the slot's servers are, unless
+  # this command names a directory that has one (ci-bin.sh's).
+  local page="$R/target/web"
+  [[ "$BIN_NAMED" == 1 && -d "$BIN/web" ]] && page="$BIN/web"
+  [[ -s "$page/gm-client-${BUILD}_bg.wasm" ]] || die "no browser build in $page: scripts/build-web.sh first, or --bin DIR of scripts/dev/ci-bin.sh"
   mkdir -p "$OUT" || die "cannot make $OUT"
-  # (The page is this checkout's build, whoever's binaries the slot's servers are.)
-  GM_PLAY_WEB="$R/target/web" "$PLAY" web >"$D/log/web.log" 2>&1 || { tail -5 "$D/log/web.log"; die "the page's server did not start"; }
+  GM_PLAY_WEB="$page" "$PLAY" web >"$D/log/web.log" 2>&1 || { tail -5 "$D/log/web.log"; die "the page's server did not start"; }
   local tag name script query extra="" rc=0 t0; tag="$(date +%H%M%S)"; name="Web$tag"; t0="$(now)"
   local body_name; body_name="$(body_name_of)"
   [[ -n "$body_name" ]] || die "--body $BODY: no such body in assets/content/bodies.toml"
@@ -422,7 +428,7 @@ web() {
     /usr/bin/grep -a 'GM-ERROR\|ui-script line\|web-run:' "$OUT/web-$BUILD.log" | cut -c1-600 | tail -4 | sed 's/^/  /'
     return 1
   fi
-  echo "OK: the $BUILD page, $(/usr/bin/grep -ac '^web-run: shot ' "$OUT/web-$BUILD.log") pictures in $(since "$t0") s"
+  echo "OK: the $BUILD page of $page, $(/usr/bin/grep -ac '^web-run: shot ' "$OUT/web-$BUILD.log") pictures in $(since "$t0") s"
 }
 
 case "$cmd" in

@@ -180,6 +180,76 @@ range, and a sparring partner who hits back.
 Rejected: real loaner items with a mark that the market, the trade, the storage and the smith
 would each have to refuse; a separate tutorial mode (teaching happens in the world).
 
+**As built (2026-12-24, package J6; `gm-server/src/zone/practice.rs`).** The state is the zone's
+(`HubSlot::practice`): what the rack lent to each hand, whether the form is shown, and what the
+end puts back. Everything that plays or shows what a body holds reads the slot, so one refit
+turns it on and one turns it off.
+
+- **Begin**: a hub's character, alive, in person, inside a `gm_area` with `practice "1"` (the
+  town has two that touch: the practice ground and the range's lane), and in no fight with
+  something that fights back. Every cell the weapon and the body would have is on the bar
+  (`Worn.locked` is 0). Asked again, it answers the state.
+- **Take**: a `gm_rack` within a stall's reach (120 units). It lends the weapons the content has
+  a model and an Attack for that the body's control style holds (First Person: what shoots; the
+  others: no gun), and out of First Person the pieces for the off hand (the shields, the
+  focus); of the rack's `family` where the map names one. A two-handed weapon leaves the off
+  hand empty, and a piece is taken only beside a one-handed weapon. Both hands are as asked:
+  empty is the own again, and putting everything back needs no rack. Taking begins the
+  practice.
+- **Form**: the Essence form of the weapon in the main hand, the rack's or the own, as the
+  Signature, whatever the character's own Essence is. A gun takes none, in words.
+- **A practice weapon has no make**: while a hand holds one the gear's edge, its status on a
+  blow and its mount's stamina are nought (a rack's off-hand piece: the block's stamina as
+  written). What the armour takes off stands. A reading of the hub that comes meanwhile is
+  kept, and the end puts the hub's numbers back.
+- **Shot is free**: behind every gun a practising body holds is its stack's cap (30 balls),
+  and a load takes nothing from the hub's stack, the rack's gun's and the own gun's alike. At
+  the end the own gun holds what it held when the practice began, and the reserve is what the
+  character carries.
+- **End**: asked for (never refused); or by itself for a body that is dead, on its way to
+  another zone or outside every practice ground, looked at once a tick; a body that leaves the
+  zone takes the state with it. A wear is refused while a hand holds something of the rack
+  ("Put the practice weapon back on the rack first."); with nothing lent, what is worn changes
+  as anywhere and the practice goes on.
+- **What only stands locks nothing** (decided here, 2026-12-24). The fight lock (ten seconds
+  after any damage) and the dummies' encounter (engaged until fifteen seconds after its last
+  blow) would make the rack a place to stand idle between two swings. So Begin, Take and Form
+  ask one thing: that the body, or its squad, is on the ledger of no engaged encounter whose
+  creatures do more than stand (`Director::fighting`). A blow at a dummy is no such fight: a
+  weapon is taken with the last swing still in the air. The sparring partner and a master are:
+  refused until that fight is cleared or lets go. A practising body's change of build asks the
+  same and no more (MATRIX.md 25.1), so a spread, an element or a control style is tried between
+  two blows at a dummy. Nothing is healed by any of it: the pools stand; a refit clears the
+  effects on the body, as a change of gear does. Rejected: the fight lock as it guards wearing
+  (the plan's first text).
+- **A change of control style while practising**: the hub changes the hands with the style and
+  remembers the others (MATRIX.md 25.2); the rack's weapon stays over them if the new style
+  holds it and goes back by itself if not; the client is told one kit, of the hands the body
+  ends with, and the state again after it, since what the rack lends follows the style.
+- **Practising proves nothing, for anybody**, as built: a practising body that hurts a creature
+  of an encounter with a trial, is hurt by one, puts an effect on one, or mends or puts an
+  effect on somebody who fights one, marks that fight; so does a bolt or an area it loosed while
+  practising for as long as that lasts, wherever the body is by then, and so does a body for as
+  long as it carries an effect a practising body put on it. When the encounter is cleared the
+  verdict of **every** candidate is `Practised`: no pass, nothing reported to the hub, whatever
+  anyone's part was. The mark goes when the encounter is cleared or resets. `arrival` is not
+  judged this way: the first blow counts wherever it lands. (The mark was the practising body's
+  alone until the review of 2026-12-24, S-13: its friend then passed the Yard beside a kit
+  nobody had earned.) The price, known: a stranger practising in the range's lane can spoil the
+  fight at the third master, whose ring is across the lane's fence; the other two masters
+  cannot be reached from a practice ground, and the master is back in five seconds. Rejected:
+  taking the practising body's work off the ledger (the ledger is being rebuilt by another
+  package, and a blow that fells the creature cannot be taken back).
+- **A kit costs nothing there either**: one used while practising heals and is not spent at the
+  hub (the bar counts what is carried again). Nothing is carried out by it but health, which a
+  rest in the town gives for nothing too.
+- **Not built**: the sparring partner as a creature of its own (300 health). The encounter
+  `spar` is a sparring master still: 30 health, back after five seconds, and no trial.
+
+Tests: `gm-server/tests/practice.rs` (twelve, over the real protocol against a hub and the
+town) and `zone::practice::tests` (five: death and travel, a map without a ground, the gear's
+term, the marks, the rounds).
+
 ## 4. The starter kit
 
 Nothing shown at creation is missing on arrival (UX-02, UX-12, PM-05, CA-22). A new character owns
@@ -207,9 +277,10 @@ its Body skill from the first second and arrives with:
     deleted, and an account is free: a purse at creation is coin for clicking, 20 silver an
     account even at 2 a character, and it leaves by the trade window. Rejected: a purse that buys
     a weapon on the first day; a purse of 2 (it stood for an hour).
-  - **The things are still handed ten times an account** (the weapon, the kits, the musket and
-    its shot): they can be stored, traded, listed, dropped and broken down today. ECONOMY.md 12.1
-    has what they are worth; closing it is the package ECO-2's (`economy/given-once`).
+  - **The made things stay with their character** (the weapon, the off hand, the musket): worn
+    and carried, and refused by a trade, a stall, the storage and salvage; and nothing at all
+    leaves a character before the Yard (ECONOMY.md 9.2, 2026-12-24). The kits and the shot are
+    stacks and carry no mark.
 - **First Person**: a musket and 30 balls beside the body's weapon, at creation or at the first
   switch to the style, once.
 - **A touch device** is offered Classic first; the other two are marked as best with a mouse and a
@@ -218,11 +289,11 @@ its Body skill from the first second and arrives with:
   on everyone would hide what tells the eight apart, and a newcomer's combat numbers stay a bare
   body's. Rejected: a jerkin or a robe with trousers for everyone (the first plan of the kit).
 - The hub grants it in one transaction, once a character, from the economy's source with the
-  reason `starter`. Existing unbound characters get it at the hub's first start. Presets, and so
-  the bots, get nothing.
-- **It is a faucet of things, accepted knowingly**: an account makes ten characters, and each
-  brings tin gear and kits (and brought 20 silver until 2026-12-24). ECONOMY.md names it. The later fix is a `starter` mark on items that the
-  stall, the trade and the salvage refuse.
+  reason `starter`. Existing unbound characters get it at the hub's first start. The bots
+  (the accounts an operator marked, HUB.md 2.1) get nothing.
+- **It is no faucet of coin** (it was, for a day: 20 silver a character, ten characters an
+  account). What is left of it, three kits a character that is past the Yard, is counted in
+  ECONOMY.md 9.2.
 - A new character appears at `gm_spawn` with `first "1"`, at the Yard's gateway.
 
 ## 5. The journey and its ladder
@@ -235,13 +306,18 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | Arrival | strike a dummy | nothing: Attack, Guard and Body skill are there from the start | – |
 | The Yard | beat the sparring master | the Second move | 1 silver |
 | The Gate | break the shield-bearer | the Weapon skill | – |
-| The Hall | clear the pack | – | 3 kits, 2 silver, the shot filled |
+| The Hall | clear the pack | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
 | The Antechamber | kill the venomers, wash the poison off at the shrine | – (the cleanse lesson) | – |
 | The Warden | bring him down | the rite may be performed | his own loot: 3 parts and 2 silver a kill, the party's |
 | The Rite | perform it at an altar | the Signature, the arena | – |
 
 After it the map points at what the world offers next: the arena, the smith, hiring.
 
+- **A stage pays its coin once an account** (2026-12-24, ECONOMY.md 9.2): an account's second
+  character passes the same stages, has the same cells and the Hall's refill, and no coin; its
+  verdict says who had it. **The Yard opens the world's trade**: until it is passed nothing
+  leaves a character (no trade, stall, storage, hire or order), and the smith and the forge are
+  open.
 - **The coin is at the owner's scale** (changed 2026-12-24; ECONOMY.md 12.1 is the binding table).
   Before: the Yard 30 silver, the Hall 20, the Warden's drop 30, on a purse of 20: a gold in the
   first hour. The owner: "20 silver should be a lot in game, rewards should be more like 1-2
@@ -273,22 +349,67 @@ After it the map points at what the world offers next: the arena, the smith, hir
   still: UX-18, SD-14, PM-11). It is not a damage check.
   - **Where it is asked**: at the Yard, at the Gate (the first room) and at the Warden (the long
     fight). Nobody finishes the journey without them: the rite asks for all six stages. **The
-    Hall and the Antechamber ask nothing**, until they are measured with people: beside the lent
-    squad their fights last 6 to 30 seconds, and a newcomer with a bow who fumbles for fifteen
-    must not be sent back to a room whose foes are already dead.
-  - **What is asked**: that the character took part, or struck the last blow. The part is its own
-    work (the damage it dealt, the healing it is credited for, and the blows the creatures aimed
-    at it if it did either of the two: what the loot's split counts, of a body that acted)
-    against the same of its whole party: itself, its party's people, their lent companions. A
-    body that neither strikes nor heals has no part, wherever it stands and whatever hits it. Each
-    of a party's people is asked the same. The last blow makes any stage one's own.
+    Hall and the Antechamber ask for any work at all** (`own` 1; work above nothing is never
+    told as less): beside the lent squad their fights last 6 to 30 seconds, and a newcomer with
+    a bow who fumbles for fifteen and lands one arrow must not be sent back to a room whose foes
+    are already dead. Somebody who was elsewhere while a squad or a friend cleared the room, or
+    stood in it and did nothing, passes nothing and is paid nothing (decided 2026-12-24 on the
+    reviews' S-06 and E-07; until then these two rooms asked nothing and passed everybody on the
+    ledger).
+  - **What is asked**: that the character took part, or struck the last blow. Taking part is one
+    measure for the whole game (the loot's share reads the same; COMPANIONS.md 11 has its
+    rules): what the character **fought** (damage dealt), **guarded** (the blows the foes aimed
+    at it while it held the fight: guarding, using its skills, its taunt standing; a blocked or
+    a parried blow in full), **mended** (healing that was needed) and **helped** (a cleanse that
+    took something off an ally, a boon on an ally who then fought, a control put on a foe;
+    worth little a time, and capped), against the same of its whole party: itself, its party's
+    people, their lent companions. The owner, 2026-12-24: "Tank and healer should really not
+    have to deal damage for 'pass', taking damage and healing should also count towards
+    contribution." So a tank that never deals damage and a healer that only heals have taken
+    part. A body that never acts has not, wherever it stands and whatever hits it, and one
+    press of a button is not holding a fight. Each of a party's people is asked the same. The
+    last blow makes any stage one's own. Rejected: counting the blows aimed at a body only if it
+    also dealt damage or healed (that morning's rule: it kept the idle body out by making a
+    tank swing first).
+  - **What is no part**: what a body gives itself. A kit drunk, one's own Regen, one's own
+    mending spell on oneself mend the body and are nobody's work and no act: a bystander who
+    stands in the swings and drinks has done nothing for the fight (the reviews' S-01, S-14).
+  - **Against whom**: the candidate's own party; and when the candidate is a party of one (no
+    squad, no people), everybody who fought that encounter, so that a friend outside the party
+    carries nobody further than one inside it would.
+  - **What a player is told**: its own part, live, while a stage asks for one
+    (`FromZone::Part`: the part, what is asked, what the part is made of, and whether its
+    guard counts right now), and what the part was made of on the result. A client does not
+    work it out from the hits it sees.
+  - **Measured** (2026-12-24, 8 seeds each on the real dungeon with bots that do one thing;
+    COMPANIONS.md 11 has the full tables, the window's measure and what the bots do). Passes
+    of 8 at the Gate and at the Warden:
+
+    | Who | Beside the lent squad | Beside a second person who fights, and both squads |
+    |---|---|---|
+    | The Elder, mending and cleansing only | 8 and 8 | 7 and 8 |
+    | The Veteran, guarding and bellowing only | 7; the Warden's fight is never won | 7 and 8 |
+    | The Soldier, guarding only | 8; the Warden 1 of 1, 7 runs never won | 5; the Warden 6 of 6 |
+    | Standing in the swings and drinking kits | 0; never reaches the Warden | 0 and 0 of 4 |
+    | One press of the guard, then nothing | 0; never reaches the Warden | 0 and 0 |
+    | Standing in the fight | 0; never reaches the Warden | 0; never judged at the Warden |
+    | Standing back | 0 and 0 | 0 and 0 |
+
+    A new character that never strikes loses the Warden with the lent squad alone: the squad is
+    a fighter short. Where that fight was lost the tank's part was above what is asked in 49 of
+    58. The Soldier has no taunt, and beside a person who fights the Gate's shield-bearer does
+    not always turn on him: a guard nothing swings at is not counted. At the Hall and the
+    Antechamber ("any work"): the eight bodies fighting pass 64 and 63 of 64; nobody idle
+    passes; a pure healer beside a second person has nothing to mend in 2 Halls of 8 and 2
+    Antechambers of 6, and the Soldier who only guards is not swung at in 3 and 2 of 8.
   - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): **10
     at the Yard, the Gate and the Warden** (decided 2026-12-24). The number's only job is to say
     "you took part": a body that never acts sits at exactly 0 wherever it stands, so any number
     above nothing keeps it out, and a higher one only walls the bodies that do least beside the
     lent squad (at 20 a new Elder passed the Gate in 5 runs of 8). Nothing a player reads names a
     fraction of its own: the tracker and the result card take the number from the data, and show
-    no part and no rule for a stage that asks nothing.
+    no part and no rule for a trial that asks nothing (since J15 every stage of the dungeon asks
+    something; a role trial does not).
   - **Measured** with the rule and the number as decided (offline, the real dungeon, 8 seeds a
     body, a new character with the weapon it was given beside the three lent companions;
     COMPANIONS.md 11 has all of it). Passes of 8 at the Gate and at the Warden:
@@ -424,7 +545,8 @@ looks and the text for behaviour.
   reset") are not shown at all (UX-19, CA-14).
 - **Lessons come in context**: the first time something matters, one sentence with its key, one at
   a time, then never again. What was seen is remembered by the client, and so are the death card's
-  last hits.
+  last hits. Built 2026-12-24 (UI-14; CLIENT.md 4.10 has the table): twenty-one lessons, each due by a
+  kind of thing and never by a place of a map, each ended by the thing done.
 - The browser builds lose the game master's page, the preset editor, the bench report and the
   fitting room, to make room for the rest.
 
@@ -505,7 +627,12 @@ The owner: "we can go with proper models."
   the Warden. **The Warden's people hide their faces** and wear black iron and rust; friends show
   theirs. Enemies are dressed humans in this phase; monsters come later.
 - **The Warden is drawn 1.30 times the size, and his hitbox with him.** For bosses only. It amends
-  COMPANIONS.md 15 ("no creature larger than a colossus") and comes last (CH-11).
+  COMPANIONS.md 15 ("no creature larger than a colossus") and comes last (CH-11). *Built
+  2026-12-24:* his maul's reach grew with him (96 to 125), measured on the raid (COMPANIONS.md 15).
+- **Nobody in town stands in a fighting stance** (CH-11, 2026-12-24). The smith, the five
+  traders (five people, each drawn as a trader: CONTENT.md 3.2), the sparring masters and the
+  lent squad stand at ease: an idle of their look's own (MODELS.md 9.1), their weapons on
+  their backs until the first blow (LOOK.md 6.7), and strollers walk.
 - **Clips, under the server's clock.** Authored CC0 animations play inside the server's timing: a
   blow's three parts are stretched to the ability's own ticks, so art cannot hide or shorten a
   wind-up (ARCH-09). Twelve first; thirty-two since CH-13, with a blow for every starter weapon,
@@ -662,8 +789,9 @@ Nothing below is built, and nothing waits for it.
 - **The coin's open ends** (ECONOMY.md 12.1, 2026-12-24). The Yard's and the Hall's silver are
   won in a minute and a half by a fresh character, ten to an account: over the rule that nothing
   given once pays more a minute than the play it leads to (the dungeon: half a silver a minute).
-  ECO-2 bounds it (a stage's coin once an account). The Hall's kits and shot are worth more than
-  its coin: 2 silver's worth in all? The Warden pays his 2 silver at every kill, and he stands
+  Bounded since the same day by ECONOMY.md 9.2 (a stage's coin once an account, five accounts a
+  day an address). The kits a character hands on once it is past the Yard are the best that is left
+  to a farmer: a mark on them, or a price of a silver? The Warden pays his 2 silver at every kill, and he stands
   again after two minutes: his coin once a character a day (recommended), or every time? The stall that
   sells kits asks 10 silver for one: a silver? And the top of the scale: is a top item 10 to 30 gold
   (2026-10-03), or does a hundred gold buy everything a few times over (2026-12-24), which makes

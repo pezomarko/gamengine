@@ -90,7 +90,7 @@ fn character_of(names: &[String], template: &str, i: usize) -> String {
 
 const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH] [--bots N] [--secs N] \
 [--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
-       gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW [--register] --character NAME --zone ID \
+       gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW (or GM_BOT_PASSWORD in the environment) [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
 [--bots N: one account each, {i} in --user and --character is the bot's number] [--names A,B,...: the bots' characters by name, in order; --character names the rest] [--stalls N: the first N open a stall] \
 [--list-for-hire SILVER: list the character in the tavern; with --secs 0 it then stays offline] \
@@ -122,7 +122,7 @@ fn parse_args() -> Result<Args, String> {
         hub: None,
         hub_cert: PathBuf::from("hub-cert.der"),
         user: String::new(),
-        password: String::new(),
+        password: std::env::var("GM_BOT_PASSWORD").unwrap_or_default(),
         register: false,
         character: String::new(),
         names: Vec::new(),
@@ -341,7 +341,7 @@ async fn main() -> anyhow::Result<()> {
     };
     if let Some(hub) = args.hub {
         if args.user.is_empty() || args.password.is_empty() || args.character.is_empty() {
-            anyhow::bail!("--hub needs --user, --password and --character");
+            anyhow::bail!("--hub needs --user, --password (or GM_BOT_PASSWORD) and --character");
         }
         // One bot, or a swarm with an account each: `{i}` in the user and the character.
         let swarm = args.user.contains("{i}");
