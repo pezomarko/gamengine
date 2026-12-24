@@ -181,8 +181,10 @@ Which ability a beat is of:
 - another body's bolt or area: what its owner last acted (its last non-zero `acting`: the
   cast it came from), read when its first sample is; the own body's: its kit's slot (`def`),
   and an area a bolt made (`def` 0) the own body's last shot's;
-- the own body's actions: their kit's slot, exact; its drawn bolt's end, its last shot's
-  (`Effects::fly` does not say which bolt ended); its parry's word, its kit's guard;
+- the own body's actions: their kit's slot, exact; its drawn bolt's end, its own shot's,
+  exact (`Effects::fly` hands each end with the client tick that let its bolt go; until
+  2026-12-24, AP7a, it was the last shot's, wrong when two bolts of two abilities were in
+  the air); its parry's word, its kit's guard;
 - the zone's word of a hit: the striker's, the own hand's last action or another's last
   `acting` (`Hit` names no ability: A1 3.3's W1, not taken).
 

@@ -286,10 +286,11 @@ pub struct Scene {
     /// in the kit) and the predicted tick the blow becomes active on.
     strikes: Vec<(u8, u32)>,
     /// The own body's latest shots as it predicted them, by the client tick that fired
-    /// each: heard as they were let go, so their copies from the zone are not heard again.
-    shots: Vec<u32>,
+    /// each, with the ability (its kit's slot) it fired: heard as they were let go, so their
+    /// copies from the zone are not heard again; a drawn bolt's end is its shot's.
+    shots: Vec<(u32, u8)>,
     /// The own body's ability (its kit's slot) last acted, and last shot: what its words of
-    /// hits and its drawn bolts' ends are heard by.
+    /// hits and an area a bolt made are heard by.
     acted: Option<u8>,
     shot: Option<u8>,
     heard: Vec<Heard>,
@@ -416,7 +417,7 @@ impl Scene {
         let Some(mut seen) = self.seen.get(&s.id).copied() else {
             let predicted = s.kind == Kind::Projectile
                 && self.own_id == Some(s.owner)
-                && self.shots.contains(&s.shot);
+                && self.shot_of(s.shot).is_some();
             let of = match s.kind {
                 Kind::Body => Of::Unknown,
                 Kind::Projectile => self.thing_of(s.owner, s.def),
@@ -497,7 +498,7 @@ impl Scene {
     /// is silent, as it is not drawn either. One the prediction did not make is heard here.
     fn launched_by(&self, s: &Sample) -> Option<Option<Vec3>> {
         if self.own_id == Some(s.owner) {
-            return (!self.shots.contains(&s.shot)).then_some(None);
+            return self.shot_of(s.shot).is_none().then_some(None);
         }
         let o = self.seen.get(&s.owner).filter(|o| o.kind == Kind::Body)?;
         let to_owner = o.pos - s.pos;
@@ -656,7 +657,7 @@ impl Scene {
                     if self.shots.len() == SHOTS_KEPT {
                         self.shots.remove(0);
                     }
-                    self.shots.push(tick);
+                    self.shots.push((tick, ability));
                     (self.acted, self.shot) = (Some(ability), Some(ability));
                     let maker = Maker::Verb(PROJECTILE);
                     self.beat(
@@ -750,16 +751,31 @@ impl Scene {
         }
     }
 
+    /// The ability (its kit's slot) of the own shot the client tick `tick` fired, while it
+    /// is remembered.
+    fn shot_of(&self, tick: u32) -> Option<u8> {
+        self.shots
+            .iter()
+            .rev()
+            .find(|&&(t, _)| t == tick)
+            .map(|&(_, slot)| slot)
+    }
+
     /// An own bolt's drawn flight ended on the world or on a body this frame, at `at`
-    /// (FEEL.md 3.4): its impact, on a body when one stands within reach of where it ended.
-    /// Whose bolt it was the drawing does not say: the own body's last shot's.
-    pub fn landed(&mut self, at: Vec3) {
+    /// (FEEL.md 3.4): its impact, on a body when one stands within reach of where it ended,
+    /// heard by the ability of its shot, the client tick that let it go (`fx::Shot::tick`,
+    /// which `Effects::fly` hands with each end); by the last shot's when that tick is no
+    /// longer remembered.
+    pub fn landed(&mut self, (at, shot): (Vec3, u32)) {
         let beat = if self.beside_a_body(at) {
             Beat::ImpactBody
         } else {
             Beat::Impact
         };
-        let of = self.shot.map_or(Of::Unknown, Of::Kit);
+        let of = self
+            .shot_of(shot)
+            .or(self.shot)
+            .map_or(Of::Unknown, Of::Kit);
         let maker = Maker::Verb(PROJECTILE);
         self.beat(
             Rule::OwnBoltEnd,
@@ -1239,7 +1255,7 @@ mod tests {
         assert!(s.take(o).is_empty(), "heard where it was drawn to end");
         s.removed(96, &far_wall);
         assert_eq!(cues(&s.take(o)), [Cue::Impact]);
-        s.landed(Vec3::new(1950.0, 0.0, 30.0));
+        s.landed((Vec3::new(1950.0, 0.0, 30.0), 700));
         let h = s.take(o);
         assert_eq!(cues(&h), [Cue::Impact]);
         assert_eq!(h[0].at, Some(Vec3::new(1950.0, 0.0, 30.0)));

@@ -253,10 +253,11 @@ pub(crate) fn fight(sets: impl FnOnce(&mut Sound)) -> (Vec<u8>, String) {
             7 => sound.play(Cue::Chime),
             _ => {}
         }
-        // `App::own_bolts`: an own bolt's drawn flight ends beside a body, then on a wall.
+        // `App::own_bolts`: an own bolt's drawn flight ends beside a body, then on a wall
+        // (the shot of frame 150, client tick 700).
         match frame {
-            175 => sound.landed(Vec3::new(480.0, 0.0, 32.0)),
-            200 => sound.landed(Vec3::new(2000.0, 0.0, 32.0)),
+            175 => sound.landed((Vec3::new(480.0, 0.0, 32.0), 700)),
+            200 => sound.landed((Vec3::new(2000.0, 0.0, 32.0), 700)),
             _ => {}
         }
         // `App::told`: the zone's words, due.

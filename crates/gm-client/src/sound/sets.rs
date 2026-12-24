@@ -373,6 +373,128 @@ mod tests {
         assert_eq!(played(&s.take(o)), [(Cue::Parry, 1.5, 0.0, 0.6, false)]);
     }
 
+    /// AP5's report 1.4, made exact (AP7a): an own bolt's drawn end is heard by the ability of
+    /// its own shot, not by the last one let go. Two own bolts of two abilities (the crossbow's
+    /// set ends on a blip, the Firebolt's on a chime) in the air at once, drawn and flown by
+    /// the effects as `App::own_bolts` flies them: the first let go ends on its body while the
+    /// second still flies, then the second ends on its own; each end plays its own set.
+    #[test]
+    fn an_own_bolt_s_end_is_heard_by_its_own_shot() {
+        use crate::fx::{Effects, Shot};
+        use gm_core::build::{Build, Sheet};
+        use gm_core::collide::BoxWorld;
+        use gm_core::geom::Capsule;
+        let pack = test_content::pack(TickRate::COMBAT);
+        let mut m = own_sets();
+        for (key, set, patch) in [
+            ("crossbow", "test/one", "blip"),
+            ("firebolt", "test/two", "chime"),
+        ] {
+            m.sounds.push(SoundSetEntry {
+                key: set.into(),
+                lines: vec![
+                    line("impact", patch, 1.0, 1.0),
+                    line("impact_body", patch, 1.0, 1.0),
+                ],
+            });
+            m.abilities
+                .iter_mut()
+                .find(|a| a.key == key)
+                .expect("a row of the content")
+                .sound = Some(set.into());
+        }
+        let build = Build {
+            primary: pack.find("crossbow").unwrap(),
+            secondary: pack.find("firebolt").unwrap(),
+            ..test_content::phase2_build(&pack)
+        };
+        let sheet = Sheet::new(build, &pack, 0);
+        let slot = |key: &str| {
+            let id = pack.find(key).unwrap() + 1;
+            let i = sheet.kit.abilities.iter().position(|a| a.id.0 == id);
+            i.expect("in the kit") as u8
+        };
+        let (crossbow, firebolt) = (slot("crossbow"), slot("firebolt"));
+        assert_ne!(crossbow, firebolt);
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&m), Some(&pack));
+        s.book.kit(&sheet.kit);
+        let me = OwnNow {
+            id: 1,
+            pos: Vec3::ZERO,
+            on_ground: true,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        };
+        s.own(0.0, me, &[], &[]);
+        let fire = |ability: u8| Action::Fire {
+            ability,
+            step: 0,
+            turn: (0.0, 0.0),
+            kick: (0.0, 0.0),
+            cone_deg: 0.0,
+            headshot: 1.0,
+            target: 0,
+        };
+        // Each shot at a body of its own: the crossbow's at 250 units, let go first; the
+        // Firebolt's at 450, three frames later.
+        let shot = |tick: u32, y: f32| Shot {
+            tick,
+            from: Vec3::new(0.0, y, 40.0),
+            vel: Vec3::new(1200.0, 0.0, 0.0),
+            fall: 0.0,
+            radius: 8.0,
+            life: 1.0,
+            pierce: 0,
+            ink: [1.0, 1.0, 1.0, 1.0],
+        };
+        let body = |x: f32, y: f32| Capsule {
+            a: Vec3::new(x, y, 16.0),
+            b: Vec3::new(x, y, 56.0),
+            radius: 16.0,
+        };
+        let bodies = [(7, body(250.0, 100.0)), (8, body(450.0, -100.0))];
+        let world = BoxWorld::floor();
+        let mut fx = Effects::default();
+        let mut ends = Vec::new();
+        for frame in 0..60u32 {
+            let now = frame as f32 / 60.0;
+            fx.begin(1.0 / 60.0);
+            match frame {
+                0 => {
+                    s.own(now, me, &[], &[(100, fire(crossbow))]);
+                    fx.launch(shot(100, 100.0));
+                }
+                3 => {
+                    s.own(now, me, &[], &[(105, fire(firebolt))]);
+                    fx.launch(shot(105, -100.0));
+                }
+                _ => s.own(now, me, &[], &[]),
+            }
+            for end in fx.fly(&world, &bodies) {
+                s.landed(end);
+                let heard: Vec<(Cue, f32)> = s
+                    .take(Vec3::ZERO)
+                    .iter()
+                    .map(|h| (h.cue, h.at.map_or(0.0, |p| p.y)))
+                    .collect();
+                ends.push((end.1, heard, fx.bolts_drawn()));
+            }
+            // (The casts let go are their sets' `cast`, which these sets do not have.)
+            assert!(s.take(Vec3::ZERO).is_empty());
+        }
+        // (A bolt is drawn at its end on the frame it ends: two bolts drawn, then one.)
+        assert_eq!(
+            ends,
+            [
+                (100, vec![(Cue::Blip, 100.0)], 2),
+                (105, vec![(Cue::Chime, -100.0)], 1)
+            ],
+            "the crossbow's end while the Firebolt flies, then the Firebolt's"
+        );
+    }
+
     /// The same through the mixer: the voice the trace names is the set's patch at the set's
     /// pitch, and its gain in each ear the distance's times the set's.
     #[test]

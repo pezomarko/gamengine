@@ -365,9 +365,10 @@ impl Sound {
     }
 
     /// An own bolt's drawn flight ended on the world or a body this frame (FEEL.md 3.4):
+    /// where, and the client tick that let it go, as `fx::Effects::fly` hands them:
     /// `Scene::landed`.
-    pub fn landed(&mut self, at: Vec3) {
-        self.scene.landed(at);
+    pub fn landed(&mut self, end: (Vec3, u32)) {
+        self.scene.landed(end);
     }
 
     /// The end of a frame: the cues read this frame start, as the listener hears them,
@@ -712,7 +713,7 @@ mod tests {
                 n += 1;
             }
             if frame == 225 {
-                sound.landed(Vec3::new(300.0, 120.0, 0.0));
+                sound.landed((Vec3::new(300.0, 120.0, 0.0), 0));
             }
             sound.end_frame(dts[frame as usize % dts.len()], listener);
         }

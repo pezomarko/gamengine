@@ -508,6 +508,16 @@ that is not marked "by design, because".
   before alike in 45 of 45, the first before and the first after in 44 of 45, the two after
   in 43 of 45 and 49). The WAVs differ by their onsets. The byte-for-byte proof is the
   scripted fight's.
+- 2026-12-24. The first two kits' patches (package AP7a, coder seat; SOUND.md 2, 3 and 8).
+  1. The own drawn bolt's end is heard by its own shot (AP5's item 4 above, made exact):
+     `Effects::fly` hands each end with the client tick that let its bolt go (`Shot::tick`),
+     the sound keeps its last 32 own shots with their kit's slots and plays the end by that
+     slot's set; by the last shot's, as before, only when the tick is no longer kept. The
+     test `an_own_bolt_s_end_is_heard_by_its_own_shot`: two own bolts of two abilities in the
+     air, flown by the effects as `App::own_bolts` flies them, the first let go ending while
+     the second flies. By the last shot's rule the first end played the second's set; now
+     each plays its own. Nothing of today's sound changes (no row names a set; the scripted
+     fight's hash holds). `App::own_bolts` and the strike test hand the pair on unchanged.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
