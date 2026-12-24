@@ -833,7 +833,7 @@ scripts/dev/stage.sh down --slot 6
 | `sheet DIR [--out FILE] [--cols N]` | A contact sheet (`DIR/sheet.png`), 480-wide thumbnails, four a row. |
 | `diff DIR DIR...` | Per picture of the first directory: the share of pixels that differ from the same name in the others (a channel more than 8 of 255 apart) and the box around them. |
 | `web --slot S --out DIR [--build webgl\|webgpu] [--bin DIR]` | The first beats in a browser build (`scripts/build-web.sh` first, or `--bin DIR` with a `web/` in it from `scripts/dev/ci-bin.sh`; Node 22 or later): the page's own form, a body, the build, the list, the town, the menu, in headless Chromium at a 1920×1080 page. `webgl` (the default) runs on Chromium's software GPU; `webgpu` on the machine's GPU, because the software GPU leaves a WebGPU canvas white in a picture of the page. A page's pictures are its driver's: `say shot NAME` in `journey/web.ui`, taken by `web-run.mjs --shots DIR` when it reads the line, so a `sleep` stands on both sides of each. |
-| `place --slot S NAME ZONE X,Y,Z YAW`, `play --slot S ARGS...` | An offline character put somewhere (asked again for six seconds while the zone it left still holds it); `play.sh` on the slot (`give NAME`, `rite NAME FORM`, `gm EMAIL`, `hub ARGS`, `psql ARGS`). |
+| `place --slot S NAME ZONE X,Y,Z YAW`, `play --slot S ARGS...` | An offline character put somewhere (asked again for six seconds while the zone it left still holds it); `play.sh` on the slot (`give NAME`, `pass NAME STAGE` (the journey up to and with a stage), `rite NAME FORM`, `gm EMAIL`, `hub ARGS`, `psql ARGS`). |
 
 **The journey** is small scripts, one a sitting of a player, that whoever changes a screen
 edits with it: `10-arrive.ui` (login, new account, the creation screens by the lines of
