@@ -872,6 +872,12 @@ impl Effects {
         }
     }
 
+    /// BUG1-TRACE
+    pub fn trace_tracers(&self) -> Vec<(Vec3, Vec3, f32)> {
+        let up = self.tracers.iter().filter(|t| !t.over);
+        up.map(|t| (t.pos, t.shot.vel, t.age)).collect()
+    }
+
     /// Whether an own bolt is in the air, or was a moment ago.
     pub fn flying(&self) -> bool {
         !self.tracers.is_empty()
