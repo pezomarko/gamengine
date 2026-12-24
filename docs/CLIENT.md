@@ -1392,7 +1392,9 @@ burst lasts, so its frames come at the pace they would have come at. A frame of
 (`ui-script: shot NAME-01`, so `stage.sh` packs and checks them), with `NAME.frames.tsv`
 beside them: for each picture its frame number (the frames presented before it, the
 number the sound's trace gives too), when it began (seconds since the client started),
-the render tick the other bodies were drawn at, the own body's predicted tick, where its
+the render tick the other bodies were drawn at (with its part of a tick, to three places:
+where between two samples the frame was drawn; a whole tick only from 2026-12-24's merge of
+the shown tick until the first review's R3), the own body's predicted tick, where its
 sound begins in the dumped WAV (samples and seconds, with `--sound-dump`) and the models
 still loading. The script's next line runs once every file is whole. A burst has no
 `.seen.tsv`.
