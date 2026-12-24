@@ -619,6 +619,22 @@ ground, 2,825 by the house, 1,600 by the room, 7,795 starting in one of them and
 the three is, on 60,000 points of every hull where a body can be; a piece's water, slime or
 lava are its contents within its bounds.
 
+**After the first review (2026-12-24, review RW1, package RWF1).** The review read the land
+cold and attacked it where a random test does not look; its tests are the crate's own now
+(`tests/on_the_lines.rs`, `tests/damaged.rs`, `tests/measure.rs` and those named below).
+What it found at the collider's edges, and what each fix makes true:
+
+- **A piece's bounds' face** (F1, `piece.rs`). A sweep that is within a piece's bounds for
+  no length is not the piece's: one that starts exactly on a face of them and goes outward,
+  or passes through one point of their edge, meets nothing of the piece. Before, the hull
+  tracer's answer for the whole sweep, outside the bounds, was the piece's: from the test
+  room's bounds' east face a point stopped at the room's wall 64 units out and a body 48
+  out, and from the North Gate's bounds' faces 50 of 80 sweeps along the road stopped at the
+  gate's sky sealing. Now none does (`tests/pieces.rs`,
+  `outside_its_bounds_a_piece_is_not_there_for_a_sweep_that_starts_on_their_face`; on the
+  built pair, `tests/measure.rs`, `the_north_gate_s_bounds_faces_stop_nothing`: 0 of 80). A
+  start on the face where the piece is solid is a start in solid, as before.
+
 ## 5. The border between zones (proposed)
 
 **Regions are data; the first version runs the country in one zone process.** A process

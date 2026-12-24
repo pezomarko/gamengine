@@ -189,3 +189,64 @@ fn measure_the_pair() {
         );
     }
 }
+
+/// F1 on the generated pair: from the North Gate's bounds' faces outward, a sweep that
+/// starts on the face against the same sweep started 1/64 outside it.
+#[test]
+#[ignore = "needs GM_LAND_PAIR"]
+fn the_north_gate_s_bounds_faces_stop_nothing() {
+    let land = pair();
+    let gate = land.manifest.pieces[0].clone();
+    // The gate and the tiles about it are all a sweep of 2,000 units needs.
+    let side = land.manifest.side as i32;
+    let (cx, cy) = (
+        gate.offset[0].div_euclid(side),
+        gate.offset[1].div_euclid(side),
+    );
+    let near: Vec<[i32; 2]> = (-1..=1)
+        .flat_map(|dy| (-1..=1).map(move |dx| [cx + dx, cy + dy]))
+        .collect();
+    let w = land.world_of(&near).unwrap();
+    let floor = gate.offset[2] as f32;
+    println!(
+        "piece {}: offset {:?}, bounds {:?} to {:?}",
+        gate.name, gate.offset, gate.mins, gate.maxs
+    );
+    let (mut asked, mut differ) = (0, 0);
+    for (name, y, out) in [
+        ("south", (gate.offset[1] + gate.mins[1]) as f32, -1.0f32),
+        ("north", (gate.offset[1] + gate.maxs[1]) as f32, 1.0f32),
+    ] {
+        for x in [-96.0f32, -48.0, 0.0, 48.0, 96.0] {
+            for (hull, z) in [
+                (Hull::Point, floor + 46.0),
+                (Hull::Player, floor + 24.03125),
+            ] {
+                for reach in [5.0f32, 64.0, 200.0, 2000.0] {
+                    let on = Vec3::new(gate.offset[0] as f32 + x, y, z);
+                    let beyond = on + Vec3::new(0.0, out / 64.0, 0.0);
+                    let step = Vec3::new(0.0, out * reach, 0.0);
+                    let (a, b) = (
+                        w.trace(hull, on, on + step),
+                        w.trace(hull, beyond, beyond + step),
+                    );
+                    asked += 1;
+                    if a.start_solid || b.start_solid {
+                        continue;
+                    }
+                    let (far_a, far_b) = (a.fraction * reach, b.fraction * reach);
+                    if (far_a - far_b).abs() > 0.1 {
+                        differ += 1;
+                        println!(
+                            "{name} face, x {x}, {hull:?}, {reach} units outward: from the face \
+                             it goes {far_a:.2} (normal {}), from 1/64 outside {far_b:.2}",
+                            a.plane_normal
+                        );
+                    }
+                }
+            }
+        }
+    }
+    println!("{differ} of {asked} sweeps go another way from the face than from beside it");
+    assert_eq!(differ, 0, "a bounds' face stopped a sweep");
+}

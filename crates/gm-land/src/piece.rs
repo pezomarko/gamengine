@@ -143,13 +143,15 @@ impl Piece {
             return PieceContact::Miss;
         };
         // Whether the hull tracer's stop lies within the bounds: where the sweep crosses the
-        // plane it names, before it leaves them.
+        // plane it names, before it leaves them. A sweep that is within them for no length
+        // (it starts on their face and goes outward, or passes through one point of their
+        // edge) nears no plane within them, so nothing of the piece stops it.
         let within = |t: &Trace, from: Vec3, to: Vec3| {
             let (d1, d2) = (
                 t.plane_normal.dot(from) - t.plane_dist,
                 t.plane_normal.dot(to) - t.plane_dist,
             );
-            d1 - d2 <= 0.0 || d1 / (d1 - d2) <= 1.0
+            d1 - d2 > 0.0 && d1 / (d1 - d2) <= 1.0
         };
         if t0 <= 0.0 {
             if self.bsp.point_contents(hull, q1) == Contents::Solid {
