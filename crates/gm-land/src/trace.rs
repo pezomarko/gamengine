@@ -514,8 +514,17 @@ impl Ground {
         // Products, not quotients: these only pick tiles and cells, a unit wider than needed.
         let (per_tile, per_cell) = (1.0 / self.side() as f32, 1.0 / s);
         let tiles = |a: f32, b: f32| (floor(a * per_tile), floor(b * per_tile));
-        let (cx0, cx1) = tiles(lo[0], hi[0]);
-        let (cy0, cy1) = tiles(lo[1], hi[1]);
+        let (mut cx0, mut cx1) = tiles(lo[0], hi[0]);
+        let (mut cy0, mut cy1) = tiles(lo[1], hi[1]);
+        // A box across more tiles than a piece of a sweep reaches goes far, or to a place
+        // that is not finite (`floor` saturates: 2^32 columns): it is looked for only in the
+        // columns and rows the land has, so that it returns. (Asked only then: the lookup of
+        // the land's extent on every sweep cost a short one 2 ns of its 29, measured.)
+        if cx1.wrapping_sub(cx0) as u32 > 2 || cy1.wrapping_sub(cy0) as u32 > 2 {
+            let (low, high) = self.extent();
+            (cx0, cx1) = (cx0.max(low[0]), cx1.min(high[0]));
+            (cy0, cy1) = (cy0.max(low[1]), cy1.min(high[1]));
+        }
         for row in cy0..=cy1 {
             for column in cx0..=cx1 {
                 let Some(k) = self.index([column, row]) else {

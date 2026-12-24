@@ -44,6 +44,9 @@ pub struct Ground {
     side: u32,
     spacing: u32,
     tiles: Vec<Tile>,
+    /// The lowest column and row of any tile, and the highest.
+    low: [i32; 2],
+    high: [i32; 2],
 }
 
 impl Ground {
@@ -69,10 +72,17 @@ impl Ground {
             let [column, row] = w[0].at();
             return Err(GroundError::Twice { column, row });
         }
+        let span = |a: usize| {
+            let of = tiles.iter().map(|t| t.at()[a]);
+            (of.clone().min().unwrap_or(0), of.max().unwrap_or(0))
+        };
+        let ((x0, x1), (y0, y1)) = (span(0), span(1));
         let ground = Ground {
             side,
             spacing,
             tiles,
+            low: [x0, y0],
+            high: [x1, y1],
         };
         for t in &ground.tiles {
             ground.check_seams(t)?;
@@ -93,6 +103,12 @@ impl Ground {
     /// The tiles, in order of row, then column.
     pub fn tiles(&self) -> &[Tile] {
         &self.tiles
+    }
+
+    /// The lowest column and row any tile is at, and the highest: a sweep looks for tiles
+    /// no farther, wherever it goes.
+    pub(crate) fn extent(&self) -> ([i32; 2], [i32; 2]) {
+        (self.low, self.high)
     }
 
     /// The tile at a column and row of the grid.

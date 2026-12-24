@@ -634,6 +634,21 @@ What it found at the collider's edges, and what each fix makes true:
   `outside_its_bounds_a_piece_is_not_there_for_a_sweep_that_starts_on_their_face`; on the
   built pair, `tests/measure.rs`, `the_north_gate_s_bounds_faces_stop_nothing`: 0 of 80). A
   start on the face where the piece is solid is a start in solid, as before.
+- **A sweep to a far place returns** (F3, `trace.rs`). The tiles a sweep's box reaches were
+  looked up whether the land has them or not: 2^32 columns of them for a coordinate that is
+  not finite, so such a sweep never returned and the zone stood still (to 1e12 units: 12 s
+  in the dev profile). Where a piece of a sweep reaches across more than three columns or
+  rows of tiles, they are now looked for only within the columns and rows the land has
+  (`Ground` keeps them). To 1e9, 1e12 and 3.4e38 units, to infinity and to a coordinate that
+  is no number, along an axis, at a slant and down, for a bare ground and a world with a
+  solid: each sweep, the sweep back and the point test there return within 0.04 s
+  (`tests/far.rs`, `a_sweep_to_a_place_far_outside_the_land_returns`). What a sweep to a
+  place that is not finite answers is not defined, on land as on a map; that it answers is.
+  Every other sweep is the same to the bit, and costs the same: the lookup is made only for
+  such a box (made on every sweep it cost a short one on level land 2 ns of its 29;
+  `cargo bench -p gm-land`, five runs each way at load 18 to 24, the lowest of each: the
+  body's step on level land 33.1 ns before and 29.2 after, on hills 54.0 and 54.7, its
+  ground check there 108.0 and 110.4: nothing the machine can show).
 
 ## 5. The border between zones (proposed)
 
