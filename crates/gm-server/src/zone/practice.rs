@@ -717,3 +717,368 @@ fn rounds_kept(rounds: &[(u16, u8)], p: &mut gm_core::sim::Player) {
         g.spray = 0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_core::build::locked;
+    use gm_core::vocab::Mode;
+    use gm_hub_proto::protocol::StackReading;
+    use gm_net::transport::{Identity, server_config};
+
+    const ROOM: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/maps/built/test_room.bsp"
+    );
+    const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    /// The post of the trial `yard` the test's zone has.
+    const POST: &str = "yard#2";
+
+    /// A wild zone of the test room under the town's name, with the shipped content, no
+    /// hub behind it and nobody connected: a rack at its first spawn, a sparring master
+    /// of the trial `yard` beside it, and (`ground`) all of it a practice ground. In it a
+    /// body of `body` in `mode` with a hub's slot that wears `weapon`, the ladder's cells
+    /// unearned, 29 balls carried.
+    fn a_yard(ground: bool, body: &str, mode: Mode, weapon: &str) -> (Run, EntityId) {
+        let mut world = ZoneWorld::load(std::path::Path::new(ROOM)).expect("the test room");
+        let spawn = world.spawns[0];
+        world.name = "town".into();
+        world.racks = vec![gm_bsp::Rack {
+            origin: spawn.origin,
+            family: String::new(),
+        }];
+        world.areas = vec![gm_bsp::Area {
+            key: "yard".into(),
+            practice: ground,
+            min: spawn.origin - Vec3::splat(4096.0),
+            max: spawn.origin + Vec3::splat(4096.0),
+        }];
+        world.creature_posts = vec![gm_bsp::CreaturePost {
+            creature: "yard_master".into(),
+            encounter: POST.into(),
+            origin: spawn.origin + Vec3::X * 250.0,
+            yaw: 0.0,
+        }];
+        let identity = Identity::generate(&["localhost"]).unwrap();
+        let endpoint = quinn::Endpoint::server(
+            server_config(&identity).unwrap(),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let content = std::path::Path::new(CONTENT);
+        let cfg = ZoneConfig {
+            wild: true,
+            content: gm_content::load_dir(content, TickRate::COMBAT).expect("content"),
+            looks: gm_content::looks::Looks::load_dir(content).expect("looks"),
+            ..ZoneConfig::default()
+        };
+        let mut run = Run::start(cfg, Arc::new(world), endpoint, None);
+        let def = run.pack.bodies.iter().find(|b| b.key == body).unwrap();
+        let choice = control::BodyChoice {
+            body: body.into(),
+            mode,
+            attributes: def.suggested,
+            aspects: gm_core::matrix::Aspects::NONE,
+            actives: Vec::new(),
+        };
+        let build = choice.build(&run.pack).unwrap();
+        let id = run.zone.add_player_at(build, 1, spawn.origin, spawn.yaw);
+        let mut worn: [String; PLACES] = Default::default();
+        worn[RIGHT] = weapon.into();
+        run.hub_slots.insert(
+            id,
+            HubSlot {
+                arrival_reported: false,
+                character: 7,
+                joined: Instant::now(),
+                play_seconds_before: 0,
+                last_save: Instant::now(),
+                ghost_since: None,
+                claimed_elsewhere: false,
+                gear_seq: 10,
+                build_seq: 0,
+                worn: worn.clone(),
+                stacks: vec![StackReading {
+                    item: 1,
+                    template: "ball".into(),
+                    quantity: 29,
+                    heals: None,
+                }],
+                bar: vec![None; 4],
+                essence: None,
+                locked: locked::SECOND | locked::SPELL,
+                journey: Default::default(),
+                rounds: Vec::new(),
+                practice: None,
+            },
+        );
+        run.refit(id, &worn);
+        run.restock(id);
+        (run, id)
+    }
+
+    pub(super) fn a_yard_pub() -> (Run, EntityId) {
+        a_yard(true, "soldier", Mode::Fps, "musket")
+    }
+
+    fn take(weapon: &str, off: &str) -> PracticeAsk {
+        PracticeAsk::Take {
+            weapon: weapon.into(),
+            off: off.into(),
+        }
+    }
+
+    /// What the body's kit has in the right hand and keeps shut.
+    fn kit(run: &Run, id: EntityId) -> (Option<u16>, u8) {
+        let worn = &run.zone.player(id).unwrap().worn;
+        (worn.primary, worn.locked)
+    }
+
+    /// Dying and travelling end the practice as leaving the ground does: the look once
+    /// a tick finds a body that is down, or a ghost, and puts its own things back.
+    #[tokio::test]
+    async fn dying_and_travelling_end_the_practice() {
+        let (mut run, id) = a_yard(true, "huntress", Mode::Action, "bow");
+        let own = kit(&run, id);
+        assert_eq!(own, (run.pack.find("bow"), locked::SECOND | locked::SPELL));
+        let greatsword = (run.pack.find("greatsword"), 0);
+
+        assert_eq!(run.practice_ask(id, take("greatsword", "")), Ok(()));
+        run.practice_bounds();
+        assert_eq!(kit(&run, id), greatsword, "alive, in person, inside: it stands");
+        run.zone.player_mut(id).unwrap().alive = false;
+        run.practice_bounds();
+        assert!(!run.hub_slots[&id].practising());
+        assert_eq!(kit(&run, id), own);
+        // (Nothing begins for the dead.)
+        assert_eq!(
+            run.practice_ask(id, PracticeAsk::Begin),
+            Err(w(W::SaidNotNowText).to_string())
+        );
+
+        run.zone.player_mut(id).unwrap().alive = true;
+        assert_eq!(run.practice_ask(id, take("greatsword", "")), Ok(()));
+        assert_eq!(kit(&run, id), greatsword);
+        run.zone.set_ghost(id, true);
+        run.practice_bounds();
+        assert!(!run.hub_slots[&id].practising());
+        assert_eq!(kit(&run, id), own);
+    }
+
+    /// A map without a practice ground (the dungeon) has no practice, in words.
+    #[tokio::test]
+    async fn there_is_no_practice_where_the_map_has_no_ground() {
+        let (mut run, id) = a_yard(false, "huntress", Mode::Action, "bow");
+        for ask in [PracticeAsk::Begin, take("greatsword", ""), PracticeAsk::Form(true)] {
+            assert_eq!(
+                run.practice_ask(id, ask),
+                Err(w(W::SaidPracticeNoneHereText).to_string())
+            );
+        }
+        assert!(!run.hub_slots[&id].practising());
+    }
+
+    /// A weapon of the rack has no make: the gear term's edge, its status on a blow and
+    /// its frame's stamina are nought while it is held, what the armour takes off
+    /// stands, a reading that comes meanwhile is kept, and the end puts the hub's term
+    /// back whole.
+    #[tokio::test]
+    async fn a_weapon_of_the_rack_has_no_make() {
+        let (mut run, id) = a_yard(true, "huntress", Mode::Action, "bow");
+        let made = Gear {
+            dealt: [120; 9],
+            taken: [40; 9],
+            on_hit: Some(gm_core::matrix::OnHit {
+                status: gm_core::vocab::Status::Burn,
+                chance: 20,
+                duration_ms: 3000,
+                magnitude_pm: 500,
+            }),
+            status_dealt: [130; 6],
+            stamina_blows: 80,
+            stamina_block: 70,
+            ..Gear::NONE
+        };
+        run.zone.set_gear(id, made);
+        let made = run.zone.player(id).unwrap().gear;
+
+        // The locks lifted and nothing lent: the own bow keeps its make.
+        assert_eq!(run.practice_ask(id, PracticeAsk::Begin), Ok(()));
+        assert_eq!(run.zone.player(id).unwrap().gear, made);
+        // A weapon of the rack.
+        assert_eq!(run.practice_ask(id, take("greatsword", "")), Ok(()));
+        let played = run.zone.player(id).unwrap().gear;
+        assert_eq!((played.dealt, played.on_hit), ([0; 9], None));
+        assert_eq!((played.status_dealt, played.stamina_blows), ([100; 6], 100));
+        assert_eq!((played.taken, played.stamina_block), (made.taken, 70));
+        assert_eq!(run.zone.player(id).unwrap().worn.stamina_blows, 100);
+        // And a piece of the rack in the left hand.
+        assert_eq!(run.practice_ask(id, take("sword", "shield")), Ok(()));
+        assert_eq!(run.zone.player(id).unwrap().gear.stamina_block, 100);
+
+        // A reading of the hub meanwhile (she wears a better bow now): the rack's sword
+        // stays in the hand, without a make; the reading is kept.
+        let mut better = made;
+        better.dealt = [200; 9];
+        let mut reading = GearReading {
+            seq: 11,
+            gear: better,
+            templates: Default::default(),
+            stacks: Vec::new(),
+            bar: vec![None; 4],
+            essence: None,
+            locked: locked::SPELL,
+            journey: Default::default(),
+            build_seq: 0,
+        };
+        reading.templates[RIGHT] = "bow".into();
+        run.take_reading(id, 7, &reading);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!((p.gear.dealt, p.worn.locked), ([0; 9], 0));
+        assert_eq!(p.worn.primary, run.pack.find("sword"));
+        assert_eq!(run.hub_slots[&id].hub_gear(p.gear), better);
+
+        run.practise(id, None);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!(p.gear, better);
+        assert_eq!((p.worn.primary, p.worn.locked), (run.pack.find("bow"), locked::SPELL));
+    }
+
+    /// The marks of the rule that a practising body passes no trial: a blow at a
+    /// trial's creature, a blow from one, and a bolt loosed while practising that lands
+    /// after the practice is over. A blow of the hand after the end marks nothing, and
+    /// the marks go with the fight.
+    #[tokio::test]
+    async fn what_a_practising_body_does_to_a_trial_s_fight_marks_it() {
+        let (mut run, id) = a_yard(true, "huntress", Mode::Action, "bow");
+        let (master, _) = run.director.creatures_of(&run.zone, POST)[0];
+        assert_eq!(run.director.encounter_of(master), Some(POST));
+        let hit = |attacker, target, kind| ZoneEvent::Hit {
+            attacker,
+            target,
+            amount: 5,
+            kind,
+            absorbed: 0,
+            at: Vec3::ZERO,
+        };
+        let over = |run: &mut Run| run.directed_encounter(POST.into(), EncounterState::Reset, vec![]);
+
+        // Not practising: nothing marks.
+        run.practice_marks(&[hit(id, master, HitKind::Melee), hit(master, id, HitKind::Melee)]);
+        assert!(!run.practised.marked(POST, id));
+
+        // Practising: its blow marks; so does the master's on it.
+        assert_eq!(run.practice_ask(id, PracticeAsk::Begin), Ok(()));
+        run.practice_marks(&[hit(id, master, HitKind::Projectile)]);
+        assert!(run.practised.marked(POST, id));
+        over(&mut run);
+        assert!(!run.practised.marked(POST, id), "the mark goes with the fight");
+        run.practice_marks(&[hit(master, id, HitKind::Melee)]);
+        assert!(run.practised.marked(POST, id));
+        over(&mut run);
+        // A status it puts on the master, with no blow.
+        run.practice_marks(&[ZoneEvent::StatusApplied {
+            target: master,
+            status: gm_core::vocab::Status::Slow,
+            source: id,
+        }]);
+        assert!(run.practised.marked(POST, id));
+        over(&mut run);
+
+        // A bolt loosed while practising, the practice ended, and the bolt lands.
+        run.practice_marks(&[ZoneEvent::AreaSpawned { id: 9000, owner: id }]);
+        run.practise(id, None);
+        assert!(!run.hub_slots[&id].practising());
+        run.practice_marks(&[hit(id, master, HitKind::Melee)]);
+        assert!(!run.practised.marked(POST, id), "its own hand, after the end");
+        run.practice_marks(&[
+            hit(id, master, HitKind::Area),
+            ZoneEvent::AreaRemoved(9000),
+        ]);
+        assert!(run.practised.marked(POST, id));
+        over(&mut run);
+        // With that gone, nothing of the practice is left to mark with.
+        run.practice_marks(&[hit(id, master, HitKind::Projectile)]);
+        assert!(!run.practised.marked(POST, id));
+    }
+
+    /// The own gun holds at the end what it held at the beginning, also where the end
+    /// rearms nothing (a body with every cell earned and nothing lent), and the reserve
+    /// is the stack's cap only while the practice lasts.
+    #[tokio::test]
+    async fn the_own_gun_holds_at_the_end_what_it_held_at_the_beginning() {
+        let (mut run, id) = a_yard(true, "soldier", Mode::Fps, "musket");
+        run.hub_slots.get_mut(&id).unwrap().locked = 0;
+        run.refit(id, &run.hub_slots[&id].worn.clone());
+        let gun = |run: &Run| {
+            let g = run.zone.player(id).unwrap().mover.guns[0];
+            (g.magazine, g.reserve)
+        };
+        assert_eq!(run.zone.player(id).unwrap().worn.primary, run.pack.find("musket"));
+        assert_eq!(gun(&run), (1, 29));
+        run.zone.player_mut(id).unwrap().mover.guns[0].magazine = 0;
+
+        assert_eq!(run.practice_ask(id, PracticeAsk::Begin), Ok(()));
+        assert_eq!(gun(&run), (0, 30), "the stack's cap behind it");
+        // A load in the practice ground: the simulation took a ball of the reserve.
+        let g = &mut run.zone.player_mut(id).unwrap().mover.guns[0];
+        (g.magazine, g.reserve) = (1, 29);
+        run.happened_rounds_loaded(id, 0, 1);
+        assert_eq!(gun(&run), (1, 30));
+
+        run.practise(id, None);
+        assert_eq!(gun(&run), (0, 29));
+        assert_eq!(run.hub_slots[&id].stacks[0].quantity, 29);
+    }
+}
+
+#[cfg(test)]
+mod probe {
+    use super::*;
+    use gm_core::sim::{Input, buttons};
+    #[tokio::test]
+    async fn probe_shot() {
+        let (mut run, id) = super::tests::a_yard_pub();
+        let bsp = run.world.clone();
+        let mut t = 1u32;
+        let mut go = |run: &mut Run, buttons: u16, held: u8, n: u32| {
+            for _ in 0..n {
+                let input = Input { buttons, held, ..Input::default() };
+                run.zone.queue_input(id, t, input, 0);
+                run.zone.step(&bsp.bsp);
+                run.zone.events.clear();
+                t += 1;
+            }
+        };
+        let show = |run: &Run, what: &str| {
+            let p = run.zone.player(id).unwrap();
+            let kit = &p.sheet.kit;
+            eprintln!("{what}: guns {:?} held {} in_hand {:?} primary {:?} secondary {:?} knife {:?} abilities {:?} cds {:?} now {}",
+                p.mover.guns.map(|g| (g.magazine, g.reserve, g.reload_until)), p.mover.held, p.mover.in_hand(kit), kit.primary, kit.secondary, kit.knife,
+                kit.abilities.iter().map(|a| a.id.0).collect::<Vec<_>>(), &p.mover.cooldowns[..6], p.last_input_tick);
+        };
+        show(&run, "start");
+        go(&mut run, buttons::PRIMARY, 0, 20);
+        show(&run, "after shot 1");
+        go(&mut run, 0, 2, 64);
+        show(&run, "knife");
+        run.practice_ask(id, PracticeAsk::Begin).unwrap();
+        show(&run, "begun");
+        go(&mut run, 0, 0, 64);
+        show(&run, "gun in hand");
+        go(&mut run, buttons::PRIMARY, 0, 64);
+        show(&run, "after the practice shot");
+        for i in 0..200 {
+            go(&mut run, 0, 0, 1);
+            let events_like = run.zone.player(id).unwrap().mover.guns[0];
+            if events_like.magazine == 1 && events_like.reserve == 29 {
+                run.happened_rounds_loaded(id, 0, 1);
+                eprintln!("loaded at step {i}");
+                break;
+            }
+        }
+        show(&run, "after the free load");
+        go(&mut run, buttons::PRIMARY, 0, 64);
+        show(&run, "after the second practice shot");
+    }
+}
