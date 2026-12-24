@@ -599,8 +599,7 @@ async fn zone(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_parties() {
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     if let Ok(filter) = std::env::var("GM_TRACE") {
@@ -774,17 +773,41 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     );
     cvita_hand.say(FromClient::PartySay("anybody?".into()));
     assert_eq!(cvita_hand.line().await, w(W::SaidPartyNoneText));
-    // They are chat: an account's five lines are five of any kind, and the sixth is
-    // refused to its sender alone (Cvita has said three).
-    cvita_hand.say(whisper("Ana", "one"));
-    cvita_hand.say(FromClient::Chat("two".into()));
-    cvita_hand.say(whisper("Ana", "three"));
-    assert_eq!(cvita_hand.line().await, w(W::SaidChatTooFastText));
-    assert_eq!(ana_hand.heard_line(CHANNEL_WHISPER).await.1, "one");
+    // They are chat: an account's five lines are five of any kind, and one over them is
+    // refused to its sender alone. (Seven at once: how many of the five are left after what
+    // Cvita has said is the machine's pace, for one comes back every two seconds.)
+    const LINES: [&str; 7] = ["one", "two", "three", "four", "five", "six", "seven"];
+    for text in LINES {
+        cvita_hand.say(match text {
+            "two" => FromClient::Chat(text.into()),
+            _ => whisper("Ana", text),
+        });
+    }
+    let mut refused = 0;
+    for _ in LINES {
+        // (Her own line back, or the refusal.)
+        let over = cvita_hand
+            .hears("what became of a line", |m| match m {
+                FromZone::ChatFrom { from: 0, text } => Some(text == w(W::SaidChatTooFastText)),
+                FromZone::ChatFrom { text, .. } => LINES.contains(&text.as_str()).then_some(false),
+                FromZone::Heard { channel, .. } => (*channel == CHANNEL_WHISPERED).then_some(false),
+                _ => None,
+            })
+            .await;
+        refused += u32::from(over);
+    }
+    assert!((1..=5).contains(&refused), "{refused} of seven refused");
+    // (Among them: seven at once are seven trips through the hub, and come as they come.)
+    ana_hand
+        .hears("the first line", |m| match m {
+            FromZone::Heard { text, .. } if text == "one" => Some(()),
+            _ => None,
+        })
+        .await;
     ana_hand
         .hears_no(
             "the line over the limit",
-            |m| matches!(m, FromZone::Heard { text, .. } if text == "three"),
+            |m| matches!(m, FromZone::Heard { text, .. } if text == "seven"),
         )
         .await;
 
@@ -845,6 +868,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
             .await,
         Ok(EconReply::Done)
     );
+    let changed = Instant::now();
     assert_eq!(
         ana.econ(EconOp::TradeSetCoin { trade, coin: 300 }).await,
         Ok(EconReply::Done)
@@ -859,7 +883,12 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         (theirs.items[0].what.as_str(), theirs.items[0].does.last()),
         ("Weapon", Some(&"Quality 40 of 250".to_string()))
     );
-    assert!(wait_ms > 2000 && wait_ms <= 3000, "{wait_ms}");
+    // (Three seconds from the change, however long ago this machine made it.)
+    let since = changed.elapsed().as_millis();
+    assert!(
+        wait_ms <= 3000 && u128::from(wait_ms) + since + 1 >= 3000,
+        "{wait_ms} ms to wait, {since} ms after the change"
+    );
     assert_eq!(
         ana.econ(EconOp::TradeAccept { trade, version }).await,
         Err(HubError::Cooldown)
@@ -995,6 +1024,9 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     for hand in [&dane_hand, &ema_hand] {
         hand.within(Duration::from_secs(20), "a blow", |s| s.own < s.full)
             .await;
+        // (They stand where the fight found them: on a slow machine what follows takes long,
+        // and from the hall's far end the stair is not straight behind them.)
+        hand.go(0.0, buttons::PRIMARY);
     }
     // A third joins the party: for the hub at once, for the zone when the fight is over.
     assert_eq!(
@@ -1024,22 +1056,33 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     );
     // They walk away, back up the stair to where they began (or are finished off): when the
     // fight is over, the bodies carry what the hub has held all along, and both who waited
-    // are told. They stop there: a few steps on, the shield-bearer sees them.
+    // are told. They stop there: a few steps on, the shield-bearer sees them. (And are kept
+    // there: of a client a slow machine held up the zone drops the oldest steps, and puts it
+    // back to where the pack still reaches it, for as long as it stands.)
+    let away = |s: &mut Shared| {
+        let there = s.at.x < -680.0 || !s.alive;
+        (s.forward, s.buttons) = (if there { 0.0 } else { -1.0 }, 0);
+        there
+    };
     for hand in [&dane_hand, &ema_hand] {
-        hand.go(-1.0, 0);
+        hand.within(Duration::from_secs(20), "the stair", away)
+            .await;
     }
-    for hand in [&dane_hand, &ema_hand] {
-        hand.within(Duration::from_secs(20), "the stair", |s| {
-            let there = s.at.x < -680.0 || !s.alive;
-            if there {
-                s.forward = 0.0;
+    for (hand, line) in [
+        (&ema_hand, W::SaidPartyLeftText),
+        (&filip_hand, W::SaidPartyJoinedText),
+    ] {
+        let told = over(hand, w(line));
+        tokio::pin!(told);
+        while tokio::time::timeout(Duration::from_millis(50), &mut told)
+            .await
+            .is_err()
+        {
+            for hand in [&dane_hand, &ema_hand] {
+                away(&mut hand.shared.lock().unwrap());
             }
-            there
-        })
-        .await;
+        }
     }
-    over(&ema_hand, w(W::SaidPartyLeftText)).await;
-    over(&filip_hand, w(W::SaidPartyJoinedText)).await;
     // And the wire follows: no health of somebody who is no member any more.
     ema_hand
         .until("the wire to follow", |s| !carries(s, dane_body))

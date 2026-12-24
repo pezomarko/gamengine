@@ -208,8 +208,7 @@ impl Run {
             self.report.dropped_frames += p.dropped_frames;
         }
         for s in self.sessions.values() {
-            self.report.oversize_drops += s.oversize_drops;
-            self.report.send_failures += s.send_failures;
+            fold_session(&mut self.report, s);
         }
         if let Some(w) = &self.cfg.report_tx {
             let _ = w.send(self.report.clone());

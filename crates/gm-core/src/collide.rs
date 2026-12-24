@@ -245,6 +245,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for Composite<'_, W> {
         let boxes = sweep_bodies(hull, start, end, self.solids, self.own);
         nearer(world, boxes)
     }
+
+    fn slide_steps_off(&self) -> bool {
+        self.world.slide_steps_off()
+    }
 }
 
 /// Side of a [`BodyGrid`] cell: a few bodies wide.
@@ -412,6 +416,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for EntityWorld<'_, W> {
             )
         };
         nearer(world, boxes)
+    }
+
+    fn slide_steps_off(&self) -> bool {
+        self.world.slide_steps_off()
     }
 }
 

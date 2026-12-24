@@ -1,0 +1,411 @@
+# How an ability feels (v0: the standard, and how it is proved)
+
+When a key is pressed the body commits, the world answers, and the player can tell without
+reading a number what was done and whether it landed. Somebody watching can tell a fire
+spell from a water one and a heavy blow from a quick one, and has time to react. This is
+the contract for that: the standard every ability meets, the one clock its picture and its
+sound keep, where its look and its sound come from, and how any of it is proved to a
+person, since feel is judged by people and never merged on metrics alone (PLAN.md 11.6).
+
+**Status (2026-12-24).** v0, written before the code from a study of the client at `main`
+01c8fb99. Sections 1 to 3 are the owner's order. What changes a rule written elsewhere
+(docs/SOUND.md 1.3 and 6, a budget line, a byte on the wire) is listed in section 9 and
+waits for him. The contracts this one leans on keep their own detail: docs/SOUND.md (how a
+sound is made and mixed), docs/LOOK.md 13 (effects), docs/MODELS.md 9 (clips),
+docs/VOCABULARY.md (verbs), docs/MATRIX.md 8 (statuses).
+
+Code follows this document; a change to either goes in one commit.
+
+## 1. The standard
+
+Every ability, in all three control styles (Action, Classic, First Person), in the native
+client and in both browser builds:
+
+1. **Anticipation that reads.** A wind-up or a cast shows on the body and in the world
+   from its first tick, inside the timing the server already has. An area and a cone show
+   their true shape and reach before they land.
+2. **One strike moment.** The clip's strike, the effect and the sound start on the
+   server's strike tick, within one rendered frame of each other (section 3).
+3. **Confirmation.** A hit answers on its target in the frame the hit is known to have
+   landed: a flash, a spark, the number, a hit sound by damage kind, the authored hit-stop
+   shown as a hold of the pose, and a small camera impulse for heavy blows given and
+   taken, with a setting to turn it off.
+4. **Identity.** Each of the six elements (fire, water, grass, electric, ground, air) and
+   the three physical kinds (slash, pierce, blunt) has a colour, a shape language and a
+   timbre of its own, written down once (section 5) and used everywhere. Each lasting
+   status can be seen on a body.
+5. **Follow-through.** Recovery reads as recovery. A miss looks and sounds like a miss.
+6. **The same everywhere.** First Person has no arms: section 6 says what a first-person
+   blow or cast shows.
+
+Timing is the server's and combat numbers are frozen (docs/START.md 1): a clip is
+stretched to the ability's ticks, and nothing here hides, shortens or lengthens a wind-up.
+
+## 2. The beats
+
+What is dressed, in the order it happens. Each beat has a look and a sound.
+
+- **A spell**: the cast (the hands glow in the element's colour for as long as the cast
+  lasts); the release (a gesture); the travel (a missile with a trail, or an area filling
+  its true shape); the impact (on what was struck); the mark (what stays on a body while
+  an effect holds).
+- **A blow**: the wind-up; the strike (each kind of weapon swings and sounds differently);
+  the impact (a hit unlike a miss, a parry or a block; the struck body flinches, harder
+  under a heavy blow); the recovery.
+
+## 3. One clock
+
+A picture and a sound belong together when they are made from the same moment. The rules:
+
+1. **A sample's state takes effect at its own tick.** A body's discrete state in a
+   snapshot (its stance, the ability it acts, the flags that switch its look, its
+   statuses, the health the wire carries for it) takes effect when the render tick
+   reaches that sample's tick: for the drawn pose, for the effects and for the sound
+   alike. Its place and its angles still glide between the two samples around the render
+   tick (PROTOCOL.md 7.3). (Before this contract the picture took the nearer of two
+   samples, half an interval early, and the sound waited for the tick: up to 47 ms apart
+   for a far body at 64 Hz.)
+2. **The strike is the swing's first tick.** For another body it is the tick of the
+   sample that turns its stance to the swing, or, for a blow shorter than its band's
+   interval, whose wind-up's next sample is its recovery's, the tick of that sample. For
+   one's own body it is the predicted tick on which the blow becomes active. The clip's
+   strike mark, the slash and the strike's sound are made on the first frame whose tick
+   has reached it: the render tick for another body, for one's own the predicted tick the
+   frame shows it at. A blow whose swing no frame drew (it was shorter than a frame)
+   struck between two frames: the frame that draws its recovery makes its slash, as its
+   clip passes the strike and its sound starts there (a wind-up straight to a recovery is
+   a swing, as SOUND.md 3 hears it).
+3. **The own body is heard when it strikes, not when it begins.** A wind-up may have a
+   sound of its own; the strike's sound is at the strike. A blow whose script stops
+   running before its strike (the zone's stagger, a refusal, a death) never struck: it is
+   neither drawn nor heard.
+4. **A thing is heard once.** One's own bolt sounds at its predicted release and not again
+   when the zone's copy arrives; its impact sounds when its drawn flight ends: on the
+   frame the bolt drawn from the hand meets the world or a body in the picture, or comes
+   to where the zone's bolt stopped short of its time, there; and not again when the
+   zone's copy goes (the client tick that fired the shot tells them apart).
+5. **A message is shown when the picture reaches it.** What the zone says on its reliable
+   stream about a blow (a hit, a heal, a parry, a broken guard) is stamped on arrival
+   with the newest snapshot tick and shown, in every form it takes (spark, flash, number,
+   sound), when the render tick reaches that stamp: on the drawn blow, once. A blow of
+   another's hand is never shown before its striker's drawn strike: while the striker is
+   drawn winding up, its word waits, at most a far band's interval past its stamp (6
+   ticks at 64 Hz, 2 at 20 Hz: the strike's sample comes that much after the swing's tick
+   at most). The word's forms are the only ones: a fall of the health the wire carries
+   shows nothing of its own, since every loss of health is told as a `Hit`. Every body
+   the blow took health from is lit; its sound is heard where the wire carries the
+   body's health, as before. One's own hand's word is shown as it comes (9, 2026-12-24),
+   a bolt's when the drawn bolt gets there.
+
+## 4. Where a look and a sound come from
+
+Sound and look are content. An ability's row names a **sound set** (its `sound` key: which
+patch, pitch, gain and layer each beat plays) and an **effect recipe** (its `fx` key: what
+each beat draws from the row's own shape, reach and element); `gm-tools content check`
+refuses a name it does not know. Patches stay code, synthesised at start, pinned by hash,
+the same bytes in the native and the browser build (docs/SOUND.md 1.2). Effects stay unlit
+triangles (docs/LOOK.md 13) unless this document argues for more with a frame cost. Clips
+come from the two CC0 libraries or are keyed on the rig (docs/MODELS.md 9). The ability in
+use is already known to every client while it is wound up, swung, recovered or cast, so
+none of this needs the wire; what would is in section 9.
+
+## 5. Identity
+
+(Comes with the designer's package: a colour, a shape language and a timbre for each
+element and physical kind; what is seen and heard for each status, a hit, a block, a
+parry, a miss and a heal.)
+
+## 6. First Person and Classic
+
+(Comes with the first kit: what a first-person blow and cast show without arms; what
+Classic shows of another body's targeted area.)
+
+## 7. The audit table
+
+`docs/FEEL_AUDIT.md` has one row for every ability: who has it, its verbs and times, and
+for each of clip, effect, sound on use, sound on hit, telegraph and status visual what
+there is and what is aimed at. It is closed body by body: the kits of the eight bodies
+first, then the staff's elements, then the creatures. It is finished when no cell is empty
+that is not marked "by design, because".
+
+## 8. How it is proved
+
+- **The strike test** (`gm-client`, `app/online/strike.rs`): one scripted body (idle, a
+  wind-up, a swing, a recovery, idle) sampled as the wire samples it in every update band,
+  at 64 Hz and at 20 Hz, drawn at 30, 60 and 144 frames a second. On every frame the drawn
+  state, the effects and the sound are asked what they do. The clip's strike, the slash
+  and the strike's sound fall in the same frame, and that frame is the first whose render
+  tick has reached the swing's tick. The same for one's own predicted body, and for a hit
+  that arrives before its blow is drawn.
+
+  As built (2026-12-24), `another_body_s_strike_is_one_frame`: the sword's and the
+  dagger's ticks of the test pack (swings of 4 and 3 ticks at 64 Hz, 2 and 1 at 20 Hz);
+  every band at both rates and every phase of each band's schedule, with the rest sample,
+  each snapshot 40 ms on its way; seven offsets of the first snapshot within a frame at
+  each frame rate: 546 cases. Each frame is drawn as `online_frame` draws it: the render
+  tick from the time since the newest snapshot, the drawn state of
+  `ClientState::others_at`, the effects of `Effects::fighter` (which keeps rule 2's last
+  sentence itself since 2026-12-24; `struck_stance` did, before it), an `Animator` over a
+  made-up blow that stands still to its strike mark and moves after it (the first frame
+  whose pose has moved is the frame the clip passed its strike, whatever the fades), and
+  the same samples read into a sound scene (`read_tracks`, which `Sound::feed` is). It
+  sits beside `online.rs` because it draws with what lives there; `check-sound.sh`'s test
+  lines do not run it, the fast lane does. On the branch before rules 1 and 2 were kept,
+  504 of its cases failed (9). `the_own_strike_is_one_frame`: the test kit's primary (the
+  sword) pressed and predicted tick by tick as `App::predict` runs the ticks of a frame,
+  at both rates, each frame rate and seven offsets of the clock within a tick: 42 cases.
+  The own body is drawn by `own_anim_of`, its effects by `Effects::fighter`, its clip by
+  the same made-up blow, and it is heard by `Scene::own` and `Scene::predicted`, against
+  the first frame whose predicted tick has reached the blow's `active_from`. Before rule 3
+  was kept all 42 failed (9).
+
+  `a_hit_is_shown_on_the_drawn_strike_once` (2026-12-24): every case of another body's
+  strike, its blow landing on the swing's tick on a body beside it whose health the wire
+  carries, on a stranger, or on the own body, and the zone's word of it arriving with that
+  tick's snapshot, just before it (as the zone sends them: the outcomes, then the
+  snapshots) or just after: 3,276 cases. Each frame shows what is due as `App::told`
+  does (`Told::due`, `show_hit`) before the bodies are drawn; the spark (counted where it
+  is made), the light on the struck body (`Effects::flash`), the number, the own body's
+  red edge and the sound (`Scene::struck`) all fall on the frame of the drawn strike, one
+  spark, the sound once where the wire carries the struck body's health and never on a
+  stranger; the strike's own moments hold as before. All 3,276 failed before rule 5 was
+  kept (9). `the_own_hit_is_shown_as_its_word_comes`: the own sword pressed as above at a
+  body in front of it whose health the wire carries; the zone a clock of its own, which
+  runs the blow's first active tick once that client tick's input has come (40 ms on its
+  way), says the hit then, and staggers the body and lowers its health from that tick:
+  42 cases, every form on the frame the word comes, once, after the drawn strike and
+  before the struck body's drawn reaction. All 42 failed before (9).
+  `the_own_bolt_is_heard_where_its_drawn_flight_ends`: an own bolt drawn from the hand
+  (`Effects::launch`, `heard_own_bolts`, `Effects::fly`, as `App::own_bolts`), the zone's
+  copy spawned when the input comes and stepped forward by the shooter's lag (PROTOCOL.md
+  7.4), ending on a wall in both pictures, on a body in both (with the zone's word of the
+  hit), where the zone's bolt met something this client does not draw, or in the air with
+  its time up; both rates, every frame rate and offset: 168 cases. The impact falls on
+  the last frame the bolt is drawn, once (the air: never), and the hit on a body on that
+  frame too. 118 failed before (9).
+- **The reel**: for every ability a contact sheet of 1920x1080 frames (wind-up, strike,
+  impact) and a line in a script that plays all of them in order for a person.
+- **The kit's WAV**: one sound file per body's kit, rendered by the game
+  (`--sound-dump`), with its onsets traced to the frames that show them.
+- **The effects' cost**: a bench that draws a crowd with its effects on and off, on an
+  integrated GPU and on the software GPU, against a line in `budgets.toml`.
+
+  As built (2026-12-24, LOOK.md 13.6): `gm-client --crowd N --crowd-fx KINDS` makes the
+  offline crowd fight through the online frame's own effects, each member on a round of two
+  seconds that is a function of the frame's number and its index (a blow, a cast and its
+  bolt, an area, a blow landing on it), drawing the kinds asked for (`rings`, `shadow`,
+  `wedge`, `slash`, `bolt`, `area`, `hit`, `all`, `none`) over the same bodies; the
+  `bench:` line and `--report` count what a frame's effects drew and uploaded (`fx_tris_*`,
+  `fx_bytes_*`). Its tests: the fight draws the same vertices for the same frame number
+  twice, begun at any frame (a round of it behind every frame), and a frame drawn again,
+  every round what the one before drew from the first; each kind alone, all of them the sum;
+  without the flag the crowd plays what it played; an online frame draws through `fx.rs`
+  the vertices it drew before (`the_online_frame_draws_what_it_drew`). The line:
+  `[look] max_fx_draw_ms` 1.5 for 48 bodies in a fight at 1920×1080 on the reference iGPU,
+  held by `check-look.sh --gate-fps` (today 0.84 ms; LOOK.md 8 and 13.6). A kind may begin at
+  a frame (`area@120`), and the bench says what its first frame cost.
+- `scripts/check-sound.sh`, `scripts/check-look.sh` and the fast lane stay green.
+
+## 9. Decisions and review log
+
+- 2026-12-24. v0. Decided by the architect: a new document (the standard spans sound,
+  look and clips, and each of those contracts would have held a third of it); rule 3.1 as
+  "at its own tick" (rejected: keep the midpoint and make the sound follow it, which puts
+  the strike off the server's tick); sound sets and effect recipes as content tables with
+  the patches kept as code (rejected: patches as data, a change of docs/SOUND.md 1.2 for
+  no gain yet).
+- 2026-12-24. Rules 1 and 2 kept for other bodies (package AP3, coder seat). The drawn
+  state takes the sample the render tick has reached (`ClientState::others_at`); nothing
+  else read the nearer sample but the replay viewer (below). What is drawn later than
+  before: every change of another body's stance, acted ability, flags, statuses and
+  health, by half its band's interval, which is when it was already heard: 7.8 ms to 512
+  units, 15.6 ms to 1,536 and 46.9 ms beyond at 64 Hz; 25 ms to 1,536 units and 50 ms
+  beyond at 20 Hz. Bots read at whole render ticks, where within the full-rate band both
+  rules give the same state (the rest sample puts a change a tick after its last sample),
+  so their guard and their sparring, which look within 420 units, are unchanged; a far
+  body's change reaches them one tick later (the half band at 64 Hz, the far band at
+  20 Hz) or three (the far band at 64 Hz). Measured by the strike test on the branch
+  before: 504 of its 546 cases of another body wrong, the slash and the clip 1 to 8
+  frames (7 to 67 ms) before the sound, and 127 with no slash at all; after: none.
+  Decided by the coder, for the architect to confirm: a blow whose swing no frame drew
+  (126 of those cases had no sample of the swing in the far bands; one had a 2-tick
+  swing between two frames at 30 fps) is told to the effects as its swing on
+  the frame that draws its recovery, by the sound's own rule (`struck_stance`). Rejected:
+  leaving it without a slash; the same rule inside `fx.rs`, a file this package was not
+  given (it would read better there, and does the same).
+- 2026-12-24. Rules 2 and 3 kept for one's own body (AP3). Its swing was heard on the
+  tick its arc step began, at the start of its wind-up; it is heard on the first frame
+  whose predicted tick has reached the blow's `active_from`, the tick its stance turns to
+  the swing (`script_anim`) and its slash and clip strike: later by its wind-up, 93.8 ms
+  (`dagger_2`, `fists`, `fists_2`) to 703.1 ms (`drill`) at 64 Hz, 156.2 ms for the
+  sword; 100 to 700 ms at 20 Hz. The charge, with no wind-up, is heard as before.
+  Measured by the strike test before: all 42 of its own cases wrong, the swing heard 4 to
+  23 frames (133 to 167 ms) before its slash and its clip; after: none. Decided by the
+  coder: the sound waits on the predicted tick of the strike, and a blow whose script
+  stops running first is dropped (rejected: hearing it from the drawn own stance, which
+  would lose the charge's blow, a cast until its own package; and a sound that waits and
+  plays whatever became of its script, which sounds a strike nobody saw).
+- 2026-12-24. Rule 4's first half (AP3): one's own bolt is heard at its predicted release
+  (`cast`) and its copy from the zone, which came a round trip and a render delay later
+  as a `launch`, is silent, when the prediction made that shot; the two are told apart by
+  the client tick that fired it (`input_tick`), as the drawing tells them apart.
+  A shot the prediction did not make is still heard when its copy comes. Others' bolts
+  are unchanged. Rejected: silencing every own bolt's copy, which would leave a shot the
+  prediction missed unheard though drawn.
+- 2026-12-24. Rule 5 kept (package AP4, coder seat). A `Hit`, a `Healed` and the
+  parrier's `Moment::Parried` are kept from their arrival with the newest snapshot tick
+  (`fx::Told`) and shown by the first frame whose render tick has reached it, before the
+  bodies are drawn so that a struck body is lit in that frame (`App::told`, `show_hit`):
+  a hit's spark where it landed, the struck body lit, its number, its sound; a healing's
+  number over the head; the own parry's sound. What moved, by the strike test before the
+  change: another's blow showed its spark and number 67 to 200 ms (64 Hz) and 97 to 167 ms
+  (20 Hz) before its drawn strike; on a body whose health the wire carries a second
+  spark, the light and the hit's sound came with the health's fall, on the strike's frame
+  in the near band and up to 67 ms either side of it in the far one; a stranger was never
+  lit; a blow on the own body showed and sounded all of it (the spark, the light, the
+  number lost, the red edge, the hurt) as its snapshot came, as early. After: all of it on
+  the frame of the drawn strike, once, in all 3,276 cases. Decided by the coder, for the
+  architect to confirm:
+  1. One's own hand's word is shown as it comes, the architect's leaning (brief AP4,
+     item 2): the own swing is drawn in the present, and the word is the earliest moment
+     the hit is true. Measured by the own hit's cases with 40 ms each way: the word comes
+     83 to 100 ms after the own drawn strike at 64 Hz, 90 to 133 ms at 20 Hz; the struck
+     body's stagger and its fall of health come with its samples, 83 to 100 ms (64 Hz) and
+     97 to 100 ms (20 Hz) after the word. A player sees the own slash and hears the swing,
+     then the spark, the number, the body lit and the thump together, then the body
+     stagger. Rejected: the own hand's word at its stamp, the spark with the stagger, 181
+     to 200 ms (64 Hz) and 188 to 233 ms (20 Hz) after the slash, a render delay after the
+     answer was known. Whether the
+     client may show the own melee hit by its own test before the word is the owner's
+     (below, owner item 4), and is not built.
+  2. The health's fall shows nothing of its own: every loss of health is told as a `Hit`
+     to every client (the simulation's one damage path, `Zone`'s `t.health -= amount`,
+     pushes `ZoneEvent::Hit`; `happened_hit` sends it to every session), a burn's pulse
+     too, so nothing shown becomes hidden; the one fall without a word is a respawn's
+     clamp into a build of less health, which is no blow. Rejected: keeping the fall and
+     matching it to its word, which comes a tick or a band interval before or after it.
+  3. Every body a blow took health from is lit, a stranger too; a blow all blocked lights
+     nothing, as before; the sound is heard only where the wire carries the struck body's
+     health, as before (a stranger's hit heard is the owner's question of SOUND.md 9).
+  4. The hold: a word of another's blow waits while its striker is drawn winding up, at
+     most a far band's interval past its stamp. The word comes just before its tick's
+     snapshot, so its stamp is a tick early, and the strike's sample comes up to a band
+     interval after the swing's tick. Without the hold 794 of each 1,092 cases fail. A
+     striker drawn winding up its next blow when an earlier word of its is due (a bolt
+     landing while it winds up) holds that word as long, at most 94 ms (64 Hz), 100 ms
+     (20 Hz).
+  5. The own parry's sound is the zone's word that it turned a blow, heard on that drawn
+     blow; it was heard as the own window closed within 0.25 s, a render delay before
+     the blow was drawn (and also when a stagger closed it). A parry of the own blow is
+     heard from the parrier's drawn parry, as before. The other moments (a guard broken,
+     a stagger) have no look or sound of their own yet and are not kept.
+  6. Not in view: a word due while its struck body is not in the frame still shows its
+     spark and number where it landed, as before, lights nothing and is not heard (no
+     health on the wire to say so); a healing's number is dropped, as before. A word whose
+     striker is not in the frame is not held.
+  7. A late stream: a word is stamped by the snapshots that came before it, so a word late
+     on its stream is shown as late (a render delay after it comes), never early. When
+     the snapshots are late instead, the stamp is early: the hold keeps a blow's word off
+     the frames before its drawn strike; a bolt's, an area's or a pulse's, with no
+     wind-up to wait on, show that much early. The words are dropped when the zone is
+     left or changed, and no more than 256 are kept.
+- 2026-12-24. Rule 4's second half kept (AP4). The drawn bolt (`fx::Tracer`) says where
+  its flight ended on something, once, on the last frame it is drawn (`Effects::fly`): a
+  wall or a body in this client's picture, or the place the zone's bolt stopped short of
+  its time (an end the zone's word set at least half a tick before the bolt's life: the
+  zone spends the forward step out of the lifetime, so a bolt whose time ran out ends
+  within a millisecond of it); `App::own_bolts`, now run before the words and the sound of
+  the frame, hands those to the sound as impacts; the zone's copy of a shot the
+  prediction made goes silently, told apart by the client tick that fired it. What
+  moved, by the strike test before: the impact was the copy's removal at render time, 1
+  to 3 frames (7 to 33 ms) after the drawn end on a wall at 64 Hz and 1 to 6 (33 to 67
+  ms) at 20 Hz; on a body 1 or 2 frames (14 to 33 ms) after it, or never (the copy's last
+  sample further than 48 units from the body): 13 of 21 cases wrong at 64 Hz, 4 of them
+  never, and all 21 at 20 Hz, 19 never; and never where only the zone's bolt met
+  something: 118 of 168 cases wrong; after, none.
+  The forward step makes the copy's removal come near the drawn end, which is why it was
+  this close. A flight whose end the zone's word sets after the drawn bolt has passed it
+  is heard on the frame it is no longer drawn, where it was last drawn (not in the cases:
+  the copy is ahead of the drawn bolt by the forward step). Rejected: hearing the copy's
+  removal by the cue's own rule and dropping only a doubled one (two clocks for one
+  impact); an impact for an end the zone set within its time (an end of time, or the
+  copy gone from sight).
+- 2026-12-24. Two things AP3 left (AP4). The rule that tells the effects of a blow whose
+  swing no frame drew is the effects' own: `Effects::fighter` keeps each body's stance of
+  the frame before, and a wind-up then and a recovery now makes the slash, as the sound
+  hears it; `struck_stance` and the client's map of drawn stances are gone. The same rule
+  and the same 546 cases; without it 126 of them fail. The replay viewer takes a frame's
+  state at its own tick as the client does (`gm-replay`'s `render`): its stances, flags,
+  statuses and health turned at the nearer frame, half a tick early, and its new test
+  failed at half a tick (it showed the later frame's swing, crouch and health).
+- 2026-12-24. The effects' bench (package AP2, coder seat; LOOK.md 13.6). Decided by the
+  coder, for the architect to confirm:
+  1. The crowd fights by the frame's number, a sixtieth of a second a frame, never by the
+     clock, so that a bench's frames are the same in every run and a frame drawn again (a
+     bench's first, while its crowd's models load) is the same frame. A run at 60 frames a
+     second shows it at its pace; an uncapped one, faster.
+  2. With the flag the bodies take the fight's stances whichever kinds are drawn, so that
+     `none` and any kind differ by the effects alone; without it the crowd's round by the
+     clock is what it was, and the pair the gate runs is `none` against `all`, not the
+     flagless crowd (whose shadows are effects too).
+  3. One round for everybody, two seconds long, that every kind keeps to its share of: a
+     blow, a cast and its bolt, an area under the body, a blow landing on it. At any moment
+     one body in thirteen winds up, one in six has a slash in the air, one in five a bolt,
+     three in ten stand in an area (one in six in its burst), one in nine is struck: in a
+     crowd of sixteen, 1.2 wedges, 2.7 slashes, 3.2 bolts, 4.8 areas, 2.8 bursts and 1.7
+     sparks, about the busiest fight the designer of the first kit counted for sixteen
+     bodies (a draft nobody has reviewed: 2 blows, 3 bolts, 5 shapes on the floor, 2
+     impacts). The sword's blow and times, an area of radius 128 (the commonest size in
+     `abilities.toml`), bolts across the crowd and never at the camera it faces.
+  4. What is counted is the whole of the effects' one draw (the shadows, the rings, the
+     own body's and the fires in a windowed run), where it goes to the renderer, once a
+     frame number; the bytes are the vertices uploaded (28 each), not the buffer, which
+     only grows.
+  5. The gate's offline runs go through `headless.rs`'s own loop, not `app/frame.rs`, and
+     every `bench:` line is printed by `stats.rs`: the windowed frame's call is made there
+     too, and the line printed there, though neither file was this package's to change.
+
+  Rejected: the crowd's stances by the clock with the effects by the frame (the bodies of
+  `none` and `all` would differ by the clock's drift between runs); a round of the worst
+  moment for every body at once (a stress no fight reaches, which would set the line
+  where nothing holds it); a member's kinds at once, every body casting while it swings
+  (the shares above are a fight's); the number over a struck body (the HUD's, gated by
+  `max_hud_ms`, and no bench draws the HUD); counting in the renderer (`render.rs`, not this
+  package's), which would also count the paperdoll's shadows.
+- 2026-12-24. The effects' line, measured (AP2; LOOK.md 13.6). For 48 bodies in a fight at
+  1920×1080 in the town the effects cost 0.84 ms a frame on the reference iGPU (ten pairs of
+  6,000 frames), 0.49 on the GTX 1070 Ti, 3.7 on the software GPU; on every GPU the GPU's
+  part is fill (the same triangles far off cost a fifth of it, the software GPU a
+  twenty-fourth), and on the GPUs 0.21 to 0.32 ms of it is the processor building the
+  vertices. Proposed by the coder for the architect: `[look] max_fx_draw_ms` 1.5 on the
+  reference iGPU, today's cost and the first kit's recipes by its designer's count (some 60 %
+  more on the floor, 40 % more triangles in small pieces: about 1.2 ms), the gate's noise
+  between. Rejected: 1.0, which the first kit would not fit; 2.0, two kits' worth; a cap of
+  triangles. The gate's effects' pairs take 1,200 frames on a GPU (240 on the software GPU):
+  at 240 a GPU frame of 2 ms leaves the median of five pairs too unsteady to hold a line.
+  First frames (the tester's 150 to 220 ms when an area first appeared on a stage): in the
+  bench an area's, a slash's or a bolt's first frame costs nothing over the frames after it
+  once any effect has been drawn; the first draw with the effects' pipeline costs the
+  software GPU 23 ms with Mesa's shader cache empty and 3 ms with it warm (llvmpipe compiles
+  a pipeline's shader at its first draw), the buffer's growth past 6,144 vertices 0.1 ms on
+  the 1070 Ti. The stage's frames were not reproduced; nothing was changed for them.
+- Open, for the architect, after AP3:
+  1. (rule 4's second half: kept, above);
+  2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
+     its first sample before the render tick reaches it), a render delay (94 to 250 ms)
+     before its burst is heard; drawing it from its tick, as a bolt is drawn since
+     2026-12-24, keeps rule 1 for areas and shows every area that much later, its
+     telegraph included;
+  3. (the replay viewer's nearer sample: gone, above).
+- Open, for the owner:
+  1. what "a sound of its own" means: families of patches by kind with each ability its
+     own pitch, gain and layers (fits the 2 MiB of patches) or a patch an ability (about
+     5 MB, does not);
+  2. a budget line for the effects' frame cost, with the number the bench measures
+     (proposed 2026-12-24: `[look] max_fx_draw_ms` 1.5 on the reference iGPU, above);
+  3. bytes on the wire, each optional: the ability on a hit, the ability on a bolt or an
+     area, the ability with a dash (docs/SOUND.md 1.3 says the zone sends nothing for a
+     sound);
+  4. one's own melee hit shown at the drawn strike by the client's own test, or on the
+     zone's word a round trip later;
+  5. the camera impulse on or off by default.

@@ -48,6 +48,7 @@ async fn zone(addr: std::net::SocketAddr, cert: &[u8], id: &str) -> HubClient {
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
     client
 }
 
@@ -258,8 +259,7 @@ static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     let _database = DATABASE.lock().await;
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");
@@ -1170,8 +1170,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     let _database = DATABASE.lock().await;
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");
@@ -1488,8 +1487,7 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_session_asks_only_what_a_player_has() {
     let _database = DATABASE.lock().await;
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
+    let Some(url) = bots::database_url() else {
         return;
     };
     let db = Db::connect(&url).await.expect("database");

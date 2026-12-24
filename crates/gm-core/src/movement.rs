@@ -8,6 +8,7 @@
 
 use glam::Vec3;
 
+use crate::collide::DIST_EPSILON;
 use crate::trace::{CollisionWorld, Hull, Trace};
 
 /// Tunables. Defaults are Quake's. Statuses (Slow, Haste, Root) act by scaling these.
@@ -285,6 +286,16 @@ fn player_trace<W: CollisionWorld>(world: &W, hull: Hull, start: Vec3, end: Vec3
     tr
 }
 
+/// Move the body `DIST_EPSILON` off a plane that stopped a bump of the slide at once, along
+/// its normal, if a sweep there meets nothing ([`CollisionWorld::slide_steps_off`]).
+fn step_off<W: CollisionWorld>(world: &W, st: &mut PlayerState, normal: Vec3) {
+    let off = st.origin + normal * DIST_EPSILON;
+    let t = world.trace(st.hull, st.origin, off);
+    if !t.start_solid && !t.all_solid && !t.hit() {
+        st.origin = off;
+    }
+}
+
 /// Slide along up to four planes. Returns a bitmask: 1 = hit a floor, 2 = hit a wall.
 fn fly_move<W: CollisionWorld>(world: &W, st: &mut PlayerState, dt: f32) -> u8 {
     let mut blocked = 0u8;
@@ -347,6 +358,11 @@ fn fly_move<W: CollisionWorld>(world: &W, st: &mut PlayerState, dt: f32) -> u8 {
         if st.velocity.dot(primal_velocity) <= 0.0 {
             st.velocity = Vec3::ZERO;
             break;
+        }
+        // Stopped at once against the plane and sliding on along it: off it first, where the
+        // world asks for it (docs/WORLD.md 4, "held by rounding"). Not a body that stopped.
+        if tr.fraction == 0.0 && world.slide_steps_off() {
+            step_off(world, st, tr.plane_normal);
         }
     }
     blocked
@@ -566,6 +582,101 @@ mod tests {
                     st.origin
                 );
             }
+        }
+    }
+
+    /// A box world that asks for the slide's step off, as land does.
+    struct Asks(BoxWorld);
+
+    impl CollisionWorld for Asks {
+        fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+            self.0.trace(hull, start, end)
+        }
+
+        fn slide_steps_off(&self) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn only_a_world_that_asks_is_stepped_off_and_wrappers_pass_its_answer_on() {
+        use crate::collide::{Aabb, Composite, EntityWorld};
+        let (plain, asks) = (floor_world(), Asks(floor_world()));
+        let bodies = [Aabb::around(Vec3::new(0.0, 0.0, REST_Z), Hull::Player)];
+        let tagged = [(1, bodies[0])];
+        for (world, answer) in [(&plain as &dyn CollisionWorld, false), (&asks, true)] {
+            let client = Composite {
+                world,
+                solids: &bodies,
+                own: None,
+                wards: &[],
+            };
+            let zone = EntityWorld {
+                world,
+                solids: &tagged,
+                ignore: 0,
+                passes: &[],
+                own: None,
+                wards: &[],
+                grid: None,
+            };
+            assert_eq!(world.slide_steps_off(), answer);
+            assert_eq!((&world).slide_steps_off(), answer);
+            assert_eq!(client.slide_steps_off(), answer);
+            assert_eq!(zone.slide_steps_off(), answer);
+        }
+    }
+
+    #[test]
+    fn the_step_off_is_taken_while_sliding_never_into_anything_and_not_by_a_body_that_stops() {
+        // A corridor along y, 32.04 units wide for the 32-unit hull: a step off one wall
+        // would put the box into the other, so it is not taken; and a wall pressed straight.
+        let mut corridor = floor_world();
+        corridor.push(
+            Vec3::new(-64.0, -4096.0, 0.0),
+            Vec3::new(-16.02, 4096.0, 256.0),
+        );
+        corridor.push(
+            Vec3::new(16.02, -4096.0, 0.0),
+            Vec3::new(64.0, 4096.0, 256.0),
+        );
+        let corridor = Asks(corridor);
+        let mut st = PlayerState::new(Vec3::new(0.0, 0.0, REST_Z));
+        for yaw in [80.0f32, 100.0, 85.0] {
+            for _ in 0..64 {
+                let input = MoveInput {
+                    yaw,
+                    forward: 1.0,
+                    ..Default::default()
+                };
+                player_move(&corridor, &MoveVars::QUAKE, &mut st, &input, DT);
+                assert!(st.origin.x.abs() < 0.02, "in a wall: {st:?}");
+                let t = corridor.trace(Hull::Player, st.origin, st.origin);
+                assert!(!t.start_solid, "in a wall: {st:?}");
+            }
+        }
+        assert!(st.origin.y > 400.0, "did not slide along: {st:?}");
+        // Pressed straight into a wall it stands still.
+        let mut wall = floor_world();
+        wall.push(
+            Vec3::new(64.0, -4096.0, 0.0),
+            Vec3::new(128.0, 4096.0, 256.0),
+        );
+        let wall = Asks(wall);
+        let mut st = PlayerState::new(Vec3::new(0.0, 0.0, REST_Z));
+        let east = MoveInput {
+            forward: 1.0,
+            ..Default::default()
+        };
+        run_in(&wall, &mut st, east, 64);
+        let held = st.origin;
+        run_in(&wall, &mut st, east, 256);
+        assert_eq!(st.origin, held);
+    }
+
+    fn run_in<W: CollisionWorld>(world: &W, st: &mut PlayerState, input: MoveInput, ticks: usize) {
+        for _ in 0..ticks {
+            player_move(world, &MoveVars::QUAKE, st, &input, DT);
         }
     }
 
