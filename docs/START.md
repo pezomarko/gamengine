@@ -249,10 +249,30 @@ After it the map points at what the world offers next: the arena, the smith, hir
     against the same of its whole party: itself, its party's people, their lent companions. A
     body that neither strikes nor heals has no part, wherever it stands and whatever hits it. Each
     of a party's people is asked the same. The last blow makes any stage one's own.
-  - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): 20
-    at the Yard, the Gate and the Warden. Nothing a player reads names a fraction of its own: the
-    tracker and the result card take the number from the data, and show no part and no rule for a
-    stage that asks nothing.
+  - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): **10
+    at the Yard, the Gate and the Warden** (decided 2026-12-24). The number's only job is to say
+    "you took part": a body that never acts sits at exactly 0 wherever it stands, so any number
+    above nothing keeps it out, and a higher one only walls the bodies that do least beside the
+    lent squad (at 20 a new Elder passed the Gate in 5 runs of 8). Nothing a player reads names a
+    fraction of its own: the tracker and the result card take the number from the data, and show
+    no part and no rule for a stage that asks nothing.
+  - **Measured** with the rule and the number as decided (offline, the real dungeon, 8 seeds a
+    body, a new character with the weapon it was given beside the three lent companions;
+    COMPANIONS.md 11 has all of it). Passes of 8 at the Gate and at the Warden:
+
+    | Body | Gate | Warden |
+    |---|---|---|
+    | Brute | 8 | 8 |
+    | Soldier | 8 | 7 of 7 |
+    | Thief | 8 | 8 |
+    | Whelp | 8 | 8 |
+    | Sorceress | 8 | 8 |
+    | Huntress | 8 | 7 of 7 |
+    | Veteran | 7 | 8 |
+    | Elder | 8 | 8 |
+
+    A leader who stands back, and one who stands in the fight and never acts: 0 of 8 at either,
+    with a part of exactly 0.
   - Rejected: a quarter of the damage (an equal share among four, when the lent companions are
     stronger than a new character: half the bodies could not reach it, and an Elder whose work is
     mending earned nothing); one number for every stage (none keeps an idle body out and lets a
