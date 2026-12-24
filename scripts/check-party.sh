@@ -236,7 +236,9 @@ else
     # Warden's four role trials are for one player and a squad (COMPANIONS.md 11, PARTY.md 2):
     # a `warden_*` in this list is a party that passed one.
     equal "$(field "$raid" trials_passed)" "[gate,hall,antechamber,warden]" "$who: trials passed (the ladder's and the Warden's fall; no role trial, those are for one player and a squad)"
-    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -aq "a party of people passes no role trial"; then
+    # (To the log's end, not -q: a grep that leaves at its match kills the sed that still
+    # writes, and pipefail calls that "not told": 7 to 16 of 300 readings of one log.)
+    if plain "$tmp/$who-dungeon.log" | /usr/bin/grep -a "a party of people passes no role trial" > /dev/null; then
       both=$((both + 1))
     fi
   done
