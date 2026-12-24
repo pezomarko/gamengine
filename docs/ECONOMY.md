@@ -90,7 +90,11 @@ item_moves  (id, at, item_id, from_holder, to_holder, reason, ref)
 `items.holder_id` (the trade commit moves its items in bulk under the same locks); both lock the
 holder rows in ascending id order, then the item row, check the balance or the capacity, update,
 and append the log row, in the caller's transaction. One lock order everywhere: crossing
-movements cannot deadlock. Creation and destruction (drops, crafting, decomposition) write
+movements cannot deadlock. Asking *which* holder is a character's takes no lock: it is read,
+and made only when it is not there (until 2026-12-24 every asking was an `insert … on conflict
+do nothing`, which waits for any transaction that has changed that row, a lock out of order:
+contracts accepted at one moment, a seller of each the buyer or the leader of another, could
+deadlock, and a player was told *busy, try again*). Creation and destruction (drops, crafting, decomposition) write
 `item_moves` rows with a null side. Reasons are an enum: `drop`,
 `trade`, `stall_sale`, `buy_order`, `escrow_lock`, `escrow_pay`, `escrow_refund`, `hire`,
 `hire_burn`, `craft`, `decompose`, `deposit`, `withdraw`, `pickup`, `ground`, `grant` (an
