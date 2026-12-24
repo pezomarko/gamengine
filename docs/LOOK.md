@@ -1736,21 +1736,25 @@ Counted (the `scenery:` line), on a GPU and, after the comma, on the software GP
 
 | View | Props drawn of the map's | Their triangles |
 |---|---|---|
-| town, the Yard's arrival | 35 of 44, 5 | 44,723, 14,775 |
+| town, the Yard's arrival | 35 of 44, 8 | 44,723, 17,439 |
 | town, the Square | 18, 2 | 20,801, 4,449 |
+| town, the market's street | 5, 5 | 5,647, 5,647 |
 | town, the Dungeon Gate | 9, 9 | 8,503, 8,503 |
 | dungeon, the Hall | 14 of 55, 5 | 15,158, 4,694 |
-| dungeon, the Hall from its far end | 35 | 33,563 |
+| dungeon, the Hall from its far end | 35, 7 | 33,563, 8,107 |
 | dungeon, the camp | 14, 8 | 12,962, 8,986 |
 | the court of all 45 | 41 to 44, 14 to 16 | 46,148 to 50,074, 15,328 to 18,413 |
 
-The town's world is 13,113 triangles; its 44 props are 52,972 in all, of 19 models; the
-dungeon's 55 are 56,599, of 15.
+The town's 44 props are 52,972 triangles in all, of 19 models; the dungeon's 55 are
+56,599, of 15.
 
-Measured headless with the release client, turn about, "main" being this client with
-`--no-scenery` on main's maps (their boxes drawn as brushes: what main draws): the
-median of each run's median frame, 600 frames a run on the iGPU with the camera sweeping
-200 degrees from the view named, 150 on the software GPU.
+**The frame, by difference.** Headless with the release client, turn about, "main"
+being this client with `--no-scenery` on main's maps (their boxes drawn as brushes:
+what main draws): the median of each run's median frame, 600 frames a run on the iGPU
+with the camera sweeping 200 degrees from the view named, 150 on the software GPU. The
+quiet sitting was before the world had its tiles (the scenery's code the same but for
+the gate's reach, 16.3); the machine was never quiet again that day, and the sittings
+on the tiled maps are given for what they are.
 
 | Median frame, ms | Main | This |
 |---|---|---|
@@ -1758,22 +1762,51 @@ median of each run's median frame, 600 frames a run on the iGPU with the camera 
 | dungeon | 0.422 | 0.474 |
 | town with 48 bodies | 1.762 | 1.913 |
 | the court of all 45 (against the court without) | 0.428 | 0.651 |
-| the same under load 55 to 90, 5 runs, the first reach: town | 1.267 | 1.446 |
-| dungeon | 1.217 | 1.620 |
-| town with 48 bodies | 3.858 | 4.231 |
+| the same on the tiled maps under load 360 to 430, 5 runs: town | 3.564 | 4.056 |
+| dungeon | 3.473 | 3.622 |
+| town with 48 bodies | 7.162 | 6.535 |
 | Software GPU (lavapipe), 1280×720, quiet (load 3 to 14), 3 to 4 runs: town | 11.3 to 17.2 | 14.4 to 15.2 |
 | dungeon | 8.3 to 8.8 | 9.5 to 10.1 |
 | the court | 7.0 to 7.3 | 11.3 to 12.1 |
+| the same on the tiled maps under load 135 to 180, 4 runs: town | 52.1 | 62.5 |
+| dungeon | 51.6 | 52.3 |
+| the court | 39.4 | 55.0 |
 
 Read: on the iGPU the props of a view cost 0.05 to 0.06 ms in either map, 0.15 ms with
-a crowd of 48 in the town, and all 45 models at once 0.22 ms. On the software GPU the
-town's frame is about 3 ms dearer by the runs paired (15.0 against 12.0; `[art]`'s
-`max_software_frame_ms_720p` is 40), the dungeon's 1.2 ms, the court's 4.6 ms. With 48
-bodies the software frame is 100 to 120 ms either way and the props are not seen in it.
-A first reach for the processor (16 radii, at least 1,024 units) measured the town at
+a crowd of 48 in the town, and all 45 models at once 0.22 ms; under load the difference
+is lost in the noise. On the software GPU the town's frame is about 3 ms dearer by the
+quiet runs paired (15.0 against 12.0; `[art]`'s `max_software_frame_ms_720p` is 40),
+the dungeon's 1.2 ms, the court's 4.6 ms: a quarter more in the town, a fifth under
+load (10 ms of 52, where main's own frame is past 40 for the load). With 48 bodies the
+software frame is 100 to 120 ms quiet either way and the props are not seen in it. A
+first reach for the processor (16 radii, at least 1,024 units) measured the town at
 40.3 against 53.0 under load 55 to 90: that sitting says little of either number, and
-the reach was halved on the count of triangles alone (20,080 from the arrival, now
-14,775).
+the reach was cut on the count of triangles alone (20,080 from the arrival, then
+14,775; 17,439 with the gates' grilles drawn from afar).
+
+**The browser builds** (the town offline from the Square, 1280×720, 24 s a run, three
+runs each way turn about, `?no-scenery=1` against none, on this branch's maps, where
+"without" draws neither boxes nor props; load 135 to 180):
+
+| Mean frame, ms | Without | With |
+|---|---|---|
+| WebGL2 on Chromium's software GL | 415.3, 430.0, 415.5 | 389.9, 539.1, 569.8 |
+| WebGPU on the iGPU, held to the display's rate | 17.6, 18.8, 18.1 | 19.4, 18.8, 17.9 |
+
+Both draw the props (`textured/web/`: the tree, the tavern's table, the Arena Gate's
+grille across the Square): 5 draws more a frame on the software GL (the processor's
+reach), 15 more on WebGPU. The WebGPU page runs at the display's rate either way. The
+software GL at two frames a second on a loaded machine is a third slower with the
+props in two runs of three and faster in one: a cost of the order the desktop's
+software GPU shows, not measured better than that.
+
+**Bytes** (CI's `sizes` job, this branch merged into main 9f68916 against main
+9f68916): the native client 11,069,672 against 11,020,584 (+49,088); the WebGPU wasm
+1,715,593 against 1,684,468 (+31,125; packed +10,409); the WebGL2 wasm 3,699,624
+against 3,667,434 (+32,190; packed +8,570, of a cap of 4,194,304); the page's
+JavaScript +14 bytes a build. The pack's weight is CONTENT.md 14's and did not change
+but for the tree (14.6a): the town's 19 models are 1,239,569 bytes on a desktop
+(1,175,731 where the ETC2 files are taken), the dungeon's 15 are 714,565 (673,401).
 
 ### 16.7 Not done, and rejected
 
