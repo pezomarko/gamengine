@@ -6,25 +6,7 @@ use toml::{Table, Value};
 
 /// The sections whose second name is a content key, found by string at run time
 /// (`find("ability", "fire_blow", "name")`).
-pub const FAMILIES: &[&str] = &[
-    "ability",
-    "attribute",
-    "body",
-    "cell",
-    "companion",
-    "creature",
-    "element",
-    "item",
-    "layer",
-    "material",
-    "person",
-    "place",
-    "stage",
-    "stat",
-    "status",
-    "style",
-    "trial",
-];
+pub use crate::lists::FAMILIES;
 
 /// Every string of a words table by its dotted key, sorted by key. A list's strings are
 /// `key.0`, `key.1`; a plural's forms `key.one`, `key.few`, `key.other`.

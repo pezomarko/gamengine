@@ -83,7 +83,10 @@ fn walls(m: &mut Map) {
         });
         let (x0, x1) = x(144.0, 192.0);
         m.cloth(|m| {
-            block(m, [x0, -660.0, 72.0], [x1, -658.0, 176.0], surf::RED);
+            for (z0, z1, tex) in super::BANNER {
+                let (z0, z1) = (72.0 + 104.0 * z0, 72.0 + 104.0 * z1);
+                block(m, [x0, -660.0, z0], [x1, -658.0, z1], tex);
+            }
         });
     }
 }
@@ -135,7 +138,7 @@ fn range(m: &mut Map) {
                 m,
                 [x - 9.0, y - 10.0, 34.0],
                 [x + 9.0, y - 8.0, 52.0],
-                surf::RED,
+                surf::TARGET,
             );
         }
     });

@@ -170,11 +170,14 @@ impl Run {
                 && origin.is_finite()
                 && self.world.bsp.point_contents(Hull::Player, *origin) == Contents::Empty
         });
-        // A character that has never landed a blow and has no place of its own here
+        // A character that has passed nothing yet and has no place of its own here
         // arrives where the journey begins (START.md 4: a `gm_spawn` keyed `first`), beside
-        // whoever stands there already.
+        // whoever stands there already. Any passed trial ends that: until the first blow
+        // is reported as the trial `arrival` (not built yet), "has not passed `arrival`"
+        // was every character made since migration 0022, for ever, and each return to
+        // the town from another zone landed it at the Yard's gateway again.
         let first = hub
-            .filter(|h| resume.is_none() && !h.gear.journey.has(control::ARRIVAL))
+            .filter(|h| resume.is_none() && h.gear.journey.passed.is_empty())
             .and_then(|_| {
                 let spawns = &self.world.first_spawns;
                 let s = spawns.get(self.report.joins as usize % spawns.len().max(1))?;
@@ -258,7 +261,6 @@ impl Run {
             &self.hub_slots,
             &self.sheaths,
             id,
-            None,
         );
         let body = self.zone.player(id).and_then(|p| p.body());
         for s in self.sessions.values() {
@@ -335,7 +337,6 @@ impl Run {
                     &self.hub_slots,
                     &self.sheaths,
                     s.id,
-                    None,
                 ),
                 body: self.zone.player(s.id).and_then(|p| p.body()),
             })
@@ -350,14 +351,7 @@ impl Run {
                     team: self.zone.player(body).map_or(0, |p| p.team()),
                     model: self.companion_models.get(&body).map(|m| m.id),
                     kind: wire_kind(kind),
-                    look: look_of(
-                        &self.cfg.looks,
-                        &self.zone,
-                        &self.hub_slots,
-                        &self.sheaths,
-                        body,
-                        npc_wears(&self.pack, kind),
-                    ),
+                    look: directed_look(&self.cfg.looks, &self.pack, &self.zone, body, kind),
                     body: self.zone.player(body).and_then(|p| p.body()),
                 }),
         );
@@ -382,7 +376,7 @@ impl Run {
             self.sessions[&id].send_control(FromZone::Stalls(
                 self.stalls
                     .values()
-                    .filter_map(|s| stall_entry(&self.world, s, &self.revoked))
+                    .filter_map(|s| stall_entry(&self.cfg.looks, &self.world, s, &self.revoked))
                     .collect(),
             ));
         }

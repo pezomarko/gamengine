@@ -855,3 +855,5 @@ impl<'a, C: Canvas> Ui<'a, C> {
 
 #[cfg(test)]
 pub mod tests;
+#[cfg(test)]
+pub mod words_net;

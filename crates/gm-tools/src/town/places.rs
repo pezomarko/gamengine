@@ -360,9 +360,16 @@ fn market(m: &mut Map) {
             m.tile(corner, TILE, -1.0, 0.0, surf::CAP, surf::TILE);
         }
     }
-    for (col, row) in [(0, 0), (2, 0), (4, 0), (3, 2), (5, 2), (0, 4)] {
-        let (x, y) = centre(col, row);
-        awning(m, x, y);
+    // Awnings on the houses round it, over their doors. None over a tile: a stall brings
+    // its own roof.
+    for x in [672.0, 928.0, 1200.0, 1472.0] {
+        awning(m, |a, d, z| [x + a, 1056.0 - d, z]);
+    }
+    for y in [416.0, 672.0, 928.0] {
+        awning(m, |a, d, z| [1600.0 - d, y + a, z]);
+    }
+    for y in [744.0, 952.0] {
+        awning(m, |a, d, z| [512.0 + d, y + a, z]);
     }
     m.entity(&[
         ("classname", "gm_stall_grid".into()),
@@ -376,63 +383,32 @@ fn market(m: &mut Map) {
     ]);
 }
 
-/// A striped awning over a tile, higher at the back: cloth, and posts nobody bumps into.
-fn awning(m: &mut Map, x: f32, y: f32) {
+/// A striped awning on a wall: `at` turns a place along the wall, the way out from it and a
+/// height into the map's. Cloth, with a hem at its low edge.
+fn awning(m: &mut Map, at: impl Fn(f32, f32, f32) -> [f32; 3]) {
+    let (wall, edge, low, high) = (0.0, 52.0, 100.0, 124.0);
     m.cloth(|m| {
         for i in 0..4 {
-            let x0 = x - 64.0 + i as f32 * 32.0;
+            let (a, b) = (-64.0 + i as f32 * 32.0, -32.0 + i as f32 * 32.0);
             let tex = surf::AWNING[i % 2];
-            let (low, high, front, back) = (92.0, 112.0, y - 60.0, y + 60.0);
             let faces = [
+                (at(a, edge, low), at(b, edge, low), at(a, wall, high), tex),
                 (
-                    [x0, front, low],
-                    [x0 + 32.0, front, low],
-                    [x0, back, high],
+                    at(a, edge, low + 3.0),
+                    at(b, edge, low + 3.0),
+                    at(a, wall, high + 3.0),
                     tex,
                 ),
-                (
-                    [x0, front, low + 3.0],
-                    [x0 + 32.0, front, low + 3.0],
-                    [x0, back, high + 3.0],
-                    tex,
-                ),
-                ([x0, front, low], [x0, back, high], [x0, front, high], tex),
-                (
-                    [x0 + 32.0, front, low],
-                    [x0 + 32.0, back, high],
-                    [x0 + 32.0, front, high],
-                    tex,
-                ),
-                (
-                    [x0, front, low],
-                    [x0 + 32.0, front, low],
-                    [x0, front, high],
-                    tex,
-                ),
-                (
-                    [x0, back, low],
-                    [x0 + 32.0, back, low],
-                    [x0, back, high],
-                    tex,
-                ),
+                (at(a, wall, 0.0), at(a, edge, 0.0), at(a, wall, 64.0), tex),
+                (at(b, wall, 0.0), at(b, edge, 0.0), at(b, wall, 64.0), tex),
+                (at(a, wall, 0.0), at(b, wall, 0.0), at(a, wall, 64.0), tex),
+                (at(a, edge, 0.0), at(b, edge, 0.0), at(a, edge, 64.0), tex),
             ];
-            m.convex(&faces, [x0 + 16.0, y, (low + high + 3.0) * 0.5]);
-            // Its hem.
-            block(
-                m,
-                [x0, front - 2.0, low - 10.0],
-                [x0 + 32.0, front, low + 3.0],
-                tex,
-            );
-        }
-        for (dx, dy, top) in [
-            (-66.0, -60.0, 92.0),
-            (62.0, -60.0, 92.0),
-            (-66.0, 56.0, 112.0),
-            (62.0, 56.0, 112.0),
-        ] {
-            let (px, py) = (x + dx, y + dy);
-            block(m, [px, py, 0.0], [px + 4.0, py + 4.0, top], surf::WOOD);
+            m.convex(&faces, at((a + b) * 0.5, 26.0, 113.5));
+            let (p, q) = (at(a, edge, low - 10.0), at(b, edge + 2.0, low + 3.0));
+            let least = [0, 1, 2].map(|k| p[k].min(q[k]));
+            let most = [0, 1, 2].map(|k| p[k].max(q[k]));
+            block(m, least, most, tex);
         }
     });
 }

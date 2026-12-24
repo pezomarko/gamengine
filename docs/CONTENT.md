@@ -118,9 +118,12 @@ each the key of a file in 2:
 | `[[material]]` | `icon` | for the crafting screens of a later phase; absent: a glyph by layer |
 | | `tint` | `[r, g, b]`, multiplies the worn item's texture when this material is its core: a dragonbone sword is pale (LOOK.md 6) |
 | | `price` | silver, what the smith sells one of it for (ITEMS.md 6.6); absent: not for sale there |
-| `[[creature]]` | `model` | `models/creatures/<model>.glb`; absent: the frame's mannequin |
+| `[[creature]]` | `model` | who it is drawn as (3.2, 2026-12-23): the key of an official look, a row of `avatars.toml` or `models/creatures/<model>.glb`; absent: what stands in for its frame |
+| | `holds`, `off` | the templates in its right and left hand, drawn and nothing more (its blows are its abilities'); without `holds` the prop of its primary, with `""` nothing |
+| | `scale`, `rigid` | how large it is drawn (0.5 to 2, 1 as made), and `true` for a thing that is no person; both are in the manifest and not drawn yet |
 | | `icon` | its portrait; absent: baked from the model |
-| `[[build]]` | `icon` | the archetype's picture on the new-character screen; absent: baked from the frame's avatar or mannequin |
+| `[[build]]` | `model`, `holds`, `off` | as a creature's: a companion lent of the preset, which no hub dresses |
+| | `icon` | the archetype's picture on the new-character screen; absent: baked from the frame's avatar or mannequin |
 | `[[avatar]]` (`avatars.toml`, since 2026-10-13) | `frame`, `armour`, `model` | `models/avatars/<model>.glb`: the official look of that frame in that armour class, worn by every character of the pair that has no model of its own; one row per pair at most |
 | | `body` | since 2026-10-23 (3.2): the key of the body (BODIES.md 3.1) whose look this row is, worn by every character of that body before the frame's row; one row per body, a model one row's |
 
@@ -228,8 +231,20 @@ the frame's own row, else the first row of a body of that frame, so the Warden a
 training dummy are the brute, the cutthroat is the whelp and the venomer the sorceress.
 `Manifest::avatar_of` ends in it, so what such a body wears is cut and baked for the look
 it stands in. The mannequin is left for a model that has not loaded. *Rejected:* three more rows
-without a body in `avatars.toml` (a model is one row's). The looks creatures and keepers
-have of their own come with the zone naming the model.
+without a body in `avatars.toml` (a model is one row's).
+
+**The zone names the look** (2026-12-23). The client never guesses who a creature is: a
+creature's row and a preset's may name a `model`, which is an official look's key. When a
+row of `avatars.toml` has it, that is the look (the cutthroats wear the thief's, the Warden
+the veteran's, until they have models of their own); otherwise the tool ingests
+`models/creatures/<model>.glb` for the row's frame exactly as an avatar, writes
+`avatars/<model>.gmm` and lists it as a **named** look (`AvatarEntry.named`): worn by whoever
+names it, standing in for no frame, with a portrait like any other. The keys are at the end
+of the pack's prop list, and `Look.body` is an index into it (LOOK.md 6.2). A client draws,
+in this order: a player's uploaded model, the look named, the body's, what stands in for the
+frame, the mannequin while none has loaded. An older bundle without the look falls through
+to the next. What `holds` and `off` name is only drawn: the shield in the shield-bearer's
+hand is not what blocks.
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -933,7 +948,7 @@ client waits for before its first screen. A sheet is the atlas's own format (`GM
 `gm_model::atlas`) with icons alone: rows of 32-dot squares two texels apart, each with its
 edge repeated a texel outward, because a sheet's picture is drawn larger and smaller than it
 was painted (32 dots in today's cell, 38 in the mockups') through a smooth sampler.
-`Manifest.icons` names them (format 8). What stays in the atlas is what must be drawn
+`Manifest.icons` names them (format 9). What stays in the atlas is what must be drawn
 before a sheet arrives: the kinds' glyphs, the elements' pictures, the materials', and what
 is baked from a model (items, portraits).
 

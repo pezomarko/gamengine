@@ -21,6 +21,18 @@ pub enum WordsCmd {
         #[arg(long, default_value = "assets/content")]
         content: PathBuf,
     },
+    /// Judge what a client drew (`gm-client --words-log FILE`, a line a string): the lint
+    /// of a whole scripted journey, the only net that sees a server's sentence
+    /// (docs/WORDS.md 6). Exit 1 with the list; `--count` only counts.
+    Lint {
+        #[arg(long)]
+        log: PathBuf,
+        #[arg(long, default_value = "assets/words/lint.toml")]
+        lint: PathBuf,
+        /// Print the number of strings and of breaches and exit 0.
+        #[arg(long)]
+        count: bool,
+    },
     /// Write the blob a browser fetches beside the wasm (docs/WORDS.md 5.3).
     Build {
         #[arg(long, default_value = "assets/words/en.toml")]
@@ -38,6 +50,7 @@ pub fn run(cmd: WordsCmd) -> Result<()> {
             lint,
             content,
         } => check(&words, &lint, &content),
+        WordsCmd::Lint { log, lint, count } => lint_log(&log, &lint, count),
         WordsCmd::Build { words, out } => {
             let blob = source::blob(&entries(&words)?, "en");
             std::fs::write(&out, &blob).with_context(|| format!("writing {}", out.display()))?;
@@ -45,6 +58,40 @@ pub fn run(cmd: WordsCmd) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// What is wrong with the strings of a `--words-log`, a line each.
+pub fn drawn(log: &str, lists: &lint::Lists) -> Vec<lint::Finding> {
+    log.lines()
+        .filter(|line| !line.trim().is_empty())
+        .flat_map(|line| {
+            lint::drawn(line, lists)
+                .into_iter()
+                .chain(lint::key(line.trim()))
+        })
+        .collect()
+}
+
+fn lint_log(log: &Path, lint_path: &Path, count: bool) -> Result<()> {
+    let text =
+        std::fs::read_to_string(log).with_context(|| format!("reading {}", log.display()))?;
+    let lint_text = std::fs::read_to_string(lint_path)
+        .with_context(|| format!("reading {}", lint_path.display()))?;
+    let lists = source::lists(&lint_text).map_err(|e| anyhow!("{}: {e}", lint_path.display()))?;
+    let found = drawn(&text, &lists);
+    let strings = text.lines().filter(|l| !l.trim().is_empty()).count();
+    println!("words: {strings} strings drawn, {} breaches", found.len());
+    if count || found.is_empty() {
+        return Ok(());
+    }
+    for finding in &found {
+        eprintln!("words: {:?}: {}", finding.rule, finding.what);
+    }
+    bail!(
+        "{} things a player may not read in {}",
+        found.len(),
+        log.display()
+    )
 }
 
 fn entries(path: &Path) -> Result<Vec<(String, String)>> {
@@ -249,6 +296,7 @@ mod tests {
             W::UiWebTapFullscreen,
             W::UiWebFullscreenRefused,
             W::UiWebFullscreenStuck,
+            W::UiWebDownloadFailed,
         ] {
             assert!(boot.contains(w(key)), "boot.js lacks {key:?}: {:?}", w(key));
         }
@@ -265,6 +313,177 @@ mod tests {
                 "the page still says {old:?}"
             );
         }
+    }
+
+    /// A map names its places by key (`gm_area`'s `key`, a `gm_sign`'s `text`
+    /// `place.<key>.name`): the corner's label and the signposts take the name from the
+    /// table, so every key a committed map names must be there.
+    #[test]
+    fn every_place_a_committed_map_names_has_its_words() {
+        let maps = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/maps/src"
+        ));
+        let value = |line: &str, field: &str| -> Option<String> {
+            let rest = line.trim().strip_prefix(&format!("\"{field}\" \""))?;
+            Some(rest.strip_suffix('"')?.to_string())
+        };
+        let mut named = 0;
+        for entry in std::fs::read_dir(maps).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|e| e != "map") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            let zone = ["town", "dungeon", "arena"].contains(&stem);
+            let (mut class, mut key, mut sign) = (String::new(), None, None);
+            for line in text.lines() {
+                if line.trim() == "{" {
+                    (class, key, sign) = (String::new(), None, None);
+                } else if let Some(c) = value(line, "classname") {
+                    class = c;
+                } else if let Some(k) = value(line, "key") {
+                    key = Some(k);
+                } else if let Some(t) = value(line, "text") {
+                    sign = Some(t);
+                } else if line.trim() == "}" {
+                    // A goal of the journey points at a place, a stage, somebody of the
+                    // town, or the way to another zone (`to:dungeon`).
+                    if class == "gm_goal" {
+                        let goal = key.take().unwrap_or_default();
+                        named += 1;
+                        let known = match goal.strip_prefix("to:") {
+                            Some(zone) => gm_words::find("place", zone, "name").is_some(),
+                            None => ["place", "stage", "person"]
+                                .iter()
+                                .any(|family| gm_words::find(family, &goal, "name").is_some()),
+                        };
+                        assert!(
+                            known,
+                            "{}: the goal {goal:?} has no word (place, stage or person)",
+                            path.display()
+                        );
+                        continue;
+                    }
+                    let place = match class.as_str() {
+                        "gm_area" => key.take(),
+                        // A zone's signs name places; a tool's demonstration map
+                        // (vocab.map) may say what it likes.
+                        "gm_sign" => sign.take().and_then(|t| {
+                            let key = t
+                                .strip_prefix("place.")
+                                .and_then(|t| t.strip_suffix(".name"));
+                            assert!(
+                                key.is_some() || !zone,
+                                "{}: a sign says {t:?}, not place.KEY.name",
+                                path.display()
+                            );
+                            key.map(str::to_string)
+                        }),
+                        _ => None,
+                    };
+                    if let Some(place) = place {
+                        named += 1;
+                        for field in ["name", "the", "line"] {
+                            assert!(
+                                gm_words::find("place", &place, field).is_some(),
+                                "{} names place.{place}: the words table has no place.{place}.{field}",
+                                path.display()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            named >= 8,
+            "the town alone names eight areas; found {named}"
+        );
+    }
+
+    /// The skin's Title and Big faces hold letters, digits and a few marks
+    /// (`content::Chars::Fixed`), its Display face fewer (`Headline`): a string set in
+    /// them must stay inside. Which screen sets which string in which face the table does
+    /// not know; held here are the keys that are names and titles by their place in the
+    /// table, and the game's own name to the headline's set.
+    #[test]
+    fn names_and_titles_stay_inside_the_title_faces() {
+        use crate::content::{Chars, charset};
+        const TITLES: &[&str] = &[
+            "game.name",
+            "*.title",
+            "*.title_*",
+            "*_title",
+            "ability.*.name",
+            "item.*.name",
+            "material.*.name",
+            "body.*.name",
+            "creature.*.name",
+            "person.*.name",
+            "companion.*.name",
+            "place.*.name",
+            "stage.*.name",
+            "stage.*.done",
+            "status.*.name",
+            "element.*.name",
+            "style.*.name",
+            "trial.*.name",
+            "cell.*.name",
+            "layer.*.name",
+            "attribute.*.name",
+            "attribute.*.short",
+            "stat.*.name",
+            "pool.*",
+        ];
+        let text = std::fs::read_to_string(Path::new(WORDS).join("en.toml")).unwrap();
+        let fixed = charset(Chars::Fixed);
+        let headline = charset(Chars::Headline);
+        let mut judged = 0;
+        for (key, text) in source::flatten(&text).unwrap() {
+            if !TITLES.iter().any(|pattern| lint::glob(pattern, &key)) {
+                continue;
+            }
+            judged += 1;
+            // A placeholder is filled with a name, which is judged under its own key.
+            let mut plain = String::new();
+            let mut rest = text.as_str();
+            while let Some(open) = rest.find('{') {
+                plain.push_str(&rest[..open]);
+                rest = rest[open..]
+                    .find('}')
+                    .map_or("", |close| &rest[open + close + 1..]);
+            }
+            plain.push_str(rest);
+            let set = if key == "game.name" {
+                &headline
+            } else {
+                &fixed
+            };
+            let strange: String = plain.chars().filter(|c| !set.contains(c)).collect();
+            assert!(
+                strange.is_empty(),
+                "{key} = {text:?}: {strange:?} is in no title face"
+            );
+        }
+        assert!(judged > 250, "{judged} names and titles");
+    }
+
+    #[test]
+    fn a_journey_s_log_is_judged_line_by_line() {
+        let lists = lint::shipped();
+        let log = "Town \u{b7} Esc Menu \u{b7} Enter Chat\nEmber Flick\n\nfire_blow\nparry\nblows x0.84\n";
+        let rules: Vec<lint::Rule> = drawn(log, &lists).iter().map(|f| f.rule).collect();
+        assert_eq!(
+            rules,
+            [
+                lint::Rule::SnakeCase,
+                lint::Rule::IsKey,
+                lint::Rule::IsKey,
+                lint::Rule::BareMultiplier,
+                lint::Rule::FloatNoise,
+            ]
+        );
     }
 
     #[test]

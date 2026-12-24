@@ -562,7 +562,7 @@ const GAJ: &str = "čćđšžČĆĐŠŽ";
 /// ‘ ’ “ ” … ‹ › • − → €`). The shorter sets are parts of it. A character the font has
 /// no glyph for is left out of that face rather than baked as its `.notdef` box
 /// (`rasterise`), and the client draws it as `?`.
-fn charset(chars: Chars) -> Vec<char> {
+pub(crate) fn charset(chars: Chars) -> Vec<char> {
     let ascii = (0x20u8..=0x7e).map(char::from);
     let letters = ('A'..='Z').chain('a'..='z').chain('0'..='9');
     match chars {
@@ -752,6 +752,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                     frame: rig::frame_index(a.frame),
                     key: a.model.clone(),
                     body: a.body.clone(),
+                    named: false,
                     file: out.clone(),
                     sha256: sha(&ing.gmm),
                     bytes: ing.gmm.len() as u32,
@@ -764,6 +765,77 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             _ => {
                 for v in &report.violations {
                     problems.push(format!("avatar {name} ({file}): {v}"));
+                }
+            }
+        }
+    }
+
+    // The looks creatures and presets name (CONTENT.md 3.2): a row of avatars.toml, or a
+    // model of its own under models/creatures/, ingested the same way for the row's frame.
+    let creatures = looks
+        .creatures
+        .iter()
+        .map(|c| (format!("creature {}", c.key), &c.frame, &c.worn.model));
+    let builds = looks
+        .builds
+        .iter()
+        .map(|b| (format!("build {}", b.name), &b.frame, &b.worn.model));
+    for (owner, frame, model) in creatures.chain(builds) {
+        let Some(model) = model else { continue };
+        let Some(frame) = rig::FRAMES
+            .into_iter()
+            .find(|f| rig::frame_name(*f) == frame.as_str())
+        else {
+            continue; // the pack's own check names the frame
+        };
+        let index = rig::frame_index(frame);
+        if let Some(have) = avatar_entries.iter().find(|a| &a.key == model) {
+            if have.frame != index {
+                problems.push(format!(
+                    "{owner}: look `{model}` is another frame's than its own ({})",
+                    rig::frame_name(frame)
+                ));
+            }
+            continue;
+        }
+        let stem = model.replace('/', "_");
+        let file = format!("models/creatures/{stem}.glb");
+        let path = dir.join(&file);
+        if !path.is_file() {
+            problems.push(format!(
+                "{owner}: look `{model}` is no row of avatars.toml and {file} does not exist"
+            ));
+            continue;
+        }
+        if !licensed(&format!("{stem}.glb")) {
+            problems.push(format!("{owner}: {file} is not named in LICENSES.md"));
+        }
+        let out = format!("avatars/{stem}.gmm");
+        let (report, ingested) = gm_ingest::ingest(&read(&path)?, frame);
+        match ingested {
+            Some(ing) if report.ok && !files.contains_key(&out) => {
+                facts.push((format!("avatar/{stem}"), report.facts.clone()));
+                let etc2 = file_variant(&mut files, &out, ing.etc);
+                avatar_entries.push(AvatarEntry {
+                    frame: index,
+                    key: model.clone(),
+                    body: None,
+                    named: true,
+                    file: out.clone(),
+                    sha256: sha(&ing.gmm),
+                    bytes: ing.gmm.len() as u32,
+                    triangles: ing.model.triangles() as u32,
+                    etc2,
+                });
+                files.insert(out, ing.gmm);
+                avatars.insert(stem, ing.model);
+            }
+            Some(_) if report.ok => problems.push(format!(
+                "{owner}: look `{model}` has the name of a frame or a body"
+            )),
+            _ => {
+                for v in &report.violations {
+                    problems.push(format!("{owner} ({file}): {v}"));
                 }
             }
         }
@@ -1081,22 +1153,16 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     }
     for c in &looks.creatures {
         let owner = format!("creature {}", c.key);
-        if let Some(model) = &c.model {
-            let file = format!("models/creatures/{}.glb", model.replace('/', "_"));
-            if !dir.join(&file).is_file() {
-                problems.push(format!(
-                    "{owner}: {file} does not exist (creature models are Phase 16's)"
-                ));
-            }
-        }
         let icon = c
             .icon
             .as_ref()
             .and_then(|k| take_icon(icon_file(k), k, &owner, &mut icons, &mut problems));
         manifest.creatures.push(CreatureEntry {
             key: c.key.clone(),
-            model: c.model.clone(),
+            model: c.worn.model.clone(),
             icon,
+            scale: c.scale,
+            rigid: c.rigid,
         });
     }
     for b in &looks.builds {
@@ -1136,13 +1202,13 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         baked.push(icon.clone());
         Some(icon)
     };
-    for a in &looks.avatars {
-        let name = avatar_name(a);
-        if avatars.contains_key(&name)
-            && let Some(icon) = face(&a.model, IconSource::Avatar(name))
-        {
-            let key = a.model.clone();
-            manifest.portraits.push(IconEntry { key, icon });
+    for a in manifest.avatars.clone() {
+        let name = a
+            .file
+            .trim_start_matches("avatars/")
+            .trim_end_matches(".gmm");
+        if let Some(icon) = face(&a.key, IconSource::Avatar(name.to_string())) {
+            manifest.portraits.push(IconEntry { key: a.key, icon });
         }
     }
     for frame in rig::FRAMES {

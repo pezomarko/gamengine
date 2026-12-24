@@ -1534,6 +1534,16 @@ name = "Training Yard"
 the = "the Yard"
 line = "Dummies, a weapon rack, a range and the Sparring Master. Try anything here."
 
+[place.yard_ring]
+name = "Sparring Ring"
+the = "the Ring"
+line = "The fenced half of the Yard, where the Sparring Master fights you."
+
+[place.range]
+name = "Range"
+the = "the Range"
+line = "Targets at a distance, for arrows, bolts and shot."
+
 [place.square]
 name = "Square"
 the = "the Square"
@@ -1559,6 +1569,11 @@ name = "Dungeon Road"
 the = "the Dungeon Road"
 line = "The road out of the Square to the Dungeon's door."
 
+[place.arena_road]
+name = "Arena Road"
+the = "the Arena Road"
+line = "The road out of the Square to the Arena Gate."
+
 [place.arena_gate]
 name = "Arena Gate"
 the = "the Arena Gate"
@@ -1580,15 +1595,36 @@ name = "Antechamber"
 the = "the Antechamber"
 line = "The stair before the Warden. Venomers, and a shrine that washes venom off."
 
-[place.chamber]
+[place.threshold]
+name = "Threshold"
+the = "the Threshold"
+line = "The Dungeon's first steps: a campfire, and the squad that goes down with you."
+
+[place.warden]
 name = "Warden's Chamber"
 the = "the Warden's Chamber"
 line = "The last room. The Warden, and behind it the altar."
 
-[place.altar]
-name = "Altar"
-the = "the altar"
-line = "Where the Rite is performed."
+[place.altar_room]
+name = "Altar Room"
+the = "the Altar Room"
+line = "Behind the Warden's Chamber. The Rite is performed here."
+
+# ---------- things a goal of the journey points at (a map's gm_goal keys that are no area) ----------
+[place.shrine]
+name = "Shrine"
+the = "the shrine"
+line = "Washes every harmful effect off you."
+
+[place.well]
+name = "Well"
+the = "the well"
+line = "The middle of the Square."
+
+[place.rack]
+name = "Weapon Rack"
+the = "the weapon rack"
+line = "Take any weapon to try it in the Yard."
 
 # ---------- the stages (data-driven, INTENT 3.4): the journey map and the objective tracker ----------
 #   name      on the journey map (Title Case, with its article where it reads as a place)
