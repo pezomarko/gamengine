@@ -35,7 +35,7 @@ use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
 /// landmarks (WORLD.md 8).
 pub const FAR: f32 = 160_000.0;
 /// And on an adapter that is a CPU (WORLD.md 8, measured there).
-pub const FAR_CPU: f32 = 48_000.0;
+pub const FAR_CPU: f32 = 96_000.0;
 /// The share of the far plane's distance from which the fog closes on its own colour.
 const CLOSING: f32 = 0.8;
 /// The stretch of ground across a zone's line over which the air becomes the next zone's
@@ -1199,9 +1199,20 @@ impl Drawn {
             bytemuck::cast_slice(&instances),
         );
         let side = mesh.side as f64;
+        // A tile's vertices are let go as soon as they are on their way to the GPU, and the
+        // copies on their way are sent every few tiles: all of them at once were three
+        // times the land's vertices in memory on an adapter that is a CPU.
         let tiles = mesh
             .tiles
-            .iter()
+            .into_iter()
+            .enumerate()
+            .map(|(k, t)| {
+                if k % 32 == 31 {
+                    gpu.queue.submit(std::iter::empty());
+                    let _ = gpu.device.poll(wgpu::PollType::Poll);
+                }
+                t
+            })
             .map(|t| TileGpu {
                 corner: [t.at[0] as f64 * side, t.at[1] as f64 * side],
                 low: t.low,
