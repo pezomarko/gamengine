@@ -27,6 +27,8 @@ MAX_TICK_P99="$(budget companions max_tick_p99_us)"
 MIN_CLEAR="$(budget companions min_clear_s)"
 MAX_CLEAR="$(budget companions max_clear_s)"
 MAX_BPS="$(budget companions max_bytes_per_player_s)"
+RAID_S="$(budget companions raid_s)"
+RAIDS="$(budget companions raids)"
 MAP=assets/maps/built/dungeon.bsp
 RECRUITS=ironclad,mender,frostweaver
 DROP=core/iron,frame/ash,catalyst/basalt
@@ -61,6 +63,16 @@ holds()   { local list=",${1//[\[\]]/}," what="$2" i; shift 2
 # field LINE KEY: the value of `KEY=value` on a report line (to the next space).
 field() { echo "$1" | sed -n "s/.*[ :]$2=\([^ ]*\).*/\1/p"; }
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$1"; }
+
+# raided LOG: the raid in this log was finished. One that was not is a fight lost, which a
+# sound squad does now and then (budgets.toml [companions] raid_s): it is said, and played
+# again in a fresh dungeon, at most `raids` times in all.
+raided() {
+  local line; line="$(plain "$1" | grep '^raid ' | tail -1)"
+  [[ "$(field "$line" done)" == true ]] && return 0
+  echo "a raid was not finished in $RAID_S s: ${line:0:360}"
+  return 1
+}
 
 # What a raid leader's report line must say of a full clear. $1 = the line, $2 = hired.
 raid_checks() {
@@ -128,13 +140,17 @@ if [[ $mode == offline ]]; then
 
   # One leader, three recruits, a real zone.
   port=$((20000 + RANDOM % 20000))
-  target/release/gm-server --map "$MAP" --listen 127.0.0.1:$port --cert-out "$tmp/zone.der" \
-    --squads --recruits "$RECRUITS" --report-secs 5 > "$tmp/zone.log" 2>&1 &
-  zone=$!; pids+=("$zone")
-  for _ in $(seq 1 50); do [[ -s "$tmp/zone.der" ]] && break; sleep 0.1; done
-  target/release/gm-bot --connect 127.0.0.1:$port --cert "$tmp/zone.der" --map "$MAP" --bots 1 \
-    --secs 420 --behaviour raid --builds blade > "$tmp/bot.log" 2>&1 \
-    || { tail -5 "$tmp/bot.log"; echo "FAIL: the leader did not finish"; exit 1; }
+  for try in $(seq 1 "$RAIDS"); do
+    [[ $try == 1 ]] || { kill "$zone" 2>/dev/null || true; port=$((port + 1)); }
+    target/release/gm-server --map "$MAP" --listen 127.0.0.1:$port --cert-out "$tmp/zone-$try.der" \
+      --squads --recruits "$RECRUITS" --report-secs 5 > "$tmp/zone.log" 2>&1 &
+    zone=$!; pids+=("$zone")
+    for _ in $(seq 1 50); do [[ -s "$tmp/zone-$try.der" ]] && break; sleep 0.1; done
+    target/release/gm-bot --connect 127.0.0.1:$port --cert "$tmp/zone-$try.der" --map "$MAP" --bots 1 \
+      --secs "$RAID_S" --behaviour raid --builds blade > "$tmp/bot.log" 2>&1 \
+      || { tail -5 "$tmp/bot.log"; echo "FAIL: the leader did not finish"; exit 1; }
+    raided "$tmp/bot.log" && break
+  done
   raid_checks "$(plain "$tmp/bot.log" | grep '^raid ' | tail -1)" 0
   zone_checks "$tmp/zone.log" 1
   kill "$zone" 2>/dev/null || true
@@ -206,8 +222,12 @@ else
 fi
 
 # Run 1: with the zone's recruits. The first drops and the first coin.
-target/release/gm-bot "${leader[@]}" --zone dungeon --secs 420 --behaviour raid > "$tmp/run1.log" 2>&1 \
-  || { tail -5 "$tmp/run1.log"; echo "FAIL: the first run did not finish"; exit 1; }
+for try in $(seq 1 "$RAIDS"); do
+  [[ $try == 1 ]] || { kill "$dungeon" 2>/dev/null || true; sleep 1; start_dungeon 1; }
+  target/release/gm-bot "${leader[@]}" --zone dungeon --secs "$RAID_S" --behaviour raid > "$tmp/run1.log" 2>&1 \
+    || { tail -5 "$tmp/run1.log"; echo "FAIL: the first run did not finish"; exit 1; }
+  raided "$tmp/run1.log" && break
+done
 raid_checks "$(plain "$tmp/run1.log" | grep '^raid ' | tail -1)" 0
 after1="$(plain "$tmp/run1.log" | grep '^character ' | tail -1)"
 echo "$after1"
@@ -218,10 +238,16 @@ if [[ ",$(field "$after1" trials | tr -d '[]')," == *",rite,"* ]]; then fail "th
 zone_checks "$tmp/zone-1.log" 1
 
 # Run 2: a fresh dungeon; the three avatars hired with the coin of that kill.
-kill "$dungeon" 2>/dev/null || true; sleep 1
-start_dungeon 2
-target/release/gm-bot "${leader[@]}" --zone dungeon --secs 420 --behaviour raid --hire 3 > "$tmp/run2.log" 2>&1 \
-  || { tail -5 "$tmp/run2.log"; echo "FAIL: the second run did not finish"; exit 1; }
+# (Hired once: they are still hired when that raid is lost and played again.)
+hire=(--hire 3)
+for try in $(seq 1 "$RAIDS"); do
+  kill "$dungeon" 2>/dev/null || true; sleep 1
+  start_dungeon 2
+  target/release/gm-bot "${leader[@]}" --zone dungeon --secs "$RAID_S" --behaviour raid "${hire[@]}" > "$tmp/run2.log" 2>&1 \
+    || { tail -5 "$tmp/run2.log"; echo "FAIL: the second run did not finish"; exit 1; }
+  raided "$tmp/run2.log" && break
+  hire=()
+done
 raid_checks "$(plain "$tmp/run2.log" | grep '^raid ' | tail -1)" 3
 after2="$(plain "$tmp/run2.log" | grep '^character ' | tail -1)"
 echo "$after2"

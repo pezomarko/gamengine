@@ -20,6 +20,7 @@ use crate::companion::{ARRIVALS, Companion, Order, Squad, beside};
 use crate::creature::Creature;
 use crate::kit::Role;
 use crate::nav::NavGrid;
+use crate::sense::Body;
 use crate::view::ZoneView;
 
 /// A party with no living participant in the leash for this long is out (COMPANIONS.md 9).
@@ -34,6 +35,11 @@ pub const COMPANION_RESPAWN_MS: u32 = 10_000;
 pub const RELEASE_RESPAWN_MS: u32 = 3000;
 /// A party keeps fighting whoever hurt it for this long.
 pub const GRIEVANCE_MS: u32 = 10_000;
+/// A commander in a boss's view within this has faced it (COMPANIONS.md 9.1): the Warden's
+/// own sight.
+pub const BOSS_FACED: f32 = 900.0;
+/// A boss this near one of a squad is fought whoever has seen it.
+const BOSS_UPON_US: f32 = 350.0;
 /// Orders a commander may give per second (COMPANIONS.md 5.3).
 pub const ORDERS_PER_S: u8 = 8;
 /// A `MoveTo` point may be this far from its commander, and this far from a standable cell.
@@ -214,6 +220,31 @@ pub struct Director {
     kills: u64,
     seed: u64,
     pub events: Vec<DirectorEvent>,
+}
+
+/// Whether a party faces a boss: one of its people is on the boss's threat table, or the
+/// squad's commander and the boss can see each other within [`BOSS_FACED`].
+fn led_against(
+    world: &dyn CollisionWorld,
+    view: &ZoneView,
+    mind: &Creature,
+    boss: &Body,
+    party: u32,
+    commander: Option<&Body>,
+) -> bool {
+    let person = |id: EntityId| {
+        view.bodies
+            .iter()
+            .any(|b| b.id == id && b.party == party && b.alive && b.commander == 0)
+    };
+    commander.is_some_and(|c| {
+        c.alive
+            && (c.pos - boss.pos).length() <= BOSS_FACED
+            && world
+                .trace(Hull::Point, c.centre() + Vec3::Z * 18.0, boss.centre())
+                .fraction
+                >= 1.0
+    }) || mind.table().iter().any(|(id, _)| person(*id))
 }
 
 /// Where a companion stands up beside a commander at `at` who faces `yaw`: the first of the
@@ -654,7 +685,23 @@ impl Director {
                     .iter()
                     .any(|(id, _)| view.bodies.iter().any(|b| b.id == *id && b.party == party))
                 {
-                    party_foes.push(c.id);
+                    // (A boss its commander has not faced is not the squad's to open.)
+                    let boss = view
+                        .bodies
+                        .iter()
+                        .find(|b| b.id == c.id && zone.content.creatures[c.def as usize].boss);
+                    if boss.is_none_or(|b| {
+                        led_against(world, view, &c.mind, b, party, commander_body)
+                            || members.iter().any(|m| {
+                                view.bodies.iter().any(|x| {
+                                    x.id == m.id
+                                        && x.alive
+                                        && (x.pos - b.pos).length() < BOSS_UPON_US
+                                })
+                            })
+                    }) {
+                        party_foes.push(c.id);
+                    }
                 }
             }
             let mut changed = false;
@@ -708,6 +755,22 @@ impl Director {
                     },
                 ));
                 continue;
+            }
+            if let Some(b) = view
+                .bodies
+                .iter()
+                .find(|b| b.id == c.id && zone.content.creatures[c.def as usize].boss)
+            {
+                c.mind.unled.clear();
+                for (&commander, members) in squads.iter() {
+                    let leader = view.bodies.iter().find(|x| x.id == commander);
+                    let party = zone.player(commander).map_or(commander, |p| p.party);
+                    if !led_against(world, view, &c.mind, b, party, leader) {
+                        let sent = |m: &&Member| m.mind.attack_order() == Some(c.id);
+                        let unled = members.iter().filter(|m| !sent(m)).map(|m| m.id);
+                        c.mind.unled.extend(unled);
+                    }
+                }
             }
             let Some(s) = view.senses(zone, c.id, world, nav) else {
                 continue;
