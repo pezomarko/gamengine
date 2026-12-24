@@ -493,6 +493,21 @@ that is not marked "by design, because".
      `stop` (with a voice the mixer can stop, P6). The beats no cue makes yet (`windup`,
      `recovery`, `travel`, `caught`, `mark`, `pulse`, `ends`, `cut`, `refused`, `open`,
      `whiff`) wait for P6's cues.
+- 2026-12-24. AP5's proof on the real client (stage slot 31 with nobody else in it, the
+  software GPU, muted; `--sound-dump` with `--sound-trace`, the team's `audio/AP5/`): the
+  Sorceress casts Firebolt, Fireball, the Seal and Firebolt at the middle dummy, twice on
+  72e8c9b1 and twice with the sets: 44 and 44 cues before, 44 and 48 after, casts 4, impacts
+  3 and bursts 2 in every run, and the same all-patches hash (0x66439a25e3d99f73). The 13
+  voices that are no word of a hit (the clicks, the landing, three casts let go, three bolts'
+  ends, the two areas' bursts, the area's cast) are the same patch, pitch and gain in the
+  same order in every run, but the own landing's pitch, which is keyed by the entity id the
+  zone gives the body at each entry. The words of the dummies' Burning pulses come on the
+  zone's whole seconds and the presses on the client's clock, so how many fall in the run
+  and where they fall between the presses differ from run to run, on one build as on two
+  (hits 32 in three runs, 36 in one; as multisets of rule, patch and gains, the two runs
+  before alike in 45 of 45, the first before and the first after in 44 of 45, the two after
+  in 43 of 45 and 49). The WAVs differ by their onsets. The byte-for-byte proof is the
+  scripted fight's.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
