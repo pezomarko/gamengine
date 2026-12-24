@@ -688,7 +688,8 @@ fn of_the_rite(m: FromZone) -> Option<FromZone> {
     .then_some(m)
 }
 
-/// The zone asks one thing at a time of the hub for a player, a second apart at least.
+/// The zone asks one thing at a time of the hub for a player, and after an act (a bind
+/// that was performed, a thing put on) the next a second later at least.
 async fn a_moment() {
     tokio::time::sleep(gm_server::session::STALL_REQUEST_GAP + Duration::from_millis(150)).await;
 }
@@ -747,8 +748,8 @@ async fn the_rite_at_the_town_s_altar() {
     );
     let form = wire.pack.find("break_armor");
     assert!(form.is_some());
-    // The bind, and what follows it, in order.
-    a_moment().await;
+    // The bind, as fast as a client may send it after its card (looking is no act, and
+    // does not hold the bind back), and what follows it, in order.
     wire.say(FromClient::Bind {
         item: Some(sword.item),
     })
@@ -830,14 +831,12 @@ async fn a_bind_whose_answer_is_late_is_still_the_rite() {
         .execute(&mut *held)
         .await
         .unwrap();
-    a_moment().await;
     wire.say(FromClient::Bind { item: None }).await;
     assert_eq!(
         wire.next("the word that it is late", of_the_rite).await,
         FromZone::Rite(Err(LATE.into()))
     );
     // Nothing else is asked for the character until the answer is in.
-    a_moment().await;
     wire.say(FromClient::Altar).await;
     assert_eq!(
         wire.next("the altar, while the bind is out", of_the_rite)
@@ -976,7 +975,6 @@ async fn the_rite_on_a_running_stack() {
         FromZone::Rite(Ok(card)) => card.forms.first().map(|f| f.item),
         _ => return,
     };
-    a_moment().await;
     wire.say(FromClient::Bind { item }).await;
     println!("-> Bind {{ item: {item:?} }}");
     // Everything the zone says of it for three seconds, as it comes.

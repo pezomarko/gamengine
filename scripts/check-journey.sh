@@ -20,9 +20,10 @@
 # tried where it can be, and printed as SKIPPED with the package's name. When a package merges,
 # take its word out of WAITS here: that switches its steps on. A skipped step that would have
 # passed is printed as such, so that a forgotten word is seen.
-#   J5  the rite: the altar's card, the bind, the Signature, the arena opened by the rite alone
 #   J6  the practice ground: the rack, the open kit, nothing of it left at the hub
-WAITS="${WAITS-J5 J6}"
+# (J5, the rite: the altar's card, the bind, the Signature, the arena opened by the rite
+# alone, is on since 2026-12-24.)
+WAITS="${WAITS-J6}"
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

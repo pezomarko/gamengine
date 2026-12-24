@@ -9,6 +9,11 @@
 //! hub binds the build that was shown or nothing. A bind no card came before is refused
 //! here.
 //!
+//! **One thing at a time.** A card or a bind that is out holds the gate a session's
+//! wearing and its change of build share, and a bind holds the character's too. Looking
+//! is no act and a refused bind did nothing: neither counts against the next ask, so a
+//! bind follows its card, and a new card a refusal, at once.
+//!
 //! **A bind is asked once and its answer is waited for**, however late: the player is
 //! told once that it is late, nothing else is asked for the character meanwhile (the
 //! gate it shares with a change of build), and when the answer comes the rite is done
@@ -61,8 +66,9 @@ impl Run {
     }
 
     /// `ClientEvent::Altar`: the card is asked of the hub. Looking changes nothing and
-    /// may be done as often as wanted; an answer that does not come in the zone's
-    /// patience is said so and dropped.
+    /// may be done as often as wanted (one card at a time; a connection hands on four
+    /// asks a second, `net.rs`); an answer that does not come in the zone's patience is
+    /// said so and dropped.
     pub(super) fn on_altar(&mut self, id: EntityId) {
         let asked = self.at_altar(id);
         let Some(session) = self.sessions.get_mut(&id) else {
@@ -107,9 +113,9 @@ impl Run {
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
-        if !session.end_gear_request() {
-            return;
-        }
+        // Looking is no act: it does not count against the next ask (the bind follows
+        // its card as fast as the player confirms).
+        session.cancel_gear_request();
         let (card, seq) = match result {
             Ok(shown) => shown,
             Err(why) => {
@@ -208,10 +214,16 @@ impl Run {
         tell: bool,
     ) {
         self.build_asks.remove(&character);
-        let waited = self
-            .sessions
-            .get_mut(&id)
-            .is_some_and(|s| s.end_gear_request());
+        if let Some(s) = self.sessions.get_mut(&id) {
+            // A bind that was refused did nothing, and does not count against the next
+            // ask either (the card is asked again at once).
+            match &result {
+                Ok(_) => {
+                    s.end_gear_request();
+                }
+                Err(_) => s.cancel_gear_request(),
+            }
+        }
         match result {
             Ok(BindAnswer { form, reading }) => {
                 let form = form.as_deref().and_then(|key| self.pack.find(key));
@@ -232,7 +244,7 @@ impl Run {
                 }
             }
             Err(why) => {
-                let Some(s) = self.sessions.get(&id).filter(|_| waited) else {
+                let Some(s) = self.sessions.get(&id) else {
                     return;
                 };
                 if tell {

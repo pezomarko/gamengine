@@ -1189,9 +1189,12 @@ no version byte of it moved; the hub's did, HUB.md 3.9: `HUB_VERSION` 29;
   empty may still wake it, once: `Bind { item: Some(..) }`.
 - **`Bind { item }`** is for the build of the card this client was last shown (the zone
   keeps which; the hub binds that build or refuses). It is answered by `Bound { form }`,
-  or by one `Rite(Err(sentence))`. A client asks `Altar` first and leaves a second
-  between two asks of this kind (one thing a second is asked of the hub for a player:
-  sooner is `One thing at a time. Try again in a moment.`).
+  or by one `Rite(Err(sentence))`. A client asks `Altar` first. One thing at a time is
+  asked of the hub for a player: an `Altar` or a `Bind` while another ask of the session
+  (a card, a bind, a thing put on, a change of build) is unanswered is `One thing at a
+  time. Try again in a moment.`, and so is one within a second of a bind that was
+  performed or of a thing put on. A card and a refused bind do not count: a `Bind` may
+  follow its card, and an `Altar` a refusal, at once.
 - **After `Bound { form }`**, in this order, to the same client: `Journey` (`bound`),
   `Worn` when the kit changed (the signature in it, when the weapon in hand holds the
   Essence; none when the Essence woke in a weapon in the bag or none woke), `Unlocked {
@@ -1215,7 +1218,7 @@ no version byte of it moved; the hub's did, HUB.md 3.9: `HUB_VERSION` 29;
   | not within reach of an altar | `Walk up to the altar first.` |
   | within the fight lock (10 s of a blow dealt or taken) | `Not during a fight. Wait until it is over.` |
   | it or its squad is in an engaged encounter | `Not while the fight goes on. You or your companions are in it.` |
-  | another ask is unanswered, or came within the second | `One thing at a time. Try again in a moment.` |
+  | another ask is unanswered, or an act came within the second | `One thing at a time. Try again in a moment.` |
   | `Bind` before any card | `Look at the altar before you bind.` |
   | a stage before the rite is missing | `You are not ready for the Rite. Finish <stage> first.`; the Warden: `The Warden still lives. The Rite is for those who killed it.` |
   | the build changed since the card | `Your build changed since the altar showed it. Look at the altar again.` |
