@@ -656,6 +656,14 @@ that is not marked "by design, because".
   Rejected: a hold of the simulation or of the prediction; a hold of the camera; testing the
   bodies at the drawn strike (the zone tests them where they stood at the press's view tick,
   `Swing::view_tick`; at the strike they had moved by the wind-up).
+- 2026-12-24. Two rows' holds (AP10; the architect's answer 3 on A6's report, SOLDIER-KIT.md
+  2.3): the Downcut (`sword_3`) 40 to 60 ms and Mighty Strike (`overhead`) 30 to 60 ms of
+  `hit_stop_ms`. At 20 ticks a second a hold is whole ticks: every blow of the town held one
+  tick (50 ms) whatever its row said; these two now hold two (100 ms), and at 64 Hz four
+  (62.5 ms) where the Downcut held three and Mighty Strike, the heaviest, two. Nothing in the
+  simulation reads the field (VOCABULARY.md 5.1). Content version 61, the bundle rebuilt;
+  the fixture pack (`gm_core::sim::test_content`) keeps mirroring the shipped rows, which
+  `gm-content`'s test holds.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
