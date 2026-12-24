@@ -137,7 +137,14 @@ fn argument(rest: &str) -> &str {
 impl UiScript {
     pub fn parse(text: &str) -> Result<UiScript, String> {
         let mut cmds = Vec::new();
-        for (n, line) in text.lines().enumerate() {
+        // The desktop client's loops are unrolled first (`stage::unroll`).
+        #[cfg(not(target_arch = "wasm32"))]
+        let unrolled = stage::unroll(text)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let lines = unrolled.iter().map(|(n, l)| (*n, l.as_str()));
+        #[cfg(target_arch = "wasm32")]
+        let lines = text.lines().enumerate();
+        for (n, line) in lines {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
                 continue;

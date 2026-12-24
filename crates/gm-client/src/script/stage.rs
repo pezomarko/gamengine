@@ -345,6 +345,97 @@ impl Game {
     }
 }
 
+/// The most lines a script's loops may come to (`repeat`).
+const MOST_LINES: usize = 100_000;
+
+/// A script's lines with its loops unrolled (CLIENT.md 9.1): `repeat N [NAME]` (N from 1 to
+/// 10,000) to `end`, the lines between N times, `{NAME}` in them (`{i}` without a name) the
+/// round from 1, written with as many digits as N has. Each line keeps its number in the
+/// file (counted from 0); a loop inside another needs a name of its own.
+pub(super) fn unroll(text: &str) -> Result<Vec<(usize, String)>, String> {
+    enum Node {
+        Line(usize, String),
+        Repeat(u32, String, Vec<Node>),
+    }
+    let mut stack: Vec<(usize, u32, String, Vec<Node>)> = Vec::new();
+    let mut top: Vec<Node> = Vec::new();
+    for (n, raw) in text.lines().enumerate() {
+        let line = raw.trim();
+        let bad = |why: &str| format!("ui-script line {}: {why}: {line:?}", n + 1);
+        let (word, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+        match word {
+            "repeat" => {
+                let mut w = rest.split_whitespace();
+                let rounds = w.next().and_then(|r| r.parse::<u32>().ok());
+                let name = w.next().unwrap_or("i").to_string();
+                let named = !name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase());
+                let Some(rounds) = rounds.filter(|r| (1..=10_000).contains(r)) else {
+                    return Err(bad("repeat needs a number of rounds, 1 to 10000"));
+                };
+                if !named || w.next().is_some() {
+                    return Err(bad(
+                        "a repeat's counter is named in small letters, one word",
+                    ));
+                }
+                if stack.iter().any(|s| s.2 == name) {
+                    return Err(bad(
+                        "a repeat inside another needs a counter of its own name",
+                    ));
+                }
+                stack.push((n, rounds, name, Vec::new()));
+            }
+            "end" if rest.trim().is_empty() => {
+                let (_, rounds, name, body) =
+                    stack.pop().ok_or_else(|| bad("an end with no repeat"))?;
+                let node = Node::Repeat(rounds, name, body);
+                match stack.last_mut() {
+                    Some(outer) => outer.3.push(node),
+                    None => top.push(node),
+                }
+            }
+            _ => {
+                let node = Node::Line(n, raw.to_string());
+                match stack.last_mut() {
+                    Some(outer) => outer.3.push(node),
+                    None => top.push(node),
+                }
+            }
+        }
+    }
+    if let Some((n, ..)) = stack.last() {
+        return Err(format!(
+            "ui-script line {}: a repeat that has no end",
+            n + 1
+        ));
+    }
+    fn expand(nodes: &[Node], out: &mut Vec<(usize, String)>) -> Result<(), String> {
+        for node in nodes {
+            match node {
+                Node::Line(n, text) => out.push((*n, text.clone())),
+                Node::Repeat(rounds, name, body) => {
+                    let digits = rounds.to_string().len();
+                    let mut once = Vec::new();
+                    expand(body, &mut once)?;
+                    if out.len() + once.len() * *rounds as usize > MOST_LINES {
+                        return Err(format!(
+                            "ui-script: the repeats come to more than {MOST_LINES} lines"
+                        ));
+                    }
+                    let mark = format!("{{{name}}}");
+                    for round in 1..=*rounds {
+                        let count = format!("{round:0digits$}");
+                        out.extend(once.iter().map(|(n, l)| (*n, l.replace(&mark, &count))));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    let mut out = Vec::new();
+    expand(&top, &mut out)?;
+    Ok(out)
+}
+
 /// A line of these commands read: `None` when its word is not one of them, an error
 /// in words when it is and makes no sense.
 pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>> {
@@ -828,5 +919,47 @@ mod tests {
                 .unwrap_err()
                 .contains("not pressed")
         );
+    }
+
+    /// CLIENT.md 9.1: `repeat N [NAME]` to `end` is unrolled when the script is read, its
+    /// round in what the lines say; nonsense is refused with its line.
+    #[test]
+    fn a_repeat_is_unrolled_with_its_round_in_its_lines() {
+        let s = UiScript::parse(
+            "repeat 3\nshot a-{i}\nend\nrepeat 2 r\n  repeat 10 j\n    say {r}.{j}\n  end\nend\nquit",
+        )
+        .unwrap();
+        let names: Vec<String> = s
+            .cmds
+            .iter()
+            .map(|(_, c)| match c {
+                super::super::Cmd::Stage(Cmd::Shot(n)) => n.clone(),
+                super::super::Cmd::Say(t) => t.clone(),
+                other => format!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(names.len(), 3 + 20 + 1);
+        assert_eq!(names[..4], ["a-1", "a-2", "a-3", "1.01"]);
+        assert_eq!(names[22], "2.10");
+        assert_eq!(s.cmds[0].0, 2, "a line keeps its number in the file");
+        assert_eq!(s.cmds[3].0, 6);
+        for bad in [
+            "repeat",
+            "repeat 0",
+            "repeat many",
+            "repeat 10001",
+            "repeat 3 Name",
+            "repeat 3 i j",
+            "end",
+            "repeat 2\nshot a",
+            "repeat 2\nrepeat 2\nend\nend",
+            "repeat 1000 a\nrepeat 1000 b\nsay x\nend\nend",
+            "repeat 2\nshot a{j}\nend",
+        ] {
+            let e = UiScript::parse(bad)
+                .err()
+                .unwrap_or_else(|| panic!("{bad:?} was accepted"));
+            assert!(e.starts_with("ui-script"), "{e}");
+        }
     }
 }

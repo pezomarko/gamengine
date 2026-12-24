@@ -902,6 +902,8 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
 - Wait on the game, not on the clock: `wait stance "Sparring Partner" windup` before a
   Parry, `wait status front burn` before the Burning's picture, `wait bolt` before a
   bolt's flight. `dump` says every body drawn with its stance and statuses.
+- Thirty Parries are `repeat 30` ... `end` with `shots 8 parry-{i}` inside (CLIENT.md 9.1),
+  not thirty lines made by a program; a failure inside one names its file line.
 - `click X` leaves the pointer on `X`: what is under it on the next screen lights up, and
   after 150 ms shows its tooltip. `pointer 4 4` before a `shot` puts it in the corner.
 - `click` and `hover` find what is *called* that, or a row that begins with it and two

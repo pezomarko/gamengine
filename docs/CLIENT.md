@@ -1075,6 +1075,8 @@ wait bolt                     until an own bolt is drawn in the air (each gives 
 press 1 0                     a key of the game put down now and let go after so long, while the script
                               goes on (`press W`: until `release W`); a burst can run during it
 release W                     let go
+repeat 30 [i] ... end         the lines between, 30 times, `{i}` in them the round (01 to 30: as many
+                              digits as 30 has); a repeat inside another names its own counter
 wait frames 3                 so many drawn frames
 wait gone "entering"          until nothing on the screen says it (gives up like expect)
 pointer 4 4                   the pointer there, in pixels: off whatever it lit up
