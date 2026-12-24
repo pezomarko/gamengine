@@ -32,7 +32,10 @@ async fn setup() -> Option<Economy> {
         .await;
     let db = Db::connect(&url).await.expect("database");
     let mut econ = Economy::new(db.pool().clone());
-    econ.trade_cooldown = Duration::from_millis(250);
+    // Longer than any runner is slow, so that inside it is inside it (`cooldown` ends it);
+    // and well under `TRADE_IDLE_MINUTES`, or another test's `trades_expire` takes a trade
+    // whose lock was ended here for one nobody touches.
+    econ.trade_cooldown = Duration::from_secs(60);
     // The characters of these tests are rows: they play in no zone (the rule that a
     // trade is between two in one zone is tested over the protocol, tests/party.rs).
     econ.trades_need_a_zone = false;
@@ -104,8 +107,18 @@ async fn sound(econ: &Economy) {
     );
 }
 
-async fn cooldown(econ: &Economy) {
-    tokio::time::sleep(econ.trade_cooldown + Duration::from_millis(60)).await;
+/// The mutation lock runs out: the trade's last change is moved back by it. (A sleep over a
+/// short lock was a bet on the machine: a runner that took a quarter of a second between two
+/// statements let through the accept that the lock must refuse.)
+async fn cooldown(econ: &Economy, trade: i64) {
+    sqlx::query(
+        "update trades set changed_at = changed_at - make_interval(secs => $2) where id = $1",
+    )
+    .bind(trade)
+    .bind(econ.trade_cooldown.as_secs_f64())
+    .execute(econ_pool(econ))
+    .await
+    .unwrap();
 }
 
 // ---------- the trade window ----------
@@ -128,7 +141,7 @@ async fn trade_swap_scam_is_refused_by_the_mutation_lock() {
         econ.trade_accept(t, victim, seen).await,
         Err(EconError::Cooldown)
     );
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     assert_eq!(
         econ.trade_accept(t, victim, seen).await,
         Ok(TradeStatus::Waiting)
@@ -142,7 +155,7 @@ async fn trade_swap_scam_is_refused_by_the_mutation_lock() {
             .await,
         Err(EconError::Cooldown)
     );
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     // The scammer accepts; the victim's earlier accept does not count, so nothing commits.
     let now = econ.trade_version(t).await.unwrap();
     assert_eq!(
@@ -160,7 +173,7 @@ async fn trade_swap_scam_is_refused_by_the_mutation_lock() {
     // The honest version of the same trade goes through.
     econ.trade_retract_item(t, scammer, junk).await.unwrap();
     econ.trade_offer_item(t, scammer, relic).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     let v = econ.trade_version(t).await.unwrap();
     assert_eq!(
         econ.trade_accept(t, victim, v).await,
@@ -203,7 +216,8 @@ async fn trade_commit_verifies_everything_again() {
         econ.trade_offer_item(t1, b, item).await,
         Err(EconError::Forbidden)
     );
-    cooldown(&econ).await;
+    cooldown(&econ, t1).await;
+    cooldown(&econ, t2).await;
     let v1 = econ.trade_version(t1).await.unwrap();
     let v2 = econ.trade_version(t2).await.unwrap();
     econ.trade_accept(t1, a, v1).await.unwrap();
@@ -222,13 +236,13 @@ async fn trade_commit_verifies_everything_again() {
     let t3 = econ.trade_open(a, b).await.unwrap();
     econ.trade_set_coin(t3, a, 100).await.unwrap();
     econ.trade_offer_item(t3, b, item).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t3).await;
     let v3 = econ.trade_version(t3).await.unwrap();
     econ.trade_accept(t3, b, v3).await.unwrap();
     // `a` moves the coin away through another committed trade.
     let t4 = econ.trade_open(a, c).await.unwrap();
     econ.trade_set_coin(t4, a, 60).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t4).await;
     let v4 = econ.trade_version(t4).await.unwrap();
     econ.trade_accept(t4, a, v4).await.unwrap();
     assert_eq!(
@@ -247,7 +261,7 @@ async fn trade_commit_verifies_everything_again() {
     let frame = component(&econ, a, "frame/oak").await;
     let t5 = econ.trade_open(a, b).await.unwrap();
     econ.trade_offer_item(t5, a, core).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t5).await;
     let v5 = econ.trade_version(t5).await.unwrap();
     econ.trade_accept(t5, b, v5).await.unwrap();
     econ.craft(a, "sword", &[core, frame], None).await.unwrap();
@@ -274,7 +288,7 @@ async fn trade_respects_capacity_as_a_net_change() {
     econ.trade_offer_item(t, a, a_items[0]).await.unwrap();
     econ.trade_offer_item(t, a, a_items[1]).await.unwrap();
     econ.trade_offer_item(t, b, b_item).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     let v = econ.trade_version(t).await.unwrap();
     econ.trade_accept(t, a, v).await.unwrap();
     assert_eq!(econ.trade_accept(t, b, v).await, Ok(TradeStatus::Committed));
@@ -284,7 +298,7 @@ async fn trade_respects_capacity_as_a_net_change() {
     let t = econ.trade_open(a, b).await.unwrap();
     econ.trade_offer_item(t, b, gift).await.unwrap();
     econ.trade_offer_item(t, b, extra).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     let v = econ.trade_version(t).await.unwrap();
     econ.trade_accept(t, a, v).await.unwrap();
     assert_eq!(econ.trade_accept(t, b, v).await, Err(EconError::Full));
@@ -1155,7 +1169,7 @@ async fn a_hire_buys_what_was_listed_and_a_trade_ends_when_its_two_part() {
     in_zone(b, Some("square")).await;
     let t = strict.trade_open_in(a, b, "square").await.unwrap();
     strict.trade_set_coin(t, a, 100).await.unwrap();
-    cooldown(&strict).await;
+    cooldown(&strict, t).await;
     let v = strict.trade_version(t).await.unwrap();
     // A stranger accepts nothing and changes nothing.
     assert_eq!(
@@ -1248,6 +1262,37 @@ async fn crossing_movements_neither_deadlock_nor_lose_coin() {
     sound(&econ).await;
     let s = econ.supply().await.unwrap();
     assert_eq!(s.created, s.circulating + s.burned);
+}
+
+/// Asking whose holder is whose takes no lock (ECONOMY.md 5): the locks are taken in one
+/// order, by `lock_holders`, and nowhere else. Until 2026-12-24 every look at a holder was an
+/// `insert ... on conflict do nothing`, which waits for whoever has changed that row's coin:
+/// a wait outside the order, in which movements that held other holders could deadlock.
+#[tokio::test]
+async fn looking_a_holder_up_waits_for_nobody() {
+    let Some(econ) = setup().await else { return };
+    let (a, b) = (player(&econ, 100).await, player(&econ, 100).await);
+    econ.storage(a).await.unwrap();
+    let mut paying = econ_pool(&econ).begin().await.unwrap();
+    let paid = sqlx::query(
+        "update holders set coin = coin + 1 where character_id = $1 \
+         or account_id = (select account_id from characters where id = $1)",
+    )
+    .bind(a)
+    .execute(&mut *paying)
+    .await
+    .unwrap();
+    assert_eq!(paid.rows_affected(), 2, "the inventory and the storage");
+    // A trade opened, an inventory and a storage read: none of them moves anything of `a`.
+    let looks = async {
+        econ.trade_open(a, b).await.unwrap();
+        econ.inventory(a).await.unwrap();
+        econ.storage(a).await.unwrap();
+    };
+    tokio::time::timeout(Duration::from_secs(20), looks)
+        .await
+        .expect("a look waited for a payment that was not over");
+    paying.rollback().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
@@ -1572,34 +1617,198 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
     sound(&econ).await;
 }
 
+/// The game's tables, as the hub reads them at its start.
+fn tables() -> (gm_content::items::ItemContent, gm_core::build::ContentPack) {
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+    (
+        gm_content::items::load_items(dir).unwrap(),
+        gm_content::load_dir(dir, gm_core::tick::TickRate::COMBAT).unwrap(),
+    )
+}
+
+/// SKILLS.md 5, START.md 5: the cells are the stages' to open (`journey.toml`): the Yard
+/// the second move, the Gate the weapon's spell; a cell waits for every fought stage
+/// before its own. The body skill is no stage's: it is never locked.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_ladder_opens_its_cells_in_order() {
-    use gm_core::build::locked::{SECOND, SPELL, TRICK};
+    use gm_core::build::locked::{SECOND, SPELL};
     let Some(econ) = setup().await else { return };
-    let content = gm_content::items::load_items(std::path::Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/content"
-    )))
-    .unwrap();
+    let (content, pack) = tables();
+    let econ = econ.with_ladder(&pack);
     let me = player(&econ, 0).await;
     assert_eq!(
         econ.gear(me, &content).await.unwrap().locked,
-        SECOND | TRICK | SPELL
+        SECOND | SPELL
     );
     for (trial, locked) in [
-        ("yard", TRICK | SPELL),
-        ("hall", TRICK | SPELL),
-        ("gate", 0),
+        ("gate", SECOND | SPELL),
+        ("hall", SECOND | SPELL),
+        ("yard", 0),
     ] {
-        sqlx::query(
-            "insert into trials (character_id, trial, zone, secs) values ($1, $2, 'test', 0)",
-        )
-        .bind(me)
-        .bind(trial)
-        .execute(econ_pool(&econ))
+        let passed = econ
+            .pass_trial(me, trial, "test", 0, |_| None, |_| None)
+            .await
+            .unwrap();
+        assert!(passed.first, "{trial}");
+        let left = econ.gear(me, &content).await.unwrap().locked;
+        assert_eq!(left, locked, "after {trial}: the gate waits for the yard");
+    }
+    // In the order they are walked: the Yard, then the Gate.
+    let other = player(&econ, 0).await;
+    for (trial, locked) in [("arrival", SECOND | SPELL), ("yard", SPELL), ("gate", 0)] {
+        econ.pass_trial(other, trial, "test", 0, |_| None, |_| None)
+            .await
+            .unwrap();
+        let left = econ.gear(other, &content).await.unwrap().locked;
+        assert_eq!(left, locked, "after {trial}");
+    }
+    sound(&econ).await;
+}
+
+/// START.md 5: a stage pays once, at its first pass: the Yard 30 silver; the Hall 20
+/// silver, 3 kits (to the stack's cap) and the shot of the firearm in hand filled. A
+/// pass reported again pays nothing and keeps the faster time; the books stay sound.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stage_pays_its_reward_once() {
+    use gm_core::build::Reward;
+    let Some(econ) = setup().await else { return };
+    let (content, pack) = tables();
+    let econ = econ.with_stacks(&content).with_ladder(&pack);
+    let stack = |items: &[gm_hub::economy::Item], template: &str| -> u32 {
+        items
+            .iter()
+            .filter(|i| i.template == template)
+            .map(|i| i.quantity)
+            .sum()
+    };
+    let me = player(&econ, 0).await;
+    // The first blow pays nothing.
+    let arrival = econ
+        .pass_trial(me, "arrival", "town", 0, |_| None, |_| None)
         .await
         .unwrap();
-        let left = econ.gear(me, &content).await.unwrap().locked;
-        assert_eq!(left, locked, "after {trial}: the hall waits for the gate");
-    }
+    assert!(arrival.first && arrival.paid == Reward::default());
+    let yard = econ
+        .pass_trial(me, "yard", "town", 40, |_| None, |_| None)
+        .await
+        .unwrap();
+    assert!(yard.first);
+    assert_eq!(
+        yard.paid,
+        Reward {
+            coin: 30,
+            ..Reward::default()
+        }
+    );
+    assert_eq!(coin(&econ, me).await, 30);
+    // Again, faster: nothing more, and the faster time is the one kept.
+    let again = econ
+        .pass_trial(me, "yard", "town", 25, |_| None, |_| None)
+        .await
+        .unwrap();
+    assert!(!again.first);
+    assert_eq!(again.paid, Reward::default());
+    assert_eq!(coin(&econ, me).await, 30);
+    let secs: i32 =
+        sqlx::query_scalar("select secs from trials where character_id = $1 and trial = 'yard'")
+            .bind(me)
+            .fetch_one(econ_pool(&econ))
+            .await
+            .unwrap();
+    assert_eq!(secs, 25);
+    // The Hall, with four kits carried (the cap is five) and a musket in hand with
+    // seven balls: one kit, the balls to thirty.
+    econ.grant_stack(me, "kit", 4).await.unwrap();
+    econ.grant_stack(me, "ball", 7).await.unwrap();
+    let parts = ["core/iron".to_string(), "frame/oak".to_string()];
+    let musket = econ.grant_item(me, "musket", &parts, None).await.unwrap();
+    hold(&econ, me, musket).await;
+    let ammo_of = |template: &str| (template == "musket").then(|| "ball".to_string());
+    let hall = econ
+        .pass_trial(me, "hall", "dungeon", 90, ammo_of, |_| None)
+        .await
+        .unwrap();
+    assert_eq!(
+        hall.paid,
+        Reward {
+            coin: 20,
+            kits: 1,
+            ammo: true
+        }
+    );
+    let (silver, items) = econ.inventory(me).await.unwrap();
+    assert_eq!(silver, 50);
+    assert_eq!((stack(&items, "kit"), stack(&items, "ball")), (5, 30));
+    let ledger: Vec<(i64, i64)> =
+        sqlx::query_as("select amount, ref from coin_ledger where reason = 'journey' order by id")
+            .fetch_all(econ_pool(&econ))
+            .await
+            .unwrap();
+    assert!(
+        ledger.contains(&(30, 2)) && ledger.contains(&(20, 4)),
+        "{ledger:?}"
+    );
+    // A melee character with nothing: the three kits in a new stack, and no shot.
+    let other = player(&econ, 0).await;
+    let hall = econ
+        .pass_trial(other, "hall", "dungeon", 90, ammo_of, |_| None)
+        .await
+        .unwrap();
+    assert_eq!(
+        hall.paid,
+        Reward {
+            coin: 20,
+            kits: 3,
+            ammo: false
+        }
+    );
+    assert_eq!(stack(&econ.inventory(other).await.unwrap().1, "kit"), 3);
+    // A full stack of kits (a new character holds 3 of 5 and may have bought two): the
+    // kits that do not fit are not paid, and the rest of the reward is, never refused.
+    let full = player(&econ, 0).await;
+    econ.grant_stack(full, "kit", 5).await.unwrap();
+    let hall = econ
+        .pass_trial(full, "hall", "dungeon", 90, ammo_of, |_| None)
+        .await
+        .unwrap();
+    assert_eq!(
+        hall.paid,
+        Reward {
+            coin: 20,
+            kits: 0,
+            ammo: false
+        }
+    );
+    assert_eq!(coin(&econ, full).await, 20);
+    assert_eq!(stack(&econ.inventory(full).await.unwrap().1, "kit"), 5);
+    // A trial that is no stage's pays nothing.
+    let role = econ
+        .pass_trial(other, "warden_leader", "dungeon", 90, ammo_of, |_| None)
+        .await
+        .unwrap();
+    assert!(role.first && role.paid == Reward::default());
+    // The Essence wakes with a pass that may wake it, in the weapon in hand, once: the
+    // same transaction as the pass (the Warden's fall, until the rite is an act).
+    let musket_takes_none = |_: &str| None::<String>;
+    let warden = econ
+        .pass_trial(me, "warden", "dungeon", 150, ammo_of, musket_takes_none)
+        .await
+        .unwrap();
+    assert!(warden.first && warden.woke.is_none());
+    let sword = econ.grant_item(me, "sword", &parts, None).await.unwrap();
+    hold(&econ, me, sword).await;
+    let form_of = |template: &str| (template == "sword").then(|| "break_armor".to_string());
+    let again = econ
+        .pass_trial(me, "warden", "dungeon", 140, ammo_of, form_of)
+        .await
+        .unwrap();
+    assert!(!again.first);
+    assert_eq!(again.woke.as_deref(), Some("break_armor"));
+    let third = econ
+        .pass_trial(me, "warden", "dungeon", 140, ammo_of, form_of)
+        .await
+        .unwrap();
+    assert_eq!(third.woke, None, "once");
+    assert_eq!(essence(&econ, me).await, Some(("break_armor".into(), true)));
+    sound(&econ).await;
 }

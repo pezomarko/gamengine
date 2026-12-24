@@ -555,6 +555,10 @@ impl App {
     /// props and the official avatars that arrived, the view model, the bodies with the
     /// rings of their aspects, the effects, the crowd. Returns the view-projection.
     fn stage_scene(&mut self, frame_dt: f32, camera: Vec3, cam_yaw: f32, cam_pitch: f32) -> Mat4 {
+        // The air is the room's the eye is in (LOOK.md 14.7).
+        if let Some(a) = &mut self.active {
+            a.renderer.air_at(camera, frame_dt);
+        }
         let Some(a) = &mut self.active else {
             return Mat4::IDENTITY;
         };
@@ -579,6 +583,8 @@ impl App {
                 |model| Some(characters.add_model(gpu, model)),
                 |patch| Some(avatars.add_patch(patch.clone())),
             );
+            // And the world's tiles that came (WEB.md 4.1).
+            a.renderer.pump_art(&a.gpu);
         }
         // The official avatars of the bundle (CONTENT.md 3.2) stand in for the mannequins
         // of their frame: natively a file is read the first time it is asked for, in a

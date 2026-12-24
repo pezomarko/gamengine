@@ -264,10 +264,8 @@ async fn statistics_replays_reports_reputation_and_bans() {
         };
         run_hub_flow(made).await.expect("the character is made");
     }
-    let steps: Vec<&str> = gm_hub_proto::protocol::LADDER
-        .iter()
-        .map(|(step, _)| *step)
-        .collect();
+    // (The stages that open a cell: `journey.toml`.)
+    let steps: Vec<&str> = vec!["yard", "gate"];
     let names: Vec<String> = configs.iter().map(|c| c.character.clone()).collect();
     sqlx::query(
         "insert into trials (character_id, trial, zone, secs) \

@@ -628,6 +628,21 @@ impl Db {
             .transpose()
     }
 
+    /// Whether a character plays in `zone`, is on its way out of it, or was in it last
+    /// (its saved place belongs to it): whom a zone may still report a pass for
+    /// (`HubRequest::Trial`: a pass in the moment of leaving is a pass).
+    pub async fn in_or_last_in(&self, id: CharacterId, zone: &ZoneId) -> Result<bool, HubError> {
+        let row = sqlx::query(
+            "select 1 as one from characters where id = $1 and (location_zone = $2 or pos_zone = $2)",
+        )
+        .bind(id)
+        .bind(zone)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(internal)?;
+        Ok(row.is_some())
+    }
+
     /// The account's transits go offline at `Logout`; characters in a zone are saved and taken
     /// offline by that zone when it handles the kick.
     pub async fn offline_not_in_zone(

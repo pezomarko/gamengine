@@ -30,13 +30,17 @@ use gm_net::control::{
 };
 use gm_net::transport::{Identity, SERVER_NAME, client_config, hub_server_config, server_config};
 use gm_server::{HubLink, HubLinkConfig, ZoneConfig, ZoneWorld};
+use gm_words::{W, say as said, w};
 use quinn::rustls::pki_types::CertificateDer;
 
 const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "party-zone-secret";
 const PASSWORD: &str = "correct horse battery";
-const GATE: &str = "one thing at a time: try again in a moment";
+/// The zone's "one thing at a time", in the words table's words as the zone says it.
+fn gate() -> &'static str {
+    w(W::SaidOneAtATimeText)
+}
 
 /// What the test tells a client to do, and what the client has seen.
 #[derive(Default)]
@@ -283,7 +287,7 @@ impl Hand {
         for _ in 0..20 {
             self.say(msg.clone());
             let line = self.line().await;
-            if line != GATE {
+            if line != gate() {
                 return line;
             }
             tokio::time::sleep(Duration::from_millis(300)).await;
@@ -682,13 +686,16 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     let invite = |name: &str| FromClient::PartyInvite { name: name.into() };
     assert_eq!(
         ana_hand.ask(invite("Zed")).await,
-        "nobody called Zed is in the game"
+        said(W::SaidPartyNotInGameText, &[("who", "Zed".into())])
     );
-    assert_eq!(ana_hand.ask(invite("ANA")).await, "that is you");
-    assert_eq!(ana_hand.ask(invite("x")).await, "nobody can be called that");
+    assert_eq!(ana_hand.ask(invite("ANA")).await, w(W::SaidPartySelfText));
+    assert_eq!(
+        ana_hand.ask(invite("x")).await,
+        w(W::SaidPartyNoSuchNameText)
+    );
     assert_eq!(
         ana_hand.ask(invite("bojan")).await,
-        "Bojan was asked to join"
+        said(W::SaidPartyAskedText, &[("who", "Bojan".into())])
     );
     let from = bojan_hand
         .hears("the invitation", |m| match m {
@@ -699,7 +706,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     assert_eq!(from, "Ana");
     assert_eq!(
         ana_hand.ask(invite("Bojan")).await,
-        "Bojan has been asked already"
+        said(W::SaidPartyAskedAlreadyText, &[("who", "Bojan".into())])
     );
     let answer = |from: &str, join| FromClient::PartyAnswer {
         from: from.into(),
@@ -707,7 +714,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     };
     assert_eq!(
         bojan_hand.ask(answer("Cvita", true)).await,
-        "that invitation is gone"
+        w(W::SaidPartyInviteGoneText)
     );
     let joined = "you are in a party: Ana, Bojan";
     assert_eq!(bojan_hand.ask(answer("ana", true)).await, joined);
@@ -750,9 +757,12 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     bojan_hand.hears_no("somebody else's whisper", heard).await;
     cvita_hand.hears_no("a party's line", heard).await;
     cvita_hand.say(whisper("Zed", "hello"));
-    assert_eq!(cvita_hand.line().await, "nobody called Zed is in the game");
+    assert_eq!(
+        cvita_hand.line().await,
+        said(W::SaidPartyNotInGameText, &[("who", "Zed".into())])
+    );
     cvita_hand.say(FromClient::PartySay("anybody?".into()));
-    assert_eq!(cvita_hand.line().await, "you are in no party");
+    assert_eq!(cvita_hand.line().await, w(W::SaidPartyNoneText));
     // They are chat: an account's five lines are five of any kind, and the sixth is
     // refused to its sender alone (Cvita has said three).
     cvita_hand.say(whisper("Ana", "one"));
@@ -771,19 +781,19 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     let trade_with = |with: u32| FromClient::TradeAsk { with };
     assert_eq!(
         cvita_hand.ask(trade_with(ana_body)).await,
-        "walk up to them to trade"
+        w(W::SaidTradeFarText)
     );
     assert_eq!(
         cvita_hand.ask(trade_with(cvita_hand.entity)).await,
-        "that is you"
+        w(W::SaidTradeSelfText)
     );
     assert_eq!(
         cvita_hand.ask(trade_with(9999)).await,
-        "there is nobody there to trade with"
+        w(W::SaidTradeNobodyText)
     );
     assert_eq!(
         bojan_hand.ask(trade_with(ana_body)).await,
-        "you asked Ana to trade"
+        said(W::SaidTradeAskedText, &[("who", "Ana".into())])
     );
     let asker = ana_hand
         .hears("a request to trade", |m| match m {
@@ -795,7 +805,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     // Asked again: the other is not told twice.
     assert_eq!(
         bojan_hand.ask(trade_with(ana_body)).await,
-        "you asked Ana to trade"
+        said(W::SaidTradeAskedText, &[("who", "Ana".into())])
     );
     ana_hand
         .hears_no("the same request again", |m| {
@@ -858,7 +868,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     // to the next and its lines with it; the trade does not.
     assert_eq!(
         ana_hand.ask(trade_with(bojan_body)).await,
-        "you asked Bojan to trade"
+        said(W::SaidTradeAskedText, &[("who", "Bojan".into())])
     );
     bojan_hand.say_gated(trade_with(ana_body)).await;
     let (second, _) = ana_hand.opened().await;
@@ -891,7 +901,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     assert!(bojan_hand.party().await.is_empty());
     assert_eq!(
         ana_hand.ask(FromClient::PartyLeave).await,
-        "you are in no party"
+        w(W::SaidPartyNoneText)
     );
     drop(bojan_hand);
 
@@ -934,9 +944,12 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     // The shrine answers whoever asks (SKILLS.md 5), from beside it or not.
     assert_eq!(
         dane_hand.ask(FromClient::Shrine).await,
-        "walk up to the shrine first"
+        w(W::SaidShrineFarText)
     );
-    assert_eq!(dane_hand.ask(invite("Ema")).await, "Ema was asked to join");
+    assert_eq!(
+        dane_hand.ask(invite("Ema")).await,
+        said(W::SaidPartyAskedText, &[("who", "Ema".into())])
+    );
     let joined = "you are in a party: Dane, Ema";
     assert_eq!(ema_hand.ask(answer("Dane", true)).await, joined);
     assert_eq!(dane_hand.line().await, joined);
@@ -960,31 +973,25 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     // A third joins the party: for the hub at once, for the zone when the fight is over.
     assert_eq!(
         dane_hand.ask(invite("Filip")).await,
-        "Filip was asked to join"
+        said(W::SaidPartyAskedText, &[("who", "Filip".into())])
     );
     assert_eq!(
         filip_hand.ask(answer("Dane", true)).await,
         "you are in a party: Dane, Ema, Filip"
     );
     assert_eq!(filip_hand.party().await, ["Dane", "Ema", "Filip"]);
-    assert_eq!(
-        filip_hand.line().await,
-        "your party is in a fight: you are of it when the fight is over"
-    );
+    assert_eq!(filip_hand.line().await, w(W::SaidPartyAfterTheirFightText));
     assert_eq!(dane_hand.party().await, ["Dane", "Ema", "Filip"]);
     assert_eq!(ema_hand.party().await, ["Dane", "Ema", "Filip"]);
     // One of the two is removed: told all of it, and her body fights on as it began.
     assert_eq!(
         dane_hand.ask(remove("ema")).await,
-        "ema is out of the party"
+        said(W::SaidPartyRemovedText, &[("who", "ema".into())])
     );
     assert_eq!(dane_hand.party().await, ["Dane", "Filip"]);
     assert_eq!(ema_hand.line().await, "you are out of the party");
     assert!(ema_hand.party().await.is_empty());
-    assert_eq!(
-        ema_hand.line().await,
-        "the party changes for you when this fight is over"
-    );
+    assert_eq!(ema_hand.line().await, w(W::SaidPartyAfterFightText));
     assert!(
         ema_hand.sees_health(dane_body),
         "still one party to the zone"
@@ -1005,8 +1012,8 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         })
         .await;
     }
-    over(&ema_hand, "the fight is over: you are on your own now").await;
-    over(&filip_hand, "the fight is over: you are of the party now").await;
+    over(&ema_hand, w(W::SaidPartyLeftText)).await;
+    over(&filip_hand, w(W::SaidPartyJoinedText)).await;
     // And the wire follows: no health of somebody who is no member any more.
     ema_hand
         .until("the wire to follow", |s| !carries(s, dane_body))

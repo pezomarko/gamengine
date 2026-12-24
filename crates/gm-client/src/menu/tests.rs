@@ -2,37 +2,92 @@ use std::cell::RefCell;
 use std::net::SocketAddr;
 
 use super::*;
-use crate::ui::tests::Recorder;
-use crate::ui::{UiInput, UiState};
+use crate::ui::tests::{Recorder, SIZES, tidy};
+use crate::ui::{SeenKind, UiInput, UiState};
+use gm_core::sim::test_content;
+use gm_core::tick::TickRate;
+use gm_hub_proto::protocol::{CharacterSummary, LocationSummary};
 
-struct Zones(RefCell<Vec<PlayerRequest>>);
+/// A hub with a town, a dungeon and an arena that asks for the Warden or the Rite, and
+/// one character who has passed what `passed` says.
+struct Hubs {
+    asked: RefCell<Vec<PlayerRequest>>,
+    passed: Vec<String>,
+    arena_asks: Vec<String>,
+}
 
-impl HubApi for Zones {
+fn hub(passed: &[&str]) -> Hubs {
+    Hubs {
+        asked: RefCell::new(Vec::new()),
+        passed: passed.iter().map(|p| p.to_string()).collect(),
+        arena_asks: vec!["warden".into(), "rite".into()],
+    }
+}
+
+impl HubApi for Hubs {
     fn call(&self, req: PlayerRequest) -> Pending<Answer> {
-        self.0.borrow_mut().push(req);
-        let zone = |id: &str, map: &str, players| ZoneSummary {
+        let zone = |id: &str, players, requires: &[String]| ZoneSummary {
             id: id.into(),
-            map: map.into(),
+            map: id.into(),
             players,
             max_players: 64,
             web: true,
             min_trust: 0,
-            requires: Vec::new(),
+            requires: requires.to_vec(),
             addr: "127.0.0.1:1".parse::<SocketAddr>().unwrap(),
             cert_hash: 0,
             up_secs: 60,
         };
-        Pending::ready(Ok(PlayerResponse::Zones(vec![
-            zone("arena", "arena", 7),
-            zone("town", "town", 3),
-        ])))
+        let answer = match &req {
+            PlayerRequest::ListZones { .. } => PlayerResponse::Zones(vec![
+                zone("arena", 7, &self.arena_asks),
+                zone("dungeon", 0, &[]),
+                zone("town", 3, &[]),
+            ]),
+            _ => PlayerResponse::Characters(vec![CharacterSummary {
+                id: 5,
+                name: "Aldric".into(),
+                build: test_content::pack(TickRate::COMBAT).builds[1].build.clone(),
+                location: LocationSummary::Zone("town".into()),
+                last_zone: Some("town".into()),
+                play_seconds: 60,
+                model: None,
+                worn: Default::default(),
+                journey: gm_net::control::Journey {
+                    passed: self.passed.clone(),
+                    bound: self.passed.iter().any(|p| p == "rite"),
+                },
+            }]),
+        };
+        self.asked.borrow_mut().push(req);
+        Pending::ready(Ok(answer))
     }
+}
+
+/// The journey's stages as the pack carries them: key, trial and where it is played.
+fn stages() -> Vec<StageDef> {
+    [
+        ("arrival", "town"),
+        ("yard", "town"),
+        ("gate", "dungeon"),
+        ("hall", "dungeon"),
+        ("antechamber", "dungeon"),
+        ("warden", "dungeon"),
+        ("rite", "dungeon"),
+    ]
+    .into_iter()
+    .map(|(key, zone)| StageDef {
+        key: key.into(),
+        trial: key.into(),
+        zone: zone.into(),
+        ..StageDef::default()
+    })
+    .collect()
 }
 
 const S: SessionId = SessionId([9; 16]);
 const ALL: Offers = Offers {
-    inventory: true,
-    equipment: true,
+    character: true,
     people: true,
     gm: false,
     travel: true,
@@ -40,316 +95,536 @@ const ALL: Offers = Offers {
     fullscreen: true,
     page_fullscreen: None,
     quit: true,
-    style: Style::Action,
+    style: keys::Style::Action,
     platform: Platform::Native,
 };
 
-fn frame(
-    menu: &mut GameMenu,
-    state: &mut UiState,
-    input: &UiInput,
-    hub: Option<&dyn HubApi>,
+/// A menu on a frame of its own, and what its last frame put on the record.
+struct Bench {
+    menu: GameMenu,
+    st: UiState,
+    set: Settings,
     offers: Offers,
-    settings: &mut Settings,
-) -> MenuAction {
-    let mut canvas = Recorder::new(1280.0, 720.0);
-    let mut ui = Ui::begin(&mut canvas, state, input, menu.page.name(), 240.0);
-    let action = menu.frame(&mut ui, hub.map(|h| (h, S)), offers, "town", settings);
-    ui.end();
-    action
+    here: &'static str,
+    size: (f32, f32),
+    /// The breadth the frame's scale is chosen for: the widest page's here, the app's
+    /// own (340 dots) in the test of a small frame.
+    need: f32,
+    stages: Vec<StageDef>,
+    /// The last frame's canvas, for `tidy`.
+    drawn: Option<Recorder>,
 }
 
-fn click(
-    menu: &mut GameMenu,
-    state: &mut UiState,
-    text: &str,
-    hub: Option<&dyn HubApi>,
-    offers: Offers,
-    settings: &mut Settings,
-) -> MenuAction {
-    // The screen as it stands now (the last frame may have ended early on an action).
-    frame(menu, state, &UiInput::default(), hub, offers, settings);
-    let at = state
-        .find(text)
-        .unwrap_or_else(|| panic!("nothing says {text:?}"))
-        .rect
-        .centre();
-    let press = UiInput {
-        cursor: at,
-        pressed: true,
-        down: true,
-        ..Default::default()
-    };
-    frame(menu, state, &press, hub, offers, settings);
-    let release = UiInput {
-        cursor: at,
-        released: true,
-        ..Default::default()
-    };
-    frame(menu, state, &release, hub, offers, settings)
-}
+impl Bench {
+    fn new() -> Bench {
+        Bench {
+            menu: GameMenu::default(),
+            st: UiState::default(),
+            set: Settings::default(),
+            offers: ALL,
+            here: "town",
+            size: (1280.0, 720.0),
+            need: 620.0,
+            stages: stages(),
+            drawn: None,
+        }
+    }
 
-#[test]
-fn the_menu_resumes_travels_leaves_and_quits() {
-    let hub = Zones(RefCell::new(Vec::new()));
-    let (mut menu, mut st, mut set) =
-        (GameMenu::default(), UiState::default(), Settings::default());
-    let idle = UiInput::default();
-    frame(&mut menu, &mut st, &idle, Some(&hub), ALL, &mut set);
-    assert!(st.shows("The world goes on while this is open."));
-    assert_eq!(
-        click(&mut menu, &mut st, "Resume", Some(&hub), ALL, &mut set),
-        MenuAction::Resume
-    );
-    assert_eq!(
-        click(&mut menu, &mut st, "Inventory", Some(&hub), ALL, &mut set),
-        MenuAction::Inventory
-    );
-    assert_eq!(
-        click(&mut menu, &mut st, "Leave", Some(&hub), ALL, &mut set),
-        MenuAction::Leave
-    );
-    assert_eq!(
-        click(&mut menu, &mut st, "Quit", Some(&hub), ALL, &mut set),
-        MenuAction::Quit
-    );
-    // Escape is the way back out of the menu.
-    let escape = UiInput {
-        keys: vec![Key::Escape],
-        ..Default::default()
-    };
-    assert_eq!(
-        frame(&mut menu, &mut st, &escape, Some(&hub), ALL, &mut set),
-        MenuAction::Resume
-    );
+    fn frame(&mut self, input: &UiInput, hub: Option<&dyn HubApi>) -> MenuAction {
+        let mut canvas = Recorder::with_bundle(self.size.0, self.size.1);
+        let name = self.menu.page.name();
+        let mut ui = Ui::begin(&mut canvas, &mut self.st, input, name, self.need);
+        let place = Place {
+            here: self.here,
+            character: Some(5),
+            stages: &self.stages,
+        };
+        let action = self.menu.frame(
+            &mut ui,
+            hub.map(|h| (h, S)),
+            self.offers,
+            place,
+            &mut self.set,
+        );
+        ui.end();
+        self.drawn = Some(canvas);
+        action
+    }
 
-    // Travel asks the hub which zones are up; the one being played cannot be gone to.
-    click(&mut menu, &mut st, "Travel", Some(&hub), ALL, &mut set);
-    assert_eq!(menu.page, Page::Travel);
-    assert!(matches!(
-        hub.0.borrow()[..],
-        [PlayerRequest::ListZones { session: S }]
-    ));
-    frame(&mut menu, &mut st, &idle, Some(&hub), ALL, &mut set);
-    assert!(st.shows("arena  arena  7 playing") && st.shows("town  town  here"));
-    assert_eq!(
-        click(&mut menu, &mut st, "Go", Some(&hub), ALL, &mut set),
-        MenuAction::Travel("arena".into()),
-        "the first zone that is not this one is picked"
-    );
-    click(&mut menu, &mut st, "town  town", Some(&hub), ALL, &mut set);
-    assert!(st.find("Go").is_none(), "here is not somewhere to go");
-    assert_eq!(
-        frame(&mut menu, &mut st, &escape, Some(&hub), ALL, &mut set),
-        MenuAction::None
-    );
-    assert_eq!(menu.page, Page::Main);
-}
+    fn idle(&mut self, hub: Option<&dyn HubApi>) -> MenuAction {
+        self.frame(&UiInput::default(), hub)
+    }
 
-#[test]
-fn a_double_click_that_opened_the_travel_page_does_not_travel() {
-    let hub = Zones(RefCell::new(Vec::new()));
-    let (mut menu, mut st, mut set) =
-        (GameMenu::default(), UiState::default(), Settings::default());
-    let idle = UiInput::default();
-    frame(&mut menu, &mut st, &idle, Some(&hub), ALL, &mut set);
-    // Two clicks in quick succession on the Travel button: the first opens the page,
-    // and whatever is under the pointer by then gets the second. Where the button
-    // was, or on any row of the list that came up (a row is activated by two presses
-    // on that row, not by one on a button and one on the row): nothing travels.
-    let at = st.find("Travel").unwrap().rect.centre();
-    click(&mut menu, &mut st, "Travel", Some(&hub), ALL, &mut set);
-    assert_eq!(menu.page, Page::Travel);
-    frame(&mut menu, &mut st, &idle, Some(&hub), ALL, &mut set);
-    let rows: Vec<(f32, f32)> = st
-        .seen
-        .iter()
-        .filter(|s| s.kind == crate::ui::SeenKind::Row)
-        .map(|s| s.rect.centre())
-        .collect();
-    assert!(!rows.is_empty(), "the page came up with its list");
-    for at in std::iter::once(at).chain(rows.into_iter().take(1)) {
-        let second = UiInput {
+    fn key(&mut self, key: Key, hub: Option<&dyn HubApi>) -> MenuAction {
+        let input = UiInput {
+            keys: vec![key],
+            ..Default::default()
+        };
+        self.frame(&input, hub)
+    }
+
+    /// A press and a release on the widget of `id`.
+    fn click(&mut self, id: &str, hub: Option<&dyn HubApi>) -> MenuAction {
+        // The screen as it stands now (the last frame may have ended early on an action).
+        self.idle(hub);
+        let at = self
+            .st
+            .find_id(id)
+            .unwrap_or_else(|| panic!("no #{id}: {}", self.st.dump()))
+            .rect
+            .centre();
+        let press = UiInput {
             cursor: at,
             pressed: true,
             down: true,
-            double: true,
             ..Default::default()
         };
-        assert_eq!(
-            frame(&mut menu, &mut st, &second, Some(&hub), ALL, &mut set),
-            MenuAction::None
+        self.frame(&press, hub);
+        let release = UiInput {
+            cursor: at,
+            released: true,
+            ..Default::default()
+        };
+        self.frame(&release, hub)
+    }
+
+    fn has(&self, id: &str) -> bool {
+        self.st.find_id(id).is_some()
+    }
+
+    /// Everything the last frame drew is where it may be, in words the table knows
+    /// (`tidy`: inside its window or card, no two things to press overlapping, every text
+    /// readable on its ground), the window or the card is no larger than 620 by 352 dots,
+    /// and nothing is cut short.
+    fn tidy(&self, what: &str) {
+        let canvas = self.drawn.as_ref().expect("a frame");
+        tidy(canvas, &self.st, self.need);
+        let scale = crate::ui::scale_for(self.size, self.need, 0);
+        let window = canvas.grounds.first().expect("a window or a card");
+        assert!(
+            window.w <= 620.0 * scale + 0.5 && window.h <= 352.0 * scale + 0.5,
+            "{what}: {} by {} dots",
+            window.w / scale,
+            window.h / scale
         );
-        assert_eq!(menu.page, Page::Travel);
+        assert!(self.st.clipped.is_empty(), "{what}: {:?}", self.st.clipped);
     }
-    // With the keyboard on Back, Enter goes back and nowhere else.
-    let tab = UiInput {
-        keys: vec![Key::Tab],
-        ..Default::default()
-    };
-    for _ in 0..6 {
-        if st.focus() == Some("travel.back") {
-            break;
-        }
-        frame(&mut menu, &mut st, &tab, Some(&hub), ALL, &mut set);
+}
+
+#[test]
+fn the_menu_goes_back_opens_leaves_and_quits() {
+    let hub = hub(&[]);
+    let mut b = Bench::new();
+    b.idle(Some(&hub));
+    assert!(b.st.shows("The world goes on while this is open."));
+    assert!(b.st.shows("Town"), "the bar says where this is");
+    assert_eq!(b.click("menu.back", Some(&hub)), MenuAction::Resume);
+    // A row does what its key does in the game, and shows that key.
+    for (id, action, cap) in [
+        ("menu.character", keys::Action::OpenCharacter, "C"),
+        ("menu.inventory", keys::Action::OpenBag, "I"),
+        ("menu.people", keys::Action::OpenPeople, "P"),
+    ] {
+        assert_eq!(b.click(id, Some(&hub)), MenuAction::Open(action), "{id}");
+        let row = b.st.find_id(id).unwrap().rect;
+        let caps: Vec<&str> =
+            b.st.seen
+                .iter()
+                .filter(|s| s.style == Style::Small && row.contains(s.rect.centre()))
+                .map(|s| s.text.as_str())
+                .collect();
+        assert_eq!(caps, [cap], "{id}");
     }
-    assert_eq!(st.focus(), Some("travel.back"));
-    let enter = UiInput {
-        keys: vec![Key::Enter],
-        ..Default::default()
-    };
+    assert_eq!(b.click("menu.leave", Some(&hub)), MenuAction::Leave);
+    assert_eq!(b.click("menu.quit", Some(&hub)), MenuAction::Quit);
+    // Escape and the window's own button are the way back out of the menu.
+    assert_eq!(b.key(Key::Escape, Some(&hub)), MenuAction::Resume);
+    assert_eq!(b.click("menu.close", Some(&hub)), MenuAction::Resume);
+    // The journey map has no screen yet: no row for it; the game master's is hers.
+    assert!(!b.has("menu.journey") && !b.has("menu.game_master"));
+    b.offers.gm = true;
     assert_eq!(
-        frame(&mut menu, &mut st, &enter, Some(&hub), ALL, &mut set),
-        MenuAction::None
+        b.click("menu.game_master", Some(&hub)),
+        MenuAction::Open(keys::Action::OpenGm)
     );
-    assert_eq!(menu.page, Page::Main);
+    // Under fingers the rows show no key.
+    b.offers.platform = Platform::Touch;
+    b.idle(Some(&hub));
+    assert!(!b.st.seen.iter().any(|s| s.text == "C" || s.text == "Esc"));
 }
 
 #[test]
 fn a_client_that_joined_a_zone_directly_is_offered_less() {
-    let (mut menu, mut st, mut set) =
-        (GameMenu::default(), UiState::default(), Settings::default());
-    let none = Offers {
-        inventory: false,
-        equipment: false,
+    let mut b = Bench::new();
+    b.offers = Offers {
+        character: false,
         people: false,
-        gm: false,
         travel: false,
         leave: false,
         fullscreen: false,
-        page_fullscreen: None,
-        quit: true,
         ..ALL
     };
-    frame(
-        &mut menu,
-        &mut st,
-        &UiInput::default(),
-        None,
-        none,
-        &mut set,
-    );
-    assert!(st.find("Travel").is_none() && st.find("Leave").is_none());
-    assert!(st.find("Inventory").is_none(), "no hub: nothing to ask");
-    assert!(st.find("Resume").is_some() && st.find("Quit").is_some());
-    // The settings change what they say they change, at once.
-    click(&mut menu, &mut st, "Settings", None, none, &mut set);
-    assert_eq!(menu.page, Page::Settings);
-    frame(
-        &mut menu,
-        &mut st,
-        &UiInput::default(),
-        None,
-        none,
-        &mut set,
-    );
-    assert!(!st.shows("fullscreen"));
-    let a = click(
-        &mut menu,
-        &mut st,
-        "invert the mouse's up and down",
-        None,
-        none,
-        &mut set,
-    );
-    assert_eq!(a, MenuAction::Changed);
-    assert!(set.invert);
-    // The size of text is one of five, and stays what was clicked.
-    let a = click(&mut menu, &mut st, "size of text 3", None, none, &mut set);
-    assert_eq!((a, set.ui_scale), (MenuAction::Changed, 3));
-    let a = click(
-        &mut menu,
-        &mut st,
-        "size of text by the window",
-        None,
-        none,
-        &mut set,
-    );
-    assert_eq!((a, set.ui_scale), (MenuAction::Changed, 0));
-    click(&mut menu, &mut st, "Back", None, none, &mut set);
-    assert_eq!(menu.page, Page::Main);
+    b.idle(None);
+    for id in [
+        "menu.travel",
+        "menu.leave",
+        "menu.inventory",
+        "menu.character",
+    ] {
+        assert!(!b.has(id), "{id}: nothing to ask and nobody to ask it of");
+    }
+    assert!(b.has("menu.back") && b.has("menu.quit") && b.has("menu.settings"));
+    // A browser: its tab is closed by the browser, and fullscreen is the page's.
+    b.offers.quit = false;
+    b.offers.page_fullscreen = Some(false);
+    b.idle(None);
+    assert!(!b.has("menu.quit"));
+    assert_eq!(b.click("menu.fullscreen", None), MenuAction::PageFullscreen);
+    b.offers.page_fullscreen = None;
+    // Travel with a hub offered and none to ask is not offered either.
+    b.offers.travel = true;
+    b.idle(None);
+    assert!(!b.has("menu.travel"));
 }
 
-/// The Keys page is the action map's (`keys::page`) for the style played on what the
-/// hands are on, whole at every size: nothing cut short, nothing outside its panel.
 #[test]
-fn the_keys_page_is_the_styles_on_the_platform() {
+fn the_settings_say_their_numbers_in_words_and_change_at_once() {
+    let mut b = Bench::new();
+    b.offers.fullscreen = false;
+    b.click("menu.settings", None);
+    assert_eq!(b.menu.page, Page::Settings);
+    b.idle(None);
+    assert!(!b.has("settings.fullscreen"));
+    // The volume is a share of a hundred, never 70.00; it goes by tens to its ends.
+    assert_eq!(b.set.volume, 70);
+    assert_eq!(b.st.find_id("settings.volume").unwrap().text, "70%");
+    assert_eq!(b.click("settings.volume.plus", None), MenuAction::Changed);
+    assert_eq!(b.set.volume, 80);
+    b.set.volume = 97;
+    b.click("settings.volume.plus", None);
+    assert_eq!(b.set.volume, 100);
+    b.idle(None);
+    assert!(b.st.find_id("settings.volume.plus").unwrap().off, "the top");
+    b.set.volume = 3;
+    b.click("settings.volume.minus", None);
+    assert_eq!(b.set.volume, 0);
+    // The mouse's speed is 1 to 10, never 0.07: a step is a ninth of the range.
+    b.set.sensitivity = SENSITIVITY_RANGE.0;
+    b.idle(None);
+    assert_eq!(b.st.find_id("settings.mouse").unwrap().text, "1");
+    assert!(b.st.find_id("settings.mouse.minus").unwrap().off);
+    for speed in 2..=10 {
+        assert_eq!(b.click("settings.mouse.plus", None), MenuAction::Changed);
+        b.idle(None);
+        let said = b.st.find_id("settings.mouse").unwrap().text.clone();
+        assert_eq!(said, speed.to_string());
+    }
+    assert_eq!(b.set.sensitivity, SENSITIVITY_RANGE.1);
+    assert_eq!(b.click("settings.invert_mouse", None), MenuAction::Changed);
+    assert!(b.set.invert);
+    assert_eq!(b.click("settings.no_sound", None), MenuAction::Changed);
+    assert!(b.set.mute);
+    // The size of everything is the window's or one of three, and stays what was picked.
+    for (id, scale) in [
+        ("settings.size.large", 3),
+        ("settings.size.small", 1),
+        ("settings.size.window", 0),
+    ] {
+        assert_eq!(b.click(id, None), MenuAction::Changed, "{id}");
+        assert_eq!(b.set.ui_scale, scale, "{id}");
+    }
+    // The world's detail is the device's or one of two.
+    for (id, detail) in [
+        ("settings.detail.low", 1),
+        ("settings.detail.high", 2),
+        ("settings.detail.device", 0),
+    ] {
+        assert_eq!(b.click(id, None), MenuAction::Changed, "{id}");
+        assert_eq!(b.set.world_detail, detail, "{id}");
+    }
+    // The window's own button and Escape go back to the menu.
+    b.click("settings.close", None);
+    assert_eq!(b.menu.page, Page::Main);
+    b.click("menu.settings", None);
+    b.key(Key::Escape, None);
+    assert_eq!(b.menu.page, Page::Main);
+}
+
+/// The controls page is the action map's (`keys::page`) for the style played on what the
+/// hands are on, in the table's words, whole at every size: nothing cut short, nothing
+/// outside its window, no line running into the next column.
+#[test]
+fn the_controls_are_the_styles_on_the_platform() {
     let platforms = [Platform::Native, Platform::Browser, Platform::Touch];
-    for size in crate::ui::tests::SIZES {
-        for style in Style::ALL {
+    for size in SIZES {
+        for style in keys::Style::ALL {
             for platform in platforms {
                 for gm in [false, true] {
-                    let offers = Offers {
+                    let mut b = Bench::new();
+                    b.size = size;
+                    b.menu.page = Page::Keys;
+                    b.offers = Offers {
                         gm,
                         style,
                         platform,
                         ..ALL
                     };
-                    let (mut menu, mut st, mut set) =
-                        (GameMenu::default(), UiState::default(), Settings::default());
-                    menu.page = Page::Keys;
-                    let mut canvas = Recorder::new(size.0, size.1);
-                    let input = UiInput::default();
-                    let mut ui = Ui::begin(&mut canvas, &mut st, &input, "keys", 300.0);
-                    menu.frame(&mut ui, None, offers, "town", &mut set);
-                    ui.end();
-                    crate::ui::tests::tidy(&canvas, &st, 300.0);
+                    b.idle(None);
                     let at = format!("{style:?} {platform:?} gm {gm} at {size:?}");
-                    assert!(st.clipped.is_empty(), "{at}: {:?}", st.clipped);
-                    // Every line of the map's page is on it, caps and words.
-                    let lines = keys::page(style, platform, gm);
-                    assert!(lines.len() > 8, "{at}");
-                    for line in &lines {
-                        assert!(
-                            st.shows(&line.keys) && st.shows(line.does),
-                            "{at}: {line:?}"
-                        );
+                    b.tidy(&at);
+                    // The same rows as the action map's own page, key for key.
+                    let lines = controls::lines(style, platform, gm);
+                    let map = keys::page(style, platform, gm);
+                    assert_eq!(lines.len(), map.len(), "{at}");
+                    for (line, of_map) in lines.iter().zip(&map) {
+                        assert_eq!(line.group, of_map.group, "{at}");
+                        let between = if of_map.keys.contains(" or ") {
+                            " or "
+                        } else {
+                            " "
+                        };
+                        assert_eq!(line.caps.join(between), of_map.keys, "{at}");
+                        assert!(b.st.shows(line.words), "{at}: {}", line.words);
+                        for cap in &line.caps {
+                            assert!(b.st.seen.iter().any(|s| s.text == *cap), "{at}: {cap}");
+                        }
                     }
-                    assert!(st.shows(&format!("keys: {} style", style.name())), "{at}");
-                    let keyboard = platform != Platform::Touch;
+                    assert!(lines.len() > 8, "{at}");
+                    let style_words = format!("Control style: {}", style_name(style));
+                    assert!(b.st.shows(&style_words), "{at}: {}", b.st.dump());
                     let native = platform == Platform::Native;
-                    assert_eq!(st.shows("the game master's page"), gm && native, "{at}");
-                    assert!(!st.shows("the journey map"), "{at}");
-                    // A keyboard's page names no finger's control, and the other way round.
-                    assert_eq!(st.shows("W A S D"), keyboard, "{at}");
-                    assert_eq!(st.shows("reload"), style == Style::Fps && keyboard, "{at}");
+                    assert_eq!(b.st.shows("Game master"), gm && native, "{at}");
+                    assert!(!b.st.shows("Journey map"), "{at}");
+                    let keyboard = platform != Platform::Touch;
+                    assert_eq!(b.st.seen.iter().any(|s| s.text == "W"), keyboard, "{at}");
+                    assert_eq!(
+                        b.st.shows("Reload"),
+                        style == keys::Style::Fps && keyboard,
+                        "{at}"
+                    );
+                    // No two texts of the page overlap (a long line and the next column).
+                    let texts: Vec<_> =
+                        b.st.seen
+                            .iter()
+                            .filter(|s| s.kind == SeenKind::Label && !s.text.is_empty())
+                            .collect();
+                    for (i, a) in texts.iter().enumerate() {
+                        for other in &texts[i + 1..] {
+                            let (p, q) = (a.rect, other.rect);
+                            let apart = p.x + p.w <= q.x
+                                || q.x + q.w <= p.x
+                                || p.y + p.h <= q.y
+                                || q.y + q.h <= p.y;
+                            // (A cap's letter lies on its cap: the same rectangle.)
+                            assert!(apart || p == q, "{at}: {:?} over {:?}", a.text, other.text);
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/// The controls follow a change of style made while the page is up (a live build change,
+/// `BuildApplied`): the app hands the style in every frame.
+#[test]
+fn the_controls_follow_the_style_while_they_are_up() {
+    let mut b = Bench::new();
+    b.click("menu.keys", None);
+    assert_eq!(b.menu.page, Page::Keys);
+    b.idle(None);
+    assert!(b.st.shows("Control style: Action") && b.st.shows("Dodge (while Dash is ready)"));
+    b.offers.style = keys::Style::Rpg;
+    b.idle(None);
+    assert!(b.st.shows("Control style: Classic") && b.st.shows("Next enemy in sight"));
+    assert!(!b.st.shows("Dodge (while Dash is ready)"));
+    b.click("keys.close", None);
+    assert_eq!(b.menu.page, Page::Main);
+}
+
+#[test]
+fn travel_picks_the_next_stages_place_and_never_a_locked_one() {
+    // A character who has beaten the Yard: the Gate is next, in the Dungeon.
+    let hub = hub(&["arrival", "yard"]);
+    let mut b = Bench::new();
+    b.click("menu.travel", Some(&hub));
+    assert_eq!(b.menu.page, Page::Travel);
+    assert!(matches!(
+        hub.asked.borrow()[..],
+        [
+            PlayerRequest::ListZones { session: S },
+            PlayerRequest::Characters { session: S }
+        ]
+    ));
+    b.idle(Some(&hub));
+    b.tidy("travel");
+    let row = |b: &Bench, zone: &str| b.st.find_id(&format!("travel.row.{zone}")).unwrap().clone();
+    assert!(
+        row(&b, "dungeon").picked,
+        "the next stage's place is picked"
+    );
+    assert!(b.st.shows("Your next stage") && b.st.shows("You are here"));
+    assert!(b.st.shows("7 players") && b.st.shows("Dungeon"));
+    // The arena asks for the Warden or the Rite: the row says when it opens.
+    assert!(
+        b.st.shows("Opens after the Warden or the Rite."),
+        "{}",
+        b.st.dump()
+    );
+    assert_eq!(
+        b.click("travel.go", Some(&hub)),
+        MenuAction::Travel("dungeon".into())
+    );
+    // The card stays for the answer, saying where it goes; Go is off meanwhile.
+    b.idle(Some(&hub));
+    assert!(b.st.shows("Travelling to the Dungeon..."));
+    assert!(b.st.find_id("travel.go").unwrap().off);
+    assert_eq!(b.key(Key::Enter, Some(&hub)), MenuAction::None);
+    // The zone refuses: the card says so in the table's words, and Go is on again.
+    assert!(b.menu.travel.refused("that zone is full"));
+    b.idle(Some(&hub));
+    assert!(b.st.shows("The Dungeon is full. Try again in a moment."));
+    assert!(!b.st.find_id("travel.go").unwrap().off);
+    assert!(!b.menu.travel.refused("late"), "nothing was waiting");
+    // Asked again and let in: the place changes under the card, which closes.
+    assert_eq!(
+        b.key(Key::Enter, Some(&hub)),
+        MenuAction::Travel("dungeon".into())
+    );
+    b.here = "dungeon";
+    assert_eq!(b.idle(Some(&hub)), MenuAction::Resume);
+}
+
+#[test]
+fn a_locked_place_says_when_it_opens_and_cannot_be_gone_to() {
+    let hub = hub(&["arrival"]);
+    let mut b = Bench::new();
+    // At the arena's door: the card opens on what can be gone to, not on the door's zone.
+    b.menu = GameMenu::at_sign(&hub, S, Some("arena".into()));
+    b.idle(Some(&hub));
+    b.idle(Some(&hub));
+    b.tidy("the card at a door");
+    let picked =
+        |b: &Bench, zone: &str| b.st.find_id(&format!("travel.row.{zone}")).unwrap().picked;
+    assert!(!picked(&b, "arena") && picked(&b, "dungeon"));
+    // Picked by hand: Go is off and says the lock's sentence, as the row and the card do.
+    b.click("travel.row.arena", Some(&hub));
+    b.idle(Some(&hub));
+    assert!(picked(&b, "arena"));
+    let go = b.st.find_id("travel.go").unwrap().clone();
+    assert!(go.off && go.text.contains("Opens after the Warden or the Rite."));
+    assert_eq!(b.key(Key::Enter, Some(&hub)), MenuAction::None);
+    assert_eq!(b.click("travel.go", Some(&hub)), MenuAction::None);
+    // Here is not somewhere to go either.
+    b.click("travel.row.town", Some(&hub));
+    b.idle(Some(&hub));
+    let go = b.st.find_id("travel.go").unwrap().clone();
+    assert!(go.off && go.text.contains("You are here"));
+    // Opened at a sign, closing it closes the menu; from the menu it goes back there.
+    assert_eq!(b.click("travel.close", Some(&hub)), MenuAction::Resume);
+    assert_eq!(b.key(Key::Escape, Some(&hub)), MenuAction::Resume);
+    b.menu = GameMenu::default();
+    b.click("menu.travel", Some(&hub));
+    assert_eq!(b.key(Key::Escape, Some(&hub)), MenuAction::None);
+    assert_eq!(b.menu.page, Page::Main);
+}
+
+#[test]
+fn the_lock_is_what_the_hub_asks_and_opens_on_any_one_of_it() {
+    // The Warden has fallen and the rite is not done: the arena is open (the hub lets in
+    // on either, PR 125), and at its door it is the pick.
+    let open = hub(&["arrival", "yard", "gate", "hall", "antechamber", "warden"]);
+    let mut b = Bench::new();
+    b.menu = GameMenu::at_sign(&open, S, Some("arena".into()));
+    b.idle(Some(&open));
+    b.idle(Some(&open));
+    assert!(!b.st.shows("Opens after the Warden or the Rite."));
+    // (The journey's next stage, the Rite, is in the Dungeon: that is the pick.)
+    assert!(b.st.find_id("travel.row.dungeon").unwrap().picked);
+    b.click("travel.row.arena", Some(&open));
+    assert_eq!(
+        b.click("travel.go", Some(&open)),
+        MenuAction::Travel("arena".into())
+    );
+    // A zone that asks for one trial says one; the zone's refusal of a lock says the same.
+    let mut one = hub(&["arrival"]);
+    one.arena_asks = vec!["rite".into()];
+    let mut b = Bench::new();
+    b.menu = GameMenu::at_sign(&one, S, None);
+    b.idle(Some(&one));
+    b.idle(Some(&one));
+    assert!(b.st.shows("Opens after the Rite."), "{}", b.st.dump());
+    // A trial the journey has no stage for: locked, in a word.
+    let mut odd = hub(&["arrival"]);
+    odd.arena_asks = vec!["skirmish".into()];
+    let mut b = Bench::new();
+    b.menu = GameMenu::at_sign(&odd, S, None);
+    b.idle(Some(&odd));
+    b.idle(Some(&odd));
+    assert!(b.st.shows("Locked") && !b.st.shows("skirmish"));
+}
+
+/// The app chooses a frame's scale for a window 340 dots wide: in a frame of 1024 by 768
+/// that is two pixels a dot, 512 dots across, and the controls and the card are wider.
+/// They ask for their room (`Ui::fit_window`) and are drawn whole, a pixel a dot.
+#[test]
+fn a_small_frame_steps_its_scale_down_for_the_wide_pages() {
+    let hub = hub(&["arrival"]);
+    let mut b = Bench::new();
+    b.size = (1024.0, 768.0);
+    b.need = 340.0;
+    assert_eq!(crate::ui::scale_for(b.size, b.need, 0), 2.0);
+    for page in [Page::Keys, Page::Travel, Page::Settings, Page::Main] {
+        b.menu.page = page;
+        if page == Page::Travel {
+            b.menu.travel.open(&hub, S, None, false);
+        }
+        for _ in 0..2 {
+            b.idle(Some(&hub));
+            b.tidy(page.name());
+        }
+        // (Two columns still: the windows' heading stands right of the hands'.)
+        if page == Page::Keys {
+            let at = |id: &str| b.st.find_id(id).expect("a heading").rect;
+            assert!(at("keys.group.windows").x > at("keys.group.move").x + 200.0);
+            assert_eq!(at("keys.group.windows").y, at("keys.group.move").y);
+        }
+    }
+}
+
 #[test]
 fn every_page_is_whole_at_every_size() {
-    let hub = Zones(RefCell::new(Vec::new()));
-    for size in crate::ui::tests::SIZES {
-        let (mut menu, mut st, mut set) =
-            (GameMenu::default(), UiState::default(), Settings::default());
-        for page in [Page::Main, Page::Travel, Page::Settings, Page::Keys] {
-            menu.page = page;
-            if page == Page::Travel {
-                menu.wait = Some(hub.call(PlayerRequest::ListZones { session: S }));
+    let hub = hub(&["arrival"]);
+    for size in SIZES {
+        for platform in [Platform::Native, Platform::Touch] {
+            let mut b = Bench::new();
+            b.size = size;
+            b.offers = Offers {
+                gm: true,
+                platform,
+                ..ALL
+            };
+            for page in [Page::Main, Page::Travel, Page::Settings, Page::Keys] {
+                b.menu.page = page;
+                if page == Page::Travel {
+                    b.menu.travel.open(&hub, S, None, false);
+                }
+                // Twice: the first frame of the card takes the hub's answers.
+                for _ in 0..2 {
+                    b.idle(Some(&hub));
+                    b.tidy(&format!("{} at {size:?} on {platform:?}", page.name()));
+                }
             }
-            // Twice: the first frame of the travel page takes the hub's answer.
-            for _ in 0..2 {
-                let mut canvas = Recorder::new(size.0, size.1);
-                let input = UiInput::default();
-                let mut ui = Ui::begin(&mut canvas, &mut st, &input, page.name(), 300.0);
-                menu.frame(&mut ui, Some((&hub, S)), ALL, "town", &mut set);
-                ui.end();
-                crate::ui::tests::tidy(&canvas, &st, 300.0);
-                // Nothing a page says is cut short (two lines of the keys page were,
-                // at every size, and no test looked).
-                assert!(
-                    st.clipped.is_empty(),
-                    "{} at {size:?}: {:?}",
-                    page.name(),
-                    st.clipped
-                );
-            }
+            // A browser's menu: fullscreen is a row, quitting is the tab's.
+            b.menu.page = Page::Main;
+            b.offers.page_fullscreen = Some(true);
+            b.offers.quit = false;
+            b.idle(Some(&hub));
+            b.tidy("a browser's menu");
         }
         // The screen of a client with no hub to talk to, with paths as long as they
         // get: none named, and one named whose certificate is not there.
+        let mut st = UiState::default();
         let settings = "/home/somebody-with-a-long-name/.config/gamengine/settings.toml";
         for why in [
             None,
@@ -357,18 +632,20 @@ fn every_page_is_whole_at_every_size() {
                 "The hub's certificate (/home/somebody-with-a-long-name/games/gamengine/hub-cert.der) cannot be read: No such file or directory (os error 2).",
             ),
         ] {
-            let mut canvas = Recorder::new(size.0, size.1);
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
             let input = UiInput::default();
-            let mut ui = Ui::begin(&mut canvas, &mut st, &input, "title", 300.0);
+            let mut ui = Ui::begin(&mut canvas, &mut st, &input, "title", 340.0);
             let what = Title {
                 settings: settings.into(),
                 why: why.map(str::to_string),
             };
             assert_eq!(title(&mut ui, &what), None);
             ui.end();
-            crate::ui::tests::tidy(&canvas, &st, 300.0);
-            assert!(st.shows("or with --hub."));
-            assert!(st.shows(why.unwrap_or("No hub is named")));
+            tidy(&canvas, &st, 340.0);
+            // A player's words; the paths and the certificate's trouble are the log's.
+            assert!(st.shows("No game server is set up"));
+            assert!(!st.shows("hub") && !st.shows("certificate"));
+            assert!(st.find_id("title.walk_around_offline").is_some());
             assert!(st.clipped.is_empty(), "{:?}", st.clipped);
         }
     }

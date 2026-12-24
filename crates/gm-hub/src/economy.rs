@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
 use gm_core::matrix::Gear;
-use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, LADDER, PLACE_NAMES};
+use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, PLACE_NAMES};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
 
@@ -304,6 +304,9 @@ pub struct Economy {
     pool: PgPool,
     /// The stack templates (MODES.md 11.1), from the content.
     pub stacks: StackCaps,
+    /// The journey's stages (START.md 5), from the content: what each opens and pays
+    /// (`ladder::ladder_of`). None known: nothing is locked and nothing is paid.
+    pub ladder: Vec<crate::ladder::Step>,
     /// The trade window's accept cooldown (ECONOMY.md 6); 3 s in production.
     pub trade_cooldown: Duration,
     /// An accept is taken only while both characters play in one zone (ECONOMY.md 6);
@@ -515,7 +518,27 @@ async fn move_item_stacking(
 
 // ---------- holders ----------
 
+/// The id a select finds, if any.
+async fn found_id(
+    tx: &mut Tx<'_>,
+    query: sqlx::query::Query<'_, Postgres, sqlx::postgres::PgArguments>,
+) -> Result<Option<i64>, EconError> {
+    query
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(internal)?
+        .map(|r| r.try_get("id").map_err(internal))
+        .transpose()
+}
+
+/// A character's inventory, made if it has none. Looked for first, here and in the two
+/// below: an `insert ... on conflict do nothing` waits for any transaction that has changed
+/// the row it conflicts with, and a wait outside `lock_holders`' order is a deadlock.
 pub(crate) async fn character_holder(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
+    const FIND: &str = "select id from holders where kind = 'character' and character_id = $1";
+    if let Some(id) = found_id(tx, sqlx::query(FIND).bind(character)).await? {
+        return Ok(id);
+    }
     sqlx::query("insert into holders (kind, character_id, capacity) values ('character', $1, $2) on conflict do nothing")
         .bind(character)
         .bind(INVENTORY_SLOTS)
@@ -525,14 +548,9 @@ pub(crate) async fn character_holder(tx: &mut Tx<'_>, character: i64) -> Result<
             sqlx::Error::Database(ref d) if d.is_foreign_key_violation() => EconError::NotFound,
             e => internal(e),
         })?;
-    sqlx::query("select id from holders where kind = 'character' and character_id = $1")
-        .bind(character)
-        .fetch_optional(&mut **tx)
-        .await
-        .map_err(internal)?
-        .ok_or(EconError::NotFound)?
-        .try_get("id")
-        .map_err(internal)
+    found_id(tx, sqlx::query(FIND).bind(character))
+        .await?
+        .ok_or(EconError::NotFound)
 }
 
 async fn account_of(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
@@ -547,35 +565,35 @@ async fn account_of(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
 }
 
 async fn storage_holder(tx: &mut Tx<'_>, character: i64) -> Result<i64, EconError> {
+    const FIND: &str = "select id from holders where kind = 'storage' and account_id = $1";
     let account = account_of(tx, character).await?;
+    if let Some(id) = found_id(tx, sqlx::query(FIND).bind(account)).await? {
+        return Ok(id);
+    }
     sqlx::query("insert into holders (kind, account_id, capacity) values ('storage', $1, $2) on conflict do nothing")
         .bind(account)
         .bind(STORAGE_SLOTS)
         .execute(&mut **tx)
         .await
         .map_err(internal)?;
-    sqlx::query("select id from holders where kind = 'storage' and account_id = $1")
-        .bind(account)
-        .fetch_one(&mut **tx)
-        .await
-        .map_err(internal)?
-        .try_get("id")
-        .map_err(internal)
+    found_id(tx, sqlx::query(FIND).bind(account))
+        .await?
+        .ok_or(EconError::Internal)
 }
 
 async fn ground_holder(tx: &mut Tx<'_>, zone: &str) -> Result<i64, EconError> {
+    const FIND: &str = "select id from holders where kind = 'ground' and zone = $1";
+    if let Some(id) = found_id(tx, sqlx::query(FIND).bind(zone)).await? {
+        return Ok(id);
+    }
     sqlx::query("insert into holders (kind, zone) values ('ground', $1) on conflict do nothing")
         .bind(zone)
         .execute(&mut **tx)
         .await
         .map_err(internal)?;
-    sqlx::query("select id from holders where kind = 'ground' and zone = $1")
-        .bind(zone)
-        .fetch_one(&mut **tx)
-        .await
-        .map_err(internal)?
-        .try_get("id")
-        .map_err(internal)
+    found_id(tx, sqlx::query(FIND).bind(zone))
+        .await?
+        .ok_or(EconError::Internal)
 }
 
 /// `(source, sink)`.
@@ -685,26 +703,6 @@ pub(crate) async fn weapon_in(
         ))
     })
     .transpose()
-}
-
-/// The ladder's cells the character has not earned: a step opens its cell once its trial and
-/// every step's before it have passed (SKILLS.md 5).
-async fn locked_in(tx: &mut Tx<'_>, character: i64) -> Result<u8, EconError> {
-    let steps: Vec<&str> = LADDER.iter().map(|(trial, _)| *trial).collect();
-    let passed: Vec<String> =
-        sqlx::query_scalar("select trial from trials where character_id = $1 and trial = any($2)")
-            .bind(character)
-            .bind(&steps)
-            .fetch_all(&mut **tx)
-            .await
-            .map_err(internal)?;
-    let earned = LADDER
-        .iter()
-        .take_while(|(trial, _)| passed.iter().any(|p| p == trial))
-        .count();
-    Ok(LADDER[earned..]
-        .iter()
-        .fold(0, |bits, (_, cell)| bits | cell))
 }
 
 /// The journey (START.md 5): every trial the character has passed, by key, and whether
@@ -1119,6 +1117,7 @@ impl Economy {
         Economy {
             pool,
             stacks: StackCaps::new(),
+            ladder: Vec::new(),
             trade_cooldown: Duration::from_secs(3),
             trades_need_a_zone: true,
         }
@@ -1436,7 +1435,7 @@ impl Economy {
         let stacks = stacks_in(&mut tx, character, &self.stacks).await?;
         let bar = bar_in(&mut tx, character, &stacks).await?;
         let essence = essence_in(&mut tx, character).await?;
-        let locked = locked_in(&mut tx, character).await?;
+        let locked = crate::ladder::locked_in(&mut tx, character, &self.ladder).await?;
         let journey = journey_in(&mut tx, character).await?;
         let build_seq: Option<i64> =
             sqlx::query_scalar("select build_seq from characters where id = $1")
