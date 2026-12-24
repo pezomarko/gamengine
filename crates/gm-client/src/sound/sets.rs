@@ -5,7 +5,7 @@
 //! knows no set and hears no ability's beat (CONTENT.md 1.4).
 
 use gm_core::build::{ContentPack, Kit, script_duration};
-use gm_core::vocab::Verb;
+use gm_core::vocab::{Trigger, Verb};
 use gm_model::manifest::Manifest;
 use gm_model::sound::{BEATS, Beat, Cue, RATE, VERBS, samples, verb_index};
 
@@ -40,6 +40,8 @@ struct Known {
     set: Option<u16>,
     verb: u8,
     cast: u32,
+    /// Its first step is a bolt that bursts into an area where it meets something.
+    bursts: bool,
 }
 
 /// Whose a beat is: an ability of the zone's pack (`acting`: its id, from 1), a slot of the
@@ -143,6 +145,8 @@ impl Book {
                             Some(Verb::MeleeArc(_)) => 0,
                             _ => script_duration(&d.ability),
                         },
+                        bursts: matches!(first, Some(Verb::Projectile(p))
+                            if p.on_hit.iter().any(|t| matches!(t, Trigger::Area(_)))),
                     }
                 })
                 .collect();
@@ -180,6 +184,25 @@ impl Book {
     /// The verb of an ability's first step, when the client knows the ability.
     pub fn verb(&self, of: Of) -> Option<u8> {
         self.known(of).map(|k| k.verb)
+    }
+
+    /// Whether an ability's row names a set of its own: its beats are heard by the rules of
+    /// the beats (SOUND.md 3: the own cast from its first tick and its release at its
+    /// release, a cut, a bolt that bursts heard once, a body an area caught), where a row
+    /// heard by the verbs' sets keeps the rules those sets are the sound of (today's).
+    pub fn named(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.set.is_some())
+    }
+
+    /// Whether an ability is a bolt that bursts into an area (the Fireball).
+    pub fn bursts(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.bursts)
+    }
+
+    /// The ticks an ability's cast runs before it is let go, at the zone's rate; 0 for a
+    /// blow or an ability not known.
+    pub fn cast_ticks(&self, of: Of) -> u32 {
+        self.known(of).map_or(0, |k| k.cast)
     }
 
     /// The line `beat` plays for `of`, from its row's set, else from the set of the verb
@@ -638,6 +661,223 @@ mod tests {
         });
         s.take(Vec3::ZERO);
         assert!(s.stops().is_empty());
+    }
+
+    /// A test set of a cast's beats (SOUND.md 2.1): its charge to its release, stopped there
+    /// or at its cut, a cut, a release, an impact on the world and on a body (with a layer),
+    /// named by the rows `keys` of the committed bundle's manifest.
+    fn cast_sets(keys: &[&str]) -> Manifest {
+        let mut m = own_sets();
+        m.sounds.push(SoundSetEntry {
+            key: "test/cast".into(),
+            lines: vec![
+                SoundLine {
+                    charge: true,
+                    stop: vec!["release".into(), "cut".into()],
+                    ..line("cast", "cast", 1.0, 0.5)
+                },
+                line("cut", "blip", 1.3, 0.5),
+                line("release", "chime", 1.0, 0.8),
+                SoundLine {
+                    layer: Some(SoundLayer {
+                        patch: "burst".into(),
+                        pitch: 1.0,
+                        gain: 0.6,
+                    }),
+                    ..line("impact", "impact", 0.8, 1.0)
+                },
+                line("impact_body", "impact", 1.1, 0.85),
+            ],
+        });
+        for key in keys {
+            m.abilities
+                .iter_mut()
+                .find(|a| a.key == *key)
+                .expect("a row of the content")
+                .sound = Some("test/cast".into());
+        }
+        m
+    }
+
+    fn me() -> OwnNow {
+        OwnNow {
+            id: 1,
+            pos: Vec3::ZERO,
+            on_ground: true,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        }
+    }
+
+    fn fire(ability: u8) -> Action {
+        Action::Fire {
+            ability,
+            step: 0,
+            turn: (0.0, 0.0),
+            kick: (0.0, 0.0),
+            cone_deg: 0.0,
+            headshot: 1.0,
+            target: 0,
+        }
+    }
+
+    /// SOUND.md 3 (AP6a): the own cast of a row that names a set is heard from its first
+    /// tick (`own_casts`' `Began`, its `cast`, the charge pitched to end on the release), and
+    /// is let go by its `release`, which stops the charge; a cast stopped before it was let
+    /// go is cut: its `cut` plays and the charge stops. A row heard by the verbs' sets (the
+    /// crossbow's) is heard as before: nothing at its first tick, its `cast` as it is let go.
+    #[test]
+    fn the_own_cast_is_heard_from_its_first_tick_and_cut_or_let_go() {
+        use crate::sound::cues::{OwnCast, Rule};
+        use gm_core::build::{Build, Sheet};
+        let pack = test_content::pack(TickRate::COMBAT);
+        let build = Build {
+            primary: pack.find("crossbow").unwrap(),
+            secondary: pack.find("firebolt").unwrap(),
+            ..test_content::phase2_build(&pack)
+        };
+        let sheet = Sheet::new(build, &pack, 0);
+        let slot = |key: &str| {
+            let id = pack.find(key).unwrap() + 1;
+            sheet
+                .kit
+                .abilities
+                .iter()
+                .position(|a| a.id.0 == id)
+                .unwrap() as u8
+        };
+        let (crossbow, firebolt) = (slot("crossbow"), slot("firebolt"));
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&cast_sets(&["firebolt"])), Some(&pack));
+        s.book.kit(&sheet.kit);
+        s.own(0.0, me(), &[], &[]);
+        let rules = |h: &[Heard]| h.iter().map(|h| (h.rule, h.cue)).collect::<Vec<_>>();
+        // The first tick: the charge, a voice a later beat stops.
+        s.own_casts(&[(10, OwnCast::Began(firebolt))]);
+        let cast = s.take(Vec3::ZERO);
+        assert_eq!(rules(&cast), [(Rule::OwnCast, Cue::Cast)]);
+        let ticks = s.book.cast_ticks(Of::Kit(firebolt));
+        let charge = samples(&Cue::Cast.patch()) as f32 / RATE as f32 / (ticks as f32 * DT);
+        assert_eq!((cast[0].pitch, cast[0].at), (charge, None));
+        assert_ne!(cast[0].voice, 0);
+        // Let go: its release, and its charge stopped.
+        s.own(0.2, me(), &[], &[(10 + ticks, fire(firebolt))]);
+        assert_eq!(rules(&s.take(Vec3::ZERO)), [(Rule::OwnShot, Cue::Chime)]);
+        assert_eq!(s.stops(), [(cast[0].voice, Cue::Cast)]);
+        // Cut before it was let go: its cut, its charge stopped; nothing more when it ends.
+        s.own_casts(&[
+            (40, OwnCast::Began(firebolt)),
+            (44, OwnCast::Stopped(firebolt)),
+        ]);
+        let cut = s.take(Vec3::ZERO);
+        assert_eq!(
+            rules(&cut),
+            [(Rule::OwnCast, Cue::Cast), (Rule::OwnCut, Cue::Blip)]
+        );
+        assert_eq!(s.stops(), [(cut[0].voice, Cue::Cast)]);
+        // The crossbow, of the verbs' sets: today's rule.
+        s.own_casts(&[(60, OwnCast::Began(crossbow))]);
+        assert!(
+            s.take(Vec3::ZERO).is_empty(),
+            "no first tick for a row without a set"
+        );
+        s.own(0.5, me(), &[], &[(70, fire(crossbow))]);
+        assert_eq!(rules(&s.take(Vec3::ZERO)), [(Rule::OwnShot, Cue::Cast)]);
+    }
+
+    /// SOUND.md 3 (AP6a): another body's cast is cut when its stance leaves the cast before
+    /// it could have let it go (its first sample's tick and its cast's ticks, a far band's
+    /// interval of slack): its `cut` plays and its charge stops. A cast that ran its course,
+    /// or left it within the slack, is no cut.
+    #[test]
+    fn another_body_s_cast_cut_is_heard_and_stops_its_charge() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let firebolt = pack.find("firebolt").unwrap() as u16 + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&cast_sets(&["firebolt"])), Some(&pack));
+        let ticks = s.book.cast_ticks(Of::Pack(firebolt));
+        assert!(ticks > 8, "{ticks}");
+        let cues = |h: Vec<Heard>| h.iter().map(|h| h.cue).collect::<Vec<_>>();
+        // Staggered two ticks in.
+        s.sample(body(4, 1, 0.0, anim::IDLE, 0));
+        s.sample(body(4, 2, 0.0, anim::CAST, firebolt));
+        let charge = s.take(Vec3::ZERO);
+        s.sample(body(4, 4, 0.0, anim::STAGGER, 0));
+        assert_eq!(cues(s.take(Vec3::ZERO)), [Cue::Blip, Cue::Stagger]);
+        assert_eq!(s.stops(), [(charge[0].voice, Cue::Cast)]);
+        // Its course run (the stance leaves the cast on its release tick), or left within
+        // the slack of a late first sample: no cut.
+        for end in [2 + ticks, 2 + ticks - 6] {
+            s.sample(body(4, 100, 0.0, anim::IDLE, 0));
+            s.sample(body(4, 102, 0.0, anim::CAST, firebolt));
+            s.take(Vec3::ZERO);
+            s.sample(body(4, 100 + end, 0.0, anim::IDLE, 0));
+            assert!(s.take(Vec3::ZERO).is_empty(), "left at {end}");
+            s.stops();
+        }
+    }
+
+    /// SOUND.md 3 (AP6a), for rows that name a set: a bolt that bursts into an area is heard
+    /// once, by its area's `impact`, not again where the bolt went (another body's
+    /// Fireball); the own body's area is heard as it is let go and its copy from the zone is
+    /// not heard again, nor the area of an own bolt heard where its drawn flight ended. Rows
+    /// heard by the verbs' sets hear both, as before.
+    #[test]
+    fn a_thing_of_a_named_row_is_heard_once() {
+        use crate::sound::cues::Rule;
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).unwrap() as u16 + 1;
+        let fireball = id("fireball");
+        let bolt = |sid: u32, tick: u32, x: f32| Sample {
+            kind: Kind::Projectile,
+            owner: 3,
+            harmful: true,
+            dir: Vec3::X,
+            ..body(sid, tick, x, 0, 0)
+        };
+        let area = |sid: u32, tick: u32, owner: u32, def: u32| Sample {
+            kind: Kind::Area,
+            owner,
+            harmful: true,
+            def,
+            ..body(sid, tick, 900.0, 0, 0)
+        };
+        let wall = |from: Vec3, to: Vec3| from.x < 900.0 && to.x >= 900.0;
+        for named in [true, false] {
+            let keys: &[&str] = if named {
+                &["fireball", "flame_burst"]
+            } else {
+                &[]
+            };
+            let mut s = Scene::new(DT);
+            s.book = Book::new(Some(&cast_sets(keys)), Some(&pack));
+            let rules = |s: &mut Scene| {
+                s.take(Vec3::ZERO)
+                    .iter()
+                    .map(|h| (h.rule, h.cue))
+                    .collect::<Vec<_>>()
+            };
+            s.sample(body(3, 1, 200.0, anim::CAST, fireball));
+            s.sample(bolt(41, 20, 880.0));
+            s.sample(bolt(41, 21, 890.0));
+            rules(&mut s);
+            s.removed(41, &wall);
+            s.sample(area(50, 22, 3, 0));
+            let heard = rules(&mut s);
+            if named {
+                assert_eq!(
+                    heard,
+                    [(Rule::AreaMade, Cue::Impact), (Rule::AreaMade, Cue::Burst)],
+                    "once, by its area"
+                );
+            } else {
+                assert_eq!(
+                    heard,
+                    [(Rule::BoltGone, Cue::Impact), (Rule::AreaMade, Cue::Burst)]
+                );
+            }
+        }
     }
 
     /// Review RA1, finding M1 (its test `ra1_a_layer_is_heard_without_its_line`, made to

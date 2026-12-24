@@ -215,7 +215,7 @@ the client hears them yet (3 says from what):
 | `impact`, `impact_body` | a bolt or an area met the world (or ended where what it met is not known); a bolt met a body, heard where it ended | both |
 | `hit`, `caught` | the zone's word that a blow took health, on the drawn blow; each body an area caught, from its word | the hit |
 | `mark`, `pulse`, `ends` | a status lands; a lasting status's pulse (a Burn's); it ends | not yet |
-| `cut`, `refused` | a cast cut off before its release; a press refused | not yet |
+| `cut`, `refused` | a cast cut off before its release; a press refused | the cut |
 | `open`, `parried`, `whiff` | a guard's window opens; it turned a blow; it closed on nothing | the parried |
 
 A beat no cue makes yet is read, checked and kept in the manifest, and plays nothing: the
@@ -282,8 +282,22 @@ Which ability a beat is of:
   `acting` (`Hit` names no ability: A1 3.3's W1, not taken).
 
 An area is a spell's `release` where it lands, and the `impact` of the bolt that made it
-when its ability's first step is a bolt (the Fireball's). The own body's cast is heard as it
-is let go (its `cast` beat at its release: nothing marks the own cast's first tick yet).
+when its ability's first step is a bolt (the Fireball's).
+
+**A row that names a set of its own is heard by the rules of the beats** (since 2026-12-24,
+AP6a; FEEL.md 9): the own body's cast from its first tick (its `cast`: the tick its
+prediction began the script, `App::predict`), let go by its `release` at the release tick,
+and cut by its `cut` when its script stops before it was let go (the zone's stagger, a
+refusal, a death); another body's cast cut likewise when its stance leaves the cast before
+it could have let it go (its first `CAST` sample's tick and the cast's ticks, with a far
+band's interval of slack, 6 ticks at 64 Hz and 2 at 20 Hz). A thing of it is heard once:
+another body's bolt that bursts into an area by its area's `impact` and not where the bolt
+went; the zone's copy of an own area the prediction cast, or of an own bolt's area whose
+drawn flight ended, not again. **A row heard by the verbs' sets keeps the rules those sets
+are the sound of**: its own cast is heard as it is let go (its `cast` beat at its release),
+its bolt that bursts at its end and at its area, its own area's copy when it comes; so the
+sound of every row without a set is today's, to the bit (the scripted fight's hash). A set
+without a line for a beat hears nothing of it (the verbs' sets have no `cut`).
 
 | Change in a body's samples | Cue |
 |---|---|

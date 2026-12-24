@@ -19,6 +19,9 @@ pub(crate) struct Online {
     pub(super) worn: gm_core::build::Worn,
     pub(super) build_name: String,
     pub(super) accumulator: f32,
+    /// The own script the prediction ran at its last tick (its slot, its first tick, its
+    /// end): what tells the sound a cast began or was stopped (`App::predict`).
+    pub(super) own_script: Option<(u8, u32, u32)>,
     pub(super) prev_origin: Vec3,
     pub(super) curr_origin: Vec3,
     pub(super) last_snapshot: Instant,
@@ -323,6 +326,7 @@ pub(super) fn online(
         team: 0,
         build_name: String::new(),
         accumulator: 0.0,
+        own_script: None,
         prev_origin: sim.curr.origin,
         curr_origin: sim.curr.origin,
         last_snapshot: Instant::now(),
@@ -375,6 +379,8 @@ struct Predicted {
     /// The client tick of each.
     own_ticks: Vec<u32>,
     own_travel: f32,
+    /// The own scripts begun and stopped by the frame's ticks (`cues::OwnCast`).
+    own_casts: Vec<(u32, crate::sound::cues::OwnCast)>,
     rpg: bool,
     rpg_bodies: Vec<crate::rpg::Body>,
     scripted: bool,
@@ -1827,6 +1833,7 @@ impl App {
         let mut own_actions: Vec<gm_core::sim::Action> = Vec::new();
         let mut own_ticks: Vec<u32> = Vec::new();
         let mut own_travel = 0.0_f32;
+        let mut own_casts = Vec::new();
         // Space dodges in the action mode (MODES.md 4.6): the kit's dash, while ready.
         let dodge = (c.sheet.kit.mode == gm_core::vocab::Mode::Action)
             .then(|| dodge_slot(&c.sheet.kit, &c.mover, c.tick))
@@ -1927,6 +1934,21 @@ impl App {
             let datagram = c.local_tick(bsp, input);
             own_actions.extend(c.actions.iter().copied());
             own_ticks.resize(own_actions.len(), c.tick);
+            // A script begun, or one stopped before its end, on this tick (or by the
+            // reconciliation before it): the own cast's first tick and its cut (SOUND.md 3).
+            let script = c.mover.script.map(|s| (s.ability, s.started, s.ends));
+            if script.map(|s| (s.0, s.1)) != o.own_script.map(|s| (s.0, s.1)) {
+                use crate::sound::cues::OwnCast;
+                if let Some((slot, _, ends)) = o.own_script
+                    && gm_core::sim::tick_delta(c.tick, ends) < 0
+                {
+                    own_casts.push((c.tick, OwnCast::Stopped(slot)));
+                }
+                if let Some((slot, started, _)) = script {
+                    own_casts.push((started, OwnCast::Began(slot)));
+                }
+            }
+            o.own_script = script;
             if c.mover.mv.on_ground {
                 own_travel += (c.mover.mv.origin - before).truncate().length();
             }
@@ -1965,6 +1987,7 @@ impl App {
             own_actions,
             own_ticks,
             own_travel,
+            own_casts,
             rpg,
             rpg_bodies,
             scripted,
@@ -2530,6 +2553,8 @@ impl App {
                 .copied()
                 .zip(predicted.own_actions.iter().copied())
                 .collect();
+            // The own casts' first ticks and cuts, then what was let go (SOUND.md 3).
+            self.sound.own_casts(&predicted.own_casts);
             self.sound.own(
                 self.clock.started.elapsed().as_secs_f32(),
                 me,

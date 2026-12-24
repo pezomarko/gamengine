@@ -366,6 +366,12 @@ impl Sound {
         self.scene.own(now, o, anims, actions);
     }
 
+    /// The own body's scripts begun and stopped this frame, each with its predicted tick
+    /// (`App::predict`): a cast's first tick, a cast cut (`Scene::own_casts`).
+    pub fn own_casts(&mut self, events: &[(u32, cues::OwnCast)]) {
+        self.scene.own_casts(events);
+    }
+
     /// The own body's prediction this frame: its tick, and the ability of the script it
     /// runs. Its blows are heard when that tick reaches their strike (`Scene::predicted`).
     pub fn predicted(&mut self, tick: u32, script: Option<u8>) {

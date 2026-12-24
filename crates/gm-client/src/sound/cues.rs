@@ -113,6 +113,16 @@ pub enum Struck {
     Parried,
 }
 
+/// What the own body's prediction did with a script this frame, each with the predicted
+/// tick (`App::predict` sees every tick's script): one began (a cast's first tick, SOUND.md
+/// 3), or one stopped before its end (the zone's stagger, a refusal, a death: a cast not
+/// yet let go is cut).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnCast {
+    Began(u8),
+    Stopped(u8),
+}
+
 /// One sound to start.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Heard {
@@ -163,6 +173,11 @@ pub enum Rule {
     OwnArea,
     /// The own blow at its strike: the predicted tick reached its first active tick.
     OwnStrike,
+    /// The own cast's first tick, and a cast of its cut before it was let go.
+    OwnCast,
+    OwnCut,
+    /// Another body's cast cut: its stance left the cast before it could have let it go.
+    CastCut,
     /// The own bolt's drawn flight ended on the world or a body.
     OwnBoltEnd,
     /// The zone's word on the own body: a stagger, a death.
@@ -193,6 +208,9 @@ impl Rule {
             Rule::OwnShot => "own-shot",
             Rule::OwnArea => "own-area",
             Rule::OwnStrike => "own-strike",
+            Rule::OwnCast => "own-cast",
+            Rule::OwnCut => "own-cut",
+            Rule::CastCut => "cast-cut",
             Rule::OwnBoltEnd => "own-bolt-end",
             Rule::OwnStagger => "own-stagger",
             Rule::OwnDeath => "own-death",
@@ -208,7 +226,12 @@ impl Rule {
     /// Whose a cue's key is: the own body's, another body's, a bolt's, an area's, nobody's.
     pub fn whose(self) -> &'static str {
         match self {
-            Rule::Stance | Rule::ParryMet | Rule::Landing | Rule::Step | Rule::WordHit => "body",
+            Rule::Stance
+            | Rule::ParryMet
+            | Rule::Landing
+            | Rule::Step
+            | Rule::WordHit
+            | Rule::CastCut => "body",
             Rule::BoltMade | Rule::BoltGone => "bolt",
             Rule::AreaMade => "area",
             Rule::Screen => "screen",
@@ -232,6 +255,8 @@ struct Seen {
     air_since: Option<f32>,
     peak_z: f32,
     parry_since: Option<f32>,
+    /// A body's cast: the tick of its first `CAST` sample, and its ability.
+    cast_since: Option<(u32, Of)>,
     kind: Kind,
     /// A projectile that is the zone's copy of a shot the own prediction made: heard as it
     /// was let go and where its drawn flight ended (FEEL.md 3.4), so silent itself.
@@ -257,6 +282,7 @@ impl Seen {
             air_since: (!s.on_ground).then_some(at),
             peak_z: s.pos.z,
             parry_since: (s.anim == anim::PARRY).then_some(at),
+            cast_since: None,
             kind: s.kind,
             predicted,
             acting: s.acting,
@@ -299,6 +325,13 @@ pub struct Scene {
     /// hits and an area a bolt made are heard by.
     acted: Option<u8>,
     shot: Option<u8>,
+    /// The own cast under way (its kit's slot) and whether it was let go; the own areas cast
+    /// whose copies from the zone are not heard again (a row that names a set: SOUND.md 3).
+    own_cast: Option<(u8, bool)>,
+    own_areas: Vec<u8>,
+    /// The frame clock (`own`'s `now`), and when an own bolt's drawn flight last ended.
+    now: f32,
+    landed_at: f32,
     heard: Vec<Heard>,
     /// Voices a later beat may stop (SOUND.md 2.1's `stop`): those started (`kept`), those
     /// asked for this frame (`asked`, kept once `take` starts them), and those to stop now.
@@ -340,6 +373,10 @@ impl Scene {
             shots: Vec::new(),
             acted: None,
             shot: None,
+            own_cast: None,
+            own_areas: Vec::new(),
+            now: 0.0,
+            landed_at: f32::NEG_INFINITY,
             heard: Vec::new(),
             kept: Vec::new(),
             asked: Vec::new(),
@@ -360,6 +397,8 @@ impl Scene {
         self.shots.clear();
         self.acted = None;
         self.shot = None;
+        self.own_cast = None;
+        self.own_areas.clear();
         self.heard.clear();
         self.kept.clear();
         self.asked.clear();
@@ -503,6 +542,7 @@ impl Scene {
                 Kind::Area => self.area_of(s.owner, s.def),
             };
             self.seen.insert(s.id, Seen::new(&s, at, predicted, of));
+            let copy = s.kind == Kind::Area && self.own_copy(&s, of);
             match s.kind {
                 // Made here, by somebody in sight: heard where it began (the muzzle: the
                 // own body is the listener), as its ability's release.
@@ -522,7 +562,7 @@ impl Scene {
                 }
                 // An area is a spell's release where it lands; one a bolt makes where it
                 // meets something (the Fireball's) is that bolt's impact.
-                Kind::Area if s.harmful && self.owner_in_sight(s.owner) => {
+                Kind::Area if s.harmful && self.owner_in_sight(s.owner) && !copy => {
                     let beat = if self.book.verb(of) == Some(PROJECTILE) {
                         Beat::Impact
                     } else {
@@ -566,6 +606,26 @@ impl Scene {
         self.thing_of(owner, def)
     }
 
+    /// The zone's copy of an own area whose row names a set (SOUND.md 3, FEEL.md 3.4): heard
+    /// as it was let go (`own`), or where its bolt's drawn flight ended (a Fireball's burst,
+    /// `landed`), and not again; one the prediction did not cast is heard as it comes.
+    fn own_copy(&mut self, s: &Sample, of: Of) -> bool {
+        if self.own_id != Some(s.owner) || !self.book.named(of) {
+            return false;
+        }
+        if self.book.verb(of) == Some(PROJECTILE) {
+            return self.now - self.landed_at < 1.0;
+        }
+        let Of::Kit(slot) = of else { return false };
+        match self.own_areas.iter().position(|&a| a == slot) {
+            Some(i) => {
+                self.own_areas.remove(i);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// The ids known, for whoever checks them against what still exists.
     pub fn known(&self) -> impl Iterator<Item = u32> + '_ {
         self.seen.keys().copied()
@@ -601,6 +661,23 @@ impl Scene {
     fn body_sample(&mut self, seen: &mut Seen, s: &Sample, at: f32) {
         let here = Some(s.pos);
         let acted = Of::acting(s.acting);
+        // A cast whose stance ended before it could have been let go was cut (the zone's
+        // stagger, a refusal, a death: FEEL.md 3 rule 3): its first sample's tick and its
+        // ability's cast, with a far band's interval of slack for a late first sample (6
+        // ticks at 64 Hz, 2 at 20 Hz). A set without a `cut` line hears nothing of it.
+        if seen.anim == anim::CAST
+            && s.anim != anim::CAST
+            && let Some((since, of)) = seen.cast_since.take()
+        {
+            let (cast, slack) = (self.book.cast_ticks(of), (0.1 / self.dt) as u32);
+            if cast > 0 && s.tick + slack < since + cast {
+                let maker = Maker::First(PROJECTILE);
+                self.beat(Rule::CastCut, Beat::Cut, of, maker, here, s.id, s.id);
+            }
+        }
+        if s.anim == anim::CAST && seen.anim != anim::CAST {
+            seen.cast_since = Some((s.tick, acted));
+        }
         if s.anim != seen.anim {
             match (seen.anim, s.anim) {
                 // A swing is heard as the blow begins, from whatever came before it (the
@@ -703,6 +780,11 @@ impl Scene {
         if seen.kind != Kind::Projectile || seen.predicted {
             return;
         }
+        // A bolt that bursts into an area is heard once, by its area's beat, where its row
+        // names a set (the verbs' sets hear the bolt and its area each, as before).
+        if self.book.named(seen.of) && self.book.bursts(seen.of) {
+            return;
+        }
         let way = seen.prev_pos.map_or(Vec3::ZERO, |p| seen.pos - p);
         let on_world = way.length_squared() > 0.0 && hits_world(seen.pos, seen.pos + way * 2.0);
         let on_body = self.beside_a_body(seen.pos);
@@ -730,6 +812,7 @@ impl Scene {
     /// since the last frame, each with the predicted tick it was done on.
     pub fn own(&mut self, now: f32, o: OwnNow, anims: &[(u32, u8)], actions: &[(u32, Action)]) {
         self.own_id = Some(o.id);
+        self.now = now;
         let Some(mut own) = self.own else {
             let anim = anims.last().map_or(anim::IDLE, |&(_, a)| a);
             self.own = Some(OwnSeen {
@@ -763,29 +846,23 @@ impl Scene {
                     }
                     self.shots.push((tick, ability));
                     (self.acted, self.shot) = (Some(ability), Some(ability));
+                    let beat = self.own_release(ability);
                     let maker = Maker::Verb(PROJECTILE);
-                    self.beat(
-                        Rule::OwnShot,
-                        Beat::Cast,
-                        Of::Kit(ability),
-                        maker,
-                        None,
-                        o.id,
-                        o.id,
-                    );
+                    let of = Of::Kit(ability);
+                    self.beat(Rule::OwnShot, beat, of, maker, None, o.id, o.id);
                 }
                 Action::Area { ability, .. } => {
                     self.acted = Some(ability);
+                    let beat = self.own_release(ability);
+                    if beat == Beat::Release {
+                        if self.own_areas.len() == SHOTS_KEPT {
+                            self.own_areas.remove(0);
+                        }
+                        self.own_areas.push(ability);
+                    }
                     let maker = Maker::Verb(AREA);
-                    self.beat(
-                        Rule::OwnArea,
-                        Beat::Cast,
-                        Of::Kit(ability),
-                        maker,
-                        None,
-                        o.id,
-                        o.id,
-                    );
+                    let of = Of::Kit(ability);
+                    self.beat(Rule::OwnArea, beat, of, maker, None, o.id, o.id);
                 }
             }
         }
@@ -834,6 +911,52 @@ impl Scene {
         self.own = Some(own);
     }
 
+    /// The beat the own body lets a cast go by: its `release` where its row names a set
+    /// (SOUND.md 3: its `cast` was its first tick), and the cast let go; else its `cast`,
+    /// heard as it is let go, as the verbs' sets have always been heard.
+    fn own_release(&mut self, ability: u8) -> Beat {
+        if !self.book.named(Of::Kit(ability)) {
+            return Beat::Cast;
+        }
+        if let Some((slot, released)) = &mut self.own_cast
+            && *slot == ability
+        {
+            *released = true;
+        }
+        Beat::Release
+    }
+
+    /// The own body's scripts this frame, as its prediction ran them (`OwnCast`): a cast
+    /// whose row names a set is heard from its first tick (its `cast`), and one stopped
+    /// before it was let go is cut (its `cut`, which stops its charge). Blows are heard at
+    /// their strike (`predicted`); a row heard by the verbs' sets is heard as it is let go
+    /// (`own`), as before.
+    pub fn own_casts(&mut self, events: &[(u32, OwnCast)]) {
+        let me = self.own_id.unwrap_or(0);
+        for &(_, e) in events {
+            match e {
+                OwnCast::Began(slot) => {
+                    let of = Of::Kit(slot);
+                    if !self.book.named(of) || self.book.cast_ticks(of) == 0 {
+                        continue;
+                    }
+                    self.own_cast = Some((slot, false));
+                    let maker = Maker::First(PROJECTILE);
+                    self.beat(Rule::OwnCast, Beat::Cast, of, maker, None, me, me);
+                }
+                OwnCast::Stopped(slot) => {
+                    if self.own_cast == Some((slot, false)) {
+                        let maker = Maker::First(PROJECTILE);
+                        self.beat(Rule::OwnCut, Beat::Cut, Of::Kit(slot), maker, None, me, me);
+                    }
+                    if self.own_cast.is_some_and(|(s, _)| s == slot) {
+                        self.own_cast = None;
+                    }
+                }
+            }
+        }
+    }
+
     /// The own body's prediction this frame: the tick the mover last ran, and the ability
     /// (its slot in the kit) of the script it runs, if any. A blow is heard on the first
     /// frame whose predicted tick has reached the tick it becomes active on: the frame its
@@ -873,6 +996,7 @@ impl Scene {
     /// which `Effects::fly` hands with each end); by the last shot's when that tick is no
     /// longer remembered.
     pub fn landed(&mut self, (at, shot): (Vec3, u32)) {
+        self.landed_at = self.now;
         let beat = if self.beside_a_body(at) {
             Beat::ImpactBody
         } else {
