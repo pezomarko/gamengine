@@ -448,6 +448,20 @@ fn where_a_stage_is_is_the_map_s_word() {
 
 /// What a stage gives is these hands' own; what comes after is lit once bound, and leads
 /// on.
+/// A stage that gives nothing says nothing under its name, and its box ends there: no empty
+/// line (the wrap of an empty text is one line).
+#[test]
+fn a_stage_that_gives_nothing_has_no_empty_line() {
+    let mut b = Bench::new("elder", 2);
+    b.look();
+    let high = |key: &str| {
+        let id = format!("#{}", Id::of("journey.stage", key).as_str());
+        b.st.find(&id).expect("its place").rect.h
+    };
+    let (none, one) = (high("arrival"), high("yard"));
+    assert!(none < one, "arrival {none}, the yard with its line {one}");
+}
+
 #[test]
 fn what_it_gives_and_what_comes_after() {
     let mut b = Bench::new("elder", 2);

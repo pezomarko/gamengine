@@ -145,7 +145,8 @@ pub(super) fn stage<C: Canvas>(
     let gives =
         find("stage", &stage.key, "short").map_or_else(|| v.walk.gives(stage), str::to_string);
     let mut under = wrap_measured(&gives, plan.words_w, |t| ui.measure(Style::Small, t));
-    if under.len() > plan.lines {
+    // (The wrap of an empty text is one empty line.)
+    if gives.is_empty() || under.len() > plan.lines {
         under.clear();
     }
     let tag_under = here && !plan.wide;
