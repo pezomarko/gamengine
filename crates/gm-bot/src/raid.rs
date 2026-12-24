@@ -9,13 +9,59 @@ use glam::Vec3;
 use gm_ai::{AreaSight, Body, Mate, NavGrid, Raider, Request, Role, Senses, objectives};
 use gm_bsp::Bsp;
 use gm_core::build::ContentPack;
+use gm_core::collide::Aabb;
 use gm_core::sim::Input;
 use gm_core::vocab::{ArchetypeFrame, EntityId, Verb};
 use gm_net::client::{ClientState, RenderEntity};
-use gm_net::control::{BodyKind, FromClient, Order, SquadEntry};
+use gm_net::control::{self, BodyKind, FromClient, Journey, SquadEntry};
 use gm_net::snapshot::SpawnInfo;
 
+/// What the journey's order says of a bot on its map (START.md 5, "In order"), by the
+/// same rule the zone and a player's client have it by.
+#[derive(Clone, Debug, Default)]
+pub struct Order {
+    /// The boxes of the rooms shut to it, walls to its own body, and each one's place.
+    pub wards: Vec<(Aabb, String)>,
+    /// The encounters of those rooms.
+    shut: Vec<String>,
+    /// The encounter it has to pass next, when that is fought here.
+    needs: Option<String>,
+}
+
+impl Order {
+    pub fn of(world: &Bsp, map: &str, pack: &ContentPack, journey: &Journey) -> Order {
+        let rooms = world.rooms(pack, map);
+        let shut = gm_bsp::shut_rooms(&rooms, pack, &journey.passed, journey.bound);
+        let shut: Vec<&gm_bsp::Room> = shut.iter().map(|(i, _)| &rooms[*i]).collect();
+        let boxes = |r: &&gm_bsp::Room| -> Vec<(Aabb, String)> {
+            r.boxes.iter().map(|b| (*b, r.place.clone())).collect()
+        };
+        Order {
+            wards: shut.iter().flat_map(boxes).collect(),
+            shut: shut.iter().map(|r| r.encounter.clone()).collect(),
+            needs: gm_bsp::needed_room(&rooms, pack, &journey.passed)
+                .filter(|_| !journey.bound)
+                .map(|i| rooms[i].encounter.clone()),
+        }
+    }
+}
+
+/// How long a bot waits for creatures that were on their way back to be fought, in ticks
+/// of the combat rate: ten seconds.
+const STAY_TICKS: u32 = 640;
+
+struct Stays {
+    encounter: String,
+    /// They are not fought by this tick: nobody came.
+    until: Option<u32>,
+}
+
 pub struct Raid {
+    /// What is shut to it, and what comes first.
+    pub order: Order,
+    /// An encounter it stays for, though it may be past it: its creatures are coming back
+    /// for it or for one of its party (`called`), until they have fallen again.
+    stays: Option<Stays>,
     nav: NavGrid,
     raider: Option<Raider>,
     posts: Vec<(String, Vec3)>,
@@ -77,6 +123,8 @@ impl Raid {
         let posts: Vec<(String, Vec3)> =
             of_it.into_iter().map(|p| (p.encounter, p.origin)).collect();
         Raid {
+            order: Order::default(),
+            stays: None,
             nav: flood(world),
             raider: None,
             posts,
@@ -92,9 +140,65 @@ impl Raid {
         }
     }
 
-    /// Every encounter of the map is cleared.
+    /// Every encounter of the map is cleared, and none of them is still to be passed.
     pub fn done(&self) -> bool {
-        self.raider.as_ref().is_some_and(|r| r.done())
+        self.raider
+            .as_ref()
+            .is_some_and(|r| r.done() && self.first(r).is_none())
+    }
+
+    /// The objective an encounter is: the middle of its posts.
+    fn objective_of(&self, raider: &Raider, encounter: &str) -> Option<usize> {
+        let of_it = |(name, _): &&(String, Vec3)| gm_ai::encounter_base(name) == encounter;
+        let posts = self.posts.iter().filter(of_it);
+        let (sum, n) = posts.fold((Vec3::ZERO, 0), |(s, n), (_, at)| (s + *at, n + 1));
+        let at = sum / n.max(1) as f32;
+        let near = |o: &Vec3| (*o - at).length() < 1.0;
+        raider.objectives().iter().position(near).filter(|_| n > 0)
+    }
+
+    /// The objective that comes before the one the raider is on, if one does: a room it
+    /// stays for; else, with its own behind a shut room or everything cleared, the stage it
+    /// has not passed (its squad or a partner cleared that one without it).
+    fn first(&self, raider: &Raider) -> Option<usize> {
+        if let Some(stays) = &self.stays {
+            return self.objective_of(raider, &stays.encounter);
+        }
+        let mut shut = self.order.shut.iter();
+        let behind = shut.any(|e| self.objective_of(raider, e) == Some(raider.objective()));
+        let needs = self
+            .order
+            .needs
+            .as_deref()
+            .filter(|_| behind || raider.done());
+        needs.and_then(|e| self.objective_of(raider, e))
+    }
+
+    /// The zone's word that a room's creatures are on their way back for this bot or one of
+    /// its party (`Some`: the encounter), or no longer on their way.
+    pub fn called(&mut self, encounter: Option<String>, tick: u32) {
+        match (encounter, &mut self.stays) {
+            (Some(encounter), _) => {
+                self.stays = Some(Stays {
+                    encounter,
+                    until: None,
+                });
+            }
+            // They stand there now, or nobody comes: a little while tells which.
+            (None, Some(stays)) => stays.until = Some(tick.wrapping_add(STAY_TICKS)),
+            (None, None) => {}
+        }
+    }
+
+    /// News of an encounter: the one it stays for is fought, or has fallen again.
+    pub fn news(&mut self, name: &str, state: control::EncounterState) {
+        if let Some(stays) = self.stays.as_mut().filter(|s| s.encounter == name) {
+            match state {
+                control::EncounterState::Engaged => stays.until = None,
+                control::EncounterState::Reset => {}
+                control::EncounterState::Cleared { .. } => self.stays = None,
+            }
+        }
     }
 
     /// Encounters cleared so far, by the raider's own count.
@@ -123,6 +227,20 @@ impl Raid {
                 },
                 None,
             );
+        }
+        // A post behind a shut room waits for the one that opens it, and one the bot is past
+        // is taken again for itself or a partner (START.md 5, "In order").
+        let over = |s: &Stays| {
+            s.until
+                .is_some_and(|t| gm_core::sim::tick_delta(client.tick, t) >= 0)
+        };
+        if self.stays.as_ref().is_some_and(over) {
+            self.stays = None;
+        }
+        if let Some(first) = self.raider.as_ref().and_then(|r| self.first(r))
+            && let Some(raider) = self.raider.as_mut()
+        {
+            raider.turn_to(first);
         }
         self.bodies.clear();
         self.areas.clear();
@@ -247,7 +365,7 @@ impl Raid {
                 slot: slot as u8,
                 role: Role::from_index(m.role),
                 attacking: match m.order {
-                    Order::Attack(id) => Some(id),
+                    control::Order::Attack(id) => Some(id),
                     _ => None,
                 },
             })
@@ -272,14 +390,90 @@ impl Raid {
             Request::Order { slots, order } => FromClient::Order {
                 slots,
                 order: match order {
-                    gm_ai::Order::Follow => Order::Follow,
-                    gm_ai::Order::Hold => Order::Hold,
-                    gm_ai::Order::MoveTo(p) => Order::MoveTo(p.into()),
-                    gm_ai::Order::Attack(id) => Order::Attack(id),
+                    gm_ai::Order::Follow => control::Order::Follow,
+                    gm_ai::Order::Hold => control::Order::Hold,
+                    gm_ai::Order::MoveTo(p) => control::Order::MoveTo(p.into()),
+                    gm_ai::Order::Attack(id) => control::Order::Attack(id),
                 },
             },
             Request::Wash => FromClient::Shrine,
         });
         (input, control)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_core::build::Sheet;
+    use gm_core::sim::test_content;
+    use gm_core::tick::TickRate;
+    use gm_net::control::EncounterState;
+
+    /// A raid on a corridor of four posts, its raider on the objective `at`.
+    fn raid(at: usize) -> Raid {
+        let names = ["gate", "hall", "antechamber", "warden"];
+        let posts: Vec<(String, Vec3)> = names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| (name.to_string(), Vec3::X * (i as f32 * 500.0)))
+            .collect();
+        let pack = test_content::pack(TickRate::COMBAT);
+        let sheet = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 1);
+        let objectives = posts.iter().map(|p| p.1).collect();
+        let mut raider = Raider::new(1, &sheet, 0.0, objectives);
+        raider.turn_to(at);
+        Raid {
+            order: Order::default(),
+            stays: None,
+            nav: NavGrid::default(),
+            raider: Some(raider),
+            posts,
+            kinds: HashMap::new(),
+            squad: Vec::new(),
+            bodies: Vec::new(),
+            areas: Vec::new(),
+            seed: 1,
+            only: None,
+            fights: true,
+            silent: false,
+            shrines: Vec::new(),
+        }
+    }
+
+    fn first(raid: &Raid) -> Option<usize> {
+        raid.first(raid.raider.as_ref().unwrap())
+    }
+
+    /// START.md 5, "In order", as a player has to do it: a room that is shut sends the bot
+    /// back to the stage that opens it (the people gate of 2026-12-24: one of two partners
+    /// missed the Hall and ran on to the Warden), and one that comes back for a partner
+    /// keeps it there until it has fallen again.
+    #[test]
+    fn a_bot_goes_back_for_a_stage_it_missed_and_stays_for_a_partner() {
+        let shut = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
+        // Before the antechamber with the Hall not passed: back to the Hall.
+        let mut r = raid(2);
+        assert_eq!(first(&r), None, "nothing is shut to it");
+        r.order.shut = shut(&["antechamber", "warden"]);
+        r.order.needs = Some("hall".into());
+        assert_eq!(first(&r), Some(1));
+        // At the Hall itself nothing comes first.
+        assert_eq!(first(&raid(1)), None);
+        // The Yard is on no post of this map: nowhere to go back to.
+        r.order.needs = None;
+        assert_eq!(first(&r), None);
+
+        // Past the Hall, which comes back for a partner: it stays till it has fallen.
+        let mut r = raid(2);
+        r.called(Some("hall".into()), 100);
+        assert_eq!(first(&r), Some(1));
+        r.called(None, 400);
+        r.news("hall", EncounterState::Engaged);
+        assert_eq!(first(&r), Some(1));
+        r.news("gate", EncounterState::Cleared { secs: 9 });
+        assert_eq!(first(&r), Some(1), "another room's news");
+        r.news("hall", EncounterState::Cleared { secs: 9 });
+        assert_eq!(first(&r), None);
     }
 }

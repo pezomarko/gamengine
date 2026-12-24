@@ -1308,6 +1308,68 @@ pub fn side_ring(mesh: &mut FxMesh, feet: Vec3, ring: Ring) {
     }
 }
 
+/// How near to a shut room its edge is seen, how far along it, and how high.
+const WARD_SEEN: f32 = 256.0;
+const WARD_REACH: f32 = 192.0;
+const WARD_HEIGHT: f32 = 128.0;
+/// The side of the squares it is made of.
+const WARD_CELL: f32 = 16.0;
+/// How much of it there is at its brightest: seen, and seen through (at 0.55 and 0.32 the room
+/// behind it was a fog, on a capture of 2026-12-24).
+const WARD_INK: f32 = 0.22;
+
+/// The edge of a room that is shut to the own body (START.md 5, "In order"): a pale sheet
+/// on the faces of its box the body stands before, brightest where the body would meet it
+/// and gone a few steps to either side, so that a wall nobody else sees is seen by the one
+/// it stops. What the map has before it (the walls beside a doorway) hides it.
+pub fn ward(mesh: &mut FxMesh, room: &gm_core::collide::Aabb, feet: Vec3, time: f32) {
+    let (lo, hi) = (room.mins, room.maxs);
+    for (across, along) in [(0usize, 1usize), (1, 0)] {
+        for (plane, before) in [
+            (lo[across], lo[across] - feet[across]),
+            (hi[across], feet[across] - hi[across]),
+        ] {
+            // Before this face, near it, and opposite some of it.
+            let beside = (lo[along] - feet[along]).max(feet[along] - hi[along]);
+            if !(0.0..WARD_SEEN).contains(&before) || beside > WARD_REACH {
+                continue;
+            }
+            let near = 1.0 - before / WARD_SEEN;
+            let at = |a: f32, z: f32| {
+                let mut p = Vec3::ZERO;
+                (p[across], p[along], p.z) = (plane, a, z);
+                p
+            };
+            let ink = |a: f32, z: f32| {
+                let off = (a - feet[along]).hypot((z - feet.z - 40.0) * 1.5) / WARD_REACH;
+                let wave = 0.75 + 0.25 * (z * 0.09 - time * 2.4 + (a * 0.05).sin() * 1.6).sin();
+                let light = (1.0 - off).max(0.0) * near * near * wave;
+                [0.62, 0.80, 1.0, WARD_INK * light]
+            };
+            let (a0, a1) = (
+                lo[along].max(feet[along] - WARD_REACH),
+                hi[along].min(feet[along] + WARD_REACH),
+            );
+            let (z0, z1) = (lo.z.max(feet.z - 24.0), hi.z.min(feet.z + WARD_HEIGHT));
+            let steps = |from: f32, to: f32| ((to - from) / WARD_CELL).ceil().max(0.0) as usize;
+            for i in 0..steps(a0, a1) {
+                let a = a0 + i as f32 * WARD_CELL;
+                let b = (a + WARD_CELL).min(a1);
+                for k in 0..steps(z0, z1) {
+                    let z = z0 + k as f32 * WARD_CELL;
+                    let up = (z + WARD_CELL).min(z1);
+                    mesh.quad(
+                        (at(a, z), ink(a, z)),
+                        (at(b, z), ink(b, z)),
+                        (at(b, up), ink(b, up)),
+                        (at(a, up), ink(a, up)),
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// The ring at a body's feet in the colours of its aspects (MODELS.md 9: whatever a body
 /// wears, its elements are read at a glance): one aspect the whole ring, two a half each,
 /// none (neutral, MATRIX.md 5) no ring.
@@ -1925,6 +1987,31 @@ mod tests {
             swing: Some(SWORD),
             side: Side::Foe,
             health,
+        }
+    }
+
+    /// START.md 5, "In order": the edge of a shut room is seen by whoever stands before it,
+    /// on the face he stands before and nowhere else; not from afar, and not from inside.
+    #[test]
+    fn a_shut_room_s_edge_is_drawn_before_whoever_it_stops() {
+        let room = gm_core::collide::Aabb::new(
+            Vec3::new(100.0, -400.0, 0.0),
+            Vec3::new(900.0, 400.0, 256.0),
+        );
+        let drawn = |x: f32, y: f32| {
+            let mut mesh = FxMesh::default();
+            ward(&mut mesh, &room, Vec3::new(x, y, 0.0), 1.0);
+            mesh.verts
+        };
+        let near = drawn(84.0, 0.0);
+        assert!(!near.is_empty() && near.iter().all(|v| v.pos[0] == 100.0));
+        assert!(near.iter().all(|v| (0.0..=128.0).contains(&v.pos[2])));
+        let brightest = |verts: &[FxVertex]| verts.iter().map(|v| v.color[3]).fold(0.0, f32::max);
+        let light = brightest(&near);
+        assert!((WARD_INK * 0.5..=WARD_INK).contains(&light), "{light}");
+        assert!(brightest(&drawn(-100.0, 0.0)) < brightest(&near) * 0.3);
+        for (x, y) in [(-400.0, 0.0), (84.0, 700.0), (500.0, 0.0)] {
+            assert!(drawn(x, y).is_empty(), "from {x} {y}");
         }
     }
 

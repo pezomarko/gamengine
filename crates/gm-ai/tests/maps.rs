@@ -7,6 +7,8 @@ use std::time::Instant;
 use glam::Vec3;
 use gm_ai::nav::NavGrid;
 use gm_bsp::Bsp;
+use gm_core::collide::{Aabb, Composite};
+use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 
 const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
@@ -230,4 +232,93 @@ fn the_dungeon_goes_down_room_by_room_from_the_entry_to_the_altar() {
     assert!((altars[0] - altar).truncate().length() < 120.0, "in reach");
     #[cfg(not(debug_assertions))]
     assert!(took.as_millis() < 500, "nav build took {took:?}");
+}
+
+/// START.md 5, "In order": on every shipped map with fights of the journey, each fought stage
+/// has a room (a `gm_area` with its key, or the one its `gm_goal` stands in) that holds its
+/// creatures, no two rooms are in each other, and a room that is shut is shut: walked from the
+/// spawns with the rooms from it on as walls, nobody gets into any of them, and still into
+/// every one before. (A new map: docs/HANDOVER.md 1.3.)
+#[test]
+fn the_journey_s_rooms_can_be_shut() {
+    let content = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    let pack = gm_content::load_dir(Path::new(content), TickRate::COMBAT).expect("content");
+    let mut walked = 0;
+    for name in ["town", "dungeon"] {
+        let (bsp, _) = load(name);
+        let rooms = bsp.rooms(&pack, name);
+        let fights = pack.stages.iter().enumerate().filter(|(_, s)| {
+            let of_it = |t: &&gm_core::trial::TrialDef| t.key == s.trial && t.map == name;
+            pack.fought(s) && pack.trials.iter().any(|t| of_it(&t))
+        });
+        let fights: Vec<usize> = fights.map(|(i, _)| i).collect();
+        // One fight alone has nothing before it or after it to be held from.
+        if fights.len() < 2 {
+            continue;
+        }
+        walked += 1;
+        let posts = bsp.creature_posts();
+        for &stage in &fights {
+            let key = &pack.stages[stage].key;
+            let room = rooms.iter().find(|r| r.stage == stage);
+            let room = room.unwrap_or_else(|| {
+                panic!("{name}: the stage {key} has no gm_area of its key and no gm_goal in one")
+            });
+            let mut own = posts
+                .iter()
+                .filter(|p| gm_ai::encounter_base(&p.encounter) == room.encounter);
+            assert!(
+                own.all(|p| room.boxes.iter().any(|b| b.contains(p.origin))),
+                "{name}: a creature of {key} is posted outside its room"
+            );
+            // A stage that asks for the wash has its shrine on this side of the next room,
+            // which stays shut until he has washed.
+            let washes = |t: &gm_core::trial::TrialDef| t.key == pack.stages[stage].trial && t.wash;
+            let mut shrines = bsp
+                .points("gm_shrine")
+                .into_iter()
+                .map(|p| p + Vec3::Z * 32.0);
+            assert!(
+                !pack.trials.iter().any(washes)
+                    || shrines.any(|p| room.boxes.iter().any(|b| b.contains(p))),
+                "{name}: {key} asks for the wash and has no shrine in its room"
+            );
+        }
+        for (i, a) in rooms.iter().enumerate() {
+            for b in &rooms[i + 1..] {
+                let apart = |x: &Aabb| b.boxes.iter().all(|y| !x.overlaps(y));
+                let places = (&a.place, &b.place);
+                assert!(a.boxes.iter().all(apart), "{name}: {places:?} overlap");
+            }
+        }
+        let spawns: Vec<Vec3> = bsp
+            .entities
+            .iter()
+            .filter(|e| matches!(e.classname(), "gm_spawn" | "info_player_start"))
+            .filter_map(|e| e.origin())
+            .collect();
+        let inside = |grid: &NavGrid, room: &gm_bsp::Room| {
+            (0..grid.len() as u32).any(|n| room.boxes.iter().any(|b| b.contains(grid.pos(n))))
+        };
+        for shut in 0..rooms.len() {
+            let wards: Vec<Aabb> = rooms[shut..].iter().flat_map(|r| r.boxes.clone()).collect();
+            let world = Composite {
+                world: &bsp,
+                solids: &[],
+                own: None,
+                wards: &wards,
+            };
+            let grid = NavGrid::build(&world, &spawns);
+            for (i, room) in rooms.iter().enumerate() {
+                assert_eq!(
+                    inside(&grid, room),
+                    i < shut,
+                    "{name}: with {} and what follows shut, {} is walked into, or not",
+                    rooms[shut].place,
+                    room.place
+                );
+            }
+        }
+    }
+    assert!(walked > 0, "no shipped map has the journey's fights");
 }

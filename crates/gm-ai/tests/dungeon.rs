@@ -11,6 +11,7 @@ use glam::Vec3;
 use gm_ai::director::CreatureSpawn;
 use gm_bsp::Bsp;
 use gm_core::build::ContentPack;
+use gm_core::vocab::EntityId;
 
 const REFERENCE: [&str; 3] = ["ironclad", "mender", "frostweaver"];
 
@@ -103,6 +104,7 @@ fn run_tuned(
             commander,
             squad,
             party: true,
+            new: false,
         }),
         // `GM_SILENT`: no orders, as a player; `GM_LATE_MS`: how long it looks on first.
         shrines: bsp.points("gm_shrine"),
@@ -417,7 +419,9 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
 /// in one party, each with a squad, both fighting. One of them pulls the Warden off his
 /// post; the other, arriving at the post, must not take it for cleared and walk out of
 /// the fight: nobody calls the raid done while the Warden lives, and the Warden's fall
-/// is both people's.
+/// is both people's. And both are new to the dungeon, as that gate's two are: each takes
+/// its part in every room and washes where that is asked, so that the rooms are both
+/// people's too (START.md 5). `GM_SEEDS=100` measures it: who missed a room, and why.
 #[test]
 fn two_people_who_fight_stay_until_the_warden_falls() {
     let (bsp, spawn, yaw, posts) = dungeon();
@@ -425,7 +429,7 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(4);
-    let mut fell = 0;
+    let (mut fell, mut all_four) = (0, 0);
     for seed in 1..=seeds {
         let o = play(&Setup {
             world: &bsp,
@@ -448,6 +452,7 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
                 commander: "blade",
                 squad: &REFERENCE,
                 party: true,
+                new: true,
             }),
             shrines: bsp.points("gm_shrine"),
             silent: false,
@@ -459,6 +464,22 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
             "seed {seed}: a leader called the raid done while the Warden lived: {:?}",
             o.left_early
         );
+        let mut missed = Vec::new();
+        for (i, human) in o.humans.iter().enumerate() {
+            for room in STEPS {
+                let of_it = |v: &&(EntityId, String, bool, String)| v.0 == *human && v.1 == room;
+                let mut told = o.verdicts.iter().filter(of_it);
+                if !told.clone().any(|v| v.2) {
+                    let why = told.next_back().map_or("no word", |v| v.3.as_str());
+                    missed.push(format!("{} {room}: {why}", ["first", "second"][i]));
+                }
+            }
+        }
+        all_four += missed.is_empty() as u64;
+        println!(
+            "two people, seed {seed}: {:.0} s, resets {}, missed {missed:?}",
+            o.secs, o.resets
+        );
         if o.cleared_in("warden").is_some() {
             fell += 1;
             let passes = o.trials.iter().filter(|(k, ok, _)| k == "warden" && *ok);
@@ -468,6 +489,11 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
     assert!(
         fell * 4 >= seeds * 3,
         "the Warden fell to the two in {fell} of {seeds} runs"
+    );
+    println!("both had all four rooms in {all_four} of {seeds} raids");
+    assert!(
+        all_four * 4 >= seeds * 3,
+        "both had all four rooms in {all_four} of {seeds} raids"
     );
 }
 

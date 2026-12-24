@@ -5,14 +5,19 @@
 //! be a round trip late from the zone), each at the predicted tick it is drawn at: a swing
 //! at its strike (FEEL.md 3.2, 3.3); its staggers and death from the zone. A blow the
 //! zone tells of (a hit, a hurt, the own parry) is heard when it is shown (FEEL.md 3.5:
-//! `Scene::struck`).
+//! `Scene::struck`). What an ability's beat plays is its sound set's line (SOUND.md 2.1:
+//! `Book`): the set of the ability the body is acting, by `acting` on the wire or by the
+//! own body's predicted action; a body's own sounds (its steps, landings, staggers, death,
+//! hurt) and the screens' are the patches named here.
 
 use std::collections::HashMap;
 
 use glam::Vec3;
 use gm_core::sim::Action;
 use gm_core::sim::anim;
+use gm_model::sound::Beat;
 
+use super::sets::{AREA, Book, GUARD, MELEE, MOVE, Maker, Of, PROJECTILE};
 use super::synth::Cue;
 
 /// A step every so many units of ground travelled.
@@ -41,6 +46,8 @@ const LAUNCH_BEHIND: f32 = 1500.0;
 const BODY_REACH: f32 = 48.0;
 /// At most this many cues begin in one frame: the nearest.
 pub const CUES_PER_FRAME: usize = 8;
+/// A body's own sounds vary their pitch by this much either way (SOUND.md 3.1).
+const SPREAD: f32 = 0.08;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -66,6 +73,11 @@ pub struct Sample {
     /// A projectile's shot: its owner's client tick that fired it (PROTOCOL.md 5
     /// `input_tick`), by which the own body's prediction of it is known; 0 otherwise.
     pub shot: u32,
+    /// A body's acted ability (`acting`: the pack's id with a script's stance, else 0).
+    pub acting: u16,
+    /// A projectile's or an area's ability, as an index into its owner's kit (`def`): known
+    /// to this client only for its own body's things.
+    pub def: u32,
 }
 
 /// The own body this frame.
@@ -88,8 +100,13 @@ pub struct OwnNow {
 /// word's stamp (the zone's clock, as the samples are timed).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Struck {
-    /// On a body whose health the wire carries, where it landed: a `hit`.
-    Body { id: u32, at: Vec3, tick: u32 },
+    /// On a body whose health the wire carries, where it landed, by whom: its `hit`.
+    Body {
+        id: u32,
+        by: u32,
+        at: Vec3,
+        tick: u32,
+    },
     /// On the own body: a `hurt`.
     Own { tick: u32 },
     /// The own parry turned a blow: a `parry`.
@@ -104,6 +121,16 @@ pub struct Heard {
     pub at: Option<Vec3>,
     /// Whose: the pitch varies by it.
     pub key: u32,
+    /// The playback step, and plus or minus how much of it may vary by `key` and how many
+    /// cues have started (SOUND.md 3.1); the gain over the distance's.
+    pub pitch: f32,
+    pub vary: f32,
+    pub gain: f32,
+    /// A set's line it plays (`Line::group`; 0: none), at most `most` of it in a frame (0:
+    /// no bound of its own); a layer goes with the line before it.
+    pub group: u16,
+    pub most: u8,
+    pub layer: bool,
     /// Which rule made it, for the trace (`--sound-trace`, CLIENT.md 9.1).
     #[cfg(not(target_arch = "wasm32"))]
     pub rule: Rule,
@@ -206,10 +233,14 @@ struct Seen {
     /// A projectile that is the zone's copy of a shot the own prediction made: heard as it
     /// was let go and where its drawn flight ended (FEEL.md 3.4), so silent itself.
     predicted: bool,
+    /// A body's ability last acted (its last non-zero `acting`): what its bolts, its areas
+    /// and its blows' words are heard by. A projectile's or an area's ability.
+    acting: u16,
+    of: Of,
 }
 
 impl Seen {
-    fn new(s: &Sample, at: f32, predicted: bool) -> Seen {
+    fn new(s: &Sample, at: f32, predicted: bool, of: Of) -> Seen {
         Seen {
             tick: s.tick,
             anim: s.anim,
@@ -223,6 +254,8 @@ impl Seen {
             parry_since: (s.anim == anim::PARRY).then_some(at),
             kind: s.kind,
             predicted,
+            acting: s.acting,
+            of,
         }
     }
 }
@@ -255,7 +288,13 @@ pub struct Scene {
     /// The own body's latest shots as it predicted them, by the client tick that fired
     /// each: heard as they were let go, so their copies from the zone are not heard again.
     shots: Vec<u32>,
+    /// The own body's ability (its kit's slot) last acted, and last shot: what its words of
+    /// hits and its drawn bolts' ends are heard by.
+    acted: Option<u8>,
+    shot: Option<u8>,
     heard: Vec<Heard>,
+    /// What each ability's beats play (SOUND.md 2.1).
+    pub(crate) book: Book,
 }
 
 /// The own shots remembered: far more than are in the air in a round trip.
@@ -272,11 +311,15 @@ impl Scene {
             own_id: None,
             strikes: Vec::new(),
             shots: Vec::new(),
+            acted: None,
+            shot: None,
             heard: Vec::new(),
+            book: Book::default(),
         }
     }
 
-    /// Forget everything (a zone left): nothing is read across it.
+    /// Forget everything (a zone left): nothing is read across it. (The sets stay: they are
+    /// the content's, not the zone's.)
     pub fn clear(&mut self) {
         self.seen.clear();
         self.own = None;
@@ -284,19 +327,85 @@ impl Scene {
         self.own_id = None;
         self.strikes.clear();
         self.shots.clear();
+        self.acted = None;
+        self.shot = None;
         self.heard.clear();
     }
 
+    /// A body's own sound or a screen's: the patch named, its pitch spread as SOUND.md 3.1
+    /// says for steps, landings, staggers, swings and hits.
     fn cue(&mut self, rule: Rule, cue: Cue, at: Option<Vec3>, key: u32) {
         #[cfg(target_arch = "wasm32")]
         let _ = rule;
+        let spread = matches!(
+            cue,
+            Cue::StepA | Cue::StepB | Cue::Hit | Cue::Stagger | Cue::Swing | Cue::Land
+        );
         self.heard.push(Heard {
             cue,
             at,
             key,
+            pitch: 1.0,
+            vary: if spread { SPREAD } else { 0.0 },
+            gain: 1.0,
+            group: 0,
+            most: 0,
+            layer: false,
             #[cfg(not(target_arch = "wasm32"))]
             rule,
         });
+    }
+
+    /// An ability's beat: the line of its set (SOUND.md 2.1), and its layer; nothing when
+    /// the set has no line for the beat.
+    fn beat(&mut self, rule: Rule, beat: Beat, of: Of, maker: Maker, at: Option<Vec3>, key: u32) {
+        #[cfg(target_arch = "wasm32")]
+        let _ = rule;
+        let Some(line) = self.book.line(of, beat, maker, self.dt) else {
+            return;
+        };
+        let heard = Heard {
+            cue: line.cue,
+            at,
+            key,
+            pitch: line.pitch,
+            vary: line.vary,
+            gain: line.gain,
+            group: line.group,
+            most: line.most,
+            layer: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            rule,
+        };
+        self.heard.push(heard);
+        if let Some((cue, pitch, gain)) = line.layer {
+            self.heard.push(Heard {
+                cue,
+                pitch,
+                vary: 0.0,
+                gain,
+                layer: true,
+                ..heard
+            });
+        }
+    }
+
+    /// Whose ability a body's thing is (a bolt, an area): the own body's by its kit's slot,
+    /// another's by what its owner last acted.
+    fn thing_of(&self, owner: u32, def: u32) -> Of {
+        if self.own_id == Some(owner) {
+            return Of::Kit(def.min(u8::MAX as u32) as u8);
+        }
+        self.seen
+            .get(&owner)
+            .map_or(Of::Unknown, |o| Of::acting(o.acting))
+    }
+
+    /// Whether a body stands within reach of where a thing ended: it met that body.
+    fn beside_a_body(&self, at: Vec3) -> bool {
+        self.seen
+            .values()
+            .any(|o| o.kind == Kind::Body && o.pos.distance(at) <= BODY_REACH)
     }
 
     /// One sample of an entity; one not newer than its last is not read again. The first
@@ -308,17 +417,31 @@ impl Scene {
             let predicted = s.kind == Kind::Projectile
                 && self.own_id == Some(s.owner)
                 && self.shots.contains(&s.shot);
-            self.seen.insert(s.id, Seen::new(&s, at, predicted));
+            let of = match s.kind {
+                Kind::Body => Of::Unknown,
+                Kind::Projectile => self.thing_of(s.owner, s.def),
+                Kind::Area => self.area_of(s.owner, s.def),
+            };
+            self.seen.insert(s.id, Seen::new(&s, at, predicted, of));
             match s.kind {
                 // Made here, by somebody in sight: heard where it began (the muzzle: the
-                // own body is the listener).
+                // own body is the listener), as its ability's release.
                 Kind::Projectile => {
                     if let Some(from) = self.launched_by(&s) {
-                        self.cue(Rule::BoltMade, Cue::Launch, from, s.id);
+                        let maker = Maker::Verb(PROJECTILE);
+                        self.beat(Rule::BoltMade, Beat::Release, of, maker, from, s.id);
                     }
                 }
+                // An area is a spell's release where it lands; one a bolt makes where it
+                // meets something (the Fireball's) is that bolt's impact.
                 Kind::Area if s.harmful && self.owner_in_sight(s.owner) => {
-                    self.cue(Rule::AreaMade, Cue::Burst, Some(s.pos), s.id);
+                    let beat = if self.book.verb(of) == Some(PROJECTILE) {
+                        Beat::Impact
+                    } else {
+                        Beat::Release
+                    };
+                    let maker = Maker::Verb(AREA);
+                    self.beat(Rule::AreaMade, beat, of, maker, Some(s.pos), s.id);
                 }
                 _ => {}
             }
@@ -334,8 +457,25 @@ impl Scene {
         seen.prev_pos = Some(seen.pos);
         seen.pos = s.pos;
         seen.anim = s.anim;
+        if s.acting != 0 {
+            seen.acting = s.acting;
+        }
         self.seen.insert(s.id, seen);
         false
+    }
+
+    /// Whose ability an area is: the own body's by its kit's slot when that slot's ability is
+    /// an area (an area a bolt makes names slot 0, PROTOCOL.md 5: it is the own body's last
+    /// shot's), another's by what its owner last acted.
+    fn area_of(&self, owner: u32, def: u32) -> Of {
+        if self.own_id == Some(owner) {
+            let slot = Of::Kit(def.min(u8::MAX as u32) as u8);
+            if self.book.verb(slot) == Some(AREA) {
+                return slot;
+            }
+            return self.shot.map_or(Of::Unknown, Of::Kit);
+        }
+        self.thing_of(owner, def)
     }
 
     /// The ids known, for whoever checks them against what still exists.
@@ -372,27 +512,45 @@ impl Scene {
 
     fn body_sample(&mut self, seen: &mut Seen, s: &Sample, at: f32) {
         let here = Some(s.pos);
+        let acted = Of::acting(s.acting);
         if s.anim != seen.anim {
             match (seen.anim, s.anim) {
                 // A swing is heard as the blow begins, from whatever came before it (the
                 // windup, or anything when the windup's samples were lost), or as the
                 // windup ends in its recovery when the blow's own state was too short to
-                // be sampled.
+                // be sampled: the blow's strike.
                 (_, anim::SWING) | (anim::WINDUP, anim::RECOVER) => {
-                    self.cue(Rule::Stance, Cue::Swing, here, s.id)
+                    let maker = Maker::Verb(MELEE);
+                    self.beat(Rule::Stance, Beat::Strike, acted, maker, here, s.id)
                 }
                 (_, anim::STAGGER) => self.cue(Rule::Stance, Cue::Stagger, here, s.id),
-                (_, anim::CAST) => self.cue(Rule::Stance, Cue::Cast, here, s.id),
-                (_, anim::DASH) => self.cue(Rule::Stance, Cue::Dash, here, s.id),
+                (_, anim::CAST) => {
+                    let maker = Maker::First(PROJECTILE);
+                    self.beat(Rule::Stance, Beat::Cast, acted, maker, here, s.id)
+                }
+                // (No ability goes with a dash on the wire: the move's set.)
+                (_, anim::DASH) => {
+                    let maker = Maker::Verb(MOVE);
+                    self.beat(Rule::Stance, Beat::Release, Of::Unknown, maker, here, s.id)
+                }
                 (_, anim::DEAD) => self.cue(Rule::Stance, Cue::Death, here, s.id),
                 _ => {}
             }
-            // A parry that ended at once met a blow.
+            // A parry that ended at once met a blow. (No ability goes with a parry on the
+            // wire: the guard's set.)
             if seen.anim == anim::PARRY
                 && let Some(since) = seen.parry_since.take()
                 && at - since < PARRY_LANDED_SECS
             {
-                self.cue(Rule::ParryMet, Cue::Parry, here, s.id);
+                let maker = Maker::Verb(GUARD);
+                self.beat(
+                    Rule::ParryMet,
+                    Beat::Parried,
+                    Of::Unknown,
+                    maker,
+                    here,
+                    s.id,
+                );
             }
             if s.anim == anim::PARRY {
                 seen.parry_since = Some(at);
@@ -450,12 +608,15 @@ impl Scene {
         }
         let way = seen.prev_pos.map_or(Vec3::ZERO, |p| seen.pos - p);
         let on_world = way.length_squared() > 0.0 && hits_world(seen.pos, seen.pos + way * 2.0);
-        let on_body = self
-            .seen
-            .values()
-            .any(|o| o.kind == Kind::Body && o.pos.distance(seen.pos) <= BODY_REACH);
+        let on_body = self.beside_a_body(seen.pos);
         if on_world || on_body {
-            self.cue(Rule::BoltGone, Cue::Impact, Some(seen.pos), id);
+            let beat = if on_body {
+                Beat::ImpactBody
+            } else {
+                Beat::Impact
+            };
+            let maker = Maker::Verb(PROJECTILE);
+            self.beat(Rule::BoltGone, beat, seen.of, maker, Some(seen.pos), id);
         }
     }
 
@@ -478,23 +639,47 @@ impl Scene {
         };
         // What it did, as it predicted it: a cast and a shot are heard as they are let
         // go (a shot only then: `launched_by`); a blow waits for its strike
-        // (`predicted`), as its slash and its clip do.
+        // (`predicted`), as its slash and its clip do. A cast is its ability's `cast`
+        // beat, heard as it is let go: nothing marks the own cast's first tick yet.
         for &(tick, a) in actions {
             match a {
                 Action::Swing {
                     ability,
                     active_from,
                     ..
-                } => self.strikes.push((ability, active_from)),
+                } => {
+                    self.acted = Some(ability);
+                    self.strikes.push((ability, active_from));
+                }
                 Action::ParryOpened => {}
-                Action::Fire { .. } => {
+                Action::Fire { ability, .. } => {
                     if self.shots.len() == SHOTS_KEPT {
                         self.shots.remove(0);
                     }
                     self.shots.push(tick);
-                    self.cue(Rule::OwnShot, Cue::Cast, None, o.id);
+                    (self.acted, self.shot) = (Some(ability), Some(ability));
+                    let maker = Maker::Verb(PROJECTILE);
+                    self.beat(
+                        Rule::OwnShot,
+                        Beat::Cast,
+                        Of::Kit(ability),
+                        maker,
+                        None,
+                        o.id,
+                    );
                 }
-                Action::Area { .. } => self.cue(Rule::OwnArea, Cue::Cast, None, o.id),
+                Action::Area { ability, .. } => {
+                    self.acted = Some(ability);
+                    let maker = Maker::Verb(AREA);
+                    self.beat(
+                        Rule::OwnArea,
+                        Beat::Cast,
+                        Of::Kit(ability),
+                        maker,
+                        None,
+                        o.id,
+                    );
+                }
             }
         }
         // What the zone said of it: a stagger, a death. (Its hurts and a parry that met a
@@ -549,24 +734,38 @@ impl Scene {
     /// its wind-up begins. One whose script stopped running first (the zone's stagger, a
     /// refusal, a death) never struck, is not drawn, and is not heard.
     pub fn predicted(&mut self, tick: u32, script: Option<u8>) {
-        let mut struck = false;
+        let mut struck = None;
         self.strikes.retain(|&(ability, from)| {
             let running = script == Some(ability);
             let reached = gm_core::sim::tick_delta(tick, from) >= 0;
-            struck |= running && reached;
+            if running && reached {
+                struck = struck.or(Some(ability));
+            }
             running && !reached
         });
-        if struck {
-            self.cue(Rule::OwnStrike, Cue::Swing, None, self.own_id.unwrap_or(0));
+        if let Some(ability) = struck {
+            let (of, maker) = (Of::Kit(ability), Maker::Verb(MELEE));
+            let me = self.own_id.unwrap_or(0);
+            self.beat(Rule::OwnStrike, Beat::Strike, of, maker, None, me);
         }
     }
 
     /// An own bolt's drawn flight ended on the world or on a body this frame, at `at`
-    /// (FEEL.md 3.4): its impact.
+    /// (FEEL.md 3.4): its impact, on a body when one stands within reach of where it ended.
+    /// Whose bolt it was the drawing does not say: the own body's last shot's.
     pub fn landed(&mut self, at: Vec3) {
-        self.cue(
+        let beat = if self.beside_a_body(at) {
+            Beat::ImpactBody
+        } else {
+            Beat::Impact
+        };
+        let of = self.shot.map_or(Of::Unknown, Of::Kit);
+        let maker = Maker::Verb(PROJECTILE);
+        self.beat(
             Rule::OwnBoltEnd,
-            Cue::Impact,
+            beat,
+            of,
+            maker,
             Some(at),
             self.own_id.unwrap_or(0),
         );
@@ -580,10 +779,14 @@ impl Scene {
     /// stranger's hit are not (`show_hit`).
     pub fn struck(&mut self, s: Struck) {
         let own = self.own_id.unwrap_or(0);
-        let (rule, cue, at, key, tick) = match s {
-            Struck::Body { id, at, tick } => (Rule::WordHit, Cue::Hit, Some(at), id, tick),
-            Struck::Own { tick } => (Rule::WordHurt, Cue::Hurt, None, own, tick),
-            Struck::Parried => return self.cue(Rule::WordParried, Cue::Parry, None, own),
+        let (rule, at, key, tick, by) = match s {
+            Struck::Body { id, by, at, tick } => (Rule::WordHit, Some(at), id, tick, Some(by)),
+            Struck::Own { tick } => (Rule::WordHurt, None, own, tick, None),
+            Struck::Parried => {
+                let of = self.book.guard().map_or(Of::Unknown, Of::Kit);
+                let maker = Maker::Verb(GUARD);
+                return self.beat(Rule::WordParried, Beat::Parried, of, maker, None, own);
+            }
         };
         let when = tick as f32 * self.dt;
         if self
@@ -594,14 +797,49 @@ impl Scene {
             return;
         }
         self.hit_at.insert(key, when);
-        self.cue(rule, cue, at, key);
+        let Some(by) = by else {
+            return self.cue(rule, Cue::Hurt, at, key);
+        };
+        // The blow's ability: the own hand's last action, another's last `acting`.
+        let of = if self.own_id == Some(by) {
+            self.acted.map_or(Of::Unknown, Of::Kit)
+        } else {
+            self.seen
+                .get(&by)
+                .map_or(Of::Unknown, |o| Of::acting(o.acting))
+        };
+        self.beat(rule, Beat::Hit, of, Maker::First(MELEE), at, key);
     }
 
     /// The frame's cues, no more than a frame's worth: the nearest, by selection (a
-    /// sort would cost the browser build kilobytes for eight picks).
+    /// sort would cost the browser build kilobytes for eight picks). A set's line that says
+    /// how many of it at most (`most`) keeps that many of it, the nearest, with their layers.
     pub fn take(&mut self, listener: Vec3) -> Vec<Heard> {
         let mut heard = std::mem::take(&mut self.heard);
         let d = |h: &Heard| h.at.map_or(0.0, |p| p.distance_squared(listener));
+        if heard.iter().any(|h| h.most > 0) {
+            let mut keep = vec![true; heard.len()];
+            for (i, h) in heard.iter().enumerate() {
+                if h.most == 0 || h.layer {
+                    continue;
+                }
+                let nearer = heard
+                    .iter()
+                    .enumerate()
+                    .filter(|&(j, o)| {
+                        !o.layer && o.group == h.group && (d(o) < d(h) || (d(o) == d(h) && j < i))
+                    })
+                    .count();
+                if nearer >= h.most as usize {
+                    keep[i] = false;
+                    if heard.get(i + 1).is_some_and(|l| l.layer) {
+                        keep[i + 1] = false;
+                    }
+                }
+            }
+            let mut kept = keep.into_iter();
+            heard.retain(|_| kept.next().unwrap_or(true));
+        }
         let mut n = 0;
         while n < CUES_PER_FRAME && n < heard.len() {
             let mut nearest = n;
@@ -618,7 +856,18 @@ impl Scene {
     }
 }
 
-/// A pitch of its own for a cue: within ±8% of 1, from whose it is and how many so far.
+/// A pitch of its own for a cue: within ±`vary` of 1, from whose it is and how many so far
+/// (SOUND.md 3.1: a body's own sounds and today's blows and hits by 0.08).
+pub fn spread(key: u32, count: u32, vary: f32) -> f32 {
+    let mut h = key.wrapping_mul(0x9e37_79b9) ^ count.wrapping_mul(0x85eb_ca6b);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2c1b_3c6d);
+    h ^= h >> 12;
+    1.0 + ((h & 0xffff) as f32 / 65_535.0 - 0.5) * (2.0 * vary)
+}
+
+/// Within ±8% of 1, as every spread cue was before the sound sets (SOUND.md 3.1).
+#[cfg(test)]
 pub fn pitch_of(key: u32, count: u32) -> f32 {
     let mut h = key.wrapping_mul(0x9e37_79b9) ^ count.wrapping_mul(0x85eb_ca6b);
     h ^= h >> 15;
@@ -633,6 +882,14 @@ mod tests {
 
     const DT: f32 = 1.0 / 64.0;
 
+    /// A scene that hears as a client with the committed bundle does: every ability's beat by
+    /// the verbs' sets (SOUND.md 2.1), the pack not known.
+    fn scene() -> Scene {
+        let mut s = Scene::new(DT);
+        s.book = Book::shipped(None);
+        s
+    }
+
     fn body(id: u32, tick: u32, x: f32, anim: u8, on_ground: bool) -> Sample {
         Sample {
             id,
@@ -645,6 +902,8 @@ mod tests {
             harmful: false,
             dir: Vec3::ZERO,
             shot: 0,
+            acting: 0,
+            def: 0,
         }
     }
 
@@ -658,7 +917,7 @@ mod tests {
 
     #[test]
     fn a_transition_sounds_once_from_the_samples_whatever_the_frames() {
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         let o = Vec3::ZERO;
         s.sample(body(5, 1, 100.0, anim::IDLE, true));
         for t in 2..10 {
@@ -717,7 +976,7 @@ mod tests {
 
     #[test]
     fn a_parry_that_met_a_blow_clangs_and_an_attempt_is_silent() {
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         let o = Vec3::ZERO;
         s.sample(body(2, 1, 0.0, anim::IDLE, true));
         // Opened and closed at once by the zone: it met a blow.
@@ -732,7 +991,7 @@ mod tests {
 
     #[test]
     fn steps_come_every_stride_in_any_walking_state_and_not_too_fast() {
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         let o = Vec3::ZERO;
         // 300 units a second, sampled every tick, taken every sixteen (a frame's worth):
         // 4.69 units a tick.
@@ -757,14 +1016,14 @@ mod tests {
         s.sample(body(1, 141, 800.0, anim::DASH, true));
         assert_eq!(cues(&s.take(o)), [Cue::Dash]);
         // Fast travel is still at most a step every 150 ms.
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         for t in 0..=64 {
             s.sample(body(1, t, t as f32 * DT * 2000.0, anim::RUN, true));
         }
         let n = s.take(o).len();
         assert!(n <= 7, "{n} steps in a second");
         // Put somewhere else between two samples: no step for the jump.
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         s.sample(body(1, 0, 0.0, anim::RUN, true));
         s.sample(body(1, 1, 500.0, anim::RUN, true));
         assert!(s.take(o).is_empty());
@@ -772,7 +1031,7 @@ mod tests {
 
     #[test]
     fn a_fall_lands_and_a_step_off_a_kerb_does_not() {
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         let o = Vec3::ZERO;
         s.sample(body(1, 1, 0.0, anim::IDLE, true));
         // A tick off the ground on a stair's edge, no height lost: nothing.
@@ -799,11 +1058,16 @@ mod tests {
     /// parry that met a blow clangs.
     #[test]
     fn a_hit_is_the_zone_s_word_shown_and_not_a_bleed_s_every_pulse() {
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         let o = Vec3::ZERO;
         let at = Vec3::new(300.0, 0.0, 32.0);
         s.sample(body(9, 1, 300.0, anim::IDLE, true));
-        s.struck(Struck::Body { id: 9, at, tick: 2 });
+        s.struck(Struck::Body {
+            id: 9,
+            by: 5,
+            at,
+            tick: 2,
+        });
         let h = s.take(o);
         assert_eq!(cues(&h), [Cue::Hit]);
         assert_eq!(h[0].at, Some(at), "where it landed");
@@ -811,6 +1075,7 @@ mod tests {
         for t in 0..4 {
             s.struck(Struck::Body {
                 id: 9,
+                by: 5,
                 at,
                 tick: 3 + t * 16,
             });
@@ -819,6 +1084,7 @@ mod tests {
         // Another body's is its own.
         s.struck(Struck::Body {
             id: 7,
+            by: 5,
             at,
             tick: 52,
         });
@@ -846,7 +1112,7 @@ mod tests {
 
     #[test]
     fn projectiles_and_areas_are_heard_from_their_makers_and_where_they_land() {
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         let o = Vec3::ZERO;
         s.sample(body(1, 1, 0.0, anim::CAST, true));
         // A bolt flying along +x from the body at the origin (its first sample already
@@ -862,6 +1128,8 @@ mod tests {
             harmful: true,
             dir: Vec3::X,
             shot: 0,
+            acting: 0,
+            def: 0,
         };
         s.sample(bolt(2, 300.0));
         let h = s.take(o);
@@ -988,6 +1256,8 @@ mod tests {
             harmful,
             dir: Vec3::ZERO,
             shot: 0,
+            acting: 0,
+            def: 0,
         };
         s.sample(area(191, 1, true));
         s.sample(area(192, 1, false));
@@ -997,7 +1267,7 @@ mod tests {
 
     #[test]
     fn the_own_body_is_heard_from_its_own_actions_and_the_zone_s_word() {
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         let o = Vec3::ZERO;
         let me = |pos_z: f32, on_ground: bool, travel: f32| OwnNow {
             id: 1,
@@ -1105,7 +1375,7 @@ mod tests {
 
     #[test]
     fn a_crowd_is_cut_to_the_nearest_and_a_clear_forgets() {
-        let mut s = Scene::new(DT);
+        let mut s = scene();
         let o = Vec3::ZERO;
         for i in 1..=20 {
             s.sample(body(i, 1, i as f32 * 50.0, anim::IDLE, true));
@@ -1132,7 +1402,14 @@ mod tests {
                 assert_eq!(p, pitch_of(key, count));
             }
         }
-        let spread: Vec<f32> = (0..20).map(|c| pitch_of(3, c)).collect();
-        assert!(spread.iter().any(|p| *p > 1.03) && spread.iter().any(|p| *p < 0.97));
+        let spread_of: Vec<f32> = (0..20).map(|c| pitch_of(3, c)).collect();
+        assert!(spread_of.iter().any(|p| *p > 1.03) && spread_of.iter().any(|p| *p < 0.97));
+        // A set's spread at 0.08 is the 8% every spread cue had before the sets, to the bit.
+        for key in 0..300u32 {
+            for count in 0..40u32 {
+                let (k, c) = (key.wrapping_mul(7919), count.wrapping_mul(104_729));
+                assert_eq!(spread(k, c, 0.08).to_bits(), pitch_of(k, c).to_bits());
+            }
+        }
     }
 }

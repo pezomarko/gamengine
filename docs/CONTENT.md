@@ -52,6 +52,8 @@ assets/content/
   bodies.toml                 the eight bodies a player picks from (BODIES.md 3.1, 2026-10-19)
   journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
   avatars.toml                the official looks: one row per frame and armour class (3.2)
+  sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
+                              verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
     props/<key>.glb           a thing held: sword, dagger, hammer, staff, crossbow, musket
@@ -96,7 +98,7 @@ each the key of a file in 2:
 | `[[ability]]` | `icon` | `icons/<icon>.png`; absent: a glyph from the verbs (LOOK.md 3.4) |
 | | `gun_melee` | `true` on a melee primary a gun build may hold (the knife held as the weapon, MODES.md 2) |
 | | `prop` | the prop drawn in the hand while this ability is the primary and nothing is worn (a sword build with no sword still swings one) |
-| | `sound` | the patch (SOUND.md 2) its cues use; absent: the patch of its verb kind as today |
+| | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. No row names one yet |
 | `[[template]]` (items) | `model` | `models/props/<model>.glb`, drawn in the hand of whoever wears an item of this template; for an armour, `models/armour/<model>_<frame>.glb`, its overlay (3.3) |
 | | `icon` | absent: baked from `model` (5.3); absent both: a glyph of the template's kind |
 | | `held` | `right` (default), `left`, `either` (the right, or the left beside another: ITEMS.md 2), `two` (both hands, EQUIPMENT.md 3: content v10), `back`: which `prop_*` bone (MODELS.md 2) |
@@ -590,7 +592,10 @@ names a file that exists; every `.glb` ingests under its kind's budget; every `.
 size its place wants; every font is a file the tool can rasterise and is listed in
 `LICENSES.md`; `skin.toml` names every piece the client's toolkit asks for (LOOK.md 2.2);
 `abilities.toml` and `items.toml` have not had a row removed or moved (against the built
-manifest in the tree). Every violation is listed, then it fails.
+manifest in the tree); since 2026-12-24 every ability's `sound` names a set of `sounds.toml`,
+the table has the six verbs' sets, and every set's beats, fields, patches, places and numbers
+are ones SOUND.md 2.1 knows, each refusal a sentence that names its row
+(`gm_content::sounds`, whose tests hold every one). Every violation is listed, then it fails.
 
 ### 5.2 `build`
 
@@ -614,6 +619,12 @@ So its bytes are streamed art: of the characters' share of `[art]` (4), not of
 `[content].max_bundle_bytes`, the interface's part.
 `gm-tools content report` prints the clips, the play table, and every ability whose own
 times stretch the clip it plays past a third or three times its speed.
+
+**The sound sets** (2026-12-24, SOUND.md 2.1, FEEL.md 4): `sounds.toml`, checked (5.1), is
+carried in the manifest as it is (`Manifest.sounds`, manifest format 10: a set's key and a line
+a beat, its patch, beat, place and stopping beats by name, so that a client plays what it knows
+of a newer table), 513 bytes for the six verbs' sets; it is the interface's part of the bundle,
+read with the manifest. `content report` prints every line.
 
 ### 5.3 Baking icons
 

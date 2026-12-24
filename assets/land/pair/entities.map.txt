@@ -1,0 +1,813 @@
+// W5 test pair: the land manifest's entities (docs/BUILDING.md "The vocabulary"). Units; z from the reference ground.
+{
+"classname" "gm_area"
+"key" "north_gate"
+"origin" "0 47552 1472"
+"size" "3072 1664 1280"
+}
+{
+"classname" "gm_area"
+"key" "south_bridge"
+"origin" "96 -25408 828"
+"size" "1728 2432 1457"
+}
+{
+"classname" "gm_area"
+"key" "tavern"
+"origin" "-7104 -6720 1095"
+"size" "3712 3072 1394"
+}
+{
+"classname" "gm_area"
+"key" "storehouse"
+"origin" "-30720 -11136 1037"
+"size" "5248 3840 1333"
+}
+{
+"classname" "gm_area"
+"key" "forge"
+"origin" "-14304 6528 1212"
+"size" "3648 3200 1319"
+}
+{
+"classname" "gm_area"
+"key" "fish_market"
+"origin" "20400 -29040 863"
+"size" "6240 5280 1320"
+}
+{
+"classname" "gm_area"
+"key" "great_market"
+"origin" "-17760 -13680 986"
+"size" "15360 12000 1374"
+}
+{
+"classname" "gm_area"
+"key" "great_square"
+"origin" "0 -128 1144"
+"size" "11520 11776 1362"
+}
+{
+"classname" "gm_area"
+"key" "castle"
+"origin" "33120 32640 2490"
+"size" "12480 11520 1548"
+}
+{
+"classname" "gm_area"
+"key" "arena"
+"origin" "29760 9600 1484"
+"size" "10752 8064 1579"
+}
+{
+"classname" "gm_area"
+"key" "castle_hill"
+"origin" "32880 30960 2201"
+"size" "23520 19680 2126"
+}
+{
+"classname" "gm_area"
+"key" "green_city"
+"origin" "-33120 33840 1716"
+"size" "15360 16800 1731"
+}
+{
+"classname" "gm_area"
+"key" "gardens"
+"origin" "13440 35520 1788"
+"size" "13440 14400 1842"
+}
+{
+"classname" "gm_area"
+"key" "smiths_quarter"
+"origin" "-14880 10560 1275"
+"size" "20160 17280 1526"
+}
+{
+"classname" "gm_area"
+"key" "market_quarter"
+"origin" "-29760 -30720 861"
+"size" "16000 16000 1502"
+}
+{
+"classname" "gm_area"
+"key" "river_quays"
+"origin" "30400 -33600 896"
+"size" "22400 22400 1484"
+}
+{
+"classname" "gm_area"
+"key" "main_quarry"
+"origin" "-4160 105360 6297"
+"size" "26560 21600 3434"
+}
+{
+"classname" "gm_area"
+"key" "north_tunnel"
+"origin" "0 132320 9159"
+"size" "2560 3520 4372"
+}
+{
+"classname" "gm_area"
+"key" "west_pass"
+"origin" "50080 92960 8912"
+"size" "5440 11200 5267"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "-2075 81395 3782"
+"angle" "276.8"
+}
+{
+"classname" "gm_sign"
+"text" "place.monastery_valley.name"
+"origin" "-2075 81395 3794"
+"angle" "18.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.high_moor.name"
+"origin" "-2075 81395 3806"
+"angle" "169.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.north_tunnel.name"
+"origin" "-2075 81395 3818"
+"angle" "96.4"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "914 24645 987"
+"angle" "277.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.north_gate.name"
+"origin" "914 24645 999"
+"angle" "97.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.castle_hill.name"
+"origin" "914 24645 1011"
+"angle" "358.8"
+}
+{
+"classname" "gm_sign"
+"text" "place.smiths_quarter.name"
+"origin" "914 24645 1023"
+"angle" "181.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.quarry_hills.name"
+"origin" "-1920 -2688 808"
+"angle" "77.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.lake_country.name"
+"origin" "-1920 -2688 820"
+"angle" "17.4"
+}
+{
+"classname" "gm_sign"
+"text" "place.river_mouth.name"
+"origin" "-1920 -2688 832"
+"angle" "298.4"
+}
+{
+"classname" "gm_sign"
+"text" "place.old_forest.name"
+"origin" "-1920 -2688 844"
+"angle" "148.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_market.name"
+"origin" "-1920 -2688 856"
+"angle" "214.5"
+}
+{
+"classname" "gm_goal"
+"key" "great_crane"
+"origin" "-4800 104160 5448"
+}
+{
+"classname" "gm_goal"
+"key" "north_gate"
+"origin" "0 47552 1112"
+}
+{
+"classname" "gm_goal"
+"key" "bell_tower"
+"origin" "0 288 792"
+}
+{
+"classname" "gm_stall_grid"
+"origin" "-18278 -13853 608"
+"cols" "8"
+"rows" "5"
+"pitch" "160"
+"tile" "128"
+"angle" "90"
+}
+{
+"classname" "info_player_start"
+"origin" "49972 95993 7753"
+"angle" "242.5"
+}
+{
+"classname" "gm_spawn"
+"origin" "49876 95865 7743"
+"angle" "242.5"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "50068 95865 7756"
+"angle" "242.5"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-2720 80448 3710"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-2720 80832 3739"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-2976 80640 3732"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-192 48000 1128"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "192 48000 1128"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-192 48256 1128"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "192 48256 1128"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-129 131554 7438"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "63 131554 7439"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-192 46976 1128"
+"angle" "90"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "192 46976 1128"
+"angle" "90"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-192 46720 1128"
+"angle" "90"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "192 46720 1128"
+"angle" "90"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "1280 0 808"
+"angle" "180"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "1183 490 808"
+"angle" "203"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "905 905 808"
+"angle" "225"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "490 1183 808"
+"angle" "248"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "0 1280 808"
+"angle" "270"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-490 1183 808"
+"angle" "293"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-905 905 808"
+"angle" "315"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-1183 490 808"
+"angle" "338"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-1280 0 808"
+"angle" "0"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-1183 -490 808"
+"angle" "23"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-905 -905 808"
+"angle" "45"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "-490 -1183 808"
+"angle" "68"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "0 -1280 808"
+"angle" "90"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "490 -1183 808"
+"angle" "113"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "905 -905 808"
+"angle" "135"
+"team" "0"
+}
+{
+"classname" "gm_spawn"
+"origin" "1183 -490 808"
+"angle" "158"
+"team" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-2075 81395 3742"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-2075 81395 3782"
+"angle" "276.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-2075 81395 3794"
+"angle" "18.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-2075 81395 3806"
+"angle" "169.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-2075 81395 3818"
+"angle" "96.4"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "914 24645 947"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "914 24645 987"
+"angle" "277.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "914 24645 999"
+"angle" "97.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "914 24645 1011"
+"angle" "358.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "914 24645 1023"
+"angle" "181.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-1920 -2688 768"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-1920 -2688 808"
+"angle" "77.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-1920 -2688 820"
+"angle" "17.4"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-1920 -2688 832"
+"angle" "298.4"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-1920 -2688 844"
+"angle" "148.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-1920 -2688 856"
+"angle" "214.5"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46472 -15475 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46466 -15538 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46460 -15602 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46454 -15666 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46448 -15729 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46442 -15793 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46437 -15857 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46431 -15921 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46425 -15984 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46419 -16048 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46413 -16112 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46407 -16176 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46401 -16239 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46395 -16303 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46390 -16367 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46384 -16431 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46378 -16494 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46372 -16558 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46366 -16622 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "46360 -16685 523"
+"angle" "-5.3"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-17651 -46651 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-17713 -46666 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-17775 -46682 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-17837 -46698 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-17899 -46714 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-17961 -46729 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18023 -46745 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18085 -46761 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18147 -46776 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18209 -46792 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18271 -46808 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18333 -46824 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18395 -46839 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18457 -46855 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18519 -46871 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18581 -46886 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18643 -46902 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18705 -46918 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18767 -46934 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "-18829 -46949 235"
+"angle" "-75.8"
+}
+{
+"classname" "gm_prop"
+"model" "bell"
+"origin" "0 0 2498"
+"angle" "0"
+"scale" "3"
+}
+{
+"classname" "gm_prop"
+"model" "well_roof"
+"origin" "-2304 -2304 768"
+"angle" "45"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis_chained"
+"origin" "24376 9504 1048"
+"angle" "180"
+"when" "locked:arena"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "24376 9504 1188"
+"angle" "180"
+"when" "open:arena"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis_chained"
+"origin" "24376 9568 1048"
+"angle" "180"
+"when" "locked:arena"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "24376 9568 1188"
+"angle" "180"
+"when" "open:arena"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis_chained"
+"origin" "24376 9632 1048"
+"angle" "180"
+"when" "locked:arena"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "24376 9632 1188"
+"angle" "180"
+"when" "open:arena"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis_chained"
+"origin" "24376 9696 1048"
+"angle" "180"
+"when" "locked:arena"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "24376 9696 1188"
+"angle" "180"
+"when" "open:arena"
+}

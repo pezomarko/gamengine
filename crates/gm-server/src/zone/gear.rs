@@ -324,6 +324,7 @@ impl Run {
         // What the reading opens that the body did not have (START.md 5), bits of
         // `opens`: told as facts once the kit is fitted, below.
         let mut opened = 0u8;
+        let mut moved = false;
         // What the body plays of the reading: in the practice ground the rack's weapon
         // stays in the hand and has no make (START.md 3.3).
         let mut played = (reading.gear, reading.templates.clone());
@@ -348,6 +349,7 @@ impl Run {
             if slot.journey != reading.journey {
                 slot.journey = reading.journey.clone();
                 self.director.set_passed(body, &slot.journey.passed);
+                moved = true;
                 if let Some(s) = self.sessions.get(&body) {
                     s.send_control(FromZone::Journey(reading.journey.clone()));
                 }
@@ -355,6 +357,9 @@ impl Run {
             let cells = slot.locked & !reading.locked;
             opened |= cells & (opens::SECOND | opens::SPELL);
             slot.locked = reading.locked;
+        }
+        if moved {
+            self.keep_order(body);
         }
         self.zone.set_gear(body, played.0);
         // The kit first, then the stacks: a gun's reserve is the stack of the gun the body

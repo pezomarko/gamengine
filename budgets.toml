@@ -149,7 +149,8 @@ max_steps_db = 35                     # running, and the fight: the loudest 100 
 # share, and of the 2.5 MiB (2 MiB until that day) 3,050 bytes were left (2,618,390 with the BC1
 # files, all four atlases, 354,443 of props and 45,935 of clips) while that share had megabytes.
 # Now 1,149,418 are measured, the same for both tiers; a file that is art goes to a share of [art].
-# With the skin's six faces (LOOK.md 2.3, the same night): 1,242,436.
+# With the skin's six faces (LOOK.md 2.3, the same night): 1,242,436. The sound sets
+# (2026-12-24, SOUND.md 2.1) are 513 bytes of it: the manifest goes from 15,651 to 16,164.
 max_bundle_bytes = 1441792            # 1.375 MiB
 max_wear_bytes = 16777216             # 16 MiB, from 8 MiB on 2026-12-23 by the director, for the dressed bodies and the cast (measured 6,000,132 that day; what a first session may fetch of it is [art]'s): avatars/ and armour/: what is fetched a file at a time as it is first seen (the browser's model cache is 16 MiB, WEB.md 9); measured 1,340,906 (1 avatar, 8 overlays; 2026-10-14); the cuirass and the trousers are patches (.gmp, CONTENT.md 3.3) since 2026-10-15
 max_prop_gmm_bytes = 131072           # one prop, CONTENT.md 4; measured 2,240-15,830
@@ -204,7 +205,7 @@ max_icons_bytes_phone = 1572864         # 1.5 MiB
 max_title_bytes_desktop = 1572864
 max_title_bytes_phone = 786432
 # Every map of assets/maps/built is in a first session but these.
-maps_not_in_first_session = ["arena", "test_room", "vocab"]  # (vocab is the tests' court: nobody is ever sent it)
+maps_not_in_first_session = ["arena", "test_room", "vocab", "north_gate"]  # (vocab is the tests' court: nobody is ever sent it; north_gate is a piece of the land, WORLD.md 3, which no client loads yet)
 # The world's textures.
 max_textures = 48                     # names in the pack
 max_zone_textures = 32                # one map's array; the pack's build

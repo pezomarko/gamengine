@@ -39,7 +39,8 @@
 #       everything after the form is a finger's (journey/phone.ui, docs/WEB.md 3.5).
 #   scripts/dev/stage.sh place --slot S NAME ZONE X,Y,Z YAW     an offline character, put there
 #   scripts/dev/stage.sh play --slot S ARGS...                  play.sh on the slot (give NAME,
-#                                                               rite NAME FORM, gm EMAIL, hub ..., psql ...)
+#                                                               pass NAME STAGE, rite NAME FORM, gm EMAIL, hub ...,
+#                                                               psql ...)
 #
 # A slot S (0 to 99) is: the directory $GM_STAGE_ROOT/slot-S (default
 # /mnt/nvme/gm-build/stage where that disk is, else ~/.local/share/gamengine/stage), the
@@ -56,7 +57,7 @@ if [[ -z "${GM_STAGE_ROOT:-}" ]]; then
 fi
 
 die() { echo "stage: $*" >&2; exit 2; }
-usage() { sed -n '2,49p' "$0"; exit 2; }
+usage() { sed -n '2,50p' "$0"; exit 2; }
 
 cmd="${1:-}"; [[ -n "$cmd" ]] || usage; shift
 SLOT=""; BIN=""; FRESH=0; SCRIPT=""; OUT=""; SIZE=1920x1080; SETTINGS=""; NAME=""; TIMEOUT=300

@@ -480,8 +480,11 @@ impl Fighter {
     /// Sit, or stay seated (SKILLS.md 2): a standing body presses to sit; a seated one
     /// presses nothing, since a press would stand it up.
     pub fn sit(&mut self, s: &Senses<'_>) -> Input {
+        // Pressed again until it sits: a body that still slides, or was just hit, does not
+        // sit down on a press, and a button that is held is pressed once.
+        let press = !s.me.seated() && s.tick % s.ticks(250) < 2;
         let f = Frame {
-            buttons: if s.me.seated() { 0 } else { buttons::SIT },
+            buttons: if press { buttons::SIT } else { 0 },
             ..Frame::default()
         };
         self.finish(s, f)
