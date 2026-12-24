@@ -1,0 +1,250 @@
+# The world (v0: a proposal with a prototype)
+
+One continuous outdoor country of nine zones, each about 3 km across, walked on foot from
+zone to zone with no loading screen, with a walled city as large as a zone in its middle.
+This is the contract for what that land is made of, how it is stored, walked, seen, drawn
+and paid for.
+
+**Status (2026-12-24).** A proposal. Nothing here is decided until Josip, who decides the
+game's rules now, has said so; each section says what is proposed, what was rejected and
+why, and what still has to be measured. Until then the work lives on `world/*` branches
+and behind a switch (`--land DIR`), and today's maps and today's travel are untouched.
+Sections 5, 6 and 9 change rules written elsewhere (PLAN.md 2.2 and 1.2, docs/HUB.md,
+docs/BUILDING.md "Maps", `budgets.toml`); they are listed in section 13.
+
+Code follows this document; a change to either goes in one commit.
+
+## 1. Principles
+
+1. **A country that is walked.** On foot across any line between two outdoor zones there
+   is no screen, card or prompt (the new land's name fading in for a moment is none of
+   these); the land ahead is drawn before the line is reached; input is never taken away;
+   the body is where it walked, facing as it faced, with its velocity; and no frame is
+   longer than 50 ms because of the crossing (section 11 measures it).
+2. **Size, count and shape are data.** How large a zone is, how many there are and where
+   their lines run are rows in a file. No code names nine, 3 km or a rectangle.
+3. **Measured in megabytes** (PLAN.md 0). What a zone costs to commit, to download, to hold
+   in memory and to draw has a number in `budgets.toml` before the zone is built
+   (section 9).
+4. **A generator is the author.** Land, like every map, is written by a generator in
+   `gm-tools` and reproduced byte for byte by CI. Nothing is edited by hand
+   (docs/START.md 8.1).
+5. **One code path for collision.** The zone, the native client and both browser builds
+   compile the same collider and read the same bytes. Agreement is by tolerance, as today
+   (PLAN.md 11.3: f32, 2 units and 16 units a second, docs/PROTOCOL.md 7.2), and is gated by
+   counting corrections nobody can explain.
+6. **Today's maps stay what they are.** The title scene, the arena, the dungeon, and the
+   town until the switch-over, are sealed BSP maps built by ericw-tools and none of their
+   paths change. Land is a second kind of world beside them.
+7. **No invisible walls.** Mountains, a gorge, the sea, a river and a city's wall close the
+   world. Where a body cannot go, something it can see stops it.
+
+## 2. What the land is made of
+
+### 2.1 The grid
+
+A country is one grid of square **tiles**. A tile is 8,192 units a side (256 m). Its
+ground is a **heightfield**: heights 128 units (4 m) apart, 65 by 65 a tile with the edge
+rows shared, stored as whole quarter units over a base of the tile's own, so that every
+height is an exact f32. The tile's side and the spacing are fields of the file, not
+constants of the code. A zone of 96,000 units is about 12 by 12 tiles and its heights are
+1.13 MB raw (0.44 to 0.58 MB packed, on synthetic land); the country's are 10.2 MB raw.
+
+The grid's 4 m is the reference game's too (its corner heights are about 3.8 m apart).
+What is finer than the grid (a terrace's wall, a stair, a kerb, a stream's bank) is a
+solid standing on the land (2.2), not a denser grid.
+
+### 2.2 What stands on it
+
+- **Boxes**: convex solids at any yaw (a house, a length of wall, a tower, a rock, a
+  trunk). They stop bodies, bolts and sight. A blocked-out building is its boxes drawn in
+  one flat colour; a dressed one is a scenery model whose row carries its boxes, as props
+  do today (docs/BUILDING.md "Props").
+- **Pieces**: what one walks through or into and wants baked light on (a gatehouse, the
+  monastery's church, a dungeon's mouth) is a small BSP map built by today's pipeline and
+  placed on the land at a whole-unit offset, without rotation. A piece carries its own
+  floor; the land is flattened to it around the piece and holed under it.
+- **Scenery**: trees, bushes, fences, carts: models drawn in instances, listed by tile.
+
+### 2.3 Water
+
+A water body is a level and an outline, drawn as a flat surface. What a body may do in
+water (wade, be stopped by the bank, swim) is not decided: section 13.
+
+### 2.4 Zones
+
+A zone is a named region of the grid: an outline in the country's frame, and with it a
+name, a sky, a sun's colour, a fog, an air sound and a piece of music. Nothing but these
+changes at its line, and they change over a stretch of ground (a band either side of the
+line), not at the line. The sun's direction is the country's, because shadows are baked.
+
+### 2.5 Places
+
+Spawns, creature posts, areas, goals, signs, stalls, forges, shrines, campfires, ways into
+the maps behind doors: the vocabulary of docs/BUILDING.md "Maps", unchanged, as entity
+text in the land's manifest and read by the readers that read a map's entities today.
+
+### 2.6 Rejected
+
+- **One BSP a zone.** At the town's density a zone is 723 MB of `.bsp` and `.lit` (460
+  times `max_map_bytes`), 18 lightmap atlases and about 8.4 hours of `light` on one
+  thread; BSP29's clip nodes run out at 3.2 times the town's area and its coordinates at
+  2,048 m.
+- **A grid of BSP cells.** The same bytes and hours, divided, and a seam at every cell's
+  edge, because a compiled map's outside is solid.
+- **Brushes for the ground.** About 135 MB a zone at 4 m as prisms.
+
+(Study W1 of 2026-12-24 holds the arithmetic; the numbers above are computed from the
+committed maps and this machine's build times, not measured on built land.)
+
+## 3. Coordinates
+
+A zone server simulates in one f32 frame whose origin is a tile corner of the grid. In the
+first version one process holds the country (section 5) and its origin is the country's
+middle, so no coordinate exceeds about 147,000 units, where an f32 rounds to 1/64 unit.
+That is half of the collider's epsilon (1/32), so:
+
+- every collider does its arithmetic in the tile's or the piece's own coordinates, after an
+  exact subtraction of a whole-unit origin;
+- the client draws relative to the tile the eye is in;
+- positions on the wire stay quarter units, exact in f32 to 4,194,304 units.
+
+If section 11's test (the same sweeps moved by 144,000 units) shows more than rounding, a
+process's region shrinks until it holds: frames are whole tiles apart, so a position moves
+between them by an exact subtraction.
+
+Rejected: a frame per zone inside one process (every blow, bolt and distance across a line
+would convert between frames); f64 in the simulation (all of gm-core).
+
+## 4. Collision: what a land collider keeps
+
+Land answers `gm_core::trace::CollisionWorld`, the one seam every mover, bolt, sight line,
+camera, shadow and nav query already goes through; gm-core does not change. A land collider
+keeps the hull tracer's contract to the letter:
+
+1. `Trace` as today: `fraction` in 0..=1; `end` pulled back `DIST_EPSILON` (1/32) along
+   the sweep; a unit `plane_normal` with a consistent `plane_dist`; `start_solid` and
+   `all_solid` as today; a zero-length trace is a point test.
+2. Boxes swept exactly for the `Player`, `Crouch` and `Point` hulls, the crouch on the
+   same feet.
+3. A floor is a normal with z of at least 0.7. At a crease between two triangles the
+   normal reported is one of the two faces', chosen the same way every time.
+4. The 18-unit step works on slopes, at a box's foot and at a piece's sill.
+5. A box swept over a ridge or into a fold neither catches on the edge nor sinks into it.
+6. f32 `+ - * /` and `sqrt` only; no transcendental function, no `mul_add`; cells and
+   triangles visited in one fixed order with ties broken by that order.
+7. At least as cheap as the hull tracer (the zone's tick budget is 8 ms mean).
+
+Pieces are traced by today's hull tracer at their offset, clipped to their inner bounds.
+Boxes are swept as convex brushes with bevels and the same epsilon.
+
+## 5. The border between zones (proposed)
+
+**Regions are data; the first version runs the country in one zone process.** A process
+owns one or more regions of the grid and a file says which. With one process a zone's line
+hands nothing over: a blow, a bolt, a pursuit, aggro, a party, a squad and a trade work
+across it with no new rule, and "exactly one place" (docs/HUB.md) is untouched: crossing a
+line is a save of the region the body stands in. The client holds the tiles around the
+body and one connection.
+
+Where two processes meet (a **seam**) is designed (study W2 of 2026-12-24, section 6: a
+second, watch-only connection to the neighbour, the body's state pushed through the hub,
+no hang-up) and is built only when a measured crowd needs it, at the narrowest places: a
+city gate, a pass. It is not part of the first version.
+
+How the City holds more than 64: the cap is a default of the process, each client is sent
+at most K bodies (section 6), and beyond one process's measured ceiling the country runs
+in more than one copy, as zones are sharded today (PLAN.md 2.2).
+
+One tick rate and one content pack for every region a body can walk between.
+
+Rejected: a process a zone with a seam along every line (twelve lines, each kilometres of
+open ground, a second connection and rules at the line wherever a player walks).
+
+To measure before this is decided: section 11, "the ceiling of one process".
+
+## 6. Who sees whom in the open (proposed)
+
+Under an open sky the PVS culls nothing (the town's rows hold 99.6% of its open volume).
+On land a client is sent: its own body, its companions and whatever is within 128 units, as
+today; then at most K = 96 other bodies within `R_far` = 6,144 units (192 m), its party,
+its target and whoever it fought first, then the nearest. The update bands stay.
+
+What answers seeing through a hill or a city's wall is a table the land's build makes, in
+the spirit of the PVS: for each cell of 64 m, which cells within `R_far` can be seen from
+it over the ground and the boxes. The zone sends a body only if its cell is in the
+viewer's row. Inside a piece the piece's own PVS cuts further.
+
+Rejected: a line of sight traced per pair at run time (PLAN.md 1.2 rejected it for its
+cost and its pop-in); distance alone (everything within 192 m through any wall).
+
+## 7. Navigation and minds
+
+The grid of 32-unit cells is kept, in tiles: a tile is 65,536 nodes, 8 to 13 MB and 0.15
+to 0.2 s to flood (computed), built when first needed, shared, and dropped when nothing
+uses it. A flood says when it was cut short. Long ways (a bot across nine zones, a signpost's
+road) go by a coarse graph of tiles and roads. A creature's post, leash and camp are inside
+its tiles.
+
+## 8. Drawing
+
+Land is drawn by tile, distance and frustum, in levels of detail with skirts, with a light
+texture a tile (the sun at run time over a baked shadow, made by our own baker and matched
+to `light`'s look on a piece's floor). The horizon is fog: how far each tier sees (a GPU,
+an integrated GPU, a phone, a CPU adapter) is a number of section 9. Land is drawn with
+reversed depth and the sky as a pass of its own; maps keep their 8,192 and their depth.
+Scenery far away becomes cheaper before it disappears. A landmark that must be seen from
+another zone (the Bell Tower) is drawn beyond the land's horizon as a silhouette.
+
+## 9. Budgets (to be proposed with their measurements)
+
+A `[land]` section of `budgets.toml`: bytes a tile and a zone, committed and downloaded;
+what a first session fetches; memory of the client's window of tiles; scenery instances a
+tile; the horizon a tier; frame time on land per tier; the zone's tick with 64 and with
+200 bodies on land. None is proposed before it is measured.
+
+## 10. Deliberately not done
+
+Time of day and weather. Caves and overhangs in the ground itself (a piece or boxes make
+them). Destructible or changing land. Rotated pieces. A seam between two processes in the
+first version (section 5). Mounts.
+
+## 11. What is measured, and how
+
+The prototype is two zones of full size from the world plan (section 12), Quarry Hills and
+the north of the City, joined at the North Gate. For each number: the command, the commit,
+the machine and its load.
+
+| What | How | Result |
+|---|---|---|
+| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | |
+| The longest frame at a zone's line and through the gate | the same, walking | |
+| Memory: client, browser, zone | peak RSS, wasm linear memory | |
+| Bytes: a tile, a zone, a first walk | raw and packed | |
+| Collision: native against wasm | a million sweeps hashed in both | |
+| Collision: far from the origin | the same sweeps moved by 144,000 units | |
+| Corrections on land | four bots, ten minutes, native and browser | |
+| Seams between land, boxes and a piece | a walker's stops a kilometre | |
+| Navigation | a tile's flood, a walk across both zones | |
+| The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | |
+| Build | `land build` a zone, twice, the same bytes | |
+
+## 12. The world plan
+
+(Comes with the plan's package: nine zones, the City and its four gates, the starting
+valley, the five closed ways out, each with its character, its landmark, its roads and
+borders, and what closes the world's edge there.)
+
+## 13. Decisions and review log
+
+- 2026-12-24. v0 written from two studies of the engine at `main` 01c8fb99 (W1: the land;
+  W2: the border). Open, for Josip:
+  1. sections 5 and 6 against PLAN.md 2.2 ("each zone is a separate server process") and
+     1.2 (PVS-based culling), docs/HUB.md (a character's place) and docs/BUILDING.md
+     ("nobody walks through a gate");
+  2. water: wading, banks, or swimming;
+  3. the horizon each tier sees, and whether a phone and a CPU adapter are tiers of the
+     first version;
+  4. the `[land]` budget lines;
+  5. how many players at once the first version is built for, in the country and in the
+     City.
