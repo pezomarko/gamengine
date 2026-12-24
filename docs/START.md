@@ -209,7 +209,7 @@ its Body skill from the first second and arrives with:
     a weapon on the first day; a purse of 2 (it stood for an hour).
   - **The things are still handed ten times an account** (the weapon, the kits, the musket and
     its shot): they can be stored, traded, listed, dropped and broken down today. ECONOMY.md 12.1
-    names the least mechanism that closes it (a mark the five movements refuse); it is not built.
+    has what they are worth; closing it is the package ECO-2's (`economy/given-once`).
 - **First Person**: a musket and 30 balls beside the body's weapon, at creation or at the first
   switch to the style, once.
 - **A touch device** is offered Classic first; the other two are marked as best with a mouse and a
@@ -662,8 +662,9 @@ Nothing below is built, and nothing waits for it.
 - **The coin's open ends** (ECONOMY.md 12.1, 2026-12-24). The Yard's and the Hall's silver are
   won in a minute and a half by a fresh character, ten to an account: over the rule that nothing
   given once pays more a minute than the play it leads to (the dungeon: half a silver a minute).
-  No coin on the ladder, coin that cannot leave an unbound character, or as it is? The Warden pays
-  his 2 silver at every kill, and he stands again after two minutes: once a character, or every time? The stall that
+  ECO-2 bounds it (a stage's coin once an account). The Hall's kits and shot are worth more than
+  its coin: 2 silver's worth in all? The Warden pays his 2 silver at every kill, and he stands
+  again after two minutes: his coin once a character a day (recommended), or every time? The stall that
   sells kits asks 10 silver for one: a silver? And the top of the scale: is a top item 10 to 30 gold
   (2026-10-03), or does a hundred gold buy everything a few times over (2026-12-24), which makes
   the dear parts a third of what the smith asks?

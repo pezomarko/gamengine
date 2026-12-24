@@ -411,9 +411,10 @@ mode a `musket` and 30 `ball` beside it. **No armour** (decided the same day, on
 characters' plan: a body's clothes are part of its model, not items): `chest`, `head` and
 `legs` of `start` are read and left empty, so a new character's numbers are a bare body's,
 as today. The element is the one the starter weapon's skill needs where it needs one (a
-bow's and a dagger's Air), a caster's first spell, else a defence or none. The purse with
-the Yard's 30 is one iron weapon of another family at the smith (15 + 5 + a fee of 20) and
-change.
+bow's and a dagger's Air), a caster's first spell, else a defence or none. (Until
+2026-12-24 this paragraph counted a purse of 20 with the Yard's 30 as "one iron weapon of
+another family at the smith (15 + 5 + a fee of 20) and change"; there is no purse now, the
+Yard pays 1 silver, and gear is not bought in the first hour: ECONOMY.md 12.1.)
 
 As built on 2026-12-24 (the ladder, SKILLS.md 5): the hub reads `opens` and `reward` from
 the pack (`gm_hub::ladder`): a stage's cell opens when its trial and every fought stage's

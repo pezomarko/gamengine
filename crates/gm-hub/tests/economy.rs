@@ -32,7 +32,10 @@ async fn setup() -> Option<Economy> {
         .await;
     let db = Db::connect(&url).await.expect("database");
     let mut econ = Economy::new(db.pool().clone());
-    econ.trade_cooldown = Duration::from_millis(250);
+    // Longer than any runner is slow, so that inside it is inside it (`cooldown` ends it);
+    // and well under `TRADE_IDLE_MINUTES`, or another test's `trades_expire` takes a trade
+    // whose lock was ended here for one nobody touches.
+    econ.trade_cooldown = Duration::from_secs(60);
     // The characters of these tests are rows: they play in no zone (the rule that a
     // trade is between two in one zone is tested over the protocol, tests/party.rs).
     econ.trades_need_a_zone = false;
@@ -104,8 +107,18 @@ async fn sound(econ: &Economy) {
     );
 }
 
-async fn cooldown(econ: &Economy) {
-    tokio::time::sleep(econ.trade_cooldown + Duration::from_millis(60)).await;
+/// The mutation lock runs out: the trade's last change is moved back by it. (A sleep over a
+/// short lock was a bet on the machine: a runner that took a quarter of a second between two
+/// statements let through the accept that the lock must refuse.)
+async fn cooldown(econ: &Economy, trade: i64) {
+    sqlx::query(
+        "update trades set changed_at = changed_at - make_interval(secs => $2) where id = $1",
+    )
+    .bind(trade)
+    .bind(econ.trade_cooldown.as_secs_f64())
+    .execute(econ_pool(econ))
+    .await
+    .unwrap();
 }
 
 // ---------- the trade window ----------
@@ -128,7 +141,7 @@ async fn trade_swap_scam_is_refused_by_the_mutation_lock() {
         econ.trade_accept(t, victim, seen).await,
         Err(EconError::Cooldown)
     );
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     assert_eq!(
         econ.trade_accept(t, victim, seen).await,
         Ok(TradeStatus::Waiting)
@@ -142,7 +155,7 @@ async fn trade_swap_scam_is_refused_by_the_mutation_lock() {
             .await,
         Err(EconError::Cooldown)
     );
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     // The scammer accepts; the victim's earlier accept does not count, so nothing commits.
     let now = econ.trade_version(t).await.unwrap();
     assert_eq!(
@@ -160,7 +173,7 @@ async fn trade_swap_scam_is_refused_by_the_mutation_lock() {
     // The honest version of the same trade goes through.
     econ.trade_retract_item(t, scammer, junk).await.unwrap();
     econ.trade_offer_item(t, scammer, relic).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     let v = econ.trade_version(t).await.unwrap();
     assert_eq!(
         econ.trade_accept(t, victim, v).await,
@@ -203,7 +216,8 @@ async fn trade_commit_verifies_everything_again() {
         econ.trade_offer_item(t1, b, item).await,
         Err(EconError::Forbidden)
     );
-    cooldown(&econ).await;
+    cooldown(&econ, t1).await;
+    cooldown(&econ, t2).await;
     let v1 = econ.trade_version(t1).await.unwrap();
     let v2 = econ.trade_version(t2).await.unwrap();
     econ.trade_accept(t1, a, v1).await.unwrap();
@@ -222,13 +236,13 @@ async fn trade_commit_verifies_everything_again() {
     let t3 = econ.trade_open(a, b).await.unwrap();
     econ.trade_set_coin(t3, a, 100).await.unwrap();
     econ.trade_offer_item(t3, b, item).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t3).await;
     let v3 = econ.trade_version(t3).await.unwrap();
     econ.trade_accept(t3, b, v3).await.unwrap();
     // `a` moves the coin away through another committed trade.
     let t4 = econ.trade_open(a, c).await.unwrap();
     econ.trade_set_coin(t4, a, 60).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t4).await;
     let v4 = econ.trade_version(t4).await.unwrap();
     econ.trade_accept(t4, a, v4).await.unwrap();
     assert_eq!(
@@ -247,7 +261,7 @@ async fn trade_commit_verifies_everything_again() {
     let frame = component(&econ, a, "frame/oak").await;
     let t5 = econ.trade_open(a, b).await.unwrap();
     econ.trade_offer_item(t5, a, core).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t5).await;
     let v5 = econ.trade_version(t5).await.unwrap();
     econ.trade_accept(t5, b, v5).await.unwrap();
     econ.craft(a, "sword", &[core, frame], None).await.unwrap();
@@ -274,7 +288,7 @@ async fn trade_respects_capacity_as_a_net_change() {
     econ.trade_offer_item(t, a, a_items[0]).await.unwrap();
     econ.trade_offer_item(t, a, a_items[1]).await.unwrap();
     econ.trade_offer_item(t, b, b_item).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     let v = econ.trade_version(t).await.unwrap();
     econ.trade_accept(t, a, v).await.unwrap();
     assert_eq!(econ.trade_accept(t, b, v).await, Ok(TradeStatus::Committed));
@@ -284,7 +298,7 @@ async fn trade_respects_capacity_as_a_net_change() {
     let t = econ.trade_open(a, b).await.unwrap();
     econ.trade_offer_item(t, b, gift).await.unwrap();
     econ.trade_offer_item(t, b, extra).await.unwrap();
-    cooldown(&econ).await;
+    cooldown(&econ, t).await;
     let v = econ.trade_version(t).await.unwrap();
     econ.trade_accept(t, a, v).await.unwrap();
     assert_eq!(econ.trade_accept(t, b, v).await, Err(EconError::Full));
@@ -1155,7 +1169,7 @@ async fn a_hire_buys_what_was_listed_and_a_trade_ends_when_its_two_part() {
     in_zone(b, Some("square")).await;
     let t = strict.trade_open_in(a, b, "square").await.unwrap();
     strict.trade_set_coin(t, a, 100).await.unwrap();
-    cooldown(&strict).await;
+    cooldown(&strict, t).await;
     let v = strict.trade_version(t).await.unwrap();
     // A stranger accepts nothing and changes nothing.
     assert_eq!(
@@ -1248,6 +1262,37 @@ async fn crossing_movements_neither_deadlock_nor_lose_coin() {
     sound(&econ).await;
     let s = econ.supply().await.unwrap();
     assert_eq!(s.created, s.circulating + s.burned);
+}
+
+/// Asking whose holder is whose takes no lock (ECONOMY.md 5): the locks are taken in one
+/// order, by `lock_holders`, and nowhere else. Until 2026-12-24 every look at a holder was an
+/// `insert ... on conflict do nothing`, which waits for whoever has changed that row's coin:
+/// a wait outside the order, in which movements that held other holders could deadlock.
+#[tokio::test]
+async fn looking_a_holder_up_waits_for_nobody() {
+    let Some(econ) = setup().await else { return };
+    let (a, b) = (player(&econ, 100).await, player(&econ, 100).await);
+    econ.storage(a).await.unwrap();
+    let mut paying = econ_pool(&econ).begin().await.unwrap();
+    let paid = sqlx::query(
+        "update holders set coin = coin + 1 where character_id = $1 \
+         or account_id = (select account_id from characters where id = $1)",
+    )
+    .bind(a)
+    .execute(&mut *paying)
+    .await
+    .unwrap();
+    assert_eq!(paid.rows_affected(), 2, "the inventory and the storage");
+    // A trade opened, an inventory and a storage read: none of them moves anything of `a`.
+    let looks = async {
+        econ.trade_open(a, b).await.unwrap();
+        econ.inventory(a).await.unwrap();
+        econ.storage(a).await.unwrap();
+    };
+    tokio::time::timeout(Duration::from_secs(20), looks)
+        .await
+        .expect("a look waited for a payment that was not over");
+    paying.rollback().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
