@@ -1,7 +1,8 @@
 //! A newcomer on its journey (START.md 5): the bot as somebody who has just made a character.
 //! In the town it strikes a dummy, tries the rack, goes to a sparring master nobody fights
 //! and beats him; in a dungeon it leads the lent squad through the posts (`raid::Raid`) and
-//! then walks to the altar and asks for the rite. It knows what a client knows, and it keeps
+//! then walks to the altar and asks for the rite (come back to the town with the Warden felled,
+//! it asks at the altar there). It knows what a client knows, and it keeps
 //! what it was told of every stage (`JourneyReport`): `scripts/check-journey.sh` reads that.
 //!
 //! What the zone answers "that is not built yet" (the practice ground, the rite) is written
@@ -250,6 +251,8 @@ pub struct Newcomer {
     tick: u32,
     hz: u32,
     arrived: bool,
+    /// It has been told once where it stands: what changes after that happened here.
+    told: bool,
     pub report: JourneyReport,
 }
 
@@ -309,6 +312,7 @@ impl Newcomer {
             tick: 0,
             hz: hz.max(1),
             arrived: false,
+            told: false,
             report: JourneyReport {
                 map: map.into(),
                 ..JourneyReport::default()
@@ -480,14 +484,25 @@ impl Newcomer {
         }
     }
 
+    /// One that comes back to the town goes on where it stands: past the Yard there is
+    /// nothing left here but, with the Warden felled, the altar under the bell.
+    fn pick_up(&mut self) {
+        if self.raid.is_some() || !self.booked(YARD) {
+            return;
+        }
+        let asks = self.booked(WARDEN) && !self.report.bound && self.altar.is_some();
+        self.step = if asks { Step::Altar } else { Step::Done };
+    }
+
     fn on_journey(&mut self, passed: &[String], bound: bool) {
         let before = std::mem::replace(&mut self.report.passed, passed.to_vec());
         self.report.bound = bound;
+        if !std::mem::replace(&mut self.told, true) {
+            self.pick_up();
+            return;
+        }
         for trial in passed.iter().filter(|t| !before.contains(t)) {
-            // (What it had passed when it came is no news of this zone's.)
-            if self.arrived
-                && let Some(stage) = self.stage_of(trial)
-            {
+            if let Some(stage) = self.stage_of(trial) {
                 let at = self.secs();
                 let line = self.line(&stage);
                 line.booked = true;
@@ -817,4 +832,93 @@ fn nearest(places: &[Vec3], at: Vec3) -> Option<Vec3> {
         let far = |p: &Vec3| (*p - at).truncate().length();
         far(a).total_cmp(&far(b))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_core::build::locked;
+    use gm_net::control::Journey;
+    use std::path::Path;
+
+    const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+
+    fn newcomer(map: &str) -> (Newcomer, ContentPack) {
+        let assets = Path::new(ASSETS);
+        let world = Bsp::load(&assets.join(format!("maps/built/{map}.bsp"))).expect("built");
+        let rate = gm_core::tick::TickRate::COMBAT;
+        let pack = gm_content::load_dir(&assets.join("content"), rate).expect("content");
+        let cells = locked::SECOND | locked::SPELL;
+        (Newcomer::new(&world, map, &pack, cells, 1, 20), pack)
+    }
+
+    fn stands(n: &mut Newcomer, pack: &ContentPack, passed: &[&str]) {
+        let journey = Journey {
+            passed: passed.iter().map(|t| t.to_string()).collect(),
+            bound: passed.contains(&RITE),
+        };
+        n.hear(&FromZone::Journey(journey), 7, pack);
+    }
+
+    #[test]
+    fn it_goes_on_where_it_stands() {
+        let six = ["arrival", YARD, "gate", "hall", "antechamber", WARDEN];
+        let seven = [&six[..], &[RITE]].concat();
+        for (passed, step) in [
+            (&[][..], Step::Blow),
+            (&six[..2], Step::Done),
+            (&six[..], Step::Altar),
+            (&seven[..], Step::Done),
+        ] {
+            let (mut n, pack) = newcomer("town");
+            stands(&mut n, &pack, passed);
+            assert_eq!(n.step, step, "{passed:?}");
+            assert!(n.report.stages.is_empty(), "nothing of it happened here");
+        }
+        let (mut n, pack) = newcomer("dungeon");
+        stands(&mut n, &pack, &six[..2]);
+        assert_eq!(n.step, Step::Raid);
+    }
+
+    #[test]
+    fn a_stage_is_what_was_told_of_it_in_whatever_order() {
+        let (mut n, pack) = newcomer("town");
+        stands(&mut n, &pack, &[]);
+        stands(&mut n, &pack, &["arrival"]);
+        n.step = Step::Master;
+        stands(&mut n, &pack, &["arrival", YARD]);
+        let verdict = |passed, secs| FromZone::Trial {
+            key: YARD.into(),
+            name: String::new(),
+            passed,
+            detail: "why not".into(),
+            secs,
+        };
+        n.hear(&verdict(true, 12), 7, &pack);
+        // A second fall of a master is no second pass.
+        n.hear(&verdict(false, 40), 7, &pack);
+        n.on_locked(locked::SPELL);
+        let yard = n.report.stages.last().expect("the Yard");
+        assert_eq!((yard.stage.as_str(), yard.secs, yard.tries), (YARD, 12, 1));
+        assert!(yard.passed && yard.booked && yard.why.is_empty());
+        assert_eq!(yard.opened, opens::SECOND);
+        assert!(matches!(n.step, Step::Books(_)));
+        let lines = n.finish().lines("Nova One");
+        assert!(lines[2].starts_with("stage Nova_One yard: passed=true secs=12 "));
+        assert!(lines[2].contains(" opened=second "), "{}", lines[2]);
+    }
+
+    #[test]
+    fn what_is_not_built_is_written_down_and_walked_past() {
+        let (mut n, _) = newcomer("town");
+        n.step = Step::Begin(0);
+        n.on_practice(&Err("that is not built yet".into()));
+        assert_eq!(n.step, Step::Master);
+        n.step = Step::Card(0);
+        n.on_card(&Err("that is not built yet".into()));
+        assert!(n.done());
+        let line = &n.finish().lines("Nova")[0];
+        assert!(line.contains(" practice=refused:that_is_not_built_yet "));
+        assert!(line.contains(" rite=refused:that_is_not_built_yet "));
+    }
 }

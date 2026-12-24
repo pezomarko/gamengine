@@ -136,7 +136,13 @@ stage() {
   local lines; lines="$(plain "$tmp/$1"-play*.log | grep "^stage New$1 $2:" || true)"
   echo "$lines" | grep ' passed=true ' | head -1 | grep . || echo "$lines" | tail -1
 }
-line() { plain "$tmp/$1"-play*.log | grep "^journey New$1: map=$2 " | tail -1 || true; }
+# Its first time in the town: the visit in which it struck its first blow, else the last.
+town() {
+  local lines; lines="$(plain "$tmp/$1"-play*.log | grep "^journey New$1: map=town " || true)"
+  echo "$lines" | grep ' blow_s=[0-9]' | head -1 | grep . || echo "$lines" | tail -1
+}
+# The last time it asked at an altar, if it ever did.
+altar() { plain "$tmp/$1"-play*.log | grep "^journey New$1:" | grep -v ' rite=no ' | tail -1 || true; }
 knock() { # BODY LOG: does the arena let it in? prints 1, 0 (locked) or what else was said
   if bot "$1" "$2" --zone arena --secs 2 --behaviour hold; then echo 1
   elif grep -q "locked: pass one of" "$tmp/$1-$2.log"; then echo 0
@@ -157,12 +163,16 @@ play() { # BODY DUNGEON-PORT: until the Warden has fallen to it, TRIES times at 
     fi
     echo "$n" >"$tmp/$body.tries"
     bot "$body" "play$n" "${from[@]}" --behaviour journey --seed $((SEED + n - 1)) || true
-    [[ "$(passed "$body" warden)" == 1 && "$(line "$body" dungeon)" == *" done=true "* ]] && return 0
+    [[ "$(passed "$body" warden)" == 1 ]] && break
   done
+  # Felled, and the time ran out on the way to the altar behind him: the town has one too.
+  if [[ "$(passed "$body" warden)" == 1 && -z "$(altar "$body")" ]]; then
+    bot "$body" play-altar --zone town --secs "$TOWN_LIMIT" --behaviour journey || true
+  fi
 }
 
 judge_town() {
-  local body=$1 l y; l="$(line "$body" town)"; y="$(stage "$body" yard)"
+  local body=$1 l y; l="$(town "$body")"; y="$(stage "$body" yard)"
   local far; far="$(field "$l" from_first)"
   check "$body" "arrives at a first spawn" "" "$([[ -n "$far" && "$far" != - ]] && awk -v d="$far" 'BEGIN { print (d <= 128) ? 1 : 0 }' || echo 0)" "${far:-nowhere} units from one"
   check "$body" "the first blow" "" "$(some "$(field "$l" blow_s)" -)" "$(field "$l" blow_s) s after it came"
@@ -195,18 +205,15 @@ judge_dungeon() {
   check "$body" "the Hall pays 20 silver, once" J4 "$(is "$(paid "$body" 4)" 20)" "$(paid "$body" 4) silver"
   check "$body" "the Hall fills the kits" J4 "$(is "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")" 5)" \
     "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") kits, the cap is 5"
-  local w; w="$(plain "$tmp/$body"-play*.log | grep "^journey New$body: map=dungeon " | grep ' passed=.*warden' | tail -1 || true)"
-  check "$body" "the altar is reached and answers" "" "$(some "$(field "$w" rite)" no)" "$(field "$w" rite)"
+  local w; w="$(altar "$body")"
+  check "$body" "the altar is reached and answers" "" "$(some "$(field "$w" rite)" no)" "in the $(field "$w" map): $(field "$w" rite)"
   check "$body" "the card is ready" J5 "$(is "$(field "$w" ready)" true)" "ready $(field "$w" ready)"
   check "$body" "the bind, told and on the books" J5 "$(is "$(field "$w" rite) $(field "$w" bound) $(passed "$body" rite)" "done true 1")" \
     "rite $(field "$w" rite), bound $(field "$w" bound), $(passed "$body" rite) row"
   check "$body" "the Signature woke" J5 "$(is "$(field "$w" form)" "$(q "select essence_form from characters where name = 'New$body'")")" "$(field "$w" form)"
   local r; r="$(stage "$body" rite)"
   check "$body" "the rite says what it opened" J5 "$([[ "$(field "$r" unlocked)" == *signature:* && "$(field "$r" unlocked)" == *arena:* ]] && echo 1 || echo 0)" "$(field "$r" unlocked)"
-  if [[ -n "$w" ]]; then
-    local last; last="$(stage "$body" warden)"
-    within "$body" "the Warden in time" "$(field "$last" secs)" "$MAX_WARDEN"
-  fi
+  within "$body" "the Warden in time" "$(field "$(stage "$body" warden)" secs)" "$MAX_WARDEN"
 }
 
 journey() { # BODY DUNGEON-PORT
