@@ -2,6 +2,8 @@
 //! and the limits, against a real Postgres and the real ingestion worker (this crate's own
 //! binary). Needs `GM_TEST_DATABASE_URL`; without it the test is skipped.
 
+mod bots;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -109,6 +111,7 @@ async fn register(hub: &TestHub, name: &str) -> Account {
     else {
         panic!("register")
     };
+    bots::mark(&email, "correct horse battery").await;
     Account {
         client,
         session,

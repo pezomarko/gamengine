@@ -7,6 +7,9 @@
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is
 //! skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -259,6 +262,7 @@ async fn statistics_replays_reports_reputation_and_bans() {
             play: Duration::ZERO,
             ..cfg.clone()
         };
+        bots::mark(&made.email, &made.password).await;
         run_hub_flow(made).await.expect("the character is made");
     }
     // (The stages that open a cell: `journey.toml`.)

@@ -255,9 +255,9 @@ none of it. `gm-hub/src/starter.rs` gives it:
   inventory without room for the musket and its shot refuses the change of build itself,
   and nothing is half done. (Until then the build changed, the grant failed by itself
   and waited for the next entry.)
-- **Who gets nothing**: a preset's character (every bot; a preset is a body too, BODIES.md
-  7.5, and is told by the abilities slotted on its build, which no player's has had since
-  MATRIX.md 20) and one the rite has bound.
+- **Who gets nothing**: a bot's character, whose account an operator marked (HUB.md 2.1;
+  until 2026-12-24 a preset's was told by the abilities slotted on its build), and one the
+  rite has bound.
 - **What is worn stays worn.** A thing of the kit goes on only where nothing is. The FPS
   mode's musket alone takes the right hand, and only from a weapon that mode's hands do not
   hold; what it replaces stays in the bag. Stacks fill up to their cap and no further.

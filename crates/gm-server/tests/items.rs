@@ -10,6 +10,9 @@
 //! late its answer comes; a change is no reload and resets no cooldown; and a zone whose
 //! hub is gone ends.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -419,6 +422,9 @@ impl Someone {
         else {
             panic!("register")
         };
+        if matches!(build, BuildChoice::Preset(_)) {
+            bots::mark(&format!("{name}@example.test"), PASSWORD).await;
+        }
         let HubResponse::Character(c) = hub
             .request(&HubRequest::CreateCharacter {
                 session,

@@ -207,8 +207,8 @@ its Body skill from the first second and arrives with:
   on everyone would hide what tells the eight apart, and a newcomer's combat numbers stay a bare
   body's. Rejected: a jerkin or a robe with trousers for everyone (the first plan of the kit).
 - The hub grants it in one transaction, once a character, from the economy's source with the
-  reason `starter`. Existing unbound characters get it at the hub's first start. Presets, and so
-  the bots, get nothing.
+  reason `starter`. Existing unbound characters get it at the hub's first start. The bots
+  (the accounts an operator marked, HUB.md 2.1) get nothing.
 - **It is a faucet, accepted knowingly**: an account makes ten characters, and each brings 20
   silver and tin gear. ECONOMY.md names it. The later fix is a `starter` mark on items that the
   stall, the trade and the salvage refuse.

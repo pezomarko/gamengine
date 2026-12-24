@@ -7,6 +7,9 @@
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is skipped.
 //! It runs in real time: about three minutes.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -213,6 +216,9 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     .await;
 
     // Three owners make a character each, list it in the tavern and stay offline.
+    for name in ["owner-0", "owner-1", "owner-2", "leader"] {
+        bots::mark(&format!("{name}@example.test"), PASSWORD).await;
+    }
     let mut avatars = Vec::new();
     for (i, (name, preset)) in AVATARS.iter().enumerate() {
         let mut cfg = flow(

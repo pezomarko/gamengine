@@ -156,6 +156,11 @@ started $dungeon_pid "the dungeon" "$tmp/dungeon.log"
 bot=(target/release/gm-bot "${link[@]}" --maps-dir assets/maps/built --bots 1)
 ana=("${bot[@]}" --user ana@bots.test --password ana-password --character Ana --builds blade)
 bojan=("${bot[@]}" --user bojan@bots.test --password bojan-password --character Bojan --builds blade)
+# (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+for who in "owner owner-000@bots.test,owner-001@bots.test,owner-002@bots.test" "ana ana@bots.test" "bojan bojan@bots.test"; do
+  GM_BOT_PASSWORD="${who%% *}-password" "${hub[@]}" --bot-accounts "${who#* }" > "$tmp/mark.log" 2>&1 \
+    || { show "$tmp/mark.log"; echo "FAIL: the bots' accounts were not made"; exit 1; }
+done
 # Three owners list an avatar each in the tavern and stay away.
 HIRE=150
 "${bot[@]}" --bots 3 --user 'owner-{i}@bots.test' --password owner-password --register \

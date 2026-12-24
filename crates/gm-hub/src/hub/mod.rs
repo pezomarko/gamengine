@@ -10,6 +10,7 @@ mod market;
 mod moderation;
 mod zones;
 
+pub use accounts::{bot_accounts, hash_password};
 use zones::Hello;
 
 use std::collections::HashMap;
@@ -149,6 +150,11 @@ fn same_secret(a: &str, b: &str) -> bool {
         differ |= usize::from(std::hint::black_box(x));
     }
     differ == 0
+}
+
+/// Whether a peer is on this machine: one of the stack's own programs, its zones and bots.
+fn own_machine(ip: IpAddr) -> bool {
+    ip.to_canonical().is_loopback()
 }
 
 struct Bucket {
@@ -712,7 +718,7 @@ impl Hub {
 
     /// Whether the per-address limiters leave this peer alone (`own_machine_free`).
     fn unlimited(&self, ip: IpAddr) -> bool {
-        self.own_machine_free && ip.to_canonical().is_loopback()
+        self.own_machine_free && own_machine(ip)
     }
 
     /// Token bucket per source address for `Register` and `Login`.
@@ -790,9 +796,8 @@ impl Hub {
 
     /// The build a new character is made with: a body's own with the points, the elements
     /// and the mode chosen (nothing bought, as in `SetBuild`: MATRIX.md 20 and 25), or a
-    /// preset by its name. A whole build of the asker's making is nobody's to send. (The
-    /// presets are the bots'. Nothing the hub can trust tells a bot's account from a
-    /// player's, so a preset is made for whoever names one.)
+    /// preset by its name (a bot's account: `create_character` asks). A whole build of the
+    /// asker's making is nobody's to send.
     fn resolve_build(&self, choice: BuildChoice) -> Result<Build, HubError> {
         let bought = || HubError::Invalid(crate::words::NOTHING_BOUGHT.into());
         let build = match choice {

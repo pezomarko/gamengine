@@ -210,12 +210,37 @@ impl Db {
         }
     }
 
-    /// `(id, password_hash)` for an email.
+    /// These accounts are bots' (HUB.md 2.1), with this password: made where they are not
+    /// there, marked, all of them or none. An operator's command and nothing else.
+    pub async fn make_bots(&self, emails: &[String], password_hash: &str) -> Result<(), HubError> {
+        sqlx::query(
+            "insert into accounts (email, password_hash, bot) \
+             select distinct e, $2, true from unnest($1::text[]) as e \
+             on conflict (email) do update set bot = true, password_hash = excluded.password_hash",
+        )
+        .bind(emails)
+        .bind(password_hash)
+        .execute(&self.pool)
+        .await
+        .map_err(internal)?;
+        Ok(())
+    }
+
+    /// Whether an operator marked the account as a bot's.
+    pub async fn is_bot(&self, account: AccountId) -> Result<bool, HubError> {
+        sqlx::query_scalar("select bot from accounts where id = $1")
+            .bind(account)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(internal)
+    }
+
+    /// `(id, password_hash, bot)` for an email.
     pub async fn account_by_email(
         &self,
         email: &str,
-    ) -> Result<Option<(AccountId, String)>, HubError> {
-        let row = sqlx::query("select id, password_hash from accounts where email = $1")
+    ) -> Result<Option<(AccountId, String, bool)>, HubError> {
+        let row = sqlx::query("select id, password_hash, bot from accounts where email = $1")
             .bind(email)
             .fetch_optional(&self.pool)
             .await
@@ -224,6 +249,7 @@ impl Db {
             Ok((
                 r.try_get("id").map_err(internal)?,
                 r.try_get("password_hash").map_err(internal)?,
+                r.try_get("bot").map_err(internal)?,
             ))
         })
         .transpose()

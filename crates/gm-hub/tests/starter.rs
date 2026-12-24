@@ -4,6 +4,8 @@
 //! that follow the style at a change of build, with the build's number (MATRIX.md 25.2).
 //! Needs `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
+mod bots;
+
 use std::path::Path;
 
 use gm_content::items::ItemContent;
@@ -499,6 +501,7 @@ async fn a_preset_character_gets_nothing() {
     let econ = economy(&db, &cfg.items);
     let town = zone(&stand, "town").await;
     let (client, session) = account(&stand, "bots").await;
+    bots::mark("bots@example.test", "correct horse battery").await;
     for (name, preset) in [("Blade", "blade"), ("Musk", "musketeer")] {
         let c = create(&client, session, name, BuildChoice::Preset(preset.into())).await;
         enter(&client, session, c.id, &town).await;
@@ -511,7 +514,8 @@ async fn a_preset_character_gets_nothing() {
 
 /// Nothing is bought at creation, as nothing is by `SetBuild` (MATRIX.md 20): a whole
 /// build of a body with an ability slotted on it is refused, in the players' encoding as
-/// in the hub's, and so is a body asked for with one; neither leaves a character behind.
+/// in the hub's, and so is a body asked for with one, and a preset (S-04: its abilities
+/// are bought, and the presets are the bots'); none leaves a character behind.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn nothing_is_bought_at_creation() {
     use gm_hub::player::PlayerRequest;
@@ -531,6 +535,9 @@ async fn nothing_is_bought_at_creation() {
         BuildChoice::Custom(whole),
         BuildChoice::Custom(plain),
         BuildChoice::Body(with_one),
+        BuildChoice::Preset("shade".into()),
+        // (What is refused is the preset, not the name of one.)
+        BuildChoice::Preset("no such preset".into()),
     ] {
         let asked = PlayerRequest::CreateCharacter {
             session,
@@ -545,6 +552,36 @@ async fn nothing_is_bought_at_creation() {
         );
     }
     assert!(db.character_by_name("Bran").await.unwrap().is_none());
+}
+
+/// A bot is an account an operator marked (HUB.md 2.1): it is made a preset, and nothing
+/// it makes is owed the starter kit, a body with nothing slotted included, which is a
+/// player's build in every other way; not at creation, at its entry or by the sweep.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_marked_account_is_made_a_preset_and_is_owed_no_kit() {
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let stand = serve(&db).await;
+    let cfg = config();
+    let econ = economy(&db, &cfg.items);
+    let town = zone(&stand, "town").await;
+    let (client, session) = account(&stand, "bots").await;
+    bots::mark("bots@example.test", "correct horse battery").await;
+    let soldier = BuildChoice::Body(choice(&cfg.content, "soldier", Mode::Fps));
+    for (name, build) in [
+        ("Shade", BuildChoice::Preset("shade".into())),
+        ("Recruit", soldier.clone()),
+    ] {
+        let c = create(&client, session, name, build).await;
+        enter(&client, session, c.id, &town).await;
+        assert_eq!(owns(&econ, c.id).await, (0, vec![]), "{name}");
+    }
+    let given = econ.sweep_starters(&Starter::of(&cfg)).await.unwrap();
+    assert_eq!(given, 0);
+    // The same body on an account nobody marked is a player's.
+    let (client, session) = account(&stand, "person").await;
+    let c = create(&client, session, "Player", soldier).await;
+    assert!(!owns(&econ, c.id).await.1.is_empty());
 }
 
 /// START.md 4: the first switch to the FPS mode brings the musket and its shot, in the
@@ -936,6 +973,7 @@ async fn who_has_no_starter_keeps_empty_hands_and_a_preset_is_untouched() {
 
     // A preset: refused in words, and what it wears and owns is as it was.
     let (client, session) = account(&stand, "preset").await;
+    bots::mark("preset@example.test", "correct horse battery").await;
     let bot = create(
         &client,
         session,

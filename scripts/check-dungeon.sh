@@ -175,6 +175,11 @@ pids+=("$!")
 sleep 1.5
 
 # Three owners list an avatar each and stay offline.
+# (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+for who in "owner owner-000@bots.test,owner-001@bots.test,owner-002@bots.test" "leader leader@bots.test"; do
+  GM_BOT_PASSWORD="${who%% *}-password" target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" \
+    --bot-accounts "${who#* }" > "$tmp/mark.log" 2>&1 || { tail -5 "$tmp/mark.log"; echo "FAIL: the bots' accounts were not made"; exit 1; }
+done
 target/release/gm-bot "${hub[@]}" --user 'owner-{i}@bots.test' --password owner-password --register \
   --character 'Avatar{i}' --builds "$RECRUITS" --bots 3 --zone dungeon --list-for-hire "$PRICE" \
   --secs 0 > "$tmp/owners.log" 2>&1 || { tail -5 "$tmp/owners.log"; echo "FAIL: the owners could not list"; exit 1; }

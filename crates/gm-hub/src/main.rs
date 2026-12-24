@@ -21,6 +21,9 @@ struct Args {
     /// Where a character that was in no zone enters (CLIENT.md 7).
     start_zone: Option<String>,
     grant_moderator: Option<String>,
+    /// Accounts that are bots', made where they are not there (HUB.md 2.1); their
+    /// password is `GM_BOT_PASSWORD`'s, which no `ps` shows.
+    bot_accounts: Vec<String>,
     /// An operator's hand (ITEMS.md 4): coin, or a crafted item, for a character by name.
     grant_coin: Option<(String, i64)>,
     grant_item: Option<(String, String, Vec<String>)>,
@@ -49,6 +52,7 @@ const USAGE: &str = "gm-hub --database-url URL [--listen ADDR] [--cert-out PATH]
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... [--web-info-out PATH]]   \
 (env: DATABASE_URL, GM_ZONE_SECRET)\n\
        gm-hub --database-url URL --grant-moderator EMAIL     make an existing account a moderator, then exit\n\
+       gm-hub --database-url URL --bot-accounts NAME,NAME,...   make these accounts of @bots.test with the password in GM_BOT_PASSWORD, mark them as bots' (they log in from this machine only), then exit\n\
        gm-hub --database-url URL --grant-coin CHARACTER SILVER   give a character coin (through the ledger), then exit\n\
        gm-hub --database-url URL --grant-item CHARACTER TEMPLATE MATERIAL,MATERIAL,...   give it a crafted item, then exit\n\
        gm-hub --database-url URL --place CHARACTER ZONE X,Y,Z YAW   where an offline character stands when it next enters, then exit\n\
@@ -68,6 +72,7 @@ fn parse_args() -> Result<Args, String> {
         models_dir: PathBuf::from("models"),
         start_zone: None,
         grant_moderator: None,
+        bot_accounts: Vec::new(),
         grant_coin: None,
         grant_item: None,
         place: None,
@@ -101,6 +106,16 @@ fn parse_args() -> Result<Args, String> {
             "--ingest-worker" => a.ingest_worker = Some(PathBuf::from(value("--ingest-worker")?)),
             "--start-zone" => a.start_zone = Some(value("--start-zone")?),
             "--grant-moderator" => a.grant_moderator = Some(value("--grant-moderator")?),
+            "--bot-accounts" => {
+                a.bot_accounts = value("--bot-accounts")?
+                    .split(',')
+                    .map(|n| n.trim().to_string())
+                    .filter(|n| !n.is_empty())
+                    .collect();
+                if a.bot_accounts.is_empty() {
+                    return Err("--bot-accounts names nobody".into());
+                }
+            }
             "--grant-coin" => {
                 let name = value("--grant-coin")?;
                 let silver = value("--grant-coin")?
@@ -181,6 +196,7 @@ fn parse_args() -> Result<Args, String> {
         return Err("--database-url (or DATABASE_URL) is required".into());
     }
     let operator = a.grant_moderator.is_some()
+        || !a.bot_accounts.is_empty()
         || a.grant_coin.is_some()
         || a.grant_item.is_some()
         || a.place.is_some()
@@ -332,6 +348,12 @@ async fn run() -> anyhow::Result<()> {
             return Ok(());
         }
         anyhow::bail!("no account has the name {email:?}");
+    }
+    if !args.bot_accounts.is_empty() {
+        let password = std::env::var("GM_BOT_PASSWORD").unwrap_or_default();
+        gm_hub::hub::bot_accounts(&db, &args.bot_accounts, &password).await?;
+        info!(accounts = %args.bot_accounts.join(","), "are bots' now");
+        return Ok(());
     }
     if args.grant_coin.is_some() || args.grant_item.is_some() || args.place.is_some() {
         return operator(db, &args).await;

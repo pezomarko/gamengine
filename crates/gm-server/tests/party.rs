@@ -5,6 +5,9 @@
 //! under does not change in the middle of a fight. Needs `GM_TEST_DATABASE_URL` (a
 //! Postgres the test may wipe); without it the test is skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -445,6 +448,7 @@ impl Someone {
         else {
             panic!("register")
         };
+        bots::mark(&format!("{name}@example.test"), PASSWORD).await;
         let HubResponse::Character(c) = hub
             .request(&HubRequest::CreateCharacter {
                 session,

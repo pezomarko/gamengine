@@ -1,6 +1,7 @@
 //! What an account may be called, over the hub protocol (HUB.md 4): a plain name and an
 //! address, one account whatever the capitals, a sentence for each refusal, and one answer
-//! to every login that fails. Needs `GM_TEST_DATABASE_URL`; without it the tests are skipped.
+//! to every login that fails; and who may be a bot (HUB.md 2.1). Needs
+//! `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
 use std::path::Path;
 
@@ -22,6 +23,10 @@ struct Stand {
 
 /// A wiped database and a hub on it; `None` without `GM_TEST_DATABASE_URL`.
 async fn stand_up(auth_per_minute: f64) -> Option<Stand> {
+    stand_up_on("127.0.0.1:0", auth_per_minute).await
+}
+
+async fn stand_up_on(listen: &str, auth_per_minute: f64) -> Option<Stand> {
     let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
         eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
         return None;
@@ -35,7 +40,7 @@ async fn stand_up(auth_per_minute: f64) -> Option<Stand> {
     let cert = identity.cert_der().to_vec();
     let endpoint = quinn::Endpoint::server(
         hub_server_config(&identity).unwrap(),
-        "127.0.0.1:0".parse().unwrap(),
+        listen.parse().unwrap(),
     )
     .unwrap();
     let addr = endpoint.local_addr().unwrap();
@@ -221,4 +226,124 @@ async fn a_name_that_cannot_be_is_a_try_like_any_other() {
     }
     assert_eq!(answers[0], Err(HubError::Credentials));
     assert_eq!(answers[3], Err(HubError::Busy), "{answers:?}");
+}
+
+/// This machine's own address on its network: a peer that connects to it comes from it,
+/// and not from loopback, as a peer elsewhere does. (No packet is sent to find it.)
+fn own_address() -> Option<std::net::IpAddr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("192.0.2.1:9").ok()?;
+    let ip = socket.local_addr().ok()?.ip();
+    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
+}
+
+/// A hub that listens on every address, a peer on loopback and one that is not.
+async fn at_home_and_away() -> Option<(Stand, HubClient, HubClient)> {
+    let Some(own) = own_address() else {
+        eprintln!("SKIPPED: this machine has no address but loopback");
+        return None;
+    };
+    let mut stand = stand_up_on("0.0.0.0:0", 1000.0).await?;
+    let port = stand.addr.port();
+    stand.addr = ([127, 0, 0, 1], port).into();
+    let home = connect(&stand).await;
+    let away = HubClient::connect_with_cert((own, port).into(), stand.cert.clone())
+        .await
+        .unwrap();
+    Some((stand, home, away))
+}
+
+/// E-03, S-03: whoever knows a bot's password (it stood in a public repository) logs in as
+/// it from the hub's own machine and from nowhere else, and is told elsewhere what a wrong
+/// password is told. An account nobody marked is anybody's, whatever it is called.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_marked_account_logs_in_from_this_machine_only() {
+    let _one = DATABASE.lock().await;
+    let Some((stand, home, away)) = at_home_and_away().await else {
+        return;
+    };
+    let keeper = register(&home, "keeper@bots.test").await.unwrap();
+    let person = register(&away, "person@example.com").await.unwrap();
+    let named = register(&home, "named@bots.test").await.unwrap();
+    let mark = async |names: &[&str], password: &str| {
+        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+        gm_hub::hub::bot_accounts(&stand.db, &names, password).await
+    };
+    // The operator's command: a new account is made and one that is there is marked, as
+    // often as it is asked; a person's is refused, and nothing of that call is done.
+    for _ in 0..2 {
+        mark(&["Keeper@bots.test", "new@bots.test"], PASSWORD)
+            .await
+            .unwrap();
+    }
+    assert!(login(&home, "new@bots.test", PASSWORD).await.is_ok());
+    assert!(mark(&["other@bots.test"], "short").await.is_err());
+    assert!(
+        mark(
+            &["other@bots.test", "person@example.com"],
+            "another password"
+        )
+        .await
+        .is_err()
+    );
+    let bots: Vec<String> =
+        sqlx::query_scalar("select email from accounts where bot order by email")
+            .fetch_all(stand.db.pool())
+            .await
+            .unwrap();
+    assert_eq!(bots, ["keeper@bots.test", "new@bots.test"]);
+
+    assert_eq!(login(&home, "keeper@bots.test", PASSWORD).await, Ok(keeper));
+    for (name, password) in [
+        ("keeper@bots.test", PASSWORD),
+        (" KEEPER@bots.TEST ", PASSWORD),
+        ("keeper@bots.test", "not the password"),
+    ] {
+        assert_eq!(
+            login(&away, name, password).await,
+            Err(HubError::Credentials),
+            "{name:?}"
+        );
+    }
+    for (name, account) in [("person@example.com", person), ("named@bots.test", named)] {
+        assert_eq!(login(&away, name, PASSWORD).await, Ok(account), "{name}");
+        assert_eq!(login(&home, name, PASSWORD).await, Ok(account), "{name}");
+    }
+}
+
+/// S-03: a name in the bots' domain is made on the hub's own machine only. Elsewhere the
+/// answer is a wrong password's, whether the name is somebody's or nobody's.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_in_the_bots_domain_is_registered_on_this_machine_only() {
+    let _one = DATABASE.lock().await;
+    let Some((stand, home, away)) = at_home_and_away().await else {
+        return;
+    };
+    register(&home, "keeper@bots.test").await.unwrap();
+    for name in [
+        "x@bots.test",
+        " X@BOTS.test",
+        "keeper@bots.test",
+        "a@b@bots.test",
+    ] {
+        assert_eq!(
+            register(&away, name).await,
+            Err(HubError::Credentials),
+            "{name:?}"
+        );
+    }
+    // What is wrong with a name is said first, as to anybody.
+    assert!(matches!(
+        register(&away, "two words@bots.test").await,
+        Err(HubError::Invalid(_))
+    ));
+    // Names that only look like it are names.
+    for name in ["bots.test", "x@robots.test", "x@bots.test.example"] {
+        assert!(register(&away, name).await.is_ok(), "{name:?}");
+    }
+    let marked: i64 = sqlx::query_scalar("select count(*) from accounts where bot")
+        .fetch_one(stand.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(marked, 0, "a name marks nobody");
 }
