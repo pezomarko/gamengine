@@ -54,7 +54,10 @@ respawn_s = 120
 components = 3
 standard = ["core/iron", "frame/ash", "catalyst/basalt"]
 top = ["core/dragonbone", "frame/whalebone", "catalyst/basalt"]
-coin = 30
+# Silver a kill, split between the people it pays (COMPANIONS.md 10). At the owner's scale
+# (ECONOMY.md 12, 2026-12-24: a reward is 1 to 2 silver) it is the whole party's, and one
+# who fells him alone has all of it: 2. It was 30.
+coin = 2
 
 # The town (2026-10-06): a dummy to count one's damage on.
 
