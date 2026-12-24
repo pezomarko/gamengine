@@ -104,6 +104,13 @@ fn run_tuned(
             squad,
             party: true,
         }),
+        // `GM_SILENT`: no orders, as a player; `GM_LATE_MS`: how long it looks on first.
+        shrines: bsp.points("gm_shrine"),
+        silent: std::env::var("GM_SILENT").is_ok(),
+        late_ms: std::env::var("GM_LATE_MS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
     })
 }
 
@@ -165,7 +172,8 @@ const BODIES: &str = "brute,veteran,soldier,huntress,sorceress,elder,whelp,thief
 /// last blow was its own, per step, over seeds; and the same of a leader who never acts,
 /// standing back and standing in the fight. Not a gate. Lines that begin with `M` are
 /// for a script: `M <who> <leader> <step> <seed> <part per mille> <last blow 0|1>
-/// <secs>`.
+/// <secs>`; `V`: whether the step was passed (the Antechamber asks for the wash too); `R`:
+/// the run as a whole.
 ///
 /// `GM_BODIES=soldier,elder GM_LEADERS=fights,stands,back GM_SEEDS=8 cargo test -p gm-ai
 /// --test dungeon -- --ignored --nocapture own_part`; `preset:blade` among the bodies
@@ -215,6 +223,7 @@ fn own_part_of_a_starter_beside_three_recruits() {
                         "M {body} {how} {step} {seed} {} {} {}",
                         s.own, s.last_blow as u8, s.secs
                     );
+                    println!("V {body} {how} {step} {seed} {}", o.passed(step) as u8);
                     // What the part was made of: fought, guarded, mended, helped; and how
                     // much of what was aimed at it counted.
                     println!(
@@ -246,6 +255,11 @@ fn own_part_of_a_starter_beside_three_recruits() {
                 println!(
                     "{line} | done {} resets {} deaths {}",
                     o.done, o.resets, o.party_deaths
+                );
+                // The run as a whole: seconds, resets, party deaths, whether it cleared.
+                println!(
+                    "R {body} {how} {seed} {:.1} {} {} {}",
+                    o.secs, o.resets, o.party_deaths, o.done as u8
                 );
             }
             println!(
@@ -435,6 +449,9 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
                 squad: &REFERENCE,
                 party: true,
             }),
+            shrines: bsp.points("gm_shrine"),
+            silent: false,
+            late_ms: 0,
         });
         report(&format!("two people, seed {seed}"), &o);
         assert!(

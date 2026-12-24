@@ -18,7 +18,7 @@ use gm_core::sim::Input;
 use gm_core::vocab::EntityId;
 use gm_net::client::{ClientState, RenderEntity};
 use gm_net::control::{
-    BodyKind, FromClient, FromZone, PracticeAsk, PracticeState, RITE, RiteCard, WARDEN,
+    BodyKind, FromClient, FromZone, PracticeAsk, PracticeState, RITE, RiteCard, WARDEN, Wash,
 };
 use gm_net::snapshot::SpawnInfo;
 
@@ -48,6 +48,8 @@ pub struct StageLine {
     /// Its own part per mille and the last blow, where the zone tells them.
     pub own: Option<u16>,
     pub last_blow: Option<bool>,
+    /// Whether the pass asked for the wash, and had it (`control::Wash`).
+    pub wash: Option<Wash>,
     /// The cells the next reading had open that the last had locked (bits of `opens`).
     pub opened: u8,
     /// What the zone said it opened: the cell and the ability in it.
@@ -166,7 +168,7 @@ impl JourneyReport {
         )];
         out.extend(self.stages.iter().map(|s| {
             format!(
-                "stage {who} {}: passed={} secs={} at={:.0} tries={} own={} last_blow={} opened={} unlocked={} coin={} kits={} shot={} booked={} why={}",
+                "stage {who} {}: passed={} secs={} at={:.0} tries={} own={} last_blow={} wash={} opened={} unlocked={} coin={} kits={} shot={} booked={} why={}",
                 s.stage,
                 s.passed,
                 s.secs,
@@ -174,6 +176,7 @@ impl JourneyReport {
                 s.tries,
                 or_dash(s.own),
                 or_dash(s.last_blow),
+                or_dash(s.wash.map(|w| format!("{w:?}").to_lowercase())),
                 cells(s.opened),
                 list(s.unlocked.iter().map(|u| word(u))),
                 or_dash(s.paid.map(|p| p.0)),
@@ -288,7 +291,12 @@ impl Newcomer {
             fighter: None,
             kit: Vec::new(),
             seed,
-            raid: raids.then(|| Raid::new(world, seed)),
+            // (As a newcomer plays: he has no key to order his squad with.)
+            raid: raids.then(|| {
+                let mut raid = Raid::new(world, seed);
+                raid.silent = true;
+                raid
+            }),
             kinds: HashMap::new(),
             dummies: of("dummy"),
             masters,
@@ -404,6 +412,7 @@ impl Newcomer {
                     if r.first || !r.passed || line.own.is_none() {
                         line.own = Some(r.own_part);
                         line.last_blow = Some(r.last_blow);
+                        line.wash = Some(r.wash);
                         line.paid = Some((r.reward.coin, r.reward.kits, r.reward.ammo));
                     }
                 }

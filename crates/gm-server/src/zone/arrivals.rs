@@ -389,6 +389,7 @@ impl Run {
         if let Some(slot) = self.hub_slots.get(&id) {
             // Where it stands on its journey (START.md 5), as the hub read it at the claim.
             self.sessions[&id].send_control(FromZone::Journey(slot.journey.clone()));
+            self.director.set_passed(id, &slot.journey.passed);
             if self.parties.of(slot.character).is_some() {
                 let names = self.parties.names(slot.character);
                 self.sessions[&id].send_control(FromZone::Party(names));
