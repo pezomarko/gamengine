@@ -130,6 +130,11 @@ K page stops offering them to a player with a body. `PROTOCOL_VERSION` +1 for th
   the hub's `SetBuild` keeps the body, whatever it is sent, and a team zone's preset is a
   costume that is never saved, so the body is for keeps there too.)
 
+  Nothing is bought at creation either (2026-12-24): the hub makes a new character of a
+  body with no actives or of a preset's name, and refuses a whole build (`Custom`) in the
+  words `SetBuild` has for it. Presets stay open to whoever names one: they are the bots',
+  and a bot's account registers itself as a player's does.
+
 ### 3.6 The caster weapon's two moves (step 3, a day)
 
 An ability row may say `secondary_of = "staff"` as a primary says `prop`; `worn_of` picks
@@ -418,6 +423,27 @@ creation screen of each, each in every piece of armour on its own paperdoll):
 Not done here: the soldier's file is still `striker_mail` (the name is pinned in the tests
 of four crates other packages were editing); no portrait is rendered by the pipeline (the
 bundle bakes each body's face from its model, CONTENT.md 5.3).
+
+### 6.9 The bodies armed (2026-12-24)
+
+A new character no longer arrives with bare hands: the hub gives it what its row's `start`
+names (START.md 4; how, ECONOMY.md 9.1), of tin and oak, worn.
+
+| Body | Action and RPG: right, left | FPS: right, left | FPS: in the bag |
+|---|---|---|---|
+| Brute | greataxe | musket | greataxe |
+| Veteran | crossbow | crossbow | musket |
+| Soldier | sword, shield | musket, shield | sword |
+| Huntress | bow | bow | musket |
+| Sorceress | staff | staff | musket |
+| Elder | wand, focus | wand, focus | musket |
+| Whelp | spear | musket | spear |
+| Thief | dagger | musket | dagger |
+
+Everyone has three kits and 20 silver besides, in FPS 30 balls too. A later change of mode
+moves nothing between the hands and the bag: whoever goes back to the action or the RPG mode
+with the musket in hand fights as with empty hands until the body's own weapon is worn again
+(the first switch to FPS alone, which brings the musket, also puts it on).
 
 ## 7. The groups, the weapons' spells and the stacking (v2, 2026-10-20)
 

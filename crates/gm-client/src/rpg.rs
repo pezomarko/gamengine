@@ -72,6 +72,11 @@ pub const DIST_DEFAULT: f32 = 240.0;
 pub const DIST_MIN: f32 = 120.0;
 pub const DIST_MAX: f32 = 400.0;
 pub const CAMERA_UP: f32 = 90.0;
+/// How far down the orbit may look, degrees, and where it starts: at 20 the way ahead shows
+/// over the body, which hides it when the camera is level (START.md 8.3).
+pub const PITCH_MIN: f32 = 5.0;
+pub const PITCH_MAX: f32 = 80.0;
+pub const PITCH_START: f32 = 20.0;
 /// How far a click reaches into the world.
 const PICK_REACH: f32 = 4096.0;
 /// Within this of the goal a walk is over.

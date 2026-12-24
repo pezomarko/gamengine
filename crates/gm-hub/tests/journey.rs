@@ -761,6 +761,11 @@ async fn the_migration_binds_who_passed_the_rite_of_before() {
         .execute(pool)
         .await
         .unwrap();
+    // (Made by today's hub, all three have the kit; of before, nobody had.)
+    sqlx::query("update characters set starter_at = null")
+        .execute(pool)
+        .await
+        .unwrap();
     // The migration's statements again, but for the columns it added (they are there).
     let sql = include_str!("../migrations/0022_journey.sql");
     let statements: Vec<String> = sql
