@@ -480,7 +480,7 @@ pull request, a line a share:
 
 | Share | Files | Desktop | Phone |
 |---|---|---|---|
-| world | `world/` (tiles, scenery), `assets/maps/built` but the maps `[art]` names as not in a first session | 12 MiB | 6 MiB |
+| world | what a first session's maps wear of `world/` (tiles, scenery) and its index, and the maps of `assets/maps/built` but those `[art]` names as not in a first session (4.1) | 12 MiB | 6 MiB |
 | characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes | 5 MiB; 2,519,557 |
 | icons | `icons*.gma` | not set; none yet | not set; none yet |
 | interface | everything else: the manifest, `ui.gma` and the largest other atlas | 1.375 MiB (`[content] max_bundle_bytes`); 1,149,418 | the same |
@@ -490,12 +490,14 @@ ETC2 variants (the original where there is none) without it, and the icons at tw
 dot. Of `avatars/` and `armour/` a newcomer meets a part (their own body, the three lent
 looks, ten people), so the characters' share is charged the heaviest `first_session_bodies`
 (14) and the whole wardrobe of the heaviest `first_session_wardrobes` (1), not the
-directories: those together are `max_wear_bytes`. Everything else is charged whole. A
-share without a number is held by the session's cap, and the check prints how much that
-leaves it; a share gets its number by the two keys `max_<share>_bytes_desktop` and `_phone`,
-and the caps of a tier may not promise more than its session. What the files cannot tell
-(a zone's texture memory, the title's stream, frames) is in `[art]` for the gates that will
-measure it. Rejected: everything inside the old caps; one undivided cap (PLAN.md 2.6).
+directories: those together are `max_wear_bytes`. Of the world's pack a first session is
+charged what its maps wear, and the rest is measured beside it (4.1). Everything else is
+charged whole. A share without a number is held by the session's cap, and the check prints
+how much that leaves it; a share gets its number by the two keys `max_<share>_bytes_desktop`
+and `_phone`, and the caps of a tier may not promise more than its session. What the files
+cannot tell (a zone's texture memory, the title's stream, frames) is in `[art]` for the
+gates that will measure it. Rejected: everything inside the old caps; one undivided cap
+(PLAN.md 2.6).
 
 **The bundle's cap is the interface's (2026-12-23, the acting director).** Before its first
 screen a client reads two files of the bundle, `manifest.gmc` and `ui.gma` (the faces are in it;
@@ -552,6 +554,88 @@ given as `icons/<key>.png` (32 × 32) with `<key>@2x.png`, `@3x`, `@4x` beside i
 somebody has drawn them (64, 96, 128; a density without a file is the 32 enlarged). The
 skin's pictures are what `skin.toml` declares, each ≤ 256² dots, with their finer
 pictures beside them the same way.
+
+### 4.1 The world's share: what a first session's maps wear (2026-12-24)
+
+Decided by the architect on 2026-12-24 under Josip's delegation (HANDOVER.md 1.5 named the
+question): the world's share of a first session is what that session's maps make a client
+fetch of `world/`, as its tier fetches it, with the maps themselves and the pack's index. A
+file of the pack that no map of a first session names is not charged to it. The two caps
+did not move. Until that day the gate charged every file under `world/` to every first
+session, so the land's thirteen tiles, which no map wears yet, took the share over by
+829,884 bytes on a desktop and 204,940 on a phone, and every later zone's art would have met
+the same line.
+
+**What a client asks for** (gm-client at main 673404b5; the gate follows it):
+
+- **Once a session, before its first map: the pack's index**, `world/world.gmw`
+  (`art::fetch_index` in `art.rs`, called by `fetch_map_as` in `app/start.rs`; natively
+  `art::pack` reads it). It is the one file of the pack that no map names, and every client
+  reads it.
+- **Entering a map: its `.bsp` and its `.lit`** (`fetch_map_as`; natively `Bsp::load`). The
+  title scene is a map like the others (`app/backdrop.rs`).
+- **Its tiles: one for each texture of the map's texture list** (every name the list holds,
+  not only those a face wears) **that has no pixels in the map and that the index finds by
+  its own name or an older one** (`world::surface` in `world.rs`), once, by the tile's own
+  name. A desktop (a GPU with BC) asks for `<tile>.gmt` and `<tile>.hi.gmt`, a phone for
+  `<tile>.etc.gmt` alone (ETC2, the base chain: `art::tier`). Natively they are read while
+  the map's array is made (`diffuse_array` in `render.rs`, `art::file`); in a browser they
+  are asked for behind the first frames, every base chain first (`world_gpu` in
+  `render.rs`, `art::stream`).
+- **Its scenery: a model for every key a `gm_prop` names, and `stall` and `stall_cart`
+  (`scenery::STALLS`) where the map has a `gm_stall_grid`** (`Scenery::set_map` in
+  `scenery.rs`). A phone (a GPU that samples ETC2 and not BC: `Reach::PHONE`) does not ask
+  for a model that only `tier "detail"` props are of; a stall is never dressing. It takes
+  `<key>.etc.gmm` where the pack has one and the BC1 file otherwise (a cutout); a desktop
+  takes `<key>.gmm` (`Scenery::ask`). A model once asked for stays for the session.
+- **Nothing else under `world/`**: the bundle's client (`content.rs`) names no file of it,
+  the page (`web/boot.js`) fetches none, and the browser store's prune once a session
+  (`art_store::prune`, from `art::stream`) only deletes. No client draws land yet.
+
+**The gate** (`gm-tools budget check`, `crates/gm-tools/src/budget/art.rs` with
+`art/wear.rs`) parses every built map with gm-bsp as the client does and reads what it
+names with the functions the client calls: the texture list and its pixels, and the index's
+`Pack::find` of gm-model, for the tiles; `Bsp::props` and `Bsp::stall_grids` for the
+scenery. The two rules that put them together are the client's (`world::surface`,
+`Scenery::set_map`) and are written again in `Wears::of`, because gm-client is a program
+that no other crate can call. A test holds the gate's stalls to `scenery::STALLS`; another
+reads every built map and finds that what a phone skips by the props' `tier` is exactly the
+`detail` models of the scenery table that the map places (the generators write the one from
+the other). A tier's share is then the maps not in `maps_not_in_first_session`, what they
+wear as the tier fetches it, each file once (a tile or a model that two maps name is
+fetched once a session), and the index. Its line names the parts: tiles worn, scenery
+placed, the maps and the index, each with its bytes. Beside it a line a tier, "rest of the
+world", measures what is in the pack and in no first session, as the tier would fetch it if
+it went everywhere (a phone: no `*.hi.gmt`, no `detail` model); its cap is set when the
+land's own bytes are known (the generator's report measures them). The `pack` line reads
+the index as a client does: an index a client refuses fails it, because such a client
+draws no tile at all.
+
+**The self-test** (`budget self-test`) shows the three cases one by one: a tile heavier
+than the whole share that no map wears is not charged; a worn tile that takes the share
+over its cap is refused, on both tiers; the texture name past `max_textures` is refused.
+
+**Checked against the client** (2026-12-24, main 673404b5): a debug `gm-client --offline
+--headless --bench 2` on each of the seven built maps, `--texture-format bc1 --texture-tier
+hi` for a desktop and `--texture-format etc2 --texture-tier base` for a phone, asked for the
+tiles' files and held the scenery models the gate counts for that map (the town: 46 and 23
+files, 30 and 26 models; the North Gate 10 and 5, 3 and 3; the test room none).
+
+**Measured** (main 673404b5): the world's share was 11,138,665 bytes on a desktop (all 34
+tiles 5,942,384, all 56 models 3,173,095, the maps 2,017,564, the index 5,622) and
+5,926,305 on a phone. By what the title, the town and the dungeon wear it is **9,804,691**
+(31 tiles 5,418,056, 38 models 2,363,449) and **5,309,615** (31 tiles 1,354,576, 32 models
+1,931,853). The rest of the world is 1,333,974 and 616,690 bytes: three tiles
+(`plaster_pale`, `roof_slate` and the arena's `sand`) and 18 models (12 a phone would
+fetch): the arena's banners, the next market's goods and bell, the two blocked-out trees and
+pieces no map stands yet.
+
+Rejected: raising the two caps (the valley's tiles alone are 2.3 MB, and every zone would
+ask again); leaving the gate as it was and keeping the land's art out of the repository
+until the land draws (the tiles are made, checked and reviewed now); a list of files exempt
+from the share (a second list beside the maps, which already say what they wear); the
+scenery table's `detail` rows as a phone's rule for its first session (the client goes by
+the props' `tier`; where the two parted, the client's would be the bytes fetched).
 
 ## 5. The tool: `gm-tools content`
 
@@ -1799,8 +1883,9 @@ for its bounce from the pixels when they are there.
   row, every source credited; with `--built`, the pack built again from the pictures and
   compared with the committed files byte for byte.
 - `gm-tools` tests: the committed `base.wad` is what `wad make` writes.
-- `gm-tools budget check`: the pack's files in the world's share of each tier (4), the
-  number of tiles against `[art] max_textures`.
+- `gm-tools budget check`: the tiles a first session's maps wear in the world's share of
+  each tier, the rest of the pack on a line of its own (4.1), the number of tiles against
+  `[art] max_textures`, and the index as a client reads it.
 - `scripts/art/build.py textures --verify` (the `art` workflow, on demand): the pictures
   are what the archives make.
 
@@ -1864,6 +1949,19 @@ above it cost another 2 to 5 ms and nobody looks at a software GPU's picture.
   `scripts/check-perf.sh`'s memory did not move (180.3 MB against main's 180.5).
 - **The level above the base chain is a file of its own** holding that level alone, so a
   desktop reads two files a tile and a phone one, and nothing is stored twice.
+
+**Sixty-four names** (2026-12-24, the architect, under Josip's delegation): `[art]`'s
+`max_textures` went from 48 to 64 names in the pack. The pack has 34 tiles, 47 with the
+land's thirteen (`world/valley-tiles`), and the valley's dressing and the City want more.
+One map's array stays 32 (`max_zone_textures`) and the memory lines stay, so nothing a
+client holds for a map grows; what every client reads more is the index, 150 bytes and the
+name a tile (5,622 bytes with 34 tiles, 7,665 with 47), which the world's share of a first
+session carries (4.1). The pack's format does not hold 64 yet:
+`gm_model::worldpack::MAX_TILES` is 48, and the client's index (`Pack::decode`) and the
+textures table (`Table::problems`, read by `wad make`, `art build` and `art check`) are held
+to it, so a 49th tile is not built, and an index of more fails `budget check`'s `pack` line
+(a client would refuse it and draw no tile). Raising it is one constant of gm-model,
+outside the package that moved the cap.
 
 **Not done**: a second, larger-scale layer over the big ground planes against repetition (LOOK.md
 15.4: not needed at these spans); normal maps (the kit has them; the renderer has no

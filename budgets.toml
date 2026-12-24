@@ -182,11 +182,14 @@ max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party
 [art]
 # A first session, from the title to the rite, every area together, as a client of the tier
 # would fetch it.
-max_session_bytes_desktop = 41943040  # 40 MiB; measured 5,297,268
-max_session_bytes_phone = 15728640    # 15 MiB; measured 4,277,081
-# The shares. The world's is tiles, scenery and maps.
-max_world_bytes_desktop = 12582912    # 12 MiB; measured 11,078,886 (2026-12-24, with the generated goods and bell, CONTENT.md 7.8: 34 tiles 5,942,384, 51 scenery models 3,070,904, maps 2,059,976)
-max_world_bytes_phone = 6291456       # 6 MiB; measured 5,871,947 (2026-12-24, with the generated bell: 34 tiles 1,485,664, the 39 scenery models a phone fetches 2,320,685, maps 2,059,976; a `detail` model is not charged to a phone, which never fetches one: until that day the gate counted them all, 6,037,385)
+max_session_bytes_desktop = 41943040  # 40 MiB; measured 19,360,139 (2026-12-24, main 673404b5, the world's share by what its maps wear; 20,694,113 while it was the whole pack)
+max_session_bytes_phone = 15728640    # 15 MiB; measured 12,378,265 (the same day; 12,994,955)
+# The shares. The world's is what a first session's maps wear of world/ (tiles, scenery), the
+# maps and the pack's index, which every client reads (CONTENT.md 4.1; the architect,
+# 2026-12-24). `budget check` prints the rest of the pack, as each tier would fetch it, on a
+# line of its own; that line gets a cap when the land's own bytes are known.
+max_world_bytes_desktop = 12582912    # 12 MiB; measured 9,804,691 (2026-12-24, main 673404b5: the title, the town and the dungeon wear 31 tiles, 5,418,056, and stand 38 scenery models, 2,363,449; maps 2,017,564; the index 5,622); the rest of the world 1,333,974. The whole pack, as the gate counted until that day: 11,138,665, and 13,412,796 with the land's thirteen tiles (world/valley-tiles), which move this number by the index's 2,043 bytes alone
+max_world_bytes_phone = 6291456       # 6 MiB; measured 5,309,615 (the same: 31 tiles 1,354,576, the 32 scenery models a phone fetches 1,931,853, maps 2,017,564, the index 5,622); the rest 616,690. The whole pack 5,926,305, and 6,496,396 with the land's tiles (5,311,658 by wear)
 # The characters' (the director, 2026-12-23): the bodies and the cast, overlays and patches,
 # props, clips. (Portraits are in the skin's atlases, which [content] caps.) A newcomer meets
 # some of avatars/ and armour/ and never all of it: their own body, the three lent looks and ten
@@ -207,7 +210,7 @@ max_title_bytes_phone = 786432
 # Every map of assets/maps/built is in a first session but these.
 maps_not_in_first_session = ["arena", "test_room", "vocab", "north_gate"]  # (vocab is the tests' court: nobody is ever sent it; north_gate is a piece of the land, WORLD.md 3, which no client loads yet)
 # The world's textures.
-max_textures = 48                     # names in the pack
+max_textures = 64                     # names in the pack; from 48 on 2026-12-24 by the architect (CONTENT.md 15.6): 34, 47 with the land's thirteen. The index's format holds 48 until gm_model::worldpack::MAX_TILES moves
 max_zone_textures = 32                # one map's array; the pack's build
 texture_side_desktop = 512            # a tile's finest level is a file of its own (*.hi.gmt) ...
 texture_side_phone = 256              # ... that a phone never asks for
