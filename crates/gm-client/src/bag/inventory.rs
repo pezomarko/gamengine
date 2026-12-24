@@ -49,8 +49,11 @@ impl Bag {
         // A wearable thing on its way out of the grid turns what stands beside to the
         // places it goes to (EQUIPMENT.md 4.1): whoever never pressed the gear's key
         // finds them by picking a sword up.
-        let wearable =
-            |id: i64| items.iter().any(|i| i.id == id && i.place != PLACE_NONE && !i.worn);
+        let wearable = |id: i64| {
+            items
+                .iter()
+                .any(|i| i.id == id && i.place != PLACE_NONE && !i.worn)
+        };
         let lifted = !gear.shown && matches!(ui.dragging(), Some(("items", id)) if wearable(id));
         match self.after_panels(ui, hub, &items, events, gear) {
             BagAction::None if lifted => BagAction::Gear,
@@ -242,7 +245,6 @@ impl Bag {
         acts[STORE].off = worn_first.or(held);
         acts
     }
-
 }
 
 /// What a frame of the inventory was asked to do, once its windows are drawn.
