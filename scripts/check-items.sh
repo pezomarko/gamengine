@@ -227,7 +227,7 @@ coins() { # silver
 purchase() {
   cat <<EOS
 wait screen game
-expect "Keeper's stall  E look"
+expect #notice.prompt says "Keeper's stall"
 say at the stall
 key E
 wait screen stall
@@ -287,7 +287,7 @@ EOS
 purchase_kits() {
   cat <<EOS
 wait screen game
-expect "Keeper's stall  E look"
+expect #notice.prompt says "Keeper's stall"
 say at the stall
 key E
 wait screen stall
@@ -403,7 +403,7 @@ EOS
   #    hands in. The script only says when the screen is ready.
   { echo "$login"; cat <<EOS
 wait screen game
-expect "Keeper's stall  E look"
+expect #notice.prompt says "Keeper's stall"
 say press e
 wait screen stall
 expect "Keeper's stall"

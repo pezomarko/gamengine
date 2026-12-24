@@ -14,7 +14,7 @@ wait frames 3
 shot 70-characters-after-the-rite
 click #roster.play
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 sleep 1
 shot 71-hud-after-the-rite
 
@@ -39,7 +39,7 @@ wait frames 3
 shot 73-travel-arena-open
 click #travel.go
 wait screen game
-expect "Arena · Esc"
+expect #game.zone says "Arena"
 sleep 2
 shot 74-arena-arrival
 

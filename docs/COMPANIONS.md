@@ -280,7 +280,8 @@ and fight on their own (section 5, the `Follow` default). The command stance (bu
 squad sight and the `Order`/`OrderRefused` messages remain on the wire for a later
 point-and-order from the third person. The HUD keeps the squad panel (slot, name, role,
 order, health), the bar of the creature being fought (the nearest that is hurt), and the
-encounter, loot and trial messages.
+encounter, loot and trial messages (since 2026-12-24 the notices' lanes, CLIENT.md 4.7:
+loot is a toast, a trial passed a banner, and an encounter's state is not said).
 
 ## 7. Navigation
 

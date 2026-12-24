@@ -33,7 +33,7 @@ say shot web-15-create-name
 sleep 1
 click #create.begin
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 sleep 3
 say shot web-19-town
 sleep 1
