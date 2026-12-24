@@ -1645,6 +1645,11 @@ name = "Altar Room"
 the = "the Altar Room"
 line = "Behind the Warden's Chamber. The Rite is performed here."
 
+[place.altar]
+name = "Altar"
+the = "the altar"
+line = "The Rite is performed here."
+
 # ---------- things a goal of the journey points at (a map's gm_goal keys that are no area) ----------
 [place.shrine]
 name = "Shrine"
@@ -1673,6 +1678,8 @@ line = "Take any weapon to try it in the Yard."
 #             {k.*} = a key from the character's real key map, never a literal key)
 #   teaches   the journey map's "what you learn" (at most 48)
 #   gives     the journey map's reward line (at most 48); empty: the stage gives nothing one had not
+#   short     the same under the stage's medallion on the map, where `gives` is too long for it
+#   win       the journey map's "to win it" (at most 90): how, not how much; true of every body
 #   done      the banner's title when the stage completes (at most 32)
 #   said      the line under that title, where the next stage's own task does not say it
 #   do_2      the objective line once the fight is won and the stage still waits for its act (the wash)
@@ -1684,6 +1691,7 @@ name = "Arrival"
 do = "Strike a training dummy."
 teaches = "Moving, looking, your attack and your body skill"
 gives = ""
+win = "Any blow counts: your Attack, or your body's own skill."
 done = "Your first blow"
 said = "Welcome. Now find the Sparring Master in the Yard and beat him."
 
@@ -1692,6 +1700,7 @@ name = "The Yard"
 do = "Beat the Sparring Master."
 teaches = "The guard and the second move"
 gives = "Second move: {unlock}"
+win = "His swing is slow. Block it, parry it or step out of it, then strike."
 done = "The Yard is behind you"
 
 [stage.gate]
@@ -1699,6 +1708,7 @@ name = "The Gate"
 do = "Kill the Shield-bearer at the Gate."
 teaches = "Getting around a guard; fighting with a squad"
 gives = "{cell}: {unlock}"
+win = "His shield covers only his front. Get behind him, or hit him as he swings."
 done = "The Gate is open"
 
 [stage.hall]
@@ -1706,6 +1716,8 @@ name = "The Hall"
 do = "Kill the cutthroats in the Hall."
 teaches = "Fighting several enemies at once"
 gives = "Coin, and your bandages and shot refilled"
+short = "Coin, bandages and shot"
+win = "Three at once is too many. Stay with your squad, and drop them one at a time."
 done = "The Hall is clear"
 
 [stage.antechamber]
@@ -1714,6 +1726,7 @@ do = "Kill the venomers. The shrine washes off their venom."
 do_2 = "The venomers are dead. Wash off their venom at the shrine."
 teaches = "Harmful effects, and how to cleanse them"
 gives = "The way to the Warden"
+win = "Bring them down quickly, then wash off their venom at the shrine: the room asks for both."
 done = "The Antechamber is clear"
 
 [stage.warden]
@@ -1721,6 +1734,7 @@ name = "The Warden"
 do = "Kill the Warden."
 teaches = "A boss that shows every blow before it lands"
 gives = "The Rite may be performed"
+win = "Every heavy blow shows on the ground before it lands. Step out of it."
 done = "The Warden is dead"
 
 [stage.rite]
@@ -1728,6 +1742,7 @@ name = "The Rite"
 do = "Go to the altar and begin the Rite."
 teaches = "The choice that binds your build"
 gives = "Signature: {unlock}. The Arena opens."
+win = "You choose the weapon your Essence wakes in. Your build is then fixed for good."
 done = "You are bound"
 
 [stage.after]
@@ -1736,6 +1751,17 @@ do = "The Arena is open. The smith and the Tavern have more now."
 teaches = ""
 gives = "The Arena, crafting, hiring"
 done = ""
+# What the world offers after the Rite, by the keys of journey.toml's [[after]]: a line of the
+# box at the end of the journey map (at most 26), who or where it is, and what one does there.
+arena = "The Arena opens to you."
+arena_at = "Arena"
+arena_do = "Fight other bound characters."
+smith = "The smith moves Essences."
+smith_at = "Smith"
+smith_do = "Forge better weapons, and move your Essence into one."
+hire = "Fighters for hire."
+hire_at = "Tavern"
+hire_do = "Hire other players' characters for your squad."
 
 # What a stage gives is data (journey.toml). The lines above follow the ladder decided on
 # 2026-12-23: Yard -> second move, Gate -> weapon skill, Hall -> spoils. The journey map
@@ -2432,6 +2458,22 @@ dead = "Not while you are dead."
 journey_done = "{n} of {max} done"
 show_way = "Show the way"
 map = "Journey map"
+
+# ---------- the journey map, on J (journey_map.rs) ----------
+[ui.map]
+title = "Your journey"
+gives = "It gives"
+win = "To win it"
+how = "How"
+where = "Where"
+show = "Show me the way"
+in_place = "{place}, in {the}"
+way_there = "The way there is {dist} from here."
+by_travel = "Travel, in the menu, takes you there."
+no_mark = "No marker leads there yet."
+follow = "Follow the gold marker to {the}."
+after = "After the Rite"
+after_do = "What opens to you once you are bound."
 
 # ---------- skills tab (character.rs:1413-1439: "in hand and in the body", "the weapon", ...) ----------
 [ui.skills]

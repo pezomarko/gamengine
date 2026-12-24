@@ -259,7 +259,10 @@ redesigned screens are made of, on top of the widgets above:
   cooldown, a note on the box's foot under the padlock (where a locked one is earned;
   `ui.cell_note_fits(side, words)` says whether it does), and the name whole on a plate under it (two lines
   at most, locked or not: LOOK.md 3.2 has the rule); `ui.cell_height(side)` is the room it
-  takes.
+  takes. `ui.spot(&id, r, words, picked)` is the pressing half alone of a thing a screen
+  draws itself (a medallion of the journey's map): on the record, reached by the pointer, a
+  finger, Tab and Enter; it draws nothing and says whether it is under the pointer, pressed,
+  or has the keyboard.
 - **Controls.** `ui.stepper(&id, rect, value, minus_off, plus_off) -> -1 | 0 | 1`
   (`<id>.minus`, `<id>.plus`, each off for a reason); `ui.segmented(&id, rect, &[(key,
   words)], &mut picked)`; `ui.pips(rect, n, of)`; `ui.meter(rect, label, part, value, fill,
@@ -550,8 +553,8 @@ The HUD as before, and:
 - **Escape** opens the **menu** (2026-12-24, mockup 16): a window, its rows in groups with
   a rule between. *Resume*; then what the character has, each row with the cap of the key
   that does the same from the game (`keys::cap`: none under fingers): *My character* (what
-  `C` opens, `keys::screen_key`), *Inventory*, *Journey* once the map's screen is behind
-  its key (until then there is no row), *People*, *Travel*, and natively *Game master* for
+  `C` opens, `keys::screen_key`), *Inventory*, *Journey* (the map, 4.5.2), *People*,
+  *Travel*, and natively *Game master* for
   one; then *Settings*, *Controls*, and in a browser *Fullscreen*; then *Change character*
   and, natively, *Quit game*. A row that cannot work is not drawn (a client that joined a
   zone directly has no hub to ask: no character's rows, no travel, nothing to leave to),
@@ -571,8 +574,8 @@ The HUD as before, and:
   keyboard, a browser's keyboard where Shift and Ctrl trade places, or fingers once one
   has been seen), grouped Moving, Fighting, Windows, People, each key drawn as a key cap,
   in two columns where the frame is 620 dots wide (else one); a key that cannot be
-  pressed there is not listed, `G` is listed for a game master only (and never in a
-  browser, which has no such page), and a window that is not built (`J`) is not. The
+  pressed there is not listed, and `G` is listed for a game master only (and never in a
+  browser, which has no such page). The
   window's close button and Escape go back to the menu. (Until 2026-12-23 it was one list
   of 24 rows for everybody; until 2026-12-24 lines of text on a panel.)
 - **Enter** opens the chat line (5).
@@ -585,6 +588,7 @@ The HUD as before, and:
   things: a sheet of sixteen rows beside the equipment (`C`), the equipment's panel
   (`O`), both drawn by the inventory's screen, and a page that read the build and never
   changed it (`K`, MATRIX.md 20); the git history of this bullet has their words.
+- **J** opens the journey's map (4.5.2).
 - **P** opens the people (PARTY.md 8): the party, who asks something, who else is here;
   from it the trade window (which also comes up by itself when the zone opens a trade)
   and the tavern. Under the squad the HUD shows the party's other members, with the
@@ -689,18 +693,80 @@ it comes from, the table's line, the rules line (`describe::rules_line`), its ke
 (`o.hud.journey`, `o.hud.struck`: one reading for the tracker and the tab); what each asks
 and gives (`stage.<key>.name`, `.do`, `.gives`, with the ability these hands would get: the
 table's lines the tracker says); on the row of the stage the tracker is on, how far its
-place is (`hud_view::way_now`, past "here"); for the picked stage what makes
-it one's own, in words and never in the trial's number (`stagecard.part_how`; where the
-trial asks for the wash, `stagecard.wash`), only where the trial asks for a part; "Show the way" (`sheet.way`): the tracker and the waypoint turn
-to that stage (`o.hud.way_to`; the stage the character stands at: back to following the
-journey) and the window closes on the world; and, once the journey map is built, its
-button (`sheet.map`).
+place is (`hud_view::way_now`, past "here"); for the picked stage what makes it one's own, in
+words and never in the trial's number (`stagecard.part_how`; where the trial asks for the
+wash, `stagecard.wash`), only where the trial asks for a part; "Show the way"
+(`sheet.way`): the window closes on the world and
+the game says which marker to follow (`App::lead_to`); and the map's button (`sheet.map`).
+What is said of a stage (done, now or later; what it gives; why the way to it is not shown)
+comes from `journey_map::Walk`, which the map reads too. Changed 2026-12-24 with the map:
+the way is shown to the stage the character stands at and to no other (until then it led to
+any later stage, and the objective's line then named what could not be done yet); a done
+one's button says it is done, a later one's which stage opens it.
 
 Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
 beginning", "melee damage": WORDS.md 2); a number on both a row and the totals (WORDS.md
 3.5: never twice on a screen); "one more: +20%" inline (the table's `build.preview` in a
 tip holds every number a point moves, and a row has room for two); a controls-on page
 that lets the zone refuse in a fight (the brief: never offer what will be refused).
+
+### 4.5.2 The journey's map (2026-12-24)
+
+`J` (`journey_map.rs`, screen name `journey`, mockup 14): a card on paper across the frame,
+the way from the arrival to the Rite as one descent, and the picked stage in words. It is
+opened by its key, the menu's row, the tab above, and by the objective's paper itself: a
+finger on it (`touch::Button::Journey`), or a click on it with the Classic style's free
+pointer. `App::open_journey_map(stage)` is the one way in; a card that names a stage hands it
+the stage's key. `J` again, Escape and *Close* put it away. Every other window gives way to
+it, the HUD's plates and the chat log are not drawn under it, and the world goes on.
+
+**The way.** A medallion a stage (`journey.stage.<key>`), in the pack's order, from their
+number alone: `path.rs` has no position of any stage and the data has none. In a frame of 800
+by 440 dots or more the stages fall from the top left to the bottom right, more gently over
+the description's corner; in a smaller one (1280×720, a phone) they stand in two rows, the
+second walked back. In it the face of whoever is met there (the bundle's portrait of the
+creature: `medal::MET`, a picture's choice and nothing more; a stage without one shows the
+ability its pass opens, else the glyph of its kind); round it a ring: green and ticked when
+done, red in a gold halo where the character stands, dark with a padlock over a dimmed face
+when another comes first. Under it the name and what it gives. Between them a green line
+where the way was walked, red dots to the present stage, brown ones from there on. The picked one
+stands in a box, narrow round the medallion on the descent, where the name of the stage
+before reaches in. Where the way passes from one place of the world into another a dotted line says so ("Town", "Dungeon":
+the stages' `zone`). A plate says "You are here" over the present stage, or "Your next stage"
+when that is in another place than the character. *After the Rite* (`journey.after`) is a box
+at the end, dim until the build is bound: the pack's `after` rows, in the table's words.
+
+**The picked one** (as it opens: the stage asked for, else the one the character stands at,
+else, with all done, what comes after): "Stage 3 of 7 · Now", "· Done" or "· Opens after the
+Gate."; its name, its task (`stage.<key>.do`), its face; what it gives, with the ability
+these hands would get and that ability's line; how it is won (`stage.<key>.win`: true of
+every body and naming no key; under it, where the trial asks for an own part, the sentence
+the tracker says of taking part); and where. **Where** is the map's word (`gm_goal`, never a
+coordinate): the stage's own mark in this map with how far, or "Here"; else the place of the
+world it is in and how far the way there is (the mark `to:<zone>`); else, in a map with
+neither, that Travel takes one there. The Rite is at an altar: the altar of the map one
+stands in counts, whatever place the pack names. With the Antechamber's fight won and its wash
+left (`HudState::part_of`, `over`) the task is that act (`stage.<key>.do_2`) and the place is
+the shrine, on the map and under the marker as in the objective. Small print goes first where
+a frame has no room for all of it, so what a stage asks for besides its fight is said in how
+it is won and not in the small print.
+
+**Show me the way** (`journey.way`, the lead button, Enter): the map goes, the objective and
+the gold marker are that stage's, and a line says what to follow ("Follow the gold marker to
+the Dungeon."). In a map with no mark for the way it opens the card of the ways out (4.7) on
+that place. It is off for a stage that is done and for one that another comes before, and says
+which; for what comes after the Rite it is *Travel*, off until bound.
+
+**The keyboard alone**: the arrows walk the way, each to the neighbour that lies its way
+(down goes on and up goes back where none does), Enter is the picked one's button, Tab reaches
+every medallion, the box and *Close*, Escape closes.
+
+Rejected: the mockup's glyphs in the medallions (they were placeholders; the faces say whom
+one will meet, which is what a newcomer cannot know); a way shown to a stage that is shut (the
+objective's line would name what cannot be done, and the room is closed to the character);
+"You are here" at the Gate while one stands in the town; positions of the stages in the data
+(a new stage would need a hand to place it); the card over a drawn HUD (at 1080p its plates
+stuck out round the edges).
 
 ### 4.6 Settings
 
@@ -907,7 +973,7 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   your blows tell."), that the last blow was one's own, or that the venom was washed off
   where the stage asks for that. "Who did what" unfolds who fought
   beside one and what the own work was made of (`PartMix`); it replaces the lower half, so
-  nothing moves under the pointer.
+  nothing moves under the pointer. "Journey" puts the card away and opens the map on its stage.
 - **Not passed says why and what now**, by the zone's facts: the squad had won it before one
   was in it (`NotThere`) or did the work while one stood by (`OwnShare`), what would have
   counted for this body's role (`TrialResult::role`), and when its keepers stand again

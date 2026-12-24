@@ -114,6 +114,14 @@ impl Cards {
         self.held.iter().find(of).map(|h| h.card)
     }
 
+    /// The stage a result's card is about, by its key.
+    pub(crate) fn stage_of(&self, card: Card) -> Option<&str> {
+        self.held.iter().find_map(|h| match &h.body {
+            Body::Result(facts) if h.card == card => Some(facts.stage.as_str()),
+            _ => None,
+        })
+    }
+
     /// The cell of the bar (a bit of `opens`) that `card` told of.
     pub(crate) fn opened(&self, card: Card) -> Option<u8> {
         let held = self.held.iter().find(|h| h.card == card)?;

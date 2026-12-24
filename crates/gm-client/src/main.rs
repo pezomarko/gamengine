@@ -27,6 +27,7 @@ mod goods;
 mod headless;
 mod hub;
 mod hud;
+mod journey_map;
 mod keys;
 mod marks;
 mod menu;

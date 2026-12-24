@@ -537,6 +537,11 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
             assert_eq!(*r, cells[*i as usize]);
             continue;
         }
+        // The objective's paper is its own button: the journey's map.
+        if *button == TouchButton::Journey {
+            assert_eq!(*r, tracker);
+            continue;
+        }
         assert!(apart(*r, tracker), "{button:?} {r:?} on the tracker");
         assert!(
             r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= size.0 && r.y + r.h <= size.1,
