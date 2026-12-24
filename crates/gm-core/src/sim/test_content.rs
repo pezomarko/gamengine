@@ -3958,7 +3958,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                     "frame/whalebone".into(),
                     "catalyst/basalt".into(),
                 ],
-                coin: 30,
+                coin: 2,
             }),
             still: false,
             npc: false,

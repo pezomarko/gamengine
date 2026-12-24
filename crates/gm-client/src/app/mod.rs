@@ -47,7 +47,7 @@ use crate::front::{Action, Auto, Front, PANEL_UNITS};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gm::{GmAction, GmPage, GmView};
 use crate::hub::{Account, Hub, HubApi, ticket_addr};
-use crate::hud::{self, Hud};
+use crate::hud::Hud;
 use crate::keys::{self, Platform, Style};
 use crate::menu::{Chat, GameMenu, MenuAction, Offers, Said};
 use crate::net::{NetClient, NetEvent, ZoneAddr};
@@ -67,6 +67,7 @@ use crate::{Error, Options};
 use gm_net::control::GmNews;
 use gm_net::control::NPC_REACH;
 
+mod backdrop;
 mod doll;
 mod frame;
 mod hud_view;
@@ -81,6 +82,7 @@ mod start;
 mod view;
 mod window;
 
+use backdrop::*;
 use doll::*;
 use frame::*;
 use hud_view::*;
@@ -214,8 +216,9 @@ struct Scene {
     combo: (u32, Option<Instant>),
     /// Per squad slot: the companion's health as last sent, and whether it lives.
     squad_view: Vec<(Option<u16>, bool)>,
-    /// The creature being fought: name, health, maximum.
-    target_view: Option<(String, u16, u16)>,
+    /// The one whose plate the HUD shows (LOOK.md 3.4): a target chosen, or the body
+    /// last fought.
+    target_view: Option<TargetSeen>,
     /// The party's other members: `None` when no body of that name is here, else the
     /// health the wire carries for it, when it does.
     party_view: Vec<(String, Option<Option<u16>>)>,
@@ -249,6 +252,8 @@ struct Screens {
     /// The game menu when it is open, and the chat (CLIENT.md 4.4, 5).
     menu: Option<GameMenu>,
     chat: Chat,
+    /// What the game says while it is played (CLIENT.md 4.7): the five lanes.
+    notices: crate::notice::Notices,
     /// The inventory or a stall, when one is open (ITEMS.md 6).
     bag: Option<Bag>,
     /// The smith's shop and the forge (ITEMS.md 6.6), when one is open.
@@ -376,6 +381,8 @@ struct Web {
     /// The GPU device and a fetched map arrive here from their tasks.
     pending_gpu: PendingSlot<(wgpu::Surface<'static>, Gpu)>,
     pending_fetch: PendingSlot<(Bsp, u64)>,
+    /// The title scene, fetched again once a zone was left (`back_to_title`).
+    pending_title: std::rc::Rc<std::cell::RefCell<Option<(Bsp, u64)>>>,
     /// Milliseconds from navigation to the first frame presented (WEB.md 9).
     first_frame_ms: f64,
     /// Whether the browser had given the pointer as of the last frame.
@@ -392,6 +399,8 @@ struct Web {
 /// the local walk or the zone, and the parts of a frame by concern.
 struct App {
     opts: Options,
+    /// What is behind the screens while no zone is played (`backdrop.rs`).
+    backdrop: Backdrop,
     /// The content bundle: the manifest, the props by key (CONTENT.md 6).
     content: Content,
     /// The window, from its creation: the renderer on it (`active`) may come later.
@@ -402,6 +411,9 @@ struct App {
     forges: Vec<gm_bsp::ForgePost>,
     shrines: Vec<Vec3>,
     campfires: Vec<Vec3>,
+    /// What the HUD keeps beside the zone's state (LOOK.md 3): its frame's memory, where
+    /// the last frame put everything, and the map's goals and signs.
+    hud_kept: HudKept,
     active: Option<Active>,
     sim: Sim,
     online: Option<Online>,

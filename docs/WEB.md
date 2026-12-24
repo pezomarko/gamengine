@@ -594,7 +594,10 @@ The zone's map is fetched as `assets/maps/NAME.bsp?v=<the hash the zone told>` (
 `.lit` the same): a browser that cached last build's map under the plain name — the
 director met it on 2026-10-06, the town rebuilt with its trainer and dummy, "this site's
 copy of the zone's map is another build" from the LAN — has nothing under the stamped one.
-The page's first map (the `map` link option, offline) has no hash and is fetched plain.
+The page's first map (the title scene behind the login, CLIENT.md 2; the `map` link option,
+offline) has no hash and is fetched plain. Should its two files be of two builds, or one not
+be read, both are asked for once more under a name nothing has cached (2026-12-24: the title
+scene changes with the art, and a `.lit` of another build stopped the page).
 
 ## 6. Security notes
 
@@ -655,8 +658,8 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 
 | What | Budget | Measured |
 |---|---|---|
-| `gm-client-webgpu_bg.wasm` | 1 MiB; **2 MiB from Phase 14** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1) |
-| the same, brotli -q 11 | 384 KiB; **768 KiB from Phase 14** | 298,756 bytes |
+| `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1) |
+| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24** | 298,756 bytes |
 | `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
 | the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23** | 871,977 bytes |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
@@ -709,6 +712,13 @@ once, to **4 MiB**, **1.25 MiB** and **256 KiB**, with the native client's cap (
 the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every client pull
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
+
+**The WebGPU build, raised (2026-12-24).** A day later the WebGPU caps followed. With the
+notices and the HUD the build measured 1,789,960 bytes of 2,097,152, and the inventory, the
+character window, the cards, the journey map and the teaching prompts were still to come at
+25 to 90 KiB each. The director raised the two once, to **3 MiB** and **1 MiB** packed, rather
+than have each screen's builder trade readability for bytes. What a phone downloads is the
+packed number; every client pull request still reports what it adds to both builds.
 
 **The browser diet (2026-12-23).** What no browser player can reach left both browser builds;
 the native client keeps all of it. Measured on one tree, step by step, bytes of the `.wasm`

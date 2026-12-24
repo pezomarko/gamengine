@@ -10,7 +10,7 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 
 step travel to the dungeon
 key Escape
@@ -23,11 +23,14 @@ wait frames 3
 shot 50-travel-dungeon
 click #travel.go
 wait screen game
-expect "Dungeon · Esc"
+expect #game.zone says "Dungeon"
 
 step the entry, with the squad
 sleep 2
 shot 51-dungeon-entry
+# The lent squad is three rows under the own plate, in words.
+expect #hud.squad.1 says "at your side"
+expect #hud.squad.3
 # Round the tank, which stands before its commander and is not walked through.
 hold D 0.5
 hold W 1.6
