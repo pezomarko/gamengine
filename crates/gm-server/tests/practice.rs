@@ -115,7 +115,8 @@ impl Hand {
             .unwrap()
             .await
             .expect("the zone answers");
-        let (mut send, mut recv) = conn.open_bi().await.unwrap();
+        let (mut send, recv) = conn.open_bi().await.unwrap();
+        let mut recv = control::Reader::new(recv);
         let hello = FromClient::Hello {
             version: PROTOCOL_VERSION as u16,
             name: name.to_string(),
@@ -124,11 +125,11 @@ impl Hand {
             team: 0,
         };
         control::send(&mut send, &hello).await.unwrap();
-        let (entity, hz) = match control::recv(&mut recv).await.unwrap() {
+        let (entity, hz) = match recv.recv().await.unwrap() {
             Some(FromZone::Welcome { entity, hz, .. }) => (entity, hz),
             other => panic!("{name}: no welcome: {other:?}"),
         };
-        let (pack, own, team, kit) = match control::recv(&mut recv).await.unwrap() {
+        let (pack, own, team, kit) = match recv.recv().await.unwrap() {
             Some(FromZone::Content {
                 pack,
                 own,
@@ -194,7 +195,7 @@ impl Hand {
                         }
                         Err(_) => return,
                     },
-                    msg = control::recv(&mut recv) => match msg {
+                    msg = recv.recv() => match msg {
                         Ok(Some(msg)) => {
                             let mut s = seen.lock().unwrap();
                             if let FromZone::Worn(worn) = &msg {

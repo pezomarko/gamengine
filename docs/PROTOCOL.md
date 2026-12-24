@@ -27,6 +27,14 @@ Section 10 records the independent design review this version went through and w
 - **Reliable stream**: one bidirectional control stream opened by the client right after the
   handshake. Messages are `bitcode`-encoded values of `FromClient` one way and `FromZone`
   the other (section 8), each prefixed by a big-endian **u16 length**. A message longer than 65,535 bytes is a protocol error.
+  Whoever waits for datagrams beside it reads it through `control::Reader`, which keeps the
+  bytes of a message that has not all come. (Until 2026-12-24 the native client, the zone and
+  the bots raced `control::recv` against the datagrams in one `select!`. That is two reads that
+  must not be dropped half way, and a snapshot that came first dropped them: what had been read
+  was gone, the next two bytes of the stream were taken for a length, and the connection heard
+  nothing of the zone any more, or ended on a message that did not decode. Every message in two
+  packets with a snapshot between them did it, so a bad line did: EAR_NUMBERS. The browser
+  client keeps a buffer of its own and never had it.)
 - **Congestion control**: a fixed window (64 KiB, `FixedWindow`) that never shrinks. The traffic
   is a small application-limited rate; a loss-based controller would throttle 64 Hz datagrams
   under the random loss we must survive (3% loss halves NewReno's window every few seconds) and
@@ -553,6 +561,9 @@ loss each way, and asserts:
 4. Melee with lag compensation: a swing aimed at where the attacker *sees* a target moving at
    full speed registers on the server.
 5. Bytes per player per second in both directions under the budget.
+6. Every word of the reliable stream, on the same line: 24 players join one after another,
+   each racing its messages against its snapshots as the client does, and each hears the pack,
+   the roster and everybody who joins after it.
 
 **The bar of 4 missing in a row, until 2026-12-24.** It failed on GitHub three times in two
 days ("max gap 5"), each time for another bot, and the question was whether a client drops

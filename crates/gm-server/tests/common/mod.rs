@@ -14,6 +14,7 @@ use gm_core::tick::TickRate;
 use gm_net::sim::TurmoilSocket;
 use gm_net::transport::{Identity, client_config, server_config};
 use gm_server::{ZoneConfig, ZoneReport, ZoneWorld};
+use quinn::rustls::pki_types::CertificateDer;
 use quinn::{Endpoint, EndpointConfig, TokioRuntime};
 
 pub const TEST_ROOM: &str = concat!(
@@ -110,7 +111,29 @@ pub struct Outcome {
     pub wire_lost: u64,
 }
 
-pub fn play(m: Match) -> Outcome {
+/// The zone's side of a simulated match, as the harness reads it afterwards.
+pub struct ZoneSide {
+    pub cert: CertificateDer<'static>,
+    pub bsp: Arc<Bsp>,
+    report: Arc<Mutex<Option<ZoneReport>>>,
+    windows: Arc<Mutex<Vec<ZoneReport>>>,
+    socket: Arc<Mutex<Option<Arc<TurmoilSocket>>>>,
+}
+
+/// The simulated network of a match.
+pub fn network(m: &Match) -> turmoil::Sim<'static> {
+    turmoil::Builder::new()
+        .simulation_duration(Duration::from_secs(m.seconds + 30))
+        .min_message_latency(Duration::from_millis(m.one_way_ms.0))
+        .max_message_latency(Duration::from_millis(m.one_way_ms.1))
+        .tick_duration(Duration::from_millis(1))
+        .udp_capacity(1024)
+        .rng_seed(m.seed)
+        .build()
+}
+
+/// A zone on the host `server` of the simulated network, for the match's seconds and two.
+pub fn zone(sim: &mut turmoil::Sim<'static>, m: &Match) -> ZoneSide {
     // `GM_TRACE=gm_net::client=debug` prints every unexplained correction.
     if let Ok(filter) = std::env::var("GM_TRACE") {
         let _ = tracing_subscriber::fmt()
@@ -119,112 +142,120 @@ pub fn play(m: Match) -> Outcome {
             .try_init();
     }
     let identity = Identity::generate(&["server"]).unwrap();
-    let cert = identity.cert.clone();
-    let world_bsp = Arc::new(Bsp::load(Path::new(m.map)).expect("map built"));
+    let bsp = Arc::new(Bsp::load(Path::new(m.map)).expect("map built"));
     let world_bytes = std::fs::read(m.map).unwrap();
     let name = Path::new(m.map)
         .file_stem()
         .unwrap()
         .to_string_lossy()
         .into_owned();
-    let zone_world = Arc::new(ZoneWorld::from_bsp(
-        (*world_bsp).clone(),
+    let world = Arc::new(ZoneWorld::from_bsp(
+        (*bsp).clone(),
         &name,
         gm_net::transport::fnv1a64(&world_bytes),
     ));
+    let side = ZoneSide {
+        cert: identity.cert.clone(),
+        bsp,
+        report: Arc::default(),
+        windows: Arc::default(),
+        socket: Arc::default(),
+    };
     let content = gm_content::load_dir(Path::new(CONTENT), TickRate::COMBAT).expect("content");
-    let server_report: Arc<Mutex<Option<ZoneReport>>> = Arc::new(Mutex::new(None));
-    let windows: Arc<Mutex<Vec<ZoneReport>>> = Arc::new(Mutex::new(Vec::new()));
-    let bot_reports: Arc<Mutex<Vec<BotReport>>> = Arc::new(Mutex::new(Vec::new()));
-    let wire: Arc<Mutex<Option<Arc<TurmoilSocket>>>> = Arc::new(Mutex::new(None));
-
-    let mut sim = turmoil::Builder::new()
-        .simulation_duration(Duration::from_secs(m.seconds + 30))
-        .min_message_latency(Duration::from_millis(m.one_way_ms.0))
-        .max_message_latency(Duration::from_millis(m.one_way_ms.1))
-        .tick_duration(Duration::from_millis(1))
-        .udp_capacity(1024)
-        .rng_seed(m.seed)
-        .build();
-
     let ticks = m.seconds * TickRate::COMBAT.hz() as u64 + TickRate::COMBAT.hz() as u64 * 2;
-    {
+    let (report, windows, socket) = (
+        side.report.clone(),
+        side.windows.clone(),
+        side.socket.clone(),
+    );
+    let (loss, seed, report_every, squads) = (m.loss, m.seed, m.report_every, m.squads);
+    let recruits = m.recruits.clone();
+    sim.host("server", move || {
         let identity = identity.clone();
-        let zone_world = zone_world.clone();
-        let server_report = server_report.clone();
-        let windows = windows.clone();
-        let loss = m.loss;
-        let seed = m.seed;
+        let world = world.clone();
+        let (report, windows, socket) = (report.clone(), windows.clone(), socket.clone());
         let content = content.clone();
-        let report_every = m.report_every;
-        let squads = m.squads;
-        let recruits = m.recruits.clone();
-        let wire = wire.clone();
-        sim.host("server", move || {
-            let identity = identity.clone();
-            let zone_world = zone_world.clone();
-            let server_report = server_report.clone();
-            let windows = windows.clone();
-            let content = content.clone();
-            let recruits = recruits.clone();
-            let wire = wire.clone();
-            async move {
-                let socket = TurmoilSocket::bind(("0.0.0.0", PORT), loss, seed ^ 0x5eed).await?;
-                *wire.lock().unwrap() = Some(socket.clone());
-                let endpoint = Endpoint::new_with_abstract_socket(
-                    EndpointConfig::default(),
-                    Some(server_config(&identity)?),
-                    socket,
-                    Arc::new(TokioRuntime),
-                )?;
-                let (tx, mut rx) = tokio::sync::watch::channel(ZoneReport::default());
-                let recorder = {
-                    let windows = windows.clone();
-                    tokio::spawn(async move {
-                        while rx.changed().await.is_ok() {
-                            windows.lock().unwrap().push(rx.borrow().clone());
-                        }
-                    })
-                };
-                let cfg = ZoneConfig {
-                    rate: TickRate::COMBAT,
-                    open: true,
-                    seed,
-                    max_players: 64,
-                    report_every,
-                    max_ticks: Some(ticks),
-                    looks: Default::default(),
-                    report_tx: Some(tx),
-                    content,
-                    default_build: "blade".into(),
-                    hub: None,
-                    // A map that posts creatures is a wild zone, as the binary decides it.
-                    wild: !zone_world.creature_posts.is_empty(),
-                    squads,
-                    recruits,
-                    arrive_at_entry: false,
-                    replay: None,
-                    gear_after_fight: gm_server::GEAR_AFTER_FIGHT,
-                    gm_names: Vec::new(),
-                    keeper_looks: Vec::new(),
-                    tuning_file: None,
-                    build_patience: gm_server::HUB_PATIENCE,
-                };
-                let report =
-                    gm_server::run(cfg, zone_world, endpoint, std::future::pending()).await?;
-                recorder.abort();
-                *server_report.lock().unwrap() = Some(report);
-                Ok(())
-            }
-        });
-    }
+        let recruits = recruits.clone();
+        async move {
+            let wire = TurmoilSocket::bind(("0.0.0.0", PORT), loss, seed ^ 0x5eed).await?;
+            *socket.lock().unwrap() = Some(wire.clone());
+            let endpoint = Endpoint::new_with_abstract_socket(
+                EndpointConfig::default(),
+                Some(server_config(&identity)?),
+                wire,
+                Arc::new(TokioRuntime),
+            )?;
+            let (tx, mut rx) = tokio::sync::watch::channel(ZoneReport::default());
+            let recorder = tokio::spawn(async move {
+                while rx.changed().await.is_ok() {
+                    windows.lock().unwrap().push(rx.borrow().clone());
+                }
+            });
+            let cfg = ZoneConfig {
+                rate: TickRate::COMBAT,
+                open: true,
+                seed,
+                max_players: 64,
+                report_every,
+                max_ticks: Some(ticks),
+                looks: Default::default(),
+                report_tx: Some(tx),
+                content,
+                default_build: "blade".into(),
+                hub: None,
+                // A map that posts creatures is a wild zone, as the binary decides it.
+                wild: !world.creature_posts.is_empty(),
+                squads,
+                recruits,
+                arrive_at_entry: false,
+                replay: None,
+                gear_after_fight: gm_server::GEAR_AFTER_FIGHT,
+                gm_names: Vec::new(),
+                keeper_looks: Vec::new(),
+                tuning_file: None,
+                build_patience: gm_server::HUB_PATIENCE,
+            };
+            let done = gm_server::run(cfg, world, endpoint, std::future::pending()).await?;
+            recorder.abort();
+            *report.lock().unwrap() = Some(done);
+            Ok(())
+        }
+    });
+    side
+}
 
-    let server_ip: IpAddr = sim.lookup("server");
-    let server_addr = SocketAddr::new(server_ip, PORT);
+/// A client's endpoint on its own simulated host, which trusts the zone.
+pub async fn client_endpoint(
+    cert: CertificateDer<'static>,
+    loss: f64,
+    seed: u64,
+) -> Result<Endpoint, Box<dyn std::error::Error>> {
+    let socket = TurmoilSocket::bind(("0.0.0.0", 0), loss, seed ^ 0xb07).await?;
+    let mut endpoint = Endpoint::new_with_abstract_socket(
+        EndpointConfig::default(),
+        None,
+        socket,
+        Arc::new(TokioRuntime),
+    )?;
+    endpoint.set_default_client_config(client_config(&[cert])?);
+    Ok(endpoint)
+}
+
+/// Where the zone listens.
+pub fn zone_addr(sim: &turmoil::Sim<'static>) -> SocketAddr {
+    let ip: IpAddr = sim.lookup("server");
+    SocketAddr::new(ip, PORT)
+}
+
+pub fn play(m: Match) -> Outcome {
+    let mut sim = network(&m);
+    let side = zone(&mut sim, &m);
+    let bot_reports: Arc<Mutex<Vec<BotReport>>> = Arc::new(Mutex::new(Vec::new()));
+    let server_addr = zone_addr(&sim);
     for i in 0..m.bots {
         let name = format!("bot{i:02}");
-        let cert = cert.clone();
-        let world = world_bsp.clone();
+        let cert = side.cert.clone();
+        let world = side.bsp.clone();
         let reports = bot_reports.clone();
         let behaviour = m.behaviours[i % m.behaviours.len()];
         let build = if m.builds.is_empty() {
@@ -244,14 +275,7 @@ pub fn play(m: Match) -> Outcome {
         sim.client(name.clone(), async move {
             // Stagger joins over the first second so the zone sees a realistic trickle.
             tokio::time::sleep(Duration::from_millis(50 * i as u64)).await;
-            let socket = TurmoilSocket::bind(("0.0.0.0", 0), loss, seed ^ 0xb07).await?;
-            let mut endpoint = Endpoint::new_with_abstract_socket(
-                EndpointConfig::default(),
-                None,
-                socket,
-                Arc::new(TokioRuntime),
-            )?;
-            endpoint.set_default_client_config(client_config(&[cert])?);
+            let endpoint = client_endpoint(cert, loss, seed).await?;
             let cfg = BotConfig {
                 name,
                 seed,
@@ -285,14 +309,15 @@ pub fn play(m: Match) -> Outcome {
     sim.run().expect("simulation completes");
     // Let the server host finish its last ticks.
     let server = loop {
-        if let Some(r) = server_report.lock().unwrap().clone() {
+        if let Some(r) = side.report.lock().unwrap().clone() {
             break r;
         }
         sim.step().expect("server finishes");
     };
     let bots = std::mem::take(&mut *bot_reports.lock().unwrap());
-    let windows = std::mem::take(&mut *windows.lock().unwrap());
-    let wire = wire.lock().unwrap().take().expect("the zone's socket");
+    let windows = std::mem::take(&mut *side.windows.lock().unwrap());
+    let wire = side.socket.lock().unwrap().take();
+    let wire = wire.expect("the zone's socket");
     Outcome {
         server,
         bots,
