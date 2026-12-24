@@ -32,6 +32,14 @@
 # height    metres, its tallest side after turning (a prop: its length)
 # turn      degrees about x, y, z applied to the raw mesh before anything else (the
 #           generator stands a thing as the picture shows it)
+# level     a scenery piece: false to leave it as the generator stood it (default: turned
+#           about its left-right axis until it stands on the most of itself: a thing
+#           pictured from above comes out tipped towards the viewer)
+# tilt      a scenery piece: that turn in degrees, said by hand, for a thing whose foot is
+#           round or that hangs (the search stands a basket on its side)
+# back      how what the picture did not show is painted: "auto" (default: a vertex with a
+#           colour keeps its area and is painted plainly, a grey one takes its mirror
+#           image's), "mirror" (every one takes its mirror image's), "own" (as generated)
 # grip      a prop: where the fist closes, as a share of its length from its low end
 # hold      a prop: degrees about x, y, z it is turned in the hand (an ability's prop has no
 #           `fit`: the kit staff's fit leans it -20 about Y, so a staff's row says the same)
@@ -62,6 +70,7 @@ triangles = 400
 colours = 3
 light = 1.0
 votes = 12
+back = "mirror"
 height = 0.30
 turn = [0, 0, 90]
 pair = 0.10
@@ -90,7 +99,8 @@ motif = "a market trader's wide, shallow wicker basket heaped with bread: five o
 seed = 1
 triangles = 1400
 colours = 5
-height = 0.45
+height = 0.36
+tilt = -24
 turn = [0, 0, 0]
 smooth = 80
 
@@ -102,21 +112,26 @@ seed = 1
 triangles = 900
 colours = 5
 vivid = 1.3
-height = 2.2
-girth = 0.85
+height = 2.0
+girth = 0.62
 turn = [0, 0, 0]
 grip = 0.3
 smooth = 40
 
+# NOT SHIPPED (CONTENT.md 7.8.6): a cuirass bound whole to the chest stands off the coat
+# under it like a paunch and cannot bend with the spine. Kept as the record of the try;
+# finish.py makes it only when it is named.
 [[piece]]
 key = "breastplate"
 kind = "plate"
+shipped = false
 motif = "a medieval knight's steel breastplate and backplate joined as one empty cuirass, off the body, standing upright by itself, seen from the front: a broad chest of plate with a raised ridge down the middle, a rounded gorget collar rim at the neck, wide arm holes, a row of big rivets along the edges, and a flared skirt of two plate bands at the waist; dull grey steel with darker edges."
 seed = 1
 triangles = 600
 colours = 3
 light = 1.0
 votes = 12
+back = "mirror"
 height = 0.62
 turn = [0, 0, 0]
 smooth = 50
@@ -129,7 +144,7 @@ seed = 1
 triangles = 1400
 colours = 5
 vivid = 1.3
-height = 0.26
+height = 0.13
 turn = [0, 0, 0]
 smooth = 60
 
@@ -141,7 +156,7 @@ seed = 1
 triangles = 1200
 colours = 7
 vivid = 1.3
-height = 0.38
+height = 0.27
 turn = [0, 0, 0]
 smooth = 60
 
@@ -154,7 +169,7 @@ holes = true
 triangles = 1400
 colours = 5
 vivid = 1.3
-height = 0.5
+height = 0.46
 turn = [0, 0, 0]
 smooth = 70
 
@@ -166,7 +181,7 @@ seed = 1
 triangles = 1000
 colours = 5
 vivid = 1.3
-height = 0.3
+height = 0.24
 turn = [0, 0, 0]
 smooth = 60
 
@@ -179,5 +194,6 @@ triangles = 1200
 colours = 5
 vivid = 1.3
 height = 1.3
+tilt = 0
 turn = [0, 0, 0]
 smooth = 60

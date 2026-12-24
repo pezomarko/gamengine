@@ -9,7 +9,8 @@
 #
 #   1. reads the .ply itself (no importer: nothing turns or rescales it behind our back)
 #      and turns it to Blender's axes (+Z up, the picture's viewer on -Y); the row's own
-#      `turn` comes after the colours (3), which ask where the viewer stood;
+#      `turn` comes after the colours (3), which ask where the viewer stood, and with it
+#      a scenery piece is stood level (a thing pictured from above comes out tipped);
 #   2. drops the crumbs (every island under a fiftieth of the faces);
 #   3. flattens its colours: a palette of the row's `colours` (k-means in Oklab from a fixed
 #      start), every vertex given its nearest; a vertex the picture's viewer could not see
@@ -190,11 +191,11 @@ def voted(label, k, tris, rounds):
     return label
 
 
-def back_as_front(pos, tris, col, label, away=0.15):
+def back_as_front(pos, tris, col, label, colours, how, away=0.15):
     """A generator sees one side of a thing and guesses the rest, darker and duller than it
     saw. Every vertex that faces away from the picture's viewer (who stands on -Y) takes
-    the label and the colour of the seen vertex nearest its mirror image in the thing's
-    middle plane: the back of a basket is painted as its front is, the far wall of a crate
+    the label and the colour of a seen vertex near its mirror image in the thing's middle
+    plane: the back of a basket is painted as its front is, the far wall of a crate
     as the near one."""
     a, b, c = pos[tris[:, 0]], pos[tris[:, 1]], pos[tris[:, 2]]
     fn = np.cross(b - a, c - a)
@@ -212,10 +213,24 @@ def back_as_front(pos, tris, col, label, away=0.15):
     middle = (pos[:, 1].min() + pos[:, 1].max()) / 2
     label, col = label.copy(), col.copy()
     hidden = np.nonzero(vn[:, 1] > away)[0]
+    flip = np.array([1.0, -1.0, 1.0])
+    # `auto`: a hidden vertex with a colour of its own (a red cloth is red behind too, if
+    # darker) keeps its label and is painted its area's plain colour; a grey one, which
+    # only its lightness could tell apart and its lightness is the guess, takes the
+    # mirror's. `mirror`: all of them do.
+    chroma = np.linalg.norm(oklab(col)[:, 1:], axis=1)
+    moved = 0
     for i in hidden:
-        _, n, _ = tree.find(Vector((pos[i, 0], 2 * middle - pos[i, 1], pos[i, 2])))
+        if how == 'auto' and chroma[i] >= 0.04:
+            col[i] = colours[label[i]]
+            continue
+        moved += 1
+        # Of the dozen seen vertices nearest the mirror image, the one that faces as the
+        # mirror image does: a crate's far wall is its near wall's, not the fish's.
+        near = tree.find_n(Vector((pos[i, 0], 2 * middle - pos[i, 1], pos[i, 2])), 12)
+        n = max(near, key=lambda hit: float(vn[seen[hit[1]]] @ (vn[i] * flip)) - 0.02 * hit[2] / (near[0][2] + 1e-9))[1]
         label[i], col[i] = label[seen[n]], col[seen[n]]
-    return label, col, len(hidden)
+    return label, col, moved
 
 
 def edges_of(tris):
@@ -281,6 +296,23 @@ def occlusion(scene, high, piece):
     attr.data.foreach_get('color', out)
     me.materials.clear()
     return np.clip(out.reshape(-1, 4)[:, 0].astype(np.float64), 0.0, 1.0)
+
+
+def tilt_of(pos, reach=50):
+    """A generator takes its picture as seen from straight in front: a thing pictured from
+    a little above (so that a crate shows what is in it) comes out tipped towards the
+    viewer by that much. The angle about the left-right axis, in whole degrees, that stands
+    it on the most of itself: the turn after which the most vertices lie in the lowest
+    fiftieth of its height."""
+    best, most = 0, -1
+    for deg in range(-reach, reach + 1):
+        a = math.radians(deg)
+        z = pos[:, 1] * math.sin(a) + pos[:, 2] * math.cos(a)
+        low = z.min()
+        n = int((z < low + 0.02 * (z.max() - low)).sum())
+        if n > most or (n == most and abs(deg) < abs(best)):
+            best, most = deg, n
+    return best
 
 
 # -- meshes ------------------------------------------------------------------------------
@@ -632,12 +664,16 @@ def make(piece, out_dir):
     k = piece['colours']
     colours, label = palette(col, k, piece.get('light', 0.2))
     colours = vivid(colours, piece.get('vivid', 1.0))
-    if piece.get('back', 'front') == 'front':
-        label, col, moved = back_as_front(pos, tris, col, label)
-        log('BACK %s %d of %d vertices painted as the front is' % (key, moved, len(pos)))
+    if piece.get('back', 'auto') in ('auto', 'mirror'):
+        label, col, moved = back_as_front(pos, tris, col, label, colours, piece.get('back', 'auto'))
+        log('BACK %s %d of %d vertices painted as their mirror image is' % (key, moved, len(pos)))
     label = voted(label, k, tris, piece.get('votes', VOTES))
     # The row's own turn, now that the colours no longer ask where the viewer stood.
     turn = Euler([math.radians(a) for a in piece.get('turn', (0, 0, 0))], 'XYZ').to_matrix().to_4x4()
+    if piece['kind'] == 'scenery' and piece.get('level', True):
+        tilt = piece['tilt'] if 'tilt' in piece else tilt_of(pos)
+        log('LEVEL %s stood up by %d degrees' % (key, tilt))
+        turn = turn @ Euler((math.radians(tilt), 0, 0), 'XYZ').to_matrix().to_4x4()
     high.data.transform(turn)
     pos = pos @ np.array(turn.to_3x3()).T
     low = low_mesh(high, piece)

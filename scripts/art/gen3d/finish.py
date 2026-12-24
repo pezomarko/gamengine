@@ -26,7 +26,7 @@ HOMES = {'prop': os.path.join(ROOT, 'assets', 'content', 'models', 'props'),
          'scenery': os.path.join(ROOT, 'assets', 'scenery', 'src'),
          'plate': os.path.join(HERE, 'made')}
 PASSED = ('key', 'kind', 'triangles', 'colours', 'height', 'turn', 'frame', 'grip', 'smooth', 'texture', 'relax',
-          'votes', 'keep', 'light', 'hold', 'girth', 'vivid', 'ao', 'ao_reach', 'soft', 'pair', 'back', 'angle', 'island_margin')
+          'votes', 'keep', 'light', 'hold', 'level', 'tilt', 'girth', 'vivid', 'ao', 'ao_reach', 'soft', 'pair', 'back', 'angle', 'island_margin')
 
 
 def main():
@@ -37,7 +37,7 @@ def main():
     if unknown:
         sys.exit(f'finish.py: pieces.toml has no row {", ".join(unknown)}')
     pieces = []
-    for key in args or list(rows):
+    for key in args or [k for k, r in rows.items() if r.get('shipped', True)]:
         row = rows[key]
         raw = os.path.join(WORK, 'raw', key + '.ply')
         if not os.path.isfile(raw):
