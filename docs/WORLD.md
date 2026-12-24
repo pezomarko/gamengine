@@ -514,13 +514,22 @@ face: the clipped velocity runs exactly along it. Measured (four walks a case, p
 20 degrees for up to 30 s along a straight wall, `far_from_the_origin_...`): at 30 degrees
 every walk is held, after 1.2 to 1.4 s at 49,152 and at 147,456 units from the origin, and
 after 25 s near it (where the walk passes 2,048 units and the grid's step doubles); at 1 and
-45 degrees and along the axes none in 30 s. Near the origin it is rare (one walk of the
-984). The hull tracer has the same exposure on a map's faces at a slant, and the ground on
-its cliffs. Tried and rejected in the collider: stopping a sweep that ends within
-`DIST_EPSILON` of a face (Quake III's rule) makes bodies rest on the very surface that stops
-them, and a body sliding at 1 degree is held even at the origin; every other rule tried
-leaves a body able to come within a grid's step of a stopping surface. What cures it is a
-push away from the face after a slide, which only the mover can give: gm-core's.
+45 degrees and along the axes none in 30 s; at 17, 45 and 60 degrees far out a walk
+crawls at times (its slowest half second 154 to 194 u/s). Near the origin it is rare (one
+walk of the 984). A cliff of the ground at 30 degrees to the grid (3 in 1) held no walk of
+four at the origin, at 49,152 or at 147,456 units: its faces are not upright. The hull
+tracer keeps the same rule for a map's faces at a slant (not measured: the committed maps'
+walls are along the axes, near their origin). Tried and rejected in the collider: stopping
+a sweep that ends within `DIST_EPSILON` of a face (Quake III's rule) makes bodies rest on
+the very surface that stops them, and a body sliding at 1 degree is held even at the
+origin; every other rule tried leaves a body able to come within a grid's step of a
+stopping surface. What cures it is a push away from the face after a slide, which only the
+mover can give: gm-core's. Tried outside the repository, in a copy of gm-core's mover with
+one change (when a bump of its slide stops at once against a plane, the body steps
+`DIST_EPSILON` off it along the plane's normal, by a trace, so it never enters anything):
+of 96 walks (six yaws, the four distances, four walks), none was held and every one slid
+at the full speed, and on the cliffs the same; without the change the same copy held the
+same 12 walks as gm-core does (`/home/jrakic/.cache/gamengine/logs/WL2/39-nudge-experiment.txt`).
 
 **The world with pieces (2026-12-24, package WL2).** Pieces join the world's order after
 the solids, by name. A sweep that meets the ground, a solid and a piece stops at the one of
@@ -681,11 +690,14 @@ borders, and what closes the world's edge there.)
   soonest stop, as the hull tracer and gm-core's `nearer` do. Open, for the architect:
   1. Held by rounding (4): a body pressing along a face at a slant is held by it at times,
      after about a second far from the origin (49,152 units out and more), rarely near it.
-     It is gm-core's mover that can cure it (a push off a face it slides along, larger than
-     the grid's step where the body is, or a slide that keeps the body `DIST_EPSILON` off
-     the face); the collider cannot without breaking the hull tracer's contract, as tried.
-     Until it is cured, walls at a slant far from the frame's origin hold bodies, and the
-     frame of one process (3) holds only for the ground.
+     It is gm-core's mover that can cure it; the collider cannot without breaking the hull
+     tracer's contract, as tried. Proposed, for gm-core's owner: when a bump of the slide
+     stops at once (fraction 0) against a plane, step the body `DIST_EPSILON` off it along
+     the plane's normal by a trace (in a copy of the mover outside the repository, 96 walks
+     of 96 then slid at the full speed). It touches every world, maps too, so it goes with
+     gm-core's own tests and the hull tracer's parity on the committed maps. Until it is
+     cured, walls at a slant far from the frame's origin hold bodies, and the frame of one
+     process (3) holds only for the ground.
   2. The City's wall as mitred stretches (`make::wall`) instead of study W5's boxes that
      overlap 32 units past each joint, which hold a body outside 29 of 246 joints.
 - 2026-12-24, package WL2, pieces (team World, coder seat). Built as 2.2 and 4 say, the
