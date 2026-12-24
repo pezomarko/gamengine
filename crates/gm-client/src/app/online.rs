@@ -394,6 +394,10 @@ impl App {
         if self.take_travel() {
             return Some(self.here());
         }
+        if !self.in_zone() {
+            return Some(self.here());
+        }
+        self.face_as_placed();
         let Some(predicted) = self.predict(frame_dt) else {
             return Some(self.here());
         };
@@ -408,6 +412,35 @@ impl App {
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
+    }
+
+    /// Whether the own body stands in the zone being played: its first snapshot is here and
+    /// so is the zone's map. Until then no frame is sent: the zone turns the body by the
+    /// frames, and one sent early would lose the way it was placed (CLIENT.md 4.4).
+    pub(super) fn in_zone(&self) -> bool {
+        self.world.pending_map.is_none()
+            && self
+                .online
+                .as_ref()
+                .and_then(|o| o.client.as_ref())
+                .is_some_and(ClientState::synced)
+    }
+
+    /// The zone put the own body somewhere (an entry, a respawn): the view starts the way
+    /// the body faces, and the body is drawn there and facing so from this frame on.
+    fn face_as_placed(&mut self) {
+        let Some(o) = self.online.as_mut() else {
+            return;
+        };
+        let Some(c) = o.client.as_mut() else { return };
+        let Some(yaw) = c.take_placed_yaw() else {
+            return;
+        };
+        o.prev_origin = c.mover.mv.origin;
+        o.curr_origin = c.mover.mv.origin;
+        (self.sim.yaw, self.sim.pitch) = first_look(c.sheet.kit.mode, yaw, self.sim.pitch);
+        self.view.facings.insert(OWN, yaw);
+        log::info!("placed facing {yaw:.0}");
     }
 
     /// The camera where the local walk left it: what a frame between zones shows.
@@ -1350,8 +1383,8 @@ impl App {
     }
 
     /// The prediction's ticks for this frame: the own inputs sent, the own actions and
-    /// the ground covered kept for the sound and the view model. `None` before the zone's
-    /// content made a client state.
+    /// the ground covered kept for the sound and the view model. `None` without a zone;
+    /// not called before the body is in it (`in_zone`).
     fn predict(&mut self, frame_dt: f32) -> Option<Predicted> {
         let viewport = self.view.viewport;
         let scripted = self.opts.script.as_deref() == Some("fight");
@@ -1464,11 +1497,6 @@ impl App {
         }
         if steps == MAX_STEPS_PER_FRAME {
             o.accumulator = 0.0;
-        }
-        if !c.synced() {
-            // Until the first snapshot lands, show the map from the local spawn.
-            o.prev_origin = c.mover.mv.origin;
-            o.curr_origin = c.mover.mv.origin;
         }
         Some(Predicted {
             own_actions,

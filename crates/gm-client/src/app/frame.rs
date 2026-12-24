@@ -286,8 +286,8 @@ impl App {
         }
         if self.online.is_some() {
             let camera = self.online_frame(frame_dt, event_loop)?;
-            // The zone has the character: the screens step aside.
-            if self.screens.front_up && self.online.as_ref().is_some_and(|o| o.client.is_some()) {
+            // The body stands in the zone: the screens step aside.
+            if self.screens.front_up && self.in_zone() {
                 self.screens.front_up = false;
                 self.screens.chat.clear();
             }
