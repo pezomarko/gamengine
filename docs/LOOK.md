@@ -2124,7 +2124,9 @@ phone may take (2,267,459). The town streams 30 models where it streamed 19:
 longer fetches the models it never draws, which were 157,797 of that), 303,258 and
 273,779 of it the two stalls. The town's map is 846,944 + 386,564 bytes (857,628 +
 418,292: an unseen face has no lightmap). `[art]`'s world share on a phone:
-**6,049,053 of 6,291,456** (main 6,000,997): 242,403 left where 290,459 were.
+**6,049,053 of 6,291,456** (main 6,000,997): 242,403 left where 290,459 were. (Both
+on main aba66fa; with the title's map and its tile, which merged after, the share is
+6,179,496: **111,960 left**.)
 
 ### 17.7 Not done, and rejected
 
