@@ -115,7 +115,6 @@ to its recovery between two frames is a swing for the effects as it is here.
 | → `DASH` | `dash` |
 | → `DEAD` | `death` |
 | `PARRY` ended **within 0.25 s** of opening (the zone closes a window that met a blow at once; one that ran its course was an attempt, and is silent) | `parry` |
-| the health the wire carries for it fell, not by dying, no oftener than every **0.3 s** (a bleed pulses four times a second) | `hit` |
 | in the air, then on the ground, after a fall of **48 units** or **0.15 s** in the air (a tick off a kerb is nothing), not dead | `land` |
 | on the ground in any state but `DEAD`, `AIR`, `DASH`: every **64 units** of ground travelled, no oftener than every **150 ms**, alternating | `step_a` / `step_b` |
 
@@ -138,17 +137,33 @@ correction), not travel.
 | a predicted `Action::Swing`, on the first frame whose predicted tick has reached its `active_from`, while its script still runs (at most one a frame): its strike, the frame its swing is drawn (FEEL.md 3.2, 3.3; it was heard as its arc step began, a wind-up early, until 2026-12-24) | `swing` |
 | a predicted `Action::Fire` or `Action::Area`, as it is let go | `cast` |
 | the zone's word on it became `STAGGER` / `DEAD` (`ClientState::own_anims`: every snapshot's state since the last frame, so that none between two snapshots of one frame is missed) | `stagger` / `death` |
-| the zone's word left `PARRY` within 0.25 s of entering it | `parry` |
-| its health fell, not by dying, no oftener than every 0.3 s | `hurt` |
 | landing and steps as for the bodies, from the mover's own ticks: the travel of each tick predicted this frame, measured across that tick alone (a reconciliation snaps the body between ticks and replays into a sink of its own: neither is travel, and nothing is heard twice) | `land`, `step_a` / `step_b` |
 
 Its swings and casts come from its own actions because the zone's word on them is a
-round trip late; its staggers, death and hurt come from the zone because only the zone
-knows. A predicted swing the zone refuses is heard when the refusal comes after its
+round trip late; its staggers and death come from the zone because only the zone knows,
+and so do its hurts and parries, from the zone's words of the blows (below). A predicted
+swing the zone refuses is heard when the refusal comes after its
 strike (the player saw it strike), and not when it comes before: the script stops, no
 strike is drawn and none is heard; so for a swing whose script a stagger or a death
 stops first.
 Offline (`--offline`), the own body's steps and landings come from the local mover.
+
+**The zone's words of a blow** (`Hit`, and `Moment::Parried` to the parrier) are heard when
+they are shown, on the drawn blow (FEEL.md 3.5: kept with the newest snapshot tick at
+their arrival until the render tick reaches it, another's blow no sooner than its
+striker's drawn strike, the own hand's as it comes), with the spark, the light and the
+number they show (`Scene::struck`):
+
+| The zone's word | Cue |
+|---|---|
+| a blow took health from a body whose health the wire carries (the own party, creatures, the target), not its death blow (that is the `death`), no oftener than every **0.3 s** a body by the words' stamps (a bleed is told four times a second) | `hit`, where it landed |
+| a blow took health from the own body, not its death blow, as often | `hurt` |
+| the own parry turned a blow | `parry` |
+
+Until 2026-12-24 the `hit` was the health the wire carries falling in a body's samples, the
+own `hurt` the own health falling and the own `parry` its window closing, all read as the
+snapshot came: a render delay before the drawn blow for the own body, and for another body
+up to a band's interval apart from its strike.
 
 | At the listener | Cue |
 |---|---|

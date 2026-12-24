@@ -84,7 +84,15 @@ A picture and a sound belong together when they are made from the same moment. T
 5. **A message is shown when the picture reaches it.** What the zone says on its reliable
    stream about a blow (a hit, a heal, a parry, a broken guard) is stamped on arrival
    with the newest snapshot tick and shown, in every form it takes (spark, flash, number,
-   sound), when the render tick reaches that stamp: on the drawn blow, once.
+   sound), when the render tick reaches that stamp: on the drawn blow, once. A blow of
+   another's hand is never shown before its striker's drawn strike: while the striker is
+   drawn winding up, its word waits, at most a far band's interval past its stamp (6
+   ticks at 64 Hz, 2 at 20 Hz: the strike's sample comes that much after the swing's tick
+   at most). The word's forms are the only ones: a fall of the health the wire carries
+   shows nothing of its own, since every loss of health is told as a `Hit`. Every body
+   the blow took health from is lit; its sound is heard where the wire carries the
+   body's health, as before. One's own hand's word is shown as it comes (9, 2026-12-24),
+   a bolt's when the drawn bolt gets there.
 
 ## 4. Where a look and a sound come from
 
@@ -147,6 +155,23 @@ that is not marked "by design, because".
   the same made-up blow, and it is heard by `Scene::own` and `Scene::predicted`, against
   the first frame whose predicted tick has reached the blow's `active_from`. Before rule 3
   was kept all 42 failed (9).
+
+  `a_hit_is_shown_on_the_drawn_strike_once` (2026-12-24): every case of another body's
+  strike, its blow landing on the swing's tick on a body beside it whose health the wire
+  carries, on a stranger, or on the own body, and the zone's word of it arriving with that
+  tick's snapshot, just before it (as the zone sends them: the outcomes, then the
+  snapshots) or just after: 3,276 cases. Each frame shows what is due as `App::told`
+  does (`Told::due`, `show_hit`) before the bodies are drawn; the spark (counted where it
+  is made), the light on the struck body (`Effects::flash`), the number, the own body's
+  red edge and the sound (`Scene::struck`) all fall on the frame of the drawn strike, one
+  spark, the sound once where the wire carries the struck body's health and never on a
+  stranger; the strike's own moments hold as before. All 3,276 failed before rule 5 was
+  kept (9). `the_own_hit_is_shown_as_its_word_comes`: the own sword pressed as above at a
+  body in front of it whose health the wire carries; the zone a clock of its own, which
+  runs the blow's first active tick once that client tick's input has come (40 ms on its
+  way), says the hit then, and staggers the body and lowers its health from that tick:
+  42 cases, every form on the frame the word comes, once, after the drawn strike and
+  before the struck body's drawn reaction. All 42 failed before (9).
 - **The reel**: for every ability a contact sheet of 1920x1080 frames (wind-up, strike,
   impact) and a line in a script that plays all of them in order for a person.
 - **The kit's WAV**: one sound file per body's kit, rendered by the game
@@ -201,6 +226,63 @@ that is not marked "by design, because".
   A shot the prediction did not make is still heard when its copy comes. Others' bolts
   are unchanged. Rejected: silencing every own bolt's copy, which would leave a shot the
   prediction missed unheard though drawn.
+- 2026-12-24. Rule 5 kept (package AP4, coder seat). A `Hit`, a `Healed` and the
+  parrier's `Moment::Parried` are kept from their arrival with the newest snapshot tick
+  (`fx::Told`) and shown by the first frame whose render tick has reached it, before the
+  bodies are drawn so that a struck body is lit in that frame (`App::told`, `show_hit`):
+  a hit's spark where it landed, the struck body lit, its number, its sound; a healing's
+  number over the head; the own parry's sound. What moved, by the strike test before the
+  change: another's blow showed its spark and number 67 to 200 ms (64 Hz) and 97 to 167 ms
+  (20 Hz) before its drawn strike; on a body whose health the wire carries a second
+  spark, the light and the hit's sound came with the health's fall, on the strike's frame
+  in the near band and up to 67 ms either side of it in the far one; a stranger was never
+  lit; a blow on the own body showed and sounded all of it (the spark, the light, the
+  number lost, the red edge, the hurt) as its snapshot came, as early. After: all of it on
+  the frame of the drawn strike, once, in all 3,276 cases. Decided by the coder, for the
+  architect to confirm:
+  1. One's own hand's word is shown as it comes, the architect's leaning (brief AP4,
+     item 2): the own swing is drawn in the present, and the word is the earliest moment
+     the hit is true. Measured by the own hit's cases with 40 ms each way: the word comes
+     83 to 100 ms after the own drawn strike at 64 Hz, 90 to 133 ms at 20 Hz; the struck
+     body's stagger and its fall of health come with its samples, 83 to 100 ms (64 Hz) and
+     97 to 100 ms (20 Hz) after the word. A player sees the own slash and hears the swing,
+     then the spark, the number, the body lit and the thump together, then the body
+     stagger. Rejected: the own hand's word at its stamp, the spark with the stagger, 181
+     to 200 ms (64 Hz) and 188 to 233 ms (20 Hz) after the slash, a render delay after the
+     answer was known. Whether the
+     client may show the own melee hit by its own test before the word is the owner's
+     (below, owner item 4), and is not built.
+  2. The health's fall shows nothing of its own: every loss of health is told as a `Hit`
+     to every client (the simulation's one damage path, `Zone`'s `t.health -= amount`,
+     pushes `ZoneEvent::Hit`; `happened_hit` sends it to every session), a burn's pulse
+     too, so nothing shown becomes hidden; the one fall without a word is a respawn's
+     clamp into a build of less health, which is no blow. Rejected: keeping the fall and
+     matching it to its word, which comes a tick or a band interval before or after it.
+  3. Every body a blow took health from is lit, a stranger too; a blow all blocked lights
+     nothing, as before; the sound is heard only where the wire carries the struck body's
+     health, as before (a stranger's hit heard is the owner's question of SOUND.md 9).
+  4. The hold: a word of another's blow waits while its striker is drawn winding up, at
+     most a far band's interval past its stamp. The word comes just before its tick's
+     snapshot, so its stamp is a tick early, and the strike's sample comes up to a band
+     interval after the swing's tick. Without the hold 794 of each 1,092 cases fail. A
+     striker drawn winding up its next blow when an earlier word of its is due (a bolt
+     landing while it winds up) holds that word as long, at most 94 ms (64 Hz), 100 ms
+     (20 Hz).
+  5. The own parry's sound is the zone's word that it turned a blow, heard on that drawn
+     blow; it was heard as the own window closed within 0.25 s, a render delay before
+     the blow was drawn (and also when a stagger closed it). A parry of the own blow is
+     heard from the parrier's drawn parry, as before. The other moments (a guard broken,
+     a stagger) have no look or sound of their own yet and are not kept.
+  6. Not in view: a word due while its struck body is not in the frame still shows its
+     spark and number where it landed, as before, lights nothing and is not heard (no
+     health on the wire to say so); a healing's number is dropped, as before. A word whose
+     striker is not in the frame is not held.
+  7. A late stream: a word is stamped by the snapshots that came before it, so a word late
+     on its stream is shown as late (a render delay after it comes), never early. When
+     the snapshots are late instead, the stamp is early: the hold keeps a blow's word off
+     the frames before its drawn strike; a bolt's, an area's or a pulse's, with no
+     wind-up to wait on, show that much early. The words are dropped when the zone is
+     left or changed, and no more than 256 are kept.
 - Open, for the architect, after AP3:
   1. rule 4's second half, the own bolt's impact heard when its drawn flight ends, is not
      done: the drawn flight is `fx::Tracer`, in `crates/gm-client/src/fx.rs`, which tells
