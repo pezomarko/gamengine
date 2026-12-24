@@ -525,6 +525,14 @@ fn squad_entries(director: &Director, zone: &Zone, commander: EntityId) -> Vec<S
                 .player(m.id)
                 .map_or(0, |p| p.max_health().clamp(0, u16::MAX as i32) as u16),
             recruit: m.recruit,
+            doing: match m.mind.doing() {
+                gm_ai::Doing::Follow => control::Doing::Follow,
+                gm_ai::Doing::Hold => control::Doing::Hold,
+                gm_ai::Doing::Move => control::Doing::Move,
+                gm_ai::Doing::Fight(id) => control::Doing::Fight(id),
+                gm_ai::Doing::Heal(id) => control::Doing::Heal(id),
+                gm_ai::Doing::Wait(id) => control::Doing::Wait(id),
+            },
         })
         .collect()
 }
