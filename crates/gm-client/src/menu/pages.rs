@@ -1,228 +1,263 @@
 use super::*;
 
+/// What a row of the menu does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Does {
+    Resume,
+    Open(keys::Action),
+    Travel,
+    Settings,
+    Keys,
+    Fullscreen,
+    Leave,
+    Quit,
+}
+
+/// A row of the menu: its id, its words, the action whose key cap it shows (none: no key
+/// does it), and what it does. `None`: the rule between two groups.
+type Entry = Option<(Id, W, Option<keys::Action>, Does)>;
+
+/// A row of the menu is this many dots high, and a window's own parts take this much of
+/// its width and height (`Ui::window`: the edge, the bar, the room under it).
+const ROW: f32 = 21.0;
+const WINDOW: (f32, f32) = (24.0, 52.0);
+
+/// The menu's rows, grouped as mockup 16 groups them: back to the game; the character's
+/// windows and the ways out; the settings; leaving. What is not offered is not there.
+fn entries(offers: Offers) -> Vec<Entry> {
+    use keys::Action as A;
+    let mut out: Vec<Entry> = vec![Some((
+        id!("menu.back"),
+        W::UiMenuResume,
+        Some(A::Menu),
+        Does::Resume,
+    ))];
+    let mut group: Vec<Entry> = Vec::new();
+    if offers.character {
+        let window = |id, words, action| Some((id, words, Some(action), Does::Open(action)));
+        group.push(window(
+            id!("menu.character"),
+            W::UiMenuCharacter,
+            A::OpenCharacter,
+        ));
+        group.push(window(
+            id!("menu.inventory"),
+            W::UiMenuInventory,
+            A::OpenBag,
+        ));
+        // The journey map, once a screen is behind its key.
+        if keys::screen_key(A::OpenJourney).is_some() {
+            group.push(window(
+                id!("menu.journey"),
+                W::UiMenuJourney,
+                A::OpenJourney,
+            ));
+        }
+    }
+    if offers.people {
+        let action = A::OpenPeople;
+        group.push(Some((
+            id!("menu.people"),
+            W::UiMenuPeople,
+            Some(action),
+            Does::Open(action),
+        )));
+    }
+    if offers.travel {
+        group.push(Some((
+            id!("menu.travel"),
+            W::UiMenuTravel,
+            None,
+            Does::Travel,
+        )));
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if offers.gm {
+        let action = A::OpenGm;
+        group.push(Some((
+            id!("menu.game_master"),
+            W::UiMenuGm,
+            Some(action),
+            Does::Open(action),
+        )));
+    }
+    let mut last: Vec<Entry> = Vec::new();
+    if offers.leave {
+        last.push(Some((
+            id!("menu.leave"),
+            W::UiMenuToCharacters,
+            None,
+            Does::Leave,
+        )));
+    }
+    if offers.quit {
+        last.push(Some((id!("menu.quit"), W::UiMenuQuit, None, Does::Quit)));
+    }
+    let mut settings: Vec<Entry> = vec![
+        Some((
+            id!("menu.settings"),
+            W::UiMenuSettings,
+            None,
+            Does::Settings,
+        )),
+        Some((id!("menu.keys"), W::UiMenuKeys, None, Does::Keys)),
+    ];
+    if let Some(on) = offers.page_fullscreen {
+        let words = if on {
+            W::UiMenuLeaveFullscreen
+        } else {
+            W::UiMenuFullscreen
+        };
+        settings.push(Some((
+            id!("menu.fullscreen"),
+            words,
+            None,
+            Does::Fullscreen,
+        )));
+    }
+    for part in [group, settings, last] {
+        if !part.is_empty() {
+            out.push(None);
+            out.extend(part);
+        }
+    }
+    out
+}
+
+/// The top of a line of `style` that stands in the middle of `r`'s height.
+pub(super) fn mid<C: Canvas>(ui: &Ui<'_, C>, style: Style, r: Rect) -> f32 {
+    (r.y + (r.h - (ui.line_of(style) - 5.0 * ui.scale)) * 0.5).round()
+}
+
+/// A row of the menu: a button as wide as the window, its words at its left and the key
+/// that does the same from the game at its right (mockup 16).
+fn menu_row<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    r: Rect,
+    (id, words, cap): (Id, W, Option<keys::Action>),
+    offers: Offers,
+) -> bool {
+    let s = ui.scale;
+    let pressed = ui.button(id, r, "");
+    let y = mid(ui, Style::Text, r);
+    ui.text(Style::Text, Ink::Bone, r.x + 10.0 * s, y, w(words));
+    if let Some(action) = cap {
+        let cap = keys::cap(action, offers.style, offers.platform);
+        if !cap.is_empty() {
+            let wide = (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
+            let (x, y) = (r.x + r.w - 9.0 * s - wide, r.y + (r.h - 16.0 * s) * 0.5);
+            ui.keycap_for(x, y, action, offers.style, offers.platform);
+        }
+    }
+    pressed
+}
+
+/// The menu's rows from the top of `area`, and the row pressed. (Drawn twice a frame:
+/// once into nothing, for the window's height.)
+fn menu_body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, offers: Offers) -> Option<Does> {
+    let s = ui.scale;
+    let mut col = Column::new(area, 4.0 * s);
+    let mut does = None;
+    for entry in entries(offers) {
+        match entry {
+            Some((id, words, cap, what)) => {
+                if menu_row(ui, col.take(ROW * s), (id, words, cap), offers) {
+                    does = Some(what);
+                }
+            }
+            None => rule(ui, col.take(5.0 * s)),
+        }
+    }
+    // There is no pause in a shared world.
+    let note = col.take(ui.line_of(Style::Small));
+    let words = w(W::UiMenuLive);
+    let x = note.x + ((note.w - ui.measure(Style::Small, words)) * 0.5).max(0.0);
+    ui.text(Style::Small, Ink::Dim, x.round(), note.y + 3.0 * s, words);
+    does
+}
+
+/// A window of `id` in the middle of the frame, as large as `content` (in pixels) needs.
+pub(super) fn window_for<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    id: &Id,
+    title: W,
+    content: (f32, f32),
+) -> ui::Window {
+    let s = ui.scale;
+    let frame = Rect::centred(
+        ui.size(),
+        content.0 + WINDOW.0 * s,
+        content.1 + WINDOW.1 * s,
+    );
+    let mut tab = 0;
+    ui.window(id, frame, (Style::Title, w(title)), &[], &mut tab)
+}
+
+/// Words at the right of a window's bar, before its close button (the place, on the
+/// menu; the style, on the controls).
+pub(super) fn bar_note<C: Canvas>(ui: &mut Ui<'_, C>, inner: Rect, words: &str) {
+    let s = ui.scale;
+    let bar = Rect::new(inner.x, inner.y - 37.0 * s, inner.w, 28.0 * s);
+    let x = bar.x + bar.w - 22.0 * s - ui.measure(Style::Small, words);
+    ui.text(
+        Style::Small,
+        Ink::Dim,
+        x.round(),
+        mid(ui, Style::Small, bar),
+        words,
+    );
+}
+
 impl GameMenu {
     pub(super) fn main<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
         hub: Option<(&dyn HubApi, SessionId)>,
         offers: Offers,
+        place: Place<'_>,
     ) -> MenuAction {
         let s = ui.scale;
-        let gap = 5.0 * s;
-        let h = ui.button_height();
-        let rows =
-            if offers.gm { 11.0 } else { 10.0 } + offers.page_fullscreen.map_or(0.0, |_| 1.0);
-        let inner = rows * (h + gap) + 2.0 * ui.line();
-        let panel = Rect::centred(ui.size(), 160.0 * s, ui.panel_height(inner, true));
-        let inner = ui.panel(panel, "menu");
-        let mut col = Column::new(inner, gap);
-        if ui.button(id!("menu.back"), col.take(h), "Resume") || ui.key(Key::Escape) {
+        // What cannot be asked of anybody is not offered.
+        let offers = Offers {
+            travel: offers.travel && hub.is_some(),
+            ..offers
+        };
+        let wide = 236.0 * s;
+        let (_, tall) = ui.dry_run(|dry| {
+            menu_body(dry, Rect::new(0.0, 0.0, wide, 0.0), offers);
+        });
+        ui.dim();
+        let win = window_for(ui, &id!("menu"), W::UiMenuTitle, (wide, tall));
+        if !place.here.is_empty() {
+            bar_note(ui, win.inner, crate::words::place(place.here).0);
+        }
+        ui.focus_default(&id!("menu.back"));
+        let does = menu_body(ui, win.inner, offers);
+        if win.closed {
             return MenuAction::Resume;
         }
-        if ui.button_if(
-            id!("menu.inventory"),
-            col.take(h),
-            "Inventory",
-            offers.inventory,
-        ) {
-            return MenuAction::Inventory;
-        }
-        if ui.button_if(
-            id!("menu.equipment"),
-            col.take(h),
-            "Equipment",
-            offers.equipment,
-        ) {
-            return MenuAction::Equipment;
-        }
-        if ui.button_if(id!("menu.people"), col.take(h), "People", offers.people) {
-            return MenuAction::People;
-        }
-        if ui.button_if(
-            id!("menu.character"),
-            col.take(h),
-            "Character",
-            offers.people,
-        ) {
-            return MenuAction::Character;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        if offers.gm && ui.button(id!("menu.game_master"), col.take(h), "Game master") {
-            return MenuAction::Gm;
-        }
-        if ui.button_if(
-            id!("menu.travel"),
-            col.take(h),
-            "Travel",
-            offers.travel && hub.is_some(),
-        ) && let Some((hub, session)) = hub
-        {
-            self.page = Page::Travel;
-            self.notice.clear();
-            self.wait = Some(hub.call(PlayerRequest::ListZones { session }));
-        }
-        if let Some(on) = offers.page_fullscreen
-            && ui.button(
-                id!("menu.fullscreen"),
-                col.take(h),
-                if on { "Leave fullscreen" } else { "Fullscreen" },
-            )
-        {
-            return MenuAction::PageFullscreen;
-        }
-        if ui.button(id!("menu.settings"), col.take(h), "Settings") {
-            self.page = Page::Settings;
-        }
-        if ui.button(id!("menu.keys"), col.take(h), "Keys") {
-            self.page = Page::Keys;
-        }
-        if ui.button_if(id!("menu.leave"), col.take(h), "Leave", offers.leave) {
-            return MenuAction::Leave;
-        }
-        if ui.button_if(id!("menu.quit"), col.take(h), "Quit", offers.quit) {
-            return MenuAction::Quit;
-        }
-        // There is no pause in a shared world.
-        ui.paragraph(
-            col.rest(),
-            ui::FAINT,
-            "The world goes on while this is open.",
-        );
-        MenuAction::None
-    }
-
-    /// What the keys do, for the style played and what the hands are on (the action
-    /// map's page, `keys::page`): nothing else tells a new player. Two columns where the
-    /// frame has the room (the hands, then the windows and the people), else one.
-    pub(super) fn keys<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, offers: Offers) -> MenuAction {
-        let lines = keys::page(offers.style, offers.platform, offers.gm);
-        let s = ui.scale;
-        let gap = 6.0 * s;
-        let line = ui.line();
-        let (wide, between) = (290.0 * s, 14.0 * s);
-        let two = ui.size().0 >= 2.0 * wide + between + 24.0 * s;
-        // A column is its groups' headings and their lines.
-        let mut cols: Vec<Vec<(&str, &str)>> = vec![Vec::new()];
-        let mut group = None;
-        for l in &lines {
-            if group != Some(l.group) {
-                group = Some(l.group);
-                if two && l.group == keys::Group::Windows {
-                    cols.push(Vec::new());
+        match does {
+            Some(Does::Resume) => MenuAction::Resume,
+            Some(Does::Open(action)) => MenuAction::Open(action),
+            Some(Does::Travel) => {
+                if let Some((hub, session)) = hub {
+                    self.travel.open(hub, session, None, false);
+                    self.page = Page::Travel;
                 }
-                cols.last_mut()
-                    .expect("a column")
-                    .push(("", l.group.name()));
+                MenuAction::None
             }
-            cols.last_mut()
-                .expect("a column")
-                .push((l.keys.as_str(), l.does));
-        }
-        let rows = cols.iter().map(Vec::len).max().unwrap_or(0) as f32;
-        let n = cols.len() as f32;
-        let inner = rows * line + gap + ui.button_height();
-        let panel = Rect::centred(
-            ui.size(),
-            n * wide + (n - 1.0) * between + 16.0 * s,
-            ui.panel_height(inner, true),
-        );
-        let title = format!("keys: {} style", offers.style.name());
-        let inner = ui.panel(panel, &title);
-        for (i, rows) in cols.iter().enumerate() {
-            let x = inner.x + i as f32 * (wide + between);
-            let mut col = Column::new(Rect::new(x, inner.y, wide, inner.h), 0.0);
-            for (keys, does) in rows {
-                key_row(ui, col.take(line), keys, does);
+            Some(Does::Settings) => {
+                self.page = Page::Settings;
+                MenuAction::None
             }
-        }
-        let back = Rect::new(
-            inner.x,
-            inner.y + rows * line + gap,
-            inner.w,
-            ui.button_height(),
-        );
-        let row = ui.buttons(back, &["Back"]);
-        if ui.button(id!("keys.back"), row[0], "Back") || ui.key(Key::Escape) {
-            self.page = Page::Main;
-        }
-        MenuAction::None
-    }
-
-    pub(super) fn travel<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, here: &str) -> MenuAction {
-        if let Some(answer) = self.wait.as_ref().and_then(|w| w.take()) {
-            self.wait = None;
-            match answer {
-                Ok(PlayerResponse::Zones(zones)) => {
-                    self.zones = zones;
-                    self.picked = self.zones.iter().position(|z| z.id != here).unwrap_or(0);
-                }
-                // (Not printed whole: the words for every answer of the hub's would be
-                // carried by every browser for this one line.)
-                Ok(_) => self.notice = "the hub answered something else".into(),
-                Err(e) => self.notice = e.to_string(),
+            Some(Does::Keys) => {
+                self.page = Page::Keys;
+                MenuAction::None
             }
-        }
-        let s = ui.scale;
-        let gap = 6.0 * s;
-        let list = ui.list_height(6);
-        let inner = list + gap + ui.line() + gap + ui.button_height();
-        let panel = Rect::centred(ui.size(), 260.0 * s, ui.panel_height(inner, true));
-        let inner = ui.panel(panel, "travel");
-        let mut col = Column::new(inner, gap);
-        // A zone that cannot be gone to says why: this one, a full one, one a browser
-        // cannot reach. (What a zone asks of a character, the zone itself answers.)
-        let closed = |z: &ZoneSummary| {
-            if z.id == here {
-                Some("here")
-            } else if z.players >= z.max_players {
-                Some("full")
-            } else if cfg!(target_arch = "wasm32") && !z.web {
-                Some("not from a browser")
-            } else {
-                None
-            }
-        };
-        let rows: Vec<Vec<String>> = self
-            .zones
-            .iter()
-            .map(|z| {
-                vec![
-                    z.id.clone(),
-                    z.map.clone(),
-                    match closed(z) {
-                        Some(why) => why.to_string(),
-                        None => format!("{} playing", z.players),
-                    },
-                ]
-            })
-            .collect();
-        ui.focus_default(&id!("travel.row"));
-        ui.row_keys(self.zones.iter().map(|z| z.id.as_str()));
-        let event = ui.list(
-            id!("travel.row"),
-            col.take(list),
-            &[0.0, 0.36, 0.64],
-            &rows,
-            &mut self.picked,
-        );
-        let notice = col.take(ui.line());
-        if self.wait.is_some() {
-            ui.label(notice.x, notice.y, notice.w, ui::FAINT, "asking the hub");
-        } else if !self.notice.is_empty() {
-            ui.label(notice.x, notice.y, notice.w, ui::WARN, &self.notice);
-        }
-        let row = ui.buttons(col.take(ui.button_height()), &["Go", "Back"]);
-        let target = self.zones.get(self.picked).filter(|z| closed(z).is_none());
-        let mut go = ui.button_if(id!("travel.go"), row[0], "Go", target.is_some());
-        go |= target.is_some() && event == ListEvent::Activated;
-        if ui.button(id!("travel.back"), row[1], "Back") || ui.key(Key::Escape) {
-            self.page = Page::Main;
-        }
-        // Enter that no button took is the page's own: Go.
-        go |= target.is_some() && ui.key(Key::Enter);
-        match (go, target) {
-            (true, Some(zone)) => MenuAction::Travel(zone.id.clone()),
-            _ => MenuAction::None,
+            Some(Does::Fullscreen) => MenuAction::PageFullscreen,
+            Some(Does::Leave) => MenuAction::Leave,
+            Some(Does::Quit) => MenuAction::Quit,
+            None => MenuAction::None,
         }
     }
 
@@ -233,66 +268,16 @@ impl GameMenu {
         settings: &mut Settings,
     ) -> MenuAction {
         let s = ui.scale;
-        let gap = 6.0 * s;
-        let h = ui.button_height();
-        let boxes = if offers.fullscreen { 4.0 } else { 3.0 };
-        let inner = 3.0 * (ui.field_height() + gap) + boxes * (h + gap) + h;
-        let panel = Rect::centred(ui.size(), 240.0 * s, ui.panel_height(inner, true));
-        let inner = ui.panel(panel, "settings");
-        let mut col = Column::new(inner, gap);
-        let mut changed = ui.slider(
-            id!("settings.mouse_sensitivity"),
-            col.take(ui.field_height()),
-            "mouse sensitivity",
-            &mut settings.sensitivity,
-            SENSITIVITY_RANGE,
-        );
-        // The sound (SOUND.md 3.2): how loud, and whether at all.
-        let mut volume = settings.volume.min(100) as f32;
-        if ui.slider(
-            id!("settings.volume"),
-            col.take(ui.field_height()),
-            "volume",
-            &mut volume,
-            (0.0, 100.0),
-        ) {
-            settings.volume = volume.round() as u8;
-            changed = true;
-        }
-        changed |= ui.checkbox(
-            id!("settings.no_sound"),
-            col.take(h),
-            "no sound",
-            &mut settings.mute,
-        );
-        // The size of everything drawn here: what the window gives, or one of four.
-        let mut size = settings.ui_scale.min(4) as usize;
-        if ui.choice(
-            id!("settings.size_of_text"),
-            col.take(ui.field_height()),
-            "size of text",
-            &["by the window", "1", "2", "3", "4"],
-            &mut size,
-        ) {
-            settings.ui_scale = size as u8;
-            changed = true;
-        }
-        changed |= ui.checkbox(
-            id!("settings.invert_mouse"),
-            col.take(h),
-            "invert the mouse's up and down",
-            &mut settings.invert,
-        );
-        if offers.fullscreen {
-            changed |= ui.checkbox(
-                id!("settings.fullscreen"),
-                col.take(h),
-                "fullscreen",
-                &mut settings.fullscreen,
-            );
-        }
-        let row = ui.buttons(col.take(h), &["Back"]);
-        if ui.button(id!("settings.back"), row[0], "Back") || ui.key(Key::Escape) {
+        let wide = 380.0 * s;
+        let mut copy = settings.clone();
+        let (_, tall) = ui.dry_run(|dry| {
+            settings_body(dry, Rect::new(0.0, 0.0, wide, 0.0), offers, &mut copy);
+        });
+        ui.dim();
+        let win = window_for(ui, &id!("settings"), W::UiSettingsTitle, (wide, tall));
+        ui.focus_default(&id!("settings.volume.plus"));
+        let changed = settings_body(ui, win.inner, offers, settings);
+        if win.closed {
             self.page = Page::Main;
         }
         if changed {
@@ -303,12 +288,128 @@ impl GameMenu {
     }
 }
 
-/// A row of the Keys page: the caps, and what they do; a group's heading with no caps.
-fn key_row<C: Canvas>(ui: &mut Ui<'_, C>, row: Rect, keys: &str, does: &str) {
-    if keys.is_empty() {
-        ui.label(row.x, row.y, row.w, ui::FOCUS, does);
-    } else {
-        ui.label(row.x, row.y, row.w * 0.34, ui::TEXT, keys);
-        ui.label(row.x + row.w * 0.36, row.y, row.w * 0.64, ui::FAINT, does);
+/// The mouse's speed as a player reads it, 1 to 10 across `SENSITIVITY_RANGE`.
+fn speed_of(sensitivity: f32) -> i32 {
+    let (low, high) = SENSITIVITY_RANGE;
+    (((sensitivity - low) / (high - low) * 9.0).round() as i32 + 1).clamp(1, 10)
+}
+
+fn sensitivity_of(speed: i32) -> f32 {
+    let (low, high) = SENSITIVITY_RANGE;
+    low + (high - low) * (speed.clamp(1, 10) - 1) as f32 / 9.0
+}
+
+/// A setting that is a number: its name at the left, and at the right the number as a
+/// player reads it between a minus and a plus. Returns the step asked for.
+fn number_row<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    r: Rect,
+    id: &Id,
+    name: W,
+    value: &str,
+    (lowest, highest): (bool, bool),
+) -> i32 {
+    let s = ui.scale;
+    ui.text(Style::Text, Ink::Bone, r.x, mid(ui, Style::Text, r), w(name));
+    let at = Rect::new(r.x + r.w - 120.0 * s, r.y, 120.0 * s, r.h);
+    ui.stepper(
+        id,
+        at,
+        value,
+        lowest.then(|| w(W::UiSettingsLowest)),
+        highest.then(|| w(W::UiSettingsHighest)),
+    )
+}
+
+/// The settings from the top of `area`; whether one changed. The sound (SOUND.md 3.2),
+/// the mouse, the size of everything drawn here, the window.
+fn settings_body<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    area: Rect,
+    offers: Offers,
+    settings: &mut Settings,
+) -> bool {
+    let s = ui.scale;
+    let h = ui.button_height();
+    let mut col = Column::new(area, 5.0 * s);
+    let mut changed = false;
+    let volume = settings.volume.min(100) as i32;
+    let said = say(W::UiSettingsVolumeValue, &[("n", volume.into())]);
+    let step = number_row(
+        ui,
+        col.take(h),
+        &id!("settings.volume"),
+        W::UiSettingsVolume,
+        &said,
+        (volume == 0, volume == 100),
+    );
+    if step != 0 {
+        // To the next ten: a volume somebody wrote by hand lands on the steps.
+        let next = if step > 0 {
+            (volume / 10 + 1) * 10
+        } else {
+            (volume + 9) / 10 * 10 - 10
+        };
+        settings.volume = next.clamp(0, 100) as u8;
+        changed = true;
     }
+    changed |= ui.checkbox(
+        id!("settings.no_sound"),
+        col.take(h),
+        w(W::UiSettingsMute),
+        &mut settings.mute,
+    );
+    rule(ui, col.take(5.0 * s));
+    let speed = speed_of(settings.sensitivity);
+    let said = say(W::UiSettingsSensitivityValue, &[("n", speed.into())]);
+    let step = number_row(
+        ui,
+        col.take(h),
+        &id!("settings.mouse"),
+        W::UiSettingsSensitivity,
+        &said,
+        (speed == 1, speed == 10),
+    );
+    if step != 0 {
+        settings.sensitivity = sensitivity_of(speed + step);
+        changed = true;
+    }
+    changed |= ui.checkbox(
+        id!("settings.invert_mouse"),
+        col.take(h),
+        w(W::UiSettingsInvert),
+        &mut settings.invert,
+    );
+    rule(ui, col.take(5.0 * s));
+    // The size of everything drawn here: what the window gives, or one of three (a file
+    // that says 4 is the largest of them).
+    let label = col.take(ui.line_of(Style::Text));
+    ui.text(
+        Style::Text,
+        Ink::Bone,
+        label.x,
+        label.y,
+        w(W::UiSettingsTextSize),
+    );
+    let mut size = settings.ui_scale.min(3) as usize;
+    let sizes = [
+        ("window", w(W::UiSettingsTextAuto)),
+        ("small", w(W::UiSettingsSizeSmall)),
+        ("medium", w(W::UiSettingsSizeMedium)),
+        ("large", w(W::UiSettingsSizeLarge)),
+    ];
+    if ui.segmented(&id!("settings.size"), col.take(h), &sizes, &mut size) {
+        settings.ui_scale = size as u8;
+        changed = true;
+    }
+    if offers.fullscreen {
+        rule(ui, col.take(5.0 * s));
+        changed |= ui.checkbox(
+            id!("settings.fullscreen"),
+            col.take(h),
+            w(W::UiSettingsFullscreen),
+            &mut settings.fullscreen,
+        );
+    }
+    changed
 }

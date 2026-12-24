@@ -1,0 +1,183 @@
+//! The controls (CLIENT.md 4.5): what the keys do for the style played, on what the
+//! hands are on. The rows, their keys and their order are the action map's (`keys::PAGE`,
+//! MODES.md 13); the words are the table's (`ui.controls`).
+
+use super::pages::{bar_note, window_for};
+use super::*;
+
+/// A line of the page: its group, the caps of its keys, what they do.
+pub(super) struct Line {
+    pub group: keys::Group,
+    pub caps: Vec<&'static str>,
+    pub words: &'static str,
+}
+
+/// What a row of the action map's page does, in the table's words. `None`: a row the
+/// table has no words for is not shown.
+fn does(action: keys::Action, style: keys::Style) -> Option<W> {
+    use keys::Action as A;
+    Some(match action {
+        A::Forward | A::Left | A::Back | A::Right => W::UiControlsMove,
+        A::Pick => W::UiControlsTarget,
+        A::Look if style == keys::Style::Rpg => W::UiControlsTurnCamera,
+        A::Look => W::UiControlsLook,
+        A::Zoom => W::UiControlsZoom,
+        A::Jump => W::UiControlsJump,
+        A::Dodge => W::UiControlsDodge,
+        A::Crouch => W::UiControlsCrouch,
+        A::Walk => W::UiControlsWalkSlow,
+        A::Sit => W::UiControlsSit,
+        A::Attack => W::UiControlsAttack,
+        A::Second => W::UiControlsSecond,
+        A::Scope => W::UiControlsScope,
+        A::Guard => W::UiControlsGuard,
+        A::QuickSkill => W::UiControlsQuickSkill,
+        A::Skill(_) => W::UiControlsSkills,
+        A::Item(_) => W::UiControlsItems,
+        A::Weapon(_) => W::UiControlsWeaponInHand,
+        A::Reload => W::UiControlsReload,
+        A::NextTarget => W::UiControlsNextTarget,
+        A::Use => W::UiControlsUse,
+        A::OpenCharacter => W::UiControlsMe,
+        A::OpenGear => W::UiControlsGear,
+        A::OpenSkills => W::UiControlsSkillsWindow,
+        A::OpenBag => W::UiControlsInventory,
+        A::OpenJourney => W::UiControlsJourney,
+        A::OpenPeople => W::UiControlsPeople,
+        #[cfg(not(target_arch = "wasm32"))]
+        A::OpenGm => W::UiMenuGm,
+        A::Menu => W::UiControlsMenu,
+        A::Chat => W::UiControlsChat,
+        A::Report => W::UiControlsReport,
+        A::StallOpen | A::StallClose => W::UiControlsStallOpen,
+        A::Travel | A::Preset(_) | A::Viewport => return None,
+    })
+}
+
+fn group_words(group: keys::Group) -> W {
+    match group {
+        keys::Group::Move => W::UiControlsGroupMove,
+        keys::Group::Fight => W::UiControlsGroupFight,
+        keys::Group::Windows => W::UiControlsGroupWindows,
+        keys::Group::People => W::UiControlsGroupPeople,
+    }
+}
+
+/// The page's lines for a style on a platform, by the rules of `keys::page` (a test
+/// holds the two to each other): nothing that cannot be pressed there, no window that is
+/// not built, the game master's key for a game master; a row of one action shows every
+/// key of it, a row of several the first key of each.
+pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool) -> Vec<Line> {
+    let mut out = Vec::new();
+    for row in keys::PAGE {
+        let unbuilt = row.group == keys::Group::Windows
+            && row.actions.iter().all(|a| keys::screen_key(*a).is_none());
+        #[cfg(not(target_arch = "wasm32"))]
+        let hidden = !gm && row.actions.contains(&keys::Action::OpenGm);
+        #[cfg(target_arch = "wasm32")]
+        let hidden = {
+            let _ = gm;
+            false
+        };
+        if row.styles & keys::style_bit(style) == 0 || unbuilt || hidden {
+            continue;
+        }
+        let take = if row.actions.len() > 1 { 1 } else { usize::MAX };
+        let mut caps: Vec<&'static str> = Vec::new();
+        for action in row.actions {
+            for input in keys::inputs(*action, style, platform).take(take) {
+                let cap = keys::cap_of(input);
+                if !caps.contains(&cap) {
+                    caps.push(cap);
+                }
+            }
+        }
+        if let (false, Some(words)) = (caps.is_empty(), does(row.actions[0], style)) {
+            out.push(Line {
+                group: row.group,
+                caps,
+                words: w(words),
+            });
+        }
+    }
+    out
+}
+
+/// The lines in columns: a group's heading (no caps), then its lines. Two columns where
+/// the frame has the room (the hands, then the windows and the people), else one.
+fn columns(lines: &[Line], two: bool) -> Vec<Vec<(&[&'static str], &'static str)>> {
+    let mut cols: Vec<Vec<(&[&'static str], &'static str)>> = vec![Vec::new()];
+    let mut group = None;
+    for l in lines {
+        if group != Some(l.group) {
+            group = Some(l.group);
+            if two && l.group == keys::Group::Windows {
+                cols.push(Vec::new());
+            }
+            let heading: (&[&'static str], _) = (&[], w(group_words(l.group)));
+            cols.last_mut().expect("a column").push(heading);
+        }
+        cols.last_mut().expect("a column").push((&l.caps, l.words));
+    }
+    cols
+}
+
+/// A row is this many dots high, a column this wide, and this far from the next.
+const LINE: f32 = 17.0;
+const COLUMN: (f32, f32) = (290.0, 12.0);
+
+/// The columns from the top left of `area`: the caps of every row first, then the words
+/// of all of them one column's breadth of caps to the right.
+fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<(&[&'static str], &str)>]) {
+    let s = ui.scale;
+    for (i, rows) in cols.iter().enumerate() {
+        let x = area.x + i as f32 * (COLUMN.0 + COLUMN.1) * s;
+        let mut reach: f32 = 0.0;
+        for (n, (caps, _)) in rows.iter().enumerate() {
+            let mut at = x;
+            for cap in caps.iter() {
+                at += ui.keycap(at, area.y + n as f32 * LINE * s, cap) + 3.0 * s;
+            }
+            reach = reach.max(at - x);
+        }
+        for (n, (caps, words)) in rows.iter().enumerate() {
+            let row = Rect::new(x, area.y + n as f32 * LINE * s, COLUMN.0 * s, 16.0 * s);
+            let y = super::pages::mid(ui, Style::Text, row);
+            if caps.is_empty() {
+                ui.text(Style::Text, Ink::Gold, x, y, words);
+            } else {
+                ui.text(Style::Text, Ink::Bone, x + reach + 5.0 * s, y, words);
+            }
+        }
+    }
+}
+
+impl GameMenu {
+    /// The controls of the style played (the bar says which: it follows a change of
+    /// style made while the page is up), on what the hands are on.
+    pub(super) fn keys<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, offers: Offers) -> MenuAction {
+        let s = ui.scale;
+        let lines = lines(offers.style, offers.platform, offers.gm);
+        let two = ui.size().0 >= (2.0 * COLUMN.0 + COLUMN.1 + 28.0) * s;
+        let cols = columns(&lines, two);
+        let rows = cols.iter().map(Vec::len).max().unwrap_or(0) as f32;
+        let n = cols.len() as f32;
+        let content = (
+            (n * COLUMN.0 + (n - 1.0) * COLUMN.1) * s,
+            rows * LINE * s,
+        );
+        ui.dim();
+        let win = window_for(ui, &id!("keys"), W::UiControlsTitle, content);
+        let style = say(
+            W::UiControlsStyle,
+            &[("style", style_name(offers.style).into())],
+        );
+        bar_note(ui, win.inner, &style);
+        ui.focus_default(&id!("keys.close"));
+        body(ui, win.inner, &cols);
+        if win.closed {
+            self.page = Page::Main;
+        }
+        MenuAction::None
+    }
+}
