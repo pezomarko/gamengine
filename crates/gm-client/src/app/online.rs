@@ -1894,8 +1894,7 @@ impl App {
                 &shown,
                 (friend, creature, foe),
                 max_health,
-                camera,
-                taller,
+                (camera, taller),
             );
         }
         let yaw = facing(
@@ -1949,7 +1948,8 @@ impl App {
     }
 
     /// Its name over its head, when the head is in sight and near: whose side it is on
-    /// (`friend`, `creature`, `foe`), its element, its health where known.
+    /// (`friend`, `creature`, `foe`), its element, its health where known. `seen`: the
+    /// camera, and how much higher than its frame the body stands (a boss, CONTENT.md 3.2).
     fn other_tag(
         bsp: &Bsp,
         tags: &mut Vec<Tag>,
@@ -1957,10 +1957,10 @@ impl App {
         name: &str,
         side: (bool, bool, bool),
         max_health: Option<u16>,
-        camera: Vec3,
-        taller: f32,
+        seen: (Vec3, f32),
     ) {
         let (friend, creature, foe) = side;
+        let (camera, taller) = seen;
         let head = e.pos + Vec3::Z * (40.0 + taller - crouch_drop_of(e));
         let dist = (head - camera).length();
         if name.is_empty() || dist >= 900.0 || bsp.trace(Hull::Point, camera, head).fraction < 1.0 {
