@@ -857,7 +857,8 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
 | `TrialResult`, not passed, of a stage not passed before | the result card: why, what to do, when it can be fought again |
 | `TrialResult` of a role's trial (COMPANIONS.md 11) | a toast, to the bound only: a newcomer who felled the Warden is not told of four tests nobody spoke of |
 | `Death` | the death card; in a zone the journey has no stage in (the arena), where one is back in the fight in three seconds, a toast |
-| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then `Bound` and `Unlocked` as one banner |
+| `Rite(Ok)` after `E` at a `gm_altar` | the rite's card (`Rite(Err)`: said on the card that asked, else a toast), then `Bound` and `Unlocked` as one banner. A card that is not `ready` is a toast that names what is missing (`gm_words::order::rite_waits`), one with nothing left to do a toast too |
+| `RiteLate` | the card goes and a toast says that the answer is still to come: "Not yet" could not keep its promise any more. `Bound` raises its banner whenever it comes |
 
 - **A card takes the pointer and the keys**, stands alone over a darker world (windows and
   the chat's plate wait under it) and waits itself while the chat's line is open. It is

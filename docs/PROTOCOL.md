@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v42 (the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v44 (the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1210,11 +1210,11 @@ A stage's marker: the `gm_goal` of the stage's key in this map; if the stage's z
 another, `gm_goal` `to:<zone>`; else the first `gm_creature` whose `encounter` is the
 stage's trial's; else none.
 
-As built in v38: `Journey` is sent and kept true; `Altar` and `Bind` (and until 2026-12-24 `Practice`) are
-answered `that is not built yet`; `Bound` is not sent yet.
+As built in v38, `Journey` alone was sent, and `Practice`, `Altar` and `Bind` were answered `that
+is not built yet`. Since 2026-12-24 all of it is built.
 
-**The rite is an act since 2026-12-24** (START.md 3.2; no shape of this wire changed and
-no version byte of it moved; the hub's did, HUB.md 3.9: `HUB_VERSION` 32;
+**The rite is an act since 2026-12-24** (START.md 3.2; the shapes are v38's, and `RiteLate`,
+section 50; the hub's messages: HUB.md 3.9, `HUB_VERSION` 32;
 `gm-server/src/zone/rite.rs`).
 
 - **`Altar`** is answered by exactly one `Rite`. `Rite(Ok(card))`: the hub's card, as it
@@ -1244,16 +1244,14 @@ no version byte of it moved; the hub's did, HUB.md 3.9: `HUB_VERSION` 32;
   Essence; none when the Essence woke in a weapon in the bag or none woke), `Unlocked {
   stage: "rite", cell: 8, ability }` when an Essence woke (`ability` none while the
   weapon in hand does not hold it), `Unlocked { stage: "rite", cell: 16, ability: None
-  }` (the arena). Between `Bound` and `Journey` a line of the zone still says `The
-  Essence wakes in your weapon: <name>.` when one woke (`ChatFrom` from 0, from before
-  `Unlocked`; it goes when a client draws the card's last page). After the one late
-  waking: `Bound { form }`, that line, `Worn` when the weapon is in hand, and the
-  signature's `Unlocked`.
+  }` (the arena). After the one late waking: `Bound { form }`, `Worn` when the weapon is in
+  hand, and the signature's `Unlocked`. (No line of the zone goes with it: the client's
+  banner says it.)
 - **A late answer.** When the hub has not answered a bind in the zone's patience (10 s):
-  `Rite(Err("No answer yet. You are told when the Rite is done."))`, once; every `Altar`,
-  `Bind`, `Respec` and `Wear` of the session is refused as one thing at a time until the
-  answer is in; then `Bound` and what follows it, as in time, or a line of the zone
-  (`ChatFrom` from 0): `The Rite was not performed.` and the refusal's own sentence.
+  `RiteLate` (section 50), once; every `Altar`, `Bind`, `Respec` and `Wear` of the session is
+  refused as one thing at a time until the answer is in; then `Bound` and what follows it, as
+  in time, or a line of the zone (`ChatFrom` from 0): `The Rite was not performed.` and the
+  refusal's own sentence.
 - **What a refusal says** (`Rite(Err(..))`; the words table's `said.*` rows):
 
   | When | Sentence |
@@ -1262,9 +1260,10 @@ no version byte of it moved; the hub's did, HUB.md 3.9: `HUB_VERSION` 32;
   | not within reach of an altar | `Walk up to the altar first.` |
   | within the fight lock (10 s of a blow dealt or taken) | `Not during a fight. Wait until it is over.` |
   | it or its squad is in an engaged encounter | `Not while the fight goes on. You or your companions are in it.` |
+  | a weapon of the practice rack is in its hands | `Put the practice weapon back on the rack first.` |
   | another ask is unanswered, or an act came within the second | `One thing at a time. Try again in a moment.` |
   | `Bind` before any card | `Look at the altar before you bind.` |
-  | a stage before the rite is missing | `You are not ready for the Rite. Finish <stage> first.`; the Warden: `The Warden still lives. The Rite is for those who killed it.` |
+  | a stage before the rite is missing | `The Rite is the end of the journey. Finish <stage> first.`; the Warden: `The Warden still lives. The Rite is for those who killed it.` |
   | the build changed since the card | `Your build changed since the altar showed it. Look at the altar again.` |
   | the build has abilities slotted by hand (a preset's) | `This build holds skills nobody may choose. It cannot be bound.` |
   | bound already, nothing left to wake | `You are bound already.` |
@@ -1511,3 +1510,16 @@ no message told them:
 - **`TrialFailure::OutOfTurn { first }`**, appended: the hub has not written the pass; the pack's
   stage at that index comes first. With `passed: false`, whatever the zone's own verdict was.
 - The hub's `TrialPass` gains `waits_for` (HUB.md 3.9, `HUB_VERSION` 31).
+
+## 50. Changes in v44 (the rite's late answer, 2026-12-24)
+
+`PROTOCOL_VERSION` 44 (START.md 3.2; the rite's whole exchange is in section 44).
+
+- **`FromZone::RiteLate`**, appended, without a field: the hub has not answered a `Bind` in the
+  zone's patience and may have performed the rite. Said once, to the client that asked. What
+  follows is `Bound` (and all that follows it) or a line of the zone that says why it was not
+  performed. A client takes its card down and says that the answer is still to come.
+- Until now this came as `Rite(Err(sentence))`, which a client reads as "nothing was done": the
+  card stayed up with "Not yet" on it, and pressing that would have been answered, some seconds
+  later, by being bound. *Rejected:* a client that knows the sentence (words are not a protocol);
+  a line of the zone alone (the card would wait on, with every button off and no word why).

@@ -610,8 +610,8 @@ it does not know goes on to the next: one stream, one notice.
     and the arena opened, its zone asking for `warden` or `rite` (a zone's gate takes
     any one of its trials, and a refusal names them joined by "or"). The bind took both
     away: the arena asks for `rite` alone (`--requires rite` in play.sh), and a
-    character whose Essence woke in those hours keeps it (SKILLS.md 4). Rejected: what stood here from 2026-12-23 to the
-    24th, "the Warden's fall is still the rite" (the hub wrote `rite` beside `warden`):
+    character whose Essence woke in those hours keeps it (SKILLS.md 4). Rejected: what
+    stood here from 2026-12-23 to the 24th, "the Warden's fall is still the rite" (the hub wrote `rite` beside `warden`):
     every human on the Warden's ledger was bound for good, unasked, before any client
     offered a change of build, which broke the promise the unbound state exists for
     (try, then commit). Nobody but the stacks' bots held such a row when it was shut

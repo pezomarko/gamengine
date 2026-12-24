@@ -116,9 +116,14 @@ Warden's until 2026-12-23, and its waking stayed there one day longer).
   `AbilityId` to wherever that ability sits in the new kit, so a swap resets nothing. A
   character whose Essence sits in a weapon in its bag has no signature until it holds
   that weapon (`Unlocked` for the signature then carries no ability).
-- Client: the smith's screen moves it; the C sheet names it; the rite's card is UI-07's.
-- HUB_VERSION 23, PROTOCOL 35, content; the rite as an act: HUB_VERSION 32, no protocol
-  byte and no migration.
+- **What the rite changes for a character** is one table in START.md 3.2, "What a bound
+  character is": its points, elements and control style are fixed, its gear is not, the
+  Signature follows the weapon that holds the Essence, the arena opens. In the arena a
+  preset may be worn over the bound build for the visit, and nothing of it is saved.
+- Client: the smith's screen moves it; the C sheet names it; the rite's card and its banner
+  are CLIENT.md 4.8.
+- HUB_VERSION 23, PROTOCOL 35, content; the rite as an act: HUB_VERSION 32,
+  PROTOCOL 44 (`RiteLate`), no migration.
 
 Tests: the rite wakes the chosen form once (`gm-hub` `tests/rite.rs`:
 `the_rite_binds_wakes_the_chosen_form_and_opens_the_arena`,

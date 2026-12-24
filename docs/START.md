@@ -122,8 +122,8 @@ From the rite on the character is **bound** and nothing is redone, as the owner 
   in the repair at entry, and by the hub's `SetBuild`, which refuses a bound character and another
   body. Found on the way: until now a preset put on in the arena was saved as the character's own
   build, body included, so "for ever" was not true.
-- **A team zone's choice is worn there and never saved.** Whether a bound character may wear the
-  arena's presets at all is open (section 14).
+- **A team zone's choice is worn there and never saved**, by the bound too, who are the only ones
+  the arena lets in (3.2, "What a bound character is").
 - Characters that passed the old `rite` trial are bound. The others are unbound.
 
 Rejected: a fee for each change (it taxes the people who know least); a time limit (the commit
@@ -153,11 +153,13 @@ weapon, the Signature joins the bar, the arena opens.
 Rejected: binding at the Warden's death, as before (SN-03: the one story beat of the game landed
 as a toast). SKILLS.md 4 is updated by J5.
 
-**As built (2026-12-24, J5; HUB.md 3.9 and PROTOCOL.md 44 carry the messages).**
+**As built (2026-12-24, J5 and RITE-1; HUB.md 3.9 and PROTOCOL.md 44 and 50 carry the messages,
+CLIENT.md 4.8 the card).**
 
 - **The card is the hub's.** `Altar` at a `gm_altar` (the stall's rule of reach; alive, in
-  person, out of the fight lock, and neither the character nor its squad in an engaged
-  encounter) is answered with `RiteCard`: whether the rite may be performed, the build as the
+  person, out of the fight lock, neither the character nor its squad in an engaged
+  encounter, and no weapon of the practice rack in its hands) is answered with `RiteCard`:
+  whether the rite may be performed, the build as the
   hub holds it, the weapons that may be chosen with the form each would wake, whether the one
   in hand takes none, and the Essence that is awake already. Looking writes nothing.
 - **The bind fixes the build the card showed, or nothing.** A build has a number, raised at
@@ -168,14 +170,20 @@ as a toast). SKILLS.md 4 is updated by J5.
   wrote. Rejected: binding whatever the row holds (a change that landed late would be fixed
   unseen); sending the whole build back to be compared (the number says the same, and is what
   a zone already knows its body by).
-- **The order is asked for here, once** (section 5): the six stages before the rite, read
-  from the pack. A stage missing is named in the refusal.
+- **All six stages before it** (section 5, "In order"), read from the pack, the first blow
+  too. The passes are written in their order already; it is asked once more under the lock,
+  because this act cannot be undone. The altar behind the Warden stands in a room that is
+  shut until he is dead, so "too early" is said in the town alone: "The Rite is the end of the
+  journey. Finish the Hall first.", by the client in place of a card and by the hub to a bind,
+  from one place (`gm_words::order::rite_waits`).
 - **One transaction**: the trial `rite`, the Essence's form and the item it sits in. Then
   the zone tells the client `Bound`, and what the reading after it brings: the journey, the
   kit with the Signature when the weapon in hand holds the Essence, and what opened.
-- **An answer that is late is waited for.** The player is told once; nothing else is asked
-  for the character meanwhile; when the answer comes the rite is done or it is not, and the
-  player is told which. An answer that never comes is healed by the card: it says `bound`.
+- **An answer that is late is waited for.** The player is told once (`RiteLate`), and the card
+  goes: its "Not yet" promises that nothing changes, and by then the rite may be done. Nothing
+  else is asked for the character meanwhile; when the answer comes the rite is done or it is
+  not, and the player is told which. An answer that never comes is healed by the card: it says
+  `bound`.
 - **The Warden's fall wakes nothing and opens nothing** since this was built: the Essence
   wakes at the rite, and the arena's zone asks for `rite` alone. A character whose Essence
   the Warden's fall woke in the hours before (SKILLS.md 4) keeps it and binds without a
@@ -183,6 +191,31 @@ as a toast). SKILLS.md 4 is updated by J5.
 
 For one day (2026-12-23 to 24) the hub wrote `rite` at the Warden's fall, which bound a
 character unasked; migration 0023 took those rows back (HUB.md 3.9).
+
+**What a bound character is** (2026-12-24). It is a character with a `rite` row, and this is
+everything that is different for it:
+
+| | Unbound | Bound |
+|---|---|---|
+| Points, elements, control style | free, out of a fight, as often as wanted | fixed for good. The hub refuses a change in words; the character's page draws no control |
+| Body, name | fixed since creation | fixed |
+| What it wears and carries, its bar | free | free. The weapon in hand still decides the kit |
+| The Signature | none | on the bar while the weapon in hand holds the Essence; the smith moves the Essence to another weapon of its form for a fee (SKILLS.md 4) |
+| Bound without an Essence (a firearm) | – | one late waking, at any altar, with a weapon that takes a form |
+| The arena | shut: "The Arena opens when you are bound." | open |
+| The dungeon's rooms | open one by one (section 5) | all open |
+| The Warden's role trials | not told | told |
+| The practice ground | the rack, every cell open | the same: nothing tried there leaves it |
+
+**In the arena a ready-made build is a costume.** A character fights there as it was bound. It may
+switch to one of the content's presets, worn from the next respawn until it leaves the arena and
+never saved: what it bound is what it comes home as (MATRIX.md 25). This was asked as an open
+question while the arena still let the unbound in (section 14 of 2026-12-23: "may they be worn
+there at all?"). It stays as it is, on the acting director's word: the presets are how a build one
+has not bound is tried against people, they cost and keep nothing, and the arena's balance is
+measured on them. Rejected: a bound character that may wear nothing else (everybody in the arena is
+bound now, so that would take the presets out of the game); a preset that stays on after the visit
+(it would be the change of build the rite ended).
 
 ### 3.3 The Yard, the practice ground
 
@@ -942,7 +975,6 @@ Nothing below is built, and nothing waits for it.
   work does not wait for them.
 - **Mirroring the source archives** (about 470 MB, CC0) as release assets, so that a rebuild does
   not depend on a shop's download page. Recommended: yes.
-- **Arena presets for bound characters**: may they be worn there at all?
 - **The coin's open ends** (ECONOMY.md 12.1, 2026-12-24). The Yard's and the Hall's silver are
   won in a minute and a half by a fresh character, ten to an account: over the rule that nothing
   given once pays more a minute than the play it leads to (the dungeon: half a silver a minute).
@@ -956,7 +988,8 @@ Nothing below is built, and nothing waits for it.
 - **The game's name.**
 - **An end date for the WebGL2 build**, the one the browser's code cap presses on.
 
-Closed the same day by the owner: the Whelp's age (section 1).
+Closed the same day by the owner: the Whelp's age (section 1). Closed on 2026-12-24 by the acting
+director: the arena's presets, which the bound may wear for the visit (3.2).
 
 ## 15. Not measured yet
 
