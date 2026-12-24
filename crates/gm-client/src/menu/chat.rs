@@ -55,6 +55,8 @@ pub struct Chat {
     reply_to: Option<String>,
     /// The line was written by a page or a rewrite, not typed: the caret goes to its end.
     written: bool,
+    /// The log's plate as the last frame drew it: the names over the heads keep clear of it.
+    pub(crate) plate: Option<Rect>,
 }
 
 pub(super) fn ignores(ignored: &[String], who: &str) -> bool {
@@ -302,9 +304,12 @@ impl Chat {
         };
         let most = (((high - field_h - 2.0 * pad) / row).floor().max(1.0)) as usize;
         let lines = self.rows(ui, room.w - 2.0 * pad, show.min(most));
-        if !lines.is_empty() {
+        self.plate = (!lines.is_empty()).then(|| {
             let high = lines.len() as f32 * row + 2.0 * pad - 3.0 * s;
-            ui.plate(Rect::new(room.x, foot - field_h - high, room.w, high));
+            Rect::new(room.x, foot - field_h - high, room.w, high)
+        });
+        if let Some(plate) = self.plate {
+            ui.plate(plate);
         }
         for (i, (text, ink)) in lines.iter().enumerate() {
             let y = foot - field_h - pad - row * (i as f32 + 1.0) + 3.0 * s;
