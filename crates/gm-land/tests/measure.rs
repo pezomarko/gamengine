@@ -1,0 +1,191 @@
+//! Measurements, run by hand in a release build; each prints its numbers and judges nothing
+//! unless it says so. Written by the first review of the land (RW1, 2026-12-24).
+//!
+//! ```sh
+//! cargo run -q -p gm-tools --locked -- land build pair --out target/land/pair
+//! GM_LAND_PAIR=$PWD/target/land/pair cargo test --release -p gm-land --locked --test measure -- \
+//!     --ignored --nocapture --test-threads 1
+//! ```
+
+use std::path::Path;
+use std::time::Instant;
+
+use glam::Vec3;
+use gm_core::rng::Rng;
+use gm_core::trace::{CollisionWorld, Hull};
+use gm_land::world::Parts;
+use gm_land::{LandDir, LandWorld};
+
+/// The directory of the built pair, from `GM_LAND_PAIR`.
+fn pair() -> LandDir {
+    let dir = std::env::var("GM_LAND_PAIR").expect("GM_LAND_PAIR=the built pair's directory");
+    LandDir::open(Path::new(&dir)).unwrap()
+}
+
+fn rss_kb() -> (u64, u64) {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let field = |name: &str| {
+        status
+            .lines()
+            .find(|l| l.starts_with(name))
+            .and_then(|l| l.split_whitespace().nth(1))
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    (field("VmRSS:"), field("VmHWM:"))
+}
+
+/// Nanoseconds a call of `f`, the best of five rounds of `n` calls.
+fn ns_each(n: usize, mut f: impl FnMut(usize)) -> f64 {
+    let mut best = f64::MAX;
+    for _ in 0..5 {
+        let begun = Instant::now();
+        for k in 0..n {
+            f(k);
+        }
+        best = best.min(begun.elapsed().as_nanos() as f64 / n as f64);
+    }
+    best
+}
+
+#[test]
+#[ignore = "a measurement: needs GM_LAND_PAIR and a release build"]
+fn measure_the_pair() {
+    let (rss0, _) = rss_kb();
+    let begun = Instant::now();
+    let land = pair();
+    println!(
+        "manifest: {} tiles, {} pieces, {} zones, opened in {:.1} ms",
+        land.manifest.tiles.len(),
+        land.manifest.pieces.len(),
+        land.manifest.zones.len(),
+        begun.elapsed().as_secs_f64() * 1e3
+    );
+    for z in &land.manifest.zones {
+        let o = &z.outline;
+        let area2: i64 = (0..o.len())
+            .map(|k| {
+                let (p, q) = (o[k], o[(k + 1) % o.len()]);
+                i64::from(p[0]) * i64::from(q[1]) - i64::from(q[0]) * i64::from(p[1])
+            })
+            .sum();
+        println!(
+            "zone {}: {} corners, turning {}",
+            z.key,
+            o.len(),
+            if area2 > 0 {
+                "counter-clockwise"
+            } else {
+                "clockwise"
+            }
+        );
+    }
+    // The whole land as one world.
+    let begun = Instant::now();
+    let w = land.world().unwrap();
+    let whole = begun.elapsed().as_secs_f64();
+    let (rss1, hwm1) = rss_kb();
+    println!(
+        "LandDir::world(): {:.2} s; {} tiles, {} solids; RSS {} MB before, {} MB after (peak {} MB)",
+        whole,
+        w.ground().tiles().len(),
+        w.solids().len(),
+        rss0 / 1024,
+        rss1 / 1024,
+        hwm1 / 1024
+    );
+    // The densest tile, by its file's solids.
+    let mut counts: Vec<([i32; 2], usize)> = land
+        .manifest
+        .tiles
+        .iter()
+        .map(|t| (t.at, land.tile(t.at).unwrap().data.solids.len()))
+        .collect();
+    counts.sort_by_key(|c| std::cmp::Reverse(c.1));
+    println!("densest tiles: {:?}", &counts[..5]);
+    let with_solids = counts.iter().filter(|c| c.1 > 0).count();
+    println!("{with_solids} tiles carry solids");
+    for (name, at) in [("densest", counts[0].0), ("fifth densest", counts[4].0)] {
+        let nine: Vec<[i32; 2]> = (-1..=1)
+            .flat_map(|dy| (-1..=1).map(move |dx| [at[0] + dx, at[1] + dy]))
+            .filter(|a| land.manifest.tiles.iter().any(|t| t.at == *a))
+            .collect();
+        let mut best = f64::MAX;
+        let mut solids = 0;
+        for _ in 0..3 {
+            let begun = Instant::now();
+            let near = land.world_of(&nine).unwrap();
+            best = best.min(begun.elapsed().as_secs_f64());
+            solids = near.solids().len();
+        }
+        println!(
+            "world_of 3x3 about the {name} tile {at:?}: {:.1} ms, {solids} solids (with the \
+             files' reading and every piece)",
+            best * 1e3
+        );
+        // The same without the disk: the parts read once, the world made of them again.
+        let parts = || Parts {
+            tiles: nine
+                .iter()
+                .map(|&a| land.tile(a).map(|r| (r.tile, r.data)).unwrap())
+                .collect(),
+            ..Parts::default()
+        };
+        let p = parts();
+        let begun = Instant::now();
+        let again = LandWorld::from_parts(p).unwrap();
+        println!(
+            "  LandWorld::from_parts alone (tiles read before, no piece): {:.1} ms, {} solids",
+            begun.elapsed().as_secs_f64() * 1e3,
+            again.solids().len()
+        );
+    }
+    // Sweeps where the solids are densest, and over bare land.
+    let side = land.manifest.side as f32;
+    let mut rng = Rng::new(99);
+    for (name, at) in [
+        ("densest tile", counts[0].0),
+        ("fifth densest", counts[4].0),
+        ("a tile without solids", counts[counts.len() - 1].0),
+    ] {
+        let corner = Vec3::new(at[0] as f32 * side, at[1] as f32 * side, 0.0);
+        // Standing places on the tile: dropped onto whatever is there.
+        let mut places = Vec::new();
+        while places.len() < 256 {
+            let (x, y) = (
+                corner.x + rng.range_f32(100.0, side - 100.0),
+                corner.y + rng.range_f32(100.0, side - 100.0),
+            );
+            let Some(g) = w.ground_at(x, y) else { continue };
+            let from = Vec3::new(x, y, g.height + 3000.0);
+            let t = w.trace(Hull::Player, from, Vec3::new(x, y, g.height - 100.0));
+            if !t.start_solid && t.hit() {
+                places.push(t.end);
+            }
+        }
+        let step = ns_each(20_000, |k| {
+            let p = places[k % places.len()];
+            std::hint::black_box(w.trace(Hull::Player, p, p + Vec3::new(5.0, 0.0, 0.0)));
+        });
+        let down = ns_each(20_000, |k| {
+            let p = places[k % places.len()];
+            std::hint::black_box(w.trace(Hull::Player, p, p - Vec3::Z));
+        });
+        let mut lines = String::new();
+        for reach in [512.0f32, 2048.0, 6144.0] {
+            let n = 2000;
+            let ns = ns_each(n, |k| {
+                let p = places[k % places.len()] + Vec3::Z * 22.0;
+                let q = places[(k * 7 + 3) % places.len()];
+                let dir = (q - p).truncate().normalize_or_zero();
+                let to = p + Vec3::new(dir.x * reach, dir.y * reach, 0.0);
+                std::hint::black_box(w.trace(Hull::Point, p, to));
+            });
+            lines.push_str(&format!(" {reach} u: {ns:.0} ns;"));
+        }
+        println!(
+            "{name} {at:?}: a tick's step {step:.0} ns, the ground check {down:.0} ns; a level \
+             sight line from the eye:{lines}"
+        );
+    }
+}
