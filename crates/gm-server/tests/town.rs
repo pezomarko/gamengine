@@ -2,6 +2,9 @@
 //! wear uploaded models and open stalls, a takedown in the middle and a late arrival. Needs
 //! `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -208,6 +211,7 @@ async fn avatars_and_stalls_in_the_town() {
     for i in 0..BOTS {
         let email = format!("avatar-{i}@bots.test");
         let s = session(&hub, &email).await;
+        bots::mark(&email, PASSWORD).await;
         hub.ok(&HubRequest::Mod {
             session: moderator,
             op: ModOp::SetUpload { email, allow: true },
@@ -316,6 +320,7 @@ async fn avatars_and_stalls_in_the_town() {
     .unwrap();
     // And somebody arrives late, wearing nothing.
     tokio::time::sleep(Duration::from_secs(2)).await;
+    bots::mark("avatar-99@bots.test", PASSWORD).await;
     let late = run_hub_flow(flow(hub_addr, &hub_cert, 99, None, 5))
         .await
         .expect("the late arrival plays");

@@ -65,10 +65,12 @@ mkdir -p "$D" "$SOCK" "$D/log"
 # The zone secret is the stack's own: made at its first start, read by nobody else, and
 # given to the hub and the zones in their environment (GM_ZONE_SECRET), not on a command
 # line that `ps` shows. (It was the word `play` until 2026-12-23: with --lan anyone on the
-# network could register as the town.)
-secret() {
-  [[ -s "$D/zone-secret" ]] || (umask 077; head -c 32 /dev/urandom | base64 | tr -d '+/=\n' >"$D/zone-secret")
-  cat "$D/zone-secret"
+# network could register as the town.) The bots' password (GM_BOT_PASSWORD) is made and kept
+# the same way: until 2026-12-24 it was a word in this file, which anybody can read, and a
+# public stack's sellers logged in with it.
+secret() { # zone-secret | bots-password
+  [[ -s "$D/$1" ]] || (umask 077; head -c 32 /dev/urandom | base64 | tr -d '+/=\n' >"$D/$1")
+  cat "$D/$1"
 }
 
 # The stack needs the hub, the zones and the bots; the client only `client` and `push` (a
@@ -107,13 +109,28 @@ start_pg() {
 
 # A bot through the hub. The first argument is the name of its log. `spawn` backgrounds the
 # program itself (not a shell function: that would record a subshell's pid and hold the caller's pipe).
-BOT=("$B/gm-bot" --hub "$HUB" --hub-cert "$D/hub.der" --maps-dir "$R/assets/maps/built" --password bots-password)
+BOT=("$B/gm-bot" --hub "$HUB" --hub-cert "$D/hub.der" --maps-dir "$R/assets/maps/built")
+# The accounts a bot command plays (its --user, `{i}` being the number of each of its --bots,
+# three digits) are made and marked as bots' by the operator's hand, by these exact names and
+# before the hub is asked anything (HUB.md 2.1): only such an account is made a preset, and
+# it logs in from this machine alone. A name marks nobody.
+mark_bots() { # BOT ARGS...
+  local n=1 user="" accounts="" i
+  while [[ $# -gt 0 ]]; do
+    case "$1" in --bots) n=$2; shift ;; --user) user=$2; shift ;; esac
+    shift
+  done
+  for i in $(seq 0 $((n - 1))); do accounts+="${user//\{i\}/$(printf %03d "$i")},"; done
+  GM_BOT_PASSWORD="$(secret bots-password)" hubctl --bot-accounts "$accounts" >>"$D/log/bots.log" 2>&1 && return 0
+  echo "$user: not made a bot's account ($D/log/bots.log)"; return 1
+}
 bot() {
   local log=$1; shift
   # `revive`: who was registered since this stack started is not registered again (a
   # character entering a second time puts out the one that is there).
   [[ -n "${REVIVE:-}" && "$D/log/$log.log" -nt "$D/pids" ]] && return 0
-  "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1
+  mark_bots "$@" || return 1
+  GM_BOT_PASSWORD="$(secret bots-password)" "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1
   # Before it ever enters a zone: a character that has passed nothing arrives in the
   # Yard's gateway, among the newcomers.
   pass_bots
@@ -123,7 +140,7 @@ spawn() {
   # `revive`: a bot of this name that this stack started and that is still there stays.
   was="$(cat "$D/log/$log.pid" 2>/dev/null)"
   [[ -n "${REVIVE:-}" && -n "$was" ]] && alive "$was" && mine "$was" && return 0
-  "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1 & echo $! >>"$D/bots"; echo $! >"$D/log/$log.pid"
+  GM_BOT_PASSWORD="$(secret bots-password)" "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1 & echo $! >>"$D/bots"; echo $! >"$D/log/$log.pid"
 }
 
 start() {
@@ -162,7 +179,7 @@ start() {
   # out of the way on this machine and on a network of friends at one address.
   local auth=(--auth-per-minute 1000); [[ -z "$name" ]] || auth=()
   web_flags $((P + 1))
-  GM_ZONE_SECRET="$(secret)" "$B/gm-hub" --database-url "$URL" "${wipe[@]}" --listen "$bind:$P" --cert-out "$D/hub.der" --key "$D/hub.key" \
+  GM_ZONE_SECRET="$(secret zone-secret)" "$B/gm-hub" --database-url "$URL" "${wipe[@]}" --listen "$bind:$P" --cert-out "$D/hub.der" --key "$D/hub.key" \
     --models-dir "$D/models" --start-zone town "${auth[@]}" \
     --web-listen "$bind:$((P + 1))" "${web[@]}" --web-info-out "$D/hub-web.json" >"$D/log/hub.log" 2>&1 &
   echo $! >>"$D/pids"
@@ -174,7 +191,7 @@ start() {
     # shellcheck disable=SC2086
     # One tuning file for all three zones (GM.md 3): a game master's numbers set in the
     # town are read by the arena and the dungeon at their next start.
-    GM_ZONE_SECRET="$(secret)" "$B/gm-server" --map "assets/maps/built/$zone.bsp" --listen "$bind:$port" --cert-out "$D/$zone.der" \
+    GM_ZONE_SECRET="$(secret zone-secret)" "$B/gm-server" --map "assets/maps/built/$zone.bsp" --listen "$bind:$port" --cert-out "$D/$zone.der" \
       --hub "$HUB" --hub-cert "$D/hub.der" --zone-id "$zone" --report-secs 30 \
       --web-listen "$bind:$((port + 1))" ${ip:+--public-addr "$ip:$port"} "${web[@]}" \
       --tuning "$D/tuning.toml" "$@" >"$D/log/$zone.log" 2>&1 &
@@ -498,12 +515,13 @@ give() {
 # The journey's trials, all seven (START.md 5; migration 0022 gave the characters of before
 # the same): a bot of the arena has the whole of it behind it.
 JOURNEY="('arrival'), ('yard'), ('gate'), ('hall'), ('antechamber'), ('warden'), ('rite')"
-# Every character of a bot account has walked the journey.
+# Every character of a bot's account (`accounts.bot`, `mark_bots`) has walked the journey;
+# what an account is called gives it nothing.
 pass_bots() {
   psql "$URL" -qc "insert into trials (character_id, trial, zone, secs) select c.id, t.trial, 'play.sh', 0 \
     from characters c join accounts a on a.id = c.account_id \
     cross join (values $JOURNEY) as t (trial) \
-    where a.email like '%@bots.test' on conflict do nothing" >/dev/null
+    where a.bot on conflict do nothing" >/dev/null
 }
 
 # The journey and the rite for a character of yours, to try a signature without the dungeon

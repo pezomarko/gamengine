@@ -6,6 +6,9 @@
 //! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is
 //! skipped.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -261,6 +264,7 @@ async fn what_the_screens_lean_on() {
 
     // Names: what every client can draw, and no name another could be taken for.
     let s = session(&hub, "one@example.com", true).await;
+    bots::mark("one@example.com", "a long enough password").await;
     let aldric = create(&hub, s, "Aldric").await.expect("a plain name");
     assert_eq!(
         create(&hub, s, "AIdric").await,
@@ -502,6 +506,7 @@ async fn what_the_screens_lean_on() {
         .unwrap();
     assert_eq!(enter(&hub, s, zeljko, "").await.as_deref(), Ok("square"));
     let s2 = session(&hub, "two@example.com", true).await;
+    bots::mark("two@example.com", "a long enough password").await;
     let brena = create(&hub, s2, "Brena").await.unwrap();
     assert!(
         matches!(
@@ -513,6 +518,9 @@ async fn what_the_screens_lean_on() {
 
     // A full zone: somebody plays in the one that takes one client, and the hub sends
     // nobody else there.
+    for name in ["tiny", "cramped", "late"] {
+        bots::mark(&format!("{name}@example.com"), "a long enough password").await;
+    }
     let first = play(hub_addr, &hub_cert, "tiny@example.com", "Tenant", "tiny", 7);
     let lodger = play(
         hub_addr,

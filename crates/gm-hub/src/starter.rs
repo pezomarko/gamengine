@@ -3,8 +3,8 @@
 //! FPS mode, a firearm with its shot (`journey.toml`), out of the source under the reason
 //! `starter`. One transaction gives whatever is owed and marks it given on the
 //! character's row, which it holds from its first statement: asked twice, at once or
-//! years apart, it gives once. A preset's character (every bot) and one the rite has bound
-//! are owed nothing.
+//! years apart, it gives once. A bot's character and one the rite has bound are owed
+//! nothing.
 
 use gm_content::items::{ItemContent, Place};
 use gm_core::build::{Build, ContentPack};
@@ -21,11 +21,11 @@ use crate::hub::{HubConfig, firearm_props, shooter_props};
 /// The reason in the coin ledger and the item log.
 pub const REASON: &str = "starter";
 
-/// Who is owed something: an unbound character with a body of its own that has had no
-/// kit, or that is of the FPS mode and has had no firearm. A preset is a body too
-/// (BODIES.md 7.5), told apart by the abilities slotted on it: a player's build has had
-/// none since MATRIX.md 20, and every preset has some (a test below holds it to that).
-const OWED: &str = "jsonb_typeof(c.build->'body') = 'number' and c.build->'actives' = '[]' \
+/// Who is owed something: an unbound character with a body of its own, on an account no
+/// operator marked as a bot's (HUB.md 2.1), that has had no kit, or that is of the FPS
+/// mode and has had no firearm.
+const OWED: &str = "jsonb_typeof(c.build->'body') = 'number' \
+     and not exists (select 1 from accounts a where a.id = c.account_id and a.bot) \
      and (c.starter_at is null or (c.build->>'mode' in ('fps', 'gun') and not c.starter_fps)) \
      and not exists (select 1 from trials t where t.character_id = c.id and t.trial = 'rite')";
 
@@ -404,18 +404,4 @@ async fn put_on(
         .await
         .map_err(internal)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    /// What `OWED` tells a preset's character by.
-    #[test]
-    fn every_preset_has_abilities_of_its_own() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
-        let rate = gm_core::tick::TickRate::COMBAT;
-        let pack = gm_content::load_dir(std::path::Path::new(dir), rate).expect("content");
-        for b in &pack.builds {
-            assert!(!b.build.actives.is_empty(), "{}", b.name);
-        }
-    }
 }

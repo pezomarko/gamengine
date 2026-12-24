@@ -10,6 +10,9 @@
 //! late its answer comes; a change is no reload and resets no cooldown; and a zone whose
 //! hub is gone ends.
 
+#[path = "../../gm-hub/tests/bots/mod.rs"]
+mod bots;
+
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -421,6 +424,9 @@ impl Someone {
         else {
             panic!("register")
         };
+        if matches!(build, BuildChoice::Preset(_)) {
+            bots::mark(&format!("{name}@example.test"), PASSWORD).await;
+        }
         let HubResponse::Character(c) = hub
             .request(&HubRequest::CreateCharacter {
                 session,
@@ -1519,8 +1525,8 @@ async fn the_mode_changes_live_and_the_client_is_told() {
         .await;
 }
 
-/// A team zone's choice (the arena's keys, a bot's counter-pick) is worn there, at the
-/// next respawn, and is nobody's build: nothing of it is saved, for an unbound character
+/// A team zone's choice (the arena's keys, a bot's counter-pick), one of the content's
+/// presets and nothing else, is worn there, at the next respawn, and is nobody's build: nothing of it is saved, for an unbound character
 /// and for a bound one alike, and the character enters the town as itself. The respawn
 /// is a real one: somebody of the other team stands before it and cuts it down.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1574,18 +1580,32 @@ async fn a_team_zone_s_choice_is_worn_there_and_not_kept() {
         let ticket = student.ticket_for("arena").await;
         let hand = Hand::join(&ticket, "Student", faces, arena_map.clone()).await;
         assert_eq!(hand.shared.lock().unwrap().own.as_ref(), Some(&own));
-        // Another body's preset, and a whole build of one's own making: both taken for
-        // the next respawn here, and the hub is told neither.
+        // Another body's preset, and then another: both taken for the next respawn here,
+        // and the hub is told neither.
+        let chosen = content.build("blade").unwrap().clone();
+        let blade = FromClient::Respec(BuildChoice::Preset("blade".into()));
         assert_eq!(hand.ask(ironclad.clone()).await, Ok(()), "bound: {bound}");
         assert_eq!(student.stored_build(&town.db).await, own);
-        let mut chosen = content.build("blade").unwrap().clone();
-        chosen.attributes.str_ -= 1;
-        chosen.attributes.con += 1;
-        assert_eq!(
-            hand.ask(FromClient::Respec(BuildChoice::Custom(chosen.clone())))
-                .await,
-            Ok(())
-        );
+        assert_eq!(hand.ask(blade).await, Ok(()));
+        // A build of one's own making is not (S-11): neither a whole one, which could be
+        // any that adds up, nor a body's; and what was chosen before stands.
+        let mut made = chosen.clone();
+        made.attributes.str_ -= 1;
+        made.attributes.con += 1;
+        let elder = content.bodies.iter().find(|b| b.key == "elder").unwrap();
+        let body = BodyChoice {
+            body: "elder".into(),
+            mode: elder.mode,
+            attributes: elder.suggested,
+            aspects: gm_core::matrix::Aspects::NONE,
+            actives: vec![content.find("blink").unwrap()],
+        };
+        for making in [BuildChoice::Custom(made), BuildChoice::Body(body)] {
+            assert_eq!(
+                hand.ask(FromClient::Respec(making)).await,
+                Err("In the Arena you can only switch to a ready-made build.".to_string())
+            );
+        }
         // Worn there: it stands as itself until it falls, and what it stands up in is
         // the build it chose last, on the connection it has.
         tokio::time::sleep(Duration::from_millis(300)).await;

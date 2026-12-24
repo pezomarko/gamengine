@@ -306,6 +306,10 @@ hub_run() {
   sleep 1
   target/release/gm-tools hub register "${link[@]}" --user moderator@gm.test --password moderator-password > /dev/null
   target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --grant-moderator moderator@gm.test > /dev/null 2>&1
+  # (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+  GM_BOT_PASSWORD=avatar-password target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" \
+    --bot-accounts "web@bots.test,$(printf 'avatar-%03d@bots.test,' $(seq 0 $((count - 1))))" > "$tmp/mark.log" 2>&1 \
+    || { cat "$tmp/mark.log"; echo "FAIL: the bots' accounts were not made"; status=1; return; }
   target/release/gm-tools hub seed-avatars --dir "$avatars" --count "$count" "${link[@]}" \
     --user moderator@gm.test --password moderator-password | tail -1
   target/release/gm-bot "${link[@]}" --user 'avatar-{i}@bots.test' --password avatar-password --character 'Avatar{i}' \
@@ -320,7 +324,7 @@ hub_run() {
     sed 's/\x1b\[[0-9;]*m//g' "$tmp/town.log" | /usr/bin/grep -a "zone report .* players=$count " > /dev/null && break; sleep 0.5
   done
   local soft=(); [[ "$SOFTWARE" == 1 ]] && soft=(--software)
-  local base="http://127.0.0.1:$http/?user=web%40gm.test&password=web-password&character=Webby&zone=town&build=blade&report=1&third-person=1&cache-mb=$cache_mb"
+  local base="http://127.0.0.1:$http/?user=web%40bots.test&password=avatar-password&character=Webby&zone=town&build=blade&report=1&third-person=1&cache-mb=$cache_mb"
   # First visit: nothing cached; every model comes from the hub and the cache must evict.
   # Twenty seconds in, a click on the canvas, as a person's first: the game asks the browser
   # for the pointer on it (the page entered the game by itself, and a browser gives the

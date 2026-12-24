@@ -144,7 +144,10 @@ started $town_pid "the town" "$tmp/town.log"
 PRICE=120; PURSE=270
 START_PURSE="$(awk '$1 == "purse" { print $3; exit }' assets/content/journey.toml)"
 number "$START_PURSE" || { echo "FAIL: journey.toml names no starter purse"; exit 1; }
-target/release/gm-bot "${link[@]}" --user keeper@bots.test --password keeper-password --register --character Keeper \
+# (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
+GM_BOT_PASSWORD=keeper-password "${hub[@]}" --bot-accounts keeper@bots.test > "$tmp/mark.log" 2>&1 \
+  || { show "$tmp/mark.log"; echo "FAIL: the keeper's account was not made"; exit 1; }
+target/release/gm-bot "${link[@]}" --user keeper@bots.test --password keeper-password --character Keeper \
   --zone town --bots 1 --stalls 1 --sell-at $PRICE --secs 900 --behaviour stroll --maps-dir assets/maps/built \
   > "$tmp/keeper.log" 2>&1 &
 keeper_pid=$!; pids+=("$keeper_pid")
