@@ -57,7 +57,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     let (w, h) = (opts.width.max(1), opts.height.max(1));
     let mut renderer = Renderer::new(&gpu, FORMAT, &mesh, (w, h));
     if let Some(land) = &mut land {
-        renderer.set_land(&gpu, FORMAT, land, opts.land_cell);
+        renderer.set_land(&gpu, FORMAT, land, &palette, opts.land_cell);
     }
     crate::marks::mark("land_gpu");
     let bundle = crate::install_root()
@@ -67,6 +67,10 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         renderer
             .scenery
             .set_map(&gpu, &bsp, &bundle.to_string_lossy());
+        // A piece's props stand in its own baked light (WORLD.md 8).
+        for piece in land.iter().flat_map(|land| land.world.pieces()) {
+            renderer.scenery.light_from(piece);
+        }
     }
     let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, None)?;
     let mut content = crate::content::Content::load(&crate::install_root().join(&opts.assets));

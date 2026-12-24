@@ -30,6 +30,7 @@ use gm_land::{LandDir, LandWorld, Parts, Solid, Tile};
 
 use crate::Error;
 use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
+use crate::world::WorldMesh;
 
 /// How far land is drawn on a GPU, units: 5 km, the Bell Tower from the corner zones'
 /// landmarks (WORLD.md 8).
@@ -452,7 +453,7 @@ impl Land {
     pub fn bench_line(&self, drawn: &Drawn) -> String {
         let (o, s) = (&self.opened, &drawn.seen);
         format!(
-            "bench: land tiles_held={} tiles_of_land={} solids={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} triangles={} draws={}",
+            "bench: land tiles_held={} tiles_of_land={} solids={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} triangles={} draws={}",
             o.tiles,
             o.tiles_of_land,
             o.solids_drawn,
@@ -468,15 +469,92 @@ impl Land {
             s.by_step[2],
             s.by_step[3],
             s.solid_meshes,
+            s.pieces,
             s.triangles,
             s.draws
         )
     }
 
     /// The map of nothing that stands where the client expects a map, its entities the
-    /// land's places.
+    /// land's places and, where each stands on the land, what a piece's map stands in it
+    /// for the eye: its props and its flames. (A piece's spawns and lights are its map's
+    /// own: the land's places are the land's.)
     pub fn bare_map(&self) -> Bsp {
-        bare_map(self.places.clone())
+        let mut entities = self.places.clone();
+        for piece in self.world.pieces() {
+            let offset = Vec3::from(piece.offset.map(|v| v as f32));
+            for e in &piece.bsp.entities {
+                let (Some(at), "gm_prop" | "gm_flame") = (e.origin(), e.classname()) else {
+                    continue;
+                };
+                let at = at + offset;
+                let mut moved = e.clone();
+                for (key, value) in &mut moved.props {
+                    if key == "origin" {
+                        *value = format!("{} {} {}", at.x, at.y, at.z);
+                    }
+                }
+                entities.push(moved);
+            }
+        }
+        bare_map(entities)
+    }
+
+    /// The land's pieces as they are drawn (WORLD.md 8): where each stands, and its map's
+    /// own mesh with its lightmap, as a map's is built, less its sky (the land's sky is
+    /// behind it) and what lies outside its inner bounds (where the piece is not).
+    pub fn piece_meshes(&self, palette: &crate::world::Palette) -> Vec<(PiecePlace, WorldMesh)> {
+        self.world
+            .pieces()
+            .iter()
+            .map(|piece| {
+                let place = PiecePlace {
+                    offset: piece.offset,
+                    low: piece.mins.map(|v| v as f32),
+                    high: piece.maxs.map(|v| v as f32),
+                };
+                let mut mesh = crate::world::build(&piece.bsp, palette);
+                let kept: Vec<u32> = mesh
+                    .indices
+                    .chunks_exact(3)
+                    .filter(|tri| {
+                        let corner = |k: usize| &mesh.vertices[tri[k] as usize];
+                        let sky = corner(0).layer & crate::world::SKY_FLAG != 0;
+                        let outside = (0..3).any(|a| {
+                            (0..3).all(|k| corner(k).pos[a] <= place.low[a])
+                                || (0..3).all(|k| corner(k).pos[a] >= place.high[a])
+                        });
+                        !sky && !outside
+                    })
+                    .flatten()
+                    .copied()
+                    .collect();
+                log::info!(
+                    "piece {}: {} of {} triangles drawn at {:?}",
+                    piece.name,
+                    kept.len() / 3,
+                    mesh.indices.len() / 3,
+                    piece.offset
+                );
+                mesh.indices = kept;
+                mesh.face_ranges.clear();
+                (place, mesh)
+            })
+            .collect()
+    }
+
+    /// The light of a body at `origin`: within a piece, what its map's lightmap gives
+    /// under the body's feet, as on a map; in the open, level ground's in the sun.
+    pub fn body_light_at(&self, origin: Vec3) -> [f32; 3] {
+        for piece in self.world.pieces() {
+            let own = origin - Vec3::from(piece.offset.map(|v| v as f32));
+            let within =
+                (0..3).all(|a| own[a] >= piece.mins[a] as f32 && own[a] <= piece.maxs[a] as f32);
+            if within && piece.bsp.light_point(own, own - Vec3::Z * 512.0).is_some() {
+                return crate::avatars::light_at(&piece.bsp, own);
+            }
+        }
+        self.body_light()
     }
 
     /// Where a body that starts at `at` stands: there, or as little above it as frees it.
@@ -496,6 +574,15 @@ impl Land {
     pub fn body_light(&self) -> [f32; 3] {
         self.airs.light.on(Vec3::Z).map(|c| c.clamp(0.35, 1.6))
     }
+}
+
+/// Where a piece stands and what of it is there (WORLD.md 2.2): its origin on the land in
+/// whole units, and its inner bounds in its own coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PiecePlace {
+    pub offset: [i32; 3],
+    pub low: [f32; 3],
+    pub high: [f32; 3],
 }
 
 /// A map with no face and nothing solid in it, as BSP29's bytes: one plane far below
@@ -991,6 +1078,8 @@ pub struct Seen {
     pub by_step: [u32; STEPS],
     /// The tiles whose solids were drawn.
     pub solid_meshes: u32,
+    /// The pieces drawn (by the renderer, as maps are).
+    pub pieces: u32,
     pub triangles: u32,
     pub draws: u32,
 }
@@ -1035,6 +1124,34 @@ fn in_view(planes: &[DVec4; 6], low: DVec3, high: DVec3) -> bool {
 /// How far a point is from a box.
 fn gap(point: DVec3, low: DVec3, high: DVec3) -> f64 {
     (low - point).max(point - high).max(DVec3::ZERO).length()
+}
+
+/// How a piece at `place` is seen through a land's `view_proj`, drawn as far as `far`,
+/// in fog of `density` a unit (`Drawn::piece_view`).
+fn piece_view(view_proj: Mat4, place: &PiecePlace, far: f32, density: f32) -> Option<(Mat4, f32)> {
+    let offset = DVec3::from(place.offset.map(f64::from));
+    let own = view_proj.as_dmat4() * DMat4::from_translation(offset);
+    let eye = {
+        let e = own.inverse() * DVec4::new(0.0, 0.0, 1.0, 0.0);
+        e.truncate() / e.w
+    };
+    let (low, high) = (
+        Vec3::from(place.low).as_dvec3(),
+        Vec3::from(place.high).as_dvec3(),
+    );
+    let (r0, r1, r2, r3) = (own.row(0), own.row(1), own.row(2), own.row(3));
+    let planes = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r2, r3 - r2];
+    let far = far as f64;
+    if gap(eye, low, high) > far || !in_view(&planes, low, high) {
+        return None;
+    }
+    // The land's fog at the middle of the piece (land.wgsl `land_fog`), as a density
+    // over that distance.
+    let d = eye.distance((low + high) * 0.5).max(1.0);
+    let t = ((d - far * CLOSING as f64) / (far * (1.0 - CLOSING as f64))).clamp(0.0, 1.0);
+    let closing = t * t * (3.0 - 2.0 * t);
+    let density = density as f64 - (1.0 - closing).max(1e-6).ln() / d;
+    Some((own.as_mat4(), density as f32))
 }
 
 /// The step a tile's ground is drawn at, `distance` units from the eye: the first whose
@@ -1287,6 +1404,20 @@ impl Drawn {
     /// The air an eye at `eye` sees the land through.
     pub fn air_at(&self, eye: Vec3) -> Air {
         self.airs.at(eye.x, eye.y)
+    }
+
+    /// How a piece is seen through `view_proj` (the land's): nothing when its bounds are
+    /// out of the view or past the far plane; else the view-projection of its own
+    /// coordinates, and the fog density with which a map's fog (`fog_at`, by the distance
+    /// alone) comes to the land's at the piece's distance, where the land's closes on its
+    /// colour before the far plane.
+    pub fn piece_view(
+        &self,
+        view_proj: Mat4,
+        place: &PiecePlace,
+        air: &Air,
+    ) -> Option<(Mat4, f32)> {
+        piece_view(view_proj, place, self.far, air.fog_density)
     }
 
     /// What the frame through `view_proj` (a land's, `Depth::Land`) draws: the tiles in
@@ -1796,6 +1927,154 @@ mod tests {
                 .contains("no tile of the land")
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// One level tile with the North Gate's own map standing on it as a piece.
+    fn land_with_the_gate(name: &str) -> (std::path::PathBuf, Land) {
+        let maps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/maps/built");
+        let tile = Tile::flat([0, 0], 8192, 128, 1088 * 4).unwrap();
+        let source = gm_land::Source {
+            side: 8192,
+            spacing: 128,
+            tiles: vec![(tile, TileData::default())],
+            pieces: vec![gm_land::land::PieceSource {
+                name: "north_gate".into(),
+                offset: [4096, 4096, 1088],
+                mins: [-1024, -448, -128],
+                maxs: [1024, 576, 800],
+                bsp: std::fs::read(maps.join("north_gate.bsp")).unwrap(),
+                lit: Some(std::fs::read(maps.join("north_gate.lit")).unwrap()),
+            }],
+            zones: vec![zone(
+                "city",
+                &[[0, 0], [8192, 0], [8192, 8192], [0, 8192]],
+                "0.00001",
+            )],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"4096 6000 1112\"\n}\n"
+                .into(),
+            ..Default::default()
+        };
+        let dir =
+            std::env::temp_dir().join(format!("gm-client-land-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let land = Land::open(&dir, None, 16_000.0).unwrap();
+        (dir, land)
+    }
+
+    #[test]
+    fn a_piece_is_its_maps_mesh_without_its_sky_and_its_props_stand_on_the_land() {
+        let (dir, land) = land_with_the_gate("piece");
+        let pieces = land.piece_meshes(&crate::world::palette_from_bytes(None));
+        assert_eq!(pieces.len(), 1);
+        let (place, mesh) = &pieces[0];
+        assert_eq!(
+            (place.offset, place.low, place.high),
+            (
+                [4096, 4096, 1088],
+                [-1024.0, -448.0, -128.0],
+                [1024.0, 576.0, 800.0]
+            )
+        );
+        // The gate's own faces, none of its sealing sky (64 units outside its bounds):
+        // every corner drawn lies within the bounds, and the floor reaches their edges.
+        assert_eq!(mesh.indices.len(), 3 * 1152);
+        let drawn: Vec<Vec3> = mesh
+            .indices
+            .iter()
+            .map(|&i| Vec3::from(mesh.vertices[i as usize].pos))
+            .collect();
+        for p in &drawn {
+            assert!(
+                (0..3).all(|a| p[a] >= place.low[a] && p[a] <= place.high[a]),
+                "{p}"
+            );
+        }
+        assert!(
+            mesh.indices
+                .iter()
+                .all(|&i| mesh.vertices[i as usize].layer & crate::world::SKY_FLAG == 0)
+        );
+        let reach = |a: usize| {
+            let on = drawn.iter().filter(|p| p.z == 0.0).map(|p| p[a]);
+            (
+                on.clone().fold(f32::MAX, f32::min),
+                on.fold(f32::MIN, f32::max),
+            )
+        };
+        assert_eq!((reach(0), reach(1)), ((-1024.0, 1024.0), (-448.0, 576.0)));
+        // Its lightmap came with it: an atlas of more than the two plain blocks.
+        assert!(mesh.lightmap.width * mesh.lightmap.height > 16);
+        // The map of nothing holds the land's start and the piece's props and flames where
+        // they stand on the land, and not the piece's own spawn.
+        let map = land.bare_map();
+        let props = map.props();
+        assert_eq!((props.len(), map.flames().len()), (12, 6));
+        let grille = props.iter().find(|p| p.model == "portcullis").unwrap();
+        assert_eq!(grille.origin.y, 4096.0 + 288.0);
+        assert_eq!(grille.origin.z, 1088.0 + 224.0);
+        assert_eq!(
+            map.player_start(),
+            Some((Vec3::new(4096.0, 6000.0, 1112.0), 0.0))
+        );
+        assert!(map.entities.iter().all(|e| e.classname() != "gm_spawn"));
+        // A body in the passage stands in the piece's shade; outside the bounds, and over
+        // the towers' tops where the map has no floor under it, in the land's sun.
+        let open = land.body_light();
+        let passage = land.body_light_at(Vec3::new(4096.0, 4096.0, 1088.0 + 24.0));
+        assert!(passage[0] < 0.7 * open[0], "{passage:?} {open:?}");
+        assert_eq!(land.body_light_at(Vec3::new(4096.0, 7000.0, 1112.0)), open);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_piece_is_seen_in_its_own_coordinates_through_the_lands_fog() {
+        let place = PiecePlace {
+            offset: [0, 47_552, 1088],
+            low: [-1024.0, -448.0, -128.0],
+            high: [1024.0, 576.0, 800.0],
+        };
+        let far = 160_000.0f32;
+        let view = |eye: Vec3, towards: Vec3| {
+            reversed_for_test(far) * glam::camera::rh::view::look_to_mat4(eye, towards, Vec3::Z)
+        };
+        // From the road outside, looking south at it: seen, and a corner of the piece
+        // comes out where the land's own matrix puts that corner of the land.
+        let eye = Vec3::new(0.0, 50_432.0, 1272.0);
+        let vp = view(eye, -Vec3::Y);
+        let (own, density) = piece_view(vp, &place, far, 0.000_011).unwrap();
+        let corner = Vec3::new(512.0, 448.0, 704.0);
+        let (a, b) = (
+            own * corner.extend(1.0),
+            vp.as_dmat4() * DVec3::new(512.0, 47_552.0 + 448.0, 1088.0 + 704.0).extend(1.0),
+        );
+        for k in 0..4 {
+            assert!((a[k] as f64 - b[k]).abs() < 2e-3 * b.w.abs(), "{a} {b}");
+        }
+        // Near it the fog is the zone's own, to the bit.
+        assert_eq!(density, 0.000_011);
+        // Looking away from it, and from beyond the far plane: not drawn.
+        assert!(piece_view(view(eye, Vec3::Y), &place, far, 0.000_011).is_none());
+        let beyond = Vec3::new(0.0, 47_552.0 + 161_000.0, 1272.0);
+        assert!(piece_view(view(beyond, -Vec3::Y), &place, far, 0.000_011).is_none());
+        // In the last fifth before the far plane the land's fog closes on its colour: the
+        // density a map's fog needs for the same share there is the land's fog's.
+        for d in [100_000.0f32, 130_000.0, 144_000.0, 158_000.0] {
+            let eye = Vec3::new(0.0, 47_552.0 + 64.0 + d, 1088.0 + 336.0);
+            let (_, density) = piece_view(view(eye, -Vec3::Y), &place, far, 0.000_011).unwrap();
+            let map_fog = 1.0 - (-density * d).exp();
+            let t = ((d - far * CLOSING) / (far * (1.0 - CLOSING))).clamp(0.0, 1.0);
+            let land_fog = 1.0 - (-0.000_011 * d).exp() * (1.0 - t * t * (3.0 - 2.0 * t));
+            assert!(
+                (map_fog - land_fog).abs() < 1e-4,
+                "{d}: {map_fog} {land_fog}"
+            );
+        }
+    }
+
+    /// A land's projection (render.rs `reversed`): the depth 1 at the near plane.
+    fn reversed_for_test(far: f32) -> Mat4 {
+        glam::camera::rh::proj::directx::perspective(1.3, 16.0 / 9.0, far, 4.0)
     }
 
     #[test]
