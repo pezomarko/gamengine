@@ -456,6 +456,7 @@ fn a_new_character_of_an_old_name_is_taught_again() {
 fn what_weak_and_resisted_mean_is_said_by_the_first_blow_that_had_it() {
     for (strong, says) in [(true, "hurts this foe more"), (false, "takes less from")] {
         let mut p = Play::grown(quiet(), "weak");
+        p.frame();
         p.lessons.tagged(strong);
         p.run(1.0);
         assert_eq!(p.up().as_deref(), Some("weak"));
@@ -469,6 +470,7 @@ fn what_weak_and_resisted_mean_is_said_by_the_first_blow_that_had_it() {
     }
     // Behind another lesson the blow grows old: it is said at the next one.
     let mut p = Play::grown(quiet(), "weak");
+    p.frame();
     p.facts.open = false;
     p.lessons.tagged(true);
     p.run(TAG_SECS + 1.0);

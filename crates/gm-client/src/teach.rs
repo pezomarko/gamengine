@@ -131,7 +131,7 @@ pub(crate) struct Facts {
     /// The nearest creature that only stands there: what it is called, and how far.
     pub dummy: Option<(String, f32)>,
     /// How many units nearer the body would be seen by a creature that fights (under
-    /// nothing: it is), and how many such creatures are about.
+    /// nothing: it is), and how many of them see it.
     pub foe: Option<f32>,
     pub foes: usize,
     /// Blows were traded with one that fights a moment ago.
@@ -701,13 +701,14 @@ impl Lessons {
         let idle = self.idle();
         if notices.teaching() != Some(l.id) {
             // Its twenty seconds are over, or the lanes were cleared (the zone was left).
-            if notices.ran_out(l.id) {
+            let over = notices.ran_out(l.id);
+            if over {
                 taught.learn(&self.who, l.id);
             }
-            self.take_down(notices, QUIET_SECS);
+            self.take_down(notices, if over { "ran out" } else { "cleared" });
         } else if (l.done)(f, &self.did, secs) && secs >= LEAST_SECS {
             taught.learn(&self.who, l.id);
-            self.take_down(notices, QUIET_SECS);
+            self.take_down(notices, "done");
         } else if !f.alive
             || !((l.due)(f, &self.did, true) || (l.done)(f, &self.did, secs))
             || (!l.urgent && self.next(f, taught, true).is_some())
@@ -715,7 +716,7 @@ impl Lessons {
             if secs >= READ_SECS {
                 taught.learn(&self.who, l.id);
             }
-            self.take_down(notices, QUIET_SECS);
+            self.take_down(notices, "its moment passed");
         } else {
             // (Its words follow the hands: a first finger, a target chosen meanwhile.)
             let seen = if idle {
@@ -728,9 +729,12 @@ impl Lessons {
         }
     }
 
-    fn take_down(&mut self, notices: &mut Notices, quiet: f32) {
-        self.up = None;
-        self.quiet = quiet;
+    /// It goes from the lane; `why` is for the program's log (a script, a gate).
+    fn take_down(&mut self, notices: &mut Notices, why: &str) {
+        if let Some((i, secs)) = self.up.take() {
+            log::info!("lesson {}: {why} after {secs:.1} s", LESSONS[i].id);
+        }
+        self.quiet = QUIET_SECS;
         notices.teach(None);
     }
 

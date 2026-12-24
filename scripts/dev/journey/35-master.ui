@@ -100,7 +100,8 @@ expect #notice.teach says "You are unbound"
 wait frames 3
 shot 39-lesson-build
 key C
-expect #sheet
+wait screen character
 key Escape
+wait screen game
 wait gone "You are unbound"
 quit

@@ -17,7 +17,7 @@ const LASTING_MS: u32 = 3000;
 #[derive(Default)]
 struct Near {
     dummy: Option<(String, f32)>,
-    /// How far one that fights is from seeing the body.
+    /// How far one that fights is from seeing the body, and how many see it.
     foe: Option<f32>,
     foes: usize,
 }
@@ -86,8 +86,8 @@ impl App {
             match pack.creatures.get(*def as usize) {
                 Some(d) if e.alive() && !d.npc && far <= SIGHT => {
                     if !d.still {
-                        near.foes += 1;
                         let unseen = far - d.sight;
+                        near.foes += usize::from(unseen <= 0.0);
                         near.foe = Some(near.foe.map_or(unseen, |was| was.min(unseen)));
                     } else if near.dummy.as_ref().is_none_or(|(_, was)| far < *was) {
                         near.dummy = Some((name_of(o, e.id), far));
