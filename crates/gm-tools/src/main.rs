@@ -15,9 +15,11 @@ mod mapgen;
 mod model;
 mod replay;
 mod scenery;
+mod tiles;
 mod town;
 mod vocab;
 mod wad;
+mod web;
 mod words;
 
 use std::path::PathBuf;
@@ -89,6 +91,19 @@ enum Cmd {
         #[command(subcommand)]
         cmd: scenery::ArtCmd,
     },
+    /// The browser page's share of the game's data (docs/WEB.md 5): its strings as
+    /// `page.en.json` and its two faces, cut to the characters the game's own faces draw,
+    /// as `fonts/*.ttf`.
+    Web {
+        #[arg(long, default_value = "assets/words/en.toml")]
+        words: PathBuf,
+        /// The interface's directory: `skin.toml` and the faces it names.
+        #[arg(long, default_value = "assets/content/ui")]
+        ui: PathBuf,
+        /// The directory to write under, `target/web/assets` by custom.
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -134,12 +149,16 @@ enum ModelCmd {
 
 #[derive(Subcommand)]
 enum WadCmd {
-    /// Generate the palette and the base texture WAD procedurally (deterministic output).
+    /// Generate the palette, and the WAD of stand-ins from the tiles' pictures
+    /// (deterministic output; CONTENT.md 15).
     Make {
         #[arg(long, default_value = "assets/textures/base.wad")]
         out: PathBuf,
         #[arg(long, default_value = "assets/textures/palette.lmp")]
         palette: PathBuf,
+        /// The directory of textures.toml and the pictures.
+        #[arg(long, default_value = "assets/textures")]
+        tiles: PathBuf,
     },
     /// List the textures in a WAD.
     List { wad: PathBuf },
@@ -207,6 +226,9 @@ enum MapCmd {
         /// The scenery list (its tables are the model keys); props go unchecked without it.
         #[arg(long, default_value = "assets/scenery/scenery.toml")]
         scenery: PathBuf,
+        /// The tiles' directory (textures.toml): a map's textures go unchecked without it.
+        #[arg(long, default_value = "assets/textures")]
+        tiles: PathBuf,
     },
     /// Fail, saying what differs, unless two compiled maps (and their .lit) are byte for
     /// byte the same: a committed map against its rebuild.
@@ -311,7 +333,11 @@ fn map(cmd: MapCmd) -> Result<()> {
             generated("dungeon", &dungeon::generate(), &out, check)
         }
         MapCmd::GenVocab { out, check } => generated("vocab", &vocab::generate(), &out, check),
-        MapCmd::Check { maps, scenery } => mapcheck::check_cli(&maps, &scenery),
+        MapCmd::Check {
+            maps,
+            scenery,
+            tiles,
+        } => mapcheck::check_cli(&maps, &scenery, &tiles),
         MapCmd::Same { a, b, light_drift } => mapcheck::same_cli(&a, &b, light_drift),
     }
 }
@@ -337,9 +363,15 @@ fn main() -> Result<()> {
         Cmd::Content { cmd } => content::run(cmd),
         Cmd::Art { cmd } => scenery::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
+        Cmd::Web { words, ui, out } => web::run(&words, &ui, &out),
         Cmd::Wad {
-            cmd: WadCmd::Make { out, palette },
-        } => wad::make(&out, &palette),
+            cmd:
+                WadCmd::Make {
+                    out,
+                    palette,
+                    tiles,
+                },
+        } => wad::make(&out, &palette, &tiles),
         Cmd::Wad {
             cmd: WadCmd::List { wad },
         } => wad::list(&wad),

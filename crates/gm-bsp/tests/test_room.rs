@@ -41,11 +41,19 @@ fn loads_geometry_textures_and_entities() {
             "missing texture {expected}: {names:?}"
         );
     }
+    // The test room keeps its textures' pixels (`"gm_embed_textures" "1"`, CONTENT.md
+    // 15.4): each is its tile's stand-in, the tile's span a side.
     for t in bsp.textures.iter().filter(|t| !t.name.is_empty()) {
-        assert_eq!((t.width, t.height), (64, 64), "{}", t.name);
+        assert_eq!(t.width, t.height, "{}", t.name);
+        assert!(
+            [64, 128, 192, 256].contains(&t.width),
+            "{}: {}",
+            t.name,
+            t.width
+        );
         assert_eq!(
             t.pixels.as_ref().map(|p| p.len()),
-            Some(64 * 64),
+            Some((t.width * t.height) as usize),
             "{} has no embedded pixels",
             t.name
         );
