@@ -347,3 +347,17 @@ async fn a_name_in_the_bots_domain_is_registered_on_this_machine_only() {
         .unwrap();
     assert_eq!(marked, 0, "a name marks nobody");
 }
+
+/// E-03 and S-03 in the stack's own scripts: the bots' password is written in none, and
+/// what a bot is given or counted by is the mark, never the end of a name.
+#[test]
+fn the_stack_s_scripts_ask_the_mark_and_hold_no_password() {
+    let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/dev");
+    let read = |name: &str| std::fs::read_to_string(scripts.join(name)).unwrap();
+    for name in ["play.sh", "cloud.sh"] {
+        assert!(!read(name).contains("like '%@"), "{name} asks a name");
+    }
+    let play = read("play.sh");
+    assert!(!play.contains("--password"), "play.sh writes a password");
+    assert!(play.contains("--bot-accounts") && play.contains("where a.bot"));
+}
