@@ -1,4 +1,6 @@
 use super::*;
+use crate::notice::{Banner, Tone};
+use gm_words::{W, find, say, w};
 
 /// Networked play: the zone connection plus the shared prediction state.
 pub(crate) struct Online {
@@ -30,8 +32,6 @@ pub(crate) struct Online {
     pub(super) kinds: HashMap<u32, BodyKind>,
     /// The own squad, in slot order, as the zone last told it.
     pub(super) squad: Vec<SquadEntry>,
-    /// Encounter, loot, trial and order messages: when, what, in which colour.
-    pub(super) messages: VecDeque<(Instant, String, [f32; 4])>,
     /// The market: open stalls and their keepers (ECONOMY.md 7).
     pub(super) stalls: Vec<StallEntry>,
     /// The zone granted the game master's page (GM.md 1), and its tuning as last told.
@@ -73,20 +73,7 @@ pub(crate) struct Online {
     pub(super) awaiting_map: Option<u64>,
 }
 
-/// How long a message stays on the HUD, and how many are kept.
-pub(super) const MESSAGE_SECS: f32 = 9.0;
-
-pub(super) const MESSAGES_KEPT: usize = 6;
-
 impl Online {
-    pub(super) fn say(&mut self, text: String, colour: [f32; 4]) {
-        log::info!("{text}");
-        self.messages.push_back((Instant::now(), text, colour));
-        while self.messages.len() > MESSAGES_KEPT {
-            self.messages.pop_front();
-        }
-    }
-
     pub(super) fn build_name_of(
         &self,
         pack: &ContentPack,
@@ -152,7 +139,6 @@ pub(super) fn online(
         kinds: HashMap::new(),
         squad: Vec::new(),
         social: Social::default(),
-        messages: VecDeque::new(),
         stalls: Vec::new(),
         gm: false,
         #[cfg(not(target_arch = "wasm32"))]
@@ -226,6 +212,7 @@ impl App {
         self.screens.close_gm();
         self.session.character = None;
         self.screens.chat.clear();
+        self.screens.notices.clear();
         self.scene.entities.clear();
         self.scene.bodies.clear();
         self.scene.squad_view.clear();
@@ -234,6 +221,7 @@ impl App {
         if let Some(front) = &mut self.screens.front {
             front.back_to_characters(why);
             self.screens.front_up = true;
+            self.back_to_title();
         }
     }
 
@@ -681,10 +669,11 @@ impl App {
                 token,
                 web,
             } => self.on_travel_ticket(zone, addr, cert_der, token, web),
-            // Said in the card that asked for the travel, when one did (CLIENT.md 4.6).
+            // Said in the card that asked for the travel, when one did (CLIENT.md 4.6);
+            // else in a toast.
             FromZone::TravelRefused(reason) => {
                 if !self.travel_refused(&reason) {
-                    self.zone_noted(format!("travel refused: {reason}"));
+                    self.zone_noted(reason);
                 }
             }
             FromZone::Roster(players) => self.on_roster(players),
@@ -710,9 +699,7 @@ impl App {
                     o.squad = entries;
                 }
             }
-            FromZone::OrderRefused(why) => {
-                self.zone_said(format!("order refused: {why}"), hud::ORANGE)
-            }
+            FromZone::OrderRefused(why) => self.refused("order", &why),
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
             FromZone::Loot {
                 encounter,
@@ -805,21 +792,37 @@ impl App {
         }
     }
 
-    /// A line of the zone's on the HUD (COMPANIONS.md 6).
-    fn zone_said(&mut self, text: String, colour: [f32; 4]) {
-        if let Some(o) = self.online.as_mut() {
-            o.say(text, colour);
-        }
+    /// A line of the game's in the toast lane (CLIENT.md 4.7), by what it is about: the
+    /// table's sentence or a server's own, its key caps filled for the hands that play.
+    pub(super) fn toast(&mut self, id: &str, tone: Tone, text: impl AsRef<str>) {
+        let text = self.keyed(text.as_ref());
+        log::info!("{text}");
+        self.screens.notices.toast(id, tone, text);
     }
 
-    /// A refusal of the zone's: the window's note, the log, and the HUD in orange.
-    fn zone_noted(&mut self, text: String) {
-        let Some(o) = self.online.as_mut() else {
-            return;
+    /// A sentence with its `{k.action}` key caps filled for the style played, on what
+    /// the hands are on.
+    fn keyed(&self, text: &str) -> String {
+        let platform = if self.pointer.fingers.seen {
+            Platform::Touch
+        } else {
+            self.input.platform()
         };
-        o.respec_note = text;
-        log::info!("{}", o.respec_note);
-        o.say(o.respec_note.clone(), hud::ORANGE);
+        crate::words::caps(text, self.style(), platform)
+    }
+
+    /// A refusal in a server's own sentence, as a toast: in the table's words where the
+    /// table has them (`goods::heard`).
+    fn refused(&mut self, id: &str, why: &str) {
+        self.toast(id, Tone::Bad, crate::goods::heard(why));
+    }
+
+    /// A refusal of the zone's: the window's note, the log, and a toast.
+    fn zone_noted(&mut self, text: String) {
+        if let Some(o) = self.online.as_mut() {
+            o.respec_note = text.clone();
+        }
+        self.refused("refused", &text);
     }
 
     /// Everyone in the zone, as the zone lists them at the start.
@@ -865,34 +868,54 @@ impl App {
         o.looks.insert(id, look);
     }
 
+    /// What an encounter did is not news for a player (START.md 13: no "yard: engaged"):
+    /// the log has it, and nothing is drawn.
     fn on_encounter(&mut self, name: String, state: EncounterState) {
-        let (text, colour) = match state {
-            EncounterState::Engaged => (format!("{name}: engaged"), hud::WHITE),
-            EncounterState::Reset => (format!("{name}: reset"), hud::ORANGE),
-            EncounterState::Cleared { secs } => {
-                (format!("{name}: cleared in {secs} s"), hud::GREEN)
-            }
-        };
-        self.zone_said(text, colour);
+        log::info!("encounter {name}: {state:?}");
     }
 
+    /// What a fight gave, in one line (the words table's; the trial's card will say more).
     fn on_loot(&mut self, encounter: String, items: Vec<String>, coin: u32) {
-        let mut what = items.join(", ");
-        if coin > 0 {
-            if !what.is_empty() {
-                what.push_str(", ");
-            }
-            what.push_str(&format!("{coin} silver"));
-        }
-        self.zone_said(format!("loot ({encounter}): {what}"), hud::YELLOW);
+        let names: Vec<String> = items
+            .iter()
+            .map(|key| match find("material", key, "name") {
+                Some(name) => name.to_string(),
+                None => crate::words::item_name(key),
+            })
+            .collect();
+        let list = names.join(", ");
+        let coin = gm_words::num::coin(coin.into());
+        let text = match (items.is_empty(), coin.is_empty()) {
+            (true, true) => return,
+            (true, false) => say(W::LootCoinOnly, &[("coin", coin.as_str().into())]),
+            (false, true) => say(W::LootLine, &[("list", list.as_str().into())]),
+            (false, false) => say(
+                W::LootLineCoin,
+                &[
+                    ("list", list.as_str().into()),
+                    ("coin", coin.as_str().into()),
+                ],
+            ),
+        };
+        self.toast(&format!("loot.{encounter}"), Tone::Good, text);
     }
 
+    /// A trial's verdict in one sentence, until its card says the whole of it: a banner
+    /// for a pass, a toast for the other; the ledger's own words are the log's.
     fn on_trial(&mut self, name: String, passed: bool, detail: String) {
+        log::info!("trial {name}: passed {passed}: {detail}");
+        let trial = [("trial", name.as_str().into())];
         if passed {
-            self.zone_said(format!("trial passed: {name}"), hud::GREEN);
-            self.zone_said(detail, hud::DIM);
+            let line = say(W::TrialcardPassed, &trial);
+            self.screens
+                .notices
+                .banner(&format!("trial.{name}"), Banner::line(line, ""));
         } else {
-            self.zone_said(format!("trial not passed: {name}: {detail}"), hud::DIM);
+            self.toast(
+                &format!("trial.{name}"),
+                Tone::Bad,
+                say(W::TrialcardFailed, &trial),
+            );
         }
     }
 
@@ -936,14 +959,10 @@ impl App {
     }
 
     fn on_report_result(&mut self, result: Result<(), String>) {
-        let (text, colour) = match result {
-            Ok(()) => (
-                "report taken: the fight is kept for a moderator".to_string(),
-                hud::GREEN,
-            ),
-            Err(why) => (format!("report refused: {why}"), hud::ORANGE),
-        };
-        self.zone_said(text, colour);
+        match result {
+            Ok(()) => self.toast("report", Tone::Good, w(W::SaidReportSentText)),
+            Err(why) => self.refused("report", &why),
+        }
     }
 
     /// The zone's content: the pack, the own build and the props a `Look` indexes; the
@@ -1005,8 +1024,7 @@ impl App {
         match news {
             GmNews::Granted => {
                 o.gm = true;
-                o.say("game master here: G opens the page".into(), hud::DIM);
-                log::info!("game master");
+                self.toast("gm", Tone::Plain, w(W::SaidGmHereText));
             }
             GmNews::Tuning(t) => {
                 o.gm_note = if t.is_default() {
@@ -1060,15 +1078,18 @@ impl App {
             c.mover.rearm(&was, &c.sheet, c.tick);
             let name = |i: Option<u8>| {
                 i.and_then(|i| c.sheet.kit.abilities.get(i as usize))
-                    .map_or("nothing", |a| a.name.as_str())
-                    .to_string()
+                    .map(|a| a.name.clone())
             };
-            let line = match c.sheet.kit.guard {
-                Some(g) => format!("in hand: {}, {}", name(c.sheet.kit.primary), name(Some(g))),
-                None => format!("in hand: {}", name(c.sheet.kit.primary)),
-            };
-            log::info!("worn: {line}");
-            o.say(line, hud::DIM);
+            let hands: Vec<String> = [c.sheet.kit.primary, c.sheet.kit.guard]
+                .into_iter()
+                .filter_map(name)
+                .collect();
+            let hands = hands.join(w(W::RulesJoin));
+            log::info!("worn: {hands}");
+            let lead = w(W::UiControlsWeaponInHand);
+            self.screens
+                .notices
+                .toast_from("worn", Tone::Plain, lead, hands);
         }
     }
 
@@ -1078,12 +1099,12 @@ impl App {
         let Some(o) = self.online.as_mut() else {
             return;
         };
-        let (note, colour) = match result {
-            Ok(()) => ("saved; worn at the next respawn".to_string(), hud::GREEN),
-            Err(e) => (e, hud::ORANGE),
+        let (note, tone) = match result {
+            Ok(()) => (w(W::SaidBuildSavedText).to_string(), Tone::Good),
+            Err(e) => (crate::goods::heard(&e), Tone::Bad),
         };
         o.respec_note = note.clone();
-        o.say(note, colour);
+        self.toast("build", tone, note);
     }
 
     /// A travel ticket: kept for the frame to act on (`take_travel`). The connection here
@@ -1113,86 +1134,91 @@ impl App {
         };
         if reachable {
             o.pending_travel = Some((zone, to, token));
-        } else if cfg!(target_arch = "wasm32") {
-            o.say(format!("{zone} has no web listener"), hud::ORANGE);
-        } else {
-            o.say(format!("{zone}: bad address {addr:?}"), hud::ORANGE);
+            return;
         }
+        log::warn!("no way to {zone} from here: {addr:?}");
+        let place = [("place", crate::words::place(&zone).0.into())];
+        let text = if cfg!(target_arch = "wasm32") {
+            say(W::SaidTravelNoBrowserText, &place)
+        } else {
+            say(W::SaidTravelLostText, &place)
+        };
+        self.toast("travel", Tone::Bad, text);
     }
 
     /// The answers the inventory and the stall wait for (ITEMS.md 5). One that no open
     /// screen is waiting for (the screen was closed, or it is the answer to an earlier
     /// request) is said where the game says things, and moves nothing on a screen.
     fn on_buy_result(&mut self, listing: i64, result: Result<(), String>) {
-        let Some(o) = self.online.as_mut() else {
+        if self.online.is_none() {
             return;
-        };
+        }
         log::info!("buy of listing {listing}: {result:?}");
         let good = result.is_ok();
         let elsewhere = match (&mut self.screens.bag, &self.session.hub) {
             (Some(bag), Some(hub)) => bag.bought(hub, listing, result),
             _ => Some(match result {
-                Ok(()) => "bought: it is in the inventory".to_string(),
-                Err(e) => format!("not bought: {e}"),
+                Ok(()) => w(W::UiStallBought).to_string(),
+                Err(e) => crate::goods::heard(&e),
             }),
         };
         if let Some(text) = elsewhere {
-            o.say(text, if good { hud::DIM } else { hud::ORANGE });
+            self.toast("bought", tone_of(good), text);
         }
     }
 
     /// The smith's and the forge's answers (ITEMS.md 6.6), as `on_buy_result`.
     fn on_smith_result(&mut self, material: String, result: Result<(), String>) {
-        let Some(o) = self.online.as_mut() else {
+        if self.online.is_none() {
             return;
-        };
+        }
         log::info!("buy of {material} from the smith: {result:?}");
         let good = result.is_ok();
         let elsewhere = match (&mut self.screens.smithy, &self.session.hub) {
             (Some(smithy), Some(hub)) => smithy.bought(hub, &material, result),
             _ => Some(match result {
-                Ok(()) => "bought: it is in the inventory".to_string(),
-                Err(e) => format!("not bought: {e}"),
+                Ok(()) => w(W::UiStallBought).to_string(),
+                Err(e) => crate::goods::heard(&e),
             }),
         };
         if let Some(text) = elsewhere {
-            o.say(text, if good { hud::DIM } else { hud::ORANGE });
+            self.toast("bought", tone_of(good), text);
         }
     }
 
     fn on_forge_result(&mut self, result: Result<i64, String>) {
-        let Some(o) = self.online.as_mut() else {
+        if self.online.is_none() {
             return;
-        };
+        }
         log::info!("forge: {result:?}");
         let good = result.is_ok();
         let elsewhere = match (&mut self.screens.forge, &self.session.hub) {
             (Some(forge), Some(hub)) => forge.forged(hub, result),
             _ => Some(match result {
-                Ok(_) => "forged: it is in the inventory".to_string(),
-                Err(e) => format!("not forged: {e}"),
+                Ok(_) => w(W::UiStorageTaken).to_string(),
+                Err(e) => crate::goods::heard(&e),
             }),
         };
         if let Some(text) = elsewhere {
-            o.say(text, if good { hud::DIM } else { hud::ORANGE });
+            self.toast("forged", tone_of(good), text);
         }
     }
 
     fn on_wear_result(&mut self, item: i64, result: Result<(), String>) {
-        let Some(o) = self.online.as_mut() else {
+        if self.online.is_none() {
             return;
-        };
+        }
         log::info!("wear of item {item}: {result:?}");
         let good = result.is_ok();
         let elsewhere = match (&mut self.screens.bag, &self.session.hub) {
             (Some(bag), Some(hub)) => bag.worn(hub, item, result),
             _ => Some(match result {
-                Ok(()) => "what is worn changed".to_string(),
-                Err(e) => format!("what is worn did not change: {e}"),
+                Ok(()) => w(W::SaidWearDoneText).to_string(),
+                Err(e) => crate::goods::heard(&e),
             }),
         };
         if let Some(text) = elsewhere {
-            o.say(text, if good { hud::DIM } else { hud::ORANGE });
+            self.toast("wear", tone_of(good), text);
         }
     }
 
@@ -1229,8 +1255,9 @@ impl App {
         } else if o.social.invited(from.clone(), Instant::now()) {
             log::info!("{from} invites to a party");
             self.sound.play(crate::sound::synth::Cue::Chime);
-            let line = format!("{from} invites you to a party: P");
-            self.screens.chat.heard(None, line, &[]);
+            let who = [("who", from.as_str().into())];
+            let id = format!("invited.{from}");
+            self.toast(&id, Tone::Plain, say(W::SaidPartyInvitedText, &who));
         }
     }
 
@@ -1262,8 +1289,9 @@ impl App {
         if !unheard && o.social.trade_asked(from, name.clone(), Instant::now()) {
             log::info!("{name} asks to trade");
             self.sound.play(crate::sound::synth::Cue::Chime);
-            let line = format!("{name} asks to trade: P");
-            self.screens.chat.heard(None, line, &[]);
+            let who = [("who", name.as_str().into())];
+            let id = format!("trade.{name}");
+            self.toast(&id, Tone::Plain, say(W::SaidTradeAsksText, &who));
         }
     }
 
@@ -1364,6 +1392,12 @@ impl App {
         });
         log::info!("<{}> {text}", who.as_deref().unwrap_or("zone"));
         let mine = o.client.as_ref().is_some_and(|c| c.my_id == from);
+        if from == 0 {
+            // The zone's own line (an answer, a refusal) is a toast as well, in the
+            // table's words where it has them; the log has it as the zone said it.
+            let said = self.keyed(&crate::goods::heard(&text));
+            self.screens.notices.echo(&said, Tone::Plain, said.as_str());
+        }
         let shown = self.screens.chat.heard(who, text, &self.settings.ignored);
         if shown && !mine && from != 0 {
             self.sound.play(crate::sound::synth::Cue::Blip);
@@ -2578,4 +2612,9 @@ impl App {
             o.bar = cells.to_vec();
         }
     }
+}
+
+/// A toast's tone for an answer: a gain, or a refusal.
+fn tone_of(good: bool) -> Tone {
+    if good { Tone::Good } else { Tone::Bad }
 }
