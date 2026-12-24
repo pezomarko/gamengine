@@ -464,9 +464,13 @@ dropped; a hub that is busy is not asked about that name again). The line under 
 says "Checking...", "Vesna is free." or why not. Under it: **what you begin as** (the face,
 the name, body and style) and **what you arrive with** (what is held, what is carried, the
 bandages, the shot, the purse: `stage::Arrival` again, so the card cannot promise what the
-grant does not give; a test holds it to the table of the hub's own test). **Begin**
-(`create.begin`; also Enter) is lit from the first frame; pressed without a name, or with
-one that is no name or is taken, it sends nothing and the line says why. It sends
+grant does not give; a test holds it to the table of the hub's own test); the purse stands
+under the skin's coin, not under an item's picture. **Begin** (`create.begin`; also Enter)
+is the gold button, and gold says "go": it is off, with why beside it, while there is no
+name, while the name is no name by the rule, while the hub is being asked and when the name
+is taken; it is lit for a name the hub called free, and for one it would not say anything
+about (it was busy: Begin asks in earnest). (As first merged, 2026-12-24, it was lit from the
+first frame and a press was refused under the field: the review's first follow-up.) It sends
 `CreateCharacter` with `BuildChoice::Body`: the body's key, the style, the body's suggested
 attributes and element, no skill slotted (the hub refuses a custom build and a slotted one
 at creation). **On the hub's `Character` the entry is asked for at once** and the screen is
