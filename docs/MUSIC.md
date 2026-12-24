@@ -435,8 +435,10 @@ it names its air, **`gm_music`** (a piece's key, or `none`), and a round with
 `music "holy"` is a key of `gm_area`. The client reads them as it reads the air
 (`gm_bsp::music`): a map loaded says its own over its name. A fight is what the client already
 knows as one: an encounter it was told of engaged (`FromZone::Encounter`), the lock the HUD's
-fight holds; the own body's death and its standing again are its `own_alive`. Until a map or
-a zone says it, by name:
+fight holds; the own body's death and its standing again are its `own_alive`. Since
+2026-12-25 the town says `gm_music "valley"`, the dungeon `gm_music "dungeon"` and the arena
+`gm_music "none"` with `gm_danger "danger-8 D2 A2 C2"` (their generators, rebuilt: only their
+entities and this machine's light drift changed). Until a map or a zone says it, by name:
 
 | Place | Piece | A fight |
 |---|---|---|

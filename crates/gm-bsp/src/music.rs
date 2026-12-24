@@ -110,4 +110,27 @@ mod tests {
         let silent = music_in(&parse_entities(r#"{ "classname" "worldspawn" }"#).unwrap());
         assert_eq!(silent, MapMusic::default());
     }
+
+    /// MUSIC.md 11, as the built maps say it (2026-12-25): the town the valley's piece (the
+    /// valley's first half hour is played there), the dungeon its own, the arena the round
+    /// alone over a fight.
+    #[test]
+    fn the_built_maps_name_their_music() {
+        let said = |name: &str| {
+            let path = format!(
+                "{}/../../assets/maps/built/{name}.bsp",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            Bsp::load(std::path::Path::new(&path)).unwrap().music()
+        };
+        let piece = |p: &str| Some(Some(p.to_string()));
+        assert_eq!(said("town").piece, piece("valley"));
+        assert_eq!(said("dungeon").piece, piece("dungeon"));
+        let arena = said("arena");
+        assert_eq!(
+            (arena.piece, arena.danger.as_deref()),
+            (Some(None), Some("danger-8"))
+        );
+        assert_eq!(said("test_room"), MapMusic::default());
+    }
 }

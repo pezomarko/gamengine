@@ -1222,14 +1222,14 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 
 | Class | Keys | Read by | For |
 |---|---|---|---|
-| `worldspawn` | `wad`, `light` (the least light), `_minlight_color`, `_sunlight*`, `_dirt`, `_bounce` (ericw-tools `light`); `gm_sky_zenith`, `gm_sky_horizon`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color` (`"r g b"` bytes; density per unit); `gm_ambience` | `light`; `Bsp::atmosphere()` for the client; the client's sound | the bake; the drawn sky, sun and fog (LOOK.md); the air's sound |
+| `worldspawn` | `wad`, `light` (the least light), `_minlight_color`, `_sunlight*`, `_dirt`, `_bounce` (ericw-tools `light`); `gm_sky_zenith`, `gm_sky_horizon`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color` (`"r g b"` bytes; density per unit); `gm_ambience`; `gm_music` (a piece's name or `none`), `gm_danger` (a round and its notes, `"danger-8 D2 A2 C2"`) (MUSIC.md 11) | `light`; `Bsp::atmosphere()` for the client; the client's sound | the bake; the drawn sky, sun and fog (LOOK.md); the air's sound |
 | `light` | ericw-tools' keys | `light` | baked only: pair each with what makes it (`gm_flame`, a torch `gm_prop`) |
 | `info_player_start` | `angle` | zone, client (offline start, the crowd gates' anchor), bots | a spawn for any team |
 | `gm_spawn` | `team` (0 any, 1, 2), `angle`, `first` (1: a new character's first spawn) | zone, bots | spawns |
 | `gm_creature` | `creature`, `encounter` (`name#2` is another post of trial `name`), `angle` | zone, `gm-ai`, bots (`Bsp::creature_posts()`) | posts |
 | `gm_stall_grid` | `cols`, `rows`, `pitch`, `tile`, `angle`, `base_x`, `base_y` | zone, bots (`Bsp::stall_grids()`) | the market: `origin` is the centre of the first tile, at most 512 tiles a map |
 | `gm_forge`, `gm_shrine`, `gm_campfire` | `gm_forge`: `angle` | zone and client (`Bsp::forge_posts()`, `Bsp::points()`) | the smithy; `E` cleanses; rest |
-| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color` | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room, and **its box is a wall to who may not enter yet** (START.md 5, "In order"): it reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
+| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color`, `music` (`holy`: the choir while the eye is inside, MUSIC.md 8.1) | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room, and **its box is a wall to who may not enter yet** (START.md 5, "In order"): it reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
 | `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go; the area a stage's goal stands in is its room when no area bears the stage's key (the altar's) |
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
 | `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::travels()`) | the prompt at a gate |
