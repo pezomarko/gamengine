@@ -30,7 +30,9 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use glam::Vec3;
-use gm_ai::director::{CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState};
+use gm_ai::director::{
+    CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState, encounter_base,
+};
 use gm_core::build::{Build, ContentPack};
 use gm_core::sim::{HitKind, MAX_CLAIMED_VIEW_LAG, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
@@ -530,6 +532,9 @@ struct HubSlot {
     /// Where it stands on its journey, from the same reading (START.md 5): told to its
     /// client at the join and whenever a reading changes it.
     journey: gm_net::control::Journey,
+    /// Its first blow was reported to the hub from here (the trial `arrival`): the
+    /// reading that carries the pass is on its way.
+    arrival_reported: bool,
     /// The rounds in each firearm this body had in a hand when its build changed, by
     /// ability (`AbilityId`), as the last change found them (`zone/build.rs`): a gun that
     /// a change of mode takes out of the hands and another brings back has no more rounds

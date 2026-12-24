@@ -12,7 +12,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Mode;
 use gm_hub::protocol::{
     BodyChoice, BuildChoice, CharacterId, CharacterState, CharacterSummary, GearReading, HubError,
-    HubRequest, HubResponse, Journey, SessionId, ZoneEconOp,
+    HubRequest, HubResponse, Journey, SessionId, TrialPass, ZoneEconOp,
 };
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::control::{ARRIVAL, RITE, WARDEN};
@@ -222,7 +222,12 @@ async fn leave(zone_conn: &HubClient, character: CharacterId, state: &CharacterS
     assert_eq!(saved, HubResponse::Ok);
 }
 
-async fn pass(zone_conn: &HubClient, character: CharacterId, trial: &str) -> Result<(), HubError> {
+/// A zone reports a pass: what the hub made of it.
+async fn pass(
+    zone_conn: &HubClient,
+    character: CharacterId,
+    trial: &str,
+) -> Result<TrialPass, HubError> {
     match zone_conn
         .request(&HubRequest::Trial {
             character,
@@ -231,10 +236,22 @@ async fn pass(zone_conn: &HubClient, character: CharacterId, trial: &str) -> Res
         })
         .await
     {
-        Ok(HubResponse::Ok) => Ok(()),
+        Ok(HubResponse::Passed(pass)) => Ok(pass),
         Err(HubClientError::Refused(e)) => Err(e),
         other => panic!("unexpected {other:?}"),
     }
+}
+
+/// The silver a character carries.
+async fn silver(stand: &Stand, character: CharacterId) -> i64 {
+    sqlx::query_scalar(
+        "select coalesce(sum(coin), 0)::bigint from holders \
+         where kind = 'character' and character_id = $1",
+    )
+    .bind(character)
+    .fetch_one(stand.db.pool())
+    .await
+    .unwrap()
 }
 
 async fn summary(
@@ -322,20 +339,40 @@ async fn a_reading_carries_the_journey() {
     let _arena = zone_asking(&stand, "arena", &["warden", RITE]).await;
     let (client, session, c) = newcomer(&stand, "Bran", "soldier").await;
     let (state, _) = enter(&client, session, c.id, &town, "town").await;
-    pass(&town, c.id, "yard").await.unwrap();
+    let purse = silver(&stand, c.id).await;
+    // The Yard pays its 30 silver at the first pass, and at no other (START.md 5). The
+    // answer says so, and carries the reading after it to the zone that reported:
+    // the second move open, the journey moved, in that order behind the verdict.
+    let yard = pass(&town, c.id, "yard").await.unwrap();
+    assert!(yard.first);
+    assert_eq!(yard.paid.coin, 30);
+    let after = yard.gear.expect("the reading after a stage's pass");
+    assert_eq!(after.journey.passed, keys(&["yard"]));
+    assert_eq!(after.locked, gm_core::build::locked::SPELL);
+    assert_eq!(silver(&stand, c.id).await, purse + 30);
+    // The same report again (an answer that was lost on its way): nothing more.
+    let again = pass(&town, c.id, "yard").await.unwrap();
+    assert!(!again.first);
+    assert_eq!(again.paid, gm_core::build::Reward::default());
+    assert_eq!(silver(&stand, c.id).await, purse + 30);
     leave(&town, c.id, &state).await;
+    // It left in the moment of a pass: the town's report is still taken (it was there
+    // last), another zone's is not, and nobody is told a reading.
+    let late = pass(&town, c.id, ARRIVAL).await.unwrap();
+    assert!(late.first && late.gear.is_none());
+    assert_eq!(
+        pass(&dungeon, c.id, "gate").await,
+        Err(HubError::Unauthorized)
+    );
     assert_eq!(
         knock(&client, session, c.id, "arena").await,
         Err(HubError::Locked("warden or rite".into()))
     );
     let (state, reading) = enter(&client, session, c.id, &dungeon, "dungeon").await;
-    assert_eq!(reading.journey.passed, keys(&["yard"]));
+    assert_eq!(reading.journey.passed, keys(&[ARRIVAL, "yard"]));
     assert!(!reading.journey.bound && !reading.journey.rite_pending());
-    // The second move is earned; the rest of the ladder is not (SKILLS.md 5).
-    assert_eq!(
-        reading.locked,
-        gm_core::build::locked::TRICK | gm_core::build::locked::SPELL
-    );
+    // The second move is earned; the weapon's spell is the Gate's (SKILLS.md 5).
+    assert_eq!(reading.locked, gm_core::build::locked::SPELL);
     for step in ["gate", "hall", "antechamber"] {
         pass(&dungeon, c.id, step).await.unwrap();
     }
@@ -354,7 +391,7 @@ async fn a_reading_carries_the_journey() {
     let (state, reading) = enter(&client, session, c.id, &dungeon, "dungeon").await;
     assert_eq!(
         reading.journey.passed,
-        keys(&["antechamber", "gate", "hall", WARDEN, "yard"])
+        keys(&["antechamber", ARRIVAL, "gate", "hall", WARDEN, "yard"])
     );
     assert!(!reading.journey.bound, "the Warden's fall binds nobody");
     assert!(reading.journey.rite_pending());

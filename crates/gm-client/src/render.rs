@@ -258,6 +258,22 @@ fn linear(srgb: [f32; 3]) -> [f32; 3] {
     })
 }
 
+/// What a frame is before anything is drawn on it: near black, and under a sky the sky's
+/// middle. A sky is many faces, and a software GPU leaves a pixel open here and there where
+/// one's edge meets another's middle: a black spark as the camera moves.
+fn clear_of(air: &Air) -> wgpu::Color {
+    let [r, g, b] = air.sky.map_or([0.02, 0.02, 0.03], |(zenith, horizon)| {
+        // Blended as the sky's own shader does it (LOOK.md 14.3).
+        [0, 1, 2].map(|i| ((zenith[i].sqrt() + horizon[i].sqrt()) * 0.5).powi(2))
+    });
+    wgpu::Color {
+        r: r as f64,
+        g: g as f64,
+        b: b as f64,
+        a: 1.0,
+    }
+}
+
 /// A map's air as the renderer draws it (LOOK.md 14), colours linear. Public and plain,
 /// so that whoever knows more than the map (the fog of the room the eye is in) may change
 /// it between frames.
@@ -270,6 +286,18 @@ pub struct Air {
     pub sky: Option<([f32; 3], [f32; 3])>,
     /// The unit vector towards the sun and its colour.
     pub sun: Option<(Vec3, [f32; 3])>,
+}
+
+/// How long the air takes to become a room's, about: its time constant, in seconds.
+const ROOM_AIR_SECONDS: f32 = 0.25;
+
+/// The fog an eye should see: the first room's with fog of its own that it is in, or the
+/// map's. Density per unit and linear colour.
+fn fog_at_eye(map: &Air, rooms: &[gm_bsp::RoomFog], eye: Vec3) -> (f32, [f32; 3]) {
+    match rooms.iter().find(|r| r.contains(eye)) {
+        Some(room) => (room.fog.density, linear(room.fog.color)),
+        None => (map.fog_density, map.fog_color),
+    }
 }
 
 impl Air {
@@ -338,7 +366,7 @@ const SKY_FILL: f32 = 0.2;
 
 /// Where a view-projection's eye is: the point its clip space's `(0, 0, 1, 0)` comes from.
 /// (The origin for a projection without one, an orthographic's.)
-fn eye_of(view_proj: Mat4) -> Vec3 {
+pub(crate) fn eye_of(view_proj: Mat4) -> Vec3 {
     let e = view_proj.inverse() * glam::Vec4::new(0.0, 0.0, 1.0, 0.0);
     if e.w.abs() > 1e-9 && e.is_finite() {
         e.truncate() / e.w
@@ -550,6 +578,9 @@ fn box_vertices(out: &mut Vec<EntityVertex>, d: &EntityDraw) {
 /// GPU resources of one map.
 struct WorldGpu {
     textures_bg: wgpu::BindGroup,
+    /// What a browser's stream needs to put a file on the GPU when it comes (WEB.md 4.1).
+    #[cfg(target_arch = "wasm32")]
+    art: ArtTarget,
     vertex_buf: wgpu::Buffer,
     index_buf: wgpu::Buffer,
     index_count: u32,
@@ -589,11 +620,17 @@ pub struct Renderer {
     depth_size: (u32, u32),
     /// Models, mannequins and this frame's skinning blocks.
     pub characters: Characters,
+    /// The map's props (LOOK.md 16), drawn after the world and before the bodies.
+    pub scenery: crate::scenery::Scenery,
     /// Text and bars over the frame; filled by the caller before `render`.
     pub hud: Hud,
     pub lightmap_scale: f32,
     /// The air of the map being drawn (LOOK.md 14), set with the map.
     pub air: Air,
+    /// The map's own air, and its rooms that have fog of their own (LOOK.md 14.7): what
+    /// `air` is eased between by where the eye is (`air_at`).
+    map_air: Air,
+    rooms: Vec<gm_bsp::RoomFog>,
     /// The light on the paperdoll's bodies; the world's is the map's.
     pub doll_light: BodyLight,
     pub faces_drawn: usize,
@@ -820,13 +857,8 @@ fn mean_colour(rgba: &[u8]) -> [u8; 3] {
 
 /// The map's texture array, a layer a texture. Every layer of a map that wears tiles is
 /// first its average colour at every level, then each level of its files that is there.
-fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> wgpu::Texture {
-    // What a browser fetches today is the base chain in BC1, whatever its GPU takes.
-    let format = if cfg!(target_arch = "wasm32") {
-        TextureFormat::Bc1Srgb
-    } else {
-        gpu.wanted
-    };
+fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
+    let format = gpu.wanted;
     let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
     // A CPU adapter is given the tiles decoded: it has the formats, and samples them a
     // texel at a time through a decoder (measured on lavapipe at 720p: the town 52.6 ms
@@ -861,8 +893,9 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> wgpu::Texture {
                 &mip_chain(&rgba, TEXTURE_SIZE, TEXTURE_SIZE),
             );
         }
-        return tex;
+        return (tex, plan);
     }
+    #[cfg(not(target_arch = "wasm32"))]
     let mut drawn = 0;
     for (i, surface) in world.surfaces.iter().enumerate() {
         let layer = i as u32;
@@ -885,53 +918,24 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> wgpu::Texture {
                 &plan.flat(side, colour),
             );
         }
-        let Surface::Tile { name, .. } = surface else {
-            continue;
-        };
-        let mut level = 0;
-        if plan.hi {
-            if let Some(file) = crate::art::file(name, true, plan.format)
-                && let Some((side, blocks)) = file.level(0)
+        // A native client reads the files now; a browser's come in behind the frames
+        // (`Renderer::pump_art`).
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Surface::Tile { name, .. } = surface {
+            if plan.hi
+                && let Some(file) = crate::art::file(name, true, plan.format)
             {
-                write_level(&gpu.queue, &tex, layer, 0, side as u32, true, blocks);
+                write_file(&gpu.queue, &tex, &plan, layer, &file, true);
             }
-            level = 1;
-        }
-        let Some(base) = crate::art::file(name, false, plan.format) else {
-            continue;
-        };
-        drawn += 1;
-        for k in 0..base.levels {
-            if plan.compressed {
-                let Some((side, blocks)) = base.level(k) else {
-                    break;
-                };
-                write_level(
-                    &gpu.queue,
-                    &tex,
-                    layer,
-                    level + k as u32,
-                    side as u32,
-                    true,
-                    blocks,
-                );
-            } else {
-                let Some((side, rgba)) = base.level_rgba(k) else {
-                    break;
-                };
-                write_level(
-                    &gpu.queue,
-                    &tex,
-                    layer,
-                    level + k as u32,
-                    side as u32,
-                    false,
-                    &rgba,
-                );
+            if let Some(base) = crate::art::file(name, false, plan.format) {
+                drawn += 1;
+                write_file(&gpu.queue, &tex, &plan, layer, &base, false);
             }
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     let files = crate::art::progress();
+    #[cfg(not(target_arch = "wasm32"))]
     log::info!(
         "world tiles: {drawn} of {} layers from the pack, {} a side, {}; {} of {} files asked for are here",
         world.surfaces.len(),
@@ -944,7 +948,93 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> wgpu::Texture {
         files.arrived,
         files.wanted
     );
-    tex
+    (tex, plan)
+}
+
+/// One file of a tile onto its layer: the level above the base chain is the array's
+/// first, and the base chain follows it (or begins the array where that level is not
+/// drawn), as blocks or decoded by what the array is.
+fn write_file(
+    queue: &wgpu::Queue,
+    tex: &wgpu::Texture,
+    plan: &ArrayPlan,
+    layer: u32,
+    file: &gm_model::worldpack::Tile,
+    hi: bool,
+) {
+    if hi && !plan.hi {
+        return;
+    }
+    let first = if hi { 0 } else { plan.hi as u32 };
+    for k in 0..file.levels {
+        let level = first + k as u32;
+        if level >= plan.levels {
+            break;
+        }
+        if plan.compressed {
+            let Some((side, blocks)) = file.level(k) else {
+                break;
+            };
+            write_level(queue, tex, layer, level, side as u32, true, blocks);
+        } else {
+            let Some((side, rgba)) = file.level_rgba(k) else {
+                break;
+            };
+            write_level(queue, tex, layer, level, side as u32, false, &rgba);
+        }
+    }
+}
+
+/// What the stream's files are written into: the array, how it is laid out, which layers
+/// wear which tile, and what the bind group is made of again when the level above the
+/// base chain has come for every tile and the view can begin at it.
+#[cfg(target_arch = "wasm32")]
+struct ArtTarget {
+    diffuse: wgpu::Texture,
+    lightmap_view: wgpu::TextureView,
+    plan: ArrayPlan,
+    /// A tile's own name and a layer that wears it.
+    layers: Vec<(String, u32)>,
+    /// The level the view begins at: 1 while the level above the base chain is on its way.
+    from_level: u32,
+}
+
+fn textures_bind_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    diffuse: &wgpu::Texture,
+    from_level: u32,
+    diffuse_sampler: &wgpu::Sampler,
+    lightmap_view: &wgpu::TextureView,
+    lightmap_sampler: &wgpu::Sampler,
+) -> wgpu::BindGroup {
+    let diffuse_view = diffuse.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        base_mip_level: from_level,
+        ..Default::default()
+    });
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("textures"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&diffuse_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(diffuse_sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(lightmap_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::Sampler(lightmap_sampler),
+            },
+        ],
+    })
 }
 
 /// Upload one map: its texture array, its lightmap atlas, its vertices and indices.
@@ -956,11 +1046,10 @@ fn world_gpu(
     world: &WorldMesh,
 ) -> WorldGpu {
     let device = &gpu.device;
-    let diffuse = diffuse_array(gpu, world);
-    let diffuse_view = diffuse.create_view(&wgpu::TextureViewDescriptor {
-        dimension: Some(wgpu::TextureViewDimension::D2Array),
-        ..Default::default()
-    });
+    let (diffuse, plan) = diffuse_array(gpu, world);
+    // In a browser the level above the base chain comes last: until it is there for
+    // every tile the array is looked at from the level below it, a whole 256 array.
+    let from_level = (cfg!(target_arch = "wasm32") && plan.hi) as u32;
     // Lightmap atlas, linear (not sRGB): light values multiply the albedo.
     let lm = &world.lightmap;
     let lightmap = device.create_texture(&wgpu::TextureDescriptor {
@@ -984,28 +1073,52 @@ fn world_gpu(
         &[(lm.width, lm.height, lm.rgba.clone())],
     );
     let lightmap_view = lightmap.create_view(&wgpu::TextureViewDescriptor::default());
-    let textures_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("textures"),
-        layout: textures_layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&diffuse_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(diffuse_sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::TextureView(&lightmap_view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::Sampler(lightmap_sampler),
-            },
-        ],
-    });
+    let textures_bg = textures_bind_group(
+        device,
+        textures_layout,
+        &diffuse,
+        from_level,
+        diffuse_sampler,
+        &lightmap_view,
+        lightmap_sampler,
+    );
+    #[cfg(target_arch = "wasm32")]
+    let art = {
+        let layers: Vec<(String, u32)> = world
+            .surfaces
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| match s {
+                Surface::Tile { name, .. } => Some((name.clone(), i as u32)),
+                _ => None,
+            })
+            .collect();
+        if plan.tiles {
+            let names: Vec<String> = layers.iter().map(|(n, _)| n.clone()).collect();
+            crate::art::stream(&names, plan.format, plan.hi);
+            let asked = crate::art::progress();
+            log::info!(
+                "world tiles: {} files ({} bytes) asked of the store and the site, {} a side, {}",
+                asked.wanted,
+                asked.wanted_bytes,
+                plan.side,
+                if plan.compressed {
+                    plan.format.name()
+                } else {
+                    "decoded"
+                }
+            );
+        }
+        ArtTarget {
+            diffuse,
+            lightmap_view,
+            plan,
+            layers,
+            from_level,
+        }
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = plan;
     let vertex_buf = gpu.buffer(
         "world vertices",
         wgpu::BufferUsages::VERTEX,
@@ -1018,6 +1131,8 @@ fn world_gpu(
     );
     WorldGpu {
         textures_bg,
+        #[cfg(target_arch = "wasm32")]
+        art,
         vertex_buf,
         index_buf,
         index_count: world.indices.len() as u32,
@@ -1331,8 +1446,10 @@ impl Renderer {
         });
 
         let characters = Characters::new(gpu, color_format, &globals_layout);
+        let scenery = crate::scenery::Scenery::new(gpu, color_format, &globals_layout);
         let hud = Hud::new(gpu, color_format);
         let air = Air::of(&world.air);
+        let rooms = world.rooms.clone();
         let world = world_gpu(
             gpu,
             &textures_layout,
@@ -1342,6 +1459,8 @@ impl Renderer {
         );
         Renderer {
             air,
+            map_air: air,
+            rooms,
             doll_light: BodyLight::PLAIN,
             doll_fx: Default::default(),
             doll_fx_buf,
@@ -1368,6 +1487,7 @@ impl Renderer {
             depth_view: make_depth(device, size),
             depth_size: size,
             characters,
+            scenery,
             hud,
             lightmap_scale: 2.0,
             draw_calls: 0,
@@ -1375,8 +1495,43 @@ impl Renderer {
     }
 
     /// Replace the map; loaded models and mannequins stay (a zone change keeps its avatars).
+    /// Put on the GPU the tiles' files that have come since the last frame (WEB.md 4.1),
+    /// and begin the array at its first level once every tile has its own.
+    #[cfg(target_arch = "wasm32")]
+    pub fn pump_art(&mut self, gpu: &Gpu) {
+        let arrived = crate::art::take_arrived();
+        if arrived.is_empty() {
+            return;
+        }
+        let art = &mut self.world.art;
+        for a in &arrived {
+            for (name, layer) in &art.layers {
+                if *name == a.tile {
+                    write_file(&gpu.queue, &art.diffuse, &art.plan, *layer, &a.file, a.hi);
+                }
+            }
+        }
+        let mut tiles: Vec<&str> = art.layers.iter().map(|(n, _)| n.as_str()).collect();
+        tiles.sort_unstable();
+        tiles.dedup();
+        if art.from_level > 0 && crate::art::progress().arrived_hi >= tiles.len() {
+            art.from_level = 0;
+            self.world.textures_bg = textures_bind_group(
+                &gpu.device,
+                &self.textures_layout,
+                &art.diffuse,
+                0,
+                &self.diffuse_sampler,
+                &art.lightmap_view,
+                &self.lightmap_sampler,
+            );
+        }
+    }
+
     pub fn set_world(&mut self, gpu: &Gpu, world: &WorldMesh) {
         self.air = Air::of(&world.air);
+        self.map_air = self.air;
+        self.rooms = world.rooms.clone();
         self.world = world_gpu(
             gpu,
             &self.textures_layout,
@@ -1385,6 +1540,19 @@ impl Renderer {
             world,
         );
         self.faces_drawn = self.world.faces_drawn;
+    }
+
+    /// Move the air towards that of the room the eye is in, or the map's outside every
+    /// room with its own (LOOK.md 14.7): the fog's density and colour, over about half a
+    /// second, so that a doorway is walked through and not switched at. `dt` of infinity
+    /// is there at once (a still picture).
+    pub fn air_at(&mut self, eye: Vec3, dt: f32) {
+        let (density, color) = fog_at_eye(&self.map_air, &self.rooms, eye);
+        let k = 1.0 - (-dt.max(0.0) / ROOM_AIR_SECONDS).exp();
+        self.air.fog_density += (density - self.air.fog_density) * k;
+        for (have, want) in self.air.fog_color.iter_mut().zip(color) {
+            *have += (want - *have) * k;
+        }
     }
 
     pub fn resize(&mut self, gpu: &Gpu, size: (u32, u32)) {
@@ -1518,10 +1686,12 @@ impl Renderer {
                 .write_buffer(&self.fx_buf, 0, bytemuck::cast_slice(&self.fx.verts));
         }
         self.fx.clear();
+        self.scenery.prepare(gpu, view_proj);
         self.characters
             .prepare_with_dolls(gpu, characters, doll.map_or(&[][..], |d| d.2));
         self.hud.prepare(gpu);
         self.draw_calls = (self.world.index_count > 0) as usize
+            + self.scenery.drawn.draws
             + (self.fx_drawn > 0) as usize
             + !self.entity_vertices.is_empty() as usize
             + self.characters.drawn
@@ -1539,12 +1709,7 @@ impl Renderer {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.02,
-                            g: 0.02,
-                            b: 0.03,
-                            a: 1.0,
-                        }),
+                        load: wgpu::LoadOp::Clear(clear_of(&self.air)),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
@@ -1568,6 +1733,7 @@ impl Renderer {
                 pass.set_index_buffer(self.world.index_buf.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..self.world.index_count, 0, 0..1);
             }
+            self.scenery.draw(&mut pass, &self.globals_bg);
             self.characters.draw(&mut pass, &self.globals_bg);
             if !self.entity_vertices.is_empty() {
                 pass.set_pipeline(&self.entity_pipeline);
@@ -1835,5 +2001,31 @@ mod tests {
             mean_colour(&[10, 20, 30, 255, 30, 40, 50, 255]),
             [20, 30, 40]
         );
+    }
+
+    #[test]
+    fn the_fog_is_the_rooms_the_eye_is_in_and_the_maps_outside() {
+        let map = Air {
+            fog_density: 0.0007,
+            fog_color: [0.1, 0.1, 0.2],
+            ..Air::NONE
+        };
+        let rooms = [gm_bsp::RoomFog {
+            min: Vec3::new(0.0, 0.0, 0.0),
+            max: Vec3::new(100.0, 100.0, 100.0),
+            fog: gm_bsp::atmosphere::Fog {
+                density: 0.002,
+                color: [1.0, 1.0, 1.0],
+            },
+        }];
+        assert_eq!(
+            fog_at_eye(&map, &rooms, Vec3::new(50.0, 50.0, 50.0)),
+            (0.002, [1.0; 3])
+        );
+        assert_eq!(
+            fog_at_eye(&map, &rooms, Vec3::new(150.0, 50.0, 50.0)),
+            (0.0007, [0.1, 0.1, 0.2])
+        );
+        assert_eq!(fog_at_eye(&map, &[], Vec3::ZERO), (0.0007, [0.1, 0.1, 0.2]));
     }
 }

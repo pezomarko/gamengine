@@ -10,7 +10,7 @@
 #   scripts/dev/play.sh status
 #   scripts/dev/play.sh give NAME         coin and a few items for an offline character of yours
 #   scripts/dev/play.sh gm EMAIL          make an account's characters game masters (G in the game: GM.md)
-#   scripts/dev/play.sh rite NAME FORM    the ladder and the rite for an offline character: its Essence in the
+#   scripts/dev/play.sh rite NAME FORM    the journey and the rite for an offline character: its Essence in the
 #                                         weapon in its hand, in FORM (break_armor, primal_rage, ... sanctuary)
 #   scripts/dev/play.sh people            respawn the town's people and the arena's duelists (they live 23 h)
 #   scripts/dev/play.sh hub ARGS...       gm-hub on this stack's database (--place NAME ZONE X,Y,Z YAW, --grant-item, --audit)
@@ -114,6 +114,9 @@ bot() {
   # character entering a second time puts out the one that is there).
   [[ -n "${REVIVE:-}" && "$D/log/$log.log" -nt "$D/pids" ]] && return 0
   "${BOT[@]}" "$@" >"$D/log/$log.log" 2>&1
+  # Before it ever enters a zone: a character that has passed nothing arrives in the
+  # Yard's gateway, among the newcomers.
+  pass_bots
 }
 spawn() {
   local log=$1 was; shift
@@ -205,7 +208,7 @@ start() {
 hub $host:$P (cert $D/hub.der); zones town (20 Hz), arena, dungeon; logs in $D/log
 settings: $D/settings.toml
 
-  play:     $0 client                    (first run: "New account", a name, Create, Play)
+  play:     $0 client                    (first run: "New account", then a body, a style, a name, Begin)
   coin:     $0 give NAME                 (after the character exists and is logged out)
   browser:  $0 web                       then open http://127.0.0.1:$((P + 10))/
   stop:     $0 stop
@@ -248,11 +251,10 @@ people() {
   names
   brings owners && bot owners --bots 3 --user 'owner-{i}@bots.test' --register --character 'Avatar{i}' "${OWNERS[@]}" \
     --builds ironclad,mender,frostweaver --zone town --list-for-hire 150 --secs 0
-  # The arena asks for the rite (SKILLS.md 5): the duelists register first, then every bot
-  # passes the ladder's steps and the rite.
+  # The arena asks for the rite (SKILLS.md 5): the duelists register first, and `bot`
+  # gives whoever it registers the whole journey.
   brings duelists && bot duelists-reg --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone arena --secs 0
-  pass_bots
   brings keeper && keeper
   brings quartermaster && quartermaster
   brings sellers && sellers
@@ -279,8 +281,6 @@ people() {
     --builds ironclad,blade,frostweaver,shade --zone town --secs $BOT_SECS --behaviour stroll
   brings duelists && spawn duelists --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
     --builds ironclad,blade,frostweaver,shade --zone arena --secs $BOT_SECS --behaviour duelist
-  # The bots made just now: their passes count from their next entry.
-  pass_bots
 }
 
 # A bot's character, made just before (--secs 0), stood in the Square: one that has never
@@ -332,7 +332,8 @@ keeper() {
 
 quartermaster() {
   # The quartermaster (MODES.md 11.4): a second stall on the square, stocked with stacks
-  # of rounds and kits at 1 s each, three stacks of each kind for its twelve slots. The
+  # of rounds and kits at 10 silver each (100 until 2026-12-24: the Yard pays 30, and is to
+  # buy a newcomer a stack or two), three stacks of each kind for its twelve slots. The
   # buyer's stack takes them up to its cap (30 balls, 64 pistol rounds, 90 carbine rounds,
   # 5 kits); past the cap the buy is refused in words. Handed again whenever it carries
   # nothing (sold out, or the stall closed and its stock came back and went). Handed in
@@ -340,7 +341,7 @@ quartermaster() {
   # stacks of one kind in one inventory merge into one (the cap is the buyer's too).
   seller_arrives quartermaster "$QUARTERMASTER" 384,96,40
   spawn quartermaster --bots 1 --user quartermaster@bots.test --register --character "$QUARTERMASTER" \
-    --builds ironclad --zone town --stalls 1 --sell-at 100 --secs $BOT_SECS --behaviour stroll
+    --builds ironclad --zone town --stalls 1 --sell-at 10 --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/quartermaster.log" 2>/dev/null && break; sleep 0.2; done
   local qm_items="select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
       or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = '$QUARTERMASTER'"
@@ -420,7 +421,6 @@ spar() {
   names
   bot spar-reg --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' "${SPARS[@]}" \
     --builds "$builds" --zone town --secs 0
-  pass_bots
   spawn spar --bots "$n" --user 'spar-{i}@bots.test' --register --character 'Spar{i}' "${SPARS[@]}" \
     --builds "$builds" --zone town --secs $BOT_SECS --behaviour spar
   echo "$n sparring partners on their way to the town (log: $D/log/spar.log)"
@@ -485,24 +485,27 @@ give() {
     && hubctl --grant-item "$who" cuirass core/iron,frame/oak && hubctl --grant-item "$who" dagger core/iron,frame/oak
 }
 
-# Every character of a bot account passes the ladder's steps and the rite (SKILLS.md 5).
+# The journey's trials, all seven (START.md 5; migration 0022 gave the characters of before
+# the same): a bot of the arena has the whole of it behind it.
+JOURNEY="('arrival'), ('yard'), ('gate'), ('hall'), ('antechamber'), ('warden'), ('rite')"
+# Every character of a bot account has walked the journey.
 pass_bots() {
   psql "$URL" -qc "insert into trials (character_id, trial, zone, secs) select c.id, t.trial, 'play.sh', 0 \
     from characters c join accounts a on a.id = c.account_id \
-    cross join (values ('yard'), ('gate'), ('hall'), ('rite')) as t (trial) \
+    cross join (values $JOURNEY) as t (trial) \
     where a.email like '%@bots.test' on conflict do nothing" >/dev/null
 }
 
-# The ladder and the rite for a character of yours, to try a signature without the dungeon
+# The journey and the rite for a character of yours, to try a signature without the dungeon
 # (SKILLS.md 4, 5): its steps passed and its Essence awake in the weapon in its hand, in FORM.
 rite() {
   local who=${1:?the name of a character} form=${2:?the form: break_armor primal_rage will_of_steel earthshaker tail_wind shadow_slash arrow_rain venom_bolt seal_of_silence sanctuary}
   psql "$URL" -qc "insert into trials (character_id, trial, zone, secs) select c.id, t.trial, 'play.sh', 0 \
-    from characters c cross join (values ('yard'), ('gate'), ('hall'), ('rite')) as t (trial) \
+    from characters c cross join (values $JOURNEY) as t (trial) \
     where c.name = '$who' on conflict do nothing" \
     -c "update characters c set essence_form = '$form', essence_item = \
     (select item_id from worn w where w.character_id = c.id and w.slot = 'weapon') where c.name = '$who'" >/dev/null \
-    && echo "$who: the ladder passed, the Essence ($form) in the weapon in hand, from the next entry"
+    && echo "$who: the journey passed, the Essence ($form) in the weapon in hand, from the next entry"
 }
 
 # A game master (GM.md 1): the hub's moderator flag on the account; its characters get the

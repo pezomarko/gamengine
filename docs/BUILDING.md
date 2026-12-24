@@ -64,11 +64,16 @@ tiles, 128 spawns; the tutorial dungeon of Phase 7, SKILLS.md 5; and the vocabul
 ground, below). Each takes `--check`, which writes nothing and fails unless the committed
 file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 
+`map gen-props [--out PATH]` (default `target/maps/props.map`) writes a court with every
+model of the scenery table standing in it with its row's colliders (LOOK.md 16.5): for
+looking at the pack in the client and for the bench, not a game map and never committed.
+`map build` it with `--out` beside it.
+
 ## Client flags
 
 | Flag | Effect |
 |---|---|
-| `--map PATH` | BSP to load (default `assets/maps/built/test_room.bsp`) |
+| `--map PATH` | BSP to load (default `assets/maps/built/test_room.bsp`; behind a person's front screens the title scene, CLIENT.md 2) |
 | `--palette PATH` | 768-byte palette (default `assets/textures/palette.lmp`): for a map that carries its own pixels (`test_room`) |
 | `--texture-tier base\|hi` | the world's tiles at 256 or at 512 a side, whatever the adapter is (CONTENT.md 15.2; the default: 512 on a GPU, 256 on a CPU adapter) |
 | `--air auto\|full\|plain` | the map's air worked out by pixel or by vertex (LOOK.md 14.6; the default: by vertex on a CPU adapter) |
@@ -78,6 +83,7 @@ file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 | `--max-fps N` | CPU-side frame cap in normal play (default 250, 0 = uncapped) |
 | `--headless` | render offscreen, no window; used by CI |
 | `--software` | force the software Vulkan adapter (lavapipe) |
+| `--no-scenery` | the map's props are not drawn (LOOK.md 16): what they cost, by difference. A page of a dev build takes `?no-scenery=1` |
 | `--size WxH` | window or offscreen size (default 1280x720) |
 | `--screenshot out.ppm` | headless only: write the last frame as a binary PPM |
 | `--connect ADDR` | join a zone instead of playing offline (see Multiplayer) |
@@ -294,6 +300,37 @@ the load of sixteen leaders); `scripts/check-dungeon.sh --online` plays the whol
 through the hub against `GM_TEST_DATABASE_URL`: recruits first, then three avatars hired with
 the coin of the first kill, then the gated zone.
 
+### A newcomer, played by a bot (2026-12-24)
+
+`gm-bot --body KEY` makes a character as the creation screen does (`BuildChoice::Body`: the
+body's suggested spread, element and control style, no actives; `--mode action|rpg|fps` for
+another style); `--builds` stays for the arena's and the town's bots, which are presets.
+`--behaviour journey` plays it (`crates/gm-bot/src/journey.rs`): in the town a blow on a dummy,
+the rack, a sparring master nobody else is fighting; when the hub has the pass it asks to
+travel to `--travel-to` (`--travel-after` is the most it may take); in a dungeon the posts with
+the lent squad (the raid brain), then the altar. An ask the zone refuses is written down and
+walked past.
+
+```sh
+gm-bot --hub ADDR --hub-cert hub.der --user new@example.test --password '...' --register \
+    --character Novak --body elder --behaviour journey --zone town --travel-to dungeon --secs 900
+```
+
+At the end it prints a `journey` line a zone and a `stage` line a stage: `passed`, `secs` (the
+fight), `at` (since it came), `tries`, `own` (its part, per mille), `last_blow`, `opened` (the
+cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits`, `shot`
+(what it was paid), `booked` (the hub has it), `why`.
+
+`scripts/check-journey.sh` is the gate. It starts a hub, the town, the arena with the door
+`play.sh` gives it and a dungeon a character; a Soldier, a Huntress and an Elder play side by
+side (`--bodies all`: the eight); each step is judged on the hub's books and on those lines,
+and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
+minutes and a fresh dungeon each (100 runs a body offline: 91 Soldiers are through by
+then, 97 Huntresses, 98 Elders): what it passed stays passed, as a person's would. **A step whose package
+is not merged is printed as SKIPPED with the package's name**, never left out: `WAITS` at the
+top of the script lists them, and whoever merges one takes its word out. A budget missed on a
+machine with more than two runnable threads a core is printed as LATE and fails nothing.
+
 ## Avatar models and the town (Phase 6)
 
 `docs/MODELS.md` is the contract. A creator's loop needs no hub:
@@ -451,7 +488,7 @@ TEXT`, `where TEXT`, `sleep SECS`, `quit`), and fails with the line that waited 
 what the screen showed instead:
 
 ```sh
-printf 'wait screen login\nclick "New account"\nfield #login.account\ntype me@example.com\n' > walk.ui   # and so on
+printf 'wait screen login\nclick #login.tab.new_account\nfield #login.account\ntype me@example.com\n' > walk.ui   # and so on
 cargo run --release -p gm-client -- --hub 127.0.0.1:4400 --hub-cert hub-cert.der --settings /tmp/s.toml --ui-script walk.ui
 ```
 
@@ -647,6 +684,7 @@ scripts/check-avatars.sh --gate-fps   # 100 distinct avatars in the town: fps, R
 scripts/check-avatars.sh --software   # what CI runs: 48 avatars, 16 MiB cap, software Vulkan
 scripts/check-avatars.sh --online     # hub + town zone + 100 bots wearing uploads + the client (needs a database and a display)
 scripts/check-dungeon.sh              # a leader and three companions clear the tutorial dungeon; 16 leaders at once (COMPANIONS.md 14)
+scripts/check-journey.sh              # new characters played by bots from creation to the arena's door, step by step (START.md 5; needs a database it may wipe, and psql)
 scripts/check-dungeon.sh --online     # the same through the hub with hired avatars, loot, the trial and a gated zone (needs a database)
 scripts/check-anticheat.sh            # aim statistics on known traces; a recorded arena: programs flagged, hands not; the replay reads back
 scripts/check-anticheat.sh --online   # also through the hub: flags, replays, a report upheld, a ban, a trust-gated zone (needs a database)
@@ -848,8 +886,8 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
 | `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::travels()`) | the prompt at a gate |
 | `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |
-| `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
-| `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stages()`) | where a shown body stands |
+| `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `zoom` (the game's field of view divided by this; 1), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
+| `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stage(name)`) | where a shown body stands |
 | `gm_flame` | `size` (a torch's is 1) | client (`Bsp::flames()`) | a drawn fire |
 | `gm_prop` | `model`, `angle`, `scale`, `tier` (`detail`), `when` (`open:<zone>`, `locked:<zone>`) | client (`Bsp::props()`) | static models: "Props" |
 
@@ -875,12 +913,17 @@ held by `crates/gm-bsp/tests/vocab.rs`:
 | `Clip` (a low fence, a bush) | world brush, texture `clip` | empty | solid | no |
 | `ShadowOnly` (a banner, a tree's crown) | `func_detail_illusionary` with `_shadow 1`, texture `trigger` | empty | empty | yes |
 
-**A solid prop's core** (2026-12-23). The client draws no scenery until WLD-5, and a light
-client may never draw all of it: nobody may walk into a thing nobody sees. So a generator
-writes a solid model's own box as a plain brush, seen, inside the model and hidden by it,
-*in the place of* the row's `shadowed` box. Written inside that box as well it has no faces
-(solid within solid) and nothing is seen: the town's first captures with props showed
-shadows and no barrels.
+**A solid prop's core** (2026-12-23; unseen since 2026-12-24). While no client drew
+scenery, nobody was to walk into a thing nobody saw: a generator wrote a solid model's own
+box as a plain brush, seen, inside the model, *in the place of* the row's `shadowed` box
+(written inside that box as well it has no faces, solid within solid, and nothing is
+seen: the town's first captures with props showed shadows and no barrels). The client
+draws the models now (LOOK.md 16), and an open thing (a rack, a table, a cart) showed its
+core between its legs: both generators have a switch, `SCENERY_IS_DRAWN`
+(`dungeon.rs`, `town/props.rs`), and with it on a core and a stand-in wear `trigger`:
+the same brushes, unseen, as solid and as shadowing as before. Turning it changed no nav
+node of either map (`map check`). A `detail` prop is not drawn by every client (a phone,
+LOOK.md 16.3) and has no collider for that reason (CONTENT.md 14.4).
 
 Not `func_detail` textured `skip`: it is solid and unseen, and it cuts a hole in the floor
 it stands on. `trigger` faces take no lightmap. Rules of thumb the nav grid sets (32 unit
@@ -926,8 +969,8 @@ Dungeon Road and its gate.
   (`place.smithy.name`), `angle` the way the arm points.
 - **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
   one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
-  down) and `open:arena` (raised); until the client draws scenery both gates' mouths look
-  open and dark. What is made of brushes stays so: the well, the signposts (their arms point
+  down) and `open:arena` (raised): the client draws the one the character's journey says
+  (LOOK.md 16.1). What is made of brushes stays so: the well, the signposts (their arms point
   where the places are), the fence, the long rack, the lanterns, the awnings, the signs.
 - **Surfaces** are one table (`surf` in `town.rs`): new tiles are put in there.
 - **What no eye reaches is `skip`** (`houses.rs`, `BEHIND`; the far slopes marked
@@ -950,6 +993,55 @@ first stood, and never a way that comes within a fighting creature's sight and 6
 more (`stroll.rs`). It never jumps, steps on nothing higher than 12 units, and turns to go
 elsewhere when somebody is in its way: the grid knows of walls, not of people. `play.sh` stands its people in the Square: a character that has never
 been anywhere arrives in the Yard.
+
+### The title scene (2026-12-24)
+
+`title.rs` builds what the front screens stand in front of: the road north to the Yard's
+south gate at dusk, 32 units a metre, the gate's wall at y 480. Nobody plays there.
+
+| Mark | Where | For |
+|---|---|---|
+| `gm_camera title` | (56, -960, 62) to (24, -540, 72) in 40 s, looking 94.5, 6 up, zoom 1.3 | the login: the gate a little right of the middle, between the game's name (left) and the login window (right) of the interface's plan |
+| `gm_stage creation` | (-250, -60, 0), facing 273 | the body being made or chosen, three quarters to the eye, by the camp's fire |
+| `gm_camera creation`, `creation_style`, `creation_name` | 201, 333 and 165 units from the stage, zoom 2.5; `creation_name` looks 11 degrees past it | a body 72 high stands where each screen draws it: in the middle, two thirds of the frame; low and small under the styles' cards; large and left of the name's window. Behind it the open gate |
+
+- **Whoever stands a body on the stage** takes `Bsp::stage("creation")` for its feet and
+  facing and leaves the camera alone: the backdrop looks through the
+  view `front::Screen::view` names for each screen. A test holds the framing (`app/backdrop.rs`). The
+  lens is the paperdoll's (`DOLL_ZOOM`), so a body drawn by either pass has one perspective.
+- **The sun** is low behind the viewer's left (from 225, 10 degrees up): it lights the gate
+  and the stage's face, and leaves the ground to the blue dome. Behind the gate it would be
+  a disc under the game's name, and the wall a black shape.
+- **It is small on purpose**: a browser fetches it before its first frame. Far ground is
+  drawn eight times as large (`Map::box_scaled`: fewer faces, coarser light), and what is
+  behind the wall is only what shows over it.
+
+### The arena (2026-12-24)
+
+`arena.rs`: what the rite opens, and the first place a bound character walks into. A court of
+sand under an evening sky, team 1's blue to the west, team 2's red to the east (the town's
+Arena Gate wears the two), and a fire over the middle.
+
+- **What stops a body or a bolt is `solids` and does not change** without a look at the
+  balance: the matrix gate, the counter-pick and the bots' matches (`gm-bot/tests/arena.rs`)
+  are fought on it. Everything else is dress and has no collision: cloths are
+  `func_detail_illusionary`; props hang on walls or stand on tops nobody walks on, and are
+  written without the solid boxes of their rows; the few on the ground (a bucket, a sack, at
+  the back wall) are models that never block.
+- **The roof is open, and shut.** The point hull does not call a sky face solid, so a bolt
+  shot at an open sky flies on where it used to stop at a ceiling. An unseen pane (`skip`,
+  one unit, `func_detail_wall`) stands in the opening at the old ceiling's height: solid to
+  every hull, no bar to the eye or the sun. Above it nothing is ever touched: the galleries
+  and the pennants there cost no thought.
+- **The sun shines along the middle line** (yaw 90), so neither team has it in its eyes, and
+  the two halves mirror each other.
+
+Checked against the map before it, hull by hull: the same 4,586 nav nodes in the same places,
+the same spawns; of 3,000,000 random traces through four hulls 137 ended elsewhere, 131 of
+them ties at an edge (a path a fourteenth of a unit to the side ends alike on both maps) and
+six shallow paths that met the same ceiling 0.03 higher or lower. The matches of
+`gm-bot/tests/arena.rs`, old map and new: ironclad over blade 2.76 and 2.94, frostweaver over
+ironclad 1.90 and 2.21, blade against frostweaver 0.55 and 0.52, the mirror 0.95 and 0.87.
 
 ### `gm-tools map check <bsp>...`
 

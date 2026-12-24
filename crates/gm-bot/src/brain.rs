@@ -34,6 +34,14 @@ pub enum Behaviour {
     /// A dungeon: lead a squad through the creature posts of the map (`raid::Raid` thinks
     /// instead of this brain).
     Raid,
+    /// A newcomer in the town's Yard (START.md 5): the raid brain on the posts of the
+    /// trial `yard` alone (`yard`, `yard#2`, ...): it walks to each sparring master and
+    /// beats him with its own hand.
+    Yard,
+    /// Somebody new, on its journey (START.md 5; `journey::Newcomer` thinks instead of this
+    /// brain): the first blow, the rack and a master in the town, the posts and the altar
+    /// in a dungeon.
+    Journey,
     /// A sparring partner for a town: the duelist's whole kit, but it stands where it arrived
     /// and fights only when struck at (a blow taken, or an enemy winding up within
     /// `SPAR_SIGHT`), for `SPAR_SECS` after the last; it never follows further than
@@ -53,7 +61,9 @@ impl Behaviour {
             "skirmisher" => Behaviour::Skirmisher,
             "stroll" => Behaviour::Stroll,
             "raid" => Behaviour::Raid,
+            "yard" => Behaviour::Yard,
             "spar" => Behaviour::Spar,
+            "journey" => Behaviour::Journey,
             _ => return None,
         })
     }
@@ -329,7 +339,7 @@ impl Brain {
         let shot = shot_of(v.kit);
         match self.behaviour {
             // A raid leader that lost its `raid::Raid` (it never does) stands still.
-            Behaviour::Raid => {}
+            Behaviour::Raid | Behaviour::Yard | Behaviour::Journey => {}
             Behaviour::Hold => {
                 if let Some((e, d)) = nearest {
                     self.face(eye, e.pos);

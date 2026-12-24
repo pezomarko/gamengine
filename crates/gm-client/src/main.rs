@@ -33,11 +33,11 @@ mod people;
 mod playback;
 mod render;
 mod rpg;
+mod scenery;
 mod script;
 mod settings;
 #[cfg(not(target_arch = "wasm32"))]
 mod shot;
-mod showcase;
 mod smithy;
 mod sound;
 mod stats;
@@ -60,6 +60,11 @@ pub struct Options {
     /// DER certificate of the zone (written by `gm-server --cert-out`).
     pub cert: PathBuf,
     pub name: String,
+    /// `--map` (the page's `map`) named the map: the screens stand in front of it and not of
+    /// the title scene.
+    pub map_named: bool,
+    /// The screens stand in front of the title scene: set at the start, for a person's run.
+    pub title_scene: bool,
     /// Preset build to ask the zone for (`None`: the zone's default).
     pub build: Option<String>,
     /// Team to ask for (0 = let the zone balance).
@@ -84,6 +89,9 @@ pub struct Options {
     pub max_fps: u32,
     pub headless: bool,
     pub software: bool,
+    /// `--no-scenery`: the map's props are not drawn (LOOK.md 16): what they cost is
+    /// measured by difference.
+    pub no_scenery: bool,
     /// `--texture-format auto|bc1|etc2|rgba` (MODELS.md 8): the atlas path, forced.
     pub texture_format: crate::render::TextureChoice,
     pub width: u32,
@@ -180,7 +188,7 @@ pub struct Options {
 }
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
-[--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
+[--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
 [--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
@@ -193,6 +201,8 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             map: PathBuf::from("assets/maps/built/test_room.bsp"),
+            map_named: false,
+            title_scene: false,
             palette: PathBuf::from("assets/textures/palette.lmp"),
             connect: None,
             cert: PathBuf::from("zone-cert.der"),
@@ -214,6 +224,7 @@ impl Default for Options {
             max_fps: 250,
             headless: false,
             software: false,
+            no_scenery: false,
             texture_format: Default::default(),
             width: 1280,
             height: 720,
@@ -266,7 +277,10 @@ fn parse_args() -> Result<Options, String> {
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().ok_or_else(|| format!("{name} needs a value"));
         match a.as_str() {
-            "--map" => o.map = PathBuf::from(value("--map")?),
+            "--map" => {
+                o.map = PathBuf::from(value("--map")?);
+                o.map_named = true;
+            }
             "--palette" => o.palette = PathBuf::from(value("--palette")?),
             "--connect" => {
                 o.connect = Some(
@@ -316,6 +330,7 @@ fn parse_args() -> Result<Options, String> {
             }
             "--headless" => o.headless = true,
             "--software" => o.software = true,
+            "--no-scenery" => o.no_scenery = true,
             "--texture-format" => {
                 let v = value("--texture-format")?;
                 o.texture_format = crate::render::TextureChoice::parse(&v).ok_or_else(|| {

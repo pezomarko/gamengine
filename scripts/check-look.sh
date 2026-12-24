@@ -313,14 +313,14 @@ desktop() {
   printf 'hub = "127.0.0.1:%s"\nhub_cert = "%s"\nmute = true\nthird_person = true\n' "$hp" "$tmp/hub.der" > "$tmp/settings.toml"
   { cat <<'EOS'
 wait screen login
-click "New account"
+click #login.tab.new_account
 field #login.account
 type dresser@gm.test
-field password
+field #login.password
 type a long password
-field "password again"
+field #login.password_again
 type a long password
-click "Create account"
+click #login.submit
 EOS
     creation_steps Dresser soldier Soldier action; echo quit; } > "$tmp/new.ui"
   if (cd "$tmp/elsewhere" && "${on[@]}" timeout 120 "${client[@]}" --ui-script "$tmp/new.ui") > "$tmp/new.log" 2>&1; then
@@ -332,11 +332,11 @@ EOS
   { cat <<'EOS'
 wait screen login
 expect "Account name: dresser@gm.test"
-field password
+field #login.password
 type a long password
 key Enter
 wait screen characters
-click Play
+click #roster.play
 EOS
     dressing; echo quit; } > "$tmp/dress.ui"
   local pid
@@ -397,7 +397,7 @@ browser() {
     show "$tmp/browser-new.log"; fail "the $build build did not make its character"; return
   fi
   provide "$name" || return
-  script="$(printf '%s\n' 'wait screen characters' 'click Play'; dressing; echo quit)"
+  script="$(printf '%s\n' 'wait screen characters' 'click #roster.play'; dressing; echo quit)"
   if page "$tmp/browser.log" "$script" --screenshot "$tmp/browser.png"; then
     ok "$build: the inventory as a grid, the sword dragged onto its slot and worn, the tooltip"
   else

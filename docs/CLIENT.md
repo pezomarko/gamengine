@@ -52,10 +52,19 @@ browser, from the page's `config.json` (WEB.md 5).
 | `--offline`, or a scripted run (`--bench`, `--seconds`, `--script`, `--replay`, `--crowd`, `--start`) | walks the map offline, or does what the script says, as before: such a run does not read the person's settings at all (they would send it to a login screen, and a ticked "fullscreen" would change what a benchmark measures) unless it names a file with `--settings` |
 | no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit** |
 
-The window opens at once in every case, on the map it was started with (`--map`, default
-the test room; a browser fetches it): the **backdrop**. While a screen is up and no zone is
-being played, the camera turns slowly (4° a second) where the map starts, and no body is
-drawn. After a zone was played, its map is the backdrop.
+The window opens at once in every case, and what is behind the screens while no zone is
+played is the **backdrop** (`app/backdrop.rs`, 2026-12-24). A person's screens (the login, or
+the one that says there is no hub) stand in front of the **title scene**, `title.bsp`: the
+road at dusk outside the Yard's gate (BUILDING.md, "The title scene"). It is seen through the
+cameras the map names, and each screen says which (`front::Screen::view`): the login
+`gm_camera title`, a walk up the road and back, 40 s each way, eased at both ends; the
+characters, a new body and the way in `creation`, the styles `creation_style` and the name
+`creation_name`: these stand still and look at `gm_stage creation`, each so that the stage is
+under the body its screen draws. From one to the other the eye travels in 1.8 s. The map's fires burn;
+no body of the world is drawn (the selector's is the paperdoll's pass, 4.2). When a zone is
+left the scene is loaded again. A run that names a map (`--map`, the page's `map`) has that
+map behind its screens, and a measured one (`--bench`, `--seconds` and the others of the
+table) the test room, as before; a map without cameras turns about its start, 4° a second.
 
 A client started from somewhere else than its build's directory (a menu entry, a file
 manager) finds what the build ships (`assets/maps`, the palette, `client.toml`) beside the
@@ -187,9 +196,12 @@ well: it is what a drag is from and onto and what the cell says. Something drawn
 
 Two widgets with one id in a frame are a mistake: `UiState::duplicate_ids` names them and
 `tidy` fails every screen's layout test on it. The ids of the screens that existed follow
-the scheme by screen: `login.account`, `login.password`, `login.submit`, `login.other`;
-`roster.play`, `roster.new_character`, `roster.log_out`; `create.body.<key>`,
-`create.name`, `create.next`, `create.begin`, `create.back`; `build.points.<attr>.plus`,
+the scheme by screen: `login.tab.log_in`, `login.tab.new_account`, `login.account`,
+`login.password`, `login.password_again`, `login.show_password`, `login.submit`,
+`login.quit`; `roster.character.<name>`, `roster.play`, `roster.new_character`,
+`roster.log_out`, `roster.quit`; `create.body.<key>`, `create.next`, `create.back`,
+`create.log_out`, `create.style.<action|rpg|fps>`, `create.name`, `create.begin`;
+`front.cancel`; `build.points.<attr>.plus`,
 `build.element.<name>`, `build.mode.<mode>`, `build.suggest`, `build.reset`; `menu.back`,
 `menu.inventory`, `menu.travel`, ...; `travel.row.<zone>`, `travel.go`, `travel.back`;
 `settings.*`; `bag.item.<template>`, `bag.place.<place>`, `bag.quick.<key>`, `bag.wear`,
@@ -304,7 +316,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | Module | Its files |
 |---|---|
 | `ui/` | `mod.rs` (the canvas, the colours, the state, a frame's start and end, focus), `layout.rs` (scale, `Rect`, `Column`), `text.rs`, `widgets.rs` (panel, buttons, choice, picture box, checkbox, slider, portrait, bar, paperdoll), `fields.rs`, `lists.rs`, `grid.rs` (slots, drag and drop), `tests.rs` (the recorder, `tidy`) |
-| `front/` | `mod.rs` (the screens' state and frame), `words.rs` (refusals in words), `session.rs` (what is asked of the hub and what it answers), `login.rs`, `roster.rs` (the characters), `create.rs` (the new character and its build), `tests.rs` |
+| `front/` | `mod.rs` (the screens' state and frame), `words.rs` (refusals in words, what a build is called), `session.rs` (what is asked of the hub and what it answers), `stage.rs` (the layout the body's screens share, what a body arrives with), `login.rs` (the title and the login), `roster.rs` (the characters), `create.rs`, `style.rs`, `name.rs` (creation's three steps), `tests.rs` with `tests/creation.rs` and `tests/layout.rs` |
 | `character/` | `mod.rs` (sizes), `editor.rs` (the build editor), `kit.rs` (the kit's lists), `describe.rs` (rules and abilities in words), `page.rs` (the K page, the sheet's rows), `tests.rs` |
 | `bag/` | `mod.rs` (state, the frame, what the pages share), `items.rs` (names, coin, tooltips), `asks.rs` (the hub's answers), `inventory.rs`, `storage.rs` (and the price), `stall.rs`, `tests.rs` |
 | `menu/` | `mod.rs`, `pages.rs` (main, keys, travel, settings), `title.rs`, `chat.rs`, `tests.rs` |
@@ -316,98 +328,179 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 
 ## 4. Screens
 
-### 4.1 Login
+### 4.1 The title and the login
 
-Fields: account name, password. A box: **show the password**. Buttons: **Log in**, **New
-account**, **Quit**. "New account" shows a second password field (there is no reset by
-mail: a typo would lock the account away) and a line that says what a name is made of and
-that a lost password stays lost. A new name is held to the hub's rule before it is sent
-(HUB.md 4); a login's is only looked up. A password is 8 to 256
-characters, whatever the keyboard gives (said before sending). The account name of the last
-successful login is remembered in the settings; a password never is, and it is cleared from
-memory when the hub has answered.
+Rebuilt 2026-12-24 on the kit and the skin (START.md 7.3, UI-08; `front/login.rs`). Over the
+scene behind the screens (2: the title map's road once `title.bsp` is in, any map until
+then) stand a card on paper, left, and a window on wood, right.
 
-What the hub can answer is said in words: wrong account name or password; the name is
-taken; too many attempts; **banned, with the reason and the day it ends**
-(ANTICHEAT.md 6); the hub does not answer.
+- **The card** is the game speaking: its name in the display face and what it is in two
+  sentences (`ui.login.pitch`, `pitch_more`). The name is drawn as a mark and is on record
+  as the picture `wordmark`, not as a word: the working title is a banned word everywhere
+  else (WORDS.md 6). The mockup has the title on the scene itself; it is on paper because a
+  sky is no ground for words (the 4.5 to 1 rule holds with no exception on this screen).
+- **The window** has two tabs, **Log in** and **New account** (`login.tab.log_in`,
+  `login.tab.new_account`; Escape leaves the second). Fields: **Account name**
+  (`login.account`), **Password** (`login.password`) and, for a new account, **Password
+  again** (`login.password_again`: there is no reset by mail, and a typo would lock the
+  account away) with a line that says what a name is made of. A box: **Show the password**.
+  The button that leads on (`login.submit`: Log in, or Create account) is lit from the first
+  frame; Enter presses it. Under it, on both tabs, the line that a lost password stays lost.
+- **What is wrong is a sentence under the fields**, from the words table
+  (`ui.login_error.*`), never a toast: no name typed; a new name that breaks the hub's rule
+  (said before it is sent, HUB.md 4; a login's is only looked up); a password under 8
+  characters; two passwords that differ; wrong name or password; the name is taken; too many
+  tries; **banned, with the reason and the day it ends** (ANTICHEAT.md 6), or for good; the
+  game server does not answer; it had a problem. Two lines are kept for it, so the button
+  does not jump. While the hub is being asked the line says so and the button is off.
+- **Quit** stands under the window where the frame has the room (the desktop only).
+
+The account name of the last successful login is remembered in the settings; a password
+never is, and it is cleared from memory when the hub has answered.
+
+Not built: the mockup's "Settings" beside Quit (the settings are the menu's, 4.6, and the
+menu is not up before the game), and its line about who is playing (the hub is not asked
+anything before the login).
 
 **In a browser** the login screen is the page's own form (`web/index.html`: account name,
 password, "new account", which asks for the password twice like the desktop's), so that
-the browser can fill and remember them. The client runs
+the browser can fill and remember them, and nothing of this screen is drawn on the canvas.
+The client runs
 behind it from the start and tells the page what it wants through `gmStatus`: `login`
 (show the form, with this notice), `login-wait` (the hub is being asked: the form is off),
 `screen` (hide it: the canvas has a screen of its own). What is typed is left for the
 client in `globalThis.gmLogin`, which the client empties on its next frame; the page keeps
-no copy. No screen in a browser has a Quit button: the tab is closed by the browser.
+no copy. No screen in a browser has a Quit button: the tab is closed by the browser. The
+notice the page shows is the same sentence of the same table.
 
-### 4.2 Characters
+### 4.2 The stage, and the account's characters
 
-The **selector** (since 2026-10-09; `showcase.rs`): one character across the whole frame,
-over the map turning behind the screens. In the middle its body as the zone draws it,
-idle, with what it wears (since 2026-10-13 the hub's list names the templates worn in its
-three places, HUB.md 3.9: the props in its hands and its armour's overlay; until then the
-props of its primary and its guard, which the director saw as "char with sword, not char
-as it is ingame"; an archetype on the new-character screen stands bare, as it will
-enter), in the open with no well under it (the paperdoll of LOOK.md 5, `paperdoll_open`),
-facing the viewer at three quarters and turning slowly until it is dragged (2026-12-23,
-LOOK.md 5: it had shown its back); its name over it in the title face, under the name a
-line that reads the build (`striker  |  water  |  action mode`; `striker in mail` until 2026-10-16, GEAR.md 3: the class is the chest piece's, said in the equipment window), and under that
-what it is: the preset's name or "custom", where the character is (`in town`, or `not
-yet in the world`) and how long it was played. Left, a panel of the **attributes**: the
-five with what each buys (`STR  17  blows x1.28`) and what else the body comes to
-(stamina and focus with their regen, armour, evasion; health, speed and ward are in the
-buys). No points or budgets: they are the character's page's (4.5). Right, a panel of
-the **abilities**: the kit's rows (`Sword  weapon`, `Kick  secondary`, the actives, the
-guard) and under them the words of the row picked, from its script
-(`character::words_of`), the numbers faint on a line of their own and what it does under
-them; the weapon's to begin with. Each panel is as tall as what it holds. Arrows on both
-sides of the body, and the Left/Right (also Up/Down) keys, go to the previous and the
-next character, round the ends; `3 of 10` says which.
+**The stage** (`front/stage.rs`, 2026-12-24; it took the place of the selector of
+2026-10-09, `showcase.rs`) is what creation's first step and the characters share: a body
+in the middle of the frame, in the open over the scene (the paperdoll of LOOK.md 5,
+`paperdoll_open`: the body as the zone draws it, idle, facing the viewer at three quarters
+and turning slowly until it is dragged, with a word about dragging on a plate at its feet
+until somebody has); left of it **a card on paper** that says who it is; right of it **a
+panel on wood** that says what it is made of; **a strip at the top** on a plate that says
+where one is; **a strip at the bottom** on a plate with the row of faces to pick from and
+the button that leads on. The card and the panel are as tall as what they say, measured by
+a dry run before they are drawn, and say as much as the frame has room for: second lines
+are the first to go (`stage::most_that_fits`), so a 640 by 360-dot frame holds every body.
+Every word stands on a plate, a panel or paper: none on the scene.
 
-The strip at the bottom holds the buttons: **Play** (also Enter; half as wide again as
-the others, `showcase::lead_buttons`), **New character** (off when the account has its
-ten), **Log out**, **Quit**, and a line under them for the notice. The one played last is shown first. An account with no characters goes to 4.3
-at once. Before the hub's content has come the panels say so and the body stands
-without its props (the names of its abilities are the content's).
+**The characters** (`front/roster.rs`; the screen is `characters`). The one picked stands on
+the stage with the model and the things the hub's list names (HUB.md 3.9).
+
+- **The card**: its name (in the head face: a name is a person's, and the title faces lack
+  letters), its body and control style (`Elder, Classic`), **Unbound** or **Bound** with the
+  line that says what that means (START.md 3.1), the stage it stands at with what to do
+  there (`Stage 2 of 7: The Yard`; the count is the pack's `stages`, never a literal; "The
+  journey is walked." after the last), where it was last (`Last seen in the Town.`, or that
+  it is not in the world yet), how long it was played, and what is in its hands.
+- **The panel**: the journey's stages in their order, the ones behind it ticked, the one it
+  stands at marked.
+- **The strip at the top**: "Your characters"; **New character** (`roster.new_character`;
+  off with its reason when the account has its ten), **Log out** (`roster.log_out`), **Quit**
+  (the desktop only).
+- **The strip at the bottom**: the characters' faces with their names
+  (`roster.character.<name>`; a click picks, the arrows go round the ends), **Play**
+  (`roster.play`; also Enter), and a line for what is being asked and for a refusal.
+
+The one played last is shown first. An account with no characters goes to 4.3 at once.
 
 Play asks the hub to enter with no zone named (7): where the character was if that zone is
-open to it, otherwise the start zone. A refusal (the zone is full, a trial is asked for,
-banned meanwhile) is said in the strip. A character that a zone has not finished putting
-away is refused as busy: the entry is asked for again every second, twenty times, and the
-screen says what it waits for.
+open to it, otherwise the start zone. A refusal (nowhere is open, a place that asks for a
+stage, banned meanwhile) is said in the strip, in a sentence of the words table. A character
+that a zone has not finished putting away is refused as busy: the entry is asked for again
+every second, twenty times, and the screen says what it waits for.
 
 After a zone, the list is asked for again every second until no character is listed as
 being in one (the zone's last save), behind the screen: buttons stay on meanwhile, the one
 that was shown stays shown, and a click on Play is made as soon as the list has come.
 
-### 4.3 New character
+Rejected (2026-12-24): the selector's panels of 2026-10-09 (`STR 17  blows x1.28`, the
+kit's rows with `a swing of 72 u`, the ribbon `striker  |  water  |  action mode`): the
+review's top finding was that the first screens speak the engine's language (UX-01, CA-18).
+What a build comes to in numbers is the character window's (4.5).
 
-The same selector over the hub's preset builds (the **archetypes**): the **blurb** (one
-or two lines of plain words from the content, at most 160 characters) under the ribbon,
-a row of their names under it with the one shown edged in gold (`Ui::mark`; the
-editor's "start from" row marks its preset the same way), and the arrows and keys cycle
-them; the body stands with the archetype's weapon and guard. The strip
-at the bottom holds the **name** field (7) with **Create**, **Back** and **Quit** beside
-it; an account with no character yet has **Log out** where the others have Back. No
-numbers to spend here: the point-buy (MATRIX.md 9) is the character's page in the game,
-and a build can be changed later anyway (PLAN.md 3.1). **Create** (also Enter) makes the
-character and shows it in 4.2; the hub's rule for names is said before it is asked. The
-archetypes are asked for again every second while they are missing (a request can be
-lost).
+### 4.3 A new character: three steps
 
-On a phone (780 x 360 units at touch scale) the panels keep their width, the kit's list
-scrolls and the body is what is left in the middle: nothing is cut.
+Creation is identity (START.md 3): the body, the control style, the name. One screen state,
+`Screen::Create(step)`, three steps, each a screen of its own for a script (`create body`,
+`create style`, `create name`); the strip at the top shows the three with the one being
+taken lit and the ones done marked (`ui.steps`, `create.steps.<n>`). **Next** and **Back** keep everything chosen; Escape is
+Back. Points and elements are not asked for: the character starts with its body's suggested
+spread and element and may change them freely until the rite (4.5). The body shown always
+wears what the picked body starts with in the picked style, made again on every change of
+either (`Front::dress`), so nothing of another choice stays in its hands.
 
-Why one at a time (the director, 2026-10-09: "having full character show up (equipped)
-in the whole center of the screen with stats on left and skills on right ... arrows left
-and right to switch"): a class is chosen by what it looks like and what it does, which
-a row of six names and a line of facts never showed; and the screen is the same on a
-phone, where a list of six with a paragraph under it did not fit.
+**1. Who are you?** (`front/create.rs`.) Valid as it opens: a body is picked and **Next**
+(`create.next`; also Enter) is lit. The stage of 4.2 with the bodies' faces in the row
+(`create.body.<key>`; a face's tip says who it is in a line; the arrows go round the ends;
+a click gives the keyboard back to Next). The card: the body's name in the display face,
+who it is in plain words (the blurb: sex, age and build, frankly), **what it starts with**
+(its weapon and what its left hand holds, read from `BodyDef::start`, by the table's names
+with the item's own line under each; its body skill), and its suggested element (or that it
+has none to begin with), with the word that it can be changed until the rite. The panel:
+the five attributes by their names with **five pips and a word** each (weak, low, fair,
+good, great: from the body's floors, 3 is one pip, 4 two, 5 and 6 three, 7 and 8 four, 9
+five), what each is for where there is room, what the body is good and weak at
+(`body.<key>.good`, `weak`), the word that the thirty points are placed for it and may be
+moved until the rite, and how it fights best. **No number, no frame, no group, no control
+style on this step.** Under the faces: the body and the name are for good. The button at the
+left is **Back** to the characters, or **Log out** for an account that has none.
+
+**2. How do you play?** (`front/style.rs`.) One choice of three (`create.style.action`,
+`.rpg`, `.fps`; the arrows move it) across the top of three cards, the one picked edged in
+gold; the body's own style is picked as the step opens and its card says "Suggested for
+this body". Each card: one sentence (`style.<mode>.line`), four rows of what the hands do,
+each with its keys as key caps from the action map (`keys::cap`: a browser's Ctrl and Shift
+show by themselves, and nothing here writes a key's name), and what this body holds in that
+style: in First Person the firearm and its shot (`ContentPack::start`), in the hand when
+the body's own weapon is none that shoots, in the inventory beside one that does
+(`stage::Arrival`, the rule of the hub's grant, `gm-hub/src/starter.rs`: a weapon's model
+that a firearm or a shooting blow holds). **On a touch device Classic is first and picked,
+and the other two say that they are best with a mouse and a keyboard.** Under the cards:
+any will do, the Yard lets one switch until the rite. Not built: the mockup's still at the
+top of each card (a clip's place): there are no stills yet, and an empty frame says nothing.
+
+**3. Your name.** (`front/name.rs`.) A window, the body beside it as it will arrive, with
+the name over it as it is typed. The field has the keyboard (`create.name`). The name is
+held to the hub's own rule as it is typed (`gm_hub_proto::names::check_name`: said at once,
+in a sentence) and, 400 ms after the last letter, asked about at the hub (`NameFree`, 7: by
+the trimmed name, never the same name twice; an answer about a name since changed is
+dropped; a hub that is busy is not asked about that name again). The line under the field
+says "Checking...", "Vesna is free." or why not. Under it: **what you begin as** (the face,
+the name, body and style) and **what you arrive with** (what is held, what is carried, the
+bandages, the shot, the purse: `stage::Arrival` again, so the card cannot promise what the
+grant does not give; a test holds it to the table of the hub's own test); the purse stands
+under the skin's coin, not under an item's picture. **Begin** (`create.begin`; also Enter)
+is the gold button, and gold says "go": it is off, with why beside it, while there is no
+name, while the name is no name by the rule, while the hub is being asked and when the name
+is taken; it is lit for a name the hub called free, and for one it would not say anything
+about (it was busy: Begin asks in earnest). (As first merged, 2026-12-24, it was lit from the
+first frame and a press was refused under the field: the review's first follow-up.) It sends
+`CreateCharacter` with `BuildChoice::Body`: the body's key, the style, the body's suggested
+attributes and element, no skill slotted (the hub refuses a custom build and a slotted one
+at creation). **On the hub's `Character` the entry is asked for at once** and the screen is
+4.4's until the body is in the world: the list of characters is not shown on the way, and
+an account's first character never sees it. A refused name is said under the field and goes
+when the name is changed; a refused entry shows the characters, with the reason.
+
+The bodies are asked for again every second while they are missing (a request can be
+lost); the first step says so and Next is off meanwhile.
+
+Rejected: the points' screen after the body (2026-10-19 to 2026-12-24: thirty points and
+the elements placed for good before the first step; START.md 3); a name on the first step
+(a newcomer was asked what to be called before seeing who); showing the list after Create
+(one more screen between a new player and the world). Not built: the mockup's "Suggest one"
+beside the field (the game has no list of names).
 
 ### 4.4 Entering
 
-"entering <zone>, waiting for the zone", and **Cancel** (also Escape), which hangs up and
-shows the characters. The screen steps aside when the body is in the zone: the content,
+"Entering the Town...", on a plate (the place by its name with its article; "Looking for a
+way in..." until the hub has named it: a new character is on its way before that), and
+**Cancel** (also Escape), which hangs up and shows the characters. The screen steps aside when the body is in the zone: the content,
 the map and the first snapshot of the own body are here (until 2026-12-24 the content was
 enough, and the frames until the snapshot were drawn from the map's origin). A zone that refuses, or a map
 this client does not have, brings the characters back with the reason.
@@ -505,6 +598,9 @@ as the nearest step and stays what it was until a step is taken), and a box, *In
 up and down*. A minus or a plus at its end is off and says so. *Text size*: one of four
 side by side, *Fits the window* or *Small*, *Medium*, *Large* (the scales 1 to 3; a file
 that says 4 is shown as the largest; a size the window has no room for gives way, 3).
+*World detail*: one of three side by side, *Fits the device*, *Low* or *High*: how fine
+the maps' surfaces are drawn (`world_detail`; CONTENT.md 15.2); it holds from the next
+place entered, and a phone is drawn at the low one whatever it says.
 *Fullscreen*, a box (not in a browser: there it is a row of the menu, which asks the
 page). Applied at once and saved within a second. Every button pressed on any screen
 clicks (SOUND.md 3). The window's close button and Escape go back to the menu.
@@ -687,7 +783,7 @@ client itself:
 |---|---|
 | `hub`, `hub_cert` | the hub's `host:port` and the file its certificate is in (the desktop) |
 | `email`, `character` | the last successful login and the character played last: remembered only when a person went through the screens |
-| `sensitivity`, `invert`, `fullscreen`, `ui_scale` | 4.6 (`third_person` is read and dropped since 2026-10-07: the camera is the character's mode's, MODES.md 2) |
+| `sensitivity`, `invert`, `fullscreen`, `ui_scale`, `world_detail` | 4.6 (`third_person` is read and dropped since 2026-10-07: the camera is the character's mode's, MODES.md 2) |
 | `volume`, `mute` | the sound (4.6, SOUND.md 3.2): 0 to 100 (70 to begin with), and off altogether |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
 
@@ -747,7 +843,8 @@ player's name in a list, a line of chat, a price.
 
 (The desktop client has more, for pictures and for the game itself: 9.1.)
 
-Screens are named `login`, `characters`, `new character`, `entering`, `game`, `chat`,
+Screens are named `login`, `characters`, `create body`, `create style`, `create name`
+(`new character` and `new build` until 2026-12-24), `entering`, `game`, `chat`,
 `menu`, `travel`, `settings`, `keys`, `title`, `inventory`, `equipment` (the inventory
 with the bag's grid hidden, EQUIPMENT.md 4), `sheet` (the equipment with the stats beside it, 4.6), `storage`, `price`, `stall` (ITEMS.md 6),
 and `people`, `trade`, `tavern` (PARTY.md 8). A line that waits (`wait`, `expect`, `click`,

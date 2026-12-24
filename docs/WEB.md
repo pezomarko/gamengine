@@ -427,6 +427,63 @@ the native client):
   thread, **at most one model per frame**.
 - The GPU cap (`vram-mb`) is unchanged.
 
+### 4.1 The world's tiles (2026-12-24)
+
+The faces of a map wear tiles (CONTENT.md 15), and a browser gets them from the site,
+`assets/built/content/world/`, behind the frames (`gm-client` `art.rs`, `web/art_store.rs`):
+
+- **Before a map is built** only the pack's index is fetched (`world.gmw`, 5.5 KB, once a
+  session): which of the map's textures are tiles, and each one's average colour. The
+  first frame is drawn in those colours and waits for no tile.
+- **Then the map's files are streamed**, four in flight: every tile's base chain
+  (`<name>.gmt`, 256 a side, 43,696 bytes) and after all of those, where the device draws
+  it, the level above (`<name>.hi.gmt`, 512 a side, 131,080 bytes). The format is the
+  GPU's: BC1 where it has BC, ETC2 where it has ETC2 and no BC (`.etc.` files), BC1
+  decoded on the CPU where it has neither or is a CPU. A file's address carries the start
+  of its hash (`?v=`), so a browser's own HTTP cache never answers with an older file.
+- **Each file is held to the SHA-256 the index gives it**, whether it came from the site
+  or from the store, before it is read. One that fails is left out: its faces keep their
+  colour and the log says which.
+- **A file goes on the GPU the frame after it comes and is kept nowhere else.** While the
+  level above the base chain is on its way the array is looked at from its second level,
+  a whole 256 array; when every tile of the map has its first level the view moves to it.
+  So a surface is never sharp in the distance and flat at the feet.
+- **The store** is the Cache API's `gm-art-v1`, beside the models' `gm-models-v1`: a file
+  under `https://gm-cache.invalid/art/<file>/<sha256>`. A second visit reads every tile
+  from it and fetches none. There is no cap to keep (the whole pack in both formats is
+  11.5 MB; `[art] max_store_bytes_*` are 24 and 64 MiB); once a session the entries that
+  are no file of this pack are removed. A browser that refuses the cache or a write costs
+  the next visit a fetch and nothing else. Offline pages have this store too (the models'
+  needs a hub).
+- **The tier**: a phone or a tablet (the page's coarse pointer) is never sent the level
+  above, whatever the settings say, because that is what its art budget is counted on
+  (CONTENT.md 4); a CPU adapter is not either unless the player asks ("the world's
+  detail: high"); "low" keeps anything to the base chain. The page's `texture-tier` forces
+  it for the gates.
+- **What an interface shows** is `art::progress()`: files and bytes the map in front
+  asked for and those that are here. The report line carries them (`art_wanted`,
+  `art_here`, `art_hi`, `art_wanted_bytes`, `art_here_bytes`, and `art_net_bytes`, this
+  session's bytes of tiles over the network), and `scripts/check-web.sh` holds them: all
+  of a map's files come; the phone page gets none of the level above; a second visit to
+  the town with the same profile fetches nothing and its first frame is inside the
+  budget.
+
+Run in headless Chromium (2026-12-24, `scripts/web-run.mjs`, the town's offline walk; the
+machine was at a load of 320 to 370 with fourteen other builds, so the times are of that
+hour and the bytes and counts are what to read):
+
+| | Files | Bytes | Over the network | First frame |
+|---|---|---|---|---|
+| WebGL2 on the software GPU, first visit (256, decoded) | 22 | 961,312 | 917,616 by the report at 20 s (21 files), the rest after | 3,402 ms |
+| the same, second visit, the same profile | 22 | 961,312 | 0 | 2,268 ms |
+| WebGPU on the iGPU, a desktop (512, BC1) | 44, 22 of them the level above | 3,845,072 | 3,845,072 | 2,932 ms |
+| WebGPU on the iGPU, as a phone (`--mobile`: 256, BC1) | 22, none of the level above | 961,312 | 961,312 | 3,618 ms |
+
+Before this section the page fetched the 22 base chains one after another before the map
+was built, and nothing was drawn until the last had come; now the first frame waits for
+5.5 KB. A page served without the tiles' files draws the town whole in its average
+colours and lightmaps, and says in the log which files did not come.
+
 ## 5. The page
 
 `index.html` holds a stage with a canvas (`role="application"`, labelled with the game's
@@ -537,7 +594,10 @@ The zone's map is fetched as `assets/maps/NAME.bsp?v=<the hash the zone told>` (
 `.lit` the same): a browser that cached last build's map under the plain name — the
 director met it on 2026-10-06, the town rebuilt with its trainer and dummy, "this site's
 copy of the zone's map is another build" from the LAN — has nothing under the stamped one.
-The page's first map (the `map` link option, offline) has no hash and is fetched plain.
+The page's first map (the title scene behind the login, CLIENT.md 2; the `map` link option,
+offline) has no hash and is fetched plain. Should its two files be of two builds, or one not
+be read, both are asked for once more under a name nothing has cached (2026-12-24: the title
+scene changes with the art, and a `.lit` of another build stopped the page).
 
 ## 6. Security notes
 
@@ -598,9 +658,9 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 
 | What | Budget | Measured |
 |---|---|---|
-| `gm-client-webgpu_bg.wasm` | 1 MiB; **2 MiB from Phase 14** (below) | 905,937 bytes |
+| `gm-client-webgpu_bg.wasm` | 1 MiB; **2 MiB from Phase 14** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1) |
 | the same, brotli -q 11 | 384 KiB; **768 KiB from Phase 14** | 298,756 bytes |
-| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below) | 2,899,339 bytes |
+| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
 | the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23** | 871,977 bytes |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
 | navigation to the first frame, loopback | 3 s | 142–192 ms (WebGPU), 258–292 ms (WebGL2) |
@@ -617,8 +677,14 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 The browser sends 6.6 KB/s where a native client sends 5.5: HTTP/3 datagram framing and
 Chromium's acknowledgement pattern, counted by the zone's QUIC statistics.
 
-The whole first download of the WebGPU build, compressed: 299 KB of `.wasm`, about 25 KB of
-JavaScript and HTML, and the arena's 0.4 MB map with its lightmaps.
+The whole first download of the WebGPU build, compressed, was 299 KB of `.wasm`, about
+25 KB of JavaScript and HTML, and the arena's 0.4 MB map with its lightmaps (2026-10).
+On 2026-12-24 the `.wasm` is 558 KB compressed (1,122,924 for WebGL2), a map is 0.4 to
+1.3 MB, and before the first frame the world's art is the pack's index alone, 5.5 KB;
+behind it come the tiles the map wears (4.1): 0.96 MB for the town on a phone or a
+software GPU, 3.8 MB on a desktop GPU, none of it on a second visit. The stream and its
+store added 19,525 bytes to the WebGPU `.wasm` and 20,217 to the WebGL2 one (CI's `sizes`
+job against main the same day).
 
 **The megabyte, raised (2026-10-03).** With 39,111 bytes left after Phase 13 and a phase of
 screens ahead (LOOK.md), the director allowed the WebGPU build "double or triple, as long

@@ -13,9 +13,11 @@ mod mapbuild;
 mod mapcheck;
 mod mapgen;
 mod model;
+mod propsmap;
 mod replay;
 mod scenery;
 mod tiles;
+mod title;
 mod town;
 mod vocab;
 mod wad;
@@ -209,6 +211,13 @@ enum MapCmd {
         #[arg(long)]
         check: bool,
     },
+    /// Write the generated title scene: the road at dusk behind the front screens.
+    GenTitle {
+        #[arg(long, default_value = "assets/maps/src/title.map")]
+        out: PathBuf,
+        #[arg(long)]
+        check: bool,
+    },
     /// Write the vocabulary's proving ground: one of everything a generator can write,
     /// compiled for the tests (docs/BUILDING.md, "Maps").
     GenVocab {
@@ -216,6 +225,12 @@ enum MapCmd {
         out: PathBuf,
         #[arg(long)]
         check: bool,
+    },
+    /// Write the props' showing ground: every model of the scenery table in a sunlit
+    /// court (LOOK.md 16). Not a game map: build it to look at the pack or to bench it.
+    GenProps {
+        #[arg(long, default_value = "target/maps/props.map")]
+        out: PathBuf,
     },
     /// Check compiled maps: every entity is of the vocabulary and has its keys, goals and
     /// places are named once, props name models of the scenery list, every place a body is
@@ -332,7 +347,9 @@ fn map(cmd: MapCmd) -> Result<()> {
         MapCmd::GenDungeon { out, check } => {
             generated("dungeon", &dungeon::generate(), &out, check)
         }
+        MapCmd::GenTitle { out, check } => generated("title", &title::generate(), &out, check),
         MapCmd::GenVocab { out, check } => generated("vocab", &vocab::generate(), &out, check),
+        MapCmd::GenProps { out } => generated("props", &propsmap::generate(), &out, false),
         MapCmd::Check {
             maps,
             scenery,

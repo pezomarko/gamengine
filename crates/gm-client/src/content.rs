@@ -112,6 +112,12 @@ impl Content {
         }
     }
 
+    /// Where the bundle is: a directory natively, a URL prefix in a browser (the world's
+    /// pack is under it: scenery.rs).
+    pub fn base(&self) -> &str {
+        &self.base
+    }
+
     /// Fetch the ETC2 variants (or the BC1 files) from here on: what the GPU samples.
     pub fn prefer(&mut self, wanted: TextureFormat) {
         self.wanted = wanted;

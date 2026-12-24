@@ -46,6 +46,8 @@ pub struct WorldMesh {
     pub surfaces: Vec<Surface>,
     /// The map's air (LOOK.md 14): its sky, its sun and its fog.
     pub air: gm_bsp::Atmosphere,
+    /// The rooms that have fog of their own (LOOK.md 14.7).
+    pub rooms: Vec<gm_bsp::RoomFog>,
 }
 
 /// What a texture of the map is drawn from.
@@ -348,6 +350,7 @@ pub fn build(bsp: &Bsp, pal: &Palette) -> WorldMesh {
         },
         surfaces,
         air: bsp.atmosphere(),
+        rooms: bsp.room_fogs(),
     }
 }
 
