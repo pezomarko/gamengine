@@ -175,7 +175,7 @@ kind = "weapon"
 strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "crossbow"
-fit = { turn = [0, 100, 0], scale = 0.7 }
+fit = { turn = [100, 0, 90], scale = 0.7 }   # along the arm, its prod level: rolled a quarter about its bore (2026-12-24: it lay on edge, the prod upright)
 fit_view = { turn = [0, -100, 0] }
 
 [[template]]

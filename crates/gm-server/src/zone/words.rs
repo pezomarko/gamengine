@@ -44,6 +44,12 @@ pub const BODY_FOR_KEEPS: &str = "a body is for keeps: only its points, elements
 pub const NOTHING_BOUGHT: &str =
     "nothing is bought: a build is its points, its elements and its mode";
 
+/// A pass the hub could not be given (START.md 5): the fight was won and is not on the
+/// books. `name`: the trial's.
+pub fn pass_not_recorded(name: &str) -> String {
+    format!("{name}: your pass could not be recorded (the hub did not take it). Fight it again.")
+}
+
 // ---------- the words table (WORDS.md 7.4) ----------
 //
 // The zone's sentences come from the table the client draws from: `w(W::Said…)` for one

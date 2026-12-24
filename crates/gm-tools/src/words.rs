@@ -270,13 +270,10 @@ mod tests {
         let table = std::fs::read_to_string(root.join("assets/words/en.toml")).unwrap();
         let json = crate::web::page_json(&source::flatten(&table).unwrap());
         let json: std::collections::BTreeMap<String, String> = serde_json::from_str(&json).unwrap();
-        // The native login's lines the page already asks for, which arrive with the
-        // package that writes them (UI-08, branch ui/creation): hidden until then.
-        let later = ["ui.login.pitch", "ui.login.pitch_more", "ui.login.asking"];
         let mut named = 0;
         let mut ask = |key: &str, by: &str| {
             assert!(
-                json.contains_key(key) || later.contains(&key),
+                json.contains_key(key),
                 "{by} asks for {key:?}, which the page's JSON lacks"
             );
             named += 1;

@@ -560,6 +560,15 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   stance while its weapon rests on its back and no longer once it is drawn (LOOK.md 6.7).
   The stride goes by nobody's look: people walk alike. The tool refuses a `model` that is
   no look of the content.
+- **Nobody is seen in the bind pose** (2026-12-24). A stance without a row is the
+  procedural pose, never the rig as it was bound; a test holds it (`gm-tools`,
+  `no_stance_of_any_hold_is_the_bind_pose`: every frame, every stance a zone reports of a
+  body on its feet, every hold in either hand, with the clips and without: both arms are
+  more than 15 degrees from where they were bound). What the director saw as "arms held
+  out" on a bot in the town was the library's idle itself, which stands with its arms a
+  hand's breadth off its sides: the `idle` clip turns each upper arm 13 degrees in (and
+  the free arm of `idle_blade`), so that everybody without a row of their own stands with
+  their arms at their sides.
 - **A thing** (2026-12-24: a look some creature's row calls `rigid`, the Yard's straw
   dummy) plays no clip at all: it stands as it was made in every stance, without breath,
   stride, crouch or look, reels by the procedural stagger and falls by the procedural
@@ -598,7 +607,7 @@ procedural pose for the same moments.
 | `shield_up` | library | a shield's guard and parry | the shield before the chest, standing; the procedural one held it edge on beside the head |
 | `hit` | library, laid over | the stagger | a nod of the head over the procedural reel; a small gain |
 | `drink` | library | using an item | the left hand to the mouth, the weapon kept |
-| `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run |
+| `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run. Since 2026-12-24 the two-hander's head lies beside the left shoulder and not before the face (it hid the Brute's on the creation screen) |
 | `arms_folded` | library | at ease: the smith (his hammer in his fist), the supplier, the second weapons' seller, the sparring master and nobody else | arms crossed on the chest, the weight on one leg; the smith's hammer stands over his shoulder out of the fold, which reads as a smith's |
 | `talk` | library | at ease: the weapons' seller and the fine goods' seller | the hands before the body, turning as somebody's who is telling a price; it loops in three seconds and is the same sentence every time |
 | `akimbo` | keyed | at ease: the armour's seller, the lent Ironclad | the hands on the belt, elbows out and a little back; keyed on the idle, so the body breathes and the arms do not |

@@ -53,10 +53,15 @@
 #           or a guard of a body that covers ground, the legs are the stride's.
 # [holds]   the props of each hold, by prop key; a prop in no list is `other`.
 
+# The library's idle stands with its arms a hand's breadth off its sides, as a man ready for
+# something: beside dressed people at ease it read as "arms held out" (the director,
+# 2026-12-24). They hang at the sides here: each upper arm turned 13 degrees in, in every
+# frame, so the breath is the library's.
 [[clip]]
 key = "idle"
 source = "ual1:Idle_Loop"
 loop = true
+turn = { upper_arm_r = "rx(13)", upper_arm_l = "rx(-13)" }
 
 [[clip]]
 key = "walk"
@@ -293,6 +298,7 @@ left_hand = { on = "along", at = [[0.0, -3], [0.20, -19], [0.24, -19], [0.33, -2
 key = "idle_blade"
 source = "ual1:Idle_Loop"
 loop = true
+turn = { upper_arm_l = "rx(-13)" }
 pose = [{ at = 0.0, upper_arm_r = "ry(-12) rx(74)", forearm_r = "rz(55)" }]
 
 # A two-hander carried across the body in both hands, its head over the left shoulder.
@@ -301,7 +307,7 @@ key = "idle_heavy"
 source = "ual1:Idle_Loop"
 loop = true
 pose = [{ at = 0.0, upper_arm_r = "ry(-10) rx(80)", forearm_r = "rz(70)" }]
-point = { on = "across", at = 0.0, to = [0.25, 0.75, 0.6] }
+point = { on = "across", at = 0.0, to = [0.2, 0.92, 0.34] }
 left_hand = { on = "across", at = 11 }
 
 # A spear in both hands, its point up and forward.

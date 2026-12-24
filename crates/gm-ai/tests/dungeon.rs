@@ -35,15 +35,31 @@ fn dungeon() -> (Bsp, Vec3, f32, Vec<CreatureSpawn>) {
     (bsp, spawn, yaw, posts)
 }
 
+/// What the leader does once its orders are given.
+#[derive(Clone, Copy, PartialEq)]
+enum Leader {
+    /// Keeps out of sight and commands.
+    Back,
+    /// Fights with its own kit.
+    Fights,
+    /// Walks into the fight and does nothing there.
+    Stands,
+}
+
 fn run(squad: &[&str], commander: &str, fights: bool, seed: u64, max_secs: u32) -> Outcome {
+    let leader = if fights { Leader::Fights } else { Leader::Back };
+    run_as(squad, commander, leader, seed, max_secs)
+}
+
+fn run_as(squad: &[&str], commander: &str, leader: Leader, seed: u64, max_secs: u32) -> Outcome {
     let split = std::env::var("GM_FOCUS").is_err();
-    run_tuned(squad, commander, fights, seed, max_secs, None, split)
+    run_tuned(squad, commander, leader, seed, max_secs, None, split)
 }
 
 fn run_tuned(
     squad: &[&str],
     commander: &str,
-    fights: bool,
+    leader: Leader,
     seed: u64,
     max_secs: u32,
     tune: Option<&dyn Fn(&mut ContentPack)>,
@@ -58,7 +74,8 @@ fn run_tuned(
         posts,
         squad,
         commander,
-        fights,
+        fights: leader == Leader::Fights,
+        stands: leader == Leader::Stands,
         seed,
         max_secs,
         boss_health: None,
@@ -89,7 +106,15 @@ fn gate_tuning_matrix() {
             let (mut clean, mut deaths, mut resets, mut secs) = (0, 0, 0, 0);
             let seeds = 24;
             for seed in 1..=seeds {
-                let o = run_tuned(&REFERENCE, "blade", false, seed, 150, Some(&tune), split);
+                let o = run_tuned(
+                    &REFERENCE,
+                    "blade",
+                    Leader::Back,
+                    seed,
+                    150,
+                    Some(&tune),
+                    split,
+                );
                 // The gate alone: what happened before the Warden was engaged.
                 let gate = o.cleared_in("gate");
                 if gate.is_some() && o.resets == 0 {
@@ -107,6 +132,101 @@ fn gate_tuning_matrix() {
     }
 }
 
+/// The ladder's steps and the Warden, in the order a run meets them.
+const STEPS: [&str; 4] = ["gate", "hall", "antechamber", "warden"];
+
+/// The eight bodies a new character is one of.
+const BODIES: &str = "brute,veteran,soldier,huntress,sorceress,elder,whelp,thief";
+
+/// The measure behind `own` (START.md 5): a new character of each body, with the weapon
+/// it was given and no armour, beside the three lent recruits: its part of its party's
+/// work (`Standing::own`: damage dealt, healing credited, blows taken) and whether the
+/// last blow was its own, per step, over seeds; and the same of a leader who never acts,
+/// standing back and standing in the fight. Not a gate. Lines that begin with `M` are
+/// for a script: `M <who> <leader> <step> <seed> <part per mille> <last blow 0|1>
+/// <secs>`.
+///
+/// `GM_BODIES=soldier,elder GM_LEADERS=fights,stands,back GM_SEEDS=8 cargo test -p gm-ai
+/// --test dungeon -- --ignored --nocapture own_part`; `preset:blade` among the bodies
+/// is a preset's full kit.
+#[test]
+#[ignore]
+fn own_part_of_a_starter_beside_three_recruits() {
+    let bodies = std::env::var("GM_BODIES").unwrap_or_else(|_| BODIES.into());
+    let leaders = std::env::var("GM_LEADERS").unwrap_or_else(|_| "fights".into());
+    let seeds: u64 = std::env::var("GM_SEEDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(8);
+    for how in leaders.split(',') {
+        let leader = match how {
+            "fights" => Leader::Fights,
+            "stands" => Leader::Stands,
+            "back" => Leader::Back,
+            other => panic!("GM_LEADERS: {other:?}"),
+        };
+        for body in bodies.split(',') {
+            let who = body
+                .strip_prefix("preset:")
+                .map_or_else(|| format!("body:{body}"), str::to_string);
+            let (mut done, mut deaths, mut led) = (0, 0, 0);
+            for seed in 1..=seeds {
+                let o = run_as(&REFERENCE, &who, leader, seed, 900);
+                done += o.done as u32;
+                deaths += o.party_deaths;
+                led += o.passed("warden_leader") as u32;
+                let mut line = format!("{body} {how} seed {seed}:");
+                for step in STEPS {
+                    let Some((_, s)) = o.standings.iter().find(|(k, _)| k == step) else {
+                        line.push_str(&format!(" {step} -"));
+                        continue;
+                    };
+                    println!(
+                        "M {body} {how} {step} {seed} {} {} {}",
+                        s.own, s.last_blow as u8, s.secs
+                    );
+                    line.push_str(&format!(
+                        " {step} {:.1}%{} {}s",
+                        s.own as f32 / 10.0,
+                        if s.last_blow { " last" } else { "" },
+                        s.secs
+                    ));
+                }
+                println!(
+                    "{line} | done {} resets {} deaths {}",
+                    o.done, o.resets, o.party_deaths
+                );
+            }
+            println!(
+                "{body} {how}: {done} of {seeds} runs cleared the dungeon, {deaths} party deaths, the leader's trial passed in {led}"
+            );
+        }
+    }
+}
+
+/// A new character of every body, played by the raider brain, passes what the Gate and the
+/// Warden ask of its own hand (START.md 5) in at least seven runs of eight. A few seconds a
+/// body in release, minutes in debug: the journey gate runs it (`scripts/check-journey.sh`).
+#[test]
+#[ignore]
+fn every_starter_passes_the_gate_and_the_warden() {
+    let mut short = Vec::new();
+    for body in BODIES.split(',') {
+        let (mut gate, mut warden) = (0, 0);
+        for seed in 1..=8 {
+            let who = format!("body:{body}");
+            let o = run_as(&REFERENCE, &who, Leader::Fights, seed, 900);
+            gate += o.passed("gate") as u32;
+            warden += o.passed("warden") as u32;
+        }
+        println!("{body}: the Gate {gate} of 8, the Warden {warden} of 8");
+        if gate < 7 || warden < 7 {
+            short.push(body);
+        }
+    }
+    assert!(short.is_empty(), "under seven of eight: {short:?}");
+}
+
 #[test]
 fn a_lone_player_with_three_companions_clears_the_dungeon() {
     let seeds: Vec<u64> = match std::env::var("GM_SEED").ok().and_then(|v| v.parse().ok()) {
@@ -118,13 +238,20 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
     for &seed in &seeds {
         let o = run(&REFERENCE, "blade", false, seed, 720);
         report(&format!("dungeon seed {seed}"), &o);
-        // The steps always fall, each passing its trial; they give no loot.
+        // The steps always fall; they give no loot. This leader stands back and commands:
+        // its squad's work is not its own, and the Gate, where its own part is asked,
+        // does not pass it (START.md 5). The Hall and the Antechamber ask nothing.
         for step in ["gate", "hall", "antechamber"] {
             assert!(
                 o.cleared_in(step).is_some(),
                 "seed {seed}: the {step} stands"
             );
-            assert!(o.passed(step), "seed {seed}: {step}: {:?}", o.trials);
+            let verdict = o.trials.iter().find(|(k, _, _)| k == step);
+            let as_asked = match step {
+                "gate" => verdict.is_some_and(|(_, ok, why)| !ok && why.contains("last blow")),
+                _ => verdict.is_some_and(|(_, ok, _)| *ok),
+            };
+            assert!(as_asked, "seed {seed}: {step}: {:?}", o.trials);
         }
         let Some(secs) = o.cleared_in("warden") else {
             continue;
@@ -144,7 +271,7 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
             "seed {seed}"
         );
         assert_eq!(*coin, 30, "seed {seed}");
-        assert!(o.passed("warden"), "seed {seed}: {:?}", o.trials);
+        assert!(!o.passed("warden"), "seed {seed}: {:?}", o.trials);
         // A leader who stayed back and commanded passes the leader's trial and no other.
         if o.party_deaths <= 1 && secs <= 300 {
             assert!(o.passed("warden_leader"), "seed {seed}: {:?}", o.trials);
@@ -178,6 +305,60 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
     assert!(
         (45..=300).contains(&slowest),
         "the slowest kill took {slowest} s"
+    );
+}
+
+/// The people gate, 2026-12-24 (the lane's first run with leaders who fight): two people
+/// in one party, each with a squad, both fighting. One of them pulls the Warden off his
+/// post; the other, arriving at the post, must not take it for cleared and walk out of
+/// the fight: nobody calls the raid done while the Warden lives, and the Warden's fall
+/// is both people's.
+#[test]
+fn two_people_who_fight_stay_until_the_warden_falls() {
+    let (bsp, spawn, yaw, posts) = dungeon();
+    let seeds: u64 = std::env::var("GM_SEEDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(4);
+    let mut fell = 0;
+    for seed in 1..=seeds {
+        let o = play(&Setup {
+            world: &bsp,
+            map: "dungeon",
+            spawn,
+            yaw,
+            posts: posts.clone(),
+            squad: &REFERENCE,
+            commander: "blade",
+            fights: true,
+            stands: false,
+            seed,
+            max_secs: 600,
+            boss_health: None,
+            tune: None,
+            split: true,
+            verbose: std::env::var("GM_VERBOSE").is_ok(),
+            ally: Some(common::Ally {
+                commander: "blade",
+                squad: &REFERENCE,
+                party: true,
+            }),
+        });
+        report(&format!("two people, seed {seed}"), &o);
+        assert!(
+            o.left_early.is_empty(),
+            "seed {seed}: a leader called the raid done while the Warden lived: {:?}",
+            o.left_early
+        );
+        if o.cleared_in("warden").is_some() {
+            fell += 1;
+            let passes = o.trials.iter().filter(|(k, ok, _)| k == "warden" && *ok);
+            assert_eq!(passes.count(), 2, "seed {seed}: {:?}", o.trials);
+        }
+    }
+    assert!(
+        fell * 4 >= seeds * 3,
+        "the Warden fell to the two in {fell} of {seeds} runs"
     );
 }
 

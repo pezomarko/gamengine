@@ -727,6 +727,70 @@ mod tests {
         }
     }
 
+    /// Nobody is ever seen in the bind pose (the director, 2026-12-24: "a body with no
+    /// clip must never show the bind pose"): whatever stance the zone reports of a body
+    /// that stands, strides or acts, with whatever in its hand, with the bundle's clips or
+    /// without them, both its arms are somewhere other than out at its sides as the rig
+    /// was bound. A stance without a row is the procedural pose, which is one too. (A
+    /// body on the ground may lie with its arms spread.)
+    #[test]
+    fn no_stance_of_any_hold_is_the_bind_pose() {
+        let (set, _, _) = official();
+        let dt = 1.0 / 60.0;
+        let mut holds = vec![hold::EMPTY, hold::OTHER];
+        holds.extend(set.holds.iter().map(|(_, h)| *h));
+        holds.sort_unstable();
+        holds.dedup();
+        for frame in rig::FRAMES {
+            let hips = rig::rest_pivots(frame)[bone::HIPS].z;
+            for state in anim::IDLE..=anim::SIT {
+                if matches!(state, anim::DEAD | anim::DOWN) {
+                    continue;
+                }
+                for &held in &holds {
+                    for clips in [Some(&set), None] {
+                        for off in [hold::EMPTY, set.hold_of("shield")] {
+                            let motion = Motion {
+                                clips,
+                                hold: held,
+                                off,
+                                ..Motion::NONE
+                            };
+                            let mut a = Animator::new(state);
+                            let mut pose = gm_model::Pose::REST;
+                            for _ in 0..90 {
+                                pose = a.advance_motion(
+                                    state,
+                                    false,
+                                    dt,
+                                    glam::Vec3::ZERO,
+                                    0.0,
+                                    hips,
+                                    0.0,
+                                    &motion,
+                                );
+                            }
+                            for (clavicle, arm) in [
+                                (bone::CLAVICLE_L, bone::UPPER_ARM_L),
+                                (bone::CLAVICLE_R, bone::UPPER_ARM_R),
+                            ] {
+                                let turned = (pose.rot[clavicle] * pose.rot[arm])
+                                    .angle_between(glam::Quat::IDENTITY)
+                                    .to_degrees();
+                                assert!(
+                                    turned > 15.0,
+                                    "{frame:?}, stance {state}, hold {held}, off {off}, clips {}: \
+                                     an arm is {turned:.0} degrees from the bind pose",
+                                    clips.is_some()
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fn shield_of(set: &ClipSet) -> Option<u8> {
         Some(set.hold_of("shield")).filter(|h| *h != hold::OTHER)
     }

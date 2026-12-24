@@ -234,11 +234,63 @@ After it the map points at what the world offers next: the arena, the smith, hir
 - **"The Gate opens the trick" was rejected**, though the first draft had it: the trick *is* the
   body skill, which is now there from the start. The Weapon skill moved to the Gate because at the
   Hall it would arrive after the fight it is for.
-- **The player's own share.** A trial of the ladder counts only for a character that dealt at
-  least a quarter of the damage (250 per mille), or struck the last blow. The lent squad used to
-  clear the ladder for a player who stood still (UX-18, SD-14, PM-11). The number is data, a trial
-  at a time (`own`). If fewer than 60% of measured runs pass at the Warden, it is lowered for the
-  Warden alone, before anything is changed in the recruits' minds.
+- **The player's own part** (decided 2026-12-24 on the measure of COMPANIONS.md 11; the first
+  text asked for "a quarter of the damage" at every step). The rule exists to stop the journey
+  being cleared **for** someone (the lent squad used to clear the ladder for a player who stood
+  still: UX-18, SD-14, PM-11). It is not a damage check.
+  - **Where it is asked**: at the Yard, at the Gate (the first room) and at the Warden (the long
+    fight). Nobody finishes the journey without them: the rite asks for all six stages. **The
+    Hall and the Antechamber ask nothing**, until they are measured with people: beside the lent
+    squad their fights last 6 to 30 seconds, and a newcomer with a bow who fumbles for fifteen
+    must not be sent back to a room whose foes are already dead.
+  - **What is asked**: that the character took part, or struck the last blow. The part is its own
+    work (the damage it dealt, the healing it is credited for, and the blows the creatures aimed
+    at it if it did either of the two: what the loot's split counts, of a body that acted)
+    against the same of its whole party: itself, its party's people, their lent companions. A
+    body that neither strikes nor heals has no part, wherever it stands and whatever hits it. Each
+    of a party's people is asked the same. The last blow makes any stage one's own.
+  - **How much** is data, a trial at a time (`own` in `trials.toml`, per mille; 0: not asked): **10
+    at the Yard, the Gate and the Warden** (decided 2026-12-24). The number's only job is to say
+    "you took part": a body that never acts sits at exactly 0 wherever it stands, so any number
+    above nothing keeps it out, and a higher one only walls the bodies that do least beside the
+    lent squad (at 20 a new Elder passed the Gate in 5 runs of 8). Nothing a player reads names a
+    fraction of its own: the tracker and the result card take the number from the data, and show
+    no part and no rule for a stage that asks nothing.
+  - **Measured** with the rule and the number as decided (offline, the real dungeon, 8 seeds a
+    body, a new character with the weapon it was given beside the three lent companions;
+    COMPANIONS.md 11 has all of it). Passes of 8 at the Gate and at the Warden:
+
+    | Body | Gate | Warden |
+    |---|---|---|
+    | Brute | 8 | 8 |
+    | Soldier | 8 | 7 of 7 |
+    | Thief | 8 | 8 |
+    | Whelp | 8 | 8 |
+    | Sorceress | 8 | 8 |
+    | Huntress | 8 | 7 of 7 |
+    | Veteran | 7 | 8 |
+    | Elder | 8 | 8 |
+
+    A leader who stands back, and one who stands in the fight and never acts: 0 of 8 at either,
+    with a part of exactly 0.
+  - Rejected: a quarter of the damage (an equal share among four, when the lent companions are
+    stronger than a new character: half the bodies could not reach it, and an Elder whose work is
+    mending earned nothing); one number for every stage (none keeps an idle body out and lets a
+    ranged newcomer through the short rooms); counting the blows an idle body takes (standing in
+    the shield-bearer's swings was worth more than a bow's work at the Gate); lowering the number
+    for the Warden alone (the gap was at every step).
+- **The passes are free of order; the rite is not** (decided 2026-12-24). The hub takes a pass
+  of any stage at any time: a friend carried to the Hall has the Hall, and loses nothing by it. A
+  cell of the kit waits all the same for the fought stages before its own (the Weapon skill for
+  the Yard), and opens the moment the missing one is passed. The order is asked for once, at
+  the bind: the rite is performed by a character that has passed the six stages before it (J5).
+  Rejected: refusing a pass whose earlier stage is missing (a party's newcomer would fight the
+  Hall for nothing).
+- **A pass is said when it is on the books.** The zone reports a pass to the hub until the hub
+  answers (as it reports a kill), the hub writes the pass, its pay and what it wakes in one
+  transaction, and only then is the player told; `first` and the reward on the result are the
+  hub's. A pass in the moment of leaving a zone still counts. A pass the hub could not be given is
+  said so, in words.
 - **Progress** is `Journey { passed, bound }`: the trials passed, and whether bound. The hub tells
   the zone, the zone the client; the character list has it too.
 - **Goals are in the maps.** A `gm_goal` named after the stage marks it. The client looks for the
@@ -324,7 +376,7 @@ looks and the text for behaviour.
 | Title and login | the name over a real scene; "Account name"; errors under the fields, in words | UI-08 |
 | Creation, three steps | body (words and five pips, no numbers), style, name checked as it is typed | UI-08 |
 | HUD on arrival and in a fight | the player's plate, a target only when there is one, the squad in words, the objective, the waypoint or an arrow at the edge, a prompt at a usable thing | UI-06 |
-| Unlock banner, stage result | the ability's icon, name, key and one line; own share and whether it counts | UI-07 |
+| Unlock banner, stage result | the ability's icon, name, key and one line; own part and whether it counts | UI-07 |
 | Death card | what killed you, up to three last hits, what to try; "Change my build" while unbound | UI-07 |
 | My character: Me, Gear, Skills, Journey | one window for five (UX-13); on Me, points are changed live and the next point's worth is shown before it is spent | UI-09 |
 | The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" | UI-11 |
@@ -590,9 +642,11 @@ Closed the same day by the owner: the Whelp's age (section 1).
   relative: 2.4 times the triangles cost between 0.5 and 2 ms of a frame with 100 bodies.
   MODELS.md 11 carries the pending line; `scripts/check-avatars.sh --gate-fps` on a quiet machine
   settles it.
-- **A starter character's own share against the Warden**, beside three recruits with full kits. It
-  may be well under a quarter, and then a long fight ends in "not passed". It is measured with
-  scripted newcomers after J3 and J4, before the rule ships.
+- **The own part with people at the keys.** The numbers of COMPANIONS.md 11 are the harness's
+  bot (2026-12-24): a floor. Since J8 it plays the ranged bodies from range, round its own
+  squad, and the Elder mends; the Antechamber still ends before some of them have done
+  anything. Whether the Hall and the Antechamber can ask for a part too waits for a measure
+  with people.
 - **First Person through the ladder is thin.** A musket has no Second move, no Weapon skill and no
   Essence form, so three unlocks bring its owner nothing. The banners say so, the Yard's shot is
   free and the Hall refills the pouch. Making it rich needs new abilities, which are out of scope.

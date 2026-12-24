@@ -450,9 +450,11 @@ impl Worn {
     };
 }
 
-/// The cells a character earns on the ladder (SKILLS.md 5), as bits of `Worn.locked`: the
-/// second move at the yard, the body's trick at the dungeon's gate, the weapon's spell in its
-/// hall. The signature needs the Essence.
+/// The cells a character earns on the ladder (SKILLS.md 5, START.md 5), as bits of
+/// `Worn.locked`: the second move at the Yard, the weapon's spell at the dungeon's Gate
+/// (`journey.toml` says which stage opens which: `opens`). The signature needs the
+/// Essence. The body skill is never locked: it was the Gate's until 2026-12-23 (`TRICK`,
+/// a bit nobody sets now and no kit reads; it goes with the last screen that names it).
 pub mod locked {
     pub const SECOND: u8 = 1;
     pub const TRICK: u8 = 2;
@@ -667,11 +669,9 @@ impl Build {
         if open(locked::SECOND) {
             out.push((worn.secondary.unwrap_or(self.secondary), Slot::Secondary));
         }
-        out.extend(
-            skill
-                .filter(|_| open(locked::TRICK))
-                .map(|i| (i, Slot::Active)),
-        );
+        // The body skill is the body's from the first second (START.md 4): no step of
+        // the ladder gives it, and none locks it.
+        out.extend(skill.map(|i| (i, Slot::Active)));
         // The weapon's spell (BODIES.md 7.2), after the body skill; a preset that holds
         // it among its own actives (the arena's frostweaver, the nova) has it once.
         out.extend(

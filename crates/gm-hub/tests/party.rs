@@ -17,6 +17,7 @@ use gm_hub::protocol::{
 };
 use gm_hub::{Db, HubClient, HubClientError, HubConfig, HubKey};
 use gm_net::transport::{Identity, hub_server_config};
+use gm_words::{W, say, w};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "party-test-secret";
@@ -412,13 +413,13 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
     // --- Who can be invited, and by whom.
     refused(
         town.invite(ana.id, "Nobody").await,
-        "nobody called Nobody is in the game",
+        &say(W::SaidPartyNotInGameText, &[("who", "Nobody".into())]),
     );
     refused(
         town.invite(ana.id, "Away").await,
-        "nobody called Away is in the game",
+        &say(W::SaidPartyNotInGameText, &[("who", "Away".into())]),
     );
-    refused(town.invite(ana.id, "ana").await, "that is you");
+    refused(town.invite(ana.id, "ana").await, w(W::SaidPartySelfText));
     // A zone speaks for the characters that play in it, and for no others.
     assert_eq!(
         dungeon.invite(ana.id, "Bojan").await,
@@ -444,20 +445,26 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
     assert_eq!(town.hears(invited(bojan.id)).await, "Ana");
     refused(
         town.invite(ana.id, "Bojan").await,
-        "Bojan has been asked already",
+        &say(W::SaidPartyAskedAlreadyText, &[("who", "Bojan".into())]),
     );
 
     // --- An answer: to an invitation that is there, once.
     refused(
         town.join(bojan.id, "Cvita").await,
-        "that invitation is gone",
+        w(W::SaidPartyInviteGoneText),
     );
-    refused(town.join(cvita.id, "Ana").await, "that invitation is gone");
+    refused(
+        town.join(cvita.id, "Ana").await,
+        w(W::SaidPartyInviteGoneText),
+    );
     let made = town.join(bojan.id, "Ana").await.unwrap();
     assert_eq!(names(&made), ["Ana", "Bojan"]);
     assert_eq!((made.party.leader, made.left.len()), (ana.id, 0));
     assert!(made.seq > 0);
-    refused(town.join(bojan.id, "Ana").await, "that invitation is gone");
+    refused(
+        town.join(bojan.id, "Ana").await,
+        w(W::SaidPartyInviteGoneText),
+    );
     // The asking zone has it in its answer, and is sent the notice too: an answer may be
     // late or lost, and the notice is the same news with the same number.
     assert_eq!(town.hears_news(made.seq).await, made);
@@ -470,7 +477,7 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
     assert_eq!(direct.reading(bojan.id).await.unwrap(), reading(&made));
     refused(
         town.invite(ana.id, "Bojan").await,
-        "Bojan is in the party already",
+        &say(W::SaidPartyAlreadyInText, &[("who", "Bojan".into())]),
     );
 
     // --- A claim carries it; a zone elsewhere is told of what changes.
@@ -489,7 +496,7 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
     // Only the leader invites, wherever the others are.
     refused(
         dungeon.invite(bojan.id, "Dane").await,
-        "only the party's leader invites",
+        w(W::SaidPartyLeaderInvitesText),
     );
 
     // --- Five at most, and an invitation is for a place there is: with three in the
@@ -499,15 +506,15 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
     }
     refused(
         town.invite(ana.id, "Filip").await,
-        "as many are asked as the party has room for: wait for an answer",
+        w(W::SaidPartyRoomAskedText),
     );
     town.join(dane.id, "Ana").await.unwrap();
     let five = town.join(ema.id, "Ana").await.unwrap();
     assert_eq!(five.party.members.len(), PARTY_MAX);
-    refused(town.invite(ana.id, "Filip").await, "the party is full");
+    refused(town.invite(ana.id, "Filip").await, w(W::SaidPartyFullText));
     refused(
         town.invite(ana.id, "Away").await,
-        "nobody called Away is in the game",
+        &say(W::SaidPartyNotInGameText, &[("who", "Away".into())]),
     );
     let four = town.leave(cvita.id).await.unwrap();
     assert_eq!(
@@ -524,13 +531,16 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
     town.invite(ana.id, "Filip").await.unwrap();
     let again = town.join(filip.id, "Ana").await.unwrap();
     assert_eq!(names(&again), ["Ana", "Bojan", "Dane", "Ema", "Filip"]);
-    refused(town.leave(cvita.id).await, "you are in no party");
+    refused(town.leave(cvita.id).await, w(W::SaidPartyNoneText));
     // Somebody in a party joins no other; the invitation stays where it was.
     town.invite(cvita.id, "Filip").await.unwrap();
-    refused(town.join(filip.id, "Cvita").await, "leave your party first");
+    refused(
+        town.join(filip.id, "Cvita").await,
+        w(W::SaidPartyLeaveFirstText),
+    );
     refused(
         town.invite(cvita.id, "Filip").await,
-        "Filip has been asked already",
+        &say(W::SaidPartyAskedAlreadyText, &[("who", "Filip".into())]),
     );
     tokio::time::sleep(Duration::from_millis(150)).await;
     for zone in [&dungeon, &town] {
@@ -548,16 +558,16 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
     // --- Removing: the leader's, by name.
     refused(
         dungeon.remove(bojan.id, "Dane").await,
-        "only the party's leader removes",
+        w(W::SaidPartyLeaderRemovesText),
     );
-    refused(town.remove(cvita.id, "Dane").await, "you are in no party");
+    refused(town.remove(cvita.id, "Dane").await, w(W::SaidPartyNoneText));
     refused(
         town.remove(ana.id, "Cvita").await,
-        "nobody called Cvita is in the party",
+        &say(W::SaidPartyNotInPartyText, &[("who", "Cvita".into())]),
     );
     refused(
         town.remove(ana.id, "Ana").await,
-        "that is you: leave instead",
+        w(W::SaidPartySelfRemoveText),
     );
     let removed = town.remove(ana.id, "dane").await.unwrap();
     assert_eq!(
@@ -592,12 +602,15 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
         })
         .await;
     assert_eq!(declined, (bojan.id, "Ana".to_string()));
-    refused(town.join(ana.id, "Bojan").await, "that invitation is gone");
+    refused(
+        town.join(ana.id, "Bojan").await,
+        w(W::SaidPartyInviteGoneText),
+    );
     // And it stays declined for its minute: the same one does not ask again at once,
     // and it holds none of the places that may wait for Ana.
     refused(
         dungeon.invite(bojan.id, "Ana").await,
-        "Ana has been asked already",
+        &say(W::SaidPartyAskedAlreadyText, &[("who", "Ana".into())]),
     );
     let waiting: i64 =
         sqlx::query_scalar("select count(*) from party_invites where to_id = $1 and declined")
@@ -646,17 +659,17 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
     town.quiet().await;
     refused(
         town.say(ana.id, SayTo::Party, "hello").await,
-        "you are in no party",
+        w(W::SaidPartyNoneText),
     );
     refused(
         town.say(ana.id, SayTo::Whisper("Away".into()), "hello")
             .await,
-        "nobody called Away is in the game",
+        &say(W::SaidPartyNotInGameText, &[("who", "Away".into())]),
     );
     refused(
         town.say(ana.id, SayTo::Whisper("Ana".into()), "hello")
             .await,
-        "that is you",
+        w(W::SaidWhisperSelfText),
     );
     refused(
         town.say(ema.id, SayTo::Party, "two\nlines").await,
@@ -820,7 +833,10 @@ async fn a_party_is_the_hub_s_and_every_zone_holds_what_the_hub_holds() {
         .execute(db.pool())
         .await
         .unwrap();
-    refused(town.join(dane.id, "Ema").await, "that invitation is gone");
+    refused(
+        town.join(dane.id, "Ema").await,
+        w(W::SaidPartyInviteGoneText),
+    );
     assert!(direct.sweep().await.unwrap().is_empty());
     let invites: i64 = sqlx::query_scalar("select count(*) from party_invites")
         .fetch_one(db.pool())

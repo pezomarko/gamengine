@@ -663,11 +663,12 @@ impl Avatars {
                 gm_model::pose::prop_attach(&info.pivots, &skin)
             };
             // And the off hand's (LOOK.md 6.5): a shield on `prop_l` with the left grip;
-            // sheathed, over the left shoulder crossing the right hand's, or a shield
-            // flat on the back over both (LOOK.md 6.7).
-            let left = if body.sheathed && body.off.is_some_and(|s| self.flat.contains(&s)) {
-                gm_model::pose::prop_attach_back_flat(&info.pivots, &skin)
-            } else if body.sheathed {
+            // sheathed, over the left shoulder crossing the right hand's. A shield and a
+            // focus (`flat`) stay on the arm, which hangs at the side out of a fight
+            // (LOOK.md 6.7, 2026-12-24: flat on the back a shield was all the camera
+            // behind a Soldier saw of him).
+            let on_arm = body.off.is_some_and(|s| self.flat.contains(&s));
+            let left = if body.sheathed && !on_arm {
                 gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
             } else {
                 gm_model::pose::prop_attach_left(&info.pivots, &skin)

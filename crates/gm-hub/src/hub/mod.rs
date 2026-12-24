@@ -263,7 +263,9 @@ pub async fn run_with_web(
     };
     let mut parties = Parties::new(db.pool().clone());
     parties.away = cfg.party_away;
-    let econ = Economy::new(db.pool().clone()).with_stacks(&cfg.items);
+    let econ = Economy::new(db.pool().clone())
+        .with_stacks(&cfg.items)
+        .with_ladder(&cfg.content);
     // The characters of before the starter kit (START.md 4), before anybody is let in.
     match econ
         .sweep_starters(&crate::starter::Starter::of(&cfg))
@@ -1479,6 +1481,26 @@ fn reading(r: crate::economy::Reading) -> GearReading {
             })
             .collect(),
     }
+}
+
+/// The stack the firearm of `template` is loaded from (MODES.md 11.1), if it is one: the
+/// `ammo` of the firearm ability that holds the template's model.
+fn ammo_of(hub: &Hub, template: &str) -> Option<String> {
+    let looks = &hub.cfg.looks;
+    let model = looks
+        .templates
+        .iter()
+        .find(|t| t.key == template)?
+        .model
+        .as_deref()?;
+    hub.cfg.content.abilities.iter().find_map(|def| {
+        let firearm = def.ability.firearm.as_ref()?;
+        looks
+            .abilities
+            .iter()
+            .any(|a| a.key == def.key && a.prop.as_deref() == Some(model))
+            .then(|| firearm.ammo.clone())
+    })
 }
 
 /// The form the Essence takes in a weapon of `template` (SKILLS.md 4).

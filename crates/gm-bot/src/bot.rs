@@ -23,6 +23,7 @@ use tokio::time::Instant;
 use tracing::{debug, info};
 
 use crate::brain::{Behaviour, Brain, View, counter_pick, dominant_enemy_aspects};
+use crate::journey::Newcomer;
 use crate::raid::{Raid, flood};
 use crate::stroll::Stroll;
 
@@ -136,6 +137,10 @@ pub struct BotReport {
     pub loot: Vec<String>,
     pub coin: u32,
     pub trials: Vec<(String, bool, String)>,
+    /// Every verdict as the zone told it in facts (`FromZone::TrialResult`), and what
+    /// its passes opened (`FromZone::Unlocked`: stage, cell, ability), in the order told.
+    pub results: Vec<gm_net::control::TrialResult>,
+    pub unlocked: Vec<(String, u8, Option<u16>)>,
     pub raid_done: bool,
     /// The zone took this bot's report (ANTICHEAT.md 5).
     pub report_accepted: bool,
@@ -147,6 +152,8 @@ pub struct BotReport {
     /// Bodies the zone announced as creatures, and the most seen with their health.
     pub creatures_announced: usize,
     pub creature_health_seen: usize,
+    /// A newcomer's stages in this zone (`Behaviour::Journey`).
+    pub journey: Option<crate::journey::JourneyReport>,
 }
 
 impl BotReport {
@@ -284,6 +291,8 @@ struct BotRun {
     /// The tick the raid was finished at: the loop runs two seconds more, for the last
     /// kill's loot and verdicts to arrive.
     raid_done_at: Option<u32>,
+    /// A newcomer thinks for itself, a dungeon's raid in it (`journey.rs`).
+    newcomer: Option<Newcomer>,
     /// The market's tiles; a vendor walks to its tile, a taken tile sends it to the next.
     tiles: Vec<glam::Vec3>,
     stall_tile: Option<u32>,
@@ -360,6 +369,8 @@ impl BotRun {
             other => anyhow::bail!("expected Content, got {other:?}"),
         };
         let rate = TickRate::new(hz as u32);
+        let newcomer = (cfg.behaviour == Behaviour::Journey)
+            .then(|| Newcomer::new(&world, &map_name, &pack, worn.locked, cfg.seed, rate.hz()));
         info!(name = %cfg.name, entity, hz, team, "bot joined");
         let say = cfg
             .say
@@ -370,7 +381,11 @@ impl BotRun {
         let mut brain = Brain::new(cfg.seed, cfg.behaviour);
         brain.hz = rate.hz();
         let aimer = crate::aim::Aimer::new(cfg.aim, cfg.seed);
-        let raid = (cfg.behaviour == Behaviour::Raid).then(|| Raid::new(&world, cfg.seed));
+        let raid = match cfg.behaviour {
+            Behaviour::Raid => Some(Raid::new(&world, cfg.seed)),
+            Behaviour::Yard => Some(Raid::of(&world, cfg.seed, Some("yard"))),
+            _ => None,
+        };
         let tiles: Vec<glam::Vec3> = world
             .stall_grids()
             .iter()
@@ -417,6 +432,7 @@ impl BotRun {
             reported: false,
             raid,
             raid_done_at: None,
+            newcomer,
             tiles,
             stall_tile,
             way,
@@ -474,11 +490,36 @@ impl BotRun {
         {
             return Flow::Stop;
         }
+        if self.newcomer.as_ref().is_some_and(|n| n.done()) {
+            return self.move_on().await;
+        }
+        Flow::Go
+    }
+
+    /// A newcomer with nothing left to do here asks to travel to where it was told to go
+    /// (again every three seconds, should it be refused), or is done.
+    async fn move_on(&mut self) -> Flow {
+        let Some(to) = &self.cfg.travel_to else {
+            return Flow::Stop;
+        };
+        if self.ticks.is_multiple_of(3 * self.rate.hz()) {
+            info!(name = %self.cfg.name, %to, "asking to travel");
+            let _ = control::send(&mut self.send, &FromClient::Travel(to.clone())).await;
+        }
         Flow::Go
     }
 
     /// What the body does this tick: the raid leader's mind, or the brain's.
     async fn think(&mut self, others: &[RenderEntity]) -> Input {
+        if let Some(newcomer) = self.newcomer.as_mut() {
+            let (input, say) =
+                newcomer.think(&self.client, others, &self.world, &self.pack, self.team);
+            for msg in say {
+                self.report.orders += matches!(msg, FromClient::Order { .. }) as u32;
+                let _ = control::send(&mut self.send, &msg).await;
+            }
+            return input;
+        }
         let Some(raid) = self.raid.as_mut() else {
             if let (Some((nav, navigator)), Some(goal)) = (self.way.as_mut(), self.brain.goal) {
                 let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
@@ -670,6 +711,9 @@ impl BotRun {
             Ok(Some(msg)) => msg,
             Ok(None) | Err(_) => return Flow::Stop,
         };
+        if let Some(newcomer) = self.newcomer.as_mut() {
+            newcomer.hear(&msg, self.entity, &self.pack);
+        }
         match msg {
             FromZone::Killed { victim, killer } => {
                 self.report.kills_seen += 1;
@@ -839,6 +883,26 @@ impl BotRun {
                     EncounterState::Reset => self.report.resets += 1,
                     EncounterState::Engaged => {}
                 }
+            }
+            FromZone::TrialResult(result) => {
+                info!(
+                    name = %self.cfg.name,
+                    trial = %result.key,
+                    passed = result.passed,
+                    first = result.first,
+                    own_part = result.own_part,
+                    last_blow = result.last_blow,
+                    "trial result"
+                );
+                self.report.results.push(result);
+            }
+            FromZone::Unlocked {
+                stage,
+                cell,
+                ability,
+            } => {
+                info!(name = %self.cfg.name, stage = %stage, cell, ?ability, "unlocked");
+                self.report.unlocked.push((stage, cell, ability));
             }
             FromZone::Loot { items, coin, .. } => {
                 info!(name = %self.cfg.name, ?items, coin, "loot");
@@ -1031,6 +1095,7 @@ impl BotRun {
         self.report.final_build = self.current_build;
         self.report.stalls_seen = self.stalls_seen.len();
         self.report.own_model = self.own_model;
+        self.report.journey = self.newcomer.take().map(Newcomer::finish);
         let _ = control::send(&mut self.send, &FromClient::Bye).await;
         self.conn.close(0, b"done");
         // Give the Bye a moment to leave before the endpoint is dropped.

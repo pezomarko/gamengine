@@ -4151,7 +4151,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
         lens,
         own: 0,
     };
-    // A step of the journey (START.md 5): no limits; `encounter` empty for an act.
+    // A step of the journey (START.md 5): no limits; `encounter` empty for an act. The
+    // Yard, the Gate and the Warden ask their candidate's own part of its party's work,
+    // or the last blow; the Hall and the Antechamber ask nothing (trials.toml).
     let step = |key: &str, name: &str, map: &str, encounter: &str| TrialDef {
         key: key.into(),
         name: name.into(),
@@ -4161,7 +4163,10 @@ pub fn pack(rate: TickRate) -> ContentPack {
         max_party_deaths: None,
         max_humans: 0,
         lens: Lens::default(),
-        own: 0,
+        own: match key {
+            "yard" | "gate" | "warden" => 10,
+            _ => 0,
+        },
     };
     pack.trials = vec![
         trial(
