@@ -1448,8 +1448,19 @@ cargo run -p gm-tools -- map gen-north-gate          # assets/maps/src/north_gat
 cargo run -p gm-tools -- map build assets/maps/src/north_gate.map
 ```
 
+```sh
+# the land as a plan, from its files alone, at 2 m a pixel over W5's window
+cargo run --release -p gm-tools -- land picture target/land/pair --out pair.png --tiles=-8,6,-6,17
+# W5's own checks on what was written: seams, no way out, places reached, grades, counts
+cargo run --release -p gm-tools -- land check target/land/pair
+# the land is not committed, its pin is: rebuild and compare, or (after a change, looked at) pin
+cargo run --release -p gm-tools -- land build pair --check
+cargo run --release -p gm-tools -- land build pair --pin
+```
+
 The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
-the reference's check heights (WORLD.md 15).
+the reference's check heights, the designer's tables, its own checks (on the pair and on a
+pair with a planted fault of each kind), W5's walk and its pin (WORLD.md 15).
 
 ## Development helper: independent reviews
 

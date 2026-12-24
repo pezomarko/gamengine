@@ -18,7 +18,6 @@ use super::geom::P;
 /// A line of the plan, in metres; a closed one repeats its first point at its end.
 #[derive(Clone, Debug)]
 pub struct Line {
-    pub closed: bool,
     pub pts: Vec<P>,
 }
 
@@ -105,9 +104,8 @@ impl Inputs {
             .as_object()
             .ok_or_else(|| anyhow!("world-curves.json has no lines"))?
         {
-            let closed = l["closed"].as_bool().unwrap_or(false);
             let pts = metres(&l["u"], id)?;
-            lines.insert(id.clone(), Line { closed, pts });
+            lines.insert(id.clone(), Line { pts });
         }
         let mut zones = BTreeMap::new();
         for (id, z) in curves["zones"]

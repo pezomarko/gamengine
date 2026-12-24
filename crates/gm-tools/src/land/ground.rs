@@ -24,9 +24,6 @@ pub mod shaped {
     pub const AREA: u8 = 6;
     pub const STREET: u8 = 7;
     pub const PAD: u8 = 8;
-    pub const NAMES: [&str; 9] = [
-        "natural", "pit", "heap", "road", "notch", "river", "area", "street", "pad",
-    ];
 }
 
 /// The nodes of the sheet: every 4 m over the tiles whose corners lie on the concept's grid.
@@ -61,6 +58,7 @@ impl Sheet {
     }
 
     /// The node of a point that lies on the grid, if it is on the sheet.
+    #[cfg(test)]
     pub fn node(&self, x: f64, y: f64) -> Option<(usize, usize)> {
         let (fi, fj) = ((x - self.x0) / self.step, (y - self.y0) / self.step);
         let (i, j) = (fi.round(), fj.round());
@@ -88,7 +86,6 @@ impl Sheet {
 
 /// A road of Quarry Hills or a main street, as the formations read it.
 pub struct Route {
-    pub id: String,
     pub pts: Vec<P>,
     pub s: Vec<f64>,
     /// Its profile at each point (the plan's heights carried along by length).
@@ -103,7 +100,6 @@ pub struct Route {
 /// The river: its line, the designed surface along it, and each point's reach level.
 pub struct River {
     pub pts: Vec<P>,
-    pub s: Vec<f64>,
     pub design: Vec<f64>,
     pub reach_of: Vec<f64>,
     /// Each control point's sample.
@@ -134,24 +130,16 @@ impl River {
     }
 }
 
-/// A spoil heap: its centre, height over the natural ground there, flat top's radius; its
-/// top and the radius of its foot.
+/// A spoil heap: its centre and the radius of its foot.
 #[derive(Clone, Copy, Debug)]
 pub struct Heap {
     pub at: P,
-    pub h: f64,
-    pub r: f64,
-    pub top: f64,
     pub base_radius: f64,
 }
 
 /// The ground of the sheet, before it is rounded to its tiles' steps.
 pub struct Ground {
     pub sheet: Sheet,
-    /// The natural ground at each node (2.1), before the relief.
-    pub natural: Vec<f64>,
-    /// The natural ground with the relief (2.2).
-    pub relief: Vec<f64>,
     /// The final ground in metres.
     pub z: Vec<f64>,
     /// What shaped each node last (`shaped`).
@@ -391,7 +379,6 @@ impl Ground {
                 z[k] += r;
             }
         }
-        let relief = z.clone();
         let banks = Banks {
             fill: inp.f64(&["ground", "banks", "fill_run_per_rise"])?,
             cut: inp.f64(&["ground", "banks", "cut_run_per_rise"])?,
@@ -405,8 +392,6 @@ impl Ground {
         let mut tag = vec![shaped::NATURAL; n];
         let mut g = Ground {
             sheet,
-            natural,
-            relief,
             z,
             tag: Vec::new(),
             zone,
@@ -544,9 +529,6 @@ impl Ground {
             let rb = r + hh / SIDE;
             self.heaps.push(Heap {
                 at,
-                h: hh,
-                r,
-                top,
                 base_radius: rb,
             });
             let mut raise = Vec::new();
@@ -580,7 +562,6 @@ impl Ground {
             let w = inp.f64(&["roads", id, "width_m"])?;
             let sh = inp.f64(&["roads", id, "shoulder_m"])?;
             self.roads.push(Route {
-                id: id.to_string(),
                 pts,
                 s,
                 v,
@@ -613,10 +594,12 @@ impl Ground {
                 .collect(),
         );
         let qh = self.qh;
+        // Over Quarry Hills' bounds: W5 2.4 forms each road to the test's edge. (The
+        // reference forms them in a box whose west edge, x -1,800 m, stops 24 m short of the
+        // moor road's gate at -1,824 m.)
+        let b = bounds(inp.zone("qh")?);
         let mut out = Vec::new();
-        self.each([-1800.0, 1700.0, 1400.0, 4300.0], |n, x, y| {
-            out.push((n, x, y))
-        });
+        self.each(b, |n, x, y| out.push((n, x, y)));
         for (n, x, y) in out {
             if self.zone[n] != qh {
                 continue;
@@ -817,7 +800,6 @@ impl Ground {
             }
             profiles.push(cps);
             self.streets.push(Route {
-                id: id.to_string(),
                 pts,
                 s,
                 v,
@@ -978,7 +960,6 @@ fn river(inp: &Inputs) -> Result<River> {
     Ok(River {
         index: SegIndex::new(vec![Indexed::new(pts.clone(), 60.0)]),
         pts,
-        s,
         design,
         reach_of,
         at,

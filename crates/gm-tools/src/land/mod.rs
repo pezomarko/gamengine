@@ -2,14 +2,14 @@
 //! writes the test pair, Quarry Hills and the City (study W5), as a land's directory from
 //! its inputs in `assets/land/pair/`; the same inputs give the same bytes on every run.
 
-// What the ground keeps for the solids, the checks and the picture (the next commits).
-#![allow(dead_code)]
-
+mod check;
 mod geom;
 mod ground;
 mod heights;
 mod inputs;
 mod kinds;
+mod picture;
+mod pin;
 mod surface;
 mod things;
 
@@ -36,12 +36,20 @@ use things::{Builder, Paints, Things, UNSEEN};
 
 #[derive(Subcommand)]
 pub enum LandCmd {
-    /// Write a land from its inputs (`assets/land/<name>/`) into a directory.
+    /// Write a land from its inputs (`assets/land/<name>/`) into a directory, or pin it, or
+    /// check that it is its pin.
     Build {
         /// The land: `pair`, the test pair of Quarry Hills and the City.
         name: String,
+        /// The directory to write the land into.
         #[arg(long)]
-        out: PathBuf,
+        out: Option<PathBuf>,
+        /// Write the land's pin (`pin.txt` in its inputs): its hash and each file's.
+        #[arg(long)]
+        pin: bool,
+        /// Write nothing: fail unless the land is its pin.
+        #[arg(long)]
+        check: bool,
         /// The inputs' directory (default: assets/land/<name>).
         #[arg(long)]
         inputs: Option<PathBuf>,
@@ -52,6 +60,26 @@ pub enum LandCmd {
         #[arg(long, default_value = "assets/maps/built")]
         maps: PathBuf,
     },
+    /// Check a land's directory against its specification's own checks (docs/WORLD.md 15).
+    Check {
+        dir: PathBuf,
+        /// The land's inputs: the roads, the fork, the notch the checks name.
+        #[arg(long, default_value = "assets/land/pair")]
+        inputs: PathBuf,
+    },
+    /// Draw a plan of a land's directory from its files alone, as a PNG.
+    Picture {
+        dir: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        /// Metres a pixel.
+        #[arg(long, default_value_t = 2.0)]
+        scale: f64,
+        /// The tiles to draw: first and last column, first and last row (default: those that
+        /// touch the land's zones).
+        #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+        tiles: Option<Vec<i32>>,
+    },
 }
 
 pub fn run(cmd: LandCmd) -> Result<()> {
@@ -59,27 +87,75 @@ pub fn run(cmd: LandCmd) -> Result<()> {
         LandCmd::Build {
             name,
             out,
+            pin: write_pin,
+            check,
             inputs,
             scenery: table,
             maps,
         } => {
+            if out.is_none() && !write_pin && !check {
+                anyhow::bail!("land build: say where (--out DIR), or --pin, or --check");
+            }
             let dir = inputs.unwrap_or_else(|| Path::new("assets/land").join(&name));
             let t0 = Instant::now();
             let built = build(&dir, &scenery::load(&table)?, &maps)?;
-            let hash = built.source.write(&out)?;
+            let (files, hash) = built.source.files()?;
+            let bytes: usize = files.iter().map(|(_, b)| b.len()).sum();
+            let mut kinds: std::collections::BTreeMap<&str, usize> = Default::default();
+            for p in &built.things.solids {
+                *kinds.entry(p.kind).or_default() += 1;
+            }
+            let kinds: Vec<String> = kinds.iter().map(|(k, n)| format!("{n} {k}")).collect();
             println!(
-                "land build {name}: {} tiles ({} of half units) into {}, hash {hash:#018x}, {:.1} s",
+                "land build {name}: {} solids ({}), {} instances, {} places",
+                built.things.solids.len(),
+                kinds.join(", "),
+                built.things.instances.len(),
+                built.places.len()
+            );
+            println!(
+                "land build {name}: {} files, {bytes} bytes, {} tiles ({} of half units), the land \
+                 {hash:#018x}, {:.1} s",
+                files.len(),
                 built.source.tiles.len(),
                 built.heights.half.len(),
-                out.display(),
                 t0.elapsed().as_secs_f64()
             );
+            if let Some(out) = out {
+                for (path, b) in &files {
+                    let full = out.join(path);
+                    if let Some(parent) = full.parent() {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    std::fs::write(&full, b)
+                        .with_context(|| format!("writing {}", full.display()))?;
+                }
+                println!("land build {name}: written into {}", out.display());
+            }
+            if write_pin || check {
+                pin::pin(&dir.join("pin.txt"), &files, hash, check)?;
+            }
             Ok(())
+        }
+        LandCmd::Check { dir, inputs } => check::run(&dir, &inputs),
+        LandCmd::Picture {
+            dir,
+            out,
+            scale,
+            tiles,
+        } => {
+            let window = match tiles.as_deref() {
+                None => None,
+                Some(&[c0, c1, r0, r1]) => Some([c0, c1, r0, r1]),
+                Some(_) => anyhow::bail!("--tiles takes four numbers: C0,C1,R0,R1"),
+            };
+            picture::run(&dir, &out, scale, window)
         }
     }
 }
 
-/// A land as built, with what was built it from (for the checks and the tests).
+/// A land as built, with what was built it from (the tests read it).
+#[cfg_attr(not(test), allow(dead_code))]
 pub struct Built {
     pub inputs: Inputs,
     pub ground: Ground,
@@ -232,6 +308,7 @@ pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
 
 /// The tiles of the pair (W5 1.2): those that touch Quarry Hills or the City, as the
 /// reference finds them, a node every 16 m of the tile.
+#[cfg(test)]
 pub fn pair_tiles(g: &Ground) -> Vec<[i32; 2]> {
     let s = &g.sheet;
     let per = s.per_tile();

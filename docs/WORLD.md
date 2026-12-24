@@ -78,7 +78,7 @@ month's tiles. Two sections exist:
   west + south − south-west; the low bytes of all corners first, then the high bytes.
 - `HOLE`: one bit a cell, written only when the tile has a hole.
 
-A tile of rolling land (28 m from its lowest corner to its highest, four octaves of noise
+(The first generated land's bytes, measured: section 15.) A tile of rolling land (28 m from its lowest corner to its highest, four octaves of noise
 from 256 m down to 32 m) is a file of 3,200 bytes, against 8,450 bytes of raw heights, so a
 zone of 144 such tiles is about 0.46 MB; rough land (40 m, five octaves down to 8 m) is
 4,996 bytes. Generators get integer value noise and its fractal sums (`gm_land::noise`:
@@ -1062,3 +1062,75 @@ a browser fetches a map only for a zone it goes to, so no download grows today. 
 loops of maps (`ci.yml`, "the generated maps are their generators' output" and "rebuild the
 maps") do not name `north_gate` yet: until they do, CI checks the piece with `map check`
 only (a file this package may not touch).
+
+**The checks** (`gm-tools land check DIR`, `crates/gm-tools/src/land/check.rs`): W5's own
+(its reference's `diag.mjs` and `edgecheck.mjs`) on what a land's directory holds, read from
+the files alone; what the specification fixes (the roads' lines, the fork, the notch, the
+counts of W5 10) from the land's inputs. Every tile read, and of the smallest step that holds
+it; every edge shared alike (`Ground::new`); a flood of the walkable triangles from the fork
+(W5's rule: normals of z 0.7 or more, and a hole is a piece's floor), each step across a
+shared edge open unless gm-land's own collider stops a body's box going from one triangle's
+middle to the edge's middle and on to the other's, at a step's height over the ground (18)
+and at a jump's and a step's (64; it is open if either is clear), traced only where a solid
+or a piece stands within reach; no triangle reached outside Quarry Hills and the City but in
+the tunnel's notch (and within 12 m of a zone's line, see below), the flood stopping at 500
+outside; every spawn, sign post, sign and goal on a reached cell or beside one; the roads'
+grades between their samples more than 3 m apart, at least two cells inside Quarry Hills (a
+cell on the zone's line mixes formed and unformed nodes: W5's own diag finds 20.1% at the
+West Pass gate and 13.0% past the beck there), each within W5 2.4's designed grade, the
+junction's 9.3% within 30 m of the fork; the counts. A test plants a fault of each kind in
+the pair (a tile cut short, a seam, a tile of half units that quarter units hold, a house
+gone; a gap in the field wall; a spawn in the castle's shut court; a bump of 2 m on the North
+Road) and every one is found.
+
+On the pair (`cargo test -p gm-tools land`, and the release build in 3.0 s): 1,482 tiles
+read, 35 of half units; no seam; 1,816,458 triangles reached in the two zones, 62 in the
+notch, 50 within 12 m of the City's line and none anywhere else: the 50 lie in the river
+between the wall's line and the south water gate's grille, which stands 3.6 m outside the
+line (the plan's water gate points are the river's control points, 3.6 and 8.2 m off the
+wall's line, and W5 stands the gates' towers, arch and grille there; the grille closes the
+river, the strip before it is the City's). 51 of 51 places reached; the steepest grades
+9.3% at the fork (the North Road and the road to the West Pass), 8.0% on the moor road.
+**A fault of the reference, mended:** it forms the roads only in a box whose west edge, x
+-1,800 m, stops 24 m short of the moor road's gate at -1,824 m, leaving the road's last
+stretch unformed (11.3% where W5 2.4 designs 7.9%); the generator forms them over Quarry
+Hills' bounds, to the test's edge as W5 2.4 says. The check heights do not move; the two
+field wall stretches and the gate's four boxes there stand 2 to 6 units off the reference's
+table.
+
+**The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
+its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass
+gate down to the fork, the North Road to the gate, through the gate piece and North Street to
+the square and across it to the Bell Tower's north face, at 64 and 20 ticks a second:
+4,254 m in 425.4 s (7 min 5 s) at both rates, the body at its full 320 u/s the whole way (its
+slowest half second 314 and 315 u/s), never more than 0.9 m off the roads' lines, never in
+anything, no drop between two ticks on the ground over 5 units. W5's 7 min 51 s is the walk
+at 290 u/s; at 320, over this walk, it is 425.4 s: the land costs the walk nothing.
+
+**The picture** (`gm-tools land picture DIR --out FILE.png [--scale M] [--tiles C0,C1,R0,R1]`,
+`picture.rs`): a plan from the files alone, the ground in its kinds' colours lit by the
+zones' one sun (`_sunlight_mangle`) as W5's reference picture is, the water where its level
+stands over the ground, every solid but the unseen from above in its paints (a roof's planes
+lit as the ground, the taller over the lower), the trees' crowns as dots, the pieces' bounds,
+the spawns red, signs and posts yellow, goals white. The pair at 2 m a pixel, W5's window
+(columns -8 to 6, rows -6 to 17), 1,920 by 3,072 pixels, in 2.3 s.
+
+**The pin** (`assets/land/pair/pin.txt`, written by `gm-tools land build pair --pin`, never by
+hand): the land's hash and each of its 1,485 files' length and FNV-1a 64.
+`land build pair --check` and the generator's test rebuild the land and compare. Built twice
+into two directories, every file is the same bytes (WL3 log 21). Like `disk.rs`'s pin, it
+holds on the machines whose sine rounds as this one's (solids at a yaw, 2.2).
+
+**Measured** (the release build, Ryzen 9 9950X, load 15.3 from the other teams' builds at
+21:45 on 2026-12-24; WL3 logs 18 to 21): the pair's build 2.0 s (1.8 s at load 4.7); 1,485
+files, 5,094,670 bytes: the pair's 301 tiles 1,387,036 bytes packed (5,032,915 raw), the
+bare land's 1,181 tiles 3,432,112 packed (14,873,514 raw), the manifest 54,458, the piece
+221,064. 16,832 solids (2,695 drawn as themselves, 14,085 trunks, 52 colliders of props),
+14,085 instances, 134 places. W5 2.12 estimated 1.0 to 1.5 MB for the pair and 3.5 MB for the
+bare land: measured 1.39 and 3.43. The bare land is under the 4 MB at which the architect
+asked what a coarser spacing would save; for the record, an 8 m grid there would hold a
+quarter of the nodes, about 0.9 MB of its 3.4 (by the heights' share of the bytes, not
+built), and needs what the grid does not have: `Ground` holds tiles of one spacing (it refuses
+a mix), so two spacings must agree along their shared edge, the fine tile's every other
+node on the coarse one's edge lying on the coarse edge's straight line between its nodes,
+and the collider and the drawing must take the edge as the coarse one's.

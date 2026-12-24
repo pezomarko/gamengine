@@ -37,11 +37,6 @@ impl<'a> Surface<'a> {
         }
     }
 
-    /// The ground at `(x, y)` in units.
-    pub fn units(&self, x: f64, y: f64) -> f64 {
-        self.quarters(x, y) / 4.0
-    }
-
     /// The ground at `(x, y)` in metres.
     pub fn metres(&self, x: f64, y: f64) -> f64 {
         self.quarters(x, y) / 128.0
