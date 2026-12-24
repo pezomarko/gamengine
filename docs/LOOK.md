@@ -1560,7 +1560,7 @@ Rejected: sending the travel's yaw (a byte and a half a body a tick for what the
 a plain low-pass of the yaw (it trails a fighter's turn); turning the view's own turn and the
 side-step apart (a runner along a wall was drawn wagging as the view swept). How it is measured is
 CLIENT.md 9.2. Before (main 7222bbe, what the owner played, with the instrument) and after
-(42969bc1), on a quiet laptop of four cores and the software GPU at 480 × 270, 28 to 49 frames a
+(42969bc1), on a quiet laptop of four cores and the software GPU at 480 × 270, 24 to 49 frames a
 second:
 
 | Body | seconds | twitches a minute, drawn | as told | stride breaks a minute | stance changes in the seconds at one speed | uneven, % |
@@ -1577,7 +1577,7 @@ second:
 | Own body, Action, lines and stops | 19, 19 | 3.1 → 6.3 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 2 s → 0 in 2 s | 17 → 9 |
 | Own body, Classic, lines and stops | 19, 19 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 1 s → 0 in 1 s | 8 → 9 |
 
-The town runs at 20 Hz, the arena and the squad's walk (a practice) at 64. *As told* are the
+The town runs at 20 Hz, the arena and the dungeon, where the squad walks a box, at 64. *As told* are the
 twitches in what the zone said of the body's look: a duelist and a companion do look about, and
 what is drawn cannot be calmer than that by much. Read with care: the squads walk under other
 rules since (COMPANIONS.md, the same day), a squad's speed is hardly ever steady, and the rows of
