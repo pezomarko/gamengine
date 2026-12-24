@@ -57,6 +57,11 @@ pub struct Options {
     /// DER certificate of the zone (written by `gm-server --cert-out`).
     pub cert: PathBuf,
     pub name: String,
+    /// `--map` (the page's `map`) named the map: the screens stand in front of it and not of
+    /// the title scene.
+    pub map_named: bool,
+    /// The screens stand in front of the title scene: set at the start, for a person's run.
+    pub title_scene: bool,
     /// Preset build to ask the zone for (`None`: the zone's default).
     pub build: Option<String>,
     /// Team to ask for (0 = let the zone balance).
@@ -182,6 +187,8 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             map: PathBuf::from("assets/maps/built/test_room.bsp"),
+            map_named: false,
+            title_scene: false,
             palette: PathBuf::from("assets/textures/palette.lmp"),
             connect: None,
             cert: PathBuf::from("zone-cert.der"),
@@ -252,7 +259,10 @@ fn parse_args() -> Result<Options, String> {
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().ok_or_else(|| format!("{name} needs a value"));
         match a.as_str() {
-            "--map" => o.map = PathBuf::from(value("--map")?),
+            "--map" => {
+                o.map = PathBuf::from(value("--map")?);
+                o.map_named = true;
+            }
             "--palette" => o.palette = PathBuf::from(value("--palette")?),
             "--connect" => {
                 o.connect = Some(

@@ -68,7 +68,7 @@ file is what the generator writes. `test_room.map` is kept by hand. See "Maps".
 
 | Flag | Effect |
 |---|---|
-| `--map PATH` | BSP to load (default `assets/maps/built/test_room.bsp`) |
+| `--map PATH` | BSP to load (default `assets/maps/built/test_room.bsp`; behind a person's front screens the title scene, CLIENT.md 2) |
 | `--palette PATH` | 768-byte palette (default `assets/textures/palette.lmp`) |
 | `--bench N` | render N frames with the camera sweeping, print statistics, exit. Always uncapped and without vsync unless `--present` says otherwise |
 | `--no-vsync` | `AutoNoVsync` (Immediate, else Mailbox) |
@@ -806,8 +806,8 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
 | `gm_travel` | `to` (zone id), `radius` (96) | client (`Bsp::travels()`) | the prompt at a gate |
 | `gm_sign` | `text` (a words key), `angle` | client (`Bsp::signs()`) | a signpost's words |
-| `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
-| `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stages()`) | where a shown body stands |
+| `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `zoom` (the game's field of view divided by this; 1), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
+| `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stage(name)`) | where a shown body stands |
 | `gm_flame` | `size` (a torch's is 1) | client (`Bsp::flames()`) | a drawn fire |
 | `gm_prop` | `model`, `angle`, `scale`, `tier` (`detail`), `when` (`open:<zone>`, `locked:<zone>`) | client (`Bsp::props()`) | static models: "Props" |
 
@@ -899,6 +899,28 @@ north of the arch (it stood in the first view).
 
 A town that is not one open space needs its bots to find their way: a vendor bot walks to its
 tile by the nav grid (`gm-bot`), and `play.sh` stands its people in the Square.
+
+### The title scene (2026-12-24)
+
+`title.rs` builds what the front screens stand in front of: the road north to the Yard's
+south gate at dusk, 32 units a metre, the gate's wall at y 480. Nobody plays there.
+
+| Mark | Where | For |
+|---|---|---|
+| `gm_camera title` | (60, -1110, 64) to (24, -620, 72) in 40 s, looking 93.5, 6 up, zoom 1.4 | the login: the gate a little right of the middle, between the game's name (left) and the login window (right) of the interface's plan |
+| `gm_stage creation` | (-250, -60, 0), facing 273 | the body being made or chosen, three quarters to the eye, by the camp's fire |
+| `gm_camera creation` | (-335, -242, 30), looking 65, level, zoom 2.5 | 201 units from the stage: 72 units of height are two thirds of the frame, the feet at 78% of it; behind the body the open gate |
+
+- **Whoever stands a body on the stage** takes `Bsp::stage("creation")` for its feet and
+  facing and leaves the camera alone: the backdrop looks through `creation` on every screen
+  whose `front::Screen::view` says so. A test holds the framing (`app/backdrop.rs`). The
+  lens is the paperdoll's (`DOLL_ZOOM`), so a body drawn by either pass has one perspective.
+- **The sun** is low behind the viewer's left (from 225, 10 degrees up): it lights the gate
+  and the stage's face, and leaves the ground to the blue dome. Behind the gate it would be
+  a disc under the game's name, and the wall a black shape.
+- **It is small on purpose**: a browser fetches it before its first frame. Far ground is
+  drawn six times as large (`Map::box_scaled`: fewer faces, coarser light), and what is
+  behind the wall is only what shows over it.
 
 ### `gm-tools map check <bsp>...`
 

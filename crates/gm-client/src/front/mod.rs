@@ -66,6 +66,17 @@ pub enum Screen {
 }
 
 impl Screen {
+    /// The backdrop's camera behind it (`gm_camera`'s `name`): `creation` looks at the
+    /// stage a shown body stands on.
+    pub fn view(self) -> &'static str {
+        match self {
+            Screen::Login => "title",
+            Screen::Characters | Screen::NewCharacter | Screen::NewBuild | Screen::Entering => {
+                "creation"
+            }
+        }
+    }
+
     /// The name a UI script waits for (CLIENT.md 9).
     pub fn name(self) -> &'static str {
         match self {

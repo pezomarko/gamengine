@@ -52,10 +52,18 @@ browser, from the page's `config.json` (WEB.md 5).
 | `--offline`, or a scripted run (`--bench`, `--seconds`, `--script`, `--replay`, `--crowd`, `--start`) | walks the map offline, or does what the script says, as before: such a run does not read the person's settings at all (they would send it to a login screen, and a ticked "fullscreen" would change what a benchmark measures) unless it names a file with `--settings` |
 | no hub to talk to, started by a person | a screen that says so (none named; or the one named cannot be found, or its certificate cannot be read), names the settings file a hub goes into, and offers **Walk around offline** and **Quit** |
 
-The window opens at once in every case, on the map it was started with (`--map`, default
-the test room; a browser fetches it): the **backdrop**. While a screen is up and no zone is
-being played, the camera turns slowly (4° a second) where the map starts, and no body is
-drawn. After a zone was played, its map is the backdrop.
+The window opens at once in every case, and what is behind the screens while no zone is
+played is the **backdrop** (`app/backdrop.rs`, 2026-12-24). A person's screens (the login, or
+the one that says there is no hub) stand in front of the **title scene**, `title.bsp`: the
+road at dusk outside the Yard's gate (BUILDING.md, "The title scene"). It is seen through the
+cameras the map names, and each screen says which (`front::Screen::view`): the login
+`gm_camera title`, a walk up the road and back, 40 s each way, eased at both ends; the
+characters, a new character and the way in `gm_camera creation`, which stands still and looks
+at `gm_stage creation`. From one to the other the eye travels in 1.8 s. The map's fires burn;
+no body of the world is drawn (the selector's is the paperdoll's pass, 4.2). When a zone is
+left the scene is loaded again. A run that names a map (`--map`, the page's `map`) has that
+map behind its screens, and a measured one (`--bench`, `--seconds` and the others of the
+table) the test room, as before; a map without cameras turns about its start, 4° a second.
 
 A client started from somewhere else than its build's directory (a menu entry, a file
 manager) finds what the build ships (`assets/maps`, the palette, `client.toml`) beside the

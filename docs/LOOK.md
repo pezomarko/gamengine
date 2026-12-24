@@ -1401,8 +1401,6 @@ a floor too dark to show one.
   Decided by the director, 2026-12-23: not in this campaign.
 - **A room's own fog** (`gm_area`): the keys are written by the generators' vocabulary and
   read by nobody yet (14.2).
-- **Fires behind the front screens**: the backdrop branch of the frame draws no effects;
-  the title scene's camera (WLD-9) brings them.
 - **Textured flames, smoke, clouds**: effects are still coloured triangles (13.1). A torch's
   flame reads as a small yellow tongue and no more.
 - **A dither on the fog**: the grain is on the sky alone. The dungeon's dark fog over dark
