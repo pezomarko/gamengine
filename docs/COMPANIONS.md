@@ -199,7 +199,7 @@ picture. So:
   than 224 u apart (the dungeon's openings are 160 and 192).
 - One that stands well stays: it moves again when it is more than 220 u away, in a doorway or in
   the way. A commander who looks round does not make his squad run round him.
-- **A squad appears beside and behind** (0, -130; -80, 120; -80, -120), facing as he does, at the
+- **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
   entry and when one is back on its feet.
 
 What they do in a fight is as before, and an order is kept to the letter: a companion told to hold

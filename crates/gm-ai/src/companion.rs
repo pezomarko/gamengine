@@ -11,6 +11,7 @@ use gm_core::vocab::EntityId;
 
 use crate::fighter::{Engage, Fighter};
 use crate::kit::{KitPlan, Role};
+use crate::nav::{CELL, NavGrid};
 use crate::sense::{Body, Senses};
 
 /// How far a companion perceives.
@@ -70,7 +71,7 @@ const IN_THE_OPEN: usize = 5;
 /// Where a squad appears: nobody ahead of the commander.
 pub const ARRIVALS: [(f32, f32); 10] = {
     let mut places = PLACES;
-    places[0] = (0.0, -130.0);
+    places[0] = (0.0, -150.0);
     places
 };
 /// A follower that stands well stays while it is within this of its commander.
@@ -90,8 +91,28 @@ pub fn beside(pos: Vec3, yaw: f32, (ahead, right): (f32, f32)) -> Vec3 {
     pos + f * ahead + r * right
 }
 
-fn place_of(c: &Body, i: u8) -> Vec3 {
-    beside(c.pos, c.yaw, PLACES[i as usize % PLACES.len()])
+/// A place on the floor there is: his own height, or a flight of stairs up or down.
+fn place_of(nav: &NavGrid, c: &Body, i: u8) -> Option<Vec3> {
+    let at = beside(c.pos, c.yaw, PLACES[i as usize % PLACES.len()]);
+    [0.0, 48.0, -48.0, 96.0, -96.0].into_iter().find_map(|up| {
+        let floor = nav.pos(nav.nearest(at + Vec3::Z * up)?);
+        ((floor - at).truncate().length() <= CELL).then_some(at.with_z(floor.z))
+    })
+}
+
+/// Whether a follower may come from `at` to its commander about straight: a line on the
+/// level, or a way down a flight of stairs he can be seen along.
+fn straight_to(s: &Senses<'_>, c: &Body, at: Vec3) -> bool {
+    s.nav.walkable_line(s.world, c.pos, at)
+        || ((at.z - c.pos.z).abs() > 16.0
+            && s.world
+                .trace(Hull::Point, c.pos + Vec3::Z * 24.0, at + Vec3::Z * 24.0)
+                .fraction
+                >= 1.0
+            && s.nav.path_between(at, c.pos).is_some_and(|way| {
+                let length: f32 = way.windows(2).map(|w| (w[1] - w[0]).length()).sum();
+                length < (c.pos - at).length() * 1.3
+            }))
 }
 
 /// How far ahead and to the right of `c` a point is.
@@ -214,13 +235,13 @@ impl Companion {
         if (self.place.is_none() || still)
             && ahead.hypot(right) <= STAY
             && !in_the_way(ahead, right)
-            && s.nav.walkable_line(s.world, c.pos, me)
+            && straight_to(s, c, me)
             && !in_a_doorway(s.world, me)
         {
             return None;
         }
         let cost = |i: u8| -> Option<f32> {
-            let at = place_of(c, i);
+            let at = place_of(s.nav, c, i)?;
             let free = !taken.contains(&i)
                 && !s.bodies.iter().any(|b| {
                     b.alive
@@ -228,7 +249,7 @@ impl Companion {
                         && b.id != c.id
                         && (b.pos - at).truncate().length() < 40.0
                 });
-            if !free || !s.nav.walkable_line(s.world, c.pos, at) {
+            if !free || !straight_to(s, c, at) {
                 return None;
             }
             let mut cost = (at - me).truncate().length();
@@ -264,8 +285,9 @@ impl Companion {
             self.place = self.choose_place(s, c, taken);
         }
         let me = s.pos();
-        let (goal, near, arrive) = match self.place {
-            Some(i) => (place_of(c, i), 40.0, 24.0),
+        let place = self.place.and_then(|i| place_of(s.nav, c, i));
+        let (goal, near, arrive) = match place {
+            Some(at) => (at, 40.0, 24.0),
             // It stands well, or there is no place at all and it keeps within reach.
             None => (c.pos, STAY, 100.0),
         };
@@ -496,7 +518,6 @@ impl Companion {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nav::NavGrid;
     use crate::view::ZoneView;
     use gm_core::collide::BoxWorld;
     use gm_core::sim::{Zone, buttons, test_content};
@@ -604,6 +625,27 @@ mod tests {
                 assert!(!in_a_doorway(&world, p), "from {at}: {p}");
                 assert!(!in_the_way(ahead, right), "from {at}: ({ahead}, {right})");
             }
+        }
+    }
+
+    #[test]
+    fn followers_wait_above_a_stair_and_not_on_it() {
+        // A room 64 up, a flight of steps out of it down a passage 192 wide; he stands at
+        // its foot (the dungeon's Gate and the stair to the Hall).
+        let mut world = BoxWorld::floor();
+        world.push(
+            Vec3::new(-2000.0, -2000.0, 0.0),
+            Vec3::new(0.0, 2000.0, 64.0),
+        );
+        for (x, top) in [(0.0, 48.0), (48.0, 32.0), (96.0, 16.0)] {
+            world.push(Vec3::new(x, -96.0, 0.0), Vec3::new(x + 48.0, 96.0, top));
+        }
+        world.push(Vec3::new(0.0, 96.0, 0.0), Vec3::new(600.0, 2000.0, 400.0));
+        world.push(Vec3::new(0.0, -2000.0, 0.0), Vec3::new(600.0, -96.0, 400.0));
+        let at = Vec3::new(210.0, 0.0, 24.0);
+        let starts = [-40.0, -90.0, -140.0].map(|x| Vec3::new(x, 0.0, 88.0));
+        for (p, _) in squad_round(&world, at, starts) {
+            assert!(p.x < 0.0 && !in_a_doorway(&world, p), "{p}");
         }
     }
 
