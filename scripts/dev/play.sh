@@ -540,10 +540,13 @@ server.serve_forever()
 '
 
 web() {
-  [[ -s "$R/target/web/index.html" ]] || { echo "no browser build: scripts/build-web.sh first"; exit 1; }
+  # The browser build served: this checkout's, or GM_PLAY_WEB's (a stage whose servers are
+  # another checkout's binaries serves the page of the checkout that runs it: stage.sh).
+  local built="${GM_PLAY_WEB:-$R/target/web}"
+  [[ -s "$built/index.html" ]] || { echo "no browser build in $built: scripts/build-web.sh first"; exit 1; }
   hub_up || { echo "start the stack first"; exit 1; }
   web_down
-  rm -rf "${D:?}/web"; mkdir -p "$D/web"; ln -s "$R"/target/web/* "$D/web/"; rm -f "$D/web/config.json"
+  rm -rf "${D:?}/web"; mkdir -p "$D/web"; ln -s "$built"/* "$D/web/"; rm -f "$D/web/config.json"
   local url hash
   url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$D/hub-web.json")"
   hash="$(sed -n 's/.*"cert_sha256": "\([^"]*\)".*/\1/p' "$D/hub-web.json")"

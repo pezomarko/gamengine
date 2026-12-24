@@ -1,12 +1,15 @@
 //! Turns a loaded BSP into GPU-ready data: one vertex/index buffer for the world with per-face
-//! index ranges (so PVS culling is an index-buffer rebuild), a lightmap atlas, and the palette
-//! textures expanded to an RGBA texture array.
+//! index ranges (so PVS culling is an index-buffer rebuild), a lightmap atlas, and what each
+//! of the map's textures is drawn from: a tile of the pack, or the map's own palette pixels
+//! expanded to RGBA (CONTENT.md 15).
 
 use glam::Vec3;
 use gm_bsp::Bsp;
 
 /// Every embedded texture is resampled to this size so a single `texture_2d_array` holds them.
 pub const TEXTURE_SIZE: u32 = 64;
+/// What a sky face wears in a map that says nothing of its air and carries no pixels.
+const PLAIN_SKY: [u8; 3] = [120, 163, 230];
 const LUXEL: f32 = 16.0;
 /// The high bit of a vertex's `layer`: its face is sky, drawn by the map's air where it
 /// has one (LOOK.md 14) and by its texture where it has none.
@@ -39,10 +42,60 @@ pub struct WorldMesh {
     /// Indexed by BSP face; `index_count == 0` for faces that are not drawn.
     pub face_ranges: Vec<FaceRange>,
     pub lightmap: Atlas,
-    /// RGBA `TEXTURE_SIZE`² layers, one per BSP texture.
-    pub texture_layers: Vec<Vec<u8>>,
+    /// What each BSP texture is drawn from, in the map's order: a layer of the array each.
+    pub surfaces: Vec<Surface>,
     /// The map's air (LOOK.md 14): its sky, its sun and its fog.
     pub air: gm_bsp::Atmosphere,
+}
+
+/// What a texture of the map is drawn from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Surface {
+    /// A tile of the pack, by its own name (never an older one): its files as far as they
+    /// are there, its average colour where they are not.
+    Tile { name: String, average: [u8; 3] },
+    /// The map's own pixels, RGBA, `TEXTURE_SIZE` a side.
+    Pixels(Vec<u8>),
+    /// One colour: a sky nobody described.
+    Flat([u8; 3]),
+    /// Neither the pack nor the map has it: the checkerboard.
+    Missing,
+}
+
+/// What draws a texture: the map's own pixels where it carries them (a map that embeds
+/// its textures is drawn as it was made, whatever the pack holds), a tile of the pack by
+/// its name or an older one, a plain sky, and failing all of them the checkerboard.
+pub fn surface(
+    tex: &gm_bsp::MipTex,
+    pal: &Palette,
+    pack: Option<&gm_model::worldpack::Pack>,
+) -> Surface {
+    if tex.pixels.is_some() {
+        return Surface::Pixels(texture_layer(tex, pal));
+    }
+    if let Some(entry) = pack.and_then(|p| p.find(&tex.name)) {
+        return Surface::Tile {
+            name: entry.name.clone(),
+            average: entry.average,
+        };
+    }
+    if tex.name.starts_with("sky") {
+        return Surface::Flat(PLAIN_SKY);
+    }
+    Surface::Missing
+}
+
+/// The checkerboard a missing texture is drawn as, RGBA, `TEXTURE_SIZE` a side.
+pub fn checkerboard() -> Vec<u8> {
+    texture_layer(
+        &gm_bsp::MipTex {
+            name: String::new(),
+            width: 0,
+            height: 0,
+            pixels: None,
+        },
+        &[[0; 3]; 256],
+    )
 }
 
 pub type Palette = [[u8; 3]; 256];
@@ -207,7 +260,20 @@ pub fn build(bsp: &Bsp, pal: &Palette) -> WorldMesh {
         }
     }
 
-    let texture_layers: Vec<Vec<u8>> = bsp.textures.iter().map(|t| texture_layer(t, pal)).collect();
+    let pack = crate::art::pack();
+    let surfaces: Vec<Surface> = bsp
+        .textures
+        .iter()
+        .map(|t| surface(t, pal, pack.as_deref()))
+        .collect();
+    for (tex, s) in bsp.textures.iter().zip(&surfaces) {
+        let tool = ["skip", "clip", "trigger"]
+            .iter()
+            .any(|t| tex.name.starts_with(t));
+        if *s == Surface::Missing && !tool {
+            log::warn!("texture {}: not in the map and not in the pack", tex.name);
+        }
+    }
 
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
@@ -269,7 +335,7 @@ pub fn build(bsp: &Bsp, pal: &Palette) -> WorldMesh {
         "world mesh: {} vertices, {} triangles, lightmap atlas {aw}x{ah}, {} textures",
         vertices.len(),
         indices.len() / 3,
-        texture_layers.len()
+        surfaces.len()
     );
     WorldMesh {
         vertices,
@@ -280,7 +346,68 @@ pub fn build(bsp: &Bsp, pal: &Palette) -> WorldMesh {
             height: ah,
             rgba,
         },
-        texture_layers,
+        surfaces,
         air: bsp.atmosphere(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_model::worldpack::{Entry, FileRef, Pack};
+
+    fn tex(name: &str, pixels: bool) -> gm_bsp::MipTex {
+        gm_bsp::MipTex {
+            name: name.to_string(),
+            width: 128,
+            height: 128,
+            pixels: pixels.then(|| vec![7u8; 128 * 128]),
+        }
+    }
+
+    #[test]
+    fn a_texture_is_drawn_from_the_map_then_the_pack_then_not_at_all() {
+        let pack = Pack {
+            tiles: vec![Entry {
+                name: "brick_red".to_string(),
+                span: 192,
+                average: [150, 90, 60],
+                files: [FileRef::default(); 4],
+            }],
+            aliases: vec![("wall_brick".to_string(), "brick_red".to_string())],
+        };
+        let mut pal = [[0u8; 3]; 256];
+        pal[7] = [10, 20, 30];
+        let tile = Surface::Tile {
+            name: "brick_red".to_string(),
+            average: [150, 90, 60],
+        };
+        // By its own name and by the older one.
+        assert_eq!(surface(&tex("brick_red", false), &pal, Some(&pack)), tile);
+        assert_eq!(surface(&tex("wall_brick", false), &pal, Some(&pack)), tile);
+        // A map that carries the pixels is drawn from them, whatever the pack holds.
+        match surface(&tex("brick_red", true), &pal, Some(&pack)) {
+            Surface::Pixels(rgba) => {
+                assert_eq!(rgba.len(), (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize);
+                assert_eq!(&rgba[..4], &[10, 20, 30, 255]);
+            }
+            other => panic!("{other:?}"),
+        }
+        // A name the pack lacks, and a client without a pack: the checkerboard, but for sky.
+        assert_eq!(
+            surface(&tex("no_such_tile", false), &pal, Some(&pack)),
+            Surface::Missing
+        );
+        assert_eq!(
+            surface(&tex("brick_red", false), &pal, None),
+            Surface::Missing
+        );
+        assert_eq!(
+            surface(&tex("sky_day", false), &pal, None),
+            Surface::Flat(PLAIN_SKY)
+        );
+        let board = checkerboard();
+        assert_eq!(&board[..4], &[255, 0, 255, 255]);
+        assert_eq!(board.len(), (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize);
     }
 }

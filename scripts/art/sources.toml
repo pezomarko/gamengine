@@ -29,6 +29,28 @@ sha256 = "00777a7b9811a7c7f8dd3fda4e56604f6a93b33673d64557153f354d677b47af"
 licence = "CC0-1.0"
 unpack = "zip"
 
+# Poly Haven's photographs (the 1k diffuse JPEG of each), which scripts/art/textures.py
+# paints over for the tiles no kit has: bare ground, iron.
+[[source]]
+key = "polyhaven-dirt-floor"
+name = "Dirt Floor, by eye-candy.xyz (Poly Haven)"
+url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirt_floor/dirt_floor_diff_1k.jpg"
+file = "dirt_floor_diff_1k.jpg"
+bytes = 903417
+sha256 = "6c2e7f1c5eab8239fec561f255c607d0e3a86046925ba3a8b9340805efc1ab62"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "polyhaven-rusty-metal-02"
+name = "Rusty Metal 02, by Rob Tuytel (Poly Haven)"
+url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_diff_1k.jpg"
+file = "rusty_metal_02_diff_1k.jpg"
+bytes = 564932
+sha256 = "adaf094391518b6afe787a123942110aa88ef521c844f970b124420f5ed5d3d9"
+licence = "CC0-1.0"
+unpack = ""
+
 [[source]]
 key = "quaternius-base-characters"
 name = "Universal Base Characters (Standard), by Quaternius"
