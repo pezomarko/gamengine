@@ -7,13 +7,15 @@
 # Who it is drawn as (CONTENT.md 3.2, 2026-12-23): `model` names an official look (a row of
 # avatars.toml, or models/creatures/<model>.glb; without it its frame's), `holds` and `off`
 # the templates in its hands (without `holds` the prop of its primary, with "" nothing),
-# `scale` how large it is drawn, `rigid = true` a thing and no person.
+# `scale` how large it is drawn, `rigid = true` a thing and no person. Every creature has a
+# model of its own since 2026-12-24 (scripts/art/people.toml, the cast: CONTENT.md 7.3).
 # v2 (2026-10-06): players have about seven times v1's health; creatures three times, and
 # their blows two and a half.
 
 [[creature]]
 key = "sentinel"
 name = "Sentinel"
+model = "shieldbearer"   # the shield-bearer's look: one of the Warden's men
 frame = "striker"
 aspects = ["water"]
 attributes = { str = 16, agi = 14, con = 16, int = 8, spr = 10 }
@@ -30,7 +32,7 @@ respawn_s = 600
 [[creature]]
 key = "warden"
 name = "The Warden"
-model = "veteran"
+model = "warden"
 frame = "colossus"
 aspects = ["ground"]
 attributes = { str = 20, agi = 8, con = 20, int = 14, spr = 14 }
@@ -55,6 +57,8 @@ coin = 30
 [[creature]]
 key = "dummy"
 name = "Training dummy"
+model = "dummy"
+rigid = true
 holds = ""
 frame = "colossus"
 aspects = ["ground"]
@@ -75,6 +79,7 @@ still = true
 [[creature]]
 key = "smith"
 name = "Blacksmith"
+model = "smith"
 frame = "striker"
 aspects = ["fire"]
 attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
@@ -95,6 +100,7 @@ wears = { chest = "cuirass", legs = "trousers" }
 [[creature]]
 key = "yard_master"
 name = "Sparring master"
+model = "yard_master"
 off = "buckler"
 frame = "striker"
 aspects = []
@@ -112,6 +118,7 @@ respawn_s = 5
 [[creature]]
 key = "shieldbearer"
 name = "Shield-bearer"
+model = "shieldbearer"
 off = "tower_shield"
 frame = "striker"
 aspects = ["ground"]
@@ -127,7 +134,7 @@ respawn_s = 600
 [[creature]]
 key = "cutthroat"
 name = "Cutthroat"
-model = "thief"
+model = "cutthroat"
 frame = "infiltrator"
 aspects = ["air"]
 attributes = { str = 10, agi = 16, con = 8, int = 6, spr = 6 }
@@ -142,6 +149,7 @@ respawn_s = 600
 [[creature]]
 key = "venomer"
 name = "Venomer"
+model = "venomer"
 frame = "caster"
 aspects = ["grass"]
 attributes = { str = 6, agi = 10, con = 8, int = 14, spr = 10 }

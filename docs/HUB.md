@@ -34,6 +34,15 @@ Section 8 records the independent design review this version went through.
   PATH --zone-secret S --zone-id NAME --public-addr ADDR`), registers, heartbeats every 5 s, and
   keeps the connection as its control channel to the hub. Without `--hub` it runs **open** as in
   Phases 2 and 3 (empty tokens accepted; builds live for the session).
+  **A zone ends when that connection does** (2026-12-24): the hub stopped or restarted, or
+  was not heard for the idle timeout of ten seconds. It logs `the connection to the hub is
+  lost: the zone ends`, sends everybody away and exits 1. It does not connect again: a hub
+  that starts anew has another key and certificate and knows neither the zone nor who plays
+  in it, so the stack is started again whole (`scripts/dev/play.sh run`, the cloud's unit).
+  Until then the zone stayed up deaf: its heartbeat task ended with a warning, every save,
+  pass and purchase after that failed or was lost, nobody new could be sent to it, and the
+  people inside played on with nothing kept. (A heartbeat the hub refuses is logged and the
+  next one sent: only a failed transport ends the beat.)
 - `gm-client` / `gm-bot`: `--hub ADDR --hub-cert PATH --user EMAIL --password PW
   [--character NAME] [--zone ID]`; they log in, pick a character and a zone, receive a ticket,
   and connect to the zone with it. `--connect` without a hub still works for development.
@@ -437,6 +446,11 @@ it does not know goes on to the next: one stream, one notice.
     aspects and makes the build of that body (`Build::of_body`), validates it and stores it
     in one statement that a rite performed meanwhile wins (`Db::set_build_unbound`).
     Answered `Gear`: the reading after the change. Logged as `build` in `zones_log`.
+    Since 2026-12-24 (MATRIX.md 25.1): once the build is written the answer is that it
+    was, so a reading that fails after the write is answered `Econ(Done)` (saved, nothing
+    read; no new bytes: the variant is as old as the economy) and never an error; and the
+    build the character has already is answered with a reading and written nowhere. What
+    a build's number on the row and in the readings would add is in MATRIX.md 25.1.
   - On the wire and answered `that is not built yet`: `ZoneEconOp::RiteView { character }`
     (answered `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }`
     (answered `Gear`); `gm-hub/src/rite.rs` holds them.

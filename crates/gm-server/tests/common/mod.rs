@@ -198,6 +198,7 @@ pub fn play(m: Match) -> Outcome {
                     gear_after_fight: gm_server::GEAR_AFTER_FIGHT,
                     gm_names: Vec::new(),
                     tuning_file: None,
+                    build_patience: gm_server::HUB_PATIENCE,
                 };
                 let report =
                     gm_server::run(cfg, zone_world, endpoint, std::future::pending()).await?;

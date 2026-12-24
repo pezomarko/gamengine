@@ -57,15 +57,24 @@ class Credits:
         tint = ', '.join(f'{x:g}' for x in p['hair_tint'])
         cloth = ', '.join(f'{x:g}' for x in p['cloth_tint'])
         ours = [m for m in p['markers'] if pp.marker[m]['kind'] == 'cape']
+        crest = [m for m in p['markers'] if pp.marker[m]['kind'] == 'crest']
+        plates = [m for m in p['markers'] if pp.marker[m]['kind'] == 'plate']
+        numbers = pp.numbers(p)
         w, h, d = (f'{x:g}' for x in p['scale'])
         made = (f'the {p["key"]}, dressed: {what}; made by `blender-body.py` (one armature, the bones renamed to '
                 f'MODELS.md 2, the prop bones added, the skin under the clothes cut, fitted to '
-                f'{pp.build["triangles"]:,} triangles'
+                f'{numbers["triangles"]:,} triangles'
                 + (f', the head {p["head"]:g} of the base\'s' if p['head'] != 1.0 else '')
                 + (f', with a cape of ours (`{ours[0]}`, its swatch drawn by `cape-swatch.py`)' if ours else '')
-                + f'), `gltf-atlas.py` (one {pp.build["atlas"]} texel atlas, the hair tinted {tint}, the clothes '
-                f'{cloth}) and `glb-retarget.py` (scaled {w} wide, {h} tall, {d} deep); a {p["frame"]}')
-        rows = [(f'avatars/{p["model"]}.glb', made, self.licence(keys))]
+                + (f', the plates ({tick(plates)}) fitted to their bones and their flat colours laid into the '
+                   f'atlas by `palette.py`' if plates else '')
+                + (f', with a crest of ours (`{crest[0]}`)' if crest else '')
+                + f'), `gltf-atlas.py` (one {numbers["atlas"]} texel atlas, the hair tinted {tint}, the clothes '
+                f'{cloth}'
+                + ''.join(f', `{m}` {", ".join(f"{x:g}" for x in t)}' for m, t in p['tints'].items())
+                + f') and `glb-retarget.py` (scaled {w} wide, {h} tall, {d} deep); a {p["frame"]}'
+                + (', one of the cast' if p['cast'] else ''))
+        rows = [(pp.outputs(p)[0][0], made, self.licence(keys))]
         for path, kind, name in pp.outputs(p)[1:]:
             a = pp.armour[name]
             if kind == 'cape':
@@ -108,7 +117,12 @@ class Credits:
                 'One row a file under `models/` (`scripts/art/people.toml`, `scripts/art/props.toml`). The '
                 'scripts named are in `scripts/art/`.', '',
                 '| File | From | Licence |', '|---|---|---|']
-        rows = [r for p in self.pp.rows for r in self.person(p)] + [self.prop(p) for p in artspec.props()]
+        rows = [r for p in self.pp.rows for r in self.person(p)]
+        rows += [(f'creatures/{t["key"]}.glb',
+                  f'the {t["key"]}: {t["credit"]}; bound to the {t["base"]}\'s skeleton in bands of its height '
+                  f'({", ".join(f"`{b}` to {top:g}" for b, top in t["bands"])}) by `blender-thing.py`; a {t["frame"]}',
+                  artspec.LICENCES[t['licence']]) for t in self.pp.things]
+        rows += [self.prop(p) for p in artspec.props()]
         out += [f'| `{path}` | {what} | {licence} |' for path, what, licence in rows]
         out += ['', END]
         return '\n'.join(out)
