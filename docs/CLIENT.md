@@ -711,9 +711,9 @@ creature: `medal::MET`, a picture's choice and nothing more; a stage without one
 ability its pass opens, else the glyph of its kind); round it a ring: green and ticked when
 done, red in a gold halo where the character stands, dark with a padlock over a dimmed face
 when another comes first. Under it the name and what it gives. Between them a green line
-where the way was walked, red dots to the present stage, brown ones from there on. The picked one stands in a box, narrow round the
-medallion on the descent, where the name of the stage before reaches in. Where the
-way passes from one place of the world into another a dotted line says so ("Town", "Dungeon":
+where the way was walked, red dots to the present stage, brown ones from there on. The picked one
+stands in a box, narrow round the medallion on the descent, where the name of the stage
+before reaches in. Where the way passes from one place of the world into another a dotted line says so ("Town", "Dungeon":
 the stages' `zone`). A plate says "You are here" over the present stage, or "Your next stage"
 when that is in another place than the character. *After the Rite* (`journey.after`) is a box
 at the end, dim until the build is bound: the pack's `after` rows, in the table's words.
@@ -727,8 +727,11 @@ the tracker says of taking part); and where. **Where** is the map's word (`gm_go
 coordinate): the stage's own mark in this map with how far, or "Here"; else the place of the
 world it is in and how far the way there is (the mark `to:<zone>`); else, in a map with
 neither, that Travel takes one there. The Rite is at an altar: the altar of the map one
-stands in counts, whatever place the pack names. Small print goes first where a frame has no
-room for all of it.
+stands in counts, whatever place the pack names. With the Antechamber's fight won and its wash
+left (`HudState::part_of`, `over`) the task is that act (`stage.<key>.do_2`) and the place is
+the shrine, on the map and under the marker as in the objective. Small print goes first where
+a frame has no room for all of it, so what a stage asks for besides its fight is said in how
+it is won and not in the small print.
 
 **Show me the way** (`journey.way`, the lead button, Enter): the map goes, the objective and
 the gold marker are that stage's, and a line says what to follow ("Follow the gold marker to
