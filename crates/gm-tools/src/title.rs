@@ -339,15 +339,14 @@ fn pines(m: &mut Map, things: &Things) {
     }
 }
 
-/// The camp by the road, the cart that stopped across from it, the signpost, and what
+/// The camp by the road, the signpost, and what
 /// hangs on the gate.
 fn things(m: &mut Map, things: &Things) {
     for (model, x, y, yaw) in [
-        ("cart", 262.0, 60.0, 205.0),
         ("signpost", 164.0, -190.0, 20.0),
         ("crate_big", -372.0, 40.0, 15.0),
         ("barrel", -344.0, 72.0, 0.0),
-        ("crate", -400.0, 4.0, 50.0),
+        ("crate_big", -404.0, 0.0, 50.0),
         ("barrel", 252.0, 404.0, 0.0),
         ("crate_big", 292.0, 408.0, 0.0),
         // What grows and lies along the road.
