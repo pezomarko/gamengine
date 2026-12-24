@@ -770,6 +770,22 @@ canvas white: the WebGPU build is pictured on the machine's GPU. The desktop cli
 grew by 37,304 bytes (10,390,792 to 10,428,096, measured on main 76f3ba0);
 `Options::shots` and `Screens::shot` are the only state.
 
+**The record beside a picture (2026-12-24).** A `shot NAME` also leaves `NAME.seen.tsv`: the
+frame's record as a table, a line for everything the interface drew (`kind id x y w h style
+ground off picked text`, pixels, tabs between, the text last). Two tools read a picture by
+it. `scripts/dev/contrast-probe.py SHOT.png...` takes, inside each rectangle that holds
+words, the commonest colour for the ground and the colour furthest from it that enough
+pixels have for the ink, and gives WCAG's contrast of the two: a line for every text under
+4.5 to 1 and an error if there is one. It sees what the layout tests' own measure cannot
+(`ui/tests.rs` judges a text against the piece under it): words over the world, over a
+picture, a piece drawn in a colour nobody meant, a glyph too thin to read (a minus sign of
+eight pixels was found so). `scripts/dev/screens-run.sh --slot S --out DIR` runs the journey
+at 1920x1080 and 1280x720, lays every mockup of the plan beside the picture that shows its
+screen (`scripts/dev/screens/map.conf` says which; `DIR/side/`, a sheet a size) and runs
+the probe over those pictures; `--strict` fails while a mockup has no picture or a text is
+under 4.5 to 1. Whoever builds a screen adds its `shot` to the journey and its name to the
+map in the same pull request.
+
 Rejected: a codec for the PNGs (a dependency in the client for a tool's output); the
 frame drawn a second time into a texture of its own (the effects of a frame are uploaded
 and forgotten by the first draw: the second would not be the frame shown); a `shot` that
