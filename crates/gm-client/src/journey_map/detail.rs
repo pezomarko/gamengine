@@ -21,7 +21,7 @@ struct Said {
 /// A row: its label, its words, small print under them (dropped where there is no room),
 /// and a picture before the words.
 struct Fact {
-    label: W,
+    label: &'static str,
     words: String,
     small: Vec<String>,
     icon: Option<(Option<String>, &'static str)>,
@@ -51,7 +51,7 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
         .is_some_and(|t| t.own > 0);
     let opens = walk.opens(stage);
     let gives = Fact {
-        label: W::UiMapGives,
+        label: w(W::UiMapGives),
         words: walk.gives(stage),
         small: opens
             .and_then(|(_, _, def)| find("ability", &def?.key, "line"))
@@ -65,7 +65,7 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
     };
     let win = Fact {
         // An act (the first blow, the Rite) is done; a fight is won.
-        label: if own { W::UiMapWin } else { W::UiMapHow },
+        label: w(if own { W::UiMapWin } else { W::UiMapHow }),
         words: find("stage", &stage.key, "win").unwrap_or("").to_string(),
         small: own
             .then(|| w(W::StagecardJoinIn).to_string())
@@ -138,7 +138,7 @@ fn place_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Fact {
         }
     };
     Fact {
-        label: W::UiMapWhere,
+        label: w(W::UiMapWhere),
         words,
         small: small.into_iter().collect(),
         icon: None,
@@ -155,8 +155,10 @@ fn after_said(v: &MapView<'_>) -> Said {
     let rows = after
         .iter()
         .map(|a| Fact {
-            label: W::UiMapGives,
-            words: after_line(a).to_string(),
+            label: find("stage", "after", &format!("{}_at", a.key)).unwrap_or(""),
+            words: find("stage", "after", &format!("{}_do", a.key))
+                .unwrap_or(&a.text)
+                .to_string(),
             small: Vec::new(),
             icon: None,
         })
@@ -172,7 +174,7 @@ fn after_said(v: &MapView<'_>) -> Said {
             false => (shut.clone(), Ink::Dim),
         },
         name: w(W::UiMapAfter),
-        task: find("stage", "after", "do").unwrap_or("").to_string(),
+        task: w(W::UiMapAfterDo).to_string(),
         rows,
         button: (
             w(W::UiMenuTravel),
@@ -182,13 +184,15 @@ fn after_said(v: &MapView<'_>) -> Said {
     }
 }
 
-/// The picked place's description, and what its button asked for.
+/// The picked place's description, and what its button asked for. The keyboard is the
+/// button's while nothing else has it, and as a place is `pressed`: Enter again is the way.
+/// (One that is off never gets it: the words over the name say why it is.)
 pub(super) fn draw<C: Canvas>(
     ui: &mut Ui<'_, C>,
     plan: &Plan,
     v: &MapView<'_>,
     picked: usize,
-    way: &Id,
+    pressed: bool,
 ) -> MapAction {
     let s = ui.scale;
     let stage = v.walk.stages().get(picked);
@@ -225,14 +229,20 @@ pub(super) fn draw<C: Canvas>(
     };
     rows(ui, right, &said.rows);
     let (words, off, ask) = said.button;
-    let pressed = match v.hands.platform {
-        Platform::Touch => ui.button_lead(way, left, words, off.as_deref()),
+    let way = id!("journey.way");
+    match (&off, pressed) {
+        (None, true) => ui.focus(&way),
+        (None, false) => ui.focus_default(&way),
+        (Some(_), _) => {}
+    }
+    let asked = match v.hands.platform {
+        Platform::Touch => ui.button_lead(&way, left, words, off.as_deref()),
         _ => {
             let cap = keys::cap_of(keys::Input::Key(KeyCode::Enter));
-            ui.button_lead_key(way, left, words, cap, off.as_deref())
+            ui.button_lead_key(&way, left, words, cap, off.as_deref())
         }
     };
-    match pressed {
+    match asked {
         true => ask,
         false => MapAction::None,
     }
@@ -270,36 +280,27 @@ fn head<C: Canvas>(
     foot.max(at.y + task) - top
 }
 
-/// The rows: the labels in a column, the words beside them. Where all of it does not fit,
-/// the small print goes, the last row's first.
+/// The rows: the labels in a column, the words beside them; and of the small print what
+/// there is room for, the way there before the rest.
 fn rows<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, facts: &[Fact]) {
     let s = ui.scale;
     let label_w = facts
         .iter()
-        .map(|f| ui.measure(Style::Text, w(f.label)))
+        .map(|f| ui.measure(Style::Text, f.label))
         .fold(0.0, f32::max)
         + 8.0 * s;
     // Which of the rows say their small print.
-    let mut small: Vec<bool> = facts.iter().map(|f| !f.small.is_empty()).collect();
-    // The small print of the way there is worth more than the rest: it goes last.
-    let order: Vec<usize> = (0..facts.len())
-        .filter(|i| facts[*i].label != W::UiMapWhere)
-        .rev()
-        .chain(facts.iter().position(|f| f.label == W::UiMapWhere))
-        .collect();
-    let mut drop = order.into_iter();
-    while height(ui, at.w - label_w, facts, &small) > at.h {
-        let Some(i) = drop.next() else { break };
-        small[i] = false;
+    let mut small = vec![false; facts.len()];
+    let way = facts.iter().position(|f| f.label == w(W::UiMapWhere));
+    for i in way.into_iter().chain(0..facts.len()) {
+        small[i] = !facts[i].small.is_empty();
+        if small[i] && height(ui, at.w - label_w, facts, &small) > at.h {
+            small[i] = false;
+        }
     }
     let mut y = at.y;
-    let mut last = None;
     for (fact, small) in facts.iter().zip(&small) {
-        // (A label said once stands for the rows under it.)
-        if last != Some(fact.label) {
-            ui.text(Style::Text, Ink::Dim, at.x, y, w(fact.label));
-        }
-        last = Some(fact.label);
+        ui.text(Style::Text, Ink::Dim, at.x, y, fact.label);
         let mut x = at.x + label_w;
         if let Some((key, kind)) = &fact.icon {
             let r = Rect::new(x, y - 2.0 * s, 15.0 * s, 15.0 * s);

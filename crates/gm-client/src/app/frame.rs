@@ -805,10 +805,11 @@ impl App {
             .layout
             .as_ref()
             .and_then(|l| l.cells.iter().position(|r| r.contains(cursor)));
-        // (Under the journey's map, a card across the frame, its plates would only stick
-        // out at the edges.)
+        // (Under the journey's map, a card across the frame, its plates and the names over
+        // the bodies would only stick out at the edges.)
+        let mapped = self.screens.journey.is_some();
         let facts = match &self.online {
-            Some(o) if self.screens.journey.is_none() => HudFacts::read(
+            Some(o) if !mapped => HudFacts::read(
                 o,
                 &FrameSeen {
                     manifest: self.content.manifest.as_ref(),
@@ -846,8 +847,8 @@ impl App {
             &facts,
             vp,
             HudView {
-                tags: &tags,
-                pops: &self.scene.pops,
+                tags: if mapped { &[] } else { &tags },
+                pops: if mapped { &[] } else { &self.scene.pops },
                 first_person: self.view.viewport == Viewport::First,
                 hurt: self.scene.effects.own_hurt,
                 chosen,

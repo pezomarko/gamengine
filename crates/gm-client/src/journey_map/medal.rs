@@ -3,7 +3,7 @@
 
 use super::path::{HALO, Lines, MEDAL, Plan, TAG};
 use super::*;
-use crate::ui::{IconState, LAYER_INK, wrap_measured};
+use crate::ui::{IconState, LAYER_INK, LAYER_PLATES, wrap_measured};
 
 /// Whom a stage's fight is with, by the creature's key: the bundle's face of it is the
 /// medallion's picture. Only a picture hangs on this: a stage that is not here shows what
@@ -35,15 +35,16 @@ pub(super) fn picture<'a>(v: &MapView<'a>, stage: &StageDef) -> (Option<&'a str>
 
 /// The face of one not to be met yet, and the padlock over it (the skin's is the off ink
 /// of wood: this makes it bone).
-const SHUT: [f32; 4] = [0.4, 0.38, 0.36, 1.0];
+const SHUT: [f32; 4] = [0.6, 0.56, 0.52, 1.0];
 const LOCK: [f32; 4] = [2.47, 2.83, 3.28, 1.0];
 
 /// The way: a line where it was walked, red dots to where the character stands, and dots
-/// from there on.
-pub(super) fn path<C: Canvas>(ui: &mut Ui<'_, C>, plan: &Plan, walk: &Walk<'_>) {
+/// from there on. It passes behind the names: `names` are where they stand.
+pub(super) fn path<C: Canvas>(ui: &mut Ui<'_, C>, plan: &Plan, walk: &Walk<'_>, names: &[Rect]) {
     let s = ui.scale;
     let clear = (HALO * 0.5 + 3.0) * s;
     let n = plan.at.len();
+    ui.canvas.layer(LAYER_PLATES);
     for i in 1..=n {
         let after = i == n;
         // (Walked: squares a pixel apart, which is a line.)
@@ -53,11 +54,42 @@ pub(super) fn path<C: Canvas>(ui: &mut Ui<'_, C>, plan: &Plan, walk: &Walk<'_>) 
             (false, false) => (6.0 * s, palette::INK_RED),
             _ => (8.0 * s, palette::INK_OFF),
         };
-        for (a, b) in legs(plan, i, clear, s) {
-            ui.dots(a, b, step, color);
+        for leg in legs(plan, i, clear, s) {
+            dots(ui, leg, step, color, names);
         }
     }
 }
+
+/// Dots of two dots a side every `step` pixels, those left out that would lie on a name.
+fn dots<C: Canvas>(ui: &mut Ui<'_, C>, (a, b): Leg, step: f32, color: [f32; 4], names: &[Rect]) {
+    let d = 2.0 * ui.scale;
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let n = ((dx * dx + dy * dy).sqrt() / step).floor().max(1.0);
+    for i in 0..=n as usize {
+        let t = i as f32 / n;
+        let (x, y) = (a.0 + dx * t, a.1 + dy * t);
+        let dot = Rect::new((x - d * 0.5).round(), (y - d * 0.5).round(), d, d);
+        if names.iter().all(|name| name.meet(dot).is_none()) {
+            ui.canvas.rect(dot.x, dot.y, d, d, color);
+        }
+    }
+}
+
+/// Where a stage's name stands, with a little air round it.
+pub(super) fn name_at<C: Canvas>(
+    ui: &Ui<'_, C>,
+    plan: &Plan,
+    lines: Lines,
+    (i, stage): (usize, &StageDef),
+) -> Rect {
+    let s = ui.scale;
+    let w = ui.measure(Style::Title, stage_name(stage)) + 6.0 * s;
+    let (x, y) = plan.at[i];
+    Rect::new(x - w * 0.5, y + plan.to_name(s) - s, w, lines.name)
+}
+
+/// How far the plate over the medallion stands above the box round it.
+const TAG_OVER: f32 = 11.0;
 
 type Leg = ((f32, f32), (f32, f32));
 
@@ -119,13 +151,15 @@ pub(super) fn stage<C: Canvas>(
         .iter()
         .map(|l| ui.measure(Style::Small, l))
         .fold(name_w, f32::max);
-    let top = at.1 - (HALO * 0.5 + 3.0) * s - if here && plan.wide { 15.0 * s } else { 0.0 };
-    let foot = at.1 + plan.to_name(s) + lines.name + (under.len().max(1) as f32) * lines.small + s;
+    let top = at.1 - (HALO * 0.5 + 3.0) * s;
+    let words_h = lines.name + (under.len().max(1) as f32) * lines.small;
+    let foot = at.1 + plan.to_name(s) + words_h + if tag_under { 3.0 * s } else { s };
+    let over = if here && plan.wide { TAG_OVER * s } else { 0.0 };
     let hit = Rect::new(
         (at.0 - plan.hit_w * 0.5).round(),
-        top,
+        top - over,
         plan.hit_w.round(),
-        foot - top,
+        foot - top + over,
     );
     let spot = ui.spot(&stage_id(stage), hit, name, picked);
     // The box: round the picked one, and faintly round the one under the pointer.
@@ -133,21 +167,19 @@ pub(super) fn stage<C: Canvas>(
     if boxed {
         let w = (widest + 14.0 * s).max(plan.hit_w).round();
         let r = Rect::new((at.0 - w * 0.5).round(), top, w, foot - top);
-        ui.inset(r);
-        if picked || spot.focused {
-            let line = if spot.focused { 2.0 * s } else { s };
-            outline(ui, r, line, palette::INK);
-        }
+        // On the descent it is narrow round the medallion and wide round the words: the
+        // name of the stage before reaches in beside the medallion.
+        let neck = match plan.wide {
+            true => (62.0 * s, plan.to_name(s) + at.1 - 2.0 * s - top),
+            false => (w, 0.0),
+        };
+        let (line, color) = match (spot.focused, picked) {
+            (true, _) => (2.0 * s, palette::INK),
+            (false, true) => (s, palette::INK),
+            _ => (s, palette::PAPER_EDGE),
+        };
+        keystone(ui, r, neck, line, color);
     }
-    // (The names stand on the card's own ground: the way passes behind the longest.)
-    ui.canvas.layer(crate::ui::LAYER_PLATES);
-    ui.canvas.rect(
-        (at.0 - name_w * 0.5 - 3.0 * s).round(),
-        at.1 + plan.to_name(s) - s,
-        name_w + 6.0 * s,
-        lines.name - s,
-        ground(boxed),
-    );
     medallion(ui, at, state, picture(v, stage), boxed);
     let ink = match state {
         State::Later => Ink::Off,
@@ -162,7 +194,7 @@ pub(super) fn stage<C: Canvas>(
         y += lines.small;
     }
     if here {
-        let y = if tag_under { y - s } else { top + 2.0 * s };
+        let y = if tag_under { y - s } else { top - over };
         // One stands at it, or it is where to go next: in another place of the world, or
         // at an altar of this one.
         let words = w(match stage.zone == v.zone {
@@ -172,6 +204,33 @@ pub(super) fn stage<C: Canvas>(
         tag(ui, (at.0, y), words);
     }
     spot.pressed
+}
+
+/// A box of the card's shade with a line round it, its top part (`neck`: how wide and how
+/// high) in the middle and narrower than the rest.
+fn keystone<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    r: Rect,
+    (neck_w, neck_h): (f32, f32),
+    line: f32,
+    color: [f32; 4],
+) {
+    ui.canvas.layer(LAYER_PLATES);
+    let mut foot = r;
+    let mut neck = foot.cut_top(neck_h);
+    neck.x = (r.x + (r.w - neck_w) * 0.5).round();
+    neck.w = neck_w;
+    let mut parts = vec![(foot, color), (foot.inset(line), palette::PAPER_SHADE)];
+    if neck_h > 0.0 {
+        // The one runs into the other: no line between them.
+        let mut inside = neck.inset(line);
+        inside.h += 2.0 * line;
+        parts.insert(0, (neck, color));
+        parts.push((inside, palette::PAPER_SHADE));
+    }
+    for (r, color) in parts {
+        ui.canvas.rect(r.x, r.y, r.w, r.h, color);
+    }
 }
 
 /// The card's colour under a place, in the box of the picked one or out of it.
@@ -187,7 +246,7 @@ fn tag<C: Canvas>(ui: &mut Ui<'_, C>, (x, y): (f32, f32), words: &str) {
     let s = ui.scale;
     let tw = ui.measure(Style::Small, words);
     let r = Rect::new((x - tw * 0.5 - 5.0 * s).round(), y, tw + 10.0 * s, TAG * s);
-    ui.canvas.layer(crate::ui::LAYER_PLATES);
+    ui.canvas.layer(LAYER_PLATES);
     ui.canvas.rect(r.x, r.y, r.w, r.h, palette::INK_RED);
     let was = ui.set_ground(Ground::Wood);
     let ty = mid(ui, Style::Small, r);
@@ -212,25 +271,24 @@ fn medallion<C: Canvas>(
         Rect::new((x - half).round(), (y - half).round(), side * s, side * s)
     };
     let r = square(MEDAL);
-    ui.canvas.layer(crate::ui::LAYER_PLATES);
+    ui.canvas.layer(LAYER_PLATES);
     let dark = r.inset(2.0 * s);
     ui.canvas
         .rect(dark.x, dark.y, dark.w, dark.h, palette::OAK_DEEP);
     let was = ui.set_ground(Ground::Wood);
     // A face fills the round; a glyph stands in the middle of it. One that is shut is
     // dim enough for the padlock to read over it, and still somebody's.
-    match (state, key) {
-        (State::Later, Some(key)) => {
-            let at = square(40.0);
-            ui.canvas.layer(LAYER_INK);
+    if state == State::Later {
+        let (at, lock) = (square(40.0), square(16.0));
+        ui.canvas.layer(LAYER_INK);
+        if let Some(key) = key {
             ui.canvas.icon(at.x, at.y, at.w, key, SHUT);
-            let lock = square(16.0);
-            ui.canvas
-                .image(lock.x, lock.y, lock.w, lock.h, "lock", LOCK);
         }
-        (State::Later, None) => ui.icon(square(26.0), None, kind, IconState::Locked),
-        (_, Some(_)) => ui.icon(square(40.0), key, kind, IconState::Ready),
-        (_, None) => ui.icon(square(26.0), None, kind, IconState::Ready),
+        ui.canvas
+            .image(lock.x, lock.y, lock.w, lock.h, "lock", LOCK);
+    } else {
+        let side = if key.is_some() { 40.0 } else { 34.0 };
+        ui.icon(square(side), key, kind, IconState::Ready);
     }
     ui.set_ground(was);
     ui.canvas.layer(LAYER_INK);

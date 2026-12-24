@@ -143,6 +143,7 @@ impl Plan {
         let cols = (n + 1).div_ceil(2).max(1);
         let cell_w = body.w / cols as f32;
         // A place: the box's edge, the medallion, its name, a line, and air to the next.
+        body.cut_top(2.0 * s);
         let row_h = (HALO * 0.5 + TO_NAME + 7.0) * s + lines.name + lines.small;
         let place = |i: usize| {
             let (row, col) = (i / cols, i % cols);

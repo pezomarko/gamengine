@@ -121,7 +121,10 @@ impl JourneyMap {
         if plan.wide {
             borders(ui, &plan, v);
         }
-        medal::path(ui, &plan, &v.walk);
+        let names: Vec<Rect> = (v.walk.stages().iter().enumerate())
+            .map(|stage| medal::name_at(ui, &plan, lines, stage))
+            .collect();
+        medal::path(ui, &plan, &v.walk, &names);
         let mut pressed = None;
         for (i, stage) in v.walk.stages().iter().enumerate() {
             if medal::stage(ui, &plan, lines, v, (i, stage), picked == i) {
@@ -132,14 +135,11 @@ impl JourneyMap {
             pressed = Some(n);
         }
         let closed = self.head(ui, plan.head, plan.wide, v);
-        let way = id!("journey.way");
-        if let Some(i) = pressed {
-            // (The keyboard goes on to the picked one's button: Enter again is the way.)
-            self.picked = Some(i);
-            ui.focus(&way);
+        if pressed.is_some() {
+            self.picked = pressed;
         }
-        ui.focus_default(&way);
-        let asked = detail::draw(ui, &plan, v, picked, &way);
+        let picked = pressed.unwrap_or(picked);
+        let asked = detail::draw(ui, &plan, v, picked, pressed.is_some());
         if closed || ui.key(Key::Escape) {
             return MapAction::Close;
         }

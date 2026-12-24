@@ -453,6 +453,11 @@ fn what_it_gives_and_what_comes_after() {
     let mut b = Bench::new("elder", 7);
     b.look();
     assert!(b.st.shows("The Arena opens to you.") && b.st.shows("7 of 7 done"));
+    assert!(
+        b.st.shows("Fight other bound characters"),
+        "{}",
+        b.st.dump()
+    );
     assert_eq!(b.click("journey.way"), MapAction::Travel("arena".into()));
 }
 

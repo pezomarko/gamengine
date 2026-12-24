@@ -1724,11 +1724,17 @@ do = "The Arena is open. The smith and the Tavern have more now."
 teaches = ""
 gives = "The Arena, crafting, hiring"
 done = ""
-# What the world offers after the Rite, a line each on the journey map, by the keys of
-# journey.toml's [[after]] (at most 40).
+# What the world offers after the Rite, by the keys of journey.toml's [[after]]: a line of the
+# box at the end of the journey map (at most 26), who or where it is, and what one does there.
 arena = "The Arena opens to you."
-smith = "The smith can move your Essence."
-hire = "Fighters for hire at the Tavern."
+arena_at = "Arena"
+arena_do = "Fight other bound characters."
+smith = "The smith moves Essences."
+smith_at = "Smith"
+smith_do = "Forge better weapons, and move your Essence into one."
+hire = "Fighters for hire."
+hire_at = "Tavern"
+hire_do = "Hire other players' characters for your squad."
 
 # What a stage gives is data (journey.toml). The lines above follow the ladder decided on
 # 2026-12-23: Yard -> second move, Gate -> weapon skill, Hall -> spoils. The journey map
@@ -2339,6 +2345,7 @@ by_travel = "Travel, in the menu, takes you there."
 no_mark = "No marker leads there yet."
 follow = "Follow the gold marker to {the}."
 after = "After the Rite"
+after_do = "What opens to you once you are bound."
 
 # ---------- skills tab (character.rs:1413-1439: "in hand and in the body", "the weapon", ...) ----------
 [ui.skills]
