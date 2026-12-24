@@ -201,11 +201,19 @@ start() {
       --tuning "$D/tuning.toml" "$@" >"$D/log/$zone.log" 2>&1 &
     echo $! >>"$D/pids"
   }
-  zone town $((P + 2)) --hz 20
+  # The town draws its traders as traders (CONTENT.md 3.2, `[[look]]` of avatars.toml):
+  # by the names their characters have in this database, old or new. Nothing of a
+  # character changes: its stall, its stock and its build are what they were.
+  names
+  zone town $((P + 2)) --hz 20 --keeper-look "$KEEPER=keeper" --keeper-look "$QUARTERMASTER=quartermaster" \
+    --keeper-look "$ARMOURER=armourer" --keeper-look "$WEAPONSMITH=weaponsmith" --keeper-look "$OUTFITTER=outfitter"
   # The arena is for the bound (the trial `rite`). Until the rite is an act a player can
   # perform (START.md 3.2), the Warden's fall opens it too: any one of the two.
   zone arena $((P + 4)) --replay-dir "$D/replays" --requires warden,rite
-  zone dungeon $((P + 6)) --squads --recruits ironclad,mender,frostweaver --arrive-at-entry
+  # (GM_PLAY_DUNGEON_ENTRY set empty: a saved place in the dungeon stands, for a stage that
+  # puts a character before the Warden for a picture. Nobody's play stack sets it.)
+  # shellcheck disable=SC2086
+  zone dungeon $((P + 6)) --squads --recruits ironclad,mender,frostweaver ${GM_PLAY_DUNGEON_ENTRY---arrive-at-entry}
   # The zones are up when each has written its certificate and ticks (a loaded machine
   # takes longer than the second and a half this used to sleep: the people then found
   # no town to enter).

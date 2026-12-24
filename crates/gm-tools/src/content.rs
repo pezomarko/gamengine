@@ -788,7 +788,15 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         .builds
         .iter()
         .map(|b| (format!("build {}", b.name), &b.frame, &b.worn.model));
-    for (owner, frame, model) in creatures.chain(builds) {
+    let own: Vec<(String, &String, Option<String>)> = looks
+        .named
+        .iter()
+        .map(|l| (format!("look {}", l.model), &l.frame, Some(l.model.clone())))
+        .collect();
+    let own = own
+        .iter()
+        .map(|(owner, frame, model)| (owner.clone(), *frame, model));
+    for (owner, frame, model) in creatures.chain(builds).chain(own) {
         let Some(model) = model else { continue };
         let Some(frame) = rig::FRAMES
             .into_iter()
@@ -1211,6 +1219,11 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         Some(icon)
     };
     for a in manifest.avatars.clone() {
+        // A trader's look (`[[look]]`) has no portrait: a trader is a character, and no
+        // screen shows a face by its look; five of them were 91 KB of the interface.
+        if looks.named.iter().any(|l| l.model == a.key) {
+            continue;
+        }
         let name = a
             .file
             .trim_start_matches("avatars/")
@@ -1366,7 +1379,9 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     let clip_set = {
         let props: Vec<&String> = props.keys().collect();
         let abilities: Vec<&str> = pack.abilities.iter().map(|a| a.key.as_str()).collect();
-        crate::clips::build(dir, &props, &abilities, &mut problems)?
+        let models = crate::clips::look_keys(&looks);
+        let models: Vec<&str> = models.iter().map(String::as_str).collect();
+        crate::clips::build(dir, &props, &abilities, &models, &mut problems)?
     };
 
     if !problems.is_empty() {

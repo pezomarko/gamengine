@@ -170,7 +170,10 @@ pub struct Avatars {
     pub draws: Vec<CharacterDraw>,
     /// The feet of every body pushed this frame: where the frame lays their shadows
     /// (LOOK.md 14).
-    pub shadows: Vec<Vec3>,
+    pub shadows: Vec<(Vec3, f32)>,
+    /// How large a body is drawn this frame against its model (`scaled`): a boss's
+    /// (CONTENT.md 3.2). Told every frame like `acts`; nobody else is in it.
+    pub scales: HashMap<u32, f32>,
     /// Bodies drawn with their model (not the mannequin) in the last frame.
     pub with_model: usize,
     /// A prop every member of the offline crowd holds (`--crowd-prop`): the armed town
@@ -184,6 +187,10 @@ pub struct Avatars {
     /// an outer `None` (and a member past the list) holds `crowd_prop` and `crowd_off`.
     pub crowd_props: Vec<Option<Option<usize>>>,
     pub crowd_offs: Vec<Option<Option<usize>>>,
+    /// `--crowd-looks`, `--crowd-scales`: the look each member is (for a play row of its
+    /// own) and how large it is drawn, by its place in the row.
+    pub crowd_looks: Vec<String>,
+    pub crowd_scales: Vec<f32>,
     /// And on its body (`--worn`): the overlay and what it covers.
     #[cfg(not(target_arch = "wasm32"))]
     pub crowd_worn: Vec<(usize, u32)>,
@@ -335,6 +342,8 @@ impl Avatars {
             opts.crowd_at,
             opts.crowd_only,
             &crowd_ids,
+            // A crowd with somebody drawn larger stands as much farther apart.
+            48.0 * opts.crowd_scales.iter().copied().fold(1.0, f32::max),
         );
         #[cfg(not(target_arch = "wasm32"))]
         if !crowd.is_empty() {
@@ -355,6 +364,7 @@ impl Avatars {
             pinned: None,
             draws: Vec::new(),
             shadows: Vec::new(),
+            scales: HashMap::new(),
             with_model: 0,
             #[cfg(not(target_arch = "wasm32"))]
             crowd_prop: None,
@@ -362,6 +372,8 @@ impl Avatars {
             crowd_off: None,
             crowd_props: Vec::new(),
             crowd_offs: Vec::new(),
+            crowd_looks: opts.crowd_looks.clone(),
+            crowd_scales: opts.crowd_scales.clone(),
             #[cfg(not(target_arch = "wasm32"))]
             crowd_worn: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -396,6 +408,13 @@ impl Avatars {
                 .map_or(hold::OTHER, |key| set.hold_of(key)),
             (Some(_), false, None) => hold::OTHER,
             _ => hold::EMPTY,
+        }
+    }
+
+    /// A body is drawn `by` times its model's size this frame (a boss's `scale`).
+    pub fn scaled(&mut self, body: u32, by: f32) {
+        if by != 1.0 {
+            self.scales.insert(body, by);
         }
     }
 
@@ -586,6 +605,18 @@ impl Avatars {
             off: self.hold_of(body.off, body.sheathed),
             act: self.acts.get(&body.key).map(|a| a.0),
             ability: self.acts.get(&body.key).and_then(|a| a.1.as_deref()),
+            // The look the zone named (a row of its own: a smith's idle); offline, the
+            // crowd's (`--crowd-looks`).
+            look: body
+                .named
+                .and_then(|slot| self.bodies.get(&slot))
+                .map(|b| b.key.as_str())
+                .or_else(|| {
+                    self.crowd_looks
+                        .get(body.key as usize)
+                        .map(String::as_str)
+                        .filter(|k| !k.is_empty())
+                }),
             rigid: body.named.is_some_and(|slot| self.rigid.contains(&slot)),
         };
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
@@ -611,9 +642,14 @@ impl Avatars {
             &motion,
         );
         let feet = body.origin + Vec3::Z * Hull::Player.mins().z;
-        let world = Mat4::from_translation(feet) * Mat4::from_rotation_z(body.yaw.to_radians());
+        // A boss is drawn larger about its feet (CONTENT.md 3.2): the body, what it wears
+        // and what it holds, and its shadow.
+        let size = self.scales.get(&body.key).copied().unwrap_or(1.0);
+        let world = Mat4::from_translation(feet)
+            * Mat4::from_rotation_z(body.yaw.to_radians())
+            * Mat4::from_scale(Vec3::splat(size));
         let light = light_at(bsp, body.origin);
-        self.shadows.push(feet);
+        self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
         // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight
         // on its back, at `prop_back` with the sheath's grip (LOOK.md 6.7).
@@ -627,11 +663,12 @@ impl Avatars {
                 gm_model::pose::prop_attach(&info.pivots, &skin)
             };
             // And the off hand's (LOOK.md 6.5): a shield on `prop_l` with the left grip;
-            // sheathed, over the left shoulder crossing the right hand's, or a shield
-            // flat on the back over both (LOOK.md 6.7).
-            let left = if body.sheathed && body.off.is_some_and(|s| self.flat.contains(&s)) {
-                gm_model::pose::prop_attach_back_flat(&info.pivots, &skin)
-            } else if body.sheathed {
+            // sheathed, over the left shoulder crossing the right hand's. A shield and a
+            // focus (`flat`) stay on the arm, which hangs at the side out of a fight
+            // (LOOK.md 6.7, 2026-12-24: flat on the back a shield was all the camera
+            // behind a Soldier saw of him).
+            let on_arm = body.off.is_some_and(|s| self.flat.contains(&s));
+            let left = if body.sheathed && !on_arm {
                 gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
             } else {
                 gm_model::pose::prop_attach_left(&info.pivots, &skin)
@@ -812,6 +849,9 @@ impl Avatars {
                 let ability = self.crowd_act.as_ref().and_then(|a| a.1.clone());
                 self.acts.insert(i as u32, (act, ability));
             }
+            if let Some(size) = self.crowd_scales.get(i) {
+                self.scaled(i as u32, *size);
+            }
             let body = Body {
                 key: i as u32,
                 origin,
@@ -870,6 +910,7 @@ impl Avatars {
         }
         self.make_composite(gpu, characters);
         self.acts.clear();
+        self.scales.clear();
         let frame = self.frame;
         self.tracks
             .retain(|_, t| frame - t.seen < FORGET_AFTER_FRAMES);
@@ -980,6 +1021,7 @@ fn place_crowd(
     at: Option<(Vec3, f32)>,
     only: Option<u32>,
     ids: &[ModelId],
+    gap: f32,
 ) -> Vec<CrowdMember> {
     if count == 0 {
         return Vec::new();
@@ -1002,8 +1044,8 @@ fn place_crowd(
             None => (row, col, out.len()),
         };
         let p = start
-            + forward * (160.0 + row as f32 * 48.0)
-            + right * ((col as f32 - 4.5) * 48.0)
+            + forward * (160.0 + row as f32 * gap)
+            + right * ((col as f32 - 4.5) * gap)
             + Vec3::Z * 32.0;
         // Drop the hull to the floor; skip a spot inside a wall or over a pit.
         let tr = bsp.trace(Hull::Player, p, p - Vec3::Z * 512.0);

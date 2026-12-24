@@ -330,6 +330,34 @@ impl Run {
                 }
             }
         }
+        // And the directed bodies that rest (a lent squad, the sparring masters): judged
+        // ten times a second, which is as often as anybody could tell.
+        if !self.zone.tick.is_multiple_of(self.rate.hz().max(10) / 10) {
+            return;
+        }
+        for (id, _, kind) in self.director.driven() {
+            if !rests(&self.cfg.looks, &self.pack, kind) {
+                continue;
+            }
+            let Some(p) = self.zone.player(id).filter(|p| p.alive) else {
+                continue;
+            };
+            let now = sheathed_now(p, self.armed.entry(id).or_default(), self.zone.tick, fight);
+            // (Announced at ease: only a change from that is news.)
+            if self.sheaths.insert(id, now).unwrap_or(true) != now {
+                let look = directed_look_as(
+                    &self.cfg.looks,
+                    &self.pack,
+                    &self.zone,
+                    id,
+                    kind,
+                    Some(&self.sheaths),
+                );
+                for other in self.sessions.values() {
+                    other.send_control(FromZone::Look { id, look });
+                }
+            }
+        }
     }
 
     /// The recorder's tick (ANTICHEAT.md 3): the frame, the reactions in sight, the aim analysis; files written off the loop.

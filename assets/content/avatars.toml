@@ -62,3 +62,29 @@ model = "whelp"          # the boy: the man a sixth shorter and a fifth thinner,
 frame = "infiltrator"
 body = "thief"
 model = "thief"          # the woman, dark skin, buzzed black hair, in charcoal with two belts, 7% shorter and thinner
+
+# The traders' looks (CONTENT.md 3.2, 2026-12-24): a `[[look]]` is an official look that no
+# creature's and no preset's row names, `models/creatures/<model>.glb` ingested for `frame`
+# like theirs. A trader is a character with a player's body, so nothing in the content
+# says who it is: the zone is told whose keeper wears which (`gm-server --keeper-look
+# NAME=LOOK`, scripts/dev/play.sh), and draws that character so at its stall and away from
+# it. Five traders, five people (rows `cast = true` of scripts/art/people.toml).
+[[look]]
+model = "keeper"         # the weapons' seller: a woman in warm colours, brown hair in buns, an apron and a shawl
+frame = "striker"
+
+[[look]]
+model = "quartermaster"  # the supplier: a tidy man, parted hair, a slate-blue jerkin, two belts, a shoulder plate
+frame = "striker"
+
+[[look]]
+model = "armourer"       # the armour's seller: a strong woman, black hair cropped, iron grey, a shoulder plate, bracers
+frame = "striker"
+
+[[look]]
+model = "weaponsmith"    # the other weapons' seller: a red-bearded man, a dark green shirt, two belts
+frame = "striker"
+
+[[look]]
+model = "outfitter"      # the fine goods' seller: a fair woman, long pale hair, wine red, a short dark cape with a gold hem
+frame = "striker"

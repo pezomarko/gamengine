@@ -46,6 +46,9 @@ struct Args {
     min_trust: i16,
     /// Characters that are game masters here whatever the hub says (GM.md 1).
     gm: Vec<String>,
+    /// `--keeper-look NAME=LOOK` (repeatable): the stall of the character NAME is kept by
+    /// somebody drawn in the official look LOOK (CONTENT.md 3.2: a trader's).
+    keeper_looks: Vec<(String, String)>,
     /// Where the game masters' tuning is kept between runs (GM.md 3).
     tuning: Option<PathBuf>,
 }
@@ -57,7 +60,7 @@ const USAGE: &str = "gm-server [--map PATH] [--content DIR] [--default-build NAM
 [--requires TRIAL,TRIAL,...]] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... \
 [--web-info-out PATH]] [--replay-dir DIR [--replay-mb-per-hour N]] [--min-trust N] \
-[--gm NAME,NAME,...] [--tuning FILE]   (env: GM_ZONE_SECRET)";
+[--gm NAME,NAME,...] [--keeper-look NAME=LOOK]... [--tuning FILE]   (env: GM_ZONE_SECRET)";
 
 /// A comma-separated list of names.
 fn names(list: &str) -> Vec<String> {
@@ -100,6 +103,7 @@ fn parse_args() -> Result<Args, String> {
         replay_mb_per_hour: 512,
         min_trust: 0,
         gm: Vec::new(),
+        keeper_looks: Vec::new(),
         tuning: None,
     };
     let mut it = std::env::args().skip(1);
@@ -155,6 +159,13 @@ fn parse_args() -> Result<Args, String> {
             "--recruits" => args.recruits = names(&value("--recruits")?),
             "--requires" => args.requires = names(&value("--requires")?),
             "--gm" => args.gm = names(&value("--gm")?),
+            "--keeper-look" => {
+                let v = value("--keeper-look")?;
+                let (name, look) = v
+                    .rsplit_once('=')
+                    .ok_or(format!("--keeper-look {v}: wants NAME=LOOK"))?;
+                args.keeper_looks.push((name.to_string(), look.to_string()));
+            }
             "--tuning" => args.tuning = Some(PathBuf::from(value("--tuning")?)),
             "--web-listen" => {
                 args.web_listen = Some(
@@ -347,6 +358,7 @@ async fn main() -> anyhow::Result<()> {
         }),
         gear_after_fight: gm_server::GEAR_AFTER_FIGHT,
         gm_names: args.gm,
+        keeper_looks: args.keeper_looks,
         tuning_file: args.tuning,
         build_patience: gm_server::HUB_PATIENCE,
     };
