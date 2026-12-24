@@ -2164,7 +2164,7 @@ element_free = "You can change it until the Rite."
 element_take = "You can take one until the Rite."
 made_of = "What you are made of"
 levels = ["Weak", "Low", "Fair", "Good", "Great"]
-points_note = "This is the body itself. Your thirty points are placed for you, and you may move them until the Rite."
+points_note = "This is the body itself. Thirty more points are spread over it for you; those you may move until the Rite."
 fights = "How you fight best"
 
 # ---------- creation, step 2: how do you play? (character.rs:145: "mode" / action rpg fps) ----------

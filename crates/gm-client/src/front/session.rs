@@ -262,75 +262,12 @@ impl Front {
                 self.send(Step::Characters, PlayerRequest::Characters { session });
                 Action::Session(Some(account))
             }
-            (Step::Characters, Ok(PlayerResponse::Characters(list))) => {
-                // The row that was picked stays picked when the list comes again; the
-                // first list picks the character played last.
-                let was = self.characters.get(self.picked).map(|c| c.id);
-                self.characters = list;
-                let at = |found: Option<usize>| found.filter(|_| was.is_some());
-                self.picked = at(self.characters.iter().position(|c| Some(c.id) == was))
-                    .or_else(|| self.characters.iter().position(|c| c.name == self.prefer))
-                    .unwrap_or(0);
-                match self.auto.clone() {
-                    Some(auto) if !auto.character.is_empty() => {
-                        let found = self
-                            .characters
-                            .iter()
-                            .find(|c| c.name == auto.character)
-                            .map(|c| c.id);
-                        match found {
-                            Some(id) => self.enter(id, auto.zone),
-                            None => match auto.preset {
-                                Some(preset) => {
-                                    self.create(auto.character, BuildChoice::Preset(preset))
-                                }
-                                None => {
-                                    return Action::Failed(
-                                        "no such character; name a build to create it".into(),
-                                    );
-                                }
-                            },
-                        }
-                    }
-                    _ => {
-                        // From here a person chooses. The first list after the login
-                        // decides the screen; a list that was asked for again changes none
-                        // (the person may be naming a new character by then).
-                        self.auto = None;
-                        if self.screen == Screen::Login {
-                            self.screen = if self.characters.is_empty() {
-                                Screen::Create(CreateStep::Body)
-                            } else {
-                                Screen::Characters
-                            };
-                        }
-                        self.ask_content();
-                    }
-                }
-                Action::None
-            }
+            (Step::Characters, Ok(PlayerResponse::Characters(list))) => self.listed(list),
             (Step::Content, Ok(PlayerResponse::Content { pack, .. })) => {
                 self.content = Some(pack);
                 Action::None
             }
-            (Step::Create, Ok(PlayerResponse::Character(c))) => {
-                // The hub's answer lists what the new character wears (ECONOMY.md 9.1): it
-                // stands in the list armed, should the list ever be shown.
-                let (id, zone) = (c.id, self.auto.as_ref().map(|a| a.zone.clone()));
-                self.characters.push(c);
-                self.picked = self.characters.len() - 1;
-                self.name.clear();
-                self.check = NameCheck::default();
-                // Begin begins (CLIENT.md 4.3): the way in is asked for at once, and the
-                // screen that says so stays up until the body is in the world. A refusal
-                // shows the characters, with the reason.
-                if self.auto.is_none() {
-                    self.entering.clear();
-                    self.screen = Screen::Entering;
-                }
-                self.enter(id, zone.unwrap_or_default());
-                Action::None
-            }
+            (Step::Create, Ok(PlayerResponse::Character(c))) => self.created(c),
             (Step::Enter, Ok(PlayerResponse::Ticket(ticket))) => {
                 self.entering = ticket.zone.clone();
                 self.screen = Screen::Entering;
@@ -347,6 +284,72 @@ impl Front {
             (step, Ok(_)) => self.refused(step, RpcError::Refused(HubError::Internal)),
             (step, Err(e)) => self.refused(step, e),
         }
+    }
+
+    /// The account's characters came (or came again).
+    fn listed(&mut self, list: Vec<CharacterSummary>) -> Action {
+        // The one that was picked stays picked when the list comes again; the first
+        // list picks the character played last.
+        let was = self.characters.get(self.picked).map(|c| c.id);
+        self.characters = list;
+        let at = |found: Option<usize>| found.filter(|_| was.is_some());
+        self.picked = at(self.characters.iter().position(|c| Some(c.id) == was))
+            .or_else(|| self.characters.iter().position(|c| c.name == self.prefer))
+            .unwrap_or(0);
+        match self.auto.clone() {
+            Some(auto) if !auto.character.is_empty() => {
+                let found = self
+                    .characters
+                    .iter()
+                    .find(|c| c.name == auto.character)
+                    .map(|c| c.id);
+                match (found, auto.preset) {
+                    (Some(id), _) => self.enter(id, auto.zone),
+                    (None, Some(preset)) => {
+                        self.create(auto.character, BuildChoice::Preset(preset))
+                    }
+                    (None, None) => {
+                        return Action::Failed(
+                            "no such character; name a build to create it".into(),
+                        );
+                    }
+                }
+            }
+            _ => {
+                // From here a person chooses. The first list after the login decides
+                // the screen; a list that was asked for again changes none (the person
+                // may be naming a new character by then).
+                self.auto = None;
+                if self.screen == Screen::Login {
+                    self.screen = if self.characters.is_empty() {
+                        Screen::Create(CreateStep::Body)
+                    } else {
+                        Screen::Characters
+                    };
+                }
+                self.ask_content();
+            }
+        }
+        Action::None
+    }
+
+    /// The hub made the character. Its answer lists what the new character wears
+    /// (ECONOMY.md 9.1): it stands in the list armed, should the list ever be shown.
+    /// Begin begins (CLIENT.md 4.3): the way in is asked for at once, and the screen that
+    /// says so stays up until the body is in the world. A refusal shows the characters,
+    /// with the reason.
+    fn created(&mut self, c: CharacterSummary) -> Action {
+        let (id, zone) = (c.id, self.auto.as_ref().map(|a| a.zone.clone()));
+        self.characters.push(c);
+        self.picked = self.characters.len() - 1;
+        self.name.clear();
+        self.check = NameCheck::default();
+        if self.auto.is_none() {
+            self.entering.clear();
+            self.screen = Screen::Entering;
+        }
+        self.enter(id, zone.unwrap_or_default());
+        Action::None
     }
 
     /// Ask for the content while it is missing: once a second, when nothing else is being
