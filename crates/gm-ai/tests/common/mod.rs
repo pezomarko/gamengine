@@ -85,6 +85,8 @@ pub struct Setup<'a> {
     pub fights: bool,
     /// The commander walks into the fight and does nothing there (`Raider::stands`).
     pub stands: bool,
+    /// A manner of taking part without attacking (`gm_ai::Manner`); `Leads` for none.
+    pub manner: gm_ai::Manner,
     pub seed: u64,
     pub max_secs: u32,
     /// Override the health of the last post's creature (tuning runs).
@@ -230,6 +232,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     );
     raider.fights = setup.fights;
     raider.stands = setup.stands;
+    raider.manner = setup.manner;
     raider.split = setup.split;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {

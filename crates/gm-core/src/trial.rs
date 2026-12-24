@@ -49,13 +49,15 @@ pub struct Standing {
     pub tank: u32,
     pub healing: u32,
     pub command: u32,
-    /// The candidate's own part (`Entry::part`): its own work (the damage it dealt, the
-    /// healing it is credited for and, if it did either, the blows the creatures aimed
-    /// at it: what the loot's split counts, of a body that acted), per mille of the same
+    /// The candidate's own part: its own work (`Entry::work`: what it fought, guarded,
+    /// mended and helped; the loot's member share reads the same), per mille of the work
     /// of its whole **party** (itself, its party's people, their companions): what a
     /// step's `own` asks of. Another party at the same creatures neither thins it nor
     /// feeds it.
     pub own: u32,
+    /// What the own work is made of, per mille of it: fought, guarded, mended, helped
+    /// (`Entry::mix`).
+    pub mix: [u32; 4],
     /// The candidate struck the blow that felled the encounter's last creature.
     pub last_blow: bool,
 }
@@ -248,6 +250,7 @@ mod tests {
             healing: 0,
             command: 640,
             own: 200,
+            mix: [1000, 0, 0, 0],
             last_blow: false,
         };
         assert_eq!(judge(&def, &good), Ok(()));

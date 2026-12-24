@@ -7,7 +7,7 @@ use glam::Vec3;
 use gm_core::build::Sheet;
 use gm_core::sim::{Input, buttons, tick_delta};
 use gm_core::tick::Tick;
-use gm_core::vocab::EntityId;
+use gm_core::vocab::{EntityId, Status};
 
 use crate::companion::Order;
 use crate::fighter::{Engage, Fighter};
@@ -98,6 +98,24 @@ pub fn objectives(nav: &NavGrid, from: Vec3, posts: &[(String, Vec3)]) -> Vec<Ve
     out.into_iter().map(|(_, at)| at).collect()
 }
 
+/// How a leader takes part once its orders are given, beside `fights` and `stands`: the
+/// manners the measure of taking part needs (COMPANIONS.md 11). None of them attacks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Manner {
+    /// As `fights` and `stands` say.
+    #[default]
+    Leads,
+    /// A pure tank: it walks up to the foe, keeps its guard up (a shield held, a parry
+    /// pressed again and again), and uses its body skill when that is no blow (the
+    /// Veteran's bellow).
+    Tanks,
+    /// A pure healer: it mends whoever of its squad is hurt and uses its body skill on
+    /// them when that is no blow (the Elder's purify).
+    Mends,
+    /// One press of the guard when it first stands before the foe, and nothing after.
+    Once,
+}
+
 pub struct Raider {
     fighter: Fighter,
     /// The kit the fighter's plan was made of, by its abilities' ids: a kit that changes
@@ -117,6 +135,10 @@ pub struct Raider {
     /// Walk into the fight after ordering and do nothing there (for measuring what an
     /// idle body that is merely hit ends with, START.md 5); `fights` wins.
     pub stands: bool,
+    /// A manner of taking part without attacking; anything but `Leads` wins over both.
+    pub manner: Manner,
+    /// The objective at which `Manner::Once` has pressed its one button.
+    pressed: Option<usize>,
     /// Against two creatures, send the tanks to the second while the rest kill the first
     /// (otherwise everybody on the first).
     pub split: bool,
@@ -138,6 +160,8 @@ impl Raider {
             last_order: 0,
             fights: false,
             stands: false,
+            manner: Manner::Leads,
+            pressed: None,
             split: true,
             orders: 0,
         }
@@ -423,6 +447,9 @@ impl Raider {
                     };
                     return (self.stance(s), None);
                 }
+                if self.manner != Manner::Leads {
+                    return (self.take_part(s, t, squad, &hostile), None);
+                }
                 if self.fights && s.health_frac() > 0.45 {
                     // A kit whose Attack is a shot (a wand, a bow, a crossbow, a musket)
                     // fights from where a companion of its kind does; one that swings
@@ -454,6 +481,91 @@ impl Raider {
                     (self.fighter.idle(s, Some(t.centre())), None)
                 }
             }
+        }
+    }
+
+    /// A frame of a manner that takes part without attacking (`Manner`).
+    fn take_part(
+        &mut self,
+        s: &Senses<'_>,
+        t: &Body,
+        squad: &[Mate],
+        hostile: &dyn Fn(&Body) -> bool,
+    ) -> Input {
+        // The body skill, when it is no blow of its own: the first active.
+        let skill = s
+            .sheet
+            .kit
+            .actives
+            .first()
+            .copied()
+            .flatten()
+            .filter(|&slot| {
+                !matches!(
+                    self.fighter.plan.actives[0],
+                    Some((_, Use::Swing { .. } | Use::Shot { mends: false, .. }))
+                ) && s.ready(slot)
+            });
+        match self.manner {
+            Manner::Tanks => {
+                let near = s.dist(t) < 110.0;
+                let (mut input, _) = self.fighter.go(s, t.pos, 64.0);
+                if near {
+                    input = self.fighter.idle(s, Some(t.centre()));
+                }
+                input.buttons &= !(buttons::PRIMARY | buttons::SECONDARY);
+                input.ability = 0;
+                if s.dist(t) < 220.0 && skill.is_some() && s.me.script.is_none() {
+                    // The roar: the guard comes down for the moment it takes.
+                    input.ability = 1;
+                } else if s.dist(t) < 260.0 {
+                    match self.fighter.plan.guard {
+                        // A parry is pressed, again and again; a block is held.
+                        crate::kit::GuardPlan::Parry { .. } => {
+                            if s.tick % s.ticks(700).max(1) < 2 {
+                                input.buttons |= buttons::GUARD;
+                            }
+                        }
+                        _ => input.buttons |= buttons::GUARD,
+                    }
+                }
+                input
+            }
+            Manner::Mends => {
+                // Whoever of the squad is hurt most; nobody hurt: stay by the first.
+                let ally = s
+                    .bodies
+                    .iter()
+                    .filter(|b| b.alive && squad.iter().any(|m| m.id == b.id))
+                    .min_by_key(|b| b.health_for(s.party).unwrap_or(1000));
+                let Some(ally) = ally else {
+                    return self.fighter.idle(s, Some(t.centre()));
+                };
+                let hurt = ally.health_for(s.party).unwrap_or(1000) < 900
+                    || ally.has(Status::Bleed)
+                    || ally.has(Status::Burn);
+                if hurt && skill.is_some() && s.me.script.is_none() && s.dist(ally) < 140.0 {
+                    let mut input = self.fighter.idle(s, Some(ally.centre()));
+                    input.ability = 1;
+                    return input;
+                }
+                let mut input = self.fighter.mend(s, ally, hostile);
+                input.buttons &= !buttons::PRIMARY;
+                input
+            }
+            Manner::Once => {
+                let near = s.dist(t) < 110.0;
+                let (mut input, _) = self.fighter.go(s, t.pos, 64.0);
+                if near {
+                    input = self.fighter.idle(s, Some(t.centre()));
+                    if self.pressed != Some(self.at) {
+                        self.pressed = Some(self.at);
+                        input.buttons |= buttons::GUARD;
+                    }
+                }
+                input
+            }
+            Manner::Leads => self.fighter.idle(s, Some(t.centre())),
         }
     }
 

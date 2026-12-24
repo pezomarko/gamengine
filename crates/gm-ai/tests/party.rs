@@ -46,6 +46,7 @@ fn run(together: bool, seed: u64) -> Outcome {
         commander: "blade",
         fights: false,
         stands: false,
+        manner: Default::default(),
         seed,
         max_secs: 300,
         boss_health: None,

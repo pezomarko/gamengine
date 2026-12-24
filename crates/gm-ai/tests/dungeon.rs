@@ -44,6 +44,11 @@ enum Leader {
     Fights,
     /// Walks into the fight and does nothing there.
     Stands,
+    /// Takes part without attacking (`gm_ai::Manner`): a pure tank, a pure healer, one
+    /// press of the guard.
+    Tanks,
+    Mends,
+    Once,
 }
 
 fn run(squad: &[&str], commander: &str, fights: bool, seed: u64, max_secs: u32) -> Outcome {
@@ -76,6 +81,12 @@ fn run_tuned(
         commander,
         fights: leader == Leader::Fights,
         stands: leader == Leader::Stands,
+        manner: match leader {
+            Leader::Tanks => gm_ai::Manner::Tanks,
+            Leader::Mends => gm_ai::Manner::Mends,
+            Leader::Once => gm_ai::Manner::Once,
+            _ => gm_ai::Manner::Leads,
+        },
         seed,
         max_secs,
         boss_health: None,
@@ -163,6 +174,9 @@ fn own_part_of_a_starter_beside_three_recruits() {
             "fights" => Leader::Fights,
             "stands" => Leader::Stands,
             "back" => Leader::Back,
+            "tanks" => Leader::Tanks,
+            "mends" => Leader::Mends,
+            "once" => Leader::Once,
             other => panic!("GM_LEADERS: {other:?}"),
         };
         for body in bodies.split(',') {
@@ -184,6 +198,11 @@ fn own_part_of_a_starter_beside_three_recruits() {
                     println!(
                         "M {body} {how} {step} {seed} {} {} {}",
                         s.own, s.last_blow as u8, s.secs
+                    );
+                    // What the part was made of: fought, guarded, mended, helped.
+                    println!(
+                        "X {body} {how} {step} {seed} {} {} {} {}",
+                        s.mix[0], s.mix[1], s.mix[2], s.mix[3]
                     );
                     line.push_str(&format!(
                         " {step} {:.1}%{} {}s",
