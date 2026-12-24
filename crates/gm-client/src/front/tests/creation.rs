@@ -155,7 +155,7 @@ fn pips_follow_the_floors() {
 /// (`gm-hub/tests/starter.rs`, `TABLE`, whose rows these are): in the plain styles the
 /// body's own things in its hands; in First Person its own weapon where that shoots,
 /// else the musket, and the other one carried.
-const GRANTED: [(&str, &[&str], &[&str], &[&str]); 8] = [
+const GRANTED: [Granted; 8] = [
     ("brute", &["greataxe"], &["musket"], &["greataxe"]),
     ("veteran", &["crossbow"], &["crossbow"], &["musket"]),
     (
@@ -170,6 +170,15 @@ const GRANTED: [(&str, &[&str], &[&str], &[&str]); 8] = [
     ("whelp", &["spear"], &["musket"], &["spear"]),
     ("thief", &["dagger"], &["musket"], &["dagger"]),
 ];
+
+/// A body's key, what it holds in the plain styles, what it holds in First Person, and
+/// what it then carries and does not hold.
+type Granted = (
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+    &'static [&'static str],
+);
 
 #[test]
 fn what_a_body_arrives_with_is_what_the_hub_grants() {

@@ -291,9 +291,7 @@ impl Front {
                 .characters
                 .get(self.picked)
                 .map(|c| (&c.build, c.model, Some(&c.worn))),
-            Screen::Create(CreateStep::Body | CreateStep::Name) => {
-                self.draft.as_ref().map(|b| (b, None, Some(&self.wears)))
-            }
+            Screen::Create(_) => self.draft.as_ref().map(|b| (b, None, Some(&self.wears))),
             _ => None,
         }
     }

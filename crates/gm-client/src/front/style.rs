@@ -98,7 +98,14 @@ impl Front {
                 looks,
                 touch: self.touch,
             };
-            changed = cards(ui, area, &view, styles, &mut at);
+            let (picked, used) = cards(ui, area, &view, styles, &mut at);
+            changed = picked;
+            // Under the cards, where the frame has the room: the body, with what it
+            // holds in the style picked, so that a click on a card is seen in its hands.
+            let under = Rect::new(area.x, area.y + used + gap, area.w, area.h - used - gap);
+            if under.h >= 110.0 * s {
+                stage::body(ui, under);
+            }
         }
         let back = w(W::UiCreateStyleBack);
         let bh = ui.button_height();
@@ -110,13 +117,17 @@ impl Front {
         let lead_at = Rect::new(foot.x + foot.w - lw, foot.y, lw, foot.h);
         ui.focus_default(&id!("create.next"));
         let mut go = stage::lead(ui, id!("create.next"), lead_at, next, None);
-        let said = Rect::new(
-            back_at.x + bw + 2.0 * gap,
-            foot.y + 1.0 * s,
-            (lead_at.x - 2.0 * gap - (back_at.x + bw + 2.0 * gap)).max(0.0),
-            foot.h,
-        );
-        stage::para(ui, Style::Small, Ink::Dim, said, w(W::UiCreateStyleNotSure));
+        // The word about switching, between the two buttons, in the middle of both ways.
+        let room = (lead_at.x - 2.0 * gap - (back_at.x + bw + 2.0 * gap)).max(0.0);
+        let words = w(W::UiCreateStyleNotSure);
+        let lines = ui::wrap_measured(words, room, |t| ui.measure(Style::Small, t));
+        let small = ui.line_of(Style::Small);
+        let mut y = foot.y + ((foot.h - lines.len() as f32 * small) * 0.5).max(0.0) + 1.0 * s;
+        for l in &lines {
+            let at = Rect::new(back_at.x + bw + 2.0 * gap, y.round(), room, small);
+            stage::centred(ui, Style::Small, Ink::Dim, at, l);
+            y += small;
+        }
         go |= ui.key(Key::Enter);
         // The arrows no widget took go from style to style.
         if ui.key(Key::Left) {
@@ -171,14 +182,14 @@ fn who<C: Canvas>(ui: &mut Ui<'_, C>, top: Rect, body: &BodyDef, looks: Looks<'_
 }
 
 /// The choice of three across the top of the cards, and a card under each option, all as
-/// tall as the tallest. Returns whether another style was picked.
+/// tall as the tallest. Returns whether another style was picked, and the cards' height.
 fn cards<C: Canvas>(
     ui: &mut Ui<'_, C>,
     area: Rect,
     view: &Cards<'_>,
     styles: [Mode; 3],
     at: &mut usize,
-) -> bool {
+) -> (bool, f32) {
     let s = ui.scale;
     let head = 22.0 * s;
     let pad = 8.0 * s;
@@ -207,7 +218,7 @@ fn cards<C: Canvas>(
     if let Some(cell) = cells.get(*at) {
         ui.mark(Rect::new(cell.x, area.y, cell.w, card_h));
     }
-    changed
+    (changed, card_h)
 }
 
 /// What a card says of a style: whether it is the body's own, one sentence, four rows of
@@ -238,6 +249,13 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     } else {
         Platform::HERE
     };
+    // What the hands do is in the text face where the card is wide enough for it.
+    let face = if r.w >= 250.0 * s {
+        Style::Text
+    } else {
+        Style::Small
+    };
+    let drop = if face == Style::Text { 1.0 } else { 3.0 } * s;
     for (does, words) in rows(mode) {
         let mut x = r.x;
         for action in does {
@@ -247,17 +265,17 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
             }
         }
         // Beside the caps where the words fit, else under them.
-        let tw = ui.measure(Style::Small, words);
+        let tw = ui.measure(face, words);
         let beside = (x + 4.0 * s).max(r.x + r.w * 0.42);
         if x == r.x {
-            ui.text(Style::Small, Ink::Bone, r.x, y + 3.0 * s, words);
+            ui.text(face, Ink::Bone, r.x, y + drop, words);
             y += 18.0 * s;
         } else if beside + tw <= r.x + r.w {
-            ui.text(Style::Small, Ink::Bone, beside, y + 3.0 * s, words);
+            ui.text(face, Ink::Bone, beside, y + drop, words);
             y += 19.0 * s;
         } else {
-            ui.text(Style::Small, Ink::Bone, r.x, y + 17.0 * s, words);
-            y += 19.0 * s + small;
+            ui.text(face, Ink::Bone, r.x, y + 17.0 * s, words);
+            y += 19.0 * s + ui.line_of(face);
         }
     }
     y += 1.0 * s;
