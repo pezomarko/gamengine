@@ -949,9 +949,10 @@ glyph or its word, as it does for an ability without a picture.
 They are charged to `[art]`'s icons' share (`max_icons_bytes_desktop` 5 MiB for the densest
 sheet, `max_icons_bytes_phone` 1.5 MiB for the second; `gm-tools budget check`), and the
 interface's cap does not move with them (the manifest, which is of the interface, grew 1,425
-bytes by their names). Measured with the first 91 pictures: 173,375 / 592,210 / 1,242,338 /
-1,962,990 bytes at one to four texels a dot; a painted picture is about 2.3 / 8.0 / 16.9 / 26.6 KB
-and a flat one 0.3 / 0.6 / 1.0 / 1.4 KB.
+bytes by their names). Measured with the first 91 pictures: 172,737 / 589,515 / 1,234,269 /
+1,948,286 bytes at one to four texels a dot, which is 1.9 / 6.5 / 13.6 / 21.4 KB a picture;
+compressed on its own a painted one is 2.1 / 7.2 / 15.1 / 23.7 KB and a flat one 0.5 / 1.2 /
+3.3 / 3.8 KB. So the desktop's share holds some 240 pictures and the phone's as many.
 
 **Rejected.** The pictures in the skin's atlas (97 of them did not fit 2048 squared at four
 texels a dot, and every client would wait for them before its first screen). A texture

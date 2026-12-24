@@ -81,8 +81,8 @@ seed = 1
 [[icon]]
 key = "ab_crossbow"
 kind = "attack"
-motif = "a loaded wooden crossbow seen from above at an angle, the bolt pointing up and to the right"
-seed = 1
+motif = "a loaded crossbow of pale wood and bright steel, large and bold, seen from above at an angle, pointing up and to the right"
+seed = 2
 
 [[icon]]
 key = "ab_sword"
@@ -99,8 +99,8 @@ seed = 1
 [[icon]]
 key = "ab_bow"
 kind = "attack"
-motif = "a drawn wooden longbow with an arrow on the string, the arrow pointing to the right"
-seed = 1
+motif = "a drawn longbow of pale golden wood, large and bold, a bright arrow on the string pointing to the right"
+seed = 2
 
 [[icon]]
 key = "ab_volley"
@@ -123,8 +123,8 @@ seed = 2
 [[icon]]
 key = "ab_spear"
 kind = "attack"
-motif = "a long spear thrust diagonally up and to the right, a leaf-shaped steel head, a short speed trail"
-seed = 1
+motif = "a spear with a broad bright steel leaf-shaped head and a pale wooden shaft, large and diagonal across the square, pointing up and to the right, two short white speed lines"
+seed = 2
 
 [[icon]]
 key = "ab_dagger"
@@ -249,8 +249,8 @@ seed = 1
 [[icon]]
 key = "ab_kick"
 kind = "second"
-motif = "a booted leg kicking to the right, seen from the side, an impact burst at the sole"
-seed = 1
+motif = "a leg in a pale leather boot kicking to the right, seen from the side, bright, a white and orange impact burst at the sole"
+seed = 2
 
 [[icon]]
 key = "ab_shield_bash"
@@ -267,8 +267,8 @@ seed = 1
 [[icon]]
 key = "ab_throwing_knife"
 kind = "second"
-motif = "a small throwing knife spinning through the air, two curved motion lines"
-seed = 1
+motif = "a small bright steel throwing knife flying point first to the right, three short white speed lines behind it"
+seed = 2
 
 [[icon]]
 key = "ab_staff_sweep"
