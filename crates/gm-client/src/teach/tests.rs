@@ -157,7 +157,7 @@ const TRIGGERS: &[Trigger] = &[
         "attack",
         |f| {
             f.struck = false;
-            f.dummy = Some(("Training Dummy".to_string(), 300.0));
+            f.dummy = Some(("a training dummy".to_string(), 300.0));
         },
         |p| p.facts.struck = true,
     ),
@@ -310,7 +310,7 @@ fn every_lesson_comes_once_at_its_moment_and_goes_when_it_is_done() {
 fn the_first_minute_is_one_lesson_after_another() {
     let mut p = Play::new(quiet());
     p.taught = Taught::default();
-    p.facts.dummy = Some(("Training Dummy".to_string(), 288.0));
+    p.facts.dummy = Some(("a training dummy".to_string(), 288.0));
     p.facts.goal = Some(288.0);
     p.facts.body = cell("Mighty Strike", Action::Skill(1), How::Close);
     p.run(2.0);
@@ -368,7 +368,7 @@ fn the_first_minute_is_one_lesson_after_another() {
 fn who_does_the_thing_before_being_told_is_not_told() {
     let mut p = Play::new(quiet());
     // Turned and walked before the first lesson could be read.
-    p.facts.dummy = Some(("Training Dummy".to_string(), 200.0));
+    p.facts.dummy = Some(("a training dummy".to_string(), 200.0));
     p.frame();
     p.facts.view.0 += 60.0;
     p.facts.at.x += 150.0;
@@ -508,15 +508,15 @@ fn a_first_blow_that_met_only_the_air_is_told_what_was_wrong_until_one_lands() {
         p.taught.learn("Ana", l.id);
     }
     p.facts.struck = false;
-    p.facts.dummy = Some(("Training Dummy".to_string(), 80.0));
+    p.facts.dummy = Some(("a training dummy".to_string(), 80.0));
     p.run(2.0);
-    assert!(up_says(&p).starts_with("Walk up to a Training Dummy."));
+    assert!(up_says(&p).starts_with("Walk up to a training dummy."));
     p.facts.striking = true;
     p.run(0.5);
     assert!(up_says(&p).starts_with("Walk up"), "it may still land");
     p.facts.striking = false;
     p.run(1.0);
-    assert!(up_says(&p).starts_with("That missed. Go right up to the Training Dummy"));
+    assert!(up_says(&p).starts_with("That missed. Go right up to a training dummy"));
     p.run(TEACH_SECS);
     assert_eq!(p.up(), None, "twenty seconds are twenty seconds");
     assert!(!p.had("attack"));
@@ -573,7 +573,7 @@ fn the_bandage_is_told_before_the_guard() {
 /// blows are new; the next blow's other word does not turn the sentence round.
 #[test]
 fn what_weak_and_resisted_mean_is_said_by_the_first_blow_that_had_it() {
-    for (strong, says) in [(true, "hurts this foe more"), (false, "takes less from")] {
+    for (strong, says) in [(true, "hurts this enemy more"), (false, "takes less from")] {
         let mut p = Play::grown(quiet(), "weak");
         p.frame();
         p.lessons.tagged(strong);
@@ -663,7 +663,7 @@ fn occasions() -> Vec<Facts> {
         })
     };
     let base = Facts {
-        dummy: Some(("Training Dummy".to_string(), 200.0)),
+        dummy: Some(("a training dummy".to_string(), 200.0)),
         kit: cell("Bandage", Action::Item(1), How::Alone),
         harm: Some("Bleeding".to_string()),
         ..quiet()

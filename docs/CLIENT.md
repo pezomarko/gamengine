@@ -527,7 +527,9 @@ way in..." until the hub has named it: a new character is on its way before that
 **Cancel** (also Escape), which hangs up and shows the characters. The screen steps aside when the body is in the zone: the content,
 the map and the first snapshot of the own body are here (until 2026-12-24 the content was
 enough, and the frames until the snapshot were drawn from the map's origin). A zone that refuses, or a map
-this client does not have, brings the characters back with the reason.
+this client does not have, brings the characters back with the reason: the zone's own
+sentence, "This copy of the game is out of date. Download the new one to play.", or, when
+nobody answered, "The game server did not answer. Try again."
 
 **The first view faces the way the body faces** (2026-12-24). Wherever the zone puts the
 own body down, a login, a travel, a reconnect or a respawn, the view starts at that body's
@@ -603,7 +605,9 @@ The HUD as before, and:
 again. **Quit** logs out of the hub and ends the program. Closing the window is Quit.
 
 When the zone's connection ends by itself (a kick, the zone stopped, the network), a client
-with a person at it shows 4.2 with the reason; when the hub says the session is no longer
+with a person at it shows 4.2 with the reason (`net::Ended`: what the zone said, as it said it;
+for the transport's own reasons, which are the log's, "You lost the connection to the game.
+Press Play to go back in."); when the hub says the session is no longer
 valid, 4.1. A client on autopilot or `--connect` ends, as before. While a zone is played
 the client asks the hub something every ten minutes, so that the session (which lives a
 day past its last use, 7) is still there when the zone is left.
@@ -972,7 +976,7 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   itself gave (`Loot`) stands there too.
 - **What counted** is said without its threshold, in the sentences the tracker and the zone
   say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
-  your blows tell."), that the last blow was one's own, or that the venom was washed off
+  you struck them."), that the last blow was one's own, or that the venom was washed off
   where the stage asks for that. "Who did what" unfolds who fought
   beside one and what the own work was made of (`PartMix`); it replaces the lower half, so
   nothing moves under the pointer. "Journey" puts the card away and opens the map on its stage.
@@ -1041,7 +1045,7 @@ table.
 | Lesson | Due | Ends | Says (Action, a keyboard) |
 |---|---|---|---|
 | `look`, `move` | the first frame | the view turned 30°; walked 3 m | Move the mouse to look around. / `W A S D` to walk. `Space` to jump. |
-| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a Training Dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to the Training Dummy, then `Left click` again.) |
+| `attack` | a creature that only stands is within 25 m | the own hand landed a blow | Walk up to a training dummy. `Left click` to attack it. (Aim at it, for what shoots; the scope, for a gun that has one; Click it, in Classic; after a blow that met only the air: That missed. Go right up to a training dummy, then `Left click` again.) |
 | `body_skill` | after the first blow, out of a fight | the skill was used | `1` to try Mighty Strike, your body's skill. Use it up close. |
 | `objective` | after it, the goal further than 8 m | read; at the goal | What to do next is at the top right. The gold marker shows where. |
 | `weak` | a blow's number said "Weak!" or "Resisted" | read | "Weak!" means your element hurts this foe more. The icons at the top say which. |

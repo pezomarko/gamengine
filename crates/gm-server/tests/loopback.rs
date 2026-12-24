@@ -318,3 +318,69 @@ async fn chat_is_checked_and_limited() {
         report.chat_lines
     );
 }
+
+/// A client of another build is told what to do about it, in the words table's sentence: a
+/// browser reloads its page, a native client is downloaded again (WORDS.md 5.4).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_of_another_build_is_told_how_to_get_this_one() {
+    use gm_net::control::{self, FromClient, FromZone};
+    use gm_net::link::{Link, web_connect, web_listener};
+    use gm_net::transport::{SERVER_NAME, web_transport_config};
+    use gm_words::{W, w};
+
+    let identity = Identity::generate(&["localhost"]).unwrap();
+    let world = Arc::new(ZoneWorld::load(Path::new(MAP)).unwrap());
+    let endpoint = quinn::Endpoint::server(
+        server_config(&identity).unwrap(),
+        "127.0.0.1:0".parse().unwrap(),
+    )
+    .unwrap();
+    let addr = endpoint.local_addr().unwrap();
+    let (web_endpoint, web_addr) = web_listener(
+        "127.0.0.1:0".parse().unwrap(),
+        None,
+        None,
+        web_transport_config(),
+    )
+    .await
+    .unwrap();
+    let web = gm_server::WebListener {
+        endpoint: web_endpoint,
+        origins: Vec::new(),
+    };
+    let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+    let server = tokio::spawn(gm_server::run_with_web(
+        ZoneConfig::default(),
+        world,
+        endpoint,
+        Some(web),
+        async {
+            let _ = stopped.await;
+        },
+    ));
+
+    let mut client = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+    client.set_default_client_config(client_config(std::slice::from_ref(&identity.cert)).unwrap());
+    let native = client.connect(addr, SERVER_NAME).unwrap().await.unwrap();
+    let (_page, page) = web_connect(&web_addr, web_transport_config())
+        .await
+        .unwrap();
+    for (conn, told) in [
+        (Link::from(native), W::UiLoginErrorOldClient),
+        (page, W::UiLoginErrorOldPage),
+    ] {
+        let (mut send, mut recv) = conn.open_bi().await.unwrap();
+        let hello = FromClient::Hello {
+            version: gm_net::PROTOCOL_VERSION as u16 - 1,
+            name: "Old".into(),
+            token: Vec::new(),
+            build: None,
+            team: 0,
+        };
+        control::send(&mut send, &hello).await.unwrap();
+        let answer: Option<FromZone> = control::recv(&mut recv).await.unwrap();
+        assert_eq!(answer, Some(FromZone::Reject(w(told).to_string())));
+    }
+    let _ = stop.send(());
+    server.await.unwrap().unwrap();
+}

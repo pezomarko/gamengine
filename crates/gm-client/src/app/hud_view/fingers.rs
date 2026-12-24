@@ -51,7 +51,7 @@ pub(super) fn hud_touch<C: HudCanvas>(ui: &mut Ui<'_, C>, touch: &TouchHud<'_>, 
             TouchButton::Sit => w(W::UiHudTouchSit),
             TouchButton::Jump => w(W::UiHudTouchJump),
             TouchButton::Use => w(W::UiHudTouchUse),
-            TouchButton::Secondary => second.unwrap_or(w(W::UiHudTouchSights)),
+            TouchButton::Secondary => second.unwrap_or(w(W::UiHudTouchScope)),
         };
         let held = touch.held.contains(button);
         let centre = Vec2::new(r.x + r.w * 0.5, r.y + r.h * 0.5);

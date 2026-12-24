@@ -31,7 +31,8 @@ pub const PREAMBLE: [u8; 5] = [0, 0, 0, 1, PLAYER_VERSION];
 /// The hub's side of it: its version, in a frame of its own, before any answer.
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, PLAYER_VERSION];
 
-/// What to tell a person whose client and hub are of different builds.
+/// A client and a hub of different builds, for the log (a player reads the words table's
+/// sentence, gm-client `front/words.rs`).
 pub fn version_words(hub: u8) -> String {
     if hub > PLAYER_VERSION {
         "this client is older than the hub it talks to: it needs an update".into()

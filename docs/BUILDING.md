@@ -108,7 +108,8 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--ui-script FILE` | a script that clicks through the screens (docs/CLIENT.md 9): gates use it, a bug report can carry one |
 | `--shots DIR` | with `--ui-script`: where the script's `shot NAME` lines write `NAME.png`, the frame the window showed (docs/CLIENT.md 9; "A stage per slot" below) |
 
-Keys in a zone with a market: `B` opens a stall on the tile you stand on, `N` closes your stall.
+Keys in a zone with a market: `B` opens a stall on the tile you stand on, `N` closes your stall;
+the zone's answer is a toast.
 
 Companions (COMPANIONS.md) follow and fight on their own; the tactical viewport that gave
 them orders was removed on 2026-10-06 (COMPANIONS.md 6). The HUD
@@ -180,8 +181,10 @@ on a body targets it, on the ground walks there, **Tab** cycles the enemies in s
 button** held turns the camera and the **wheel** moves it. Players are boxes coloured by team (blue own side, red the other), a white
 nose box shows their facing, blocking bodies turn blue-ish, staggered or frozen bodies darken,
 hasted ones brighten; corpses are flat grey, bolts small yellow boxes, area effects flat orange
-discs. The window title shows the build, team and viewport, health, stamina, focus, kills,
-deaths, interpolation delay, the correction count, fps and the last respec reply.
+discs. The window's title is the game's name; with `--report` (a developer's flag: it also
+prints a line of numbers a second) it is the zone, the build, team and viewport, health,
+stamina, mana, kills, deaths, interpolation delay, the correction count and fps, as every
+window's was until 2026-12-24.
 
 Server flags: `--content DIR` (default `assets/content`), `--default-build NAME` (default
 `blade`), `--hz 64|20`, `--report-secs N`, `--ticks N` (stop after N ticks),

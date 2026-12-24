@@ -4,14 +4,11 @@
 
 pub(super) use crate::id;
 pub(super) use crate::ui::{self, Canvas, Column, Id, ListEvent, Rect, RowMark, Ui};
-pub(super) use gm_core::build::{
-    AbilityDef, Build, BuildError, ContentPack, MAX_ACTIVES, Slot, Worn,
-};
+pub(super) use gm_core::build::{Build, BuildError, ContentPack, MAX_ACTIVES, Slot};
 pub(super) use gm_core::matrix::{Aspects, Attributes, Element};
 pub(super) use gm_core::tick::TickRate;
-pub(super) use gm_core::vocab::{
-    ArchetypeFrame, Guard, Mode, MoveKind, Origin, Shape, Trigger, Verb,
-};
+pub(super) use gm_core::vocab::{ArchetypeFrame, Mode};
+pub(super) use gm_words::{P, W, count, say, w};
 
 pub(super) use super::describe::*;
 pub(super) use super::editor::*;

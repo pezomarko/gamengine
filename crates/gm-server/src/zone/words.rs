@@ -145,7 +145,7 @@ mod tests {
     fn the_swept_files_say_only_what_the_table_says() {
         let zone = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/zone");
         // What a closed connection carries as its reason is the transport's, and the
-        // client's to word (`said.kicked_bad`).
+        // client's to word (`said.disconnected`).
         let transport = ["malformed datagrams", "character joined again"];
         for file in [
             "market",

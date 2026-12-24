@@ -11,7 +11,7 @@ use gm_net::transport::{SERVER_NAME, client_config};
 use quinn::rustls::pki_types::CertificateDer;
 use tokio::sync::mpsc;
 
-use super::{NetEvent, ZoneAddr};
+use super::{Ended, NetEvent, ZoneAddr};
 use crate::Error;
 
 /// Outbound traffic from the render thread.
@@ -54,11 +54,11 @@ impl NetClient {
                 team,
             };
             let result = session(addr, cfg, hello, input_rx, event_tx.clone()).await;
-            let reason = match result {
-                Ok(()) => "connection closed".to_string(),
-                Err(e) => format!("{e}"),
+            let ended = match result {
+                Ok(()) => Ended::Lost("connection closed".into()),
+                Err(ended) => ended,
             };
-            let _ = event_tx.send(NetEvent::Disconnected(reason));
+            let _ = event_tx.send(NetEvent::Disconnected(ended));
         });
         Ok(NetClient {
             _rt: rt,
@@ -140,7 +140,7 @@ async fn session(
     hello: FromClient,
     mut input_rx: mpsc::UnboundedReceiver<Outbound>,
     events: std_mpsc::Sender<NetEvent>,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<(), Ended> {
     let bind: SocketAddr = if addr.is_ipv4() {
         "0.0.0.0:0".parse().unwrap()
     } else {
@@ -173,11 +173,11 @@ async fn session(
                 });
                 Ok((send, recv))
             }
-            Some(FromZone::Reject(reason)) => Err(format!("rejected: {reason}").into()),
+            Some(FromZone::Reject(why)) => Err(Ended::Said(why)),
             other => Err(format!("unexpected handshake message {other:?}").into()),
         }
     };
-    let greeted: Result<_, Box<dyn std::error::Error + Send + Sync>> = tokio::select! {
+    let greeted: Result<_, Ended> = tokio::select! {
         greeted = greeted => greeted,
         _ = hung_up(&mut input_rx) => {
             conn.close(0u32.into(), b"bye");
@@ -212,7 +212,7 @@ async fn session(
             }
             msg = recv.recv() => {
                 match msg? {
-                    Some(FromZone::Kick(reason)) => return Err(format!("kicked: {reason}").into()),
+                    Some(FromZone::Kick(why)) => return Err(Ended::Said(why)),
                     Some(msg) => {
                         let _ = events.send(NetEvent::Control(msg));
                     }

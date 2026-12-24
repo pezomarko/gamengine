@@ -142,7 +142,8 @@ pub(crate) struct Facts {
     pub attack: Attack,
     /// A blow of the own hand's is running.
     pub striking: bool,
-    /// The nearest creature that only stands there: what it is called, and how far.
+    /// The nearest creature that only stands there: what it is called in a sentence (`a
+    /// training dummy`), and how far.
     pub dummy: Option<(String, f32)>,
     /// How many units nearer the body would be seen by a creature that fights (under
     /// nothing: it is), and how many of them see it.
@@ -391,7 +392,7 @@ impl Lesson {
         fill(
             &text,
             &[
-                ("name", f.dummy.as_ref().map_or("", |d| d.0.as_str()).into()),
+                ("a", f.dummy.as_ref().map_or("", |d| d.0.as_str()).into()),
                 (
                     "guard",
                     f.guard.as_ref().map_or("", |g| g.name.as_str()).into(),
