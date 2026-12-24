@@ -1,0 +1,86 @@
+# The sparring master beaten: the banner of the second move (CLIENT.md 4.8). The operator put
+# the character before him: journey.conf. A blow is a press each, as a person strikes.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1
+
+step beat the sparring master
+@rpg key Tab
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+expect #hud.tracker says "The Gate"
+wait frames 2
+shot 37-yard-won
+quit

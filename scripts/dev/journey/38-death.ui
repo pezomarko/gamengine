@@ -1,0 +1,40 @@
+# The own death (CLIENT.md 4.8): one blow at the sparring master, then the hands are kept
+# still until he has won. The card waits for the zone's timer; then one is up again.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1
+
+step strike once and stand still
+@rpg key Tab
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+# He takes most of a minute over it: a wait of a script's is thirty seconds.
+sleep 25
+
+step the card
+wait screen death
+pointer 4 4
+wait frames 3
+shot 38-death
+expect #death.up on
+wait frames 2
+shot 39-death-up
+key Enter
+wait screen game
+quit

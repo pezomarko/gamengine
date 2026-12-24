@@ -1,0 +1,273 @@
+# The Gate with the lent squad, to the end: the card of a stage's result (CLIENT.md 4.8), and
+# who did what behind its button.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Dungeon"
+sleep 1
+
+step fight beside the squad
+@rpg key Tab
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+@action hold Mouse1 0.12
+@fps hold Mouse1 0.12
+@rpg hold 1 0.12
+sleep 0.35
+
+step the card
+wait screen result
+expect #result.go on
+pointer 4 4
+wait frames 3
+shot 54-gate-result
+click #result.who
+wait frames 3
+pointer 4 4
+wait frames 2
+shot 55-gate-who-did-what
+key Enter
+wait screen game
+quit
