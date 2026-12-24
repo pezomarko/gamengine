@@ -230,8 +230,11 @@ redesigned screens are made of, on top of the widgets above:
   (`take_right(w)`), then `rest()`, `split(n)` or `weights(&[2.0, 1.0])`; `Column` gains
   `take_bottom(h)` and `rows(n, h)`; `Grid::new(area, cols, (w, h), gap).cell(i)`;
   `Rect::{cut_top, cut_bottom, cut_left, cut_right, centre_in}`. `ui.dry_run(|ui| ..)` runs a
-  piece of a screen against a canvas that draws nothing and takes no input, and says how far
-  right and down it reached: a window is sized by its content, not by a formula.
+  piece of a screen without drawing it and says how far right and down it reached (no
+  input reaches it, nothing it does is kept): a window is sized by its content. The
+  frame's own canvas measures (`Canvas::measure`): the same code draws and measures, so
+  a screen is compiled once. `ui.window_rect((w, h))` is the window, in the middle of the
+  frame, whose room inside is that large.
 - **Window.** `ui.window(&id, rect, (style, title), tabs, &mut tab)` draws the frame, the
   bar, the tabs (`<id>.tab.<key>`) and the close button (`<id>.close`), takes Escape, and
   hands back the room inside and whether it was closed. `ui.tabs`, `ui.inset`, `ui.dim()`

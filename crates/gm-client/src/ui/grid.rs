@@ -95,6 +95,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.dropped = Some((name.to_string(), d.grid.clone()));
         }
         let mut hovered: Option<usize> = None;
+        let mut hovered_at = r;
         for (i, thing) in things.iter().enumerate() {
             let (row, col) = (i / cols, i % cols);
             if row < first_row || row >= first_row + rows_shown {
@@ -110,6 +111,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             let thing_id = format!("{id}:{}", thing.id);
             if over {
                 hovered = Some(i);
+                hovered_at = cell;
             }
             if self.input.pressed && over {
                 *selected = Some(thing.id);
@@ -301,11 +303,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
             self.state.hover = Some((key, since));
             if self.input.time - since >= 0.15 && self.state.drag.as_ref().is_none_or(|d| !d.live) {
                 let lines = tooltip(&things[i]);
+                // Beside its cell, not at the pointer: a tip never covers its subject.
                 if !lines.is_empty() {
-                    self.tooltip = Some((
-                        Rect::new(self.input.cursor.0, self.input.cursor.1, 0.0, 0.0),
-                        lines,
-                    ));
+                    self.tip_for(hovered_at, Side::Right, lines);
                 }
             }
         }
@@ -415,10 +415,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     if self.input.time - since >= 0.15 && !dragging {
                         let lines = tooltip(t);
                         if !lines.is_empty() {
-                            self.tooltip = Some((
-                                Rect::new(self.input.cursor.0, self.input.cursor.1, 0.0, 0.0),
-                                lines,
-                            ));
+                            self.tip_for(r, Side::Right, lines);
                         }
                     }
                 }
