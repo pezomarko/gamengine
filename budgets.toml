@@ -92,7 +92,7 @@ max_first_frame_ms = 3000               # navigation to the first frame on loopb
 # like a hand and `cheats` that aim by program (half lock, half flick), recorded.
 honest = 12
 cheats = 4
-secs = 90
+secs = 150                          # 90 until 2026-12-24: a lock threw 7 to 29 knives at moving bodies in it, and three runs failed on 7, 8 and 16 (ANTICHEAT.md 12.3)
 max_record_us = 150                 # recorder + sight + aim analysis, mean per tick, 16 players; measured 55-69 (200 players: 592-626)
 max_replay_bytes_per_minute = 1572864   # a 16-player fight's .gmr; measured 0.29-0.33 MB
 max_ring_bytes = 67108864           # the 30 s the recorder always holds; measured 0.32-0.38 MB with 16 players
