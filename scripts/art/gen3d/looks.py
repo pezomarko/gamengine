@@ -116,8 +116,7 @@ def shoot(keys):
                 stood.append(tmp / f"{k}.glb")
                 stood[-1].write_bytes(standing((STORE / "done" / f"{k}.glb").read_bytes()))
             (tmp / "hand").mkdir()
-            got = ingest([STORE / "done" / f"{k}.glb" for k in still if not rows[k].get("hero")] + stood, gmm)
-            got.update(ingest([STORE / "done" / f"{k}.glb" for k in still if rows[k].get("hero")], gmm, "--hero"))
+            got = ingest([STORE / "done" / f"{k}.glb" for k in still] + stood, gmm)
             hand = ingest([STORE / "done" / f"{k}.glb" for k in held], tmp / "hand", "--prop")
             book, plan = [], {}
             for k in some:
@@ -191,6 +190,10 @@ def page(out):
     (out / "looks").mkdir(parents=True, exist_ok=True)
     (out / "concepts").mkdir(exist_ok=True)
     facts = json.loads((STORE / "facts.json").read_text())
+    # What the pieces cost at an earlier finish, where it was kept: shown beside what they cost now.
+    kept = STORE / "before.json"
+    was = json.loads(kept.read_text()) if kept.exists() else {}
+    spent = {"was": [0, 0, 0], "now": [0, 0, 0], "all": [0, 0, 0]}
     count = {"holds": 0, "weak": 0, "failed": 0, "": 0}
     parts, menu = [], []
     for name, family, pieces in library.families():
@@ -210,12 +213,19 @@ def page(out):
             size = " x ".join(f"{(b - a) / UNITS:.2f}" for a, b in zip(f["mins"], f["maxs"]))
             prop = row.get("kind", family.get("kind")) == "prop"
             note = row.get("note", "")
+            sums = [("all", f)]
+            before = ""
+            if k in was and was[k]["bytes"] != f["bytes"]:
+                before = f'<br><s>{was[k]["triangles"]} triangles, {was[k]["bytes"] / 1000:.1f} KB</s>'
+                sums += [("was", was[k]), ("now", f)]
+            for name_, x in sums:
+                spent[name_] = [a + b for a, b in zip(spent[name_], (1, x["triangles"], x["bytes"]))]
             cards.append(
                 f'<article class="{grade or "none"}"><header><h3>{html.escape(k.replace("_", " "))}</h3>'
                 f'<b>{grade or "not graded"}</b></header><img loading="lazy" src="looks/{k}.jpg" alt="">'
                 f'<p class="under"><span>front, {f.get("metres", 2)} m</span><span>back, {f.get("metres", 2)} m</span><span>{"in a hand, 2 m" if prop else "beside the kit, 3 m"}</span>'
                 f'<span>10 m</span></p><footer><img loading="lazy" src="concepts/{k}.jpg" alt=""><p>{f["triangles"]} triangles, '
-                f'{f["bytes"] / 1000:.1f} KB<br>{size} m{"<br>repaint of " + row["of"].replace("_", " ") if "of" in row else ""}'
+                f'{f["bytes"] / 1000:.1f} KB{before}<br>{size} m{"<br>repaint of " + row["of"].replace("_", " ") if "of" in row else ""}'
                 f'{"<br><i>" + html.escape(note) + "</i>" if note else ""}</p></footer></article>')
         if not cards:
             continue
@@ -226,7 +236,12 @@ def page(out):
         parts.append(f'<section id="{name}"><h2>{html.escape(family["title"])}</h2><p class="told">{told}</p><div class="grid">{"".join(cards)}</div></section>')
     total = sum(count.values())
     told = ", ".join(f"{n} {w}" for w, n in (("hold", count["holds"]), ("weak", count["weak"]), ("failed", count["failed"]), ("not graded yet", count[""])) if n)
-    (out / "index.html").write_text(PAGE.format(menu="".join(menu), parts="".join(parts), total=total, told=told))
+    n, tris, size = spent["all"]
+    cost = f"All {n} together: {tris:,} triangles, {size / 1e6:.1f} MB as the game loads them; {size / n / 1000:.0f} KB and {tris / n:.0f} triangles a piece."
+    if spent["was"][0]:
+        (n, a, b), (_, c, d) = spent["was"], spent["now"]
+        cost += f" {n} of them were cut again by their size: {a:,} triangles and {b / 1e6:.1f} MB before, {c:,} and {d / 1e6:.1f} MB now."
+    (out / "index.html").write_text(PAGE.format(menu="".join(menu), parts="".join(parts), total=total, told=told, cost=cost))
     print(f"looks: {total} pieces on {out / 'index.html'} ({told})")
 
 

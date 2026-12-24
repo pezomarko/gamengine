@@ -20,23 +20,15 @@ pub enum Gen3dCmd {
         /// Held in a hand (CONTENT.md 3.1) and not standing in a map (14.3).
         #[arg(long)]
         prop: bool,
-        /// Scenery of the large class (3,000 triangles, a 512 atlas).
-        #[arg(long)]
-        hero: bool,
     },
 }
 
 pub fn run(cmd: Gen3dCmd) -> Result<()> {
-    let Gen3dCmd::Ingest {
-        files,
-        out,
-        prop,
-        hero,
-    } = cmd;
+    let Gen3dCmd::Ingest { files, out, prop } = cmd;
     std::fs::create_dir_all(&out).with_context(|| out.display().to_string())?;
     let mut refused = 0;
     for file in &files {
-        if let Err(e) = ingest(file, &out, prop, hero) {
+        if let Err(e) = ingest(file, &out, prop) {
             refused += 1;
             eprintln!("{}: {e:#}", file.display());
         }
@@ -47,12 +39,12 @@ pub fn run(cmd: Gen3dCmd) -> Result<()> {
     Ok(())
 }
 
-fn ingest(file: &Path, out: &Path, prop: bool, hero: bool) -> Result<()> {
+fn ingest(file: &Path, out: &Path, prop: bool) -> Result<()> {
     let bytes = std::fs::read(file)?;
     let (report, made) = if prop {
         gm_ingest::ingest_prop(&bytes, Fit::default())
     } else {
-        ingest_scenery(&bytes, Class { hero })
+        ingest_scenery(&bytes, Class { hero: false })
     };
     let Some(made) = made else {
         bail!("{}", report.violations.join("; "));

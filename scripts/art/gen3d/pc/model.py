@@ -35,7 +35,19 @@ from scipy.spatial import cKDTree
 TILE = 512              # a clay view's side
 GROUND = 200            # the sheet's ground, 0..255: what the painter leaves plain
 CLAY = 0.80
-TEXTURE, HERO, FINE = 256, 512, 2         # an atlas's side, a `hero` piece's, and how much finer it is painted
+FINE = 2                # how much finer than its atlas a piece is painted
+# What a piece may cost goes by its longest side and by how it is seen: never nearer than two
+# metres, a weapon in a hand. (longest side in metres, steps of triangles, atlas side, how much
+# of the full shape's outline must stay.) The first step that keeps the outline is taken, so a
+# plain sword gets 300 and a lantern, whose ring breaks at 300, gets more. Measured in the
+# game's renderer, docs/CONTENT.md 7.9.5: under the first step of each class the surface goes
+# lumpy (a statue's hands, a chest's round lid) even where the outline would still pass.
+CLASSES = {
+    "tiny": (0.35, (150, 200, 250, 300), 128, 0.955),
+    "hand": (0.60, (300, 400, 500, 600), 128, 0.97),
+    "furniture": (1.40, (400, 500, 650, 800), 256, 0.98),
+    "large": (math.inf, (1000, 1250, 1500), 256, 0.98),
+}
 CRUMB = 0.01            # a loose part under this share of the faces is dropped
 AO_RAYS, AO = 40, 0.35
 
@@ -164,6 +176,34 @@ def cut_down(v, f, target):
         if len(lf) <= target:
             return used_only(lv, lf)
     raise RuntimeError(f"cannot reach {target} triangles")
+
+
+def class_of(piece, v):
+    longest = float((v.max(0) - v.min(0)).max())
+    if piece["kind"] == "prop" and longest > CLASSES["tiny"][0]:
+        return "hand"
+    return next(name for name, (most, *_) in CLASSES.items() if longest <= most)
+
+
+def cut_to_class(v, f, rays, piece):
+    """The shape at the first step of its class that keeps its outline (or at the row's own
+    `triangles`), what it keeps, the class, and the atlas's side."""
+    name = class_of(piece, rays.v)
+    _, steps, side, keep = CLASSES[name]
+    best = None
+    for step in (piece["triangles"],) if "triangles" in piece else steps:
+        try:
+            lv, lf = cut_down(v, f, step)
+        except RuntimeError:
+            continue        # so many separate parts do not go into so few triangles
+        if volume(lv, lf) < 0:
+            lf = lf[:, ::-1]
+        best = lv, lf, outline(rays, lv, lf)
+        if best[2] >= keep:
+            break
+    if best is None:
+        raise RuntimeError(f"does not go into the {name} class's {steps[-1]} triangles")
+    return (*best, name, piece.get("texture", side))
 
 
 def stood(v, piece):
@@ -318,6 +358,25 @@ def lit(normal, back, right, up):
     one = np.clip(n @ (key / np.linalg.norm(key)), 0, 1)
     two = np.clip(n @ (fill / np.linalg.norm(fill)), 0, 1)
     return 0.34 + 0.52 * one + 0.16 * two
+
+
+def outline(rays, v, f, side=160):
+    """How much of the shape's outline a cut keeps: from eight sides, the share that both cover
+    of what either covers; the worst of the eight. A ring that broke or a corner that went
+    shows here, whatever the paint does."""
+    views = [(a, 15) for a in range(20, 380, 45)]
+    scale = fit(views, rays.v) * side / TILE
+    low = Rays(v, f)
+    worst = 1.0
+    for view in views:
+        back, right, up, middle = camera(view, rays.v)
+        ys, xs = np.mgrid[0:side, 0:side]
+        x, y = (xs.ravel() + 0.5 - side / 2) / scale, (side / 2 - ys.ravel() - 0.5) / scale
+        origin = middle + x[:, None] * right + y[:, None] * up + back * rays.size * 2
+        way = np.broadcast_to(-back, origin.shape).copy()
+        a, b = ~rays.free(origin, way), ~low.free(origin, way)
+        worst = min(worst, (a & b).sum() / max(1, (a | b).sum()))
+    return worst
 
 
 def clay_sheet(rays, views, scale):
@@ -503,12 +562,10 @@ def clay(work, piece):
     v = stood(smoothed(v, f, piece.get("relax", 3)), piece)
     # The rays go to a mesh of forty thousand faces at most: the look of the raw one, a tenth of the time.
     hv, hf = cut_down(v, f, 40000) if len(f) > 40000 else (v, f)
-    lv, lf = cut_down(v, f, piece["triangles"])
-    if volume(lv, lf) < 0:
-        lf = lf[:, ::-1]
-    from_, faces, uv, texels, charts = unwrap(lv, lf, HERO if piece.get("hero") else TEXTURE)
-    normals = corner_normals(lv, from_[faces], piece.get("smooth", 40))
     rays = Rays(hv, hf)
+    lv, lf, kept, class_, side = cut_to_class(v, f, rays, piece)
+    from_, faces, uv, texels, charts = unwrap(lv, lf, side)
+    normals = corner_normals(lv, from_[faces], piece.get("smooth", 40))
     views = views_of(piece)
     scale = fit(views, hv)
     sheet, _ = clay_sheet(rays, views, scale)
@@ -516,9 +573,9 @@ def clay(work, piece):
     (work / "low").mkdir(exist_ok=True)
     Image.fromarray(sheet).save(work / "clay" / f"{shape}.png")
     np.savez_compressed(work / "low" / f"{shape}.npz", hv=hv.astype(np.float32), hf=hf.astype(np.int32), lv=lv, lf=from_[faces],
-                        uv=uv, uf=faces, normals=normals, views=np.array(views, float), scale=scale)
+                        uv=uv, uf=faces, normals=normals, views=np.array(views, float), scale=scale, side=side)
     size = hv.max(0) - hv.min(0)
-    say(f"clay: {shape} raw={raw} parts={crumbs} triangles={len(faces)} charts={charts} size={size[0]:.3f}x{size[1]:.3f}x{size[2]:.3f}")
+    say(f"clay: {shape} raw={raw} parts={crumbs} class={class_} triangles={len(faces)} outline={kept:.3f} side={side} charts={charts} size={size[0]:.3f}x{size[1]:.3f}x{size[2]:.3f}")
 
 
 # -- the picture's camera -----------------------------------------------------------------
@@ -811,7 +868,7 @@ def bake(work, piece):
         eye, numbers, fitted = find_eye(rays, picture, piece)
         kept.write_text(json.dumps({"eye": [float(x) for x in numbers], "box": [int(x) for x in picture.box], "fit": [float(x) for x in fitted]}))
     # Painted at twice the atlas's side and averaged down: an edge of the picture is an edge.
-    wide = HERO if piece.get("hero") else TEXTURE
+    wide = int(d["side"])
     owner, w = covered(uv, uf, wide * FINE)
     ty, tx = np.nonzero(owner >= 0)
     face, ww = owner[ty, tx], w[ty, tx]

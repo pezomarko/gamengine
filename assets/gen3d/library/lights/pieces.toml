@@ -2,7 +2,6 @@
 [family]
 title = "Lanterns, braziers, candles"
 kind = "scenery"
-triangles = 900
 beside = "brazier"
 
 [[piece]]
@@ -32,7 +31,6 @@ grade = "holds"
 [[piece]]
 key = "lantern_elven_post"
 shape_seed = 2
-hero = true
 height = 2.4
 motif = "an elven lamp post: a thick living twisted pale tree trunk that curls over at the top like a shepherd's crook, a big teardrop-shaped glowing pale green lantern hanging close under the curl, roots at its foot."
 

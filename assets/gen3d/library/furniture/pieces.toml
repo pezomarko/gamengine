@@ -2,7 +2,6 @@
 [family]
 title = "Furniture"
 kind = "scenery"
-triangles = 1200
 beside = "table"
 
 [[piece]]
@@ -54,7 +53,6 @@ motif = "a soft old armchair: thick deep red padded cloth with big buttons, chun
 
 [[piece]]
 key = "throne"
-hero = true
 height = 1.9
 motif = "a king's throne: a tall back and wide arms of gold with a red velvet seat and back, two golden lion heads at the arms, a crown on top, a stone step under it."
 
@@ -80,7 +78,6 @@ motif = "a bench made of half a thick log, flat side up, lying on two short roun
 
 [[piece]]
 key = "bookcase"
-hero = true
 back = "side"
 height = 1.9
 motif = "a tall solid dark wooden bookcase with a closed back and four shelves packed full of thick red, blue, green and brown books, a few scrolls."

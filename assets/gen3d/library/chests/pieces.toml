@@ -2,7 +2,6 @@
 [family]
 title = "Chests and coffers"
 kind = "scenery"
-triangles = 1400
 beside = "crate"
 pose = "seen from its wide front, turned a little to one side, and slightly from above"
 back = "side"

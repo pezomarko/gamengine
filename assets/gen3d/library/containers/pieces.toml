@@ -2,7 +2,6 @@
 [family]
 title = "Barrels, crates, sacks, baskets"
 kind = "scenery"
-triangles = 1300
 beside = "barrel"
 
 [[piece]]

@@ -2,7 +2,6 @@
 [family]
 title = "Swords"
 kind = "prop"
-triangles = 800
 beside = "sword"
 grip = 0.13
 pose = "standing upright, its point straight up, seen flat from the front"

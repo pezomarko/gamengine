@@ -2,7 +2,6 @@
 [family]
 title = "Staves and wands"
 kind = "prop"
-triangles = 900
 beside = "staff"
 grip = 0.38
 pose = "standing upright, its head at the top, seen from the front, a short stout version with a very thick straight shaft only three times as long as its head"

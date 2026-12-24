@@ -2,7 +2,7 @@
 [family]
 title = "Shields"
 kind = "prop"
-triangles = 700
+texture = 256
 beside = "shield"
 grip = 0.5
 pose = "standing upright, its painted face to the viewer, seen from the front and a little from the side"

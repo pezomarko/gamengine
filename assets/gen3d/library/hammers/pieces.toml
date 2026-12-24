@@ -2,7 +2,6 @@
 [family]
 title = "Hammers and maces"
 kind = "prop"
-triangles = 800
 beside = "hammer"
 grip = 0.22
 pose = "standing upright, its head at the top, seen from the side"

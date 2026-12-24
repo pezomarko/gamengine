@@ -2,7 +2,6 @@
 [family]
 title = "Bows, crossbows and guns"
 kind = "prop"
-triangles = 900
 beside = "bow"
 grip = 0.5
 

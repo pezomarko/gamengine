@@ -2,7 +2,6 @@
 [family]
 title = "Daggers and knives"
 kind = "prop"
-triangles = 700
 beside = "dagger"
 grip = 0.2
 pose = "standing upright, its point straight up, seen flat from the front"

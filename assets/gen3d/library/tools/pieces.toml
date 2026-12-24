@@ -2,7 +2,6 @@
 [family]
 title = "Tools and keys"
 kind = "scenery"
-triangles = 800
 beside = "crate"
 
 [[piece]]

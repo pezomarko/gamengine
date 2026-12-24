@@ -2,7 +2,6 @@
 [family]
 title = "Axes"
 kind = "prop"
-triangles = 800
 beside = "axe"
 grip = 0.22
 pose = "standing upright, its head at the top, seen flat from the side"

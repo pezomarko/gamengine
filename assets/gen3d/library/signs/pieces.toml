@@ -2,7 +2,7 @@
 [family]
 title = "Signs and banners"
 kind = "scenery"
-triangles = 600
+texture = 256
 beside = "signpost"
 pose = "standing upright, seen from the front and a little from the side"
 back = "#6a4a2e"
@@ -67,7 +67,6 @@ motif = "a warning sign: a crooked wooden post with a rough board with a big whi
 
 [[piece]]
 key = "notice_board"
-hero = true
 height = 1.9
 motif = "a town notice board: a wide thick wooden board under a small shingled roof on two thick posts, six cream and yellow papers pinned on it."
 

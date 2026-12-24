@@ -2,7 +2,6 @@
 [family]
 title = "Coins, gems and trophies"
 kind = "scenery"
-triangles = 700
 beside = "crate"
 
 [[piece]]

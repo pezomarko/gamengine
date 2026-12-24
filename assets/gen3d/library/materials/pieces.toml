@@ -3,7 +3,6 @@
 [family]
 title = "The smith's materials"
 kind = "scenery"
-triangles = 500
 beside = "crate"
 
 [[piece]]

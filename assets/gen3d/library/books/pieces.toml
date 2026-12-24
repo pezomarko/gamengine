@@ -2,7 +2,6 @@
 [family]
 title = "Books and scrolls"
 kind = "scenery"
-triangles = 600
 beside = "crate"
 
 [[piece]]

@@ -2,7 +2,6 @@
 [family]
 title = "Food and drink"
 kind = "scenery"
-triangles = 1000
 beside = "crate"
 
 [[piece]]

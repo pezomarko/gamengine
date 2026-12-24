@@ -2,7 +2,6 @@
 [family]
 title = "Potions, bottles and kits"
 kind = "scenery"
-triangles = 900
 beside = "crate"
 
 [[piece]]

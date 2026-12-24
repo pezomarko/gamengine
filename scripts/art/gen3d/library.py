@@ -43,11 +43,11 @@ REPAINT = (
     "Repaint this game asset: make it {change}. Keep its shape, its outline, its position, its size and the camera exactly as they are: "
     "only the colours and the materials change. Hand-painted stylised low-poly 3D game prop, large areas of plain matte colour with a soft "
     "painted gradient, no glossy highlights, flat even light, no shadow. Plain flat light grey background (#c8c8c8). No text.")
-FAMILY = {"kind": "scenery", "triangles": 1200, "steps": 20, "tokens": 1024, "smooth": 40}
+FAMILY = {"kind": "scenery", "steps": 20, "tokens": 1024, "smooth": 40}
 # What a piece has of its own, its base's or its family's, in that order.
 KNOWN = {"key", "of", "motif", "change", "height", "pose", "kind", "beside", "grip", "girth", "triangles", "seed", "shape_seed", "steps",
-         "tokens", "hero", "turn", "relax", "smooth", "flat", "views", "ao", "unlit", "vivid", "side", "back", "shaft", "neck", "head", "note", "grade"}
-SHAPING = ("height", "kind", "hero", "grip", "girth", "triangles", "turn", "relax", "smooth", "flat", "views", "steps", "tokens", "shape_seed", "beside", "back", "shaft", "neck", "head")
+         "tokens", "texture", "turn", "relax", "smooth", "flat", "views", "ao", "unlit", "vivid", "side", "back", "shaft", "neck", "head", "note", "grade"}
+SHAPING = ("height", "kind", "grip", "girth", "triangles", "texture", "turn", "relax", "smooth", "flat", "views", "steps", "tokens", "shape_seed", "beside", "back", "shaft", "neck", "head")
 
 
 def families():
@@ -90,8 +90,6 @@ def plan(only=()):
             else:
                 motif = row["motif"]
                 whole["prompt"] = STYLE.format(motif=motif, pose=whole.get("pose", POSE))
-            if whole.get("hero") and "triangles" not in row:
-                whole["triangles"] = 2800
             whole.setdefault("seed", 1)
             whole["family"] = name
             for k in ("motif", "change", "pose", "note", "grade"):

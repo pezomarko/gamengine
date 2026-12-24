@@ -1217,8 +1217,8 @@ tokens in, 11,200 of image, 3,106 of text).
    129 and 257 where a surface is near: 2 to 2.5 million points in the place of 17). What
    comes out is closed, crisp, upright, with its front to the front and a back that is right:
    7.8's `tilt`, `level` and `turn` have no use here.
-4. **The finish** (`model.py`): crumbs off, Taubin smoothing, quadric decimation to the row's
-   triangles, one 256 atlas (xatlas). Then the paint, **which no generator makes**: the camera
+4. **The finish** (`model.py`): crumbs off, Taubin smoothing, quadric decimation to what the
+   piece's size allows (7.9.5), one atlas (xatlas). Then the paint, **which no generator makes**: the camera
    the picture was painted from is found (`find_eye`: 200 views tried, the best four climbed;
    the outlines' overlap plus how the shape's creases lie on the picture's edges), and the
    picture itself is laid on the shape through it. Its light is taken out first (within one
@@ -1240,9 +1240,11 @@ and a sheet costs 227 s against nothing.
 `[[piece]]` each: `key`; `motif` and `height` (metres), or `of` and `change`; and where the
 family's word does not do: `pose` (how the picture shows it), `kind` (`scenery` stands in a
 map, `prop` is held: grip at the origin, length along +Z, the fist at `grip` of its length),
-`triangles`, `seed`, `shape_seed`, `flat` (a blade, a sign: seen from its face), `back` (what
+`triangles` and `texture` (where 7.9.5's class does not do), `seed`, `shape_seed`, `flat` (a blade, a sign: seen from its face), `back` (what
 the unseen back is: a colour, or `"side"`: as at its sides), `girth`, `unlit`, `vivid`, `ao`,
-`smooth`, `beside` (the kit's piece it is pictured with), and **`grade`** with its `note`: the
+`smooth`, `beside` (the kit's piece it is pictured with), `shaft`, `neck` and `head` (a staff or
+a spear, which TripoSG breaks when it is as thin as it should be: it is pictured and shaped
+stout, and the finish draws it out to a shaft of that radius below its neck), and **`grade`** with its `note`: the
 builder's judgement, `holds`, `weak` or `failed`. Only what holds or is weak has its files
 beside the table: `<key>.glb` and a small `<key>.jpg` of its picture. `sources.json` has the
 SHA-256 of every picture and raw mesh; they stay outside the repository.
@@ -1277,6 +1279,46 @@ job is stopped and asked for again later. The machine is its owner's.
 files in a map, or puts one in a body's hand, and writes a picture a line of the file, all in
 one run: four pictures a piece, half a second a piece on the build machine's iGPU. `gm-tools
 gen3d ingest` makes the `.gmm` files without a row in any table.
+
+#### 7.9.5 What a piece may cost
+
+The first hundred pieces had their triangles by family: a potion of 22 cm had 899, a coin 700,
+a shield of a metre 697. The owner asked whether a thousand was not excessive for a small
+potion, and it was. What a piece may cost goes by **its longest side and how it is seen**,
+never nearer than two metres; a weapon is seen in a hand (`CLASSES` in `model.py`):
+
+| Class | Longest side | Steps of triangles | Atlas | Outline to keep |
+|---|---|---|---|---|
+| tiny | to 0.35 m | 150, 200, 250, 300 | 128² | 0.955 |
+| hand | to 0.60 m, and every weapon | 300, 400, 500, 600 | 128² (shields and signs 256²) | 0.97 |
+| furniture | to 1.40 m | 400, 500, 650, 800 | 256² | 0.98 |
+| large | above | 1,000, 1,250, 1,500 | 256² | 0.98 |
+
+The first step is taken that keeps the outline: from eight sides, the share both the cut and
+the full shape cover of what either covers, the worst side. That test is a second of rays, and
+on the sixteen pieces it was set by it says what the game's renderer says to within 0.02 (one
+sword at 200: 0.02 the other way).
+
+**How the numbers were found**: four pieces a class cut in five steps, each in two or three
+atlas sides, 153 models, pictured by the game from two metres and laid side by side.
+
+- **A potion, a pie, a key, a book are the same thing at 200 as at 900** (a potion of 22 cm is
+  2,500 pixels of a 1080p screen, a key 500). At 120 the potion's flask is a polygon (outline
+  0.91) and the pie's rim a zigzag.
+- **What breaks first is what is thin**: a lantern keeps its ring at 500, has a bent one at 300
+  (0.955) and none at 120; a sword of iron is itself at 300 and has steps in its edge at 200.
+  An axe and a shield would do with 200.
+- **A chest's round lid turns to flats at 300** and passes at 500; a barrel would pass at 300.
+- **The lumpy floor of the large ones is at 700**, though their outlines still pass there: a
+  statue's hands melt into the bowl they hold and her elbow turns square. The cart's wheels want
+  1,500, the shrine and the well 1,000.
+- **The atlas**: 64² is blurred on everything (a book's corners are gone). 128² cannot be told
+  from 256² on the tiny ones, a weapon or a stump; a chest's lock and a shield's lion smear in
+  it. 512², which thirty large pieces had, cannot be told from 256² at two metres.
+- **The bytes are the atlas's**: 256² is about 22 KB of 45, 128² about 5 KB of 14.
+
+A first-person view stands nearer than two metres to the weapon in one's own hand. Nothing of
+the library is a view model; one that becomes one takes its own `triangles` and `texture`.
 
 ## 8. Pictures: icons and the skin
 
