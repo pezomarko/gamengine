@@ -172,6 +172,8 @@ pub fn words_apart(state: &UiState, what: &str) {
         .iter()
         .filter(|s| s.kind == SeenKind::Label && s.id.is_none())
         .filter(|s| !s.text.trim().is_empty() && !s.text.starts_with("tooltip: "))
+        // (The body on its stage is on the record by this word, and is a picture.)
+        .filter(|s| s.text != "paperdoll")
         .collect();
     // (A paragraph is on the record whole and line by line.)
     let same = |a: &Seen, b: &Seen| a.text.contains(&b.text) || b.text.contains(&a.text);
