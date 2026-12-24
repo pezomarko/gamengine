@@ -26,8 +26,16 @@ pub(super) fn hud_touch<C: HudCanvas>(ui: &mut Ui<'_, C>, touch: &TouchHud<'_>, 
             .iter()
             // (The gun style's button is the scope.)
             .filter(|_| facts.style != gm_core::vocab::Mode::Fps)
-            .find(|c| c.kind == "second" && !c.locked())
-            .map(|c| c.name.as_str());
+            .find(|c| c.kind == "second");
+        // A second move not earned yet is named as its cell is, and dim.
+        let locked = *button == TouchButton::Secondary && second.is_some_and(|c| c.locked());
+        let second = second.map(|c| {
+            if c.locked() {
+                cell_name("second")
+            } else {
+                c.name.as_str()
+            }
+        });
         let word = match button {
             TouchButton::Hot(_) => continue,
             TouchButton::Menu => w(W::UiHudTouchMenu),
@@ -47,19 +55,34 @@ pub(super) fn hud_touch<C: HudCanvas>(ui: &mut Ui<'_, C>, touch: &TouchHud<'_>, 
         }
         ui.canvas.wedge(centre, radius - s, 0.0, 1.0, ui::PLATE);
         ui.set_ground(ui::Ground::Wood);
-        let style = if ui.measure(Style::Text, word) <= r.w - 6.0 * s {
+        // The words in the text face where they fit the plate on one line, else in
+        // small print, a word a line where two are too wide together.
+        let room = r.w - 8.0 * s;
+        let style = if ui.measure(Style::Text, word) <= room {
             Style::Text
         } else {
             Style::Small
         };
-        let tw = ui.measure(style, word);
-        text_mid(
-            ui,
-            style,
-            if held { Ink::Gold } else { Ink::Bone },
-            (r.x + (r.w - tw) * 0.5).round(),
-            (r.y, r.h),
-            word,
-        );
+        let lines = ui::wrap_measured(word, room, |t| ui.measure(style, t));
+        let line = ui.line_of(style);
+        let ink = if held {
+            Ink::Gold
+        } else if locked {
+            Ink::Dim
+        } else {
+            Ink::Bone
+        };
+        let top = r.y + (r.h - line * lines.len() as f32) * 0.5;
+        for (i, l) in lines.iter().enumerate() {
+            let tw = ui.measure(style, l);
+            text_mid(
+                ui,
+                style,
+                ink,
+                (r.x + (r.w - tw) * 0.5).round(),
+                (top + i as f32 * line, line),
+                l,
+            );
+        }
     }
 }

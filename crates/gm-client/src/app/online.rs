@@ -1919,6 +1919,7 @@ impl App {
                 .health
                 .zip(max_health)
                 .map(|(h, max)| h as f32 / max.max(1) as f32),
+            points: None,
         });
     }
 

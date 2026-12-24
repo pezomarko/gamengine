@@ -169,6 +169,7 @@ fn tags() -> Vec<Tag> {
         dist: 300.0 + x.abs(),
         element,
         health,
+        points: (side == TagSide::Sign).then_some(Vec3::X),
     };
     vec![
         tag(-60.0, "Ironclad", TagSide::Friend, None, Some(0.8)),
@@ -198,10 +199,21 @@ fn pops() -> Vec<crate::fx::Pop> {
 
 /// One frame of the HUD on a recorder; `fingers`: a touch device's.
 fn draw(size: (f32, f32), facts: &HudFacts, fingers: bool) -> (Recorder, ui::UiState, HudPlaces) {
+    draw_with(size, facts, fingers, &[], (0, 9.0))
+}
+
+/// The same with numbers in the air and a combo counted.
+fn draw_with(
+    size: (f32, f32),
+    facts: &HudFacts,
+    fingers: bool,
+    pops: &[crate::fx::Pop],
+    combo: (u32, f32),
+) -> (Recorder, ui::UiState, HudPlaces) {
     let mut canvas = Recorder::with_bundle(size.0, size.1);
     let mut state = ui::UiState::default();
     let input = UiInput::default();
-    let (tags, pops) = (tags(), pops());
+    let tags = tags();
     let scale = ui::scale_for(size, PANEL_UNITS, 0);
     // A finger's buttons where the app would put them, by the frame before.
     let before = HudPlaces::at(size, scale, fingers, facts.cells.len(), 1, 80.0 * scale);
@@ -218,11 +230,11 @@ fn draw(size: (f32, f32), facts: &HudFacts, fingers: bool) -> (Recorder, ui::UiS
         view(),
         HudView {
             tags: &tags,
-            pops: &pops,
+            pops,
             first_person: false,
             hurt: 0.0,
             chosen: 0,
-            combo: (3, 0.5),
+            combo,
             zoom: 1.0,
             touch: TouchHud {
                 buttons: &buttons,
@@ -235,41 +247,13 @@ fn draw(size: (f32, f32), facts: &HudFacts, fingers: bool) -> (Recorder, ui::UiS
     (canvas, state, layout)
 }
 
-/// What `ui::tests::tidy` asks of a screen, for a frame that has no panel: every id once,
-/// nothing cut, everything inside the frame, nothing one can press over another, the
-/// words the table's (the net of WORDS.md 6). (`tidy` itself also holds a button's words
-/// to its rectangle in the built-in face, which a cell's name under its box is not in.)
+/// A frame of the HUD is whole: `ui::tests::tidy` over the whole frame (every id once,
+/// everything inside the frame, nothing one can press over another, the words the
+/// table's by the net of WORDS.md 6, and with the bundle the contrast of every text
+/// against the piece under it), and nothing cut.
 fn whole(at: &str, canvas: &Recorder, state: &ui::UiState) {
-    let (w, h) = canvas.size;
-    crate::ui::words_net::judge(state);
-    assert!(
-        state.duplicate_ids.is_empty(),
-        "{at}: {:?}",
-        state.duplicate_ids
-    );
     assert!(state.clipped.is_empty(), "{at}: {:?}", state.clipped);
-    for seen in &state.seen {
-        let r = seen.rect;
-        assert!(
-            r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= w + 0.5 && r.y + r.h <= h + 0.5,
-            "{at}: {:?} at {r:?} is outside the frame",
-            seen.text
-        );
-    }
-    let pressed: Vec<&ui::Seen> = state
-        .seen
-        .iter()
-        .filter(|s| s.kind == ui::SeenKind::Button)
-        .collect();
-    for (i, a) in pressed.iter().enumerate() {
-        for b in &pressed[..i] {
-            let apart = a.rect.x + a.rect.w <= b.rect.x
-                || b.rect.x + b.rect.w <= a.rect.x
-                || a.rect.y + a.rect.h <= b.rect.y
-                || b.rect.y + b.rect.h <= a.rect.y;
-            assert!(apart, "{at}: {:?} and {:?} overlap", a.text, b.text);
-        }
-    }
+    crate::ui::tests::tidy_in(canvas, state, PANEL_UNITS, true);
 }
 
 fn rect_of(state: &ui::UiState, id: &str) -> Rect {
@@ -294,9 +278,7 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             let (canvas, state, layout) = draw(size, &facts, touch);
             let at = format!("{name} at {}x{}", size.0, size.1);
             whole(&at, &canvas, &state);
-            // But the numbers in the air: over the world wherever a blow lands, they are
-            // read by the dark line drawn round them, which a recorder does not see.
-            assert_contrast(&canvas, "hud", 4.5, &["24", "Weak!", "3 hits"]);
+            assert_contrast(&canvas, "hud", 4.5, &[]);
             let mut plates = vec![
                 ("hud.hp", rect_of(&state, "hud.hp")),
                 ("hud.tracker", rect_of(&state, "hud.tracker")),
@@ -328,6 +310,26 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             assert!(state.shows("#hud.cell.1 on"), "{at}");
         }
     }
+}
+
+/// LOOK.md 13.8: the own hand's number is drawn with "Weak!" after it where the element
+/// met its match, and the combo is counted in the table's words. (Over the world
+/// wherever a blow lands, they are read by the dark line round them, which a recorder
+/// does not see: they are in no frame `tidy` judges.)
+#[test]
+fn the_numbers_say_weak_and_the_combo_counts() {
+    let (canvas, _, _) = draw_with((1920.0, 1080.0), &fight(), false, &pops(), (3, 0.5));
+    let drawn = |text: &str| canvas.texts.iter().any(|t| t.2 == text);
+    assert!(
+        drawn("24") && drawn("Weak!") && drawn("3 hits"),
+        "{:?}",
+        canvas.texts
+    );
+    let mut resisted = pops();
+    resisted[0].matchup = Some(false);
+    let (canvas, _, _) = draw_with((1920.0, 1080.0), &fight(), false, &resisted, (0, 9.0));
+    assert!(canvas.texts.iter().any(|t| t.2 == "Resisted"));
+    assert!(!canvas.texts.iter().any(|t| t.2.ends_with("hits")));
 }
 
 /// LOOK.md 3.2: a cell says the ability's name, never its key; a locked one says where it

@@ -167,6 +167,8 @@ pub(crate) struct Tag {
     pub dist: f32,
     pub element: Option<gm_core::matrix::Element>,
     pub health: Option<f32>,
+    /// A sign's arm: the way it points in the world.
+    pub points: Option<Vec3>,
 }
 
 /// Say of something the HUD drew what a widget says of itself (`Ui::saw`): its id, its

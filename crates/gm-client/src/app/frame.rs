@@ -734,6 +734,7 @@ impl App {
             self.hud_kept.layout = None;
             return;
         }
+        let began = Instant::now();
         // What the zone's state says this frame, in a player's words; nothing of it
         // without a zone (an offline look has the names and the aim).
         let fingers = self.pointer.fingers.seen;
@@ -775,8 +776,9 @@ impl App {
             ),
             None => HudFacts::default(),
         };
+        // The map's own tags (signs, stalls) join the bodies' for this frame's drawing.
         let mut tags = std::mem::take(&mut self.scene.tags);
-        mark_tags(
+        let bodies = mark_tags(
             &self.bsp,
             &self.hud_kept.marks,
             self.online.as_ref(),
@@ -823,8 +825,11 @@ impl App {
                 fingers,
             },
         );
+        tags.truncate(bodies);
         self.scene.tags = tags;
         self.hud_kept.layout = Some(layout);
+        self.hud_kept.cost.0 += began.elapsed().as_secs_f32();
+        self.hud_kept.cost.1 += 1;
     }
 
     /// The frame rendered and presented. `false` when a bench is still waiting for the

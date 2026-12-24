@@ -25,6 +25,8 @@ struct Placed<'t> {
     tag: &'t Tag,
     words: String,
     plate: Rect,
+    /// A sign's arm: the skin's chevron of the way it points.
+    arrow: Option<&'static str>,
 }
 
 /// The names over the bodies and the boards (LOOK.md 13), under everything else of the
@@ -52,7 +54,23 @@ pub(super) fn hud_tags<C: HudCanvas>(
             continue;
         }
         let words = tag.name.clone();
-        let marked = tag.element.is_some() || tag.side == TagSide::Seller;
+        // The way a sign's arm points, as the frame sees it: left, right, away or back.
+        let arrow = tag.points.and_then(|way| {
+            let (tx, ty) = project(vp, (fw, fh), tag.at + way * 48.0)?;
+            let (dx, dy) = (tx - x, ty - y);
+            Some(if dx.abs() >= dy.abs() {
+                if dx >= 0.0 {
+                    "edge_arrow"
+                } else {
+                    "edge_arrow_left"
+                }
+            } else if dy < 0.0 {
+                "edge_arrow_up"
+            } else {
+                "edge_arrow_down"
+            })
+        });
+        let marked = tag.element.is_some() || tag.side == TagSide::Seller || arrow.is_some();
         let icon = if marked { 15.0 * s } else { 0.0 };
         let w = ui.measure(Style::Small, &words) + icon + 10.0 * s;
         let mut plate = Rect::new(
@@ -66,7 +84,11 @@ pub(super) fn hud_tags<C: HudCanvas>(
         let mut moved = true;
         while moved {
             moved = false;
-            for o in placed.iter().map(|p| p.plate).chain(keep_clear.iter().copied()) {
+            for o in placed
+                .iter()
+                .map(|p| p.plate)
+                .chain(keep_clear.iter().copied())
+            {
                 let apart = plate.x + plate.w + s <= o.x
                     || o.x + o.w + s <= plate.x
                     || plate.y + plate.h + 4.0 * s <= o.y
@@ -80,7 +102,12 @@ pub(super) fn hud_tags<C: HudCanvas>(
         if plate.y < 0.0 {
             continue;
         }
-        placed.push(Placed { tag, words, plate });
+        placed.push(Placed {
+            tag,
+            words,
+            plate,
+            arrow,
+        });
     }
     // The farthest first: a nearer plate lies over a farther one's health.
     for p in placed.iter().rev() {
@@ -111,6 +138,19 @@ fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>) {
             [1.0; 4],
         );
         x += 14.0 * s;
+    }
+    if let Some(piece) = p.arrow {
+        // The skin's chevron is 16 dots: at 12, as the coin and an element are.
+        let side = 12.0 * s;
+        ui.canvas.image(
+            x - s,
+            (r.y + (r.h - side) * 0.5).round(),
+            side,
+            side,
+            piece,
+            [1.0; 4],
+        );
+        x += 15.0 * s;
     }
     if p.tag.side == TagSide::Seller {
         // A stall's mark is a coin: it sells.
@@ -338,26 +378,36 @@ fn sign_words(key: &str) -> Option<&'static str> {
 }
 
 /// The tags of the map's own things, added to the bodies' (LOOK.md 13): each board of
-/// a signpost within sight and twenty metres says its place, out on the arm that points
-/// there; each stall says who keeps it and that it sells, in place of the name over a
-/// keeper who stands at it.
+/// a signpost within sight and twenty metres says its place, with the way its arm
+/// points; each stall says who keeps it under a coin, in place of the name over a
+/// keeper who stands at it. Returns how many of `tags` are the bodies' own (the first
+/// ones): the frame's tags are cut back to that once they are drawn.
 pub(crate) fn mark_tags(
     bsp: &Bsp,
     marks: &HudMarks,
     online: Option<&Online>,
     camera: Vec3,
     tags: &mut Vec<Tag>,
-) {
+) -> usize {
+    // In sight: nothing in the way but what stands within a pace of the thing itself (a
+    // board's own post).
     let in_sight = |at: Vec3, reach: f32| {
         let dist = (at - camera).length();
-        (dist < reach && bsp.trace(Hull::Point, camera, at).fraction >= 1.0).then_some(dist)
+        let free = bsp.trace(Hull::Point, camera, at).fraction * dist;
+        (dist < reach && free >= dist - 40.0).then_some(dist)
     };
+    let stalls = online.map_or(&[][..], |o| &o.stalls);
+    for stall in stalls {
+        let at = Vec3::from(stall.pos);
+        tags.retain(|t| !(t.name == stall.owner && (t.at - at).truncate().length() < 64.0));
+    }
+    let own = tags.len();
     for sign in &marks.signs {
         let Some(name) = sign_words(&sign.text) else {
             continue;
         };
         let (forward, _) = gm_core::movement::yaw_vectors(sign.yaw);
-        let at = sign.origin + forward * 22.0 + Vec3::Z * 60.0;
+        let at = sign.origin + Vec3::Z * 72.0;
         if let Some(dist) = in_sight(at, SIGN_UNITS) {
             tags.push(Tag {
                 at,
@@ -366,12 +416,12 @@ pub(crate) fn mark_tags(
                 dist,
                 element: None,
                 health: None,
+                points: Some(forward),
             });
         }
     }
-    for stall in online.map_or(&[][..], |o| &o.stalls) {
+    for stall in stalls {
         let at = Vec3::from(stall.pos) + Vec3::Z * 88.0;
-        tags.retain(|t| !(t.name == stall.owner && (t.at - at).truncate().length() < 64.0));
         if let Some(dist) = in_sight(at, 900.0) {
             tags.push(Tag {
                 at,
@@ -380,7 +430,9 @@ pub(crate) fn mark_tags(
                 dist,
                 element: None,
                 health: None,
+                points: None,
             });
         }
     }
+    own
 }

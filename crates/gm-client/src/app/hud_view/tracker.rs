@@ -276,8 +276,13 @@ pub(super) fn hud_goal<C: HudCanvas>(
             .canvas
             .image(at.x, at.y, at.w, at.h, "waypoint", [1.0; 4])
         {
-            ui.canvas
-                .rect(at.x + 5.0 * s, at.y + 5.0 * s, 12.0 * s, 12.0 * s, ui::FOCUS);
+            ui.canvas.rect(
+                at.x + 5.0 * s,
+                at.y + 5.0 * s,
+                12.0 * s,
+                12.0 * s,
+                ui::FOCUS,
+            );
         }
         ui.plate(plate);
         text_mid(

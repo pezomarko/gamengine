@@ -176,6 +176,22 @@ pub(crate) struct HudKept {
     pub ui: ui::UiState,
     pub layout: Option<HudPlaces>,
     pub marks: HudMarks,
+    /// What the HUD has cost on the CPU since `--report` last asked: seconds spent
+    /// reading its facts and laying it out, and the frames that was over.
+    pub cost: (f32, u32),
+}
+
+impl HudKept {
+    /// The HUD's mean cost a frame in milliseconds since this was last asked (0 with no
+    /// frame drawn), and the count starts over.
+    pub(crate) fn take_cost_ms(&mut self) -> f32 {
+        let (secs, frames) = std::mem::take(&mut self.cost);
+        if frames == 0 {
+            0.0
+        } else {
+            secs * 1000.0 / frames as f32
+        }
+    }
 }
 
 /// What a frame knows beside the connection: the bodies' health as the scene read it,
@@ -452,9 +468,8 @@ fn stage_now<'p>(
     if let Some(journey) = &o.hud.journey {
         // The first blow landed passes the arrival: the zone's word of it may be a
         // round trip behind the blow (and a zone older than the ladder never says it).
-        let arrived = |s: &gm_core::build::StageDef| {
-            o.hud.struck && s.trial == gm_net::control::ARRIVAL
-        };
+        let arrived =
+            |s: &gm_core::build::StageDef| o.hud.struck && s.trial == gm_net::control::ARRIVAL;
         return pack
             .stages
             .iter()
