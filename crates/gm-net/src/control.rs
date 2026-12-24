@@ -110,30 +110,47 @@ pub struct PracticeState {
     pub rack: Vec<String>,
 }
 
-/// A weapon the character carries that takes an Essence form (START.md 3.2).
+/// A weapon the character carries that takes an Essence form (START.md 3.2): what a
+/// `Bind` may name.
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
 pub struct RiteForm {
+    /// The item: what `Bind { item }` names.
     pub item: i64,
+    /// Its template's key (`sword`).
     pub template: String,
-    /// The form: the key of an ability of the pack.
+    /// The form the Essence would take in it: the key of an ability of the pack.
     pub form: String,
+    /// It is the weapon in the right hand: the signature would be on the bar at once.
     pub in_hand: bool,
 }
 
-/// What the rite's card shows (START.md 3.2), from the hub: whether the rite may be
-/// performed, what it will fix, and the forms the Essence may take.
+/// What the rite's card shows (START.md 3.2), from the hub, as it was when `Altar` was
+/// asked: whether the rite may be performed, what it will fix, and the forms the
+/// Essence may take. The zone remembers which build this card showed: a `Bind` fixes
+/// that build or is refused (`Rite(Err)`: the build changed, ask `Altar` again).
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
 pub struct RiteCard {
-    /// The Warden has fallen to this character.
+    /// The rite may be performed: every stage of the journey before it is passed (or
+    /// it was performed: always true beside `bound`). False: a `Bind` is refused in
+    /// words that name the first stage missing; the client knows which from its
+    /// `Journey` and the pack's stages.
     pub ready: bool,
+    /// The rite was performed: nothing is redone. With `essence` none and `forms` not
+    /// empty, the one late waking is still open (`Bind { item: Some }`).
     pub bound: bool,
-    /// The build the rite fixes: the hub's copy.
+    /// The build the rite fixes (of a bound character: the build that is fixed): the
+    /// hub's copy, which is the character's whatever the client last drew.
     pub build: Build,
-    /// The weapons carried that take a form, the one in hand first.
+    /// The weapons a `Bind` may name: carried in the inventory (not at the own stall,
+    /// not in storage, offered in no open trade), of a model that has a form; the one
+    /// in hand first. Empty when `essence` is some: nothing is chosen then.
     pub forms: Vec<RiteForm>,
-    /// The weapon in hand takes none (a firearm), or the hand is empty.
+    /// The weapon in hand takes none (a firearm), or the hand is empty: the place to
+    /// say that one may bind without an Essence and wake it later.
     pub in_hand_takes_none: bool,
-    /// A bound character's form, when it has one: an ability key.
+    /// The form of the Essence that is awake already, an ability key: a bound
+    /// character's; or, unbound, one the Warden's fall woke before the rite was an act
+    /// (2026-12-24): the rite then keeps it, and `Bind { item: None }` binds.
     pub essence: Option<String>,
 }
 
@@ -878,9 +895,14 @@ pub enum FromZone {
     Practice(Result<Option<PracticeState>, String>),
     /// The answer to `Altar`, and to a `Bind` that was refused, in words for the player.
     Rite(Result<RiteCard, String>),
-    /// The rite is done: the build is fixed, and the Essence woke in this form (an index
-    /// into the pack's abilities; `None`: bound without one). `Journey`, `Worn` and
-    /// `Unlocked` follow.
+    /// The rite is done (the answer to a `Bind` the hub took): the build is fixed, and
+    /// this is the form of the character's Essence (an index into the pack's abilities;
+    /// `None`: bound without one). What the reading after the rite changed follows, in
+    /// this order: `Journey` (bound), `Worn` when the kit changed (the signature, when
+    /// the weapon in hand holds the Essence), `Unlocked` for the signature when an
+    /// Essence woke, `Unlocked` for the arena. Also the answer to the one late waking
+    /// of a character bound without an Essence: `Worn` and the signature's `Unlocked`
+    /// follow then, and no `Journey`.
     Bound {
         form: Option<u16>,
     },

@@ -153,12 +153,36 @@ weapon, the Signature joins the bar, the arena opens.
 Rejected: binding at the Warden's death, as before (SN-03: the one story beat of the game landed
 as a toast). SKILLS.md 4 is updated by J5.
 
-**Until the rite is built (as of 2026-12-24).** The altar still answers "that is not built yet",
-so nobody can be bound by play: a character that fells the Warden stays unbound and may go on
-changing its build. Two things of the rite still happen at the Warden's fall meanwhile: the
-Essence wakes in the weapon in hand, and the arena opens (its zone asks for `warden` or `rite`).
-J5 moves both to the altar. For one day (2026-12-23 to 24) the hub also wrote `rite` at the
-Warden's fall, which bound a character unasked; migration 0023 took those rows back (HUB.md 3.9).
+**As built (2026-12-24, J5; HUB.md 3.9 and PROTOCOL.md 44 carry the messages).**
+
+- **The card is the hub's.** `Altar` at a `gm_altar` (the stall's rule of reach; alive, in
+  person, out of the fight lock, and neither the character nor its squad in an engaged
+  encounter) is answered with `RiteCard`: whether the rite may be performed, the build as the
+  hub holds it, the weapons that may be chosen with the form each would wake, whether the one
+  in hand takes none, and the Essence that is awake already. Looking writes nothing.
+- **The bind fixes the build the card showed, or nothing.** A build has a number, raised at
+  every write (MATRIX.md 25.2). The card comes with the number of the build it shows; the
+  bind names it; the hub, holding the character's row, refuses when the row's number is
+  another ("Your build changed since the altar showed it. Look at the altar again."). A change
+  of build and the rite each hold that row, so one waits for the other and reads what it
+  wrote. Rejected: binding whatever the row holds (a change that landed late would be fixed
+  unseen); sending the whole build back to be compared (the number says the same, and is what
+  a zone already knows its body by).
+- **The order is asked for here, once** (section 5): the six stages before the rite, read
+  from the pack. A stage missing is named in the refusal.
+- **One transaction**: the trial `rite`, the Essence's form and the item it sits in. Then
+  the zone tells the client `Bound`, and what the reading after it brings: the journey, the
+  kit with the Signature when the weapon in hand holds the Essence, and what opened.
+- **An answer that is late is waited for.** The player is told once; nothing else is asked
+  for the character meanwhile; when the answer comes the rite is done or it is not, and the
+  player is told which. An answer that never comes is healed by the card: it says `bound`.
+- **The Warden's fall wakes nothing and opens nothing** since this was built: the Essence
+  wakes at the rite, and the arena's zone asks for `rite` alone. A character whose Essence
+  the Warden's fall woke in the hours before (SKILLS.md 4) keeps it and binds without a
+  choice of weapon.
+
+For one day (2026-12-23 to 24) the hub wrote `rite` at the Warden's fall, which bound a
+character unasked; migration 0023 took those rows back (HUB.md 3.9).
 
 ### 3.3 The Yard, the practice ground
 

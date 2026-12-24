@@ -1148,7 +1148,7 @@ sentence, as every refusal of the zone is, kept in `gm-server/src/zone/words.rs`
 (decided 2026-12-23: the servers keep sentences for this campaign).
 
 The hub's messages moved with it (HUB.md 3.9: `HUB_VERSION` 25, `PLAYER_VERSION` 17; 28
-since 2026-12-24 for the answer to a zone's `Trial`).
+since 2026-12-24 for the answer to a zone's `Trial`, 29 for the rite).
 
 **The map's entities** the journey reads (one vocabulary for the zone, the client and the
 map tools, agreed with the world's plan on 2026-12-23; `gm-bsp/src/areas.rs`):
@@ -1168,6 +1168,67 @@ stage's trial's; else none.
 
 As built in v38: `Journey` is sent and kept true; `Practice`, `Altar` and `Bind` are
 answered `that is not built yet`; `Bound` is not sent yet.
+
+**The rite is an act since 2026-12-24** (START.md 3.2; no shape of this wire changed and
+no version byte of it moved; the hub's did, HUB.md 3.9: `HUB_VERSION` 29;
+`gm-server/src/zone/rite.rs`).
+
+- **`Altar`** is answered by exactly one `Rite`. `Rite(Ok(card))`: the hub's card, as it
+  is now. `RiteCard` field by field:
+
+  | Field | Means | A client shows |
+  |---|---|---|
+  | `ready` | every stage before the rite is passed (always true beside `bound`) | false: what is still to do (the first stage of the pack whose trial is not in `Journey.passed`); no way to bind |
+  | `bound` | the rite was performed | the card of the bound: nothing to confirm |
+  | `build` | the build the rite fixes: the hub's copy | this, not the client's own copy of the build |
+  | `forms` | the weapons a `Bind` may name (`item`, `template`, `form`: an ability key, `in_hand`), the one in hand first; in the inventory, not for sale, not offered in a trade | the choice of weapon and the form each wakes; empty with `essence` none: only "bind without an Essence" |
+  | `in_hand_takes_none` | the weapon in hand takes no form, or the hand is empty | that one may bind without an Essence and wake it later at an altar |
+  | `essence` | the form of an Essence that is awake already | bound: the form it has. Unbound (it woke at the Warden's fall before 2026-12-24's bind): it is kept, `forms` is empty, and the bind is `Bind { item: None }` |
+
+  A bound character without an Essence (`bound`, `essence` none) whose `forms` is not
+  empty may still wake it, once: `Bind { item: Some(..) }`.
+- **`Bind { item }`** is for the build of the card this client was last shown (the zone
+  keeps which; the hub binds that build or refuses). It is answered by `Bound { form }`,
+  or by one `Rite(Err(sentence))`. A client asks `Altar` first and leaves a second
+  between two asks of this kind (one thing a second is asked of the hub for a player:
+  sooner is `One thing at a time. Try again in a moment.`).
+- **After `Bound { form }`**, in this order, to the same client: `Journey` (`bound`),
+  `Worn` when the kit changed (the signature in it, when the weapon in hand holds the
+  Essence; none when the Essence woke in a weapon in the bag or none woke), `Unlocked {
+  stage: "rite", cell: 8, ability }` when an Essence woke (`ability` none while the
+  weapon in hand does not hold it), `Unlocked { stage: "rite", cell: 16, ability: None
+  }` (the arena). Between `Bound` and `Journey` a line of the zone still says `The
+  Essence wakes in your weapon: <name>.` when one woke (`ChatFrom` from 0, from before
+  `Unlocked`; it goes when a client draws the card's last page). After the one late
+  waking: `Bound { form }`, that line, `Worn` when the weapon is in hand, and the
+  signature's `Unlocked`.
+- **A late answer.** When the hub has not answered a bind in the zone's patience (10 s):
+  `Rite(Err("No answer yet. You are told when the Rite is done."))`, once; every `Altar`,
+  `Bind`, `Respec` and `Wear` of the session is refused as one thing at a time until the
+  answer is in; then `Bound` and what follows it, as in time, or a line of the zone
+  (`ChatFrom` from 0): `The Rite was not performed.` and the refusal's own sentence.
+- **What a refusal says** (`Rite(Err(..))`; the words table's `said.*` rows):
+
+  | When | Sentence |
+  |---|---|
+  | no hub's character, dead, a ghost | `Not right now.` |
+  | not within reach of an altar | `Walk up to the altar first.` |
+  | within the fight lock (10 s of a blow dealt or taken) | `Not during a fight. Wait until it is over.` |
+  | it or its squad is in an engaged encounter | `Not while the fight goes on. You or your companions are in it.` |
+  | another ask is unanswered, or came within the second | `One thing at a time. Try again in a moment.` |
+  | `Bind` before any card | `Look at the altar before you bind.` |
+  | a stage before the rite is missing | `You are not ready for the Rite. Finish <stage> first.`; the Warden: `The Warden still lives. The Rite is for those who killed it.` |
+  | the build changed since the card | `Your build changed since the altar showed it. Look at the altar again.` |
+  | bound already, nothing left to wake | `You are bound already.` |
+  | a weapon named, and an Essence is awake (unbound) | `Your Essence is awake already. Bind without choosing a weapon.` |
+  | the weapon is not in the inventory | `That weapon is no longer with you.` |
+  | it is for sale at the own stall | `That weapon is up for sale at your stall. Take it back first.` |
+  | it is offered in a trade | `That weapon is offered in a trade. Take it back first.` |
+  | it takes no form | `That weapon holds no Essence. Bind without one, or choose one that does.` |
+  | the character is between places at the hub | `You are on your way somewhere. Try again when you arrive.` |
+  | the hub was busy, or failed | `That did not go through. Try again.`, `The game server had a problem. Try again in a moment.` |
+  | the card was not answered in time | `The game server did not answer. Try again.` |
+  | the bind's answer was lost | `The altar did not answer. Look at it again to see whether you are bound.` |
 
 **`Unlocked` and `TrialResult` are sent since 2026-12-24** (the ladder, SKILLS.md 5; no
 shape changed, no version byte moved; `gm-server/src/zone/gear.rs`, `minds.rs`). Both go
