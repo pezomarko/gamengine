@@ -491,7 +491,7 @@ fn the_dense_sweep() {
         }
     }
     for (name, bsp) in &built_maps() {
-        let from = std::time::Instant::now();
+        let from = web_time::Instant::now();
         let (eyes, bad) = on_map(bsp, 24);
         let each = from.elapsed().as_secs_f64() * 1e6 / eyes.max(1) as f64;
         println!(

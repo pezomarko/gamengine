@@ -135,7 +135,7 @@ impl Follow {
 
 impl Seat {
     /// The boom from the post at `at`, whole: back along the view, and in the orbit up as
-    /// far as its distance raises it (`orbit::CAMERA_UP`), less the further the post is to a
+    /// far as its distance raises it (`rpg::CAMERA_UP`), less the further the post is to a
     /// side.
     fn boom(&self, at: Vec3) -> Vec3 {
         let back = -view_dir(self.yaw, self.pitch);
