@@ -198,7 +198,7 @@ judge_dungeon() {
     key="${s%|*}"; s="${s#*|}"
     local t; t="$(stage "$body" "$key")"
     check "$body" "$s" "" "$(passed "$body" "$key")" "$(field "$t" secs) s of fight, $(field "$t" tries) verdicts, why $(field "$t" why)"
-    check "$body" "$s is its own (part or last blow)" "" "$(some "$(field "$t" own)" -)" "own $(field "$t" own) per mille, last blow $(field "$t" last_blow)"
+    check "$body" "$s tells whose work it was" "" "$(some "$(field "$t" own)" -)" "own $(field "$t" own) per mille, last blow $(field "$t" last_blow)"
   done
   local g h; g="$(stage "$body" gate)"; h="$(stage "$body" hall)"
   check "$body" "the Gate opens the Weapon skill" "" "$([[ "$(field "$g" unlocked)" == spell:* && "$(field "$g" opened)" == spell ]] && echo 1 || echo 0)" "opened $(field "$g" opened), said $(field "$g" unlocked)"
@@ -223,7 +223,7 @@ journey() { # BODY DUNGEON-PORT
   if ! bot "$body" made --register --zone town --secs 0; then
     check "$body" "creation" "" 0 "$(tail -1 "$tmp/$body-made.log")"; return
   fi
-  check "$body" "creation: the body, its suggestion" "" "$(is "$(q "select count(*) from characters where name = 'New$body'")" 1)" "made"
+  check "$body" "creation, of the body" "" "$(is "$(q "select count(*) from characters where name = 'New$body'")" 1)" "made"
   local kit; kit="$(holds "$body" "string_agg(i.template || case when i.quantity > 1 then ' x' || i.quantity else '' end, ', ' order by i.id)" "")"
   holds "$body" "string_agg(i.template, ',' order by i.id)" "" >"$tmp/$body.items"
   holds "$body" "coalesce(max(i.id), 0)" "" >"$tmp/$body.last"
