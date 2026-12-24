@@ -995,9 +995,10 @@ holds now, and what was decided where the review left a choice:
   writes nothing, the zone applies nothing, nobody is told `BuildApplied`.
 - **Refused while the fight goes on.** Besides the fight lock (damage dealt or taken, ten
   seconds): while the body's encounter or its squad's is engaged (`Director::engaged`).
-  Whoever stands back at the Warden, or commands recruits that fight, is in the fight. At
-  a training dummy this is fifteen seconds after the last blow (the encounter's quiet),
-  where the lock alone was ten.
+  Whoever stands back at the Warden, or commands recruits that fight, is in the fight. An
+  encounter is engaged until it is cleared or resets: fifteen seconds after its last
+  damage, or five after nobody of the party stands alive within its leash. At the Yard's
+  dummies that can be fifteen seconds after the last blow, where the lock alone was ten.
 - **A cooldown follows its ability** (`Zone::set_build` rearms the body as a change of
   gear does, `Mover::rearm`, SKILLS.md 4): in both kits, it runs on wherever the ability
   now sits; gone from the kit while cooling, it is set aside and found again when a later
@@ -1046,3 +1047,19 @@ number is newer than the body's and ask for the build when a reading names a new
 That is a change of `HUB_VERSION` (and of `PROTOCOL_VERSION` if the client is to see the
 number), not taken here. (An answer lost on the way is not this case: it is lost with the
 connection, and a zone that loses its hub ends, HUB.md 2.)
+
+**Open: the hands do not follow the style.** The first switch to the first-person style
+takes the body's weapon out of the hand and puts the starter's musket there (ECONOMY.md
+9.1). Nothing does the reverse: back in the action or the classic style the musket stays
+worn, those hands do not fire it, the body fights with bare hands while everybody sees a
+musket in them, and the sword lies in the bag until the player wears it by hand. A second
+switch to the first-person style with the sword worn has the same fault the other way
+round (the knife, until the musket is worn by hand). Where it belongs: the hub, in
+`SetBuild`, in the transaction that already wears the starter's firearm (`starter.rs`,
+`put_on`): what is worn is the hub's books, the zone only reads them, and a zone that lent a
+weapon the inventory does not show worn would make the kit, the look and the equipment
+screen disagree. What it needs first is a decision on which weapon comes back: the one the
+switch took out of the hand (a place to remember it per character: a migration) or the
+body's own (`BodyDef::start`, a guess once the player owns better). The zone is ready for
+either: the answer's reading brings the weapon, and a musket that comes back has the
+rounds it left with (`HubSlot::rounds`).

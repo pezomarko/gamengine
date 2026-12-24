@@ -1383,8 +1383,8 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
 }
 
 /// A build is not changed in a fight (the fight lock of ITEMS.md 5, as wearing, and the
-/// encounter the body is part of): refused in words while the body fights and while its
-/// encounter is engaged, taken when both are over.
+/// encounter the body is part of): refused in words while the body fights, taken when
+/// the lock and the encounter are over.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_not_changed_in_a_fight() {
     let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
@@ -1428,22 +1428,10 @@ async fn a_build_is_not_changed_in_a_fight() {
     let ask = FromClient::Respec(BuildChoice::Body(wanted.clone()));
     assert_eq!(hand.ask(ask.clone()).await, Err(FIGHT.into()));
     assert_eq!(mage.stored_build(&town.db).await, was);
-    // The lock passes (three seconds in this test's zone), and the fight is not over by
-    // that: the dummy's encounter is engaged until fifteen seconds after its last blow,
-    // and whoever is in it does not change its build, lock or no lock.
-    let started = Instant::now();
-    let after_the_lock = loop {
-        match hand.ask(ask.clone()).await {
-            Err(why) if why == FIGHT || why == GATE => {
-                assert!(started.elapsed() < Duration::from_secs(20), "{why}");
-                tokio::time::sleep(Duration::from_millis(400)).await;
-            }
-            other => break other,
-        }
-    };
-    assert_eq!(after_the_lock, Err(words::ENGAGED.into()));
-    assert_eq!(mage.stored_build(&town.db).await, was);
-    // The encounter comes to rest and the build is taken.
+    // The lock passes (three seconds in this test's zone after the last damage) and so
+    // does the dummy's encounter, which holds the change as well while it is engaged
+    // (`a_build_is_not_changed_while_the_squad_fights` pins that refusal by itself):
+    // the build is taken.
     assert_eq!(hand.ask_when_calm(ask).await, Ok(()));
     assert_eq!(applied(&hand).await.attributes, wanted.attributes);
     assert_eq!(
