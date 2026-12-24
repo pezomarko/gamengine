@@ -112,7 +112,7 @@ impl Front {
         let mut out = Bar::None;
         // A browser's tab is closed by the browser.
         if cfg!(not(target_arch = "wasm32")) {
-            let quit = w(W::UiCharactersQuit);
+            let quit = w(W::UiMenuQuit);
             let at = place(ui, quit);
             if ui.button(id!("roster.quit"), at, quit) {
                 out = Bar::Quit;

@@ -35,7 +35,8 @@ impl Front {
         title(ui, Rect::new(2.0 * m, 0.0, window.x - 4.0 * m, fh));
         let inner = ui.panel(window, "").inset(4.0 * s);
         let submit = self.login_form(ui, inner);
-        let quit = w(W::UiLoginQuit);
+        // (The word of the menu and of the screen for no hub: one thing, one name.)
+        let quit = w(W::UiMenuQuit);
         let bw = ui.measure(Style::Text, quit) + 28.0 * s;
         let at = Rect::new(
             window.x + window.w - bw,
