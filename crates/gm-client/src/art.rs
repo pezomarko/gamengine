@@ -198,6 +198,9 @@ pub async fn fetch_for(assets: &str, bsp: &gm_bsp::Bsp) {
         set_pack(bytes.as_deref());
     }
     let Some(pack) = pack() else { return };
+    // All at once: the first map's tiles stand between a visitor and the first frame, and
+    // one after another they were a round trip each.
+    let coming = js_sys::Array::new();
     for tex in &bsp.textures {
         if tex.pixels.is_some() {
             continue;
@@ -210,9 +213,14 @@ pub async fn fetch_for(assets: &str, bsp: &gm_bsp::Bsp) {
             continue;
         }
         let url = format!("{assets}/{DIR}/{name}");
-        let bytes = crate::web::fetch_bytes(&url).await.ok().flatten();
-        set_file(&name, bytes.as_deref());
+        coming.push(&wasm_bindgen_futures::future_to_promise(async move {
+            let bytes = crate::web::fetch_bytes(&url).await.ok().flatten();
+            set_file(&name, bytes.as_deref());
+            Ok(wasm_bindgen::JsValue::UNDEFINED)
+        }));
     }
+    let all = js_sys::Promise::all(&coming);
+    let _ = wasm_bindgen_futures::JsFuture::from(all).await;
 }
 
 #[cfg(test)]

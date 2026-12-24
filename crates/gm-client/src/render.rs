@@ -258,6 +258,22 @@ fn linear(srgb: [f32; 3]) -> [f32; 3] {
     })
 }
 
+/// What a frame is before anything is drawn on it: near black, and under a sky the sky's
+/// middle. A sky is many faces, and a software GPU leaves a pixel open here and there where
+/// one's edge meets another's middle: a black spark as the camera moves.
+fn clear_of(air: &Air) -> wgpu::Color {
+    let [r, g, b] = air.sky.map_or([0.02, 0.02, 0.03], |(zenith, horizon)| {
+        // Blended as the sky's own shader does it (LOOK.md 14.3).
+        [0, 1, 2].map(|i| ((zenith[i].sqrt() + horizon[i].sqrt()) * 0.5).powi(2))
+    });
+    wgpu::Color {
+        r: r as f64,
+        g: g as f64,
+        b: b as f64,
+        a: 1.0,
+    }
+}
+
 /// A map's air as the renderer draws it (LOOK.md 14), colours linear. Public and plain,
 /// so that whoever knows more than the map (the fog of the room the eye is in) may change
 /// it between frames.
@@ -1539,12 +1555,7 @@ impl Renderer {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.02,
-                            g: 0.02,
-                            b: 0.03,
-                            a: 1.0,
-                        }),
+                        load: wgpu::LoadOp::Clear(clear_of(&self.air)),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
