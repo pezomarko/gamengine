@@ -680,6 +680,33 @@ mod tests {
         }
     }
 
+    /// Every yaw the wire carries, turned into its two vectors, pinned as the Linux server
+    /// gives them (PROTOCOL.md 7.2): a yaw travels as tenths of a degree, `0..3600`, and
+    /// gm-net's `quant::wire_to_yaw` turns it into `w as f32 / 10.0` on the server
+    /// (`InputFrame::to_sim`) and in the client's prediction alike. The hash is FNV-1a 64
+    /// over the six components' bits, little-endian, yaw by yaw. At 6.1 a browser build's
+    /// own sine was a unit in the last place away from the server's (forward y).
+    #[test]
+    fn every_wire_yaw_gives_the_servers_bits() {
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for w in 0..3600u16 {
+            let (forward, right) = yaw_vectors(f32::from(w) / 10.0);
+            for c in [forward.x, forward.y, forward.z, right.x, right.y, right.z] {
+                for b in c.to_bits().to_le_bytes() {
+                    hash = (hash ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+                }
+            }
+        }
+        assert_eq!(hash, 0xba1b_a050_a8c7_adcd, "{hash:#018x}");
+        let (forward, right) = yaw_vectors(6.1);
+        assert_eq!(
+            [forward.x, forward.y, right.x, right.y].map(f32::to_bits),
+            [0x3f7e_8cee, 0x3dd9_a0fa, 0x3dd9_a0fa, 0xbf7e_8cee],
+            "{:#010x?}",
+            [forward.x, forward.y, right.x, right.y].map(f32::to_bits)
+        );
+    }
+
     #[test]
     fn clip_velocity_removes_the_normal_component() {
         let v = clip_velocity(Vec3::new(100.0, 0.0, -300.0), Vec3::Z, 1.0);
