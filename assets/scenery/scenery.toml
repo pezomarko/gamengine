@@ -742,6 +742,40 @@ boxes = [
   { solid = "shadowed", mins = [-19, -21, 0], maxs = [19, 21, 30] },
 ]
 
+[bo_pine]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the blocked-out zones' woods and hills, by rule (the test pair's Quarry Hills: 13,433, 10 m apart in the woods, any yaw); stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale, 1.5 to 2.5 for 12 to 20 m; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk"
+triangles = 48
+texture = 64
+bytes = 2367
+etc_bytes = 2243
+cutout = false
+mins = [-45, -44, 0]
+maxs = [40, 48, 256]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-5, -5, 0], maxs = [5, 5, 48] },
+  { solid = "shadow_only", mins = [-32, -32, 48], maxs = [32, 32, 208] },
+]
+
+[bo_tree]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the blocked-out zones' greens and gardens, by rule (the test pair's City: 652, any yaw); stored at half size (a model reaches at most 256 units), so placed at twice the rule's scale, 1.6 to 2.4 for 9.6 to 14.4 m; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk"
+triangles = 62
+texture = 64
+bytes = 2276
+etc_bytes = 2146
+cutout = false
+mins = [-68, -67, 0]
+maxs = [68, 67, 192]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-6, -6, 0], maxs = [6, 6, 64] },
+  { solid = "shadow_only", mins = [-60, -60, 72], maxs = [60, 60, 184] },
+]
+
 [bedroll]
 source = ["fp:Bed_Twin1"]
 licence = "CC0-1.0"

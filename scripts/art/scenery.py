@@ -111,16 +111,17 @@ def prism(points, z0, z1, sheet, **kw):
     return dict(verts=v, faces=faces, uvs=uvs, tex=sheet[0], **kw)
 
 
-def cylinder(r, z0, z1, sheet, n=8, at=(0.0, 0.0), r1=None, **kw):
-    """An upright n-gon post (r1: the radius at the top, for a taper)."""
+def cylinder(r, z0, z1, sheet, n=8, at=(0.0, 0.0), r1=None, caps=True, **kw):
+    """An upright n-gon post (r1: the radius at the top, for a taper; caps=False: open at
+    both ends, a trunk whose foot is in the ground and whose top is inside its crown)."""
     r1 = r if r1 is None else r1
     ring = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
     v = [(at[0] + r * c, at[1] + r * s, z0) for c, s in ring] + [(at[0] + r1 * c, at[1] + r1 * s, z1) for c, s in ring]
-    faces = [tuple(reversed(range(n))), tuple(range(n, 2 * n))]
+    faces = [tuple(reversed(range(n))), tuple(range(n, 2 * n))] if caps else []
     _, (x0, y0, x1, y1), _ = sheet
     cu, cv, rad = (x0 + x1) / 2, (y0 + y1) / 2, min(x1 - x0, y1 - y0) / 2
     disc = [(cu + rad * c, cv + rad * s) for c, s in ring]
-    uvs = [list(reversed(disc)), disc]
+    uvs = [list(reversed(disc)), disc] if caps else []
     side = 2 * r * math.sin(math.pi / n)
     for i in range(n):
         j = (i + 1) % n
@@ -142,6 +143,66 @@ def panel(points, sheet, across=0, up=2, **kw):
     wa, wb = (max(a) - min(a)) or 1.0, (max(b) - min(b)) or 1.0
     uvs = [(x0 + (p[across] - min(a)) / wa * (x1 - x0), y1 - (p[up] - min(b)) / wb * (y1 - y0)) for p in points]
     return dict(verts=list(points), faces=[tuple(range(len(points)))], uvs=[uvs], tex=sheet[0], **kw)
+
+
+# A white of a kit's sheet: the middle of a stripe of the fantasy kit's cloth sheet whose every
+# texel is 255 255 255 (x 440 to 455, y 0 to 489 of its 2,048; the rectangle keeps clear of its
+# edges by more than the bake's filter reaches), so that a made face bakes to its `tint` alone:
+# one flat colour, as the blocked-out world is painted.
+WHITE = ('fp:T_Trim_Cloth_BaseColor.png', (444 / 2048, 200 / 2048, 452 / 2048, 290 / 2048), (1.0, 1.0))
+
+
+def flat(r, g, b):
+    """The `tint` that bakes WHITE to the sRGB colour r g b (the bake multiplies in linear light)."""
+    def linear(c):
+        c /= 255.0
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    return tuple(round(linear(c), 5) for c in (r, g, b))
+
+
+def ring(r, z, n=8, at=(0.0, 0.0), turn=0.0, out=None):
+    """n corners about `at` at the height z, the first `turn` degrees round from +X, each at
+    the radius r times its `out` (a crown that is not round, so that turned copies differ)."""
+    out = out or [1.0] * n
+    return [(at[0] + r * k * math.cos(math.radians(turn + 360.0 * i / n)),
+             at[1] + r * k * math.sin(math.radians(turn + 360.0 * i / n)), z) for i, k in enumerate(out)]
+
+
+def hull(rings, sheet, apex=None, **kw):
+    """A closed faceted solid through rings of n corners each, from the lowest up, every ring
+    turned half a step from the one below so that the faces between are triangles: a flat face
+    under the first ring, and over the last a flat face or, with `apex` (x, y, z), a point. One
+    ring and an apex is a cone (a pine's tier); more rings are a crown. Every face has its own
+    normal; the solid is closed, so that a renderer may cull its back faces."""
+    n = len(rings[0])
+    v = [p for r in rings for p in r] + ([tuple(apex)] if apex else [])
+    faces = [tuple(reversed(range(n)))]
+    for k in range(len(rings) - 1):
+        lo, hi = k * n, (k + 1) * n
+        for i in range(n):
+            j = (i + 1) % n
+            # The lower edge i..j with the upper corner i over it; the upper edge i..j with
+            # the lower corner j under it.
+            faces += [(lo + i, lo + j, hi + i), (lo + j, hi + j, hi + i)]
+    top = (len(rings) - 1) * n
+    if apex:
+        faces += [(top + i, top + (i + 1) % n, len(v) - 1) for i in range(n)]
+    else:
+        faces.append(tuple(range(top, top + n)))
+
+    def uv(face):
+        pts = [v[i] for i in face]
+        if len(pts) == 3:
+            a, b, c = pts
+            mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+            q = _face_uv(math.dist(a, b), math.dist(mid, c), sheet)
+            return [q[0], q[1], ((q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2)]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        w, d = (max(xs) - min(xs)) or 1.0, (max(ys) - min(ys)) or 1.0
+        (ax, ay), (bx, by), _, (ex, ey) = _face_uv(w, d, sheet)
+        return [(ax + (x - min(xs)) / w * (bx - ax) + (y - min(ys)) / d * (ex - ax),
+                 ay + (x - min(xs)) / w * (by - ay) + (y - min(ys)) / d * (ey - ay)) for x, y, _ in pts]
+    return dict(verts=v, faces=faces, uvs=[uv(f) for f in faces], tex=sheet[0], **kw)
 
 
 IRON_DARK = (0.34, 0.35, 0.40)
@@ -246,6 +307,39 @@ def rubble():
     return [kit('mv:Prop_Brick%d' % (1 + i % 4), centre=True, scale=1.3, turn=(tilt, 0, yaw), move=(x, y, z),
                 tint=(0.6, 0.58, 0.56))
             for i, (x, y, z, yaw, tilt) in enumerate(spots)]
+
+
+TRUNK, PINES, CANOPY = flat(92, 72, 56), flat(44, 68, 48), flat(60, 84, 44)
+
+
+def bo_pine():
+    """The blocked-out woods' pine: a six-sided trunk and three seven-sided tiers, 48
+    triangles in two flat colours. At its true size (stored at half, below) it keeps inside
+    the measures the woods' rules were drawn to: 512 units tall, the crown 96 out from the
+    trunk, a trunk of 10, the lowest tier from 80 up. Three tiers read more as a conifer
+    than two at the same triangles (rendered at 10, 100 and 600 m). Each tier's corners are
+    pulled in unevenly and the upper two lean off the axis, so that turned copies differ."""
+    tiers = [  # radius, base, apex (m); the base's centre, the apex's; turn; each corner out
+        (3.0, 2.5, 9.2, (0.0, 0.0), (0.0, 0.0), 0.0, [1.0, 0.86, 0.95, 0.9, 1.0, 0.84, 0.93]),
+        (2.35, 6.0, 12.6, (0.12, 0.05), (0.12, 0.05), 360 / 14, [0.92, 1.0, 0.85, 0.97, 0.88, 1.0, 0.9]),
+        (1.65, 9.6, 16.0, (0.2, 0.08), (0.3, 0.12), 0.0, [1.0, 0.9, 0.95, 0.85, 1.0, 0.92, 0.88]),
+    ]
+    parts = [cylinder(10 / 32, 0.0, 3.0, WHITE, n=6, caps=False, tint=TRUNK)]
+    for r, z0, z1, at, top, turn, out in tiers:
+        parts.append(hull([ring(r, z0, 7, at, turn, out)], WHITE, apex=(top[0], top[1], z1), tint=PINES))
+    return parts
+
+
+def bo_tree():
+    """The blocked-out broadleaf, at its true size (stored at half, below): an eight-sided
+    trunk of 11 units, seen to 128, and an eight-sided faceted crown from 128 to 384 units,
+    144 out at its widest: 62 triangles in two flat colours, the crown's rings uneven and its
+    top off the axis."""
+    crown = [ring(2.0, 4.0, 8),
+             ring(4.5, 6.6, 8, turn=22.5, out=[1.0, 0.9, 0.97, 0.88, 1.0, 0.92, 0.95, 0.86]),
+             ring(4.2, 9.5, 8, turn=45.0, out=[0.9, 1.0, 0.86, 0.96, 0.9, 1.0, 0.88, 0.94])]
+    return [cylinder(11 / 32, 0.0, 4.25, WHITE, n=8, caps=False, tint=TRUNK),
+            hull(crown, WHITE, apex=(0.35, -0.2, 12.0), tint=CANOPY)]
 
 
 def recipes():
@@ -374,6 +468,18 @@ def recipes():
     model('shrine_bowl', kit('fp:Pot_1', scale=1.3))
     model('table_tipped', kit('fp:Table_Large', turn=(90, 0, 0)))
     model('rubble', rubble())
+    # The blocked-out zones' trees, placed by rule in their thousands: opaque, a few dozen
+    # faceted triangles in two flat colours on the smallest atlas the format holds, no
+    # occlusion baked into it (the colours stay the palette's), closed and one-sided so that
+    # a renderer culls their backs. Their islands lie far apart in the atlas: at the usual
+    # margin (0.012 of the side, under a texel at 64) a crown's edge read the trunk's brown
+    # and the trunk the crown's green. Made in metres at their true size and stored at
+    # half of it: a model reaches at most 256 units from its origin (gm-model's MAX_EXTENT),
+    # so a map stands them at twice its rule's scale.
+    blocked = dict(origin=(0.0, 0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False, scale=0.5,
+                   island_margin=0.16)
+    model('bo_pine', bo_pine(), **blocked)
+    model('bo_tree', bo_tree(), **blocked)
     return r
 
 
