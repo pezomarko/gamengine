@@ -442,6 +442,11 @@ What it found, beside the bar (3.7) and the keyboard (3.6), and what stands now:
 - **Words for a keyboard**: "you aim with the mouse", "Your keys change with the style",
   "Mouse speed", the key caps "bar bar bar bar" and an empty one on the gear's Inventory
   button (CLIENT.md 4.3).
+- **In Classic, a phone's own style, a tap at a far enemy walked** to the ground behind it,
+  and a tap over a slow frame did nothing: MODES.md 5.6.
+
+Not seen by an emulation, and tried on no real phone: the camera's hole, a real keyboard's
+height, an iPhone.
 
 ## 4. The model cache without a filesystem
 
@@ -804,6 +809,9 @@ that day:
 | `assets/fonts/gm-title.ttf` (70 characters, 71 glyphs; the whole face is 147,352) | 13,896 | 8,941 |
 | `assets/page.en.json` (the page's words) | 3,066 | 891 |
 | `boot.js` + `index.html` (in `max_js_bytes`) | 31,919, from 20,789 | |
+
+(The same evening the loader and the page grew to 37,812 for a phone, 3.6 to 3.8: 150,178
+bytes of JavaScript with the WebGPU glue and 203,362 with the WebGL2 one.)
 
 Three requests more at start (the JSON before anything is shown, a face each when its first
 letter is drawn), 38,958 bytes as they lie. With the glue the JavaScript is 144,285 bytes

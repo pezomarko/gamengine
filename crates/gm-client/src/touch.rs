@@ -10,6 +10,10 @@ use crate::ui::Rect;
 
 /// A press held this long without moving is a long press (the secondary, MODES.md 5.6).
 pub const LONG_PRESS_SECS: f32 = 0.45;
+/// ... and has been drawn this often meanwhile. A finger's landing and its lift are heard of
+/// between two frames, so over one that takes half a second (a phone that is loading
+/// something) the quickest tap looked held for as long, and did nothing (2026-12-24).
+const LONG_PRESS_FRAMES: u8 = 4;
 /// A finger that moves less than this (in dots: scaled by the app) is still a tap.
 pub const SLOP_DOTS: f32 = 8.0;
 /// The stick's reach from where the finger landed, in dots: at the rim the body runs.
@@ -110,6 +114,8 @@ struct Finger {
     landed: (f32, f32),
     at: (f32, f32),
     since: Instant,
+    /// The frames drawn since it landed.
+    frames: u8,
     /// It left the slop: a drag, not a tap.
     dragged: bool,
     /// It is one of a pinching pair.
@@ -180,6 +186,7 @@ impl Fingers {
                     landed: at,
                     at,
                     since: now,
+                    frames: 0,
                     // A pinching finger never taps when it lifts.
                     dragged: pinching,
                     pinching,
@@ -232,7 +239,7 @@ impl Fingers {
                     Zone::Ui | Zone::Button(_) => self.events.push(Event::Release(f.zone, at)),
                     Zone::World | Zone::Look if !f.dragged => {
                         let held = now.duration_since(f.since).as_secs_f32();
-                        if held >= LONG_PRESS_SECS {
+                        if held >= LONG_PRESS_SECS && f.frames >= LONG_PRESS_FRAMES {
                             self.events.push(Event::LongPress(f.zone, f.landed));
                         } else {
                             self.events.push(Event::Tap(f.zone, f.landed));
@@ -244,8 +251,12 @@ impl Fingers {
         }
     }
 
-    /// What happened since the last frame, in order.
+    /// What happened since the last frame, in order. (Asked once a frame: the fingers
+    /// still down have been drawn once more.)
     pub fn drain(&mut self) -> Vec<Event> {
+        for f in &mut self.fingers {
+            f.frames = f.frames.saturating_add(1);
+        }
         std::mem::take(&mut self.events)
     }
 
@@ -362,6 +373,9 @@ mod tests {
         let t0 = Instant::now();
         let mut f = Fingers::default();
         f.touch(1, Phase::Started, (50.0, 50.0), t0, 16.0, world);
+        for _ in 0..LONG_PRESS_FRAMES {
+            assert!(f.drain().is_empty());
+        }
         f.touch(
             1,
             Phase::Ended,
@@ -371,6 +385,18 @@ mod tests {
             world,
         );
         assert_eq!(f.drain(), vec![Event::LongPress(Zone::World, (50.0, 50.0))]);
+        // Over one slow frame the same is a tap: nobody saw it held.
+        f.touch(2, Phase::Started, (50.0, 50.0), t0, 16.0, world);
+        assert!(f.drain().is_empty());
+        f.touch(
+            2,
+            Phase::Ended,
+            (50.0, 50.0),
+            t0 + Duration::from_millis(700),
+            16.0,
+            world,
+        );
+        assert_eq!(f.drain(), vec![Event::Tap(Zone::World, (50.0, 50.0))]);
     }
 
     #[test]

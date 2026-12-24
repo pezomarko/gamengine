@@ -385,7 +385,11 @@ is smaller than a cell, 44 dots (`Menu` and `Sit` were 36); `Sit` stands beside 
 long tracker leaves no room under it; the second button says `Sights` in the gun mode, where
 it said `2`; they are drawn over the names in the world and not under them; and each is on the
 frame's record, `hud.touch.menu`, `.sit`, `.jump`, `.second`, `.use`, for a script and for a
-layout's test.)
+layout's test. **In the RPG mode a tap beside an enemy is at it** (`Rpg::near`): within 16 dots
+of its body on the glass, or on its name over its head, and in sight; a body across the Yard is
+ten dots wide on a phone, and a tap at it was a walk to the ground behind it. Friends are left
+out: near them one walks. **A long press has been drawn four times**, not only held 0.45 s:
+over a frame that takes half a second the quickest tap was heard of as one, and did nothing.)
 
 The HUD and the screens are drawn larger on a touch screen (WEB.md 3.5: the device's pixel
 ratio as the scale, so a cell is finger-sized), and the controls appear from the first
