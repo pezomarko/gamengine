@@ -13,7 +13,6 @@ wait screen characters
 click Play
 wait screen game
 expect "Town · Esc"
-look 90
 
 step the inventory with things in it
 key I
