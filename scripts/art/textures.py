@@ -428,8 +428,8 @@ def altar_stone():
 
 # name, span, source key, what of the source, recipe
 TILES = [
-    ("cobble", 192, "village", "T_UnevenBrick", cobble),
-    ("cobble_worn", 192, "village", "T_UnevenBrick, flattened", cobble_worn),
+    ("cobble", 128, "village", "T_UnevenBrick", cobble),
+    ("cobble_worn", 128, "village", "T_UnevenBrick, flattened", cobble_worn),
     ("paving", 192, "village", "T_Brick, flattened", paving),
     ("market_tile", 128, "village", "T_Plaster, cut into pavers", market_tile),
     ("yard_sand", 256, "ph_dirt", "dirt_floor, painted, pale", yard_sand),

@@ -1281,7 +1281,7 @@ format** (`render::ArrayPlan`):
 | a GPU with BC | 512 | BC1 | `<name>.hi.gmt` over `<name>.gmt` |
 | a GPU with ETC2 and no BC | 512 | ETC2 | the `.etc.` pair |
 | a GPU with neither, or `--texture-format rgba` | 256 | RGBA8, decoded on the CPU | `<name>.gmt` |
-| a CPU adapter (the gates' software GPU) | 256 | as above by what it has | the base chain alone |
+| a CPU adapter (the gates' software GPU, a browser's) | 256 | RGBA8, decoded on the CPU (it samples a compressed texel through a decoder: 15.6) | the base chain alone |
 | a browser, today | 256 | BC1 where the GPU takes it, else decoded | `<name>.gmt`, fetched after the map and before it is built |
 
 Every layer is first its tile's average colour at every level, then each level of its

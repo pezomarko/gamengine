@@ -6,7 +6,7 @@
 
 [[tile]]
 name = "cobble"
-span = 192
+span = 128
 source = "Medieval Village MegaKit (Standard), by Quaternius"
 from = "T_UnevenBrick"
 licence = "CC0-1.0"
@@ -14,7 +14,7 @@ pixels_sha256 = "fea712e1d56fc17385453efd5ce649f482346ad9260860fd816f92590f6996e
 
 [[tile]]
 name = "cobble_worn"
-span = 192
+span = 128
 source = "Medieval Village MegaKit (Standard), by Quaternius"
 from = "T_UnevenBrick, flattened"
 licence = "CC0-1.0"

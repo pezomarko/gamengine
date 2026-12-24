@@ -1447,3 +1447,58 @@ A phone has a GPU and gets the full air: it is the adapter's kind that decides, 
 size of the screen. Measured:
 
 MEASURED_PLAIN
+
+## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
+
+The faces of the maps wear tiles (CONTENT.md 15 is the contract: the files, the pack, what
+a client draws and how it is checked). This section is the look.
+
+### 15.1 One painted family
+
+The bodies are Quaternius's and so are the things that stand in the maps (CONTENT.md 14),
+and the village kit those come from has base-colour sheets of its own: stone courses,
+uneven stones, red brick, plaster, round roof tiles, wood, a trim sheet. They are painted
+with soft strokes, pale edges and flat values, and the kit's props are textured with them.
+So the ground, the wall and the barrel against it are one hand, and they sit with the
+bodies. Twenty-four of the thirty-three tiles are cut from those sheets: graded (cooled
+and darkened for the dungeon, warmed for the town), turned, their low frequencies taken
+out where a tile covers a square and would blotch, or composed (a half-timbered panel is
+the kit's dark wood over its plaster; planks are its grain cut into four boards).
+
+What the kit has no sheet for is bare ground and iron. Those are two photographs of Poly
+Haven's put through a paint filter (a median and a mode filter to lose the grain, an
+unsharp mask to keep the shapes, the colour fuller and then graded): a photograph as it
+is, under painted bodies, was looked at in the plan's experiment and rejected. Five tiles
+are drawn by the script: coals, three cloths, a pane of warm glass.
+
+### 15.2 Size
+
+A tile is 512 texels a side on a GPU and covers 64 to 256 units (1.6 to 6.5 m): 2 to 8
+texels a unit, where the patterns it replaces had one texel a unit from 64-texel squares.
+At 1080p a wall three metres off shows about six pixels a unit, so the tile is magnified
+by one and a half to three there and is one to one from six to eleven metres, where the
+raised camera looks. Cobbles and their worn way are 128 units a repeat (a stone is a
+foot's length to a forearm's); courses of stone and brick 192; plaster, earth and sand 256.
+
+### 15.3 The maps' choices
+
+The town (`town.rs` `surf`) and the dungeon (`dungeon.rs` `tex`) each have one table of
+which surface wears which tile, and nothing else in a generator names one.
+
+- **The town**: cobbled roads with a worn way down the middle, the Square paved in
+  dressed stone, the Yard packed earth with pale sand in the masters' rings; the Yard's
+  wall and the Bell Tower in the kit's stone with a dressed coping; houses in warm
+  plaster and half-timber on stone plinths with red brick here and there and round red
+  tiles over all; the Dungeon Gate in cooled blocks (the dungeon's own stone, so that it
+  is read as its mouth) and the Arena Gate in brick; cloth cream with a red band.
+- **The dungeon**, by the director's word (2026-12-23): worn flagstones on every floor
+  and tread through the whole descent, and the cracked ground with fire in its joints
+  round the Warden's dais and nowhere else. The rooms differ by their walls: rough
+  courses in the camp and the Chamber, dressed blocks at the Gate, pale ashlar in the
+  Hall, dark green-black courses in the Antechamber and the altar's room.
+- The arena, the vocabulary's court and the test room still say the old names and wear
+  what those stand for (CONTENT.md 15.1, aliases); the arena's own table is its package's.
+
+### 15.4 Looked at (2026-12-24)
+
+LOOKED_TILES

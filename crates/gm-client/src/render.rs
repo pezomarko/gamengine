@@ -828,12 +828,11 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> wgpu::Texture {
         gpu.wanted
     };
     let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
-    let plan = ArrayPlan::of(
-        &world.surfaces,
-        format,
-        gpu.uploads(format),
-        crate::art::tier(cpu),
-    );
+    // A CPU adapter is given the tiles decoded: it has the formats, and samples them a
+    // texel at a time through a decoder (measured on lavapipe at 720p: the town 52.6 ms
+    // a frame from BC1 and 42.2 decoded, where the stand-ins took 41.3; CONTENT.md 15.6).
+    let uploads = gpu.uploads(format) && !cpu;
+    let plan = ArrayPlan::of(&world.surfaces, format, uploads, crate::art::tier(cpu));
     let tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("diffuse array"),
         size: wgpu::Extent3d {
