@@ -1450,6 +1450,7 @@ impl Renderer {
         let hud = Hud::new(gpu, color_format);
         let air = Air::of(&world.air);
         let rooms = world.rooms.clone();
+        crate::marks::mark("pipelines");
         let world = world_gpu(
             gpu,
             &textures_layout,
@@ -1457,6 +1458,7 @@ impl Renderer {
             &lightmap_sampler,
             world,
         );
+        crate::marks::mark("world_gpu");
         Renderer {
             air,
             map_air: air,

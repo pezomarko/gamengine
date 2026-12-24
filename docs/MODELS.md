@@ -725,6 +725,14 @@ in `format.rs`), and the client's own cap on GPU memory counts it at its size.
 > number in the table below is of the **old** ceiling (3,486 triangles). The new one has had only
 > `--software` and runs on a loaded machine, whose frame rates do not belong here. On a quiet
 > reference machine, `scripts/check-avatars.sh --gate-fps` gives the numbers that replace them.
+>
+> **2026-12-24, on the reference player machine** (the director's PC: A10-7800, GTX 1060 6 GB;
+> BUILDING.md, "The reference machine", has the method and every figure): the gate's scene at
+> the new ceiling, headless at 1920×1080 on a quiet machine, a hundred avatars of 8,364
+> triangles: 368 fps, a 99th percentile of 3.5 ms (3.3 to 4.7 over five runs), a slowest frame
+> of 5.7 ms, 171.9 MB of RSS, 87.8 MB of models on the GPU; at 2560×1440: 319 fps and 4.1 ms.
+> The official bodies of before the campaign against today's, a hundred in view: 2.03 against
+> 2.63 ms a frame. The windowed run on the reference iGPU is still pending.
 
 **Measured 2026-10-01, at the ceiling of 3,500 triangles,** on the reference machine (Ryzen 7 4800U, Radeon Vega iGPU, RADV;
 1280 × 720; PLAN.md 11.10 has the full list):
