@@ -678,10 +678,9 @@ line) is not the game's word and is not judged.
 3. *(Built, W2.)* What the real client drew: section 6. The capture harness can lint a whole
    journey with it.
 4. **The servers' sweep** (5.4): text-only hunks in `gm-server` and `gm-hub`, no wire change.
-   *(Built, 2026-12-24: the zone, the hub, the item words, and the client's leftovers in
-   `app/online.rs`, 5.4. To come: the rite's sentences with the rite (`gm-hub/src/rite.rs` and
-   the constants of its `words.rs`), and the squad's order refusals (`gm-ai` `director.rs`; no
-   key gives an order today).)*
+   *(Built, 2026-12-24: the zone, the hub, the item words, the rite's with the rite, and the
+   client's leftovers in `app/online.rs`, 5.4. To come: the squad's order refusals (`gm-ai`
+   `director.rs`; no key gives an order today).)*
 5. *(Built; every screen asks it since 2026-12-24.)* `describe.rs` has the rules line (3.6), the
    build's rows with their names, formats and baselines (2.3), `seconds`, `cooldown` and coin.
    The game master's page was the last with words of its own; it prints milliseconds, being for
