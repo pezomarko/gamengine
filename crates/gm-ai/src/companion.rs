@@ -817,6 +817,7 @@ mod tests {
                 let squad = Squad {
                     commander: commander.as_ref(),
                     foes: &[],
+                    held: &[],
                     taken: &taken,
                 };
                 let input = mind.think(&s, &squad);
