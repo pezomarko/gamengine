@@ -280,7 +280,8 @@ and fight on their own (section 5, the `Follow` default). The command stance (bu
 squad sight and the `Order`/`OrderRefused` messages remain on the wire for a later
 point-and-order from the third person. The HUD keeps the squad panel (slot, name, role,
 order, health), the bar of the creature being fought (the nearest that is hurt), and the
-encounter, loot and trial messages.
+encounter, loot and trial messages (since 2026-12-24 the notices' lanes, CLIENT.md 4.7:
+loot is a toast, a trial passed a banner, and an encounter's state is not said).
 
 ## 7. Navigation
 
@@ -426,8 +427,10 @@ On `cleared`, for an encounter with a boss:
    taken from the list in order, round-robin over the recipients in split order: the same
    kill always drops the same things.
 5. The zone reports the kill to the hub once (`ZoneEconOp::GrantKill`: the components per
-   recipient and the coin, `coin` silver split evenly among the recipients, remainder to the
-   first). The hub does all of it in **one transaction that begins by claiming the kill's
+   recipient and the coin, `coin` silver split evenly among the recipients, what is left
+   over a silver each to the first in the split's order: since 2026-12-24, when a boss's
+   coin became 2 silver, ECONOMY.md 12.1; until then the whole remainder went to the
+   first, which would have made 2, 0, 0 of two silver among three). The hub does all of it in **one transaction that begins by claiming the kill's
    reference** for that zone, so the zone repeats the report until it is answered (six
    times over eight seconds) and a repeat pays nothing. Full inventories overflow to the
    zone's ground. A recipient who is no longer playing in the zone when the report arrives
@@ -894,7 +897,7 @@ at the Warden are not taken in the back.
     everyone sees it. Walk out.
   - `stone_throw` and `stomp` from the player content, for whoever stands far or crowds it.
   - Loot: 3 components; `standard` core/iron, frame/ash, catalyst/basalt; `top`
-    core/dragonbone, frame/whalebone (shard/boss_scale until 2026-10-16: the shard layer went, GEAR.md 6), catalyst/basalt; 30 silver. Respawns after 120 s.
+    core/dragonbone, frame/whalebone (shard/boss_scale until 2026-10-16: the shard layer went, GEAR.md 6), catalyst/basalt; 2 silver, the whole party's (30 until 2026-12-24: the owner's scale, ECONOMY.md 12.1). Respawns after 120 s.
 
 Two abilities and one build join the player content for the healer the dungeon needs, and
 one for the leader (MATRIX.md 10 bands):
@@ -966,7 +969,7 @@ all green:
    body driven by the raider brain with the reference squad (ironclad, mender, frostweaver)
    on the real map and content clears the gate and the Warden on **8 of 8 seeds** in
    141–270 s, one reset in all (a friendly shard hit the tank at 89 health), 0–3 party
-   deaths; the drop is `core/iron, frame/ash, catalyst/basalt` and 30 silver (copper, before Phase 14) to the one
+   deaths; the drop is `core/iron, frame/ash, catalyst/basalt` and 30 silver (copper, before Phase 14; 2 silver since 2026-12-24) to the one
    human; `warden_leader` passes with 100% of the damage under orders and the other three
    trials fail as they must for a leader who stood back. Without a healer, and with three
    blades, the Warden is not beaten in ten minutes on any of 3 seeds each (8–28 resets).
@@ -982,7 +985,7 @@ all green:
    frostweaver at 100 silver; the leader finds the gated zone `Locked`, hires the three (300
    silver leave it, 90 burn, 70 reach each owner), enters with them (the squad is the three
    hires by name; the zone's recruits get no slot) and clears in 155 s; the database holds
-   the three components and 30 silver for the leader, nothing for the avatars, the trial
+   the three components and 30 silver (2 since 2026-12-24) for the leader, nothing for the avatars, the trial
    with its time, and a sound ledger; the gated zone lets it in; an owner who then plays
    its avatar ends that hire without a refund. `scripts/check-dungeon.sh --online` does the
    same with the real binaries and no help from a test: a first clear with recruits pays

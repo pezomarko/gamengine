@@ -402,7 +402,8 @@ baked; one without (an armour, today) shows its first two letters in the title f
 
 The corner hints (the zone, `Esc menu`, `E look`), the crosshair, the chat (CLIENT.md 5):
 skinned where they have a frame,
-otherwise as they are.
+otherwise as they are. (Since 2026-12-24 the corner is a plate with its keys as key caps,
+what stands in reach is the prompt lane's, and the chat log has a plate: CLIENT.md 4.7.)
 
 ## 4. The screens as grids
 
@@ -1422,8 +1423,6 @@ a floor too dark to show one.
   nothing on the iGPU, the software GPU's frame times two to three with a crowd. The disc
   under the feet and the props' baked shadows (BUILDING.md, "Props") carry the grounding.
   Decided by the director, 2026-12-23: not in this campaign.
-- **Fires behind the front screens**: the backdrop branch of the frame draws no effects;
-  the title scene's camera (WLD-9) brings them.
 - **Textured flames, smoke, clouds**: effects are still coloured triangles (13.1). A torch's
   flame reads as a small yellow tongue and no more.
 - **A dither on the fog**: the grain is on the sky alone. The dungeon's dark fog over dark

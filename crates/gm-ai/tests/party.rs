@@ -80,6 +80,8 @@ fn two_humans_of_one_party_are_one_party_to_the_ledger_and_both_are_paid() {
             o.loot
         );
         assert!(a.2.abs_diff(b.2) <= 1, "seed {seed}: {:?}", o.loot);
+        // The Warden's two silver are the party's (ECONOMY.md 12): one each.
+        assert_eq!((a.2, b.2), (1, 1), "seed {seed}: {:?}", o.loot);
         // A trial for one human and its squad is not passed by two. The Warden's fall is
         // a step of the journey: everyone's who did its part of it (START.md 5), and
         // these two stood back and commanded: neither has it.

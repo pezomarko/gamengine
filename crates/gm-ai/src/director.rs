@@ -1333,10 +1333,13 @@ impl Director {
                 });
             }
             if !grants.is_empty() {
+                // The coin is the whole party's (ECONOMY.md 12: a boss drops a silver or
+                // two): evenly, and what is left over a silver each to the first in the
+                // split's order, so that two silver among three is 1, 1, 0 and not 2, 0, 0.
                 let each = l.coin / grants.len() as u32;
-                let rest = l.coin - each * grants.len() as u32;
+                let rest = (l.coin - each * grants.len() as u32) as usize;
                 for (i, g) in grants.iter_mut().enumerate() {
-                    g.coin = each + if i == 0 { rest } else { 0 };
+                    g.coin = each + u32::from(i < rest);
                 }
                 self.kills += 1;
                 self.events.push(DirectorEvent::Loot {

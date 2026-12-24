@@ -80,8 +80,9 @@ Tests: Fury, Cleanse, Dispel, the share costs, retired rows; the arena legs re-m
   trial (dungeon, warden, no conditions): its first pass awakens the Essence in the worn
   weapon if that weapon has a form. `ZoneEconOp::Infuse { character, fee }`: the smith
   moves it into the weapon in hand, of the same form, for `ESSENCE_FEE` (20 silver, a plain
-  sword's forging) to the sink. `GearReading.essence`: the form and whether the weapon in
-  hand holds it. Healing Spring's zone lasts 10 s, the limit of an area.
+  sword's forging when it was set; that forging is 2 silver since 2026-12-24 and this fee
+  has not followed: it is a constant both sides hold, ECONOMY.md 12.1) to the sink.
+  `GearReading.essence`: the form and whether the weapon in hand holds it. Healing Spring's zone lasts 10 s, the limit of an area.
 - Core and zone: `Worn.signature`, put after the spell by `kit_slots` (the third active:
   keys 3, 5 and 6, as the hotbar has them). `Mover::rearm` carries each cooldown over by
   `AbilityId` to wherever that ability sits in the new kit, so a swap resets nothing.
@@ -131,8 +132,9 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   a party's people.
 - **A stage pays once**, at the first pass of its trial (`Economy::pass_trial`: the trial's
   row and the pay in one transaction, under `journey` in the coin ledger and the item
-  log): the Yard 30 silver; the Hall 20 silver, 3 kits (to the stack's cap of 5) and the
-  shot of the firearm in hand filled to its cap. What finds no room is not paid.
+  log): the Yard 1 silver; the Hall 2 silver, 3 kits (to the stack's cap of 5) and the
+  shot of the firearm in hand filled to its cap (30 and 20 silver until 2026-12-24: the
+  owner's scale, ECONOMY.md 12.1). What finds no room is not paid.
 - **Arrival** is the first blow: the zone reports the trial `arrival` when a character that
   has not passed it lands a hit on any other body in the town, whatever it hit and however.
 - **The zone says it in facts**: `Unlocked { stage, cell, ability }` when a reading opens a

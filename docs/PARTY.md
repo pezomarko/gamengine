@@ -623,7 +623,7 @@ in a private cluster), none estimated; ranges are the spread over repeated runs.
 - **Two people through the dungeon** (`check-party.sh --online`): a party formed in the town
   within a second of the invitation; both back in the dungeon of the party; the Warden down
   in **120.0–149.2 s** from the first bot's entry (165 s in the first try by hand), three
-  components and 30 silver split between the two, told at the pull that a party passes no
+  components and 30 silver (2 since 2026-12-24, ECONOMY.md 12.1) split between the two, told at the pull that a party passes no
   trial; the member that stayed away let go of by the hub 20–30 s after it went offline (the
   hub ran with `--party-away 20`). The final run: **120.0 s**.
 - **By UI script** (software GPU, the desktop client): from being in the party to the trade
