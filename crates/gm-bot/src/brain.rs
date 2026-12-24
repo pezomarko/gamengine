@@ -51,6 +51,16 @@ pub enum Behaviour {
     Dash,
     /// The raid brain on the first fight of the map's journey alone (a dungeon's gate).
     First,
+    /// Two who must not pass (START.md 5: a step is not cleared for somebody who does
+    /// nothing): the raid brain on that first fight again, walking into it and standing
+    /// there, or standing there and drinking its kits. They leave when the zone has judged
+    /// them.
+    Stands,
+    Sips,
+    /// The newcomer who tries things out at the rack (START.md 3.1, "test, then commit"):
+    /// between the rack's weapon and the end of the practice it changes a point, its element
+    /// and its style (`tester::Tester`), and goes on as `Journey` does.
+    Test,
     /// A sparring partner for a town: the duelist's whole kit, but it stands where it arrived
     /// and fights only when struck at (a blow taken, or an enemy winding up within
     /// `SPAR_SIGHT`), for `SPAR_SECS` after the last; it never follows further than
@@ -75,6 +85,9 @@ impl Behaviour {
             "journey" => Behaviour::Journey,
             "dash" => Behaviour::Dash,
             "first" => Behaviour::First,
+            "stands" => Behaviour::Stands,
+            "sips" => Behaviour::Sips,
+            "test" => Behaviour::Test,
             _ => return None,
         })
     }
@@ -380,7 +393,10 @@ impl Brain {
             | Behaviour::Yard
             | Behaviour::Journey
             | Behaviour::Dash
-            | Behaviour::First => {}
+            | Behaviour::First
+            | Behaviour::Stands
+            | Behaviour::Sips
+            | Behaviour::Test => {}
             Behaviour::Hold => {
                 if let Some((e, d)) = nearest {
                     self.face(eye, e.pos);

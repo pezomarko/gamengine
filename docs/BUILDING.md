@@ -346,12 +346,37 @@ cells the next reading had open), `unlocked` (what the zone said), `coin`, `kits
 side (`--bodies all`: the eight), and as a player does: they give their squads no orders
 (nobody has a key for one; until 2026-12-24 they did, and a squad sent in at sight cleared the
 Antechamber before its Huntress had landed an arrow), and wash at the shrine; each step is judged on the hub's books and on those lines,
-and the first that broke is named. A character may go at the dungeon four times (`TRIES`), ten
-minutes and a fresh dungeon each (100 runs a body offline: 91 Soldiers are through by
-then, 97 Huntresses, 98 Elders): what it passed stays passed, as a person's would. **A step whose package
+and the first that broke is named. A character may visit the dungeon three times (`TRIES`), ten
+minutes and a fresh dungeon each: what it passed stays passed, as a person's would. A stage that
+took more than two goes (verdicts heard, and one at least for a visit that ended before it) is a
+failure with its number (`max_goes`). **A step whose package
 is not merged is printed as SKIPPED with the package's name**, never left out: `WAITS` at the
-top of the script lists them, and whoever merges one takes its word out. A budget missed on a
-machine with more than two runnable threads a core is printed as LATE and fails nothing.
+top of the script lists them, and whoever merges one takes its word out. A budget missed at a
+desk with more than two runnable threads a core is printed as LATE and fails nothing; on
+GitHub's runners (`GITHUB_ACTIONS` says so), or with `STRICT=1`, nothing excuses it.
+
+Since 2026-12-24 (GATE-2, after a review of what the gate could not see) four more play beside the
+three, each for something that three who play alone and pass never show:
+
+| Who | What it asks |
+|---|---|
+| `dasher` | somebody in a hurry is held at the room after its own stage, and nothing is on the books (START.md 5, "In order") |
+| `bystanders` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). The squad wins it, the Gate is not theirs, and the zone says why |
+| `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login |
+| `pair` | two new characters in one dungeon, one a stage ahead: each held at its own stage, the Gate standing again for the one behind, both with all four at the end |
+
+And of each of the three: the Warden's fall binds nobody, and no `rite` is on the books that it
+did not ask an altar for. A body that wrote no steps, or stopped before its last one, is a
+failure. The bot's `build` line has what these read: `came_as` and `left_as` (the style, the five
+attributes, the elements' bits), `changed`, `not_changed`, `warden_bound`, `bound_unasked`,
+`called_back` (the stages whose creatures came back for it).
+
+**A script asks no question through a pipe that ends early.** Under `set -o pipefail`,
+`log | grep -q LINE` says no for a line that is there: `grep` leaves at the first match, the
+writer is ended by SIGPIPE, and the pipe's status is the writer's. On a zone's log of 56 KB
+with the line near its top it was 300 readings of 300, 7 and 16 of 300 with it further down.
+Write `grep -q LINE < <(log)`; `scripts/check-scripts.sh` (the fast lane's lint job) names whoever
+does not.
 
 ## Avatar models and the town (Phase 6)
 

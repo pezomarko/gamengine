@@ -387,8 +387,11 @@ impl BotRun {
             other => anyhow::bail!("expected Content, got {other:?}"),
         };
         let rate = TickRate::new(hz as u32);
-        let newcomer = (cfg.behaviour == Behaviour::Journey)
-            .then(|| Newcomer::new(&world, &map_name, &pack, worn.locked, cfg.seed, rate.hz()));
+        let newcomer = matches!(cfg.behaviour, Behaviour::Journey | Behaviour::Test).then(|| {
+            let mut n = Newcomer::new(&world, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
+            n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
+            n
+        });
         info!(name = %cfg.name, entity, hz, team, "bot joined");
         let say = cfg
             .say
@@ -402,7 +405,7 @@ impl BotRun {
         let raid = match cfg.behaviour {
             Behaviour::Raid => Some(Raid::new(&world, cfg.seed)),
             Behaviour::Yard => Some(Raid::of(&world, cfg.seed, Some("yard"))),
-            Behaviour::Dash | Behaviour::First => {
+            Behaviour::Dash | Behaviour::First | Behaviour::Stands | Behaviour::Sips => {
                 // The fights of this map's journey, by the pack's word.
                 let mut fights = pack.stages.iter().filter_map(|s| {
                     let trial = pack.trials.iter().find(|t| t.key == s.trial)?;
@@ -410,10 +413,18 @@ impl BotRun {
                     fought.then_some(trial.encounter.as_str())
                 });
                 let one = match cfg.behaviour {
-                    Behaviour::First => fights.next(),
-                    _ => fights.next_back(),
+                    Behaviour::Dash => fights.next_back(),
+                    _ => fights.next(),
                 };
-                Some(Raid::of(&world, cfg.seed, one))
+                let mut raid = Raid::of(&world, cfg.seed, one);
+                if matches!(cfg.behaviour, Behaviour::Stands | Behaviour::Sips) {
+                    // (Nor does it order its squad in: that would be something done.)
+                    (raid.fights, raid.silent, raid.stands) = (false, true, true);
+                    if cfg.behaviour == Behaviour::Sips {
+                        raid.manner = gm_ai::Manner::Sips;
+                    }
+                }
+                Some(raid)
             }
             _ => None,
         };
@@ -978,6 +989,10 @@ impl BotRun {
                     last_blow = result.last_blow,
                     "trial result"
                 );
+                // (Who came to do nothing has its answer.)
+                if matches!(self.cfg.behaviour, Behaviour::Stands | Behaviour::Sips) {
+                    self.raid_done_at.get_or_insert(self.ticks);
+                }
                 self.report.results.push(result);
             }
             FromZone::Part(part) => self.report.parts.push(part),

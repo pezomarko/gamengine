@@ -199,6 +199,14 @@ picture. So:
   than 224 u apart (the dungeon's openings are 160 and 192).
 - One that stands well stays: it moves again when it is more than 220 u away, in a doorway or in
   the way. A commander who looks round does not make his squad run round him.
+- **At rest nobody shuts a narrow way** (2026-12-24, the evening). A commander who sits in an
+  alcove, as at the Antechamber's shrine, leaves his squad no place by him, and each of them
+  stayed where it was: in the way in, 96 u wide, so that no other player came to the shrine. With
+  no place left, a follower that would stand in a way under 132 u, or before its mouth, goes to
+  the nearest spot it can walk to that shuts none (240 u at most), and rests there until he
+  moves. The dungeon's other openings are 160 and 192 wide and are as they were. Rejected:
+  walking through other people's companions, as one does through one's own: a squad is a body in
+  the world to everybody else.
 - **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
   entry and when one is back on its feet.
 

@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use glam::Vec3;
 use gm_ai::{Body, Engage, Fighter, KitPlan, NavGrid, Senses, Use};
 use gm_bsp::Bsp;
-use gm_core::build::{ContentPack, opens};
+use gm_core::build::{Build, ContentPack, opens};
 use gm_core::sim::Input;
 use gm_core::vocab::EntityId;
 use gm_net::client::{ClientState, RenderEntity};
@@ -23,6 +23,7 @@ use gm_net::control::{
 use gm_net::snapshot::SpawnInfo;
 
 use crate::raid::{Raid, flood, frame_of};
+use crate::tester::{Tester, word_of};
 
 /// The trial of the Yard, and the encounters its masters are posted as (`yard#2`: the same).
 const YARD: &str = "yard";
@@ -90,6 +91,19 @@ pub struct JourneyReport {
     pub card: Option<RiteCard>,
     pub form: Option<String>,
     pub bound: bool,
+    /// Whether it was bound in the reading that first had the Warden's trial, and whether it
+    /// was ever told it is bound without having asked an altar for it: nothing but the
+    /// player's own act binds (START.md 3.2).
+    pub warden_bound: Option<bool>,
+    pub bound_unasked: bool,
+    /// The build it came with and the one it left with (`tester::word_of`), and what one that
+    /// tries things out changed of it, or why it could not.
+    pub came_as: String,
+    pub left_as: String,
+    pub changed: Vec<String>,
+    pub not_changed: String,
+    /// The stages whose creatures were called back for itself (START.md 5, "In order").
+    pub called_back: Vec<String>,
     pub passed: Vec<String>,
     pub deaths: u32,
     /// Everything this map had for it is done, and what it was at when it ended.
@@ -166,6 +180,16 @@ impl JourneyReport {
             self.bound,
             self.passed.join(","),
         )];
+        out.push(format!(
+            "build {who}: came_as={} left_as={} changed={} not_changed={} warden_bound={} bound_unasked={} called_back=[{}]",
+            word(&self.came_as),
+            word(&self.left_as),
+            list(self.changed.iter().cloned()),
+            word(&self.not_changed),
+            or_dash(self.warden_bound),
+            self.bound_unasked,
+            self.called_back.join(","),
+        ));
         out.extend(self.stages.iter().map(|s| {
             format!(
                 "stage {who} {}: passed={} secs={} at={:.0} tries={} own={} last_blow={} wash={} opened={} unlocked={} coin={} kits={} shot={} booked={} why={}",
@@ -199,6 +223,8 @@ enum Step {
     Rack,
     Begin(u32),
     Take(u32),
+    /// The weapon is lent, and it changes its build with it in hand (`tester`).
+    Change,
     /// The weapon is lent: a second for the kit to come, then the end is asked for.
     Lent(u32),
     End(u32),
@@ -218,6 +244,7 @@ impl Step {
         match self {
             Step::Blow => "first_blow",
             Step::Rack | Step::Begin(_) | Step::Take(_) | Step::Lent(_) | Step::End(_) => "rack",
+            Step::Change => "change",
             Step::Master => "master",
             Step::Books(_) => "books",
             Step::Raid => "raid",
@@ -235,6 +262,8 @@ pub struct Newcomer {
     kit: Vec<u16>,
     seed: u64,
     raid: Option<Raid>,
+    /// It tries things out at the rack ("test, then commit").
+    pub tester: Option<Tester>,
     kinds: HashMap<EntityId, BodyKind>,
     dummies: Vec<Vec3>,
     masters: Vec<Vec3>,
@@ -297,6 +326,7 @@ impl Newcomer {
                 raid.silent = true;
                 raid
             }),
+            tester: None,
             kinds: HashMap::new(),
             dummies: of("dummy"),
             masters,
@@ -430,6 +460,16 @@ impl Newcomer {
             }
             FromZone::Journey(journey) => self.on_journey(&journey.passed, journey.bound),
             FromZone::Worn(worn) => self.on_locked(worn.locked),
+            FromZone::RespecResult(answer) => {
+                if let Some(tester) = self.tester.as_mut() {
+                    tester.hear(answer);
+                }
+            }
+            FromZone::Returning(Some(back)) if back.who.is_empty() => {
+                if !self.report.called_back.contains(&back.stage) {
+                    self.report.called_back.push(back.stage.clone());
+                }
+            }
             FromZone::Practice(answer) => self.on_practice(answer),
             FromZone::Rite(answer) => self.on_card(answer),
             FromZone::Bound { form } => {
@@ -511,6 +551,14 @@ impl Newcomer {
     fn on_journey(&mut self, passed: &[String], bound: bool) {
         let before = std::mem::replace(&mut self.report.passed, passed.to_vec());
         self.report.bound = bound;
+        if self.told {
+            let news = passed.iter().any(|t| t == WARDEN) && !before.iter().any(|t| t == WARDEN);
+            if news {
+                self.report.warden_bound = Some(bound);
+            }
+            // (`Bound` is told before the reading that says it.)
+            self.report.bound_unasked |= bound && self.report.rite != Asked::Done;
+        }
         if !std::mem::replace(&mut self.told, true) {
             self.pick_up();
             return;
@@ -531,7 +579,10 @@ impl Newcomer {
     /// The kit's locks as the zone last read them: what fell since is what the last stage
     /// booked opened. (In the practice ground every lock is off, and nothing was earned.)
     fn on_locked(&mut self, locked: u8) {
-        if matches!(self.step, Step::Begin(_) | Step::Take(_) | Step::Lent(_)) {
+        if matches!(
+            self.step,
+            Step::Begin(_) | Step::Take(_) | Step::Change | Step::Lent(_)
+        ) {
             self.report.locked_there = Some(locked);
             return;
         }
@@ -549,7 +600,10 @@ impl Newcomer {
 
     fn on_practice(&mut self, answer: &Result<Option<PracticeState>, String>) {
         match (self.step, answer) {
-            (Step::Begin(_) | Step::Take(_) | Step::Lent(_) | Step::End(_), Err(why)) => {
+            (
+                Step::Begin(_) | Step::Take(_) | Step::Change | Step::Lent(_) | Step::End(_),
+                Err(why),
+            ) => {
                 self.report.practice = Asked::Refused(why.clone());
                 self.step = Step::Master;
             }
@@ -568,7 +622,10 @@ impl Newcomer {
             },
             (Step::Take(_), Ok(Some(state))) if !state.weapon.is_empty() => {
                 self.report.lent.clone_from(&state.weapon);
-                self.step = Step::Lent(self.tick);
+                self.step = match self.tester {
+                    Some(_) => Step::Change,
+                    None => Step::Lent(self.tick),
+                };
             }
             (Step::End(_), Ok(None)) => {
                 self.report.practice = Asked::Done;
@@ -633,6 +690,7 @@ impl Newcomer {
                 .map(|s| (*s - at).truncate().length())
                 .min_by(f32::total_cmp);
         }
+        self.testing(&client.sheet.build, pack);
         self.waiting();
         if self.step == Step::Raid
             && let Some(raid) = self.raid.as_mut()
@@ -646,6 +704,26 @@ impl Newcomer {
         }
         let input = self.act(client, others, world, pack, team);
         (input.unwrap_or(still), std::mem::take(&mut self.say))
+    }
+
+    /// The build it wears, as the report has it, and the changes of one who tries things out.
+    fn testing(&mut self, wears: &Build, pack: &ContentPack) {
+        if self.tick.is_multiple_of(self.hz / 4) || self.report.came_as.is_empty() {
+            self.report.left_as = word_of(wears);
+            if self.report.came_as.is_empty() {
+                self.report.came_as.clone_from(&self.report.left_as);
+            }
+        }
+        let (Step::Change, Some(tester)) = (self.step, self.tester.as_mut()) else {
+            return;
+        };
+        self.say
+            .extend(tester.think(self.tick, self.hz, wears, pack));
+        if tester.done() {
+            self.report.changed = tester.changed().iter().map(|c| c.to_string()).collect();
+            self.report.not_changed = tester.failed.clone().unwrap_or_default();
+            self.step = Step::Lent(self.tick);
+        }
     }
 
     /// The steps that wait for an answer or for the hub.
@@ -919,8 +997,8 @@ mod tests {
         assert_eq!(yard.opened, opens::SECOND);
         assert!(matches!(n.step, Step::Books(_)));
         let lines = n.finish().lines("Nova One");
-        assert!(lines[2].starts_with("stage Nova_One yard: passed=true secs=12 "));
-        assert!(lines[2].contains(" opened=second "), "{}", lines[2]);
+        assert!(lines[3].starts_with("stage Nova_One yard: passed=true secs=12 "));
+        assert!(lines[3].contains(" opened=second "), "{}", lines[3]);
     }
 
     #[test]

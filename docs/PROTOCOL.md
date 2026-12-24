@@ -410,7 +410,11 @@ World: BSP hull traces (gm-bsp). Players against players: axis-aligned box sweep
 players exactly as against walls. One exception, the same on both sides: a body whose own box,
 as its step begins, is inside another's by more than a unit on every axis is not held by that
 body for that step (two bodies that ended up in each other, at a crowded spawn or after a
-blink, walk apart instead of being stuck for good). And since 2026-12-24 **a commander and its
+blink, walk apart instead of being stuck for good). One that is in another by a unit or less
+is held by it as by a wall at the face it is nearest to: it goes away from it and along it, and
+no further in (until 2026-12-24 every one of its sweeps began in a solid and it could not take a
+step: a creature raised half a unit inside a companion stood there for 400 seconds, and the
+companion with it). And since 2026-12-24 **a commander and its
 companions do not collide, either way** (`Player::commander` in the zone); everybody else
 collides with both, and so do two companions of one squad. A client knows its own by `Squad`
 (section 8), which it is told already, and leaves them out of the boxes it predicts against
@@ -1126,7 +1130,11 @@ in hand, answered by a line.
 `PROTOCOL_VERSION` 36 (SKILLS.md 5): `Worn` carries `locked`, the kit's cells not yet earned
 (`gm_core::build::locked`: the second move 1, the trick 2, the spell 4); the zone and the
 client compile the same kit from it. `FromClient::Shrine` asks the shrine the player stands
-at to wash every harmful status off the body, answered by a line.
+at to wash every harmful status off the body, answered by a line. The word overtakes the steps
+before it (they wait their turn among the inputs), so one pressed on the run came while the body
+was still short of the shrine for the zone and was answered "Walk up to the shrine first.": since
+2026-12-24 a press from no more than 160 units short waits for the steps, half a second at most
+(`gm-server/src/zone/shrine.rs`, `tests/press.rs`: 116 units off at 306 units a second).
 
 
 ## 43. Changes in v37 (the bodies' looks, 2026-10-23)

@@ -8,13 +8,19 @@
 #                            [--port P] [--seed N]
 #       --bodies: body keys of assets/content/bodies.toml (default soldier,huntress,elder: a melee
 #       body, one with a bow, and the weakest). They play side by side: a town for all, a dungeon each.
-#       --port: the first of the ports used (hub, town, arena, a dungeon a body and one for
-#       somebody in a hurry, who must get nowhere: START.md 5, "In order"); default random. --mode: the control style (default: what each body is offered first).
+#       --port: the first of the ports used (hub, town, arena, a dungeon a body and one each for
+#       the three below); default random. --mode: the control style (default: what each body is offered first).
+#   Beside them, for what three who play alone and pass cannot show (the review of 2026-12-24, S-12):
+#     dasher      somebody in a hurry, who must get nowhere (START.md 5, "In order")
+#     bystanders  two who must not pass: one does nothing in the Gate's fight, one drinks its kits there
+#     tester      "test, then commit" (START.md 3.1): a point, the element and the style changed at the rack
+#     pair        two new characters in ONE dungeon, one a stage behind the other: both end with all of it
 #   Needs GM_TEST_DATABASE_URL (a Postgres this run WIPES) and psql.
 #   Before it, offline (SKIP_TESTS=1 leaves it out): a starter of each of the eight bodies
 #   passes what the Gate and the Warden ask of its own hand in seven runs of eight.
 #   Environment: SKIP_BUILD=1, SKIP_TESTS=1, BIN (target/release), TRIES (times a body may go at the dungeon)
-#   and DUNGEON_LIMIT (seconds a try; budgets.toml [journey] has both), KEEP=DIR (logs and tables kept there), WAITS (below).
+#   and DUNGEON_LIMIT (seconds a try; budgets.toml [journey] has both), KEEP=DIR (logs and tables kept there), WAITS (below),
+#   STRICT=1 (a budget of seconds missed is a failure whatever the load says; so it is on GitHub's runners).
 #
 # A step may wait for a package that is not on main yet: `check ... J5 ...`. It is then still
 # tried where it can be, and printed as SKIPPED with the package's name. When a package merges,
@@ -46,7 +52,10 @@ BIN="${BIN:-target/release}"
 budget() { awk -v key="$1" '/^\[/{s=$1} s=="[journey]" && $1==key {print $3; exit}' budgets.toml; }
 MAX_BLOW="$(budget max_first_blow_s)"; MAX_YARD="$(budget max_yard_s)"
 MAX_WARDEN="$(awk '/^\[/{s=$1} s=="[companions]" && $1=="max_clear_s" {print $3; exit}' budgets.toml)"
-TRIES="${TRIES:-$(budget dungeon_tries)}"
+TRIES="${TRIES:-$(budget dungeon_tries)}"; MAX_GOES="$(budget max_goes)"
+# A machine that is this run's alone: GitHub says so of its runners (GITHUB_ACTIONS, always
+# set there and nowhere else); on another quiet one say STRICT=1.
+STRICT="${STRICT:-${GITHUB_ACTIONS:+1}}"
 TOWN_LIMIT="$(budget town_limit_s)"; DUNGEON_LIMIT="${DUNGEON_LIMIT:-$(budget dungeon_limit_s)}"
 RECRUITS=ironclad,mender,frostweaver
 # The arena's door is the play stack's: what play.sh asks for is what is checked.
@@ -113,16 +122,21 @@ check() {
 }
 is() { if [[ "$1" == "$2" ]]; then echo 1; else echo 0; fi; }
 some() { if [[ -n "$1" && "$1" != "$2" ]]; then echo 1; else echo 0; fi; }
-# within BODY STEP SECONDS MOST: a budget in the game's own seconds. A machine with more than
-# two runnable threads a core plays a slower game: a miss there says so and fails nothing.
+# within BODY STEP SECONDS MOST: a budget in the game's own seconds. Somebody's desk with more
+# than two runnable threads a core plays a slower game: a miss there says so and fails nothing.
+# On a machine of its own (STRICT) nothing excuses it: until 2026-12-24 the load did there too,
+# and the load is this gate's own.
 within() {
   local load cores; load="$(cut -d' ' -f1 /proc/loadavg)"; cores="$(nproc)"
   if [[ -z "$3" || "$3" == - ]]; then check "$1" "$2" "" 0 "no time was told"; return; fi
   if awk -v a="$3" -v b="$4" 'BEGIN { exit !(a <= b) }'; then check "$1" "$2" "" 1 "$3 s within $4"
-  elif awk -v l="$load" -v c="$cores" 'BEGIN { exit !(l > 2 * c) }'; then
+  elif [[ "$STRICT" != 1 ]] && awk -v l="$load" -v c="$cores" 'BEGIN { exit !(l > 2 * c) }'; then
     printf 'LATE\t%s\t%s\n' "$2" "$3 s, over $4, on a loaded machine (load $load on $cores cores)" >>"$tmp/$1.steps"
-  else check "$1" "$2" "" 0 "$3 s, over the budget of $4"; fi
+  else check "$1" "$2" "" 0 "$3 s, over the budget of $4 (load $load on $cores cores)"; fi
 }
+# The last line of a body's book. A book without one is a journey that stopped half way (its
+# subshell ended), and one without a step is nobody's: both are failures.
+closed() { printf 'END\t-\t-\n' >>"$tmp/$1.steps"; }
 bot() { # BODY LOG ARGS...
   local body=$1 log=$2; shift 2
   "$BIN/gm-bot" --hub "127.0.0.1:$PORT" --hub-cert "$tmp/hub.der" --maps-dir assets/maps/built \
@@ -154,17 +168,39 @@ purse_by_stage() {
        where c.name = 'New$1') t"
 }
 # What the bot was told of a stage: the pass if it had one, else the last word.
-stage() {
-  local lines; lines="$(plain "$tmp/$1"-play*.log | grep "^stage New$1 $2:" || true)"
-  echo "$lines" | grep ' passed=true ' | head -1 | grep . || echo "$lines" | tail -1
+stage() { first_or_last "stage New$1 $2:" ' passed=true ' "$1"; }
+# first_or_last HEAD WORD BODY: of the lines of a body's plays that begin with HEAD the first
+# with WORD in it, else the last. (One reader that reads to the end: check-scripts.sh.)
+first_or_last() {
+  plain "$tmp/$3"-play*.log | awk -v head="$1" -v word="$2" '
+    index($0, head) == 1 { last = $0; if (!found && $0 ~ word) { found = 1; hit = $0 } }
+    END { if (found) print hit; else if (last != "") print last }'
 }
 # Its first time in the town: the visit in which it struck its first blow, else the last.
-town() {
-  local lines; lines="$(plain "$tmp/$1"-play*.log | grep "^journey New$1: map=town " || true)"
-  echo "$lines" | grep ' blow_s=[0-9]' | head -1 | grep . || echo "$lines" | tail -1
+town() { first_or_last "journey New$1: map=town " ' blow_s=[0-9]' "$1"; }
+# How often it went at a stage until it had it: the verdicts it heard of it, and one at least
+# for a visit to the dungeon that ended with that stage the next to pass.
+goes() { # BODY STAGE THE-STAGE-BEFORE
+  plain "$tmp/$1"-play*.log | awk -v who="New$1" -v stage="$2" -v before="$3" '
+    function settle() { if (!done) goes += (told > owed ? told : owed); told = owed = 0 }
+    $1 == "journey" && $2 == who ":" {
+      settle()
+      has = $0; sub(/.* passed=\[/, ",", has); sub(/\].*/, ",", has)
+      owed = (/ map=dungeon / && index(has, "," before ",") && !index(has, "," stage ","))
+    }
+    $1 == "stage" && $2 == who && $3 == stage ":" && !done {
+      for (i = 4; i <= NF; i++) if ($i ~ /^tries=/) told = substr($i, 7) + 0
+      if (/ passed=true /) { settle(); done = 1 }
+    }
+    END { settle(); print goes + 0 }'
 }
+# What a body's plays say of its build and of being bound (the bot's `build` line), of the
+# play in which the Warden fell to it, else of the last.
+wore() { first_or_last "build New$1:" ' warden_bound=[tf]' "$1"; }
 # The last time it asked at an altar, if it ever did.
 altar() { plain "$tmp/$1"-play*.log | grep "^journey New$1:" | grep -v ' rite=no ' | tail -1 || true; }
+# 1 when some play of its says it asked an altar for the rite and was told that it is done.
+asked_for_it() { if [[ "$(plain "$tmp/$1"-play*.log | grep -c "^journey New$1: .* rite=done ")" -ge 1 ]]; then echo 1; else echo 0; fi; }
 knock() { # BODY LOG [ZONE]: does the arena (or ZONE) let it in? prints 1, 0 (locked) or what else was said
   if bot "$1" "$2" --zone "${3:-arena}" --secs 2 --behaviour hold; then echo 1
   elif grep -q "locked: pass one of" "$tmp/$1-$2.log"; then echo 0
@@ -241,6 +277,20 @@ judge_dungeon() {
   check "$body" "no payment above $MOST silver" "" "$([[ "$most" -ge 1 && "$most" -le "$MOST" ]] && echo 1 || echo 0)" "the largest was $most"
   check "$body" "the journey's purse: $((PURSE + YARD + HALL + DROP)) silver after one kill" "" "$(is "$(coin "$body")" "$((PURSE + YARD + HALL + DROP * kills))")" \
     "$(coin "$body") silver: $(purse_by_stage "$body")"
+  # A person who needs a stage three times does not enjoy it: a failure with its number.
+  local many="" said="" before=arrival m n
+  for m in yard gate hall antechamber warden; do
+    n="$(goes "$body" "$m" "$before")"; before="$m"
+    said+="${said:+, }$m $n"; [[ "$n" -le "$MAX_GOES" ]] || many+=" $m"
+  done
+  check "$body" "no stage took more than $MAX_GOES goes" "" "$(is "$many" "")" "$said"
+  # Nothing but the player's own act binds (START.md 3.2): not the Warden's fall, in the
+  # reading that first has it; not a word nobody asked for; not a row on the books beside it.
+  local u; u="$(wore "$body")"
+  check "$body" "the Warden's fall binds nobody" "" "$(is "$(field "$u" warden_bound)" false)" "bound with it: $(field "$u" warden_bound)"
+  check "$body" "nobody is bound who did not ask" "" \
+    "$(is "$(plain "$tmp/$body"-play*.log | grep -c "^build New$body: .* bound_unasked=true ") $(passed "$body" rite)" "0 $(asked_for_it "$body")")" \
+    "$(passed "$body" rite) rite on the books, $(asked_for_it "$body") asked for and told"
   local w; w="$(altar "$body")"
   check "$body" "the altar is reached and answers" "" "$(some "$(field "$w" rite)" no)" "in the $(field "$w" map): $(field "$w" rite)"
   check "$body" "the card is ready" J5 "$(is "$(field "$w" ready)" true)" "ready $(field "$w" ready)"
@@ -255,9 +305,9 @@ judge_dungeon() {
 journey() { # BODY DUNGEON-PORT
   local body=$1 port=$2 before after
   : >"$tmp/$body.steps"
-  dungeon "$body" "$port" || { check "$body" "its dungeon comes up" "" 0 "it did not"; return; }
+  dungeon "$body" "$port" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
   if ! bot "$body" made --register --zone town --secs 0; then
-    check "$body" "creation" "" 0 "$(tail -1 "$tmp/$body-made.log")"; return
+    check "$body" "creation" "" 0 "$(tail -1 "$tmp/$body-made.log")"; closed "$body"; return
   fi
   check "$body" "creation, of the body" "" "$(is "$(q "select count(*) from characters where name = 'New$body'")" 1)" "made"
   local kit; kit="$(holds "$body" "string_agg(i.template || case when i.quantity > 1 then ' x' || i.quantity else '' end, ', ' order by i.id)" "")"
@@ -276,7 +326,32 @@ journey() { # BODY DUNGEON-PORT
   after="$(knock "$body" arena-after)"
   check "$body" "the arena opens" "" "$(is "$after" 1)" "asks for $REQUIRES${after:+: $after}"
   check "$body" "the arena asks for the rite alone" J5 "$(is "$REQUIRES $after" "rite 1")" "asks for $REQUIRES"
+  closed "$body"
 }
+
+# ---- somebody else in a dungeon ----
+# stands_at BODY STAGE: the stage is on its books, as if it had been passed.
+stands_at() { q "insert into trials (character_id, trial, zone, secs) select id, '$2', 'gate', 0 from characters where name = 'New$1' on conflict do nothing"; }
+# made BODY AS-BODY BOOK: a new character of a body, the Yard behind it (what follows is the dungeon's).
+made() {
+  if ! bot "$1" made --body "$2" --register --zone town --secs 0; then
+    check "$3" "creation" "" 0 "$(tail -1 "$tmp/$1-made.log")"; return 1
+  fi
+  stands_at "$1" yard
+}
+# enter BODY LOG ARGS...: play, once the zone lets it in: its squad may still be in the fight
+# it left, and nobody comes back into one.
+enter() {
+  local body=$1 log=$2 _; shift 2
+  for _ in $(seq 1 30); do
+    bot "$body" "$log" "$@" && return 0
+    grep -q "is not over" "$tmp/$body-$log.log" || return 1
+    sleep 3
+  done
+  return 1
+}
+raid() { plain "$tmp/$1-$2.log" | grep '^raid ' | tail -1 || true; } # BODY LOG: what the bot says of a raid
+among() { if [[ ",$(tr -d '[]' <<<"$2")," == *",$1"[,:]* ]]; then echo 1; else echo 0; fi; } # WORD LIST
 
 # ---- somebody in a hurry ----
 # START.md 5, "In order" (the owner, 2026-12-24: "the dungeon can be dashed through to the
@@ -284,27 +359,114 @@ journey() { # BODY DUNGEON-PORT
 # and again with the Gate behind it. Each time the room after its own stage's is as far as it
 # gets, and nothing of what it ran past is on the hub's books.
 dasher() { # DUNGEON-PORT
-  local body=dasher at held line trials
+  local body=dasher at held trials
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
-  dungeon "$body" "$1" || { check "$body" "its dungeon comes up" "" 0 "it did not"; return; }
-  if ! bot "$body" made --body soldier --register --zone town --secs 0; then
-    check "$body" "creation" "" 0 "$(tail -1 "$tmp/$body-made.log")"; return
-  fi
+  dungeon "$body" "$1" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
+  made "$body" soldier "$body" || { closed "$body"; return; }
   for at in "yard hall" "gate antechamber"; do
-    q "insert into trials (character_id, trial, zone, secs) select id, '${at% *}', 'gate', 0 from characters where name = 'New$body' on conflict do nothing"
+    stands_at "$body" "${at% *}"
     trials="$(passes "$body")"
-    # (Its squad may still be in the fight it ran away from, and nobody comes back into one.)
-    for _ in $(seq 1 30); do
-      bot "$body" "after-${at% *}" --zone "dungeon-$body" --secs 60 --behaviour dash --seed "$SEED" && break
-      grep -q "is not over" "$tmp/$body-after-${at% *}.log" || break
-      sleep 3
-    done
-    line="$(plain "$tmp/$body-after-${at% *}.log" | grep '^raid ' | tail -1 || true)"
-    held="$(field "$line" held_at)"
-    check "$body" "with the ${at% *} behind it, held at the ${at#* }" "" "$([[ ",$(tr -d '[]' <<<"$held")," == *",${at#* },"* ]] && echo 1 || echo 0)" "held at ${held:-nothing}"
+    enter "$body" "after-${at% *}" --zone "dungeon-$body" --secs 60 --behaviour dash --seed "$SEED" || true
+    held="$(field "$(raid "$body" "after-${at% *}")" held_at)"
+    check "$body" "with the ${at% *} behind it, held at the ${at#* }" "" "$(among "${at#* }" "$held")" "held at ${held:-nothing}"
     check "$body" "and nothing on the books" "" "$(is "$(passes "$body")" "$trials")" "$(passes "$body")"
   done
   check "$body" "no coin and no Essence" "" "$(is "$(coin "$body") $(q "select coalesce(essence_form, 'none') from characters where name = 'New$body'")" "0 none")" "$(coin "$body") silver"
+  closed "$body"
+}
+
+# ---- two who must not pass ----
+# START.md 5: a step is not cleared for somebody who does nothing. One walks into the Gate's
+# fight and stands there; one stands there and drinks its kits (until 2026-12-24 two kits
+# made a tank of it). The squad wins the fight; the Gate is not theirs, and they are told why.
+# (Offline the same is measured for four manners and all the rooms: gm-ai dungeon.rs.)
+bystanders() { # DUNGEON-PORT
+  local book=bystanders who line why kits
+  : >"$tmp/$book.steps"; echo 1 >"$tmp/$book.tries"
+  dungeon "$book" "$1" || { check "$book" "their dungeon comes up" "" 0 "it did not"; closed "$book"; return; }
+  for who in stands sips; do
+    made "$who" soldier "$book" || continue
+    enter "$who" gate --zone "dungeon-$book" --secs 180 --behaviour "$who" --seed "$SEED" || true
+    line="$(raid "$who" gate)"
+    check "$book" "one who $who: its squad wins the Gate's fight" "" "$(among gate "$(field "$line" cleared)")" "cleared $(field "$line" cleared)"
+    check "$book" "one who $who: the Gate is not its" "" "$(is "$(passes "$who")" yard)" "on the books: $(passes "$who")"
+    why="$(plain "$tmp/$who-gate.log" | sed -n 's/.* trial=gate passed=false .* detail=\(.*\)$/\1/p' | sed -n 1p)"
+    check "$book" "one who $who: is told why" "" "$(some "$why" "")" "${why:-nothing}"
+    check "$book" "one who $who: is paid nothing" "" "$(is "$(coin "$who")" 0)" "$(coin "$who") silver"
+  done
+  kits="$(holds sips "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")"
+  check "$book" "one who sips: did drink" "" "$([[ "$kits" -lt 3 ]] && echo 1 || echo 0)" "$kits kits left of 3"
+  closed "$book"
+}
+
+# ---- test, then commit ----
+# START.md 3.1: until the rite a character changes its points, its element and its style as
+# often as it likes, and what it changed is what it is: for the zone, on the hub's books, and
+# when it comes back.
+build_of() { # BODY: the build on the hub's books, in the bot's word for one (`tester::word_of`)
+  q "select (build->>'mode') || '/' || concat_ws('.', a->>'str_', a->>'agi', a->>'con', a->>'int', a->>'spr') || '/' || (build->>'aspects')
+     from (select build, build->'attributes' as a from characters where name = 'New$1') c"
+}
+tester() {
+  local body=tester first now l back i part=(style points element) same=""
+  : >"$tmp/$body.steps"; echo 0 >"$tmp/$body.tries"
+  if ! bot "$body" made --body thief --register --zone town --secs 0; then
+    check "$body" "creation" "" 0 "$(tail -1 "$tmp/$body-made.log")"; closed "$body"; return
+  fi
+  first="$(build_of "$body")"
+  bot "$body" play1 --zone town --secs "$TOWN_LIMIT" --behaviour test --seed "$SEED" || true
+  l="$(wore "$body")"; now="$(build_of "$body")"
+  check "$body" "changes a point, its element and its style" "" "$(is "$(field "$l" changed)" point,element,style)" "changed $(field "$l" changed), not $(field "$l" not_changed)"
+  for i in 0 1 2; do
+    [[ "$(cut -d/ -f$((i + 1)) <<<"$first")" != "$(cut -d/ -f$((i + 1)) <<<"$now")" ]] || same+=" ${part[$i]}"
+  done
+  check "$body" "each of the three is another on the books" "" "$(is "$same" "")" "$first, then $now${same:+; the same:$same}"
+  check "$body" "the books have what it wore when it left" "" "$(is "$(field "$l" left_as)" "$now")" "it wore $(field "$l" left_as)"
+  check "$body" "the Yard is passed in the new build" "" "$(passed "$body" yard)" "after $(field "$(stage "$body" yard)" secs) s of fight"
+  bot "$body" back --zone town --secs 20 --behaviour journey || true
+  back="$(plain "$tmp/$body-back.log" | grep "^build New$body:" | tail -1 || true)"
+  check "$body" "it comes back as it left" "" "$(is "$(field "$back" came_as)" "$now")" "it came as $(field "$back" came_as)"
+  check "$body" "it is not bound by trying" "" "$(is "$(passed "$body" rite)" 0)" "$(passed "$body" rite) rite"
+  closed "$body"
+}
+
+# ---- two people in one dungeon ----
+# Two new characters in ONE dungeon, one a stage ahead of the other (START.md 5, "In order"):
+# each is held at the room after its own stage, the Gate stands again for the one behind, and
+# both end with all four. They play as strangers who met: a party, a lent squad each.
+pair() { # DUNGEON-PORT
+  local book=pair who n s back pids
+  : >"$tmp/$book.steps"
+  dungeon "$book" "$1" || { check "$book" "their dungeon comes up" "" 0 "it did not"; closed "$book"; return; }
+  made ahead soldier "$book" && made behind huntress "$book" || { closed "$book"; return; }
+  enter ahead gate --zone "dungeon-$book" --secs 180 --behaviour first --seed "$SEED" || true
+  check "$book" "one has passed the Gate, the other the Yard" "" "$(is "$(passes ahead); $(passes behind)" "yard,gate; yard")" "$(passes ahead); $(passes behind)"
+  both() { # LOG ARGS...: both at once
+    local log=$1; shift
+    enter ahead "$log" --zone "dungeon-$book" --seed "$SEED" --invite Newbehind "$@" & pids=("$!")
+    enter behind "$log" --zone "dungeon-$book" --seed $((SEED + 1)) --sociable "$@" & pids+=("$!")
+    for who in "${pids[@]}"; do wait "$who" || true; done
+  }
+  both dash --secs 60 --behaviour dash
+  for s in "ahead antechamber" "behind hall"; do
+    back="$(field "$(raid "${s% *}" dash)" held_at)"
+    check "$book" "the one ${s% *} is held at the ${s#* }" "" "$(among "${s#* }" "$back")" "held at ${back:-nothing}"
+  done
+  for n in $(seq 1 "$TRIES"); do
+    echo "$n" >"$tmp/$book.tries"
+    both "play$n" --secs "$DUNGEON_LIMIT" --behaviour journey
+    [[ "$(passed ahead warden)$(passed behind warden)" == 11 ]] && break
+  done
+  check "$book" "the two are one party" "" "$([[ "$(plain "$tmp"/behind-play*.log | grep -c ' party name=Newbehind party=.*Newahead')" -ge 1 ]] && echo 1 || echo 0)" "as the zone told the one behind"
+  back="$(plain "$tmp"/behind-*.log | sed -n 's/.* called_back=\[\([^]]*\)\].*/\1/p' | paste -sd, -)"
+  check "$book" "the Gate stands again for the one behind" "" "$(among gate "$back")" "called back for it: ${back:-nothing}"
+  for who in ahead behind; do
+    for s in "gate|the Gate" "hall|the Hall" "antechamber|the Antechamber" "warden|the Warden"; do
+      check "$book" "the one $who has ${s#*|}" "" "$(passed "$who" "${s%|*}")" "$(passes "$who")"
+    done
+    check "$book" "the one $who is paid for the Hall once" "" "$(is "$(paid "$who" 4)" "$HALL")" "$(paid "$who" 4) silver"
+  done
+  closed "$book"
 }
 # The trials a body has passed, in the order they were written.
 passes() { q "select coalesce(string_agg(t.trial, ',' order by t.passed_at, t.trial), 'none') from trials t join characters c on c.id = t.character_id where c.name = 'New$1'"; }
@@ -331,12 +493,21 @@ for i in "${!BODY[@]}"; do
   (set +e; journey "${BODY[$i]}" $((PORT + 3 + i))) &
   plays+=("$!")
 done
-(set +e; dasher $((PORT + 3 + ${#BODY[@]}))) &
-plays+=("$!")
+next=$((PORT + 3 + ${#BODY[@]}))
+(set +e; dasher "$next") & plays+=("$!")
+(set +e; bystanders $((next + 1))) & plays+=("$!")
+(set +e; pair $((next + 2))) & plays+=("$!")
+(set +e; tester) & plays+=("$!")
 for p in "${plays[@]}"; do wait "$p" || true; done
 
 # ---- what came of it ----
-for body in "${BODY[@]}" dasher; do
+for body in "${BODY[@]}" dasher bystanders tester pair; do
+  # A book nobody wrote, or that ends before its last step, is a failure and not a silence.
+  [[ -f "$tmp/$body.steps" ]] || : >"$tmp/$body.steps"
+  ended="$(grep -c '^END' "$tmp/$body.steps" || true)"; steps="$(grep -vc '^END' "$tmp/$body.steps" || true)"
+  sed -i '/^END/d' "$tmp/$body.steps"
+  [[ "$steps" -gt 0 ]] || check "$body" "it wrote its steps" "" 0 "not one"
+  [[ "$ended" -gt 0 ]] || check "$body" "it came to the end of its steps" "" 0 "it stopped after: $(tail -1 "$tmp/$body.steps" | cut -f2)"
   echo; echo "== $body ($(cat "$tmp/$body.tries" 2>/dev/null || echo 0) of $TRIES tries at the dungeon) =="
   while IFS=$'\t' read -r how step detail; do printf '%-8s %-52s %s\n' "$how" "$step" "$detail"; done <"$tmp/$body.steps"
   first="$(awk -F'\t' '$1 == "FAIL" { print $2; exit }' "$tmp/$body.steps")"

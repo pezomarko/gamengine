@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use glam::Vec3;
-use gm_ai::{AreaSight, Body, Mate, NavGrid, Raider, Request, Role, Senses, objectives};
+use gm_ai::{AreaSight, Body, Manner, Mate, NavGrid, Raider, Request, Role, Senses, objectives};
 use gm_bsp::Bsp;
 use gm_core::build::ContentPack;
 use gm_core::collide::Aabb;
@@ -80,6 +80,10 @@ pub struct Raid {
     /// (START.md 5: a step is not cleared for somebody who does nothing: a leader that
     /// never acts passes none, and the gates measure a party whose leader takes part).
     pub fights: bool,
+    /// How one that does not fight takes its place in a fight: it stands in it (`stands`),
+    /// or does one thing there (`gm_ai::Manner`).
+    pub stands: bool,
+    pub manner: Manner,
     /// It gives its squad no orders, as a player (who has no key for any): the squad lets
     /// it open every fight of a stage it has not passed (COMPANIONS.md 9.2).
     pub silent: bool,
@@ -136,6 +140,8 @@ impl Raid {
             seed,
             only,
             fights: true,
+            stands: false,
+            manner: Manner::Leads,
             silent: false,
         }
     }
@@ -345,6 +351,7 @@ impl Raid {
             pack,
         };
         let (fights, silent) = (self.fights, self.silent);
+        let (stands, manner) = (self.stands, self.manner);
         let raider = self.raider.get_or_insert_with(|| {
             let mut r = Raider::new(
                 self.seed,
@@ -353,6 +360,7 @@ impl Raid {
                 objectives(&self.nav, client.mover.mv.origin, &self.posts),
             );
             (r.fights, r.silent) = (fights, silent);
+            (r.stands, r.manner) = (stands, manner);
             r.shrines.clone_from(&self.shrines);
             r
         });
@@ -436,6 +444,8 @@ mod tests {
             seed: 1,
             only: None,
             fights: true,
+            stands: false,
+            manner: Manner::Leads,
             silent: false,
             shrines: Vec::new(),
         }
