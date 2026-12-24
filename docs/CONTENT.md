@@ -412,10 +412,11 @@ bow's and a dagger's Air), a caster's first spell, else a defence or none. The p
 the Yard's 30 is one iron weapon of another family at the smith (15 + 5 + a fee of 20) and
 change.
 
-As built on 2026-12-23: the table ships and travels; the kit's locks still follow the hub's
-`LADDER` (`yard` the second move, `gate` the body skill, `hall` the spell) and nothing is
-granted or paid yet. The ladder's and the starter kit's own changes read `opens`, `reward`
-and `start`.
+As built on 2026-12-24 (the ladder, SKILLS.md 5): the hub reads `opens` and `reward` from
+the pack (`gm_hub::ladder`): a stage's cell opens when its trial and every fought stage's
+before it have passed, and its reward is paid once, at the first pass. The fought steps'
+trials carry `own = 250` (trials.toml). `start` is the starter kit's to read (not built
+here).
 
 ## 4. Kinds and budgets
 
@@ -1374,6 +1375,22 @@ phone 3,465,762 of 6,291,456, where the gate counts all 45 models (2,536,638 byt
 not know the `detail` tier yet). The sources in the repository: 45 `.glb`,
 8,153,716 bytes. A file is 21,298 (`signpost`, ETC2) to 183,979 bytes (`weapon_stand`);
 the file cap is 196,608.
+
+### 14.6a The bare tree, again (2026-12-24)
+
+Seen from close by in the town once the client drew scenery (LOOK.md 16), `tree_bare` at
+1,477 triangles was shards: a collapse turns thin limbs into slivers. It is a `hero`
+model now (2,955 triangles, a 256 atlas, 127,011 bytes), its bark a notch lighter and
+warmer than the kit's charcoal. Its bake found a fault of the pipeline that thin limbs
+show and nothing else did: a face smaller than a texel was black, and a texel the bake
+reached in part was dark by the part it missed, because the bake leaves alpha 1 over the
+whole atlas and the "mean of what is covered" fill never ran. A recipe that says
+`fill='near'` bakes white as well (how much of each texel was reached), divides the colour
+and the occlusion by it and fills what was reached less than half from the nearest texel
+that was. Only the tree says so: the other 44 keep their bytes (their uncovered texels
+are black under a margin of 8 or 16 texels, which no face smaller than a texel reads).
+A new model should say it. The set is six hero models now; desktop **2,739,900 bytes**,
+phone (38 files) **2,267,459**.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

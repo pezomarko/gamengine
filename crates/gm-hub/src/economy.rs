@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
 use gm_core::matrix::Gear;
-use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, LADDER, PLACE_NAMES};
+use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, PLACE_NAMES};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
 
@@ -304,6 +304,9 @@ pub struct Economy {
     pool: PgPool,
     /// The stack templates (MODES.md 11.1), from the content.
     pub stacks: StackCaps,
+    /// The journey's stages (START.md 5), from the content: what each opens and pays
+    /// (`ladder::ladder_of`). None known: nothing is locked and nothing is paid.
+    pub ladder: Vec<crate::ladder::Step>,
     /// The trade window's accept cooldown (ECONOMY.md 6); 3 s in production.
     pub trade_cooldown: Duration,
     /// An accept is taken only while both characters play in one zone (ECONOMY.md 6);
@@ -685,26 +688,6 @@ pub(crate) async fn weapon_in(
         ))
     })
     .transpose()
-}
-
-/// The ladder's cells the character has not earned: a step opens its cell once its trial and
-/// every step's before it have passed (SKILLS.md 5).
-async fn locked_in(tx: &mut Tx<'_>, character: i64) -> Result<u8, EconError> {
-    let steps: Vec<&str> = LADDER.iter().map(|(trial, _)| *trial).collect();
-    let passed: Vec<String> =
-        sqlx::query_scalar("select trial from trials where character_id = $1 and trial = any($2)")
-            .bind(character)
-            .bind(&steps)
-            .fetch_all(&mut **tx)
-            .await
-            .map_err(internal)?;
-    let earned = LADDER
-        .iter()
-        .take_while(|(trial, _)| passed.iter().any(|p| p == trial))
-        .count();
-    Ok(LADDER[earned..]
-        .iter()
-        .fold(0, |bits, (_, cell)| bits | cell))
 }
 
 /// The journey (START.md 5): every trial the character has passed, by key, and whether
@@ -1119,6 +1102,7 @@ impl Economy {
         Economy {
             pool,
             stacks: StackCaps::new(),
+            ladder: Vec::new(),
             trade_cooldown: Duration::from_secs(3),
             trades_need_a_zone: true,
         }
@@ -1436,7 +1420,7 @@ impl Economy {
         let stacks = stacks_in(&mut tx, character, &self.stacks).await?;
         let bar = bar_in(&mut tx, character, &stacks).await?;
         let essence = essence_in(&mut tx, character).await?;
-        let locked = locked_in(&mut tx, character).await?;
+        let locked = crate::ladder::locked_in(&mut tx, character, &self.ladder).await?;
         let journey = journey_in(&mut tx, character).await?;
         let build_seq: Option<i64> =
             sqlx::query_scalar("select build_seq from characters where id = $1")

@@ -10,7 +10,7 @@ use gm_core::build::Build;
 use gm_hub_proto::protocol::{
     CharacterId, CharacterState, EconReply, GearReading, HiredAvatar, HubError, HubNotice,
     HubRequest, HubResponse, ModelRef, PartyReading, PartyReply, SessionToken, StallSummary,
-    TokenPayload, ZoneEconOp, ZoneId, ZonePartyOp, ZoneTicket, now_secs,
+    TokenPayload, TrialPass, ZoneEconOp, ZoneId, ZonePartyOp, ZoneTicket, now_secs,
 };
 use gm_hub_proto::{HubClient, HubClientError, TokenError, TokenVerifier};
 use tokio::sync::mpsc;
@@ -520,21 +520,38 @@ impl HubLink {
         Err(last)
     }
 
-    /// A character of this zone passed a trial (COMPANIONS.md 11).
+    /// A character of this zone passed a trial (COMPANIONS.md 11, START.md 5): what the
+    /// hub made of it. The report is repeated until the hub answers, as a kill's is (the
+    /// hub records a pass once and pays its stage once, whoever asks how often): a pass
+    /// is not lost to a hub that was busy or away for a moment. `Err`: the hub refused
+    /// it (a trial of another map, a character it does not know here), or never
+    /// answered.
     pub async fn trial(
         &self,
         character: CharacterId,
         trial: String,
         secs: u32,
-    ) -> Result<(), String> {
-        self.client
-            .ok(&HubRequest::Trial {
-                character,
-                trial,
-                secs,
-            })
-            .await
-            .map_err(|e| e.to_string())
+    ) -> Result<TrialPass, String> {
+        let request = HubRequest::Trial {
+            character,
+            trial,
+            secs,
+        };
+        let mut wait = Duration::from_millis(250);
+        let mut last = String::new();
+        for _ in 0..KILL_REPORT_TRIES {
+            match self.client.request(&request).await {
+                Ok(HubResponse::Passed(pass)) => return Ok(pass),
+                Ok(other) => return Err(format!("unexpected hub answer {other:?}")),
+                Err(HubClientError::Refused(e)) if e != HubError::Busy => {
+                    return Err(e.to_string());
+                }
+                Err(e) => last = e.to_string(),
+            }
+            tokio::time::sleep(wait).await;
+            wait *= 2;
+        }
+        Err(last)
     }
 
     /// Every open stall of this zone.

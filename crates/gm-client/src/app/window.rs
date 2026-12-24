@@ -51,6 +51,11 @@ impl App {
             .take()
             .ok_or("world mesh already consumed")?;
         let mut renderer = Renderer::new(&gpu, view_format, &mesh, (config.width, config.height));
+        if !self.opts.no_scenery {
+            renderer
+                .scenery
+                .set_map(&gpu, &self.bsp, self.content.base());
+        }
         // The bundle's atlas is the HUD's texture from here on (LOOK.md 2.2).
         if let Some(atlas) = self.content.take_atlas() {
             renderer.hud.set_atlas(&gpu, atlas);
@@ -317,6 +322,11 @@ impl App {
             .count();
         if let Some(a) = &mut self.active {
             a.renderer.set_world(&a.gpu, &mesh);
+            if !self.opts.no_scenery {
+                a.renderer
+                    .scenery
+                    .set_map(&a.gpu, &bsp, self.content.base());
+            }
             a.drawn_from = vec![usize::MAX];
         } else {
             self.world.mesh = Some(mesh);

@@ -144,6 +144,24 @@ pub fn print_bench(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+/// The scenery line of a run (LOOK.md 16): the props of the map, the pack's models on the
+/// GPU, and what the last frame drew of them. Printed when the map has props.
+pub fn print_bench_scenery(renderer: &Renderer) {
+    let s = &renderer.scenery;
+    if s.placed() == 0 {
+        return;
+    }
+    println!(
+        "scenery: props={} models={} instances={} triangles={} draws={}",
+        s.placed(),
+        s.drawn.models,
+        s.drawn.instances,
+        s.drawn.triangles,
+        s.drawn.draws
+    );
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 /// The avatar line of a run (MODELS.md 11), parsed by scripts/check-avatars.sh. Printed when
 /// any character was drawn.
 pub fn print_bench_avatars(report: &Report, avatars: &Avatars, renderer: &Renderer) {
