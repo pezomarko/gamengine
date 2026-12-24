@@ -1,5 +1,8 @@
 # The own death (CLIENT.md 4.8): one blow at the sparring master, then the hands are kept
 # still until he has won. The card waits for the zone's timer; then one is up again.
+# No part of the journey: he takes two minutes over a thief of 74 health, four over a
+# soldier. Put the character there first (`stage.sh place`, `spot.py`) and fill in the
+# placeholders as the journey does: `stage.sh run --timeout 400`.
 
 step log in
 wait screen login
@@ -24,17 +27,17 @@ sleep 0.35
 @fps hold Mouse1 0.12
 @rpg hold 1 0.12
 sleep 0.35
-# He takes most of a minute over it: a wait of a script's is thirty seconds.
-sleep 25
+# (A wait of a script's own gives up after thirty seconds.)
+sleep 110
 
 step the card
 wait screen death
 pointer 4 4
 wait frames 3
-shot 38-death
+shot death
 expect #death.up on
 wait frames 2
-shot 39-death-up
+shot death-up
 key Enter
 wait screen game
 quit
