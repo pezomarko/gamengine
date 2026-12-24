@@ -46,14 +46,9 @@ inventory | x0.80
 inventory | x1.20
 inventory | you are between zones: try again in a moment. This may be old: close it and look again
 inventory | you wear: slash +11.0%  air +9.5%
-keys | fire
-keys | quick items from the bag
-keys | your points and your kit
 price | asking the hub
 price | crossbow  electric -11.1%
 price | the hub could not be asked: try again. This may be old: close it and look again
-settings | mouse sensitivity: 0.07
-settings | volume: 70.00
 sheet | 1000 u/s
 sheet | 14  +10.0/s
 sheet | Bag
@@ -77,9 +72,3 @@ storage | slash +11.0%  electric +9.5%
 storage | storage
 storage | sword
 storage | you wear: slash +11.0%  air +9.5%
-title | A hub is named in /home/somebody-with-a-long-name/.config/gamengine/settings.toml (hub = "address:port", hub_cert = "its certificate file"), or with --hub.
-title | No hub is named, so there is nobody to play with yet.
-title | The hub's certificate (/home/somebody-with-a-long-name/games/gamengine/hub-cert.der) cannot be read: No such file or directory (os error 2).
-title | gamengine
-travel | arena
-travel | town

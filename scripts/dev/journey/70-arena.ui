@@ -30,13 +30,13 @@ wait screen game
 step travel to the arena
 key Escape
 wait screen menu
-click Travel
+click #menu.travel
 wait screen travel
-click "arena  arena"
+click #travel.row.arena
 pointer 4 4
 wait frames 3
 shot 73-travel-arena-open
-click Go
+click #travel.go
 wait screen game
 expect "Arena · Esc"
 sleep 2
