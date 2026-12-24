@@ -92,7 +92,7 @@ max_first_frame_ms = 3000               # navigation to the first frame on loopb
 # like a hand and `cheats` that aim by program (half lock, half flick), recorded.
 honest = 12
 cheats = 4
-secs = 90
+secs = 150                          # 90 until 2026-12-24: a lock threw 7 to 29 knives at moving bodies in it, and three runs failed on 7, 8 and 16 (ANTICHEAT.md 12.3)
 max_record_us = 150                 # recorder + sight + aim analysis, mean per tick, 16 players; measured 55-69 (200 players: 592-626)
 max_replay_bytes_per_minute = 1572864   # a 16-player fight's .gmr; measured 0.29-0.33 MB
 max_ring_bytes = 67108864           # the 30 s the recorder always holds; measured 0.32-0.38 MB with 16 players
@@ -184,8 +184,8 @@ max_world_bytes_phone = 6291456       # 6 MiB; measured the same; planned 4.9 MB
 # props, clips. (Portraits are in the skin's atlases, which [content] caps.) A newcomer meets
 # some of avatars/ and armour/ and never all of it: their own body, the three lent looks and ten
 # people, so the heaviest 14 bodies are charged, and all that the heaviest one can wear.
-max_characters_bytes_desktop = 8388608  # 8 MiB; measured 3,539,744
-max_characters_bytes_phone = 5242880    # 5 MiB; measured 2,519,557
+max_characters_bytes_desktop = 8388608  # 8 MiB; measured 3,539,744; 6,105,621 with the cast's eight named looks (2026-12-24: 6,000 triangles and a 512 atlas each, CONTENT.md 4)
+max_characters_bytes_phone = 5242880    # 5 MiB; measured 2,519,557; 4,973,413 with the cast (2026-12-24): 269,467 left, so the next body raises this to 6 MiB or goes lighter
 first_session_bodies = 14
 first_session_wardrobes = 1
 # The icon sheets' share (icons*.gma, CONTENT.md 8; decided by the director on 2026-12-24): a

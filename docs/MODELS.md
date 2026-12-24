@@ -546,6 +546,12 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
   inside `[strike, rest)`; a parry is up at three times the speed.
 - **Idle, air** loop on the client's clock; a clip without marks (a death, a kit drunk)
   plays once and holds its last frame.
+- **A thing** (2026-12-24: a look some creature's row calls `rigid`, the Yard's straw
+  dummy) plays no clip at all: it stands as it was made in every stance, without breath,
+  stride, crouch or look, reels by the procedural stagger and falls by the procedural
+  death (`Motion.rigid`). The dummy is bound in two pieces, its post to the hips and its
+  straw to the chest (CONTENT.md 7.3), so a blow rocks the straw on its post. This is the
+  whole of "the dummy's rigid set": it needs no clips.
 - Over a clip's pose, as over a procedural one: the **crouch** (the procedural squat, on
   hips set level, so the head stays at the crouched hitbox; a test holds it) and the look's
   pitch on chest and head. The cross-fades between states are as before.
@@ -604,9 +610,10 @@ draws (the row's clip on its legs). A blow, a cast and a death pass through lowe
   way the body moves (the free tiers have no strafe); under a blow they are those too.
 - **A musket's shot**: its script is one tick long (the bolt at 0 ms), so no stance shows;
   what is seen of a gunman is the aim he stands and runs in.
-- **Town idles** (arms folded, talking) and **the dummy's rigid set**: a row is chosen by
-  state, hold and ability, and a townsman or a dummy is none of those. They need the
-  zone to name what a body is (`Look.body`, CH-07) and a row to go by it.
+- **Town idles** (arms folded, talking): a row is chosen by state, hold and ability, and a
+  townsman is none of those. The zone names what a body is now (`Look.body`, CONTENT.md
+  3.2); what is missing is a play row that goes by it (`model = "smith"`, as `ability` is
+  a list of keys in the set: a version 3) and the look's key in `Motion`.
 - **The left hand on a two-hander during another hold's ability clip** (a kick with a
   greataxe is the idle's one-handed arm), and **fingers**, of which the rig has none.
 

@@ -117,6 +117,9 @@ pub struct Hud {
     pub size: (f32, f32),
     /// The bundle's atlas is the texture (not the built-in one).
     pub skinned: bool,
+    /// Where quads may land (x0, y0, x1, y1): what the toolkit scrolls is cut to its
+    /// rectangle here, quad by quad, with no scissor and no second draw call.
+    clip: Option<[f32; 4]>,
 }
 
 /// The atlas made of the five-by-seven font alone: face 0, no pieces, no icons; the old
@@ -327,6 +330,7 @@ impl Hud {
             capacity,
             layers: Default::default(),
             layer: 0,
+            clip: None,
             ranges: [(0, 0); LAYERS],
             atlas,
             sheet: None,
@@ -430,6 +434,7 @@ impl Hud {
             l.clear();
         }
         self.layer = 0;
+        self.clip = None;
         self.size = (size.0.max(1) as f32, size.1.max(1) as f32);
     }
 
@@ -452,7 +457,20 @@ impl Hud {
         self.quad_uv([x, y, w, h], [u0, v0, u1, v1], color);
     }
 
-    fn quad_uv(&mut self, [x, y, w, h]: [f32; 4], [u0, v0, u1, v1]: [f32; 4], color: [f32; 4]) {
+    /// Cut what follows to a rectangle (x, y, width, height) of the frame, or to nothing.
+    /// Triangles (the cooldown's wedge) are not cut.
+    pub fn set_clip(&mut self, clip: Option<[f32; 4]>) {
+        self.clip = clip.map(|[x, y, w, h]| [x, y, x + w.max(0.0), y + h.max(0.0)]);
+    }
+
+    fn quad_uv(&mut self, at: [f32; 4], uv: [f32; 4], color: [f32; 4]) {
+        let ([x, y, w, h], [u0, v0, u1, v1]) = match self.clip {
+            None => (at, uv),
+            Some(clip) => match cut_quad(at, uv, clip) {
+                Some(cut) => cut,
+                None => return,
+            },
+        };
         let v = |px: f32, py: f32, u: f32, v: f32| HudVertex {
             pos: [px, py],
             uv: [u, v],
@@ -762,6 +780,22 @@ impl Hud {
     }
 }
 
+/// The part of a quad inside `clip` (x0, y0, x1, y1), with the texels that belong to it.
+fn cut_quad(
+    [x, y, w, h]: [f32; 4],
+    [u0, v0, u1, v1]: [f32; 4],
+    [cx0, cy0, cx1, cy1]: [f32; 4],
+) -> Option<([f32; 4], [f32; 4])> {
+    let (x0, y0) = (x.max(cx0), y.max(cy0));
+    let (x1, y1) = ((x + w).min(cx1), (y + h).min(cy1));
+    if x1 <= x0 || y1 <= y0 || w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let u = |px: f32| u0 + (u1 - u0) * (px - x) / w;
+    let v = |py: f32| v0 + (v1 - v0) * (py - y) / h;
+    Some(([x0, y0, x1 - x0, y1 - y0], [u(x0), v(y0), u(x1), v(y1)]))
+}
+
 impl crate::ui::Canvas for Hud {
     fn size(&self) -> (f32, f32) {
         self.size
@@ -814,5 +848,30 @@ impl crate::ui::Canvas for Hud {
 
     fn layer(&mut self, n: usize) {
         Hud::set_layer(self, n);
+    }
+
+    fn clip(&mut self, r: Option<crate::ui::Rect>) {
+        Hud::set_clip(self, r.map(|r| [r.x, r.y, r.w, r.h]));
+    }
+}
+
+#[cfg(test)]
+mod clip_tests {
+    use super::cut_quad;
+
+    #[test]
+    fn a_quad_is_cut_to_the_clip_with_its_texels() {
+        let clip = [10.0, 10.0, 110.0, 60.0];
+        // Inside: untouched. Outside: nothing.
+        let inside = ([20.0, 20.0, 30.0, 30.0], [0.0, 0.0, 1.0, 1.0]);
+        assert_eq!(cut_quad(inside.0, inside.1, clip), Some(inside));
+        assert_eq!(cut_quad([200.0, 20.0, 30.0, 30.0], inside.1, clip), None);
+        // Half below the clip's lower edge: half the height, half the texels.
+        let cut = cut_quad([20.0, 40.0, 30.0, 40.0], [0.0, 0.0, 1.0, 1.0], clip).unwrap();
+        assert_eq!(cut, ([20.0, 40.0, 30.0, 20.0], [0.0, 0.0, 1.0, 0.5]));
+        // A quarter left of it.
+        let cut = cut_quad([0.0, 20.0, 40.0, 10.0], [0.2, 0.0, 0.6, 1.0], clip).unwrap();
+        assert_eq!(cut.0, [10.0, 20.0, 30.0, 10.0]);
+        assert!((cut.1[0] - 0.3).abs() < 1e-6 && cut.1[2] == 0.6);
     }
 }
