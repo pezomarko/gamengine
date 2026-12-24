@@ -706,18 +706,24 @@ def from_lab(lab):
 
 
 def paints(lab, k=7):
-    """Which of `k` paints each colour is, by its hue and chroma far more than its lightness:
+    """Which of `k` paints each colour is, by its hue and how strong it is for its lightness:
     the lit and the shaded side of one plank are one paint (k-means from a fixed start: the
-    colour farthest from those chosen so far)."""
-    x = lab * np.array([0.22, 1, 1])
+    colour farthest from those chosen so far, while one is far enough to be a paint of its
+    own: a barrel is of two, not of `k`)."""
+    x = np.concatenate([lab[:, :1] * 0.12, lab[:, 1:] / (lab[:, :1] + 0.12) * 0.7], 1)
     some = x[:: max(1, len(x) // 6000)]
     centres = [some.mean(0)]
     for _ in range(k - 1):
-        centres.append(some[int(np.argmax(np.min([((some - c) ** 2).sum(1) for c in centres], 0)))])
+        apart = np.sqrt(np.min([((some - c) ** 2).sum(1) for c in centres], 0))
+        # The hundredth colour from the farthest: one stray pixel is no paint.
+        far = np.argsort(apart)[-max(1, len(some) // 100)]
+        if apart[far] < 0.05:
+            break
+        centres.append(some[far])
     centres = np.array(centres)
     for _ in range(25):
         near = np.argmin(((some[:, None] - centres[None]) ** 2).sum(2), 1)
-        centres = np.array([some[near == i].mean(0) if (near == i).any() else centres[i] for i in range(k)])
+        centres = np.array([some[near == i].mean(0) if (near == i).any() else centres[i] for i in range(len(centres))])
     return np.argmin(((x[:, None] - centres[None]) ** 2).sum(2), 1)
 
 
@@ -736,7 +742,13 @@ def unlit(lab, normal, much=0.9):
         fit = np.linalg.solve(a.T @ a + np.eye(a.shape[1]) * 0.02 * len(a), a.T @ l)
         light = a[:, :-1] @ fit[:-1]
         out[mine, 0] = l - much * (light - np.median(light))
-    return out
+    return as_strong(out, lab)
+
+
+def as_strong(new, old):
+    """A paint made lighter is as strong for its lightness as it was: a brown stays brown."""
+    new[:, 1:] *= np.clip(new[:, :1] / np.maximum(old[:, :1], 0.05), 0.5, 2.2)
+    return new
 
 
 def bake(work, piece):
@@ -855,7 +867,17 @@ def turns_of(q, piece):
     return out
 
 
-def evened(lab, at, seen, size, much=0.7):
+def calmed(lab, at, seen, seen_at):
+    """Gathered paint without its blots: every point takes the middle (channel by channel) of
+    the paint round it, on its own surface. The far side of a thing is painted in plain areas
+    with edges, which is what a hand would do there."""
+    both, places = np.concatenate([lab, seen]), np.concatenate([at, seen_at])
+    some = np.arange(0, len(both), max(1, len(both) // 9000))
+    _, near = cKDTree(places[some]).query(at, k=min(11, len(some)))
+    return np.median(both[some][near], axis=1)
+
+
+def evened(lab, at, seen, size, much=0.85):
     """Paint brought together from several places, its lightness made one: where a stretch of
     one paint is lighter or darker than that paint is on the whole where the picture saw it,
     `much` of the difference goes. (The grain stays: it is the stretch that is compared.)"""
@@ -869,12 +891,12 @@ def evened(lab, at, seen, size, much=0.7):
             continue
         level = np.median(seen[whole == g, 0]) if (whole == g).sum() > 60 else np.median(lab[i, 0])
         few = i[:: max(1, len(i) // 3000)]
-        dist, near = cKDTree(at[few]).query(at[i], k=min(40, len(few)), distance_upper_bound=0.1 * size)
+        dist, near = cKDTree(at[few]).query(at[i], k=min(40, len(few)), distance_upper_bound=0.05 * size)
         there = np.isfinite(dist)
         near = np.minimum(near, len(few) - 1)
         stretch = (lab[few, 0][near] * there).sum(1) / np.maximum(there.sum(1), 1)
         out[i, 0] = lab[i, 0] - much * (stretch - level)
-    return out
+    return as_strong(out, lab)
 
 
 def filled(lab, sure, where, normal, dent, size, piece):
@@ -915,7 +937,7 @@ def filled(lab, sure, where, normal, dent, size, piece):
     for i, (move, turn) in enumerate(turns):
         c, dist, square = ask(mine @ move.T, facing @ turn.T, reach)
         paint.append(c)
-        cost.append(np.where(np.isfinite(dist), np.maximum(dist, 0.008 * size) / size / (0.5 + square) * (1 + 0.04 * i), np.inf))
+        cost.append(np.where(np.isfinite(dist), np.maximum(dist, 0.009 * size) / size / (0.35 + square) * (1 + 0.03 * i), np.inf))
     paint, cost = np.stack(paint), np.stack(cost)
     # The neighbours' say: what each turn costs, averaged over the points near by (a turn that
     # explains nothing there costs what a poor fit does).
@@ -925,7 +947,7 @@ def filled(lab, sure, where, normal, dent, size, piece):
     there = np.isfinite(dist)
     round_ = np.minimum(round_, len(few) - 1)
     many = np.maximum(there.sum(1), 1)
-    dear = 0.08
+    dear = 0.1
     shared = np.stack([(np.minimum(c, dear)[few][round_] * there).sum(1) / many for c in cost])
     pick = np.argmin(np.where(np.isfinite(cost), 0.2 * cost + shared, np.inf), 0)
     at = np.arange(len(todo))
@@ -950,13 +972,16 @@ def filled(lab, sure, where, normal, dent, size, piece):
         way = np.concatenate([normal[seen], facing[firm]])
         have = np.concatenate([colours, mixed[firm]])
         trust = np.concatenate([worth, np.full(int(firm.sum()), 0.5)])
+        lie = np.concatenate([dent[seen], deep[firm]])
         some = slice(None, None, max(1, len(known) // 12000))
-        known, way, have, trust = known[some], way[some], have[some], trust[some]
+        known, way, have, trust, lie = (a[some] for a in (known, way, have, trust, lie))
         # Things are painted in layers from the foot up: what is as high counts as nearer.
         tall = np.array([1.0, 1.0, 2.0])
-        dist, n2 = cKDTree(np.concatenate([known * tall, way * pull], 1)).query(np.concatenate([mine[wild] * tall, facing[wild] * pull], 1), k=min(16, len(known)))
+        dist, n2 = cKDTree(np.concatenate([known * tall, way * pull, lie], 1)).query(
+            np.concatenate([mine[wild] * tall, facing[wild] * pull, deep[wild]], 1), k=min(16, len(known)))
         w = trust[n2] ** 1.5 / (dist + 0.01 * size) ** 2 + 1e-9
         mixed[wild] = (have[n2] * w[:, :, None]).sum(1) / w.sum(1)[:, None]
+    mixed = calmed(mixed, np.concatenate([mine, facing * pull, deep], 1), colours, np.concatenate([q[seen], normal[seen] * pull, dent[seen]], 1))
     out[todo] = evened(mixed, mine, lab[seen], size)
     # A soft join: where the picture saw a surface aslant its paint gives way to firmer paint
     # close by.

@@ -22,6 +22,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -55,7 +56,7 @@ class Piece:
 
     def shape_stamp(self):
         s = self.base or self
-        return stamp("shape", s.picture_stamp(), s.row.get("shape_seed", 1), s.row["steps"], s.row["tokens"])
+        return stamp("shape", s.picture_stamp(), s.row.get("shape_seed", 1), s.row.get("steps"), s.row.get("tokens"))
 
     def finish_stamp(self):
         r = {k: v for k, v in self.row.items() if k not in ("prompt", "seed", "motif", "title")}
@@ -199,7 +200,7 @@ def finish(p):
 
 # The words of a row that shape the mesh; and the finisher itself: a changed one makes all again.
 SHAPING = ("kind", "triangles", "height", "turn", "grip", "girth", "relax", "smooth", "flat", "views")
-FINISHER = "5"
+FINISHER = "7"
 
 
 def finishing(every, turn, stop):
@@ -279,7 +280,7 @@ def main():
         # The next batch of pictures, words first and repaints of what is there; then the
         # shapes that wait for nothing else.
         want = [p for p in pieces if open_(p, "picture") and (p.base is None or p.base.made("picture"))]
-        waiting = [p for p in pieces if p.base is None and p.made("picture") and open_(p, "shape")]
+        waiting = [p for p in pieces if p.base is None and p.row["kind"] != "picture" and p.made("picture") and open_(p, "shape")]
         if want and (args.pictures or len(waiting) < SHAPES):
             fresh = [p for p in want if (p.base is None) == (want[0].base is None)][:PICTURES]
             tried(fresh, "picture")
@@ -297,4 +298,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:  # the finishing hands must not keep a dead queue's lock: `tend` starts it again
+        traceback.print_exc()
+        sys.stderr.flush()
+        os._exit(1)
