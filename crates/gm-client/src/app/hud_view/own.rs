@@ -50,7 +50,7 @@ pub(super) fn portrait<C: ui::Canvas>(ui: &mut Ui<'_, C>, r: Rect, key: Option<&
 /// The own body, top left (LOOK.md 3.1): one plate with the portrait, the name, the
 /// body, whether the build is bound, and each pool as a bar with its label before it and
 /// its numbers after it, never on the fill. Returns where the squad's plate begins.
-pub(super) fn hud_own<C: HudCanvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, layout: &HudLayout) -> f32 {
+pub(super) fn hud_own<C: HudCanvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, layout: &HudPlaces) -> f32 {
     let s = ui.scale;
     let r = layout.own;
     ui.plate(r);
@@ -180,7 +180,7 @@ fn own_name_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, row: Rect) {
 pub(super) fn hud_squad<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     mates: &[MateFacts],
-    layout: &HudLayout,
+    layout: &HudPlaces,
     top: f32,
 ) {
     if mates.is_empty() {
@@ -276,7 +276,7 @@ fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, face
 pub(super) fn hud_statuses<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     statuses: &[StatusFacts],
-    layout: &HudLayout,
+    layout: &HudPlaces,
 ) {
     let s = ui.scale;
     let (x0, mut y) = layout.statuses;

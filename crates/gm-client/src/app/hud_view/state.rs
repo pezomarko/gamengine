@@ -25,6 +25,9 @@ pub(crate) struct HudState {
     /// The element of the ability the own body last acted, and when it was seen acting
     /// it: what a number's "Weak!" is judged by.
     pub cast: Option<(gm_core::matrix::Element, Instant)>,
+    /// The own hand has landed a blow in this zone: the journey's first stage is done
+    /// by that (START.md 5), whether or not the zone has said so yet.
+    pub struck: bool,
 }
 
 impl HudState {
@@ -207,6 +210,7 @@ impl App {
         let o = self.online.as_mut()?;
         let me = o.client.as_ref().map(|c| c.my_id)?;
         if attacker == me && target != me {
+            o.hud.struck |= amount > 0;
             o.hud.fought = Some((target, Instant::now()));
         } else if target == me && attacker != 0 && attacker != me {
             // The one the own hand is at keeps its plate while it is fought.

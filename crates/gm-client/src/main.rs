@@ -171,7 +171,7 @@ pub struct Options {
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--texture-format auto|bc1|etc2|rgba] \
-[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] \
+[--size WxH] [--touch] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
@@ -420,6 +420,9 @@ fn parse_args() -> Result<Options, String> {
                 o.width = w.parse().map_err(|e| format!("--size: {e}"))?;
                 o.height = h.parse().map_err(|e| format!("--size: {e}"))?;
             }
+            // A finger's screen on a desk (WEB.md 3.5): the HUD and the scale of a touch
+            // device from the first frame, to look at and to capture.
+            "--touch" => o.touch = true,
             "-h" | "--help" => {
                 println!("{USAGE}");
                 std::process::exit(0);

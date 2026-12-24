@@ -19,7 +19,7 @@ const OWN_H: f32 = 68.0;
 /// and the anchors of the five lanes of what the game says (`notice.rs` draws those; the
 /// HUD only keeps their places clear).
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct HudLayout {
+pub(crate) struct HudPlaces {
     pub size: (f32, f32),
     pub scale: f32,
     /// Under `NARROW_DOTS` wide.
@@ -55,15 +55,15 @@ pub(crate) struct HudLayout {
     pub chat: Rect,
 }
 
-impl HudLayout {
+impl HudPlaces {
     /// The frame's layout for a bar of these cells (`true`: an item's cell).
     pub(crate) fn of<C: ui::Canvas>(
         ui: &Ui<'_, C>,
         cells: impl Iterator<Item = bool>,
-    ) -> HudLayout {
+    ) -> HudPlaces {
         let items: Vec<bool> = cells.collect();
         let n_items = items.iter().filter(|i| **i).count();
-        HudLayout::at(
+        HudPlaces::at(
             ui.size(),
             ui.scale,
             ui.touch,
@@ -81,7 +81,7 @@ impl HudLayout {
         n: usize,
         items: usize,
         cell_h: f32,
-    ) -> HudLayout {
+    ) -> HudPlaces {
         let (w, h) = size;
         let m = MARGIN * s;
         let narrow = w / s < NARROW_DOTS;
@@ -111,7 +111,7 @@ impl HudLayout {
         // The corner plate is about 150 dots wide: where the bar leaves it no room, none.
         let corner =
             (!narrow && !touch && bar_right + 160.0 * s <= w - m).then_some((w - m, h - m));
-        HudLayout {
+        HudPlaces {
             size,
             scale: s,
             narrow,
@@ -188,7 +188,7 @@ pub(crate) fn hotbar_rects(
 pub(crate) fn touch_controls(
     size: (f32, f32),
     s: f32,
-    last: Option<&HudLayout>,
+    last: Option<&HudPlaces>,
     rpg: bool,
     use_in_reach: bool,
 ) -> Vec<(TouchButton, ui::Rect)> {

@@ -13,7 +13,7 @@ fn element_words(e: Element) -> (String, &'static str) {
 /// The one fought, top middle (LOOK.md 3.4): its face (a wide frame), its name, its
 /// health as numbers beside the name and a bar under it, its elements by picture and
 /// name, what it is weak to and (a wide frame) what it shrugs off, as pictures.
-pub(super) fn hud_target<C: HudCanvas>(ui: &mut Ui<'_, C>, t: &TargetFacts, layout: &HudLayout) {
+pub(super) fn hud_target<C: HudCanvas>(ui: &mut Ui<'_, C>, t: &TargetFacts, layout: &HudPlaces) {
     let s = ui.scale;
     let matchup = !t.elements.is_empty();
     let face = !layout.narrow && t.portrait.is_some();

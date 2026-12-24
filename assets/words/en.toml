@@ -1621,6 +1621,11 @@ name = "Well"
 the = "the well"
 line = "The middle of the Square."
 
+[place.arrival]
+name = "Training Dummies"
+the = "the training dummies"
+line = "Straw and wood in the Yard. They do not hit back."
+
 [place.rack]
 name = "Weapon Rack"
 the = "the weapon rack"
@@ -2380,7 +2385,6 @@ weak = "Weak!"
 resisted = "Resisted"
 blocked = "Blocked"
 mate = "{name} · {role}"
-seller = "{name} · Seller"
 away = "Away"
 down = "Down"
 ammo_low = "Low"

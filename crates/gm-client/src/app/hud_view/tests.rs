@@ -197,14 +197,14 @@ fn pops() -> Vec<crate::fx::Pop> {
 }
 
 /// One frame of the HUD on a recorder; `fingers`: a touch device's.
-fn draw(size: (f32, f32), facts: &HudFacts, fingers: bool) -> (Recorder, ui::UiState, HudLayout) {
+fn draw(size: (f32, f32), facts: &HudFacts, fingers: bool) -> (Recorder, ui::UiState, HudPlaces) {
     let mut canvas = Recorder::with_bundle(size.0, size.1);
     let mut state = ui::UiState::default();
     let input = UiInput::default();
     let (tags, pops) = (tags(), pops());
     let scale = ui::scale_for(size, PANEL_UNITS, 0);
     // A finger's buttons where the app would put them, by the frame before.
-    let before = HudLayout::at(size, scale, fingers, facts.cells.len(), 1, 80.0 * scale);
+    let before = HudPlaces::at(size, scale, fingers, facts.cells.len(), 1, 80.0 * scale);
     let buttons = if fingers {
         touch_controls(size, scale, Some(&before), true, true)
     } else {
@@ -447,7 +447,7 @@ fn every_ability_name_wraps_whole_under_a_cell() {
 #[test]
 fn tags_that_would_cross_are_stacked() {
     let (canvas, state, _) = draw((1280.0, 720.0), &fight(), false);
-    let seller = "Weaponsmith \u{b7} Seller";
+    let seller = "Weaponsmith";
     assert!(state.shows(seller), "{}", state.dump());
     let at = |text: &str| {
         canvas

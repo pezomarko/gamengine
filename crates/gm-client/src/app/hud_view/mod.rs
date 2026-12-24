@@ -201,7 +201,7 @@ pub(crate) fn build_hud<C: HudCanvas>(
     facts: &HudFacts,
     vp: glam::Mat4,
     view: HudView<'_>,
-) -> HudLayout {
+) -> HudPlaces {
     let mut flat = Flat(canvas);
     let mut ui = Ui::begin_at(&mut flat, state, input, "hud", PANEL_UNITS, view.chosen);
     ui.touch = view.fingers;
@@ -218,11 +218,17 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     facts: &HudFacts,
     vp: glam::Mat4,
     view: &HudView<'_>,
-) -> HudLayout {
-    let mut layout = HudLayout::of(ui, facts.cells.iter().map(|c| c.count.is_some()));
+) -> HudPlaces {
+    let mut layout = HudPlaces::of(ui, facts.cells.iter().map(|c| c.count.is_some()));
     hud_touch(ui, &view.touch, facts);
     hud_hurt(ui, view.hurt);
-    hud_tags(ui, vp, view.tags);
+    // The way's mark and its words are where they are: the names keep clear of them.
+    let way: Vec<Rect> = facts
+        .goal
+        .as_ref()
+        .and_then(|goal| goal_in_frame(ui, vp, goal))
+        .map_or_else(Vec::new, |(mark, plate, _)| vec![mark, plate]);
+    hud_tags(ui, vp, view.tags, &way);
     if let Some(goal) = &facts.goal {
         hud_goal(ui, vp, goal, &layout);
     }

@@ -43,7 +43,7 @@ pub(super) fn cell_words<'c, C: ui::Canvas>(ui: &Ui<'_, C>, cell: &'c HotbarCell
 /// not earned yet in its place under a padlock, with where it is earned, the next one
 /// lit; the item cells that hold something after them; why the last item key used
 /// nothing.
-pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, layout: &HudLayout) {
+pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, layout: &HudPlaces) {
     let s = ui.scale;
     let side = CELL * s;
     let mut first_item: Option<Rect> = None;
@@ -98,7 +98,7 @@ pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, lay
                 count: cell.count.map(u32::from),
             },
         );
-        cell_marks(ui, cell, *r);
+        cell_marks(ui, cell, *r, !layout.touch);
         if cell.count.is_some() && first_item.is_none() {
             first_item = Some(*r);
         }
@@ -130,14 +130,21 @@ pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, lay
 
 /// What a cell's state adds over its picture: the rim of one in use, the bar across a
 /// silenced one, a chain's stage (MODES.md 4.3) bottom right.
-fn cell_marks<C: ui::Canvas>(ui: &mut Ui<'_, C>, cell: &HotbarCell, r: Rect) {
+fn cell_marks<C: ui::Canvas>(ui: &mut Ui<'_, C>, cell: &HotbarCell, r: Rect, cap: bool) {
     let s = ui.scale;
     match cell.state {
         "active" => {
+            // Round the box, but not over the key's cap on its corner.
             let rim = ui::FOCUS;
-            ui.canvas.rect(r.x, r.y, r.w, s, rim);
+            let (cx, cy) = if cap {
+                let cw = (ui.measure(Style::Small, cell.key) + 8.0 * s).max(16.0 * s);
+                ((cw - 4.0 * s).min(r.w), 11.0 * s)
+            } else {
+                (0.0, 0.0)
+            };
+            ui.canvas.rect(r.x + cx, r.y, r.w - cx, s, rim);
             ui.canvas.rect(r.x, r.y + r.h - s, r.w, s, rim);
-            ui.canvas.rect(r.x, r.y, s, r.h, rim);
+            ui.canvas.rect(r.x, r.y + cy, s, r.h - cy, rim);
             ui.canvas.rect(r.x + r.w - s, r.y, s, r.h, rim);
         }
         "silenced" => {

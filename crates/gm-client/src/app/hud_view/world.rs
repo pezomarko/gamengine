@@ -32,7 +32,12 @@ struct Placed<'t> {
 /// the element's picture before a name that has one, the health under it where it is
 /// known. No two plates cross: the nearest stands where its head is and one that would
 /// lie on it is lifted over it, so a row of stalls reads as a stack and not a smear.
-pub(super) fn hud_tags<C: HudCanvas>(ui: &mut Ui<'_, C>, vp: glam::Mat4, tags: &[Tag]) {
+pub(super) fn hud_tags<C: HudCanvas>(
+    ui: &mut Ui<'_, C>,
+    vp: glam::Mat4,
+    tags: &[Tag],
+    keep_clear: &[Rect],
+) {
     let s = ui.scale;
     let (fw, fh) = ui.size();
     let h = ascent(ui, Style::Small) + 6.0 * s;
@@ -46,11 +51,9 @@ pub(super) fn hud_tags<C: HudCanvas>(ui: &mut Ui<'_, C>, vp: glam::Mat4, tags: &
         if x < 0.0 || x > fw || y < 0.0 || y > fh {
             continue;
         }
-        let words = match tag.side {
-            TagSide::Seller => say(W::UiHudSeller, &[("name", tag.name.as_str().into())]),
-            _ => tag.name.clone(),
-        };
-        let icon = if tag.element.is_some() { 14.0 * s } else { 0.0 };
+        let words = tag.name.clone();
+        let marked = tag.element.is_some() || tag.side == TagSide::Seller;
+        let icon = if marked { 15.0 * s } else { 0.0 };
         let w = ui.measure(Style::Small, &words) + icon + 10.0 * s;
         let mut plate = Rect::new(
             (x - w * 0.5).round().clamp(0.0, (fw - w).max(0.0)),
@@ -58,12 +61,12 @@ pub(super) fn hud_tags<C: HudCanvas>(ui: &mut Ui<'_, C>, vp: glam::Mat4, tags: &
             w,
             h,
         );
-        // Over whatever nearer plate it would cross, until it crosses none.
+        // Over whatever nearer plate it would cross (and the way's mark and words),
+        // until it crosses none.
         let mut moved = true;
         while moved {
             moved = false;
-            for other in &placed {
-                let o = other.plate;
+            for o in placed.iter().map(|p| p.plate).chain(keep_clear.iter().copied()) {
                 let apart = plate.x + plate.w + s <= o.x
                     || o.x + o.w + s <= plate.x
                     || plate.y + plate.h + 4.0 * s <= o.y
@@ -108,6 +111,19 @@ fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>) {
             [1.0; 4],
         );
         x += 14.0 * s;
+    }
+    if p.tag.side == TagSide::Seller {
+        // A stall's mark is a coin: it sells.
+        let side = 12.0 * s;
+        ui.canvas.image(
+            x,
+            (r.y + (r.h - side) * 0.5).round(),
+            side,
+            side,
+            "coin_silver",
+            [1.0; 4],
+        );
+        x += 15.0 * s;
     }
     let ink = match p.tag.side {
         TagSide::Sign => Ink::Gold,
@@ -236,7 +252,7 @@ pub(super) fn hud_gun<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     g: &GunFacts,
     zoom: f32,
-    layout: &HudLayout,
+    layout: &HudPlaces,
 ) {
     let s = ui.scale;
     let (fw, h) = ui.size();

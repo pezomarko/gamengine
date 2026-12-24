@@ -4,7 +4,7 @@ use gm_words::{W, w};
 /// The zone's lines, until `notice.rs` has its lanes (UI-05 replaces this file's
 /// drawing): one under the other on plates, top middle, under the plate of the one
 /// fought; and the line that says how a squad is commanded, while it is.
-pub(super) fn hud_messages<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, layout: &HudLayout) {
+pub(super) fn hud_messages<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, layout: &HudPlaces) {
     let s = ui.scale;
     let (fw, _) = layout.size;
     let h = 14.0 * s;

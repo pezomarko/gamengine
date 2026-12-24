@@ -322,7 +322,7 @@ which the app puts in front of the screens' (CLIENT.md 9): `hud.hp`, `hud.st`, `
 its place, from one), `hud.item.<cap>` (`hud.item.f`), `hud.target`, `hud.tracker`,
 `hud.goal`, `hud.ammo`. Every word is the table's (`[ui.hud]`, `[pool]`, `[role]`,
 `[order]`, `[status.*]`, `[stage.*]`, `[place.*]`, `[cell.*]`, `[cellstate]`, `[binding]`):
-no English literal is in `hud_view`. `HudLayout` (`layout.rs`) says where everything stands,
+no English literal is in `hud_view`. `HudPlaces` (`layout.rs`) says where everything stands,
 and where the five lanes of what the game says go (`notice.rs` draws those: banner,
 teaching, prompt, toast, the corner's and the chat's plates); `build_hud` returns it and the
 app keeps the last one (`App::hud_kept`).

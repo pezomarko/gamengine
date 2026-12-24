@@ -174,7 +174,7 @@ impl HudMarks {
 #[derive(Default)]
 pub(crate) struct HudKept {
     pub ui: ui::UiState,
-    pub layout: Option<HudLayout>,
+    pub layout: Option<HudPlaces>,
     pub marks: HudMarks,
 }
 
@@ -450,7 +450,16 @@ fn stage_now<'p>(
         return Some(found);
     }
     if let Some(journey) = &o.hud.journey {
-        return pack.current_stage(&journey.passed);
+        // The first blow landed passes the arrival: the zone's word of it may be a
+        // round trip behind the blow (and a zone older than the ladder never says it).
+        let arrived = |s: &gm_core::build::StageDef| {
+            o.hud.struck && s.trial == gm_net::control::ARRIVAL
+        };
+        return pack
+            .stages
+            .iter()
+            .enumerate()
+            .find(|(_, s)| !journey.passed.contains(&s.trial) && !arrived(s));
     }
     use gm_core::build::locked;
     let l = o.worn.locked;

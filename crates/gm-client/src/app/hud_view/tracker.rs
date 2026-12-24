@@ -12,7 +12,7 @@ pub(super) fn hud_tracker<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     t: &TrackerFacts,
     keys: (gm_core::vocab::Mode, Platform),
-    layout: &HudLayout,
+    layout: &HudPlaces,
 ) -> f32 {
     let s = ui.scale;
     let w = layout.tracker.w;
@@ -220,6 +220,41 @@ fn tracker_foot<C: ui::Canvas>(
     text_mid(ui, Style::Small, Ink::Dim, x, (row.y, row.h), &shown);
 }
 
+/// Where the way's mark and its words stand while the objective is in the frame: the
+/// mark, the plate over it, and the words. `None` while it is out of the frame or
+/// within three metres.
+pub(super) fn goal_in_frame<C: ui::Canvas>(
+    ui: &Ui<'_, C>,
+    vp: glam::Mat4,
+    goal: &GoalFacts,
+) -> Option<(Rect, Rect, String)> {
+    if goal.dist <= HERE_UNITS {
+        return None;
+    }
+    let s = ui.scale;
+    let (fw, fh) = ui.size();
+    let clip = vp * (goal.at + Vec3::Z * 40.0).extend(1.0);
+    let (nx, ny) = (clip.w > 1.0).then(|| (clip.x / clip.w, clip.y / clip.w))?;
+    if nx.abs() > 0.9 || ny.abs() > 0.86 {
+        return None;
+    }
+    let (x, y) = ((nx + 1.0) * 0.5 * fw, (1.0 - ny) * 0.5 * fh);
+    let side = 22.0 * s;
+    let mark = Rect::new((x - side * 0.5).round(), (y - side).round(), side, side);
+    let words = say(
+        W::UiHudGoal,
+        &[
+            ("place", goal.name.as_str().into()),
+            ("dist", num::metres(goal.dist).as_str().into()),
+        ],
+    );
+    let tw = ui.measure(Style::Small, &words);
+    let h = 13.0 * s;
+    let px = (x - tw * 0.5 - 5.0 * s).clamp(0.0, (fw - tw - 10.0 * s).max(0.0));
+    let plate = Rect::new(px.round(), mark.y - h - 2.0 * s, tw + 10.0 * s, h);
+    Some((mark, plate, words))
+}
+
 /// The way to the objective (LOOK.md 3.5): a gold mark over the place with its name and
 /// how far while it is in the frame, a plate with a chevron at the nearer edge while it
 /// is not (behind the camera: the side it is on). Nothing within three metres.
@@ -227,7 +262,7 @@ pub(super) fn hud_goal<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     vp: glam::Mat4,
     goal: &GoalFacts,
-    layout: &HudLayout,
+    layout: &HudPlaces,
 ) {
     if goal.dist <= HERE_UNITS {
         return;
@@ -236,37 +271,14 @@ pub(super) fn hud_goal<C: HudCanvas>(
     let (fw, fh) = layout.size;
     let dist = num::metres(goal.dist);
     let clip = vp * (goal.at + Vec3::Z * 40.0).extend(1.0);
-    let ndc = (clip.w > 1.0).then(|| (clip.x / clip.w, clip.y / clip.w));
-    if let Some((nx, ny)) = ndc
-        && nx.abs() <= 0.9
-        && ny.abs() <= 0.86
-    {
-        let (x, y) = ((nx + 1.0) * 0.5 * fw, (1.0 - ny) * 0.5 * fh);
-        let side = 22.0 * s;
-        let at = Rect::new((x - side * 0.5).round(), (y - side).round(), side, side);
+    if let Some((at, plate, words)) = goal_in_frame(ui, vp, goal) {
         if !ui
             .canvas
             .image(at.x, at.y, at.w, at.h, "waypoint", [1.0; 4])
         {
-            ui.canvas.rect(
-                at.x + 5.0 * s,
-                at.y + 5.0 * s,
-                12.0 * s,
-                12.0 * s,
-                ui::FOCUS,
-            );
+            ui.canvas
+                .rect(at.x + 5.0 * s, at.y + 5.0 * s, 12.0 * s, 12.0 * s, ui::FOCUS);
         }
-        let words = say(
-            W::UiHudGoal,
-            &[
-                ("place", goal.name.as_str().into()),
-                ("dist", dist.as_str().into()),
-            ],
-        );
-        let tw = ui.measure(Style::Small, &words);
-        let h = 13.0 * s;
-        let px = (x - tw * 0.5 - 5.0 * s).clamp(0.0, (fw - tw - 10.0 * s).max(0.0));
-        let plate = Rect::new(px.round(), at.y - h - 2.0 * s, tw + 10.0 * s, h);
         ui.plate(plate);
         text_mid(
             ui,
