@@ -313,97 +313,166 @@ runs unchanged.
 
 ## 3. The HUD in the game
 
-### 3.1 Top left: the own body
+**As built 2026-12-24 (the start-phase campaign, UI-06; `app/hud_view/`).** The HUD is a frame
+of the toolkit of its own (`Ui` on the HUD's canvas, 2.4's kit), drawn before the screens'
+frame and on one layer (`Hud::one_layer`; the same canvas type as the screens', so the toolkit is compiled once): a window's plate covers every word of it. What it says is
+read from the zone's state once a frame into `HudFacts` (`facts.rs`) and drawn from there by
+pieces that know nothing of the connection, so a test lays the same HUD out on a recorder at
+every size of `ui::tests::SIZES`. Everything a player can read is on the frame's record,
+which the app puts in front of the screens' (CLIENT.md 9): `hud.hp`, `hud.st`, `hud.mp`,
+`hud.squad.<n>`, `hud.party.<n>`, `hud.status.<key>`, `hud.cell.<n>` (an ability's cell by
+its place, from one), `hud.item.<cap>` (`hud.item.f`), `hud.target`, `hud.tracker`,
+`hud.goal`, `hud.ammo`. Every word is the table's (`[ui.hud]`, `[pool]`, `[role]`,
+`[order]`, `[status.*]`, `[stage.*]`, `[place.*]`, `[cell.*]`, `[cellstate]`, `[binding]`):
+no English literal is in `hud_view`. `HudPlaces` (`layout.rs`) says where everything stands;
+`build_hud` returns it, the app keeps the last one (`App::hud_kept`), and the lanes of what
+the game says (`notice.rs`: banner, lesson, prompt, toast, the corner's and the chat's
+plates) are moved by it to where the HUD leaves them room (`HudPlaces::lanes`: the toasts
+under the tracker's foot, the lesson over the statuses' row, no corner plate where the bar
+reaches it).
 
-(2026-12-23, with the skin: one `plate` holds the portrait in its `portrait_frame`, the
-name in the head face, and each bar in a `bar_track` with its label before it and its
-numbers after it, in small print, never on the fill. The rest of this paragraph is as it
-was.) A `portrait_frame` with the own portrait, the name, and the three bars (health, stamina,
-focus) in `bar_frame`s with numbers, as today's bars but framed; aspects as the two element
-colours on the frame's rim; the armour class as the frame's metal. Under it, **party
-frames**: one per other member present (PARTY.md 8; health is on the wire for party
-members, PROTOCOL.md 5), a portrait, the name, a health bar, dimmed when away or dead; at
-most four.
+On a phone's page the "fullscreen" bar lies across the frame's top until it is taken
+(WEB.md 3.7): the own plate, the squad, the one fought and the tracker begin under it
+(`HudView::top`: 52 CSS pixels at the device's ratio while `opts.touch` and the page is not
+fullscreen; `HudPlaces::under`). The hurt edge is three thin bands, the widest a
+twenty-fifth of the frame's height, drawn under the plates: it covered the squad's rows
+when it was a ninth of the frame.
+
+The frame's margin is 10 dots. A frame under 760 dots wide (1280 x 720 at scale 2) is
+**narrow**: no portraits on the squad and the one fought, no "shrugs off", no corner plate,
+the cells 52 dots apart in place of 60, the one fought between the own plate and the tracker
+in place of the middle. A finger's frame has no key caps, small print in the text face
+(the toolkit's rule), and round buttons (MODES.md 5.6).
+
+What was here until then (bars with the numbers on the fill, the squad as "1 Ironclad tank
+follow", the objective as one dim line top centre, names of abilities inside cells without
+a picture, a status as a 24-dot square with a sweep) is in the history of this file.
+
+### 3.1 Top left: the own body, the squad
+
+One `plate` of 218 by 68 dots: the portrait of the body's look (`portrait_key`) in a
+52-dot `portrait_frame`; the name in the largest of head, text and small print that leaves
+its row's end free; the body's name after it in small print (`body.<key>.name`); at the
+row's end the binding's mark, "Unbound" as ink on gold and "Bound" in dim (from the zone's
+`Journey`; a preset, which has no journey, has none); then health, stamina and mana, each
+a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after it in one
+column, never on the fill. Mana shows from the first second.
+
+Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
+the preset's look), its name from the table (`companion.<preset>.name`), its role in a word
+(`role.*`: Vanguard, Healer, Striker, Scout), how it stands at the row's end (`order.*`: "at
+your side"; "Down" in red), and its health as a thin bar. **No digit stands in a row**: "1
+Ironclad" read as a key. The party's other people follow as rows of the same shape (a
+name; "Away" for one who is not here; no bar: the wire has no whole for a person's health).
+On the record a row says the table's sentence (`squad.row`: "Mender, Healer, at your side").
 
 ### 3.2 Bottom centre: the hotbar
 
-One cell per ability of the kit in the order a hand finds them: `LMB` primary, `RMB`
-secondary, `X` guard (`C` until 2026-10-22), `1`–`4` the actives (Shift is also 1: `sim_input`); `app::hotbar`
-makes the cells, and `--report` prints them (`hotbar=LMB:sword:ready:1.00,...`: key,
-ability, state, how ready). Each cell: the
-ability's icon (CONTENT.md 3), its key on a `keycap` at the cell's upper left corner (ink
-on paper, in small print; a `hotbar_key` tab until 2026-12-23), and its state, read from the
-own predicted mover (`Mover::cooldowns[slot]` against the predicted tick, the ability's
-`cooldown.ticks`, its `cost`, the own stamina and focus, `statuses.silenced()` for an
-elemental):
+`app::hotbar` makes the cells and `--report` prints them (`hotbar=LMB:sword:ready:1.00,...`:
+key, ability, state, how ready; `items=F:kit:3,...`; `item_refused=`), as before. Each is
+drawn by `Ui::cell`: a 44-dot box with the ability's picture (the manifest's `icon`; the
+glyph of its kind, `kind/<kind>`, until it has one or its sheet has arrived), the cap of
+its key over the upper left corner (the action map's, for this style and platform; none
+under a finger), and **the name whole under it on a plate**, two lines at most, from the
+table (`ability.<key>.name`; never the key: `knife_han` was a key cut to the cell). A test
+wraps every ability's name of the table at the narrowest pitch, in small print and in a
+finger's text face. The kind follows from the slot: the weapon's blow `attack`, its second
+move `second`, the guard `guard`, the body's skill `skill`, the weapon's spell `spell`, the
+Essence's form `signature`, a stack `item`.
 
-- **ready**: the icon as painted;
-- **cooling**: a dark `wedge` sweeping clockwise from twelve as the cooldown runs out, the
-  seconds left in the cell when more than one;
-- **unaffordable** (cost above the resource): the icon dimmed and the resource's bar
-  flashes once on a press;
-- **silenced**: a slash across an elemental's icon;
-- **active** (its script runs, or the guard is held): a bright rim.
+States, read from the own predicted mover as before: **ready**; **cooling** (the picture
+shaded from the top by what is left, the seconds in the middle when more than one);
+**unaffordable** and **silenced** (dimmed; a red bar across a silenced one); **active**
+(a gold rim). A chain's stage is a numeral bottom right.
 
-A cell is a button too: a click fires the ability as the key would, so a tablet has a way.
-Nothing here is a rule: the mover decides, the cell only shows what it will decide.
+**Locked cells are on the bar, in their places** (START.md 7.3). The second move while
+`Worn.locked` has `SECOND`, the weapon's spell while it has `SPELL` (where the weapon in hand
+brings one), the signature until the Essence has woken, and until the ladder gives the
+body's skill from the start (J4) that one too: each under a padlock (`IconState::Locked`),
+off, with the stage that opens it under the name ("the Yard", "the Gate", "the Rite":
+`journey.toml`'s `opens`, worded by `place.<stage>.the`), and the first of them on the
+journey lit (`cell_next`, the stage in gold). The skills not earned stand after the ones
+that are, with the keys they will have. A locked cell says the ability's name where it fits
+one line beside the stage, else the cell's own (`cell.secondary.name`, "Second move"): the
+kit's cell keeps one line of a name beside a note, and no name is cut. `--report` has them
+too (`2:kick:locked:0.00`). For four seconds after `FromZone::Unlocked` the cell it names is
+lit (`cell_new`). With a free pointer resting on a cell (the Classic style, a finger held)
+a tip stands over it: the name, what it is, the table's line, its rules in plain numbers
+(`describe::rules_line`); for a locked one "Earned at the Gate:" and the stage's task.
 
-**The item cells** (2026-10-08; the co-owner: "there should be an item bar now, not later.
-there will be more items"). After the abilities, a wider gap (14 dots) apart, **four cells
-for the stacks the character uses with a key** (MODES.md 11.3, ITEMS.md 1): on `F`, `8`,
-`9`, `0`, the keys free in every mode (the gun's weapons take `1`–`3` and its actives
-`4`–`7`, the RPG's kit `1`–`6`; `G` is the game master's page). `F` is the first cell's
-key, so `F` uses a kit as it always did: the kit sits there unless the player moves it.
-A cell holds a **template** (`kit`; a stack merges, so what is held is the kind, not a
-row): it shows the stack's icon (CONTENT.md 3; its name in small print while a stack has
-no icon), its key in a `hotbar_key` tab, and the count `×3` bottom right; while the use
-runs (1,500 ms) the same clockwise sweep as a cooldown; and it is drawn **bare** when the
-character carries none of its stack or nothing is set on it ("it should obviously be
-empty if there's nothing to use"). A press that uses nothing says why in yellow over the
-item cells for a second (MODES.md 11.3). A cell is a button for its key, like the
-abilities' (WEB.md 3.5). `app::item_cells` makes them; `--report` lists them after the
-abilities in `hotbar=` (`F:kit:ready:1.00`, `8:-:empty:1.00`; `using` while the sweep runs)
-and in `items=F:kit:3,8:-:0,...` (key, template, carried), with `item_refused=<words>`
-while a refusal shows.
-
-The arrangement is **the character's, kept by the hub** (ITEMS.md 4: `EconOp::Bar`,
-`SetBar`; `GearReading.bar` carries it to the zone with the gear) and made in the
-inventory (CLIENT.md 4.5, ITEMS.md 6.1): under the grid a row of the four cells as drop
-slots named `bar F`, `bar 8`, `bar 9`, `bar 0`; a stack dragged from the grid onto one
-sets it (and leaves the cell it sat on before: a kind sits on one cell, and the hub
-refuses it twice), a cell dragged onto another swaps the two, a cell dragged into the
-grid empties it (2.4's drag, the toolkit's own). A character that never arranged it has the first
-stack it carries that heals (the kit) on `F`. Using a cell: the input names it
-(PROTOCOL.md 4, `use_slot`), the zone counts the cell's stack from what the character
-carries and applies what the template does (`heals` for the kit; another effect in
-`items.toml` would be applied the same way), and tells the hub to consume one.
+**The item cells** stand after the abilities, 10 dots further: the four of ITEMS.md 6.1 on
+`F`, `8`, `9`, `0`, **each drawn only while something is set on it** (the kit on `F` for a new
+character: "Bandage", `×3`); dim with none carried; shaded while the use runs. A press that
+uses nothing says why on a plate over them for a second. A finger's `Hot(n)` is the `n`th
+cell shown; a locked one does nothing.
 
 ### 3.3 Above the hotbar: statuses
 
-The own statuses (the own block of every snapshot) as 24-dot icons with a ring of the time
-left and the stack count; in the pack's status order; harmful ones with a red rim, helpful
-with green.
+The own statuses as chips from the bar's left end, over the key caps: the status's picture
+(20 dots; it brings its own red or green rim), its name from the table (`status.<key>.name`:
+"Slowed"), the whole seconds it still lasts, the stacks as `×2`; a harm's chip in the red
+line and a boon's in the green (`chip_bad`, `chip_good`). A row that would pass the bar's
+right end goes on above.
 
-### 3.4 Glyphs
+### 3.4 Top middle: the one fought
 
-(Since 2026-12-24 71 abilities and the 18 statuses have pictures, CONTENT.md 8; what follows
-is for the rest, and for a browser until its icon sheet has arrived.) An ability or status
-without a picture is drawn by the client as its name in the cell
-(`sword`, `firebolt`, `parry`; all the hotbar's names in the small face, a word a line (a
-key's `_` parts are words), when any of them is wider than a cell in the text face: at
-half the scale and cut, "illusion_sl", until 2026-12-23; a status's as much as fits), in
-the HUD's words: plain on
-purpose, so that a missing picture is seen and fixed, but a new ability has a cell the
-moment it exists. (v0 proposed glyphs by verb kind; the letters say more for
-less, and the pictures are the plan: CONTENT.md 8.) An item with a model gets its icon
-baked; one without (an armour, today) shows its first two letters in the title face.
+A plate for **a target the player chose** (the Classic style's) **or the body the own hand
+hit or that hit the own body in the last 8 s** (`HudState::fought`; while the own hand is at
+one, another's blow does not take the plate); never "the nearest hurt creature", which is
+what was here before. Its face (36 dots, the foe's frame; a wide frame), its name from the
+table (`creature.<key>.name`), its health as numbers beside the name and a bar under it
+(a creature's whole is the pack's; a stranger's health is not on the wire and has no bar),
+its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
+off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word.
 
-### 3.5 Kept
+### 3.5 Top right: the tracker, and the way
 
-The corner hints (the zone, `Esc menu`, `E look`), the crosshair, the chat (CLIENT.md 5):
-skinned where they have a frame,
-otherwise as they are. (Since 2026-12-24 the corner is a plate with its keys as key caps,
-what stands in reach is the prompt lane's, and the chat log has a plate: CLIENT.md 4.7.)
+On `paper`, 200 dots wide, as high as its content (measured by `tracker_height`, which a
+debug build holds to what is drawn; not by `Ui::dry_run`, which compiles the toolkit's
+drawing again for the canvas that draws nothing): the stage's name in the
+title face and "Stage n of N" (counted from `journey.toml`); the task (`stage.<key>.do`, with
+the place before it when it is done elsewhere); during the stage's own fight **the own
+part** (below); "Earns" with the picture and the table's line (`stage.<key>.gives`, the
+ability it opens for this body and this weapon filled in; the cell's name alone where that
+is not known yet); under a rule, where the objective is and how far in metres, or "Here",
+and the journey map's key. The stage is the first of the journey whose trial the zone's
+`Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
+the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
+The first stage (`arrival`: strike a dummy) is taken as done once the own hand has landed a
+blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
+without the ladder (before J4) never says it.
+
+**The own part** (START.md 5). A stage is the player's when its part of its own party's
+work reaches the trial's `own` (per mille, data by the trial's key), or by the last blow.
+**The number is the zone's and the client counts nothing**: what counts (blows blocked,
+healing that was needed, a window after a body last acted) is the ledger's alone to know.
+One function takes it (`HudState::set_part(trial, per mille)`); today the zone says it with
+the verdict (`TrialResult::own_part`), so the tracker shows the part of the last fight of
+the stage's own trial once there was one (a stage not yet won: the number that was not
+enough); when the zone says it while a fight runs, that word goes through the same
+function. It is drawn as "Your part 31%", a bar with a line where the trial puts it, and
+the table's sentence with the trial's number in it; **nothing on the HUD says "a
+quarter"**. A trial that asks nothing (`own = 0`: the Hall, the Antechamber) shows neither
+the part nor the rule. (A count of the client's own from `Hit` and `Healed` was built on
+2026-12-24 and taken out the same day at the owner's word: the measure became more than
+those two messages tell.)
+
+**The way.** The objective's place is the map's `gm_goal` of the stage's key, else `to:<the
+stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
+skin's `waypoint` over it and a plate with the place and the metres. While it is not: a
+plate at the edge of the side it is on, with a chevron (behind the camera: the side it is
+on). Nothing within three metres. (The third place START.md 5 names, the first creature of
+the stage's encounter, a client cannot find: the zone does not say which creature is of
+which encounter.) `HudState::way_to` holds a stage whose way was asked for (the journey
+map's "Show me the way"): the tracker and the way are then that stage's until it is passed.
+
+### 3.6 Kept, and not the HUD's
+
+The hurt edge, the aim's dot, the combo's count, the gun's crosshair, scope and magazine
+(13, MODES.md 3.8; the magazine on a plate bottom right with "Reloading" beside it). The
+zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
+`notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
+what stands in reach is the prompt lane's, and the chat log has a plate (CLIENT.md 4.7).
 
 ## 4. The screens as grids
 
@@ -776,7 +845,7 @@ two gem sockets: no casino, PLAN.md 0.) The screens show two coins (`coin_gold`,
 | `max_bundle_bytes` | 1,441,792 (2026-12-23; 2.5 MiB for the props and the clips too until then) | the interface's part of the bundle as one client fetches it: the manifest, `ui.gma` and the largest other atlas; measured 1,149,418, and 1,242,436 with the skin's six faces (2.3). The art of the bundle is `[art]`'s alone (CONTENT.md 4) |
 | `max_prop_gmm_bytes` | 131,072 | CONTENT.md 4 |
 | `max_atlas_bytes_1` to `_4` (2026-12-23) | 262,144 / 524,288 / 917,504 / 1,310,720 | one atlas at one to four texels a dot, in place of the single `max_atlas_bytes` (917,504 at the end, 524,288 here at first), which gated only the finest and was removed the same day: a client fetches `ui.gma` before the first screen and the one of its scale after; measured 130,586 / 339,166 / 606,322 / 863,359. The skin and the faces; icon sheets of their own (`icons*.gma`) are art (`[art]`, CONTENT.md 4) |
-| `max_webgpu_wasm_bytes` (WEB.md 9) | 2,097,152 | raised from 1 MiB by the director (9); the phase reports what it added |
+| `max_webgpu_wasm_bytes` (WEB.md 9) | 3,145,728 | raised from 1 MiB, then from 2 MiB on 2026-12-24, by the director (WEB.md 9); the phase reports what it added |
 | `max_native_added_bytes` | 262,144 | the native client |
 | `max_page_ms` | 0.8 | inventory with the paperdoll, a frame on the iGPU (today 0.36–0.47 ms for a page) |
 | `max_hud_ms` | 0.15 | the hotbar, statuses, portrait and party frames, a frame on the iGPU |
@@ -1037,6 +1106,40 @@ A name over every body in sight within 900 units whose head a ray from the camer
 party), orange for a creature, red for another team, white otherwise; under it a thin bar
 of its health where the frame knows the health and its whole (the squad's, a creature's).
 The cube over the head is gone.
+
+**2026-12-24 (UI-06, `hud_view/world.rs`).** A name is small print in bone on a plate
+(`tag`; the own side's in the blue line, `tag_ally`): the side is the plate's line and the
+ring at the feet, not the colour of the words. Before the name: the picture of the body's
+element where it has one. Under it the health, where known. The name is the table's for a
+creature and a townsman (`creature.<key>.name`, `person.<role>.name`) and for a companion
+(`companion.<preset>.name`). **No two plates cross**: tags are laid out nearest first, and
+one that would lie on a nearer plate (or on the way's mark and its words, 3.5) is lifted
+over it; they are drawn farthest first. A row of stalls reads as a stack, where it was a
+smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
+
+- **A stall** has one tag, over its counter, with a coin before its keeper's name
+  (`Online::stalls`); the body of a keeper who stands at it has none of its own. (The wire
+  has no trade for a stall: the keepers the stage and the cloud post are named for theirs,
+  "Weapon Seller Mara".)
+- **The world's signs** (`Bsp::signs`, read once a map): each board of a signpost within
+  20 m (640 u) and in sight says its place in gold, from the table by the key the map
+  names (`place.smithy.name`; a board that names nothing the table has says nothing), with
+  a chevron of the way its arm points as the frame sees it (left, right, away, back). The
+  boards of one post stack. In sight: nothing in the ray's way but what stands within 40 u
+  of the board itself (its own post).
+- **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
+  body one whole gold line, a companion of the own squad a dashed blue one, the body whose
+  plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
+  (MODELS.md 9), which stays.
+- **The numbers** (13.8): what the own hand dealt in `Style::Big`, with "Weak!" or
+  "Resisted" after it in small print where the blow's element met its match in a creature's
+  own (`Aspects::mult_against`). The zone's `Hit` does not say which ability a blow was of:
+  the client takes the element of the ability the own body was last seen acting, for three
+  seconds (`HudState::cast`), so a bolt still in the air when another spell begins is read
+  as that one. "Blocked" and the minus sign are the table's.
+
+`--report` has `hud_ms`: the mean time a frame the client spent reading the HUD's facts and
+laying it out since the last report (the CPU's part of `[look].max_hud_ms`).
 
 ### 13.5 Proposed numbers, and what is not done
 

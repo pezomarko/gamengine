@@ -460,6 +460,9 @@ struct Number {
     amount: u32,
     blow: Blow,
     age: f32,
+    /// The blow's element met its match in the body it landed on: `true` where the
+    /// body is weak to it, `false` where it shrugs it off.
+    matchup: Option<bool>,
 }
 
 /// A number over a body as the HUD draws it: the body's head in the world, the words,
@@ -472,6 +475,8 @@ pub struct Pop {
     pub ink: Rgba,
     pub lift: f32,
     pub blow: Blow,
+    /// "Weak!" (`true`) or "Resisted" (`false`) after the number.
+    pub matchup: Option<bool>,
 }
 
 struct Burst {
@@ -572,12 +577,14 @@ impl Effects {
             amount,
             blow,
             age: 0.0,
+            matchup: None,
         });
     }
 
     /// The zone says the own hand landed a blow on the body whose head is at `head`:
     /// `amount` came off its health after its block took `absorbed`.
-    pub fn hit(&mut self, at: Vec3, amount: u32, absorbed: u32) {
+    /// `matchup`: how the blow's element met the body's (`Pop::matchup`).
+    pub fn hit(&mut self, at: Vec3, amount: u32, absorbed: u32, matchup: Option<bool>) {
         // Since LOOK.md 13.11 `at` is where the blow landed, not the head: the number
         // floats from the wound, and a spark marks it.
         self.sparks.push(Spark { at, age: 0.0 });
@@ -585,6 +592,9 @@ impl Effects {
             self.number(at, 0, Blow::Blocked);
         } else {
             self.number(at, amount, Blow::Dealt);
+            if let Some(n) = self.numbers.last_mut() {
+                n.matchup = matchup;
+            }
         }
     }
 
@@ -630,11 +640,14 @@ impl Effects {
                 let left = ((NUMBER_SECS - n.age) / NUMBER_FADE).clamp(0.0, 1.0);
                 let (text, ink) = match n.blow {
                     Blow::Dealt => (n.amount.to_string(), [1.0, 0.88, 0.40, 1.0]),
-                    Blow::Taken => (format!("-{}", n.amount), [1.0, 0.30, 0.24, 1.0]),
+                    Blow::Taken => (format!("\u{2212}{}", n.amount), [1.0, 0.30, 0.24, 1.0]),
                     Blow::Healed | Blow::Mended => {
                         (format!("+{}", n.amount), [0.45, 1.0, 0.50, 1.0])
                     }
-                    Blow::Blocked => ("blocked".to_string(), [0.75, 0.78, 0.85, 1.0]),
+                    Blow::Blocked => (
+                        gm_words::w(gm_words::W::UiHudBlocked).to_string(),
+                        [0.75, 0.78, 0.85, 1.0],
+                    ),
                     Blow::Seen => (n.amount.to_string(), [0.95, 0.90, 0.72, 0.7]),
                     Blow::SeenHealed => (format!("+{}", n.amount), [0.70, 0.95, 0.72, 0.7]),
                 };
@@ -644,6 +657,7 @@ impl Effects {
                     ink: fade(ink, left),
                     lift: 1.0 - (1.0 - t) * (1.0 - t),
                     blow: n.blow,
+                    matchup: n.matchup,
                 }
             })
             .collect()
@@ -687,6 +701,7 @@ impl Effects {
                     amount: (was - now) as u32,
                     blow: Blow::Taken,
                     age: 0.0,
+                    matchup: None,
                 });
             }
         }
@@ -702,6 +717,7 @@ impl Effects {
                 amount: (now - was) as u32,
                 blow: Blow::Healed,
                 age: 0.0,
+                matchup: None,
             });
         }
         seen.health = f.health;
@@ -939,6 +955,41 @@ fn bolt(mesh: &mut FxMesh, pos: Vec3, vel: Vec3, radius: f32, ink: Rgba, eye: Ve
     let r = radius.max(2.5);
     mesh.glint(pos, r * 5.0, eye, fade(ink, 0.35));
     mesh.glint(pos, r * 2.4, eye, core);
+}
+
+/// Whose a body is, as the ring round its feet says by its shape as well as its colour
+/// (START.md 7.1: colour is never the only sign).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ring {
+    /// The own body: one whole line, gold.
+    Own,
+    /// One of the own squad: a dashed line, blue.
+    Ally,
+    /// The one fought: two lines, red.
+    Foe,
+}
+
+/// The ring of a body's side (LOOK.md 13), outside the ring of its elements.
+pub fn side_ring(mesh: &mut FxMesh, feet: Vec3, ring: Ring) {
+    let at = feet + Vec3::Z * 0.6;
+    match ring {
+        Ring::Own => {
+            let ink = [0.95, 0.78, 0.35, 0.9];
+            mesh.sector(at, (0.0, 360.0), (16.0, 17.6), ink, ink);
+        }
+        Ring::Ally => {
+            let ink = [0.45, 0.70, 1.0, 0.9];
+            for k in 0..12 {
+                let a0 = k as f32 * 30.0;
+                mesh.sector(at, (a0, a0 + 18.0), (16.0, 17.6), ink, ink);
+            }
+        }
+        Ring::Foe => {
+            let ink = [1.0, 0.36, 0.28, 0.9];
+            mesh.sector(at, (0.0, 360.0), (15.6, 16.8), ink, ink);
+            mesh.sector(at, (0.0, 360.0), (18.4, 19.6), ink, ink);
+        }
+    }
 }
 
 /// The ring at a body's feet in the colours of its aspects (MODELS.md 9: whatever a body
@@ -1223,11 +1274,11 @@ mod tests {
             },
             &mut mesh,
         );
-        fx.hit(Vec3::new(100.0, 0.0, 70.0), 30, 0);
-        fx.hit(Vec3::new(100.0, 0.0, 70.0), 0, 12);
+        fx.hit(Vec3::new(100.0, 0.0, 70.0), 30, 0, None);
+        fx.hit(Vec3::new(100.0, 0.0, 70.0), 0, 12, None);
         let pops = fx.numbers();
         let texts: Vec<&str> = pops.iter().map(|p| p.text.as_str()).collect();
-        assert_eq!(texts, ["-30", "30", "blocked"]);
+        assert_eq!(texts, ["\u{2212}30", "30", "Blocked"]);
         assert_eq!(pops[0].blow, Blow::Taken);
         assert_eq!(pops[1].blow, Blow::Dealt);
         assert!(pops.iter().all(|p| p.lift < 0.05 && p.ink[3] > 0.99));
