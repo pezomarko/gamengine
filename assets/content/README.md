@@ -17,6 +17,12 @@ starts with, the stages in the order they are walked (each completed by a trial 
 first, its starter things. Both ride in the pack; the fixture mirrors the bodies and the
 trials, not the stages.
 
+`sounds.toml` (2026-12-24, CONTENT.md 3, SOUND.md 2.1) is how an ability sounds: a sound set
+is a key and, for each beat of the ability, the patch it plays with its pitch, gain and one
+layer. A row of `abilities.toml` names its set with `sound`; a row without the key is heard
+by the set of the verb that makes each beat (the six `verb/...` sets, which are today's
+sounds). The sets ride in the bundle's manifest, not in the pack.
+
 | Key | Slot | Aspect | What it does |
 |---|---|---|---|
 | sword | primary | — | 60 slash, 90° arc, 150/60/300 ms, 600 ms |
