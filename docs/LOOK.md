@@ -1422,12 +1422,12 @@ a floor too dark to show one.
 
 ### 14.6 The plain air: an adapter that is a CPU (2026-12-24)
 
-The night the air merged, the nightly lane's browser gate (headless Chromium on its
-software GPU, the fight with sixteen characters, then the phone page) went from 92 ms a
-frame to 161, and the phone page from 147 to 265, where a finger's swipe was lost between
-frames. On a GPU the air had cost nothing that could be measured (14.4); on a rasteriser
-that runs on the processor every pixel of every wall paid for a distance, an exponent and
-a third interpolated vector, and every pixel of sky for a sine and three powers.
+On a GPU the air costs nothing that can be measured (14.4). On a rasteriser that runs on
+the processor every pixel of every wall pays for a distance, an exponent and a third
+interpolated vector, and every pixel of sky for a sine and three powers. (The night the
+air merged the nightly lane's browser gate read 161 ms a frame where it had read 92, and
+the phone page lost a swipe between frames; the next night's run, with the air in it, read
+92 again: most of that was the runner. What is the air's is measured below, in one tree.)
 
 So the air has two ways of being worked out, chosen when the renderer is made
 (`render::AirChoice`; `--air auto|full|plain`, the page's `air`; the default is by the
@@ -1441,12 +1441,28 @@ adapter):
 | the bodies' key from the sun, the fill from the sky | yes | the same (by vertex already) |
 | shadows under bodies | yes | the same |
 | anisotropy | 8 | 1 |
-| tiles (CONTENT.md 15) | 512 a side | 256 a side |
+| tiles (CONTENT.md 15) | 512 a side, in the GPU's format | 256 a side, decoded |
 
 A phone has a GPU and gets the full air: it is the adapter's kind that decides, not the
 size of the screen. Measured:
 
-MEASURED_PLAIN
+One client, the two ways turn about (`--air full`, `--air plain`; the page's `air`), the
+machine under a dozen other builds, so the differences are what to read:
+
+| | By pixel | By vertex | |
+|---|---|---|---|
+| Chromium's software GL (WebGL2 build, the offline walk, 1280×720), town | 99, 49, 59 ms | 82, 43, 52 | 11 to 17 % less |
+| arena | 79, 59, 42, 43 | 57, 49, 36, 36 | 14 to 28 % |
+| dungeon | 48, 45, 45 | 46, 40, 35 | 4 to 23 % |
+| lavapipe (native, headless, 1280×720), town | 35.8 | 31.7 | 12 % |
+| dungeon, arena, test room | 33.8, 30.0, 15.1 | 33.0, 30.8, 13.5 | nothing |
+| the iGPU, 1920×1080, town | 1.31 | 1.22 | nothing a run does not vary by |
+
+(Each figure a run's mean frame in the browser and its median natively; the browser's
+runs are three sittings at different loads, read across.) About a seventh of a software
+frame in the browser, an eighth on lavapipe in the town: at the edge of what is worth a
+second path, and it is kept because it costs a CPU adapter's picture only the sun's disc
+and the grain.
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
@@ -1501,4 +1517,29 @@ which surface wears which tile, and nothing else in a generator names one.
 
 ### 15.4 Looked at (2026-12-24)
 
-LOOKED_TILES
+On 1080p captures of the release client, main beside this, with the sky and the fog of
+section 14 (`campaign/shots/wld2a/contact-sheet.jpg` on the build machine), and from the
+raised camera in the windowed client:
+
+- **The Yard from where a newcomer arrives**: packed earth, the masters' rings pale on it,
+  the wall in courses of stone with its coping, the gate's banners cream and red, round
+  tiles on the roofs behind. The first version of the earth was a strong brown with dark
+  holes that repeated every 256 units; it was flattened, paled and dulled until the
+  ground is a ground and not a pattern. From the raised camera a few specks still repeat.
+- **The Square**: dressed paving that reads as paving from eye height and from above;
+  the tower's stone and the half-timbered houses round it are one family.
+- **A market street**: the same, with the Arena Gate in brick at its end. Brick and roof
+  tiles are both orange-red and sit close together there: the brick was dulled once and
+  could take more.
+- **The Dungeon Gate**: cooled blocks in a warm town; it reads as the mouth of another
+  place. The road's cobbles were a body's width a stone at 192 units a repeat and are 128.
+- **The Hall**: flagstones, pale ashlar, the pillars in darker courses. Nothing is a
+  checkerboard of 64-unit squares any more, which is most of the difference.
+- **The Warden's Chamber**: rough courses under red light, the far door a glow, and the
+  ground round the dais burning in its joints: an accent, as asked. It is strong; if it
+  fights the Warden for the eye it is the tile's `where` threshold to lower.
+- **Repetition** on the big planes was the known risk. At these spans and with the low
+  frequencies taken out, the paving and the cobbles show none from either camera; the
+  earth shows its specks from above. A second, larger layer is not needed yet.
+- **On the software GPU and in a browser today** the tiles are 256 a side: softer at the
+  feet, the same from three metres.

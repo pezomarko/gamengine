@@ -765,13 +765,13 @@ impl ArrayPlan {
         }
         let hi = uploads && tier == crate::art::Tier::Hi;
         let side = if hi {
-            gm_model::worldpack::HI_SIDE
+            crate::art::Tier::Hi.side()
         } else {
-            gm_model::worldpack::BASE_SIDE
+            crate::art::Tier::Base.side()
         };
         ArrayPlan {
-            side: side as u32,
-            levels: gm_model::worldpack::levels_down(side) as u32,
+            side,
+            levels: gm_model::worldpack::levels_down(side as u16) as u32,
             format,
             compressed: uploads,
             hi,
@@ -931,15 +931,18 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> wgpu::Texture {
             }
         }
     }
+    let files = crate::art::progress();
     log::info!(
-        "world tiles: {drawn} of {} layers from the pack, {} a side, {}",
+        "world tiles: {drawn} of {} layers from the pack, {} a side, {}; {} of {} files asked for are here",
         world.surfaces.len(),
         plan.side,
         if plan.compressed {
             plan.format.name()
         } else {
             "decoded"
-        }
+        },
+        files.arrived,
+        files.wanted
     );
     tex
 }

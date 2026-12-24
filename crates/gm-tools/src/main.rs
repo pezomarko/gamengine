@@ -212,6 +212,9 @@ enum MapCmd {
         /// The scenery list (its tables are the model keys); props go unchecked without it.
         #[arg(long, default_value = "assets/scenery/scenery.toml")]
         scenery: PathBuf,
+        /// The tiles' directory (textures.toml): a map's textures go unchecked without it.
+        #[arg(long, default_value = "assets/textures")]
+        tiles: PathBuf,
     },
     /// Fail, saying what differs, unless two compiled maps (and their .lit) are byte for
     /// byte the same: a committed map against its rebuild.
@@ -316,7 +319,11 @@ fn map(cmd: MapCmd) -> Result<()> {
             generated("dungeon", &dungeon::generate(), &out, check)
         }
         MapCmd::GenVocab { out, check } => generated("vocab", &vocab::generate(), &out, check),
-        MapCmd::Check { maps, scenery } => mapcheck::check_cli(&maps, &scenery),
+        MapCmd::Check {
+            maps,
+            scenery,
+            tiles,
+        } => mapcheck::check_cli(&maps, &scenery, &tiles),
         MapCmd::Same { a, b, light_drift } => mapcheck::same_cli(&a, &b, light_drift),
     }
 }

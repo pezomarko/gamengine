@@ -1329,4 +1329,66 @@ for its bounce from the pixels when they are there.
 
 ### 15.6 Measured, decided, rejected
 
-MEASURED_TILES
+**The pack as built** (2026-12-24): 33 tiles. A tile's four files are 43,696 bytes (the
+base chain) and 131,080 (the level above it), in each format: 349,552 bytes a tile and
+11.5 MB in the repository, beside 5.9 MB of pictures and a 1.7 MB WAD. A desktop is
+charged 5,767,608 bytes of it (33 × 174,776: BC1, both files) and a phone 1,441,968
+(33 × 43,696: ETC2, the base chain); the index is 5.4 KB. `gm-tools budget check` after
+it: the world's share is 10,520,891 bytes of a desktop's 12,582,912 and 6,037,385 of a
+phone's 6,291,456 (the maps 2,053,312 and the scenery the rest): a quarter of a megabyte
+is left on the phone, which is six tiles. The town wears 23 tiles: 4.0 MB of texture
+memory on a GPU with BC1 against `[art] max_zone_texture_vram_desktop`'s 8 MiB.
+
+**Frames and memory, by difference** (the development machine under a dozen builders,
+load 28 to 36 for these rows: every figure is two or three times a quiet machine's, so
+each is two clients run turn about, five times, the median of a run's median frames, and
+the differences are what to read; main is 258ffa2 on its own maps, headless):
+
+| | Main | This | Peak RSS, main → this |
+|---|---|---|---|
+| iGPU, 1920×1080, town | 1.00 ms | 1.12 | 126.8 → 130.5 MB |
+| dungeon | 1.01 | 0.77 | 124.5 → 127.3 |
+| arena | 0.69 | 0.67 | 123.6 → 124.8 |
+| town with 48 bodies | 2.73 | 2.86 | |
+| software GPU, 1280×720, town (`[art] max_software_frame_ms_720p` is 40) | 24.8 | 23.4 | 191.7 → 218.7 MB |
+| dungeon | 21.7 | 22.1 | 184.7 → 201.4 |
+| arena | 9.6 | 9.5 | 182.6 → 189.8 |
+| test room (what `check-perf.sh` renders) | 10.6 | 10.4 | 180.2 → 180.6 |
+
+On a GPU the tiles cost a tenth of a millisecond in the town or nothing, and 3 to 4 MB.
+On the software GPU a frame costs what it did, because of the two things below (the
+tiles decoded, and the air by vertex there: LOOK.md 14.6); with the air by pixel the
+town's frame was 30.1 ms in the same sitting.
+
+**A CPU adapter is given the tiles decoded.** lavapipe has BC1 and samples it a texel at
+a time through a decoder: at 720p the town took 52.6 ms a frame from BC1 at 256 a side,
+42.2 from the same levels decoded to RGBA8 (the stand-ins of main: 41.3), and the dungeon
+56.9 and 45.3. So `render::diffuse_array` uploads RGBA8 where the adapter is a CPU, at the
+cost of memory (the town's peak RSS on the software GPU 194 MB from BC1, 224 MB decoded;
+`[art] max_rss_bytes_desktop` is 320 MiB). The tier there is the base chain: the level
+above it cost another 2 to 5 ms and nobody looks at a software GPU's picture.
+
+**Decided otherwise than planned** (the plan: `campaign/leads/world.md` 3.2):
+
+- **33 tiles, not 34**, and not the same ones: no grass, doors, windows or grate (nothing
+  in a map wears one yet); three cloths (the town's banners and awnings needed them).
+- **The dungeon's rough rock is the kit's**, the courses at the foot of its trim sheet,
+  and not a photograph: the painted slates of Poly Haven read as a photograph beside the
+  kit's flagstones. Two photographs remain (bare ground, iron).
+- **The palette is not recomputed.** It was to be a median cut of the tiles; the stand-ins
+  are for the editor and the compilers, and a new palette would have changed `palette.lmp`
+  under the one map that is drawn through it.
+- **The pixels are taken out of a map after `light`**, not by `qbsp -notex`: `light`
+  reads each texture's colour for the light it bounces, and without them it warned of
+  every texture and bounced grey.
+- **A map's own pixels win over the pack** (15.2), where the plan had the pack first. A
+  map that embeds its textures is then a whole thing by itself: the test room is drawn
+  exactly as before this section (64 a side, through the palette), and
+  `scripts/check-perf.sh`'s memory did not move (180.3 MB against main's 180.5).
+- **The level above the base chain is a file of its own** holding that level alone, so a
+  desktop reads two files a tile and a phone one, and nothing is stored twice.
+
+**Not done**: the browser's streaming, formats and tiers (the package after this one);
+a second, larger-scale layer over the big ground planes against repetition (LOOK.md
+15.4: not needed at these spans); normal maps (the kit has them; the renderer has no
+light to use them with); the arena's own choice of tiles (its package's).

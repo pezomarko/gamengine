@@ -928,8 +928,10 @@ Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_p
 `model`, `gm_goal` without `key`, ...); a goal key, an area key, a camera or a stage name
 twice in one map; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
 model that is not a table of `assets/scenery/scenery.toml` (when that file exists); more than
-one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; no
-spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
+one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; more
+than 32 textures (one array); a texture without pixels in the map that is no tile and no
+older name of `assets/textures/textures.toml`, or whose size in the map is not its tile's
+span (the map was built before the tile changed); no spawn; and any spawn, post, goal, altar, rack, travel, sign, stage, forge, shrine, campfire
 or stall grid that a body cannot walk to from the map's first spawn on the nav grid
 (`gm-nav`, flooded from the spawns). It does not measure the gaps between colliders, and it
 does not know what a zone will ask of a key.

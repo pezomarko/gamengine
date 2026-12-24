@@ -170,13 +170,20 @@ pub fn file(tile: &str, hi: bool, format: TextureFormat) -> Option<Rc<Tile>> {
     if let Some(known) = ART.with(|a| a.borrow().files.get(&name).cloned()) {
         return known;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let root = ART.with(|a| a.borrow_mut().root.get_or_insert_with(default_root).clone());
-        set_file(&name, std::fs::read(root.join(&name)).ok().as_deref());
-        return ART.with(|a| a.borrow().files.get(&name).cloned()).flatten();
-    }
-    #[cfg(target_arch = "wasm32")]
+    read_file(&name)
+}
+
+/// A file that was not asked for before: read from the installation, and remembered.
+#[cfg(not(target_arch = "wasm32"))]
+fn read_file(name: &str) -> Option<Rc<Tile>> {
+    let root = ART.with(|a| a.borrow_mut().root.get_or_insert_with(default_root).clone());
+    set_file(name, std::fs::read(root.join(name)).ok().as_deref());
+    ART.with(|a| a.borrow().files.get(name).cloned()).flatten()
+}
+
+/// In a browser a file is here when [`fetch_for`] brought it, or it is not.
+#[cfg(target_arch = "wasm32")]
+fn read_file(_name: &str) -> Option<Rc<Tile>> {
     None
 }
 
