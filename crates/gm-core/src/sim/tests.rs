@@ -1382,7 +1382,7 @@ fn a_boss_is_hit_as_large_as_it_is_drawn() {
         .expect("a creature that is no boss");
     pack.creatures[i].scale = 1.3;
     let refused = pack
-        .validate()
+        .validate(RATE)
         .expect_err("a larger creature that is no boss");
     assert!(
         refused.to_string().contains("only a boss is larger"),
