@@ -3190,8 +3190,6 @@ text = "Skills are not bought. A build is its points, its elements and its style
 text = "This character has no body of its own, so its build cannot change."
 [said.pass_not_recorded]
 text = "{stage}: your win was not recorded. Fight it again."
-[said.essence_wakes]
-text = "The Essence wakes in your weapon: {ability}."
 [said.enter_fight_not_over]
 text = "The fight you left here is not over. Come back when it is."
 [said.place_full]

@@ -522,9 +522,11 @@ impl App {
         if cell != opens::SIGNATURE {
             return;
         }
-        let Some((form, weapon)) = self.screens.moments.bound.take() else {
-            return;
-        };
+        // (No rite was performed: the Warden's fall woke it, as it does until the rite is an
+        // act. The banner says the skill and nothing of being bound.)
+        let performed = self.screens.moments.bound.take();
+        let bound = performed.is_some();
+        let (form, weapon) = performed.unwrap_or_default();
         let manifest = self.content.manifest.as_ref();
         let icon = |key: &str| manifest.and_then(|m| m.ability(key)?.icon.clone());
         let Some(o) = &self.online else { return };
@@ -533,7 +535,7 @@ impl App {
         };
         let facts = unlock::Facts::of(cell, ability.or(form), pack, &c.sheet.kit, icon);
         let Some(mut facts) = facts else { return };
-        let late = self.screens.moments.late;
+        let late = !bound || self.screens.moments.late;
         facts.over = w(if late {
             W::RiteDoneLate
         } else {
@@ -541,7 +543,7 @@ impl App {
         })
         .to_string();
         let mut done = String::new();
-        if ability.is_none() {
+        if ability.is_none() && bound {
             facts.action = None;
             done = say(W::RiteDoneElsewhere, &[("item", weapon.as_str().into())]);
         }

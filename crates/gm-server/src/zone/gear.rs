@@ -342,18 +342,6 @@ impl Run {
             if !slot.journey.bound && reading.journey.bound {
                 opened |= opens::ARENA;
             }
-            if slot.essence.is_none()
-                && let Some(e) = &reading.essence
-                && let Some(s) = self.sessions.get(&body)
-            {
-                let name = self.pack.find(&e.form).map_or(e.form.as_str(), |i| {
-                    self.pack.abilities[i as usize].ability.name.as_str()
-                });
-                s.send_control(FromZone::ChatFrom {
-                    from: 0,
-                    text: words::said(W::SaidEssenceWakesText, &[("ability", name.into())]),
-                });
-            }
             slot.essence = reading.essence.clone();
             // Where it stands on its journey (START.md 5): told when
             // the reading changed it.
