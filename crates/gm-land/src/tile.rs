@@ -2,8 +2,10 @@
 //!
 //! A tile is a square of the land's grid: `cells` by `cells` square cells `spacing` units
 //! apart, with a height at each of the `(cells + 1)²` corners (the edge rows are shared with
-//! the neighbours). A height is a whole number of quarter units, stored over a base of the
-//! tile's own, so every height is an exact f32. Each cell is two triangles, split along the
+//! the neighbours). A height is a whole number of the tile's step, stored as a u16 over a
+//! base of the tile's own, so every height is an exact f32. The step is a quarter unit, or a
+//! half unit on a tile that rises more than a quarter unit's u16 holds (512 m): its
+//! [`Scale`]. Each cell is two triangles, split along the
 //! diagonal from its south-west corner to its north-east corner: the lower triangle (south
 //! and east of the diagonal) and the upper one. A cell can be a hole: there the land is not.
 //!
@@ -24,8 +26,43 @@ pub const MAX_SIDE: u32 = 65_536;
 pub const MAX_REACH: i64 = 1 << 22;
 /// The highest (and, negated, the lowest) height, in quarter units: exact as an f32.
 pub const MAX_QUARTERS: i32 = (1 << 24) - 1;
-/// The most a tile's heights may rise over its base, in quarter units (512 m).
+/// The most a tile of quarter units may rise over its base, in quarter units (512 m).
 pub const MAX_RISE: i32 = u16::MAX as i32;
+/// The most a tile of half units may rise over its base, in quarter units (1,024 m).
+pub const MAX_HALF_RISE: i32 = 2 * MAX_RISE;
+
+/// The step of a tile's heights.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Scale {
+    /// Quarter units: a tile rises 512 m at most. Every tile that fits is written so.
+    #[default]
+    Quarter,
+    /// Half units: a tile rises 1,024 m at most (the mountain faces of the world).
+    Half,
+}
+
+impl Scale {
+    /// The step in quarter units: 1 or 2.
+    pub const fn quarters(self) -> i32 {
+        match self {
+            Scale::Quarter => 1,
+            Scale::Half => 2,
+        }
+    }
+
+    /// The step in units: 0.25 or 0.5, exact.
+    pub const fn units(self) -> f32 {
+        match self {
+            Scale::Quarter => 0.25,
+            Scale::Half => 0.5,
+        }
+    }
+
+    /// The most a tile of this scale rises over its base, in quarter units.
+    pub const fn max_rise(self) -> i32 {
+        MAX_RISE * self.quarters()
+    }
+}
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum TileError {
@@ -54,9 +91,15 @@ pub enum TileError {
     Height(i32),
     #[error(
         "The tile's heights rise {rise} quarter units from their lowest to their highest; a \
-         tile holds at most 65,535 (512 m)."
+         tile holds at most 65,535 in quarter units (512 m), or 131,070 in half units \
+         (1,024 m)."
     )]
     Rise { rise: i64 },
+    #[error(
+        "The tile rises more than 512 m, so its heights must be whole half units; a height of \
+         {0} quarter units is not."
+    )]
+    HalfUnits(i32),
 }
 
 /// One tile of land: its place, its grid and its heights.
@@ -65,9 +108,11 @@ pub struct Tile {
     at: [i32; 2],
     side: u32,
     spacing: u32,
-    /// The lowest height, in quarter units.
+    /// The step of `base` and `rise`.
+    scale: Scale,
+    /// The lowest height, in the tile's steps.
     base: i32,
-    /// Each corner's height over `base`, in quarter units, row by row from the south-west.
+    /// Each corner's height over `base`, in the tile's steps, row by row from the south-west.
     rise: Vec<u16>,
     /// One bit a cell, row by row from the south-west; empty when the tile has no hole.
     holes: Vec<u64>,
@@ -75,8 +120,30 @@ pub struct Tile {
 
 impl Tile {
     /// A tile from every corner's height in quarter units, row by row from the south-west
-    /// corner (`(cells + 1)²` of them).
+    /// corner (`(cells + 1)²` of them), in quarter units when they rise 512 m at most and in
+    /// half units else (the heights must then be whole half units).
     pub fn new(at: [i32; 2], side: u32, spacing: u32, quarters: &[i32]) -> Result<Tile, TileError> {
+        let (low, high) = (
+            quarters.iter().copied().min().unwrap_or(0),
+            quarters.iter().copied().max().unwrap_or(0),
+        );
+        let scale = if i64::from(high) - i64::from(low) <= i64::from(MAX_RISE) {
+            Scale::Quarter
+        } else {
+            Scale::Half
+        };
+        Tile::scaled(at, side, spacing, scale, quarters)
+    }
+
+    /// A tile of the given scale from every corner's height in quarter units, as
+    /// [`Tile::new`]: each a whole number of the scale's steps, rising at most its range.
+    pub fn scaled(
+        at: [i32; 2],
+        side: u32,
+        spacing: u32,
+        scale: Scale,
+        quarters: &[i32],
+    ) -> Result<Tile, TileError> {
         let cells = check_grid(at, side, spacing)?;
         let expected = samples(cells);
         if quarters.len() != expected {
@@ -95,15 +162,23 @@ impl Tile {
         let base = quarters.iter().copied().min().unwrap_or(0);
         let top = quarters.iter().copied().max().unwrap_or(0);
         let rise = i64::from(top) - i64::from(base);
-        if rise > i64::from(MAX_RISE) {
+        if rise > i64::from(scale.max_rise()) {
             return Err(TileError::Rise { rise });
+        }
+        let step = scale.quarters();
+        if let Some(&q) = quarters.iter().find(|&&q| q % step != 0) {
+            return Err(TileError::HalfUnits(q));
         }
         Ok(Tile {
             at,
             side,
             spacing,
-            base,
-            rise: quarters.iter().map(|&q| (q - base) as u16).collect(),
+            scale,
+            base: base / step,
+            rise: quarters
+                .iter()
+                .map(|&q| ((q - base) / step) as u16)
+                .collect(),
             holes: Vec::new(),
         })
     }
@@ -165,26 +240,31 @@ impl Tile {
         ]
     }
 
+    /// The step of the tile's heights.
+    pub fn scale(&self) -> Scale {
+        self.scale
+    }
+
     /// The lowest height, in quarter units: the base the others are stored over.
     pub fn base(&self) -> i32 {
-        self.base
+        self.base * self.scale.quarters()
     }
 
     /// The height of corner `(i, j)` in quarter units (`i` east, `j` north, `0..=cells`).
     pub fn quarters(&self, i: u32, j: u32) -> i32 {
-        self.base + i32::from(self.rise[self.sample(i, j)])
+        self.steps(self.rise[self.sample(i, j)]) * self.scale.quarters()
     }
 
     /// The height of corner `(i, j)` in units; exact.
     pub fn height(&self, i: u32, j: u32) -> f32 {
-        self.quarters(i, j) as f32 * QUARTER
+        self.unit(self.rise[self.sample(i, j)])
     }
 
     /// Every corner's height in quarter units, row by row from the south-west.
     pub fn to_quarters(&self) -> Vec<i32> {
         self.rise
             .iter()
-            .map(|&r| self.base + i32::from(r))
+            .map(|&r| self.steps(r) * self.scale.quarters())
             .collect()
     }
 
@@ -196,7 +276,7 @@ impl Tile {
             .max(self.rise[k + 1])
             .max(self.rise[k + row])
             .max(self.rise[k + row + 1]);
-        (self.base + i32::from(top)) as f32 * QUARTER
+        self.unit(top)
     }
 
     /// Whether cell `(i, j)` is a hole.
@@ -276,12 +356,29 @@ impl Tile {
     pub fn cell_corners(&self, i: u32, j: u32) -> [f32; 4] {
         let k = self.sample(i, j);
         let row = self.cells() as usize + 1;
-        let h = |k: usize| (self.base + i32::from(self.rise[k])) as f32 * QUARTER;
+        let h = |k: usize| self.unit(self.rise[k]);
         [h(k), h(k + 1), h(k + row), h(k + row + 1)]
     }
 
+    /// Each corner's height over the base, in the tile's steps (as the file stores them).
     pub(crate) fn rises(&self) -> &[u16] {
         &self.rise
+    }
+
+    /// The base in the tile's steps (as the file stores it).
+    pub(crate) fn base_steps(&self) -> i32 {
+        self.base
+    }
+
+    /// A height in steps over the base, in steps from zero: a whole number under 2^24.
+    fn steps(&self, rise: u16) -> i32 {
+        self.base + i32::from(rise)
+    }
+
+    /// A height in steps over the base, in units: a whole number of steps times a power of
+    /// two, so exact.
+    fn unit(&self, rise: u16) -> f32 {
+        self.steps(rise) as f32 * self.scale.units()
     }
 
     pub(crate) fn hole_words(&self) -> &[u64] {
@@ -373,9 +470,19 @@ mod tests {
             Tile::new([0, 0], 64, 32, &[0; 8]),
             Err(TileError::Samples { expected: 9, .. })
         ));
-        let rise = Tile::new([0, 0], 64, 64, &[0, 0, 0, MAX_RISE + 1]);
-        assert_eq!(rise, Err(TileError::Rise { rise: 65_536 }));
-        for e in [TileError::Side(0), TileError::Rise { rise: 7 }] {
+        // Past 512 m a tile is of half units, so its heights must be whole half units; past
+        // 1,024 m it is refused.
+        let odd = Tile::new([0, 0], 64, 64, &[0, 0, 0, MAX_RISE + 2]);
+        assert_eq!(odd, Err(TileError::HalfUnits(MAX_RISE + 2)));
+        let rise = Tile::new([0, 0], 64, 64, &[0, 0, 0, MAX_HALF_RISE + 2]);
+        assert_eq!(rise, Err(TileError::Rise { rise: 131_072 }));
+        let quarter = Tile::scaled([0, 0], 64, 64, Scale::Quarter, &[0, 0, 0, MAX_RISE + 1]);
+        assert_eq!(quarter, Err(TileError::Rise { rise: 65_536 }));
+        for e in [
+            TileError::Side(0),
+            TileError::Rise { rise: 7 },
+            TileError::HalfUnits(3),
+        ] {
             let s = e.to_string();
             assert!(s.starts_with(char::is_uppercase) && s.ends_with('.'), "{s}");
         }

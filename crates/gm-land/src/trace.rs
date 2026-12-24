@@ -432,9 +432,11 @@ impl Ground {
                 };
                 let (i0, i1) = range(lo[0] - x0, hi[0] - x0);
                 let (j0, j1) = range(lo[1] - y0, hi[1] - y0);
-                // A cell's highest corner against the box's bottom, in quarter units over
-                // the tile's base: whole numbers, exact as the heights are.
+                // A cell's highest corner against the box's bottom, in quarter units: whole
+                // numbers under 2^24, exact as the heights are (a rise is in the tile's
+                // steps, one or two quarter units).
                 let (base, quarters_low) = (tile.base(), z_low * 4.0);
+                let step = tile.scale().quarters();
                 let rise = tile.rises();
                 let stride = n as usize + 1;
                 for j in j0..=j1 {
@@ -443,7 +445,9 @@ impl Ground {
                     for i in i0..=i1 {
                         let c = i as usize;
                         let top = south[c].max(south[c + 1]).max(north[c]).max(north[c + 1]);
-                        if (base + i32::from(top)) as f32 <= quarters_low || tile.is_hole(i, j) {
+                        if (base + i32::from(top) * step) as f32 <= quarters_low
+                            || tile.is_hole(i, j)
+                        {
                             continue;
                         }
                         let [h00, h10, h01, h11] = tile.cell_corners(i, j);

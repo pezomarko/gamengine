@@ -14,4 +14,4 @@ pub mod tile;
 pub mod trace;
 
 pub use ground::{Ground, GroundError};
-pub use tile::{Tile, TileError};
+pub use tile::{Scale, Tile, TileError};

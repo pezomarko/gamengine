@@ -60,8 +60,9 @@ corner to its north-east corner, and any cell can be a **hole**, where the land 
 piece stands there). Columns run east, rows north; the tile at column c, row r has its
 south-west corner at (c × side, r × side). Refused with a sentence: a side outside 1 to
 65,536 units or not a whole number of at most 1,024 cells; a height more than 16,777,215
-quarter units from zero, or more than 65,535 (512 m) over the tile's base; a tile reaching
-farther than 4,194,304 units from the origin.
+quarter units from zero, or more than 65,535 steps of the tile's scale over its base (512 m
+in quarter units, 1,024 m in half units: below); a tile reaching farther than 4,194,304
+units from the origin.
 
 The tile's file is a header of 28 bytes in the clear (`GMLT`, version 1, flags, column,
 row, side, spacing, the sections' inflated length), then tagged sections deflated together
@@ -94,6 +95,30 @@ tag (a client could ignore a section the zone collides with) and refusing every 
 tool could not read a tile that only gained light); heights as f32 or i32 (twice the bytes,
 and f32 admits heights that are not quarter units); a diagonal that alternates cell by cell
 (one more rule for every reader to agree on, for a look the 4 m grid does not need).
+
+**The height scale (2026-12-24, package WL2).** The mountain face north of the world rises
+up to 823 m within one tile (study W5 2.14: 33 tiles of the sheet over 512 m), and the
+mountains are not lowered. A tile's heights are in quarter units, or in **half units** where
+the tile rises more than 512 m: then every height is a whole number of half units, its
+base and its rises are stored in half units, and it rises 1,024 m at most; both steps are
+exact in f32. A tile is in quarter units whenever they hold it, so every tile of quarter
+units is written to exactly the bytes it had before (tests pin five, WL1's and four more).
+A tile of half units sets flag 1 of the header (`FLAG_HALF`); its `HGHT` is coded as
+before, in half units. A reader refuses a flag it does not know, so WL1's builds refuse a
+tile of half units with a sentence and never misread it. A half-unit tile's edges are whole
+half units too, and its neighbours share them: a generator rounds every corner of a tile that
+needs the range, its edges included, to half units, and the rest to quarter units.
+Measured on the tests' face (827.5 m from the valley floor to the top, the tile at column
+-3, row 16 beside a valley tile of quarter units): 3,514 bytes; 4,500 boxes dropped on it
+stop within 1.25 steps of the f32 at their height (1/512 unit up there) of the oracle's
+highest ground; gm-core's movement walks the valley across the seam between the two scales
+and up the face's walkable foot until the face holds it, at 64 and 20 ticks a second, never
+in the ground. Rejected: a new version of the file (WL1's first thought: every reader keeps
+two versions for one bit of meaning, and a flag is refused by an old reader just the same);
+a capital section saying the scale (the heights' meaning split across two sections); a u32
+rise (twice the heights' bytes on every tile, for 33 of 1,482); lowering the mountains above
+a knee (W5: the world's edge squashed by a third); clamping a tile (it tears from its uphill
+neighbour, whose edge it must equal).
 
 ### 2.2 What stands on it
 
@@ -426,3 +451,7 @@ borders, and what closes the world's edge there.)
   4. The pull-back: the hull tracer puts an end `DIST_EPSILON` from the plane, gm-core's
      box sweep `DIST_EPSILON` back along the sweep. Land follows the hull tracer; boxes at
      any yaw (the next package) go through land's sweep, so they will too.
+- 2026-12-24, package WL2, the height scale (team World, coder seat), as the architect
+  answered WL1's open point on the rise: built as 2.1 says, quarter units, or half units on
+  a tile that rises more than 512 m, as flag 1 of the header; a new version of the file was
+  rejected.

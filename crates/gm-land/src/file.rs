@@ -1,16 +1,20 @@
 //! A tile's file (docs/WORLD.md 2.1): a header in the clear, then tagged sections deflated
 //! together. The same tile always writes the same bytes.
 //!
-//! The header is 28 bytes, little-endian: `GMLT`, the format's version (u16), flags (u16,
-//! none defined), the tile's column and row (i32), its side and spacing in units (u32), and
-//! the length of the sections once inflated (u32). Then comes the zlib stream of the
+//! The header is 28 bytes, little-endian: `GMLT`, the format's version (u16), flags (u16),
+//! the tile's column and row (i32), its side and spacing in units (u32), and the length of
+//! the sections once inflated (u32). One flag is defined: [`FLAG_HALF`], the heights are
+//! half units (a tile that rises more than 512 m); a reader refuses a tile with a flag it
+//! does not know, so a reader of quarter units never misreads a tile of half units. Then
+//! comes the zlib stream of the
 //! sections, each a four-letter tag, its length (u32) and its bytes. A tag whose first letter
 //! is a capital is needed to read the tile: a reader that does not know it refuses the tile.
 //! A tag in small letters is not: a reader that does not know it skips it and says so in
 //! [`Read::skipped`]. Sections are written in one order; a reader takes any.
 //!
-//! - `HGHT` (needed): the base in quarter units (i32), then every corner's rise over it in
-//!   quarter units, row by row from the south-west, as what is left after a guess from the
+//! - `HGHT` (needed): the base in the tile's steps (i32: quarter units, or half units with
+//!   [`FLAG_HALF`]), then every corner's rise over it in steps, row by row from the
+//!   south-west, as what is left after a guess from the
 //!   corners before it (west + south − south-west; west alone in the first row, south alone
 //!   in the first column), wrapping in u16: the low bytes of all of them, then the high.
 //! - `HOLE` (needed, written only when a cell is a hole): one bit a cell, row by row from the
@@ -18,11 +22,15 @@
 
 use thiserror::Error;
 
-use crate::tile::{Tile, TileError, check_grid, samples};
+use crate::tile::{Scale, Tile, TileError, check_grid, samples};
 
 pub const MAGIC: [u8; 4] = *b"GMLT";
 pub const VERSION: u16 = 1;
 pub const HEADER_BYTES: usize = 28;
+/// The header's flag for a tile whose heights are half units.
+pub const FLAG_HALF: u16 = 1;
+/// Every flag this build knows.
+const FLAGS_KNOWN: u16 = FLAG_HALF;
 /// The most bytes a tile's sections may inflate to.
 pub const MAX_BODY_BYTES: u32 = 16 << 20;
 /// The heights (needed).
@@ -91,7 +99,7 @@ pub struct Read {
 pub fn write(tile: &Tile) -> Vec<u8> {
     let cells = tile.cells();
     let mut heights = Vec::with_capacity(4 + 2 * samples(cells));
-    heights.extend_from_slice(&tile.base().to_le_bytes());
+    heights.extend_from_slice(&tile.base_steps().to_le_bytes());
     let rise = tile.rises();
     let left: Vec<u16> = (0..rise.len())
         .map(|k| rise[k].wrapping_sub(guess(rise, k, cells)))
@@ -110,9 +118,13 @@ pub fn write(tile: &Tile) -> Vec<u8> {
         section(&mut body, HOLES, &bytes);
     }
     let mut out = Vec::with_capacity(HEADER_BYTES + body.len() / 2);
+    let flags = match tile.scale() {
+        Scale::Quarter => 0,
+        Scale::Half => FLAG_HALF,
+    };
     out.extend_from_slice(&MAGIC);
     out.extend_from_slice(&VERSION.to_le_bytes());
-    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&flags.to_le_bytes());
     out.extend_from_slice(&tile.at()[0].to_le_bytes());
     out.extend_from_slice(&tile.at()[1].to_le_bytes());
     out.extend_from_slice(&tile.side().to_le_bytes());
@@ -135,9 +147,14 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
     if u16_at(4) != VERSION {
         return Err(FileError::Version(u16_at(4)));
     }
-    if u16_at(6) != 0 {
+    if u16_at(6) & !FLAGS_KNOWN != 0 {
         return Err(FileError::Flags(u16_at(6)));
     }
+    let scale = if u16_at(6) & FLAG_HALF != 0 {
+        Scale::Half
+    } else {
+        Scale::Quarter
+    };
     let at = [u32_at(8) as i32, u32_at(12) as i32];
     let (side, spacing) = (u32_at(16), u32_at(20));
     let cells = check_grid(at, side, spacing)?;
@@ -190,7 +207,8 @@ pub fn read(file: &[u8]) -> Result<Read, FileError> {
         k += 8 + len as usize;
     }
     let heights = heights.ok_or(FileError::NoHeights)?;
-    let mut tile = Tile::new(at, side, spacing, &decode_heights(heights, cells)?)?;
+    let quarters = decode_heights(heights, cells, scale)?;
+    let mut tile = Tile::scaled(at, side, spacing, scale, &quarters)?;
     if let Some(bytes) = holes {
         decode_holes(&mut tile, bytes)?;
     }
@@ -224,7 +242,8 @@ fn hole_bytes(cells: u32) -> usize {
     (cells as usize).pow(2).div_ceil(8)
 }
 
-fn decode_heights(bytes: &[u8], cells: u32) -> Result<Vec<i32>, FileError> {
+/// Every corner's height in quarter units from a `HGHT` section of the given scale.
+fn decode_heights(bytes: &[u8], cells: u32, scale: Scale) -> Result<Vec<i32>, FileError> {
     let n = samples(cells);
     if bytes.len() != 4 + 2 * n {
         return Err(FileError::SectionSize {
@@ -241,9 +260,15 @@ fn decode_heights(bytes: &[u8], cells: u32) -> Result<Vec<i32>, FileError> {
         let left = u16::from_le_bytes([low[k], high[k]]);
         rise.push(guess(&rise, k, cells).wrapping_add(left));
     }
+    // In i64, then clamped: a height out of range is refused by `Tile::scaled` with a
+    // sentence, never wrapped into one that is not.
+    let step = i64::from(scale.quarters());
     Ok(rise
         .iter()
-        .map(|&r| base.saturating_add(i32::from(r)))
+        .map(|&r| {
+            let q = (i64::from(base) + i64::from(r)) * step;
+            q.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+        })
         .collect())
 }
 
@@ -343,7 +368,8 @@ mod tests {
         };
         assert_eq!(with(0, b'X'), Err(FileError::Magic));
         assert_eq!(with(4, 2), Err(FileError::Version(2)));
-        assert_eq!(with(6, 1), Err(FileError::Flags(1)));
+        // Flag 1 is half units (FLAG_HALF); flag 2 is nothing this build knows.
+        assert_eq!(with(6, 2), Err(FileError::Flags(2)));
         assert!(matches!(with(19, 0x7f), Err(FileError::Tile(_))));
         assert!(matches!(with(27, 0x7f), Err(FileError::BodyLength(_))));
         // A damaged stream fails its checksum.
