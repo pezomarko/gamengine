@@ -1021,7 +1021,13 @@ impl App {
     ) {
         let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
         if playing {
-            actions.said = self.screens.chat.frame(ui, &mut self.settings.ignored);
+            let ignored = &mut self.settings.ignored;
+            match Self::chat_under_window(&self.screens, ui) {
+                None => actions.said = self.screens.chat.frame(ui, ignored),
+                Some(Some(room)) => actions.said = self.screens.chat.frame_in(ui, ignored, room),
+                // (Not a row of the log is left in sight: nothing of it is drawn.)
+                Some(None) => {}
+            }
         } else if self.screens.chat.open {
             // Between two zones nothing is drawn of it: nor does it keep the keys.
             self.screens.chat.drop_line();
@@ -1043,6 +1049,42 @@ impl App {
         self.pages_screen(ui, actions);
         self.menu_screen(ui, actions, playing, returns);
         self.notice_lanes(ui);
+    }
+
+    /// The chat log under my character's window: `None` where the window is not up or
+    /// does not stand over the log's column (the chat's own frame), else the part of the
+    /// log's room (`HudLayout::chat`) left under the window's foot, if a row fits there.
+    /// (The frame's layers are one, all plates and then all ink: a line of the log under
+    /// the window would be read through its plate.) The line being typed keeps the whole
+    /// room: it and the window are never up together.
+    fn chat_under_window<C: ui::Canvas>(
+        screens: &Screens,
+        ui: &Ui<'_, C>,
+    ) -> Option<Option<ui::Rect>> {
+        if screens.character_page.is_none() || screens.chat.open {
+            return None;
+        }
+        let room = HudLayout::of(ui.size(), ui.scale, ui.touch).chat;
+        let s = ui.scale;
+        let (fw, fh) = ui.size();
+        let (w, h) = (
+            crate::character::WIDE * s,
+            (crate::character::HIGH * s).min(fh),
+        );
+        // Beside the inventory the window stands further left: over the log's column.
+        let beside = screens.bag.as_ref().is_some_and(|b| b.show_grid);
+        let left = if beside {
+            0.0
+        } else {
+            ((fw - w) * 0.5).round().max(0.0)
+        };
+        if left >= room.x + room.w {
+            return None;
+        }
+        // What is left under the window's foot; a row of the log with its plate is 20 dots.
+        let top = (((fh - h) * 0.5).round() + h + 4.0 * s).max(room.y);
+        let rest = room.y + room.h - top;
+        Some((rest >= 20.0 * s).then(|| ui::Rect::new(room.x, top, room.w, rest)))
     }
 
     /// What the game says, in its lanes (CLIENT.md 4.7), drawn last: the prompt at the

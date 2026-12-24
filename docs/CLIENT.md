@@ -649,7 +649,10 @@ place and said to be on its way). With the inventory's window up
 it is not (a 640-dot frame) my character's window is cut at the inventory's left edge,
 which leaves the well and its places in sight for a drag from the grid. (The canvas's
 layers are the frame's, so two windows cannot overlap.) Escape closes the inventory's
-window first.
+window first. For the same reason the chat log gives way to the window: it keeps the
+rows of its room that are under the window's foot (five at 1080p), and in a frame where
+the window stands over all of it (640 dots) it is not drawn while the window is up
+(`App::chat_under_window`).
 
 **Skills** (`skills.rs`). Every cell of the bar in its order (`sheet.skill.<n>`), as the
 HUD reads it (`hud_view::shown_cells`: the same cells, locks and stages as the bar's): the key's cap in the style played, the picture, the
