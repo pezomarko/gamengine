@@ -269,7 +269,12 @@ fn detail<C: Canvas>(
             col.take(used);
         }
     }
-    let brings: Vec<&SkillCell> = v.cells.iter().filter(|c| kinds.contains(&c.kind)).collect();
+    // One cell of each kind the hand brings: the first of its kind on the bar (the
+    // first-person style's knife is an attack of its own key, and no thing of this hand's).
+    let brings: Vec<&SkillCell> = kinds
+        .iter()
+        .filter_map(|kind| v.cells.iter().find(|c| c.kind == *kind))
+        .collect();
     if brings.is_empty() {
         return;
     }
@@ -277,6 +282,9 @@ fn detail<C: Canvas>(
     let head = col.take(ui.line_of(Style::Text) + 2.0 * s);
     ui.text(Style::Text, Ink::Gold, head.x, head.y, w(W::UiGearBrings));
     for cell in brings {
+        if col.rest().h < 20.0 * s {
+            break;
+        }
         brought(ui, col.take(20.0 * s), cell);
     }
 }
