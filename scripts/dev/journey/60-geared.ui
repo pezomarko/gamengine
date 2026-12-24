@@ -33,9 +33,11 @@ shot 61-item-told
 click #bag.wear
 expect "  Worn"
 key O
+wait #sheet.place.weapon
 pointer 4 4
 wait frames 3
 shot 62-weapon-worn
+key Escape
 key Escape
 wait screen game
 sleep 1

@@ -53,28 +53,6 @@ impl ItemLooks<'_> {
             ..goods::thing(self, item, worn)
         }
     }
-
-    /// The thing a place of the equipment's panel shows, said as its row was (`sword  slash
-    /// +2.0%  worn`): with `name` and `headline` it goes when the character's window takes
-    /// that panel.
-    pub fn thing(&self, item: &ItemSummary) -> SlotThing {
-        let worn = if item.worn { "  worn" } else { "" };
-        SlotThing {
-            id: item.id,
-            key: key(item),
-            name: name(item),
-            said: format!("{}  {}{worn}", name(item), headline(item)),
-            icon: self.icon(item),
-            worn: item.worn,
-            mark: item.worn.then_some(SlotMark::Worn),
-            // A weapon this build's hands are not for looks it (EQUIPMENT.md 2): dim,
-            // with the warning's rim. It is still picked, dragged (to store, to sell)
-            // and read.
-            off: !item.fits,
-            bad: !item.fits,
-            ..Default::default()
-        }
-    }
 }
 
 /// Coin in words (`3 gold 20 silver`), each unit in its colour, for `Ui::coins`.
@@ -149,23 +127,9 @@ pub(crate) fn key(item: &ItemSummary) -> String {
     }
 }
 
-pub(crate) fn name(item: &ItemSummary) -> String {
-    match (item.place, item.components.first()) {
-        // A stack says how many (MODES.md 11.1).
-        _ if item.cap > 0 => format!("{} ×{}", item.template, item.quantity),
-        (PLACE_NONE, Some((_, m))) => material(m),
-        _ => item.template.clone(),
-    }
-}
-
-/// The row's word for it: the strongest thing it does, or what it is.
 /// A place's name, as the equipment's slots and the UI scripts call it (EQUIPMENT.md 4).
-pub(super) fn place_name(code: u8) -> &'static str {
+pub(crate) fn place_name(code: u8) -> &'static str {
     place_index(code).map_or("", |i| PLACE_NAMES[i])
-}
-
-pub(crate) fn headline(item: &ItemSummary) -> &str {
-    item.does.first().unwrap_or(&item.what)
 }
 
 /// The same thing stays picked when a list is filled again; when it is not in the list
