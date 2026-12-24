@@ -112,7 +112,7 @@ fn fight() -> HudFacts {
             title: "The Gate".to_string(),
             count: Some((3, 7)),
             task: "Kill the Shield-bearer at the Gate.".to_string(),
-            share: Some((310, 50)),
+            share: Some((310, 20)),
             earns: Some((None, "spell", "Weapon skill: Briar Patch".to_string())),
             place: Some(("Gate".to_string(), None)),
         }),
@@ -362,7 +362,7 @@ fn the_cells_say_names_and_where_they_are_earned() {
     assert!(state.shows("Stage 3 of 7"));
     assert!(state.shows("Your part 31%"));
     // The rule takes the trial's number, and wraps: nothing says "a quarter".
-    assert!(state.shows("5% of your side's work"), "{}", state.dump());
+    assert!(state.shows("2% of your party's work"), "{}", state.dump());
     assert!(!state.seen.iter().any(|s| s.text.contains("quarter")));
     assert!(state.shows("Weak to"));
     // The target's numbers and the pools' are beside their bars.
@@ -499,35 +499,43 @@ fn a_fingers_controls_keep_clear_of_the_hud() {
 }
 
 /// START.md 5: the own part of a fight, as the client counts it from what every client is
-/// told: the damage the own hand dealt, the blows the creatures aimed at the own body,
-/// the healing that mended what they did, per mille of the whole party's.
+/// told: the damage the own hand dealt, the healing that mended what the creatures did,
+/// and, for a body that did either, the blows the creatures aimed at it; per mille of the
+/// same of the whole party. The ledger's own rule (`gm_core::encounter::Entry::part`).
 #[test]
 fn the_own_part_is_the_own_work_of_the_partys() {
+    let (me, mate, boss) = ((1, Whose::Own), (2, Whose::Party), (9, Whose::Creature));
     let mut t = Tally::default();
     // Out of an encounter nothing is counted.
-    t.hit(Whose::Own, (9, Whose::Creature), 50, 0);
+    t.hit(me, boss, 50, 0);
     assert_eq!(t.part(), None);
     t.engaged("gate#2");
     assert_eq!(t.encounter.as_deref(), Some("gate"));
     assert_eq!(t.part(), None, "nothing done yet");
-    // The squad deals 600, the own hand 100: a seventh.
-    t.hit(Whose::Party, (9, Whose::Creature), 600, 0);
-    t.hit(Whose::Own, (9, Whose::Creature), 100, 0);
-    assert_eq!(t.part(), Some(142));
-    // The creature swings at the own body: 40 land, the block took 60: a hundred of work.
-    t.hit(Whose::Creature, (1, Whose::Own), 40, 60);
-    assert_eq!(t.part(), Some(250));
-    // The own hand's healing counts as far as it mends what the creature did (40), on
-    // a body of the party; a stranger's blows and a blow on a stranger count for nobody.
-    t.healed(Whose::Own, 1, 100);
+    // The creature swings at the own body, which has done nothing yet: no part, whatever
+    // was aimed at it.
+    t.hit(boss, me, 40, 60);
+    assert_eq!(t.part(), None);
+    t.hit(mate, boss, 600, 0);
+    assert_eq!(t.part(), Some(0), "a body that only stands in the swings is at nothing");
+    // It strikes back: its blow, and the blows it took, are its work now.
+    t.hit(me, boss, 100, 0);
+    assert_eq!(t.part(), Some(250), "200 of 800");
+    // The own hand's healing counts as far as it mends what the creature did (40); a
+    // stranger's blows and a blow on a stranger count for nobody.
+    t.healed(me, 1, 100);
+    assert_eq!(t.part(), Some(285), "240 of 840");
+    t.healed(me, 1, 100);
+    t.hit((7, Whose::Other), boss, 500, 0);
+    t.hit(boss, (7, Whose::Other), 500, 0);
     assert_eq!(t.part(), Some(285));
-    t.healed(Whose::Own, 1, 100);
-    t.hit(Whose::Other, (9, Whose::Creature), 500, 0);
-    t.hit(Whose::Creature, (77, Whose::Other), 500, 0);
+    // A companion that is only hit has no part either: the whole is the work of those
+    // who acted.
+    t.hit(boss, (3, Whose::Party), 300, 0);
     assert_eq!(t.part(), Some(285));
     // Cleared: the count stands until the next fight starts it over.
     t.over();
-    t.hit(Whose::Own, (9, Whose::Creature), 500, 0);
+    t.hit(me, boss, 500, 0);
     assert_eq!(t.part(), Some(285));
     t.engaged("hall");
     assert_eq!(t.part(), None);

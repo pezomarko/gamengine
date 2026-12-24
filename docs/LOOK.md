@@ -425,15 +425,20 @@ is not known yet); under a rule, where the objective is and how far in metres, o
 and the journey map's key. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
 the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
+The first stage (`arrival`: strike a dummy) is taken as done once the own hand has landed a
+blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
+without the ladder (before J4) never says it.
 
 **The own part** (START.md 5, the rule of 2026-12-24). A stage is the player's when its part
 of its own party's work reaches the trial's `own` (per mille, data), or by the last blow.
 The zone tells the true number only with the verdict (`TrialResult::own_part`), so the
 tracker shows the client's count (`state.rs` `Tally`) of what every client is told: from
 `FromZone::Encounter{Engaged}` of the stage's own encounter to its clearing or reset, the
-damage the own hand dealt to creatures, what creatures took off the own body with what its
-block absorbed, and the healing the own hand gave as far as it mended what creatures did,
-over the same of the whole party (the squad, the party's people, their companions). It is
+damage the own hand dealt to creatures, the healing the own hand gave as far as it mended
+what creatures did, and, once it has done either, what creatures took off the own body
+with what its block absorbed (a body that only stands in the swings has no part: the
+ledger's rule, `Entry::part`); over the same of every body of the party (the squad, the
+party's people, their companions). It is
 an estimate: `Hit` does not tell a swing from a pool of fire (the ledger counts the first
 as a blow aimed at the body and not the second), nor this encounter's creatures from
 others fought at the same time. It is drawn as "Your part 31%", a bar with a line where
@@ -1065,6 +1070,40 @@ A name over every body in sight within 900 units whose head a ray from the camer
 party), orange for a creature, red for another team, white otherwise; under it a thin bar
 of its health where the frame knows the health and its whole (the squad's, a creature's).
 The cube over the head is gone.
+
+**2026-12-24 (UI-06, `hud_view/world.rs`).** A name is small print in bone on a plate
+(`tag`; the own side's in the blue line, `tag_ally`): the side is the plate's line and the
+ring at the feet, not the colour of the words. Before the name: the picture of the body's
+element where it has one. Under it the health, where known. The name is the table's for a
+creature and a townsman (`creature.<key>.name`, `person.<role>.name`) and for a companion
+(`companion.<preset>.name`). **No two plates cross**: tags are laid out nearest first, and
+one that would lie on a nearer plate (or on the way's mark and its words, 3.5) is lifted
+over it; they are drawn farthest first. A row of stalls reads as a stack, where it was a
+smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
+
+- **A stall** has one tag, over its counter, with a coin before its keeper's name
+  (`Online::stalls`); the body of a keeper who stands at it has none of its own. (The wire
+  has no trade for a stall: the keepers the stage and the cloud post are named for theirs,
+  "Weapon Seller Mara".)
+- **The world's signs** (`Bsp::signs`, read once a map): each board of a signpost within
+  20 m (640 u) and in sight says its place in gold, from the table by the key the map
+  names (`place.smithy.name`; a board that names nothing the table has says nothing), with
+  a chevron of the way its arm points as the frame sees it (left, right, away, back). The
+  boards of one post stack. In sight: nothing in the ray's way but what stands within 40 u
+  of the board itself (its own post).
+- **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
+  body one whole gold line, a companion of the own squad a dashed blue one, the body whose
+  plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
+  (MODELS.md 9), which stays.
+- **The numbers** (13.8): what the own hand dealt in `Style::Big`, with "Weak!" or
+  "Resisted" after it in small print where the blow's element met its match in a creature's
+  own (`Aspects::mult_against`). The zone's `Hit` does not say which ability a blow was of:
+  the client takes the element of the ability the own body was last seen acting, for three
+  seconds (`HudState::cast`), so a bolt still in the air when another spell begins is read
+  as that one. "Blocked" and the minus sign are the table's.
+
+`--report` has `hud_ms`: the mean time a frame the client spent reading the HUD's facts and
+laying it out since the last report (the CPU's part of `[look].max_hud_ms`).
 
 ### 13.5 Proposed numbers, and what is not done
 

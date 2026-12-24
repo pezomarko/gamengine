@@ -393,8 +393,11 @@ pub(crate) fn mark_tags(
     // board's own post).
     let in_sight = |at: Vec3, reach: f32| {
         let dist = (at - camera).length();
+        if dist >= reach {
+            return None;
+        }
         let free = bsp.trace(Hull::Point, camera, at).fraction * dist;
-        (dist < reach && free >= dist - 40.0).then_some(dist)
+        (free >= dist - 40.0).then_some(dist)
     };
     let stalls = online.map_or(&[][..], |o| &o.stalls);
     for stall in stalls {

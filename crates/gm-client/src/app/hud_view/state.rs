@@ -59,23 +59,47 @@ pub(crate) enum Whose {
     Other,
 }
 
+/// One body of the own party in the fight under way: what it did and what was done to it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Line {
+    id: u32,
+    own: bool,
+    /// The damage it dealt to creatures and the healing it is credited for.
+    acted: u64,
+    /// What the creatures aimed at it: what landed and what its block took.
+    blows: u64,
+    /// What the creatures took off it, and what was mended of that.
+    taken: u64,
+    mended: u64,
+}
+
+impl Line {
+    /// Its part, as the ledger counts it (`gm_core::encounter::Entry::part`): its work
+    /// when it acted; one that neither dealt damage nor healed has no part, whatever was
+    /// aimed at it.
+    fn part(&self) -> u64 {
+        if self.acted == 0 {
+            0
+        } else {
+            self.acted + self.blows
+        }
+    }
+}
+
 /// The own part of the fight under way, as the client can count it (START.md 5): the
 /// zone's ledger asks that the player's own work (the damage it dealt, the healing it is
-/// credited for, the blows the creatures aimed at it) be so many per mille of its whole
-/// party's, and tells the true number only with the verdict (`TrialResult::own_part`).
-/// Until then this is an estimate from what every client is told (`FromZone::Hit` and
-/// `Healed`): it cannot tell a swing from a pool of fire (the ledger counts the first as
-/// a blow aimed at the body and not the second), nor an encounter's creatures from
-/// others that are fought at the same time.
+/// credited for, and, once it has done either, the blows the creatures aimed at it) be so
+/// many per mille of its whole party's, and tells the true number only with the verdict
+/// (`TrialResult::own_part`). Until then this is an estimate from what every client is
+/// told (`FromZone::Hit` and `Healed`): it cannot tell a swing from a pool of fire (the
+/// ledger counts the first as a blow aimed at the body and not the second), nor an
+/// encounter's creatures from others that are fought at the same time.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Tally {
     /// The encounter under way, by the name its trial knows (`yard` for `yard#2`).
     pub encounter: Option<String>,
-    own: u64,
-    party: u64,
-    /// What the creatures took off each body of the party, and what was mended of it:
-    /// a healing counts as far as it mends that.
-    hurt: Vec<(u32, u64, u64)>,
+    /// The bodies of the own party that took part, the own among them.
+    lines: Vec<Line>,
 }
 
 impl Tally {
@@ -83,7 +107,7 @@ impl Tally {
     pub(crate) fn engaged(&mut self, name: &str) {
         *self = Tally {
             encounter: Some(name.split('#').next().unwrap_or(name).to_string()),
-            ..Tally::default()
+            lines: Vec::new(),
         };
     }
 
@@ -92,21 +116,25 @@ impl Tally {
         self.encounter = None;
     }
 
-    fn work(&mut self, whose: Whose, amount: u64) {
-        match whose {
-            Whose::Own => {
-                self.own += amount;
-                self.party += amount;
-            }
-            Whose::Party => self.party += amount,
-            _ => {}
+    /// The line of a body of the own party; none for anybody else.
+    fn line(&mut self, (id, whose): (u32, Whose)) -> Option<&mut Line> {
+        if !matches!(whose, Whose::Own | Whose::Party) {
+            return None;
         }
+        if !self.lines.iter().any(|l| l.id == id) {
+            self.lines.push(Line {
+                id,
+                own: whose == Whose::Own,
+                ..Line::default()
+            });
+        }
+        self.lines.iter_mut().find(|l| l.id == id)
     }
 
     /// A blow landed: `amount` came off the target after its block took `absorbed`.
     pub(crate) fn hit(
         &mut self,
-        attacker: Whose,
+        attacker: (u32, Whose),
         target: (u32, Whose),
         amount: u16,
         absorbed: u16,
@@ -114,34 +142,38 @@ impl Tally {
         if self.encounter.is_none() {
             return;
         }
-        let mine = |w: Whose| matches!(w, Whose::Own | Whose::Party);
-        if mine(attacker) && target.1 == Whose::Creature {
-            self.work(attacker, amount as u64);
-        } else if attacker == Whose::Creature && mine(target.1) {
-            self.work(target.1, amount as u64 + absorbed as u64);
-            match self.hurt.iter_mut().find(|h| h.0 == target.0) {
-                Some(h) => h.1 += amount as u64,
-                None => self.hurt.push((target.0, amount as u64, 0)),
+        if target.1 == Whose::Creature {
+            if let Some(line) = self.line(attacker) {
+                line.acted += amount as u64;
             }
+        } else if attacker.1 == Whose::Creature
+            && let Some(line) = self.line(target)
+        {
+            line.blows += amount as u64 + absorbed as u64;
+            line.taken += amount as u64;
         }
     }
 
     /// A healing was given: it counts as far as it mends what the creatures did.
-    pub(crate) fn healed(&mut self, source: Whose, target: u32, amount: u16) {
-        if self.encounter.is_none() || !matches!(source, Whose::Own | Whose::Party) {
+    pub(crate) fn healed(&mut self, source: (u32, Whose), target: u32, amount: u16) {
+        if self.encounter.is_none() || !matches!(source.1, Whose::Own | Whose::Party) {
             return;
         }
-        let Some(h) = self.hurt.iter_mut().find(|h| h.0 == target) else {
+        let Some(hurt) = self.lines.iter_mut().find(|l| l.id == target) else {
             return;
         };
-        let credit = h.1.saturating_sub(h.2).min(amount as u64);
-        h.2 += credit;
-        self.work(source, credit);
+        let credit = hurt.taken.saturating_sub(hurt.mended).min(amount as u64);
+        hurt.mended += credit;
+        if let Some(line) = self.line(source) {
+            line.acted += credit;
+        }
     }
 
     /// The own part, per mille of the party's work; `None` while the party has done none.
     pub(crate) fn part(&self) -> Option<u16> {
-        (self.party > 0).then(|| (self.own * 1000 / self.party) as u16)
+        let party: u64 = self.lines.iter().map(Line::part).sum();
+        let own: u64 = self.lines.iter().filter(|l| l.own).map(Line::part).sum();
+        (party > 0).then(|| (own * 1000 / party) as u16)
     }
 }
 
@@ -274,6 +306,6 @@ impl App {
             return;
         };
         let whose = Self::whose_side(o, me, source);
-        o.hud.tally.healed(whose, target, amount);
+        o.hud.tally.healed((source, whose), target, amount);
     }
 }
