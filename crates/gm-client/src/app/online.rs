@@ -22,6 +22,9 @@ pub(crate) struct Online {
     /// The own script the prediction ran at its last tick (its slot, its first tick, its
     /// end): what tells the sound a cast began or was stopped (`App::predict`).
     pub(super) own_script: Option<(u8, u32, u32)>,
+    /// The action key the prediction's last tick was given (`Input::ability`): a press of
+    /// one is new when it differs.
+    pub(super) own_ability_key: u8,
     pub(super) prev_origin: Vec3,
     pub(super) curr_origin: Vec3,
     pub(super) last_snapshot: Instant,
@@ -118,6 +121,37 @@ fn own_script_of(c: &ClientState) -> Option<(&gm_core::vocab::Ability, u32)> {
     let ability = c.sheet.kit.abilities.get(s.ability as usize)?;
     let elapsed = gm_core::sim::tick_delta(c.tick, s.started).max(0) as u32;
     Some((ability, elapsed))
+}
+
+/// The slot a tick's input newly presses, as the mover reads it (`gm_core::sim::mover`'s
+/// own order: an action key, the primary in hand, the secondary, the four actives), for a
+/// press the prediction refused: a key held from the tick before is no new press.
+fn pressed_slot(
+    kit: &gm_core::build::Kit,
+    m: &gm_core::sim::Mover,
+    input: &gm_core::sim::Input,
+    keys_before: u16,
+    key_before: u8,
+) -> Option<u8> {
+    use gm_core::sim::buttons;
+    let pressed = input.buttons & !keys_before;
+    if input.ability > 0 && (input.ability as usize) <= kit.actives.len() {
+        return kit.actives[input.ability as usize - 1].filter(|_| input.ability != key_before);
+    }
+    if pressed & buttons::PRIMARY != 0 {
+        return m.in_hand(kit);
+    }
+    if pressed & buttons::SECONDARY != 0 && kit.mode != gm_core::vocab::Mode::Fps {
+        return kit.secondary;
+    }
+    let actives = [
+        buttons::ABILITY1,
+        buttons::ABILITY2,
+        buttons::ABILITY3,
+        buttons::ABILITY4,
+    ];
+    let i = actives.iter().position(|b| pressed & b != 0)?;
+    kit.actives[i]
 }
 
 /// The own body's stance as the frame draws it (LOOK.md 13): what the zone says of it,
@@ -327,6 +361,7 @@ pub(super) fn online(
         build_name: String::new(),
         accumulator: 0.0,
         own_script: None,
+        own_ability_key: 0,
         prev_origin: sim.curr.origin,
         curr_origin: sim.curr.origin,
         last_snapshot: Instant::now(),
@@ -1931,6 +1966,9 @@ impl App {
             let (ahead, right) = gm_core::movement::yaw_vectors(input.yaw);
             self.view.wish = ahead * input.forward + right * input.side;
             let before = c.mover.mv.origin;
+            // What a refused press needs: the statuses and the keys before the tick.
+            let (silenced, keys_before) = (c.mover.statuses.silenced(), c.mover.buttons_prev);
+            let key_before = std::mem::replace(&mut o.own_ability_key, input.ability);
             let datagram = c.local_tick(bsp, input);
             own_actions.extend(c.actions.iter().copied());
             own_ticks.resize(own_actions.len(), c.tick);
@@ -1947,6 +1985,16 @@ impl App {
                 if let Some((slot, started, _)) = script {
                     own_casts.push((started, OwnCast::Began(slot)));
                 }
+            }
+            // A new press of an elemental cast the prediction refused because the body is
+            // Silenced (`try_activate`): the status's `refused` (SOUND.md 3).
+            if silenced
+                && script.map(|s| s.1) == o.own_script.map(|s| s.1)
+                && let Some(slot) =
+                    pressed_slot(&c.sheet.kit, &c.mover, &input, keys_before, key_before)
+                && c.sheet.kit.elemental.get(slot as usize) == Some(&true)
+            {
+                own_casts.push((c.tick, crate::sound::cues::OwnCast::Refused(slot)));
             }
             o.own_script = script;
             if c.mover.mv.on_ground {
@@ -2555,6 +2603,7 @@ impl App {
                 .collect();
             // The own casts' first ticks and cuts, then what was let go (SOUND.md 3).
             self.sound.own_casts(&predicted.own_casts);
+            self.sound.own_status(c.mover.statuses.mask());
             self.sound.own(
                 self.clock.started.elapsed().as_secs_f32(),
                 me,

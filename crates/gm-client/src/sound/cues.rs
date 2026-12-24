@@ -48,6 +48,8 @@ const BODY_REACH: f32 = 48.0;
 pub const CUES_PER_FRAME: usize = 8;
 /// A body's own sounds vary their pitch by this much either way (SOUND.md 3.1).
 const SPREAD: f32 = 0.08;
+/// No beat: a body's own sound or a screen's (`Heard::beat`).
+pub const NO_BEAT: u8 = u8::MAX;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -78,6 +80,8 @@ pub struct Sample {
     /// A projectile's or an area's ability, as an index into its owner's kit (`def`): known
     /// to this client only for its own body's things.
     pub def: u32,
+    /// A body's statuses, a bit each (`EntityState::status`, `Status::index`).
+    pub status: u32,
 }
 
 /// The own body this frame.
@@ -121,6 +125,8 @@ pub enum Struck {
 pub enum OwnCast {
     Began(u8),
     Stopped(u8),
+    /// A press of this slot the prediction refused while the body was Silenced.
+    Refused(u8),
 }
 
 /// One sound to start.
@@ -144,6 +150,9 @@ pub struct Heard {
     /// The voice's name, when a later beat may stop it (its line's `stop`, SOUND.md 2.1):
     /// what `Sound` starts it by; 0: it runs out.
     pub voice: u32,
+    /// The beat it is a line of (`Beat as u8`; `NO_BEAT` for a body's own sound or a
+    /// screen's): what the report counts beside the patches (review RA1, M3).
+    pub beat: u8,
     /// Which rule made it, for the trace (`--sound-trace`, CLIENT.md 9.1).
     #[cfg(not(target_arch = "wasm32"))]
     pub rule: Rule,
@@ -178,6 +187,14 @@ pub enum Rule {
     OwnCut,
     /// Another body's cast cut: its stance left the cast before it could have let it go.
     CastCut,
+    /// A status landed or ended on a body (its bit), on the own body (its prediction's).
+    Status,
+    OwnStatus,
+    /// A guard's window opened, or closed on nothing: another body's, the own body's.
+    Guard,
+    OwnGuard,
+    /// The own press refused by a status (a cast while Silenced).
+    OwnRefused,
     /// The own bolt's drawn flight ended on the world or a body.
     OwnBoltEnd,
     /// The zone's word on the own body: a stagger, a death.
@@ -211,6 +228,11 @@ impl Rule {
             Rule::OwnCast => "own-cast",
             Rule::OwnCut => "own-cut",
             Rule::CastCut => "cast-cut",
+            Rule::Status => "status",
+            Rule::OwnStatus => "own-status",
+            Rule::Guard => "guard",
+            Rule::OwnGuard => "own-guard",
+            Rule::OwnRefused => "own-refused",
             Rule::OwnBoltEnd => "own-bolt-end",
             Rule::OwnStagger => "own-stagger",
             Rule::OwnDeath => "own-death",
@@ -231,7 +253,9 @@ impl Rule {
             | Rule::Landing
             | Rule::Step
             | Rule::WordHit
-            | Rule::CastCut => "body",
+            | Rule::CastCut
+            | Rule::Status
+            | Rule::Guard => "body",
             Rule::BoltMade | Rule::BoltGone => "bolt",
             Rule::AreaMade => "area",
             Rule::Screen => "screen",
@@ -257,6 +281,9 @@ struct Seen {
     parry_since: Option<f32>,
     /// A body's cast: the tick of its first `CAST` sample, and its ability.
     cast_since: Option<(u32, Of)>,
+    /// Its statuses, a bit each; whether its parry was heard to close on nothing.
+    status: u32,
+    whiffed: bool,
     kind: Kind,
     /// A projectile that is the zone's copy of a shot the own prediction made: heard as it
     /// was let go and where its drawn flight ended (FEEL.md 3.4), so silent itself.
@@ -283,6 +310,8 @@ impl Seen {
             peak_z: s.pos.z,
             parry_since: (s.anim == anim::PARRY).then_some(at),
             cast_since: None,
+            status: s.status,
+            whiffed: false,
             kind: s.kind,
             predicted,
             acting: s.acting,
@@ -296,6 +325,10 @@ impl Seen {
 #[derive(Clone, Copy, Debug)]
 struct OwnSeen {
     anim: u8,
+    /// The zone's tick its word on the own body turned to `PARRY`, and whether that window
+    /// was heard to close on nothing; its statuses as its prediction has them.
+    parry_since: Option<u32>,
+    whiffed: bool,
     air_since: Option<f32>,
     peak_z: f32,
     travel: f32,
@@ -332,6 +365,8 @@ pub struct Scene {
     /// The frame clock (`own`'s `now`), and when an own bolt's drawn flight last ended.
     now: f32,
     landed_at: f32,
+    /// The own body's statuses, as its prediction had them last frame.
+    own_mask: Option<u32>,
     heard: Vec<Heard>,
     /// Voices a later beat may stop (SOUND.md 2.1's `stop`): those started (`kept`), those
     /// asked for this frame (`asked`, kept once `take` starts them), and those to stop now.
@@ -377,6 +412,7 @@ impl Scene {
             own_areas: Vec::new(),
             now: 0.0,
             landed_at: f32::NEG_INFINITY,
+            own_mask: None,
             heard: Vec::new(),
             kept: Vec::new(),
             asked: Vec::new(),
@@ -399,6 +435,7 @@ impl Scene {
         self.shot = None;
         self.own_cast = None;
         self.own_areas.clear();
+        self.own_mask = None;
         self.heard.clear();
         self.kept.clear();
         self.asked.clear();
@@ -425,6 +462,7 @@ impl Scene {
             most: 0,
             layer: false,
             voice: 0,
+            beat: NO_BEAT,
             #[cfg(not(target_arch = "wasm32"))]
             rule,
         });
@@ -485,6 +523,7 @@ impl Scene {
             most: line.most,
             layer: false,
             voice,
+            beat: beat as u8,
             #[cfg(not(target_arch = "wasm32"))]
             rule,
         };
@@ -558,6 +597,9 @@ impl Scene {
                             s.id,
                             s.owner,
                         );
+                        // Its flight, heard from where it left (a voice does not follow its
+                        // source), stopped where it ends (its line's `stop`).
+                        self.beat(Rule::BoltMade, Beat::Travel, of, maker, from, s.id, s.owner);
                     }
                 }
                 // An area is a spell's release where it lands; one a bolt makes where it
@@ -678,6 +720,30 @@ impl Scene {
         if s.anim == anim::CAST && seen.anim != anim::CAST {
             seen.cast_since = Some((s.tick, acted));
         }
+        // A status heard by its bit (SOUND.md 2.1): its set's `mark` as it lands, `ends` as it
+        // goes, whatever laid it.
+        if s.status != seen.status {
+            self.statuses(Rule::Status, seen.status, s.status, here, s.id);
+            seen.status = s.status;
+        }
+        // A parry's window: it opens (`open`), and one not closed at once by a blow it met
+        // (`parried`, below) closed on nothing (`whiff`), heard once it has run so long.
+        let guard = self.book.parry();
+        if s.anim == anim::PARRY && seen.anim != anim::PARRY {
+            seen.whiffed = false;
+            let maker = Maker::Verb(GUARD);
+            self.beat(Rule::Guard, Beat::Open, guard, maker, here, s.id, s.id);
+        }
+        if seen.anim == anim::PARRY
+            && !seen.whiffed
+            && seen
+                .parry_since
+                .is_some_and(|since| at - since >= PARRY_LANDED_SECS)
+        {
+            seen.whiffed = true;
+            let maker = Maker::Verb(GUARD);
+            self.beat(Rule::Guard, Beat::Whiff, guard, maker, here, s.id, s.id);
+        }
         if s.anim != seen.anim {
             match (seen.anim, s.anim) {
                 // A swing is heard as the blow begins, from whatever came before it (the
@@ -719,7 +785,7 @@ impl Scene {
                 self.beat(
                     Rule::ParryMet,
                     Beat::Parried,
-                    Of::Unknown,
+                    guard,
                     maker,
                     here,
                     s.id,
@@ -817,6 +883,8 @@ impl Scene {
             let anim = anims.last().map_or(anim::IDLE, |&(_, a)| a);
             self.own = Some(OwnSeen {
                 anim,
+                parry_since: None,
+                whiffed: false,
                 air_since: (!o.on_ground).then_some(now),
                 peak_z: o.pos.z,
                 travel: 0.0,
@@ -839,7 +907,11 @@ impl Scene {
                     self.acted = Some(ability);
                     self.strikes.push((ability, active_from));
                 }
-                Action::ParryOpened => {}
+                Action::ParryOpened => {
+                    let of = self.book.guard().map_or(Of::Unknown, Of::Kit);
+                    let maker = Maker::Verb(GUARD);
+                    self.beat(Rule::OwnGuard, Beat::Open, of, maker, None, o.id, o.id);
+                }
                 Action::Fire { ability, .. } => {
                     if self.shots.len() == SHOTS_KEPT {
                         self.shots.remove(0);
@@ -850,6 +922,7 @@ impl Scene {
                     let maker = Maker::Verb(PROJECTILE);
                     let of = Of::Kit(ability);
                     self.beat(Rule::OwnShot, beat, of, maker, None, o.id, o.id);
+                    self.beat(Rule::OwnShot, Beat::Travel, of, maker, None, o.id, o.id);
                 }
                 Action::Area { ability, .. } => {
                     self.acted = Some(ability);
@@ -868,12 +941,28 @@ impl Scene {
         }
         // What the zone said of it: a stagger, a death. (Its hurts and a parry that met a
         // blow are the zone's words of them, heard on the drawn blow: `struck`.)
-        for &(_, a) in anims {
+        for &(tick, a) in anims {
+            // The own parry's window by the zone's word: one that ran so long met nothing
+            // (one that met a blow is the zone's word of it, `struck`).
+            if own.anim == anim::PARRY
+                && !own.whiffed
+                && own.parry_since.is_some_and(|since| {
+                    gm_core::sim::tick_delta(tick, since) as f32 * self.dt >= PARRY_LANDED_SECS
+                })
+            {
+                own.whiffed = true;
+                let of = self.book.guard().map_or(Of::Unknown, Of::Kit);
+                let maker = Maker::Verb(GUARD);
+                self.beat(Rule::OwnGuard, Beat::Whiff, of, maker, None, o.id, o.id);
+            }
             if a != own.anim {
                 match a {
                     anim::STAGGER => self.cue(Rule::OwnStagger, Cue::Stagger, None, o.id),
                     anim::DEAD => self.cue(Rule::OwnDeath, Cue::Death, None, o.id),
                     _ => {}
+                }
+                if a == anim::PARRY {
+                    (own.parry_since, own.whiffed) = (Some(tick), false);
                 }
                 own.anim = a;
             }
@@ -911,6 +1000,31 @@ impl Scene {
         self.own = Some(own);
     }
 
+    /// The own body's statuses this frame, as its prediction has them: each bit that came is
+    /// its status's `mark`, each that went its `ends`, at the listener (SOUND.md 2.1).
+    pub fn own_status(&mut self, mask: u32) {
+        let me = self.own_id.unwrap_or(0);
+        if let Some(was) = self.own_mask.replace(mask)
+            && was != mask
+        {
+            self.statuses(Rule::OwnStatus, was, mask, None, me);
+        }
+    }
+
+    /// The beats of the statuses whose bits changed from `was` to `now` on `whose`.
+    fn statuses(&mut self, rule: Rule, was: u32, now: u32, at: Option<Vec3>, whose: u32) {
+        for i in 0..gm_core::vocab::Status::ALL.len() as u8 {
+            let bit = 1u32 << i;
+            let beat = match (was & bit != 0, now & bit != 0) {
+                (false, true) => Beat::Mark,
+                (true, false) => Beat::Ends,
+                _ => continue,
+            };
+            let maker = Maker::Verb(MELEE);
+            self.beat(rule, beat, Of::Status(i), maker, at, whose, whose);
+        }
+    }
+
     /// The beat the own body lets a cast go by: its `release` where its row names a set
     /// (SOUND.md 3: its `cast` was its first tick), and the cast let go; else its `cast`,
     /// heard as it is let go, as the verbs' sets have always been heard.
@@ -943,6 +1057,11 @@ impl Scene {
                     self.own_cast = Some((slot, false));
                     let maker = Maker::First(PROJECTILE);
                     self.beat(Rule::OwnCast, Beat::Cast, of, maker, None, me, me);
+                }
+                OwnCast::Refused(_) => {
+                    let of = Of::Status(gm_core::vocab::Status::Silence.index());
+                    let maker = Maker::Verb(MELEE);
+                    self.beat(Rule::OwnRefused, Beat::Refused, of, maker, None, me, me);
                 }
                 OwnCast::Stopped(slot) => {
                     if self.own_cast == Some((slot, false)) {
@@ -1055,7 +1174,14 @@ impl Scene {
                 .get(&by)
                 .map_or(Of::Unknown, |o| Of::acting(o.acting))
         };
-        self.beat(rule, Beat::Hit, of, Maker::First(MELEE), at, key, by);
+        // A body an area caught (a row that names a set): its `caught`, at most as many as its
+        // line says, the nearest (SOUND.md 3).
+        let beat = if self.book.named(of) && self.book.catches(of) {
+            Beat::Caught
+        } else {
+            Beat::Hit
+        };
+        self.beat(rule, beat, of, Maker::First(MELEE), at, key, by);
     }
 
     /// The frame's cues, no more than a frame's worth: the nearest, by selection (a
@@ -1183,6 +1309,7 @@ mod tests {
             shot: 0,
             acting: 0,
             def: 0,
+            status: 0,
         }
     }
 
@@ -1409,6 +1536,7 @@ mod tests {
             shot: 0,
             acting: 0,
             def: 0,
+            status: 0,
         };
         s.sample(bolt(2, 300.0));
         let h = s.take(o);
@@ -1537,6 +1665,7 @@ mod tests {
             shot: 0,
             acting: 0,
             def: 0,
+            status: 0,
         };
         s.sample(area(191, 1, true));
         s.sample(area(192, 1, false));

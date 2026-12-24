@@ -5,7 +5,7 @@
 //! knows no set and hears no ability's beat (CONTENT.md 1.4).
 
 use gm_core::build::{ContentPack, Kit, script_duration};
-use gm_core::vocab::{Trigger, Verb};
+use gm_core::vocab::{Guard, Trigger, Verb};
 use gm_model::manifest::Manifest;
 use gm_model::sound::{BEATS, Beat, Cue, RATE, VERBS, samples, verb_index};
 
@@ -42,6 +42,8 @@ struct Known {
     cast: u32,
     /// Its first step is a bolt that bursts into an area where it meets something.
     bursts: bool,
+    /// Its first step is a parry (the guard whose stance is `PARRY`).
+    parry: bool,
 }
 
 /// Whose a beat is: an ability of the zone's pack (`acting`: its id, from 1), a slot of the
@@ -50,6 +52,9 @@ struct Known {
 pub enum Of {
     Pack(u16),
     Kit(u8),
+    /// A status, by its index in `gm_core::vocab::Status::ALL`: its beats are its own set's
+    /// (`status/<name>`), whoever laid it (SOUND.md 2.1).
+    Status(u8),
     Unknown,
 }
 
@@ -82,7 +87,12 @@ pub struct Book {
     kit: Vec<u16>,
     /// The own kit's guard (its parry's slot).
     guard: Option<u8>,
+    /// The set of each status (`status/<name>`), by `Status::ALL`'s order.
+    statuses: [Option<u16>; STATUSES],
 }
+
+/// The statuses a set may be of.
+const STATUSES: usize = gm_core::vocab::Status::ALL.len();
 
 impl Book {
     /// The manifest's sets, resolved for the zone's pack when there is one. Lines that name a
@@ -129,6 +139,9 @@ impl Book {
         for (v, name) in VERBS.iter().enumerate() {
             book.verbs[v] = index(&format!("verb/{name}"));
         }
+        for (i, status) in gm_core::vocab::Status::ALL.iter().enumerate() {
+            book.statuses[i] = index(&format!("status/{}", status.name()));
+        }
         if let Some(pack) = pack {
             book.pack = pack
                 .abilities
@@ -147,6 +160,7 @@ impl Book {
                         },
                         bursts: matches!(first, Some(Verb::Projectile(p))
                             if p.on_hit.iter().any(|t| matches!(t, Trigger::Area(_)))),
+                        parry: matches!(first, Some(Verb::Guard(Guard::Parry(_)))),
                     }
                 })
                 .collect();
@@ -176,7 +190,7 @@ impl Book {
         let id = match of {
             Of::Pack(id) => id,
             Of::Kit(slot) => *self.kit.get(slot as usize)?,
-            Of::Unknown => return None,
+            Of::Status(_) | Of::Unknown => return None,
         };
         self.pack.get((id as usize).checked_sub(1)?)
     }
@@ -192,6 +206,22 @@ impl Book {
     /// heard by the verbs' sets keeps the rules those sets are the sound of (today's).
     pub fn named(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.set.is_some())
+    }
+
+    /// The ability another body's `PARRY` stance is of: the pack's one parry (no `acting`
+    /// goes with the stance, and only a parry's guard is drawn so), else nobody known.
+    pub fn parry(&self) -> Of {
+        let mut parries = self.pack.iter().enumerate().filter(|(_, k)| k.parry);
+        match (parries.next(), parries.next()) {
+            (Some((i, _)), None) => Of::Pack(i as u16 + 1),
+            _ => Of::Unknown,
+        }
+    }
+
+    /// Whether an ability's hits are an area's (its first step an area, or a bolt that
+    /// bursts into one): the bodies it catches are heard as its `caught`.
+    pub fn catches(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.verb == AREA || k.bursts)
     }
 
     /// Whether an ability is a bolt that bursts into an area (the Fireball).
@@ -210,6 +240,10 @@ impl Book {
     /// seconds), 1 for what is no cast.
     pub fn line(&self, of: Of, beat: Beat, maker: Maker, dt: f32) -> Option<Line> {
         let known = self.known(of);
+        if let Of::Status(i) = of {
+            let set = (*self.statuses.get(i as usize)?)?;
+            return *self.sets.get(set as usize)?.get(beat as usize)?;
+        }
         let set = match known.and_then(|k| k.set) {
             Some(set) => set,
             None => {
@@ -323,6 +357,7 @@ mod tests {
             shot: 0,
             acting,
             def: 0,
+            status: 0,
         }
     }
 
@@ -878,6 +913,190 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The manifest with the first kit's other beats as test sets (AP6a): an area's catch
+    /// (three at most), a parry's window, a status landing and ending, a refused cast, a
+    /// bolt's flight stopped where it ends.
+    fn beat_sets() -> Manifest {
+        let mut m = cast_sets(&[]);
+        let set = |key: &str, lines: Vec<SoundLine>| SoundSetEntry {
+            key: key.into(),
+            lines,
+        };
+        m.sounds.push(set(
+            "test/cone",
+            vec![SoundLine {
+                most: 3,
+                ..line("caught", "impact", 1.2, 0.6)
+            }],
+        ));
+        m.sounds.push(set(
+            "test/guard",
+            vec![
+                line("open", "swing", 1.6, 0.3),
+                line("parried", "parry", 1.0, 1.0),
+                line("whiff", "swing", 0.8, 0.25),
+            ],
+        ));
+        m.sounds.push(set(
+            "status/haste",
+            vec![
+                line("mark", "chime", 1.2, 0.8),
+                line("ends", "blip", 1.2, 0.5),
+            ],
+        ));
+        m.sounds.push(set(
+            "status/silence",
+            vec![line("refused", "click", 1.3, 0.5)],
+        ));
+        m.sounds.push(set(
+            "test/flight",
+            vec![
+                line("release", "launch", 0.75, 1.0),
+                SoundLine {
+                    stop: vec!["impact".into(), "impact_body".into()],
+                    ..line("travel", "cast", 0.55, 0.45)
+                },
+                line("impact", "burst", 0.8, 1.0),
+            ],
+        ));
+        for (key, set) in [
+            ("flame_burst", "test/cone"),
+            ("parry", "test/guard"),
+            ("fireball", "test/flight"),
+        ] {
+            m.abilities.iter_mut().find(|a| a.key == key).unwrap().sound = Some(set.into());
+        }
+        m
+    }
+
+    /// SOUND.md 3 (AP6a), one rule a scene: the bodies an area caught (its row's `caught`,
+    /// the nearest three of four); a status heard by its bit, landing and ending, on another
+    /// body and on the own one; another body's parry window opened, and closed on nothing
+    /// once it ran 0.25 s, or met (its `parried`, no whiff); the own window opened from the
+    /// prediction and its whiff by the zone's word; a cast refused while Silenced; a bolt's
+    /// flight heard as it is let go and stopped where it bursts.
+    #[test]
+    fn the_first_kit_s_other_beats_are_heard_by_their_rules() {
+        use crate::sound::cues::{OwnCast, Rule, Struck};
+        use gm_core::vocab::Status;
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).unwrap() as u16 + 1;
+        let book = Book::new(Some(&beat_sets()), Some(&pack));
+        let heard = |s: &mut Scene| {
+            s.take(Vec3::ZERO)
+                .iter()
+                .map(|h| (h.rule, h.cue))
+                .collect::<Vec<_>>()
+        };
+        // Caught: four bodies by a Flame Burst's words, three heard, the nearest.
+        let mut s = Scene::new(DT);
+        s.book = book.clone();
+        s.sample(body(3, 1, 0.0, anim::CAST, id("flame_burst")));
+        for (i, x) in [400.0, 100.0, 300.0, 200.0].into_iter().enumerate() {
+            let on = 10 + i as u32;
+            s.sample(body(on, 1, x, anim::IDLE, 0));
+            let at = Vec3::new(x, 0.0, 32.0);
+            s.struck(Struck::Body {
+                id: on,
+                by: 3,
+                at,
+                tick: 20,
+            });
+        }
+        let caught = s.take(Vec3::ZERO);
+        let xs: Vec<f32> = caught.iter().map(|h| h.at.unwrap().x).collect();
+        assert_eq!(xs, [100.0, 200.0, 300.0], "{:?}", heard(&mut s));
+        assert!(
+            caught
+                .iter()
+                .all(|h| h.cue == Cue::Impact && h.rule == Rule::WordHit)
+        );
+        // A status by its bit: Quickened lands on a body and ends; on the own body too.
+        let haste = 1u32 << Status::Haste.index();
+        let mut s = Scene::new(DT);
+        s.book = book.clone();
+        s.sample(body(5, 1, 100.0, anim::IDLE, 0));
+        s.sample(Sample {
+            status: haste,
+            ..body(5, 2, 100.0, anim::IDLE, 0)
+        });
+        assert_eq!(heard(&mut s), [(Rule::Status, Cue::Chime)]);
+        s.sample(body(5, 3, 100.0, anim::IDLE, 0));
+        assert_eq!(heard(&mut s), [(Rule::Status, Cue::Blip)]);
+        s.own(0.0, me(), &[], &[]);
+        s.own_status(0);
+        s.own_status(haste);
+        s.own_status(haste);
+        s.own_status(0);
+        assert_eq!(
+            heard(&mut s),
+            [(Rule::OwnStatus, Cue::Chime), (Rule::OwnStatus, Cue::Blip)]
+        );
+        // Another body's parry: opened, and run on: its whiff at 0.25 s; met: its parried.
+        s.sample(body(6, 1, 150.0, anim::IDLE, 0));
+        s.sample(body(6, 2, 150.0, anim::PARRY, 0));
+        assert_eq!(heard(&mut s), [(Rule::Guard, Cue::Swing)]);
+        s.sample(body(6, 12, 150.0, anim::PARRY, 0));
+        assert!(heard(&mut s).is_empty(), "0.16 s: not yet");
+        s.sample(body(6, 20, 150.0, anim::PARRY, 0));
+        s.sample(body(6, 30, 150.0, anim::PARRY, 0));
+        assert_eq!(heard(&mut s), [(Rule::Guard, Cue::Swing)], "once");
+        s.sample(body(6, 40, 150.0, anim::IDLE, 0));
+        s.sample(body(6, 41, 150.0, anim::PARRY, 0));
+        s.sample(body(6, 45, 150.0, anim::IDLE, 0));
+        assert_eq!(
+            heard(&mut s),
+            [(Rule::Guard, Cue::Swing), (Rule::ParryMet, Cue::Parry)]
+        );
+        // The own window: opened by the prediction; its whiff by the zone's word.
+        let build = gm_core::build::Build {
+            guard: Some(pack.find("parry").unwrap()),
+            ..test_content::phase2_build(&pack)
+        };
+        let sheet = gm_core::build::Sheet::new(build, &pack, 0);
+        s.book.kit(&sheet.kit);
+        assert!(sheet.kit.guard.is_some());
+        s.own(1.0, me(), &[], &[(70, Action::ParryOpened)]);
+        assert_eq!(heard(&mut s), [(Rule::OwnGuard, Cue::Swing)]);
+        s.own(1.1, me(), &[(72, anim::PARRY)], &[]);
+        s.own(1.2, me(), &[(80, anim::PARRY)], &[]);
+        assert!(heard(&mut s).is_empty());
+        s.own(1.3, me(), &[(89, anim::PARRY), (100, anim::IDLE)], &[]);
+        assert_eq!(heard(&mut s), [(Rule::OwnGuard, Cue::Swing)]);
+        // A cast refused while Silenced.
+        s.own_casts(&[(110, OwnCast::Refused(0))]);
+        assert_eq!(heard(&mut s), [(Rule::OwnRefused, Cue::Click)]);
+        // A Fireball's flight: heard as it leaves, stopped where it bursts (by its area).
+        let mut s = Scene::new(DT);
+        s.book = book.clone();
+        s.sample(body(3, 1, 0.0, anim::CAST, id("fireball")));
+        s.sample(Sample {
+            kind: Kind::Projectile,
+            owner: 3,
+            harmful: true,
+            dir: Vec3::X,
+            ..body(41, 30, 300.0, 0, 0)
+        });
+        let flight = s.take(Vec3::ZERO);
+        assert_eq!(
+            flight.iter().map(|h| h.cue).collect::<Vec<_>>(),
+            [Cue::Launch, Cue::Cast]
+        );
+        s.removed(41, &|_, _| true);
+        s.sample(Sample {
+            kind: Kind::Area,
+            owner: 3,
+            harmful: true,
+            ..body(50, 40, 900.0, 0, 0)
+        });
+        assert_eq!(
+            heard(&mut s),
+            [(Rule::AreaMade, Cue::Burst)],
+            "once, by its area"
+        );
+        assert_eq!(s.stops(), [(flight[1].voice, Cue::Cast)]);
     }
 
     /// Review RA1, finding M1 (its test `ra1_a_layer_is_heard_without_its_line`, made to

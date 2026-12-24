@@ -211,17 +211,17 @@ the client hears them yet (3 says from what):
 |---|---|---|
 | `windup`, `strike`, `recovery` | a blow's wind-up begins; it strikes (the swing's first tick); its recovery | the strike |
 | `cast`, `release` | a spell's cast begins; it is let go (a bolt leaves, an area lands, a move goes) | both |
-| `travel` | a bolt in flight | not yet |
+| `travel` | a bolt in flight: started as it is let go, from where it left (a voice does not follow its source), stopped by its line's `stop` | yes |
 | `impact`, `impact_body` | a bolt or an area met the world (or ended where what it met is not known); a bolt met a body, heard where it ended | both |
-| `hit`, `caught` | the zone's word that a blow took health, on the drawn blow; each body an area caught, from its word | the hit |
-| `mark`, `pulse`, `ends` | a status lands; a lasting status's pulse (a Burn's); it ends | not yet |
-| `cut`, `refused` | a cast cut off before its release; a press refused | the cut |
-| `open`, `parried`, `whiff` | a guard's window opens; it turned a blow; it closed on nothing | the parried |
+| `hit`, `caught` | the zone's word that a blow took health, on the drawn blow; each body an area caught, from its word (a row that names a set, whose first step is an area or a bolt that bursts into one) | both |
+| `mark`, `pulse`, `ends` | a status lands; a lasting status's pulse (a Burn's); it ends: by the status's bit, whatever laid it (another body's mask in its samples, the own body's prediction), its own set's (`status/<name>`) | the mark and the end |
+| `cut`, `refused` | a cast cut off before its release; a press refused (the own body only: an elemental cast its prediction refused while Silenced, `status/silence`'s) | both |
+| `open`, `parried`, `whiff` | a guard's window opens (another body's `PARRY` stance's first sample, the own prediction's `ParryOpened`); it turned a blow; it closed on nothing (still `PARRY` 0.25 s on: another's by its samples, the own by the zone's word) | all three |
 
-A beat no cue makes yet is read, checked and kept in the manifest, and plays nothing: the
-next packages make the cues (A1 10.2: `windup`, `recovery`, `travel`, `caught`, `mark`,
-`pulse`, `ends`, `cut`, `refused`, `open` and `whiff` are P6's new cues, the marks' look and
-the Burn's pulse by its tick P12's).
+A beat no cue makes yet is read, checked and kept in the manifest, and plays nothing:
+`windup`, `recovery` (the blow's cues, with the Soldier's kit) and `pulse` (a Burn's, told
+by its tick: P12). Another body's `PARRY` is heard by the pack's one parry (no `acting`
+comes with the stance, and only a parry's guard is drawn so), else by the guard's set.
 
 A line (`<beat> = { patch = "...", ... }`):
 

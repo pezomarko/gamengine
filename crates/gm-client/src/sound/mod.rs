@@ -118,6 +118,7 @@ pub(crate) fn read_tracks(
                 shot,
                 acting: e.acting,
                 def,
+                status: e.status,
             });
             if first {
                 saw[e.spawn.kind() as usize] += 1;
@@ -173,6 +174,9 @@ pub struct Sound {
     #[cfg(target_arch = "wasm32")]
     web: web::Audio,
     pub counts: Counts,
+    /// What was started by beat (a line's or a layer's, `gm_model::sound::Beat`'s order):
+    /// what a set chooses the patch of, counted as the events they are (review RA1, M3).
+    pub beats: [u32; gm_model::sound::BEATS],
     /// Cues that could not be started (no device, or the browser not yet allowed).
     pub dropped: u32,
     started: u32,
@@ -235,6 +239,7 @@ impl Sound {
             #[cfg(target_arch = "wasm32")]
             web: web::Audio::new(Arc::new(rendered)),
             counts: Counts::default(),
+            beats: [0; gm_model::sound::BEATS],
             dropped: 0,
             started: 0,
             volume,
@@ -325,6 +330,14 @@ impl Sound {
         };
         self.started = self.started.wrapping_add(1);
         self.counts.0[heard.cue as usize] += 1;
+        // (A layer is its line's beat, not another event.)
+        if let Some(n) = self
+            .beats
+            .get_mut(heard.beat as usize)
+            .filter(|_| !heard.layer)
+        {
+            *n += 1;
+        }
         // (The native mixer plays a step of 0.25 to 4 and the browser what it is given: a
         // set's charge over a cast of a tick or two is the same step in both.)
         let pitch = if heard.vary > 0.0 {
@@ -370,6 +383,11 @@ impl Sound {
     /// (`App::predict`): a cast's first tick, a cast cut (`Scene::own_casts`).
     pub fn own_casts(&mut self, events: &[(u32, cues::OwnCast)]) {
         self.scene.own_casts(events);
+    }
+
+    /// The own body's statuses this frame, as its prediction has them (`Scene::own_status`).
+    pub fn own_status(&mut self, mask: u32) {
+        self.scene.own_status(mask);
     }
 
     /// The own body's prediction this frame: its tick, and the ability of the script it
@@ -442,6 +460,7 @@ impl Sound {
                 most: 0,
                 layer: false,
                 voice: 0,
+                beat: cues::NO_BEAT,
                 #[cfg(not(target_arch = "wasm32"))]
                 rule: cues::Rule::Screen,
             },
@@ -544,6 +563,9 @@ impl Sound {
             self.counts.of(Cue::Chime),
             self.patches_hash,
         );
+        for (beat, n) in gm_model::sound::Beat::ALL.iter().zip(self.beats) {
+            line.push_str(&format!(" b_{}={n}", beat.name()));
+        }
         line.push_str(&format!(
             " saw_bodies={} saw_bolts={} saw_areas={}",
             self.saw[0], self.saw[1], self.saw[2]
