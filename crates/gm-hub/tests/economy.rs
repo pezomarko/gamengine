@@ -1668,7 +1668,7 @@ async fn the_ladder_opens_its_cells_in_order() {
 }
 
 /// START.md 5: a stage pays once, at its first pass: the Yard 1 silver; the Hall 2
-/// silver, 3 kits (to the stack's cap) and the shot of the firearm in hand filled (30
+/// silver, the kits filled up to 3 and the shot of the firearm in hand to its cap (30
 /// and 20 silver until the owner's scale of 2026-12-24, ECONOMY.md 12). A pass reported
 /// again pays nothing and keeps the faster time; the books stay sound.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1719,9 +1719,9 @@ async fn a_stage_pays_its_reward_once() {
             .await
             .unwrap();
     assert_eq!(secs, 25);
-    // The Hall, with four kits carried (the cap is five) and a musket in hand with
+    // The Hall, with two kits carried (it fills them to three) and a musket in hand with
     // seven balls: one kit, the balls to thirty.
-    econ.grant_stack(me, "kit", 4).await.unwrap();
+    econ.grant_stack(me, "kit", 2).await.unwrap();
     econ.grant_stack(me, "ball", 7).await.unwrap();
     let parts = ["core/iron".to_string(), "frame/oak".to_string()];
     let musket = econ.grant_item(me, "musket", &parts, None).await.unwrap();
@@ -1741,7 +1741,7 @@ async fn a_stage_pays_its_reward_once() {
     );
     let (silver, items) = econ.inventory(me).await.unwrap();
     assert_eq!(silver, 3);
-    assert_eq!((stack(&items, "kit"), stack(&items, "ball")), (5, 30));
+    assert_eq!((stack(&items, "kit"), stack(&items, "ball")), (3, 30));
     let ledger: Vec<(i64, i64)> =
         sqlx::query_as("select amount, ref from coin_ledger where reason = 'journey' order by id")
             .fetch_all(econ_pool(&econ))
@@ -1766,8 +1766,8 @@ async fn a_stage_pays_its_reward_once() {
         }
     );
     assert_eq!(stack(&econ.inventory(other).await.unwrap().1, "kit"), 3);
-    // A full stack of kits (a new character holds 3 of 5 and may have bought two): the
-    // kits that do not fit are not paid, and the rest of the reward is, never refused.
+    // More kits than the Hall's three (a new character holds 3 and may have bought two):
+    // none is given and none taken, and the rest of the reward is paid.
     let full = player(&econ, 0).await;
     econ.grant_stack(full, "kit", 5).await.unwrap();
     let hall = econ

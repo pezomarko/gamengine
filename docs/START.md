@@ -207,9 +207,10 @@ its Body skill from the first second and arrives with:
     deleted, and an account is free: a purse at creation is coin for clicking, 20 silver an
     account even at 2 a character, and it leaves by the trade window. Rejected: a purse that buys
     a weapon on the first day; a purse of 2 (it stood for an hour).
-  - **The things are still handed ten times an account** (the weapon, the kits, the musket and
-    its shot): they can be stored, traded, listed, dropped and broken down today. ECONOMY.md 12.1
-    has what they are worth; closing it is the package ECO-2's (`economy/given-once`).
+  - **The made things stay with their character** (the weapon, the off hand, the musket): worn
+    and carried, and refused by a trade, a stall, the storage and salvage; and nothing at all
+    leaves a character before the Yard (ECONOMY.md 9.2, 2026-12-24). The kits and the shot are
+    stacks and carry no mark.
 - **First Person**: a musket and 30 balls beside the body's weapon, at creation or at the first
   switch to the style, once.
 - **A touch device** is offered Classic first; the other two are marked as best with a mouse and a
@@ -220,9 +221,9 @@ its Body skill from the first second and arrives with:
 - The hub grants it in one transaction, once a character, from the economy's source with the
   reason `starter`. Existing unbound characters get it at the hub's first start. Presets, and so
   the bots, get nothing.
-- **It is a faucet of things, accepted knowingly**: an account makes ten characters, and each
-  brings tin gear and kits (and brought 20 silver until 2026-12-24). ECONOMY.md names it. The later fix is a `starter` mark on items that the
-  stall, the trade and the salvage refuse.
+- **It is no faucet of coin** (it was, for a day: 20 silver a character, ten characters an
+  account). What is left of it, three kits a character that is past the Yard, is counted in
+  ECONOMY.md 9.2.
 - A new character appears at `gm_spawn` with `first "1"`, at the Yard's gateway.
 
 ## 5. The journey and its ladder
@@ -235,13 +236,18 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | Arrival | strike a dummy | nothing: Attack, Guard and Body skill are there from the start | – |
 | The Yard | beat the sparring master | the Second move | 1 silver |
 | The Gate | break the shield-bearer | the Weapon skill | – |
-| The Hall | clear the pack | – | 3 kits, 2 silver, the shot filled |
+| The Hall | clear the pack | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
 | The Antechamber | kill the venomers, wash the poison off at the shrine | – (the cleanse lesson) | – |
 | The Warden | bring him down | the rite may be performed | his own loot: 3 parts and 2 silver a kill, the party's |
 | The Rite | perform it at an altar | the Signature, the arena | – |
 
 After it the map points at what the world offers next: the arena, the smith, hiring.
 
+- **A stage pays its coin once an account** (2026-12-24, ECONOMY.md 9.2): an account's second
+  character passes the same stages, has the same cells and the Hall's refill, and no coin; its
+  verdict says who had it. **The Yard opens the world's trade**: until it is passed nothing
+  leaves a character (no trade, stall, storage, hire or order), and the smith and the forge are
+  open.
 - **The coin is at the owner's scale** (changed 2026-12-24; ECONOMY.md 12.1 is the binding table).
   Before: the Yard 30 silver, the Hall 20, the Warden's drop 30, on a purse of 20: a gold in the
   first hour. The owner: "20 silver should be a lot in game, rewards should be more like 1-2
@@ -662,8 +668,9 @@ Nothing below is built, and nothing waits for it.
 - **The coin's open ends** (ECONOMY.md 12.1, 2026-12-24). The Yard's and the Hall's silver are
   won in a minute and a half by a fresh character, ten to an account: over the rule that nothing
   given once pays more a minute than the play it leads to (the dungeon: half a silver a minute).
-  ECO-2 bounds it (a stage's coin once an account). The Hall's kits and shot are worth more than
-  its coin: 2 silver's worth in all? The Warden pays his 2 silver at every kill, and he stands
+  Bounded since the same day by ECONOMY.md 9.2 (a stage's coin once an account, five accounts a
+  day an address). The kits a character hands on once it is past the Yard are the best that is left
+  to a farmer: a mark on them, or a price of a silver? The Warden pays his 2 silver at every kill, and he stands
   again after two minutes: his coin once a character a day (recommended), or every time? The stall that
   sells kits asks 10 silver for one: a silver? And the top of the scale: is a top item 10 to 30 gold
   (2026-10-03), or does a hundred gold buy everything a few times over (2026-12-24), which makes

@@ -4,8 +4,8 @@
 //! `starter`. One transaction gives whatever is owed and marks it given on the
 //! character's row, which it holds from its first statement: asked twice, at once or
 //! years apart, it gives once. The made things are marked (`items.starter`) and stay with
-//! the character; the stacks are not. A preset's character (every bot) and one the rite has bound
-//! are owed nothing.
+//! the character (ECONOMY.md 9.2); the stacks are not. A preset's character (every bot) and
+//! one the rite has bound are owed nothing.
 
 use gm_content::items::{ItemContent, Place};
 use gm_core::build::{Build, ContentPack};

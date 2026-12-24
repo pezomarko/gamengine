@@ -74,8 +74,9 @@ pub fn locked_by(ladder: &[Step], passed: &[String]) -> u8 {
 pub struct Passed {
     /// The character had not passed this trial before.
     pub first: bool,
-    /// What it was paid for it: the stage's reward, less what found no room (kits over
-    /// the stack's cap, a stack with no free slot, shot with no firearm in hand).
+    /// What it was paid for it: the stage's reward, less what it had already (the coin of
+    /// an account that was paid, kits and shot up to the reward's level) and what found no
+    /// room (a stack with no free slot, shot with no firearm in hand).
     pub paid: Reward,
     /// The form the Essence woke in with this pass, if it did.
     pub woke: Option<String>,
@@ -98,14 +99,15 @@ pub(crate) async fn locked_in(
     Ok(locked_by(ladder, &passed))
 }
 
-/// Top the stack `template` of the holder `inv` up by `want`, to its cap at most; a new
-/// row where it carries none and has a free slot. Returns what was added.
+/// Fill the stack `template` of the holder `inv` up to `to`, or to its cap if that is less:
+/// a stage's things are a refill, and who carries that much is given none. A new row where
+/// it carries none and has a free slot. Returns what was added.
 async fn top_up(
     tx: &mut Tx<'_>,
     econ: &Economy,
     inv: i64,
     template: &str,
-    want: u32,
+    to: u32,
     reference: i64,
 ) -> Result<u32, EconError> {
     let Some(&(cap, _)) = econ.stacks.get(template) else {
@@ -123,7 +125,7 @@ async fn top_up(
         Some(r) => {
             let id: i64 = r.try_get("id").map_err(internal)?;
             let have: i32 = r.try_get("quantity").map_err(internal)?;
-            let add = want.min(cap.saturating_sub(have.max(0) as u32));
+            let add = to.min(cap).saturating_sub(have.max(0) as u32);
             if add == 0 {
                 return Ok(0);
             }
@@ -136,7 +138,7 @@ async fn top_up(
             (id, add)
         }
         None => {
-            let add = want.min(cap);
+            let add = to.min(cap);
             if add == 0 || !has_room(tx, inv, 1).await? {
                 return Ok(0);
             }

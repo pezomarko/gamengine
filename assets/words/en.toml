@@ -1672,7 +1672,7 @@ done = "The Gate is open"
 name = "The Hall"
 do = "Kill the cutthroats in the Hall."
 teaches = "Fighting several enemies at once"
-gives = "Bandages, coin and shot"
+gives = "Coin, and your bandages and shot refilled"
 done = "The Hall is clear"
 
 [stage.antechamber]

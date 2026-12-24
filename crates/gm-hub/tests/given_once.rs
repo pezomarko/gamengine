@@ -302,3 +302,48 @@ async fn no_hire_is_free_of_the_burn() {
     }
     assert_eq!(econ.audit().await.unwrap(), 0);
 }
+
+/// The Hall's things are a refill, not a gift (ECONOMY.md 12.1): the kits up to the stage's
+/// three, the shot of the firearm in hand up to one full stack; who carries that much is
+/// given none, and nothing is taken.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_hall_refills_and_adds_nothing_beyond() {
+    let _database = DATABASE.lock().await;
+    let Some(econ) = setup().await else { return };
+    let hall = econ.ladder.iter().find(|s| s.trial == "hall").unwrap();
+    assert_eq!((hall.reward.kits, hall.reward.ammo), (3, true));
+    let coin = hall.reward.coin;
+    let musket = ["core/tin".to_string(), "frame/oak".to_string()];
+    let ammo_of = |template: &str| (template == "musket").then(|| "ball".to_string());
+    // What each comes with, what it is given, what it leaves with: kits and balls.
+    for (name, came, given, left) in [
+        ("Ana", (3, 30), (0, false), (3, 30)),
+        ("Bran", (1, 12), (2, true), (3, 30)),
+        ("Mira", (0, 0), (3, true), (3, 30)),
+        ("Luka", (5, 29), (0, true), (5, 30)),
+    ] {
+        let id = alone(&econ, name).await;
+        for (stack, n) in [("kit", came.0), ("ball", came.1)] {
+            if n > 0 {
+                econ.grant_stack(id, stack, n).await.unwrap();
+            }
+        }
+        let gun = econ.grant_item(id, "musket", &musket, None).await.unwrap();
+        sqlx::query("insert into worn (character_id, slot, item_id) values ($1, 'weapon', $2)")
+            .bind(id)
+            .bind(gun)
+            .execute(econ.pool())
+            .await
+            .unwrap();
+        let passed = econ
+            .pass_trial(id, "hall", "dungeon", 60, ammo_of, |_| None)
+            .await
+            .unwrap();
+        let (kits, ammo) = given;
+        assert_eq!(passed.paid, Reward { coin, kits, ammo }, "{name}");
+        let (_, things) = carries(&econ, id).await;
+        let count = |t: &str| things.iter().find(|(x, _)| x == t).map_or(0, |(_, n)| *n);
+        assert_eq!((count("kit"), count("ball")), left, "{name}");
+    }
+    assert_eq!(econ.audit().await.unwrap(), 0);
+}

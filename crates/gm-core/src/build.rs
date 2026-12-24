@@ -316,8 +316,9 @@ pub mod opens {
     }
 }
 
-/// What the hub pays once, at a stage's first pass (START.md 5): silver, kits, and the
-/// shot of the firearm in hand filled to its stack's cap.
+/// What the hub pays once, at a stage's first pass (START.md 5): silver, once an account;
+/// and a refill (ECONOMY.md 12.1): the healing kits **up to** `kits`, the shot of the firearm
+/// in hand up to its stack's cap. Told of a pass, it is what was really given.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
 pub struct Reward {

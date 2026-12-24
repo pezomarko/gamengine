@@ -129,9 +129,10 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   a party's people.
 - **A stage pays once**, at the first pass of its trial (`Economy::pass_trial`: the trial's
   row and the pay in one transaction, under `journey` in the coin ledger and the item
-  log): the Yard 1 silver; the Hall 2 silver, 3 kits (to the stack's cap of 5) and the
-  shot of the firearm in hand filled to its cap (30 and 20 silver until 2026-12-24: the
-  owner's scale, ECONOMY.md 12.1). What finds no room is not paid.
+  log): the Yard 1 silver; the Hall 2 silver, and a refill: the kits up to 3 and the shot of
+  the firearm in hand to its cap (30 and 20 silver until 2026-12-24: the owner's scale,
+  ECONOMY.md 12.1). What finds no room is not paid. The coin is paid once an account, the
+  refill once a character (ECONOMY.md 9.2).
 - **Arrival** is the first blow: the zone reports the trial `arrival` when a character that
   has not passed it lands a hit on any other body in the town, whatever it hit and however.
 - **The zone says it in facts**: `Unlocked { stage, cell, ability }` when a reading opens a
