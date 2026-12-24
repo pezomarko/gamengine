@@ -12,6 +12,11 @@
 //! - **The solids** are one mesh a tile: the faces `gm_land::shape` makes of each, in the
 //!   paints of its look; one that crosses a tile's edge is drawn by the first tile that
 //!   carries it.
+//! - **Water** is each body's flat surface at its level, cut to the tiles whose ground
+//!   dips under it, and a fall under an edge that stands over a lower body (`water`); it
+//!   is part of its tile's solid mesh, in a paint of the palette, lit as level ground is.
+//! - **A piece** is its map's own mesh and lightmap, drawn by the renderer as a map is
+//!   (`Land::piece_meshes`, `Drawn::piece_view`).
 //! - **The sky** is one triangle at the far depth, drawn after what is solid.
 //! - **Positions** are a tile's own, and a tile is placed relative to the corner of the tile
 //!   the eye is in (WORLD.md 3): 147,000 units from the origin an f32 is a 64th of a unit.
@@ -31,6 +36,8 @@ use gm_land::{LandDir, LandWorld, Parts, Solid, Tile};
 use crate::Error;
 use crate::render::{Air, AirChoice, DEPTH_FORMAT, Depth, Gpu};
 use crate::world::WorldMesh;
+
+mod water;
 
 /// How far land is drawn on a GPU, units: 5 km, the Bell Tower from the corner zones'
 /// landmarks (WORLD.md 8).
@@ -276,6 +283,9 @@ struct TileMesh {
     /// What its solids reach: x and y from its corner, z as it is.
     solid_bounds: ([f32; 3], [f32; 3]),
     solids_made: usize,
+    /// The triangles of water among them, and how many falls they hold.
+    water_triangles: usize,
+    falls: usize,
 }
 
 /// A land's meshes, until the renderer takes them.
@@ -291,6 +301,9 @@ pub struct Opened {
     pub tiles: usize,
     pub tiles_of_land: usize,
     pub solids_drawn: usize,
+    /// The triangles of water made, falls with them, and the falls.
+    pub water_triangles: usize,
+    pub falls: usize,
     pub read_ms: f32,
     pub mesh_ms: f32,
     pub world_ms: f32,
@@ -386,7 +399,19 @@ impl Land {
         let meshing = web_time::Instant::now();
         let palette: Vec<[u8; 3]> = land.manifest.palette.iter().map(|p| p.rgb).collect();
         let unseen = land.manifest.palette.iter().position(|p| p.key == "unseen");
-        let mesh = Mesh::build(&tiles, &palette, unseen, threads);
+        let paints: Vec<(String, [u8; 3])> = land
+            .manifest
+            .palette
+            .iter()
+            .map(|p| (p.key.clone(), p.rgb))
+            .collect();
+        let mesh = Mesh::build(
+            &tiles,
+            &palette,
+            unseen,
+            (&land.manifest.waters, &paints),
+            threads,
+        );
         let mesh_ms = meshing.elapsed().as_secs_f32() * 1000.0;
 
         let making = web_time::Instant::now();
@@ -401,6 +426,8 @@ impl Land {
             tiles: tiles.len(),
             tiles_of_land: land.manifest.tiles.len(),
             solids_drawn: mesh.solids_drawn(),
+            water_triangles: mesh.tiles.iter().map(|t| t.water_triangles).sum(),
+            falls: mesh.tiles.iter().map(|t| t.falls).sum(),
             read_ms,
             mesh_ms,
             world_ms: 0.0,
@@ -419,11 +446,13 @@ impl Land {
             ..opened
         };
         log::info!(
-            "land {}: {} of {} tiles within {far} units of the start, {} solids drawn, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
+            "land {}: {} of {} tiles within {far} units of the start, {} solids drawn, {} triangles of water with {} falls, {} bytes of vertices; read in {:.0} ms, meshed in {:.0} ms, the world made in {:.0} ms",
             dir.display(),
             opened.tiles,
             opened.tiles_of_land,
             opened.solids_drawn,
+            opened.water_triangles,
+            opened.falls,
             opened.vertex_bytes,
             opened.read_ms,
             opened.mesh_ms,
@@ -453,10 +482,11 @@ impl Land {
     pub fn bench_line(&self, drawn: &Drawn) -> String {
         let (o, s) = (&self.opened, &drawn.seen);
         format!(
-            "bench: land tiles_held={} tiles_of_land={} solids={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} triangles={} draws={}",
+            "bench: land tiles_held={} tiles_of_land={} solids={} water_triangles={} vertex_bytes={} read_ms={:.0} mesh_ms={:.0} world_ms={:.0} far={} cell_pixels={} tiles_drawn={} by_step={}/{}/{}/{} solid_meshes={} pieces={} triangles={} draws={}",
             o.tiles,
             o.tiles_of_land,
             o.solids_drawn,
+            o.water_triangles,
             o.vertex_bytes,
             o.read_ms,
             o.mesh_ms,
@@ -744,6 +774,7 @@ impl Mesh {
         tiles: &[(Tile, TileData)],
         palette: &[[u8; 3]],
         unseen: Option<usize>,
+        (waters, paints): (&[gm_land::regions::Water], &[(String, [u8; 3])]),
         threads: usize,
     ) -> Mesh {
         let (side, spacing) = (tiles[0].0.side(), tiles[0].0.spacing());
@@ -751,6 +782,15 @@ impl Mesh {
             cells: (side / spacing) as i64,
             tiles: tiles.iter().map(|(t, _)| (t.at(), t)).collect(),
         };
+        // The water, cut once: its falls ask the ground of the tiles held.
+        let wet = water::Wet::of(waters, paints, side, |x, y| {
+            let at = [x, y].map(|v| (v / side as f64).floor());
+            let tile = heights.tiles.get(&[at[0] as i32, at[1] as i32])?;
+            tile.height_at(
+                (x - at[0] * side as f64) as f32,
+                (y - at[1] * side as f64) as f32,
+            )
+        });
         let held: Vec<[i32; 2]> = {
             let mut held: Vec<[i32; 2]> = tiles.iter().map(|(t, _)| t.at()).collect();
             held.sort_by_key(|at| (at[1], at[0]));
@@ -761,12 +801,12 @@ impl Mesh {
             let jobs: Vec<_> = tiles
                 .chunks(share)
                 .map(|chunk| {
-                    let (heights, held) = (&heights, &held);
+                    let (heights, held, wet) = (&heights, &held, &wet);
                     scope.spawn(move || {
                         chunk
                             .iter()
                             .map(|(tile, data)| {
-                                TileMesh::build(tile, data, heights, held, palette, unseen)
+                                TileMesh::build(tile, data, heights, held, palette, unseen, wet)
                             })
                             .collect::<Vec<_>>()
                     })
@@ -808,6 +848,7 @@ impl TileMesh {
         held: &[[i32; 2]],
         palette: &[[u8; 3]],
         unseen: Option<usize>,
+        wet: &water::Wet,
     ) -> TileMesh {
         let n = tile.cells();
         let [cx, cy] = tile.corner();
@@ -981,6 +1022,84 @@ impl TileMesh {
                 }
             }
         }
+        // The water: each body whose level stands over the tile's lowest ground, as far
+        // as its outline lies within the tile's square; and the falls that stand on it.
+        let mut water_triangles = 0;
+        let mut flat = |corners: &[[f32; 3]], normal: [i8; 4], paint: [u8; 3]| {
+            let base = solids.len() as u32;
+            for pos in corners {
+                for (a, at) in pos.iter().enumerate() {
+                    bounds.0[a] = bounds.0[a].min(*at);
+                    bounds.1[a] = bounds.1[a].max(*at);
+                }
+                solids.push(SolidVertex {
+                    pos: *pos,
+                    normal,
+                    paint: [paint[0], paint[1], paint[2], 0],
+                });
+            }
+            for k in 1..corners.len() as u32 - 1 {
+                solid_indices.extend([base, base + k, base + k + 1]);
+            }
+            water_triangles += corners.len() - 2;
+        };
+        let square = (
+            [cx as f64, cy as f64],
+            [(cx + side as i64) as f64, (cy + side as i64) as f64],
+        );
+        for body in &wet.bodies {
+            let apart = (0..2).any(|a| {
+                f64::from(body.low[a]) >= square.1[a] || f64::from(body.high[a]) <= square.0[a]
+            });
+            if apart || body.level <= low {
+                continue;
+            }
+            for tri in &body.triangles {
+                let part = water::within(
+                    tri.map(|p| [f64::from(p[0]), f64::from(p[1])]),
+                    square.0,
+                    square.1,
+                );
+                if part.len() < 3 {
+                    continue;
+                }
+                let corners: Vec<[f32; 3]> = part
+                    .iter()
+                    .map(|p| {
+                        [
+                            (p[0] - cx as f64) as f32,
+                            (p[1] - cy as f64) as f32,
+                            body.level,
+                        ]
+                    })
+                    .collect();
+                flat(&corners, [0, 0, 127, 0], body.paint);
+            }
+        }
+        for fall in wet.falls.get(&tile.at()).into_iter().flatten() {
+            let (a, b) = (
+                [fall.a[0] - cx as f32, fall.a[1] - cy as f32],
+                [fall.b[0] - cx as f32, fall.b[1] - cy as f32],
+            );
+            // It faces the lower water: to the right of its edge.
+            let along = Vec3::new(b[0] - a[0], b[1] - a[1], 0.0).normalize_or_zero();
+            let normal = [
+                (along.y * 127.0).round() as i8,
+                (-along.x * 127.0).round() as i8,
+                0,
+                0,
+            ];
+            flat(
+                &[
+                    [a[0], a[1], fall.foot],
+                    [b[0], b[1], fall.foot],
+                    [b[0], b[1], fall.top],
+                    [a[0], a[1], fall.top],
+                ],
+                normal,
+                fall.paint,
+            );
+        }
         TileMesh {
             at: tile.at(),
             instance: TileInstance {
@@ -1001,6 +1120,8 @@ impl TileMesh {
             solid_indices,
             solid_bounds: bounds,
             solids_made,
+            water_triangles,
+            falls: wet.falls.get(&tile.at()).map_or(0, Vec::len),
         }
     }
 }
@@ -1925,6 +2046,83 @@ mod tests {
                 .unwrap()
                 .to_string()
                 .contains("no tile of the land")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn water_is_drawn_with_the_tiles_whose_ground_dips_under_it() {
+        // Two tiles: a channel 100 units deep along the west one, the east one level at
+        // the banks' height; a reach across both, 50 units over the channel's bed.
+        let ground = |x: i64, y: i64| {
+            if x < 1024 && (384..=640).contains(&y) {
+                0
+            } else {
+                400
+            }
+        };
+        let channel = Tile::from_fn([0, 0], 1024, 128, ground).unwrap();
+        let level = Tile::from_fn([1, 0], 1024, 128, ground).unwrap();
+        let source = gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles: vec![(channel, TileData::default()), (level, TileData::default())],
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [2048, 0], [2048, 1024], [0, 1024]],
+                "0.00001",
+            )],
+            waters: vec![gm_land::regions::Water {
+                key: "river.00".into(),
+                level: 200,
+                outline: vec![[100, 300], [1900, 300], [1900, 700], [100, 700]],
+            }],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 100 200\"\n}\n"
+                .into(),
+            palette: vec![Paint {
+                key: "bo_water".into(),
+                rgb: [64, 104, 132],
+            }],
+            ..Default::default()
+        };
+        let dir = std::env::temp_dir().join(format!("gm-client-land-water-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        let mesh = land.mesh.as_ref().unwrap();
+        let (west, east) = (&mesh.tiles[0], &mesh.tiles[1]);
+        // The east tile's ground stands over the water everywhere: nothing of it there.
+        assert_eq!((east.water_triangles, east.solid_indices.len()), (0, 0));
+        // The west tile draws the reach as far as its own square: flat at the level, in
+        // the water's paint, facing up, its area the outline's within the tile.
+        assert!(west.water_triangles >= 2);
+        assert_eq!(west.solid_indices.len(), 3 * west.water_triangles);
+        assert_eq!(land.opened.water_triangles, west.water_triangles);
+        let mut area = 0.0;
+        for tri in west.solid_indices.chunks(3) {
+            let c = [0, 1, 2].map(|k| west.solids[tri[k] as usize]);
+            for v in &c {
+                assert_eq!(
+                    (v.pos[2], v.normal, v.paint),
+                    (50.0, [0, 0, 127, 0], [64, 104, 132, 0])
+                );
+                assert!(
+                    (100.0..=1024.0).contains(&v.pos[0]) && (300.0..=700.0).contains(&v.pos[1])
+                );
+            }
+            let (a, b, c) = (c[0].pos, c[1].pos, c[2].pos);
+            let twice = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            assert!(
+                twice > 0.0,
+                "a triangle of water turns left seen from above"
+            );
+            area += twice * 0.5;
+        }
+        assert_eq!(area, (1024.0 - 100.0) * 400.0);
+        // What it reaches is in the tile's bounds, for the view's test.
+        assert_eq!(
+            west.solid_bounds,
+            ([100.0, 300.0, 50.0], [1024.0, 700.0, 50.0])
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
