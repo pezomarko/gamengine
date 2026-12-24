@@ -23,7 +23,9 @@ grade = "holds"
 [[piece]]
 key = "dagger_steel"
 of = "dagger_iron"
-change = "the blade of bright blue-white polished steel, guard and pommel silver, the grip wrapped in black leather"
+change = "the blade of bright polished silver-grey steel, guard and pommel silver, the grip wrapped in black leather"
+grade = "weak"
+note = "the painter made the steel sky blue; painted again"
 
 [[piece]]
 key = "dagger_dragonbone"

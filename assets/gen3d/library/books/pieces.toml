@@ -22,6 +22,7 @@ grade = "holds"
 key = "book_green"
 of = "book_red"
 change = "the cover forest green with a golden leaf in the place of the diamond"
+grade = "holds"
 
 [[piece]]
 key = "book_dark"

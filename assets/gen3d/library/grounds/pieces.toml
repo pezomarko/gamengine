@@ -15,6 +15,7 @@ grade = "holds"
 key = "well_elven"
 height = 2.2
 motif = "an elven well: a round wall of pale carved stones with moss, two thick twisted living trunks that meet over it in a roof of big green leaves, a silver bucket."
+grade = "holds"
 
 [[piece]]
 key = "cart_hand"

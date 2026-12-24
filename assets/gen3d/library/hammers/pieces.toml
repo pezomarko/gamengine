@@ -23,7 +23,9 @@ grade = "holds"
 [[piece]]
 key = "hammer_steel"
 of = "hammer_iron"
-change = "the head of bright polished blue-white steel with a blue enamel stripe, the haft of black wood"
+change = "the head of bright polished silver-grey steel with a blue enamel stripe, the haft of black wood"
+grade = "weak"
+note = "white and blue where steel was asked; painted again"
 
 [[piece]]
 key = "hammer_dragonbone"

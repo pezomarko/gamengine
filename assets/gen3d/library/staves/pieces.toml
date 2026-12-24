@@ -12,11 +12,13 @@ shaft = 0.07
 key = "staff_oak"
 height = 1.7
 motif = "a novice wizard's staff: a very thick straight brown oak shaft whose top end is bent over into one big round hook like a shepherd's crook, a small amber stone hanging in the hook, a leather-wrapped grip in the middle."
+grade = "holds"
 
 [[piece]]
 key = "staff_ember"
 height = 1.75
 motif = "a fire mage's staff: a thick charred dark wooden shaft, at the top a big glowing orange faceted crystal held in four thick black iron claws, copper rings below it."
+grade = "holds"
 
 [[piece]]
 key = "staff_rime"

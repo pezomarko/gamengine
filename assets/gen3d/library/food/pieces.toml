@@ -22,6 +22,7 @@ note = "the loaves run into one another at two metres"
 key = "pie"
 height = 0.14
 motif = "a round golden brown pie in a brown clay dish with a thick crimped crust, one slice cut out showing red berries inside."
+grade = "holds"
 
 [[piece]]
 key = "cake"

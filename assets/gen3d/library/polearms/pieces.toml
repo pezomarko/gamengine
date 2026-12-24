@@ -11,18 +11,23 @@ flat = true
 
 [[piece]]
 key = "spear_iron"
+neck = 0.5
 height = 2.0
 motif = "a war spear: a big broad leaf-shaped grey iron head with a thick socket, a red cloth tied under it, a thick straight brown ash wood shaft with an iron butt cap."
+grade = "holds"
 
 [[piece]]
 key = "spear_bronze"
 of = "spear_iron"
 change = "the head and butt cap of warm golden brown bronze, the cloth under it blue"
+grade = "holds"
 
 [[piece]]
 key = "spear_steel"
 of = "spear_iron"
-change = "the head of bright blue-white polished steel, the shaft of black wood, the cloth under it white"
+change = "the head of bright polished silver-grey steel, the shaft of black wood, the cloth under it white"
+grade = "weak"
+note = "sky blue where steel was asked; painted again"
 
 [[piece]]
 key = "spear_bone"

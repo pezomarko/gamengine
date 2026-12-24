@@ -143,7 +143,7 @@ def pictures(todo):
 
 def cut(p):
     out = WORK / "cut" / f"{p.key}.png"
-    if out.exists() and out.stat().st_mtime >= p.file("picture").stat().st_mtime:
+    if out.exists() and out.stat().st_mtime >= max(p.file("picture").stat().st_mtime, (HERE / "cut.py").stat().st_mtime):
         return True
     command = [FINISH, HERE / "cut.py", WORK / "cut", p.file("picture")]
     if p.base:
@@ -200,7 +200,7 @@ def finish(p):
 
 # The words of a row that shape the mesh; and the finisher itself: a changed one makes all again.
 SHAPING = ("kind", "triangles", "height", "turn", "grip", "girth", "relax", "smooth", "flat", "views")
-FINISHER = "7"
+FINISHER = "8"
 
 
 def finishing(every, turn, stop):
@@ -270,6 +270,7 @@ def main():
         for p in todo:
             k = (p.key, step, getattr(p, step + "_stamp")())
             tries[k] = tries.get(k, 0) + 1
+    repaints_due = False
     plan_file, read = Path(args.plan), Path(args.plan).stat().st_mtime
     while True:
         # A plan that was sent while the queue ran is taken up here: changed rows and new ones.
@@ -277,12 +278,18 @@ def main():
             read = plan_file.stat().st_mtime
             pieces[:] = load(args.plan)
             say(f"queue: a new plan, {len(pieces)} pieces")
-        # The next batch of pictures, words first and repaints of what is there; then the
-        # shapes that wait for nothing else.
+        # A dozen pictures from words, the dozen shapes they give (two batches), a dozen
+        # repaints of what is there: and round again, whatever of these there is.
         want = [p for p in pieces if open_(p, "picture") and (p.base is None or p.base.made("picture"))]
         waiting = [p for p in pieces if p.base is None and p.row["kind"] != "picture" and p.made("picture") and open_(p, "shape")]
-        if want and (args.pictures or len(waiting) < SHAPES):
-            fresh = [p for p in want if (p.base is None) == (want[0].base is None)][:PICTURES]
+        first, again = ([p for p in want if (p.base is None) == b] for b in (True, False))
+        if len(waiting) >= SHAPES and not args.pictures:
+            fresh = []
+        elif again and (repaints_due or not first):
+            fresh, repaints_due = again[:PICTURES], False
+        else:
+            fresh, repaints_due = first[:PICTURES], True
+        if fresh:
             tried(fresh, "picture")
             pictures(fresh)
         elif waiting and not args.pictures:

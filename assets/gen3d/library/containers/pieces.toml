@@ -21,6 +21,8 @@ grade = "holds"
 key = "barrel_fine"
 of = "barrel_oak"
 change = "a fine wine barrel: rich red-brown polished staves and bright brass hoops, a burnt-in grape mark on the front"
+grade = "weak"
+note = "its back is blotched"
 
 [[piece]]
 key = "powder_keg"

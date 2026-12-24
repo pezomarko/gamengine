@@ -18,11 +18,14 @@ grade = "holds"
 key = "axe_bronze"
 of = "axe_iron"
 change = "the head and cap of warm golden brown bronze, the haft of pale wood"
+grade = "holds"
 
 [[piece]]
 key = "axe_steel"
 of = "axe_iron"
-change = "the head of bright polished blue-white steel with an engraved dark line, the haft of black wood, the grip wrapped in red leather"
+change = "the head of bright polished silver-grey steel with an engraved dark line, the haft of black wood, the grip wrapped in red leather"
+grade = "weak"
+note = "sky blue where steel was asked; painted again"
 
 [[piece]]
 key = "axe_dragonbone"

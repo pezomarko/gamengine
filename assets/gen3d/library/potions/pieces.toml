@@ -15,11 +15,13 @@ grade = "holds"
 key = "potion_blue"
 of = "potion_red"
 change = "the liquid bright blue"
+grade = "holds"
 
 [[piece]]
 key = "potion_green"
 of = "potion_red"
 change = "the liquid bright green"
+grade = "holds"
 
 [[piece]]
 key = "potion_gold"

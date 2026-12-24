@@ -17,6 +17,7 @@ grade = "holds"
 key = "sign_smith"
 height = 0.75
 motif = "a hanging smithy sign: a thick round dark wooden board with a big grey iron anvil and hammer carved on it, an iron rim, two short iron straps at its top edge."
+grade = "holds"
 
 [[piece]]
 key = "sign_potion"

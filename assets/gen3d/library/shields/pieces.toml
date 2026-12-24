@@ -19,11 +19,13 @@ grade = "holds"
 key = "shield_round_red"
 of = "shield_round"
 change = "the planks painted in quarters of deep red and cream white"
+grade = "holds"
 
 [[piece]]
 key = "shield_round_worn"
 of = "shield_round"
 change = "old and battered: grey splintered planks with deep axe cuts, rim and boss orange with rust"
+grade = "holds"
 
 [[piece]]
 key = "shield_kite"

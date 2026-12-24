@@ -15,6 +15,7 @@ grade = "holds"
 key = "altar_dark"
 of = "altar_stone"
 change = "a dark cult's: black stone with glowing red runes, a skull in the place of the sun, the cloth torn and dark red"
+grade = "holds"
 
 [[piece]]
 key = "altar_elven"

@@ -15,6 +15,7 @@ grade = "holds"
 key = "table_long"
 height = 0.80
 motif = "a long heavy oak dining table: a very thick plank top on two wide solid carved end boards joined by a beam."
+grade = "holds"
 
 [[piece]]
 key = "table_elven"

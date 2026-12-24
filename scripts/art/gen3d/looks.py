@@ -26,6 +26,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 import numpy as np
@@ -99,6 +100,7 @@ def shoot(keys):
     looks, gmm = STORE / "looks", STORE / "gmm"
     looks.mkdir(exist_ok=True)
     gmm.mkdir(exist_ok=True)
+    kits = tomllib.loads((ROOT / "assets/scenery/scenery.toml").read_text())
     if not keys:
         # What has no picture yet, or a newer model than its picture.
         keys = [k for k in rows if (STORE / "done" / f"{k}.glb").exists() and not (
@@ -138,10 +140,10 @@ def shoot(keys):
                               ("far", far, 52, f"eye={around((6, -12, 34), -62, 6, far)} {grip}")]
                     facts[k] = dict(f, bytes=hand[k]["bytes"], etc_bytes=hand[k]["etc_bytes"], metres=metres)
                 else:
-                    aside = size[1] / 2 + 26
                     kit = rows[k].get("beside", "crate")
-                    shots += [("kit", 100 + near - 64, max(radius, 24) + 18, f"eye={around((0, aside / 2, 16), 20, 12, 100 + near - 64)} stand={model}@0,0,0 stand={kit}@0,{aside:.1f},0"),
-                              ("far", far, max(radius + 14, 52), f"eye={around((0, aside / 2, size[2] / 2), 20, 8, far)} stand={model}@0,0,0 stand={kit}@0,{aside:.1f},0")]
+                    aside = size[1] / 2 + kits[kit]["maxs"][1] + 14
+                    shots += [("kit", 100 + near - 64, max(aside, radius, 24) * 0.75 + 14, f"eye={around((0, aside / 2, 16), 20, 12, 100 + near - 64)} stand={model}@0,0,0 stand={kit}@0,{aside:.1f},0"),
+                              ("far", far, max(aside * 0.8 + 14, radius + 14, 52), f"eye={around((0, aside / 2, size[2] / 2), 20, 8, far)} stand={model}@0,0,0 stand={kit}@0,{aside:.1f},0")]
                     facts[k] = dict(f, metres=metres)
                 plan[k] = shots
                 book += [f"{tmp}/{k}.{name}.png {words}" for name, _, _, words in shots]
@@ -222,7 +224,7 @@ def page(out):
         menu.append(f'<a href="#{name}">{html.escape(family["title"])} <small>{len(cards)}</small></a>')
         parts.append(f'<section id="{name}"><h2>{html.escape(family["title"])}</h2><p class="told">{told}</p><div class="grid">{"".join(cards)}</div></section>')
     total = sum(count.values())
-    told = ", ".join(f"{n} {g or 'not graded'}" for g, n in count.items() if n)
+    told = ", ".join(f"{n} {w}" for w, n in (("hold", count["holds"]), ("weak", count["weak"]), ("failed", count["failed"]), ("not graded yet", count[""])) if n)
     (out / "index.html").write_text(PAGE.format(menu="".join(menu), parts="".join(parts), total=total, told=told))
     print(f"looks: {total} pieces on {out / 'index.html'} ({told})")
 

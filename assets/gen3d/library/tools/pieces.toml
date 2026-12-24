@@ -16,6 +16,7 @@ grade = "holds"
 key = "key_gold"
 of = "key_iron"
 change = "of bright polished gold with a small red gem in the ring"
+grade = "holds"
 
 [[piece]]
 key = "key_rusty"
@@ -65,7 +66,8 @@ key = "hoe"
 height = 1.2
 kind = "prop"
 grip = 0.4
-pose = "standing upright, its head at the top, seen from the side"
+shaft = 0.05
+pose = "standing upright, its head at the top, seen from the side, a short stout version with a very thick straight shaft only three times as long as its head"
 motif = "a farmer's hoe: a thick square steel blade, a thick straight wooden shaft."
 
 [[piece]]

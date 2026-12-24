@@ -755,8 +755,9 @@ def drawn_out(pos, nrm, piece):
     """A long shaft from a short one. The shape generator cannot see a thing ten times as long
     as it is thick (a spear's shaft is five pixels of its picture and comes out in pieces), so a
     staff is pictured stout, its shaft three times as long as its head, and made slender here:
-    the whole scaled until the shaft is `shaft` metres thick, then the shaft alone drawn out
-    until the length is the row's `height`. Its head, its rings and its foot keep their shape."""
+    the shaft made `shaft` metres thick and drawn out until the length is the row's `height`;
+    the head, which would be a pinhead to such a shaft, is left `head` times as large. Its
+    rings and its foot keep their shape."""
     lo, hi = pos[:, 2].min(), pos[:, 2].max()
     z = (pos[:, 2] - lo) / (hi - lo)
     levels = np.linspace(0.04, 0.96, 93)
@@ -768,8 +769,14 @@ def drawn_out(pos, nrm, piece):
     wide = np.nonzero((width > 1.7 * shaft) & (levels > 0.3))[0]
     neck = piece.get("neck") or (levels[wide[0]] - 0.03 if len(wide) else 0.7)
     foot = 0.1
-    scale = piece["shaft"] / shaft
+    big = piece.get("head", 1.4)
+    scale = piece["shaft"] * big / shaft
     pos = pos * scale
+    # Round the shaft's own axis, thinner up to a little below the neck.
+    low = z < neck
+    axis = np.median(pos[low][:, :2], axis=0) if low.any() else np.zeros(2)
+    thin = 1 / big + (1 - 1 / big) * np.clip((z - neck + 0.02) / 0.06, 0, 1)
+    pos[:, :2] = axis + (pos[:, :2] - axis) * thin[:, None]
     lo, size = lo * scale, (hi - lo) * scale
     much = max(1.0, (piece["height"] - size * (1 - (neck - foot))) / (size * (neck - foot)))
     h = pos[:, 2] - lo

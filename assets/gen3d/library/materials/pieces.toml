@@ -16,16 +16,18 @@ grade = "holds"
 key = "core_tin"
 of = "core_iron"
 change = "of dull light grey tin"
+grade = "holds"
 
 [[piece]]
 key = "core_bronze"
 of = "core_iron"
 change = "of warm golden brown bronze"
+grade = "holds"
 
 [[piece]]
 key = "core_steel"
 of = "core_iron"
-change = "of bright blue-white polished steel"
+change = "of bright polished silver-grey steel"
 
 [[piece]]
 key = "core_dragonbone"

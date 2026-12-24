@@ -18,6 +18,7 @@ grade = "holds"
 key = "sword_tin"
 of = "sword_iron"
 change = "the blade, guard and pommel of dull light grey tin with dents, the grip wrapped in rough rope"
+grade = "holds"
 
 [[piece]]
 key = "sword_bronze"
@@ -27,7 +28,7 @@ change = "the blade, guard and pommel of warm golden brown bronze, the grip wrap
 [[piece]]
 key = "sword_steel"
 of = "sword_iron"
-change = "the blade of bright blue-white polished steel, guard and pommel of dark blued steel, the grip wrapped in black leather with silver wire"
+change = "the blade of bright polished silver-grey steel, guard and pommel of dark blued steel, the grip wrapped in black leather with silver wire"
 
 [[piece]]
 key = "sword_dragonbone"
