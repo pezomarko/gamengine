@@ -60,10 +60,10 @@ const FLANK: f32 = 224.0;
 const COURT: f32 = 864.0;
 
 /// Where the body being made stands, facing whoever looks, three quarters; the fire is
-/// behind it to the left.
+/// behind it to the left (nearer, its few glints through the long lens are blots).
 const STAGE: [f32; 3] = [-250.0, -60.0, 0.0];
 const STAGE_YAW: i32 = 273;
-const FIRE: [f32; 3] = [-262.0, -4.0, 0.0];
+const FIRE: [f32; 3] = [-238.0, 76.0, 0.0];
 /// The view of it: 201 units off through a long lens, straight at the gate's mouth beyond.
 const CREATION: ([f32; 3], f32, f32) = ([-335.0, -242.0, 30.0], 65.0, 2.5);
 
@@ -92,10 +92,10 @@ const PINES: [(f32, f32, f32); 12] = [
 /// Dusk: the last sun low behind the viewer's left, along the road, and a blue dome.
 const BAKE: Bake = Bake {
     sun: Some(Sun {
-        light: 210,
+        light: 140,
         mangle: [45.0, -10.0, 0.0],
         color: [255, 158, 88],
-        dome: 62,
+        dome: 54,
         dome_color: [120, 140, 214],
         penumbra: 3,
     }),
@@ -372,7 +372,7 @@ fn things(m: &mut Map, things: &Things) {
     ] {
         things.put(m, model, [x, y, 0.0], yaw, 1.0);
     }
-    for (x, y, yaw) in [(-318.0, 20.0, 100.0), (-222.0, 44.0, 200.0)] {
+    for (x, y, yaw) in [(-296.0, 108.0, 100.0), (-196.0, 118.0, 200.0)] {
         things.put(m, "bedroll", [x, y, 0.0], yaw, 1.0);
         stand_in(m, |m| {
             let c = tex::CLOTH;
@@ -409,9 +409,9 @@ fn things(m: &mut Map, things: &Things) {
     });
     m.fire(&Fire {
         at: [x, y, z + 18.0],
-        light: 260,
+        light: 330,
         color: EMBER,
-        size: 2.2,
+        size: 1.4,
     });
     // Three bays of the portcullis, drawn up into the wall.
     for i in -1..=1 {
