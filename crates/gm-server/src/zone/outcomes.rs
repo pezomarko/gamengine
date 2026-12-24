@@ -226,7 +226,6 @@ impl Run {
             &self.hub_slots,
             &self.sheaths,
             id,
-            None,
         );
         if let Some((name, team, model)) = wears {
             let body = self.zone.player(id).and_then(|p| p.body());
@@ -254,6 +253,11 @@ impl Run {
             .map(|h| h.templates().clone())
             .unwrap_or_default();
         self.refit(id, &templates);
+        // What it carries, counted for the body it is now: an encounter that raises its
+        // dead makes a new body of each (`Zone::revive`), with an empty item bar and
+        // nothing behind its guns until the hub's next reading, and a build worn at the
+        // respawn may hold other guns.
+        self.restock(id);
     }
 
     /// Rounds loaded and kits used (MODES.md 11.2, 11.3): the simulation spent

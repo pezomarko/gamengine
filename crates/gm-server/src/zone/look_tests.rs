@@ -1,0 +1,110 @@
+//! Who the zone says a body of the director's is drawn as (CONTENT.md 3.2).
+
+use super::*;
+use gm_core::build::Sheet;
+use gm_core::sim::{Driver, Spawn};
+
+fn content() -> (gm_content::looks::Looks, ContentPack) {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+    (
+        gm_content::looks::Looks::load_dir(&dir).expect("the looks"),
+        gm_content::load_dir(&dir, TickRate::COMBAT).expect("the pack"),
+    )
+}
+
+fn zone(pack: &ContentPack) -> Zone {
+    let spawn = Spawn {
+        origin: Vec3::ZERO,
+        yaw: 0.0,
+        team: 1,
+    };
+    Zone::new(TickRate::COMBAT, 1, vec![spawn], pack.clone())
+}
+
+/// The names of what a look holds in each hand, and of whose look it is.
+fn said(looks: &gm_content::looks::Looks, look: Look) -> [Option<&str>; 3] {
+    [look.held, look.off, look.body].map(|i| looks.props.get(i as usize).map(String::as_str))
+}
+
+#[test]
+fn a_creature_is_announced_by_its_row() {
+    let (looks, pack) = content();
+    let mut zone = zone(&pack);
+    let mut of = |key: &str| {
+        let def = pack.creatures.iter().position(|c| c.key == key).unwrap();
+        let sheet = Sheet::creature(&pack.creatures[def], &pack, 2);
+        let id = zone.add_body(sheet, Vec3::ZERO, 0.0, Driver::Mind);
+        let kind = gm_ai::BodyKind::Creature { def: def as u16 };
+        directed_look(&looks, &pack, &zone, id, kind)
+    };
+    let bearer = of("shieldbearer");
+    // (Every creature has a model of its own since the cast: CONTENT.md 7.3.)
+    assert_eq!(
+        said(&looks, bearer),
+        [Some("mace"), Some("tower_shield"), Some("shieldbearer")]
+    );
+    assert!(!bearer.sheathed);
+    assert_eq!(said(&looks, of("cutthroat"))[2], Some("cutthroat"));
+    // The sentinel is one of the Warden's men: the shield-bearer's look.
+    assert_eq!(said(&looks, of("sentinel"))[2], Some("shieldbearer"));
+    assert_eq!(
+        said(&looks, of("warden")),
+        [Some("maul"), None, Some("warden")]
+    );
+    assert_eq!(
+        said(&looks, of("yard_master")),
+        [Some("practice_sword"), Some("buckler"), Some("yard_master")]
+    );
+    assert_eq!(
+        said(&looks, of("venomer")),
+        [Some("thorn_staff"), None, Some("venomer")]
+    );
+    // A dummy holds nothing, whatever its primary is; the smith his primary's hammer, and
+    // what his row says he wears.
+    assert_eq!(said(&looks, of("dummy")), [None, None, Some("dummy")]);
+    let smith = of("smith");
+    assert_eq!(said(&looks, smith)[0], Some("hammer"));
+    assert_eq!(smith.worn[0], looks.worn(Some("cuirass")));
+}
+
+#[test]
+fn a_lent_companion_holds_what_its_preset_says() {
+    let (looks, pack) = content();
+    let mut zone = zone(&pack);
+    let mut of = |build: Build| {
+        let sheet = Sheet::new(build, &pack, 1);
+        let id = zone.add_body(sheet, Vec3::ZERO, 0.0, Driver::Mind);
+        directed_look(
+            &looks,
+            &pack,
+            &zone,
+            id,
+            gm_ai::BodyKind::Companion { owner: 7 },
+        )
+    };
+    let ironclad = pack.build("ironclad").unwrap().clone();
+    assert_eq!(
+        said(&looks, of(ironclad.clone())),
+        [Some("greatsword"), Some("tower_shield"), Some("ironclad")]
+    );
+    assert_eq!(
+        said(&looks, of(pack.build("mender").unwrap().clone())),
+        [Some("wand"), Some("focus"), None]
+    );
+    // Not a preset's build any more (a hired character's own): its primary's prop.
+    let mut own = ironclad;
+    own.attributes.str_ -= 1;
+    assert_eq!(said(&looks, of(own)), [Some("greatsword"), None, None]);
+}
+
+#[test]
+fn a_character_is_nobody_else_and_a_keeper_carries_its_weapon_on_its_back() {
+    let (looks, _) = content();
+    let mut worn: [String; gm_hub_proto::protocol::PLACES] = Default::default();
+    worn[0] = "sword".into();
+    worn[2] = "cuirass".into();
+    let look = worn_look(&looks, &worn, true);
+    assert_eq!(said(&looks, look), [Some("sword"), None, None]);
+    assert_eq!(look.worn[0], looks.worn(Some("cuirass")));
+    assert!(look.sheathed);
+}

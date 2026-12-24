@@ -22,8 +22,19 @@ pub use theme::*;
 mod text;
 pub use text::*;
 mod fields;
+#[cfg(not(target_arch = "wasm32"))]
+mod gallery;
+#[cfg(not(target_arch = "wasm32"))]
+pub use gallery::gallery;
 mod grid;
+mod kit;
+// The kit's types (`IconState`, `CellView`, `Window`): the screens' packages are its users.
+#[allow(unused_imports)]
+pub use kit::*;
 mod lists;
+mod measure;
+mod tips;
+pub use tips::Side;
 mod widgets;
 
 /// What the toolkit draws with. The pictures are optional: a canvas without them (the
@@ -80,6 +91,10 @@ pub trait Canvas {
     /// Everything after this goes to layer `n` (LOOK.md 2.1).
     fn layer(&mut self, n: usize) {
         let _ = n;
+    }
+    /// Everything after this is cut to `r` (`None`: to nothing). `Ui::clipped` is its user.
+    fn clip(&mut self, r: Option<Rect>) {
+        let _ = r;
     }
 }
 
@@ -416,6 +431,13 @@ pub struct Ui<'a, C: Canvas> {
     fields: Vec<(String, String)>,
     /// The keys of the next list's rows (`Ui::row_keys`).
     keys: Vec<String>,
+    /// The tip to draw beside its subject at the end of the frame (`Ui::tip_for`).
+    tip: Option<(Rect, Side, TipLines)>,
+    /// What is drawn is cut to this and the pointer counts only inside it (`Ui::clipped`).
+    clip: Option<Rect>,
+    /// A touch device (WEB.md 3.5): `Style::Small` is drawn in the text face there, a
+    /// finger's distance being a shorter one than a desk's. The app says so after `begin`.
+    pub touch: bool,
 }
 
 impl<'a, C: Canvas> Ui<'a, C> {
@@ -452,6 +474,16 @@ impl<'a, C: Canvas> Ui<'a, C> {
             state.last_row = None;
         }
         let scale = scale_for(canvas.size(), need, chosen);
+        Ui::at_scale(canvas, state, input, scale)
+    }
+
+    /// A frame at a scale already decided (a dry run measures at its screen's scale).
+    fn at_scale(
+        canvas: &'a mut C,
+        state: &'a mut UiState,
+        input: &'a UiInput,
+        scale: f32,
+    ) -> Ui<'a, C> {
         let face = if canvas.has_face(FaceId::Text) {
             FaceId::Text
         } else {
@@ -491,6 +523,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
             ids: Vec::new(),
             fields: Vec::new(),
             keys: Vec::new(),
+            tip: None,
+            clip: None,
+            touch: false,
         }
     }
 
@@ -599,6 +634,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
 
     /// The same in a style of its own (a title, small print).
     fn note_in(&mut self, kind: SeenKind, text: &str, rect: Rect, style: Style) {
+        let Some(rect) = self.shown(rect) else {
+            return;
+        };
         self.seen.push(Seen {
             kind,
             text: text.to_string(),
@@ -620,6 +658,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         off: bool,
         picked: bool,
     ) {
+        let Some(rect) = self.shown(rect) else {
+            return;
+        };
         self.seen.push(Seen {
             kind,
             id: Some(id.clone()),
@@ -630,6 +671,52 @@ impl<'a, C: Canvas> Ui<'a, C> {
             off,
             picked,
         });
+    }
+
+    /// What of `rect` can be seen: all of it, or its part inside the clip (`Ui::clipped`);
+    /// `None` when it is scrolled out of sight (the record then does not hold it: a script
+    /// cannot click what a player cannot see).
+    fn shown(&self, rect: Rect) -> Option<Rect> {
+        match self.clip {
+            Some(clip) => clip.meet(rect),
+            None => Some(rect),
+        }
+    }
+
+    /// The pointer is over `r`, and inside what is shown of it.
+    pub(super) fn over(&self, r: Rect) -> bool {
+        r.contains(self.input.cursor) && self.clip.is_none_or(|c| c.contains(self.input.cursor))
+    }
+
+    /// Draw `draw` cut to `r`: nothing of it shows outside, the pointer does not reach
+    /// what is cut away, and the record holds only what can be seen. Inside another
+    /// clip it is cut to both.
+    #[allow(dead_code)]
+    pub fn clipped(&mut self, r: Rect, draw: impl FnOnce(&mut Self)) {
+        let was = self.clip;
+        let now = match was {
+            Some(outer) => outer.meet(r).unwrap_or(Rect::new(r.x, r.y, 0.0, 0.0)),
+            None => r,
+        };
+        self.clip = Some(now);
+        self.canvas.clip(Some(now));
+        draw(self);
+        self.clip = was;
+        self.canvas.clip(was);
+    }
+
+    /// Make room for a window of `need_w` by `need_h` dots: the frame's scale steps down
+    /// until it fits (a 620-dot window in a 1024 by 768 frame is drawn at one pixel a
+    /// dot). The first call of a screen, before anything is measured or drawn; returns
+    /// the scale. `scale_for` knows only one width for every screen, and no height but
+    /// the tallest panel's.
+    #[allow(dead_code)]
+    pub fn fit_window(&mut self, need_w: f32, need_h: f32) -> f32 {
+        let (w, h) = self.size();
+        while self.scale > 1.0 && (need_w * self.scale > w || need_h * self.scale > h) {
+            self.scale -= 1.0;
+        }
+        self.scale
     }
 
     /// What the rows of the next list are, in its order: a row's id is then
@@ -665,7 +752,10 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if let Some(id) = &seen.id {
             self.ids.push(id.as_str().to_string());
         }
-        self.seen.push(seen);
+        let Some(rect) = self.shown(seen.rect) else {
+            return;
+        };
+        self.seen.push(Seen { rect, ..seen });
     }
 
     /// A widget takes its id for this frame: two that take the same one are told of at the
@@ -700,7 +790,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
 
     /// Press-and-release on `r`: the mouse half of every clickable widget.
     fn clicked(&mut self, id: &str, r: Rect) -> (bool, bool, bool) {
-        let hot = r.contains(self.input.cursor);
+        let hot = self.over(r);
         if self.input.pressed && hot {
             self.state.pressed_on = Some(id.to_string());
             self.state.focus = Some(id.to_string());
@@ -791,6 +881,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 Rect::new(x, y, w, h),
             );
         }
+        self.draw_tip();
         self.canvas.layer(LAYER_INK);
         self.state.drag_ended = None;
         let step = if self.key(Key::Tab) {
@@ -855,3 +946,5 @@ impl<'a, C: Canvas> Ui<'a, C> {
 
 #[cfg(test)]
 pub mod tests;
+#[cfg(test)]
+pub mod words_net;

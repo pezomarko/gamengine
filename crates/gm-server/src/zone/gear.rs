@@ -229,9 +229,22 @@ impl Run {
         worn.stamina_block = p.gear.stamina_block;
         if self.zone.set_worn(body, worn.clone()) {
             info!(body, primary = ?worn.primary, guard = ?worn.guard, "worn");
+            // The body was rearmed and its guns are as issued: what it carries is counted
+            // again, for the guns it holds now.
+            self.restock(body);
             if let Some(s) = self.sessions.get(&body) {
                 s.send_control(FromZone::Worn(worn));
             }
+        }
+    }
+
+    /// The stacks the hub last read for `body`, put into it again (`Zone::set_stacks`):
+    /// the reserve behind each gun it holds and the item bar. After whatever rearmed the
+    /// body, made a new one of it or changed what its hands hold; a body without a slot
+    /// of the hub carries nothing to count.
+    pub(super) fn restock(&mut self, body: EntityId) {
+        if let Some(slot) = self.hub_slots.get(&body) {
+            self.zone.set_stacks(body, &slot.carried(), &slot.bar);
         }
     }
 
@@ -254,7 +267,6 @@ impl Run {
             &self.hub_slots,
             &self.sheaths,
             body,
-            None,
         );
         if let Some(slot) = self.hub_slots.get_mut(&body) {
             slot.gear_seq = reading.seq;
@@ -294,9 +306,11 @@ impl Run {
             }
         }
         self.zone.set_gear(body, reading.gear);
+        // The kit first, then the stacks: a gun's reserve is the stack of the gun the body
+        // holds now, not of what it held before the reading.
+        self.refit(body, &reading.templates);
         self.zone
             .set_stacks(body, &stacks_of(reading), &reading.bar);
-        self.refit(body, &reading.templates);
         info!(
             character,
             dealt = ?reading.gear.dealt,
@@ -310,7 +324,6 @@ impl Run {
             &self.hub_slots,
             &self.sheaths,
             body,
-            None,
         );
         if look != before {
             info!(character, body, held = look.held, "look");
@@ -318,6 +331,9 @@ impl Run {
                 s.send_control(FromZone::Look { id: body, look });
             }
         }
+        // And the build, when the reading says the hub holds a newer one than the body
+        // wears (MATRIX.md 25.2).
+        self.catch_up_build(body, character, reading.build_seq);
     }
 
     /// `ClientEvent::Worn`.

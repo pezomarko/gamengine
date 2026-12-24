@@ -264,6 +264,15 @@ pub async fn run_with_web(
     let mut parties = Parties::new(db.pool().clone());
     parties.away = cfg.party_away;
     let econ = Economy::new(db.pool().clone()).with_stacks(&cfg.items);
+    // The characters of before the starter kit (START.md 4), before anybody is let in.
+    match econ
+        .sweep_starters(&crate::starter::Starter::of(&cfg))
+        .await
+    {
+        Ok(0) => {}
+        Ok(n) => info!(characters = n, "the starter kit was given to those without"),
+        Err(e) => warn!("starter sweep: {e}"),
+    }
     let hub = Arc::new(Hub {
         conduct,
         decoy_hash,
@@ -777,8 +786,13 @@ impl Hub {
         b.take(now, NAMES_PER_SEC, NAMES_BURST)
     }
 
-    /// A preset name or a full build, validated against the hub's content (MATRIX.md 9).
+    /// The build a new character is made with: a body's own with the points, the elements
+    /// and the mode chosen (nothing bought, as in `SetBuild`: MATRIX.md 20 and 25), or a
+    /// preset by its name. A whole build of the asker's making is nobody's to send. (The
+    /// presets are the bots'. Nothing the hub can trust tells a bot's account from a
+    /// player's, so a preset is made for whoever names one.)
     fn resolve_build(&self, choice: BuildChoice) -> Result<Build, HubError> {
+        let bought = || HubError::Invalid(crate::words::NOTHING_BOUGHT.into());
         let build = match choice {
             BuildChoice::Preset(name) => self
                 .cfg
@@ -786,7 +800,8 @@ impl Hub {
                 .build(&name)
                 .cloned()
                 .ok_or_else(|| HubError::Invalid(format!("unknown preset {name:?}")))?,
-            BuildChoice::Custom(b) => b,
+            BuildChoice::Custom(_) => return Err(bought()),
+            BuildChoice::Body(choice) if !choice.actives.is_empty() => return Err(bought()),
             BuildChoice::Body(choice) => {
                 choice.build(&self.cfg.content).map_err(HubError::Invalid)?
             }
@@ -879,7 +894,8 @@ impl Hub {
         if passed.iter().any(|(t, _)| requires.contains(t)) {
             Ok(())
         } else {
-            Err(HubError::Locked(requires.join(", ")))
+            // Any one of them opens it (COMPANIONS.md 11).
+            Err(HubError::Locked(requires.join(" or ")))
         }
     }
 
@@ -1083,6 +1099,7 @@ async fn handle(
         HubRequest::SetBuild { character, build } => {
             build::set_build(hub, auth, character, build).await
         }
+        HubRequest::Build { character } => build::build(hub, auth, character).await,
         HubRequest::ZoneHello {
             secret,
             zone,
@@ -1441,6 +1458,7 @@ fn reading(r: crate::economy::Reading) -> GearReading {
         essence,
         locked,
         journey,
+        build_seq,
     } = r;
     GearReading {
         seq,
@@ -1450,6 +1468,7 @@ fn reading(r: crate::economy::Reading) -> GearReading {
         essence,
         locked,
         journey,
+        build_seq,
         stacks: stacks
             .into_iter()
             .map(|s| StackReading {
@@ -2159,23 +2178,27 @@ async fn stall_summaries(
 ) -> Result<Vec<StallSummary>, HubError> {
     let rows = hub.econ.stalls_in(zone, only).await.map_err(econ_err)?;
     rows.into_iter()
-        .map(|(id, tile_x, tile_y, owner, owner_name, build, model)| {
-            let build: Build = serde_json::from_value(build).map_err(|_| HubError::Internal)?;
-            Ok(StallSummary {
-                id,
-                tile_x,
-                tile_y,
-                owner,
-                owner_name,
-                frame: gm_model::rig::frame_index(build.frame),
-                model: model.and_then(|(hash, frame)| {
-                    Some(ModelRef {
-                        id: hash.try_into().ok()?,
-                        frame: frame as u8,
-                    })
-                }),
-            })
-        })
+        .map(
+            |(id, tile_x, tile_y, owner, owner_name, build, model, worn)| {
+                let build: Build = serde_json::from_value(build).map_err(|_| HubError::Internal)?;
+                Ok(StallSummary {
+                    id,
+                    tile_x,
+                    tile_y,
+                    owner,
+                    owner_name,
+                    frame: gm_model::rig::frame_index(build.frame),
+                    model: model.and_then(|(hash, frame)| {
+                        Some(ModelRef {
+                            id: hash.try_into().ok()?,
+                            frame: frame as u8,
+                        })
+                    }),
+                    body: build.body,
+                    worn,
+                })
+            },
+        )
         .collect()
 }
 

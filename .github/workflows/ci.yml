@@ -75,6 +75,8 @@ jobs:
         run: cargo build -p gm-ingest --locked
       - name: Tests
         run: cargo test --workspace --locked
+      - name: The words' debt only shrinks (WORDS.md 6)
+        run: scripts/check-words-debt.sh
 
   assets:
     name: assets (maps reproduced, budgets, the content bundle)

@@ -10,7 +10,7 @@ click "Log in"
 wait screen characters
 click Play
 wait screen game
-expect "town  Esc menu"
+expect "Town · Esc"
 
 step travel to the dungeon
 key Escape
@@ -23,12 +23,9 @@ wait frames 3
 shot 50-travel-dungeon
 click Go
 wait screen game
-expect "dungeon  Esc menu"
+expect "Dungeon · Esc"
 
 step the entry, with the squad
-@action look 0
-@fps look 0
-@rpg look 0 20
 sleep 2
 shot 51-dungeon-entry
 # Round the tank, which stands before its commander and is not walked through.

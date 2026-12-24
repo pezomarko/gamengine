@@ -92,6 +92,12 @@ density), so the client draws with one texture whether an atlas loaded or not: t
 **built-in fallback atlas is made as RGBA8 at start** from the same glyph bitmaps (white,
 the dot as alpha), at density 1.
 
+**The icon sheets** (2026-12-24, CONTENT.md 8): the painted pictures of abilities, statuses
+and the things used with a key are not in these atlases but in `icons.gma` .. `icons4.gma`,
+the same format with icons alone, fetched after the atlas and bound as the HUD's second
+texture (`Hud::set_icons`); `Hud::icon` looks there first. The atlas keeps what is drawn
+before a sheet arrives: the kinds' glyphs, the elements, the materials, what is baked.
+
 The pieces the toolkit asks for, by name, are the skin's (2.5: 88 of them; `skin.toml` maps
 each to a picture and its insets in dots, and the tool refuses a piece its list does not
 know, and a list entry the skin lacks). A missing piece draws its fallback (a flat plate
@@ -378,7 +384,9 @@ with green.
 
 ### 3.4 Glyphs
 
-An ability or status without a picture is drawn by the client as its name in the cell
+(Since 2026-12-24 71 abilities and the 18 statuses have pictures, CONTENT.md 8; what follows
+is for the rest, and for a browser until its icon sheet has arrived.) An ability or status
+without a picture is drawn by the client as its name in the cell
 (`sword`, `firebolt`, `parry`; all the hotbar's names in the small face, a word a line (a
 key's `_` parts are words), when any of them is wider than a cell in the text face: at
 half the scale and cut, "illusion_sl", until 2026-12-23; a status's as much as fits), in
@@ -462,8 +470,16 @@ no sword") and since then **what is not in the inventory is not in the hand**: a
 holds and wears what the hub's gear reading names (6.2) and nothing else, bots included
 (the arena's duelists fight bare-handed until something hands them swords). The ability's
 `prop` is drawn in one place only: the gun mode's hand (6.4: a firearm is no item yet).
-The selector draws the same (CLIENT.md 4.2): the hub's list says what is worn. A stall
-keeper holds nothing in v1.
+The selector draws the same (CLIENT.md 4.2): the hub's list says what is worn. A stall's
+keeper is drawn as who it is since 2026-12-23: its body, what it wears, and its weapon on
+its back (it held nothing and stood as its frame before).
+
+**A body the director drives has no hub to dress it**, so its row does (2026-12-23): a
+creature holds what its `holds` and `off` name, else the prop of its primary; a companion
+lent by the zone what its preset's name. Until then only somebody nothing could hurt (the
+smith) held anything: the shield-bearer had no shield and the lent squad stood
+empty-handed. A hired character, whose build is no preset's, holds its primary's prop: the
+zone is not told what it wears. None of them is ever sheathed.
 
 ### 6.2 On the wire (protocol v8, hub v1.9)
 
@@ -478,6 +494,9 @@ keeper holds nothing in v1.
   `worn` was always `NONE` until 2026-10-13 and is the armour overlay since (6.6).
   **`FromZone::Look { id, look }`**, appended at the end of the enum (ITEMS.md's lesson),
   when a body's look changes.
+- **`Look.body: u16`** (2026-12-23, PROTOCOL.md's last section): the key of the official
+  look the body's row names, by the same list, whose tail holds those keys; `NONE` for a
+  character and for a row that names none (CONTENT.md 3.2).
 - `GearReading` (hub → zone) gains **`templates: [String; 2]`** (three since hub protocol
   13: weapon, off hand, armour), the **keys** of the templates worn by place (empty when
   nothing is worn): a hub and a zone on different

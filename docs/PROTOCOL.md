@@ -1100,6 +1100,28 @@ MATRIX.md 25, with no change of the wire: on `Ok` the zone has put the build int
 where it stands, and `BuildApplied(build)` follows, then `Worn` when the kit changed and
 `Look` when what it holds did; the mode changes with it, live. In a team zone the same
 message is a costume for the visit, worn at the next respawn and never saved).
+Since 2026-12-24 (MATRIX.md 25.1, still no change of the wire): each `Respec` is answered
+by exactly one `RespecResult`. `Err("no answer yet: your build changes when it comes")`
+means the hub is slow, not that the change is refused: the client asks nothing again; if
+the hub takes the build, `BuildApplied` follows without another `RespecResult`, and if it
+refuses, a line of the zone says so (`ChatFrom` from 0, `your build did not change: ...`).
+Until that answer every `Respec` and `Wear` of the session is answered `one thing at a
+time: try again in a moment`. A `Respec` for the build the character has is answered `Ok`
+and no `BuildApplied` follows. A `BuildApplied` may also come much later than its
+`RespecResult(Ok)`: a body that was dead when the hub answered wears the build at its
+respawn.
+Since the hands follow the style (MATRIX.md 25.2, the same day, still no change of this
+wire): a change that is taken reaches the asking client as **`BuildApplied(build)` first**
+(the build as the hub saved it), then **one `Worn`** when the kit changed (the hands the
+body ends with: a change of style changes them at the hub), then the `Look` everybody is
+told, then `RespecResult(Ok)`; a second, equal `BuildApplied` and `Look` follow within
+the tick (the respawn's own) and change nothing. A client compiles its sheet at
+`BuildApplied` and again at `Worn`, and shows the change as pending from its `Respec` to
+the `RespecResult`. After the `RespecResult(Ok)` of a change of style a line of the zone
+may follow (`ChatFrom` from 0: `your hands are empty: put on ...`) when the character
+carries nothing for the new style's hands. New refusal: `your inventory is full: make
+room for two things and change again` (the first switch to the first-person style brings
+a musket and its shot).
 
 Appended to `FromZone`:
 
@@ -1166,3 +1188,19 @@ companion or a creature is told nothing.
   bots for 60 s on a perfect simulated network, the same fights with and without the two
   messages: 1 B/s more to a player (4,907 against 4,906 for two blades: 10 staggers, 6
   deaths; the budget is 30,720). The bots do not guard, so no parry is in that number.
+
+## 45. Changes in v39 (the zone names the look, 2026-12-23)
+
+- **`Look` gains `body: u16`**, last: the official look the body is drawn in, an index into
+  the pack's `props` list like `held`; `NONE` for none named (CONTENT.md 3.2). The list ends
+  with the `model` keys of the creatures and the presets.
+- **`StallEntry` gains `body: Option<u16>` and `look: Look`**: the keeper as a `PlayerEntry`
+  says a body. A market of 512 stalls, each with a model and a look, is 39,585 bytes in one
+  message (limit 65,536).
+- Creatures and companions are sent with what they hold (LOOK.md 6.1); the layout does not
+  change for it.
+- *Rejected:* the client looking a creature's `def` up in its own manifest. It would do for
+  creatures and leave companions and keepers out, and two contents would draw two people.
+
+The hub's `StallSummary` gains `body` and `worn` (the templates by place) for it: hub
+protocol 26.

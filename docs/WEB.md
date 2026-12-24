@@ -316,11 +316,20 @@ page; with a coarse pointer the fullscreen control is finger-sized and the form 
 than the screen; and fullscreen locks the orientation to landscape where the browser
 allows it. The **phone step of `scripts/check-web.sh`** runs the WebGL2 build offline in
 headless Chromium as an S23 held sideways (`web-run.mjs --mobile`: 892 by 412 CSS pixels
-at 2.625, touch emulation on) and plays the fingers 6 s in (`--touch 6`: the stick
-pushed forward for 1.5 s, a swipe across the right, a tap), then reads the client's report:
-`touch=1`, `ui_scale=3`, and `yaw` and `pos` changed between the first report and the
-last (the report carries them since this change). The screenshot is `browser-phone.png`
-under `KEEP`. What a phone cannot do yet is listed in 10.
+at 2.625, touch emulation on) and plays the fingers (`--touch 4`: the stick pushed forward
+and held, a swipe across the right, the same swipe back within one frame, a tap), reading
+the client's report after each: `touch=1`, `ui_scale=3`, the body 64 units on or more, the
+camera 53° to the right and 53° back (268 CSS pixels at `LOOK_GAIN` and the default
+sensitivity). The screenshot is `browser-phone.png` under `KEEP`. What a phone cannot do yet
+is listed in 10.
+
+*2026-12-24:* the fingers are paced by the frames the page draws, and the run ends when they
+are done. Until then they waited for Chromium's answer to every event, some three frames
+each, inside a run of 16 s: at 4 frames a second (the software GPU, once the air of
+its air) the stick alone took 9.4 s and the run was over before the swipe, and the
+"90 to 50" of the faster runs was a swipe cut short. Rejected: a longer run, which the next
+slower scene would outgrow. `PHONE_ONLY=1` runs this step alone, `PHONE_THROTTLE=N` on a
+slower processor.
 
 ### 3.6 The phone's keyboard, and the keyboard over the page (2026-10-08, evening)
 
@@ -813,3 +822,14 @@ Its verdict on the earlier reviews: sound.
   phase added to the wasm is the synthesis, the cue rules and the graph. Two things of it
   were found with `twiggy` and removed: a stable sort to pick the eight nearest cues (≈7.5 KB
   of sort machinery, now a selection) and a second hash map of fed ticks.
+
+## 17. The words beside the wasm (2026-12-24, docs/WORDS.md 5.3)
+
+The client's strings are not in the wasm: `scripts/build-web.sh` writes
+`assets/words.en.gmw` (`gm-tools words build`) and counts it into the build's stamp;
+`boot.js` fetches it with that stamp while the module loads, leaves the bytes in
+`globalThis.gmWords`, and the client installs them before its first frame. A page that cannot
+fetch the file does not start the client and says so in its status line; a client that finds
+no words, or words of another build, tells the page "This page is out of date. Reload it to
+play." and draws nothing. One more request at start; what it weighs and what the two wasm
+builds gained is in the pull request and in `budgets.toml`'s notes when a cap is next moved.

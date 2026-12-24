@@ -102,7 +102,7 @@ impl Run {
 
     /// The old body of a character that joins again: what it wore is kept for the new
     /// one (the claim's reading may be the older of the two), and it leaves.
-    fn drop_rejoined(&mut self, old: EntityId, character: CharacterId) {
+    pub(super) fn drop_rejoined(&mut self, old: EntityId, character: CharacterId) {
         if let (Some(slot), Some(p)) = (self.hub_slots.get(&old), self.zone.player(old)) {
             let reading = GearReading {
                 seq: slot.gear_seq,
@@ -113,8 +113,16 @@ impl Run {
                 essence: slot.essence.clone(),
                 locked: slot.locked,
                 journey: slot.journey.clone(),
+                build_seq: slot.build_seq,
             };
             self.gear_kept.insert(character, (reading, Instant::now()));
+            // And its build, with its number: the new body's claim may have been read
+            // before the hub wrote a change this body has already been given.
+            let build = p
+                .pending_build
+                .clone()
+                .unwrap_or_else(|| p.sheet.build.clone());
+            self.keep_build(character, slot.build_seq, build);
         }
         // (Its party's reading is kept the same way, by `parties`.)
         self.parties.left(character, Instant::now());
@@ -170,11 +178,14 @@ impl Run {
                 && origin.is_finite()
                 && self.world.bsp.point_contents(Hull::Player, *origin) == Contents::Empty
         });
-        // A character that has never landed a blow and has no place of its own here
+        // A character that has passed nothing yet and has no place of its own here
         // arrives where the journey begins (START.md 4: a `gm_spawn` keyed `first`), beside
-        // whoever stands there already.
+        // whoever stands there already. Any passed trial ends that: until the first blow
+        // is reported as the trial `arrival` (not built yet), "has not passed `arrival`"
+        // was every character made since migration 0022, for ever, and each return to
+        // the town from another zone landed it at the Yard's gateway again.
         let first = hub
-            .filter(|h| resume.is_none() && !h.gear.journey.has(control::ARRIVAL))
+            .filter(|h| resume.is_none() && h.gear.journey.passed.is_empty())
             .and_then(|_| {
                 let spawns = &self.world.first_spawns;
                 let s = spawns.get(self.report.joins as usize % spawns.len().max(1))?;
@@ -210,7 +221,6 @@ impl Run {
             reading = kept;
         }
         self.zone.set_gear(id, reading.gear);
-        self.zone.set_stacks(id, &stacks_of(&reading), &reading.bar);
         self.parties.joined(h.character, h.party);
         let templates = reading.templates.clone();
         self.hub_slots.insert(
@@ -223,6 +233,8 @@ impl Run {
                 essence: reading.essence.clone(),
                 locked: reading.locked,
                 journey: reading.journey.clone(),
+                rounds: Vec::new(),
+                build_seq: h.build_seq,
                 character: h.character,
                 joined: Instant::now(),
                 play_seconds_before: h.play_seconds,
@@ -235,6 +247,12 @@ impl Run {
         );
         // The kit its worn things bring (GEAR.md 2), before the client is greeted with it.
         self.refit(id, &templates);
+        // Then the stacks: a gun's reserve is the stack of the gun it holds.
+        self.zone.set_stacks(id, &stacks_of(&reading), &reading.bar);
+        // Its build, when the claim's is not the hub's any more (MATRIX.md 25.2): one
+        // this zone was given for the character while it had no body here, or the one
+        // the reading's number says the hub has by now.
+        self.catch_up_build(id, h.character, reading.build_seq);
     }
 
     /// The session admitted: a game master's word (GM.md 1, the hub's or the zone's own
@@ -258,7 +276,6 @@ impl Run {
             &self.hub_slots,
             &self.sheaths,
             id,
-            None,
         );
         let body = self.zone.player(id).and_then(|p| p.body());
         for s in self.sessions.values() {
@@ -335,7 +352,6 @@ impl Run {
                     &self.hub_slots,
                     &self.sheaths,
                     s.id,
-                    None,
                 ),
                 body: self.zone.player(s.id).and_then(|p| p.body()),
             })
@@ -350,14 +366,7 @@ impl Run {
                     team: self.zone.player(body).map_or(0, |p| p.team()),
                     model: self.companion_models.get(&body).map(|m| m.id),
                     kind: wire_kind(kind),
-                    look: look_of(
-                        &self.cfg.looks,
-                        &self.zone,
-                        &self.hub_slots,
-                        &self.sheaths,
-                        body,
-                        npc_wears(&self.pack, kind),
-                    ),
+                    look: directed_look(&self.cfg.looks, &self.pack, &self.zone, body, kind),
                     body: self.zone.player(body).and_then(|p| p.body()),
                 }),
         );
@@ -382,7 +391,7 @@ impl Run {
             self.sessions[&id].send_control(FromZone::Stalls(
                 self.stalls
                     .values()
-                    .filter_map(|s| stall_entry(&self.world, s, &self.revoked))
+                    .filter_map(|s| stall_entry(&self.cfg.looks, &self.world, s, &self.revoked))
                     .collect(),
             ));
         }

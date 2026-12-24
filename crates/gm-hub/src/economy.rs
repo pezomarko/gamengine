@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
 use gm_core::matrix::Gear;
-use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, LADDER};
+use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, LADDER, PLACE_NAMES};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
 
@@ -185,6 +185,8 @@ pub struct Reading {
     pub locked: u8,
     /// Where the character stands on its journey (START.md 5).
     pub journey: Journey,
+    /// The number of its build (MATRIX.md 25.2).
+    pub build_seq: u64,
 }
 
 /// A stack in a character's inventory, as a zone reads it (MODES.md 11.2).
@@ -1065,7 +1067,7 @@ pub(crate) async fn create_item_n(
 /// An item leaves every open trade it is offered in, and those trades lose their accepts:
 /// nobody commits to an offer that silently shrank. What finished trades wrote down of it
 /// stays written.
-async fn leave_open_offers(tx: &mut Tx<'_>, item: i64) -> Result<(), EconError> {
+pub(crate) async fn leave_open_offers(tx: &mut Tx<'_>, item: i64) -> Result<(), EconError> {
     sqlx::query(
         "update trades set a_accepted = false, b_accepted = false, changed_at = now(), version = version + 1 \
          where state = 'open' and id in (select trade_id from trade_items where item_id = $1)",
@@ -1436,6 +1438,12 @@ impl Economy {
         let essence = essence_in(&mut tx, character).await?;
         let locked = locked_in(&mut tx, character).await?;
         let journey = journey_in(&mut tx, character).await?;
+        let build_seq: Option<i64> =
+            sqlx::query_scalar("select build_seq from characters where id = $1")
+                .bind(character)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
         Ok(Reading {
             seq: seq as u64,
@@ -1446,6 +1454,7 @@ impl Economy {
             essence,
             locked,
             journey,
+            build_seq: build_seq.unwrap_or(0).max(0) as u64,
         })
     }
 
@@ -3415,11 +3424,14 @@ impl Economy {
             String,
             serde_json::Value,
             Option<(Vec<u8>, i16)>,
+            [String; PLACES],
         )>,
         EconError,
     > {
         let rows = sqlx::query(
-            "select s.id, s.tile_x, s.tile_y, s.owner_character, c.name, c.build, m.hash, m.frame \
+            "select s.id, s.tile_x, s.tile_y, s.owner_character, c.name, c.build, m.hash, m.frame, \
+             (select coalesce(jsonb_object_agg(w.slot, i.template), '{}') from worn w \
+              join items i on i.id = w.item_id where w.character_id = c.id) as worn \
              from stalls s join characters c on c.id = s.owner_character \
              left join models m on m.hash = c.model and m.status = 'active' \
              where s.zone = $1 and ($2::bigint is null or s.id = $2) order by s.id",
@@ -3433,6 +3445,8 @@ impl Economy {
             .map(|r| {
                 let hash: Option<Vec<u8>> = r.try_get("hash").map_err(internal)?;
                 let frame: Option<i16> = r.try_get("frame").map_err(internal)?;
+                let by_place: serde_json::Value = r.try_get("worn").map_err(internal)?;
+                let worn = PLACE_NAMES.map(|p| by_place[p].as_str().unwrap_or("").to_string());
                 Ok((
                     r.try_get("id").map_err(internal)?,
                     r.try_get("tile_x").map_err(internal)?,
@@ -3441,6 +3455,7 @@ impl Economy {
                     r.try_get("name").map_err(internal)?,
                     r.try_get("build").map_err(internal)?,
                     hash.zip(frame),
+                    worn,
                 ))
             })
             .collect()

@@ -5,6 +5,8 @@ mod build;
 mod conduct;
 mod events;
 mod gear;
+#[cfg(test)]
+mod look_tests;
 mod market;
 mod minds;
 mod outcomes;
@@ -108,6 +110,10 @@ pub struct ZoneConfig {
     /// Where the game masters' tuning is read from at the start and written after every
     /// change (GM.md 3); none: a tuning lives as long as the zone.
     pub tuning_file: Option<std::path::PathBuf>,
+    /// How long the zone waits for the hub's answer to a change of build before it tells
+    /// the player that the answer is late (`HUB_PATIENCE`, as for a buy or a wear; a test
+    /// does not wait ten seconds).
+    pub build_patience: Duration,
 }
 
 /// Where replays go and how much of them an hour may hold.
@@ -142,6 +148,7 @@ impl Default for ZoneConfig {
             gear_after_fight: GEAR_AFTER_FIGHT,
             gm_names: Vec::new(),
             tuning_file: None,
+            build_patience: HUB_PATIENCE,
         }
     }
 }
@@ -326,7 +333,6 @@ fn look_of(
     hub_slots: &std::collections::BTreeMap<u32, HubSlot>,
     sheaths: &HashMap<EntityId, bool>,
     body: u32,
-    wears: Option<&[String; 3]>,
 ) -> Look {
     let player = zone.player(body);
     if let Some(p) = player
@@ -342,44 +348,79 @@ fn look_of(
             worn: [Look::NONE; gm_net::control::BODY_PLACES],
             off: Look::NONE,
             sheathed: false,
+            body: Look::NONE,
         };
     }
-    // Somebody of the town nothing hurts (the smith: ITEMS.md 6.6) wears
-    // nothing of the hub's and holds the prop of its primary, so the smith has his hammer.
-    if let Some(p) = player
-        && p.unhurt
-        && !hub_slots.contains_key(&body)
-    {
-        let primary = p
-            .sheet
-            .kit
-            .abilities
-            .first()
-            .map(|a| a.id.0.saturating_sub(1) as usize);
-        let wear = |i: usize| wears.map(|w| w[i].as_str()).filter(|t| !t.is_empty());
-        return Look {
-            held: looks.held(None, primary),
-            worn: std::array::from_fn(|i| looks.worn(wear(i))),
-            off: Look::NONE,
-            sheathed: false,
-        };
-    }
-    let worn = |place: usize| {
-        hub_slots
-            .get(&body)
-            .map(|s| s.templates()[place].as_str())
-            .filter(|t| !t.is_empty())
-    };
-    // The hands hold what is worn in them and nothing else (LOOK.md 6.1, 6.5): no sword
-    // in the inventory, no sword in the hand. The body (LOOK.md 6.6, EQUIPMENT.md 5.2):
-    // an overlay a place, in the order the wire lists them.
     // Out of a fight the weapon rests on the back (LOOK.md 6.7): the sheath pass of the
     // tick loop keeps the state; a body it has not judged yet stands as it entered, armed.
+    let sheathed = sheaths.get(&body).copied().unwrap_or(false);
+    match hub_slots.get(&body) {
+        Some(slot) => worn_look(looks, slot.templates(), sheathed),
+        None => Look {
+            sheathed,
+            ..Look::EMPTY
+        },
+    }
+}
+
+/// The look of a character by the templates it wears. The hands hold what is worn in them
+/// and nothing else (LOOK.md 6.1, 6.5): no sword in the inventory, no sword in the hand.
+/// The body (LOOK.md 6.6, EQUIPMENT.md 5.2): an overlay a place, in the wire's order.
+fn worn_look(
+    looks: &gm_content::looks::Looks,
+    worn: &[String; gm_hub_proto::protocol::PLACES],
+    sheathed: bool,
+) -> Look {
+    let at = |place: usize| Some(worn[place].as_str()).filter(|t| !t.is_empty());
     Look {
-        held: looks.held(worn(0), None),
-        worn: std::array::from_fn(|i| looks.worn(worn(gm_hub_proto::protocol::BODY_INDICES[i]))),
-        off: looks.off(worn(1)),
-        sheathed: sheaths.get(&body).copied().unwrap_or(false),
+        held: looks.held(at(0), None),
+        worn: std::array::from_fn(|i| looks.worn(at(gm_hub_proto::protocol::BODY_INDICES[i]))),
+        off: looks.off(at(1)),
+        sheathed,
+        body: Look::NONE,
+    }
+}
+
+/// The look of a body the director drives, which no hub dresses (CONTENT.md 3.2): its
+/// creature's row, or the preset a companion's build is, says who it is drawn as and what
+/// its hands hold; without a word there it holds the prop of its primary. Never sheathed:
+/// it stands ready.
+fn directed_look(
+    looks: &gm_content::looks::Looks,
+    pack: &ContentPack,
+    zone: &Zone,
+    body: u32,
+    kind: gm_ai::BodyKind,
+) -> Look {
+    let Some(p) = zone.player(body) else {
+        return Look::EMPTY;
+    };
+    let (named, wears) = match kind {
+        gm_ai::BodyKind::Creature { def } => {
+            let def = pack.creatures.get(def as usize);
+            let row = def.and_then(|d| looks.creatures.iter().find(|c| c.key == d.key));
+            (row.map(|c| &c.worn), def.map(|d| &d.wears))
+        }
+        _ => {
+            let preset = pack.builds.iter().find(|b| b.build == p.sheet.build);
+            let row = preset.and_then(|n| looks.builds.iter().find(|b| b.name == n.name));
+            (row.map(|b| &b.worn), None)
+        }
+    };
+    let primary = p.sheet.kit.abilities.first();
+    let primary = primary.map(|a| a.id.0.saturating_sub(1) as usize);
+    let wear = |i: usize| wears.map(|w| w[i].as_str()).filter(|t| !t.is_empty());
+    Look {
+        held: match named.and_then(|n| n.holds.as_deref()) {
+            Some(template) => looks.held(Some(template), None),
+            None => looks.held(None, primary),
+        },
+        worn: std::array::from_fn(|i| looks.worn(wear(i))),
+        off: looks.off(named.and_then(|n| n.off.as_deref())),
+        sheathed: false,
+        body: named
+            .and_then(|n| n.model.as_deref())
+            .map_or(Look::NONE, |m| looks.prop_index(m)),
     }
 }
 
@@ -470,6 +511,10 @@ struct HubSlot {
     /// The number of the hub's reading of its gear that the body has (ITEMS.md 3.3): a
     /// reading with a smaller number that arrives later changes nothing.
     gear_seq: u64,
+    /// The number of the build the body wears, or waits to wear (MATRIX.md 25.2): a
+    /// build of the hub's is applied only when its number is larger, and a reading that
+    /// names a larger one makes the zone ask for the build.
+    build_seq: u64,
     /// The templates worn by place (`PLACE_NAMES`), from the same reading (LOOK.md 6.2):
     /// what it holds and wears.
     worn: [String; gm_hub_proto::protocol::PLACES],
@@ -485,9 +530,23 @@ struct HubSlot {
     /// Where it stands on its journey, from the same reading (START.md 5): told to its
     /// client at the join and whenever a reading changes it.
     journey: gm_net::control::Journey,
+    /// The rounds in each firearm this body had in a hand when its build changed, by
+    /// ability (`AbilityId`), as the last change found them (`zone/build.rs`): a gun that
+    /// a change of mode takes out of the hands and another brings back has no more rounds
+    /// in it than it left with. One no change ever found in a hand comes loaded, as a gun
+    /// is issued (MODES.md 11.2).
+    rounds: Vec<(u16, u8)>,
 }
 
 impl HubSlot {
+    /// The stacks it carries, as the simulation takes them (`Zone::set_stacks`).
+    fn carried(&self) -> Vec<(String, u32, Option<i32>)> {
+        self.stacks
+            .iter()
+            .map(|s| (s.template.clone(), s.quantity, s.heals))
+            .collect()
+    }
+
     /// The templates the body holds and wears, by place, as the zone plays and shows
     /// them: the hub's reading. (The practice ground's rack will lend through here,
     /// START.md 3.3: one place for the kit and for the look.)
@@ -505,7 +564,7 @@ const INVITE_KEPT: Duration = Duration::from_secs(gm_hub_proto::protocol::INVITE
 const GEAR_KEPT: Duration = Duration::from_secs(120);
 /// How long the zone waits for the hub on a player's buy or wear before it says so and
 /// lets the player ask again.
-const HUB_PATIENCE: Duration = Duration::from_secs(10);
+pub const HUB_PATIENCE: Duration = Duration::from_secs(10);
 
 /// What a body wears does not change in a fight (ITEMS.md 5): not until it has neither
 /// dealt nor taken damage for this long.
@@ -515,15 +574,6 @@ const HUB_SILENT: &str = "the hub did not answer: try again";
 use gm_net::control::NPC_REACH;
 
 /// A line of the zone itself to one client (a refusal, a notice): it is not lost.
-/// What a body of the director's wears for its look (ITEMS.md 6.6): a creature's
-/// `wears`; nothing for anybody else.
-fn npc_wears(pack: &ContentPack, kind: gm_ai::BodyKind) -> Option<&[String; 3]> {
-    match kind {
-        gm_ai::BodyKind::Creature { def } => pack.creatures.get(def as usize).map(|d| &d.wears),
-        _ => None,
-    }
-}
-
 fn zone_line(session: &Session, text: impl Into<String>) {
     session.send_control(FromZone::ChatFrom {
         from: 0,
@@ -578,6 +628,7 @@ fn party_news(
 /// A stall as clients see it: the tile's centre, the keeper's looks. `None` when the tile is
 /// not on this map (a stall left over from another build of it).
 fn stall_entry(
+    looks: &gm_content::looks::Looks,
     world: &ZoneWorld,
     s: &StallSummary,
     revoked: &[(ModelId, Instant)],
@@ -596,6 +647,9 @@ fn stall_entry(
             .model
             .filter(|m| m.frame == s.frame && !revoked.iter().any(|(id, _)| *id == m.id))
             .map(|m| m.id),
+        body: s.body,
+        // Minding a stall and in no fight: what it is armed with is on its back.
+        look: worn_look(looks, &s.worn, true),
     })
 }
 
@@ -708,6 +762,12 @@ pub async fn run(
 }
 
 /// `run`, with a WebTransport listener beside the QUIC endpoint (WEB.md 2.1).
+///
+/// A zone under a hub ends when its connection to the hub does (`HubLink::lost`), with
+/// an error: nothing it does after that is saved or reported, nobody new can be sent to
+/// it, and no hub that starts again knows it. Everybody is told and sent away
+/// (`Run::finish`; the last saves find no hub), and the process ends unwell, so that
+/// what runs the stack starts it again whole (`scripts/dev/play.sh run`).
 pub async fn run_with_web(
     cfg: ZoneConfig,
     world: Arc<ZoneWorld>,
@@ -715,29 +775,49 @@ pub async fn run_with_web(
     web: Option<crate::net::WebListener>,
     shutdown: impl Future<Output = ()>,
 ) -> anyhow::Result<ZoneReport> {
+    let hub = cfg.hub.clone();
     let mut run = Run::start(cfg, world, endpoint, web);
     let shutdown = std::pin::pin!(shutdown);
     let mut shutdown = shutdown.fuse_once();
+    let mut hub_lost = std::pin::pin!(async {
+        match &hub {
+            Some(link) => link.lost().await,
+            None => std::future::pending().await,
+        }
+    });
     info!(
         hz = run.rate.hz(),
         map = %run.world.name,
         spawns = run.world.spawns.len(),
         "zone running"
     );
-    loop {
+    let lost = loop {
         let deadline = run.scheduler.next_deadline();
         tokio::select! {
             _ = &mut shutdown => {
                 info!("shutdown requested");
-                break;
+                break None;
             }
+            why = &mut hub_lost => break Some(why),
             _ = tokio::time::sleep_until(deadline) => {}
         }
         if !run.tick(deadline) {
-            break;
+            break None;
         }
+    };
+    if let Some(why) = &lost {
+        tracing::error!(
+            %why,
+            "the connection to the hub is lost: the zone ends (nothing would be saved from here on)"
+        );
     }
-    Ok(run.finish().await)
+    let report = run.finish().await;
+    match lost {
+        Some(why) => Err(anyhow::anyhow!(
+            "the connection to the hub is lost ({why}): the zone ended"
+        )),
+        None => Ok(report),
+    }
 }
 
 /// The build a joiner or a respec asks for (MATRIX.md 9.1): a preset of the content, the

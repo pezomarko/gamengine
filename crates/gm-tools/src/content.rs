@@ -296,6 +296,8 @@ pub struct Bundle {
     /// When asked for (`ATLAS_COSTS`): the bytes each face, and the pieces together, add
     /// to the atlas of each density: (density, what, bytes).
     pub atlas_costs: Vec<(u8, String, i64)>,
+    /// How many pictures each icon sheet holds (CONTENT.md 8).
+    pub sheet_icons: usize,
 }
 
 /// Whether `build` also measures what the faces and the pieces cost (`content report
@@ -560,7 +562,7 @@ const GAJ: &str = "čćđšžČĆĐŠŽ";
 /// ‘ ’ “ ” … ‹ › • − → €`). The shorter sets are parts of it. A character the font has
 /// no glyph for is left out of that face rather than baked as its `.notdef` box
 /// (`rasterise`), and the client draws it as `?`.
-fn charset(chars: Chars) -> Vec<char> {
+pub(crate) fn charset(chars: Chars) -> Vec<char> {
     let ascii = (0x20u8..=0x7e).map(char::from);
     let letters = ('A'..='Z').chain('a'..='z').chain('0'..='9');
     match chars {
@@ -750,6 +752,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                     frame: rig::frame_index(a.frame),
                     key: a.model.clone(),
                     body: a.body.clone(),
+                    named: false,
                     file: out.clone(),
                     sha256: sha(&ing.gmm),
                     bytes: ing.gmm.len() as u32,
@@ -762,6 +765,77 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             _ => {
                 for v in &report.violations {
                     problems.push(format!("avatar {name} ({file}): {v}"));
+                }
+            }
+        }
+    }
+
+    // The looks creatures and presets name (CONTENT.md 3.2): a row of avatars.toml, or a
+    // model of its own under models/creatures/, ingested the same way for the row's frame.
+    let creatures = looks
+        .creatures
+        .iter()
+        .map(|c| (format!("creature {}", c.key), &c.frame, &c.worn.model));
+    let builds = looks
+        .builds
+        .iter()
+        .map(|b| (format!("build {}", b.name), &b.frame, &b.worn.model));
+    for (owner, frame, model) in creatures.chain(builds) {
+        let Some(model) = model else { continue };
+        let Some(frame) = rig::FRAMES
+            .into_iter()
+            .find(|f| rig::frame_name(*f) == frame.as_str())
+        else {
+            continue; // the pack's own check names the frame
+        };
+        let index = rig::frame_index(frame);
+        if let Some(have) = avatar_entries.iter().find(|a| &a.key == model) {
+            if have.frame != index {
+                problems.push(format!(
+                    "{owner}: look `{model}` is another frame's than its own ({})",
+                    rig::frame_name(frame)
+                ));
+            }
+            continue;
+        }
+        let stem = model.replace('/', "_");
+        let file = format!("models/creatures/{stem}.glb");
+        let path = dir.join(&file);
+        if !path.is_file() {
+            problems.push(format!(
+                "{owner}: look `{model}` is no row of avatars.toml and {file} does not exist"
+            ));
+            continue;
+        }
+        if !licensed(&format!("{stem}.glb")) {
+            problems.push(format!("{owner}: {file} is not named in LICENSES.md"));
+        }
+        let out = format!("avatars/{stem}.gmm");
+        let (report, ingested) = gm_ingest::ingest(&read(&path)?, frame);
+        match ingested {
+            Some(ing) if report.ok && !files.contains_key(&out) => {
+                facts.push((format!("avatar/{stem}"), report.facts.clone()));
+                let etc2 = file_variant(&mut files, &out, ing.etc);
+                avatar_entries.push(AvatarEntry {
+                    frame: index,
+                    key: model.clone(),
+                    body: None,
+                    named: true,
+                    file: out.clone(),
+                    sha256: sha(&ing.gmm),
+                    bytes: ing.gmm.len() as u32,
+                    triangles: ing.model.triangles() as u32,
+                    etc2,
+                });
+                files.insert(out, ing.gmm);
+                avatars.insert(stem, ing.model);
+            }
+            Some(_) if report.ok => problems.push(format!(
+                "{owner}: look `{model}` has the name of a frame or a body"
+            )),
+            _ => {
+                for v in &report.violations {
+                    problems.push(format!("{owner} ({file}): {v}"));
                 }
             }
         }
@@ -991,10 +1065,19 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         content_version,
         ..Default::default()
     };
+    // The pictures that go to the icon sheets and not to the skin's atlas (CONTENT.md 8):
+    // what is painted for an ability, a status, and a thing given a picture of its own.
+    // They are art, fetched after the atlas. What a client must draw before that stays in
+    // the atlas: the kinds' glyphs, the elements, and what is baked from a model.
+    let mut sheet: std::collections::BTreeSet<String> = Default::default();
     for t in &looks.templates {
         let owner = format!("template {}", t.key);
         let icon = match &t.icon {
-            Some(k) => take_icon(icon_file(k), k, &owner, &mut icons, &mut problems),
+            Some(k) => {
+                let icon = take_icon(icon_file(k), k, &owner, &mut icons, &mut problems);
+                sheet.extend(icon.clone());
+                icon
+            }
             None => match t.model.as_ref().filter(|m| props.contains_key(*m)) {
                 Some(model) => {
                     let key = format!("item/{}", t.key);
@@ -1060,6 +1143,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             .icon
             .as_ref()
             .and_then(|k| take_icon(icon_file(k), k, &owner, &mut icons, &mut problems));
+        sheet.extend(icon.clone());
         manifest.abilities.push(AbilityEntry {
             key: a.key.clone(),
             icon,
@@ -1069,22 +1153,16 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     }
     for c in &looks.creatures {
         let owner = format!("creature {}", c.key);
-        if let Some(model) = &c.model {
-            let file = format!("models/creatures/{}.glb", model.replace('/', "_"));
-            if !dir.join(&file).is_file() {
-                problems.push(format!(
-                    "{owner}: {file} does not exist (creature models are Phase 16's)"
-                ));
-            }
-        }
         let icon = c
             .icon
             .as_ref()
             .and_then(|k| take_icon(icon_file(k), k, &owner, &mut icons, &mut problems));
         manifest.creatures.push(CreatureEntry {
             key: c.key.clone(),
-            model: c.model.clone(),
+            model: c.worn.model.clone(),
             icon,
+            scale: c.scale,
+            rigid: c.rigid,
         });
     }
     for b in &looks.builds {
@@ -1103,6 +1181,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         if icon_file(&key).is_file()
             && let Some(k) = take_icon(icon_file(&key), &key, "a status", &mut icons, &mut problems)
         {
+            sheet.insert(k.clone());
             manifest.statuses.push(IconEntry {
                 key: s.name().to_string(),
                 icon: k,
@@ -1123,13 +1202,13 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         baked.push(icon.clone());
         Some(icon)
     };
-    for a in &looks.avatars {
-        let name = avatar_name(a);
-        if avatars.contains_key(&name)
-            && let Some(icon) = face(&a.model, IconSource::Avatar(name))
-        {
-            let key = a.model.clone();
-            manifest.portraits.push(IconEntry { key, icon });
+    for a in manifest.avatars.clone() {
+        let name = a
+            .file
+            .trim_start_matches("avatars/")
+            .trim_end_matches(".gmm");
+        if let Some(icon) = face(&a.key, IconSource::Avatar(name.to_string())) {
+            manifest.portraits.push(IconEntry { key: a.key, icon });
         }
     }
     for frame in rig::FRAMES {
@@ -1317,6 +1396,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             faces.push((*id, line_height, ascent, glyphs));
         }
         let mut dense_icons: BTreeMap<String, Picture> = BTreeMap::new();
+        let mut sheet_icons: Vec<(&str, Vec<u8>)> = Vec::new();
         for (key, src) in &icons {
             let rgba = match src {
                 IconSource::File(path) => {
@@ -1335,6 +1415,10 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                     gm_ingest::raster::portrait(&portraits[key], side)
                 }
             };
+            if sheet.contains(key) {
+                sheet_icons.push((key, rgba));
+                continue;
+            }
             dense_icons.insert(
                 key.clone(),
                 Picture {
@@ -1343,6 +1427,22 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                     rgba,
                 },
             );
+        }
+        // The icon sheet of this density (CONTENT.md 8), when anything is painted.
+        if !sheet_icons.is_empty() {
+            let pictures: Vec<(&str, &[u8])> =
+                sheet_icons.iter().map(|(k, p)| (*k, &p[..])).collect();
+            let gma = Atlas::sheet(density, &pictures)
+                .and_then(|a| a.encode())
+                .map_err(|e| anyhow!("the icon sheet at {density} texels a dot: {e}"))?;
+            let file = atlas::sheet_name(density);
+            manifest.icons.push(gm_model::manifest::AtlasEntry {
+                density,
+                file: file.clone(),
+                sha256: sha(&gma),
+                bytes: gma.len() as u32,
+            });
+            files.insert(file, gma);
         }
         let atlas = assemble(&dense_pieces, &faces, &dense_icons, density)
             .with_context(|| format!("the atlas at {density} texels a dot"))?;
@@ -1405,6 +1505,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         clips: clip_set,
         stretches,
         atlas_costs,
+        sheet_icons: sheet.len(),
     })
 }
 
@@ -2052,6 +2153,19 @@ fn print_summary(b: &Bundle) {
         .map(|(_, f)| f.len())
         .sum();
     let total: usize = b.files.values().map(Vec::len).sum::<usize>() - etc;
+    if !b.manifest.icons.is_empty() {
+        // (Before the line of the whole: scripts read that one as the last but one.)
+        println!(
+            "content: icon sheets of {} pictures: {}",
+            b.sheet_icons,
+            b.manifest
+                .icons
+                .iter()
+                .map(|e| format!("{}x: {} bytes", e.density, e.bytes))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
     println!(
         "content: version {}, {} templates, {} materials, {} abilities, {} creatures, {} props, {} avatars, {} overlays, {} patches, {} icons ({} baked), atlases {}, bundle {} files, {} bytes as BC1 and {} bytes of ETC2 variants beside them (a client fetches one kind)",
         b.manifest.content_version,
@@ -2526,6 +2640,61 @@ mod tests {
         // Every face of the skin is in every atlas, beside the built-in one.
         for a in &bundle.atlases {
             assert_eq!(a.faces.len(), FACES.len() + 1);
+        }
+    }
+
+    /// CONTENT.md 8: the pictures painted for abilities, statuses and things go to the icon
+    /// sheets, one a density, which the manifest names; the atlas keeps what a client
+    /// draws before a sheet is there (the kinds' glyphs, the elements, what is baked).
+    #[test]
+    fn the_painted_pictures_are_in_the_icon_sheets_and_not_in_the_atlas() {
+        let bundle = build(&sources()).expect("the content builds");
+        assert!(bundle.sheet_icons > 0, "the bundle has painted pictures");
+        assert_eq!(bundle.manifest.icons.len(), DENSITIES.len());
+        let painted = |key: &str| key.starts_with("ab_") || key.starts_with("it_");
+        for (entry, atlas) in bundle.manifest.icons.iter().zip(&bundle.atlases) {
+            assert_eq!(entry.file, atlas::sheet_name(entry.density));
+            let bytes = &bundle.files[&entry.file];
+            assert_eq!(entry.sha256, sha(bytes));
+            assert_eq!(entry.bytes as usize, bytes.len());
+            let sheet = Atlas::decode(bytes).expect("a sheet decodes");
+            assert_eq!(sheet.density, entry.density);
+            assert_eq!(sheet.icons.len(), bundle.sheet_icons);
+            assert!(sheet.pieces.is_empty() && sheet.faces.is_empty());
+            // Every ability's picture is in the sheet and none is in the atlas; a status's
+            // too; the kinds stay with the atlas.
+            for a in bundle
+                .manifest
+                .abilities
+                .iter()
+                .filter_map(|a| a.icon.as_deref())
+            {
+                assert!(painted(a), "ability icon `{a}` is not of the sheets' names");
+                assert!(sheet.icon(a).is_some(), "`{a}` is not in the sheet");
+                assert!(atlas.icon(a).is_none(), "`{a}` is in the atlas too");
+            }
+            for s in &bundle.manifest.statuses {
+                assert!(sheet.icon(&s.icon).is_some() && atlas.icon(&s.icon).is_none());
+            }
+            for kind in KINDS {
+                assert!(atlas.icon(&format!("kind/{kind}")).is_some());
+            }
+        }
+        assert!(
+            bundle
+                .manifest
+                .icon_sheet(9)
+                .is_some_and(|e| e.density == 4)
+        );
+        // An ability a newcomer meets has a picture: the eight bodies' own skills.
+        for skill in [
+            "charge", "bellow", "overhead", "leap", "haste", "purify", "dash", "slip",
+        ] {
+            let a = bundle.manifest.abilities.iter().find(|a| a.key == skill);
+            assert!(
+                a.is_some_and(|a| a.icon.is_some()),
+                "{skill} has no picture"
+            );
         }
     }
 

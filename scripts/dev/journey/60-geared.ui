@@ -12,8 +12,7 @@ click "Log in"
 wait screen characters
 click Play
 wait screen game
-expect "town  Esc menu"
-look 90
+expect "Town · Esc"
 
 step the inventory with things in it
 key I
@@ -22,13 +21,14 @@ expect "sword"
 pointer 4 4
 wait frames 3
 shot 60-inventory-with-gifts
-@action hover sword
-@rpg hover sword
+# (The gift, by its number: a Soldier has a tin sword of its own in hand, START.md 4.)
+@action hover "sword  slash +3.6%"
+@rpg hover "sword  slash +3.6%"
 @fps hover pistol
 sleep 0.6
 shot 61-item-told
-@action click sword
-@rpg click sword
+@action click "sword  slash +3.6%"
+@rpg click "sword  slash +3.6%"
 @fps click pistol
 click Wear
 expect "  worn"

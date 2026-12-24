@@ -221,6 +221,30 @@ one per stack at its first start (`zone-secret` in the play directory, mode 0600
 so. A hub that listens beyond loopback does not count this machine's own programs (its zones
 and bots, on loopback) in its login and zone-secret limiters (HUB.md 2).
 
+**When the hub is lost (2026-12-24).** A zone ends by itself when its connection to the hub
+ends (the hub stopped, crashed or restarted, or was not heard for ten seconds): it would
+save nothing and report nothing from then on, and no hub that starts again knows it (HUB.md
+2). A stack started by hand, `scripts/dev/play.sh start` (the LAN's), has no supervisor, so
+this is what is seen there:
+
+- **A player** is sent out of the game: the zone's last word (`zone stopped`) or a lost
+  connection, and the login. Entering again fails while the stack is down (no zone is up,
+  or no hub answers).
+- **The operator**: `play.sh status` says whether the hub is up and prints each zone's
+  last report, which no longer moves (it does not say that a zone's process is gone);
+  each zone's log (`log/town.log` and its like in the play directory) ends with `the
+  connection to the hub is lost (...): the zone ends`, and the hub's own log says why it
+  went. What was played since each character's last save (at most half a minute) is lost
+  with the hub, as before.
+- **To bring it back**: `play.sh stop`, then `play.sh start` with the arguments it had
+  (`--lan`). A `start` beside a hub that still runs does nothing; the zones do not connect
+  again by themselves and nothing starts them one by one.
+
+Until that day the zones stayed up without their hub and the stack looked alive: people
+played on, nothing was saved, nobody could enter, and only the zones' logs said so (`hub
+heartbeat failed`). No supervisor is built for the hand-started stack; `play.sh run` is the
+watched form (the public instance, below), which starts the stack again whole.
+
 Tests: `crates/gm-server/tests/handoff.rs` runs the whole trip (register → enter → travel →
 logout) against a database named by `GM_TEST_DATABASE_URL`, which it **wipes**; without the
 variable the test prints `SKIPPED`. A throwaway cluster for local runs:
@@ -543,7 +567,11 @@ What a public start differs in from `--lan` (play.sh `start --public NAME`):
   and exits 0; a `play.sh stop` run by hand beside it leaves a mark, and `run` then ends
   well too, so nothing starts the stack again under a hub that is being stopped
   (`cloud.sh restart` starts it). A hub that dies takes the zones' unsaved half minute
-  with it: they have nobody to save to. Rejected: a unit a
+  with it: they have nobody to save to. **Since 2026-12-24 a zone ends by itself when
+  its connection to the hub is lost** (HUB.md 2: `the connection to the hub is lost: the
+  zone ends` in its log, exit 1), so a zone that was only cut off from a hub that still
+  runs is seen by this loop too (`gone: town`), where it used to stay up deaf with every
+  process alive. Rejected: a unit a
   process (the zones cannot outlive the hub, above) and a timer for the people (bots
   started by a oneshot unit are either killed with it or left outside the stack).
 - **Dumps.** `gamengine-backup.timer`: `pg_dump` (custom format) at 03:10 UTC into
@@ -736,10 +764,12 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
   drawn is clicked. `key Escape` closes whatever is up.
 - The world's own lines (the objective, `yard: engaged`, a name over a head, the bars)
   are drawn, not *seen*: `expect` finds the screens' widgets, the chat's lines and the
-  corner's hint (`town  Esc menu`), which is how a script knows which zone it stands in.
+  corner's hint (`Town · Esc`), which is how a script knows which zone it stands in (the
+  zone is named once the body is in it).
 - A character is where it quit (the zone saves it then: end with `quit`), and
-  `place` moves it only while it is offline. The camera keeps its own way: `look YAW
-  [PITCH]` after entering. `hold W 0.3` walks about 90 units; a walk's end differs by a
+  `place` moves it only while it is offline. The view starts the way it was placed (since
+  2026-12-24, CLIENT.md 4.4; until then at the map's start angle): `look YAW [PITCH]` after
+  entering is for another way. `hold W 0.3` walks about 90 units; a walk's end differs by a
   few units from run to run, a `place` does not.
 - A zone lets nobody back whose fight there is not over ("the fight you left here is not
   over"): a part that quits in a fight is followed by `NN sleep 8` in `journey.conf`
@@ -897,8 +927,17 @@ Rejected: the three range dummies on one line (the plan's: the 8 m target hid th
 two); a drawn town wall outside the houses (seen from nowhere); a signpost on the axis
 north of the arch (it stood in the first view).
 
-A town that is not one open space needs its bots to find their way: a vendor bot walks to its
-tile by the nav grid (`gm-bot`), and `play.sh` stands its people in the Square.
+The market's awnings are on the houses round it: a stall brings its own roof, and one of
+brushes over a tile gave every occupied stall two. The boards on the signposts and over the
+tavern's and the smithy's doors are blank until the interface draws the `gm_sign` words.
+The banners and awnings are plain cloth and a dark band: `base.wad` has no red or blue one.
+
+A town that is not one open space needs its bots to find their way (`gm-bot`): a vendor
+walks to its tile by the nav grid; a stroller walks legs of it within 420 units of where it
+first stood, and never a way that comes within a fighting creature's sight and 64 units
+more (`stroll.rs`). It never jumps, steps on nothing higher than 12 units, and turns to go
+elsewhere when somebody is in its way: the grid knows of walls, not of people. `play.sh` stands its people in the Square: a character that has never
+been anywhere arrives in the Yard.
 
 ### The title scene (2026-12-24)
 

@@ -17,8 +17,25 @@ pub const OWN_BUILD_ONLY: &str = "only your own build changes here: its points, 
 pub const NOT_NOW: &str = "not now";
 /// Within the fight lock (ITEMS.md 5), as wearing is.
 pub const IN_FIGHT: &str = "not in a fight: wait a moment";
+/// Its encounter is engaged, or its squad's (`Director::engaged`): whoever stands back
+/// while the others fight is in the fight too.
+pub const ENGAGED: &str = "not while the fight goes on: you or your squad are in it";
 /// An earlier ask of the kind is unanswered.
 pub const BUSY: &str = "one thing at a time: try again in a moment";
+/// The hub has not answered a change of build within the zone's patience. Said once; the
+/// change is not lost: the build follows when the answer comes, and nothing else is
+/// asked for that character until then.
+pub const LATE: &str = "no answer yet: your build changes when it comes";
+/// The late answer was a refusal: a line of the zone, with the refusal's own words after.
+pub const LATE_REFUSED: &str = "your build did not change";
+/// The first switch to the first-person style brings its firearm and shot, and the bag
+/// has no room for them (`HubError::Full`): nothing was changed.
+pub const NO_ROOM: &str = "your inventory is full: make room for two things and change again";
+/// After a change of style the weapon hand holds nothing the style uses (nothing was
+/// remembered for it and the character carries no weapon of its own for it): a line of
+/// the zone after the change, by the style.
+pub const HANDS_EMPTY_GUN: &str = "your hands are empty: put on a bow or a gun from your inventory";
+pub const HANDS_EMPTY: &str = "your hands are empty: put on a weapon from your inventory";
 /// The rite has bound the character (the hub says the same).
 pub const BOUND: &str = "your build was bound at the rite and cannot change";
 /// Another body than the character's.

@@ -51,6 +51,8 @@ pub struct HubJoin {
     pub party: PartyReading,
     /// The hub says the character is a game master here (GM.md 1).
     pub gm: bool,
+    /// The number of the build it was claimed with (MATRIX.md 25.2).
+    pub build_seq: u64,
 }
 
 /// What a client asks about its party (PARTY.md 4).
@@ -130,13 +132,22 @@ pub enum ClientEvent {
     LeftSaved {
         character: CharacterId,
     },
-    /// The hub answered a change of build asked for in the world (MATRIX.md 25): the
-    /// build is the character's now, with the reading after it, or why not.
+    /// The hub's word on a character's build (MATRIX.md 25, 25.2): the answer to a change
+    /// asked for in the world, or to the zone's own asking after a reading named a newer
+    /// build than the body wears (`id` 0: nobody waits). The build as the hub holds it,
+    /// with its number and the reading after, or why not. `tell`: the client is waiting
+    /// for this answer (one that came after the zone's patience was told then,
+    /// `BuildLate`).
     BuildSet {
         id: EntityId,
         character: CharacterId,
-        build: Build,
-        result: Result<GearReading, String>,
+        result: Result<crate::hub_link::BuildAnswer, String>,
+        tell: bool,
+    },
+    /// The hub has not answered a change of build within the zone's patience: the
+    /// player is told so, once, and the answer is waited for still.
+    BuildLate {
+        id: EntityId,
     },
     /// The hub says this character must leave (logout, operator).
     HubKick {
@@ -709,6 +720,7 @@ async fn handshake(
                     gear: claimed.gear,
                     party: claimed.party,
                     gm: claimed.gm,
+                    build_seq: claimed.build_seq,
                 }),
                 account: Some(account),
                 claimed: Some((hub.clone(), claimed.character)),

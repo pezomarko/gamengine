@@ -34,6 +34,15 @@ Section 8 records the independent design review this version went through.
   PATH --zone-secret S --zone-id NAME --public-addr ADDR`), registers, heartbeats every 5 s, and
   keeps the connection as its control channel to the hub. Without `--hub` it runs **open** as in
   Phases 2 and 3 (empty tokens accepted; builds live for the session).
+  **A zone ends when that connection does** (2026-12-24): the hub stopped or restarted, or
+  was not heard for the idle timeout of ten seconds. It logs `the connection to the hub is
+  lost: the zone ends`, sends everybody away and exits 1. It does not connect again: a hub
+  that starts anew has another key and certificate and knows neither the zone nor who plays
+  in it, so the stack is started again whole (`scripts/dev/play.sh run`, the cloud's unit).
+  Until then the zone stayed up deaf: its heartbeat task ended with a warning, every save,
+  pass and purchase after that failed or was lost, nobody new could be sent to it, and the
+  people inside played on with nothing kept. (A heartbeat the hub refuses is logged and the
+  next one sent: only a failed transport ends the beat.)
 - `gm-client` / `gm-bot`: `--hub ADDR --hub-cert PATH --user EMAIL --password PW
   [--character NAME] [--zone ID]`; they log in, pick a character and a zone, receive a ticket,
   and connect to the zone with it. `--connect` without a hub still works for development.
@@ -67,7 +76,7 @@ enum HubRequest {
     Login { email: String, password: String },
     // accounts (session: the Login response's session id, 24 h, in-memory)
     Characters { session: SessionId },
-    CreateCharacter { session: SessionId, name: String, build: BuildChoice },  // preset name or full build
+    CreateCharacter { session: SessionId, name: String, build: BuildChoice },  // a body with nothing bought, or a preset name; a whole build is refused since 2026-12-24 (BODIES.md 3.5)
     // (The players' `SetBuild` of an offline character went with `HUB_VERSION` 22, MATRIX.md 20;
     //  since 25 a zone asks `SetBuild { character, build }` for a character playing in it, 3.9.)
     ListZones { session: SessionId },
@@ -414,6 +423,10 @@ it does not know goes on to the next: one stream, one notice.
   ladder trial tells the character's zone, which rearms the body. Migration 0021 gives every
   character made before it the three passes.
 
+- **The keeper's look** (LOOK.md 6.1; `HUB_VERSION` 26, protocol v39, 2026-12-23):
+  `StallSummary` carries the keeper's `body` and `worn`, the templates by place, read with
+  the stall, so that a zone shows who minds it and with what. Read when the stall opens
+  and when the zone loads its market, not again while it stands.
 - **The journey** (START.md 5; `HUB_VERSION` 25, `PLAYER_VERSION` 17, protocol v38,
   migration 0022, 2026-12-23). Decided by the director that day: **a character is bound
   when it has the trial `rite`, and nothing else says so** (no flag: the arena's
@@ -433,12 +446,43 @@ it does not know goes on to the next: one stream, one notice.
     aspects and makes the build of that body (`Build::of_body`), validates it and stores it
     in one statement that a rite performed meanwhile wins (`Db::set_build_unbound`).
     Answered `Gear`: the reading after the change. Logged as `build` in `zones_log`.
+    Since 2026-12-24 (MATRIX.md 25.1): once the build is written the answer is that it
+    was, so a reading that fails after the write is never an error; and the build the
+    character has already is answered and written nowhere.
+  - **The build's number and the hands** (`HUB_VERSION` 27, migration 0024, 2026-12-24,
+    MATRIX.md 25.2; `gm-hub/src/hands.rs`): `characters.build_seq` is raised by every
+    write of the build (a trigger), told in `Claimed.build_seq` and in every
+    `GearReading.build_seq`. `SetBuild` is one transaction under the character's row (the
+    build, its number, the hands that follow the style through `hands_kept`, the
+    starter's first grant) and is answered **`Build { seq, build, reading }`**: the build
+    as the hub made and saved it, its number, and the reading after (none when it could
+    not be read: saved all the same; `Gear` until v26, `Econ(Done)` for a day).
+    `HubError::Full`: the first switch's musket and shot have no room, and nothing was
+    changed. **`Build { character }`**, from the zone the character plays in, is answered
+    the same way with the build as it is: a zone asks when a reading names a newer number
+    than its body wears.
   - On the wire and answered `that is not built yet`: `ZoneEconOp::RiteView { character }`
     (answered `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }`
     (answered `Gear`); `gm-hub/src/rite.rs` holds them.
-  - **Until the bind is built, the Warden's fall is still the rite**: on a pass of
-    `warden` the hub writes `rite` too and wakes the Essence in the weapon in hand, as
-    SKILLS.md 4 has it. The bind takes this away.
+  - **The Warden's fall binds nobody** (2026-12-24, migration 0023; no version moved). A
+    pass of `warden` writes `warden` and nothing else; bound is a `rite` row, and only
+    the rite as an act writes one (the bind, not built yet; an operator's `play.sh rite`
+    and the stack's bots aside). Until the bind is built two things of the rite still
+    happen at the Warden: the Essence wakes in the weapon in hand (SKILLS.md 4), and the
+    arena opens, since its zone asks for `warden` or `rite` (`--requires warden,rite` in
+    play.sh; a zone's gate takes any one of its trials, and a refusal names them joined
+    by "or"). The bind takes both away. Rejected: what stood here from 2026-12-23 to the
+    24th, "the Warden's fall is still the rite" (the hub wrote `rite` beside `warden`):
+    every human on the Warden's ledger was bound for good, unasked, before any client
+    offered a change of build, which broke the promise the unbound state exists for
+    (try, then commit). Nobody but the stacks' bots held such a row when it was shut
+    (both live databases asked, 2026-12-24 02:10).
+  - Migration 0023: a `rite` the interim rule wrote (it stands in the same zone as a
+    `warden` that a zone reported) is deleted, so its character is unbound again; the
+    rite of before 0022 (its `warden` has the zone `journey`) and an operator's (zone
+    `play.sh`) stay. `trials.secs` may be null: the rows migrations 0021 and 0022 gave
+    said 0 seconds, which `least` kept for ever; they have no time now, a real one is
+    recorded at the next pass, and `Trials` answers 0 for none.
   - Migration 0022: whoever passed the rite of before gains `warden`, `antechamber` and
     `arrival`; whoever has played gains `arrival`; `characters.starter_at` and
     `starter_fps` (the starter kit: when it was given, and whether the FPS firearm came
@@ -607,7 +651,12 @@ characters (id bigserial, account_id → accounts, name text unique, build jsonb
             viewport smallint, play_seconds int, created, updated)
 zones_log  (id bigserial, zone text, event text, at timestamptz)        -- registry events, ops
 bars       (character_id → characters, cell_1..cell_4 text)            -- the item bar (3.9), 0013
+hands_kept (character_id → characters, class 'gun'|'other', slot 'weapon'|'off',
+            item_id → items)                                            -- MATRIX.md 25.2, 0024
 ```
+
+`characters.build_seq` (0024) counts the writes of `build`: the trigger `build_counted`
+raises it whenever an update changes the build, whoever wrote.
 
 `location` is typed, not free JSON, because "exactly one place" is an invariant the database
 must hold: columns `location_kind` (`offline` | `zone` | `transit`), `location_zone` (the zone,

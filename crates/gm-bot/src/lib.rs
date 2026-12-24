@@ -8,6 +8,7 @@ pub mod bot;
 pub mod brain;
 pub mod hub_flow;
 pub mod raid;
+pub mod stroll;
 
 pub mod aim;
 pub use aim::AimModel;

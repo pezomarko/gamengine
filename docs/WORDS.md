@@ -503,8 +503,24 @@ Natively the English blob is compiled in (`gm_words::ENGLISH`), and `w` works fr
 line of `main`. A browser build has no words in the wasm (the WebGL build had 74,628 bytes
 left under its cap on 2026-12-23): the page fetches `words.en.gmw` beside the wasm
 (`gm-tools words build --out`), hands the bytes to the client, and the client calls
-`gm_words::install(Words::from_bytes(bytes)?)` before its first frame. Until then every word
-is the empty string. (The fetch and the hand-over are W2; the crate's half is built.)
+`gm_words::install(Words::from_bytes(bytes)?)` before its first frame.
+
+Built in W2 (2026-12-24). `scripts/build-web.sh` writes the blob to
+`target/web/assets/words.en.gmw`: under `assets/`, which every way of serving the page copies
+whole (`play.sh web` links `target/web/*`; `cloud.sh deploy` copies a list of files and
+`assets/`), so neither needed a change. `web/boot.js` fetches it with the build's stamp while
+the module loads and leaves it in `globalThis.gmWords`; the client's `main` installs it
+(`words::install_from_page`) before anything is drawn. **Nothing is ever drawn without
+words**: when the file cannot be fetched the page does not start the client and says "The
+game did not finish loading. Reload the page."; when the client finds no words, or a blob of
+another table (an old page beside a new program), it tells the page "This page is out of
+date. Reload it to play." (the one sentence the client holds as a literal, held to the table
+by a test) and stops.
+
+**Key caps.** `crate::words::caps(text, style, platform)` fills every `{k.NAME}` from the
+action map (`keys::cap`): an action's own name (`{k.guard}`, `{k.menu}`), an alias of the
+table's (`{k.body}` is the first skill's key, `{k.build}` the character window's), or
+`{k.move}`, the four of walking. A server's sentence goes through the same function (5.4).
 
 What linking the crate costs a client, measured 2026-12-23 on main 76f3ba0 with a probe that
 calls `install`, `w`, `say`, `count`, `find` and six of `num` (the probe is not committed):
@@ -580,8 +596,22 @@ and exits 1 with the list of what is wrong. `cargo test -p gm-words -p gm-tools`
 same: the shipped table breaks no rule; a banned term, an over-limit string, a missing row and
 an orphan each fail.
 
-`lint::drawn(text, &lists)` is the same rule set for a string a screen drew. Two nets will
-call it (section 7).
+`lint::drawn(text, &lists)` is the same rule set for a string a screen drew, and
+`lint::key(text)` fails a drawn string that *is* a content key (`parry` on a hotbar; `Parry`
+passes). Two nets call them:
+
+- **What a test draws** (`gm-client/src/ui/words_net.rs`). Every layout test ends in `tidy`,
+  and `tidy` hands the frame's record (`UiState::seen`) to `words_net::judge`: a breach fails
+  the test that drew it, unless it is a line of `gm-client/src/words_debt.txt` (`screen |
+  text`): what the screens said the day the net went up. A person's own text is not judged (a
+  field's value; a picture's key is no text). **The debt only shrinks**: a screen's package
+  deletes its lines as it takes its copy from the table, and `scripts/check-words-debt.sh`
+  (CI runs it after the tests) fails on a line no test draws any more and on a breach that is
+  in no line; `--write` rewrites the file after a screen's literals are gone.
+- **What the real client drew.** `gm-client --words-log FILE` writes every distinct string
+  that reaches the screen, the HUD's too (it is drawn outside the toolkit until it is
+  rebuilt); `gm-tools words lint --log FILE` judges them (`--count` to count). It is the only
+  net that sees a server's sentence and a string put together at run time.
 
 The allow-list is short on purpose: `game.name` (the working title is a banned word everywhere
 else), the lower-case forms, and `stat.*.format`. A string a player typed (a name, a chat
@@ -589,15 +619,16 @@ line) is not the game's word and is not judged.
 
 ## 7. Not built yet, in order
 
-1. **The client asks by key (W2).** `gm-client` links the crate, the page fetches the blob,
-   `install` runs before the first frame, and the screens move from literals to keys, a screen
-   a package.
-2. **What tests draw.** The toolkit's test canvas (`ui::tests::Recorder`) calls `lint::drawn`
-   on every string, so every layout test is a lint test; a debt file lists what fails today
-   and may only shrink. Needs the HUD drawn through `ui::Canvas`. A drawn string that *is* a
-   content key ("parry", not "Parry") fails there too.
-3. **What the real client drew.** `gm-client --words-log FILE` and `gm-tools words lint --log`,
-   run by the journey's gate: the only net that sees a server's sentence.
+1. **The screens ask by key.** *(The client links the crate and installs the table, W2.)*
+   Each screen's package takes its copy by key as it rebuilds the screen and deletes its
+   lines from the debt file. What W2 moved itself, because a player read it every second:
+   the hotbar says the ability's name (`HotbarCell::name`; its `ability` stays the key, for
+   the report and the icons), the objective line is the stage's `do` (with "In the Town:"
+   before it where it cannot be done), the corner is the place's name and the two key caps.
+2. *(Built, W2.)* What tests draw: section 6. The HUD is not in that net until it is drawn
+   through the toolkit (`ui.saw`); the words log sees it.
+3. *(Built, W2.)* What the real client drew: section 6. The capture harness can lint a whole
+   journey with it.
 4. **The servers' sweep** (5.4): text-only hunks in `gm-server` and `gm-hub`, no wire change.
 5. *(The module is built, 2026-12-23; no screen calls it yet.)* `describe.rs` has the rules
    line (3.6), the build's rows with their names, formats and baselines (2.3), `seconds`,

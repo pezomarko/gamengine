@@ -40,6 +40,8 @@ pub struct CharacterRow {
     pub worn: [String; PLACES],
     /// The trials it has passed, by key (START.md 5): its journey.
     pub passed: Vec<String>,
+    /// The number of `build` (MATRIX.md 25.2): every write of the build raises it.
+    pub build_seq: u64,
 }
 
 impl CharacterRow {
@@ -123,6 +125,7 @@ fn row_to_character(r: &sqlx::postgres::PgRow) -> Result<CharacterRow, HubError>
         viewport: r.try_get("viewport").map_err(internal)?,
         play_seconds: r.try_get("play_seconds").map_err(internal)?,
         model: r.try_get("model").map_err(internal)?,
+        build_seq: r.try_get::<i64, _>("build_seq").map_err(internal)?.max(0) as u64,
         worn: {
             // One column a place (EQUIPMENT.md 5), named `worn_<place>`.
             let mut worn: [String; PLACES] = Default::default();
@@ -142,7 +145,7 @@ fn row_to_character(r: &sqlx::postgres::PgRow) -> Result<CharacterRow, HubError>
 /// scalar subquery a place, EQUIPMENT.md 5: twelve of them).
 fn character_columns() -> String {
     let mut cols = String::from(
-        "id, account_id, name, build, location_kind, location_zone, transit_to, \
+        "id, account_id, name, build, build_seq, location_kind, location_zone, transit_to, \
          extract(epoch from (now() - transit_since))::float8 as transit_age_secs, \
          pos_zone, pos_x, pos_y, pos_z, yaw, viewport, play_seconds, model, \
          array(select t.trial from trials t where t.character_id = characters.id \
@@ -661,7 +664,8 @@ impl Db {
         .rows_affected())
     }
 
-    /// A character passed a trial (COMPANIONS.md 11): recorded once, the fastest time kept.
+    /// A character passed a trial (COMPANIONS.md 11): recorded once, the fastest time kept
+    /// (a row a migration gave has no time, a null, which `least` passes by).
     pub async fn trial_pass(
         &self,
         character: CharacterId,
@@ -683,7 +687,8 @@ impl Db {
         Ok(())
     }
 
-    /// The trials a character has passed, with its best time in seconds.
+    /// The trials a character has passed, with its best time in seconds (0: none was
+    /// recorded, as for a pass a migration gave).
     pub async fn trials_of(&self, character: CharacterId) -> Result<Vec<(String, u32)>, HubError> {
         let rows =
             sqlx::query("select trial, secs from trials where character_id = $1 order by trial")
@@ -695,7 +700,10 @@ impl Db {
             .map(|r| {
                 Ok((
                     r.try_get("trial").map_err(internal)?,
-                    r.try_get::<i32, _>("secs").map_err(internal)?.max(0) as u32,
+                    r.try_get::<Option<i32>, _>("secs")
+                        .map_err(internal)?
+                        .unwrap_or(0)
+                        .max(0) as u32,
                 ))
             })
             .collect()

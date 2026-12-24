@@ -43,6 +43,7 @@ mod touch;
 mod ui;
 #[cfg(target_arch = "wasm32")]
 mod web;
+mod words;
 mod world;
 
 use std::path::PathBuf;
@@ -114,6 +115,14 @@ pub struct Options {
     /// `--crowd-turn DEG`: offline, the crowd turned this far from facing the start (180:
     /// their backs to the camera, the fitting room of the sheath and the armour's back).
     pub crowd_turn: f32,
+    /// `--crowd-at X,Y,Z,YAW`: offline, the crowd stands in front of this point of the map
+    /// (facing it) in place of the map's start: people looked at where they are met.
+    pub crowd_at: Option<(glam::Vec3, f32)>,
+    /// `--crowd-props KEY,KEY,..` and `--crowd-offs KEY,KEY,..`: offline, what each member
+    /// of the crowd holds in its right and its left hand, in the row's order (an empty
+    /// entry: nothing; past the list: `--prop` and `--off`).
+    pub crowd_props: Vec<String>,
+    pub crowd_offs: Vec<String>,
     /// `--crowd-only I`: offline, member I of the crowd alone, at the middle of its row
     /// (the fitting room of one body: member 9 of ten is the striker in mail, the
     /// official avatar, LOOK.md 6.6).
@@ -175,7 +184,7 @@ pub struct Options {
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--texture-format auto|bc1|etc2|rgba] \
-[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] \
+[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
@@ -223,6 +232,9 @@ impl Default for Options {
             crowd: 0,
             crowd_dir: None,
             crowd_turn: 0.0,
+            crowd_at: None,
+            crowd_props: Vec::new(),
+            crowd_offs: Vec::new(),
             crowd_only: None,
             crowd_state: None,
             crowd_act: None,
@@ -372,6 +384,26 @@ fn parse_args() -> Result<Options, String> {
                     .parse()
                     .map_err(|e| format!("--crowd-turn: {e}"))?
             }
+            "--crowd-at" => {
+                let v = value("--crowd-at")?;
+                let n: Vec<f32> = v.split(',').filter_map(|p| p.trim().parse().ok()).collect();
+                let [x, y, z, yaw] = n[..] else {
+                    return Err(format!("--crowd-at {v}: wants X,Y,Z,YAW"));
+                };
+                o.crowd_at = Some((glam::Vec3::new(x, y, z), yaw));
+            }
+            "--crowd-props" => {
+                o.crowd_props = value("--crowd-props")?
+                    .split(',')
+                    .map(|k| k.trim().to_string())
+                    .collect()
+            }
+            "--crowd-offs" => {
+                o.crowd_offs = value("--crowd-offs")?
+                    .split(',')
+                    .map(|k| k.trim().to_string())
+                    .collect()
+            }
             "--cache-dir" => o.cache_dir = Some(PathBuf::from(value("--cache-dir")?)),
             "--cache-mb" => {
                 o.cache_mb = value("--cache-mb")?
@@ -403,6 +435,11 @@ fn parse_args() -> Result<Options, String> {
                 );
             }
             "--shots" => o.shots = Some(PathBuf::from(value("--shots")?)),
+            #[cfg(not(target_arch = "wasm32"))]
+            "--words-log" => {
+                let path = PathBuf::from(value("--words-log")?);
+                words::log_to(&path).map_err(|e| format!("--words-log {}: {e}", path.display()))?;
+            }
             "--travel-to" => o.travel_to = Some(value("--travel-to")?),
             "--travel-after" => {
                 o.travel_after = value("--travel-after")?
@@ -511,6 +548,13 @@ fn main() {
     let _ = log::set_logger(&LOGGER);
     log::set_max_level(log::LevelFilter::Info);
     web::install_panic_hook();
+    // No words, no screens (WORDS.md 5.3): an old page beside this program says so in the
+    // page's own line and draws nothing.
+    if let Err(e) = words::install_from_page() {
+        log::error!("words: {e}");
+        web::tell_page("error", words::NO_WORDS);
+        return;
+    }
     wasm_bindgen_futures::spawn_local(async {
         if let Err(e) = app::run_web().await {
             log::error!("{e}");

@@ -35,7 +35,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let rows_shown = ((r.h + gap) / (side + under + gap)).floor().max(1.0) as usize;
         let rows_all = things.len().max(capacity).div_ceil(cols).max(1);
         let mut first_row = *self.state.scrolls.get(&id).unwrap_or(&0);
-        let hot_grid = r.contains(self.input.cursor);
+        let hot_grid = self.over(r);
         if hot_grid && self.input.wheel != 0.0 {
             let turn = -self.input.wheel.round() as i64;
             first_row = (first_row as i64 + turn)
@@ -51,11 +51,45 @@ impl<'a, C: Canvas> Ui<'a, C> {
         }
         let before = *selected;
         let mut event = ListEvent::None;
+        // With the keyboard on the grid the arrows move the pick from thing to thing and
+        // Enter acts on it, as a double click does.
+        let focused = self.focusable(&id);
+        if focused && !things.is_empty() {
+            let at = selected.and_then(|sel| things.iter().position(|t| t.id == sel));
+            let last = things.len() - 1;
+            let mut to = at;
+            if self.key(Key::Right) {
+                to = Some(to.map_or(0, |i| (i + 1).min(last)));
+            }
+            if self.key(Key::Left) {
+                to = Some(to.map_or(0, |i| i.saturating_sub(1)));
+            }
+            if self.key(Key::Down) {
+                to = Some(to.map_or(0, |i| if i + cols <= last { i + cols } else { i }));
+            }
+            if self.key(Key::Up) {
+                to = Some(to.map_or(0, |i| i.checked_sub(cols).unwrap_or(i)));
+            }
+            if to != at
+                && let Some(i) = to
+            {
+                *selected = Some(things[i].id);
+                let row = i / cols;
+                if row < first_row {
+                    first_row = row;
+                } else if row >= first_row + rows_shown {
+                    first_row = row + 1 - rows_shown;
+                }
+            }
+            if selected.is_some() && self.key(Key::Enter) {
+                event = ListEvent::Activated;
+            }
+        }
         let dropped_here = self
             .state
             .drag_ended
             .as_ref()
-            .filter(|d| d.live && r.contains(self.input.cursor))
+            .filter(|d| d.live && self.over(r))
             .cloned();
         if let Some(d) = &dropped_here {
             self.dropped = Some((name.to_string(), d.grid.clone()));
@@ -72,7 +106,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 side,
                 side,
             );
-            let over = cell.contains(self.input.cursor);
+            let over = self.over(cell);
             let thing_id = format!("{id}:{}", thing.id);
             if over {
                 hovered = Some(i);
@@ -216,6 +250,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
             );
             let _ = thing_id;
         }
+        // The keyboard's place: a gold rim round the thing picked.
+        if focused
+            && let Some(i) = selected.and_then(|sel| things.iter().position(|t| t.id == sel))
+            && (first_row..first_row + rows_shown).contains(&(i / cols))
+        {
+            let cell = Rect::new(
+                r.x + (i % cols) as f32 * (side + gap),
+                r.y + (i / cols - first_row) as f32 * (side + under + gap),
+                side,
+                side,
+            );
+            self.canvas.layer(LAYER_INK);
+            self.outline(cell, FOCUS);
+        }
         // The empty slots up to the capacity: wells with nothing in them.
         for i in things.len()..capacity {
             let (row, col) = (i / cols, i % cols);
@@ -292,8 +340,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
         tooltip: &dyn Fn(&SlotThing) -> TipLines,
     ) -> Option<(String, i64)> {
         self.claim(&id);
+        let focused = self.focusable(id.as_str());
         let s = self.scale;
-        let over = r.contains(self.input.cursor);
+        let over = self.over(r);
         let dragging = self.state.drag.as_ref().is_some_and(|d| d.live);
         // A press on what is in the slot may become a drag out of it (a worn thing dragged
         // into the grid comes off; Gemini's review).
@@ -411,6 +460,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     false,
                     false,
                 );
+            }
+        }
+        // With the keyboard on the slot: a gold rim, and what is in it said beside it.
+        if focused {
+            self.canvas.layer(LAYER_INK);
+            self.outline(r, FOCUS);
+            if let Some(t) = thing {
+                self.tip_for(r, Side::Right, tooltip(t));
             }
         }
         let d = self.state.drag_ended.as_ref()?;

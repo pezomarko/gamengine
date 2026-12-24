@@ -110,7 +110,11 @@ started $town_pid "the town" "$tmp/town.log"
 # by the smith, out of the forge's reach; and at the forge, before the hearth's mouth.
 BY_SMITH="-580,-32,25 180"
 AT_FORGE="-780,64,25 180"
+# (The operator adds to the purse a new character arrives with, journey.toml [start],
+# START.md 4, 2026-12-24.)
 PURSE=300
+START_PURSE="$(awk '$1 == "purse" { print $3; exit }' assets/content/journey.toml)"
+[[ "$START_PURSE" =~ ^[0-9]+$ ]] || { echo "FAIL: journey.toml names no starter purse"; exit 1; }
 # The operator's hand: a place for a character made by a client, and coin.
 place() { # character, spot
   local out="" placed=0
@@ -175,7 +179,7 @@ EOS
     show "$tmp/new.log"; fail "the crafter was not made"; return
   fi
   place Crafter "$BY_SMITH" || return
-  "${hub[@]}" --grant-coin Crafter $PURSE > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for the crafter"; return; }
+  "${hub[@]}" --grant-coin Crafter $((PURSE - START_PURSE)) > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for the crafter"; return; }
 
   # 4. The shop: by the smith, E, iron and oak bought at the prices shown.
   { echo "$login"; cat <<'EOS'

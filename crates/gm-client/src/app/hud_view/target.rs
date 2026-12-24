@@ -20,7 +20,7 @@ pub(super) fn hud_target_and_messages(
     let room = w - left - 20.0;
     let mid = |tw: f32| ((w - tw) * 0.5).max(left).round();
     if let Some(next) = next_step(o) {
-        let shown = fit(hud, s, next, room);
+        let shown = fit(hud, s, &next, room);
         let tw = hud.width(s, &shown);
         hud.label(mid(tw), y, s, hud::DIM, &shown);
         y += line;
