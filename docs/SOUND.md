@@ -670,6 +670,13 @@ linear interpolation (the aesthetic is the point).
 
 ## 11. What was measured
 
+**The first kit heard** (2026-12-25, AP6a: the stop of a voice, the cast's beats, the kit's
+other beats, her sets; FEEL.md 9): the client built alone on main c957f651 and on the
+package's tip, the machine loaded (load average 10 to 14, other agents' builds): the native
+client **+26,848 bytes** (11,880,944), the WebGPU wasm **+13,163** raw (2,083,665; +3,694
+packed, 695,062), the WebGL wasm **+12,854** raw (4,063,002; +3,850 packed, 1,260,438: 50,282
+left under its 1,310,720). The manifest grows 1,690 bytes (17,999) with her twelve sets.
+
 2026-10-03, the development machine (AMD Ryzen 7 4800U, Renoir iGPU, Arch Linux; other
 sessions loading it), release builds, nothing estimated.
 

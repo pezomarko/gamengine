@@ -653,6 +653,53 @@ that is not marked "by design, because".
   dash's or a guard's own script is not, and `STAGGER`, `DEAD`, `DOWN` and the command
   stance stay the zone's (a script the zone stopped leaves the prediction by the same
   snapshot). 0 of 252 now (`ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard`).
+- 2026-12-25. The first kit heard (package AP6a, coder seat; SOUND.md 2.1, 3, 4, 5). The
+  architect's decisions as built, and what the coder decided, for the architect to confirm:
+  1. **A voice can be stopped**: natively `Command::Stop` fades that voice over 8 ms, a step
+     an output sample, and ends it; in a browser the chain's gain ramps to nothing over 8 ms
+     and its source is stopped there. The scene remembers which voice a body's beat started
+     (its line's `stop`) and a later beat of that body's same ability stops it, whether or
+     not it plays a line. A voice never stopped is mixed as before, to the bit.
+  2. **The rules of the beats are a named set's** (the coder's, against the brief's "the six
+     verb sets get whatever lines keep that true"): a row that names a set of its own is
+     heard by the new rules (the own cast from the tick its prediction began the script, its
+     `release` at the release tick, its `cut`; a bolt that bursts heard once by its area; the
+     zone's copy of an own area not heard again; an area's catch); a row heard by the verbs'
+     sets keeps today's rules, which those sets are the sound of. No line of a verb's set can
+     say the own body's cast apart from another's (a `cast` heard at another body's first
+     tick and at the own body's release) without a field for whose a line is, which AP5's
+     decision 2 rejected; and the zone's copy of the own area, heard today, is a moment no
+     line can keep and silence at once. So the verbs' sets get no line, and every row without
+     a set sounds as today to the bit (the scripted fight, rows stripped: `Book::unnamed`).
+  3. **Another body's cast is cut** when its stance leaves the cast before its first sample's
+     tick and its cast's ticks, less a far band's interval (6 ticks at 64 Hz, 2 at 20 Hz).
+  4. **A body an area caught** is a word of a catching row's hit (its first step an area, or
+     a bolt that bursts) held until its area's first sample is read and within 0.4 s of it by
+     the zone's clock (the real client: a Fireball's blows came 0.35 s after its area at
+     20 Hz; a Burn's pulse came 0.48 s after an area): later it is a `hit`, and a Burn's pulse
+     is silent in her sets until P12. A word of a bursting bolt stamped with its landing is
+     the bolt's own hit, heard as its impact, none of its own.
+  5. **A status is heard by its bit** (another body's mask, the own prediction's), by its set
+     `status/<name>`; **a guard's window** opens (another's `PARRY`, the own `ParryOpened`) and
+     closes on nothing when still `PARRY` 0.25 s on (another's by its samples, the own by the
+     zone's word, so a met parry is never a whiff); another body's `PARRY` is the pack's one
+     parry's; **a refusal** is an elemental cast the own prediction refused while Silenced
+     (`status/silence`'s `refused`).
+  6. Her twelve sets live in `sounds.toml` and her nine rows name them (the Parry, the staff's
+     blow and the Kick are shared rows); content version 61; the manifest 16,309 to 17,999
+     bytes. A second scripted scene of her kit is pinned (`sound/kit.rs`: 970,244 bytes, 35
+     voices, 6 stopped, FNV-1a 0x044845207591ceeb; its trace renders it again, 0 apart).
+  7. The proof for the ear (stage slot 31, muted, the town at 20 Hz, SorProof in Classic 200 u
+     from the middle dummy): `audio/AP6a/sorceress-kit.wav` (36.0 s) and its trace, 37
+     voices, 5 stopped, rendered again to the bit; its peak 4.7 dB under full scale, no sample
+     past the soft clip's knee; every line of `kit_wav.toml` against it in
+     `audio/AP6a/sorceress-kit.table.md`: 24 of 45 present at their patch and pitch, the
+     rest named (a Burn's pulse: P12; Quickening: her focus spent by the Fireball and the
+     Seal, no focus back in a fight; Ember Flick, the Parry met, the cut Fireball, the
+     staff's blow: what the town cannot give, heard in the scripted scene where they can be).
+  8. Sizes (the client built alone, main c957f651 against the tip): the native client
+     +26,848 bytes (11,880,944), the WebGPU wasm +13,163 raw (+3,694 packed, 695,062), the
+     WebGL wasm +12,854 raw (+3,850 packed, 1,260,438: 50,282 left under 1,310,720).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
