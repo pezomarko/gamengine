@@ -28,6 +28,20 @@ const PATCH_PREFIX: &str = "patch:";
 #[cfg(target_arch = "wasm32")]
 type Inbox<K> = std::rc::Rc<std::cell::RefCell<Vec<(K, Option<Vec<u8>>)>>>;
 
+/// One of the bundle's two textures of a density, the skin's atlas or the icon sheet.
+#[derive(Default)]
+struct Sheet {
+    /// One that arrived, until the HUD takes it.
+    ready: Option<Atlas>,
+    /// The density last asked for: 0 before any.
+    asked: u8,
+    /// What the browser fetched, by density, until the next frame reads it: every one
+    /// that landed since the last frame (two may, when the scale changed twice while the
+    /// page was hidden, and the one asked for last must not be lost to the other).
+    #[cfg(target_arch = "wasm32")]
+    inbox: Inbox<u8>,
+}
+
 /// A prop as the client has it.
 #[derive(Debug)]
 pub enum PropState {
@@ -42,15 +56,10 @@ pub enum PropState {
 
 pub struct Content {
     pub manifest: Option<Manifest>,
-    /// An atlas that arrived, until the HUD takes it (`take_atlas`).
-    atlas: Option<Atlas>,
-    /// The density of the atlas last asked for (`want_atlas`): 0 before any.
-    atlas_asked: u8,
-    /// Atlases the browser fetched, by density, until `want_atlas` reads them: every one
-    /// that landed since the last frame (two may, when the scale changed twice while the
-    /// page was hidden, and the one asked for last must not be lost to the other).
-    #[cfg(target_arch = "wasm32")]
-    atlas_inbox: Inbox<u8>,
+    /// The skin's atlas (`want_atlas`, `take_atlas`) and the icon sheet (`want_icons`,
+    /// `take_icons`: CONTENT.md 8), each fetched on its own.
+    atlas: Sheet,
+    icons: Sheet,
     /// The clips of the shared animation set (MODELS.md 9.1) that arrived, until the
     /// avatars take them (`take_clips`); whether the file was asked for; and, in the
     /// browser, where its fetch lands.
@@ -85,10 +94,8 @@ impl Content {
     pub fn none(why: &str) -> Content {
         Content {
             manifest: None,
-            atlas: None,
-            atlas_asked: 0,
-            #[cfg(target_arch = "wasm32")]
-            atlas_inbox: Default::default(),
+            atlas: Default::default(),
+            icons: Default::default(),
             clips: None,
             clips_asked: false,
             #[cfg(target_arch = "wasm32")]
@@ -166,8 +173,8 @@ impl Content {
                     a.faces.len(),
                     a.icons.len()
                 ));
-                c.atlas_asked = a.density;
-                c.atlas = Some(a);
+                c.atlas.asked = a.density;
+                c.atlas.ready = Some(a);
             }
             Some(Err(e)) => {
                 log::error!("the content atlas: {e}");
@@ -219,7 +226,12 @@ impl Content {
 
     /// An atlas that arrived, once: the HUD uploads it.
     pub fn take_atlas(&mut self) -> Option<Atlas> {
-        self.atlas.take()
+        self.atlas.ready.take()
+    }
+
+    /// An icon sheet that arrived, once: the HUD uploads it beside the atlas.
+    pub fn take_icons(&mut self) -> Option<Atlas> {
+        self.icons.ready.take()
     }
 
     /// Ask for the atlas to draw with at `scale` pixels a dot (LOOK.md 2.2): the bundle's
@@ -228,36 +240,66 @@ impl Content {
     /// is here the HUD goes on drawing with the atlas it has. A file that is missing or
     /// refused is said once and what is in use stays.
     pub fn want_atlas(&mut self, scale: u8) {
+        self.want(false, scale);
+    }
+
+    /// Ask for the icon sheet of `density` texels a dot (CONTENT.md 8), the same way: the
+    /// pictures of abilities and statuses, which are art and no part of the atlas. Until
+    /// one is here the HUD draws the kinds' glyphs and words. A phone asks for the second
+    /// whatever its scale.
+    pub fn want_icons(&mut self, density: u8) {
+        self.want(true, density);
+    }
+
+    /// `want_atlas` (`icons` false) or `want_icons`.
+    fn want(&mut self, icons: bool, scale: u8) {
         #[cfg(target_arch = "wasm32")]
         {
-            let arrived = std::mem::take(&mut *self.atlas_inbox.borrow_mut());
+            let inbox = if icons {
+                &self.icons.inbox
+            } else {
+                &self.atlas.inbox
+            };
+            let arrived = std::mem::take(&mut *inbox.borrow_mut());
             for (density, bytes) in arrived {
                 match bytes {
-                    Some(bytes) => self.atlas_arrived(density, &bytes),
+                    Some(bytes) => self.arrived(icons, density, &bytes),
                     None => log::warn!("the atlas at {density} texels a dot: not on the site"),
                 }
             }
         }
-        let Some(entry) = self.manifest.as_ref().and_then(|m| m.atlas(scale)) else {
+        let entry = self.manifest.as_ref().and_then(|m| {
+            if icons {
+                m.icon_sheet(scale)
+            } else {
+                m.atlas(scale)
+            }
+        });
+        let Some(entry) = entry else {
             return;
         };
-        if entry.density == self.atlas_asked {
+        let (density, file) = (entry.density, entry.file.clone());
+        let slot = if icons {
+            &mut self.icons
+        } else {
+            &mut self.atlas
+        };
+        if density == slot.asked {
             return;
         }
-        let (density, file) = (entry.density, entry.file.clone());
-        self.atlas_asked = density;
+        slot.asked = density;
         #[cfg(not(target_arch = "wasm32"))]
         {
             let path = std::path::Path::new(&self.base).join(&file);
             match std::fs::read(&path) {
-                Ok(bytes) => self.atlas_arrived(density, &bytes),
+                Ok(bytes) => self.arrived(icons, density, &bytes),
                 Err(e) => log::warn!("the atlas {}: {e}", path.display()),
             }
         }
         #[cfg(target_arch = "wasm32")]
         {
             let url = format!("{}/{file}", self.base);
-            let inbox = self.atlas_inbox.clone();
+            let inbox = slot.inbox.clone();
             wasm_bindgen_futures::spawn_local(async move {
                 let bytes = match crate::web::fetch_bytes(&url).await {
                     Ok(b) => b,
@@ -271,23 +313,34 @@ impl Content {
         }
     }
 
-    /// An atlas's bytes are here: checked against the manifest, decoded, kept for the HUD
-    /// unless another density has been asked for since.
-    fn atlas_arrived(&mut self, density: u8, bytes: &[u8]) {
+    /// An atlas's or a sheet's bytes are here: checked against the manifest, decoded, kept
+    /// for the HUD unless another density has been asked for since.
+    fn arrived(&mut self, icons: bool, density: u8, bytes: &[u8]) {
         let named = self
             .manifest
             .as_ref()
-            .and_then(|m| m.atlases.iter().find(|e| e.density == density))
+            .map(|m| if icons { &m.icons } else { &m.atlases })
+            .and_then(|entries| entries.iter().find(|e| e.density == density))
             .is_some_and(|e| e.sha256 == gm_model::model_id(bytes));
         if !named {
             log::warn!("the atlas at {density} texels a dot is not the one the manifest names");
             return;
         }
+        let slot = if icons {
+            &mut self.icons
+        } else {
+            &mut self.atlas
+        };
         match Atlas::decode(bytes) {
             Ok(a) if a.density == density => {
-                log::info!("atlas {}x{} at {density} texels a dot", a.w, a.h);
-                if density == self.atlas_asked {
-                    self.atlas = Some(a);
+                log::info!(
+                    "atlas {}x{} at {density} texels a dot ({} icons)",
+                    a.w,
+                    a.h,
+                    a.icons.len()
+                );
+                if density == slot.asked {
+                    slot.ready = Some(a);
                 }
             }
             Ok(a) => log::warn!(

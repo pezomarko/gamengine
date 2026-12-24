@@ -86,9 +86,12 @@ target/release/gm-bot --connect 127.0.0.1:$port --cert "$tmp/cert.der" --map ass
   --bots "$bots" --secs "$SECS" --behaviour "${behaviours%,}" --builds "${builds%,}" --teams 1,2 \
   --aim "${aims%,}" --report-after 20 > "$tmp/bots.log" 2>&1 || { tail -5 "$tmp/bots.log"; echo "FAIL: the bots did not finish"; exit 1; }
 # The fight closes ten seconds after its last hit and is written; then the zone stops (and
-# would write what is open anyway).
+# would write what is open anyway). A fight is cut at two minutes and goes on in a second file
+# (recorder.rs FIGHT_MAX_SECS), so the file waited for is one more than there are now.
+fights_written() { sed 's/\x1b\[[0-9;]*m//g' "$tmp/zone.log" | /usr/bin/grep -a "replay written" | /usr/bin/grep -ac "reason=Fight" || true; }
+written="$(fights_written)"
 for _ in $(seq 1 50); do
-  sed 's/\x1b\[[0-9;]*m//g' "$tmp/zone.log" | /usr/bin/grep -a "replay written" | /usr/bin/grep -aq "reason=Fight" && break
+  (( $(fights_written) > written )) && break
   sleep 0.5
 done
 kill -INT $SERVER_PID 2>/dev/null || true; wait $SERVER_PID 2>/dev/null || true
