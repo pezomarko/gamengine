@@ -25,7 +25,7 @@ pub mod raider;
 pub mod sense;
 pub mod view;
 
-pub use companion::{Companion, Order, Squad};
+pub use companion::{Companion, Doing, Order, Squad};
 pub use creature::Creature;
 pub use director::{
     BodyKind, CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState, LootGrant,

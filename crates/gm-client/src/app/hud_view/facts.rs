@@ -63,7 +63,8 @@ pub(crate) struct OwnFacts {
 /// How a companion or a party's member stands.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum MateState {
-    /// What it is doing, in the order's words (`at your side`); none for a person.
+    /// Alive and here: what it does now, in words (`fights the Warden`; none for a
+    /// person, of whom the zone says nothing).
     Here(String),
     Down,
     Away,
@@ -102,7 +103,10 @@ pub(crate) struct TargetFacts {
     /// Its health and the whole, when the frame knows both.
     pub health: Option<(u16, u16)>,
     pub portrait: Option<String>,
-    pub foe: bool,
+    /// Whose side it is on: the frame's colour and the bar's.
+    pub side: BodySide,
+    /// Of one that is no foe, what it is: what a townsman does, a person's body.
+    pub line: Option<String>,
     /// Its elements, what hurts it more and what it shrugs off (the matrix's own word).
     pub elements: Vec<Element>,
     pub weak: Vec<Element>,
@@ -227,7 +231,7 @@ impl HudKept {
 pub(crate) struct FrameSeen<'a> {
     pub manifest: Option<&'a gm_model::manifest::Manifest>,
     pub marks: &'a HudMarks,
-    pub squad: &'a [(Option<u16>, bool)],
+    pub squad: &'a [MateSeen],
     pub party: &'a [(String, Option<Option<u16>>)],
     pub target: Option<TargetSeen>,
     pub own_name: &'a str,
@@ -237,10 +241,31 @@ pub(crate) struct FrameSeen<'a> {
     pub hovered: Option<usize>,
 }
 
+/// A companion as the scene found it this frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct MateSeen {
+    pub id: u32,
+    pub health: Option<u16>,
+    /// Whether it is up; `None` before the first snapshot that has it.
+    pub alive: Option<bool>,
+    /// How far from the own body it is, in the engine's units, and whether that is at its
+    /// side (`beside`).
+    pub dist: f32,
+    pub beside: bool,
+}
+
+/// Whether a companion `dist` units away is at the own body's side, when a frame ago it
+/// was (`was`): within 8 m, and once there until it is 10 m away, so that the row does not
+/// turn over at every step of a walk.
+pub(crate) fn beside(dist: f32, was: bool) -> bool {
+    dist <= if was { 320.0 } else { 256.0 }
+}
+
 /// The body whose plate the HUD shows, as the scene found it this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct TargetSeen {
     pub id: u32,
+    pub side: BodySide,
     pub health: Option<u16>,
     /// Its elements, bits by `Element`'s order.
     pub aspects: u8,
@@ -279,13 +304,40 @@ fn role_word(role: u8) -> &'static str {
     })
 }
 
-fn order_word(order: &Order) -> &'static str {
-    w(match order {
-        Order::Follow => W::OrderFollow,
-        Order::Hold => W::OrderHold,
-        Order::MoveTo(_) => W::OrderMove,
-        Order::Attack(_) => W::OrderAttack,
-    })
+/// A body inside a sentence: `the Warden`, `a venomer`, `the smith`; anybody else by name.
+fn whom(o: &Online, id: u32) -> String {
+    let def = match (o.kinds.get(&id), &o.pack) {
+        (Some(BodyKind::Creature { def }), Some(pack)) => pack.creatures.get(*def as usize),
+        _ => None,
+    };
+    def.and_then(|d| find("creature", &d.key, "a").or_else(|| find("person", &d.role, "a")))
+        .map_or_else(|| name_of(o, id), str::to_string)
+}
+
+/// What a companion does now, in the words of its row (LOOK.md 3.1): as the zone says its
+/// mind has it (`SquadEntry::doing`), and with nothing to do, at the own body's side or how
+/// far from it. `me`: the own body; `whom`: a body inside a sentence.
+pub(super) fn does(
+    doing: Doing,
+    me: Option<u32>,
+    seen: &MateSeen,
+    whom: impl Fn(u32) -> String,
+) -> String {
+    let who = |line: W, id: u32| say(line, &[("who", whom(id).as_str().into())]);
+    match doing {
+        Doing::Fight(id) => who(W::OrderFights, id),
+        Doing::Heal(id) if Some(id) == me => w(W::OrderHealsYou).to_string(),
+        Doing::Heal(id) if id == seen.id => w(W::OrderHealsSelf).to_string(),
+        Doing::Heal(id) => who(W::OrderHeals, id),
+        Doing::Wait(_) => w(W::OrderWaits).to_string(),
+        Doing::Hold => w(W::OrderHold).to_string(),
+        Doing::Move => w(W::OrderMove).to_string(),
+        Doing::Follow if seen.beside => w(W::OrderFollow).to_string(),
+        Doing::Follow => say(
+            W::OrderFollows,
+            &[("dist", num::metres(seen.dist).as_str().into())],
+        ),
+    }
 }
 
 impl HudFacts {
@@ -364,8 +416,9 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
 /// The squad's rows, then the party's other people.
 fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
     let mut out = Vec::new();
+    let me = o.client.as_ref().map(|c| c.my_id);
     for (i, m) in o.squad.iter().enumerate() {
-        let (health, alive) = seen.squad.get(i).copied().unwrap_or((None, false));
+        let stands = seen.squad.get(i).copied().unwrap_or_default();
         // A companion is a preset by its name: the face of that build's look.
         let portrait = seen.manifest.and_then(|manifest| {
             let build = pack
@@ -378,12 +431,12 @@ fn mates(o: &Online, pack: &ContentPack, seen: &FrameSeen<'_>) -> Vec<MateFacts>
             id: Id::n("hud.squad", i + 1),
             name: companion_name(&m.name),
             role: role_word(m.role).to_string(),
-            state: if alive {
-                MateState::Here(order_word(&m.order).to_string())
-            } else {
-                MateState::Down
+            state: match stands.alive {
+                Some(true) => MateState::Here(does(m.doing, me, &stands, |id| whom(o, id))),
+                Some(false) => MateState::Down,
+                None => MateState::Here(String::new()),
             },
-            health: health.map(|h| h as f32 / m.max_health.max(1) as f32),
+            health: stands.health.map(|h| h as f32 / m.max_health.max(1) as f32),
             portrait,
         });
     }
@@ -441,20 +494,49 @@ fn target_facts(
             .filter(|e| aspects.count() > 0 && want(aspects.mult_against(*e)))
             .collect()
     };
-    let mine = o.client.as_ref().map_or(0, |c| c.my_id);
-    let friend = App::of_own_side(o, mine, t.id);
+    // Its whole health: a creature's from the content, a companion's as the zone said. One
+    // that cannot be hurt has no health to show.
+    let whole = match def {
+        Some(d) => (!d.npc).then_some(d.health),
+        None => o.squad.iter().find(|m| m.id == t.id).map(|m| m.max_health),
+    };
     TargetFacts {
         name: name_of(o, t.id),
-        health: t.health.zip(def.map(|d| d.health)),
+        health: t.health.zip(whole),
         portrait: def
             .zip(manifest)
             .and_then(|(d, m)| portrait_key(m, Some(pack), &d.build))
             .map(str::to_string),
-        foe: !friend && def.is_none_or(|d| !d.npc),
+        side: t.side,
+        line: (t.side != BodySide::Foe)
+            .then(|| what_it_is(o, pack, def, t.id))
+            .flatten(),
         elements: aspects.iter().collect(),
         weak: against(|m| m > 1.0),
         shrugs: against(|m| m < 1.0),
     }
+}
+
+/// What one that is no foe is, in a line under its name: what a townsman does, a
+/// companion's role, a person's body.
+fn what_it_is(
+    o: &Online,
+    pack: &ContentPack,
+    def: Option<&gm_core::build::CreatureDef>,
+    id: u32,
+) -> Option<String> {
+    if let Some(d) = def {
+        return find("person", &d.role, "line").map(str::to_string);
+    }
+    if let Some(m) = o.squad.iter().find(|m| m.id == id) {
+        return Some(role_word(m.role).to_string());
+    }
+    let body = pack.bodies.get(*o.bodies.get(&id)? as usize)?;
+    Some(
+        find("body", &body.key, "name")
+            .unwrap_or(&body.name)
+            .to_string(),
+    )
 }
 
 /// The stage the character stands at: by what the zone said of its journey; before it

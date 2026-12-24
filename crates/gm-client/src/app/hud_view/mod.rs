@@ -18,6 +18,10 @@ mod order;
 pub(crate) use order::OrderState;
 mod facts;
 pub(crate) use facts::*;
+mod side;
+pub(crate) use side::*;
+mod clear;
+use clear::*;
 mod world;
 pub(crate) use world::mark_tags;
 use world::*;
@@ -93,6 +97,9 @@ pub(crate) struct HudView<'a> {
     /// Pixels at the top of the frame that something of the page's lies over (a phone's
     /// "fullscreen" bar): the HUD begins under them.
     pub top: f32,
+    /// What the screens drew over the HUD in the frame before and may still be there: the
+    /// plates of what the game says, the chat's.
+    pub over: &'a [Rect],
 }
 
 #[derive(Default)]
@@ -102,16 +109,11 @@ pub(crate) struct TouchHud<'a> {
     pub stick: Option<((f32, f32), (f32, f32))>,
 }
 
-/// Whose side a tag's body is on: the plate's line and the mark before the name say it,
-/// not a colour alone (START.md 7.1).
+/// What a tag is of: a body, by whose side it is on (`side_of`), or a thing of the map.
+/// The plate's line and the mark before the name say it, not a colour alone (START.md 7.1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TagSide {
-    /// The own squad, the own party, the own team.
-    Friend,
-    /// A creature that fights, another team's body.
-    Foe,
-    /// Anybody else: a stranger in the town, somebody of the town.
-    Other,
+    Body(BodySide),
     /// A stall and who keeps it.
     Seller,
     /// A board of the world (`Bsp::signs`): a place's name.
@@ -187,15 +189,24 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     let mut layout = HudPlaces::of(ui, facts.cells.iter().map(|c| c.count.is_some()), view.top);
     hud_touch(ui, &view.touch, facts);
     hud_hurt(ui, view.hurt);
-    // The way's mark and its words are where they are: the names keep clear of them.
-    let way: Vec<Rect> = facts
+    // What follows the world keeps clear of the plates that stand still: the way first (one
+    // more plate where it is off the frame), then the names, of it too.
+    let mut still = plates(ui, facts, &layout, view);
+    let way = facts
         .goal
         .as_ref()
-        .and_then(|goal| goal_in_frame(ui, vp, goal))
-        .map_or_else(Vec::new, |(mark, plate, _)| vec![mark, plate]);
-    hud_tags(ui, vp, view.tags, &way);
-    if let Some(goal) = &facts.goal {
-        hud_goal(ui, vp, goal, &layout);
+        .and_then(|goal| way_of(ui, vp, goal, &still.all));
+    let marks = match &way {
+        Some(Way::There { mark, words, .. }) => vec![*mark, *words],
+        Some(Way::Edge { plate, .. }) => {
+            still.all.push(*plate);
+            Vec::new()
+        }
+        None => Vec::new(),
+    };
+    hud_tags(ui, vp, view.tags, &marks, &still.all);
+    if let (Some(goal), Some(way)) = (&facts.goal, way) {
+        hud_goal(ui, goal, way);
     }
     hud_pops(ui, vp, view.pops, view.first_person);
     hud_aim(ui, view.combo);
@@ -205,13 +216,13 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     let Some(own) = &facts.own else {
         return layout;
     };
-    let under = hud_own(ui, own, &layout);
-    hud_squad(ui, &facts.squad, &layout, under);
+    hud_own(ui, own, &layout);
+    hud_squad(ui, &facts.squad, &layout);
     if let Some(target) = &facts.target {
-        hud_target(ui, target, &layout);
+        hud_target(ui, target, &layout, still.target);
     }
     if let Some(tracker) = &facts.tracker {
-        let bottom = hud_tracker(ui, tracker, (facts.style, facts.platform), &layout);
+        let bottom = hud_tracker(ui, tracker, (facts.style, facts.platform), still.tracker);
         layout.under_tracker(bottom);
     }
     if facts.commanding {

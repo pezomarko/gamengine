@@ -48,7 +48,8 @@ impl Run {
                     amount,
                     absorbed,
                     at,
-                } => self.happened_hit(kind, attacker, target, amount, absorbed, at),
+                    matchup,
+                } => self.happened_hit(kind, (attacker, target), amount, absorbed, at, matchup),
                 ZoneEvent::Impact { at, normal } => self.happened_impact(at, normal),
                 ZoneEvent::Killed {
                     victim,
@@ -110,11 +111,11 @@ impl Run {
     pub(super) fn happened_hit(
         &mut self,
         kind: HitKind,
-        attacker: EntityId,
-        target: EntityId,
+        (attacker, target): (EntityId, EntityId),
         amount: i32,
         absorbed: i32,
         at: Vec3,
+        matchup: Option<bool>,
     ) {
         match kind {
             HitKind::Melee => self.report.hits_melee += 1,
@@ -143,6 +144,7 @@ impl Run {
                 amount: amount.min(u16::MAX as u64) as u16,
                 absorbed: absorbed.clamp(0, u16::MAX as i32) as u16,
                 at: at.to_array(),
+                matchup,
             });
         }
     }
