@@ -97,6 +97,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--avatar FILE.gmm` | offline: wear this ingested model (how a creator previews one before uploading) |
 | `--crowd N` | offline: N characters standing and walking around the start (benchmarks, `check-avatars.sh`) |
 | `--crowd-dir DIR` | the crowd wears the `.gmm` files of DIR, one each, fetched through the model cache as if DIR were the hub |
+| `--crowd-fx all\|none\|KIND,KIND,..` | offline, with `--crowd`: the crowd fights and draws these kinds of what a body in a fight draws, through the online frame's own effects (LOOK.md 13.6): `rings`, `shadow`, `wedge`, `slash`, `bolt`, `area`, `hit`. Each member's round of two seconds (the sword's blow, a cast and its bolt, an area under it, a blow landing on it) is a function of the frame's number and its index, so every run draws the same frames, one a sixtieth of a second of the fight. `none` draws the same bodies with none of it: the other half of a measure by difference (`check-look.sh`). A kind may begin at a frame, `area@120`: the first frame it is drawn in comes after the crowd's models are on the GPU, and the `bench:` line says what it took (`fx_first_frame= fx_first_ms= fx_after_ms=`: from its effects made to the next frame's, against the middle of the 30 frames after it). Not with `--crowd-state` |
 | `--cache-dir DIR` | the model cache (default: the platform's cache directory + `gamengine/models`) |
 | `--cache-mb N` | byte cap of the model cache on disk (default 2048, at least 16) |
 | `--vram-mb N` | byte cap of models on the GPU (default 256) |
@@ -122,7 +123,12 @@ timeout) even with the window focused and the monitor awake, while Mailbox and I
 thousands of fps. If Fifo works on your setup, `--present fifo` gives true vsync.
 
 Bench output lines start with `bench:` (and `avatars:` when characters were drawn) and are
-parsed by `scripts/check-perf.sh` and `scripts/check-avatars.sh`. `slowest_frame` is the index
+parsed by `scripts/check-perf.sh` and `scripts/check-avatars.sh`. When characters were drawn,
+`bench: fx_frames= fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max= crowd_fx=` says what
+the frames' effects (the renderer's one draw of them, shadows and rings included) drew and
+uploaded, a frame's mean and its most, and which kinds the crowd fought with (`off` without
+`--crowd-fx`); `--report` has the same `fx_*` since its last line (LOOK.md 13.6, read by
+`scripts/check-look.sh`). `slowest_frame` is the index
 of the frame behind `frame_ms_max`: a hitch at the start is a warm-up, one in the middle a stall.
 With a crowd wearing models, frames count once every model is on the GPU. Frame times
 in windowed mode are CPU-side (submit to submit) and, with vsync off, they track GPU throughput.
@@ -696,7 +702,7 @@ the canvas.
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings -D clippy::ignore_without_reason
 scripts/check-budgets.sh && scripts/check-budgets.sh --self-test
 scripts/check-binary-size.sh && scripts/check-binary-size.sh --self-test
 scripts/check-perf.sh                 # windowed, real GPU
@@ -721,6 +727,7 @@ scripts/check-screens.sh --browser    # also both browser builds: the page's for
 scripts/check-items.sh                # the gear term, the item content, the inventory and stall screens; with a database the hub and a zone with clients by hand
 scripts/check-items.sh --desktop      # also a bot that keeps a stall, and a buyer through the windowed client: looks, buys, wears; then E and I from a real keyboard
 scripts/check-items.sh --browser      # the same purchase in both browser builds
+scripts/check-smithy.sh --desktop     # the smith's shop and the forge through the windowed client: iron and oak bought, a sword forged (needs a database; the items job runs it)
 scripts/check-party.sh                # the split with people in it, the wire's two types, the people, trade and tavern screens; with a database the hub's parties and two zones with clients by hand
 scripts/check-party.sh --online       # also two bots: a party in the town, the dungeon cleared together, the loot split by the hub
 scripts/check-party.sh --desktop      # also the windowed client: a party by the page, its line and a whisper, a trade for what the other looted, a hire
@@ -740,6 +747,35 @@ once): `rm -rf target/debug/incremental` is safe at any time (a cache cargo rebu
 `counterpick.rs`) in simulated time and the real-UDP loopback test; all print per-bot and
 per-zone numbers with `--nocapture`. `check-matrix.sh` runs the offline 8v8 matches of
 MATRIX.md 11 (`crates/gm-bot/tests/arena.rs`).
+
+**Tests that pass without asking anything (2026-12-24).** `cargo test` calls a test that
+returns early passed, and says nothing of it. Two rules keep that out of the lanes:
+
+- A test that needs a database gets it from `bots::database_url()`
+  (`crates/gm-hub/tests/bots/mod.rs`). Without `GM_TEST_DATABASE_URL` it is skipped at a desk
+  and **fails where `CI` is set**: a job that runs it has a Postgres. (The nightly dungeon job
+  had none, and the companions' run was green in 0.00 s every night since 2026-10-15.)
+- A test that is `#[ignore]`d says why, and which lane runs it instead; clippy holds the fast
+  lane to that. They are:
+
+| Ignored in the fast lane | Run by |
+|---|---|
+| gm-server `companions`: a solo player clears the dungeon with three hired avatars | nightly, the dungeon job (225 to 243 s there, four runs) |
+| gm-server `dungeon`: a lone player with three companions, over the protocol | nightly, the dungeon job (12 s) |
+| gm-server `counterpick`: the counter-pick pays (sixteen matches a side) | nightly, the matrix job (`check-matrix.sh`) |
+| gm-ai `dungeon`: `every_starter_…`, two tests | nightly, the journey job (`check-journey.sh`, release) |
+| gm-ai `dungeon`: `gate_tuning_matrix`, `own_part_…`; gm-bot `arena`: `round_robin`, `open_hands` | nobody: they print a table for whoever tunes, and judge nothing |
+
+A gate is a script that a workflow runs: `check-smithy.sh` was in none until 2026-12-24.
+
+**A test measures the game, not the machine (2026-12-24).** Three tests passed on GitHub and
+failed in a quarter to a half of their runs beside a dozen builds (load 400 to 500), each for
+an assumption about time that the test itself had made: a walk that went on for as long as the
+hub took to answer, a sixth line of chat expected to be over a limit that gives one back every
+two seconds, a practice begun within reach of whoever strikes first, a budget of two seconds by
+the wall. What helped was never a longer wait: do in one go what must happen at once, steer
+until the end instead of once, begin out of reach, take off what the machine kept
+(`handoff.rs`, `Kept`), have a stand-in zone say that it lives (`bots::beats`).
 
 **The client's size: the cap and the baseline.** `check-binary-size.sh` holds the release
 client to two numbers: the cap (`[client] max_binary_bytes`, 12 MiB) and one MiB over
@@ -858,6 +894,16 @@ named `NN-what`, the part's tens first, so a sheet reads in the order played.
 - Wait for what the picture needs, then `shot`: `wait screen NAME`, `expect "text"`,
   `wait gone "text"`, `wait frames N`. A `sleep` is for the world (a stroller to walk in, a
   fight to begin), never for a screen. `shot` itself waits for models still loading.
+- A beat of the fight is a burst, not a row of `shot`s (CLIENT.md 9.1): `hold 1 0` then
+  `shots 30 fb` keeps the press's frame and the 29 after it, none between; a `shot` comes
+  at most every third frame (each line rests two, and a shot waits for its file). Read
+  a beat's time off `fb.frames.tsv`, never off the picture's number: the frame rate
+  follows the load.
+- Wait on the game, not on the clock: `wait stance "Sparring Partner" windup` before a
+  Parry, `wait status front burn` before the Burning's picture, `wait bolt` before a
+  bolt's flight. `dump` says every body drawn with its stance and statuses.
+- Thirty Parries are `repeat 30` ... `end` with `shots 8 parry-{i}` inside (CLIENT.md 9.1),
+  not thirty lines made by a program; a failure inside one names its file line.
 - `click X` leaves the pointer on `X`: what is under it on the next screen lights up, and
   after 150 ms shows its tooltip. `pointer 4 4` before a `shot` puts it in the corner.
 - `click` and `hover` find what is *called* that, or a row that begins with it and two

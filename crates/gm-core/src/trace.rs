@@ -142,10 +142,23 @@ pub trait CollisionWorld {
             t.contents
         }
     }
+
+    /// Whether gm-core's slide steps a body off a face it is held on (docs/WORLD.md 4, "held
+    /// by rounding"): when a bump of the slide stops at once (fraction 0) against a plane, the
+    /// body is moved `DIST_EPSILON` off it along its normal, if a sweep there meets nothing.
+    /// False unless a world says otherwise, so that every map's movement stays what it was to
+    /// the bit; land says yes. A world that wraps another answers as the other does.
+    fn slide_steps_off(&self) -> bool {
+        false
+    }
 }
 
 impl<W: CollisionWorld + ?Sized> CollisionWorld for &W {
     fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
         (**self).trace(hull, start, end)
+    }
+
+    fn slide_steps_off(&self) -> bool {
+        (**self).slide_steps_off()
     }
 }

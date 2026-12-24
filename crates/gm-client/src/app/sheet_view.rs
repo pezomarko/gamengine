@@ -84,7 +84,11 @@ fn skill_cells(
             // Rite, has no key of the pack's.)
             let known = cell.kind == "item" || pack.abilities.iter().any(|d| d.key == cell.ability);
             SkillCell {
-                cap: keys::cap(cell.action, hands.style, hands.platform),
+                // (Under fingers a cell is its own button: its picture is on the bar.)
+                cap: match hands.platform {
+                    keys::Platform::Touch => "",
+                    platform => keys::cap(cell.action, hands.style, platform),
+                },
                 kind: cell.kind,
                 locked: cell.locked(),
                 count: cell.count.map(u32::from),

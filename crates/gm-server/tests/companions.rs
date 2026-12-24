@@ -4,8 +4,8 @@
 //! companions at the claim, the Warden's drop and coin arrive in the leader's inventory by
 //! `ZoneEcon`, the leader's trial is recorded and opens a gated zone, and a hire ends when
 //! the avatar's owner takes the character back.
-//! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test is skipped.
-//! It runs in real time: about three minutes.
+//! Needs `GM_TEST_DATABASE_URL` (a Postgres the test may wipe); without it the test fails.
+//! It runs in real time, about four minutes, in the nightly lane.
 
 #[path = "../../gm-hub/tests/bots/mod.rs"]
 mod bots;
@@ -132,10 +132,11 @@ fn flow(
     }
 }
 
-// Five minutes of bots over real time, and not repeatable bit for bit: a gate, not a unit
-// test. The nightly dungeon job runs it (`cargo test --test companions -- --ignored`,
-// gates.yml); on a loaded machine it fails at the gate with the raid unfinished.
-#[ignore = "a twelve-minute bot run over real time: run by the nightly dungeon gate with --ignored"]
+// Four minutes of bots over real time (225 to 243 s on GitHub's runner), and not repeatable
+// bit for bit: a gate, not a unit test. The nightly dungeon job runs it (`cargo test --test
+// companions -- --ignored`, gates.yml); on a machine with a dozen builds beside it the raid is
+// not finished in its time.
+#[ignore = "four minutes of bots over real time: the nightly dungeon job runs it (gates.yml)"]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     if let Ok(filter) = std::env::var("GM_TRACE") {
@@ -144,10 +145,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             .with_ansi(false)
             .try_init();
     }
-    let Ok(url) = std::env::var("GM_TEST_DATABASE_URL") else {
-        eprintln!("SKIPPED: set GM_TEST_DATABASE_URL to a Postgres this test may wipe");
-        return;
-    };
+    let url = bots::database_url().expect("asked for by name, so not skipped: a database");
     let db = Db::connect(&url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
