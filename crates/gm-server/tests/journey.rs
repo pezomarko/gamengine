@@ -958,10 +958,14 @@ async fn the_rite_on_a_running_stack() {
         character: c.id,
         zone: zone.into(),
     };
-    println!(
-        "the arena's door: {:?}",
-        client.request(&knock("arena")).await.map(|_| "a ticket")
-    );
+    // (A ticket that is given and not used keeps the character on its way for a while:
+    // the bound, whom the arena lets in, ask at its door last.)
+    if !c.journey.bound {
+        println!(
+            "the arena's door: {:?}",
+            client.request(&knock("arena")).await.map(|_| "a ticket")
+        );
+    }
     let HubResponse::Ticket(ticket) = client.request(&knock("town")).await.unwrap() else {
         panic!("enter")
     };
