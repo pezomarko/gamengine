@@ -32,8 +32,10 @@ async fn setup() -> Option<Economy> {
         .await;
     let db = Db::connect(&url).await.expect("database");
     let mut econ = Economy::new(db.pool().clone());
-    // Longer than any runner is slow, so that inside it is inside it (`cooldown` ends it).
-    econ.trade_cooldown = Duration::from_secs(600);
+    // Longer than any runner is slow, so that inside it is inside it (`cooldown` ends it);
+    // and well under `TRADE_IDLE_MINUTES`, or another test's `trades_expire` takes a trade
+    // whose lock was ended here for one nobody touches.
+    econ.trade_cooldown = Duration::from_secs(60);
     // The characters of these tests are rows: they play in no zone (the rule that a
     // trade is between two in one zone is tested over the protocol, tests/party.rs).
     econ.trades_need_a_zone = false;
