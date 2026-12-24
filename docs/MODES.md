@@ -1204,8 +1204,10 @@ the simulation, and the FPS style never asks it.
   crown in the RPG one (10 u over it), and runs to where the style has always had the eye.
   In the open the eye is where it was, to a hundredth of a unit, but for the two large bodies
   (the Brute, the Veteran): 16 u over their eyes and not 12, so that it clears their crown.
-- **With no room behind**, the boom is short, down to nothing, and the eye is at the post:
-  beside the head, looking where it looked.
+- **With no room behind**, the boom is short, down to nothing, and the eye is at the post,
+  looking where it looked: beside the head in the action style, over it in the RPG one. The
+  body is then mostly or wholly out of the frame, as it is beside or under the eye, until
+  there is room behind it again.
 - **A post slides along a wall it meets**, and where the eye would still end in the body
   another is taken: the style's own, the other of the two, the left shoulder, before the
   face, behind. The first with room now, in 0.1 s and in 0.2 s; back to the style's own once
@@ -1225,8 +1227,8 @@ the simulation, and the FPS style never asks it.
 - **In before the wall.** The turn and the walk of the last frames are carried on for 0.2 s,
   in four steps, and the boom is drawn in at the pace that has it short when the wall is
   there (the whole of it in 0.2 s). A pillar passing behind the body used to take the eye
-  85 u nearer at once (253 in the RPG style). What is so now is held whatever the pace: after a jerk of the mouse
-  the eye does jump rather than look out of a wall.
+  85 u nearer at once (253 in the RPG style). What is so now is held whatever the pace:
+  after a jerk of the mouse the eye does jump rather than look out of a wall.
 - **Out slowly** (a time constant of 0.22 s), and never in again on the way.
 - A body the zone puts elsewhere (more than 96 u in a frame) takes the eye along at once.
 
