@@ -99,6 +99,24 @@ pub fn place(zone: &str) -> (&str, &str) {
     (name, find("place", zone, "the").unwrap_or(name))
 }
 
+/// A stage's name inside a sentence: one of a kind keeps its capital, its article does
+/// not (WORDS.md 3.4: "after the Warden").
+pub fn in_sentence(name: &str) -> String {
+    match name.strip_prefix("The ") {
+        Some(rest) => format!("the {rest}"),
+        None => name.to_string(),
+    }
+}
+
+/// `text` with its first letter a capital: a place's "the Arena" at a sentence's start.
+pub fn capital(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
 /// The corner's line while playing: where one is, and the two keys that open the rest.
 pub fn corner(zone: &str, style: Mode, platform: Platform) -> String {
     let here = say(W::CornerHere, &[("place", place(zone).0.into())]);

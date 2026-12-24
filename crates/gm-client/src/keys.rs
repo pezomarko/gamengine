@@ -284,6 +284,7 @@ pub const TABLE: &[Bind] = &[
     key(Action::OpenSkills, ALL, KB, KeyCode::KeyK),
     key(Action::OpenBag, ALL, KB, KeyCode::KeyI),
     key(Action::OpenJourney, ALL, KB, KeyCode::KeyJ),
+    bind(Action::OpenJourney, ALL, T, Input::Button(Button::Journey)),
     key(Action::OpenPeople, ALL, KB, KeyCode::KeyP),
     #[cfg(not(target_arch = "wasm32"))]
     key(Action::OpenGm, ALL, N, KeyCode::KeyG),
@@ -367,6 +368,8 @@ pub const fn cap_of(input: Input) -> &'static str {
         Input::Button(Button::Sit) => "sit",
         Input::Button(Button::Secondary) => "2",
         Input::Button(Button::Use) => "E",
+        // (The objective's paper: its foot says "Journey".)
+        Input::Button(Button::Journey) => "journey",
         Input::Button(Button::Hot(_)) | Input::Cell => "bar",
     }
 }
@@ -424,26 +427,22 @@ const fn key_cap(code: KeyCode) -> &'static str {
 }
 
 /// The key of the screens (`ui::Key`) an action presses when its key is pressed in the
-/// game: what it opens today. The windows of Q4 that are not built open the nearest
-/// page there is, and the journey map nothing: the screens that come rewire a line each.
+/// game: what it opens.
 pub const fn screen_key(action: Action) -> Option<Key> {
     match action {
         Action::Menu => Some(Key::Escape),
         Action::Chat => Some(Key::Enter),
         Action::Use => Some(Key::Use),
         Action::NextTarget => Some(Key::Tab),
-        // `C`: the stats sheet beside the equipment, until "my character" has its Me tab.
+        // `C`, `O`, `K`: my character's window on its build, its gear, its skills.
         Action::OpenCharacter => Some(Key::Sheet),
-        // `O`: the equipment, until the Gear tab.
         Action::OpenGear => Some(Key::Equipment),
-        // `K`: the character's page (points and kit), until the Skills tab.
         Action::OpenSkills => Some(Key::Character),
         Action::OpenBag => Some(Key::Inventory),
         Action::OpenPeople => Some(Key::People),
         #[cfg(not(target_arch = "wasm32"))]
         Action::OpenGm => Some(Key::Gm),
-        // `J`: no journey map yet.
-        Action::OpenJourney => None,
+        Action::OpenJourney => Some(Key::Journey),
         _ => None,
     }
 }

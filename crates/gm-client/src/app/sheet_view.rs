@@ -134,6 +134,7 @@ impl App {
         self.screens.smithy = None;
         self.screens.forge = None;
         self.screens.people = None;
+        self.screens.journey = None;
         self.screens.close_gm();
         self.release_keys();
     }
@@ -168,17 +169,9 @@ impl App {
         match out.action {
             SheetAction::None => {}
             SheetAction::Close => self.close_sheet(),
-            // The tracker and the waypoint turn to that stage (the one the character
-            // stands at: back to following the journey), and the world is shown.
             SheetAction::ShowWay(stage) => {
-                if let Some(o) = &mut self.online {
-                    o.hud.way_to = None;
-                    let own = hud_view::way_now(o, &self.hud_kept.marks);
-                    if !own.is_some_and(|(at, _)| at == stage) {
-                        o.hud.way_to = Some(stage);
-                    }
-                }
                 self.close_sheet();
+                self.lead_to(&stage);
             }
             SheetAction::Open(action) => {
                 if let Some(key) = keys::screen_key(action) {

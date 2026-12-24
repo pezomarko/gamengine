@@ -47,24 +47,6 @@ enum Shut {
     Locked(String),
 }
 
-/// A stage's name inside a sentence: one of a kind keeps its capital, its article does
-/// not (WORDS.md 3.4: "after the Warden").
-fn in_sentence(name: &str) -> String {
-    match name.strip_prefix("The ") {
-        Some(rest) => format!("the {rest}"),
-        None => name.to_string(),
-    }
-}
-
-/// `text` with its first letter a capital: a place's "the Arena" at a sentence's start.
-fn capital(text: &str) -> String {
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
-    }
-}
-
 /// When a zone that asks for `requires` opens, as a sentence: any one of them opens it
 /// (COMPANIONS.md 11), so two are joined by "or". A trial the table has no stage for
 /// leaves the word alone.
@@ -73,7 +55,7 @@ fn lock_words(requires: &[String], stages: &[StageDef]) -> String {
         .iter()
         .map(|trial| {
             let stage = stages.iter().find(|s| s.trial == *trial)?;
-            find("stage", &stage.key, "name").map(in_sentence)
+            find("stage", &stage.key, "name").map(crate::words::in_sentence)
         })
         .collect();
     match names.as_deref() {
@@ -187,7 +169,7 @@ impl Travel {
     /// The zone's refusal in the table's words (`said.travel_*`), by what its own words
     /// were about; a lock is said as the row says it.
     fn refusal_words(&self, zone: &str, reason: &str, place: Place<'_>) -> String {
-        let the = capital(crate::words::place(zone).1);
+        let the = crate::words::capital(crate::words::place(zone).1);
         let about = |what: &str| reason.to_ascii_lowercase().contains(what);
         let of = |key: W| say(key, &[("place", the.as_str().into())]);
         let lock = self

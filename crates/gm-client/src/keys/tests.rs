@@ -26,6 +26,7 @@ fn pinned(input: Input) -> In {
         Input::Button(Button::Sit) => In::T("button sit"),
         Input::Button(Button::Secondary) => In::T("button second"),
         Input::Button(Button::Use) => In::T("button use"),
+        Input::Button(Button::Journey) => In::T("button journey"),
         Input::Button(Button::Hot(_)) => panic!("a cell is `Input::Cell` in the table"),
         Input::Cell => In::T("cell"),
     }
@@ -134,10 +135,10 @@ fn a_cap_is_the_first_key_of_the_action_there() {
     }
 }
 
-/// What opens what today (leads/ui.md Q4): `C` the stats sheet, `O` the equipment, `K`
-/// the character's page, `I` the inventory, `P` the people, and `J` nothing yet.
+/// What opens what (leads/ui.md Q4): `C`, `O` and `K` my character's window on a tab
+/// each, `I` the inventory, `J` the journey's map, `P` the people.
 #[test]
-fn the_windows_keys_open_the_nearest_page_there_is() {
+fn the_windows_keys_open_their_windows() {
     for (action, opens) in [
         (Action::OpenCharacter, Some(Key::Sheet)),
         (Action::OpenGear, Some(Key::Equipment)),
@@ -145,7 +146,7 @@ fn the_windows_keys_open_the_nearest_page_there_is() {
         (Action::OpenBag, Some(Key::Inventory)),
         (Action::OpenPeople, Some(Key::People)),
         (Action::OpenGm, Some(Key::Gm)),
-        (Action::OpenJourney, None),
+        (Action::OpenJourney, Some(Key::Journey)),
         (Action::Jump, None),
     ] {
         assert_eq!(screen_key(action), opens, "{action:?}");
@@ -215,13 +216,12 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     assert_eq!(line(&fps, "walk softly, at half speed"), Some("Shift"));
     assert_eq!(line(&fps, "reload"), Some("R"));
     assert_eq!(line(&fps, "guard, while held"), None);
-    // The game master's key is a game master's, on a keyboard that is no browser's; the
-    // journey map is not built.
+    // The game master's key is a game master's, on a keyboard that is no browser's.
     for style in Style::ALL {
         for platform in [Native, Browser] {
             let plain = page(style, platform, false);
             assert_eq!(line(&plain, "the game master's page"), None);
-            assert_eq!(line(&plain, "the journey map"), None);
+            assert_eq!(line(&plain, "the journey map"), Some("J"));
             assert_eq!(line(&plain, "the inventory"), Some("I"));
             assert_eq!(line(&plain, "the character sheet"), Some("C"));
             assert_eq!(line(&plain, "the equipment"), Some("O"));
@@ -240,6 +240,7 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     assert_eq!(line(&touch, "the second move"), Some("2 or hold or bar"));
     assert_eq!(line(&touch, "your skills"), Some("bar"));
     assert_eq!(line(&touch, "this menu"), Some("menu"));
+    assert_eq!(line(&touch, "the journey map"), Some("journey"));
     for does in [
         "walk",
         "jump",

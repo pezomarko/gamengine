@@ -142,6 +142,13 @@ impl HudPlaces {
         self
     }
 
+    /// The tracker's paper as it was drawn; `None` in a frame without one.
+    pub(crate) fn tracker_paper(&self) -> Option<Rect> {
+        let r = self.tracker;
+        let h = self.tracker_bottom - r.y;
+        (h > 0.0).then(|| Rect::new(r.x, r.y, r.w, h))
+    }
+
     /// The tracker was drawn down to `bottom`: what stands under it moves there.
     pub(crate) fn under_tracker(&mut self, bottom: f32) {
         self.tracker_bottom = bottom;
@@ -236,6 +243,11 @@ pub(crate) fn touch_controls(
         TouchButton::Sit,
         ui::Rect::new(w - m - small, top + small + 8.0 * s, small, small),
     ));
+    // The objective's paper opens the journey's map.
+    out.extend(
+        last.and_then(HudPlaces::tracker_paper)
+            .map(|paper| (TouchButton::Journey, paper)),
+    );
     let side = 60.0 * s;
     let gap = 10.0 * s;
     // Over the cells' line where the bar reaches under them: a finger's buttons never lie

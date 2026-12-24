@@ -48,6 +48,7 @@ use crate::front::{Action, Auto, Front, PANEL_UNITS};
 use crate::gm::{GmAction, GmPage, GmView};
 use crate::hub::{Account, Hub, HubApi, ticket_addr};
 use crate::hud::Hud;
+use crate::journey_map::{JourneyMap, MapAction};
 use crate::keys::{self, Platform, Style};
 use crate::menu::{Chat, GameMenu, MenuAction, Offers, Said};
 use crate::net::{NetClient, NetEvent, ZoneAddr};
@@ -72,6 +73,7 @@ mod doll;
 mod frame;
 mod hud_view;
 mod input;
+mod journey_view;
 #[cfg(test)]
 pub(crate) mod keys_pin;
 mod looks;
@@ -267,6 +269,8 @@ struct Screens {
     gm_page: Option<GmPage>,
     /// My character's window (CLIENT.md 4.5): `C`, `O` or `K`, each on its tab.
     character_page: Option<MyCharacter>,
+    /// The journey's map (CLIENT.md 4.5.2): `J`.
+    journey: Option<JourneyMap>,
     /// The toolkit's memory, and what happened since the last frame for it.
     ui: UiState,
     ui_input: UiInput,

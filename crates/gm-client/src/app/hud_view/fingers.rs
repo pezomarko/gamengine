@@ -37,7 +37,8 @@ pub(super) fn hud_touch<C: HudCanvas>(ui: &mut Ui<'_, C>, touch: &TouchHud<'_>, 
             }
         });
         let word = match button {
-            TouchButton::Hot(_) => continue,
+            // (The bar's cells and the tracker's paper are drawn as themselves.)
+            TouchButton::Hot(_) | TouchButton::Journey => continue,
             TouchButton::Menu => w(W::UiHudTouchMenu),
             TouchButton::Sit => w(W::UiHudTouchSit),
             TouchButton::Jump => w(W::UiHudTouchJump),

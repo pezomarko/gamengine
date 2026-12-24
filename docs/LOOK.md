@@ -98,7 +98,7 @@ the same format with icons alone, fetched after the atlas and bound as the HUD's
 texture (`Hud::set_icons`); `Hud::icon` looks there first. The atlas keeps what is drawn
 before a sheet arrives: the kinds' glyphs, the elements, the materials, what is baked.
 
-The pieces the toolkit asks for, by name, are the skin's (2.5: 96 of them; `skin.toml` maps
+The pieces the toolkit asks for, by name, are the skin's (2.5: 100 of them; `skin.toml` maps
 each to a picture and its insets in dots, and the tool refuses a piece its list does not
 know, and a list entry the skin lacks). A missing piece draws its fallback (a flat plate
 or a line in the palette's colours): what is drawn before the bundle is here.
@@ -244,7 +244,7 @@ at 55%, is gone). The words on a piece stand on the piece: a key cap on wood is 
 carries ink, the open tab, the picked segment and the lead button carry ink, a button
 carries bone even on a card (`theme::ground_on`).
 
-**The pieces** (96; names are what the toolkit asks for):
+**The pieces** (100; names are what the toolkit asks for):
 
 - wood: `window` (a dark line, a bronze line, a dark bronze line, the lit upper edge),
   `window_bar`, `tab`, `tab_on`, `plate`, `well`, `tooltip` and its pointer `tooltip_tip`
@@ -263,6 +263,9 @@ carries bone even on a card (`theme::ground_on`).
   the parts of a craft, `core`, `frame`, `catalyst`, `gem`),
   `portrait_frame`, `portrait_foe`;
 - paper: `paper`, `paper_inset`, `stud` (a card's four corner studs), `row_on_paper`;
+- the journey's map (white, tinted by the client; 2026-12-24): `tick` (16 dots, larger than
+  `mark_done`), `medal_cut` (what lies outside a round of 44 dots, laid in the card's colour
+  over a square picture's corners), `medal_ring`, `medal_halo` (a second line, 48 across);
 - marks: `lock`, `mark_done`, `mark_here` (white, tinted), `mark_new`, `mark_taken`,
   `mark_worn`, `waypoint`, `edge_arrow` (`_down`, `_left`, `_up`), `ring_self` (solid),
   `ring_ally` (dashed), `ring_foe` (double: shape as well as colour), `coin_gold`,
@@ -463,8 +466,10 @@ skin's `waypoint` over it and a plate with the place and the metres. While it is
 plate at the edge of the side it is on, with a chevron (behind the camera: the side it is
 on). Nothing within three metres. (The third place START.md 5 names, the first creature of
 the stage's encounter, a client cannot find: the zone does not say which creature is of
-which encounter.) `HudState::way_to` holds a stage whose way was asked for (the journey
-map's "Show me the way"): the tracker and the way are then that stage's until it is passed.
+which encounter.) `HudState::way_to` holds a stage whose way was asked for (`App::lead_to`,
+CLIENT.md 4.5.2): the tracker and the way are then that stage's until it is passed. Since
+2026-12-24 the screens ask it for the present stage only, which clears it. The tracker's
+paper opens the journey's map under a finger, and under the Classic style's free pointer.
 
 ### 3.6 Kept, and not the HUD's
 
