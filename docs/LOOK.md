@@ -98,7 +98,7 @@ the same format with icons alone, fetched after the atlas and bound as the HUD's
 texture (`Hud::set_icons`); `Hud::icon` looks there first. The atlas keeps what is drawn
 before a sheet arrives: the kinds' glyphs, the elements, the materials, what is baked.
 
-The pieces the toolkit asks for, by name, are the skin's (2.5: 92 of them; `skin.toml` maps
+The pieces the toolkit asks for, by name, are the skin's (2.5: 96 of them; `skin.toml` maps
 each to a picture and its insets in dots, and the tool refuses a piece its list does not
 know, and a list entry the skin lacks). A missing piece draws its fallback (a flat plate
 or a line in the palette's colours): what is drawn before the bundle is here.
@@ -244,7 +244,7 @@ at 55%, is gone). The words on a piece stand on the piece: a key cap on wood is 
 carries ink, the open tab, the picked segment and the lead button carry ink, a button
 carries bone even on a card (`theme::ground_on`).
 
-**The pieces** (92; names are what the toolkit asks for):
+**The pieces** (96; names are what the toolkit asks for):
 
 - wood: `window` (a dark line, a bronze line, a dark bronze line, the lit upper edge),
   `window_bar`, `tab`, `tab_on`, `plate`, `well`, `tooltip` and its pointer `tooltip_tip`
@@ -259,7 +259,8 @@ carries bone even on a card (`theme::ground_on`).
 - bars: `bar_track`, `bar_track_paper`, `bar_fill` (white, tinted), `bar_tick`;
 - cells, slots, portraits: `cell`, `cell_locked`, `cell_next` (gold line: the next to be
   earned), `cell_new` (gold halo), `slot`, `slot_hot`, `slot_picked`, `slot_worn`,
-  `slot_off`, `slot_ghost_<place>` (six silhouettes, gm-content's `Place`),
+  `slot_off`, `slot_ghost_<place>` (six silhouettes, gm-content's `Place`) and `slot_ghost_<layer>` (four:
+  the parts of a craft, `core`, `frame`, `catalyst`, `gem`),
   `portrait_frame`, `portrait_foe`;
 - paper: `paper`, `paper_inset`, `stud` (a card's four corner studs), `row_on_paper`;
 - marks: `lock`, `mark_done`, `mark_here` (white, tinted), `mark_new`, `mark_taken`,
