@@ -755,8 +755,66 @@ the machine and its load.
 | Corrections on land | four bots, ten minutes, native and browser | |
 | Seams between land, boxes and a piece | a walker's stops a kilometre | |
 | Navigation | a tile's flood, a walk across both zones | |
-| The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | |
+| The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | 600 in one place inside the tick and memory; the bytes give first (below) |
 | Build | `land build` a zone, twice, the same bytes | |
+
+**The ceiling of one process (2026-12-24 and 25, package WS1).** `scripts/check-land-swarm.sh`
+(`BOTS=N CASE=square|roads`, or `MAP=assets/maps/built/town.bsp`): N bots over real UDP on
+loopback, the bots in one process on the same machine, 60 s, the zone at 64 Hz with `--wild`,
+section 6's rule with `K` 96 and `R_far` 6,144; the last report window of 10 s with every bot in.
+Branch `world/zone-on-land` at b0d8f0f2 (main 673404b5), release build, Ryzen 9 9950X, 32
+threads, 60 GB, shared with up to fifteen agents: load 8 to 32 during the runs (each run's own
+in `/home/jrakic/.cache/gamengine/logs/WS1/13-after.txt`; the town's in `12-series.txt`), and
+the zone ran at nice 10 like every non-gate shell. Two runs each; the median tick is the steady
+number, the mean and the p99 carry what the load did to the snapshot pass's thread pool (a run
+whose p99 is over 12 ms has a load rise beside it in the log). `square`: every arrival at the
+Great Square's 16 spawns, wandering within 1,500 units; `roads`: arrivals in turn at Quarry
+Hills' and the City's 32 spawns, each walking the road nearest it back and forth.
+
+| Bodies | Case | Tick median / mean / p99, ms | Mover / snapshots, ms | Bytes a player a second | Others in a snapshot | Zone's peak memory | Corrections a bot a minute (unexplained) |
+|---|---|---|---|---|---|---|---|
+| 64 | square | 0.40-0.43 / 0.44-0.56 / 0.66-5.2 | 0.14 / 0.22-0.34 | 11,083-11,086 | 63 | 77-82 MB | 7.2-8.2 (0-0.02) |
+| 200 | square | 1.08-1.09 / 1.26-1.51 / 3.6-11.3 | 0.40-0.41 / 0.59-0.82 | 18,846-19,208 | 96 | 194-214 MB | 15 (0.02) |
+| 400 | square | 1.91-2.07 / 1.98-4.37 / 3.1-29.1 | 0.65-0.76 / 0.81-3.0 | 28,229-29,128 | 97 | 344-373 MB | 20-23 (0.5-0.7) |
+| 600 | square | 2.91-3.22 / 3.36-3.52 / 4.9-17.7 | 1.06-1.10 / 1.31-1.53 | **30,331-31,952** | 97 | 487-495 MB | 25-46 (3.3-4.9) |
+| 64 | roads | 0.55-0.56 / 0.61-1.04 / 1.9-12.0 | 0.27-0.30 / 0.24-0.68 | 7,287-7,564 | 12 | 55 MB | 110-186 (0) |
+| 200 | roads | 1.18-1.20 / 1.41-2.49 / 9.9-22.9 | 0.71-0.76 / 0.47-1.45 | 13,505-14,165 | 39-42 | 128-139 MB | 529-536 (0) |
+| 400 | roads | 2.70-3.21 / 2.82-4.94 / 3.9-39.5 | 1.49-1.83 / 0.70-2.35 | 19,747-22,348 | 65-71 | 293-356 MB | 313-358 (1.0-2.3) |
+| 600 | roads | 3.95-5.12 / 4.05-5.61 / 5.6-10.8 | 2.18-2.64 / 1.00-1.82 | 21,386-21,878 | 66-71 | 432-469 MB | 309-335 (8.7-8.8) |
+| 64 | town (map, PVS) | 0.57-0.60 / 0.59-0.81 / 1.0-4.3 | 0.19 / 0.29-0.49 | 13,141-13,530 | 64 | 56-65 MB | 74-76 |
+| 200 | town | 1.41-1.53 / 1.62-1.74 / 2.4-17.4 | 0.48-0.50 / 0.83-0.95 | 5,749-14,744 | 184-187 | 275-277 MB | 608-845 |
+| 400 | town | 3.56-5.17 / 5.52-7.36 / 26-47 | 1.12-1.22 / 3.6-5.2 | 8,738-12,979 | 377-379 | 957-974 MB | 742-817 |
+| 600 | town | 6.27-7.43 / **8.08-8.13** / 27-68 | 1.62-1.68 / 5.4-5.5 | 4,773-5,593 | 566-567 | 1,989-2,096 MB | 863-1,168 |
+
+Against `budgets.toml` (tick mean 8 ms, p99 12 ms, 512 MiB, 30,720 bytes a player a second):
+**on land one process holds 600 bodies in one place inside the tick's budget** (the median 2.9
+to 3.2 ms, the mean 3.4 to 3.5 ms; the mover 1.1 ms; at 600 spread along the roads 4.0 to
+5.1 ms and 2.2 to 2.6 ms) and inside the memory's (487 to 495 MB, from 1.6 GB before the fix of
+the snapshot's reservation, 60bb6fcc); **what gives first is the bytes**: in the Great Square at
+600 the 96 nearest are so near that most of them are in the full-rate band, 30.3 to 32.0 KB a
+second a player, at and over the line. Today's town takes 400 and not 600: everyone is sent
+everyone, the snapshot pass is 5.4 ms at 600 and the mean 8.1 ms; its bytes stay low only
+because the 1,100-byte datagram throws the farthest out (34,000 to 36,000 bodies a second sent
+again a client); 2.1 GB. The open sky's count is what keeps land cheaper than a map: snapshots
+cost the sent, not the zone. Turned at 600 (one run each, load 17 to 32): `K` 48 in the square,
+21.0 KB/s and 313 MB; `K` 192, 194 others but 7.3 KB/s, because the datagram's cap then throws
+out 11,500 bodies a second a client and 124 corrections a bot a minute go unexplained: **`K`
+is bounded by the datagram, not by the tick**. `R_far` 3,072 on the roads, 60 others and 21.6 KB/s;
+12,288, 78 others and 20.6 KB/s. What a wall would save (`--sky-probe`, 200 bodies): in the Great
+Square 4.0% of the bodies sent are behind something (the Bell Tower), on the roads none; a body
+in the City's lanes was not measured. The corrections are the bots' crowd, all but a few
+explained (a body within 128 units: walkers put down by the dozen at one spawn walk the same line
+in a file); four walkers spaced two seconds apart walk the designer's walk with none
+(acceptance, below). Section 5's proposal stands on these numbers: the country in one process,
+the City's crowd held by `K`, with the bytes of the densest place to be cut first (a smaller `K`
+in the full band, or the bands by rank instead of distance), not the tick.
+
+**The acceptance walk.** Four bots over real UDP on a zone on the pair (`--arrive-at west_pass`,
+the bots `--behaviour walk --ways walk.txt --walk-gap 2`; the way written from the plan as the
+script writes it), at b0d8f0f2, load 21.6 to 25.0: all four at the walk's end after 444.1 to
+444.7 s (4,254 m at the body's 306 u/s), the first 8 units from it and the others beside it at
+124 to 172; the slowest half second 210 to 298 u/s; 0 corrections, none unexplained
+(`/home/jrakic/.cache/gamengine/logs/WS1/14-walk4-final/`).
 
 ## 12. The world plan
 
@@ -877,6 +935,20 @@ that every zone's inputs share.
   `inst` and the manifest's `modl`; section lengths that no damaged file can make overflow.
   The scenery section comes with the generator (the architect's answer to WL2's point 5),
   not with the drawing's package.
+
+- 2026-12-24 and 25, package WS1, a zone on land (team World, coder seat). Built as 5 and 6
+  say; measured as 11 says. Open, for the architect:
+  1. **The ceiling** (11): 600 bodies in the Great Square within the tick (median 2.9 to
+     3.2 ms) and memory (495 MB); the bytes give first (30.3 to 32.0 KB/s at 600). Proposed: the
+     country in one process stands; cut the densest place's bytes before a seam (the full band
+     by rank, the nearest 32, not by distance; or `K` 64 in the full band).
+  2. **`K` and `R_far`**: keep 96 and 6,144; `K` is bounded by the 1,100-byte datagram (at 192
+     the cap churns and corrections go unexplained), `R_far` costs little either way on roads.
+  3. **The wire**: no change needed. A bot cannot ask for its arrival place (`Hello` has no
+     field); the zone's `--arrive-at` serves the measurement, and a player's place is the hub's
+     record (the next package).
+  4. **The visibility table**: in the square 4% of the sent are behind something, on the roads
+     none: build it on a measurement of the City's lanes, which this package did not make.
 
 ## 14. The land on disk
 

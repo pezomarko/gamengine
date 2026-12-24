@@ -263,7 +263,9 @@ Rules:
   viewer's party (its companions) and for creatures (COMPANIONS.md 13); a record that is not
   scheduled this tick keeps the health of its baseline. Nothing else about other players'
   resources is sent; their `status` mask is the aura, not the numbers.
-- Only entities in the PVS of the client's eye leaf are sent (PLAN.md 1.2, 8). An entity counts
+- On a map, only entities in the PVS of the client's eye leaf are sent (PLAN.md 1.2, 8); on a
+  land, whom the open sky's rule chooses (docs/WORLD.md 6: no PVS, a far radius and a count,
+  the same 128 u and companions, the same bands; no wire change). An entity counts
   as in the PVS when the leaf of its origin or of its eye point is in the row. The client's own
   entity is always sent, and so is any player within **128 u** of the client's eye whatever the
   PVS says: a body that close can block the client's movement, and prediction cannot handle a
