@@ -504,6 +504,8 @@ impl App {
     pub(super) fn apply_settings(&mut self) {
         self.sound
             .set_volume(self.settings.volume, self.settings.mute);
+        // The world's detail holds from the next map that is built (CONTENT.md 15.2).
+        crate::art::set_quality(crate::art::Quality::of(self.settings.world_detail));
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(a) = &self.active {
             let wanted = self
@@ -936,7 +938,8 @@ impl App {
             }
         } else if self.screens.front_up {
             if let Some(front) = &mut self.screens.front {
-                actions.front = front.frame(&mut ui);
+                let looks = crate::front::Looks(self.content.manifest.as_ref());
+                actions.front = front.frame(&mut ui, looks);
             }
         } else {
             self.game_screens(&mut ui, &mut actions, returns);

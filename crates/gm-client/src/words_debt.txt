@@ -1,19 +1,3 @@
-characters | Blade  |  striker  |  melee  |  water  |  action mode
-characters | DEF
-characters | HP 110 DEF 28%
-characters | a swing of 72 u: 6 slash, staggers, up to 3
-characters | active
-characters | blows x1.28
-characters | evasion
-characters | guard
-characters | in a-zone-with-a-long-name  |  played 1 h 6 m
-characters | secondary
-characters | speed 306 u/s
-characters | spells x0.80
-characters | ward 10%
-characters | weapon
-entering | entering a-zone-with-a-long-name
-entering | waiting for the zone
 gm body | Full health, stamina and focus, every cooldown ready, every status gone. A dead body respawns as it does.
 gm build | Brute  |  colossus  |  body skill: Charge
 gm build | The weapon in your right hand is your blow and your second move; the thing in your left is your guard. Empty-handed: Greatsword, Shield bash and Shield wall.  Body skill: Charge, always the first active, at no cost.
@@ -34,37 +18,3 @@ gm timing | recovery ms: 300.00
 gm timing | tempo  (every windup, window and cast time; 1 = as authored): 1.00
 gm timing | windup ms: 150.00
 gm timing | windup/active/recover
-login | gamengine
-login | gamengine: a new account
-new build | - (off: the body's floor)
-new build | Brute  |  colossus  |  body skill: Charge
-new build | You fight melee: fists until a weapon is in hand. Empty-handed: Fists, Kick and Parry. A weapon in the right hand brings its blow and its second move; a shield or a focus in the left brings the guard.  Body skill: Charge, free, always on the first key.  Spells come with the weapons that carry them: the element picked here is what a staff casts, and what you resist.
-new build | attributes   30 of 30 points to place
-new build | floor 3   speed 263 u/s
-new build | floor 3   spells x0.72
-new build | floor 3   ward 6%
-new build | floor 7   blows x0.88
-new build | floor 9   HP 86 DEF 23%
-new build | frame  colossus  (the body's)
-new build | mode action: on
-new build | mode fps
-new build | mode rpg
-new character | Brute  |  colossus  |  melee  |  no aspect  |  action mode
-new character | DEF
-new character | HP 86 DEF 23%
-new character | a swing of 48 u: 2 blunt, staggers
-new character | blows x0.88
-new character | brute
-new character | elder
-new character | guard
-new character | huntress
-new character | secondary
-new character | soldier
-new character | sorceress
-new character | speed 263 u/s
-new character | spells x0.72
-new character | thief
-new character | veteran
-new character | ward 6%
-new character | weapon
-new character | whelp
