@@ -11,11 +11,11 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 sleep 1
 
 step at the Arena's gate
-expect "Enter the Arena"
+expect #notice.prompt says "Enter the Arena"
 pointer 4 4
 wait frames 3
 shot 48-arena-door

@@ -1,7 +1,8 @@
 use super::*;
 
-/// The creature being fought, top middle; messages under it.
-pub(super) fn hud_target_and_messages(
+/// The creature being fought, top middle, under what the journey asks next. (What the
+/// game says is the notices' lanes: `notice.rs`.)
+pub(super) fn hud_target(
     hud: &mut Hud,
     o: &Online,
     target: Option<&(String, u16, u16)>,
@@ -52,16 +53,5 @@ pub(super) fn hud_target_and_messages(
             hud::WHITE,
             &count,
         );
-        y += 9.0 * s + 10.0;
-    }
-    for (at, text, colour) in &o.messages {
-        if at.elapsed().as_secs_f32() > MESSAGE_SECS {
-            continue;
-        }
-        // A long line is cut to the screen: the log has the whole of it.
-        let shown = fit(hud, s, text, room);
-        let tw = hud.width(s, &shown);
-        hud.label(mid(tw), y, s, *colour, &shown);
-        y += line;
     }
 }
