@@ -361,7 +361,7 @@ three (`--cases`, and `--bodies none --cases pair` plays one alone), each for so
 | Who | What it asks |
 |---|---|
 | `dasher` | somebody in a hurry is held at the room after its own stage, and nothing is on the books (START.md 5, "In order") |
-| `stands`, `sips` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). The squad wins it, the Gate is not theirs, and the zone says why |
+| `stands`, `sips` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). Somebody of their party fights beside them and has the Gate; it is not theirs, and the zone says why |
 | `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login; and with every fight behind it and no rite the arena is shut |
 | `pair` | two new characters in one dungeon, one a stage ahead: each held at its own stage, the Gate standing again for the one behind, both with all four at the end |
 
