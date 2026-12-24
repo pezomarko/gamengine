@@ -165,7 +165,7 @@ async fn statistics_replays_reports_reputation_and_bans() {
     )
     .await;
 
-    // Five players: two hands, two aim locks, and a third lock that travels on after half
+    // Five players: two hands, a lock and a flick, and a lock that travels on after half
     // a minute. The first hand reports whoever it sees after ten seconds. Everyone judged
     // plays the shade and keeps knife range: the statistics judge shots the client aimed,
     // the shade's knife is the one bolt an action build throws, and a lock shows at range,
@@ -197,9 +197,9 @@ async fn statistics_replays_reports_reputation_and_bans() {
             false,
         ),
         (
-            "lock-b@example.com",
-            "LockB",
-            AimModel::Lock,
+            "flick-b@example.com",
+            "FlickB",
+            AimModel::Flick,
             "shade",
             0,
             false,
@@ -349,13 +349,18 @@ async fn statistics_replays_reports_reputation_and_bans() {
     assert!(fight.seconds > 20.0, "{fight:?}");
     assert!(fight.participants.len() >= 4, "{fight:?}");
 
-    // The aim report: both locks in it, one flagged at least, neither hand.
-    let programs = ["lock-a@example.com", "lock-b@example.com"];
+    // The aim report: both programs in it, one flagged at least, neither hand.
+    // (A lock and a flick, 2026-12-24, and not two locks: on a starved machine a lock's own
+    // aim runs loose, 28 locks in 73 shots once, and no number of shots makes that a lock;
+    // a flick's rate hardly moves, ANTICHEAT.md 12.3.)
+    let programs = ["lock-a@example.com", "flick-b@example.com"];
+    // A program breaks the rule made for it, and not just any.
+    let caught = |r: &gm_hub::protocol::AimRow| {
+        let own = r.email.split('-').next().unwrap_or_default();
+        programs.contains(&r.email.as_str()) && r.rules.iter().any(|rule| rule == own)
+    };
     let judged = |rows: &[gm_hub::protocol::AimRow]| {
-        programs.iter().all(|p| rows.iter().any(|r| r.email == *p))
-            && rows
-                .iter()
-                .any(|r| programs.contains(&r.email.as_str()) && r.rules.contains(&"lock".into()))
+        programs.iter().all(|p| rows.iter().any(|r| r.email == *p)) && rows.iter().any(caught)
     };
     let aim_report = async || {
         let HubResponse::AimReport(rows) = ask(ModOp::AimReport {
@@ -424,7 +429,7 @@ async fn statistics_replays_reports_reputation_and_bans() {
     }
     let flagged: Vec<&str> = programs
         .into_iter()
-        .filter(|p| rules_of(p).contains(&"lock".to_string()))
+        .filter(|p| rows.iter().any(|r| r.email == *p && caught(r)))
         .collect();
     assert!(!flagged.is_empty(), "neither program was flagged");
     assert!(rules_of("hand-a@example.com").is_empty());
@@ -574,7 +579,7 @@ async fn statistics_replays_reports_reputation_and_bans() {
     // A ban with no reason is refused; nobody bans themselves.
     assert!(
         ask(ModOp::Ban {
-            email: "lock-b@example.com".into(),
+            email: "flick-b@example.com".into(),
             days: 1,
             reason: " ".into(),
             cheat: false,

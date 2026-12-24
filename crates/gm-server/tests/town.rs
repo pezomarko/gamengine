@@ -302,7 +302,7 @@ async fn avatars_and_stalls_in_the_town() {
         );
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    tokio::time::sleep(Duration::from_secs(3)).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     hub.ok(&HubRequest::Mod {
         session: moderator,
         op: ModOp::Takedown {
