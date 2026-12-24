@@ -47,6 +47,12 @@ impl FrameStats {
         self.frame_ms.len()
     }
 
+    /// A duration measured by the caller, in milliseconds: a part of a frame (`Parts`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn push_ms(&mut self, ms: f32) {
+        self.frame_ms.push(ms);
+    }
+
     /// Statistics over the frames since `since_frame`.
     pub fn report_since(&self, since_frame: usize) -> Report {
         let slice = &self.frame_ms[since_frame.min(self.frame_ms.len())..];
@@ -76,6 +82,40 @@ impl FrameStats {
 
     pub fn report(&self) -> Report {
         self.report_since(0)
+    }
+}
+
+/// A headless frame in its two parts (`bench: cpu_ms_avg=...`, BUILDING.md "The reference
+/// machine"): what the processor did from the frame's start until its commands were handed
+/// to the GPU, and how long it then waited for the GPU to finish them. On a machine with a
+/// slow processor and a fast GPU the first is the frame; on the other kind the second is.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+pub struct Parts {
+    cpu: FrameStats,
+    gpu_wait: FrameStats,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Parts {
+    /// One frame: its start, the moment its commands were submitted, the moment the GPU
+    /// was done with them.
+    pub fn frame(&mut self, start: Instant, submitted: Instant, done: Instant) {
+        self.cpu.push_ms((submitted - start).as_secs_f32() * 1000.0);
+        self.gpu_wait
+            .push_ms((done - submitted).as_secs_f32() * 1000.0);
+    }
+
+    /// The line of a run, or nothing when no frame was measured.
+    pub fn line(&self) -> Option<String> {
+        let (c, g) = (self.cpu.report(), self.gpu_wait.report());
+        (c.frames > 0).then(|| {
+            format!(
+                "bench: cpu_ms_avg={:.3} cpu_ms_p50={:.3} cpu_ms_p99={:.3} cpu_ms_max={:.3} \
+                 gpu_wait_ms_avg={:.3} gpu_wait_ms_p50={:.3} gpu_wait_ms_p99={:.3} gpu_wait_ms_max={:.3}",
+                c.ms_avg, c.ms_p50, c.ms_p99, c.ms_max, g.ms_avg, g.ms_p50, g.ms_p99, g.ms_max
+            )
+        })
     }
 }
 
@@ -178,4 +218,30 @@ pub fn print_bench_avatars(report: &Report, avatars: &Avatars, renderer: &Render
         report.fps_avg,
         report.ms_p99,
     );
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn a_frames_parts_are_the_processors_and_the_wait() {
+        let mut parts = Parts::default();
+        assert!(parts.line().is_none(), "no frame, no line");
+        let t = Instant::now();
+        // Three frames: 2 ms, 4 ms and 6 ms of the processor, 1 ms, 1 ms and 10 ms of waiting.
+        for (cpu, wait) in [(2, 1), (4, 1), (6, 10)] {
+            let submitted = t + Duration::from_millis(cpu);
+            parts.frame(t, submitted, submitted + Duration::from_millis(wait));
+        }
+        let line = parts.line().expect("three frames");
+        assert_eq!(
+            line,
+            "bench: cpu_ms_avg=4.000 cpu_ms_p50=4.000 cpu_ms_p99=6.000 cpu_ms_max=6.000 \
+             gpu_wait_ms_avg=4.000 gpu_wait_ms_p50=1.000 gpu_wait_ms_p99=10.000 gpu_wait_ms_max=10.000"
+        );
+        // The gates read `bench: frames=` and `frame_ms_*` by name: this line has neither.
+        assert!(!line.contains("frame_ms") && !line.contains("frames="));
+    }
 }
