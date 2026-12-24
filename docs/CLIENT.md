@@ -894,9 +894,12 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   `Advice` by its code, then the creature's own `tip`), where one gets up and when. "Get
   up" is off, with its reason, until the zone's timer is over or while a fight holds its
   dead; Close puts the card away before. "Change my build" is there while unbound. The zone
-  does not say which ability a blow was of: it is one its body was seen acting in the two
-  seconds before, and for the killing blow the one that can have dealt what the zone says it
-  was (how it was delivered and its kind of damage). Where none fits no name is given.
+  does not say which ability a blow was of: it is one the zone's snapshots had its body
+  acting in the two seconds before (the newest of them, when the `Hit` comes; the picture is a
+  render delay and a frame behind), and for the killing blow the one that can have dealt what
+  the zone says it was (how it was delivered and its kind of damage). Where none fits no name
+  is given. The list is filled as a `Hit` comes, whenever its spark and number are drawn: the
+  `Death` may be the next word.
 - **The rite's card**: the hub's copy of the build in plain words, the form the Essence
   takes in which weapon (one of a kind, four at most to choose from), what cannot be
   undone, and a box to tick. "Bind this build" is off until it is ticked and never pressed

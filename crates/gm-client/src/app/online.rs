@@ -1394,9 +1394,9 @@ impl App {
         {
             o.build_link.fought(Instant::now());
         }
+        self.blow_told(attacker, target, amount);
         self.hud_hit(attacker, target, amount);
         if me == Some(target) {
-            self.took_blow(attacker, amount);
             return;
         }
         if me != Some(attacker) {
@@ -1405,7 +1405,6 @@ impl App {
                 .seen_hit(Vec3::from_array(at), amount as u32);
             return;
         }
-        self.blows_fall();
         self.scene.effects.hit(
             Vec3::from_array(at),
             amount as u32,

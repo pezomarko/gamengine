@@ -14,14 +14,24 @@ impl App {
         o.names.get(&id).map(|n| Who::person(&n.0))
     }
 
-    /// The own hand struck, or the own body was: a fight goes on.
-    pub(in crate::app) fn blows_fall(&mut self) {
-        self.screens.moments.struck = self.seconds();
+    /// `FromZone::Hit`, as it comes and not as it is drawn: the death may be the next word. The
+    /// own hand struck, or the own body was: a fight goes on, and the death card keeps the
+    /// blows on the own body.
+    pub(in crate::app) fn blow_told(&mut self, attacker: u32, target: u32, amount: u16) {
+        let me = self
+            .online
+            .as_ref()
+            .and_then(|o| Some(o.client.as_ref()?.my_id));
+        if me == Some(target) || me == Some(attacker) {
+            self.screens.moments.struck = self.seconds();
+        }
+        if me == Some(target) {
+            self.took_blow(attacker, amount);
+        }
     }
 
-    /// A blow landed on the own body (`FromZone::Hit`): kept for the death card.
-    pub(in crate::app) fn took_blow(&mut self, attacker: u32, amount: u16) {
-        self.blows_fall();
+    /// A blow landed on the own body: kept for the death card.
+    fn took_blow(&mut self, attacker: u32, amount: u16) {
         let now = self.seconds();
         let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
             return;
@@ -37,10 +47,9 @@ impl App {
                 Some((status, slot.source, slot.magnitude.ceil() as u32))
             })
             .collect();
-        self.screens
-            .moments
-            .blows
-            .took(attacker, amount as u32, &effects, now);
+        let blows = &mut self.screens.moments.blows;
+        blows.told(attacker, c, now);
+        blows.took(attacker, amount as u32, &effects, now);
     }
 
     /// `FromZone::Encounter`: a fight that is on holds its dead (COMPANIONS.md 9).

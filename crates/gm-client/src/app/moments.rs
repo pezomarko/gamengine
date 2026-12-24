@@ -353,10 +353,8 @@ impl App {
             return;
         };
         let alive = c.own_alive;
-        for e in c.others_at(c.render_tick(0.0)) {
-            if e.acting != 0 {
-                self.screens.moments.blows.acting(e.id, e.acting - 1, now);
-            }
+        for body in c.tracks().keys() {
+            self.screens.moments.blows.told(*body, c, now);
         }
         if let Some((facts, _)) = self
             .screens

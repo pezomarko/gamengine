@@ -5,7 +5,9 @@
 use std::collections::{HashMap, VecDeque};
 
 use gm_core::build::{AbilityDef, StageDef};
+use gm_core::sim::tick_delta;
 use gm_core::vocab::{AreaEffect, DamageType, Status, Trigger, Verb};
+use gm_net::client::ClientState;
 use gm_net::control::{Advice, Delivery};
 use gm_words::{W, find, num, say, w};
 
@@ -82,7 +84,31 @@ pub(crate) struct Blows {
 }
 
 impl Blows {
-    /// A body in sight acts an ability this frame (its index in the pack).
+    /// What the zone's newest snapshots say `body` is at, and was. Not what is drawn: a blow
+    /// is told as it lands (`FromZone::Hit`), and the last picture is a render delay and a
+    /// frame older, where frames are slow a dagger's whole wind-up.
+    pub(crate) fn told(&mut self, body: u32, zone: &ClientState, now: f32) {
+        let Some(track) = zone.tracks().get(&body) else {
+            return;
+        };
+        let dt = zone.rate.dt();
+        for (tick, sample) in &track.samples {
+            if let Some(ability) = sample.acting.checked_sub(1) {
+                let ago = tick_delta(zone.newest_tick, *tick).max(0) as f32 * dt;
+                self.acting(body, ability, now - ago);
+            }
+        }
+        // (One that stands still through a long act has no newer sample than its first.)
+        let last = track
+            .samples
+            .back()
+            .and_then(|(_, s)| s.acting.checked_sub(1));
+        if let Some(ability) = last.filter(|_| track.removed_at.is_none()) {
+            self.acting(body, ability, now);
+        }
+    }
+
+    /// `body` was at an ability (its index in the pack) at `now`.
     pub(crate) fn acting(&mut self, body: u32, ability: u16, now: f32) {
         let acts = self.acts.entry(body).or_default();
         acts.retain(|(seen, _)| *seen != ability);

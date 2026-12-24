@@ -906,6 +906,74 @@ fn the_last_blows_are_kept_with_what_they_were_and_ticks_are_one_row() {
     assert_eq!(log.last().count(), 0);
 }
 
+/// A blow is told as it lands. What the last frame drew is a render delay older (two ticks
+/// at 20 Hz) and a frame: together a dagger's whole wind-up where frames are slow. So a blow
+/// has its name from what the zone's newest snapshots say its body is at, not from the
+/// picture, which was still at the blow before.
+#[test]
+fn a_blow_has_its_name_from_the_newest_word_and_not_from_the_picture() {
+    use gm_core::build::Sheet;
+    use gm_core::collide::BoxWorld;
+    use gm_core::sim::anim;
+    use gm_net::snapshot::{EntityState, Snapshot, SpawnInfo, flags};
+    let (pack, rate) = (pack(), gm_core::tick::TickRate::TOWN);
+    let own = Sheet::new(pack.build("ironclad").unwrap().clone(), &pack, 1);
+    let mut c = gm_net::client::ClientState::new(1, rate, own);
+    let body = |id, anim, acting| EntityState {
+        id,
+        spawn: SpawnInfo::Player {
+            frame: 1,
+            team: id as u8,
+            aspects: 1,
+        },
+        pos: Default::default(),
+        yaw: 0,
+        pitch: 0,
+        vel: None,
+        anim,
+        acting,
+        health: Some(100),
+        flags: flags::ALIVE | flags::ON_GROUND,
+        status: 0,
+    };
+    let (first, second) = (index(&pack, "dagger"), index(&pack, "throwing_knife"));
+    // The cut, then from tick 109 the knife. The last frame had heard tick 110; its hit is
+    // told with tick 111's snapshot in and before another frame is drawn.
+    let hear = |c: &mut gm_net::client::ClientState, tick| {
+        let (anim, act) = match tick {
+            ..=104 => (anim::WINDUP, first + 1),
+            105..=108 => (anim::RECOVER, first + 1),
+            _ => (anim::WINDUP, second + 1),
+        };
+        let mut snap = Snapshot::new(tick);
+        snap.entities = vec![body(1, 0, 0), body(7, anim, act)];
+        snap.normalize(None);
+        c.on_snapshot(&BoxWorld::floor(), &snap.encode(None))
+            .expect("a snapshot");
+    };
+    (100..=110).for_each(|tick| hear(&mut c, tick));
+    let drawn = c.others_at(c.render_tick(0.0))[0].acting;
+    assert_eq!(drawn, first + 1, "the picture is still at the cut");
+    hear(&mut c, 111);
+    let mut log = Blows::default();
+    log.told(7, &c, 5.0);
+    log.took(7, 9, &[], 5.0);
+    let blow = log.last().next().expect("a blow");
+    assert_eq!(
+        (blow.by, blow.acts.as_slice()),
+        (By::Ability(second), &[second, first][..])
+    );
+    // Three seconds on, still at the knife: that is not forgotten, the cut is. And a body the
+    // zone told nothing of has no name for its blow.
+    (112..=171).for_each(|tick| hear(&mut c, tick));
+    log.told(7, &c, 8.0);
+    log.took(7, 9, &[], 8.0);
+    assert_eq!(log.last().next().expect("a blow").acts, [second]);
+    log.told(8, &c, 8.0);
+    log.took(8, 9, &[], 8.0);
+    assert_eq!(log.last().next().expect("a blow").by, By::Unseen);
+}
+
 /// The killing blow is of the ability that deals what the zone says it was, among those its
 /// body was at: a slow frame saw a cutthroat already at the stab after the cut that killed
 /// (2026-12-24: "Rising Stab, 4 Slash damage").
