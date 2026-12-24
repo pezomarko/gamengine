@@ -27,6 +27,15 @@ pub(super) struct Run {
     pub(super) stalls: BTreeMap<i64, StallSummary>,
     /// Readings of gear for characters that have no body here at the moment.
     pub(super) gear_kept: HashMap<CharacterId, (GearReading, Instant)>,
+    /// Characters whose change of build the hub has been asked for and has not answered
+    /// (MATRIX.md 25): nothing more is asked for one of them until it has, whichever
+    /// body or session it has by then, so that two answers cannot cross.
+    pub(super) build_asks: HashSet<CharacterId>,
+    /// The hub's build for a character that has no body here at the moment, with its
+    /// number (MATRIX.md 25.2): the answer to a change its last body asked for, or what
+    /// that body wore when the character joined again. The body that arrives wears it
+    /// when its claim's build is the older.
+    pub(super) build_kept: HashMap<CharacterId, (u64, Build, Instant)>,
     /// The hub's parties as this zone has them (PARTY.md 2), the humans whose body does
     /// not carry its party's number yet because it is in a fight, and the requests to
     /// trade that wait for the other's: who asked whom, and when.
@@ -129,6 +138,8 @@ impl Run {
             revoked: Vec::new(),
             stalls: BTreeMap::new(),
             gear_kept: HashMap::new(),
+            build_asks: HashSet::new(),
+            build_kept: HashMap::new(),
             parties: ZoneParties::default(),
             party_waits: HashSet::new(),
             trade_asks: HashMap::new(),

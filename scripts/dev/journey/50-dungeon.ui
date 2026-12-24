@@ -26,9 +26,6 @@ wait screen game
 expect "Dungeon · Esc"
 
 step the entry, with the squad
-@action look 0
-@fps look 0
-@rpg look 0 20
 sleep 2
 shot 51-dungeon-entry
 # Round the tank, which stands before its commander and is not walked through.

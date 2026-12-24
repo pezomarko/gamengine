@@ -110,6 +110,10 @@ pub struct ZoneConfig {
     /// Where the game masters' tuning is read from at the start and written after every
     /// change (GM.md 3); none: a tuning lives as long as the zone.
     pub tuning_file: Option<std::path::PathBuf>,
+    /// How long the zone waits for the hub's answer to a change of build before it tells
+    /// the player that the answer is late (`HUB_PATIENCE`, as for a buy or a wear; a test
+    /// does not wait ten seconds).
+    pub build_patience: Duration,
 }
 
 /// Where replays go and how much of them an hour may hold.
@@ -144,6 +148,7 @@ impl Default for ZoneConfig {
             gear_after_fight: GEAR_AFTER_FIGHT,
             gm_names: Vec::new(),
             tuning_file: None,
+            build_patience: HUB_PATIENCE,
         }
     }
 }
@@ -506,6 +511,10 @@ struct HubSlot {
     /// The number of the hub's reading of its gear that the body has (ITEMS.md 3.3): a
     /// reading with a smaller number that arrives later changes nothing.
     gear_seq: u64,
+    /// The number of the build the body wears, or waits to wear (MATRIX.md 25.2): a
+    /// build of the hub's is applied only when its number is larger, and a reading that
+    /// names a larger one makes the zone ask for the build.
+    build_seq: u64,
     /// The templates worn by place (`PLACE_NAMES`), from the same reading (LOOK.md 6.2):
     /// what it holds and wears.
     worn: [String; gm_hub_proto::protocol::PLACES],
@@ -521,9 +530,23 @@ struct HubSlot {
     /// Where it stands on its journey, from the same reading (START.md 5): told to its
     /// client at the join and whenever a reading changes it.
     journey: gm_net::control::Journey,
+    /// The rounds in each firearm this body had in a hand when its build changed, by
+    /// ability (`AbilityId`), as the last change found them (`zone/build.rs`): a gun that
+    /// a change of mode takes out of the hands and another brings back has no more rounds
+    /// in it than it left with. One no change ever found in a hand comes loaded, as a gun
+    /// is issued (MODES.md 11.2).
+    rounds: Vec<(u16, u8)>,
 }
 
 impl HubSlot {
+    /// The stacks it carries, as the simulation takes them (`Zone::set_stacks`).
+    fn carried(&self) -> Vec<(String, u32, Option<i32>)> {
+        self.stacks
+            .iter()
+            .map(|s| (s.template.clone(), s.quantity, s.heals))
+            .collect()
+    }
+
     /// The templates the body holds and wears, by place, as the zone plays and shows
     /// them: the hub's reading. (The practice ground's rack will lend through here,
     /// START.md 3.3: one place for the kit and for the look.)
@@ -541,7 +564,7 @@ const INVITE_KEPT: Duration = Duration::from_secs(gm_hub_proto::protocol::INVITE
 const GEAR_KEPT: Duration = Duration::from_secs(120);
 /// How long the zone waits for the hub on a player's buy or wear before it says so and
 /// lets the player ask again.
-const HUB_PATIENCE: Duration = Duration::from_secs(10);
+pub const HUB_PATIENCE: Duration = Duration::from_secs(10);
 
 /// What a body wears does not change in a fight (ITEMS.md 5): not until it has neither
 /// dealt nor taken damage for this long.
@@ -739,6 +762,12 @@ pub async fn run(
 }
 
 /// `run`, with a WebTransport listener beside the QUIC endpoint (WEB.md 2.1).
+///
+/// A zone under a hub ends when its connection to the hub does (`HubLink::lost`), with
+/// an error: nothing it does after that is saved or reported, nobody new can be sent to
+/// it, and no hub that starts again knows it. Everybody is told and sent away
+/// (`Run::finish`; the last saves find no hub), and the process ends unwell, so that
+/// what runs the stack starts it again whole (`scripts/dev/play.sh run`).
 pub async fn run_with_web(
     cfg: ZoneConfig,
     world: Arc<ZoneWorld>,
@@ -746,29 +775,49 @@ pub async fn run_with_web(
     web: Option<crate::net::WebListener>,
     shutdown: impl Future<Output = ()>,
 ) -> anyhow::Result<ZoneReport> {
+    let hub = cfg.hub.clone();
     let mut run = Run::start(cfg, world, endpoint, web);
     let shutdown = std::pin::pin!(shutdown);
     let mut shutdown = shutdown.fuse_once();
+    let mut hub_lost = std::pin::pin!(async {
+        match &hub {
+            Some(link) => link.lost().await,
+            None => std::future::pending().await,
+        }
+    });
     info!(
         hz = run.rate.hz(),
         map = %run.world.name,
         spawns = run.world.spawns.len(),
         "zone running"
     );
-    loop {
+    let lost = loop {
         let deadline = run.scheduler.next_deadline();
         tokio::select! {
             _ = &mut shutdown => {
                 info!("shutdown requested");
-                break;
+                break None;
             }
+            why = &mut hub_lost => break Some(why),
             _ = tokio::time::sleep_until(deadline) => {}
         }
         if !run.tick(deadline) {
-            break;
+            break None;
         }
+    };
+    if let Some(why) = &lost {
+        tracing::error!(
+            %why,
+            "the connection to the hub is lost: the zone ends (nothing would be saved from here on)"
+        );
     }
-    Ok(run.finish().await)
+    let report = run.finish().await;
+    match lost {
+        Some(why) => Err(anyhow::anyhow!(
+            "the connection to the hub is lost ({why}): the zone ended"
+        )),
+        None => Ok(report),
+    }
 }
 
 /// The build a joiner or a respec asks for (MATRIX.md 9.1): a preset of the content, the

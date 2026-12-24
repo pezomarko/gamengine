@@ -43,6 +43,8 @@ arboard = { version = "3.6", default-features = false, features = ["wayland-data
 cpal = "0.18"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# What the smith's wares say is held to the content's own sentences (goods.rs).
+gm-content = { workspace = true }
 # The mixer's promise that its renderer allocates nothing is asserted, not hoped (SOUND.md 4);
 # in release tests too (its default feature would switch the assertion off there).
 assert_no_alloc = { version = "1.1", default-features = false }

@@ -277,6 +277,18 @@ pub(super) const FACING_TURN_DEG_PER_SEC: f32 = 720.0;
 /// whom it backs off from.
 pub(super) const FACING_BACKPEDAL_DEG: f32 = 100.0;
 
+/// The view `(yaw, pitch)` when the zone puts the own body down facing `placed`: the body's
+/// way, level. The RPG mode's camera starts behind the body at its own starting tilt, or
+/// stays at the tilt the player gave it (CLIENT.md 4.4).
+pub(crate) fn first_look(mode: gm_core::vocab::Mode, placed: f32, pitch: f32) -> (f32, f32) {
+    let pitch = match mode {
+        gm_core::vocab::Mode::Rpg if pitch >= crate::rpg::PITCH_MIN => pitch,
+        gm_core::vocab::Mode::Rpg => crate::rpg::PITCH_START,
+        _ => 0.0,
+    };
+    (placed.rem_euclid(360.0), pitch)
+}
+
 /// Where a body is drawn facing (LOOK.md 13.9): running or in the air, its way of
 /// travel, so that a side-step is a run to the side and not a slide of a body running
 /// ahead; in every other stance where it looks, which is where its blow lands. `drawn` is
@@ -389,6 +401,18 @@ pub(crate) fn dodge_slot(
 mod tests {
     use super::*;
     use gm_core::collide::BoxWorld;
+
+    #[test]
+    fn the_first_view_is_the_way_the_body_was_placed_whatever_the_view_was() {
+        use gm_core::vocab::Mode;
+        // The town's first spawns face 90, its map start 30; a wire yaw is under 360.
+        assert_eq!(first_look(Mode::Action, 90.0, 12.0), (90.0, 0.0));
+        assert_eq!(first_look(Mode::Fps, 90.0, -40.0), (90.0, 0.0));
+        assert_eq!(first_look(Mode::Fps, 360.0, 0.0), (0.0, 0.0));
+        // The orbit starts tilted, and keeps the tilt a player gave it.
+        assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, 20.0));
+        assert_eq!(first_look(Mode::Rpg, 90.0, 25.0), (90.0, 25.0));
+    }
 
     #[test]
     fn a_running_body_faces_its_travel_and_an_acting_one_its_aim() {

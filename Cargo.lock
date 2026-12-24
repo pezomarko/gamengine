@@ -1487,6 +1487,7 @@ dependencies = [
  "cpal",
  "glam",
  "gm-bsp",
+ "gm-content",
  "gm-core",
  "gm-hub-proto",
  "gm-model",

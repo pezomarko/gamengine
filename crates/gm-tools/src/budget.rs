@@ -410,6 +410,87 @@ pub fn check_avatar(path: &Path) -> Result<Report> {
     })
 }
 
+/// The frame of one of the cast (CONTENT.md 3.2, 7.3): `models/creatures/<model>.glb` is
+/// ingested for the frame of the row that names it, a creature's or a preset's (by its
+/// `model`, or by the row's own name).
+fn cast_frame(path: &Path, name: &str) -> Result<Option<gm_core::vocab::ArchetypeFrame>> {
+    // (A creature is named by its `key`, a preset by its `name`.)
+    #[derive(Deserialize)]
+    struct Row {
+        key: Option<String>,
+        name: Option<String>,
+        frame: String,
+        model: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct File {
+        #[serde(default)]
+        creature: Vec<Row>,
+        #[serde(default)]
+        build: Vec<Row>,
+    }
+    let Some(root) = path.parent().and_then(Path::parent).and_then(Path::parent) else {
+        return Ok(None);
+    };
+    let mut rows = Vec::new();
+    for table in ["creatures.toml", "builds.toml"] {
+        let file = root.join(table);
+        if !file.exists() {
+            continue;
+        }
+        let text =
+            fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
+        let parsed: File =
+            toml::from_str(&text).with_context(|| format!("parsing {}", file.display()))?;
+        rows.extend(parsed.creature);
+        rows.extend(parsed.build);
+    }
+    // (A model made before its row names it is still the row's of its own name.)
+    let named = rows
+        .iter()
+        .find(|r| r.model.as_deref() == Some(name))
+        .or_else(|| {
+            rows.iter()
+                .find(|r| r.key.as_deref().or(r.name.as_deref()) == Some(name))
+        });
+    Ok(named.and_then(|r| gm_model::rig::frame_by_name(&r.frame)))
+}
+
+/// One of the cast's source, `models/creatures/<model>.glb` (CONTENT.md 3.2): an avatar's
+/// source in everything (the pack's whole armature until ingestion), judged as the content
+/// build will ingest it, for the frame of the row that names it. A model no row names yet
+/// (somebody made before the row that will wear it) must be a model of some frame.
+pub fn check_creature(path: &Path) -> Result<Report> {
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default();
+    let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    let (frame, note) = match cast_frame(path, stem)? {
+        Some(frame) => (frame, String::new()),
+        None => {
+            let fits = gm_model::rig::FRAMES
+                .into_iter()
+                .find(|f| gm_ingest::ingest(&bytes, *f).0.violations.is_empty());
+            let frame = fits.unwrap_or(gm_core::vocab::ArchetypeFrame::Striker);
+            (
+                frame,
+                format!(" (no row names it yet: it fits a {frame:?})"),
+            )
+        }
+    };
+    let (report, _) = gm_ingest::ingest(&bytes, frame);
+    let f = &report.facts;
+    Ok(Report {
+        path: path.to_owned(),
+        summary: format!(
+            "cast tris={} bones={} textures=[{}x{}] bytes={}{note}",
+            f.triangles, f.bones, f.texture[0], f.texture[1], f.bytes
+        ),
+        violations: report.violations,
+    })
+}
+
 pub fn check_paths(paths: &[PathBuf], budgets: &Budgets) -> Result<Vec<Report>> {
     let mut reports = Vec::new();
     for root in paths {
@@ -430,11 +511,13 @@ pub fn check_paths(paths: &[PathBuf], budgets: &Budgets) -> Result<Vec<Report>> 
             let parent = p.parent().and_then(|d| d.file_name());
             let armour = parent.is_some_and(|d| d == "armour");
             let avatar = parent.is_some_and(|d| d == "avatars");
+            let cast = parent.is_some_and(|d| d == "creatures");
             match ext.as_deref() {
                 // An armour source (CONTENT.md 3.3) is cut on the pack's whole armature and keeps
                 // it until ingestion: it is checked by the overlay rules the content build applies.
                 Some("glb") | Some("gltf") if armour => reports.push(check_overlay(p)?),
                 Some("glb") | Some("gltf") if avatar => reports.push(check_avatar(p)?),
+                Some("glb") | Some("gltf") if cast => reports.push(check_creature(p)?),
                 Some("glb") | Some("gltf") => reports.push(check_model(p, &budgets.character)?),
                 // The world's scenery has limits of its own (`art::check`).
                 Some("gmm") if p.components().any(|c| c.as_os_str() == "world") => {}
@@ -537,4 +620,49 @@ pub fn self_test(budgets_path: &Path) -> Result<()> {
     })();
     let _ = fs::remove_dir_all(&dir);
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One of the cast is an avatar's source (the pack's whole armature) judged for the
+    /// frame of the row that names it; one no row names yet must fit some frame.
+    #[test]
+    fn a_creatures_model_is_judged_as_the_content_build_will_ingest_it() {
+        let dir =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content/models/creatures");
+        // The Warden is a creature's row, a colossus; the Ironclad a preset's.
+        for key in ["warden", "dummy", "ironclad", "cutthroat"] {
+            let report = check_creature(&dir.join(format!("{key}.glb"))).expect("the file reads");
+            assert!(
+                report.violations.is_empty(),
+                "{key}: {:?}",
+                report.violations
+            );
+            assert!(report.summary.contains("bones=24"), "{}", report.summary);
+            assert!(
+                !report.summary.contains("no row names it"),
+                "{}",
+                report.summary
+            );
+        }
+        let frame = |key: &str| cast_frame(&dir.join(format!("{key}.glb")), key).unwrap();
+        assert_eq!(
+            frame("warden"),
+            Some(gm_core::vocab::ArchetypeFrame::Colossus)
+        );
+        assert_eq!(
+            frame("cutthroat"),
+            Some(gm_core::vocab::ArchetypeFrame::Infiltrator)
+        );
+        assert_eq!(
+            frame("ironclad"),
+            Some(gm_core::vocab::ArchetypeFrame::Colossus)
+        );
+        // The keeper is nobody's row yet.
+        assert_eq!(frame("keeper"), None);
+        let report = check_creature(&dir.join("keeper.glb")).expect("the file reads");
+        assert!(report.violations.is_empty() && report.summary.contains("no row names it yet"));
+    }
 }

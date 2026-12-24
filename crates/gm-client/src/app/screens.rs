@@ -887,6 +887,7 @@ impl App {
             PANEL_UNITS,
             chosen,
         );
+        ui.touch = self.pointer.fingers.seen;
         if let Some(title) = &self.screens.title {
             match crate::menu::title(&mut ui, title) {
                 Some(true) => self.screens.title = None,
@@ -1048,8 +1049,8 @@ impl App {
     }
 
     /// The people here and of the party, a trade, the tavern (PARTY.md 8). Who is here:
-    /// the bodies that are people, and whether each stands near enough to trade with
-    /// (the rule the zone decides with).
+    /// the bodies that are people, whether each stands near enough to trade with (the rule
+    /// the zone decides with), and whether it keeps a stall open.
     pub(super) fn people_screen<C: ui::Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -1078,6 +1079,7 @@ impl App {
                     .iter()
                     .find(|e| e.id == *id)
                     .is_some_and(|e| gm_net::control::trade_in_reach(mine, e.pos.into())),
+                sells: o.stalls.iter().any(|s| s.owner == *name),
             })
             .collect();
         here.sort_by(|a, b| a.name.cmp(&b.name));
@@ -1210,7 +1212,12 @@ impl App {
                 || gm_up
                 || self.screens.character_page.is_some() => {}
             None if playing && !self.screens.chat.open => {
-                let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
+                // (The zone is named once the body is in it: a script waits for that.)
+                let here = self
+                    .online
+                    .as_ref()
+                    .filter(|_| self.in_zone())
+                    .map_or("", |o| o.zone_name.as_str());
                 let style = self
                     .online
                     .as_ref()

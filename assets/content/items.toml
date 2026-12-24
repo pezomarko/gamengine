@@ -381,6 +381,7 @@ layers = ["catalyst", "gem"]
 # (`ammo` in abilities.toml); a kit heals. Bought at the quartermaster's stall in town.
 [[template]]
 id = "ball"               # the musket's: the root's AWP carries 30
+icon = "it_ball"
 kind = "stack"
 layers = []
 cap = 30
@@ -399,6 +400,7 @@ cap = 90
 
 [[template]]
 id = "kit"                # used with F, in every mode
+icon = "it_kit"
 kind = "stack"
 layers = []
 cap = 5

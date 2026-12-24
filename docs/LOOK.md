@@ -92,6 +92,12 @@ density), so the client draws with one texture whether an atlas loaded or not: t
 **built-in fallback atlas is made as RGBA8 at start** from the same glyph bitmaps (white,
 the dot as alpha), at density 1.
 
+**The icon sheets** (2026-12-24, CONTENT.md 8): the painted pictures of abilities, statuses
+and the things used with a key are not in these atlases but in `icons.gma` .. `icons4.gma`,
+the same format with icons alone, fetched after the atlas and bound as the HUD's second
+texture (`Hud::set_icons`); `Hud::icon` looks there first. The atlas keeps what is drawn
+before a sheet arrives: the kinds' glyphs, the elements, the materials, what is baked.
+
 The pieces the toolkit asks for, by name, are the skin's (2.5: 88 of them; `skin.toml` maps
 each to a picture and its insets in dots, and the tool refuses a piece its list does not
 know, and a list entry the skin lacks). A missing piece draws its fallback (a flat plate
@@ -378,7 +384,9 @@ with green.
 
 ### 3.4 Glyphs
 
-An ability or status without a picture is drawn by the client as its name in the cell
+(Since 2026-12-24 71 abilities and the 18 statuses have pictures, CONTENT.md 8; what follows
+is for the rest, and for a browser until its icon sheet has arrived.) An ability or status
+without a picture is drawn by the client as its name in the cell
 (`sword`, `firebolt`, `parry`; all the hotbar's names in the small face, a word a line (a
 key's `_` parts are words), when any of them is wider than a cell in the text face: at
 half the scale and cut, "illusion_sl", until 2026-12-23; a status's as much as fits), in

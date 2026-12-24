@@ -4803,3 +4803,130 @@ fn a_rearm_keeps_the_cooldowns_of_what_stays_in_the_kit() {
     p.mover.rearm(&without.kit, &sheet, tick);
     assert_eq!(p.mover.cooldowns[now], 9999);
 }
+
+/// A build set where the body stands (MATRIX.md 25) is no heal, no rest, no reload and
+/// no reset of a cooldown: the pools stand, and the guns, the reserve and the item bar
+/// with no reading to put them back; a cooldown runs on with its ability wherever that
+/// sits, and waits aside while the kit lacks it. The build the body has does nothing at
+/// all, and a body that is down takes none here.
+#[test]
+fn a_build_set_where_the_body_stands_keeps_pools_rounds_and_cooldowns() {
+    let (world, mut zone, a, _) = gun_duel(0.0, 2000.0);
+    run(&mut zone, &world, &[(a, input(0.0, 0.0, 0))], 8);
+    let was = zone.player(a).unwrap().sheet.build.clone();
+    let pack_leap = zone.content.find("leap").unwrap();
+    let p = zone.player_mut(a).unwrap();
+    let whole = p.max_health();
+    // (The leap is the preset's own active: the body's skill stays whatever the build.)
+    let leap = crate::vocab::AbilityId(pack_leap + 1);
+    let slot = p.sheet.kit.abilities.iter().position(|x| x.id == leap);
+    let ready_at = p.last_input_tick.wrapping_add(9000);
+    p.mover.cooldowns[slot.expect("the leap is in the kit")] = ready_at;
+    p.health = 31;
+    p.mover.stamina = 12.0;
+    p.mover.focus = 3.0;
+    p.mover.guns[0].magazine = 0;
+    p.mover.guns[1].magazine = 5;
+    let (guns, bar) = (p.mover.guns, p.mover.bar);
+    assert_eq!((guns[0].reserve, guns[1].reserve, bar[0]), (24, 32, 2));
+    let cooling = |zone: &Zone| {
+        let p = zone.player(a).unwrap();
+        let at = p.sheet.kit.abilities.iter().position(|x| x.id == leap);
+        at.map(|slot| p.mover.cooldowns[slot])
+    };
+    zone.events.clear();
+
+    // The build it has: nothing happens, and nobody is told anything.
+    assert!(!zone.set_build(a, was.clone()).unwrap());
+    assert!(zone.events.is_empty());
+    assert_eq!(cooling(&zone), Some(ready_at));
+
+    // Two points from agility to constitution: eight more health to have, none given.
+    let mut wanted = was.clone();
+    wanted.attributes.agi -= 2;
+    wanted.attributes.con += 2;
+    assert!(zone.set_build(a, wanted.clone()).unwrap());
+    let p = zone.player(a).unwrap();
+    assert_eq!(p.sheet.build, wanted);
+    assert_eq!(p.max_health(), whole + 8);
+    assert_eq!((p.health, p.mover.stamina, p.mover.focus), (31, 12.0, 3.0));
+    assert_eq!((p.mover.guns, p.mover.bar), (guns, bar), "no reload");
+    assert_eq!(cooling(&zone), Some(ready_at), "no reset");
+    assert!(
+        zone.events
+            .iter()
+            .any(|e| matches!(e, ZoneEvent::Respawned(id) if *id == a)),
+        "the change is told as a respawn is"
+    );
+
+    // The leap in another place of the kit: its cooldown goes with it; out of the kit:
+    // nothing cools in its place; and back: it is still cooling.
+    let mut swapped = wanted.clone();
+    swapped.actives.reverse();
+    assert!(zone.set_build(a, swapped.clone()).unwrap());
+    assert_eq!(cooling(&zone), Some(ready_at));
+    let p = zone.player(a).unwrap();
+    assert_eq!(
+        p.mover.cooldowns.iter().filter(|&&c| c == ready_at).count(),
+        1
+    );
+    let mut without = swapped.clone();
+    without.actives.retain(|x| *x != pack_leap);
+    assert!(zone.set_build(a, without).unwrap());
+    assert_eq!(cooling(&zone), None);
+    assert!(!zone.player(a).unwrap().mover.cooldowns.contains(&ready_at));
+    assert!(zone.set_build(a, swapped.clone()).unwrap());
+    assert_eq!(cooling(&zone), Some(ready_at));
+    let p = zone.player(a).unwrap();
+    assert_eq!((p.mover.guns, p.mover.bar), (guns, bar));
+
+    // Down: nothing is done to it here (it takes a build at its respawn).
+    zone.player_mut(a).unwrap().alive = false;
+    assert!(!zone.set_build(a, was).unwrap());
+    assert_eq!(zone.player(a).unwrap().sheet.build, swapped);
+}
+
+/// PROTOCOL.md 7.5: a commander and its companions walk through each other; nobody else
+/// walks through either, and two companions do not walk through each other.
+#[test]
+fn a_commander_walks_through_its_own_companion_and_a_stranger_does_not() {
+    use crate::collide::BoxWorld;
+    // A doorway one body wide along x, the companion standing in it.
+    let mut world = BoxWorld::floor();
+    world.push(Vec3::new(-32.0, -600.0, 0.0), Vec3::new(32.0, -20.0, 200.0));
+    world.push(Vec3::new(-32.0, 20.0, 0.0), Vec3::new(32.0, 600.0, 200.0));
+    // How far along x a walker gets in two seconds of holding forward.
+    let walk = |walker_leads: bool, walker_follows: bool, both_follow: bool| {
+        let rate = TickRate::COMBAT;
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let mut body = |x: f32| zone.add_player_at(build.clone(), 0, Vec3::new(x, 0.0, 24.0), 0.0);
+        let (walker, stander, other) = (body(-150.0), body(0.0), body(-900.0));
+        if walker_leads {
+            zone.set_commander(stander, walker);
+        }
+        if walker_follows {
+            zone.set_commander(walker, stander);
+        }
+        if both_follow {
+            zone.set_commander(walker, other);
+            zone.set_commander(stander, other);
+        }
+        for t in 1..=128 {
+            let input = Input {
+                forward: 1.0,
+                ..Input::default()
+            };
+            zone.queue_input(walker, t, input, 0);
+            zone.queue_input(stander, t, Input::default(), 0);
+            zone.step(&world);
+        }
+        let stood = zone.player(stander).unwrap().mover.mv.origin;
+        assert!(stood.truncate().length() < 1.0, "it was pushed: {stood}");
+        zone.player(walker).unwrap().mover.mv.origin.x
+    };
+    assert!(walk(true, false, false) > 100.0, "the commander");
+    assert!(walk(false, true, false) > 100.0, "the companion");
+    assert!(walk(false, false, false) < -31.0, "a stranger");
+    assert!(walk(false, false, true) < -31.0, "two of one squad");
+}

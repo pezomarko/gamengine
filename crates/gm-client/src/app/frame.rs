@@ -248,7 +248,7 @@ impl App {
             let tilt = if self.settings.invert { -turn } else { turn };
             self.sim.yaw -= self.input.mouse_dx * turn;
             let (low, high) = if self.rpg_mode() {
-                (5.0, 80.0)
+                (crate::rpg::PITCH_MIN, crate::rpg::PITCH_MAX)
             } else {
                 (-89.0, 89.0)
             };
@@ -286,8 +286,8 @@ impl App {
         }
         if self.online.is_some() {
             let camera = self.online_frame(frame_dt, event_loop)?;
-            // The zone has the character: the screens step aside.
-            if self.screens.front_up && self.online.as_ref().is_some_and(|o| o.client.is_some()) {
+            // The body stands in the zone: the screens step aside.
+            if self.screens.front_up && self.in_zone() {
                 self.screens.front_up = false;
                 self.screens.chat.clear();
             }
@@ -690,6 +690,13 @@ impl App {
         self.content.want_atlas(scale as u8);
         if let Some(atlas) = self.content.take_atlas() {
             a.renderer.hud.set_atlas(&a.gpu, atlas);
+        }
+        // The pictures of abilities and statuses (CONTENT.md 8), after the atlas and on
+        // their own: a phone takes the second sheet whatever its scale.
+        let touch = self.pointer.fingers.seen;
+        self.content.want_icons(if touch { 2 } else { scale as u8 });
+        if let Some(sheet) = self.content.take_icons() {
+            a.renderer.hud.set_icons(&a.gpu, sheet);
         }
         a.renderer.hud.begin((a.config.width, a.config.height));
         #[cfg(not(target_arch = "wasm32"))]
