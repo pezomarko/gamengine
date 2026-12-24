@@ -24,6 +24,7 @@ impl Run {
         self.settle_parties();
         self.kick_idle();
         self.hub_bookkeeping();
+        self.practice_bounds();
         self.expire_hires();
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
@@ -33,6 +34,7 @@ impl Run {
             Some(_) => events.iter().filter_map(replay_event).collect(),
             None => Vec::new(),
         };
+        self.practice_marks(&events);
         self.direct(&events);
         self.outcomes(events);
         self.snapshots();

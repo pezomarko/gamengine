@@ -349,7 +349,12 @@ the walk cycle stalling and the body jumping forward. When a body changes after 
 band interval of rest, a rest sample one interval back is added first (the body was where it
 was through the last tick its band listed it), so the move starts from there rather than
 snapping to where it already is. When only the older sample exists (a gap, or a body standing
-still), the entity holds its last position; no extrapolation. (Draining the buffer by
+still), the entity holds its last position; no extrapolation. **A projectile is the exception**
+(2026-12-24): it never rests, so it is shown from the tick of its first sample to the last
+tick whose table had it, and not before or after. (Every other entity is shown at its first
+sample until the render time gets there. A bolt so shown hung in the air for the delay, and at
+its end for a round trip more: a removal is only listed against a baseline that had the
+entity, and one that lives a tick or two is in none.) (Draining the buffer by
 time-scaling instead of stepping is a Phase 3 refinement.)
 
 ### 7.4 Lag compensation (melee)
@@ -1166,7 +1171,7 @@ A stage's marker: the `gm_goal` of the stage's key in this map; if the stage's z
 another, `gm_goal` `to:<zone>`; else the first `gm_creature` whose `encounter` is the
 stage's trial's; else none.
 
-As built in v38: `Journey` is sent and kept true; `Practice`, `Altar` and `Bind` are
+As built in v38: `Journey` is sent and kept true; `Altar` and `Bind` (and until 2026-12-24 `Practice`) are
 answered `that is not built yet`; `Bound` is not sent yet.
 
 **`Unlocked` and `TrialResult` are sent since 2026-12-24** (the ladder, SKILLS.md 5; no
@@ -1207,8 +1212,10 @@ to the client of the character they are about, and to nobody else.
   pass, less what found no room (kits over the stack's cap, shot with no firearm in
   hand); else empty. The reading that follows carries the coin and the stacks. `failure`:
   the first condition that failed (`OwnShare { have, need }` for a step whose candidate
-  had neither its part nor the last blow; `have` is `own_part`, `need` the trial's `own`). `Practised` is never sent yet (the practice
-  state is not built).
+  had neither its part nor the last blow; `have` is `own_part`, `need` the trial's `own`). `Practised`: a practising body took
+  part in this fight, the candidate or anybody else (below, START.md 3.3); every candidate of
+  that clearing is told it, it replaces whatever else failed, `passed` is false and nothing is
+  reported to the hub.
 - `Unlocked`: when a reading of the hub taken by a body already in the zone opens
   something it did not have, after the `Worn` that fits the kit (so the ability is on the
   bar when the banner shows): one message for each bit. `cell` is one bit of `opens`;
@@ -1230,6 +1237,35 @@ to the client of the character they are about, and to nobody else.
 - `Encounter { name, state }` is sent only to the people of the parties on the
   encounter's ledger (SKILLS.md 5): never to a bystander, never for creatures that only
   stand, and `name` never carries a post's `#` number (nor does `Loot.encounter`).
+
+**`Practice` is answered since 2026-12-24** (START.md 3.3; no shape changed, no version byte
+moved; `gm-server/src/zone/practice.rs`). The state is the own body's and is told to its
+client alone; what the body holds is told to everybody as ever (`Look`).
+
+| The client | The zone, in this order | `PracticeState` |
+|---|---|---|
+| `Begin`, inside a practice ground | `Worn` (the kit with `locked` 0: every cell; none if it was open already), `Practice(Ok(Some))` | `weapon` and `off` empty, `form` none, `rack`: what the rack in reach lends this body's hands now (weapons first, then the off-hand pieces), empty away from a rack |
+| `Begin` again | `Practice(Ok(Some))` | the state as it is: how a client asks what the rack lends |
+| `Take { weapon, off }` at a rack (begins the practice if it has not begun) | `Worn` (the weapon's Attack, Second move, Weapon skill; `stamina_blows` 100), `Look` to everybody, `Practice(Ok(Some))` | `weapon`, `off` as asked (empty: the own in that hand), `rack` |
+| `Take { "", "" }`, anywhere in the ground | `Worn`, `Look`, `Practice(Ok(Some))` | both empty: the own again, still practising |
+| `Form(true)` | `Worn` (`signature` and `essence`: the form of the weapon in the main hand), `Practice(Ok(Some))` | `form`: the form, an index into the pack; it follows the weapon through later takes, and is none again when a weapon takes no form |
+| `Form(false)` | `Worn`, `Practice(Ok(Some))` | `form` none |
+| `End` | `Worn` (the own weapon, the ladder's `locked`), `Look`, `Practice(Ok(None))` | none: not practising. Never refused; a body that was not practising is answered `Ok(None)` too |
+| nothing: it walked out of every practice ground, died, or was given a ticket to another zone | the same as for `End`, unasked, within a tick | none |
+| a change of build while practising (`Respec`) | `BuildApplied`, one `Worn`, `Look`, `RespecResult`, the change's own `Look` / `BuildApplied` / `Look`, then `Practice(Ok(Some))` | a rack's weapon the new control style does not hold is put back (`weapon` empty); `rack` is of the new style |
+| any ask the zone does not take | `Practice(Err(sentence))` | the state stands |
+
+In practice every cell is open, and a client learns it from nothing but the `Worn` it is
+sent (`locked` 0) and shows the bar by that; `Practice(Ok(Some))` says that it is practice
+and not earned. `Unlocked` is not sent for a practice. A firearm's `reserve` in the own
+block reads its stack's cap while the state lasts. A wear asked while a hand holds
+something of the rack is refused by `WearResult(Err)`. The refusals are rows of the words
+table: `said.practice_none_here`, `practice_outside`, `practice_fight`, `practice_rack_far`,
+`practice_not_on_rack`, `practice_needs_shot`, `practice_two_hands`, `practice_no_signature`,
+`build_gun_style` (a gun out of First Person), `not_now` (dead or on its way),
+`practice_wear` (the wear); the `detail` of the old `Trial` beside a `Practised` verdict is
+`practice_proves_nothing` for who practised and `practice_helped` for the others. A connection hands on four asks a second and drops the rest
+unanswered, as for every ask of a screen.
 
 **`Death` and `Moment` are sent since 2026-12-23** (no shape changed, no version byte moved;
 `gm-server/src/zone/outcomes.rs`). Both go to clients only, a hub's character or not; a
