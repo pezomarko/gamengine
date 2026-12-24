@@ -78,6 +78,9 @@ pub struct Body {
     /// The body it is (BODIES.md 3.1), an index into the pack's bodies, when the zone
     /// said one: it wears its body's official look (CONTENT.md 3.2) before its frame's.
     pub body: Option<u16>,
+    /// The official look its row names (`Look.body`), as a slot of the character
+    /// renderer once it is on the GPU: worn before its body's and its frame's.
+    pub named: Option<usize>,
     /// Status mask (the aura).
     pub status: u32,
     pub model: Option<ModelId>,
@@ -165,6 +168,9 @@ pub struct Avatars {
     crowd: Vec<CrowdMember>,
     pinned: Option<ModelId>,
     pub draws: Vec<CharacterDraw>,
+    /// The feet of every body pushed this frame: where the frame lays their shadows
+    /// (LOOK.md 14).
+    pub shadows: Vec<Vec3>,
     /// Bodies drawn with their model (not the mannequin) in the last frame.
     pub with_model: usize,
     /// A prop every member of the offline crowd holds (`--crowd-prop`): the armed town
@@ -199,6 +205,8 @@ pub struct Avatars {
     body_officials: HashMap<u16, usize>,
     /// Their atlases on the CPU, by slot (`keep_body`): what the composites start from.
     bodies: HashMap<usize, BodyAtlas>,
+    /// The slots of the looks that are things (`keep_rigid`).
+    rigid: std::collections::HashSet<usize>,
     /// The cloth patches the content has loaded (`add_patch`), by id.
     patches: Vec<Patch>,
     /// The dressed bodies on the GPU, by body slot and outfit.
@@ -346,6 +354,7 @@ impl Avatars {
             crowd,
             pinned: None,
             draws: Vec::new(),
+            shadows: Vec::new(),
             with_model: 0,
             #[cfg(not(target_arch = "wasm32"))]
             crowd_prop: None,
@@ -363,6 +372,7 @@ impl Avatars {
             officials: [None; 4],
             body_officials: HashMap::new(),
             bodies: HashMap::new(),
+            rigid: Default::default(),
             patches: Vec::new(),
             composites: HashMap::new(),
             wanted: Vec::new(),
@@ -397,6 +407,12 @@ impl Avatars {
 
     /// An official avatar's atlas, kept on the CPU under its slot (LOOK.md 6.6): the
     /// patches baked for `key` are laid into a copy of it when a body wears them.
+    /// The look in a slot is a thing and no person (a creature's `rigid`): the animator
+    /// leaves it standing as it was made (MODELS.md 9.1).
+    pub fn keep_rigid(&mut self, slot: usize) {
+        self.rigid.insert(slot);
+    }
+
     pub fn keep_body(&mut self, slot: usize, key: &str, model: &Model) {
         self.bodies.insert(
             slot,
@@ -504,17 +520,18 @@ impl Avatars {
         }
     }
 
-    /// The official look a body wears (CONTENT.md 3.2): its body's, else what
-    /// stands in for its frame.
+    /// The official look a body wears (CONTENT.md 3.2): the one its row names, else its
+    /// body's, else what stands in for its frame.
     fn official(&self, body: &Body) -> Option<usize> {
-        body.body
-            .and_then(|b| self.body_officials.get(&b).copied())
+        body.named
+            .or_else(|| self.body_officials.get(&body.body?).copied())
             .or(self.officials[(body.frame as usize).min(3)])
     }
 
     pub fn begin_frame(&mut self) {
         self.frame += 1;
         self.draws.clear();
+        self.shadows.clear();
         self.with_model = 0;
     }
 
@@ -569,6 +586,7 @@ impl Avatars {
             off: self.hold_of(body.off, body.sheathed),
             act: self.acts.get(&body.key).map(|a| a.0),
             ability: self.acts.get(&body.key).and_then(|a| a.1.as_deref()),
+            rigid: body.named.is_some_and(|slot| self.rigid.contains(&slot)),
         };
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
             animator: Animator::new(body.anim),
@@ -595,6 +613,7 @@ impl Avatars {
         let feet = body.origin + Vec3::Z * Hull::Player.mins().z;
         let world = Mat4::from_translation(feet) * Mat4::from_rotation_z(body.yaw.to_radians());
         let light = light_at(bsp, body.origin);
+        self.shadows.push(feet);
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
         // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight
         // on its back, at `prop_back` with the sheath's grip (LOOK.md 6.7).
@@ -803,6 +822,7 @@ impl Avatars {
                 frame,
                 aspects: 1 << (i % 6),
                 body: None,
+                named: None,
                 status: 0,
                 model,
                 distance: (origin - camera).length(),
@@ -1005,7 +1025,8 @@ fn place_crowd(
 /// Keys of stall keepers among the animators: clear of entity ids and of `OWN`.
 const STALL_KEYS: u32 = 0x4000_0000;
 
-/// The keeper of a stall: a body standing behind its counter (ECONOMY.md 7).
+/// The keeper of a stall: a body standing behind its counter (ECONOMY.md 7). What it is
+/// drawn as and wears is the app's to fill (`stalls_in_sight`).
 pub fn stall_keeper(stall: &gm_net::control::StallEntry, camera: Vec3) -> Body {
     let feet = Vec3::from(stall.pos);
     let origin = feet - Vec3::Z * Hull::Player.mins().z;
@@ -1018,7 +1039,8 @@ pub fn stall_keeper(stall: &gm_net::control::StallEntry, camera: Vec3) -> Body {
         crouched: false,
         frame: stall.frame,
         aspects: 0,
-        body: None,
+        body: stall.body,
+        named: None,
         status: 0,
         model: stall.model,
         distance: (origin - camera).length(),
@@ -1028,7 +1050,7 @@ pub fn stall_keeper(stall: &gm_net::control::StallEntry, camera: Vec3) -> Body {
         worn: [None; BODY_PLACES],
         hide: 0,
         patches: [None; BODY_PLACES],
-        sheathed: false,
+        sheathed: stall.look.sheathed,
     }
 }
 

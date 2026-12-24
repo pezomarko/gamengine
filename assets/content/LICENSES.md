@@ -161,6 +161,7 @@ are rows of `scripts/art/sources.toml` (`quaternius-ual`, `quaternius-ual2`), by
 |---|---|---|
 | `ui/fira_sans_medium.ttf` | Fira Sans Medium, The Mozilla Foundation and Telefonica S.A., via github.com/google/fonts (`ofl/firasans/FiraSans-Medium.ttf`) | SIL OFL 1.1 (`ui/OFL-fira_sans.txt`) |
 | `ui/medievalsharp.ttf` | MedievalSharp, Wojciech Kalinowski, via github.com/google/fonts (`ofl/medievalsharp`) | SIL OFL 1.1 (`ui/OFL-medievalsharp.txt`) |
+| `ui/gm_title.ttf` | "Gamengine Title": `ui/medievalsharp.ttf` (sha256 `74cb2e67…df5a5`, the file of github.com/google/fonts `ofl/medievalsharp/MedievalSharp.ttf`) with its small `w` redrawn as two of its own small `v` by `scripts/dev/title-face.py` (the uncial `w` read as `u`: "Town" as "Toun"); under another name because "MedievalSharp" is a reserved font name; the game's title face since 2026-12-23 | SIL OFL 1.1 (`ui/OFL-medievalsharp.txt`) |
 
 ## Scenery (`assets/scenery/src/`)
 

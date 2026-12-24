@@ -1211,17 +1211,31 @@ impl App {
                 || self.screens.character_page.is_some() => {}
             None if playing && !self.screens.chat.open => {
                 let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
-                let hint = if here.is_empty() {
-                    "Esc menu  Enter chat".to_string()
-                } else {
-                    format!("{here}  Esc menu  Enter chat")
-                };
+                let style = self
+                    .online
+                    .as_ref()
+                    .and_then(|o| o.client.as_ref())
+                    .map_or(gm_core::vocab::Mode::Action, |c| c.sheet.kit.mode);
+                let hint = crate::words::corner(here, style, crate::keys::Platform::HERE);
+                // On a plate of their own in the corner: nothing is read off the world.
                 let (w, h) = ui.size();
-                ui.small(w - 16.0, h - 14.0 * ui.scale, ui::FAINT, &hint);
-                if let Some(look) = self.use_hint() {
-                    ui.small(w - 16.0, h - 24.0 * ui.scale, ui::TEXT, &look);
-                } else if let Some(rest) = self.rest_hint() {
-                    ui.small(w - 16.0, h - 24.0 * ui.scale, ui::TEXT, rest);
+                let s = ui.scale;
+                let over = self
+                    .use_hint()
+                    .or_else(|| self.rest_hint().map(str::to_string));
+                let (hint_w, hint_h) = ui.small_size(&hint);
+                let over_w = over.as_deref().map_or(0.0, |t| ui.small_size(t).0);
+                let top = h - if over.is_some() { 27.0 } else { 17.0 } * s;
+                let wide = hint_w.max(over_w) + 12.0 * s;
+                ui.plate(ui::Rect::new(
+                    w - 16.0 - wide + 6.0 * s,
+                    top,
+                    wide,
+                    h - 14.0 * s + hint_h + 3.0 * s - top,
+                ));
+                ui.small(w - 16.0, h - 14.0 * s, ui::FAINT, &hint);
+                if let Some(over) = over {
+                    ui.small(w - 16.0, h - 24.0 * s, ui::TEXT, &over);
                 }
             }
             None => {}

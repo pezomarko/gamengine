@@ -590,8 +590,9 @@ pub enum HubRequest {
     /// stands alive and out of a fight; the hub validates the build, keeps the body, and
     /// refuses a character the rite has bound (`HubError::Bound`). Answered `Gear`: the
     /// reading after the change. v25. (The players' `SetBuild` of an offline character
-    /// went with `HUB_VERSION` 22. A zone's `Save` still carries the build until this is
-    /// built; then this is the only way it changes.)
+    /// went with `HUB_VERSION` 22. A zone's `Save` and `Handoff` still carry a build in
+    /// their state, and the hub no longer takes it: this is the only way a build changes
+    /// while a character plays.)
     SetBuild {
         character: CharacterId,
         build: Build,
@@ -903,6 +904,9 @@ pub struct StallSummary {
     /// The keeper's frame, and its avatar model while that is active.
     pub frame: u8,
     pub model: Option<ModelRef>,
+    /// The body the keeper is (BODIES.md 3.1), and the templates it wears by place.
+    pub body: Option<u16>,
+    pub worn: [String; PLACES],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
@@ -1265,7 +1269,9 @@ impl std::fmt::Display for HubError {
             HubError::Banned { until, reason } => {
                 write!(f, "this account is banned until unix {until}: {reason}")
             }
-            HubError::Bound => write!(f, "your build was fixed at the rite"),
+            HubError::Bound => {
+                write!(f, "your build was bound at the rite and cannot change")
+            }
         }
     }
 }
@@ -1422,7 +1428,7 @@ pub const MAX_SESSIONS_PER_ACCOUNT: usize = 8;
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 25;
+pub const HUB_VERSION: u8 = 26;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

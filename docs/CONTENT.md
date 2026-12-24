@@ -68,9 +68,10 @@ assets/content/
   icons/<key>.png             32 × 32 pictures that override the baked ones (optional; a
                               key's `/` is `_` in the file name: `status_burn.png`)
   ui/
-    skin.toml                 the atlas's plan: the two faces and their sizes, which picture
-                              is which piece and its nine-slice insets
-    *.png                     the skin's pictures (`scripts/dev/skin-gen.py` drew the first)
+    skin.toml                 the atlas's plan: the six faces and their sizes, which picture
+                              is which piece and its nine-slice insets (LOOK.md 2.5)
+    palette.toml              the interface's colours, once: the script draws from it
+    *.png                     the skin's pictures (`scripts/dev/skin-gen.py` draws them all)
     *.ttf                     the fonts the tool rasterises (OFL or CC0 only; LICENSES.md)
 assets/built/content/         what `gm-tools content build` writes (committed, 5.4)
   manifest.gmc                every entry by key: files, hashes, icon keys, held, fits
@@ -117,9 +118,12 @@ each the key of a file in 2:
 | `[[material]]` | `icon` | for the crafting screens of a later phase; absent: a glyph by layer |
 | | `tint` | `[r, g, b]`, multiplies the worn item's texture when this material is its core: a dragonbone sword is pale (LOOK.md 6) |
 | | `price` | silver, what the smith sells one of it for (ITEMS.md 6.6); absent: not for sale there |
-| `[[creature]]` | `model` | `models/creatures/<model>.glb`; absent: the frame's mannequin |
+| `[[creature]]` | `model` | who it is drawn as (3.2, 2026-12-23): the key of an official look, a row of `avatars.toml` or `models/creatures/<model>.glb`; absent: what stands in for its frame |
+| | `holds`, `off` | the templates in its right and left hand, drawn and nothing more (its blows are its abilities'); without `holds` the prop of its primary, with `""` nothing |
+| | `scale`, `rigid` | how large it is drawn (0.5 to 2, 1 as made; in the manifest, not drawn yet), and `true` for a thing that is no person: since 2026-12-24 its look stands as it was made, reels when it is hit and falls when it is killed, and nothing else (MODELS.md 9.1) |
 | | `icon` | its portrait; absent: baked from the model |
-| `[[build]]` | `icon` | the archetype's picture on the new-character screen; absent: baked from the frame's avatar or mannequin |
+| `[[build]]` | `model`, `holds`, `off` | as a creature's: a companion lent of the preset, which no hub dresses |
+| | `icon` | the archetype's picture on the new-character screen; absent: baked from the frame's avatar or mannequin |
 | `[[avatar]]` (`avatars.toml`, since 2026-10-13) | `frame`, `armour`, `model` | `models/avatars/<model>.glb`: the official look of that frame in that armour class, worn by every character of the pair that has no model of its own; one row per pair at most |
 | | `body` | since 2026-10-23 (3.2): the key of the body (BODIES.md 3.1) whose look this row is, worn by every character of that body before the frame's row; one row per body, a model one row's |
 
@@ -227,8 +231,21 @@ the frame's own row, else the first row of a body of that frame, so the Warden a
 training dummy are the brute, the cutthroat is the whelp and the venomer the sorceress.
 `Manifest::avatar_of` ends in it, so what such a body wears is cut and baked for the look
 it stands in. The mannequin is left for a model that has not loaded. *Rejected:* three more rows
-without a body in `avatars.toml` (a model is one row's). The looks creatures and keepers
-have of their own come with the zone naming the model.
+without a body in `avatars.toml` (a model is one row's).
+
+**The zone names the look** (2026-12-23). The client never guesses who a creature is: a
+creature's row and a preset's may name a `model`, which is an official look's key. When a
+row of `avatars.toml` has it, that is the look (the cutthroats wore the thief's and the Warden
+the veteran's for a day; since 2026-12-24 every creature and the lent Ironclad have models of
+their own, the cast: 7.3); otherwise the tool ingests
+`models/creatures/<model>.glb` for the row's frame exactly as an avatar, writes
+`avatars/<model>.gmm` and lists it as a **named** look (`AvatarEntry.named`): worn by whoever
+names it, standing in for no frame, with a portrait like any other. The keys are at the end
+of the pack's prop list, and `Look.body` is an index into it (LOOK.md 6.2). A client draws,
+in this order: a player's uploaded model, the look named, the body's, what stands in for the
+frame, the mannequin while none has loaded. An older bundle without the look falls through
+to the next. What `holds` and `off` name is only drawn: the shield in the shield-bearer's
+hand is not what blocks.
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -460,10 +477,11 @@ counted twice (the smaller of two caps is the only one that holds).
 **The cast is cut under the ceiling on purpose** (2026-12-24, 7.3): the nine people a zone
 drives are 5,444 to 6,000 triangles on a 512² atlas, 175 to 210 KB as BC1 and 146 to 191 KB
 as ETC2, and the dummy 1,477 triangles on 256², 69 KB. The reason is the characters' share
-of `[art]`: with all ten named by rows (measured on the branch that gives rows the `model`
-field, the two town's people on rows made for the measure) it goes from 4,889,757 to
-**6,126,406 of 8,388,608** bytes on a desktop and from 3,893,930 to **4,998,618 of
-5,242,880** on a phone, whose share then has 244,262 bytes left. At the eight's weight
+of `[art]`: with the eight that rows name (every creature's and the lent Ironclad's) it
+goes from 4,889,757 to **6,105,621 of 8,388,608** bytes on a desktop and from 3,893,930 to
+**4,973,413 of 5,242,880** on a phone, whose share then has 269,467 bytes left (with the
+keeper and the quartermaster named too, on rows made for the measure: 6,126,406 and
+4,998,618). The phone's share was not raised; the next body will need it. At the eight's weight
 (8,900 triangles, 1024²: about 0.5 MB each, 0.4 as ETC2) the six of them a first session
 is charged for would have put the phone's at 6.3 MB.
 

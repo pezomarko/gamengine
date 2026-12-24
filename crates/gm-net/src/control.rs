@@ -331,6 +331,10 @@ pub struct Look {
     /// neither fought nor swung for the fight lock's ten seconds (ITEMS.md 5), and clears
     /// it the tick it does either; a gun build's is never set.
     pub sheathed: bool,
+    /// Whose look it is drawn in, when its row names one (CONTENT.md 3.2): the key of an
+    /// official look in the same list, before the body's index and the frame. A creature's
+    /// or a lent companion's; `NONE` for everybody else.
+    pub body: u16,
 }
 
 /// The body's places an overlay is drawn for (`gm_content::items::Place::BODY`).
@@ -343,6 +347,7 @@ impl Look {
         worn: [Look::NONE; BODY_PLACES],
         off: Look::NONE,
         sheathed: false,
+        body: Look::NONE,
     };
 }
 
@@ -364,7 +369,7 @@ pub struct PlayerEntry {
     pub look: Look,
     /// v37: the body it is (BODIES.md 3.1), an index into the pack's `bodies`, so that a
     /// client draws the body's official look (CONTENT.md 3.2) before its frame's; `None`
-    /// for a companion, a creature, a bot and a character from before the bodies.
+    /// for a creature and a character from before the bodies.
     pub body: Option<u16>,
 }
 
@@ -440,6 +445,9 @@ pub struct StallEntry {
     /// The keeper's frame and avatar model, as in `PlayerInfo`.
     pub frame: u8,
     pub model: Option<[u8; 32]>,
+    /// The body the keeper is and what it wears, as a `PlayerEntry` says them.
+    pub body: Option<u16>,
+    pub look: Look,
 }
 
 /// How near a body must stand to a stall to buy at it (ITEMS.md 5): this far from the
@@ -1287,12 +1295,22 @@ mod tests {
                     owner: "Ž".repeat(12),
                     frame: 3,
                     model: Some([i as u8; 32]),
+                    body: Some((i % 8) as u16),
+                    look: Look {
+                        held: (i % 7) as u16,
+                        worn: [(i % 5) as u16; BODY_PLACES],
+                        off: Look::NONE,
+                        sheathed: true,
+                        body: (i % 11) as u16,
+                    },
                 })
                 .collect(),
         );
         let bytes = encode_framed(&market).unwrap();
         println!("a market of 512 stalls is {} bytes", bytes.len());
         assert!(bytes.len() < MAX_MESSAGE_BYTES, "{} bytes", bytes.len());
+        let (back, _) = decode_framed::<FromZone>(&bytes).unwrap().unwrap();
+        assert_eq!(back, market);
     }
 
     #[test]
@@ -1310,6 +1328,7 @@ mod tests {
                         worn: [Look::NONE; BODY_PLACES],
                         off: if i % 2 == 0 { 3 } else { Look::NONE },
                         sheathed: i % 3 == 0,
+                        body: (i % 11) as u16,
                     },
                     body: Some((i % 8) as u16),
                 })

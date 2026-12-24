@@ -48,14 +48,7 @@ impl Run {
     pub(super) fn directed_spawned(&mut self, id: EntityId, name: String, kind: gm_ai::BodyKind) {
         let team = self.zone.player(id).map_or(0, |p| p.team());
         let model = self.companion_models.get(&id).map(|m| m.id);
-        let look = look_of(
-            &self.cfg.looks,
-            &self.zone,
-            &self.hub_slots,
-            &self.sheaths,
-            id,
-            npc_wears(&self.pack, kind),
-        );
+        let look = directed_look(&self.cfg.looks, &self.pack, &self.zone, id, kind);
         let body = self.zone.player(id).and_then(|p| p.body());
         for s in self.sessions.values() {
             s.send_control(FromZone::PlayerInfo {

@@ -205,7 +205,7 @@ SessionToken {
 
 ```
 CharacterState {
-    build: Build,                   // MATRIX.md 9, validated at every write
+    build: Build,                   // MATRIX.md 9; told at the claim; ignored in a save and a handoff since v25
     zone: Option<ZoneId>,           // where the position belongs; None = spawn
     position: [f32; 3], yaw: f32,
     viewport: u8,                   // last viewport preference
@@ -213,9 +213,13 @@ CharacterState {
 }
 ```
 
-The zone saves every **30 s**, on `Bye`, on disconnect, on handoff, when it stops, and at once
-when it takes a respec (MATRIX.md 9.1), telling the player only after the hub answered; `build`
-is the one the character chose, a build pending its respawn in a team zone included. The hub
+The zone saves every **30 s**, on `Bye`, on disconnect, on handoff and when it stops. **The
+build is not a save's to write** (MATRIX.md 25, 2026-12-23): the state still carries one, and
+the hub neither validates nor stores it. A build changes at creation, in the repair at `Enter`
+and by a zone's `SetBuild` (3.9), so what a body wore in a team zone (a preset from the arena's
+keys, a bot's counter-pick, a game master's respec) is never the character's. Until that day a
+save wrote the build, and a zone saved at once when it took a respec: a character came home from
+the arena as the preset it had put on, with another body. The hub
 accepts a `Save` or `Handoff` only from the zone the character is in (`location.zone` equals the
 zone authenticated by `ZoneHello`); a late save from an origin zone after a handoff, or a rogue
 zone writing someone else's character, is refused with `NotFound`. Streams are unordered, so this
@@ -410,6 +414,10 @@ it does not know goes on to the next: one stream, one notice.
   ladder trial tells the character's zone, which rearms the body. Migration 0021 gives every
   character made before it the three passes.
 
+- **The keeper's look** (LOOK.md 6.1; `HUB_VERSION` 26, protocol v39, 2026-12-23):
+  `StallSummary` carries the keeper's `body` and `worn`, the templates by place, read with
+  the stall, so that a zone shows who minds it and with what. Read when the stall opens
+  and when the zone loads its market, not again while it stands.
 - **The journey** (START.md 5; `HUB_VERSION` 25, `PLAYER_VERSION` 17, protocol v38,
   migration 0022, 2026-12-23). Decided by the director that day: **a character is bound
   when it has the trial `rite`, and nothing else says so** (no flag: the arena's
@@ -421,11 +429,17 @@ it does not know goes on to the next: one stream, one notice.
     `GearReading.journey`, read in the reading's transaction, and in
     `CharacterSummary.journey`. A pass of any stage's trial tells the character's zone a
     new reading, as a ladder step's did.
-  - On the wire and answered `that is not built yet`: `SetBuild { character, build }` from
-    the zone a character plays in (its points, elements and mode until the rite; never its
-    body; `HubError::Bound` after), `ZoneEconOp::RiteView { character }` (answered
-    `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }` (answered
-    `Gear`). `gm-hub/src/hub/build.rs` and `gm-hub/src/rite.rs` hold them.
+  - **`SetBuild { character, build }`** (built 2026-12-23, MATRIX.md 25;
+    `gm-hub/src/hub/build.rs`), from the zone a character plays in (any other is
+    `Unauthorized`): a bound character is refused (`HubError::Bound`); the build must name
+    the character's own body (`a body is for keeps: ...`) and slot nothing by hand
+    (`nothing is bought: ...`); of the rest the hub takes the mode, the attributes and the
+    aspects and makes the build of that body (`Build::of_body`), validates it and stores it
+    in one statement that a rite performed meanwhile wins (`Db::set_build_unbound`).
+    Answered `Gear`: the reading after the change. Logged as `build` in `zones_log`.
+  - On the wire and answered `that is not built yet`: `ZoneEconOp::RiteView { character }`
+    (answered `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }`
+    (answered `Gear`); `gm-hub/src/rite.rs` holds them.
   - **Until the bind is built, the Warden's fall is still the rite**: on a pass of
     `warden` the hub writes `rite` too and wakes the Essence in the weapon in hand, as
     SKILLS.md 4 has it. The bind takes this away.

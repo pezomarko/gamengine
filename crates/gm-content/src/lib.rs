@@ -669,7 +669,15 @@ pub(crate) struct BuildToml {
     /// The game the archetype plays (MODES.md 2): `gun`, `action` or `rpg`.
     #[serde(default = "action")]
     pub(crate) mode: String,
-    frame: String,
+    /// Who a companion or a bot of it is drawn as, and what its hands hold where no hub
+    /// says it (CONTENT.md 3.2).
+    #[serde(default)]
+    pub(crate) model: Option<String>,
+    #[serde(default)]
+    pub(crate) holds: Option<String>,
+    #[serde(default)]
+    pub(crate) off: Option<String>,
+    pub(crate) frame: String,
     /// The body the preset is (BODIES.md 7.5): the bots and the arena fight as bodies
     /// since 2026-10-20, so the groups and the affinity are measured. Optional: a
     /// fixture's preset may be bodiless.
@@ -703,12 +711,21 @@ struct AttributesToml {
 pub(crate) struct CreatureToml {
     pub(crate) key: String,
     name: String,
-    /// The look fields (CONTENT.md 3): its model on the standard rig, its portrait.
+    /// The look fields (CONTENT.md 3.2): who it is drawn as, what its hands hold, how
+    /// large, whether it is a thing; its portrait.
     #[serde(default)]
     pub(crate) model: Option<String>,
     #[serde(default)]
+    pub(crate) holds: Option<String>,
+    #[serde(default)]
+    pub(crate) off: Option<String>,
+    #[serde(default = "one")]
+    pub(crate) scale: f32,
+    #[serde(default)]
+    pub(crate) rigid: bool,
+    #[serde(default)]
     pub(crate) icon: Option<String>,
-    frame: String,
+    pub(crate) frame: String,
     aspects: Vec<String>,
     attributes: AttributesToml,
     health: u16,

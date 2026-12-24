@@ -96,7 +96,11 @@ pub(crate) struct HotbarCell {
     pub key: &'static str,
     /// What the cell does: what its key is bound to, and what a finger on it holds.
     pub action: keys::Action,
+    /// The ability's key (an item cell: its template): what the report and the icons are
+    /// found by. Never drawn.
     pub ability: String,
+    /// What the cell says: the ability's or the item's name (WORDS.md 5.6).
+    pub name: String,
     /// `ready`, `cooling`, `unaffordable`, `silenced`, `active`.
     pub state: &'static str,
     /// Of the cooldown, 0 (just used) to 1 (ready).
@@ -153,12 +157,12 @@ pub(crate) fn build_hud(hud: &mut Hud, online: Option<&Online>, vp: glam::Mat4, 
     hud_touch(hud, &touch, s, cap);
     hud.set_layer(ui::LAYER_PLATES);
     hud_hurt(hud, hurt, w, h);
-    hud_tags(hud, vp, tags, s, cap);
+    hud_tags(hud, vp, tags, s);
     hud_pops(hud, vp, pops, s, first_person);
     hud_aim(hud, w, h, s, combo);
     let Some(o) = online else { return };
     let Some(c) = &o.client else { return };
-    hud_gun(hud, c, s, cap, line, crouched, scoped, zoom);
+    hud_gun(hud, c, s, line, crouched, scoped, zoom);
     let mut y = hud_own(hud, o, c, s, cap, line, skinned, manifest, own_name);
     if skinned {
         hud_hotbar(hud, o, c, s, cap, line, manifest);
@@ -170,28 +174,35 @@ pub(crate) fn build_hud(hud: &mut Hud, online: Option<&Online>, vp: glam::Mat4, 
 }
 
 /// What the ladder asks next (SKILLS.md 5), until the Essence wakes.
-fn next_step(o: &Online) -> Option<&'static str> {
+fn next_step(o: &Online) -> Option<String> {
     use gm_core::build::locked;
     let l = o.worn.locked;
-    Some(if l & locked::SECOND != 0 {
-        "Next: beat the sparring master, in the Yard"
+    let (stage, zone) = if l & locked::SECOND != 0 {
+        ("yard", "town")
     } else if l & locked::TRICK != 0 {
-        "Next: break the shield-bearer at the dungeon's gate"
+        ("gate", "dungeon")
     } else if l & locked::SPELL != 0 {
-        "Next: clear the dungeon's hall"
+        ("hall", "dungeon")
     } else if o.worn.essence.is_none() {
-        "Next: the Warden, at the dungeon's end: the rite wakes your Essence"
+        ("warden", "dungeon")
     } else {
         return None;
-    })
+    };
+    // The stage's own line, and where it is done when that is not here (WORDS.md 2.9).
+    crate::words::objective(stage, zone, &o.zone_name)
 }
 
 /// As much of `text` as fits in `room` pixels.
 fn fit(hud: &Hud, s: f32, text: &str, room: f32) -> String {
+    fit_in(hud, hud.words(), s, text, room)
+}
+
+/// The same in a face.
+fn fit_in(hud: &Hud, face: hud::FaceId, s: f32, text: &str, room: f32) -> String {
     let mut out = String::new();
     for c in text.chars() {
         out.push(c);
-        if hud.width(s, &out) > room {
+        if hud.width_in(face, s, &out) > room {
             out.pop();
             break;
         }

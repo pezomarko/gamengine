@@ -1095,8 +1095,11 @@ Appended to `FromClient`:
 | `Bind { item: Option<i64> }` | at an altar: the rite, the Essence waking in that carried weapon (none: bound without one) | `Bound`, or `Rite(Err)` |
 
 A change of build by an unbound character needs no new message: it is
-`Respec(BuildChoice::Body(..))`, answered by `RespecResult` (refused in the world until it
-is built, as since v29).
+`Respec(BuildChoice::Body(..))`, answered by `RespecResult` (built on 2026-12-23,
+MATRIX.md 25, with no change of the wire: on `Ok` the zone has put the build into the body
+where it stands, and `BuildApplied(build)` follows, then `Worn` when the kit changed and
+`Look` when what it holds did; the mode changes with it, live. In a team zone the same
+message is a costume for the visit, worn at the next respawn and never saved).
 
 Appended to `FromZone`:
 
@@ -1163,3 +1166,19 @@ companion or a creature is told nothing.
   bots for 60 s on a perfect simulated network, the same fights with and without the two
   messages: 1 B/s more to a player (4,907 against 4,906 for two blades: 10 staggers, 6
   deaths; the budget is 30,720). The bots do not guard, so no parry is in that number.
+
+## 45. Changes in v39 (the zone names the look, 2026-12-23)
+
+- **`Look` gains `body: u16`**, last: the official look the body is drawn in, an index into
+  the pack's `props` list like `held`; `NONE` for none named (CONTENT.md 3.2). The list ends
+  with the `model` keys of the creatures and the presets.
+- **`StallEntry` gains `body: Option<u16>` and `look: Look`**: the keeper as a `PlayerEntry`
+  says a body. A market of 512 stalls, each with a model and a look, is 39,585 bytes in one
+  message (limit 65,536).
+- Creatures and companions are sent with what they hold (LOOK.md 6.1); the layout does not
+  change for it.
+- *Rejected:* the client looking a creature's `def` up in its own manifest. It would do for
+  creatures and leave companions and keepers out, and two contents would draw two people.
+
+The hub's `StallSummary` gains `body` and `worn` (the templates by place) for it: hub
+protocol 26.

@@ -36,10 +36,14 @@ build webgpu
 build webgl --features webgl
 
 cp "$ROOT/web/boot.js" "$OUT/"
+# The words (docs/WORDS.md 5.3): the wasm carries none; the page fetches this blob beside it
+# and the client draws nothing before it has it. Under assets/, which every way of serving
+# the page copies whole (scripts/dev/play.sh web, scripts/dev/cloud.sh deploy).
+cargo run -q -p gm-tools --locked -- words build --out "$OUT/assets/words.en.gmw"
 # The build's stamp (the wasm's and the loader's hash) on the script's URL, which boot.js
 # carries to the module and the wasm: a browser that cached the last build fetches this one.
 # The page itself is what a browser revalidates on every visit (WEB.md 2.5).
-STAMP="$(cat "$OUT"/gm-client-*_bg.wasm "$OUT"/gm-client-*.js "$OUT/boot.js" | sha256sum | cut -c1-12)"
+STAMP="$(cat "$OUT"/gm-client-*_bg.wasm "$OUT"/gm-client-*.js "$OUT/boot.js" "$OUT/assets/words.en.gmw" | sha256sum | cut -c1-12)"
 sed "s|src=\"boot.js\"|src=\"boot.js?v=$STAMP\"|" "$ROOT/web/index.html" >"$OUT/index.html"
 grep -q "boot.js?v=$STAMP" "$OUT/index.html" || { echo "web: index.html names no boot.js to stamp" >&2; exit 1; }
 cp "$ROOT"/assets/maps/built/*.bsp "$ROOT"/assets/maps/built/*.lit "$OUT/assets/maps/"

@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 7;
+pub const MANIFEST_VERSION: u32 = 8;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -148,8 +148,13 @@ pub struct AbilityEntry {
 #[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
 pub struct CreatureEntry {
     pub key: String,
+    /// The official look it is drawn in (`AvatarEntry.key`), when its row names one; the
+    /// zone says the same with every body (`Look.body`).
     pub model: Option<String>,
     pub icon: Option<String>,
+    /// How large it is drawn, and whether it is a thing and no person (CONTENT.md 3.2).
+    pub scale: f32,
+    pub rigid: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
@@ -190,7 +195,11 @@ pub struct AvatarEntry {
     pub key: String,
     /// The body's key (`bodies.toml`) when this is a body's look; `None` for a frame's.
     pub body: Option<String>,
-    /// The file under the bundle: `avatars/<frame>.gmm`, or `avatars/<body>.gmm`.
+    /// A look worn by whoever names it (a creature, a preset) and by nobody else: made
+    /// from `models/creatures/<key>.glb`, it stands in for no frame.
+    pub named: bool,
+    /// The file under the bundle: `avatars/<frame>.gmm`, or `avatars/<body>.gmm`, or
+    /// `avatars/<key>.gmm` for a named one.
     pub file: String,
     pub sha256: [u8; 32],
     pub bytes: u32,
@@ -279,7 +288,7 @@ impl Manifest {
     pub fn avatar(&self, frame: u8) -> Option<&AvatarEntry> {
         self.avatars
             .iter()
-            .find(|a| a.body.is_none() && a.frame == frame)
+            .find(|a| a.body.is_none() && !a.named && a.frame == frame)
     }
 
     /// The official avatar a body wears (BODIES.md 3.1, 2026-10-23): its body's look when
@@ -294,7 +303,7 @@ impl Manifest {
     /// frame without a row was the grey mannequin's until then).
     pub fn stand_in(&self, frame: u8) -> Option<&AvatarEntry> {
         self.avatar(frame)
-            .or_else(|| self.avatars.iter().find(|a| a.frame == frame))
+            .or_else(|| self.avatars.iter().find(|a| !a.named && a.frame == frame))
     }
 
     /// An official avatar by its model key (`AvatarEntry.key`).
@@ -391,16 +400,26 @@ mod tests {
                 triangles: 48,
                 etc2: None,
             }],
-            avatars: vec![AvatarEntry {
-                frame: 1,
-                key: "striker_mail".into(),
-                body: None,
-                file: "avatars/striker.gmm".into(),
-                sha256: [9; 32],
-                bytes: 415_970,
-                triangles: 2946,
-                etc2: None,
-            }],
+            avatars: vec![
+                AvatarEntry {
+                    frame: 1,
+                    key: "striker_mail".into(),
+                    body: None,
+                    named: false,
+                    file: "avatars/striker.gmm".into(),
+                    sha256: [9; 32],
+                    bytes: 415_970,
+                    triangles: 2946,
+                    etc2: None,
+                },
+                AvatarEntry {
+                    frame: 0,
+                    key: "warden".into(),
+                    named: true,
+                    file: "avatars/warden.gmm".into(),
+                    ..Default::default()
+                },
+            ],
             ..Default::default()
         };
         let bytes = m.encode();
@@ -415,6 +434,9 @@ mod tests {
             Some("avatars/striker.gmm")
         );
         assert!(m.avatar(2).is_none());
+        // A named look is whoever's names it, and stands in for nobody of its frame.
+        assert!(m.avatar(0).is_none() && m.stand_in(0).is_none());
+        assert!(m.avatar_by_key("warden").is_some());
         assert_eq!(
             m.overlay("cuirass", 1).map(|o| o.file.as_str()),
             Some("armour/cuirass_striker.gmm")
