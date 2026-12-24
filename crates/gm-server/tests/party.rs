@@ -1060,7 +1060,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         {
             Ok(hand) => break hand,
             Err(why) => {
-                assert!(why.starts_with("the fight you left"), "{why}");
+                assert_eq!(why, w(W::SaidEnterFightNotOverText));
                 assert!(started.elapsed() < Duration::from_secs(60), "never let in");
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }
