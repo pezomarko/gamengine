@@ -1972,6 +1972,9 @@ fn wedge_on_the_floor(
 }
 
 #[cfg(test)]
+mod pin;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
