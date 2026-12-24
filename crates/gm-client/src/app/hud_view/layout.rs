@@ -165,7 +165,17 @@ impl HudPlaces {
             toasts.y = self.toast.1;
             toasts.h = (foot - toasts.y).max(0.0);
         }
+        let foot = at.teach.y + at.teach.h;
         at.teach.h = (self.teaching.1 - at.teach.y).max(0.0);
+        if at.low {
+            // What shares a low frame's height with the strip rises with it.
+            let up = (foot - self.teaching.1).max(0.0);
+            at.prompt.1 -= up;
+            at.chat.y -= up;
+            if let Some(toasts) = &mut at.toasts {
+                toasts.h = (toasts.h - up).max(0.0);
+            }
+        }
         if self.corner.is_none() {
             at.corner = None;
         }

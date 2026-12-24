@@ -336,10 +336,33 @@ fn the_hud_is_whole_and_legible_at_every_size() {
                 lanes.corner.is_some(),
                 layout.corner.is_some() && lanes.corner.is_some()
             );
+            // And where they share a low frame's height they stay clear of each other once
+            // moved: the prompt lay on the lesson's strip on a phone (2026-12-24).
+            let s = layout.scale;
+            let strip = Rect::new(
+                0.0,
+                lanes.teach.y + lanes.teach.h - 26.0 * s,
+                size.0,
+                26.0 * s,
+            );
+            // (Under 640 by 360 dots no frame holds the lanes apart.)
+            if size.0 >= 640.0 * s && size.1 >= 360.0 * s {
+                let prompt = lanes.prompt.1 + 24.0 * s;
+                assert!(prompt <= strip.y, "{at}: {:?}, {strip:?}", lanes.prompt);
+                if lanes.low {
+                    assert!(
+                        apart(lanes.chat, strip),
+                        "{at}: {:?}, {strip:?}",
+                        lanes.chat
+                    );
+                }
+                if let Some(t) = lanes.toasts.filter(|_| lanes.low) {
+                    assert!(apart(t, strip), "{at}: {t:?}, {strip:?}");
+                }
+            }
             // The log beside the bar, not on it: a cell's name is wider than the cell (at
             // 2560x1440 it lay under the first one's, 2026-12-24), and it stays a column
             // one can read.
-            let s = layout.scale;
             for cell in &layout.cells {
                 let named = Rect::new(cell.x - 8.0 * s, cell.y, cell.w + 16.0 * s, size.1);
                 assert!(apart(lanes.chat, named), "{at}: {:?}, {cell:?}", lanes.chat);
