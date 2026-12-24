@@ -41,7 +41,7 @@ pub struct Area {
 }
 
 /// What making the graph cost.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Made {
     pub tiles: usize,
     pub areas: usize,
@@ -49,9 +49,9 @@ pub struct Made {
     /// The most tiles held at once for it, and their bytes.
     pub most_held: usize,
     pub most_bytes: usize,
-    /// Tiles built again for an entry after their areas were taken: what the entry found is
-    /// not in the graph.
-    pub stale: usize,
+    /// Tiles built again for an entry after their areas were taken, by column and row: what
+    /// the entry found is not in the graph.
+    pub stale: Vec<[i32; 2]>,
 }
 
 /// A tile whose areas are taken, kept while a neighbour may still need them.
@@ -152,7 +152,8 @@ impl Coarse {
         }
         drop(taken);
         nav.tiles.drop_unused();
-        made.stale = stale.len();
+        made.stale = stale.into_iter().collect();
+        made.stale.sort_unstable();
         pairs.sort_unstable();
         pairs.dedup();
         g.first = vec![0; g.areas.len() + 1];

@@ -39,7 +39,7 @@ fn length(p: &[Vec3]) -> f32 {
 fn the_areas_hold_every_node_and_lead_where_the_fine_grid_does() {
     let (tiles, g, made) = graph();
     println!("{made:?}; the graph {} bytes", g.bytes());
-    assert_eq!((made.tiles, made.stale), (9, 0));
+    assert_eq!((made.tiles, made.stale.len()), (9, 0));
     // Two rows of three tiles held at most while it was made, none after.
     assert!(made.most_held <= 6, "{made:?}");
     assert_eq!(tiles.in_use().0, 0);
