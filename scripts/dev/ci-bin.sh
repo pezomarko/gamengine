@@ -85,6 +85,7 @@ if [[ -z "$run" ]]; then
   url="$(gh api "repos/{owner}/{repo}/actions/runs/$id" -q .html_url)"
   all="$(gh api "repos/{owner}/{repo}/actions/runs/$id/artifacts?per_page=100" -q '.artifacts[] | [.name, .expired, .expires_at] | @tsv')"
   jobs="$(gh api "repos/{owner}/{repo}/actions/runs/$id/jobs?per_page=100" -q '.jobs[] | [.id, .status, (.conclusion // "-"), .name] | @tsv')"
+  [[ "$jobs" == *$'\t'"sizes "* ]] || die 3 "$(short "$head"): its run has only begun: ask again in a minute. $url"
   [[ "$jobs" == *$'\t'"release servers "* ]] \
     || die 4 "$(short "$head"): its run is of a ci.yml older than the artifacts: merge origin/main and push. $url"
   for p in "${parts[@]}"; do
