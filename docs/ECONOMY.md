@@ -335,8 +335,9 @@ them but that purse and what the Hall gave beyond a third kit.
    trade (it may be given to), lists nothing at a stall, stores nothing, hires nobody and buys
    at no stall: "That opens after the Yard. Beat the Sparring Master there first." The doors
    no player has a screen for (10: a guild's chest, the ground, buy orders, contracts) ask the
-   same, for the day one of them gets one. The smith and the forge are open, for they are nobody's purse. A
-   play stack's own characters hold the row (`scripts/dev/play.sh`, `pass_bots`).
+   same, for the day one of them gets one. The smith and the forge are open, for they are
+   nobody's purse. The stack's own bots are not asked: the accounts an operator marked
+   (HUB.md 2.1).
 5. **An address makes five accounts a day** (`gm-hub --accounts-per-day`, HUB.md 2), beside
    the login limiter.
 6. **The tavern's burn is rounded up** (11): it was nothing under 4 silver, which made a hire

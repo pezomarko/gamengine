@@ -159,7 +159,6 @@ field() { echo "$stands" | sed -n "s/.* $1=\([-0-9.]*\).*/\1/p"; }
 spot="$(awk -v x="$(field x)" -v y="$(field y)" -v z="$(field z)" -v yaw="$(field yaw)" 'BEGIN {
   r = yaw * 3.14159265358979 / 180; printf "%.1f,%.1f,%.1f %.1f", x + cos(r) * 72, y + sin(r) * 72, z + 25, (yaw + 180) % 360 }')"
 ok "the keeper's stall stands at $(field x) $(field y) $(field z); a buyer is put at $spot"
-past_the_yard Keeper || { echo "FAIL: the keeper may not sell"; exit 1; }
 # An operator hands the keeper three swords of iron and oak (one for each buyer below):
 # through the ledger, and only what the content knows.
 for _ in 1 2 3; do

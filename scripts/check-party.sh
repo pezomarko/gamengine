@@ -263,7 +263,6 @@ place() { # character, "x,y,z yaw": the zone puts a character away a moment afte
   echo "$out" | tail -3; fail "$1 was not placed in the town"; return 1
 }
 place Bojan "$SPOT_BOT" || exit 1
-past_the_yard Bojan || { echo "FAIL: the one in the town may not trade"; exit 1; }
 "${bojan[@]}" --zone town --secs 1500 --behaviour hold --sociable --trade-for $PRICE > "$tmp/bojan.log" 2>&1 &
 bojan_pid=$!; pids+=("$bojan_pid")
 if [[ "${QUICK:-}" == 1 ]]; then

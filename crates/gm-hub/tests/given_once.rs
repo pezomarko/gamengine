@@ -200,6 +200,26 @@ async fn before_the_yard_nothing_leaves_a_character() {
     assert_eq!(econ.audit().await.unwrap(), 0);
 }
 
+/// The stack's own bots (the accounts an operator marked, HUB.md 2.1) have walked nowhere:
+/// the Yard is not asked of them, whatever the account is called.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_bot_is_not_asked_for_the_yard() {
+    let _database = DATABASE.lock().await;
+    let Some(econ) = setup().await else { return };
+    let mara = account(&econ, "mara@example.test").await;
+    let seller = character(&econ, mara, "Mara").await;
+    econ.stall_open(seller, "town", 0, 0).await.unwrap();
+    let kits = econ.grant_stack(seller, "kit", 1).await.unwrap();
+    let shut = Err(EconError::State(YARD_FIRST.into()));
+    assert_eq!(econ.stall_list(seller, "town", kits, 1).await, shut);
+    sqlx::query("update accounts set bot = true where id = $1")
+        .bind(mara)
+        .execute(econ.pool())
+        .await
+        .unwrap();
+    assert!(econ.stall_list(seller, "town", kits, 1).await.is_ok());
+}
+
 /// A stage's coin is paid once an account: the first character to pass is paid; the second
 /// passes, has the cell the stage opens, the kits and the shot, and no coin, and is told who
 /// had it; another account is paid its own.

@@ -630,6 +630,8 @@ async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
         trade_for: None,
         hire: 0,
     };
+    // (Presets, so a bot's account: HUB.md 2.1.)
+    bots::mark("two@example.test", "correct horse battery").await;
     // The first passed as the hub's own books have it: the Yard, and its pay.
     let first = run_hub_flow(flow("Novak", true, 0))
         .await

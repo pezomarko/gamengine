@@ -245,7 +245,8 @@ impl Economy {
     /// and holds ten, so what a new one is handed would be anybody's for clicking. Asked
     /// first by every operation that gives a character's coin or things to somebody else, or
     /// puts them where another can take them; the smith and the forge are nobody. (A pass is
-    /// never taken back, so nothing is locked.) An economy that knows no Yard asks nothing.
+    /// never taken back, so nothing is locked.) The stack's bots, the accounts an operator
+    /// marked, are not asked (HUB.md 2.1). An economy that knows no Yard asks nothing.
     pub(crate) async fn past_the_yard(
         &self,
         tx: &mut Tx<'_>,
@@ -255,7 +256,9 @@ impl Economy {
             return Ok(());
         }
         let passed: bool = sqlx::query_scalar(
-            "select exists (select 1 from trials where character_id = $1 and trial = $2)",
+            "select exists (select 1 from trials where character_id = $1 and trial = $2) \
+             or exists (select 1 from characters c join accounts a on a.id = c.account_id \
+             where c.id = $1 and a.bot)",
         )
         .bind(character)
         .bind(YARD)

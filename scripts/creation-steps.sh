@@ -1,6 +1,5 @@
 # Sourced by the gates that make a character through the client's screens (check-screens.sh,
-# check-items.sh, check-party.sh, check-look.sh, check-smithy.sh) and by check-dungeon.sh for
-# `past_the_yard`: the one place that knows the way through
+# check-items.sh, check-party.sh, check-look.sh, check-smithy.sh): the one place that knows the way through
 # creation (docs/START.md 3, docs/CLIENT.md 4.3; crates/gm-client/src/front/). A change to
 # those screens changes the lines here, and every gate with them.
 

@@ -19,8 +19,6 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-# shellcheck source=scripts/creation-steps.sh
-. scripts/creation-steps.sh
 budget() { awk -v sec="[$1]" -v key="$2" '/^\[/{s=$1} s==sec && $1==key {print $3; exit}' budgets.toml; }
 LEADERS="${LEADERS:-$(budget companions leaders)}"
 MAX_MIND_US="$(budget companions max_mind_us)"
@@ -225,8 +223,6 @@ if [[ ",$(field "$after1" trials | tr -d '[]')," == *",rite,"* ]]; then fail "th
 zone_checks "$tmp/zone-1.log" 1
 
 # Run 2: a fresh dungeon; the three avatars hired with the coin of that kill.
-# (It came straight to the dungeon; its coin leaves it only once the Yard is behind it.)
-past_the_yard Leader || { echo "FAIL: the leader may not hire"; exit 1; }
 kill "$dungeon" 2>/dev/null || true; sleep 1
 start_dungeon 2
 target/release/gm-bot "${leader[@]}" --zone dungeon --secs 420 --behaviour raid --hire 3 > "$tmp/run2.log" 2>&1 \
