@@ -271,8 +271,9 @@ else
   fi
   # What the one in the town got from the Warden: what it will offer (the newest thing it
   # carries: the last of its share).
+  # (By its key, `frame/whalebone`: its cell on the screens is `trade.theirs.frame_whalebone`.)
   drop="$(field "$(plain "$tmp/bojan-dungeon.log" | /usr/bin/grep -a '^raid ' | tail -1)" loot | tr -d '[]' | tr ',' '\n' | tail -1)"
-  thing="${drop#*/}"; thing="${thing//_/ }"
+  thing="$drop"
   [[ -n "$thing" ]] || { fail "the one in the town carries nothing from the dungeon"; thing="nothing"; }
 fi
 
@@ -284,17 +285,21 @@ provide() { # character
 }
 # What a person does about other people, one line a step: a party, a party's line and a
 # whisper, a trade for what the other carries, a hire. `me` is the character's own name,
-# `thing` what the other offers.
+# `thing` the key of what the other offers (a template, or a part's material), which its
+# cell's id ends in. The widgets are addressed by their ids (CLIENT.md 9), so that a
+# change of words changes nothing here but the words that are read on purpose.
 together() { # me, thing
+  local cell="${2//[^a-z0-9]/_}"
   cat <<EOS
 wait screen game
 key P
 wait screen people
-expect "you are in no party"
-click "Bojan"
-click Invite
-expect "your party: $1, Bojan"
-expect "Bojan  party"
+expect #people.leave off
+expect "You are in no party."
+click #people.near.bojan
+click #people.invite
+wait #people.party.bojan
+expect no #people.near.bojan
 say in a party
 key Escape
 wait screen game
@@ -312,40 +317,42 @@ expect "[to Bojan] psst"
 expect "[whisper] Bojan: psst yourself"
 key P
 wait screen people
-click "Bojan"
-click Trade
+click #people.party.bojan
+click #people.trade
 wait screen trade
-expect "Bojan gives"
-expect "$2"
-expect "new"
-click silver
+wait #trade.theirs.$cell
+expect #trade.theirs.$cell says "New"
+expect #trade.accept off
+click #trade.coin.silver
 type 3
-click "Set coin"
-expect "the coin is set"
-click Accept
-expect "the trade is done"
+click #trade.set_coin
+expect "The coin is in your offer."
+click #trade.accept
+wait #trade.leave
+expect "The trade is done."
 say traded
-click Close
+click #trade.leave
 wait screen game
 key I
 wait screen inventory
-expect "$2"
+wait #bag.item.$cell
 key Escape
 wait screen game
 key P
 wait screen people
-click Tavern
+click #people.tavern
 wait screen tavern
-expect "nothing is refunded"
-click "Avatar000"
-expect "Avatar000 for"
-click Hire
-expect "hired: it joins your squad at the next zone you enter"
-click Back
+expect "no coin is returned"
+expect #tavern.hire off
+click #tavern.row.avatar000
+expect "Avatar000, for 1 gold 50 silver"
+click #tavern.hire
+wait #tavern.hired.avatar000
+expect "Hired. They join your squad"
+click #tavern.back
 wait screen people
-click "Bojan"
-click Leave
-expect "you are in no party"
+click #people.leave
+expect "You are in no party."
 key Escape
 wait screen game
 EOS

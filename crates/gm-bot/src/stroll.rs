@@ -8,6 +8,7 @@ use gm_ai::{NavGrid, Navigator};
 use gm_bsp::Bsp;
 use gm_core::build::ContentPack;
 use gm_core::rng::Rng;
+use gm_core::trace::{CollisionWorld, Hull};
 
 use crate::raid::flood;
 
@@ -28,6 +29,11 @@ const LEG_SECS: u32 = 36;
 /// the stride draws as a walk (MODELS.md 9.1: the walk's clip is pure at 31, the jog's at
 /// 172). It was 0.6 until 2026-12-24, and a town of joggers.
 pub const PACE: f32 = 0.2;
+/// The most a stroller's way rises: a kerb or the altar's step, not a bench or a table.
+const RISE: f32 = 12.0;
+/// In half a second a stroller goes 30 units; one that went less than this has somebody
+/// before it (the nav grid knows of walls, not of people), and turns to go elsewhere.
+const HELD: f32 = 4.0;
 
 pub struct Stroll {
     nav: NavGrid,
@@ -38,6 +44,10 @@ pub struct Stroll {
     /// Where it is going, and the tick it gives up at.
     leg: Option<(Vec3, u32)>,
     rest_until: u32,
+    /// The point of the way last looked at for what it climbs.
+    seen: Vec3,
+    /// When it next looks at how far it came, and where it was the last time.
+    watch: (u32, Vec3),
     rng: Rng,
 }
 
@@ -63,6 +73,8 @@ impl Stroll {
             home: None,
             leg: None,
             rest_until: 0,
+            seen: Vec3::INFINITY,
+            watch: (0, Vec3::INFINITY),
             rng: Rng::new(seed ^ 0x57_0a11),
         }
     }
@@ -74,6 +86,20 @@ impl Stroll {
             let steer = self
                 .navigator
                 .steer(&self.nav, world, me, goal, ARRIVE, tick, hz);
+            if self.seen != steer.toward {
+                self.seen = steer.toward;
+                // (The navigator cuts corners, over whatever can be stepped on.)
+                if !low(world, me, steer.toward) {
+                    return self.turn(world, me, home, None, tick, hz);
+                }
+            }
+            if tick >= self.watch.0 {
+                let held = (me - self.watch.1).truncate().length() < HELD;
+                self.watch = (tick + hz / 2, me);
+                if held && !steer.arrived {
+                    return self.turn(world, me, home, Some(steer.toward), tick, hz);
+                }
+            }
             if !steer.arrived && !steer.blocked && tick < until {
                 return Some(steer.toward);
             }
@@ -86,18 +112,36 @@ impl Stroll {
         if tick < self.rest_until {
             return None;
         }
-        match (0..8).find_map(|_| self.pick(me, home)) {
-            Some(goal) => {
-                self.navigator.clear();
-                self.leg = Some((goal, tick + LEG_SECS * hz));
-            }
-            None => self.rest_until = tick + hz * 2,
+        self.turn(world, me, home, None, tick, hz)
+    }
+
+    /// Set out on another leg, away from `from` if somebody stands there; or stand a while.
+    fn turn(
+        &mut self,
+        world: &Bsp,
+        me: Vec3,
+        home: Vec3,
+        from: Option<Vec3>,
+        tick: u32,
+        hz: u32,
+    ) -> Option<Vec3> {
+        let away = |goal: &Vec3| {
+            from.is_none_or(|f| (*goal - me).truncate().dot((f - me).truncate()) < 0.0)
+        };
+        self.leg = (0..12)
+            .find_map(|_| self.pick(world, me, home).filter(away))
+            .map(|goal| (goal, tick + LEG_SECS * hz));
+        self.navigator.clear();
+        self.seen = Vec3::INFINITY;
+        self.watch = (tick + hz / 2, me);
+        if self.leg.is_none() {
+            self.rest_until = tick + hz * 2;
         }
         None
     }
 
     /// A place near home with a short way there that no creature sees.
-    fn pick(&mut self, me: Vec3, home: Vec3) -> Option<Vec3> {
+    fn pick(&mut self, world: &Bsp, me: Vec3, home: Vec3) -> Option<Vec3> {
         let turn = self.rng.range_f32(0.0, std::f32::consts::TAU);
         let out = Vec2::from_angle(turn) * self.rng.range_f32(0.0, LEASH);
         let goal = self.nav.pos(self.nav.nearest(home + out.extend(0.0))?);
@@ -107,7 +151,8 @@ impl Stroll {
         }
         let way = self.nav.path_between(me, goal)?;
         let long: f32 = way.windows(2).map(|w| (w[1] - w[0]).length()).sum();
-        (long <= straight * DETOUR && self.unseen(me, &way)).then_some(goal)
+        let low = way.windows(2).all(|w| low(world, w[0], w[1]));
+        (low && long <= straight * DETOUR && self.unseen(me, &way)).then_some(goal)
     }
 
     /// Whether `way` keeps out of every creature's sight, or, from inside it, leads away.
@@ -117,6 +162,16 @@ impl Stroll {
             way.iter().all(|p| (*p - *post).length() >= far - 1.0)
         })
     }
+}
+
+/// Whether a body goes from `a` to `b` over nothing higher than a kerb: swept level at that
+/// height over `a`, it meets whatever it would have to climb, `b`'s own height too.
+fn low(world: &Bsp, a: Vec3, b: Vec3) -> bool {
+    let level = a.z + RISE;
+    world
+        .trace(Hull::Player, a.with_z(level), b.with_z(level))
+        .fraction
+        >= 1.0
 }
 
 #[cfg(test)]

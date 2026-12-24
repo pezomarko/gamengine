@@ -474,7 +474,8 @@ The reader checks every count and length against its bounds before it allocates,
 mark inside its clip, every play's clip, legs, ability and look, and refuses a set of
 another version (the client then plays the procedural poses and says so once: a client of
 before CH-11 does that with this bundle). The 32 clips of CH-13 are 1,315 frames, 173,580 bytes
-raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903).
+raw, **81,899 bytes** as `clips.gmk` (the twelve of CH-12 were 45,903). With the three
+at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**.
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
 and `[holds]`.
@@ -598,6 +599,9 @@ procedural pose for the same moments.
 | `hit` | library, laid over | the stagger | a nod of the head over the procedural reel; a small gain |
 | `drink` | library | using an item | the left hand to the mouth, the weapon kept |
 | `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run |
+| `arms_folded` | library | at ease: the smith (his hammer in his fist), the supplier, the second weapons' seller, the sparring master and nobody else | arms crossed on the chest, the weight on one leg; the smith's hammer stands over his shoulder out of the fold, which reads as a smith's |
+| `talk` | library | at ease: the weapons' seller and the fine goods' seller | the hands before the body, turning as somebody's who is telling a price; it loops in three seconds and is the same sentence every time |
+| `akimbo` | keyed | at ease: the armour's seller, the lent Ironclad | the hands on the belt, elbows out and a little back; keyed on the idle, so the body breathes and the arms do not |
 
 **Tried and not shipped** (the clips are not in the set): the library's armed idle on
 standing legs (bowed forward with the arms spread: its lean belongs to its crouch), the
@@ -623,10 +627,17 @@ draws (the row's clip on its legs). A blow, a cast and a death pass through lowe
   way the body moves (the free tiers have no strafe); under a blow they are those too.
 - **A musket's shot**: its script is one tick long (the bolt at 0 ms), so no stance shows;
   what is seen of a gunman is the aim he stands and runs in.
-- **Town idles** (arms folded, talking): a row is chosen by state, hold and ability, and a
-  townsman is none of those. The zone names what a body is now (`Look.body`, CONTENT.md
-  3.2); what is missing is a play row that goes by it (`model = "smith"`, as `ability` is
-  a list of keys in the set: a version 3) and the look's key in `Motion`.
+- **A smith at work, a keeper at a counter, a body that sits or leans** (2026-12-24). The
+  town's people stand at ease by their looks' own rows (above), and that is all the free
+  tiers give a standing townsman: arms folded and talking. They have a man leaning on a
+  rail (it leans on nothing where no rail is, and a stall's counter is lower), a seated
+  man (a chair nobody has), a woodcutter's two-handed swing (sideways at a tree: not a
+  hammer's on an anvil) and farm work. What is missing: a one-handed hammer blow down on
+  an anvil and the anvil where the smith faces it (he stands with his back to it, the
+  map's post), hands on a counter at a counter's height, weighing or showing a ware, a
+  sweep, a lean against a wall, a seat on a bench, and a second and third "talking" so
+  that two sellers do not say the same sentence. A lent Mender and Frostweaver wear a
+  body's look, which no row can name: they stand in everybody's idle.
 - **The left hand on a two-hander during another hold's ability clip** (a kick with a
   greataxe is the idle's one-handed arm), and **fingers**, of which the rig has none.
 

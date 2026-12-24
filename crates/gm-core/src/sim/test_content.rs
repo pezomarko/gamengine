@@ -1314,9 +1314,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
                     vec![(
                         0,
                         Verb::MeleeArc(MeleeArc {
-                            reach: 96.0,
+                            reach: 125.0,
                             arc_deg: 120.0,
-                            half_height: 48.0,
+                            half_height: 62.0,
                             timing: Timing {
                                 windup: r.ms_to_ticks(550),
                                 active: r.ms_to_ticks(80),

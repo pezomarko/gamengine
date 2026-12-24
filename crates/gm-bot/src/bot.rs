@@ -823,6 +823,7 @@ impl BotRun {
                     .report
                     .squad_hired
                     .max(entries.iter().filter(|e| !e.recruit).count());
+                self.client.set_squad(entries.iter().map(|e| e.id));
                 if let Some(raid) = self.raid.as_mut() {
                     raid.squad = entries;
                 }
@@ -934,6 +935,7 @@ impl BotRun {
             .collect();
         if let Some(own) = list.iter().find(|s| s.owner == self.cfg.name) {
             self.brain.goal = Some(glam::Vec3::from(own.pos));
+            self.brain.goal_yaw = Some(own.yaw);
             self.report.stall_opened = true;
             info!(name = %self.cfg.name, stall = own.id, "stall stands from before");
         } else if let Some(t) = self.stall_tile.as_mut()
@@ -965,6 +967,8 @@ impl BotRun {
         }
         if stall.owner == self.cfg.name {
             self.brain.goal = Some(glam::Vec3::from(stall.pos));
+            // A keeper looks over its counter at whoever comes to buy.
+            self.brain.goal_yaw = Some(stall.yaw);
             info!(
                 name = %self.cfg.name,
                 stall = stall.id,

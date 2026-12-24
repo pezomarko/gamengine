@@ -124,6 +124,9 @@ pub struct Player {
     /// The party the body belongs to (COMPANIONS.md 3.1): its own id until it joins another,
     /// its commander's for a companion, 0 for a creature. Damage never reads it.
     pub party: u32,
+    /// Whom it follows, for a companion; 0 for everybody else. A commander and its
+    /// companions walk through each other (PROTOCOL.md 7.5), companions of one squad do not.
+    pub commander: EntityId,
     /// No timed respawn: the body stays down until [`Zone::revive`] (an encounter holds its
     /// dead, a creature belongs to its encounter).
     pub hold: bool,
@@ -599,6 +602,7 @@ impl Zone {
             gear: Gear::NONE,
             bar_heals: [0; crate::sim::BAR_CELLS],
             party: id,
+            commander: 0,
             hold: false,
             unhurt: false,
             next: None,
@@ -682,6 +686,13 @@ impl Zone {
                 .sum::<u32>()
                 .min(u16::MAX as u32) as u16;
             p.bar_heals[cell] = of_cell.filter_map(|(_, _, h)| *h).max().unwrap_or(0);
+        }
+    }
+
+    /// `id` is a companion of `commander`'s from now on ([`Player::commander`]).
+    pub fn set_commander(&mut self, id: EntityId, commander: EntityId) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.commander = commander;
         }
     }
 
@@ -965,6 +976,12 @@ impl Zone {
             .filter(|o| o.alive)
             .map(|o| (o.id, o.aabb()))
             .collect();
+        // Who walks through whom: a commander and each of its companions, both ways.
+        let mut squads: BTreeMap<EntityId, Vec<EntityId>> = BTreeMap::new();
+        for o in self.players.values().filter(|o| o.commander != 0) {
+            squads.entry(o.commander).or_default().push(o.id);
+            squads.entry(o.id).or_default().push(o.commander);
+        }
         // With a crowd, a grid over the boxes: each sweep looks at its neighbours only.
         let mut grid = (solids.len() >= GRID_FROM && solids.len() <= u16::MAX as usize)
             .then(|| BodyGrid::build(&solids));
@@ -983,6 +1000,7 @@ impl Zone {
             })
             .collect();
         for &id in &ids {
+            let passes = squads.get(&id).map_or(&[][..], Vec::as_slice);
             let p = self.players.get_mut(&id).expect("id from keys");
             p.credits = (p.credits + 1.0).min(CREDIT_BURST);
             // The stacks before the frames (MODES.md 11): what the frames took off them
@@ -1021,6 +1039,7 @@ impl Zone {
                             world,
                             solids: &solids,
                             ignore: id,
+                            passes,
                             own: Some(p.mover.aabb()),
                             grid: grid.as_ref(),
                         };
@@ -1061,6 +1080,7 @@ impl Zone {
                         world,
                         solids: &solids,
                         ignore: id,
+                        passes,
                         own: Some(p.mover.aabb()),
                         grid: grid.as_ref(),
                     };

@@ -54,7 +54,7 @@ trials, not the stages.
 | fireball | active | fire | 20 fire bolt, 96 u splash 30 fire + Burn |
 | sanctuary | active | — | a circle of 140 u where the caster aims (within 500 u) for 6 s: Regen 60/s on every body in it; 35 focus, 14 s |
 | war_standard | active | — | two more squad slots (five companions); used: Fortify 15% for 8 s on every body within 256 u, enemies included |
-| maul | primary | — | 55 blunt through magic shields, 120° arc, 96 u reach, 550 ms windup, heavy knockback, one every 2 s |
+| maul | primary | — | 55 blunt through magic shields, 120° arc, 125 u reach (96 until the Warden was drawn 1.3 times his size, 2026-12-24), 550 ms windup, heavy knockback, one every 2 s |
 | quake | active | ground | a circle of 150 u under whatever is aimed at within 700 u; breaks 1.3 s later for 70 ground |
 | slam | secondary | — | the hammer on the ground: 96 u circle at the feet, 30 blunt, knockback 300, stagger 40, 4 s |
 | briar | active | grass | a patch of 140 u where the shaman aims (within 500 u) for 6 s: 8 grass a second on everyone in it, Regen 30/s on the shaman's own side in it; 35 focus, 14 s |

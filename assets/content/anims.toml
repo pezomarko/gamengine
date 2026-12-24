@@ -628,6 +628,21 @@ clip = "arms_folded"
 
 [[play]]
 state = "idle"
+model = "armourer"
+clip = "akimbo"
+
+[[play]]
+state = "idle"
+model = "weaponsmith"
+clip = "arms_folded"
+
+[[play]]
+state = "idle"
+model = "outfitter"
+clip = "talk"
+
+[[play]]
+state = "idle"
 model = "yard_master"
 hold = "empty"
 clip = "arms_folded"

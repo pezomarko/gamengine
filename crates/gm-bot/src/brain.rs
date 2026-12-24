@@ -188,6 +188,8 @@ pub struct Brain {
     home: Option<Vec3>,
     /// A place to walk to and stay at, whatever the behaviour (a vendor's tile).
     pub goal: Option<Vec3>,
+    /// The way to face once there (a keeper at its stall looks the way the stall does).
+    pub goal_yaw: Option<f32>,
     /// The next point of the way (the nav grid's, `bot.rs`): to the goal, where none walks
     /// straight at it, or of a stroller's leg, where none stands.
     pub toward: Option<Vec3>,
@@ -221,6 +223,7 @@ impl Brain {
             hz: 64,
             home: None,
             goal: None,
+            goal_yaw: None,
             toward: None,
             goal_check: (0, Vec3::INFINITY),
             sidestep_until: 0,
@@ -254,8 +257,9 @@ impl Brain {
     pub fn think(&mut self, v: &View<'_>) -> Input {
         let (me, tick) = (v.me.mv.origin, v.tick);
         let mut input = self.decide(v);
-        // Against something (see `move_check`); the goal walk keeps its own check.
-        if self.goal.is_none() && v.alive {
+        // Against something (see `move_check`); the goal walk keeps its own check, and a
+        // stroller turns round instead (`stroll::Stroll`): a townsman does not hop.
+        if self.goal.is_none() && self.behaviour != Behaviour::Stroll && v.alive {
             if input.forward > 0.0 {
                 if tick >= self.move_check.0 {
                     if (me - self.move_check.1).truncate().length() < 6.0 {
@@ -310,6 +314,9 @@ impl Brain {
                     side = self.strafe;
                     forward = 0.2;
                 }
+            } else if let Some(yaw) = self.goal_yaw {
+                self.yaw = yaw;
+                self.pitch = 0.0;
             }
             return self.input(buttons, forward, side, ability);
         }

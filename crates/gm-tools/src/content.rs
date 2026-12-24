@@ -1211,6 +1211,11 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         Some(icon)
     };
     for a in manifest.avatars.clone() {
+        // A trader's look (`[[look]]`) has no portrait: a trader is a character, and no
+        // screen shows a face by its look; five of them were 91 KB of the interface.
+        if looks.named.iter().any(|l| l.model == a.key) {
+            continue;
+        }
         let name = a
             .file
             .trim_start_matches("avatars/")
