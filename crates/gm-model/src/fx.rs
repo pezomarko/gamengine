@@ -1096,8 +1096,12 @@ impl Layer {
             }
         }
         let at = get("at").ok_or(Problem::Missing("at"))?;
+        // (A release is an area landing at its place, or a bolt leaving a body: either's.)
+        let stands = |a: &Anchor| {
+            a.subject() == beat.subject() || (beat == Beat::Release && a.subject() == Subject::Body)
+        };
         let at = Anchor::named(at)
-            .filter(|a| a.subject() == beat.subject())
+            .filter(stands)
             .ok_or_else(|| Problem::Value("at", at.to_string(), "an anchor this beat has"))?;
         let list = |name: &'static str| -> Vec<&str> {
             get(name).map_or(Vec::new(), |v| v.split('|').map(str::trim).collect())

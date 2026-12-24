@@ -1228,6 +1228,7 @@ impl Effects {
         seen.health = f.health;
         let since = seen.since;
         let place = Place {
+            body: true,
             feet: f.feet,
             chest: f.chest,
             yaw: f.yaw,

@@ -120,6 +120,8 @@ pub struct Ctx {
 /// with a bolt's way and how far it has flown.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Place {
+    /// Whether it is a body's (its feet, its chest, its facing are there) or a point's.
+    pub body: bool,
     pub feet: Vec3,
     pub chest: f32,
     pub yaw: f32,
@@ -429,6 +431,10 @@ impl Book {
         for d in &look.layers {
             let l = &d.layer;
             if l.sides & side == 0 || d.pose.is_some() != matches!(pass, Pass::Posed(_)) {
+                continue;
+            }
+            // (A release is made at a place or by a body: each draws the layers it has.)
+            if (l.at.subject() == gm_model::fx::Subject::Body) != place.body {
                 continue;
             }
             let fade = l.fade.map(|f| f.at(row, t, own));
@@ -1042,6 +1048,7 @@ pub(crate) mod tests {
 
     fn place() -> Place {
         Place {
+            body: true,
             feet: Vec3::new(100.0, 50.0, 0.0),
             chest: 32.0,
             yaw: 90.0,
@@ -1056,8 +1063,14 @@ pub(crate) mod tests {
             harmful: true,
             damage: Some(DamageType::Fire),
         };
+        // (A body's place for the layers that stand on a body, a point's for the others.)
+        let layers = &book.looks[look as usize].layers;
+        let body = layers
+            .iter()
+            .any(|d| d.layer.at.subject() == gm_model::fx::Subject::Body);
+        let place = Place { body, ..place() };
         let mut mesh = FxMesh::default();
-        book.draw(look, &place(), &ROW, t, own, &ctx, EYE, pass, &mut mesh);
+        book.draw(look, &place, &ROW, t, own, &ctx, EYE, pass, &mut mesh);
         mesh.verts
     }
 

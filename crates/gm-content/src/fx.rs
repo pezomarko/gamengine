@@ -1108,7 +1108,8 @@ layers = [{ shape = "glint", at = "impact", r = 12, ink = "fire.C", alpha = 0.8,
 
     /// By hand, on a table of a kit to come (`GM_FX_CHECK=FILE cargo test -p gm-content --
     /// --ignored a_kit_s_recipes_read`): every problem the check finds in it is printed,
-    /// with how many recipes, beats and layers it holds. The verbs' recipes are added when
+    /// with how many recipes, beats and layers it holds and what they come to in the
+    /// manifest. The shipped table (the verbs' recipes and their inks) goes before it when
     /// the file has none.
     #[test]
     #[ignore = "a file of a kit to come, by hand"]
@@ -1117,10 +1118,13 @@ layers = [{ shape = "glint", at = "impact", r = 12, ink = "fire.C", alpha = 0.8,
             return;
         };
         let text = std::fs::read_to_string(&path).unwrap();
-        let text = if text.contains("verb/melee_arc") {
+        let shipped = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content/fx.toml");
+        let shipped = std::fs::read_to_string(shipped).unwrap();
+        let alone = text.contains("key = \"verb/melee_arc\"");
+        let text = if alone {
             text
         } else {
-            format!("{LEAST}{text}")
+            format!("{shipped}\n{text}")
         };
         match FxTable::load_str(&text, &[]) {
             Ok(table) => {
@@ -1132,9 +1136,35 @@ layers = [{ shape = "glint", at = "impact", r = 12, ink = "fire.C", alpha = 0.8,
                     .map(|b| b.layers.len())
                     .sum();
                 println!(
-                    "{path}: reads: {} inks, {} recipes, {beats} beats, {layers} layers",
+                    "{path}: reads: {} inks, {} points, {} recipes, {beats} beats, {layers} layers \
+                     (with the shipped table's: {})",
                     table.inks.len(),
-                    table.recipes.len()
+                    table.points.len(),
+                    table.recipes.len(),
+                    !alone
+                );
+                // What it comes to in the manifest, and packed as a file of its own.
+                let base = FxTable::load_str(&shipped, &[]).unwrap();
+                let bytes = |t: &FxTable, name: &str| {
+                    let m = gm_model::manifest::Manifest {
+                        inks: t.ink_entries(),
+                        fx: t.entries(),
+                        points: t.points.clone(),
+                        ..Default::default()
+                    };
+                    let encoded = m.encode();
+                    // (GM_FX_OUT=DIR keeps the records, to pack them and see.)
+                    if let Ok(dir) = std::env::var("GM_FX_OUT") {
+                        std::fs::write(std::path::Path::new(&dir).join(name), &encoded).unwrap();
+                    }
+                    encoded.len()
+                };
+                let (all, verbs) = (bytes(&table, "all.gmc"), bytes(&base, "verbs.gmc"));
+                println!(
+                    "{path}: in the manifest: {} bytes ({} with the verbs' recipes, which are {})",
+                    all.saturating_sub(if alone { 0 } else { verbs }),
+                    all,
+                    verbs
                 );
             }
             Err(problems) => {
