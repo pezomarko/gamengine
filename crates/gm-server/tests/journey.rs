@@ -461,8 +461,8 @@ async fn a_joiner_is_told_its_journey() {
 /// START.md 5, end to end over the real protocol: a new character walks from the Yard's
 /// gateway to a sparring master and beats him with its own hand. Its first blow is the
 /// trial `arrival`; the master's fall is the trial `yard`, told once the hub has it, as
-/// facts (`TrialResult`: the first pass, all of the work its own, the 30 silver the hub
-/// paid), and then what it opened (`Unlocked`: the second move). The other masters are
+/// facts (`TrialResult`: the first pass, all of the work its own, the silver the hub
+/// paid: one, at the owner's scale of 2026-12-24, ECONOMY.md 12; it was 30), and then what it opened (`Unlocked`: the second move). The other masters are
 /// the same trial again: passed, not the first, nothing paid.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
@@ -514,12 +514,12 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
     );
     // On the hub's books: the first blow and the Yard, and the Yard's pay, once.
     assert_eq!(report.trials, [ARRIVAL, "yard"]);
-    assert_eq!(report.coin, 30);
+    assert_eq!(report.coin, 1);
     // Told as facts, the first pass first.
     let yards: Vec<_> = b.results.iter().filter(|r| r.key == "yard").collect();
     let first = yards.first().expect("a verdict on the Yard");
     assert!(first.passed && first.first, "{first:?}");
-    assert_eq!(first.reward.coin, 30);
+    assert_eq!(first.reward.coin, 1);
     assert_eq!((first.own_part, first.last_blow), (1000, true));
     assert!(first.helpers.is_empty() && first.failure.is_none());
     for again in &yards[1..] {

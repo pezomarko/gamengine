@@ -211,7 +211,7 @@ fn what_a_body_arrives_with_is_what_the_hub_grants() {
                 fps.then(|| ("ball".into(), 30)),
                 "{key} in {mode:?}"
             );
-            assert_eq!(a.purse, 20);
+            assert_eq!(a.purse, 2);
         }
     }
 }

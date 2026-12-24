@@ -247,7 +247,8 @@ fn a_lone_player_with_three_companions_clears_the_dungeon() {
             &["core/iron", "frame/ash", "catalyst/basalt"],
             "seed {seed}"
         );
-        assert_eq!(*coin, 30, "seed {seed}");
+        // (Two silver since 2026-12-24, the owner's scale, ECONOMY.md 12; it was 30.)
+        assert_eq!(*coin, 2, "seed {seed}");
         assert!(!o.passed("warden"), "seed {seed}: {:?}", o.trials);
         // A leader who stayed back and commanded passes the leader's trial and no other.
         if o.party_deaths <= 1 && secs <= 300 {

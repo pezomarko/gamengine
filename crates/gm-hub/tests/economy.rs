@@ -1442,8 +1442,9 @@ async fn the_smith_sells_and_the_forge_charges() {
         econ.smith_buy(p, "nothing", 5).await,
         Err(EconError::Invalid(_))
     ));
-    // Without the coin nothing is made.
-    let poor = player(&econ, 3).await;
+    // Without the coin nothing is made. (One silver: under the cheapest part and under
+    // the forge's fee, which is two at the owner's scale of 2026-12-24, ECONOMY.md 12.)
+    let poor = player(&econ, 1).await;
     assert_eq!(
         econ.smith_buy(poor, "core/iron", 15).await,
         Err(EconError::Insufficient)
@@ -1464,11 +1465,12 @@ async fn the_smith_sells_and_the_forge_charges() {
             "a craft needs exactly one core and one frame".into()
         ))
     );
-    // The fee is the content's: 40 of edge, 20 silver; one not seen is refused.
+    // The fee is the content's, by the made thing's tier: 40 of edge, the standard, 2
+    // silver (it was 20 by a rule in the code); one not seen is refused.
     let fee = items
         .craft_fee("sword", ["core/iron", "frame/oak"])
         .unwrap();
-    assert_eq!(fee, 20);
+    assert_eq!(fee, 2);
     assert!(matches!(
         econ.forge(p, "sword", &[iron, oak], &items, fee + 1).await,
         Err(EconError::State(_))
@@ -1483,7 +1485,7 @@ async fn the_smith_sells_and_the_forge_charges() {
         .unwrap();
     assert!(has(&econ, p, sword).await);
     assert!(!has(&econ, p, iron).await);
-    assert_eq!(coin(&econ, p).await, 960);
+    assert_eq!(coin(&econ, p).await, 978);
     // Without the coin for the fee the parts stay parts.
     let c = component(&econ, poor, "core/iron").await;
     let f = component(&econ, poor, "frame/oak").await;
@@ -1492,7 +1494,7 @@ async fn the_smith_sells_and_the_forge_charges() {
         Err(EconError::Insufficient)
     );
     assert!(has(&econ, poor, c).await && has(&econ, poor, f).await);
-    assert_eq!(coin(&econ, poor).await, 3);
+    assert_eq!(coin(&econ, poor).await, 1);
     assert_eq!(econ.audit().await.unwrap(), 0, "the ledger balances");
 }
 
@@ -1620,9 +1622,10 @@ async fn the_ladder_opens_its_cells_in_order() {
     sound(&econ).await;
 }
 
-/// START.md 5: a stage pays once, at its first pass: the Yard 30 silver; the Hall 20
-/// silver, 3 kits (to the stack's cap) and the shot of the firearm in hand filled. A
-/// pass reported again pays nothing and keeps the faster time; the books stay sound.
+/// START.md 5: a stage pays once, at its first pass: the Yard 1 silver; the Hall 2
+/// silver, 3 kits (to the stack's cap) and the shot of the firearm in hand filled (30
+/// and 20 silver until the owner's scale of 2026-12-24, ECONOMY.md 12). A pass reported
+/// again pays nothing and keeps the faster time; the books stay sound.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_stage_pays_its_reward_once() {
     use gm_core::build::Reward;
@@ -1651,11 +1654,11 @@ async fn a_stage_pays_its_reward_once() {
     assert_eq!(
         yard.paid,
         Reward {
-            coin: 30,
+            coin: 1,
             ..Reward::default()
         }
     );
-    assert_eq!(coin(&econ, me).await, 30);
+    assert_eq!(coin(&econ, me).await, 1);
     // Again, faster: nothing more, and the faster time is the one kept.
     let again = econ
         .pass_trial(me, "yard", "town", 25, |_| None, |_| None)
@@ -1663,7 +1666,7 @@ async fn a_stage_pays_its_reward_once() {
         .unwrap();
     assert!(!again.first);
     assert_eq!(again.paid, Reward::default());
-    assert_eq!(coin(&econ, me).await, 30);
+    assert_eq!(coin(&econ, me).await, 1);
     let secs: i32 =
         sqlx::query_scalar("select secs from trials where character_id = $1 and trial = 'yard'")
             .bind(me)
@@ -1686,13 +1689,13 @@ async fn a_stage_pays_its_reward_once() {
     assert_eq!(
         hall.paid,
         Reward {
-            coin: 20,
+            coin: 2,
             kits: 1,
             ammo: true
         }
     );
     let (silver, items) = econ.inventory(me).await.unwrap();
-    assert_eq!(silver, 50);
+    assert_eq!(silver, 3);
     assert_eq!((stack(&items, "kit"), stack(&items, "ball")), (5, 30));
     let ledger: Vec<(i64, i64)> =
         sqlx::query_as("select amount, ref from coin_ledger where reason = 'journey' order by id")
@@ -1700,7 +1703,7 @@ async fn a_stage_pays_its_reward_once() {
             .await
             .unwrap();
     assert!(
-        ledger.contains(&(30, 2)) && ledger.contains(&(20, 4)),
+        ledger.contains(&(1, 2)) && ledger.contains(&(2, 4)),
         "{ledger:?}"
     );
     // A melee character with nothing: the three kits in a new stack, and no shot.
@@ -1712,7 +1715,7 @@ async fn a_stage_pays_its_reward_once() {
     assert_eq!(
         hall.paid,
         Reward {
-            coin: 20,
+            coin: 2,
             kits: 3,
             ammo: false
         }
@@ -1729,12 +1732,12 @@ async fn a_stage_pays_its_reward_once() {
     assert_eq!(
         hall.paid,
         Reward {
-            coin: 20,
+            coin: 2,
             kits: 0,
             ammo: false
         }
     );
-    assert_eq!(coin(&econ, full).await, 20);
+    assert_eq!(coin(&econ, full).await, 2);
     assert_eq!(stack(&econ.inventory(full).await.unwrap().1, "kit"), 5);
     // A trial that is no stage's pays nothing.
     let role = econ

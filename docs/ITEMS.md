@@ -544,16 +544,45 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   item); a fee that is not the content's fee now is refused ("the fee changed: look
   again"), as a stall's price is. Answered `ForgeResult`, always; the slots empty, the
   inventory is asked for again.
-- **The fee** (`gm-content`: `craft_fee`): one silver per two per mille of the craft's
-  whole edge, five at least: a plain iron sword on oak (40) costs 20 silver to forge, the
-  best craft (195) 98. Proposed; tuned with the prices.
+- **The fee** (`gm-content`: `craft_fee`) is the content's, **by the made thing's tier**
+  (2026-12-24): `[[forge]]` rows of `items.toml`, each an `edge` and a `fee`. A craft whose
+  whole edge is a row's `edge` or less, and above the row before, is forged for that row's
+  silver; the rows stand lowest first, cost a silver at least and no less than the row
+  before, and the last reaches the cap on a craft (250), or the content is refused.
+
+  | Whole edge | What is made | Fee | Before |
+  |---|---|---|---|
+  | to 20 | the starter's make: tin on oak | 1 | 10 |
+  | to 40 | the standard: bronze or iron on oak | 2 | 15, 20 |
+  | to 60 | the standard on a better mount (yew 48, ash 55), or with a plain gem | 5 | 21 to 30 |
+  | to 90 | with an element stone; the Warden's own three parts make 85 | 10 | 31 to 45 |
+  | to 140 | steel and ironwood; what a party of people takes from a boss (135) | 50 | 46 to 70 |
+  | to 250 | the best there is (195) | 100 | 71 to 98 |
+
+  *Before, and why it changed.* The fee was a rule in the code: one silver per two per mille
+  of the craft's whole edge, five at least, so a plain iron sword on oak (40) cost 20 silver
+  to forge and the best craft (195) 98; "proposed; tuned with the prices". On 2026-12-24 the
+  owner set the scale (ECONOMY.md 12.1: "20 silver should be a lot in game, rewards should be
+  more like 1-2 silver"): a newcomer's first hour ends with 7 silver, and gear in the first
+  days is forged from found parts. Twenty silver for the standard sword was three hours of
+  that; forty-three for the Warden's own drop, six. The first four rows are set at that
+  scale, about a tenth of what the made thing is worth. The last two keep the size the old
+  rule gave them and wait for the owner with the dear parts' prices. Rejected: one fee for
+  everything (a silver on the best craft is no sink, twenty on a tin dagger is a wall); a
+  share of the parts' prices (it would tie the fee to prices that are not tuned, and a share
+  of a few silver rounds to nothing). Known wart of tiers by edge: a ring of an element stone
+  and two opals is 90 too, and is forged for the Warden's row's 10 (45 before).
+- **The smith's prices are not at that scale yet** (the owner, the same day: "current NPCs
+  selling stuff is just proof of concept"). ECONOMY.md 12.1 lists each beside what the scale
+  would make it; the cheap parts (tin, bronze, iron, oak: 5 to 15) are in it as they stand.
 - The wire: protocol v27 (`SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`), hub v20
   (`Smithy`, `CraftView`, `Ware`, `CraftTemplate`, the two zone ops), player v14, content
   v21 (`role`, `price`). Gates: `smithy::` tests (the shop buys the picked ware, the
   forge fills slots by click and asks what they make, both screens whole at every
   size); `tests/economy.rs` (the smith sells and the forge charges, the ledger balances);
   `scripts/check-smithy.sh --desktop` (a buyer by the smith buys iron and oak, then at
-  the forge makes a sword of them for the fee, with 1080p captures).
+  the forge makes a sword of them for the fee, 2 silver since 2026-12-24, with 1080p
+  captures; 22 silver burned in all).
 
 ## 7. Budgets and acceptance (PLAN.md 11.8 Phase 11)
 

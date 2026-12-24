@@ -1781,7 +1781,9 @@ mod tests {
         }
         let stage = |key: &str| pack.stages.iter().find(|s| s.key == key).unwrap();
         assert_eq!(stage("yard").opens, opens::SECOND);
-        assert_eq!(stage("yard").reward.coin, 30);
+        // The coin at the owner's scale of 2026-12-24 (ECONOMY.md 12): the Yard 1 and the
+        // Hall 2 (30 and 20 before), the purse 2 (20), the Warden's drop 2 (30).
+        assert_eq!(stage("yard").reward.coin, 1);
         assert_eq!(stage("gate").opens, opens::SPELL);
         let hall = stage("hall");
         assert_eq!(
@@ -1791,7 +1793,7 @@ mod tests {
                 hall.reward.kits,
                 hall.reward.ammo
             ),
-            (0, 20, 3, true)
+            (0, 2, 3, true)
         );
         assert_eq!(stage("rite").opens, opens::SIGNATURE | opens::ARENA);
         // The acts are passed by no encounter's clearing.
@@ -1880,7 +1882,7 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{}: {e}", b.key));
         }
         let start = &pack.start;
-        assert_eq!((start.purse, start.kits), (20, 3));
+        assert_eq!((start.purse, start.kits), (2, 3));
         assert_eq!(start.make, ["core/tin", "frame/oak"]);
         assert_eq!(start.fps_weapon, "musket");
         assert_eq!(items.stack(&start.fps_ammo).map(|(cap, _)| cap), Some(30));
