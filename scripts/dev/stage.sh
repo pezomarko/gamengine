@@ -211,7 +211,9 @@ run_one() { # script, out, name
     "${REST[@]}") >"$out/$name.log" 2>&1 || rc=$?
   RUN_SECS="$(since "$t0")"
   xvfb_down
-  [[ -n "$TAUGHT" ]] && /usr/bin/grep '^taught' "$settings" >"$TAUGHT"
+  if [[ -n "$TAUGHT" ]] && /usr/bin/grep -q '^taught' "$settings"; then
+    /usr/bin/grep '^taught' "$settings" >"$TAUGHT"
+  fi
   local shots=() s
   while read -r s; do shots+=("$out/$s.png"); done < <(sed -n 's/^ui-script: shot //p' "$out/$name.log")
   if [[ ${#shots[@]} -gt 0 ]]; then python3 -c "$PACK" "${shots[@]}" || rc=1; fi
