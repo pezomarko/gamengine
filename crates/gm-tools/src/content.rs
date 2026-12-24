@@ -685,6 +685,8 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     let looks = Looks::load_dir(dir).map_err(|e| anyhow!("{e}"))?;
     // The sound sets (CONTENT.md 3, SOUND.md 2.1): every set a row names, and the verbs'.
     let sounds = gm_content::sounds::SoundSets::load_dir(dir, &looks.abilities);
+    // The effect recipes (CONTENT.md 3, LOOK.md 13.14): every recipe a row names, the verbs'.
+    let recipes = gm_content::fx::FxTable::load_dir(dir, &looks.abilities);
     let content_version: u32 = std::fs::read_to_string(dir.join("VERSION"))
         .with_context(|| {
             format!(
@@ -710,6 +712,10 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         problems.extend(p);
         Default::default()
     });
+    // (Checked here; the manifest carries them from its format 11 on.)
+    if let Err(p) = recipes {
+        problems.extend(p);
+    }
 
     // Props, from the templates (with their fits) and the abilities (bare, no fit). An
     // armour's model is its overlay (CONTENT.md 3.3), not a prop: built below.
@@ -2856,6 +2862,28 @@ mod tests {
         let table = std::fs::read_to_string(sources().join("sounds.toml")).unwrap()
             + "\n[[set]]\nkey = \"firebolt\"\ncast = { patch = \"not_a_patch\" }\n";
         std::fs::write(dir.join("sounds.toml"), table).unwrap();
+        let err = build(&dir).err().expect("refused");
+        assert!(err.to_string().contains("1 problem(s)"), "{err:#}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// CONTENT.md 5.1: a recipe that names what does not exist fails the build (the
+    /// sentences that name the rows are gm-content's, and its tests hold each).
+    #[cfg(unix)]
+    #[test]
+    fn a_recipe_s_unknown_name_fails_the_build() {
+        let dir = std::env::temp_dir().join(format!("gm-fx-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for entry in std::fs::read_dir(sources()).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_name() != "fx.toml" {
+                std::os::unix::fs::symlink(entry.path(), dir.join(entry.file_name())).unwrap();
+            }
+        }
+        let table = std::fs::read_to_string(sources().join("fx.toml")).unwrap()
+            + "\n[[fx]]\nkey = \"firebolt\"\n[fx.impact]\nlasts = 0.3\nlayers = [{ shape = \"sphere\", at = \"impact\" }]\n";
+        std::fs::write(dir.join("fx.toml"), table).unwrap();
         let err = build(&dir).err().expect("refused");
         assert!(err.to_string().contains("1 problem(s)"), "{err:#}");
         let _ = std::fs::remove_dir_all(&dir);

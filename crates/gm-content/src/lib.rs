@@ -4,6 +4,7 @@
 //! compiled pack over the wire.
 #![forbid(unsafe_code)]
 
+pub mod fx;
 pub mod item_words;
 pub mod items;
 pub mod looks;
@@ -262,6 +263,9 @@ pub(crate) struct AbilityToml {
     pub(crate) prop: Option<String>,
     #[serde(default)]
     pub(crate) sound: Option<String>,
+    /// Its effect recipe (CONTENT.md 3, FEEL.md 4): a key of `fx.toml`. Read by `looks`.
+    #[serde(default)]
+    pub(crate) fx: Option<String>,
     /// A secondary's weapons (BODIES.md 3.6): the props whose weapon brings it as its
     /// second move. Read by `looks`, not compiled.
     #[serde(default)]

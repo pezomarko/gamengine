@@ -106,7 +106,10 @@ refuses a name it does not know. Patches stay code, synthesised at start, pinned
 the same bytes in the native and the browser build (docs/SOUND.md 1.2). The sound sets are
 built (2026-12-24, AP5): `assets/content/sounds.toml`, a line a beat (SOUND.md 2.1); a row
 without `sound` is heard by its verbs' sets, which are the sound of before the table, and the
-client's cues of today (SOUND.md 3) are those sets' beats. Effects stay unlit
+client's cues of today (SOUND.md 3) are those sets' beats. The effect recipes are built the
+same way (2026-12-24, AP8): `assets/content/fx.toml`, a sub-table a beat and a line a layer
+(LOOK.md 13.14); a row without `fx` is drawn by its verbs' recipes, which are the look of before
+the table, to the bit. Effects stay unlit
 triangles (docs/LOOK.md 13) unless this document argues for more with a frame cost. Clips
 come from the two CC0 libraries or are keyed on the rig (docs/MODELS.md 9). The ability in
 use is already known to every client while it is wound up, swung, recovered or cast, so

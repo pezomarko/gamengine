@@ -54,6 +54,9 @@ assets/content/
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
+  fx.toml                     the effect recipes and their inks: what each beat of an ability
+                              draws, and the verbs' recipes a row without `fx` is drawn by
+                              (3, LOOK.md 13.14)
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
     props/<key>.glb           a thing held: sword, dagger, hammer, staff, crossbow, musket
@@ -99,6 +102,7 @@ each the key of a file in 2:
 | | `gun_melee` | `true` on a melee primary a gun build may hold (the knife held as the weapon, MODES.md 2) |
 | | `prop` | the prop drawn in the hand while this ability is the primary and nothing is worn (a sword build with no sword still swings one) |
 | | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. No row names one yet |
+| | `fx` | the key of its effect recipe in `fx.toml` (LOOK.md 13.14, since 2026-12-24): what each of its beats draws, from the row's own reach, arc, radius, times and element; absent: the recipes of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's look. No row names one yet |
 | `[[template]]` (items) | `model` | `models/props/<model>.glb`, drawn in the hand of whoever wears an item of this template; for an armour, `models/armour/<model>_<frame>.glb`, its overlay (3.3) |
 | | `icon` | absent: baked from `model` (5.3); absent both: a glyph of the template's kind |
 | | `held` | `right` (default), `left`, `either` (the right, or the left beside another: ITEMS.md 2), `two` (both hands, EQUIPMENT.md 3: content v10), `back`: which `prop_*` bone (MODELS.md 2) |
@@ -682,7 +686,11 @@ size its place wants; every font is a file the tool can rasterise and is listed 
 manifest in the tree); since 2026-12-24 every ability's `sound` names a set of `sounds.toml`,
 the table has the six verbs' sets, and every set's beats, fields, patches, places and numbers
 are ones SOUND.md 2.1 knows, each refusal a sentence that names its row
-(`gm_content::sounds`, whose tests hold every one). Every violation is listed, then it fails.
+(`gm_content::sounds`, whose tests hold every one); and every ability's `fx` names a recipe of
+`fx.toml`, the table has the six verbs' recipes, and every recipe's `like`, beats, layers,
+shapes, anchors, inks, terms and numbers are ones LOOK.md 13.14 knows, read by the reader the
+client draws with (`gm_model::fx`), each refusal a sentence that names its recipe, beat and
+layer (`gm_content::fx`, whose tests hold every one). Every violation is listed, then it fails.
 
 ### 5.2 `build`
 

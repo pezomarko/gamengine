@@ -1,0 +1,981 @@
+//! The effect recipes (CONTENT.md 3 and 5.1, LOOK.md 13.14, FEEL.md 4): `fx.toml`, the inks
+//! and a recipe to a key, a sub-table to each beat the recipe dresses. An ability's row
+//! names its recipe with `fx`; a row without one is drawn by the recipes of its verbs,
+//! `verb/<verb>` (`gm_model::sound::VERBS`), which the table must have, so that what is
+//! drawn today is the table's and not a special case in the client. A layer is read by the
+//! reader the client draws with (`gm_model::fx::Layer::parse`); this check adds what only
+//! the table knows: that every recipe a row names, every ink a layer names and every
+//! recipe another is `like` is there. Every problem is listed, each in a sentence that
+//! names its row.
+
+use std::path::Path;
+
+use gm_model::fx::{Beat, Chosen, Layer, Term, linear};
+use gm_model::sound::VERBS;
+
+use crate::looks::{AbilityLook, valid_key};
+
+/// The table, in the content directory.
+pub const FILE: &str = "fx.toml";
+/// How many recipes one may be `like`, one after another.
+pub const MAX_LIKES: usize = 4;
+
+/// An ink: its key and its three tones in linear light, as a vertex takes them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InkRow {
+    pub key: String,
+    pub core: [f32; 3],
+    pub main: [f32; 3],
+    pub edge: [f32; 3],
+}
+
+/// A layer as the table has it (its fields in text, lists joined by ` | `) and as read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayerRow {
+    pub fields: Vec<(String, String)>,
+    pub layer: Layer,
+}
+
+/// What a beat of a recipe draws: its layers in order; a moment's time.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BeatRow {
+    pub beat: Beat,
+    pub lasts: Option<(String, Term)>,
+    pub layers: Vec<LayerRow>,
+}
+
+/// A recipe: its key, the recipe whose beats it has where it names none of its own, and
+/// its beats.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recipe {
+    pub key: String,
+    pub like: Option<String>,
+    pub beats: Vec<BeatRow>,
+}
+
+/// The table: its inks and its recipes, in its order.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FxTable {
+    pub inks: Vec<InkRow>,
+    pub recipes: Vec<Recipe>,
+}
+
+/// A TOML value as a field's text: a string as it is, a number in its shortest form, a
+/// list's values joined by ` | `.
+fn text_of(v: &toml::Value) -> Option<String> {
+    match v {
+        toml::Value::String(s) => Some(s.clone()),
+        toml::Value::Integer(i) => Some(i.to_string()),
+        toml::Value::Float(f) if f.is_finite() => Some(f.to_string()),
+        toml::Value::Array(values) => values
+            .iter()
+            .map(|v| match v {
+                toml::Value::Array(_) => None,
+                v => text_of(v),
+            })
+            .collect::<Option<Vec<String>>>()
+            .map(|v| v.join(" | ")),
+        _ => None,
+    }
+}
+
+/// An ink's tone: three numbers, sRGB 0 to 255 or linear 0 to 1.
+fn tone_of(
+    owner: &str,
+    name: &str,
+    v: &toml::Value,
+    lin: bool,
+    problems: &mut Vec<String>,
+) -> Option<[f32; 3]> {
+    let most = if lin { 1.0 } else { 255.0 };
+    let rgb: Option<Vec<f32>> = v.as_array().filter(|a| a.len() == 3).and_then(|a| {
+        a.iter()
+            .map(|c| {
+                text_of(c)
+                    .and_then(|t| t.parse::<f32>().ok())
+                    .filter(|c| (0.0..=most).contains(c))
+            })
+            .collect()
+    });
+    match rgb {
+        Some(c) => {
+            let c = [c[0], c[1], c[2]];
+            Some(if lin { c } else { linear(c) })
+        }
+        None => {
+            problems.push(format!(
+                "{owner}: {name} {v} is not three numbers from 0 to {most} (red, green, blue{})",
+                if lin { ", in linear light" } else { ", sRGB" }
+            ));
+            None
+        }
+    }
+}
+
+fn ink_of(i: usize, row: &toml::Value, problems: &mut Vec<String>) -> Option<InkRow> {
+    let Some(row) = row.as_table() else {
+        problems.push(format!("{FILE}: ink {}: a row is a table", i + 1));
+        return None;
+    };
+    let Some(key) = row.get("key").and_then(|k| k.as_str()) else {
+        problems.push(format!(
+            "{FILE}: ink {} has no `key`: a layer names its ink by it",
+            i + 1
+        ));
+        return None;
+    };
+    let owner = format!("{FILE}: ink {key}");
+    if !valid_key(key) {
+        problems.push(format!(
+            "{FILE}: ink `{key}`: the key is not a key (lowercase letters, digits, `_`, one `/`)"
+        ));
+        return None;
+    }
+    if Chosen::named(key).is_some() {
+        problems.push(format!(
+            "{owner}: `{key}` is what chooses an ink (its inks are `{key}/...`), not an ink's key"
+        ));
+        return None;
+    }
+    for k in row.keys() {
+        if !["key", "light", "core", "main", "edge"].contains(&k.as_str()) {
+            problems.push(format!(
+                "{owner}: `{k}` is no field of an ink (key, light, core, main, edge)"
+            ));
+        }
+    }
+    let lin = match row.get("light").map(|l| l.as_str()) {
+        None | Some(Some("srgb")) => false,
+        Some(Some("linear")) => true,
+        Some(_) => {
+            problems.push(format!(
+                "{owner}: light {} is neither \"srgb\" (0 to 255, converted once to linear \
+                 light) nor \"linear\" (as a vertex takes it)",
+                row["light"]
+            ));
+            false
+        }
+    };
+    let Some(main) = row.get("main") else {
+        problems.push(format!("{owner}: no `main`: an ink has its main tone"));
+        return None;
+    };
+    let main = tone_of(&owner, "main", main, lin, problems);
+    let mut tone = |name: &str| match row.get(name) {
+        None => main,
+        Some(v) => tone_of(&owner, name, v, lin, problems),
+    };
+    let (core, edge) = (tone("core"), tone("edge"));
+    Some(InkRow {
+        key: key.to_string(),
+        core: core?,
+        main: main?,
+        edge: edge?,
+    })
+}
+
+/// One beat of a recipe: its sub-table.
+fn beat_of(
+    recipe: &str,
+    name: &str,
+    v: &toml::Value,
+    problems: &mut Vec<String>,
+) -> Option<BeatRow> {
+    let Some(beat) = Beat::named(name) else {
+        problems.push(format!(
+            "{FILE}: recipe {recipe}: `{name}` is no beat (the beats: {}) and no field of a \
+             recipe (key, like)",
+            Beat::ALL.map(Beat::name).join(", ")
+        ));
+        return None;
+    };
+    let owner = format!("{FILE}: recipe {recipe}, beat {name}");
+    let Some(t) = v.as_table() else {
+        problems.push(format!(
+            "{owner}: a beat is a table: [fx.{name}] with its `layers` (and a moment's `lasts`)"
+        ));
+        return None;
+    };
+    for k in t.keys() {
+        if !["lasts", "layers"].contains(&k.as_str()) {
+            problems.push(format!(
+                "{owner}: `{k}` is no field of a beat (lasts, layers)"
+            ));
+        }
+    }
+    let lasts = match (t.get("lasts"), beat.lasting()) {
+        (None, true) => None,
+        (None, false) => {
+            problems.push(format!(
+                "{owner}: no `lasts`: a moment says how long what it draws stays, in seconds"
+            ));
+            None
+        }
+        (Some(_), true) => {
+            problems.push(format!(
+                "{owner}: `lasts` is a moment's: this beat's look lasts as long as what it dresses"
+            ));
+            None
+        }
+        (Some(v), false) => match text_of(v) {
+            Some(text) => match gm_model::fx::lasts(&text, beat) {
+                Ok(term) => Some((text, term)),
+                Err(p) => {
+                    problems.push(format!("{owner}: {p}"));
+                    None
+                }
+            },
+            None => {
+                problems.push(format!("{owner}: lasts {v} is not seconds or a term"));
+                None
+            }
+        },
+    };
+    let mut layers = Vec::new();
+    match t.get("layers") {
+        Some(toml::Value::Array(rows)) => {
+            for (i, row) in rows.iter().enumerate() {
+                let Some(row) = row.as_table() else {
+                    problems.push(format!("{owner}, layer {}: a layer is a table", i + 1));
+                    continue;
+                };
+                let shape = row.get("shape").and_then(|s| s.as_str()).unwrap_or("?");
+                let owner = format!("{owner}, layer {} ({shape})", i + 1);
+                let mut fields = Vec::new();
+                for (k, v) in row {
+                    match text_of(v) {
+                        Some(text) => fields.push((k.clone(), text)),
+                        None => problems.push(format!(
+                            "{owner}: {k} {v} is not a word, a number or a list of them"
+                        )),
+                    }
+                }
+                if fields.len() != row.len() {
+                    continue;
+                }
+                let pairs: Vec<(&str, &str)> = fields
+                    .iter()
+                    .map(|(k, v)| (k.as_str(), v.as_str()))
+                    .collect();
+                // (A moment whose `lasts` is wrong is said once, above.)
+                let spanned = lasts.is_some() || !beat.lasting();
+                match Layer::parse(&pairs, beat, spanned) {
+                    Ok(layer) => layers.push(LayerRow { fields, layer }),
+                    Err(p) => problems.push(format!("{owner}: {p}")),
+                }
+            }
+        }
+        Some(v) => problems.push(format!(
+            "{owner}: layers is a list of layers, each a table, not {v}"
+        )),
+        None => problems.push(format!(
+            "{owner}: no `layers`: a beat says what it draws (a beat that draws nothing is left out)"
+        )),
+    }
+    Some(BeatRow {
+        beat,
+        lasts,
+        layers,
+    })
+}
+
+impl FxTable {
+    /// `fx.toml` of a content directory, read and checked against its abilities' rows.
+    pub fn load_dir(dir: &Path, abilities: &[AbilityLook]) -> Result<FxTable, Vec<String>> {
+        let path = dir.join(FILE);
+        let text = std::fs::read_to_string(&path).map_err(|e| {
+            vec![format!(
+                "{}: {e} (the effect recipes: a row without `fx` is drawn by the recipe of its verb)",
+                path.display()
+            )]
+        })?;
+        FxTable::load_str(&text, abilities)
+    }
+
+    /// The table read and checked: every ink, recipe, beat, layer, field and number, the
+    /// verbs' recipes there, every recipe a row of `abilities` names. Every problem is
+    /// listed.
+    pub fn load_str(text: &str, abilities: &[AbilityLook]) -> Result<FxTable, Vec<String>> {
+        let doc: toml::Table = toml::from_str(text).map_err(|e| vec![format!("{FILE}: {e}")])?;
+        let mut problems = Vec::new();
+        let mut table = FxTable::default();
+        for (k, _) in doc
+            .iter()
+            .filter(|(k, _)| !["ink", "fx"].contains(&k.as_str()))
+        {
+            problems.push(format!(
+                "{FILE}: `{k}` is no part of the table: its rows are `[[ink]]` and `[[fx]]`"
+            ));
+        }
+        let rows = |name: &str, problems: &mut Vec<String>| -> Vec<toml::Value> {
+            match doc.get(name) {
+                None => Vec::new(),
+                Some(toml::Value::Array(rows)) => rows.clone(),
+                Some(_) => {
+                    problems.push(format!("{FILE}: `{name}` is a list of rows: `[[{name}]]`"));
+                    Vec::new()
+                }
+            }
+        };
+        for (i, row) in rows("ink", &mut problems).iter().enumerate() {
+            if let Some(ink) = ink_of(i, row, &mut problems) {
+                if table.ink(&ink.key).is_some() {
+                    problems.push(format!(
+                        "{FILE}: ink {}: two inks have this key; a key is one ink's",
+                        ink.key
+                    ));
+                } else {
+                    table.inks.push(ink);
+                }
+            }
+        }
+        for (i, row) in rows("fx", &mut problems).iter().enumerate() {
+            let Some(row) = row.as_table() else {
+                problems.push(format!("{FILE}: recipe {}: a row is a table", i + 1));
+                continue;
+            };
+            let Some(key) = row.get("key").and_then(|k| k.as_str()) else {
+                problems.push(format!(
+                    "{FILE}: recipe {} has no `key`: an ability's row names its recipe by it",
+                    i + 1
+                ));
+                continue;
+            };
+            if !valid_key(key) {
+                problems.push(format!(
+                    "{FILE}: recipe `{key}`: the key is not a key (lowercase letters, digits, \
+                     `_`, one `/`)"
+                ));
+                continue;
+            }
+            if table.get(key).is_some() {
+                problems.push(format!(
+                    "{FILE}: recipe {key}: two recipes have this key; a key is one recipe's"
+                ));
+                continue;
+            }
+            if let Some(verb) = key.strip_prefix("verb/")
+                && !VERBS.contains(&verb)
+            {
+                problems.push(format!(
+                    "{FILE}: recipe {key}: `{verb}` is no verb ({}): a `verb/` recipe is one verb's",
+                    VERBS.join(", ")
+                ));
+            }
+            let like = match row.get("like") {
+                None => None,
+                Some(toml::Value::String(like)) => Some(like.clone()),
+                Some(v) => {
+                    problems.push(format!(
+                        "{FILE}: recipe {key}: like {v} is not a recipe's key"
+                    ));
+                    None
+                }
+            };
+            let mut beats: Vec<BeatRow> = Vec::new();
+            for (name, v) in row
+                .iter()
+                .filter(|(k, _)| !["key", "like"].contains(&k.as_str()))
+            {
+                if let Some(beat) = beat_of(key, name, v, &mut problems) {
+                    beats.push(beat);
+                }
+            }
+            // (The contract's order of the beats, not TOML's.)
+            beats.sort_by_key(|b| b.beat as u8);
+            table.recipes.push(Recipe {
+                key: key.to_string(),
+                like,
+                beats,
+            });
+        }
+        table.check(abilities, &mut problems);
+        if problems.is_empty() {
+            Ok(table)
+        } else {
+            Err(problems)
+        }
+    }
+
+    /// What only the whole table can say: every `like` leads somewhere and ends, every ink
+    /// a layer names is there (all of a chooser's), the verbs have their recipes, every
+    /// row's `fx` is one.
+    fn check(&self, abilities: &[AbilityLook], problems: &mut Vec<String>) {
+        for r in &self.recipes {
+            let mut seen = vec![r.key.as_str()];
+            let mut at = r;
+            while let Some(like) = &at.like {
+                let Some(next) = self.get(like) else {
+                    problems.push(format!(
+                        "{FILE}: recipe {}: like `{like}` is no recipe of the table",
+                        at.key
+                    ));
+                    break;
+                };
+                if seen.contains(&next.key.as_str()) || seen.len() > MAX_LIKES {
+                    problems.push(format!(
+                        "{FILE}: recipe {}: its `like` comes back to itself, or goes through more \
+                         than {MAX_LIKES} recipes ({} then {like})",
+                        r.key,
+                        seen.join(", then ")
+                    ));
+                    break;
+                }
+                seen.push(&next.key);
+                at = next;
+            }
+            for b in &r.beats {
+                for (i, l) in b.layers.iter().enumerate() {
+                    for ink in &l.layer.ink {
+                        let missing: Vec<String> = match ink.chosen {
+                            None => vec![ink.key.clone()],
+                            Some(chosen) => chosen.inks(),
+                        }
+                        .into_iter()
+                        .filter(|k| self.ink(k).is_none())
+                        .collect();
+                        if let Some(first) = missing.first() {
+                            let why = match ink.chosen {
+                                None => String::new(),
+                                Some(c) => format!(
+                                    " (`{}` chooses among {})",
+                                    c.name(),
+                                    c.inks().join(", ")
+                                ),
+                            };
+                            let p = format!(
+                                "{FILE}: recipe {}, beat {}, layer {} ({}): ink `{first}` is no ink of \
+                                 the table{why}",
+                                r.key,
+                                b.beat.name(),
+                                i + 1,
+                                l.layer.shape.name()
+                            );
+                            if !problems.contains(&p) {
+                                problems.push(p);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for verb in VERBS {
+            let key = format!("verb/{verb}");
+            if self.get(&key).is_none() {
+                problems.push(format!(
+                    "{FILE}: no recipe {key}: an ability whose row names no `fx` is drawn by the \
+                     recipe of the verb that makes each beat"
+                ));
+            }
+        }
+        for a in abilities {
+            if let Some(fx) = &a.fx
+                && self.get(fx).is_none()
+            {
+                problems.push(format!(
+                    "ability {}: fx `{fx}` is no recipe of {FILE}",
+                    a.key
+                ));
+            }
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<&Recipe> {
+        self.recipes.iter().find(|r| r.key == key)
+    }
+
+    pub fn ink(&self, key: &str) -> Option<&InkRow> {
+        self.inks.iter().find(|i| i.key == key)
+    }
+
+    /// The beat a recipe draws: its own, or the one of the recipe it is like.
+    pub fn beat(&self, key: &str, beat: Beat) -> Option<&BeatRow> {
+        let mut at = self.get(key)?;
+        for _ in 0..=MAX_LIKES {
+            if let Some(b) = at.beats.iter().find(|b| b.beat == beat) {
+                return Some(b);
+            }
+            at = self.get(at.like.as_deref()?)?;
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_model::fx::{Anchor, Row, Shape};
+
+    /// The least a table of a test begins with: the inks today's recipes are drawn in and
+    /// a recipe for every verb.
+    const LEAST: &str = r#"
+[[ink]]
+key = "spark"
+light = "linear"
+core = [1.0, 1.0, 0.9]
+main = [1.0, 0.95, 0.7]
+edge = [1.0, 0.8, 0.3]
+[[ink]]
+key = "fire"
+core = [255, 220, 140]
+main = [240, 105, 25]
+edge = [140, 30, 10]
+[[fx]]
+key = "base"
+[fx.hit]
+lasts = 0.22
+layers = [{ shape = "glint", at = "hit", r = "3 + 9 -> 0", ink = "spark.C", fade = "1 -> 0" }]
+[[fx]]
+key = "verb/melee_arc"
+like = "base"
+[[fx]]
+key = "verb/projectile"
+like = "base"
+[[fx]]
+key = "verb/area_effect"
+like = "base"
+[[fx]]
+key = "verb/apply_status"
+like = "base"
+[[fx]]
+key = "verb/move_self"
+like = "base"
+[[fx]]
+key = "verb/guard"
+like = "base"
+"#;
+
+    fn rows(fx: Option<&str>) -> Vec<AbilityLook> {
+        vec![
+            AbilityLook {
+                key: "sword".into(),
+                ..Default::default()
+            },
+            AbilityLook {
+                key: "firebolt".into(),
+                fx: fx.map(str::to_string),
+                ..Default::default()
+            },
+        ]
+    }
+
+    fn load(more: &str, fx: Option<&str>) -> Result<FxTable, Vec<String>> {
+        FxTable::load_str(&format!("{LEAST}{more}"), &rows(fx))
+    }
+
+    /// What a refused table says: a problem that names `row` and says `what`.
+    fn refused(more: &str, fx: Option<&str>, row: &str, what: &str) {
+        let problems = load(more, fx).expect_err(more);
+        assert!(
+            problems.iter().any(|p| p.contains(row) && p.contains(what)),
+            "`{more}`: no problem names {row:?} with {what:?}: {problems:?}"
+        );
+    }
+
+    /// CONTENT.md 3: the shipped table reads, has a recipe for every verb, and every row's
+    /// `fx` names one of its recipes; a verb's recipe has the beats the client drew before
+    /// the table (a blow's wind-up and strike, a bolt's flight, an area lying and landing,
+    /// a hit).
+    #[test]
+    fn the_shipped_table_reads_and_has_every_verb_s_recipe() {
+        let dir =
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+        let looks = crate::looks::Looks::load_dir(dir).unwrap();
+        let table = FxTable::load_dir(dir, &looks.abilities).unwrap_or_else(|p| panic!("{p:#?}"));
+        for verb in VERBS {
+            let key = format!("verb/{verb}");
+            assert!(table.get(&key).is_some(), "{verb}");
+            assert!(table.beat(&key, Beat::Hit).is_some(), "{verb}'s hit");
+        }
+        for (verb, beats) in [
+            ("melee_arc", vec![Beat::Windup, Beat::Strike]),
+            ("projectile", vec![Beat::Travel]),
+            (
+                "area_effect",
+                vec![Beat::Stands, Beat::Release, Beat::Impact],
+            ),
+        ] {
+            for beat in beats {
+                assert!(
+                    table.beat(&format!("verb/{verb}"), beat).is_some(),
+                    "{verb} {beat:?}"
+                );
+            }
+        }
+        // No cast is drawn yet, and no row names a recipe of its own.
+        assert!(table.beat("verb/projectile", Beat::Cast).is_none());
+        assert!(looks.abilities.iter().all(|a| a.fx.is_none()));
+        // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
+        let strike = table.beat("verb/melee_arc", Beat::Strike).unwrap();
+        let sword = Row {
+            active: 0.06,
+            ..Row::default()
+        };
+        let lasts = strike.lasts.as_ref().unwrap().1.at(&sword, 0.0, 0.0);
+        assert_eq!(lasts, 0.10 + 0.24);
+    }
+
+    /// LOOK.md 13.14: a recipe of its own is read layer by layer, each field as written.
+    #[test]
+    fn a_recipe_of_its_own_is_read_layer_by_layer() {
+        let table = load(
+            r#"
+[[fx]]
+key = "firebolt"
+like = "verb/projectile"
+[fx.travel]
+layers = [
+  { shape = "glint", at = "bolt", r = "5 x radius least 2.5", ink = "fire", alpha = 0.35 },
+  { shape = "trail", at = "bolt", length = "0.07 x speed limit 14 96", half = 4.8, ink = ["fire", "fire.C"], alpha = [0, 0.9] },
+]
+[fx.impact]
+lasts = 0.3
+layers = [{ shape = "glint", at = "impact", r = 12, ink = "fire.C", alpha = 0.8, fade = "1 -> 0 out over 0.1" }]
+"#,
+            Some("firebolt"),
+        )
+        .unwrap();
+        let recipe = table.get("firebolt").unwrap();
+        assert_eq!(
+            recipe.beats.iter().map(|b| b.beat).collect::<Vec<_>>(),
+            [Beat::Travel, Beat::Impact]
+        );
+        let travel = table.beat("firebolt", Beat::Travel).unwrap();
+        assert_eq!(travel.layers.len(), 2);
+        let trail = &travel.layers[1].layer;
+        assert_eq!((trail.shape, trail.at), (Shape::Trail, Anchor::Bolt));
+        assert_eq!(trail.alpha, [0.0, 0.9]);
+        // Its own beats, and through `like` its verb's hit (and no cast: nobody has one).
+        assert!(table.beat("firebolt", Beat::Hit).is_some());
+        assert!(table.beat("firebolt", Beat::Cast).is_none());
+        // sRGB in the table, linear light in the manifest.
+        let fire = table.ink("fire").unwrap();
+        assert!((fire.main[0] - 0.871).abs() < 0.001 && (fire.main[2] - 0.010).abs() < 0.001);
+        assert_eq!(table.ink("spark").unwrap().edge, [1.0, 0.8, 0.3]);
+    }
+
+    /// CONTENT.md 5.1: a row that names a recipe the table does not have is refused, by the
+    /// row.
+    #[test]
+    fn an_unknown_recipe_is_refused_by_its_row() {
+        refused(
+            "",
+            Some("fire_bolt"),
+            "ability firebolt",
+            "fx `fire_bolt` is no recipe",
+        );
+    }
+
+    const GLINT: &str = "[[fx]]\nkey = \"firebolt\"\n[fx.impact]\nlasts = 0.3\nlayers = [{ shape = \"glint\", at = \"impact\", r = 12, ink = \"fire\"";
+
+    /// A recipe with one glint of an impact, and `more` among its fields.
+    fn glint(more: &str) -> String {
+        format!("{GLINT}{more} }}]\n")
+    }
+
+    #[test]
+    fn an_unknown_primitive_is_refused_by_its_layer() {
+        refused(
+            &glint("").replace("glint", "sphere"),
+            None,
+            "recipe firebolt, beat impact, layer 1 (sphere)",
+            "shape `sphere` is not a shape",
+        );
+    }
+
+    #[test]
+    fn an_unknown_ink_is_refused_by_its_layer() {
+        refused(
+            &glint("").replace("\"fire\"", "\"flame.C\""),
+            None,
+            "recipe firebolt, beat impact, layer 1 (glint)",
+            "ink `flame` is no ink of the table",
+        );
+        // An ink that is chosen needs every ink it chooses among.
+        refused(
+            &glint("").replace("\"fire\"", "\"side\""),
+            None,
+            "layer 1 (glint)",
+            "ink `side/own` is no ink of the table (`side` chooses among side/own, side/ally, side/foe)",
+        );
+    }
+
+    #[test]
+    fn an_unknown_anchor_is_refused_by_its_layer() {
+        refused(
+            &glint("").replace("\"impact\", r", "\"hand\", r"),
+            None,
+            "recipe firebolt, beat impact, layer 1 (glint)",
+            "at `hand` is not an anchor this beat has",
+        );
+    }
+
+    #[test]
+    fn an_unknown_curve_is_refused_by_its_layer() {
+        refused(
+            &glint(", fade = \"1 -> 0 ease\""),
+            None,
+            "recipe firebolt, beat impact, layer 1 (glint)",
+            "fade `ease` is not a word of a term there",
+        );
+    }
+
+    #[test]
+    fn an_unknown_field_is_refused_by_its_layer() {
+        refused(
+            &glint(", radius = 4"),
+            None,
+            "recipe firebolt, beat impact, layer 1 (glint)",
+            "`radius` is no field of this shape",
+        );
+    }
+
+    #[test]
+    fn a_number_out_of_its_range_is_refused_by_its_layer() {
+        for (more, what) in [
+            (", alpha = 1.2", "alpha 1.2 is not from 0 to 1"),
+            (", lift = 999", "lift 999 is not within 256 units"),
+            (", fade = \"3 -> 0\"", "fade 3 is not from 0 to 1"),
+        ] {
+            refused(&glint(more), None, "layer 1 (glint)", what);
+        }
+        refused(
+            &glint("").replace("r = 12", "r = 9000"),
+            None,
+            "layer 1 (glint)",
+            "r 9000 is not from 0 to 4096 units",
+        );
+        refused(
+            &glint("").replace("lasts = 0.3", "lasts = 99"),
+            None,
+            "recipe firebolt, beat impact",
+            "lasts 99 is not over 0 and at most 30 seconds",
+        );
+    }
+
+    /// The rest of what the check refuses, each with the row it names.
+    #[test]
+    fn every_other_refusal_names_its_row() {
+        let fx = |body: &str| format!("[[fx]]\nkey = \"firebolt\"\n{body}\n");
+        for (more, row, what) in [
+            (
+                fx("[fx.whoosh]\nlayers = []"),
+                "recipe firebolt",
+                "`whoosh` is no beat",
+            ),
+            (
+                fx("travel = \"glint\""),
+                "recipe firebolt, beat travel",
+                "a beat is a table",
+            ),
+            (
+                fx("[fx.travel]\nlayers = []\nloops = 2"),
+                "recipe firebolt, beat travel",
+                "`loops` is no field of a beat",
+            ),
+            (
+                fx("[fx.travel]\nlasts = 1\nlayers = []"),
+                "recipe firebolt, beat travel",
+                "`lasts` is a moment's",
+            ),
+            (
+                fx("[fx.impact]\nlayers = []"),
+                "recipe firebolt, beat impact",
+                "no `lasts`",
+            ),
+            (
+                fx("[fx.impact]\nlasts = \"0.2 + sweep\"\nlayers = []"),
+                "recipe firebolt, beat impact",
+                "lasts `0.2 + sweep` is not seconds",
+            ),
+            (
+                fx("[fx.impact]\nlasts = true\nlayers = []"),
+                "recipe firebolt, beat impact",
+                "lasts true is not seconds or a term",
+            ),
+            (
+                fx("[fx.impact]\nlasts = 0.3"),
+                "recipe firebolt, beat impact",
+                "no `layers`",
+            ),
+            (
+                fx("[fx.impact]\nlasts = 0.3\nlayers = \"glint\""),
+                "recipe firebolt, beat impact",
+                "layers is a list of layers",
+            ),
+            (
+                fx("[fx.impact]\nlasts = 0.3\nlayers = [\"glint\"]"),
+                "beat impact, layer 1",
+                "a layer is a table",
+            ),
+            (
+                glint(", fade = { from = 1 }"),
+                "layer 1 (glint)",
+                "is not a word, a number or a list of them",
+            ),
+            (
+                glint(", ink2 = [[1]]"),
+                "layer 1 (glint)",
+                "is not a word, a number or a list of them",
+            ),
+            (
+                fx("like = \"verb/bolt\""),
+                "recipe firebolt",
+                "like `verb/bolt` is no recipe of the table",
+            ),
+            (
+                fx("like = 3"),
+                "recipe firebolt",
+                "like 3 is not a recipe's key",
+            ),
+            (
+                fx("like = \"firebolt\""),
+                "recipe firebolt",
+                "its `like` comes back to itself",
+            ),
+            (
+                "[[fx]]\nkey = \"a\"\nlike = \"b\"\n[[fx]]\nkey = \"b\"\nlike = \"a\"\n"
+                    .to_string(),
+                "recipe a",
+                "its `like` comes back to itself",
+            ),
+            (
+                "[[fx]]\nkey = \"Fire Bolt\"\n".to_string(),
+                "recipe `Fire Bolt`",
+                "not a key",
+            ),
+            (
+                "[[fx]]\nlike = \"base\"\n".to_string(),
+                "recipe 8",
+                "no `key`",
+            ),
+            (
+                "[[fx]]\nkey = \"verb/guard\"\n".to_string(),
+                "recipe verb/guard",
+                "two recipes have this key",
+            ),
+            (
+                "[[fx]]\nkey = \"verb/swing\"\n".to_string(),
+                "recipe verb/swing",
+                "`swing` is no verb",
+            ),
+            (
+                "[[ink]]\nkey = \"fire\"\nmain = [1, 2, 3]\n".to_string(),
+                "ink fire",
+                "two inks have this key",
+            ),
+            (
+                "[[ink]]\nmain = [1, 2, 3]\n".to_string(),
+                "ink 3",
+                "no `key`",
+            ),
+            (
+                "[[ink]]\nkey = \"Water\"\nmain = [1, 2, 3]\n".to_string(),
+                "ink `Water`",
+                "not a key",
+            ),
+            (
+                "[[ink]]\nkey = \"side\"\nmain = [1, 2, 3]\n".to_string(),
+                "ink side",
+                "is what chooses an ink",
+            ),
+            (
+                "[[ink]]\nkey = \"water\"\n".to_string(),
+                "ink water",
+                "no `main`",
+            ),
+            (
+                "[[ink]]\nkey = \"water\"\nmain = [70, 145, 300]\n".to_string(),
+                "ink water",
+                "main [70, 145, 300] is not three numbers from 0 to 255",
+            ),
+            (
+                "[[ink]]\nkey = \"water\"\nlight = \"linear\"\nmain = [0.3, 0.5, 1.5]\n"
+                    .to_string(),
+                "ink water",
+                "is not three numbers from 0 to 1",
+            ),
+            (
+                "[[ink]]\nkey = \"water\"\nmain = [70, 145]\n".to_string(),
+                "ink water",
+                "is not three numbers",
+            ),
+            (
+                "[[ink]]\nkey = \"water\"\nmain = [1, 2, 3]\nlight = \"hsl\"\n".to_string(),
+                "ink water",
+                "is neither \"srgb\"",
+            ),
+            (
+                "[[ink]]\nkey = \"water\"\nmain = [1, 2, 3]\nglow = 2\n".to_string(),
+                "ink water",
+                "`glow` is no field of an ink",
+            ),
+            (
+                "[colours]\nfire = 1\n".to_string(),
+                "fx.toml",
+                "`colours` is no part of the table",
+            ),
+        ] {
+            refused(&more, None, row, what);
+        }
+        // A verb's recipe missing: every row without `fx` would draw nothing of that verb.
+        let without = LEAST.replace("key = \"verb/guard\"", "key = \"guarding\"");
+        let problems = FxTable::load_str(&without, &rows(None)).unwrap_err();
+        assert!(
+            problems.iter().any(|p| p.contains("no recipe verb/guard")),
+            "{problems:?}"
+        );
+        // Three problems in one table: all are said.
+        let problems = load(&glint(", radius = 4, alpha = 7"), Some("nothing")).unwrap_err();
+        assert_eq!(problems.len(), 2, "{problems:?}");
+        let problems = load(
+            &format!(
+                "{}[fx.travel]\nlayers = [{{ shape = \"glint\" }}]\n",
+                glint(", alpha = 7")
+            ),
+            Some("nothing"),
+        )
+        .unwrap_err();
+        assert_eq!(problems.len(), 3, "{problems:?}");
+    }
+
+    /// By hand, on a table of a kit to come (`GM_FX_CHECK=FILE cargo test -p gm-content --
+    /// --ignored a_kit_s_recipes_read`): every problem the check finds in it is printed,
+    /// with how many recipes, beats and layers it holds. The verbs' recipes are added when
+    /// the file has none.
+    #[test]
+    #[ignore = "a file of a kit to come, by hand"]
+    fn a_kit_s_recipes_read() {
+        let Ok(path) = std::env::var("GM_FX_CHECK") else {
+            return;
+        };
+        let text = std::fs::read_to_string(&path).unwrap();
+        let text = if text.contains("verb/melee_arc") {
+            text
+        } else {
+            format!("{LEAST}{text}")
+        };
+        match FxTable::load_str(&text, &[]) {
+            Ok(table) => {
+                let beats: usize = table.recipes.iter().map(|r| r.beats.len()).sum();
+                let layers: usize = table
+                    .recipes
+                    .iter()
+                    .flat_map(|r| &r.beats)
+                    .map(|b| b.layers.len())
+                    .sum();
+                println!(
+                    "{path}: reads: {} inks, {} recipes, {beats} beats, {layers} layers",
+                    table.inks.len(),
+                    table.recipes.len()
+                );
+            }
+            Err(problems) => {
+                for p in &problems {
+                    println!("{p}");
+                }
+                panic!("{path}: {} problem(s)", problems.len());
+            }
+        }
+    }
+}

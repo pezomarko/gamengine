@@ -1697,6 +1697,78 @@ The atlases grew with the glyphs, 82,847 / 207,092 / 332,624 / 470,976 bytes at 
 four texels a dot, and `max_atlas_bytes` was 512 KiB (8 has the caps of today). The five-by-seven face
 (CLIENT.md 3) is unchanged: it is what is drawn before the bundle loads, and keeps its `?`.
 
+### 13.14 Effect recipes (2026-12-24, FEEL.md 4)
+
+What an ability's beats draw is content: `assets/content/fx.toml` (CONTENT.md 3 and 5.1), read
+by one reader for the check and for the client (`gm_model::fx`), carried in the bundle's
+manifest (CONTENT.md 5.2), drawn by an interpreter over the shapes of 13.1 (`fx.rs`,
+`fx/recipes.rs`). An ability's row names its recipe with `fx`; a row that names none is drawn
+by `verb/<verb>`, the recipe of the verb that makes each beat (a blow's wind-up and strike the
+melee arc's, a bolt's flight the projectile's, an area's the area's; a hit the first verb's of
+what its striker last acted, the melee arc's where that is not known). Those recipes are what
+13.2 drew before the table, to the bit: 13.2's effects are data and no special case in code.
+A beat a recipe has no layers for draws nothing; `like` names the recipe whose beats it has
+where it names none of its own (at most four, one after another).
+
+**A recipe** is a key and a sub-table a beat; **a beat** is its layers, drawn in order (one
+draw call, no sorting: what is drawn later lies over what was drawn before). The beats are the
+sound's eighteen (SOUND.md 2.1: the same moment by the same name, so that a look and a sound of
+one beat are made by one rule on one tick) and `stands`, an area on the floor while it is
+there, which has a look and no sound. A wind-up, a recovery, a cast, a bolt's `travel`, a
+`mark`, a guard `open` and `stands` last as long as what they dress: their layers are drawn
+anew each frame from what is there, and their clock is the time the thing has lasted. The
+others are moments: made on their tick, they stay for the beat's `lasts` (seconds, or seconds
+and one of the row's times: a slash's `0.24 + sweep`), where they were made. A telegraph before
+a strike needs no beat of its own: it is the floor's layers of `windup` or `cast`.
+
+**A layer** is one shape, anchored, in one or two tones of an ink:
+
+| Field | Means |
+|---|---|
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from`, `turn`) |
+| `at` | where it stands: `feet`, `chest` (the acting body's, in the beats of a body); `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`) |
+| `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
+| `alpha` | how much it covers, 0 to 1; two for the two edges |
+| `fade` | its strength over the beat, a term from 0 to 1: times both alphas |
+| `for` | `own`, `ally`, `foe`: the sides it is drawn for; all without. (Whose a thing is, is the pattern of a rim, never a colour: FEEL.md 5; `side` is the inks of before that rule) |
+| `lift` | how far over its anchor it lies, and how far over that (`[0.7, 0.1]`): floor shapes lie a hair over each other |
+| `arc` | `row`: the row's own arc about the body's facing; `round`: all round |
+| `sweep` | the share of the arc covered, from its right edge to its left: a term from 0 to 1 |
+| `taper` | along a swept arc, from its tail (0) to its leading edge (1): the alphas times `lo + hi · u²` |
+
+**A term** is a size, a fade or a sweep, as the kits write one (SORCERESS-KIT.md 0.6):
+`[C +] A [-> B] [lin|in|out] [over SPAN] [after SPAN] [loop RATE] [limit LO HI]`. `A` and `B`
+are numbers, or `[k x] UNIT [least F]`: so many times one of the row's own numbers (`reach`,
+`radius`, `speed`, and its times in seconds `windup`, `active`, `cast` and `sweep`, the active
+time and a tenth of a second at least: a blade passes in no less), taken as no less than `F`
+first. A recipe never repeats a row's shape, reach, arc, radius or element: it scales by them.
+With `->` the value goes from `A` to `B` by the curve (`lin` evenly, `in` slow then fast, `out`
+fast then slow) over the span, beginning `after`; a span is seconds or one of the row's times;
+without `over` it is the beat's own time (a wind-up's ramps run over the wind-up, a cast's over
+the cast, a moment's over its `lasts`); `loop` runs it round and round, so many times a second.
+The arithmetic is fixed to the order of its operations (`gm_model::fx::Term::at`): `p` is the
+curve of `((t − after) / over)` held to 0..1 (a span no shorter than 0.02 s), or the fraction
+of `t · RATE`; the value is `A · (1 − p) + B · p`, a side that is 0 left out; then `C` is
+added; then the whole is held within `limit`. An alpha at a vertex is `(taper · fade) · alpha`,
+held to 0..1. That order is today's code's: the verbs' recipes are drawn to the bit of 13.2.
+
+**The inks** are rows of the same table (`[[ink]]`): a key and three tones, `core`, `main` and
+`edge` (IDENTITY: C the hottest point, M the main ink, E the dark edge), written in sRGB 0 to
+255 and converted once to linear light before a vertex (the frame is an sRGB surface, so the
+effects blend in linear light: written as they stood, the colours of 13.2 drew pale;
+`gm_model::fx::linear`, by the arithmetic every machine agrees on, so that the manifest's
+bytes are the same everywhere). `light = "linear"` says the numbers are what a vertex takes
+already: the colours of 13.2 are written so (`side/*`, `intent/*`, `aspect/*`, `spark`), and
+stay what they were until a kit's recipe names the identity's inks instead.
+
+**What the check refuses** (`gm_content::fx`, CONTENT.md 5.1), each in a sentence that names
+its recipe, its beat and its layer: an unknown recipe (a row's `fx`, a `like`), shape, ink,
+anchor (and one the beat's thing has not), curve, unit (and one the beat's row has not), field
+(and one the shape does not take); a number out of its range (an alpha or a fade outside 0..1,
+a size outside 0..4096 units, a lift beyond 256, `lasts` not over 0 or over 30 s, more than 64
+rays); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
+lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
+
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
 
 Until now a map was drawn as its textures times its lightmap and nothing else: a sky that

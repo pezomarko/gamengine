@@ -1,0 +1,226 @@
+# The effect recipes (docs/CONTENT.md 3, docs/LOOK.md 13.14, docs/FEEL.md 4): what each beat of
+# an ability draws. An ability's row names its recipe with `fx = "<key>"`; a row without one is
+# drawn by `verb/<verb>`, the recipe of the verb that makes each beat (a blow's wind-up and
+# strike the melee arc's, a bolt's flight the projectile's, an area's the area's; a hit the
+# row's first verb's). The recipes below are what every row looked like before the table
+# existed, to the bit: they are today's look, as data.
+#
+# An ink:  [[ink]] key, main = [r, g, b], and core and edge where they differ: its three tones
+#          (C the core, light and hot; M the main ink; E the edge, dark). Written in sRGB, 0 to
+#          255, and converted once to linear light before a vertex; `light = "linear"` says the
+#          numbers are already what a vertex takes (the inks of before the identity, below).
+# A recipe: [[fx]] key, `like` (the recipe whose beats it has where it names none), and a
+#          sub-table a beat: [fx.<beat>] with `layers`, drawn in order, and for a moment
+#          `lasts`, how long what it draws stays.
+#   beat   windup recovery cast travel mark open stands   last as long as what they dress;
+#          strike release impact impact_body hit caught pulse ends cut refused parried whiff
+#          are moments. `stands` is an area on the floor while it is there.
+# A layer: { shape, at, ink, alpha, fade, for, lift, and the shape's own fields }
+#   shape  sector (a flat piece of ring: arc, r, r0 or width, sweep, taper)
+#          band (standing on an arc: arc, r, z = [foot, top], sweep, taper)
+#          edges (the two straight sides of the row's arc, on the floor: r, width)
+#          wall (standing on a circle: r, height)     glint (a diamond facing the eye: r)
+#          trail (a bolt's streak back along its way: length, half)
+#          rays (n streaks out from a point, facing the eye: n, r, half, from, turn)
+#   at     feet chest (the acting body's) | bolt | impact (where a bolt ended, an area lies) | hit
+#   ink    an ink's key, with .C .M .E for its tone (M without); two for a shape's two edges
+#          (inner and outer, foot and top, tail and head). Chosen by what is drawn: `side`
+#          (side/own, side/ally, side/foe), `intent` (intent/harm, intent/help), `aspect`
+#          (aspect/<element>, aspect/steel for a blow, aspect/unknown), `element` (the
+#          identity's ink of the damage)
+#   alpha  how much it covers, 0 to 1; two for the two edges     fade   its strength over the beat
+#   for    own, ally, foe: the sides it is drawn for (all without)
+#   lift   how far over its anchor it lies, and how far over that
+#   arc    "row" (the row's own arc about the facing) or "round"
+#   sweep  the share of the arc covered, from its right edge
+#   taper  [at the tail, what the leading edge adds]: along a swept arc, by the square
+# A term (a size, a fade, a sweep) is a number or, as the kits write it,
+#          "[C +] A [-> B] [lin|in|out] [over SPAN] [after SPAN] [loop RATE] [limit LO HI]"
+#          A, B: a number, or "[k x] reach|radius|speed|windup|active|sweep|cast [least F]":
+#          the row's own numbers (sweep: the active time, a tenth of a second at least)
+#          SPAN: seconds, or one of the row's times; without `over`, the beat's own time
+
+# --- The inks of before the identity (docs/FEEL.md 5), as a vertex takes them. A kit's
+# --- recipe names the identity's inks instead; these go when no recipe names them.
+
+[[ink]]
+key = "side/own"
+light = "linear"
+main = [1.0, 0.93, 0.72]
+core = [1.0, 1.0, 1.0]
+
+[[ink]]
+key = "side/ally"
+light = "linear"
+main = [0.45, 0.72, 1.0]
+core = [1.0, 1.0, 1.0]
+
+[[ink]]
+key = "side/foe"
+light = "linear"
+main = [1.0, 0.36, 0.20]
+core = [1.0, 1.0, 1.0]
+
+[[ink]]
+key = "intent/harm"
+light = "linear"
+main = [1.0, 0.5, 0.12]
+
+[[ink]]
+key = "intent/help"
+light = "linear"
+main = [0.25, 0.9, 0.45]
+
+# A bolt's colour by its damage: the aspects' colours, steel for a blow, amber for a bolt of
+# which nothing more is known. Its core is half-way to white.
+[[ink]]
+key = "aspect/fire"
+light = "linear"
+main = [1.0, 0.42, 0.10]
+core = [1.0, 0.71, 0.55]
+
+[[ink]]
+key = "aspect/water"
+light = "linear"
+main = [0.30, 0.55, 1.0]
+core = [0.65, 0.775, 1.0]
+
+[[ink]]
+key = "aspect/grass"
+light = "linear"
+main = [0.35, 0.80, 0.30]
+core = [0.675, 0.9, 0.65]
+
+[[ink]]
+key = "aspect/electric"
+light = "linear"
+main = [1.0, 0.90, 0.20]
+core = [1.0, 0.95, 0.6]
+
+[[ink]]
+key = "aspect/ground"
+light = "linear"
+main = [0.62, 0.50, 0.34]
+core = [0.81, 0.75, 0.67]
+
+[[ink]]
+key = "aspect/air"
+light = "linear"
+main = [0.85, 0.95, 1.0]
+core = [0.925, 0.975, 1.0]
+
+[[ink]]
+key = "aspect/steel"
+light = "linear"
+main = [0.92, 0.94, 1.0]
+core = [0.96000004, 0.97, 1.0]
+
+[[ink]]
+key = "aspect/unknown"
+light = "linear"
+main = [1.0, 0.72, 0.25]
+core = [1.0, 0.86, 0.625]
+
+[[ink]]
+key = "spark"
+light = "linear"
+core = [1.0, 1.0, 0.9]
+main = [1.0, 0.95, 0.7]
+edge = [1.0, 0.8, 0.3]
+
+# --- What every verb's recipe has: a spark where a blow landed, 0.22 s (its first ray 0.4
+# --- of a radian round).
+
+[[fx]]
+key = "base"
+
+[fx.hit]
+lasts = 0.22
+layers = [
+  { shape = "glint", at = "hit", r = "3 + 9 -> 0", ink = "spark.C", fade = "1 -> 0" },
+  { shape = "rays", at = "hit", n = 6, turn = 22.918312, r = "6 + 0 -> 22", from = 0.45, half = 1.2, ink = ["spark.E", "spark"], alpha = [0, 1], fade = "1 -> 0" },
+]
+
+# --- A blow: the wedge it will hit on the floor, filling as the wind-up runs out; when it
+# --- strikes, the wedge lit and the blade's way at chest height, swept from the right in the
+# --- active time and gone 0.24 s after.
+
+[[fx]]
+key = "verb/melee_arc"
+like = "base"
+
+[fx.windup]
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "side", alpha = [0.05, 0.12] },
+  { shape = "sector", at = "feet", lift = [0.7, 0.1], arc = "row", r = "0 -> reach", ink = "side", alpha = [0.08, 0.30] },
+  { shape = "sector", at = "feet", lift = [0.7, 0.2], arc = "row", r = "reach", width = "0.03 x reach limit 1 2.5", ink = "side", alpha = 0.7 },
+  { shape = "edges", at = "feet", lift = [0.7, 0.2], r = "reach", width = "0.03 x reach limit 1 2.5", ink = "side", alpha = 0.7 },
+]
+
+[fx.strike]
+lasts = "0.24 + sweep"
+layers = [
+  { shape = "sector", at = "feet", lift = 0.7, arc = "row", r = "reach", ink = "side", alpha = [0.05, 0.12], fade = "0.9 -> 0 after sweep over 0.24" },
+  { shape = "sector", at = "feet", lift = [0.7, 0.1], arc = "row", r = "reach", ink = "side", alpha = [0.08, 0.30], fade = "0.9 -> 0 after sweep over 0.24" },
+  { shape = "sector", at = "feet", lift = [0.7, 0.2], arc = "row", r = "reach", width = "0.03 x reach limit 1 2.5", ink = "side", alpha = 0.7, fade = "0.9 -> 0 after sweep over 0.24" },
+  { shape = "edges", at = "feet", lift = [0.7, 0.2], r = "reach", width = "0.03 x reach limit 1 2.5", ink = "side", alpha = 0.7, fade = "0.9 -> 0 after sweep over 0.24" },
+  { shape = "sector", at = "chest", arc = "row", sweep = "0 -> 1 over sweep", r0 = "0.7 x reach", r = "reach", ink = ["side", "side.C"], alpha = [0, 0.5], taper = [0.12, 0.88], fade = "1 -> 0 after sweep over 0.24" },
+  { shape = "band", at = "chest", arc = "row", sweep = "0 -> 1 over sweep", r = "reach", z = ["-0.09 x reach limit -8 -4", 0], ink = ["side", "side.C"], alpha = [0, 0.9], taper = [0.12, 0.88], fade = "1 -> 0 after sweep over 0.24" },
+  { shape = "band", at = "chest", arc = "row", sweep = "0 -> 1 over sweep", r = "reach", z = [0, "0.09 x reach limit 4 8"], ink = ["side.C", "side"], alpha = [0.9, 0], taper = [0.12, 0.88], fade = "1 -> 0 after sweep over 0.24" },
+]
+
+# --- A bolt: a streak as long as it is fast and no longer than it has flown, a head in a
+# --- halo five times its size.
+
+[[fx]]
+key = "verb/projectile"
+like = "base"
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = "0.07 x speed limit 14 96", half = "1.2 x radius least 2", ink = ["aspect", "aspect.C"], alpha = [0, 0.9] },
+  { shape = "glint", at = "bolt", r = "5 x radius least 2.5", ink = "aspect", alpha = 0.35 },
+  { shape = "glint", at = "bolt", r = "2.4 x radius least 2.5", ink = "aspect.C" },
+]
+
+# --- An area: a disc of its size on the floor with a rim and a ring running outward; as it
+# --- lands (cast, or made by a bolt) a flash and a wall rising on its edge, 0.35 s.
+
+[[fx]]
+key = "verb/area_effect"
+like = "base"
+
+[fx.stands]
+layers = [
+  { shape = "sector", at = "impact", lift = 0.6, arc = "round", r = "radius", ink = "intent", alpha = [0.10, 0.26] },
+  { shape = "sector", at = "impact", lift = [0.6, 0.1], arc = "round", r = "radius", width = "0.06 x radius limit 1.5 4", ink = "intent", alpha = 0.9 },
+  { shape = "sector", at = "impact", lift = [0.6, 0.2], arc = "round", r = "0 -> radius loop 0.9", width = "0.06 x radius limit 1.5 4", ink = "intent", alpha = [0, 0.55], fade = "1 -> 0 loop 0.9" },
+]
+
+[fx.release]
+lasts = 0.35
+layers = [
+  { shape = "sector", at = "impact", lift = 0.8, arc = "round", r = "0 -> radius out", ink = "intent", alpha = [0, 0.55], fade = "1 -> 0" },
+  { shape = "wall", at = "impact", lift = 0.8, r = "0 -> radius out", height = "30 -> 0 over 0.7", ink = "intent", alpha = [0.75, 0], fade = "1 -> 0" },
+]
+
+[fx.impact]
+lasts = 0.35
+layers = [
+  { shape = "sector", at = "impact", lift = 0.8, arc = "round", r = "0 -> radius out", ink = "intent", alpha = [0, 0.55], fade = "1 -> 0" },
+  { shape = "wall", at = "impact", lift = 0.8, r = "0 -> radius out", height = "30 -> 0 over 0.7", ink = "intent", alpha = [0.75, 0], fade = "1 -> 0" },
+]
+
+# --- The verbs that draw nothing of their own yet: a status, a move, a guard.
+
+[[fx]]
+key = "verb/apply_status"
+like = "base"
+
+[[fx]]
+key = "verb/move_self"
+like = "base"
+
+[[fx]]
+key = "verb/guard"
+like = "base"

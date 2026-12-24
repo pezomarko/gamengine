@@ -1,0 +1,1692 @@
+//! Effect recipes (FEEL.md 4, LOOK.md 13.14, CONTENT.md 3): what each beat of an ability
+//! draws, as `assets/content/fx.toml` writes it and the bundle's manifest carries it. A
+//! recipe is a key and its beats; a beat is its layers, drawn in order; a layer is one
+//! shape of the effects' small vocabulary, anchored somewhere, in tones of an ink, with
+//! sizes that are terms of the row's own numbers and of the beat's own time.
+//!
+//! One reading for everybody: the content check (`gm_content::fx`) and the client's
+//! interpreter (`gm-client`'s `fx`) both read a layer with [`Layer::parse`] and a term with
+//! [`Term::parse`], so what the check accepts is what the client draws. A layer travels as
+//! its fields in text (a name and a value each), as the table has them: a client reads
+//! what it knows of a newer table, layer by layer.
+//!
+//! The arithmetic of a term is fixed here, to the order of its operations, because the
+//! recipes of the verbs (`verb/<verb>`, what a row that names no recipe is drawn by) draw
+//! what the client drew before the effects were content, to the bit.
+
+/// The beats a recipe may dress: the sound's eighteen (`crate::sound::Beat`, the same
+/// moments by the same names) and `stands`, an area on the floor while it is there, which
+/// has a look and no sound of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub enum Beat {
+    Windup,
+    Strike,
+    Recovery,
+    Cast,
+    Release,
+    Travel,
+    Impact,
+    ImpactBody,
+    Hit,
+    Caught,
+    Mark,
+    Pulse,
+    Ends,
+    Cut,
+    Refused,
+    Open,
+    Parried,
+    Whiff,
+    Stands,
+}
+
+pub const BEATS: usize = 19;
+
+/// What a beat's layers stand on and take their numbers from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Subject {
+    /// A body acting: its feet, its facing, its pose; a blow's reach, arc and times.
+    Body,
+    /// A bolt in flight: its place, its way, its size and speed.
+    Bolt,
+    /// Where a bolt ended or an area lies: its place and its size.
+    Place,
+    /// Where a blow landed.
+    Hit,
+}
+
+impl Beat {
+    pub const ALL: [Beat; BEATS] = [
+        Beat::Windup,
+        Beat::Strike,
+        Beat::Recovery,
+        Beat::Cast,
+        Beat::Release,
+        Beat::Travel,
+        Beat::Impact,
+        Beat::ImpactBody,
+        Beat::Hit,
+        Beat::Caught,
+        Beat::Mark,
+        Beat::Pulse,
+        Beat::Ends,
+        Beat::Cut,
+        Beat::Refused,
+        Beat::Open,
+        Beat::Parried,
+        Beat::Whiff,
+        Beat::Stands,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Beat::Windup => "windup",
+            Beat::Strike => "strike",
+            Beat::Recovery => "recovery",
+            Beat::Cast => "cast",
+            Beat::Release => "release",
+            Beat::Travel => "travel",
+            Beat::Impact => "impact",
+            Beat::ImpactBody => "impact_body",
+            Beat::Hit => "hit",
+            Beat::Caught => "caught",
+            Beat::Mark => "mark",
+            Beat::Pulse => "pulse",
+            Beat::Ends => "ends",
+            Beat::Cut => "cut",
+            Beat::Refused => "refused",
+            Beat::Open => "open",
+            Beat::Parried => "parried",
+            Beat::Whiff => "whiff",
+            Beat::Stands => "stands",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Beat> {
+        Beat::ALL.into_iter().find(|b| b.name() == name)
+    }
+
+    /// Whether the beat's look lasts as long as what it dresses (a wind-up while it winds
+    /// up, a cast while it is cast, a bolt while it flies, an area while it lies, a mark
+    /// while it holds, a guard while it is up): drawn anew each frame from what is there,
+    /// with no time of its own to say. The others are moments: made on their tick, they
+    /// stay for the time the beat says (`lasts`).
+    pub fn lasting(self) -> bool {
+        matches!(
+            self,
+            Beat::Windup
+                | Beat::Recovery
+                | Beat::Cast
+                | Beat::Travel
+                | Beat::Mark
+                | Beat::Open
+                | Beat::Stands
+        )
+    }
+
+    /// What the beat's layers stand on.
+    pub fn subject(self) -> Subject {
+        match self {
+            Beat::Travel => Subject::Bolt,
+            Beat::Release | Beat::Impact | Beat::ImpactBody | Beat::Stands => Subject::Place,
+            Beat::Hit | Beat::Caught => Subject::Hit,
+            _ => Subject::Body,
+        }
+    }
+
+    /// The beat's own span, when the row gives it one: what a ramp runs over that names no
+    /// other (a wind-up's ramps over the wind-up, a cast's over the cast). A moment's is
+    /// its `lasts`.
+    pub fn span(self) -> Option<Unit> {
+        match self {
+            Beat::Windup => Some(Unit::Windup),
+            Beat::Cast => Some(Unit::Cast),
+            _ => None,
+        }
+    }
+}
+
+/// The row's own numbers a term may scale by: a blow's reach, a bolt's or an area's
+/// radius, a bolt's speed, and the row's times in seconds (its wind-up, its active window,
+/// `sweep`, the least a blade is seen to pass in: the active window and no less than
+/// [`SWEEP_SECS`], and its cast).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Unit {
+    One,
+    Reach,
+    Radius,
+    Speed,
+    Windup,
+    Active,
+    Sweep,
+    Cast,
+}
+
+/// A blade passes in at least this long, however short the active window (three frames
+/// would not be seen).
+pub const SWEEP_SECS: f32 = 0.10;
+/// The least span a ramp runs over: a wind-up of no time is full at once.
+pub const LEAST_SPAN: f32 = 0.02;
+
+impl Unit {
+    pub const NAMED: [Unit; 7] = [
+        Unit::Reach,
+        Unit::Radius,
+        Unit::Speed,
+        Unit::Windup,
+        Unit::Active,
+        Unit::Sweep,
+        Unit::Cast,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Unit::One => "",
+            Unit::Reach => "reach",
+            Unit::Radius => "radius",
+            Unit::Speed => "speed",
+            Unit::Windup => "windup",
+            Unit::Active => "active",
+            Unit::Sweep => "sweep",
+            Unit::Cast => "cast",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Unit> {
+        Unit::NAMED.into_iter().find(|u| u.name() == name)
+    }
+
+    /// Whether it is one of the row's times.
+    pub fn is_time(self) -> bool {
+        matches!(self, Unit::Windup | Unit::Active | Unit::Sweep | Unit::Cast)
+    }
+
+    /// Whether a beat's subject has this number.
+    pub fn of(self, beat: Beat) -> bool {
+        match self {
+            Unit::One => true,
+            Unit::Reach | Unit::Windup | Unit::Active | Unit::Sweep => {
+                matches!(beat, Beat::Windup | Beat::Strike | Beat::Recovery)
+            }
+            Unit::Cast => matches!(beat, Beat::Cast | Beat::Cut),
+            Unit::Radius => matches!(beat.subject(), Subject::Bolt | Subject::Place),
+            Unit::Speed => beat.subject() == Subject::Bolt,
+        }
+    }
+}
+
+/// The row's own numbers, as the frame gives them for the thing a beat dresses; what the
+/// thing has none of is 0.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Row {
+    pub reach: f32,
+    pub arc_deg: f32,
+    pub radius: f32,
+    pub speed: f32,
+    pub windup: f32,
+    pub active: f32,
+    pub cast: f32,
+}
+
+impl Row {
+    pub fn of(&self, unit: Unit) -> f32 {
+        match unit {
+            Unit::One => 1.0,
+            Unit::Reach => self.reach,
+            Unit::Radius => self.radius,
+            Unit::Speed => self.speed,
+            Unit::Windup => self.windup,
+            Unit::Active => self.active,
+            Unit::Sweep => self.active.max(SWEEP_SECS),
+            Unit::Cast => self.cast,
+        }
+    }
+}
+
+/// How a ramp goes from its first value to its second over its span (SORCERESS-KIT.md
+/// 0.6): evenly, slow then fast, fast then slow.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Curve {
+    #[default]
+    Lin,
+    In,
+    Out,
+}
+
+impl Curve {
+    pub const ALL: [Curve; 3] = [Curve::Lin, Curve::In, Curve::Out];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Curve::Lin => "lin",
+            Curve::In => "in",
+            Curve::Out => "out",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Curve> {
+        Curve::ALL.into_iter().find(|c| c.name() == name)
+    }
+
+    /// The share of the way at `p` of the span, 0 to 1.
+    pub fn at(self, p: f32) -> f32 {
+        match self {
+            Curve::Lin => p,
+            Curve::In => p * p,
+            Curve::Out => 1.0 - (1.0 - p) * (1.0 - p),
+        }
+    }
+}
+
+/// A quantity: a number of units, or so many times one of the row's own numbers, which
+/// may be taken as no less than `least` first.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Qty {
+    pub k: f32,
+    pub unit: Unit,
+    pub least: Option<f32>,
+}
+
+impl Qty {
+    pub const fn units(k: f32) -> Qty {
+        Qty {
+            k,
+            unit: Unit::One,
+            least: None,
+        }
+    }
+
+    fn is_nothing(&self) -> bool {
+        self.unit == Unit::One && self.k == 0.0
+    }
+
+    pub fn of(&self, row: &Row) -> f32 {
+        if self.unit == Unit::One {
+            return self.k;
+        }
+        let x = row.of(self.unit);
+        self.least.map_or(x, |least| x.max(least)) * self.k
+    }
+}
+
+/// How long: seconds, or one of the row's times.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Span {
+    /// The beat's own span (`Beat::span`, or a moment's `lasts`).
+    Own,
+    Secs(f32),
+    Of(Unit),
+}
+
+impl Span {
+    fn of(self, row: &Row, own: f32) -> f32 {
+        match self {
+            Span::Own => own,
+            Span::Secs(s) => s,
+            Span::Of(unit) => row.of(unit),
+        }
+    }
+}
+
+/// A term: a value of a layer, which may change over the beat. As the kits write one
+/// (SORCERESS-KIT.md 0.6: "a -> b curve over T"):
+///
+/// ```text
+/// [C +] A [-> B] [lin|in|out] [over SPAN] [after SPAN] [loop RATE] [limit LO HI]
+/// A, B:  NUMBER | [NUMBER x] UNIT [least NUMBER]      UNIT: reach radius speed windup active sweep cast
+/// SPAN:  SECONDS | windup | active | sweep | cast
+/// ```
+///
+/// Its value: with no `->`, `A`; else `A * (1 - p) + B * p`, where `p` is the curve of
+/// how far the beat's time has come through the span (`(t - after) / over`, held to 0..1;
+/// with no `over`, the beat's own span), or with `loop` the fraction of `t * RATE`, round
+/// and round. A side that is 0 is left out of the sum (so `0 -> B` is `B * p` and `A -> 0`
+/// is `A * (1 - p)`, to the bit). Then `C` is added, then the whole is held within `limit`.
+/// A quantity of a row's number is that number (no less than `least`) times its factor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Term {
+    pub plus: f32,
+    pub a: Qty,
+    pub b: Option<Qty>,
+    pub curve: Curve,
+    pub over: Span,
+    pub after: Option<Span>,
+    /// Loops a second; 0: no loop.
+    pub rate: f32,
+    pub limit: Option<(f32, f32)>,
+}
+
+impl Term {
+    pub const fn constant(v: f32) -> Term {
+        Term {
+            plus: 0.0,
+            a: Qty::units(v),
+            b: None,
+            curve: Curve::Lin,
+            over: Span::Own,
+            after: None,
+            rate: 0.0,
+            limit: None,
+        }
+    }
+
+    /// Whether it is the same at every moment.
+    pub fn is_constant(&self) -> bool {
+        self.b.is_none()
+    }
+
+    /// How far through its span the term is at the beat's time `t`: 0 to 1, by its curve.
+    pub fn progress(&self, row: &Row, t: f32, own: f32) -> f32 {
+        let p = if self.rate > 0.0 {
+            (t * self.rate).fract()
+        } else {
+            let since = match self.after {
+                Some(after) => t - after.of(row, own),
+                None => t,
+            };
+            (since / self.over.of(row, own).max(LEAST_SPAN)).clamp(0.0, 1.0)
+        };
+        self.curve.at(p)
+    }
+
+    /// Its value at the beat's time `t` (seconds), for the row's numbers; `own` is the
+    /// beat's own span in seconds.
+    pub fn at(&self, row: &Row, t: f32, own: f32) -> f32 {
+        let mut v = match &self.b {
+            None => self.a.of(row),
+            Some(b) => {
+                let p = self.progress(row, t, own);
+                if self.a.is_nothing() {
+                    b.of(row) * p
+                } else if b.is_nothing() {
+                    self.a.of(row) * (1.0 - p)
+                } else {
+                    self.a.of(row) * (1.0 - p) + b.of(row) * p
+                }
+            }
+        };
+        if self.plus != 0.0 {
+            v += self.plus;
+        }
+        if let Some((lo, hi)) = self.limit {
+            v = v.clamp(lo, hi);
+        }
+        v
+    }
+
+    /// The units and times of the row it reads.
+    pub fn units(&self) -> Vec<Unit> {
+        let mut units = vec![self.a.unit];
+        units.extend(self.b.map(|b| b.unit));
+        for span in [Some(self.over), self.after].into_iter().flatten() {
+            if let Span::Of(unit) = span {
+                units.push(unit);
+            }
+        }
+        units.retain(|u| *u != Unit::One);
+        units
+    }
+
+    /// Whether it needs a span of its own to run over: a ramp that names neither `over`
+    /// nor `loop`.
+    pub fn runs_over_the_beat(&self) -> bool {
+        self.b.is_some() && self.rate == 0.0 && self.over == Span::Own
+    }
+
+    /// The least and the most it can be for row numbers within `0..=most` (a bound for the
+    /// check, not the interpreter's arithmetic).
+    pub fn bounds(&self, most: f32) -> (f32, f32) {
+        let of = |q: &Qty| -> (f32, f32) {
+            if q.unit == Unit::One {
+                return (q.k, q.k);
+            }
+            let lo = q.least.unwrap_or(0.0).max(0.0) * q.k;
+            let hi = most.max(q.least.unwrap_or(0.0)) * q.k;
+            (lo.min(hi), lo.max(hi))
+        };
+        let (mut lo, mut hi) = of(&self.a);
+        if let Some(b) = &self.b {
+            let (blo, bhi) = of(b);
+            (lo, hi) = (lo.min(blo), hi.max(bhi));
+        }
+        (lo, hi) = (lo + self.plus, hi + self.plus);
+        if let Some((l, h)) = self.limit {
+            (lo, hi) = (lo.clamp(l, h), hi.clamp(l, h));
+        }
+        (lo, hi)
+    }
+
+    /// A term read from its text.
+    pub fn parse(text: &str) -> Result<Term, Problem> {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let number = |w: Option<&&str>| -> Result<f32, Problem> {
+            let w = w.ok_or(Problem::Ends)?;
+            w.parse::<f32>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| Problem::Word(w.to_string()))
+        };
+        let mut i = 0;
+        let mut term = Term::constant(0.0);
+        if words.get(1) == Some(&"+") {
+            term.plus = number(words.first())?;
+            i = 2;
+        }
+        let qty = |i: &mut usize| -> Result<Qty, Problem> {
+            let w = *words.get(*i).ok_or(Problem::Ends)?;
+            let mut q = match Unit::named(w) {
+                Some(unit) => Qty {
+                    k: 1.0,
+                    unit,
+                    least: None,
+                },
+                None => {
+                    let k = number(Some(&w))?;
+                    if words.get(*i + 1) == Some(&"x") {
+                        *i += 2;
+                        let u = *words.get(*i).ok_or(Problem::Ends)?;
+                        let unit = Unit::named(u).ok_or_else(|| Problem::Word(u.to_string()))?;
+                        Qty {
+                            k,
+                            unit,
+                            least: None,
+                        }
+                    } else {
+                        Qty::units(k)
+                    }
+                }
+            };
+            *i += 1;
+            if words.get(*i) == Some(&"least") {
+                if q.unit == Unit::One {
+                    return Err(Problem::Word("least".to_string()));
+                }
+                q.least = Some(number(words.get(*i + 1))?);
+                *i += 2;
+            }
+            Ok(q)
+        };
+        term.a = qty(&mut i)?;
+        if words.get(i) == Some(&"->") {
+            i += 1;
+            term.b = Some(qty(&mut i)?);
+        }
+        let span = |w: Option<&&str>| -> Result<Span, Problem> {
+            let w = w.ok_or(Problem::Ends)?;
+            match Unit::named(w) {
+                Some(unit) if unit.is_time() => Ok(Span::Of(unit)),
+                Some(_) => Err(Problem::Word(w.to_string())),
+                None => match number(Some(w))? {
+                    s if s > 0.0 => Ok(Span::Secs(s)),
+                    _ => Err(Problem::Word(w.to_string())),
+                },
+            }
+        };
+        while let Some(w) = words.get(i) {
+            match *w {
+                "over" => (term.over, i) = (span(words.get(i + 1))?, i + 2),
+                "after" => (term.after, i) = (Some(span(words.get(i + 1))?), i + 2),
+                "loop" => match number(words.get(i + 1))? {
+                    rate if rate > 0.0 => (term.rate, i) = (rate, i + 2),
+                    _ => return Err(Problem::Word(words[i + 1].to_string())),
+                },
+                "limit" => {
+                    let (lo, hi) = (number(words.get(i + 1))?, number(words.get(i + 2))?);
+                    if lo > hi {
+                        return Err(Problem::Word(words[i + 2].to_string()));
+                    }
+                    (term.limit, i) = (Some((lo, hi)), i + 3);
+                }
+                w => match Curve::named(w) {
+                    Some(curve) => (term.curve, i) = (curve, i + 1),
+                    None => return Err(Problem::Word(w.to_string())),
+                },
+            }
+        }
+        // (A curve, a span, a delay and a loop are a ramp's.)
+        let ramps = term.curve != Curve::Lin
+            || term.over != Span::Own
+            || term.after.is_some()
+            || term.rate > 0.0;
+        if term.b.is_none() && ramps {
+            return Err(Problem::NoRamp);
+        }
+        Ok(term)
+    }
+}
+
+/// What is wrong with a term or a layer, for the check's sentence.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Problem {
+    /// A term ends where a number, a unit or a span must follow.
+    Ends,
+    /// A word a term does not have there.
+    Word(String),
+    /// A curve, `over`, `after` or `loop` on a value that does not change (no `->`).
+    NoRamp,
+    /// A field the shape does not take.
+    Field(String),
+    /// A field said twice.
+    Twice(String),
+    /// A field the shape needs.
+    Missing(&'static str),
+    /// A field's value is not what the field takes: the field, the value, what it takes.
+    Value(&'static str, String, &'static str),
+    /// A value out of its range: the field, the value, the range in words.
+    Range(&'static str, f32, &'static str),
+    /// Two fields that cannot both be said.
+    Both(&'static str, &'static str),
+}
+
+impl std::fmt::Display for Problem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let terms = "a term is `[C +] A [-> B] [lin|in|out] [over SPAN] [after SPAN] [loop \
+                     RATE] [limit LO HI]`";
+        match self {
+            Problem::Ends => write!(
+                f,
+                "a term ends where a number, a unit or a span must follow ({terms})"
+            ),
+            Problem::Word(w) => write!(
+                f,
+                "`{w}` is not what a term has there ({terms}; the units: {}; the curves: {})",
+                Unit::NAMED.map(Unit::name).join(", "),
+                Curve::ALL.map(Curve::name).join(", ")
+            ),
+            Problem::NoRamp => write!(
+                f,
+                "a curve, `over`, `after` or `loop` is said of a value that does not change (no `->`)"
+            ),
+            Problem::Field(name) => write!(f, "`{name}` is no field of this shape"),
+            Problem::Twice(name) => write!(f, "`{name}` is said twice"),
+            Problem::Missing(name) => write!(f, "no `{name}`, which this shape needs"),
+            Problem::Value(name, value, takes) => write!(f, "{name} `{value}` is not {takes}"),
+            Problem::Range(name, value, range) => write!(f, "{name} {value} is not {range}"),
+            Problem::Both(a, b) => write!(f, "`{a}` and `{b}` cannot both be said"),
+        }
+    }
+}
+
+/// The shapes a layer may be: the effects' vocabulary (LOOK.md 13.14). Each is unlit,
+/// coloured, see-through triangles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Shape {
+    /// A flat piece of ring on the floor.
+    Sector,
+    /// A band standing on an arc.
+    Band,
+    /// The two straight sides of the row's arc, as lines on the floor.
+    Edges,
+    /// A wall standing on a circle.
+    Wall,
+    /// A diamond facing the eye, bright in the middle.
+    Glint,
+    /// A bolt's streak, back along its way: never longer than it has flown.
+    Trail,
+    /// Streaks out from a point, in the plane facing the eye.
+    Rays,
+}
+
+impl Shape {
+    pub const ALL: [Shape; 7] = [
+        Shape::Sector,
+        Shape::Band,
+        Shape::Edges,
+        Shape::Wall,
+        Shape::Glint,
+        Shape::Trail,
+        Shape::Rays,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Shape::Sector => "sector",
+            Shape::Band => "band",
+            Shape::Edges => "edges",
+            Shape::Wall => "wall",
+            Shape::Glint => "glint",
+            Shape::Trail => "trail",
+            Shape::Rays => "rays",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Shape> {
+        Shape::ALL.into_iter().find(|s| s.name() == name)
+    }
+
+    /// The fields a layer of this shape may say besides those every layer may (`at`, `ink`,
+    /// `alpha`, `fade`, `for`, `lift`), and whether it needs each.
+    fn fields(self) -> &'static [(&'static str, bool)] {
+        match self {
+            Shape::Sector => &[
+                ("arc", true),
+                ("r", true),
+                ("r0", false),
+                ("width", false),
+                ("sweep", false),
+                ("taper", false),
+            ],
+            Shape::Band => &[
+                ("arc", true),
+                ("r", true),
+                ("z", true),
+                ("sweep", false),
+                ("taper", false),
+            ],
+            Shape::Edges => &[("r", true), ("width", true)],
+            Shape::Wall => &[("r", true), ("height", true)],
+            Shape::Glint => &[("r", true)],
+            Shape::Trail => &[("length", true), ("half", true)],
+            Shape::Rays => &[
+                ("n", true),
+                ("r", true),
+                ("half", true),
+                ("from", false),
+                ("turn", false),
+            ],
+        }
+    }
+
+    /// Whether the shape is drawn about the row's own arc, which only a blow has.
+    pub fn needs_the_row_s_arc(self) -> bool {
+        self == Shape::Edges
+    }
+}
+
+/// Where a layer stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Anchor {
+    /// The acting body's feet.
+    Feet,
+    /// Its chest: where a blade passes.
+    Chest,
+    /// A bolt's place now.
+    Bolt,
+    /// Where a bolt ended, or where an area lies.
+    Impact,
+    /// Where a blow landed.
+    Hit,
+}
+
+impl Anchor {
+    pub const ALL: [Anchor; 5] = [
+        Anchor::Feet,
+        Anchor::Chest,
+        Anchor::Bolt,
+        Anchor::Impact,
+        Anchor::Hit,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Anchor::Feet => "feet",
+            Anchor::Chest => "chest",
+            Anchor::Bolt => "bolt",
+            Anchor::Impact => "impact",
+            Anchor::Hit => "hit",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Anchor> {
+        Anchor::ALL.into_iter().find(|a| a.name() == name)
+    }
+
+    /// What has this anchor.
+    pub fn subject(self) -> Subject {
+        match self {
+            Anchor::Feet | Anchor::Chest => Subject::Body,
+            Anchor::Bolt => Subject::Bolt,
+            Anchor::Impact => Subject::Place,
+            Anchor::Hit => Subject::Hit,
+        }
+    }
+}
+
+/// An ink's three tones (IDENTITY.md 2): the core, light and hot; the main ink; the edge,
+/// dark.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Tone {
+    Core,
+    #[default]
+    Main,
+    Edge,
+}
+
+impl Tone {
+    pub fn letter(self) -> &'static str {
+        match self {
+            Tone::Core => "C",
+            Tone::Main => "M",
+            Tone::Edge => "E",
+        }
+    }
+
+    pub fn lettered(letter: &str) -> Option<Tone> {
+        [Tone::Core, Tone::Main, Tone::Edge]
+            .into_iter()
+            .find(|t| t.letter() == letter)
+    }
+}
+
+/// The inks that are chosen by what a layer is drawn for, not named: `side` (whose it is:
+/// `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps:
+/// `intent/harm`, `intent/help`), `aspect` (the colour the client drew a damage in before
+/// the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the
+/// ability is not known) and `element` (the identity's ink of the damage: its element's,
+/// or its kind's for a blow).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Chosen {
+    Side,
+    Intent,
+    Aspect,
+    Element,
+}
+
+/// The elements and the kinds of a blow, as inks are named for them (`gm_core::vocab::
+/// DamageType`'s names, in its order).
+pub const DAMAGES: [&str; 9] = [
+    "slash", "pierce", "blunt", "fire", "water", "grass", "electric", "ground", "air",
+];
+/// How many of `DAMAGES` are kinds of a blow, before the elements.
+pub const KINDS: usize = 3;
+
+impl Chosen {
+    pub const ALL: [Chosen; 4] = [
+        Chosen::Side,
+        Chosen::Intent,
+        Chosen::Aspect,
+        Chosen::Element,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Chosen::Side => "side",
+            Chosen::Intent => "intent",
+            Chosen::Aspect => "aspect",
+            Chosen::Element => "element",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Chosen> {
+        Chosen::ALL.into_iter().find(|c| c.name() == name)
+    }
+
+    /// The keys of the inks it chooses among, in the order of its cases (`Look::case`).
+    pub fn inks(self) -> Vec<String> {
+        match self {
+            Chosen::Side => ["own", "ally", "foe"].map(|s| format!("side/{s}")).to_vec(),
+            Chosen::Intent => ["harm", "help"].map(|s| format!("intent/{s}")).to_vec(),
+            Chosen::Aspect => DAMAGES[KINDS..]
+                .iter()
+                .copied()
+                .chain(["steel", "unknown"])
+                .map(|s| format!("aspect/{s}"))
+                .collect(),
+            Chosen::Element => DAMAGES.map(str::to_string).to_vec(),
+        }
+    }
+}
+
+/// The ink a layer names: an ink of the table by its key, or one chosen by what the layer
+/// is drawn for; and which of its tones.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ink {
+    pub key: String,
+    pub chosen: Option<Chosen>,
+    pub tone: Tone,
+}
+
+impl Ink {
+    /// `key`, `key.C`, `key.M` or `key.E`; without a letter the main tone.
+    pub fn parse(text: &str) -> Option<Ink> {
+        let (key, tone) = match text.rsplit_once('.') {
+            Some((key, letter)) => (key, Tone::lettered(letter)?),
+            None => (text, Tone::Main),
+        };
+        (!key.is_empty()).then(|| Ink {
+            key: key.to_string(),
+            chosen: Chosen::named(key),
+            tone,
+        })
+    }
+}
+
+/// Whose a thing is: what `for` names, and what `side` chooses by.
+pub const SIDES: [&str; 3] = ["own", "ally", "foe"];
+/// Every side.
+pub const EVERYBODY: u8 = 0b111;
+
+/// The arc a sector or a band is drawn over.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Arc {
+    /// The row's own arc, about the body's facing.
+    Row,
+    /// All round.
+    Round,
+}
+
+/// What a ring's inner edge is: the centre, a radius of its own, or the outer radius less
+/// a width (and no less than the centre).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Inner {
+    Centre,
+    Radius(Term),
+    Width(Term),
+}
+
+/// The widest a floor shape may be drawn, the tallest a standing one, the longest a
+/// moment lasts, and the most copies of one layer: bounds for the check. A size that is so
+/// many times one of the row's numbers is checked with that number at `ROW_MOST` (the
+/// rows' own check holds their numbers; this one holds a factor to sense).
+pub const MAX_UNITS: f32 = 4096.0;
+pub const ROW_MOST: f32 = 256.0;
+pub const MAX_LASTS: f32 = 30.0;
+pub const MAX_COPIES: u8 = 64;
+
+/// One layer of a beat, as read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Layer {
+    pub shape: Shape,
+    pub at: Anchor,
+    /// Its first and second colour: a sector's inner and outer edge, a band's foot and
+    /// top, a wall's, a streak's tail and head; a glint's is the first.
+    pub ink: [Ink; 2],
+    /// How much each covers, 0 to 1, before `fade` and `taper`.
+    pub alpha: [f32; 2],
+    /// Its strength over the beat: times both alphas.
+    pub fade: Option<Term>,
+    /// The sides it is drawn for, a bit each in `SIDES`' order.
+    pub sides: u8,
+    /// How far over its anchor it lies, and how far over that.
+    pub lift: [f32; 2],
+    pub arc: Arc,
+    /// The share of the arc covered, from its right edge to its left.
+    pub sweep: Option<Term>,
+    pub r: Term,
+    pub inner: Inner,
+    /// A band's foot and top, over its anchor.
+    pub z: [Term; 2],
+    /// Along a swept arc, from its tail (0) to its leading edge (1): times `lo + hi * u * u`.
+    pub taper: Option<[f32; 2]>,
+    pub width: Term,
+    pub height: Term,
+    pub length: Term,
+    pub half: Term,
+    pub n: u8,
+    /// Where a ray begins, as a share of its length from the middle.
+    pub from: f32,
+    /// How far the first ray is turned, in radians (the table says degrees).
+    pub turn: f32,
+}
+
+impl Layer {
+    /// A layer from its fields as the table has them: each a name and its value in text (a
+    /// list's values joined by ` | `). The beat says which anchors and which of the row's
+    /// numbers there are; `lasts` whether the beat has a span for a ramp that names none.
+    pub fn parse(fields: &[(&str, &str)], beat: Beat, lasts: bool) -> Result<Layer, Problem> {
+        let mut seen: Vec<&str> = Vec::new();
+        for (name, _) in fields {
+            if seen.contains(name) {
+                return Err(Problem::Twice(name.to_string()));
+            }
+            seen.push(name);
+        }
+        let get = |name: &str| fields.iter().find(|(n, _)| *n == name).map(|(_, v)| *v);
+        let shape = get("shape").ok_or(Problem::Missing("shape"))?;
+        let shape = Shape::named(shape)
+            .ok_or_else(|| Problem::Value("shape", shape.to_string(), "a shape of the effects"))?;
+        const EVERY: [&str; 7] = ["shape", "at", "ink", "alpha", "fade", "for", "lift"];
+        for (name, _) in fields {
+            if !EVERY.contains(name) && !shape.fields().iter().any(|(f, _)| f == name) {
+                return Err(Problem::Field(name.to_string()));
+            }
+        }
+        for (name, needed) in shape.fields() {
+            if *needed && get(name).is_none() {
+                return Err(Problem::Missing(name));
+            }
+        }
+        let at = get("at").ok_or(Problem::Missing("at"))?;
+        let at = Anchor::named(at)
+            .filter(|a| a.subject() == beat.subject())
+            .ok_or_else(|| Problem::Value("at", at.to_string(), "an anchor this beat has"))?;
+        let list = |name: &'static str| -> Vec<&str> {
+            get(name).map_or(Vec::new(), |v| v.split('|').map(str::trim).collect())
+        };
+        // The inks: one for both colours, or one each.
+        let inks = list("ink");
+        let ink = |text: &str| {
+            Ink::parse(text).ok_or_else(|| {
+                Problem::Value(
+                    "ink",
+                    text.to_string(),
+                    "an ink's key, or `key.C`, `.M`, `.E`",
+                )
+            })
+        };
+        let ink = match inks[..] {
+            [] => return Err(Problem::Missing("ink")),
+            [one] => [ink(one)?, ink(one)?],
+            [first, second] => [ink(first)?, ink(second)?],
+            _ => {
+                return Err(Problem::Value("ink", inks.join(" | "), "one ink or two"));
+            }
+        };
+        let number = |name: &'static str, text: &str| -> Result<f32, Problem> {
+            text.parse::<f32>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| Problem::Value(name, text.to_string(), "a number"))
+        };
+        let pair =
+            |name: &'static str, default: [f32; 2], both: bool| -> Result<[f32; 2], Problem> {
+                match list(name)[..] {
+                    [] => Ok(default),
+                    [one] if both => Ok([number(name, one)?; 2]),
+                    [one] => Ok([number(name, one)?, default[1]]),
+                    [first, second] => Ok([number(name, first)?, number(name, second)?]),
+                    _ => Err(Problem::Value(
+                        name,
+                        list(name).join(" | "),
+                        "one number or two",
+                    )),
+                }
+            };
+        let alpha = pair("alpha", [1.0; 2], true)?;
+        for a in alpha {
+            if !(0.0..=1.0).contains(&a) {
+                return Err(Problem::Range("alpha", a, "from 0 to 1"));
+            }
+        }
+        let lift = pair("lift", [0.0; 2], false)?;
+        for l in lift {
+            if l.abs() > 256.0 {
+                return Err(Problem::Range("lift", l, "within 256 units of the anchor"));
+            }
+        }
+        // A term of a field: read, of numbers this beat's thing has, with a span to run over.
+        let term = |name: &'static str, text: &str| -> Result<Term, Problem> {
+            let term = Term::parse(text).map_err(|p| match p {
+                Problem::Word(w) => Problem::Value(name, w, "a word of a term there"),
+                Problem::Ends => Problem::Value(name, text.to_string(), "a whole term"),
+                Problem::NoRamp => Problem::Value(
+                    name,
+                    text.to_string(),
+                    "a ramp (a curve, `over`, `after` and `loop` need `->`)",
+                ),
+                other => other,
+            })?;
+            if let Some(unit) = term.units().into_iter().find(|u| !u.of(beat)) {
+                return Err(Problem::Value(
+                    name,
+                    unit.name().to_string(),
+                    "a number this beat's thing has",
+                ));
+            }
+            if term.runs_over_the_beat() && beat.span().is_none() && !lasts {
+                return Err(Problem::Value(
+                    name,
+                    text.to_string(),
+                    "a ramp with a span (`over` or `loop`: this beat has no time of its own)",
+                ));
+            }
+            Ok(term)
+        };
+        let ranged = |name: &'static str,
+                      default: f32,
+                      (lo, hi): (f32, f32),
+                      range: &'static str|
+         -> Result<Term, Problem> {
+            let Some(text) = get(name) else {
+                return Ok(Term::constant(default));
+            };
+            let term = term(name, text)?;
+            let (least, most) = term.bounds(ROW_MOST);
+            match [least, most].into_iter().find(|v| !(lo..=hi).contains(v)) {
+                Some(v) => Err(Problem::Range(name, v, range)),
+                None => Ok(term),
+            }
+        };
+        let size = |name: &'static str| ranged(name, 0.0, (0.0, MAX_UNITS), "from 0 to 4096 units");
+        let share = |name: &'static str| -> Result<Option<Term>, Problem> {
+            match get(name) {
+                None => Ok(None),
+                Some(_) => ranged(name, 1.0, (0.0, 1.0), "from 0 to 1").map(Some),
+            }
+        };
+        let arc = match get("arc") {
+            None | Some("round") => Arc::Round,
+            Some("row") => Arc::Row,
+            Some(other) => {
+                return Err(Problem::Value(
+                    "arc",
+                    other.to_string(),
+                    "`row` (the row's own arc) or `round`",
+                ));
+            }
+        };
+        let of_a_blow = Unit::Reach.of(beat);
+        if (arc == Arc::Row || shape.needs_the_row_s_arc()) && !of_a_blow {
+            return Err(Problem::Value(
+                if arc == Arc::Row { "arc" } else { "shape" },
+                if arc == Arc::Row { "row" } else { shape.name() }.to_string(),
+                "of this beat: only a blow has an arc of its own",
+            ));
+        }
+        let sweep = share("sweep")?;
+        if sweep.is_some() && arc != Arc::Row {
+            return Err(Problem::Value(
+                "sweep",
+                get("sweep").unwrap_or_default().to_string(),
+                "said of the row's arc (`arc = \"row\"`)",
+            ));
+        }
+        let inner = match (get("r0"), get("width")) {
+            (Some(_), Some(_)) if shape == Shape::Sector => {
+                return Err(Problem::Both("r0", "width"));
+            }
+            (Some(_), _) => Inner::Radius(size("r0")?),
+            (None, Some(_)) if shape == Shape::Sector => Inner::Width(size("width")?),
+            _ => Inner::Centre,
+        };
+        let z = match list("z")[..] {
+            [] => [Term::constant(0.0); 2],
+            [foot, top] => {
+                let high = (-MAX_UNITS, MAX_UNITS);
+                let read = |text: &str| -> Result<Term, Problem> {
+                    let term = term("z", text)?;
+                    let (least, most) = term.bounds(ROW_MOST);
+                    match [least, most]
+                        .into_iter()
+                        .find(|v| !(high.0..=high.1).contains(v))
+                    {
+                        Some(v) => Err(Problem::Range("z", v, "within 4096 units")),
+                        None => Ok(term),
+                    }
+                };
+                [read(foot)?, read(top)?]
+            }
+            _ => {
+                return Err(Problem::Value(
+                    "z",
+                    list("z").join(" | "),
+                    "a foot and a top",
+                ));
+            }
+        };
+        let taper = match get("taper") {
+            None => None,
+            Some(_) => {
+                let t = pair("taper", [0.0, 1.0], false)?;
+                if list("taper").len() != 2 || t.iter().any(|v| !(0.0..=1.0).contains(v)) {
+                    return Err(Problem::Value(
+                        "taper",
+                        list("taper").join(" | "),
+                        "two numbers from 0 to 1: at the tail, and what the leading edge adds",
+                    ));
+                }
+                Some(t)
+            }
+        };
+        let n = match get("n") {
+            None => 1,
+            Some(text) => match text.parse::<u8>() {
+                Ok(n) if (1..=MAX_COPIES).contains(&n) => n,
+                _ => {
+                    return Err(Problem::Value(
+                        "n",
+                        text.to_string(),
+                        "a whole number from 1 to 64",
+                    ));
+                }
+            },
+        };
+        let from = match get("from") {
+            None => 0.0,
+            Some(text) => match number("from", text)? {
+                v if (0.0..1.0).contains(&v) => v,
+                v => return Err(Problem::Range("from", v, "from 0 to under 1")),
+            },
+        };
+        let turn = match get("turn") {
+            None => 0.0,
+            Some(text) => match number("turn", text)? {
+                v if (-360.0..=360.0).contains(&v) => v.to_radians(),
+                v => return Err(Problem::Range("turn", v, "within a whole turn, in degrees")),
+            },
+        };
+        let sides = match list("for")[..] {
+            [] => EVERYBODY,
+            ref names => {
+                let mut sides = 0;
+                for name in names {
+                    let i = SIDES.iter().position(|s| s == name).ok_or_else(|| {
+                        Problem::Value("for", name.to_string(), "`own`, `ally` or `foe`")
+                    })?;
+                    sides |= 1 << i;
+                }
+                sides
+            }
+        };
+        Ok(Layer {
+            shape,
+            at,
+            ink,
+            alpha,
+            fade: share("fade")?,
+            sides,
+            lift,
+            arc,
+            sweep,
+            r: size("r")?,
+            inner,
+            z,
+            taper,
+            width: size("width")?,
+            height: size("height")?,
+            length: size("length")?,
+            half: size("half")?,
+            n,
+            from,
+            turn,
+        })
+    }
+}
+
+/// How long a moment's beat lasts, read from its `lasts`: a term of the row's times that
+/// does not change (`0.35`, `0.24 + sweep`).
+pub fn lasts(text: &str, beat: Beat) -> Result<Term, Problem> {
+    let term = Term::parse(text).map_err(|p| match p {
+        Problem::Word(w) => Problem::Value("lasts", w, "a word of a term there"),
+        _ => Problem::Value("lasts", text.to_string(), "a whole term"),
+    })?;
+    let fits = term.is_constant() && term.units().into_iter().all(|u| u.is_time() && u.of(beat));
+    if !fits {
+        return Err(Problem::Value(
+            "lasts",
+            text.to_string(),
+            "seconds, or seconds and one of this beat's row's times (`0.24 + sweep`)",
+        ));
+    }
+    let (least, most) = term.bounds(MAX_LASTS);
+    if least <= 0.0 || most > 2.0 * MAX_LASTS {
+        return Err(Problem::Range(
+            "lasts",
+            least.min(most),
+            "over 0 and at most 30 seconds",
+        ));
+    }
+    Ok(term)
+}
+
+/// A colour as an ink of the table is written, sRGB 0 to 255, in linear light as a vertex
+/// takes it (the frame is an sRGB surface: the effects blend in linear light). By the
+/// arithmetic every machine agrees on (`det`): the manifest carries the result.
+pub fn linear(srgb: [f32; 3]) -> [f32; 3] {
+    srgb.map(|c| {
+        let c = c / 255.0;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            crate::det::pow((c + 0.055) / 1.055, 2.4)
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ROW: Row = Row {
+        reach: 72.0,
+        arc_deg: 90.0,
+        radius: 128.0,
+        speed: 1200.0,
+        windup: 0.15,
+        active: 0.06,
+        cast: 0.4,
+    };
+
+    fn term(text: &str) -> Term {
+        Term::parse(text).unwrap_or_else(|p| panic!("`{text}`: {p}"))
+    }
+
+    /// The beats are the sound's where they are the same moment (FEEL.md 2), by the same
+    /// names, and one more that only a look has.
+    #[test]
+    fn the_beats_are_the_sound_s_and_one_more() {
+        for beat in crate::sound::Beat::ALL {
+            assert!(Beat::named(beat.name()).is_some(), "{}", beat.name());
+        }
+        let only: Vec<&str> = Beat::ALL
+            .into_iter()
+            .map(Beat::name)
+            .filter(|n| crate::sound::Beat::named(n).is_none())
+            .collect();
+        assert_eq!(only, ["stands"]);
+        assert!(Beat::Windup.lasting() && Beat::Stands.lasting() && !Beat::Strike.lasting());
+        for (i, beat) in Beat::ALL.into_iter().enumerate() {
+            assert_eq!(beat as usize, i);
+        }
+    }
+
+    /// LOOK.md 13.14: a term's value, in the order of its operations. These are the
+    /// expressions the client drew by before the recipes, to the bit: a wind-up filling its
+    /// wedge, a rim's width, a slash fading after its sweep, an area's ring running out,
+    /// a burst's wall coming down, a spark's rays.
+    #[test]
+    fn a_term_is_the_arithmetic_the_effects_drew_by() {
+        let bits = |v: f32| v.to_bits();
+        for t in [0.0_f32, 0.016, 0.05, 0.1, 0.149, 0.2, 0.3333, 0.34, 1.7] {
+            // The wedge's filled part: the reach times the share of the wind-up run.
+            let filled = (t / ROW.windup.max(0.02)).clamp(0.0, 1.0);
+            let own = ROW.windup;
+            assert_eq!(
+                bits(term("0 -> reach").at(&ROW, t, own)),
+                bits(ROW.reach * filled)
+            );
+            // A rim's width, and a blade's height either way.
+            let rim = (ROW.reach * 0.03).clamp(1.0, 2.5);
+            assert_eq!(
+                bits(term("0.03 x reach limit 1 2.5").at(&ROW, t, own)),
+                bits(rim)
+            );
+            let tall = (ROW.reach * 0.09).clamp(4.0, 8.0);
+            let low = term("-0.09 x reach limit -8 -4").at(&ROW, t, own);
+            assert_eq!(bits(low), bits(-tall));
+            // The slash: swept in the active time (no less than a tenth), gone after.
+            let sweep = ROW.active.max(0.10);
+            let lead = (t / sweep).clamp(0.0, 1.0);
+            let gone = ((t - sweep) / 0.24).clamp(0.0, 1.0);
+            assert_eq!(bits(term("0 -> 1 over sweep").at(&ROW, t, 0.0)), bits(lead));
+            let fade = term("0.9 -> 0 after sweep over 0.24").at(&ROW, t, 0.0);
+            assert_eq!(bits(fade * 0.05), bits(0.05 * ((1.0 - gone) * 0.9)));
+            let fade = term("1 -> 0 after sweep over 0.24").at(&ROW, t, 0.0);
+            assert_eq!(bits(fade), bits(1.0 - gone));
+            assert_eq!(
+                bits(term("0.24 + sweep").at(&ROW, t, 0.0)),
+                bits(sweep + 0.24)
+            );
+            // An area's ring, round and round; a burst growing, its wall coming down.
+            let wave = (t * 0.9).fract();
+            assert_eq!(
+                bits(term("0 -> radius loop 0.9").at(&ROW, t, 0.0)),
+                bits(ROW.radius * wave)
+            );
+            assert_eq!(
+                bits(term("1 -> 0 loop 0.9").at(&ROW, t, 0.0) * 0.55),
+                bits(0.55 * (1.0 - wave))
+            );
+            if t < 0.35 {
+                let s = t / 0.35;
+                let grown = 1.0 - (1.0 - s) * (1.0 - s);
+                assert_eq!(
+                    bits(term("0 -> radius out").at(&ROW, t, 0.35)),
+                    bits(ROW.radius * grown)
+                );
+                assert_eq!(
+                    bits(term("30 -> 0 over 0.7").at(&ROW, t, 0.35)),
+                    bits(30.0 * (1.0 - s * 0.5))
+                );
+                assert_eq!(
+                    bits(term("1 -> 0").at(&ROW, t, 0.35) * 0.75),
+                    bits(0.75 * (1.0 - s))
+                );
+            }
+            // A spark: its rays run out, its middle shrinks.
+            if t < 0.22 {
+                let s = t / 0.22;
+                assert_eq!(
+                    bits(term("6 + 0 -> 22").at(&ROW, t, 0.22)),
+                    bits(6.0 + 22.0 * s)
+                );
+                assert_eq!(
+                    bits(term("3 + 9 -> 0").at(&ROW, t, 0.22)),
+                    bits(9.0 * (1.0 - s) + 3.0)
+                );
+            }
+        }
+        // A bolt's streak and head, for sizes under and over the least they are drawn at.
+        for radius in [1.5_f32, 2.0, 2.2, 2.5, 3.0, 12.0] {
+            let row = Row { radius, ..ROW };
+            let at = |text: &str| bits(term(text).at(&row, 0.3, 0.0));
+            assert_eq!(at("1.2 x radius least 2"), bits(radius.max(2.0) * 1.2));
+            assert_eq!(at("5 x radius least 2.5"), bits(radius.max(2.5) * 5.0));
+            assert_eq!(at("2.4 x radius least 2.5"), bits(radius.max(2.5) * 2.4));
+        }
+        for speed in [0.0_f32, 150.0, 900.0, 1400.0, 5000.0] {
+            let row = Row { speed, ..ROW };
+            assert_eq!(
+                bits(term("0.07 x speed limit 14 96").at(&row, 0.0, 0.0)),
+                bits((speed * 0.07).clamp(14.0, 96.0))
+            );
+        }
+        // A spark's first ray: 0.4 of a radian, written in degrees.
+        let fields = [
+            ("shape", "rays"),
+            ("at", "hit"),
+            ("ink", "spark"),
+            ("n", "6"),
+            ("r", "6 + 0 -> 22"),
+            ("half", "1.2"),
+            ("turn", "22.918312"),
+        ];
+        let rays = Layer::parse(&fields, Beat::Hit, true).unwrap();
+        assert_eq!(rays.turn.to_bits(), 0.4_f32.to_bits());
+    }
+
+    /// A term reads as the kits write one, and says what is wrong with one that does not.
+    #[test]
+    fn a_term_reads_as_the_kits_write_it() {
+        let t = term("3 + 0.5 x reach least 40 -> 12 out over 0.3 after windup loop 2 limit 1 60");
+        assert_eq!(t.plus, 3.0);
+        assert_eq!(
+            t.a,
+            Qty {
+                k: 0.5,
+                unit: Unit::Reach,
+                least: Some(40.0)
+            }
+        );
+        assert_eq!(t.b, Some(Qty::units(12.0)));
+        assert_eq!(
+            (t.curve, t.over, t.rate),
+            (Curve::Out, Span::Secs(0.3), 2.0)
+        );
+        assert_eq!(
+            (t.after, t.limit),
+            (Some(Span::Of(Unit::Windup)), Some((1.0, 60.0)))
+        );
+        assert_eq!(term("14").at(&ROW, 9.0, 1.0), 14.0);
+        assert_eq!(
+            term("6 -> 12 in").at(&ROW, 0.5, 1.0),
+            6.0 * 0.75 + 12.0 * 0.25
+        );
+        assert_eq!(term("reach").units(), [Unit::Reach]);
+        for (text, problem) in [
+            ("", Problem::Ends),
+            ("6 ->", Problem::Ends),
+            ("6 -> 12 over", Problem::Ends),
+            ("6 -> 12 inn", Problem::Word("inn".into())),
+            ("six", Problem::Word("six".into())),
+            ("2 x width", Problem::Word("width".into())),
+            ("6 -> 12 over reach", Problem::Word("reach".into())),
+            ("6 -> 12 over 0", Problem::Word("0".into())),
+            ("6 -> 12 loop -1", Problem::Word("-1".into())),
+            ("6 limit 4 2", Problem::Word("2".into())),
+            ("6 least 2", Problem::Word("least".into())),
+            ("6 out", Problem::NoRamp),
+            ("6 over 0.2", Problem::NoRamp),
+            ("nan", Problem::Word("nan".into())),
+        ] {
+            assert_eq!(Term::parse(text), Err(problem), "`{text}`");
+        }
+    }
+
+    fn layer(fields: &[(&str, &str)], beat: Beat) -> Result<Layer, Problem> {
+        Layer::parse(fields, beat, !beat.lasting())
+    }
+
+    /// A layer reads field by field; what a shape does not say is its default.
+    #[test]
+    fn a_layer_reads_field_by_field() {
+        let l = layer(
+            &[
+                ("shape", "sector"),
+                ("at", "feet"),
+                ("lift", "0.7 | 0.2"),
+                ("arc", "row"),
+                ("r", "reach"),
+                ("width", "0.03 x reach limit 1 2.5"),
+                ("ink", "side | side.C"),
+                ("alpha", "0.7"),
+                ("fade", "0.9 -> 0 after sweep over 0.24"),
+                ("sweep", "0 -> 1 over sweep"),
+                ("taper", "0.12 | 0.88"),
+                ("for", "own | foe"),
+            ],
+            Beat::Strike,
+        )
+        .unwrap();
+        assert_eq!(
+            (l.shape, l.at, l.arc),
+            (Shape::Sector, Anchor::Feet, Arc::Row)
+        );
+        assert_eq!((l.lift, l.alpha), ([0.7, 0.2], [0.7, 0.7]));
+        assert_eq!(l.ink[0].chosen, Some(Chosen::Side));
+        assert_eq!((l.ink[0].tone, l.ink[1].tone), (Tone::Main, Tone::Core));
+        assert!(matches!(l.inner, Inner::Width(_)));
+        assert_eq!((l.taper, l.sides), (Some([0.12, 0.88]), 0b101));
+        assert!(l.fade.is_some() && l.sweep.is_some());
+        let glint = layer(
+            &[
+                ("shape", "glint"),
+                ("at", "bolt"),
+                ("r", "5 x radius least 2.5"),
+                ("ink", "fire.C"),
+            ],
+            Beat::Travel,
+        )
+        .unwrap();
+        assert_eq!(
+            (glint.alpha, glint.sides, glint.n),
+            ([1.0; 2], EVERYBODY, 1)
+        );
+        assert_eq!(glint.ink[1].key, "fire");
+        assert_eq!(glint.fade, None);
+    }
+
+    /// CONTENT.md 5.1: every refusal of a layer, each with what it says.
+    #[test]
+    fn a_layer_that_is_wrong_says_how() {
+        let glint = [
+            ("shape", "glint"),
+            ("at", "hit"),
+            ("r", "9"),
+            ("ink", "spark"),
+        ];
+        let with = |more: &[(&'static str, &'static str)]| -> Vec<(&'static str, &'static str)> {
+            let mut fields: Vec<(&str, &str)> = glint
+                .iter()
+                .copied()
+                .filter(|(n, _)| !more.iter().any(|(m, _)| m == n))
+                .collect();
+            fields.extend(more.iter().copied().filter(|(_, v)| !v.is_empty()));
+            fields
+        };
+        let says = |more: &[(&'static str, &'static str)], what: &str| {
+            let problem = layer(&with(more), Beat::Hit).expect_err(what).to_string();
+            assert!(problem.contains(what), "`{problem}` does not say `{what}`");
+        };
+        assert!(layer(&glint, Beat::Hit).is_ok());
+        says(&[("shape", "sphere")], "shape `sphere` is not a shape");
+        says(&[("shape", "")], "no `shape`");
+        says(
+            &[("at", "hand")],
+            "at `hand` is not an anchor this beat has",
+        );
+        says(
+            &[("at", "feet")],
+            "at `feet` is not an anchor this beat has",
+        );
+        says(&[("at", "")], "no `at`");
+        says(&[("r", "")], "no `r`, which this shape needs");
+        says(&[("height", "4")], "`height` is no field of this shape");
+        says(&[("ink", "")], "no `ink`");
+        says(&[("ink", "spark.X")], "ink `spark.X` is not an ink's key");
+        says(&[("ink", "a | b | c")], "one ink or two");
+        says(&[("alpha", "1.5")], "alpha 1.5 is not from 0 to 1");
+        says(&[("alpha", "half")], "alpha `half` is not a number");
+        says(&[("lift", "300")], "lift 300 is not within 256 units");
+        says(
+            &[("r", "9 -> 12 inn")],
+            "r `inn` is not a word of a term there",
+        );
+        says(&[("r", "-4")], "r -4 is not from 0 to 4096 units");
+        says(&[("r", "5000")], "r 5000 is not from 0 to 4096 units");
+        says(
+            &[("r", "2 x reach")],
+            "r `reach` is not a number this beat's thing has",
+        );
+        says(
+            &[("r", "2 x speed")],
+            "r `speed` is not a number this beat's thing has",
+        );
+        says(&[("r", "9 ->")], "r `9 ->` is not a whole term");
+        says(&[("r", "9 out")], "need `->`");
+        says(&[("fade", "2 -> 0")], "fade 2 is not from 0 to 1");
+        says(
+            &[("for", "friend")],
+            "for `friend` is not `own`, `ally` or `foe`",
+        );
+        // Twice.
+        let mut twice = glint.to_vec();
+        twice.push(("r", "4"));
+        assert_eq!(layer(&twice, Beat::Hit), Err(Problem::Twice("r".into())));
+        // A shape's own fields.
+        let sector = |more: &[(&'static str, &'static str)]| {
+            let mut f = vec![
+                ("shape", "sector"),
+                ("at", "impact"),
+                ("r", "radius"),
+                ("ink", "a"),
+            ];
+            f.extend(more.iter().copied());
+            layer(&f, Beat::Stands).map_err(|p| p.to_string())
+        };
+        assert!(sector(&[("arc", "round")]).is_ok());
+        let said = |r: Result<Layer, String>, what: &str| {
+            let problem = r.expect_err(what);
+            assert!(problem.contains(what), "`{problem}` does not say `{what}`");
+        };
+        said(sector(&[]), "no `arc`");
+        said(sector(&[("arc", "half")]), "arc `half` is not `row`");
+        said(
+            sector(&[("arc", "row")]),
+            "only a blow has an arc of its own",
+        );
+        said(
+            sector(&[("arc", "round"), ("sweep", "0 -> 1 over 0.2")]),
+            "said of the row's arc",
+        );
+        said(
+            sector(&[("arc", "round"), ("r0", "4"), ("width", "2")]),
+            "`r0` and `width` cannot both be said",
+        );
+        said(
+            sector(&[("arc", "round"), ("taper", "0.5")]),
+            "taper `0.5` is not two numbers",
+        );
+        // A ramp of a beat with no time of its own needs a span.
+        said(
+            sector(&[("arc", "round"), ("width", "0 -> 4")]),
+            "this beat has no time of its own",
+        );
+        assert!(sector(&[("arc", "round"), ("width", "0 -> 4 loop 2")]).is_ok());
+        let band = [
+            ("shape", "band"),
+            ("at", "chest"),
+            ("arc", "row"),
+            ("r", "reach"),
+            ("ink", "side"),
+        ];
+        let mut one = band.to_vec();
+        one.push(("z", "4"));
+        said(
+            layer(&one, Beat::Strike).map_err(|p| p.to_string()),
+            "z `4` is not a foot and a top",
+        );
+        said(
+            layer(&band, Beat::Strike).map_err(|p| p.to_string()),
+            "no `z`",
+        );
+        let rays = |n: &'static str, from: &'static str, turn: &'static str| {
+            layer(
+                &[
+                    ("shape", "rays"),
+                    ("at", "hit"),
+                    ("ink", "spark"),
+                    ("r", "9"),
+                    ("half", "1"),
+                    ("n", n),
+                    ("from", from),
+                    ("turn", turn),
+                ],
+                Beat::Hit,
+            )
+            .map_err(|p| p.to_string())
+        };
+        assert!(rays("6", "0.45", "30").is_ok());
+        said(
+            rays("0", "0", "0"),
+            "n `0` is not a whole number from 1 to 64",
+        );
+        said(rays("6", "1", "0"), "from 1 is not from 0 to under 1");
+        said(rays("6", "0", "400"), "turn 400 is not within a whole turn");
+        // The edges are a blow's.
+        let edges = [
+            ("shape", "edges"),
+            ("at", "impact"),
+            ("r", "radius"),
+            ("width", "2"),
+            ("ink", "a"),
+        ];
+        said(
+            layer(&edges, Beat::Stands).map_err(|p| p.to_string()),
+            "only a blow has an arc of its own",
+        );
+    }
+
+    /// A moment's `lasts`: seconds, or seconds and a time of the beat's row.
+    #[test]
+    fn a_moment_lasts_seconds_or_the_row_s_time() {
+        let sweep = lasts("0.24 + sweep", Beat::Strike).unwrap();
+        assert_eq!(sweep.at(&ROW, 0.0, 0.0), 0.10 + 0.24);
+        assert_eq!(
+            lasts("0.35", Beat::Impact).unwrap().at(&ROW, 0.0, 0.0),
+            0.35
+        );
+        for (text, beat) in [
+            ("0.24 + sweep", Beat::Impact),
+            ("0.24 + reach", Beat::Strike),
+            ("0 -> 1 over 0.2", Beat::Strike),
+            ("0", Beat::Impact),
+            ("90", Beat::Impact),
+            ("soon", Beat::Impact),
+        ] {
+            assert!(lasts(text, beat).is_err(), "`{text}`");
+        }
+    }
+
+    /// An ink is sRGB in the table and linear light in a vertex (SORCERESS-KIT.md 0.4).
+    #[test]
+    fn an_ink_is_converted_to_linear_light() {
+        let fire = linear([240.0, 105.0, 25.0]);
+        for (c, want) in fire.into_iter().zip([0.871, 0.141, 0.010]) {
+            assert!((c - want).abs() < 0.0006, "{fire:?}");
+        }
+        assert_eq!(linear([255.0, 0.0, 255.0]), [1.0, 0.0, 1.0]);
+        // The chosen inks' keys, in their cases' order.
+        assert_eq!(Chosen::Side.inks(), ["side/own", "side/ally", "side/foe"]);
+        assert_eq!(Chosen::Aspect.inks().len(), 8);
+        assert_eq!(Chosen::Aspect.inks()[0], "aspect/fire");
+        assert_eq!(Chosen::Element.inks()[0], "slash");
+        assert_eq!(
+            Ink::parse("silence.E"),
+            Some(Ink {
+                key: "silence".into(),
+                chosen: None,
+                tone: Tone::Edge
+            })
+        );
+        assert_eq!(Ink::parse("verb/x.C").map(|i| i.key), Some("verb/x".into()));
+        assert!(Ink::parse(".C").is_none() && Ink::parse("a.Q").is_none());
+    }
+}
