@@ -820,6 +820,17 @@ fn a_death_is_said_plainly_with_what_is_known() {
     );
 }
 
+/// The first death seen in a client was a line in the dungeon: a player is of a team in
+/// every zone, and the team was asked.
+#[test]
+fn a_death_is_a_card_wherever_the_journey_is_walked() {
+    let pack = pack();
+    for stage in &pack.stages {
+        assert!(death::is_a_card(&pack.stages, &stage.zone), "{}", stage.key);
+    }
+    assert!(!death::is_a_card(&pack.stages, "arena"));
+}
+
 /// One or two lines, never none; a key only where the style has it; under a finger none.
 #[test]
 fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {

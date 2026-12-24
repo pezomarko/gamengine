@@ -4,6 +4,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use gm_core::build::StageDef;
 use gm_core::vocab::{DamageType, Status};
 use gm_net::control::Advice;
 use gm_words::{W, find, num, say, w};
@@ -276,6 +277,13 @@ impl Rise {
 /// Seconds counted down as a person counts: whole ones, the last of them one.
 pub(crate) fn whole(secs: f32) -> String {
     num::secs((secs.ceil().max(1.0) as u32).saturating_mul(1000))
+}
+
+/// Whether a death in `zone` is a card: where the journey is walked it is; where it has no
+/// stage (the arena) one is back in the fight in three seconds, and a line does. (Not by the
+/// team: a player is of one in the town and in the dungeon as well.)
+pub(crate) fn is_a_card(stages: &[StageDef], zone: &str) -> bool {
+    stages.iter().any(|stage| stage.zone == zone)
 }
 
 /// What the card says.

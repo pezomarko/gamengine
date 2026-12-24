@@ -608,13 +608,15 @@ impl App {
         }
     }
 
-    /// `FromZone::Death`: how the own body died. A card; in a team's zone, where one is
-    /// back in the fight in three seconds, one line.
+    /// `FromZone::Death`: how the own body died. A card where the journey is walked; in a
+    /// zone it has no stage in (the arena), where one is back in the fight in three seconds,
+    /// one line.
     pub(super) fn on_death(&mut self, d: Death) {
         let Some(o) = &self.online else { return };
         let killer = self.who(d.killer);
         let secs = death::whole(RESPAWN_MS as f32 / 1000.0);
-        if o.team != 0 {
+        let stages = o.pack.as_ref().map_or(&[][..], |pack| &pack.stages);
+        if !death::is_a_card(stages, &o.zone_name) {
             let who = match &killer {
                 Some(who) => crate::goods::sentence_start(&who.a),
                 None => w(W::DeathNobody).to_string(),
