@@ -332,10 +332,9 @@ plates) are moved by it to where the HUD leaves them room (`HudPlaces::lanes`: t
 under the tracker's foot, the lesson over the statuses' row, no corner plate where the bar
 reaches it).
 
-On a phone's page the "fullscreen" bar lies across the frame's top until it is taken
-(WEB.md 3.7): the own plate, the squad, the one fought and the tracker begin under it
-(`HudView::top`: 52 CSS pixels at the device's ratio while `opts.touch` and the page is not
-fullscreen; `HudPlaces::under`). The hurt edge is three thin bands, the widest a
+On a phone's page the way to fullscreen is a strip beside the picture (WEB.md 3.7), so the
+HUD has the whole of its frame, always. (Until 2026-12-24 it was a bar across the frame's
+top, and the HUD began under it: `HudView::top`, gone.) The hurt edge is three thin bands, the widest a
 twenty-fifth of the frame's height, drawn under the plates: it covered the squad's rows
 when it was a ninth of the frame.
 

@@ -143,7 +143,17 @@ impl Front {
         let pack = self.content.as_ref();
         // The row leaves the button that leads on its room at the right.
         let room = Rect::new(row.x, row.y, row.w - 130.0 * s, row.h);
-        let widths = vec![side; self.characters.len()];
+        // A face's cell is as wide as its name where the row has the room for all of them
+        // (as creation's is), else as wide as the face, and the name is cut.
+        let mut widths: Vec<f32> = self
+            .characters
+            .iter()
+            .map(|c| (ui.measure(Style::Text, &c.name) + 2.0 * s).max(side))
+            .collect();
+        let gaps = 4.0 * s * widths.len().saturating_sub(1) as f32;
+        if widths.iter().sum::<f32>() + gaps > room.w {
+            widths.fill(side);
+        }
         let cells = stage::row_of(room, &widths, side + ui.line(), 4.0 * s);
         let mut clicked = None;
         for (i, (c, cell)) in self.characters.iter().zip(cells).enumerate() {
