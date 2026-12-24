@@ -347,6 +347,7 @@ impl Run {
             // the reading changed it.
             if slot.journey != reading.journey {
                 slot.journey = reading.journey.clone();
+                self.director.set_passed(body, &slot.journey.passed);
                 if let Some(s) = self.sessions.get(&body) {
                     s.send_control(FromZone::Journey(reading.journey.clone()));
                 }

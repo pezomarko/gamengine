@@ -4,7 +4,7 @@
 
 use gm_core::build::{ContentPack, StageDef};
 use gm_net::control::{ARRIVAL, PartMix, RoleLens, TrialFailure, TrialResult};
-use gm_words::{P, W, count, find, num, say, w};
+use gm_words::{P, W, count, find, num, part, say, w};
 
 use super::pay::Pay;
 use super::{CardAction, height, lead, middle, plain, rule, unarmed};
@@ -16,6 +16,8 @@ use crate::ui::{Canvas, Ink, Key, Rect, Style, Ui};
 /// Foes that are back within this can be waited for; for longer the card says so, and that
 /// one may go on (a stage may be passed out of its order: START.md 5).
 const SOON_SECS: u32 = 60;
+/// The least own part that is a number on the card, per mille: under it a player reads "0%".
+const LEAST_SAID: u16 = 5;
 /// The tick at the head of a stage passed, in dots: the skin's own size.
 const MARK: f32 = 32.0;
 
@@ -40,10 +42,11 @@ pub(crate) struct Facts {
     pub tiles: Vec<(String, String)>,
     /// Whether it counts and why; empty for a stage that asks nothing.
     pub why: String,
-    /// Not passed: what to do, a line each.
+    /// Not passed: what would have counted, a line each.
     pub how: Vec<String>,
-    /// Not passed, and the foes stand up again while one waits: the button is "Try again".
-    pub soon: bool,
+    /// Not passed: when its keepers stand there again, in the frames' own seconds, by the
+    /// zone's word (`TrialResult::back`); none: they stood there already.
+    pub back: Option<f32>,
     /// What the pass opened (told a moment after the verdict).
     pub unlock: Option<super::unlock::Facts>,
     /// What it leads to, for a pass that opens no cell and pays nothing: a sentence.
@@ -66,8 +69,8 @@ pub(crate) struct Around<'a> {
     pub passed: &'a [String],
     /// The zone one stands in.
     pub here: &'a str,
-    /// How long until the fight can be had again, in seconds.
-    pub again: Option<u32>,
+    /// The frames' own seconds now.
+    pub now: f32,
     /// What the fight itself gave (`FromZone::Loot`), in words.
     pub dropped: Option<&'a str>,
     /// The bandage's picture, and how many one had, where that is known.
@@ -84,7 +87,10 @@ fn pct(per_mille: u16) -> String {
 pub(crate) fn why_not(failure: TrialFailure) -> String {
     let secs = |s: u32| num::secs(s.saturating_mul(1000));
     match failure {
-        TrialFailure::OwnShare { .. } => w(W::StagecardNotCounted).to_string(),
+        TrialFailure::OwnShare { .. } => part::why_not(true).to_string(),
+        TrialFailure::NotThere => part::why_not(false).to_string(),
+        // (Never told as a verdict: a fight won and not washed off waits for the shrine.)
+        TrialFailure::Unwashed => String::new(),
         TrialFailure::TooSlow { secs: s, limit } => say(
             W::TrialcardTooSlow,
             &[
@@ -168,7 +174,7 @@ impl Facts {
         if r.passed {
             facts.won(r, stage, around, asks);
         } else {
-            facts.lost(r, around);
+            facts.lost(r, around.now);
         }
         Some(facts)
     }
@@ -202,39 +208,46 @@ impl Facts {
                 .find(|t| t.key == r.key)
                 .map_or(0, |t| t.own as u32);
             let by_blow = r.last_blow && (r.own_part as u32) < need;
-            let why = if by_blow {
-                W::StagecardBlowCounts
-            } else {
-                W::StagecardCounted
-            };
-            self.why = w(why).to_string();
+            // The last blow makes it one's own whatever the part; else what most of the part
+            // was made of does.
+            let mix = [r.mix.fought, r.mix.guarded, r.mix.mended, r.mix.helped];
+            self.why = match by_blow {
+                true => w(W::StagecardBlowCounts),
+                false => part::it_counts(mix),
+            }
+            .to_string();
         }
         self.pay = Pay {
             kit: around.kit.clone(),
             ..Pay::of(r, stage, around.dropped, around.held)
         };
         // A pass that opens no cell and pays nothing still leads somewhere.
-        if stage.opens == 0 && stage.reward == Default::default() {
-            let gives = find("stage", &stage.key, "gives").unwrap_or_default();
+        let gives = find("stage", &stage.key, "gives").filter(|gives| !gives.is_empty());
+        if let Some(gives) = gives
+            && stage.opens == 0
+            && stage.reward == Default::default()
+        {
             self.gives = say(W::StagecardGetsText, &[("text", gives.into())]);
         }
         self.next = next_stage(around.pack, around.passed, &r.key, around.here);
     }
 
-    fn lost(&mut self, r: &TrialResult, around: &Around<'_>) {
+    fn lost(&mut self, r: &TrialResult, now: f32) {
         if let Some(failure) = r.failure {
             self.why = why_not(failure);
-            if let TrialFailure::OwnShare { .. } = failure {
-                self.how.push(w(W::StagecardNotCountedHow).to_string());
+            if matches!(
+                failure,
+                TrialFailure::OwnShare { .. } | TrialFailure::NotThere
+            ) {
+                self.how.push(part::what_counts(r.role).to_string());
             }
         }
-        self.soon = around.again.is_none_or(|secs| secs <= SOON_SECS);
-        if let Some(secs) = around.again {
-            self.how.push(say(
-                W::StagecardReturns,
-                &[("secs", num::secs(secs.saturating_mul(1000)).as_str().into())],
-            ));
-        }
+        self.back = r.back.map(|secs| now + secs as f32);
+    }
+
+    /// Seconds until its keepers stand there again, counted down while the card is read.
+    fn back_in(&self, time: f32) -> u32 {
+        self.back.map_or(0.0, |at| (at - time).max(0.0)).ceil() as u32
     }
 }
 
@@ -251,7 +264,9 @@ fn tiles(r: &TrialResult, asks: bool) -> Vec<(String, String)> {
         ),
         (died, w(W::StagecardSideOf).to_string()),
     ];
-    if asks {
+    // (Nothing of one's own is said in words under the tiles and never as "0%", which read
+    // as an insult: START.md 5.)
+    if asks && r.own_part >= LEAST_SAID {
         tiles.push((pct(r.own_part), w(W::StagecardPartOf).to_string()));
     } else if r.last_blow {
         tiles.push((
@@ -335,7 +350,7 @@ fn buttons<C: Canvas>(
 ) -> CardAction {
     let off = unarmed(armed);
     let go = id!("result.go");
-    let words = if facts.soon {
+    let words = if !facts.passed && facts.back_in(f.time) <= SOON_SECS {
         W::StagecardAgain
     } else {
         W::StagecardGoOn
@@ -420,13 +435,18 @@ fn top<C: Canvas>(facts: &Facts, ui: &mut Ui<'_, C>, r: Rect, f: &Frame<'_>) -> 
     let line = |ui: &mut Ui<'_, C>, ink: Ink, y: f32, text: &str| {
         ui.words(Style::Text, ink, Rect::new(r.x, y, r.w, 0.0), text)
     };
-    if !facts.how.is_empty() {
+    if !facts.passed {
         y = rule(ui, r, y);
         ui.text(Style::Text, Ink::Gold, r.x, y, w(W::DeathTryHead));
         y += ui.line_of(Style::Text);
         for how in &facts.how {
             y += line(ui, Ink::Bone, y, how);
         }
+        let now = match facts.back_in(f.time) {
+            0 => w(W::StagecardBackNow).to_string(),
+            secs => part::back_in(secs),
+        };
+        y += line(ui, Ink::Bone, y, &now);
     }
     if let Some(unlock) = &facts.unlock {
         y = rule(ui, r, y);

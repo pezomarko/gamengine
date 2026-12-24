@@ -219,7 +219,7 @@ impl App {
             pack,
             passed: self.passed(),
             here: &o.zone_name,
-            again: self.back_in(&r.key).filter(|_| !r.passed),
+            now,
             dropped: dropped.map(|(_, list, _)| list.as_str()),
             kit: looks.icon_of(pay::KIT),
             held: o
@@ -282,22 +282,6 @@ impl App {
         self.screens
             .cards
             .hold(card, cards::Body::Result(Box::new(facts)));
-    }
-
-    /// How long until the creatures of a trial's fight stand up again, in seconds: the
-    /// slowest of those the map posts for it.
-    fn back_in(&self, trial: &str) -> Option<u32> {
-        let pack = self.online.as_ref()?.pack.as_ref()?;
-        let encounter = &pack.trials.iter().find(|t| t.key == trial)?.encounter;
-        self.bsp
-            .creature_posts()
-            .iter()
-            // (`yard#2` is a post of `yard`.)
-            .filter(|p| p.encounter.split('#').next() == Some(encounter.as_str()))
-            .filter_map(|p| pack.creature(&p.creature))
-            .map(|(_, def)| def.respawn_s as u32)
-            .max()
-            .filter(|secs| *secs > 0)
     }
 
     /// `FromZone::Trial`, right after the verdict: its sentence is the log's, but for a

@@ -2,8 +2,8 @@
 
 use gm_core::build::{Build, ContentPack, Kit, Reward, Worn, opens};
 use gm_core::vocab::{DamageType, Mode, Status};
-use gm_net::control::{Advice, Helper, PartMix, TrialFailure, TrialResult};
-use gm_words::{W, lint, w};
+use gm_net::control::{Advice, Helper, PartMix, TrialFailure, TrialResult, Wash};
+use gm_words::{W, lint, part, w};
 
 use super::death::{Blows, By, Rise, Row, Who};
 use super::*;
@@ -82,6 +82,9 @@ fn result(key: &str, passed: bool) -> TrialResult {
         ],
         reward: Reward::default(),
         failure: (!passed).then_some(TrialFailure::OwnShare { have: 0, need: 10 }),
+        role: 3,
+        wash: Wash::NotAsked,
+        back: None,
     }
 }
 
@@ -93,13 +96,15 @@ fn passed_before(pack: &ContentPack, key: &str) -> Vec<String> {
         .collect()
 }
 
-fn facts(pack: &ContentPack, r: &TrialResult, again: Option<u32>) -> result::Facts {
+/// `back`: when the zone says its keepers stand there again.
+fn facts(pack: &ContentPack, r: &TrialResult, back: Option<u16>) -> result::Facts {
     let passed = passed_before(pack, &r.key);
+    let r = &TrialResult { back, ..r.clone() };
     let around = result::Around {
         pack,
         passed: &passed,
         here: "dungeon",
-        again,
+        now: 0.0,
         dropped: None,
         kit: Some("item/kit".to_string()),
         held: Some(3),
@@ -433,7 +438,7 @@ fn a_pass_says_what_happened_that_it_counts_what_one_got_and_what_is_next() {
             ("41%".to_string(), "Your part of the fight".to_string()),
         ]
     );
-    assert_eq!(f.why, w(W::StagecardCounted));
+    assert_eq!(f.why, part::it_counts([700, 300, 0, 0]));
     assert_eq!(f.next.as_ref().map(|n| n.0.as_str()), Some("The Hall"));
     let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
     // (Put away, it lights the cell it told of.)
@@ -583,19 +588,25 @@ fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again()
     let pack = pack();
     let f = facts(&pack, &result("gate", false), Some(600));
     assert_eq!(f.title, "The Gate: not yet");
-    assert_eq!(f.why, w(W::StagecardNotCounted));
-    assert_eq!(f.how.len(), 2, "{:?}", f.how);
-    assert!(!f.soon, "ten minutes are not waited for");
-    assert!(facts(&pack, &result("yard", false), Some(5)).soon);
-    assert_eq!(f.how[0], w(W::StagecardNotCountedHow));
-    assert!(f.how[1].contains("10 min"), "{}", f.how[1]);
+    assert_eq!(f.why, part::why_not(true));
+    assert_eq!(f.how, [part::what_counts(3)]);
+    // Nothing of one's own is no "0%".
+    assert_eq!(f.tiles.len(), 2, "{:?}", f.tiles);
     // The trial's threshold is a rule's number and no sentence to a player.
     assert!(!f.how.iter().any(|line| line.contains('%')), "{:?}", f.how);
     assert!(f.next.is_none() && f.pay == pay::Pay::default());
+    // His squad had won it before he was in it; a healer reads what a healer does.
+    let mut late = result("hall", false);
+    late.failure = Some(TrialFailure::NotThere);
+    late.role = 0;
+    let f = facts(&pack, &late, None);
+    assert_eq!(f.why, part::why_not(false));
+    assert_eq!(f.how, [part::what_counts(0)]);
     // Every way a trial can fail has a sentence a player may read.
     use gm_net::control::RoleLens;
     let mut all = vec![
         TrialFailure::OwnShare { have: 0, need: 10 },
+        TrialFailure::NotThere,
         TrialFailure::TooSlow {
             secs: 400,
             limit: 300,
@@ -627,6 +638,39 @@ fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again()
         let found = lint::drawn(&line, &lint::shipped());
         assert!(!line.is_empty() && found.is_empty(), "{line:?}: {found:?}");
     }
+}
+
+/// When its keepers stand again is the zone's word, counted down while the card is read: ten
+/// minutes are not waited for, under one the button is "Try again".
+#[test]
+fn a_fight_can_be_had_again_when_the_zone_says() {
+    let pack = pack();
+    let f = facts(&pack, &result("gate", false), Some(90));
+    let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
+    let mut state = UiState::default();
+    let mut at = |time: f32| {
+        one_frame(&mut cards, card, time, UiInput::default(), &mut state);
+        let go = state.find_id("result.go").expect("the button").text.clone();
+        let said = texts(&state)
+            .into_iter()
+            .find(|t| t.starts_with("They stand"));
+        (go, said.map(str::to_string).unwrap_or_default())
+    };
+    at(0.0);
+    let [on, again] = [W::StagecardGoOn, W::StagecardAgain].map(|id| w(id).to_string());
+    assert_eq!(at(2.0), (on, part::back_in(88)));
+    assert_eq!(at(40.0), (again.clone(), part::back_in(50)));
+    assert_eq!(
+        at(95.0),
+        (again.clone(), w(W::StagecardBackNow).to_string())
+    );
+    // They never left.
+    let f = facts(&pack, &result("gate", false), None);
+    let (mut cards, card, _notices) = hold(Body::Result(Box::new(f)));
+    let mut state = UiState::default();
+    one_frame(&mut cards, card, 1.0, UiInput::default(), &mut state);
+    one_frame(&mut cards, card, 2.0, UiInput::default(), &mut state);
+    assert!(state.shows(w(W::StagecardBackNow)) && state.shows(&again));
 }
 
 /// The blow that won the fight is no answer: for half a second nothing presses, then Enter,
@@ -717,7 +761,7 @@ fn a_result_waits_for_calm_and_its_news_is_said_meanwhile() {
     let (_, lost) = news(later.step(Now::Busy));
     assert_eq!(
         (lost.name.as_str(), lost.line.as_str()),
-        ("The Gate: not yet", w(W::StagecardNotCounted))
+        ("The Gate: not yet", part::why_not(true))
     );
 }
 

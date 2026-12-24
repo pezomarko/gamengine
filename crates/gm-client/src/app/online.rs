@@ -723,11 +723,8 @@ impl App {
                 self.hud_unlocked(cell);
                 self.on_unlocked(&stage, cell, ability)
             }
-            // The tracker's own part, then the card.
-            FromZone::TrialResult(result) => {
-                self.hud_trial_result(&result);
-                self.on_trial_result(result)
-            }
+            FromZone::Part(part) => self.hud_part(part),
+            FromZone::TrialResult(result) => self.on_trial_result(result),
             FromZone::Loot {
                 encounter,
                 items,

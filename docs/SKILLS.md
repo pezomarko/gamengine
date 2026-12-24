@@ -157,7 +157,8 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   opens it): `rite` is being bound, and until the rite is an act a player can perform
   (START.md 3.2) the Warden's fall opens the arena too. play.sh grants its bots the pass.
 - Town: the Yard, a sparring master in a ring of sand (a slow, telegraphed, parryable
-  swing for 1; 30 HP). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`,
+  swing for 1; 30 HP; beaten he rests 30 s and does not strike first at who beat him,
+  START.md 5). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`,
   outside the practice ground; a fourth, encounter `spar`, stands inside it and proves
   nothing (BUILDING.md, "The town").
 - **The practice ground lifts the locks and passes no step** (START.md 3.3, as built
@@ -172,7 +173,7 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   the ground's edge resets none.
 - Dungeon (`gm-tools map gen-dungeon`): the gate's sentinels become a shield-bearer; a pack
   in the passage (`hall`); bleeding adds before the stair (`antechamber`) with a shrine
-  (`gm_shrine`: E cleanses); a campfire (`gm_campfire`: near it the client shows
+  (`gm_shrine`: E cleanses; since 2026-12-24 the room's pass asks for it, START.md 5); a campfire (`gm_campfire`: near it the client shows
   "Insert: sit"); the Warden was the rite until 2026-12-23 (START.md 3.2). Maps and
   content rebuilt.
 

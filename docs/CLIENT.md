@@ -667,9 +667,9 @@ it comes from, the table's line, the rules line (`describe::rules_line`), its ke
 (`o.hud.journey`, `o.hud.struck`: one reading for the tracker and the tab); what each asks
 and gives (`stage.<key>.name`, `.do`, `.gives`, with the ability these hands would get: the
 table's lines the tracker says); on the row of the stage the tracker is on, how far its
-place is (`hud_view::way_now`, past "here"); for the picked stage the own part its trial
-asks for, in the tracker's own line (`ui.hud.share_rule`, the pack's `TrialDef::own`), only
-where the trial asks one; "Show the way" (`sheet.way`): the tracker and the waypoint turn
+place is (`hud_view::way_now`, past "here"); for the picked stage what makes
+it one's own, in words and never in the trial's number (`stagecard.part_how`; where the
+trial asks for the wash, `stagecard.wash`), only where the trial asks for a part; "Show the way" (`sheet.way`): the tracker and the waypoint turn
 to that stage (`o.hud.way_to`; the stage the character stands at: back to following the
 journey) and the window closes on the world; and, once the journey map is built, its
 button (`sheet.map`).
@@ -869,11 +869,19 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   the bandages were full, it was passed before, or the account's coin went to another
   character, in the zone's own sentence (`Trial::detail`, ECONOMY.md 9.2). What the fight
   itself gave (`Loot`) stands there too.
-- **What counted** is said without its threshold: "It counts: you fought in it", or the last
-  blow. "Who did what" unfolds who fought beside one and what the own work was made of
-  (`PartMix`); it replaces the lower half, so nothing moves under the pointer.
-- **"Try again"** is the gold button only when the foes are back within a minute, else "Go
-  on", with when they return.
+- **What counted** is said without its threshold, in the sentences the tracker and the zone
+  say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
+  your blows tell."), or that the last blow was one's own. "Who did what" unfolds who fought
+  beside one and what the own work was made of (`PartMix`); it replaces the lower half, so
+  nothing moves under the pointer.
+- **Not passed says why and what now**, by the zone's facts: the squad had won it before one
+  was in it (`NotThere`) or did the work while one stood by (`OwnShare`), what would have
+  counted for this body's role (`TrialResult::role`), and when its keepers stand again
+  (`TrialResult::back`, counted down while the card is read; never the creatures' own number
+  of the pack). A part under half a per cent is no number: "0%" read as an insult. **"Try again"** is the
+  gold button when they stand there or are back within a minute, else "Go on". A stage that
+  is won and waits for its wash has no card: the tracker says what is left, and the card
+  comes with the pass, at the shrine.
 - **The death card**: how one died in a sentence, up to three last blows (a log the client
   keeps itself of the `Hit`s, the ticks of one bleed being one row), what to try (the zone's
   `Advice` by its code, then the creature's own `tip`), where one gets up and when. "Get
