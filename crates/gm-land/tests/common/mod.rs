@@ -43,7 +43,7 @@ pub fn highest_under(g: &Ground, x0: f64, y0: f64, x1: f64, y1: f64) -> Option<f
 }
 
 /// The highest point of a triangle over a rectangle, if they overlap.
-fn highest_on(tri: [[f64; 3]; 3], x0: f64, y0: f64, x1: f64, y1: f64) -> Option<f64> {
+pub fn highest_on(tri: [[f64; 3]; 3], x0: f64, y0: f64, x1: f64, y1: f64) -> Option<f64> {
     let mut poly: Vec<[f64; 2]> = tri.iter().map(|p| [p[0], p[1]]).collect();
     // Sutherland-Hodgman against the four sides: keep where `side(p) >= 0`.
     let sides: [(usize, f64, f64); 4] = [(0, x0, 1.0), (0, x1, -1.0), (1, y0, 1.0), (1, y1, -1.0)];
@@ -57,7 +57,10 @@ fn highest_on(tri: [[f64; 3]; 3], x0: f64, y0: f64, x1: f64, y1: f64) -> Option<
             }
             if inside(&a) != inside(&b) {
                 let t = (at - a[axis]) / (b[axis] - a[axis]);
-                out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+                let mut q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                // On the side exactly, so that a rectangle of no width (a point's) keeps it.
+                q[axis] = at;
+                out.push(q);
             }
         }
         poly = out;
@@ -145,3 +148,136 @@ pub fn test_room_as_land() -> Ground {
 }
 
 pub const HULLS: [Hull; 3] = [Hull::Point, Hull::Player, Hull::Crouch];
+
+/// A solid as the oracle sees it: its footprint's corners, its base and the triangles of its
+/// top in the land's frame, in f64, from its description alone (no planes).
+#[derive(Clone, Debug)]
+pub struct Shape {
+    pub base: f64,
+    pub tops: Vec<[[f64; 3]; 3]>,
+    /// Bolts and sight lines pass it.
+    pub clip: bool,
+    /// Its bounds, for a first test.
+    pub lo: [f64; 3],
+    pub hi: [f64; 3],
+}
+
+pub fn shape(s: &gm_land::Solid) -> Shape {
+    let at = s.at.map(f64::from);
+    let q = |v: i32| f64::from(v) / 4.0;
+    let corner = |k: usize, z: f64| {
+        let p = s.corners[k % s.corners.len()];
+        [at[0] + q(p[0]), at[1] + q(p[1]), z]
+    };
+    let n = s.corners.len();
+    let top = at[2] + q(s.top);
+    let tops = match s.roof {
+        gm_land::Roof::Flat => (1..n - 1)
+            .map(|k| [corner(0, top), corner(k, top), corner(k + 1, top)])
+            .collect(),
+        gm_land::Roof::Gable { eaves, rise } => {
+            let k = usize::from(eaves);
+            let ridge = top + q(rise);
+            let mid = |a: usize, b: usize| {
+                let (p, r) = (corner(a, ridge), corner(b, ridge));
+                [(p[0] + r[0]) / 2.0, (p[1] + r[1]) / 2.0, ridge]
+            };
+            let (ra, rb) = (mid(k + 1, k + 2), mid(k + 3, k));
+            vec![
+                [corner(k, top), corner(k + 1, top), ra],
+                [corner(k, top), ra, rb],
+                [corner(k + 2, top), corner(k + 3, top), rb],
+                [corner(k + 2, top), rb, ra],
+            ]
+        }
+        gm_land::Roof::Apex { at: apex, rise } => {
+            let tip = [at[0] + q(apex[0]), at[1] + q(apex[1]), top + q(rise)];
+            (0..n)
+                .map(|k| [corner(k, top), corner(k + 1, top), tip])
+                .collect()
+        }
+    };
+    let mut lo = [f64::MAX, f64::MAX, at[2] + q(s.base)];
+    let mut hi = [f64::MIN; 3];
+    for p in tops.iter().flatten() {
+        for a in 0..3 {
+            lo[a] = lo[a].min(p[a]);
+            hi[a] = hi[a].max(p[a]);
+        }
+    }
+    lo[2] = at[2] + q(s.base);
+    Shape {
+        base: at[2] + q(s.base),
+        tops,
+        clip: s.clip,
+        lo,
+        hi,
+    }
+}
+
+/// The box a hull's sweep is judged with: a point is a box of 2 × `TOUCH` a side, so that
+/// "in a solid by more than `TOUCH`" means the same for it.
+pub fn judged_box(hull: Hull, p: Vec3, touch: f64) -> ([f64; 3], [f64; 3]) {
+    let (mut lo, mut hi) = (
+        (p + hull.mins()).to_array().map(f64::from),
+        (p + hull.maxs()).to_array().map(f64::from),
+    );
+    if hull == Hull::Point {
+        for a in 0..3 {
+            lo[a] -= 2.0 * touch;
+            hi[a] += 2.0 * touch;
+        }
+    }
+    (lo, hi)
+}
+
+/// How far the box of `hull` at `p`, shrunk by `shrink` on every side, reaches into the
+/// solid (positive: it overlaps by that much; negative: the clearance in height), by
+/// clipping its top's triangles to the box's footprint; `NEG_INFINITY` where the footprints
+/// do not meet.
+pub fn solid_depth(s: &Shape, hull: Hull, p: Vec3, shrink: f64) -> f64 {
+    let (lo, hi) = judged_box(hull, p, 2e-3);
+    let (x0, y0, x1, y1) = (
+        lo[0] + shrink,
+        lo[1] + shrink,
+        hi[0] - shrink,
+        hi[1] - shrink,
+    );
+    if x0 > x1 || y0 > y1 || x1 < s.lo[0] || x0 > s.hi[0] || y1 < s.lo[1] || y0 > s.hi[1] {
+        return f64::NEG_INFINITY;
+    }
+    let Some(top) = s
+        .tops
+        .iter()
+        .filter_map(|&t| highest_on(t, x0, y0, x1, y1))
+        .reduce(f64::max)
+    else {
+        return f64::NEG_INFINITY;
+    };
+    (top - (lo[2] + shrink)).min((hi[2] - shrink) - s.base)
+}
+
+/// The deepest the box of `hull` at `p` reaches into the ground or any solid (the solids'
+/// rule for the point hull kept: a clip solid does not hold it).
+pub fn world_depth(g: &Ground, solids: &[Shape], hull: Hull, p: Vec3, shrink: f64) -> f64 {
+    let ground = if g.tiles().is_empty() {
+        f64::NEG_INFINITY
+    } else {
+        let (lo, hi) = judged_box(hull, p, 2e-3);
+        match highest_under(
+            g,
+            lo[0] + shrink,
+            lo[1] + shrink,
+            hi[0] - shrink,
+            hi[1] - shrink,
+        ) {
+            Some(h) => h - (lo[2] + shrink),
+            None => f64::NEG_INFINITY,
+        }
+    };
+    solids
+        .iter()
+        .filter(|s| !(s.clip && hull == Hull::Point))
+        .map(|s| solid_depth(s, hull, p, shrink))
+        .fold(ground, f64::max)
+}

@@ -132,6 +132,46 @@ neighbour, whose edge it must equal).
   floor; the land is flattened to it around the piece and holed under it.
 - **Scenery**: trees, bushes, fences, carts: models drawn in instances, listed by tile.
 
+**As built: solids (2026-12-24, `gm_land::solid` and `gm_land::make`, package WL2).** A
+box of 2.2 is a **solid**: a convex footprint of 3 to 16 corners, walls straight up from
+its base to its top, and a roof over them, flat, a **gable** (two roof planes from two
+opposite sides up to a level ridge over the middle of the other two, on a footprint whose
+opposite sides are parallel and equal) or an **apex** (a pyramid). A roof's wedge alone, a
+spire alone (walls of no height under a roof) and the well's eight-sided curb are solids
+too. A solid can be **clip**: it stops bodies, and bolts and sight lines pass it, as a map's
+`clip` brush (BUILDING.md "Props"). Every coordinate is a whole number of quarter units
+from the solid's own origin, a point of whole units in the land's frame; nothing in it is
+an angle. A generator turns a yaw into corners once, when it makes the solid, with the
+machine's sine (`gm_land::make`: a box as an exact parallelogram, its two half axes rounded
+once each, so that a gable's ridge is level whatever the yaw; a house; a spire; a regular
+prism; a wall), and only the corners are stored. **How the planes are stored so that every
+build reads the same bits:** they are not stored. The server, the native client and both
+browser builds read the same whole numbers and make the same plane list from them, faces and
+bevels (each edge crossed with x, y and z where that plane bounds the solid, then the six
+axes through its farthest corners, which together make a box of any hull swept against it
+exact), by exact integer arithmetic; each plane is then rounded once to f32 and made unit
+with f32 `/` and `sqrt`, which round alike on every machine and in WebAssembly. A test scans
+the code that does it for any other arithmetic (`tests/exact.rs`).
+
+A wall's stretches meet **mitred** (`make::wall`): each stretch's ends are cut along the
+line that halves the turn at its joint, and two stretches share their corners there
+exactly, so nothing is between them and nothing stands out. Measured on a curve of 247
+stretches (the City's count) turning 0.3 to 2.4 degrees at a joint: no joint holds a body
+walking along either side, pressing into it, at 64 or 20 ticks a second, and no body or bolt
+passes a joint. Stretches as boxes overlapping 32 units past each joint (study W5 4.1's
+layout) hide their ends inside a turn, but outside it each box's end stands out of its
+neighbour's face by up to two units: 29 of the 246 joints hold a body there. The generator
+writes the City's wall mitred (section 13).
+
+Rejected: the plane lists stored as f32 (7 to 20 planes of 16 bytes, where a box is eight
+corner numbers and three heights, and a convex solid cannot be checked from rounded
+planes); the yaw
+stored and turned by every reader (a native build and a browser build may round a sine
+differently); boxes alone (the City needs gables, a spire, an eight-sided curb and mitred
+stretches); a box at a yaw as a true rectangle with irrational corners (a gable's ridge and
+the corner two stretches share could not be exact); a roof as a solid of its own on its walls
+(one solid, one plane list, is cheaper to sweep and has no seam at the eaves).
+
 ### 2.3 Water
 
 A water body is a level and an outline, drawn as a flat surface. What a body may do in
@@ -198,6 +238,15 @@ which carries a start's 1/128 far along it; every end is open. A walk of 1,500 t
 drifts up to 30 units from the same walk at the origin (gm-core's movement rounds every
 tick there; at the origin one nudge of 1/128 drifts up to 2.6); it never sinks, and no 32
 ticks of it go under 150 u/s. So the frame of one process holds: no region needs to shrink.
+
+**Measured (2026-12-24, package WL2): not for a face at a slant.** Solids moved 147,456
+units sweep as they do at the origin (on a grid of 1/64 the same plane and fraction to the
+bit, ends within 1/128: section 4). But a body pressing along a wall that is not along an
+axis is held by it, far sooner far from the origin: at 30 degrees after 1.2 to 1.4 s at
+49,152 and at 147,456 units out, after about 25 s at the origin, in four walks of four. At 1
+and 45 degrees and along the axes no walk was held in 30 s at any distance. Why, and what
+it asks for: section 4, "held by rounding". Until that is decided the frame of one process
+holds for walking on the ground, not for sliding along walls at a slant.
 
 ## 4. Collision: what a land collider keeps
 
@@ -310,6 +359,79 @@ failed). Every side open, as a floor is (a point exactly on a cell's line fell t
 between two prisms, found writing the crease test); prisms overlapped by a small width
 (bumps of that width at every ridge); a sorted list of each piece's prisms (slower than it
 saved, 2 KB written a piece).
+
+**As built: solids and the world (2026-12-24, `gm_land::world`, package WL2).**
+`LandWorld` answers `CollisionWorld` for the ground and the solids standing on it together
+(and the pieces, below). A solid is swept by the ground's own rule against its plane list
+(2.2), every face open, as a brush's are. Which solids a sweep is put to is a grid of
+buckets of 512 units over the land (made larger while there would be more than 4,194,304),
+each listing the solids whose bounds reach into it; a sweep visits the buckets its own
+bounds reach into and each solid once, in the first of them that holds it. Solids are kept
+sorted by their description and each once, so a solid given twice (it is in the files of
+both tiles it crosses) is one solid and the answer is the same whatever order they come in.
+If a sweep starts in the ground or a solid, the answer is the hull tracer's for a start in
+solid (`start_solid`, fraction 1, the requested end, `all_solid` when that end is in
+anything). Else the one that stops the sweep **soonest** wins, ties to the ground, then to
+the solids in their order; its end is `DIST_EPSILON` in front of its plane along the sweep,
+and if it is in anything after all it backs up, as the hull tracer does. Soonest by where
+the sweep stops, not by where it enters, because that is what the hull tracer does with a
+map's planes (where a sweep crosses a ceiling at a slant just after entering a wall, the
+tracer's pull-back from the ceiling stops it first) and what gm-core's `nearer` does; the
+stop is before every entry either way, so the end is in nothing.
+
+Measured, `cargo test -p gm-land` (tests named for their rules): boxes at 14 yaws (0, 1,
+44, 45, 46, 89, 90, 91, 30, 135, 200.5, 271, -1, 359 degrees): 27,072 sweeps of the three
+hulls, 14,638 stopped; gables (ridges along and across, 0 to 146.6 degrees), a roof's wedge
+alone, two spires and an eight-sided curb: 15,221 sweeps, 6,775 stopped; 150 solids of every
+kind, clip fences among them, sunk into rolling land: 9,087 sweeps, 3,374 stopped. By the
+oracle (no planes: each solid's top as triangles from its corners, clipped to the box's
+footprint): no end is in anything, no sweep is in anything before it crosses the plane it
+is stopped by, and there it touches something; a hit ends
+`DIST_EPSILON` in front of its face, head on, at a slant and grazing. A start inside is
+`start_solid`; a zero-length trace is a point test. The same answers with the solids
+reversed, shuffled and each given twice. Moved 147,456 units in x and y (18 tiles), 9,000
+sweeps on a grid of 1/64 name the same plane and fraction to the bit, ends at most 1/128
+apart.
+
+Against the hull tracer: the test room's walls, ceiling, pillars, low wall and platform as
+solids on level ground (its floor; the ramp left out): of 45,945 sweeps of the three hulls,
+`start_solid` agrees in every one (13,856), 21,845 meet nothing in both, and of 10,231
+stopped 10,219 name the same plane with ends at most 0.0004 apart; 13 are at an edge or a
+corner, where the tracer stops 3 sooner at a corner the sweep passes within `DIST_EPSILON`
+of (it goes on past each plane it splits a sweep at from a point `DIST_EPSILON` back on the
+near side) and names another face or another end for 10; there land's answer is judged by
+the oracle alone and holds. `point_contents` agrees on 28,684 points.
+
+Walking (gm-core's movement, every tick checked by the oracle, at 64 and 20 ticks a
+second): along a wall at 7 yaws, pressing into it at 8 and 30 degrees, at least 200 u/s
+along it in every half second (60 degrees into it: 100); into corners of 60, 90 and 120
+degrees, held there, and out at the full speed when it turns away, also along either wall;
+up a 1-in-3 slope into a house at a yaw sunk into it, held on the slope, and along its walls
+and round its corners at 150 u/s at least; onto a kerb of 16 units 40 times of 40 and onto
+one of 20 never, at 0, 1 and 45 degrees, from 40 places a tick can end. The curved wall of
+247 mitred stretches: each of the 246 joints walked past on both sides at both rates near
+the origin, 984 walks: no joint holds a body (the slowest quarter second of the others 323
+u/s); one walk was held mid-face, by rounding.
+
+**Held by rounding (open, section 13).** A body pressing along a face that is not along an
+axis is held by it at times, until it turns away. The hull tracer lets a sweep end anywhere
+in front of a face; a body pressing at 20 degrees steps into the face by about
+`DIST_EPSILON` a tick, so it comes to rest nearer than `DIST_EPSILON` to it, at times a
+hair from it. Every new position is rounded to the f32 grid, which moves the body to and
+from the face by up to half a step of the grid at its place; once the body is within that
+of the face, its next move along the face rounds into it, the sweep stops at once (fraction
+0) and gm-core's slide tries the same move again. Along an axis nothing rounds across the
+face: the clipped velocity runs exactly along it. Measured (four walks a case, pressing at
+20 degrees for up to 30 s along a straight wall, `far_from_the_origin_...`): at 30 degrees
+every walk is held, after 1.2 to 1.4 s at 49,152 and at 147,456 units from the origin, and
+after 25 s near it (where the walk passes 2,048 units and the grid's step doubles); at 1 and
+45 degrees and along the axes none in 30 s. Near the origin it is rare (one walk of the
+984). The hull tracer has the same exposure on a map's faces at a slant, and the ground on
+its cliffs. Tried and rejected in the collider: stopping a sweep that ends within
+`DIST_EPSILON` of a face (Quake III's rule) makes bodies rest on the very surface that stops
+them, and a body sliding at 1 degree is held even at the origin; every other rule tried
+leaves a body able to come within a grid's step of a stopping surface. What cures it is a
+push away from the face after a slide, which only the mover can give: gm-core's.
 
 ## 5. The border between zones (proposed)
 
@@ -455,3 +577,16 @@ borders, and what closes the world's edge there.)
   answered WL1's open point on the rise: built as 2.1 says, quarter units, or half units on
   a tile that rises more than 512 m, as flag 1 of the header; a new version of the file was
   rejected.
+- 2026-12-24, package WL2, solids and the world (team World, coder seat). Built as 2.2 and
+  4 say. Chosen by the coder: a solid as whole-number corners and a roof, its planes made by
+  every reader and not stored; a wall's stretches mitred; the world's sweep won by the
+  soonest stop, as the hull tracer and gm-core's `nearer` do. Open, for the architect:
+  1. Held by rounding (4): a body pressing along a face at a slant is held by it at times,
+     after about a second far from the origin (49,152 units out and more), rarely near it.
+     It is gm-core's mover that can cure it (a push off a face it slides along, larger than
+     the grid's step where the body is, or a slide that keeps the body `DIST_EPSILON` off
+     the face); the collider cannot without breaking the hull tracer's contract, as tried.
+     Until it is cured, walls at a slant far from the frame's origin hold bodies, and the
+     frame of one process (3) holds only for the ground.
+  2. The City's wall as mitred stretches (`make::wall`) instead of study W5's boxes that
+     overlap 32 units past each joint, which hold a body outside 29 of 246 joints.

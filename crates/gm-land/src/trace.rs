@@ -21,6 +21,10 @@
 //! frame by subtractions that are exact near the cell; whole numbers only pick cells.
 //! Ties between prisms go to the first in the land's rows from the south, then its columns
 //! from the west, the lower triangle first; within a prism, to the first plane of its list.
+//!
+//! The solids standing on the land (crate::solid) are swept by the same rule against their
+//! own plane lists ([`sweep_planes`]), and the world (crate::world) ends a sweep that met
+//! any of them by [`stopped`], as the ground's own sweeps end.
 
 use glam::Vec3;
 use gm_core::collide::DIST_EPSILON;
@@ -30,7 +34,7 @@ use crate::ground::Ground;
 use crate::tile::Tile;
 
 /// How much farther than the swept box the cells are looked for, against rounding.
-const PAD: f32 = 1.0;
+pub(crate) const PAD: f32 = 1.0;
 /// How much under the box's bottom a cell's highest corner may be and the cell still be
 /// looked at, against rounding: more than an f32's step at 130,000 units up, less than
 /// `DIST_EPSILON`, so a body at rest over level ground looks at nothing under it.
@@ -44,10 +48,10 @@ const MAX_SLOPED: usize = 4;
 
 /// `n · q < d` is inside, or `<=` when `closed`; `n` is not unit.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Plane {
-    n: [f32; 3],
-    d: f32,
-    closed: bool,
+pub(crate) struct Plane {
+    pub(crate) n: [f32; 3],
+    pub(crate) d: f32,
+    pub(crate) closed: bool,
 }
 
 impl Plane {
@@ -57,11 +61,11 @@ impl Plane {
     }
 }
 
-fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+pub(crate) fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+pub(crate) fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
@@ -182,15 +186,15 @@ impl Prism {
 
 /// The hull's box, as far as it reaches along a direction.
 #[derive(Clone, Copy)]
-struct Reach {
-    mins: [f32; 3],
-    maxs: [f32; 3],
+pub(crate) struct Reach {
+    pub(crate) mins: [f32; 3],
+    pub(crate) maxs: [f32; 3],
     /// [`Reach::along`] the upright normals: -x, +x, -y, +y, (-1, 1) and (1, -1).
     upright: [f32; 6],
 }
 
 impl Reach {
-    fn of(hull: Hull) -> Reach {
+    pub(crate) fn of(hull: Hull) -> Reach {
         let (mins, maxs) = (hull.mins().to_array(), hull.maxs().to_array());
         Reach {
             mins,
@@ -207,14 +211,14 @@ impl Reach {
     }
 
     /// How far a plane moves out so the box's origin crosses it when the box touches it.
-    fn along(&self, n: [f32; 3]) -> f32 {
+    pub(crate) fn along(&self, n: [f32; 3]) -> f32 {
         let k = |a: usize| (-n[a] * self.mins[a]).max(-n[a] * self.maxs[a]);
         k(0) + k(1) + k(2)
     }
 }
 
 /// What one prism makes of a sweep.
-enum Contact {
+pub(crate) enum Contact {
     Miss,
     /// The start is in the prism.
     Inside,
@@ -302,6 +306,52 @@ fn sweep_prism(prism: &Prism, reach: &Reach, q1: [f32; 3], q2: [f32; 3]) -> Cont
     }
 }
 
+/// What a convex solid's plane list makes of a sweep from `q1` to `q2` (its own frame): the
+/// hull tracer's rule, as the ground's prisms keep it, with every plane open as a brush's
+/// faces are (a start or an end exactly on a face is outside). The planes are faces and
+/// bevels, each pushed out here by the hull's reach; a plane both ends are in front of is a
+/// miss, the plane crossed into last is the one the sweep enters by, ties to the first in the
+/// list. So a sweep may end anywhere in front of a face, nearer than `DIST_EPSILON`: far from
+/// the origin a body sliding along a face that is not along an axis can be held there (the
+/// rounding of its next position takes it into the face; docs/WORLD.md 4 and 13).
+pub(crate) fn sweep_planes(planes: &[Plane], reach: &Reach, q1: [f32; 3], q2: [f32; 3]) -> Contact {
+    let (mut enter, mut leave) = (-1.0f32, 1.0f32);
+    let mut first = None;
+    for p in planes {
+        let d = p.d + reach.along(p.n);
+        let (d1, d2) = (dot(p.n, q1) - d, dot(p.n, q2) - d);
+        if d1 >= 0.0 && d2 >= 0.0 {
+            return Contact::Miss;
+        }
+        if d1 >= 0.0 {
+            let t = d1 / (d1 - d2);
+            if t > enter {
+                enter = t;
+                first = Some((Plane { d, ..*p }, d1, d2));
+            }
+        } else if d2 >= 0.0 {
+            leave = leave.min(d1 / (d1 - d2));
+        }
+    }
+    match first {
+        None => Contact::Inside,
+        Some((plane, d1, d2)) if enter < leave => Contact::Enter {
+            t: enter,
+            plane,
+            d1,
+            d2,
+        },
+        Some(_) => Contact::Miss,
+    }
+}
+
+/// Whether the hull's box at `q` (the solid's frame) is in a convex solid's plane list.
+pub(crate) fn inside_planes(planes: &[Plane], reach: &Reach, q: [f32; 3]) -> bool {
+    planes
+        .iter()
+        .all(|p| dot(p.n, q) - (p.d + reach.along(p.n)) < 0.0)
+}
+
 fn contains(prism: &Prism, reach: &Reach, q: [f32; 3]) -> bool {
     let upright = upright_places(prism.upper, prism.s, reach, q, q);
     prism
@@ -382,7 +432,7 @@ impl Cell {
 }
 
 /// The first prism a sweep enters.
-struct First {
+pub(crate) struct First {
     t: f32,
     key: (i64, i64, bool),
     plane: Plane,
@@ -393,10 +443,63 @@ struct First {
     origin: [f32; 3],
 }
 
-enum Found {
+pub(crate) enum Found {
     Nothing,
     StartInside,
     Hit(First),
+}
+
+/// Where a sweep first enters something solid of the land (the ground, a solid), as the end
+/// of a sweep is made from it ([`stopped`]).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Hit {
+    /// Its place in the world's order, which breaks a tie of `t`: the ground first, then
+    /// the solids in their order, then the pieces.
+    pub(crate) rank: u64,
+    /// The plane entered by, pushed out by the hull's reach, in the frame of `origin`.
+    pub(crate) plane: Plane,
+    /// How far in front of `plane` the start and the end are.
+    pub(crate) d1: f32,
+    pub(crate) d2: f32,
+    /// Where the plane's own frame is, in the land's frame.
+    pub(crate) origin: [f32; 3],
+    /// A whole-unit point near the sweep in which its end is computed: a tile's corner, a
+    /// solid's origin.
+    pub(crate) frame: [f32; 3],
+}
+
+impl Hit {
+    /// The fraction of the sweep where it stops: `DIST_EPSILON` in front of the plane, along
+    /// the sweep, as [`stopped`] puts it (before any backing up).
+    pub(crate) fn fraction(&self) -> f32 {
+        let n = self.plane.n;
+        let len = dot(n, n).sqrt();
+        let (t1, t2) = (self.d1 / len, self.d2 / len);
+        ((t1 - DIST_EPSILON) / (t1 - t2)).clamp(0.0, 1.0)
+    }
+
+    /// Whether this hit stops the sweep before `other`: sooner, or as soon and first in
+    /// order. Sooner by where the sweep stops, not by where it enters: so the hull tracer
+    /// orders the planes of a map (its pull-back from a plane the sweep crosses at a slant
+    /// can stop it before it reaches another plane it would enter first), and so does
+    /// gm-core's `nearer`. The stop is before every entry either way.
+    pub(crate) fn before(&self, other: &Hit) -> bool {
+        (self.fraction(), self.rank) < (other.fraction(), other.rank)
+    }
+}
+
+impl Ground {
+    /// The ground's first hit as the world orders hits: first of all at a tie.
+    pub(crate) fn hit_of(&self, first: &First) -> Hit {
+        Hit {
+            rank: 0,
+            plane: first.plane,
+            d1: first.d1,
+            d2: first.d2,
+            origin: first.origin,
+            frame: corner_of(&self.tiles()[first.tile]),
+        }
+    }
 }
 
 /// One sweep: the hull's reach, the cells' spacing, where it starts and where it ends.
@@ -487,7 +590,7 @@ impl Ground {
 
     /// Whether the box of a hull at `p` is in the ground: the test a sweep's start meets,
     /// made the same way.
-    fn inside(&self, reach: &Reach, p: Vec3) -> bool {
+    pub(crate) fn inside(&self, reach: &Reach, p: Vec3) -> bool {
         let s = self.spacing() as f32;
         let lo = [p.x + reach.mins[0] - PAD, p.y + reach.mins[1] - PAD];
         let hi = [p.x + reach.maxs[0] + PAD, p.y + reach.maxs[1] + PAD];
@@ -520,7 +623,7 @@ impl Ground {
     }
 
     /// The first prism the sweep enters, or that its start is in one.
-    fn first_contact(&self, reach: &Reach, start: Vec3, end: Vec3) -> Found {
+    pub(crate) fn first_contact(&self, reach: &Reach, start: Vec3, end: Vec3) -> Found {
         let s = self.spacing() as f32;
         let delta = end - start;
         // Pieces of the sweep, so a long one looks only at the cells along it and stops at
@@ -660,44 +763,60 @@ impl Ground {
             }
         }
     }
+}
 
-    /// The trace of a sweep that entered the ground first through `first`.
-    fn stopped(&self, reach: &Reach, start: Vec3, end: Vec3, first: &First) -> Trace {
-        let n = first.plane.n;
-        let len = dot(n, n).sqrt();
-        let (t1, t2) = (first.d1 / len, first.d2 / len);
-        let mut fraction = ((t1 - DIST_EPSILON) / (t1 - t2)).clamp(0.0, 1.0);
-        let corner = Vec3::from_array(corner_of(&self.tiles()[first.tile]));
-        let (p1, p2) = (start - corner, end - corner);
-        let at = |f: f32| {
-            if f > 0.0 {
-                p1 + (p2 - p1) * f + corner
-            } else {
-                start
-            }
-        };
-        let mut stop = at(fraction);
-        // Still in the ground after all (rounding at a crease): back up, as the hull tracer.
-        while fraction > 0.0 && self.inside(reach, stop) {
-            fraction = (fraction - 0.1).max(0.0);
-            stop = at(fraction);
+/// The trace of a sweep that entered something solid first at `hit`: the end `DIST_EPSILON`
+/// in front of the plane, along the sweep, as the hull tracer puts it; if that end is in
+/// anything solid after all (`inside`: rounding at a crease), backed up a tenth of the sweep
+/// at a time, as the hull tracer backs up.
+pub(crate) fn stopped(start: Vec3, end: Vec3, hit: &Hit, inside: impl Fn(Vec3) -> bool) -> Trace {
+    let n = hit.plane.n;
+    let len = dot(n, n).sqrt();
+    let mut fraction = hit.fraction();
+    let frame = Vec3::from_array(hit.frame);
+    let (p1, p2) = (start - frame, end - frame);
+    let at = |f: f32| {
+        if f > 0.0 {
+            p1 + (p2 - p1) * f + frame
+        } else {
+            start
         }
-        let unit = [n[0] / len, n[1] / len, n[2] / len];
-        Trace {
-            fraction,
-            end: stop,
-            plane_normal: Vec3::from_array(unit),
-            plane_dist: first.plane.d / len + dot(unit, first.origin),
-            start_solid: false,
-            all_solid: false,
-            contents: Contents::Empty,
-        }
+    };
+    let mut stop = at(fraction);
+    while fraction > 0.0 && inside(stop) {
+        fraction = (fraction - 0.1).max(0.0);
+        stop = at(fraction);
+    }
+    let unit = [n[0] / len, n[1] / len, n[2] / len];
+    Trace {
+        fraction,
+        end: stop,
+        plane_normal: Vec3::from_array(unit),
+        plane_dist: hit.plane.d / len + dot(unit, hit.origin),
+        start_solid: false,
+        all_solid: false,
+        contents: Contents::Empty,
+    }
+}
+
+/// The trace of a sweep whose start is in something solid, as the hull tracer gives it:
+/// `start_solid`, fraction 1 and the requested end, `all_solid` when that end is in it too.
+pub(crate) fn started_inside(start: Vec3, end: Vec3, all: bool) -> Trace {
+    Trace {
+        start_solid: true,
+        all_solid: all,
+        contents: if all {
+            Contents::Solid
+        } else {
+            Contents::Empty
+        },
+        ..Trace::clear(start, end)
     }
 }
 
 /// The whole number at or below `v`, saturating: exact, and without the library call that
 /// `f32::floor` is on a machine without SSE4.1.
-fn floor(v: f32) -> i32 {
+pub(crate) fn floor(v: f32) -> i32 {
     let t = v as i32;
     if (t as f32) > v {
         t.saturating_sub(1)
@@ -716,20 +835,10 @@ impl CollisionWorld for Ground {
         let reach = Reach::of(hull);
         match self.first_contact(&reach, start, end) {
             Found::Nothing => Trace::clear(start, end),
-            Found::StartInside => {
-                let all = self.inside(&reach, end);
-                Trace {
-                    start_solid: true,
-                    all_solid: all,
-                    contents: if all {
-                        Contents::Solid
-                    } else {
-                        Contents::Empty
-                    },
-                    ..Trace::clear(start, end)
-                }
+            Found::StartInside => started_inside(start, end, self.inside(&reach, end)),
+            Found::Hit(first) => {
+                stopped(start, end, &self.hit_of(&first), |p| self.inside(&reach, p))
             }
-            Found::Hit(first) => self.stopped(&reach, start, end, &first),
         }
     }
 

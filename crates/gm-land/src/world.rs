@@ -1,0 +1,284 @@
+//! The land as one world (docs/WORLD.md 4): the ground and the solids standing on it answer
+//! [`CollisionWorld`] together, as one map's hull tracer answers for all its brushes.
+//!
+//! A sweep is put to the ground (its prisms, `crate::trace`) and to every solid near it (a
+//! grid of buckets over the land says which, `Grid`). If the start is in any of them the
+//! answer is the hull tracer's for a start in solid. Else the one that stops the sweep
+//! soonest wins (where the sweep ends `DIST_EPSILON` in front of the plane it crosses, as the
+//! hull tracer orders the planes of a map), ties to the ground, then to the solids in their
+//! order (the order of their descriptions, sorted, so the answer is the same whatever order
+//! they are given in). Its end is made as the ground's are (`crate::trace::stopped`), and if
+//! that end is in anything solid after all it backs up, as the hull tracer does.
+
+use glam::Vec3;
+use gm_core::trace::{CollisionWorld, Contents, Hull, Trace};
+use thiserror::Error;
+
+use crate::ground::Ground;
+use crate::solid::{Brush, Solid, SolidError};
+use crate::trace::{
+    Contact, Found, Hit, PAD, Reach, floor, inside_planes, started_inside, stopped, sub,
+    sweep_planes,
+};
+
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum WorldError {
+    #[error("The land's solid {index} cannot be made. {error}")]
+    Solid { index: usize, error: SolidError },
+}
+
+/// The ground and what stands on it, as one world.
+#[derive(Clone, Debug)]
+pub struct LandWorld {
+    ground: Ground,
+    /// In their order: sorted, each once.
+    solids: Vec<Solid>,
+    brushes: Vec<Brush>,
+    grid: Grid,
+}
+
+impl LandWorld {
+    /// The ground with the solids standing on it. A solid given twice (it is in the files of
+    /// both tiles it crosses) is one solid; a solid that breaks a rule is refused with a
+    /// sentence.
+    pub fn new(ground: Ground, mut solids: Vec<Solid>) -> Result<LandWorld, WorldError> {
+        for (index, s) in solids.iter().enumerate() {
+            s.check()
+                .map_err(|error| WorldError::Solid { index, error })?;
+        }
+        solids.sort();
+        solids.dedup();
+        let brushes: Vec<Brush> = solids.iter().map(Solid::brush).collect();
+        let grid = Grid::new(&brushes);
+        Ok(LandWorld {
+            ground,
+            solids,
+            brushes,
+            grid,
+        })
+    }
+
+    pub fn ground(&self) -> &Ground {
+        &self.ground
+    }
+
+    /// The solids, in their order (sorted, each once).
+    pub fn solids(&self) -> &[Solid] {
+        &self.solids
+    }
+
+    /// Whether the box of `hull` at `p` is in the ground or in a solid.
+    fn inside(&self, hull: Hull, reach: &Reach, p: Vec3) -> bool {
+        if self.ground.inside(reach, p) {
+            return true;
+        }
+        let (lo, hi) = (
+            [p.x + reach.mins[0] - PAD, p.y + reach.mins[1] - PAD],
+            [p.x + reach.maxs[0] + PAD, p.y + reach.maxs[1] + PAD],
+        );
+        let mut found = false;
+        self.grid.each(lo, hi, |k| {
+            let b = &self.brushes[k];
+            if found || (b.clip && hull == Hull::Point) {
+                return;
+            }
+            let q = sub(p.to_array(), b.origin);
+            found = near(b, reach, q, q) && inside_planes(&b.planes, reach, q);
+        });
+        found
+    }
+}
+
+/// Whether the box swept from `q1` to `q2` (the solid's frame) can reach the solid's bounds:
+/// a first test, before its planes.
+fn near(b: &Brush, reach: &Reach, q1: [f32; 3], q2: [f32; 3]) -> bool {
+    (0..3).all(|a| {
+        q1[a].min(q2[a]) + reach.mins[a] <= b.hi[a] && q1[a].max(q2[a]) + reach.maxs[a] >= b.lo[a]
+    })
+}
+
+impl CollisionWorld for LandWorld {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        let reach = Reach::of(hull);
+        let mut best: Option<Hit> = match self.ground.first_contact(&reach, start, end) {
+            Found::StartInside => {
+                return started_inside(start, end, self.inside(hull, &reach, end));
+            }
+            Found::Hit(first) => Some(self.ground.hit_of(&first)),
+            Found::Nothing => None,
+        };
+        let (lo, hi) = (
+            [
+                start.x.min(end.x) + reach.mins[0] - PAD,
+                start.y.min(end.y) + reach.mins[1] - PAD,
+            ],
+            [
+                start.x.max(end.x) + reach.maxs[0] + PAD,
+                start.y.max(end.y) + reach.maxs[1] + PAD,
+            ],
+        );
+        let mut start_inside = false;
+        self.grid.each(lo, hi, |k| {
+            let b = &self.brushes[k];
+            if start_inside || (b.clip && hull == Hull::Point) {
+                return;
+            }
+            let (q1, q2) = (
+                sub(start.to_array(), b.origin),
+                sub(end.to_array(), b.origin),
+            );
+            if !near(b, &reach, q1, q2) {
+                return;
+            }
+            match sweep_planes(&b.planes, &reach, q1, q2) {
+                Contact::Miss => {}
+                Contact::Inside => start_inside = true,
+                Contact::Enter { plane, d1, d2, .. } => {
+                    let hit = Hit {
+                        rank: 1 + k as u64,
+                        plane,
+                        d1,
+                        d2,
+                        origin: b.origin,
+                        frame: b.origin,
+                    };
+                    if best.as_ref().is_none_or(|h| hit.before(h)) {
+                        best = Some(hit);
+                    }
+                }
+            }
+        });
+        if start_inside {
+            return started_inside(start, end, self.inside(hull, &reach, end));
+        }
+        match best {
+            None => Trace::clear(start, end),
+            Some(hit) => stopped(start, end, &hit, |p| self.inside(hull, &reach, p)),
+        }
+    }
+
+    fn point_contents(&self, hull: Hull, point: Vec3) -> Contents {
+        if self.inside(hull, &Reach::of(hull), point) {
+            Contents::Solid
+        } else {
+            Contents::Empty
+        }
+    }
+}
+
+/// The side of a bucket of the solids' grid, in units, before it is doubled to fit.
+const BUCKET: f32 = 512.0;
+/// The most buckets the grid has; past it the buckets are made larger.
+const MAX_BUCKETS: i64 = 1 << 22;
+
+/// Buckets of the land's frame, each listing the solids whose bounds reach into it, in their
+/// order. A sweep is put to the solids of the buckets its own bounds reach into, each solid
+/// once: in the first of those buckets that holds it.
+#[derive(Clone, Debug, Default)]
+struct Grid {
+    /// 1 over a bucket's side: a power of two, so products by it are exact.
+    per: f32,
+    /// The first bucket's column and row, and how many there are.
+    x0: i32,
+    y0: i32,
+    w: i32,
+    h: i32,
+    /// Each bucket's first entry in `items` and how many it has.
+    cells: Vec<[u32; 2]>,
+    items: Vec<u32>,
+    /// Each solid's first and last bucket, column and row.
+    spans: Vec<[i32; 4]>,
+}
+
+impl Grid {
+    fn new(brushes: &[Brush]) -> Grid {
+        if brushes.is_empty() {
+            return Grid::default();
+        }
+        let mut side = BUCKET;
+        loop {
+            let per = 1.0 / side;
+            let spans: Vec<[i32; 4]> = brushes
+                .iter()
+                .map(|b| {
+                    let lo = [b.origin[0] + b.lo[0] - PAD, b.origin[1] + b.lo[1] - PAD];
+                    let hi = [b.origin[0] + b.hi[0] + PAD, b.origin[1] + b.hi[1] + PAD];
+                    [
+                        floor(lo[0] * per),
+                        floor(lo[1] * per),
+                        floor(hi[0] * per),
+                        floor(hi[1] * per),
+                    ]
+                })
+                .collect();
+            let x0 = spans.iter().map(|s| s[0]).min().unwrap_or(0);
+            let y0 = spans.iter().map(|s| s[1]).min().unwrap_or(0);
+            let x1 = spans.iter().map(|s| s[2]).max().unwrap_or(0);
+            let y1 = spans.iter().map(|s| s[3]).max().unwrap_or(0);
+            let (w, h) = (i64::from(x1 - x0) + 1, i64::from(y1 - y0) + 1);
+            if w * h > MAX_BUCKETS {
+                side *= 2.0;
+                continue;
+            }
+            let (w, h) = (w as i32, h as i32);
+            let cell = |x: i32, y: i32| ((y - y0) * w + (x - x0)) as usize;
+            let mut cells = vec![[0u32; 2]; (w * h) as usize];
+            for s in &spans {
+                for y in s[1]..=s[3] {
+                    for x in s[0]..=s[2] {
+                        cells[cell(x, y)][1] += 1;
+                    }
+                }
+            }
+            let mut next = 0u32;
+            for c in &mut cells {
+                c[0] = next;
+                next += c[1];
+                c[1] = 0;
+            }
+            let mut items = vec![0u32; next as usize];
+            for (k, s) in spans.iter().enumerate() {
+                for y in s[1]..=s[3] {
+                    for x in s[0]..=s[2] {
+                        let c = &mut cells[cell(x, y)];
+                        items[(c[0] + c[1]) as usize] = k as u32;
+                        c[1] += 1;
+                    }
+                }
+            }
+            return Grid {
+                per,
+                x0,
+                y0,
+                w,
+                h,
+                cells,
+                items,
+                spans,
+            };
+        }
+    }
+
+    /// Every solid whose bounds reach into `lo..hi` (x and y, the land's frame) by their
+    /// buckets, each once, bucket by bucket from the south-west.
+    fn each(&self, lo: [f32; 2], hi: [f32; 2], mut visit: impl FnMut(usize)) {
+        if self.cells.is_empty() {
+            return;
+        }
+        let bx0 = floor(lo[0] * self.per).max(self.x0);
+        let by0 = floor(lo[1] * self.per).max(self.y0);
+        let bx1 = floor(hi[0] * self.per).min(self.x0 + self.w - 1);
+        let by1 = floor(hi[1] * self.per).min(self.y0 + self.h - 1);
+        for y in by0..=by1 {
+            for x in bx0..=bx1 {
+                let [first, count] = self.cells[((y - self.y0) * self.w + (x - self.x0)) as usize];
+                for &k in &self.items[first as usize..(first + count) as usize] {
+                    let s = self.spans[k as usize];
+                    if x == s[0].max(bx0) && y == s[1].max(by0) {
+                        visit(k as usize);
+                    }
+                }
+            }
+        }
+    }
+}

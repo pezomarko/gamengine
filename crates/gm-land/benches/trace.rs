@@ -8,6 +8,11 @@
 //! - `up`: a step's move up a slope (the room's ramp, a slope of the town, of the hills).
 //! - `across`: gm-bsp's own long sweep across the room, (376, -246) units, 16 over the rest.
 //! - `walk/...`: 64 ticks of `player_move` running ahead from rest (divide by 64).
+//!
+//! And the same in a land world with solids (package WL2): `street`, a street of a city of
+//! 1,552 houses with gable roofs on level land, the body between the two rows (its `up` is
+//! a step onto a kerb along the street's side); `wall`, beside a curved wall of 247 mitred
+//! stretches, the body walking along it pressing into it.
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use glam::Vec3;
@@ -15,7 +20,7 @@ use gm_bsp::Bsp;
 use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_land::noise::{ONE, ValueNoise};
-use gm_land::{Ground, Tile};
+use gm_land::{Ground, LandWorld, Solid, Tile, make};
 use std::hint::black_box;
 use std::path::Path;
 use std::time::Duration;
@@ -143,6 +148,123 @@ fn bench(c: &mut Criterion) {
     for p in &places {
         sweeps(c, p);
     }
+    let city = street();
+    let curve = wall();
+    let lands = [
+        Place {
+            name: "street",
+            world: &city,
+            level: [8000.3, 2400.7, 40.0],
+            slope: [8000.3, 2146.0, 40.0],
+            uphill: Vec3::NEG_Y,
+            walk_yaw: 0.0,
+        },
+        Place {
+            name: "wall",
+            world: &curve.0,
+            level: [curve.1[0], curve.1[1], 40.0],
+            slope: [curve.1[0], curve.1[1], 40.0],
+            uphill: Vec3::new(curve.2[0], curve.2[1], 0.0),
+            walk_yaw: curve.3,
+        },
+    ];
+    for p in &lands {
+        sweeps(c, p);
+    }
+}
+
+/// Level land of 3 by 3 tiles with a city of 1,552 houses in rows along 16 streets running
+/// east, 20 m (640 units) wide, every 1,600 units north: each house 200 to 700 units along
+/// the street and 300 to 500 deep, turned up to 4 degrees, a gable roof over eaves 192 to
+/// 480 high, gaps of 8 to 40 between them; and a kerb of 16 along the south side of the
+/// street the body stands in (y 2,400: from 2,080 to 2,128).
+fn street() -> LandWorld {
+    let tiles = (0..3)
+        .flat_map(|y| (0..3).map(move |x| Tile::flat([x, y], 8192, 128, 0).unwrap()))
+        .collect();
+    let ground = Ground::new(tiles).unwrap();
+    let mut houses: Vec<Solid> = Vec::new();
+    let mut k = 0u64;
+    let mut unit = || {
+        k += 1;
+        let mut z = k.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        z = (z ^ (z >> 31)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        (z >> 11) as f64 / (1u64 << 53) as f64
+    };
+    'rows: for street in 0..16 {
+        let y = 800.0 + 1600.0 * street as f64;
+        for side in [-1.0f64, 1.0] {
+            let mut x = 100.0;
+            while x < 24_000.0 {
+                let (len, depth) = (200.0 + 500.0 * unit(), 300.0 + 200.0 * unit());
+                let centre = [x + len / 2.0, y + side * (320.0 + depth / 2.0 + 8.0)];
+                let yaw = 8.0 * unit() - 4.0;
+                let eaves = 192.0 + 288.0 * unit();
+                let house = make::house(
+                    centre,
+                    [len / 2.0, depth / 2.0],
+                    yaw,
+                    -32.0,
+                    eaves,
+                    len > depth,
+                    128.0,
+                );
+                houses.push(house.unwrap());
+                if houses.len() == 1552 {
+                    break 'rows;
+                }
+                x += len + 8.0 + 32.0 * unit();
+            }
+        }
+    }
+    assert_eq!(houses.len(), 1552);
+    houses.push(
+        make::block(
+            [8000.0, 2400.0 - 320.0 + 24.0],
+            [4000.0, 24.0],
+            0.0,
+            -32.0,
+            16.0,
+        )
+        .unwrap(),
+    );
+    LandWorld::new(ground, houses).unwrap()
+}
+
+/// A curved wall of 247 mitred stretches 192 to 576 units long on level land, turning 330
+/// degrees in all; where the body stands beside it, which way along it is, and the yaw it
+/// walks at, 20 degrees into it.
+fn wall() -> (LandWorld, [f32; 2], [f32; 2], f32) {
+    let mut p = [0.0f64, -15_000.0];
+    let mut heading = 0.0f64;
+    let mut points = vec![p];
+    for k in 0..247 {
+        let golden = (k as f64 * 0.618_033_988_75).fract();
+        let len = 192.0 + 384.0 * golden;
+        let (s, c) = heading.to_radians().sin_cos();
+        p = [p[0] + len * c, p[1] + len * s];
+        points.push(p);
+        heading += 330.0 / 247.0 * (0.2 + 1.6 * ((k as f64 * 0.414_213_562_37).fract()));
+    }
+    let heights: Vec<(f64, f64)> = (0..247)
+        .map(|k| (-32.0, 384.0 + 16.0 * (k % 3) as f64))
+        .collect();
+    let stretches = make::wall(&points, 64.0, &heights).unwrap();
+    let tiles = (-3..3)
+        .flat_map(|y| (-3..3).map(move |x| Tile::flat([x, y], 8192, 128, 0).unwrap()))
+        .collect();
+    let world = LandWorld::new(Ground::new(tiles).unwrap(), stretches).unwrap();
+    // Beside stretch 40, on the inside of the turn, 100 units from its line.
+    let (a, b) = (points[40], points[41]);
+    let along = [(b[0] - a[0]) as f32, (b[1] - a[1]) as f32];
+    let len = (along[0] * along[0] + along[1] * along[1]).sqrt();
+    let along = [along[0] / len, along[1] / len];
+    let at = [
+        a[0] as f32 - along[1] * 100.0,
+        a[1] as f32 + along[0] * 100.0,
+    ];
+    let yaw = along[1].atan2(along[0]).to_degrees() - 20.0;
+    (world, at, along, yaw)
 }
 
 criterion_group! {
