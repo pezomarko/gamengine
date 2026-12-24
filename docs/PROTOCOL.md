@@ -369,7 +369,12 @@ World: BSP hull traces (gm-bsp). Players against players: axis-aligned box sweep
 players exactly as against walls. One exception, the same on both sides: a body whose own box,
 as its step begins, is inside another's by more than a unit on every axis is not held by that
 body for that step (two bodies that ended up in each other, at a crowded spawn or after a
-blink, walk apart instead of being stuck for good). Hitboxes for damage are the archetype capsules
+blink, walk apart instead of being stuck for good). And since 2026-12-24 **a commander and its
+companions do not collide, either way** (`Player::commander` in the zone); everybody else
+collides with both, and so do two companions of one squad. A client knows its own by `Squad`
+(section 8), which it is told already, and leaves them out of the boxes it predicts against
+(`ClientState::set_squad`): no wire change. A client of before that date is corrected as it walks
+into one. Hitboxes for damage are the archetype capsules
 (VOCABULARY.md 3). Projectiles are swept as spheres against the world (point hull) and against
 capsules.
 

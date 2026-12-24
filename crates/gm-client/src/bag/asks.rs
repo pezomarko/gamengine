@@ -56,10 +56,32 @@ impl Bag {
         }
         match result {
             Ok(()) => self.say(w(W::UiStallBought), false),
-            Err(why) => self.say(capital(&why), true),
+            Err(why) => {
+                let said = self.short_of(listing, &why);
+                self.say(said.unwrap_or_else(|| goods::heard(&why)), true);
+            }
         }
         self.refresh(hub);
         None
+    }
+
+    /// The zone's "not enough coin" with what this screen knows of it (WORDS.md 3.7: what
+    /// it costs and what one has): the listing's price and the purse.
+    fn short_of(&self, listing: i64, why: &str) -> Option<String> {
+        let price = self
+            .stall
+            .as_ref()?
+            .listings
+            .as_ref()?
+            .iter()
+            .find(|l| l.id == listing)?
+            .price;
+        let have = self.coin.filter(|_| why == "not enough coin")?;
+        let (coin, have) = (crate::describe::coin(price), crate::describe::coin(have));
+        Some(say(
+            W::SaidNoCoinText,
+            &[("coin", (&coin).into()), ("have", (&have).into())],
+        ))
     }
 
     /// The zone answered a wear or a take-off of `item`; as `bought`.
@@ -85,7 +107,7 @@ impl Bag {
         match (result, was_worn) {
             (Ok(()), true) => self.say(w(W::UiInventoryTakenOff), false),
             (Ok(()), false) => self.say(w(W::SaidWearDoneText), false),
-            (Err(why), _) => self.say(capital(&why), true),
+            (Err(why), _) => self.say(goods::heard(&why), true),
         }
         self.refresh(hub);
         None
@@ -131,7 +153,7 @@ impl Bag {
                     if matches!(e, RpcError::Refused(HubError::Unauthorized)) {
                         self.say(w(W::UiLoginErrorSessionOver), true);
                     } else if self.notice.is_empty() {
-                        self.say(capital(&Self::words(&e)), true);
+                        self.say(Self::words(&e), true);
                     }
                 }
                 (Ask::Read(list), Ok(_)) => self.old[list as usize] = true,
@@ -144,7 +166,7 @@ impl Bag {
                 (Ask::Bar, Ok(_)) => self.say(w(W::SaidServerTroubleText), true),
                 (Ask::Bar, Err(e)) => {
                     if self.notice.is_empty() {
-                        self.say(capital(&Self::words(&e)), true);
+                        self.say(Self::words(&e), true);
                     }
                 }
                 (
@@ -182,7 +204,7 @@ impl Bag {
                     };
                     self.say(w(why), true);
                 }
-                (Ask::Change(_), Err(e)) => self.say(capital(&Self::words(&e)), true),
+                (Ask::Change(_), Err(e)) => self.say(Self::words(&e), true),
             }
         }
         // The item a price was being named for is gone: there is nothing to name one for.
@@ -242,17 +264,18 @@ impl Bag {
     }
 
     /// A refusal in a person's words: the table's for what the hub says in a code, and
-    /// the hub's own sentence as it wrote it where it sends one (until the servers take
-    /// theirs from the table too, WORDS.md 7.4; these pages give it a capital).
+    /// for its own sentence `goods::heard` (the table's where it has one for it, else the
+    /// hub's as a sentence, until the servers take theirs from the table, WORDS.md 7.4).
     pub(crate) fn words(e: &RpcError) -> String {
-        match e {
-            RpcError::Refused(HubError::Invalid(why)) => why.clone(),
-            RpcError::Refused(HubError::Full) => w(W::SaidBagFullText).to_string(),
-            RpcError::Refused(HubError::Busy) => w(W::SaidTryAgainText).to_string(),
-            RpcError::Refused(HubError::Unauthorized) => w(W::UiLoginErrorSessionOver).to_string(),
-            RpcError::Refused(HubError::Internal) => w(W::SaidServerTroubleText).to_string(),
-            RpcError::Refused(other) => other.to_string(),
-            RpcError::Other(_) => w(W::SaidNoAnswerText).to_string(),
-        }
+        w(match e {
+            RpcError::Refused(HubError::Invalid(why)) => return goods::heard(why),
+            RpcError::Refused(HubError::Full) => W::SaidBagFullText,
+            RpcError::Refused(HubError::Busy) => W::SaidTryAgainText,
+            RpcError::Refused(HubError::Unauthorized) => W::UiLoginErrorSessionOver,
+            RpcError::Refused(HubError::Internal) => W::SaidServerTroubleText,
+            RpcError::Refused(other) => return goods::heard(&other.to_string()),
+            RpcError::Other(_) => W::SaidNoAnswerText,
+        })
+        .to_string()
     }
 }

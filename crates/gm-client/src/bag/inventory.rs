@@ -1,4 +1,4 @@
-use super::pack::{Act, Detail, Pack, PackEvents, SELL, STORE, USE, WEAR, bar_name};
+use super::pack::{Act, BAR, Detail, Pack, PackEvents, SELL, STORE, USE, WEAR};
 use super::*;
 
 /// How long after a stack was used the inventory is asked for again: the use takes its
@@ -101,7 +101,7 @@ impl Bag {
             (false, Some(_)) => w(W::UiInventorySitsBar).to_string(),
             (false, None) => w(W::UiInventorySitsHere).to_string(),
         };
-        let mut detail = Detail::of(item, looks, &sits, None, self.hands.style);
+        let mut detail = Detail::of(item, looks, &sits, None, self.hands.style, true);
         if let Some(cell) = on_bar.filter(|_| !item.worn) {
             let action = crate::keys::Action::Item(cell as u8 + 1);
             detail.cap = crate::keys::cap(action, self.hands.style, self.hands.platform);
@@ -307,11 +307,24 @@ impl Bag {
     fn set_bar(&mut self, hub: &dyn HubApi, items: &[ItemSummary], events: &PackEvents) {
         let mut arranged: Vec<Option<String>> = self.bar.clone().unwrap_or_default();
         arranged.resize(gm_core::sim::BAR_CELLS, None);
-        let cell_of = |from: &str| (0..gm_core::sim::BAR_CELLS).find(|k| bar_name(*k) == from);
+        // The cell a thing was dragged out of: the one its kind sits on; a stack that ran
+        // out is known by its cell's own number (`bar_things`).
+        let cell_of = |from: &str, id: i64| -> Option<usize> {
+            if from != BAR {
+                return None;
+            }
+            let carried = items.iter().find(|it| it.id == id);
+            match carried {
+                Some(it) => self.bar_cell(it),
+                None => usize::try_from(-id - 1).ok(),
+            }
+            .filter(|k| *k < gm_core::sim::BAR_CELLS)
+        };
+        let from_grid = |from: &str| from == "items";
         let mut changed = false;
         for (i, dropped) in events.dropped_on_bar.iter().enumerate() {
             let Some((from, id)) = dropped else { continue };
-            if from == "items" {
+            if from_grid(from) {
                 if let Some(it) = items.iter().find(|it| it.id == *id && it.cap > 0) {
                     // A kind sits on one cell: dragged onto another it moves there.
                     for cell in arranged.iter_mut() {
@@ -322,15 +335,15 @@ impl Bag {
                     arranged[i] = Some(it.template.clone());
                     changed = true;
                 }
-            } else if let Some(k) = cell_of(from)
+            } else if let Some(k) = cell_of(from, *id)
                 && k != i
             {
                 arranged.swap(i, k);
                 changed = true;
             }
         }
-        if let Some((from, _)) = &events.dropped_in_grid
-            && let Some(k) = cell_of(from)
+        if let Some((from, id)) = &events.dropped_in_grid
+            && let Some(k) = cell_of(from, *id)
         {
             arranged[k] = None;
             changed = true;

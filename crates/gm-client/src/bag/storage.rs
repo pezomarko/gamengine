@@ -1,6 +1,4 @@
-use super::pack::{
-    BODY_LINES, BODY_LINES_MORE, Body, Detail, TIP_CHARS, button_why, button_width, docked,
-};
+use super::pack::{BODY_LINES, BODY_LINES_MORE, Body, Detail, button_why, button_width, docked};
 use super::*;
 use crate::ui::{Ink, Row, Style};
 
@@ -43,7 +41,7 @@ impl Body for Stored<'_> {
             stored
                 .iter()
                 .find(|i| i.id == t.id)
-                .map(|i| tip(i, worn, style, TIP_CHARS))
+                .map(|i| goods::tip_for(i, worn, style))
                 .unwrap_or_default()
         };
         let mut sel = self.sel;
@@ -104,14 +102,7 @@ impl Body for Pricing<'_> {
         // Gold and silver apart, and the whole said back in words before it is sent: a
         // price is never a row of digits to miscount.
         let mut fields = self.fields.clone();
-        let halves = Row::new(fields_row, 5.0 * s).split(2);
-        let units = [
-            (id!("price.gold"), w(W::UiStallGold), 10),
-            (id!("price.silver"), w(W::UiStallSilver), 2),
-        ];
-        for (i, (id, label, digits)) in units.into_iter().enumerate() {
-            ui.text_field(id, halves[i], label, &mut fields[i], Field::number(digits));
-        }
+        coin_fields(ui, &id!("price"), fields_row, 5.0 * s, &mut fields);
         match self.price {
             Some(silver) => {
                 let coin = crate::describe::coin(silver);
@@ -159,6 +150,7 @@ impl Bag {
                 w(W::UiInventorySitsStored),
                 self.items.as_deref(),
                 style,
+                false,
             ),
             None => Self::nothing(
                 self.stored.is_some(),
@@ -227,6 +219,7 @@ impl Bag {
                 w(W::UiInventorySitsHere),
                 None,
                 self.hands.style,
+                true,
             ),
             None => Detail::default(),
         };

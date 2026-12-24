@@ -110,7 +110,7 @@ impl MyCharacter {
         area.cut_left(12.0 * s);
         let head = list.cut_top(ui.line_of(Style::Text) + 4.0 * s);
         ui.text(Style::Text, Ink::Gold, head.x, head.y, w(W::UiSkillsOnBar));
-        let style = crate::bag::style_name(v.hands.style);
+        let style = super::window::style_name(v.hands.style);
         let keys = say(W::UiSkillsKeysOf, &[("style", style.into())]);
         if v.cells.iter().any(|c| !c.cap.is_empty()) {
             let x = head.x + head.w - ui.measure(Style::Small, &keys);

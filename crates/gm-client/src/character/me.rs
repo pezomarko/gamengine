@@ -607,10 +607,10 @@ fn style<C: Canvas>(
     ui.rule(col.take(5.0 * s));
     let head = col.take(ui.line_of(Style::Text) + 2.0 * s);
     ui.text(Style::Text, Ink::Gold, head.x, head.y, w(W::UiMeStyle));
-    let name = crate::bag::style_name(choice.mode);
+    let name = super::window::style_name(choice.mode);
     let x = head.x + head.w - ui.measure(Style::Text, name);
     ui.text(Style::Text, Ink::Bone, x, head.y, name);
-    let options = STYLES.map(|(mode, key)| (key, crate::bag::style_name(mode)));
+    let options = STYLES.map(|(mode, key)| (key, super::window::style_name(mode)));
     let mut at = STYLES
         .iter()
         .position(|(m, _)| *m == choice.mode)

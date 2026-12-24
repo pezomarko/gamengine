@@ -1,6 +1,4 @@
-use super::pack::{
-    BODY_LINES_MORE, Body, Detail, TIP_CHARS, bar_coin, button_why, button_width, docked,
-};
+use super::pack::{BODY_LINES_MORE, Body, Detail, bar_coin, button_why, button_width, docked};
 use super::*;
 use crate::ui::{Ink, Row, Style};
 
@@ -50,7 +48,7 @@ impl Body for Wares<'_> {
                 .iter()
                 .find(|l| l.id == t.id)
                 .map(|l| {
-                    let mut lines = tip(&l.item, worn, style, TIP_CHARS);
+                    let mut lines = goods::tip_for(&l.item, worn, style);
                     lines.push((price_of(l.price), ui::ink_of(Ink::Gold, ui::Ground::Wood)));
                     lines
                 })
@@ -142,7 +140,7 @@ impl Bag {
             .collect();
         let picked = listings.get(stall.picked).cloned();
         let detail = match &picked {
-            Some(l) => Detail::of(&l.item, looks, "", self.items.as_deref(), style),
+            Some(l) => Detail::of(&l.item, looks, "", self.items.as_deref(), style, false),
             None => Self::nothing(known, listings.is_empty(), W::UiStallEmpty, W::UiStallPick),
         };
         let (id, mine) = (stall.id, stall.mine);

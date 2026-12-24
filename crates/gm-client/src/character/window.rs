@@ -263,7 +263,7 @@ impl MyCharacter {
             true => W::BindingBound,
             false => W::BindingUnbound,
         });
-        let style = crate::bag::style_name(link.shown(v.build).mode);
+        let style = style_name(link.shown(v.build).mode);
         let whole = say(
             W::UiMeSubtitle,
             &[
@@ -281,6 +281,16 @@ impl MyCharacter {
             ui.text(Style::Small, Ink::Dim, x, y, said);
         }
     }
+}
+
+/// A control style by the table's name for it (`First Person`).
+pub(super) fn style_name(style: gm_core::vocab::Mode) -> &'static str {
+    use gm_core::vocab::Mode;
+    w(match style {
+        Mode::Action => W::StyleActionName,
+        Mode::Rpg => W::StyleRpgName,
+        Mode::Fps => W::StyleFpsName,
+    })
 }
 
 /// The choice the page shows, and the build it is (the zone's own code makes it).

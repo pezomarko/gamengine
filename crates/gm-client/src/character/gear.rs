@@ -12,7 +12,8 @@ use gm_words::{W, w};
 
 use super::skills::SkillCell;
 use super::window::{GearEvents, MyCharacter, SheetView};
-use crate::bag::{self, place_name, slot_name};
+use crate::bag::place_name;
+use crate::goods::{self, slot_name};
 use crate::id;
 use crate::keys::Action;
 use crate::ui::{Canvas, Column, IconState, Id, Ink, Rect, Row, SlotThing, Style, Ui};
@@ -154,7 +155,7 @@ fn places<C: Canvas>(
         items
             .iter()
             .find(|i| i.id == t.id)
-            .map(|i| bag::tip(i, Some(items), style, 44))
+            .map(|i| goods::tip_for(i, Some(items), style))
             .unwrap_or_default()
     };
     let weapon = worn_in(items, PLACE_WEAPON);
@@ -206,7 +207,7 @@ fn listed<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, code: u8, item: Option<&ItemS
     let x = at.x + 76.0 * s;
     let y = at.y + ((at.h - ui.line_of(Style::Text)) * 0.5).round();
     match item {
-        Some(item) => ui.text(Style::Text, Ink::Bone, x, y, &bag::title(item)),
+        Some(item) => ui.text(Style::Text, Ink::Bone, x, y, &goods::title(item)),
         None => ui.text(Style::Text, Ink::Off, x, y, w(W::UiGearNothing)),
     };
 }
@@ -228,7 +229,7 @@ fn detail<C: Canvas>(
         _ => &[],
     };
     let title = match (item, code) {
-        (Some(item), _) => bag::title(item),
+        (Some(item), _) => goods::title(item),
         (None, PLACE_WEAPON) => w(W::UiSkillsEmptyHand).to_string(),
         (None, _) => w(W::UiGearWearingNothing).to_string(),
     };
@@ -236,9 +237,9 @@ fn detail<C: Canvas>(
     let ink = if item.is_some() { Ink::Bone } else { Ink::Dim };
     ui.text(Style::Head, ink, head.x, head.y, &title);
     if let Some(item) = item {
-        let mut said: Vec<String> = bag::line(item).map(str::to_string).into_iter().collect();
+        let mut said: Vec<String> = goods::line(item).map(str::to_string).into_iter().collect();
         if kinds.is_empty() {
-            said.extend(bag::facts(item));
+            said.extend(goods::facts(item));
         }
         for text in said.iter().take(3) {
             let rest = col.rest();
