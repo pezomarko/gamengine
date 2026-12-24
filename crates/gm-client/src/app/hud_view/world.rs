@@ -1,195 +1,445 @@
 use super::*;
+use gm_words::{W, say, w};
 
-/// Hurt: the frame's edge goes red for a moment (LOOK.md 13).
-pub(super) fn hud_hurt(hud: &mut Hud, hurt: f32, w: f32, h: f32) {
+/// A sign's words are read from this near: 20 m.
+pub(crate) const SIGN_UNITS: f32 = 640.0;
+
+/// Hurt: the frame's edge goes red for a moment (LOOK.md 13): three thin bands, the
+/// widest a twenty-fifth of the frame's height, each fainter.
+pub(super) fn hud_hurt<C: HudCanvas>(ui: &mut Ui<'_, C>, hurt: f32) {
     if hurt <= 0.0 {
         return;
     }
-    for (k, part) in [0.035_f32, 0.07, 0.11].into_iter().enumerate() {
-        let (tx, ty) = (w * part, h * part);
-        let red = [0.85, 0.05, 0.03, 0.22 * hurt / (k as f32 + 1.0)];
-        hud.rect(0.0, 0.0, w, ty, red);
-        hud.rect(0.0, h - ty, w, ty, red);
-        hud.rect(0.0, ty, tx, h - 2.0 * ty, red);
-        hud.rect(w - tx, ty, tx, h - 2.0 * ty, red);
+    let (w, h) = ui.size();
+    // Thin, and under the HUD's plates (drawn before them): it says "hurt" at the frame's
+    // edge and covers nothing one reads while hurt (thick bands lay over the squad's rows
+    // until 2026-12-24).
+    for (k, part) in [0.008_f32, 0.02, 0.04].into_iter().enumerate() {
+        let (tx, ty) = (h * part, h * part);
+        let red = [0.85, 0.05, 0.03, 0.26 * hurt / (k as f32 + 1.0)];
+        ui.canvas.rect(0.0, 0.0, w, ty, red);
+        ui.canvas.rect(0.0, h - ty, w, ty, red);
+        ui.canvas.rect(0.0, ty, tx, h - 2.0 * ty, red);
+        ui.canvas.rect(w - tx, ty, tx, h - 2.0 * ty, red);
     }
 }
 
-/// The names over the bodies, under everything else of the HUD: small print on a tag
-/// of its own (nothing is read off the world behind it), the health under it where it
-/// is known.
-pub(super) fn hud_tags(hud: &mut Hud, vp: glam::Mat4, tags: &[Tag], s: f32) {
-    let face = hud.small();
-    let (_, cap) = hud.metrics(face);
-    for tag in tags {
-        let Some((x, y)) = project(vp, hud.size, tag.at) else {
+/// A tag laid out: its plate, and what it is of.
+struct Placed<'t> {
+    tag: &'t Tag,
+    words: String,
+    plate: Rect,
+    /// A sign's arm: the skin's chevron of the way it points.
+    arrow: Option<&'static str>,
+}
+
+/// The names over the bodies and the boards (LOOK.md 13), under everything else of the
+/// HUD: small print on a plate of its own (nothing is read off the world behind it),
+/// the element's picture before a name that has one, the health under it where it is
+/// known. No two plates cross: the nearest stands where its head is and one that would
+/// lie on it is lifted over it, so a row of stalls reads as a stack and not a smear.
+pub(super) fn hud_tags<C: HudCanvas>(
+    ui: &mut Ui<'_, C>,
+    vp: glam::Mat4,
+    tags: &[Tag],
+    keep_clear: &[Rect],
+) {
+    let s = ui.scale;
+    let (fw, fh) = ui.size();
+    let h = ascent(ui, Style::Small) + 6.0 * s;
+    let mut order: Vec<&Tag> = tags.iter().collect();
+    order.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+    let mut placed: Vec<Placed<'_>> = Vec::new();
+    for tag in order {
+        let Some((x, y)) = project(vp, (fw, fh), tag.at) else {
             continue;
         };
-        let tw = hud.width_in(face, s, &tag.name);
-        let (tx, ty) = ((x - tw * 0.5).round(), (y - (cap + 5.0) * s).round());
-        let plate = (tx - 4.0 * s, ty - 3.0 * s, tw + 8.0 * s, (cap + 6.0) * s);
-        if !hud.frame(plate.0, plate.1, plate.2, plate.3, "tag", s, hud::PLAIN) {
-            hud.rect(plate.0, plate.1, plate.2, plate.3, hud::SHADE);
+        if x < 0.0 || x > fw || y < 0.0 || y > fh {
+            continue;
         }
-        hud.text_in(face, tx, ty, s, tag.ink, &tag.name);
-        if let Some(frac) = tag.health {
-            let bw = (40.0 * s).max(tw + 8.0 * s);
-            hud.bar(
-                (x - bw * 0.5).round(),
-                (y + 2.0 * s).round(),
-                bw,
-                2.0 * s,
-                frac,
-                tag.ink,
-            );
+        let words = tag.name.clone();
+        // The way a sign's arm points, as the frame sees it: left, right, away or back.
+        let arrow = tag.points.and_then(|way| {
+            let (tx, ty) = project(vp, (fw, fh), tag.at + way * 48.0)?;
+            let (dx, dy) = (tx - x, ty - y);
+            Some(if dx.abs() >= dy.abs() {
+                if dx >= 0.0 {
+                    "edge_arrow"
+                } else {
+                    "edge_arrow_left"
+                }
+            } else if dy < 0.0 {
+                "edge_arrow_up"
+            } else {
+                "edge_arrow_down"
+            })
+        });
+        let marked = tag.element.is_some() || tag.side == TagSide::Seller || arrow.is_some();
+        let icon = if marked { 15.0 * s } else { 0.0 };
+        let w = ui.measure(Style::Small, &words) + icon + 10.0 * s;
+        let mut plate = Rect::new(
+            (x - w * 0.5).round().clamp(0.0, (fw - w).max(0.0)),
+            (y - h - 4.0 * s).round(),
+            w,
+            h,
+        );
+        // Over whatever nearer plate it would cross (and the way's mark and words),
+        // until it crosses none.
+        let mut moved = true;
+        while moved {
+            moved = false;
+            for o in placed
+                .iter()
+                .map(|p| p.plate)
+                .chain(keep_clear.iter().copied())
+            {
+                let apart = plate.x + plate.w + s <= o.x
+                    || o.x + o.w + s <= plate.x
+                    || plate.y + plate.h + 4.0 * s <= o.y
+                    || o.y + o.h + 4.0 * s <= plate.y;
+                if !apart {
+                    plate.y = o.y - plate.h - 4.0 * s;
+                    moved = true;
+                }
+            }
         }
+        if plate.y < 0.0 {
+            continue;
+        }
+        placed.push(Placed {
+            tag,
+            words,
+            plate,
+            arrow,
+        });
+    }
+    // The farthest first: a nearer plate lies over a farther one's health.
+    for p in placed.iter().rev() {
+        draw_tag(ui, p);
     }
 }
 
-/// The numbers (LOOK.md 13.8): over the head they belong to, what the own hand dealt in
-/// the big face, what it took in the head face, what others dealt and healed and a
-/// block in the text face (13.13), each at the whole scale: a texel is a pixel; each
-/// floats up as it fades, with a shade behind. The own hurts in the first person have no
-/// head in the frame: they fall from under the aim instead, where the eyes are.
-pub(super) fn hud_pops(
-    hud: &mut Hud,
+fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>) {
+    let s = ui.scale;
+    let r = p.plate;
+    let piece = match p.tag.side {
+        TagSide::Friend => "tag_ally",
+        _ => "tag",
+    };
+    if !ui.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {
+        ui.canvas.rect(r.x, r.y, r.w, r.h, ui::PLATE);
+    }
+    ui.set_ground(ui::Ground::Wood);
+    let mut x = r.x + 5.0 * s;
+    if let Some(e) = p.tag.element {
+        let side = 12.0 * s;
+        let key = format!("elem_{}", e.name());
+        ui.canvas.icon(
+            x - s,
+            (r.y + (r.h - side) * 0.5).round(),
+            side,
+            &key,
+            [1.0; 4],
+        );
+        x += 14.0 * s;
+    }
+    if let Some(piece) = p.arrow {
+        // The skin's chevron is 16 dots: at 12, as the coin and an element are.
+        let side = 12.0 * s;
+        ui.canvas.image(
+            x - s,
+            (r.y + (r.h - side) * 0.5).round(),
+            side,
+            side,
+            piece,
+            [1.0; 4],
+        );
+        x += 15.0 * s;
+    }
+    if p.tag.side == TagSide::Seller {
+        // A stall's mark is a coin: it sells.
+        let side = 12.0 * s;
+        ui.canvas.image(
+            x,
+            (r.y + (r.h - side) * 0.5).round(),
+            side,
+            side,
+            "coin_silver",
+            [1.0; 4],
+        );
+        x += 15.0 * s;
+    }
+    let ink = match p.tag.side {
+        TagSide::Sign => Ink::Gold,
+        _ => Ink::Bone,
+    };
+    text_mid(ui, Style::Small, ink, x, (r.y, r.h), &p.words);
+    if let Some(part) = p.tag.health {
+        let fill = match p.tag.side {
+            TagSide::Friend => ui::GOOD,
+            _ => ui::HEALTH,
+        };
+        let bar = Rect::new(r.x, r.y + r.h, r.w, 3.0 * s);
+        ui.canvas.rect(bar.x, bar.y, bar.w, bar.h, ui::WELL);
+        ui.canvas.rect(
+            bar.x + s,
+            bar.y,
+            ((bar.w - 2.0 * s) * part.clamp(0.0, 1.0)).round(),
+            bar.h - s,
+            fill,
+        );
+    }
+}
+
+/// The numbers (LOOK.md 13.8): over the wound they belong to, what the own hand dealt in
+/// the big face with "Weak!" or "Resisted" after it where the element met its match,
+/// what the own body took in the head face, what others dealt and healed and a block in
+/// the text face (13.13); each floats up as it fades, a dark line round it. The own
+/// hurts in the first person have no head in the frame: they fall from under the aim.
+pub(super) fn hud_pops<C: HudCanvas>(
+    ui: &mut Ui<'_, C>,
     vp: glam::Mat4,
     pops: &[crate::fx::Pop],
-    s: f32,
     first_person: bool,
 ) {
     use crate::fx::Blow;
-    let (w, h) = hud.size;
-    let has = hud.has_face(hud::FaceId::Big);
+    let s = ui.scale;
+    let (w_px, h_px) = ui.size();
     for pop in pops {
         let own = matches!(pop.blow, Blow::Taken | Blow::Healed);
         let (x, y) = if own && first_person {
-            (w * 0.5, h * 0.5 + 100.0 * s - pop.lift * 40.0 * s)
+            (w_px * 0.5, h_px * 0.5 + 100.0 * s - pop.lift * 40.0 * s)
         } else {
-            let Some((x, y)) = project(vp, hud.size, pop.at) else {
+            let Some((x, y)) = project(vp, (w_px, h_px), pop.at) else {
                 continue;
             };
             (x, y - pop.lift * 44.0 * s)
         };
-        let face = match pop.blow {
-            _ if !has => hud.words(),
-            Blow::Dealt | Blow::Mended => hud::FaceId::Big,
-            Blow::Taken | Blow::Healed => hud::FaceId::Head,
-            Blow::Blocked | Blow::Seen | Blow::SeenHealed => hud::FaceId::Text,
+        let style = match pop.blow {
+            Blow::Dealt | Blow::Mended => Style::Big,
+            Blow::Taken | Blow::Healed => Style::Head,
+            Blow::Blocked | Blow::Seen | Blow::SeenHealed => Style::Text,
         };
-        let (_, ascent) = hud.metrics(face);
-        let tw = hud.width_in(face, s, &pop.text);
-        let (tx, ty) = ((x - tw * 0.5).round(), (y - ascent * s).round());
-        // A dark line round it, as far as a dot: read over a bright wall and a dark one.
-        let shade = [0.011, 0.007, 0.005, 0.9 * pop.ink[3]];
-        for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (0.0, 2.0)] {
-            hud.text_in(face, tx + dx * s, ty + dy * s, s, shade, &pop.text);
-        }
-        hud.text_in(face, tx, ty, s, pop.ink, &pop.text);
+        let tw = ui.measure(style, &pop.text);
+        let (tx, ty) = ((x - tw * 0.5).round(), (y - ascent(ui, style)).round());
+        outlined(ui, style, (tx, ty), pop.ink, &pop.text);
+        let tag = match pop.matchup {
+            Some(true) => w(W::UiHudWeak),
+            Some(false) => w(W::UiHudResisted),
+            None => continue,
+        };
+        // After the number, on its foot.
+        let foot = ty + ascent(ui, style);
+        let at = (tx + tw + 3.0 * s, foot - ascent(ui, Style::Small));
+        outlined(ui, Style::Small, at, pop.ink, tag);
     }
+}
+
+/// Words with a dark line round them, as far as a dot: read over a bright wall and a
+/// dark one. (By the canvas and not the record: a number in the air is no widget.)
+fn outlined<C: ui::Canvas>(
+    ui: &mut Ui<'_, C>,
+    style: Style,
+    (x, y): (f32, f32),
+    ink: [f32; 4],
+    text: &str,
+) {
+    let s = ui.scale;
+    let style = if ui.touch && style == Style::Small {
+        Style::Text
+    } else {
+        style
+    };
+    let (face, part) = ui::face_of(
+        style,
+        ui.canvas.has_face(FaceId::Text),
+        ui.canvas.has_face(FaceId::Title),
+    );
+    let scale = (s * part).max(1.0);
+    let shade = [0.011, 0.007, 0.005, 0.9 * ink[3]];
+    for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (0.0, 2.0)] {
+        ui.canvas
+            .text_in(face, x + dx * s, y + dy * s, scale, shade, text);
+    }
+    ui.canvas.text_in(face, x, y, scale, ink, text);
 }
 
 /// The aim: a dot in the middle. The combo counter (MODES.md 4.6), right of the aim:
 /// two hits or more within two seconds of each other, fading over the two seconds
 /// after the last.
-pub(super) fn hud_aim(hud: &mut Hud, w: f32, h: f32, s: f32, combo: (u32, f32)) {
-    hud.rect(w * 0.5 - 2.0, h * 0.5 - 2.0, 4.0, 4.0, hud::SHADE);
-    hud.rect(w * 0.5 - 1.0, h * 0.5 - 1.0, 2.0, 2.0, hud::WHITE);
+pub(super) fn hud_aim<C: HudCanvas>(ui: &mut Ui<'_, C>, combo: (u32, f32)) {
+    let s = ui.scale;
+    let (w, h) = ui.size();
+    ui.canvas
+        .rect(w * 0.5 - 2.0, h * 0.5 - 2.0, 4.0, 4.0, ui::PLATE);
+    ui.canvas
+        .rect(w * 0.5 - 1.0, h * 0.5 - 1.0, 2.0, 2.0, ui::TEXT);
     if combo.0 >= 2 && combo.1 < COMBO_SECS {
         let fade = 1.0 - combo.1 / COMBO_SECS;
-        let text = format!("{} hits", combo.0);
-        let print = s * 1.2;
-        let ink = [1.0, 0.85, 0.3, fade];
-        hud.text(
-            w * 0.5 + 18.0 * s + 1.0,
-            h * 0.5 - 8.0 * s + 1.0,
-            print,
-            [0.0, 0.0, 0.0, 0.8 * fade],
+        let text = gm_words::count(gm_words::P::UiHudCombo, combo.0 as i64, &[]);
+        let gold = ui::FOCUS;
+        outlined(
+            ui,
+            Style::Head,
+            (w * 0.5 + 18.0 * s, h * 0.5 - 10.0 * s),
+            [gold[0], gold[1], gold[2], fade],
             &text,
         );
-        hud.text(w * 0.5 + 18.0 * s, h * 0.5 - 8.0 * s, print, ink, &text);
     }
 }
 
-/// The gun mode (MODES.md 3.8): the crosshair opens with the cone, four lines whose gap
-/// is the cone's angle on the screen; the magazine over the reserve bottom right, in
-/// red below half a magazine, "reloading" while the hands are at it; the scope's mask
-/// and its lines.
-pub(super) fn hud_gun(
-    hud: &mut Hud,
-    c: &ClientState,
-    s: f32,
-    line: f32,
-    crouched: bool,
-    scoped: bool,
+/// The gun style (MODES.md 3.8): the crosshair opens with the cone, four lines whose gap
+/// is the cone's angle on the screen; the scope's mask and its lines; the magazine over
+/// the reserve bottom right, in red below half a magazine, and the word while the hands
+/// reload.
+pub(super) fn hud_gun<C: HudCanvas>(
+    ui: &mut Ui<'_, C>,
+    g: &GunFacts,
     zoom: f32,
+    layout: &HudPlaces,
 ) {
-    let Some((f, g)) = c.mover.gun_in_hand(&c.sheet.kit) else {
-        return;
-    };
-    let (w, h) = hud.size;
-    let now = c.tick;
-    let cone = gm_core::sim::cone_deg(
-        f,
-        c.sheet.derived.max_speed,
-        &c.mover,
-        g,
-        crouched,
-        scoped,
-        g.spray,
-        now,
-    );
-    let per_deg = h / (crate::render::fov_y_deg() / zoom.max(1.0));
-    let gap = (cone * per_deg).max(4.0 * s);
+    let s = ui.scale;
+    let (fw, h) = ui.size();
+    let per_deg = h / (g.fov / zoom.max(1.0));
+    let gap = (g.cone * per_deg).max(4.0 * s);
     let len = 6.0 * s;
-    let (cx, cy) = (w * 0.5, h * 0.5);
+    let (cx, cy) = (fw * 0.5, h * 0.5);
     for (dx, dy, lw, lh) in [
         (-gap - len, -s * 0.5, len, s),
         (gap, -s * 0.5, len, s),
         (-s * 0.5, -gap - len, s, len),
         (-s * 0.5, gap, s, len),
     ] {
-        hud.rect(cx + dx - 1.0, cy + dy - 1.0, lw + 2.0, lh + 2.0, hud::SHADE);
-        hud.rect(cx + dx, cy + dy, lw, lh, hud::WHITE);
+        ui.canvas
+            .rect(cx + dx - 1.0, cy + dy - 1.0, lw + 2.0, lh + 2.0, ui::PLATE);
+        ui.canvas.rect(cx + dx, cy + dy, lw, lh, ui::TEXT);
     }
     if zoom > 1.0 {
         let r = h * 0.42;
         let mask = [0.0, 0.0, 0.0, 0.92];
-        hud.rect(0.0, 0.0, w, cy - r, mask);
-        hud.rect(0.0, cy + r, w, h - cy - r, mask);
-        hud.rect(0.0, cy - r, cx - r, 2.0 * r, mask);
-        hud.rect(cx + r, cy - r, w - cx - r, 2.0 * r, mask);
-        hud.rect(cx - r, cy - s * 0.5, 2.0 * r, s, [0.0, 0.0, 0.0, 0.6]);
-        hud.rect(cx - s * 0.5, cy - r, s, 2.0 * r, [0.0, 0.0, 0.0, 0.6]);
+        ui.canvas.rect(0.0, 0.0, fw, cy - r, mask);
+        ui.canvas.rect(0.0, cy + r, fw, h - cy - r, mask);
+        ui.canvas.rect(0.0, cy - r, cx - r, 2.0 * r, mask);
+        ui.canvas.rect(cx + r, cy - r, fw - cx - r, 2.0 * r, mask);
+        ui.canvas
+            .rect(cx - r, cy - s * 0.5, 2.0 * r, s, [0.0, 0.0, 0.0, 0.6]);
+        ui.canvas
+            .rect(cx - s * 0.5, cy - r, s, 2.0 * r, [0.0, 0.0, 0.0, 0.6]);
     }
-    let low = (g.magazine as u32) * 2 < f.magazine as u32 || g.magazine == 0;
-    let ink = if low { hud::RED } else { hud::WHITE };
-    let text = format!("{} / {}", g.magazine, g.reserve);
-    // In the big face on a plate of its own, above the corner's "Esc menu" line.
-    let face = if hud.has_face(hud::FaceId::Big) {
-        hud::FaceId::Big
+    // The magazine and the reserve: on a plate of their own, bottom right, over the
+    // corner's plate where there is one and over the bar's line where the bar reaches
+    // under it.
+    let text = say(
+        W::UiHudAmmo,
+        &[("n", g.magazine.into()), ("max", g.reserve.into())],
+    );
+    let word = if g.reloading {
+        w(W::UiHudReloading)
     } else {
-        hud.words()
+        ""
     };
-    let (_, big_cap) = hud.metrics(face);
-    let tw = hud.width_in(face, s, &text);
-    let (x, y) = (
-        w - 16.0 - 6.0 * s - tw,
-        h - 16.0 - line - (big_cap + 5.0) * s,
-    );
-    hud.frame(
-        x - 6.0 * s,
-        y - 5.0 * s,
-        tw + 12.0 * s,
-        (big_cap + 10.0) * s,
-        "plate",
-        s,
-        hud::PLAIN,
-    );
-    hud.text_in(face, x, y, s, ink, &text);
-    if c.mover.reloading(now) {
-        let word = "reloading";
-        let tw = hud.width(s, word);
-        hud.label(w - 16.0 - tw, y - line, s, hud::YELLOW, word);
+    let tw = ui.measure(Style::Head, &text);
+    let ww = if word.is_empty() {
+        0.0
+    } else {
+        ui.measure(Style::Small, word) + 6.0 * s
+    };
+    let plate_w = tw + ww + 12.0 * s;
+    let plate_h = 20.0 * s;
+    let m = MARGIN * s;
+    let bar_right = layout.cells.last().map_or(0.0, |r| r.x + r.w + 8.0 * s);
+    let bottom = if bar_right > fw - m - plate_w {
+        layout.cells.first().map_or(h - m, |r| r.y) - 8.0 * s
+    } else if layout.corner.is_some() {
+        h - m - 26.0 * s
+    } else {
+        h - m
+    };
+    let plate = Rect::new(fw - m - plate_w, bottom - plate_h, plate_w, plate_h);
+    ui.plate(plate);
+    let ink = if g.low { Ink::Bad } else { Ink::Bone };
+    let x = plate.x + 6.0 * s;
+    text_mid(ui, Style::Head, ink, x, (plate.y, plate.h), &text);
+    if !word.is_empty() {
+        text_mid(
+            ui,
+            Style::Small,
+            Ink::Gold,
+            x + tw + 6.0 * s,
+            (plate.y, plate.h),
+            word,
+        );
     }
+    saw(ui, Id::lit("hud.ammo"), &text, plate);
+}
+
+/// A sign's words: a board names a line of the table (`place.smithy.name`), never its
+/// own text; one that names nothing the table has says nothing.
+fn sign_words(key: &str) -> Option<&'static str> {
+    let (family, rest) = key.split_once('.')?;
+    let (row, field) = rest.rsplit_once('.')?;
+    gm_words::find(family, row, field)
+}
+
+/// The tags of the map's own things, added to the bodies' (LOOK.md 13): each board of
+/// a signpost within sight and twenty metres says its place, with the way its arm
+/// points; each stall says who keeps it under a coin, in place of the name over a
+/// keeper who stands at it. Returns how many of `tags` are the bodies' own (the first
+/// ones): the frame's tags are cut back to that once they are drawn.
+pub(crate) fn mark_tags(
+    bsp: &Bsp,
+    marks: &HudMarks,
+    online: Option<&Online>,
+    camera: Vec3,
+    tags: &mut Vec<Tag>,
+) -> usize {
+    // In sight: nothing in the way but what stands within a pace of the thing itself (a
+    // board's own post).
+    let in_sight = |at: Vec3, reach: f32| {
+        let dist = (at - camera).length();
+        if dist >= reach {
+            return None;
+        }
+        let free = bsp.trace(Hull::Point, camera, at).fraction * dist;
+        (free >= dist - 40.0).then_some(dist)
+    };
+    let stalls = online.map_or(&[][..], |o| &o.stalls);
+    for stall in stalls {
+        let at = Vec3::from(stall.pos);
+        tags.retain(|t| !(t.name == stall.owner && (t.at - at).truncate().length() < 64.0));
+    }
+    let own = tags.len();
+    for sign in &marks.signs {
+        let Some(name) = sign_words(&sign.text) else {
+            continue;
+        };
+        let (forward, _) = gm_core::movement::yaw_vectors(sign.yaw);
+        let at = sign.origin + Vec3::Z * 72.0;
+        if let Some(dist) = in_sight(at, SIGN_UNITS) {
+            tags.push(Tag {
+                at,
+                name: name.to_string(),
+                side: TagSide::Sign,
+                dist,
+                element: None,
+                health: None,
+                points: Some(forward),
+            });
+        }
+    }
+    for stall in stalls {
+        let at = Vec3::from(stall.pos) + Vec3::Z * 88.0;
+        if let Some(dist) = in_sight(at, 900.0) {
+            tags.push(Tag {
+                at,
+                name: stall.owner.clone(),
+                side: TagSide::Seller,
+                dist,
+                element: None,
+                health: None,
+                points: None,
+            });
+        }
+    }
+    own
 }

@@ -195,7 +195,7 @@ const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --c
 [--sound-dump FILE.wav]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
-[--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]]\n\
+[--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
        gm-client                         the screens, on the hub the settings name (docs/CLIENT.md); --offline walks the map instead";
 
 impl Default for Options {
@@ -481,6 +481,9 @@ fn parse_args() -> Result<Options, String> {
                 o.width = w.parse().map_err(|e| format!("--size: {e}"))?;
                 o.height = h.parse().map_err(|e| format!("--size: {e}"))?;
             }
+            // A finger's screen on a desk (WEB.md 3.5): the HUD and the scale of a touch
+            // device from the first frame, to look at and to capture.
+            "--touch" => o.touch = true,
             "-h" | "--help" => {
                 println!("{USAGE}");
                 std::process::exit(0);
