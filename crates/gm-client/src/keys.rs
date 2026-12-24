@@ -342,7 +342,16 @@ pub fn does(input: Input, action: Action, style: Style, platform: Platform) -> b
 /// The short label a key cap shows for `action` ("Shift", "LMB", "F"); empty where
 /// nothing does it.
 pub fn cap(action: Action, style: Style, platform: Platform) -> &'static str {
-    first(action, style, platform).map_or("", cap_of)
+    first(action, style, platform).map_or("", |input| cap_in(input, style))
+}
+
+/// The label of one control in a style: the second button on the glass is the sights of
+/// First Person, whose second move it is not.
+pub fn cap_in(input: Input, style: Style) -> &'static str {
+    match (input, style) {
+        (Input::Button(Button::Secondary), Style::Fps) => "sights",
+        _ => cap_of(input),
+    }
 }
 
 /// The label of one control. Every cap the game prints is in this one table.
@@ -365,8 +374,8 @@ pub const fn cap_of(input: Input) -> &'static str {
         Input::Button(Button::Menu) => "menu",
         Input::Button(Button::Jump) => "jump",
         Input::Button(Button::Sit) => "sit",
-        Input::Button(Button::Secondary) => "2",
-        Input::Button(Button::Use) => "E",
+        Input::Button(Button::Secondary) => "second",
+        Input::Button(Button::Use) => "use",
         Input::Button(Button::Hot(_)) | Input::Cell => "bar",
     }
 }
@@ -725,7 +734,7 @@ pub fn page(style: Style, platform: Platform, gm: bool) -> Vec<Line> {
         for action in row.actions {
             let take = if several { 1 } else { usize::MAX };
             for input in inputs(*action, style, platform).take(take) {
-                let cap = cap_of(input);
+                let cap = cap_in(input, style);
                 if !caps.contains(&cap) {
                     caps.push(cap);
                 }

@@ -320,6 +320,11 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    more than half the cues stolen, and `patches=` equal to the native run's hash.
 5. **The sizes**: what the phase added to the WebGPU wasm and to the native client, against
    8 (the client built alone, as the size baseline is).
+6. **Which sound is which, and when** (2026-12-24, FEEL.md 8): `--sound-trace FILE` beside
+   `--sound-dump` names every voice the mixer starts, the rule that made it, its patch,
+   pitch, gain, whose it is and where, at the frame that made it and at the sample of the
+   WAV it begins on (CLIENT.md 9.1); a burst's table gives each picture's frame and sample,
+   so a sound is traced to the frame that shows it without reading the WAV for onsets.
 
 ## 8. Budgets (budgets.toml `[sound]`)
 

@@ -104,6 +104,87 @@ pub struct Heard {
     pub at: Option<Vec3>,
     /// Whose: the pitch varies by it.
     pub key: u32,
+    /// Which rule made it, for the trace (`--sound-trace`, CLIENT.md 9.1).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub rule: Rule,
+}
+
+/// Which rule of SOUND.md 3 made a cue, as the trace names it (`--sound-trace`, CLIENT.md
+/// 9.1), and so whose its key is. Nothing of it changes when or what a cue plays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rule {
+    /// Another body's stance turned: to a swing (or its wind-up to its recovery), a
+    /// stagger, a cast, a dash, a death.
+    Stance,
+    /// Another body's parry ended at once: it met a blow.
+    ParryMet,
+    /// Another body landed; another body's step.
+    Landing,
+    Step,
+    /// A bolt's first sample with its maker behind it on its line, or an own shot the
+    /// prediction did not make.
+    BoltMade,
+    /// A bolt gone where the world or a body was.
+    BoltGone,
+    /// A harmful area's first sample, its maker in sight.
+    AreaMade,
+    /// The own body let a shot go, or cast an area, as it predicted.
+    OwnShot,
+    OwnArea,
+    /// The own blow at its strike: the predicted tick reached its first active tick.
+    OwnStrike,
+    /// The own bolt's drawn flight ended on the world or a body.
+    OwnBoltEnd,
+    /// The zone's word on the own body: a stagger, a death.
+    OwnStagger,
+    OwnDeath,
+    /// The own body landed; its step.
+    OwnLanding,
+    OwnStep,
+    /// The zone's word of a blow, shown: a hit on a body, a hit on the own body, the own
+    /// parry that met a blow.
+    WordHit,
+    WordHurt,
+    WordParried,
+    /// A screen's click, a line of chat, an invitation (`Sound::play`).
+    Screen,
+}
+
+impl Rule {
+    pub fn name(self) -> &'static str {
+        match self {
+            Rule::Stance => "stance",
+            Rule::ParryMet => "parry-met",
+            Rule::Landing => "landing",
+            Rule::Step => "step",
+            Rule::BoltMade => "bolt-made",
+            Rule::BoltGone => "bolt-gone",
+            Rule::AreaMade => "area-made",
+            Rule::OwnShot => "own-shot",
+            Rule::OwnArea => "own-area",
+            Rule::OwnStrike => "own-strike",
+            Rule::OwnBoltEnd => "own-bolt-end",
+            Rule::OwnStagger => "own-stagger",
+            Rule::OwnDeath => "own-death",
+            Rule::OwnLanding => "own-landing",
+            Rule::OwnStep => "own-step",
+            Rule::WordHit => "word-hit",
+            Rule::WordHurt => "word-hurt",
+            Rule::WordParried => "word-parried",
+            Rule::Screen => "screen",
+        }
+    }
+
+    /// Whose a cue's key is: the own body's, another body's, a bolt's, an area's, nobody's.
+    pub fn whose(self) -> &'static str {
+        match self {
+            Rule::Stance | Rule::ParryMet | Rule::Landing | Rule::Step | Rule::WordHit => "body",
+            Rule::BoltMade | Rule::BoltGone => "bolt",
+            Rule::AreaMade => "area",
+            Rule::Screen => "screen",
+            _ => "own",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -206,8 +287,16 @@ impl Scene {
         self.heard.clear();
     }
 
-    fn cue(&mut self, cue: Cue, at: Option<Vec3>, key: u32) {
-        self.heard.push(Heard { cue, at, key });
+    fn cue(&mut self, rule: Rule, cue: Cue, at: Option<Vec3>, key: u32) {
+        #[cfg(target_arch = "wasm32")]
+        let _ = rule;
+        self.heard.push(Heard {
+            cue,
+            at,
+            key,
+            #[cfg(not(target_arch = "wasm32"))]
+            rule,
+        });
     }
 
     /// One sample of an entity; one not newer than its last is not read again. The first
@@ -225,11 +314,11 @@ impl Scene {
                 // own body is the listener).
                 Kind::Projectile => {
                     if let Some(from) = self.launched_by(&s) {
-                        self.cue(Cue::Launch, from, s.id);
+                        self.cue(Rule::BoltMade, Cue::Launch, from, s.id);
                     }
                 }
                 Kind::Area if s.harmful && self.owner_in_sight(s.owner) => {
-                    self.cue(Cue::Burst, Some(s.pos), s.id);
+                    self.cue(Rule::AreaMade, Cue::Burst, Some(s.pos), s.id);
                 }
                 _ => {}
             }
@@ -290,12 +379,12 @@ impl Scene {
                 // windup ends in its recovery when the blow's own state was too short to
                 // be sampled.
                 (_, anim::SWING) | (anim::WINDUP, anim::RECOVER) => {
-                    self.cue(Cue::Swing, here, s.id)
+                    self.cue(Rule::Stance, Cue::Swing, here, s.id)
                 }
-                (_, anim::STAGGER) => self.cue(Cue::Stagger, here, s.id),
-                (_, anim::CAST) => self.cue(Cue::Cast, here, s.id),
-                (_, anim::DASH) => self.cue(Cue::Dash, here, s.id),
-                (_, anim::DEAD) => self.cue(Cue::Death, here, s.id),
+                (_, anim::STAGGER) => self.cue(Rule::Stance, Cue::Stagger, here, s.id),
+                (_, anim::CAST) => self.cue(Rule::Stance, Cue::Cast, here, s.id),
+                (_, anim::DASH) => self.cue(Rule::Stance, Cue::Dash, here, s.id),
+                (_, anim::DEAD) => self.cue(Rule::Stance, Cue::Death, here, s.id),
                 _ => {}
             }
             // A parry that ended at once met a blow.
@@ -303,7 +392,7 @@ impl Scene {
                 && let Some(since) = seen.parry_since.take()
                 && at - since < PARRY_LANDED_SECS
             {
-                self.cue(Cue::Parry, here, s.id);
+                self.cue(Rule::ParryMet, Cue::Parry, here, s.id);
             }
             if s.anim == anim::PARRY {
                 seen.parry_since = Some(at);
@@ -321,7 +410,7 @@ impl Scene {
             && s.anim != anim::DEAD
             && (seen.peak_z - s.pos.z >= FALL_UNITS || at - since >= AIR_SECS)
         {
-            self.cue(Cue::Land, here, s.id);
+            self.cue(Rule::Landing, Cue::Land, here, s.id);
         }
         // Steps: ground travelled in any state that walks.
         let moved = (s.pos - seen.pos).truncate().length();
@@ -339,7 +428,7 @@ impl Scene {
                 } else {
                     Cue::StepB
                 };
-                self.cue(step, here, s.id);
+                self.cue(Rule::Step, step, here, s.id);
             }
         } else {
             seen.travel = 0.0;
@@ -366,7 +455,7 @@ impl Scene {
             .values()
             .any(|o| o.kind == Kind::Body && o.pos.distance(seen.pos) <= BODY_REACH);
         if on_world || on_body {
-            self.cue(Cue::Impact, Some(seen.pos), id);
+            self.cue(Rule::BoltGone, Cue::Impact, Some(seen.pos), id);
         }
     }
 
@@ -403,9 +492,9 @@ impl Scene {
                         self.shots.remove(0);
                     }
                     self.shots.push(tick);
-                    self.cue(Cue::Cast, None, o.id);
+                    self.cue(Rule::OwnShot, Cue::Cast, None, o.id);
                 }
-                Action::Area { .. } => self.cue(Cue::Cast, None, o.id),
+                Action::Area { .. } => self.cue(Rule::OwnArea, Cue::Cast, None, o.id),
             }
         }
         // What the zone said of it: a stagger, a death. (Its hurts and a parry that met a
@@ -413,8 +502,8 @@ impl Scene {
         for &(_, a) in anims {
             if a != own.anim {
                 match a {
-                    anim::STAGGER => self.cue(Cue::Stagger, None, o.id),
-                    anim::DEAD => self.cue(Cue::Death, None, o.id),
+                    anim::STAGGER => self.cue(Rule::OwnStagger, Cue::Stagger, None, o.id),
+                    anim::DEAD => self.cue(Rule::OwnDeath, Cue::Death, None, o.id),
                     _ => {}
                 }
                 own.anim = a;
@@ -431,7 +520,7 @@ impl Scene {
             && o.alive
             && (own.peak_z - o.pos.z >= FALL_UNITS || now - since >= AIR_SECS)
         {
-            self.cue(Cue::Land, None, o.id);
+            self.cue(Rule::OwnLanding, Cue::Land, None, o.id);
         }
         // Steps, from its own ticks' travel.
         if o.on_ground && o.alive && o.travel < TELEPORT {
@@ -445,7 +534,7 @@ impl Scene {
                 } else {
                     Cue::StepB
                 };
-                self.cue(step, None, o.id);
+                self.cue(Rule::OwnStep, step, None, o.id);
             }
         } else if !o.on_ground {
             own.travel = 0.0;
@@ -468,14 +557,19 @@ impl Scene {
             running && !reached
         });
         if struck {
-            self.cue(Cue::Swing, None, self.own_id.unwrap_or(0));
+            self.cue(Rule::OwnStrike, Cue::Swing, None, self.own_id.unwrap_or(0));
         }
     }
 
     /// An own bolt's drawn flight ended on the world or on a body this frame, at `at`
     /// (FEEL.md 3.4): its impact.
     pub fn landed(&mut self, at: Vec3) {
-        self.cue(Cue::Impact, Some(at), self.own_id.unwrap_or(0));
+        self.cue(
+            Rule::OwnBoltEnd,
+            Cue::Impact,
+            Some(at),
+            self.own_id.unwrap_or(0),
+        );
     }
 
     /// A blow the zone told of, shown this frame (FEEL.md 3.5): a hit on a body whose
@@ -486,10 +580,10 @@ impl Scene {
     /// stranger's hit are not (`show_hit`).
     pub fn struck(&mut self, s: Struck) {
         let own = self.own_id.unwrap_or(0);
-        let (cue, at, key, tick) = match s {
-            Struck::Body { id, at, tick } => (Cue::Hit, Some(at), id, tick),
-            Struck::Own { tick } => (Cue::Hurt, None, own, tick),
-            Struck::Parried => return self.cue(Cue::Parry, None, own),
+        let (rule, cue, at, key, tick) = match s {
+            Struck::Body { id, at, tick } => (Rule::WordHit, Cue::Hit, Some(at), id, tick),
+            Struck::Own { tick } => (Rule::WordHurt, Cue::Hurt, None, own, tick),
+            Struck::Parried => return self.cue(Rule::WordParried, Cue::Parry, None, own),
         };
         let when = tick as f32 * self.dt;
         if self
@@ -500,7 +594,7 @@ impl Scene {
             return;
         }
         self.hit_at.insert(key, when);
-        self.cue(cue, at, key);
+        self.cue(rule, cue, at, key);
     }
 
     /// The frame's cues, no more than a frame's worth: the nearest, by selection (a

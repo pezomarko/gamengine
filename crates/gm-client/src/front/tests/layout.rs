@@ -18,6 +18,9 @@ fn at(size: (f32, f32), answers: Vec<Answer>) -> Run {
 /// against what is under it, with no exception here.
 fn whole(run: &mut Run) {
     run.tidy();
+    if run.touch {
+        crate::ui::tests::words_apart(&run.state, "under fingers");
+    }
 }
 
 /// The longest of everything a person may bring: a name of 24 wide letters.
@@ -77,6 +80,9 @@ fn creation_is_whole_at_every_size_for_every_body() {
                     run.click(&format!("#create.style.{style}"));
                     whole(&mut run);
                 }
+                // A card is as much its style as its head is.
+                run.click("#create.card.action");
+                assert!(run.says("#create.style.action picked"));
                 run.click("#create.next");
                 whole(&mut run);
             }
@@ -157,6 +163,8 @@ fn the_characters_and_the_way_in_are_whole_at_every_size() {
                 Ok(PlayerResponse::Ticket(ticket("town", 3))),
             ],
         );
+        // A phone's frame is a finger's.
+        run.touch = size == (1560.0, 720.0);
         run.log_in();
         assert_eq!(run.front.screen, Screen::Characters);
         for _ in 0..10 {

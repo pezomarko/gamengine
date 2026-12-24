@@ -30,11 +30,13 @@
 #   scripts/dev/stage.sh diff DIR DIR...
 #       The pictures of the first directory against those of the same names in the
 #       others: how much of each frame differs and where (two runs, or before and after).
-#   scripts/dev/stage.sh web --slot S --out DIR [--build webgl|webgpu] [--bin DIR]
+#   scripts/dev/stage.sh web --slot S --out DIR [--build webgl|webgpu] [--bin DIR] [--phone]
 #       The first beats in a browser build (headless Chromium, scripts/web-run.mjs) in a
 #       1920x1080 window. Needs scripts/build-web.sh to have run in this checkout, or
 #       --bin DIR with a page in it (DIR/web, ci-bin.sh), and Node 22+. webgl runs on
-#       Chromium's software GPU, webgpu on the machine's.
+#       Chromium's software GPU, webgpu on the machine's. --phone: the page is a Galaxy
+#       S23's on its side (780x360 at 3, the browser's bars until it is fullscreen) and
+#       everything after the form is a finger's (journey/phone.ui, docs/WEB.md 3.5).
 #   scripts/dev/stage.sh place --slot S NAME ZONE X,Y,Z YAW     an offline character, put there
 #   scripts/dev/stage.sh play --slot S ARGS...                  play.sh on the slot (give NAME,
 #                                                               pass NAME STAGE, rite NAME FORM, gm EMAIL, hub ...,
@@ -55,17 +57,18 @@ if [[ -z "${GM_STAGE_ROOT:-}" ]]; then
 fi
 
 die() { echo "stage: $*" >&2; exit 2; }
-usage() { sed -n '2,48p' "$0"; exit 2; }
+usage() { sed -n '2,50p' "$0"; exit 2; }
 
 cmd="${1:-}"; [[ -n "$cmd" ]] || usage; shift
 SLOT=""; BIN=""; FRESH=0; SCRIPT=""; OUT=""; SIZE=1920x1080; SETTINGS=""; NAME=""; TIMEOUT=300
-MODE=action; BODY=soldier; ONLY=""; CHARACTER=""; COLS=4; BUILD=webgl; PEOPLE_SET=0; PEOPLE=""
+MODE=action; BODY=soldier; ONLY=""; CHARACTER=""; TAUGHT=""; COLS=4; BUILD=webgl; PEOPLE_SET=0; PEOPLE=""; PHONE=0
 REST=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --slot) SLOT="${2:?--slot needs a number}"; shift ;;
     --bin) BIN="${2:?--bin needs a directory}"; shift ;;
     --fresh) FRESH=1 ;;
+    --phone) PHONE=1 ;;
     --people) PEOPLE="${2-}"; PEOPLE_SET=1; shift ;;
     --script) SCRIPT="${2:?--script needs a file}"; shift ;;
     --out) OUT="${2:?--out needs a directory}"; shift ;;
@@ -203,6 +206,8 @@ run_one() { # script, out, name
   elif [[ -s "$D/settings.toml" ]]; then cp "$D/settings.toml" "$settings"
   else : >"$settings"; fi
   /usr/bin/grep -q '^mute' "$settings" || echo 'mute = true' >>"$settings"
+  # The lessons the character has had (CLIENT.md 4.10), from the journey's earlier parts.
+  [[ -s "$TAUGHT" ]] && cat "$TAUGHT" >>"$settings"
   xvfb_up "$SIZE"
   t0="$(now)"
   (cd "$ASSETS" && exec env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET DISPLAY="$DISP" timeout "$TIMEOUT" \
@@ -210,6 +215,9 @@ run_one() { # script, out, name
     "${REST[@]}") >"$out/$name.log" 2>&1 || rc=$?
   RUN_SECS="$(since "$t0")"
   xvfb_down
+  if [[ -n "$TAUGHT" ]] && /usr/bin/grep -q '^taught' "$settings"; then
+    /usr/bin/grep '^taught' "$settings" >"$TAUGHT"
+  fi
   local shots=() s
   while read -r s; do shots+=("$out/$s.png"); done < <(sed -n 's/^ui-script: shot //p' "$out/$name.log")
   if [[ ${#shots[@]} -gt 0 ]]; then python3 -c "$PACK" "${shots[@]}" || rc=1; fi
@@ -274,6 +282,8 @@ journey() {
   # A part that begins a character that exists already (--only) is told its name.
   [[ -n "$CHARACTER" && -s "$OUT/scripts/account" ]] && email="$(cat "$OUT/scripts/account")"
   echo "$email" >"$OUT/scripts/account"
+  # What the character learned in one part it knows in the next, as with a player's own file.
+  TAUGHT="$OUT/scripts/taught"; [[ -n "$CHARACTER" ]] || : >"$TAUGHT"
   echo "journey: $MODE, $BODY ($body_name), character $name, account $email, into $OUT"
   local t0 part n failed=0; t0="$(now)"
   for part in "$JOURNEY"/[0-9][0-9]-*.ui; do
@@ -404,13 +414,17 @@ web() {
   local tag name script query extra="" rc=0 t0; tag="$(date +%H%M%S)"; name="Web$tag"; t0="$(now)"
   local body_name; body_name="$(body_name_of)"
   [[ -n "$body_name" ]] || die "--body $BODY: no such body in assets/content/bodies.toml"
-  script="$(sed -e "s/{NAME}/$name/g; s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{MODE}/$MODE/g" "$JOURNEY/web.ui" \
+  # The form filled and the town's first frame, on the software GPU of a loaded machine:
+  # half a minute each.
+  local form=10 way_in=1; [[ "$BUILD" == webgl ]] && { form=35; way_in=25; }
+  script="$(sed -e "s/{FORM}/$form/; s/{WAY_IN}/$way_in/; s/{NAME}/$name/g; s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{MODE}/$MODE/g" "$JOURNEY/$([[ "$PHONE" == 1 ]] && echo phone || echo web).ui" \
     | sed -e "s/^@$MODE  *//" -e '/^@[a-z]/d')"
   query="$("$node" -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$script")"
   [[ "$BUILD" == webgl ]] && extra="&gl=1"
   # Chromium's software GPU draws WebGL into a picture of the page, and leaves a WebGPU
   # canvas white in it: that build is run on the machine's GPU (headless, no display).
   local soft=(--software); [[ "$BUILD" == webgpu ]] && soft=()
+  [[ "$PHONE" == 1 ]] && soft+=(--mobile 780x360@3 --bars 80)
   timeout "$TIMEOUT" "$node" "$R/scripts/web-run.mjs" --url "http://127.0.0.1:$((P + 10))/?ui-script=$query$extra" \
     --seconds $((TIMEOUT - 60)) --size "$SIZE" "${soft[@]}" --login "$BUILD-$tag@stage.test" --password "a stage password" --register \
     --shots "$OUT" >"$OUT/web-$BUILD.log" 2>&1 || rc=$?
@@ -423,6 +437,13 @@ web() {
     echo "FAIL: the $BUILD page did not reach its end ($(since "$t0") s; log $OUT/web-$BUILD.log)"
     /usr/bin/grep -a 'GM-ERROR\|ui-script line\|web-run:' "$OUT/web-$BUILD.log" | cut -c1-600 | tail -4 | sed 's/^/  /'
     return 1
+  fi
+  if [[ "$PHONE" == 1 ]]; then
+    # A finger that landed on something of the page's over the game, or a form's button
+    # that took more than one tap, is a fault of the page (docs/WEB.md 3.7).
+    if /usr/bin/grep -a '^web-run: over \|^web-run: the form.s button took [^1]' "$OUT/web-$BUILD.log" | sed 's/^/  /' | /usr/bin/grep .; then
+      echo "FAIL: the page was in a finger's way"; return 1
+    fi
   fi
   echo "OK: the $BUILD page of $page, $(/usr/bin/grep -ac '^web-run: shot ' "$OUT/web-$BUILD.log") pictures in $(since "$t0") s"
 }
