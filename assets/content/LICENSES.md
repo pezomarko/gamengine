@@ -218,7 +218,7 @@ or picture is in them. All are this project's, CC-BY-SA 4.0 with the content.
 
 The pictures the maps' faces wear (CONTENT.md 15): each a 512×512 PNG made by
 `scripts/art/textures.py` from a sheet or a photograph named here, cut, graded, flattened so
-that it repeats without blotches, or painted over; five are drawn by the script itself.
+that it repeats without blotches, or painted over; seven are drawn by the script itself.
 The archives are sources of `scripts/art/sources.toml`, and "The sources" above gives each
 its address, file, size and SHA-256; only what is made from them is in the repository.
 Each tile's source is its row in `assets/textures/textures.toml` (`source`, `from`), which
@@ -229,10 +229,19 @@ pictures and carry the same licences.
 
 | Files | From | Licence |
 |---|---|---|
-| `cobble.png`, `cobble_worn.png`, `paving.png`, `market_tile.png`, `plaster_warm.png`, `plaster_pale.png`, `timber_wall.png`, `stone_wall.png`, `stone_trim.png`, `brick_red.png`, `roof_tile.png`, `roof_slate.png`, `wood_plank.png`, `wood_dark.png`, `soot_stone.png`, `dng_wall.png`, `dng_wall_damp.png`, `dng_block.png`, `dng_ashlar.png`, `dng_floor.png`, `dng_trim.png`, `dng_pillar.png`, `rune_stone.png`, `altar_stone.png` | *Medieval Village MegaKit (Standard)*, by Quaternius (`quaternius-medieval-village`): the base-colour sheets `T_Brick`, `T_UnevenBrick`, `T_RedBrick`, `T_Plaster`, `T_RoundTiles`, `T_WoodTrim`, `T_RockTrim` | CC0 1.0 |
+| `cobble.png`, `cobble_worn.png`, `paving.png`, `market_tile.png`, `plaster_warm.png`, `plaster_pale.png`, `timber_wall.png`, `stone_wall.png`, `stone_trim.png`, `brick_red.png`, `roof_tile.png`, `roof_slate.png`, `wood_plank.png`, `wood_dark.png`, `soot_stone.png`, `dng_wall.png`, `dng_wall_damp.png`, `dng_block.png`, `dng_ashlar.png`, `dng_floor.png`, `dng_trim.png`, `dng_pillar.png`, `rune_stone.png`, `altar_stone.png`, `stone_rough.png` | *Medieval Village MegaKit (Standard)*, by Quaternius (`quaternius-medieval-village`): the base-colour sheets `T_Brick`, `T_UnevenBrick`, `T_RedBrick`, `T_Plaster`, `T_RoundTiles`, `T_WoodTrim`, `T_RockTrim` | CC0 1.0 |
+| `thatch.png` | *Fantasy Props MegaKit (Standard)*, by Quaternius (`quaternius-fantasy-props`): the straw strip of the trim sheet `T_Trim_Props`, straws drawn over it in its own tones | CC0 1.0 |
+| `bark.png`, `leaves.png` | *Stylized Nature MegaKit (Standard)*, by Quaternius (`quaternius-stylized-nature`): the sheets `Bark_NormalTree` and `Leaves_NormalTree_C` (its leaf cluster, stamped) | CC0 1.0 |
 | `yard_sand.png`, `dirt.png`, `sand.png` | *Dirt Floor*, by eye-candy.xyz (Poly Haven) (`polyhaven-dirt-floor`): the 1k diffuse photograph, painted over | CC0 1.0 |
 | `metal_iron.png` | *Rusty Metal 02*, by Rob Tuytel (Poly Haven) (`polyhaven-rusty-metal-02`): the 1k diffuse photograph, painted over | CC0 1.0 |
-| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
+| `field_soil.png`, `field_crop.png` | *Farm Soil*, by Amal Kumar (Poly Haven) (`polyhaven-farm-soil`): the 1k diffuse photograph, painted over, furrows drawn (and over the crop's, its rows) | CC0 1.0 |
+| `earth_road.png` | *Stony Dirt Path*, by eye-candy.xyz (Poly Haven) (`polyhaven-stony-dirt-path`): the 1k diffuse photograph, painted over, two ruts and a grassy crown drawn | CC0 1.0 |
+| `mud.png` | *Brown Mud*, by Rob Tuytel (Poly Haven) (`polyhaven-brown-mud`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `forest_floor.png` | *Forest Leaves 02*, by Rob Tuytel (Poly Haven) (`polyhaven-forest-leaves-02`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `rock.png` | *Rock Face*, by Greg Zaal and Dario Barresi (Poly Haven) (`polyhaven-rock-face`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `scree.png` | *Rocky Trail*, by Amal Kumar (Poly Haven) (`polyhaven-rocky-trail`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `gravel.png` | *River Small Rocks*, by Rob Tuytel and Rico Cilliers (Poly Haven) (`polyhaven-river-small-rocks`): the 1k diffuse photograph, painted over | CC0 1.0 |
+| `coals.png`, `cloth_red.png`, `cloth_blue.png`, `cloth_cream.png`, `light_panel.png`, `grass.png`, `meadow.png` | Drawn by scripts/art/textures.py, by the game's authors | CC0 1.0 |
 
 ## The skin (`ui/*.png`) and icons (`icons/*.png`)
 

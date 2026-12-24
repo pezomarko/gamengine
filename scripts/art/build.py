@@ -583,7 +583,10 @@ def check(args):
 
 
 # The archives scripts/art/textures.py cuts the world's tiles from (CONTENT.md 15.3).
-TILE_SOURCES = ['polyhaven-dirt-floor', 'polyhaven-rusty-metal-02', 'quaternius-medieval-village']
+TILE_SOURCES = ['polyhaven-brown-mud', 'polyhaven-dirt-floor', 'polyhaven-farm-soil', 'polyhaven-forest-leaves-02',
+                'polyhaven-river-small-rocks', 'polyhaven-rock-face', 'polyhaven-rocky-trail', 'polyhaven-rusty-metal-02',
+                'polyhaven-stony-dirt-path', 'quaternius-fantasy-props', 'quaternius-medieval-village',
+                'quaternius-stylized-nature']
 
 
 def textures(args):
