@@ -1292,7 +1292,10 @@ WLD-5); the air comes first because it is the largest surface of every frame.
 The colour script of the maps there are (the generators' `Air`): the town, a clear
 afternoon, zenith 58 112 190, horizon 232 200 160, sun 255 226 178, a haze of 196 172 142
 at 0.00006; the dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a
-surface; the arena, no sky, a little dark dust, 96 86 72 at 0.00008. Two rules came out of
+surface; the arena, a little dark dust, 96 86 72 at 0.00008, under no sky until its roof was opened
+(2026-12-24, BUILDING.md "The arena"): now an evening, zenith 52 88 158, horizon 240 184 130,
+sun 255 210 150, and the same dust, much darker than the horizon, because it is a place
+people fight in. Two rules came out of
 looking at the first values (14.4): under a sky the fog is a notch darker than the horizon,
 not the horizon's own colour (a pale fog doubles the light of every dark wall a street
 away); and a hall people fight in gets little fog and a dark one. A room's own fog
