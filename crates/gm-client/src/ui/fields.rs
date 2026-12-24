@@ -36,7 +36,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if focused {
             // A click puts the caret where it landed: at the character whose start is
             // nearest, measured in the face.
-            if self.input.pressed && well.contains(self.input.cursor) {
+            if self.input.pressed && self.over(well) {
                 let first = first_shown(chars.len(), caret, room);
                 let shown: Vec<char> = chars.iter().skip(first).take(room).copied().collect();
                 let x = self.input.cursor.0 - well.x - 4.0 * s;

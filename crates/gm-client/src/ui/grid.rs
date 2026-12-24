@@ -35,7 +35,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let rows_shown = ((r.h + gap) / (side + under + gap)).floor().max(1.0) as usize;
         let rows_all = things.len().max(capacity).div_ceil(cols).max(1);
         let mut first_row = *self.state.scrolls.get(&id).unwrap_or(&0);
-        let hot_grid = r.contains(self.input.cursor);
+        let hot_grid = self.over(r);
         if hot_grid && self.input.wheel != 0.0 {
             let turn = -self.input.wheel.round() as i64;
             first_row = (first_row as i64 + turn)
@@ -89,7 +89,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             .state
             .drag_ended
             .as_ref()
-            .filter(|d| d.live && r.contains(self.input.cursor))
+            .filter(|d| d.live && self.over(r))
             .cloned();
         if let Some(d) = &dropped_here {
             self.dropped = Some((name.to_string(), d.grid.clone()));
@@ -106,7 +106,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 side,
                 side,
             );
-            let over = cell.contains(self.input.cursor);
+            let over = self.over(cell);
             let thing_id = format!("{id}:{}", thing.id);
             if over {
                 hovered = Some(i);
@@ -342,7 +342,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.claim(&id);
         let focused = self.focusable(id.as_str());
         let s = self.scale;
-        let over = r.contains(self.input.cursor);
+        let over = self.over(r);
         let dragging = self.state.drag.as_ref().is_some_and(|d| d.live);
         // A press on what is in the slot may become a drag out of it (a worn thing dragged
         // into the grid comes off; Gemini's review).
