@@ -112,6 +112,10 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         forges: bsp.forge_posts(),
         shrines: bsp.points("gm_shrine"),
         campfires: bsp.points("gm_campfire"),
+        hud_kept: HudKept {
+            marks: HudMarks::of(&bsp),
+            ..HudKept::default()
+        },
         bsp,
         active: None,
         view: View {
