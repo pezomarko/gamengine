@@ -6,6 +6,7 @@
 pub mod conduct;
 pub mod db;
 pub mod economy;
+pub mod hands;
 pub mod hub;
 pub mod models;
 pub mod party;
