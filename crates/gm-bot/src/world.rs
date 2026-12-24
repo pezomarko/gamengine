@@ -20,8 +20,10 @@ pub struct Land {
     /// A walker turns at a way's end and walks it back, for as long as it plays; else it
     /// stands at the end.
     pub patrol: bool,
-    /// How far a wanderer (`Behaviour::Wander` on land) goes from where it arrived.
+    /// How far a wanderer (`Behaviour::Wander` on land) goes from where it arrived, and how
+    /// hard it pushes forward (1 runs, 0.2 strolls).
     pub leash: f32,
+    pub pace: f32,
     /// Seconds between two walkers setting out, in the order the zone put them down (their
     /// entities' ids, which a zone gives in that order from 1): walkers put down side by side
     /// set out one after the other, the first put down first, and nobody walks into the back
@@ -40,6 +42,7 @@ impl Land {
             ways: Vec::new(),
             patrol: false,
             leash: 1500.0,
+            pace: 1.0,
             walk_gap: 0.0,
             lane: 48.0,
         }

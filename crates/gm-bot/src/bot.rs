@@ -502,7 +502,7 @@ impl BotRun {
         let wanderer = world
             .land()
             .filter(|_| cfg.behaviour == Behaviour::Wander)
-            .map(|land| Wanderer::new(cfg.seed, land.leash));
+            .map(|land| Wanderer::new(cfg.seed, land.leash, land.pace));
         let near = tiles
             .get(1)
             .map_or(32.0, |t| (*t - tiles[0]).truncate().length() * 0.5);

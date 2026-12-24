@@ -31,6 +31,7 @@ struct Args {
     ways: Vec<PathBuf>,
     patrol: bool,
     leash: f32,
+    pace: f32,
     walk_gap: f32,
     bots: usize,
     secs: u64,
@@ -96,7 +97,7 @@ fn character_of(names: &[String], template: &str, i: usize) -> String {
     }
 }
 
-const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH | --land DIR [--ways FILE,FILE,...] [--patrol] [--walk-gap SECS] [--leash UNITS]] [--bots N] [--secs N] \
+const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH | --land DIR [--ways FILE,FILE,...] [--patrol] [--walk-gap SECS] [--leash UNITS] [--pace 0..1]] [--bots N] [--secs N] \
 [--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|dash|first|walk,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
        gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW (or GM_BOT_PASSWORD in the environment) [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
@@ -120,6 +121,7 @@ fn parse_args() -> Result<Args, String> {
         ways: Vec::new(),
         patrol: false,
         leash: 1500.0,
+        pace: 1.0,
         walk_gap: 0.0,
         bots: 16,
         secs: 30,
@@ -176,6 +178,11 @@ fn parse_args() -> Result<Args, String> {
                     .collect()
             }
             "--patrol" => a.patrol = true,
+            "--pace" => {
+                a.pace = value("--pace")?
+                    .parse()
+                    .map_err(|e| format!("--pace: {e}"))?
+            }
             "--walk-gap" => {
                 a.walk_gap = value("--walk-gap")?
                     .parse()
@@ -568,6 +575,7 @@ async fn main() -> anyhow::Result<()> {
                 .collect::<anyhow::Result<_>>()?;
             land.patrol = args.patrol;
             land.leash = args.leash;
+            land.pace = args.pace;
             land.walk_gap = args.walk_gap;
             World::Land(Arc::new(land))
         }

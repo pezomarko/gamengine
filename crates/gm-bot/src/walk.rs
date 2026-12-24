@@ -221,8 +221,11 @@ const PROBE_RISE: f32 = 36.0;
 const KNEE: f32 = 16.0;
 /// How long a heading is kept at most, and at least, in seconds.
 const TURN_SECS: (u32, u32) = (2, 6);
-/// Somebody within this, ahead, makes it turn: a wanderer goes round people.
-const PERSONAL: f32 = 64.0;
+/// Somebody within this, ahead, makes it turn: a wanderer goes round people (it sees them
+/// a tenth of a second late, and they move too). Nearer than `TOO_NEAR`, it stops while it
+/// turns.
+const PERSONAL: f32 = 160.0;
+const TOO_NEAR: f32 = 72.0;
 
 /// A wander on land that keeps to ground it can walk, near where it arrived.
 #[derive(Clone, Debug)]
@@ -230,6 +233,8 @@ pub struct Wanderer {
     rng: Rng,
     home: Option<Vec3>,
     leash: f32,
+    /// How hard it pushes forward: 1 runs (320 units a second), 0.2 strolls.
+    pace: f32,
     yaw: f32,
     /// When it takes a new heading, and when it next looks at the ground ahead.
     next_turn: u32,
@@ -240,13 +245,14 @@ pub struct Wanderer {
 }
 
 impl Wanderer {
-    pub fn new(seed: u64, leash: f32) -> Wanderer {
+    pub fn new(seed: u64, leash: f32, pace: f32) -> Wanderer {
         let mut rng = Rng::new(seed ^ 0x003a_2de7);
         let yaw = rng.range_f32(0.0, 360.0);
         Wanderer {
             rng,
             home: None,
             leash,
+            pace,
             yaw,
             next_turn: 0,
             next_look: 0,
@@ -304,10 +310,12 @@ impl Wanderer {
     ) -> (f32, f32) {
         self.home.get_or_insert(me);
         let ahead = Vec2::from_angle(self.yaw.to_radians());
-        let blocked = others.iter().any(|o| {
+        let ahead_of = |o: &Vec3, far: f32| {
             let d = (*o - me).truncate();
-            d.length() < PERSONAL && d.dot(ahead) > 0.0 && (o.z - me.z).abs() < 64.0
-        });
+            d.length() < far && d.dot(ahead) > 0.3 * d.length() && (o.z - me.z).abs() < 64.0
+        };
+        let blocked = others.iter().any(|o| ahead_of(o, PERSONAL));
+        let too_near = others.iter().any(|o| ahead_of(o, TOO_NEAR));
         let look = tick >= self.next_look;
         if look {
             self.next_look = tick + (hz / 4).max(1);
@@ -339,7 +347,7 @@ impl Wanderer {
                 }
             }
         }
-        (self.yaw, 1.0)
+        (self.yaw, if too_near { 0.0 } else { self.pace })
     }
 }
 
