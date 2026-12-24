@@ -692,9 +692,15 @@ impl Scenery {
         self.placed = placed;
         self.keys = keys;
         self.uploaded.clear();
-        for key in self.keys.clone() {
-            if !self.slots.contains_key(&key) {
-                self.ask(gpu, &key);
+        for (i, key) in self.keys.clone().iter().enumerate() {
+            // A model that only `detail` props are of is never drawn where none is (a
+            // phone): it is not fetched there.
+            let mut of_it = self.placed.iter().filter(|p| p.model == i);
+            let dressing = self.reach.detail == 0.0
+                && !STALLS.contains(&key.as_str())
+                && of_it.all(|p| p.detail);
+            if !dressing && !self.slots.contains_key(key) {
+                self.ask(gpu, key);
             }
         }
     }

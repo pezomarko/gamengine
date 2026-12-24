@@ -238,11 +238,13 @@ def campfire():
 
 
 def rubble():
-    """Fallen blocks at a pillar's foot."""
+    """Fallen blocks at a pillar's foot, darker than the kit's pale brick: in the
+    dungeon's light they stood out of floors that are darker stone than they."""
     spots = [(0.0, 0.0, 0.0, 15, 0), (0.44, 0.10, 0.0, 80, 0), (-0.40, 0.24, 0.0, -30, 0),
              (0.12, -0.42, 0.0, 50, 0), (-0.32, -0.30, 0.0, 110, 0), (0.22, 0.06, 0.26, -20, 8),
              (0.60, -0.38, 0.0, 10, 0), (-0.66, -0.10, 0.03, 70, 20), (-0.12, 0.52, 0.0, 140, 0)]
-    return [kit('mv:Prop_Brick%d' % (1 + i % 4), centre=True, scale=1.3, turn=(tilt, 0, yaw), move=(x, y, z))
+    return [kit('mv:Prop_Brick%d' % (1 + i % 4), centre=True, scale=1.3, turn=(tilt, 0, yaw), move=(x, y, z),
+                tint=(0.6, 0.58, 0.56))
             for i, (x, y, z, yaw, tilt) in enumerate(spots)]
 
 

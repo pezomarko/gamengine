@@ -1292,7 +1292,10 @@ WLD-5); the air comes first because it is the largest surface of every frame.
 The colour script of the maps there are (the generators' `Air`): the town, a clear
 afternoon, zenith 58 112 190, horizon 232 200 160, sun 255 226 178, a haze of 196 172 142
 at 0.00006; the dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a
-surface; the arena, no sky, a little dark dust, 96 86 72 at 0.00008. Two rules came out of
+surface; the arena, a little dark dust, 96 86 72 at 0.00008, under no sky until its roof was opened
+(2026-12-24, BUILDING.md "The arena"): now an evening, zenith 52 88 158, horizon 240 184 130,
+sun 255 210 150, and the same dust, much darker than the horizon, because it is a place
+people fight in. Two rules came out of
 looking at the first values (14.4): under a sky the fog is a notch darker than the horizon,
 not the horizon's own colour (a pale fog doubles the light of every dark wall a street
 away); and a hall people fight in gets little fog and a dark one. A room's own fog
@@ -1835,3 +1838,94 @@ but for the tree (14.6a): the town's 19 models are 1,239,569 bytes on a desktop
 - **One buffer for every model's vertices** (a single bind, base vertices) was rejected:
   WebGL2 has no base vertex without an extension, and 19 binds a frame cost nothing
   measurable (16.6).
+
+## 17. The town's models (2026-12-24, the start-phase campaign, WLD-5b)
+
+The first sheet with tiles, sky, people and props in one frame (16.6) showed what was
+still a diagram: the town's own things, built of brushes before any client drew a model:
+the well's roof, the signposts, the lanterns, the anvil, the long rack, the range's
+fence; and the market's stalls, bare frames under a flat cloth, which are not the map's
+at all but the client's, drawn for each stall a keeper opens.
+
+### 17.1 What is a model now
+
+| Thing | Model of the pack | Placed |
+|---|---|---|
+| the well's roof, windlass and bucket | `well_roof` | at the origin, turned a quarter, 1.45 times the pack's size: its posts stand where the well's did, 46 units either side. The ring of stone and the water are the map's still |
+| a signpost | `sign_post` and a `sign_arm` a place it names (17.4) | four posts, nine arms |
+| a lantern in a corner of the Square | `lantern_post` | three, 1.3 times, the lamp towards the well; the map's fire burns in the lamp (43 out, 96 up) where it burnt on top of the post |
+| the tavern's sign, the smithy's | `sign_hanging` | 70 over the ground, out from the wall |
+| the anvil | `anvil_log` | before the shed, its horn to the south |
+| the smith's tools | `tool_rack`, twice | on the shed's back wall over the workbench (a `detail` model: not on a phone) |
+| the Yard's long rack | `rack_long` | 180 units, its weapons to the south, between the two `weapon_stand`s |
+| the range's fence | `fence`, eight lengths | 1.625 times: 104 units a length, 44 high as the fence was |
+| a keeper's stall | `stall`, every third `stall_cart` | by the client, where a stall is open (17.3) |
+
+Three models are new to the pack (CONTENT.md 14.6b): `sign_post`, `sign_arm`,
+`rack_long`. What is brushes still: the well's ring, the hearth and the quench trough,
+the range's butts and straw, the altar, the houses' awnings, the Yard's banners.
+
+### 17.2 Nothing moved
+
+A thing that became a model is built by the generator all the same, of the brushes it
+was, with every face `trigger` (`unseen(..)` in `town/places.rs` and `town/yard.rs`,
+which is `props::core_texture`): solid and shadowing as before, and not drawn. The
+town's source has the same 4,213 faces on the same planes in the same order as before,
+506 of them retextured, but for one brush: the anvil's log was a brush of the world and
+is a detail now, because an unseen brush of the world cuts the floor it stands on and
+leaves a hole. `map check` finds the nav graph it found on main, 3,916 nodes from 137
+spawns; no spawn, tile, mark or light was added or taken away (the three lanterns' fires
+moved into their lamps).
+
+So the models fit the brushes and not the other way: a model is scaled to stand where
+the brush stood (the well's posts, the fence's height), and where it does not fill the
+brush a body meets what it does not see. One place does: **the anvil's iron** is 72
+units long with its horn and the model 30; a body walking past it north or south is
+stopped 15 and 27 units before the anvil it sees, at the knee. Cut to the model's length
+the grid gained three nodes (3,919), so it was left.
+
+### 17.3 A keeper's stall
+
+The zone tells every open stall (`StallEntry`: its tile, the way its keeper faces); the
+client drew a counter, four posts and a cloth of boxes for each. It is the pack's model
+now (`avatars::stall_stand`, an `Extra` of `scenery.rs`): 1.15 times the pack's size, so
+that the counter is at a body's waist, its middle 34 units before the keeper, facing
+the buyer. Nothing of it is solid, as nothing of the boxes was: a tile is clear overhead
+and the keeper walks to its middle.
+
+- **Not five copies.** Two stalls of three are `stall`, whose two banners take the
+  colour the stall's number gives (the six the boxes' cloth had); the third is
+  `stall_cart`. The dye is the shader's: the banners are the one pure red of the stall's
+  atlas (in linear light nothing else of it is past nine tenths red over green), and an
+  instance with a dye has that red replaced, its folds kept. By trade it is not: a
+  `StallEntry` says who keeps the stall and not what it sells.
+- **The boxes are kept** for where the model is not drawn: before it has arrived (a
+  browser fetches it), and on a processor beyond the model's reach (16.3: 768 units for
+  a thing of its size), where a stall of 1,496 triangles would cost what the adapter
+  has least of and a stall of 84 says as well that somebody sells there.
+- **The counter's top is free**: a board of 66 units by 30, 32 over the tile's ground,
+  its middle 34 units before the keeper (the cart's the same height, 127 long). A good
+  shown on a stall stands there.
+- **Its light** is its tile's: the light of every tile of a map's `gm_stall_grid`s is
+  read when the map is loaded, as a prop's is.
+
+`--stalls N` (headless, offline) opens N stalls on the market's first tiles, to look
+at a market street and to measure it; with `--no-scenery` they are the boxes.
+
+### 17.4 A signpost, and where its words go
+
+A signpost is a `sign_post` (96 units and a cap) and one `sign_arm` for each `gm_sign`
+at it, in the entities' order: a pointed board 40 units long and 10 high, on edge, 1.6
+thick, from 2 units off the post's axis the way the sign's `angle` points, its foot
+`80 - 12 i` units over the ground for the post's `i`th sign (`places::arm_foot`). So the
+words of the `i`th `gm_sign` at a post belong on a rectangle of 40 by 10 whose middle is
+22 units from the post along `angle` and `85 - 12 i` up, read from either side. The
+entity and its keys are what they were (`origin` at the post, `text`, `angle`).
+
+### 17.5 A tall thing's light
+
+A prop took the light of the ground within 56 units of its foot (16.2), and the tree in
+the tavern's corner, its foot in the house's shade and its crown over it, stood nearly
+black against the pale paving. A model that a ball of more than 96 units holds (the
+trees) takes the light of rings 56, 112 and 176 units out instead, the darkest third
+dropped as before. Nothing else changed: a crate in the dark is dark.
