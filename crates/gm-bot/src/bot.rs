@@ -831,6 +831,7 @@ impl BotRun {
                     .report
                     .squad_hired
                     .max(entries.iter().filter(|e| !e.recruit).count());
+                self.client.set_squad(entries.iter().map(|e| e.id));
                 if let Some(raid) = self.raid.as_mut() {
                     raid.squad = entries;
                 }

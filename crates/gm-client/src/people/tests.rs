@@ -4,7 +4,10 @@ use gm_hub_proto::protocol::{PLACE_NONE, PLACE_WEAPON};
 
 use super::*;
 use crate::ui::tests::{Recorder, SIZES, tidy};
-use crate::ui::{UiInput, UiState};
+use crate::ui::{Seen, UiInput, UiState};
+
+/// What the screens are begun with (`Ui::begin_at` in the app).
+const NEED: f32 = crate::front::PANEL_UNITS;
 
 const S: SessionId = SessionId([7; 16]);
 const ME: CharacterId = 42;
@@ -260,18 +263,13 @@ impl Run {
             body,
             name: name.into(),
             near,
+            sells: false,
         });
     }
 
     fn frame(&mut self, p: &mut People, input: &UiInput, hub: Option<&Hub>) -> PeopleAction {
-        self.canvas = Recorder::new(self.size.0, self.size.1);
-        let mut ui = Ui::begin(
-            &mut self.canvas,
-            &mut self.st,
-            input,
-            p.page.name(),
-            PANEL_UNITS,
-        );
+        self.canvas = Recorder::with_bundle(self.size.0, self.size.1);
+        let mut ui = Ui::begin(&mut self.canvas, &mut self.st, input, p.page.name(), NEED);
         let hub = hub.map(|h| h as &dyn HubApi);
         let action = p.frame(
             &mut ui,
@@ -303,14 +301,16 @@ impl Run {
         }
     }
 
-    fn click(&mut self, p: &mut People, text: &str, hub: Option<&Hub>) -> PeopleAction {
+    /// Press and let go on the widget `id`.
+    fn click(&mut self, p: &mut People, id: &str, hub: Option<&Hub>) -> PeopleAction {
         self.look(p, hub);
-        let at = self
-            .st
-            .find(text)
-            .unwrap_or_else(|| panic!("nothing to click says {text:?}: {:?}", self.said()))
-            .rect
-            .centre();
+        let seen = self.widget(id);
+        assert!(
+            !seen.off || seen.kind == ui::SeenKind::Row,
+            "{id} is off: {}",
+            seen.text
+        );
+        let at = seen.rect.centre();
         let press = UiInput {
             cursor: at,
             pressed: true,
@@ -328,6 +328,35 @@ impl Run {
         action
     }
 
+    /// What the last frame drew under that id.
+    fn widget(&self, id: &str) -> &Seen {
+        let found = self
+            .st
+            .seen
+            .iter()
+            .find(|s| s.id.as_ref().is_some_and(|i| i.as_str() == id));
+        found.unwrap_or_else(|| panic!("no #{id}: {:?}", self.said()))
+    }
+
+    fn has(&self, id: &str) -> bool {
+        let is = |s: &Seen| s.id.as_ref().is_some_and(|i| i.as_str() == id);
+        self.st.seen.iter().any(is)
+    }
+
+    /// The button `id` can be pressed.
+    fn on(&self, id: &str) -> bool {
+        !self.widget(id).off
+    }
+
+    /// Why the button `id` is off, as it says it.
+    fn why(&self, id: &str) -> &str {
+        let seen = self.widget(id);
+        assert!(seen.off, "{id} is on");
+        let said = seen.text.split_once("(off: ").map(|(_, why)| why);
+        said.and_then(|why| why.strip_suffix(')'))
+            .unwrap_or_else(|| panic!("{id} is a silent grey: {:?}", seen.text))
+    }
+
     fn typed(&mut self, p: &mut People, text: &str, hub: Option<&Hub>) {
         let input = UiInput {
             text: text.into(),
@@ -338,10 +367,6 @@ impl Run {
 
     fn shows(&self, text: &str) -> bool {
         self.st.shows(text)
-    }
-
-    fn offers(&self, text: &str) -> bool {
-        self.st.find(text).is_some()
     }
 
     fn said(&self) -> Vec<&str> {
@@ -358,65 +383,88 @@ fn the_page_of_people_says_who_is_here_and_asks_the_zone() {
     let mut p = People::here(S, ME, run.t);
     // No hub is asked anything on this page: the zone is.
     run.look(&mut p, None);
-    assert!(run.shows("you are in no party"));
-    assert!(run.shows("Bojan") && run.shows("Cvita") && run.shows("De Vil"));
-    // Nothing is picked: nothing acts but what needs no row.
-    for off in [
-        "Invite", "Join", "Decline", "Remove", "Leave", "Trade", "Whisper", "Tavern",
-    ] {
-        assert!(!run.offers(off), "{off} with nothing picked");
+    assert!(run.shows("You are in no party. Pick a player and invite them."));
+    for name in ["bojan", "cvita", "de_vil"] {
+        assert!(run.has(&format!("people.near.{name}")), "{:?}", run.said());
     }
-    // A row is picked: somebody here can be asked into a party, and whispered to;
-    // a trade needs a hub and somebody near.
-    run.click(&mut p, "Bojan", None);
-    assert!(run.offers("Invite") && run.offers("Whisper") && !run.offers("Trade"));
+    // Nothing is picked: nothing acts but what needs no row, and every button says why.
+    for off in ["invite", "join", "decline", "whisper"] {
+        assert_eq!(
+            run.why(&format!("people.{off}")),
+            "Pick a player in the lists first."
+        );
+    }
+    assert_eq!(run.why("people.remove"), "You are in no party.");
+    assert_eq!(run.why("people.leave"), "You are in no party.");
+    let offline = "You are playing without an account. This needs one.";
+    assert_eq!(run.why("people.trade"), offline);
+    assert_eq!(run.why("people.tavern"), offline);
+    // A row is picked: somebody here can be asked into a party, and whispered to.
+    run.click(&mut p, "people.near.bojan", None);
+    assert!(run.on("people.invite") && run.on("people.whisper"));
     assert_eq!(
-        run.click(&mut p, "Invite", None),
+        run.why("people.join"),
+        "Bojan has not invited you to a party."
+    );
+    assert_eq!(
+        run.click(&mut p, "people.invite", None),
         PeopleAction::Zone(FromClient::PartyInvite {
             name: "Bojan".into()
         })
     );
     // The zone takes one a second: the button is off for that long. What the zone
     // answers is said on the page as well as in the chat's lines under it.
-    assert!(!run.offers("Invite"));
+    assert_eq!(
+        run.why("people.invite"),
+        "One request a second. Wait a moment."
+    );
     run.word = Some("Bojan was asked to join".into());
     run.look(&mut p, None);
-    assert!(run.shows("Bojan was asked to join"));
+    assert!(run.shows("Bojan was asked to join."));
     run.word = None;
     run.pass(&mut p, None, 1.5);
-    assert!(run.offers("Invite"));
+    assert!(run.on("people.invite"));
     // A whisper to a name with a space in it is written as one word.
-    run.click(&mut p, "De Vil", None);
+    run.click(&mut p, "people.near.de_vil", None);
     assert_eq!(
-        run.click(&mut p, "Whisper", None),
+        run.click(&mut p, "people.whisper", None),
         PeopleAction::Whisper("DeVil".into())
     );
 
-    // The party is the zone's word: the leader first.
+    // The party is the zone's word: the leader first. Its members are in its own list.
     run.social.party = vec!["Ana".into(), "Bojan".into(), "Ema".into()];
     run.look(&mut p, None);
-    assert!(run.shows("your party: Ana, Bojan, Ema"));
-    assert!(run.shows("Bojan  party") && run.shows("Ema  party, away"));
+    assert!(run.has("people.party.bojan") && !run.has("people.near.bojan"));
+    assert_eq!(run.widget("people.party.ema").text, "Ema  Away");
+    assert!(!run.has("people.party.ana"), "oneself is no row");
     // The leader removes; anybody leaves; a member is not invited again.
-    run.click(&mut p, "Bojan", None);
-    assert!(!run.offers("Invite") && run.offers("Remove") && run.offers("Leave"));
+    run.click(&mut p, "people.party.bojan", None);
+    assert_eq!(run.why("people.invite"), "Bojan is in your party already.");
+    assert!(run.on("people.leave"));
     assert_eq!(
-        run.click(&mut p, "Remove", None),
+        run.click(&mut p, "people.remove", None),
         PeopleAction::Zone(FromClient::PartyRemove {
             name: "Bojan".into()
         })
     );
     run.pass(&mut p, None, 1.5);
     assert_eq!(
-        run.click(&mut p, "Leave", None),
+        run.click(&mut p, "people.leave", None),
         PeopleAction::Zone(FromClient::PartyLeave)
     );
     // Somebody else leads: no inviting, no removing.
     run.social.party = vec!["Bojan".into(), "Ana".into()];
     run.pass(&mut p, None, 1.5);
-    assert!(run.shows("Bojan  leads"));
-    run.click(&mut p, "Cvita", None);
-    assert!(!run.offers("Invite") && !run.offers("Remove") && run.offers("Leave"));
+    assert_eq!(run.widget("people.party.bojan").text, "Bojan  Leader");
+    let who = "That is Bojan.";
+    run.click(&mut p, "people.party.bojan", None);
+    assert!(run.why("people.remove").ends_with(who));
+    run.click(&mut p, "people.near.cvita", None);
+    assert_eq!(
+        run.why("people.invite"),
+        "Only the leader of your party can invite. That is Bojan."
+    );
+    assert_eq!(run.why("people.remove"), "Cvita is not in your party.");
 
     // Who asked what is on its row, and the buttons answer it.
     run.social.party.clear();
@@ -427,10 +475,13 @@ fn the_page_of_people_says_who_is_here_and_asks_the_zone() {
     );
     assert!(run.social.trade_asked(5, "Bojan".into(), run.t));
     run.look(&mut p, None);
-    assert!(run.shows("Cvita  invites you") && run.shows("Bojan  asks to trade"));
-    assert!(run.offers("Join") && run.offers("Decline"));
+    assert_eq!(run.widget("people.near.cvita").text, "Cvita  Invites you");
     assert_eq!(
-        run.click(&mut p, "Join", None),
+        run.widget("people.near.bojan").text,
+        "Bojan  Wants to trade"
+    );
+    assert_eq!(
+        run.click(&mut p, "people.join", None),
         PeopleAction::Zone(FromClient::PartyAnswer {
             from: "Cvita".into(),
             join: true
@@ -438,66 +489,119 @@ fn the_page_of_people_says_who_is_here_and_asks_the_zone() {
     );
     // The invitation stands until the party itself answers it (the zone may have
     // refused the request); the button is off for the zone's second meanwhile.
-    assert!(run.shows("invites you"));
-    assert!(!run.offers("Join"));
+    assert!(run.shows("Invites you") && !run.on("people.join"));
     run.social.party = vec!["Cvita".into(), "Ana".into()];
     run.social.asks.retain(|a| a.trade.is_some());
     run.pass(&mut p, None, 1.5);
-    assert!(!run.shows("invites you"), "in the party: answered");
+    assert!(!run.shows("Invites you"), "in the party: answered");
     run.social.party.clear();
     // Declining takes the invitation off the page at once.
     assert!(run.social.invited("Cvita".into(), run.t));
     run.pass(&mut p, None, 1.5);
-    run.click(&mut p, "Cvita", None);
+    run.click(&mut p, "people.near.cvita", None);
     assert_eq!(
-        run.click(&mut p, "Decline", None),
+        run.click(&mut p, "people.decline", None),
         PeopleAction::Zone(FromClient::PartyAnswer {
             from: "Cvita".into(),
             join: false
         })
     );
-    assert!(!run.shows("invites you"), "declined");
+    assert!(!run.shows("Invites you"), "declined");
     // A trade: with a hub, with somebody near. Asking back is the same request.
     let hub = Hub(RefCell::default());
     run.pass(&mut p, Some(&hub), 1.5);
-    assert!(!run.offers("Trade"), "Cvita is across the square");
-    run.click(&mut p, "Bojan", Some(&hub));
+    assert_eq!(run.why("people.trade"), "Walk up to them to trade.");
+    run.click(&mut p, "people.near.bojan", Some(&hub));
     assert_eq!(
-        run.click(&mut p, "Trade", Some(&hub)),
+        run.click(&mut p, "people.trade", Some(&hub)),
         PeopleAction::Zone(FromClient::TradeAsk { with: 5 })
     );
     assert!(
         hub.0.borrow().asked.is_empty(),
         "the zone is asked, not the hub"
     );
+}
 
-    // The rows keep their places while the page is up: whoever leaves stays as a row
-    // that says so, whoever comes is added at the end, and what was picked stays
-    // picked by its name.
-    run.click(&mut p, "Cvita", Some(&hub));
-    let place = |run: &Run, name: &str| run.st.find(name).unwrap().rect.y;
-    let (bojan, cvita) = (place(&run, "Bojan"), place(&run, "Cvita"));
+/// The rows keep their places while the page is up: whoever leaves stays as a row that
+/// says so, whoever comes is added at the end, and what was picked stays picked by its
+/// name. Who keeps a stall is no player to list.
+#[test]
+fn the_rows_keep_their_places_and_a_merchant_is_none_of_them() {
+    let hub = Hub(RefCell::default());
+    let mut run = Run::new();
+    run.arrives(5, "Bojan", true);
+    run.arrives(6, "Cvita", false);
+    run.arrives(8, "Weapon Seller Mara", true);
+    run.here[2].sells = true;
+    let mut p = People::here(S, ME, run.t);
+    run.click(&mut p, "people.near.cvita", Some(&hub));
+    assert!(!run.shows("Mara"), "{:?}", run.said());
+    let place = |run: &Run, name: &str| run.widget(&format!("people.near.{name}")).rect.y;
+    let (bojan, cvita) = (place(&run, "bojan"), place(&run, "cvita"));
     run.here.remove(0);
     run.arrives(9, "Aldric", true);
     run.pass(&mut p, Some(&hub), 1.5);
-    assert!(run.shows("Bojan  gone"));
-    assert_eq!((place(&run, "Bojan"), place(&run, "Cvita")), (bojan, cvita));
-    assert!(place(&run, "Aldric") > cvita, "added at the end");
-    assert!(run.offers("Invite"), "Cvita is still picked");
+    assert_eq!(run.widget("people.near.bojan").text, "Bojan  Gone");
+    assert_eq!((place(&run, "bojan"), place(&run, "cvita")), (bojan, cvita));
+    assert!(place(&run, "aldric") > cvita, "added at the end");
+    assert!(run.on("people.invite"), "Cvita is still picked");
+    run.click(&mut p, "people.near.bojan", Some(&hub));
+    assert_eq!(run.why("people.invite"), "Bojan is not here now.");
+    assert_eq!(run.why("people.trade"), "Bojan is not here now.");
+    // A merchant who asks something is somebody to answer.
+    run.social.invited("Weapon Seller Mara".into(), run.t);
+    run.look(&mut p, Some(&hub));
+    assert!(run.has("people.near.weapon_seller_mara"));
     // An invitation and a request to trade lapse by themselves.
-    run.social.invited("De Vil".into(), run.t);
-    run.social.trade_asked(7, "De Vil".into(), run.t);
+    run.social.trade_asked(6, "Cvita".into(), run.t);
     run.pass(&mut p, Some(&hub), 31.0);
-    assert!(run.shows("De Vil  invites you") && !run.shows("asks to trade"));
+    assert!(run.shows("Invites you") && !run.shows("Wants to trade"));
     run.pass(&mut p, Some(&hub), 30.0);
-    assert!(!run.shows("invites you"));
-    // Escape closes it.
+    assert!(!run.shows("Invites you"));
+    // Escape closes it, and so does the window's own button.
     let escape = UiInput {
         keys: vec![Key::Escape],
         ..Default::default()
     };
     assert_eq!(run.frame(&mut p, &escape, Some(&hub)), PeopleAction::Close);
+    assert_eq!(
+        run.click(&mut p, "people.close", Some(&hub)),
+        PeopleAction::Close
+    );
     assert!(run.st.clipped.is_empty(), "{:?}", run.st.clipped);
+}
+
+/// Every page can be walked without a mouse: Tab reaches every button that is on.
+#[test]
+fn tab_reaches_every_button_that_is_on() {
+    let mut run = Run::new();
+    run.arrives(5, "Bojan", true);
+    let hub = Hub(RefCell::default());
+    let mut p = People::here(S, ME, run.t);
+    run.click(&mut p, "people.near.bojan", Some(&hub));
+    let tab = UiInput {
+        keys: vec![Key::Tab],
+        ..Default::default()
+    };
+    let enter = UiInput {
+        keys: vec![Key::Enter],
+        ..Default::default()
+    };
+    // From the list the walk comes to Invite, and Enter presses it.
+    let mut asked = PeopleAction::None;
+    for _ in 0..12 {
+        run.frame(&mut p, &tab, Some(&hub));
+        asked = run.frame(&mut p, &enter, Some(&hub));
+        if asked != PeopleAction::None {
+            break;
+        }
+    }
+    assert_eq!(
+        asked,
+        PeopleAction::Zone(FromClient::PartyInvite {
+            name: "Bojan".into()
+        })
+    );
 }
 
 #[test]
@@ -507,16 +611,23 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
         carried: vec![item(1, "sword", "slash +2.0%"), item(2, "", "")],
         ..Desk::default()
     }));
+    const ACCEPT: &str = "trade.accept";
+    const THEIRS: &str = "trade.theirs.sword";
+    const TAKEN: &str = "trade.theirs.sword.2";
+    const CHANGED: &str = "Bojan changed the offer. Look at what is marked.";
     let mut run = Run::new();
     let mut p = People::trade(&hub, S, ME, 7, "Bojan".into(), run.t);
     run.look(&mut p, Some(&hub));
-    assert!(run.shows("trade with Bojan"));
-    assert!(run.shows("you give") && run.shows("Bojan gives"));
-    // A row says what a thing does and, of gear, how much of it is left.
-    assert!(run.shows("sword  slash +2.0%, 250 of 250"));
-    assert!(run.shows("iron  a core, for crafting"));
-    // The coin is a row of each offer.
-    assert!(run.shows("coin  0 s"));
+    assert!(run.shows("Trade with Bojan"));
+    assert!(run.shows("You give") && run.shows("Bojan gives"));
+    // A cell says what a thing does; a part, what it is.
+    assert_eq!(
+        run.widget("trade.carried.sword").text,
+        "Sword  Slash damage +2%"
+    );
+    assert_eq!(run.widget("trade.carried.core_iron").text, "Iron  Core");
+    // The coin is a line of each offer.
+    assert!(run.shows("Coin: none"));
     // It is asked for once a second while the window is up, not every frame.
     let before = hub.looks();
     run.pass(&mut p, Some(&hub), 4.0);
@@ -526,126 +637,150 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
         hub.looks() - before
     );
     // Nothing is offered on either side: there is nothing to accept.
-    assert!(!run.offers("Accept") && run.offers("Cancel"));
+    assert_eq!(run.why(ACCEPT), "Nothing is offered yet.");
+    assert_eq!(
+        run.why("trade.offer"),
+        "Pick something in your inventory first."
+    );
+    assert_eq!(
+        run.why("trade.take_back"),
+        "Pick something in your offer first."
+    );
+    assert!(run.on("trade.cancel"));
 
     // The other offers the best sword. It is new, and says so; it can be accepted
     // only when the hub's three seconds are over AND it has been on this screen
     // for three.
     hub.they_offer(vec![item(8, "sword", "slash +11.0%")], 0);
     run.pass(&mut p, Some(&hub), 1.0);
-    assert!(run.shows("sword  slash +11.0%, 250 of 250  new"));
-    assert!(!run.offers("Accept"));
+    assert_eq!(run.widget(THEIRS).text, "Sword  Slash damage +11%  New");
     assert!(
-        run.shows("look at the offer: it can be accepted in"),
+        run.why(ACCEPT)
+            .starts_with("Look at the offer. You can accept in ")
+    );
+    assert!(
+        run.shows("Look at the offer. You can accept in"),
         "{:?}",
         run.said()
     );
     hub.0.borrow_mut().wait_ms = 0;
     run.pass(&mut p, Some(&hub), 1.0);
-    assert!(!run.offers("Accept"), "the hub is ready, the eye is not");
+    assert!(!run.on(ACCEPT), "the hub is ready, the eye is not");
     run.pass(&mut p, Some(&hub), 2.0);
-    assert!(run.offers("Accept"));
+    assert!(run.on(ACCEPT));
     // The quick swap before anything was agreed to: the lesser sword in the place
     // of the one that was looked at is not merely new, it is a change, and the one
     // that was looked at is still shown, struck.
     hub.they_offer(vec![item(9, "sword", "slash +2.0%")], 0);
     run.pass(&mut p, Some(&hub), 1.0);
-    assert!(
-        run.shows("sword  slash +2.0%, 250 of 250  changed"),
-        "{:?}",
-        run.said()
+    assert_eq!(run.widget(THEIRS).text, "Sword  Slash damage +2%  Changed");
+    assert_eq!(
+        run.widget(TAKEN).text,
+        "Sword  Slash damage +11%  Taken back"
     );
-    assert!(run.shows("sword  slash +11.0%, 250 of 250  taken back"));
-    assert!(run.shows("Bojan changed the offer: look at what is marked"));
-    assert!(!run.offers("Accept"));
+    assert!(run.shows(CHANGED));
+    assert!(!run.on(ACCEPT));
     hub.they_offer(vec![item(8, "sword", "slash +11.0%")], 0);
     hub.0.borrow_mut().wait_ms = 0;
     // (Seen at the next look, within a second; three seconds on the screen from then.)
     run.pass(&mut p, Some(&hub), 4.5);
-    assert!(run.offers("Accept"), "{:?}", run.said());
+    assert!(run.on(ACCEPT), "{:?}", run.said());
     // This player's own offer: an item and coin, by the hub's requests.
-    run.click(&mut p, "iron", Some(&hub));
-    run.click(&mut p, "Offer", Some(&hub));
+    run.click(&mut p, "trade.carried.core_iron", Some(&hub));
+    run.click(&mut p, "trade.offer", Some(&hub));
     assert_eq!(hub.last(), PlayerEcon::TradeOffer { trade: 7, item: 2 });
-    assert!(run.shows("iron  a core, for crafting  offered"));
-    run.click(&mut p, "silver", Some(&hub));
+    assert_eq!(
+        run.widget("trade.carried.core_iron").text,
+        "Iron  Core  Offered"
+    );
+    assert_eq!(run.why("trade.offer"), "It is in your offer already.");
+    run.click(&mut p, "trade.coin.silver", Some(&hub));
     run.typed(&mut p, "50", Some(&hub));
-    run.click(&mut p, "Set coin", Some(&hub));
+    run.click(&mut p, "trade.set_coin", Some(&hub));
     assert_eq!(hub.last(), PlayerEcon::TradeCoin { trade: 7, coin: 50 });
     // The hub's word on this player's own change stays through the version it made;
     // the other's next change clears it (the word was about the offer before).
     run.pass(&mut p, Some(&hub), 1.5);
-    assert!(run.shows("the coin is set"), "{:?}", run.said());
+    assert!(run.shows("The coin is in your offer."), "{:?}", run.said());
+    assert!(run.shows("Coin: 50 silver"));
     hub.they_offer(vec![item(8, "sword", "slash +11.0%")], 0);
     run.pass(&mut p, Some(&hub), 1.5);
-    assert!(!run.shows("the coin is set"), "{:?}", run.said());
+    assert!(!run.shows("The coin is in your offer."), "{:?}", run.said());
     // Its own change began the three seconds again, at the hub and on the screen.
-    assert!(!run.offers("Accept"));
+    assert!(!run.on(ACCEPT));
     hub.0.borrow_mut().wait_ms = 0;
     run.pass(&mut p, Some(&hub), 3.5);
-    run.click(&mut p, "Accept", Some(&hub));
+    run.click(&mut p, ACCEPT, Some(&hub));
     assert!(matches!(
         hub.last(),
         PlayerEcon::TradeAccept { trade: 7, .. }
     ));
-    assert!(run.shows("you accepted: waiting for Bojan"));
-    assert!(!run.shows("new"), "what was accepted is agreed to");
+    assert!(run.shows("You accepted. Waiting for Bojan."));
+    assert_eq!(run.why(ACCEPT), "You accepted. Waiting for Bojan.");
+    assert!(!run.shows("New"), "what was accepted is agreed to");
 
     // The swap after an accept: the other takes the sword back and puts a lesser one
     // of the same name in its place. Both accepts are gone; the new one is marked
     // and the old one is still shown, struck, with a line that says what happened.
     hub.they_offer(vec![item(9, "sword", "slash +2.0%")], 0);
     run.pass(&mut p, Some(&hub), 1.0);
-    assert!(run.shows("sword  slash +2.0%, 250 of 250  changed"));
-    assert!(run.shows("sword  slash +11.0%, 250 of 250  taken back"));
-    assert!(run.shows("Bojan changed the offer: look at what is marked"));
-    assert!(!run.offers("Accept"));
+    assert_eq!(run.widget(THEIRS).text, "Sword  Slash damage +2%  Changed");
+    assert_eq!(
+        run.widget(TAKEN).text,
+        "Sword  Slash damage +11%  Taken back"
+    );
+    assert!(run.shows(CHANGED));
+    assert!(!run.on(ACCEPT));
     // The marks do not fade with the three seconds: they stay until this player
     // accepts again, however long that is. (Looked at for three seconds, the change
     // is "new" rather than "changed": not agreed to, and no longer a surprise.)
     hub.0.borrow_mut().wait_ms = 0;
     run.pass(&mut p, Some(&hub), 20.0);
-    assert!(run.offers("Accept"));
-    assert!(
-        run.shows("sword  slash +2.0%, 250 of 250  new"),
-        "{:?}",
-        run.said()
-    );
-    assert!(run.shows("sword  slash +11.0%, 250 of 250  taken back"));
-    assert!(run.shows("Bojan changed the offer"));
-    // The coin too: a row, marked like the rest.
+    assert!(run.on(ACCEPT));
+    assert_eq!(run.widget(THEIRS).text, "Sword  Slash damage +2%  New");
+    assert!(run.widget(TAKEN).text.ends_with("Taken back"));
+    assert!(run.shows(CHANGED));
+    // The coin too: a line, marked like the rest.
     hub.they_offer(vec![item(9, "sword", "slash +2.0%")], 3);
     hub.0.borrow_mut().wait_ms = 0;
     run.pass(&mut p, Some(&hub), 1.0);
-    assert!(run.shows("coin  3 s  changed"), "{:?}", run.said());
+    assert!(
+        run.shows("Coin: 3 silver \u{b7} Changed"),
+        "{:?}",
+        run.said()
+    );
     run.pass(&mut p, Some(&hub), 3.5);
-    assert!(run.shows("coin  3 s  new"), "{:?}", run.said());
-    run.click(&mut p, "Accept", Some(&hub));
-    assert!(!run.shows("new") && !run.shows("taken back") && !run.shows("changed"));
-    assert!(run.shows("coin  3 s"));
+    assert!(run.shows("Coin: 3 silver \u{b7} New"), "{:?}", run.said());
+    run.click(&mut p, ACCEPT, Some(&hub));
+    assert!(!run.shows("New") && !run.shows("Taken back") && !run.shows("Changed"));
+    assert!(run.shows("Coin: 3 silver"));
 
     // A view that is old arms nothing: the hub does not answer, and two seconds
     // later the button is off.
     hub.they_offer(vec![item(9, "sword", "slash +2.0%")], 310);
     hub.0.borrow_mut().wait_ms = 0;
     run.pass(&mut p, Some(&hub), 4.0);
-    assert!(run.offers("Accept"));
+    assert!(run.on(ACCEPT));
     hub.0.borrow_mut().deaf = Some(HubError::Busy);
     run.pass(&mut p, Some(&hub), 3.0);
-    assert!(!run.offers("Accept"), "nothing acts on a view that is old");
+    assert_eq!(
+        run.why(ACCEPT),
+        "The offer is being read again. Wait a moment.",
+        "nothing acts on a view that is old"
+    );
     hub.0.borrow_mut().deaf = None;
     run.pass(&mut p, Some(&hub), 1.5);
-    assert!(run.offers("Accept"));
+    assert!(run.on(ACCEPT));
     // A refusal is said in words.
     hub.0.borrow_mut().refuse = Some(HubError::Insufficient);
-    run.click(&mut p, "Accept", Some(&hub));
-    assert!(run.shows("not enough coin"));
+    run.click(&mut p, ACCEPT, Some(&hub));
+    assert!(run.shows("You do not have enough coin."));
     hub.0.borrow_mut().refuse = None;
     // The other is elsewhere: said, over the last refusal.
     hub.0.borrow_mut().together = false;
-    run.click(&mut p, "sword", Some(&hub));
+    run.click(&mut p, "trade.carried.sword", Some(&hub));
     run.pass(&mut p, Some(&hub), 1.5);
-    assert!(run.shows("Bojan is not here any more"), "{:?}", run.said());
+    assert!(run.shows("Bojan is no longer here."), "{:?}", run.said());
 
     // The other accepts, then this player: done, and only Close is left.
     {
@@ -654,22 +789,76 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
         d.they_accepted = true;
     }
     run.pass(&mut p, Some(&hub), 1.5);
-    run.click(&mut p, "Accept", Some(&hub));
-    assert!(run.shows("the trade is done"), "{:?}", run.said());
-    assert!(!run.offers("Accept") && !run.offers("Cancel") && run.offers("Close"));
-    assert_eq!(run.click(&mut p, "Close", Some(&hub)), PeopleAction::Close);
+    assert!(run.shows("Accepted"));
+    run.click(&mut p, ACCEPT, Some(&hub));
+    assert!(run.shows("The trade is done."), "{:?}", run.said());
+    assert!(!run.has(ACCEPT) && !run.has("trade.cancel"));
+    assert_eq!(
+        run.click(&mut p, "trade.leave", Some(&hub)),
+        PeopleAction::Close
+    );
 
-    // Cancel says so to the hub and closes; a trade called off by the hub says so.
+    // Cancel says so to the hub and closes, and the window's own button does the same; a
+    // trade called off by the hub says so.
+    for (id, way) in [(8, "trade.cancel"), (9, "trade.close")] {
+        let hub = Hub(RefCell::new(Desk {
+            together: true,
+            ..Desk::default()
+        }));
+        let mut p = People::trade(&hub, S, ME, id, "Bojan".into(), run.t);
+        assert_eq!(run.click(&mut p, way, Some(&hub)), PeopleAction::Close);
+        assert_eq!(hub.last(), PlayerEcon::TradeCancel { trade: id });
+        let mut p = People::trade(&hub, S, ME, id, "Bojan".into(), run.t);
+        run.pass(&mut p, Some(&hub), 1.5);
+        assert!(run.shows("The trade was called off.") && run.on("trade.leave"));
+    }
+}
+
+/// A drag from the inventory onto the offer offers, and back takes back.
+#[test]
+fn a_thing_dragged_across_is_offered_and_dragged_back_is_taken_back() {
     let hub = Hub(RefCell::new(Desk {
         together: true,
+        carried: vec![item(1, "sword", "slash +2.0%")],
         ..Desk::default()
     }));
-    let mut p = People::trade(&hub, S, ME, 8, "Bojan".into(), run.t);
-    assert_eq!(run.click(&mut p, "Cancel", Some(&hub)), PeopleAction::Close);
-    assert_eq!(hub.last(), PlayerEcon::TradeCancel { trade: 8 });
-    let mut p = People::trade(&hub, S, ME, 8, "Bojan".into(), run.t);
-    run.pass(&mut p, Some(&hub), 1.5);
-    assert!(run.shows("the trade was called off") && run.offers("Close"));
+    let mut run = Run::new();
+    let mut p = People::trade(&hub, S, ME, 7, "Bojan".into(), run.t);
+    run.pass(&mut p, Some(&hub), 1.0);
+    let offers = run.widget("trade.carried.sword").rect.centre();
+    // (The first slot of one's own offer: under its heading.)
+    let head = run
+        .st
+        .seen
+        .iter()
+        .find(|s| s.text == "You give")
+        .unwrap()
+        .rect;
+    let onto = (head.x + 10.0, head.y + 40.0);
+    let mut drag = |run: &mut Run, from: (f32, f32), to: (f32, f32)| {
+        for (cursor, pressed, down, released) in [
+            (from, true, true, false),
+            (to, false, true, false),
+            (to, false, true, false),
+            (to, false, false, true),
+        ] {
+            let input = UiInput {
+                cursor,
+                last_cursor: from,
+                pressed,
+                down,
+                released,
+                ..Default::default()
+            };
+            run.frame(&mut p, &input, Some(&hub));
+        }
+        run.look(&mut p, Some(&hub));
+    };
+    drag(&mut run, offers, onto);
+    assert_eq!(hub.last(), PlayerEcon::TradeOffer { trade: 7, item: 1 });
+    let mine = run.widget("trade.yours.sword").rect.centre();
+    drag(&mut run, mine, (offers.0, offers.1 + 80.0));
+    assert_eq!(hub.last(), PlayerEcon::TradeRetract { trade: 7, item: 1 });
 }
 
 #[test]
@@ -684,26 +873,42 @@ fn the_tavern_hires_at_the_price_shown_and_lists_this_character() {
     };
     let hub = Hub(RefCell::new(Desk {
         for_hire: vec![
-            row(11, "Aldric", "ironclad: colossus in plate", "tank", 120, 0),
-            row(12, "Mirela", "mender: caster in cloth", "heal", 95, 4),
+            row(11, "Aldric", "ironclad: colossus", "tank", 120, 0),
+            row(12, "Mirela", "mender: caster", "heal", 95, 4),
         ],
         ..Desk::default()
     }));
     let mut run = Run::new();
     run.arrives(5, "Bojan", true);
     let mut p = People::here(S, ME, run.t);
-    run.click(&mut p, "Tavern", Some(&hub));
+    run.click(&mut p, "people.tavern", Some(&hub));
     assert_eq!(p.page, Page::Tavern);
-    // What the rule is, before anybody pays; and the list, in the hub's words.
-    assert!(run.shows("may take it back at any time") && run.shows("nothing is refunded"));
-    assert!(run.shows("Aldric  tank  1 g 20 s"));
-    assert!(run.shows("Mirela  heal  95 s  hired 4x"));
-    assert!(run.shows("not for hire: name a price to list this character"));
-    assert!(!run.offers("Hire") && !run.offers("Dismiss") && !run.offers("Withdraw"));
+    // What the rule is, before anybody pays; and the list.
+    assert!(run.shows("The owner can take them back at any time, and no coin is returned."));
+    assert_eq!(
+        run.widget("tavern.row.aldric").text,
+        "Aldric  Vanguard  1g 20s  "
+    );
+    assert_eq!(
+        run.widget("tavern.row.mirela").text,
+        "Mirela  Healer  95s  Hired 4 times"
+    );
+    assert!(run.shows("Not for hire. Name a price"));
+    assert_eq!(
+        run.why("tavern.hire"),
+        "Pick a companion in the list first."
+    );
+    assert_eq!(run.why("tavern.dismiss"), "You have hired nobody.");
+    assert_eq!(run.why("tavern.list"), "Name a price first.");
+    assert_eq!(
+        run.why("tavern.withdraw"),
+        "Your character is not for hire."
+    );
     // Hired at the price that was shown: the request names it.
-    run.click(&mut p, "Aldric", Some(&hub));
-    assert!(run.shows("ironclad: colossus in plate, tank") && run.shows("Aldric for"));
-    run.click(&mut p, "Hire", Some(&hub));
+    run.click(&mut p, "tavern.row.aldric", Some(&hub));
+    assert!(run.shows("Vanguard. Goes first and takes the blows."));
+    assert!(run.shows("Aldric, for 1 gold 20 silver"));
+    run.click(&mut p, "tavern.hire", Some(&hub));
     assert_eq!(
         hub.last(),
         PlayerEcon::Hire {
@@ -711,16 +916,23 @@ fn the_tavern_hires_at_the_price_shown_and_lists_this_character() {
             price: 120
         }
     );
-    assert!(run.shows("hired: it joins your squad at the next zone you enter"));
-    assert!(run.shows("Aldric  tank  12 h 0 min"));
+    assert!(run.shows("Hired. They join your squad at the next place you enter."));
+    assert_eq!(
+        run.widget("tavern.hired.aldric").text,
+        "Aldric  Vanguard  12 h left"
+    );
+    assert_eq!(
+        run.why("tavern.dismiss"),
+        "Pick one of your companions first."
+    );
     // The price is another by the time of the click: nothing is hired, and it is said.
     hub.0.borrow_mut().for_hire[1].price = 990;
-    run.click(&mut p, "Mirela", Some(&hub));
+    run.click(&mut p, "tavern.row.mirela", Some(&hub));
     // (The screen still shows the price it was told.)
     hub.0.borrow_mut().for_hire[1].price = 1_200;
-    run.click(&mut p, "Hire", Some(&hub));
+    run.click(&mut p, "tavern.hire", Some(&hub));
     assert!(
-        run.shows("the price changed: look again"),
+        run.shows("The price just changed. Look again."),
         "{:?}",
         run.said()
     );
@@ -738,23 +950,35 @@ fn the_tavern_hires_at_the_price_shown_and_lists_this_character() {
     );
     assert_eq!(hub.0.borrow().hires.len(), 1);
     // A hire is sent away.
-    run.click(&mut p, "Aldric  tank  12 h 0 min", Some(&hub));
-    run.click(&mut p, "Dismiss", Some(&hub));
+    run.click(&mut p, "tavern.hired.aldric", Some(&hub));
+    run.click(&mut p, "tavern.dismiss", Some(&hub));
     assert_eq!(hub.last(), PlayerEcon::Dismiss { hire: 911 });
-    assert!(run.shows("sent away"));
+    assert!(run.shows("Sent away."));
     // This character is listed at a price named in two fields, and taken off.
-    run.click(&mut p, "gold", Some(&hub));
+    run.click(&mut p, "tavern.price.gold", Some(&hub));
     run.typed(&mut p, "2", Some(&hub));
-    run.click(&mut p, "List", Some(&hub));
+    run.click(&mut p, "tavern.list", Some(&hub));
     assert_eq!(hub.last(), PlayerEcon::HireList { price: 200 });
-    assert!(run.shows("this character is for hire at"));
-    run.click(&mut p, "Withdraw", Some(&hub));
+    assert!(run.shows("For hire at 2 gold, while you are away."));
+    run.click(&mut p, "tavern.withdraw", Some(&hub));
     assert_eq!(hub.last(), PlayerEcon::HireUnlist);
-    assert!(run.shows("not for hire: name a price to list this character"));
+    assert!(run.shows("Not for hire. Name a price"));
     assert!(run.st.clipped.is_empty(), "{:?}", run.st.clipped);
-    // Back is the page of people again.
-    run.click(&mut p, "Back", Some(&hub));
+    // Back is the page of people again, and so is Escape; the window's × closes.
+    run.click(&mut p, "tavern.back", Some(&hub));
     assert_eq!(p.page, Page::People);
+    run.click(&mut p, "people.tavern", Some(&hub));
+    let escape = UiInput {
+        keys: vec![Key::Escape],
+        ..Default::default()
+    };
+    assert_eq!(run.frame(&mut p, &escape, Some(&hub)), PeopleAction::None);
+    assert_eq!(p.page, Page::People);
+    run.click(&mut p, "people.tavern", Some(&hub));
+    assert_eq!(
+        run.click(&mut p, "tavern.close", Some(&hub)),
+        PeopleAction::Close
+    );
 }
 
 #[test]
@@ -782,16 +1006,16 @@ fn every_page_is_whole_at_every_size() {
             for_hire: vec![TavernRow {
                 character: 11,
                 name: longest_name.into(),
-                what: "frostweaver: infiltrator in leather".into(),
-                role: "support".into(),
+                what: "frostweaver: infiltrator".into(),
+                role: "tank".into(),
                 price: dearest,
                 hires: 12,
             }],
             hires: vec![HireRow {
                 hire: 3,
                 name: longest_name.into(),
-                what: "frostweaver: infiltrator in leather".into(),
-                role: "support".into(),
+                what: "frostweaver: infiltrator".into(),
+                role: "tank".into(),
                 ends_at: 1_000 + 11 * 3600 + 59 * 60,
             }],
             listed: dearest,
@@ -809,31 +1033,44 @@ fn every_page_is_whole_at_every_size() {
             People::trade(&hub, S, ME, 7, long.into(), run.t),
         ];
         let mut tavern = People::here(S, ME, run.t);
-        run.click(&mut tavern, "Tavern", Some(&hub));
+        run.click(&mut tavern, "people.tavern", Some(&hub));
         pages.push(tavern);
         for p in &mut pages {
             let row = match p.page {
-                Page::People => "Bojan",
-                Page::Trade => "crossbow",
-                Page::Tavern => longest_name,
+                Page::People => "people.party.bojan",
+                Page::Trade => "trade.carried.crossbow",
+                Page::Tavern => "tavern.row.abcdefghijklmnopqrstuvwx",
             };
             run.click(p, row, Some(&hub));
             run.pass(p, Some(&hub), 1.5);
             if p.page == Page::Trade {
                 // The other's offer with its marks: the coin, looked at and changed.
-                assert!(run.shows("coin  100,000,000 g  new"), "{:?}", run.said());
-                assert!(run.shows("cuirass  physical -12.5%, 250 of 250  new"));
-                assert!(run.shows("thunderstone  a catalyst, for crafting  new"));
-                assert!(run.shows(&format!("trade with {longest_name}")));
-            }
-            if p.page == Page::Tavern {
                 assert!(
-                    run.shows(&format!("{longest_name} for")),
+                    run.shows("Coin: 100,000,000 gold \u{b7} New"),
                     "{:?}",
                     run.said()
                 );
+                let cell = |id: &str| run.widget(&format!("trade.theirs.{id}")).text.clone();
+                assert_eq!(
+                    cell("cuirass"),
+                    "Jerkin  Weapon damage taken \u{2212}13%  New"
+                );
+                let stone = cell("catalyst_thunderstone");
+                assert_eq!(stone, "Thunderstone  Element Stone  New");
+                assert!(run.shows(&format!("Trade with {longest_name}")));
             }
-            tidy(&run.canvas, &run.st, PANEL_UNITS);
+            if p.page == Page::Tavern {
+                let price = format!("{longest_name}, for 100,000,000 gold");
+                assert!(run.shows(&price), "{:?}", run.said());
+            }
+            tidy(&run.canvas, &run.st, NEED);
+            // Every window fits 620 by 352 dots.
+            let window = run.canvas.rects[0].0;
+            let s = ui::scale_for(size, NEED, 0);
+            assert!(
+                window.w <= 620.0 * s && window.h <= 352.0 * s,
+                "{window:?} at {s}"
+            );
             assert!(
                 run.st.clipped.is_empty(),
                 "{} at {size:?}: cut {:?}",

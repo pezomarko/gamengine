@@ -171,6 +171,42 @@ What the offline fights taught the minds, and what a commander can count on:
   doorway; a mind passes on the side the other body is not on, or the other when a wall is
   there.
 
+### 4.1 Out of the commander's way (2026-12-24)
+
+Seen on the live stack by whoever tried the dungeon first: the lent tank stood right before the
+player and stopped him in the Gate's doorway, and the caster stood at the camera and filled the
+picture. So:
+
+- **The commander walks through its own companions, and they through him** (PROTOCOL.md 7.5).
+  Strangers do not.
+- **With nobody to fight a follower stands at one of these places**, by the way the commander
+  faces (`PLACES` in `gm-ai/src/companion.rs`), in units ahead and to the right:
+
+  | Place | Ahead | Right |
+  |---|---|---|
+  | the first, a tank's if there is one | 60 | -130 |
+  | behind, left and right | -80 | -120, 120 |
+  | the fourth and the fifth | -150 | -170, 170 |
+  | in a passage: along the left wall | -70 | -64 |
+  | in a passage: behind the RPG camera | -290, -360 | -50, 50 |
+
+  None is in the commander's own body, between him and a camera (110 and 240 behind him), on
+  the way right ahead of him, or close enough to a camera's side to fill the picture
+  (`in_the_way`, pinned by a test). The first person sees none of the open's five without
+  turning.
+- It takes the nearest that is free and that he could walk to in a straight line, and **a place
+  in a doorway or a passage only when no other is left**: one with walls on opposite sides less
+  than 224 u apart (the dungeon's openings are 160 and 192).
+- One that stands well stays: it moves again when it is more than 220 u away, in a doorway or in
+  the way. A commander who looks round does not make his squad run round him.
+- **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
+  entry and when one is back on its feet.
+
+What they do in a fight is as before, and an order is kept to the letter: a companion told to hold
+a doorway holds it, and its commander walks through. Rejected: fading out whoever stands before
+the camera (it hides the fault from the camera, not from the doorway), and pushing companions
+aside.
+
 ## 5. The command stance and orders
 
 ### 5.1 The stance
