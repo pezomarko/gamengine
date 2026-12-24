@@ -257,61 +257,132 @@ mod tests {
         }
     }
 
-    /// The web page is not drawn by the client and cannot ask by key: it is held to the
-    /// table here, sentence by sentence (docs/WORDS.md 7).
+    /// The web page is not drawn by the client: it takes its words by key from the JSON the
+    /// build writes (`gm-tools web`, docs/WEB.md 5). Every key it names is in the table and
+    /// in that JSON; the two things it says without the JSON are the table's too; and it
+    /// writes no sentence of its own.
     #[test]
-    fn the_web_page_says_what_the_table_says() {
+    fn the_web_page_asks_the_table_for_its_words() {
         use gm_words::{W, w};
-        let web = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web"));
-        let page = std::fs::read_to_string(web.join("index.html")).unwrap();
-        let boot = std::fs::read_to_string(web.join("boot.js")).unwrap();
-        for key in [
-            W::GameName,
-            W::UiLoginAccount,
-            W::UiLoginAccountHint,
-            W::UiLoginPassword,
-            W::UiLoginPasswordAgain,
-            W::UiLoginNoRecovery,
-            W::UiLoginNewTitle,
-            W::UiLoginLogIn,
-            W::UiLoginOffline,
-            W::UiWebFullscreen,
-        ] {
+        let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let page = std::fs::read_to_string(root.join("web/index.html")).unwrap();
+        let boot = std::fs::read_to_string(root.join("web/boot.js")).unwrap();
+        let table = std::fs::read_to_string(root.join("assets/words/en.toml")).unwrap();
+        let json = crate::web::page_json(&source::flatten(&table).unwrap());
+        let json: std::collections::BTreeMap<String, String> = serde_json::from_str(&json).unwrap();
+        // The native login's lines the page already asks for, which arrive with the
+        // package that writes them (UI-08, branch ui/creation): hidden until then.
+        let later = ["ui.login.pitch", "ui.login.pitch_more", "ui.login.asking"];
+        let mut named = 0;
+        let mut ask = |key: &str, by: &str| {
             assert!(
-                page.contains(&format!("{}<", w(key))),
-                "index.html lacks {key:?}: {:?}",
-                w(key)
+                json.contains_key(key) || later.contains(&key),
+                "{by} asks for {key:?}, which the page's JSON lacks"
             );
+            named += 1;
+        };
+        for part in page.split("data-w=\"").skip(1) {
+            ask(part.split('"').next().unwrap(), "index.html");
         }
+        for part in boot.split("T(\"").skip(1) {
+            let key = part.split('"').next().unwrap();
+            // (A key that ends in a dot is a family's: its members are listed below.)
+            if !key.ends_with('.') {
+                ask(key, "boot.js");
+            }
+        }
+        // Keys put together in the page (`"ui.login_error." + fault`, a choice of two).
         for key in [
-            W::UiLoginLogIn,
-            W::UiLoginCreateAccount,
-            W::UiLoginErrorPasswordsDiffer,
-            W::UiLoginErrorOfflineOnly,
-            W::UiWebLoading,
-            W::UiWebEnded,
-            W::UiWebNoDraw,
-            W::UiWebNoConnect,
-            W::UiWebOfflineOnly,
-            W::UiWebTapFullscreen,
-            W::UiWebFullscreenRefused,
-            W::UiWebFullscreenStuck,
-            W::UiWebDownloadFailed,
+            "ui.login_error.no_account",
+            "ui.login_error.short_password",
+            "ui.login_error.passwords_differ",
+            "ui.login.create_account",
+            "ui.login.log_in",
+            "ui.web.tap_fullscreen",
+            "ui.web.fullscreen",
+            "ui.web.stopped",
+            "ui.web.download_failed",
         ] {
-            assert!(boot.contains(w(key)), "boot.js lacks {key:?}: {:?}", w(key));
+            ask(key, "boot.js");
         }
-        // And nothing of what the page said before: the machine's words.
-        for old in [
-            "This browser has ",
-            "config.json names",
-            ">email<",
-            ">log in<",
-            ">walk around",
-        ] {
-            assert!(
-                !page.contains(old) && !boot.contains(old),
-                "the page still says {old:?}"
+        assert!(named > 30, "the page names {named} keys: was it read?");
+        // Said before the JSON is there: the tab's title, the canvas's label, and the one
+        // sentence for a JSON that did not come.
+        assert!(page.contains(&format!("<title>{}</title>", w(W::GameName))));
+        assert!(page.contains(&format!("aria-label=\"{}\"", w(W::GameName))));
+        assert!(boot.contains(&format!(
+            "const NO_WORDS = \"{}\";",
+            w(W::UiWebDownloadFailed)
+        )));
+        // No other sentence: no text between the body's tags (its comments apart), and no
+        // string of three words in the loader but the console's.
+        let mut body = page.split("<body>").nth(1).unwrap().to_string();
+        while let Some(from) = body.find("<!--") {
+            let to = from + body[from..].find("-->").unwrap() + 3;
+            body.replace_range(from..to, "");
+        }
+        for part in body.split('>') {
+            let text = part.split('<').next().unwrap().trim();
+            assert!(text.is_empty(), "index.html writes {text:?} itself");
+        }
+        // What the loader hands the console as the client's reason, and wasm-bindgen's own
+        // exception, which it must know by its words.
+        let machine = [
+            "the client did not start: ",
+            "Using exceptions for control flow",
+        ];
+        for line in boot.lines().map(str::trim) {
+            if line.starts_with("//") || line.contains("console.") || line.contains("NO_WORDS =") {
+                continue;
+            }
+            for quoted in line.split('"').skip(1).step_by(2) {
+                let words = quoted.split(' ').filter(|w| w.len() > 1).count();
+                assert!(
+                    words < 3 || machine.contains(&quoted),
+                    "boot.js writes {quoted:?} itself"
+                );
+            }
+        }
+    }
+
+    /// The page's colours are the palette's (LOOK.md 2.1): each `--name: #hex` of its
+    /// `:root` is `name` of `palette.toml`, and no colour is written anywhere else.
+    #[test]
+    fn the_web_page_wears_the_palette() {
+        let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let page = std::fs::read_to_string(root.join("web/index.html")).unwrap();
+        let palette: toml::Table =
+            std::fs::read_to_string(root.join("assets/content/ui/palette.toml"))
+                .unwrap()
+                .parse()
+                .unwrap();
+        let (before, rest) = page.split_once(":root {").unwrap();
+        let (vars, after) = rest.split_once('}').unwrap();
+        let mut held = 0;
+        for decl in vars.split(';').map(str::trim).filter(|d| !d.is_empty()) {
+            let (name, value) = decl.split_once(':').unwrap();
+            let key = name.trim().trim_start_matches("--").replace('-', "_");
+            assert_eq!(
+                palette.get(&key).and_then(|v| v.as_str()),
+                Some(value.trim()),
+                "--{key} of index.html against palette.toml"
             );
+            held += 1;
+        }
+        assert!(held > 20, "{held} colours: was the page read?");
+        for part in [before, after] {
+            let stray = part
+                .match_indices('#')
+                .map(|(at, _)| &part[at + 1..])
+                .find(|s| {
+                    let hex = s.chars().take_while(char::is_ascii_hexdigit).count();
+                    let ends = s[hex..].chars().next().is_none_or(|c| !c.is_alphanumeric());
+                    matches!(hex, 3 | 4 | 6 | 8) && ends
+                });
+            let stray = stray.map(|s| s.chars().take(8).collect::<String>());
+            assert_eq!(stray, None, "a colour outside :root");
+            assert!(!part.contains("rgb("), "a colour outside :root");
+            assert!(!part.contains("rgba("), "a colour outside :root");
         }
     }
 

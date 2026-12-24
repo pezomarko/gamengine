@@ -15,13 +15,13 @@ expect #game.zone says "Town"
 step travel to the dungeon
 key Escape
 wait screen menu
-click Travel
+click #menu.travel
 wait screen travel
-click "dungeon  dungeon"
+click #travel.row.dungeon
 pointer 4 4
 wait frames 3
 shot 50-travel-dungeon
-click Go
+click #travel.go
 wait screen game
 expect #game.zone says "Dungeon"
 

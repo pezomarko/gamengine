@@ -1,0 +1,47 @@
+# A sitting at the signpost in the Square: what the corner says there, the card `E`
+# opens, and the Arena's row, locked until the Warden or the Rite.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field password
+type {PASSWORD}
+click "Log in"
+wait screen characters
+click Play
+wait screen game
+expect #game.zone says "Town"
+sleep 1
+
+step at the signpost
+expect #notice.prompt says "Read the sign"
+pointer 4 4
+wait frames 3
+shot 45-signpost
+
+step the card of the ways out
+key E
+wait screen travel
+expect #travel.row.arena
+expect no #menu.back
+expect #travel.row.town says "You are here"
+expect #travel.row.arena says "Opens after the Warden or the Rite."
+expect "Opens after the Warden or the Rite."
+pointer 4 4
+wait frames 3
+shot 46-signpost-card
+
+step a locked place picked by hand
+click #travel.row.arena
+expect #travel.row.arena picked
+expect #travel.go off
+pointer 4 4
+wait frames 3
+shot 47-signpost-arena-locked
+key Enter
+wait frames 3
+expect #travel.row.arena picked
+click #travel.close
+wait screen game
+quit
