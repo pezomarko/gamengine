@@ -7,7 +7,7 @@ impl Run {
     pub(super) fn on_travel(&mut self, id: EntityId, to_zone: String) {
         let Some(link) = self.cfg.hub.clone() else {
             if let Some(s) = self.sessions.get(&id) {
-                s.send_control(FromZone::TravelRefused("no hub".into()));
+                s.send_control(FromZone::TravelRefused(w(W::SaidNotHereText).into()));
             }
             return;
         };
