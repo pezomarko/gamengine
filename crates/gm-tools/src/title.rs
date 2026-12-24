@@ -218,7 +218,7 @@ fn gate(m: &mut Map) {
     block(
         m,
         [-MOUTH, WALL_Y, MOUTH_TOP],
-        [MOUTH, 560.0, WALL_TOP + 40.0],
+        [MOUTH, 560.0, WALL_TOP + 64.0],
         tex::WALL,
     );
     m.detail(|m| {
@@ -232,8 +232,8 @@ fn gate(m: &mut Map) {
             let x = -80.0 + 64.0 * i as f32;
             block(
                 m,
-                [x, WALL_Y, WALL_TOP + 40.0],
-                [x + 32.0, WALL_Y + 24.0, WALL_TOP + 68.0],
+                [x, WALL_Y, WALL_TOP + 64.0],
+                [x + 32.0, WALL_Y + 24.0, WALL_TOP + 92.0],
                 tex::WALL,
             );
         }
@@ -339,8 +339,7 @@ fn pines(m: &mut Map, things: &Things) {
     }
 }
 
-/// The camp by the road, the signpost, and what
-/// hangs on the gate.
+/// The camp by the road, the signpost, what grows there, and what hangs on the gate.
 fn things(m: &mut Map, things: &Things) {
     for (model, x, y, yaw) in [
         ("signpost", 164.0, -190.0, 20.0),
@@ -372,7 +371,7 @@ fn things(m: &mut Map, things: &Things) {
         color: EMBER,
         size: 1.4,
     });
-    // Three bays of the portcullis, drawn up into the wall.
+    // Three bays of the portcullis, drawn up into the wall (which is as high as they are).
     for i in -1..=1 {
         let at = [64.0 * i as f32, WALL_Y + 40.0, MOUTH_TOP - 36.0];
         m.prop(&Prop::new("portcullis", at, 90.0), &[]);
