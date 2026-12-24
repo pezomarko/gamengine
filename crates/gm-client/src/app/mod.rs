@@ -70,6 +70,7 @@ use gm_net::control::NPC_REACH;
 
 mod backdrop;
 mod doll;
+mod facing;
 mod frame;
 mod hud_view;
 mod input;
@@ -171,7 +172,11 @@ struct View {
     /// unprojected through.
     last_vp: Option<(glam::Mat4, (f32, f32))>,
     /// The yaw each body was drawn facing last frame (LOOK.md 13.9), by its key.
-    facings: HashMap<u32, f32>,
+    facings: HashMap<u32, facing::Facing>,
+    /// The way the own body is steered, in the world, as the last tick was sent; and what
+    /// its drawing makes of it.
+    wish: Vec3,
+    course: facing::Course,
 }
 
 /// The fitting rooms of the command line (CONTENT.md 9), and where the own body was at

@@ -1344,9 +1344,15 @@ The banners and awnings are plain cloth and a dark band: `base.wad` has no red o
 A town that is not one open space needs its bots to find their way (`gm-bot`): a vendor
 walks to its tile by the nav grid; a stroller walks legs of it within 420 units of where it
 first stood, and never a way that comes within a fighting creature's sight and 64 units
-more (`stroll.rs`). It walks: a fifth of its speed (`stroll::PACE`, some 60 units a
-second, which the stride draws as a walk; until 2026-12-24 three fifths, and the town
-jogged), and a leg may take 36 seconds. It never jumps, steps on nothing higher than 12
+more (`stroll.rs`). It walks: a push of a fifth of its speed (`stroll::PACE`; 26 to 30 units
+a second, measured in the town, which the stride draws as a walk; until 2026-12-24 three
+fifths, and the town jogged), and a leg may take 36 seconds. A leg is laid out when it begins, as
+few straight lines with the corners bent and ten units kept from the walls where there is room,
+and the body looks at a point 32 units ahead on it, turning at 150° a second at most and never
+back within 0.35 s of a turn; the next leg begins straight on, so that the walk is one walk
+(`tests/gait.rs`: twelve strollers, three minutes each, no turn taken back. Until the evening
+of 2026-12-24 it aimed at the next node of the grid every tick and stood for a tick between
+any two legs). It never jumps, steps on nothing higher than 12
 units, and turns to go elsewhere when somebody is in its way: the grid knows of walls, not
 of people. `play.sh` stands its people in the Square: a character that has never
 been anywhere arrives in the Yard.

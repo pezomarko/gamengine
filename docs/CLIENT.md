@@ -1413,6 +1413,19 @@ and forgotten by the first draw: the second would not be the frame shown); a `sh
 waits a fixed time (what the old captures did); conditionals in scripts (a journey that
 meets a refusal should fail, with the refusal in its words).
 
+### 9.2 How a walk looks, in numbers (2026-12-24)
+
+A twitch of two degrees is not on a picture, and whoever says a walk is smooth should be able
+to show it. A build with the `trace` feature (`cargo build --release -p gm-client --features
+trace`) writes to the file `GM_TRACE_BODIES` names, frame by frame, where every body is drawn,
+the yaw the zone told and the yaw drawn, its stance, its stride's phase and speed, and every
+snapshot's record of it as it came (`trace.rs`). `scripts/dev/walks.py FILE` reads from it, a
+line a body: **twitches a minute** (a turn of more than half a degree taken back within
+300 ms, drawn and as told), **breaks of the stride a minute** (the phase more than a tenth off
+the pace round it), **changes of stance a minute at one steady speed**, and how far the drawn
+speed strays from the true one. A client that is shipped has none of it: the functions are
+empty there, compiled and checked all the same.
+
 ## 10. Budgets and acceptance (PLAN.md 11.8 Phase 10)
 
 `budgets.toml`: the browser builds inside WEB.md's budgets, the desktop client inside its

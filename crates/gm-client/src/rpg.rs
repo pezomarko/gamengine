@@ -81,6 +81,8 @@ pub const PITCH_START: f32 = 20.0;
 const PICK_REACH: f32 = 4096.0;
 /// Within this of the goal a walk is over.
 const ARRIVE: f32 = 24.0;
+/// A walker slower than this has something before it.
+const STUCK_SPEED: f32 = 60.0;
 
 #[derive(Default)]
 pub struct Rpg {
@@ -473,7 +475,14 @@ impl Rpg {
             } else {
                 let wish = (steer.toward - pos).truncate().normalize_or_zero();
                 let (fwd, right) = yaw_vectors(yaw);
-                let side_step = self.navigator.sidestep(tick);
+                // (Stuck is who stands: the navigator says so too of a body that follows
+                // a target which walks as fast, and it stepped aside every second.)
+                let stands = mover.mv.ground_speed() < STUCK_SPEED;
+                let side_step = if stands {
+                    self.navigator.sidestep(tick)
+                } else {
+                    0.0
+                };
                 out.forward = wish.dot(fwd.truncate()).clamp(-1.0, 1.0);
                 out.side = (wish.dot(right.truncate()) + side_step).clamp(-1.0, 1.0);
             }

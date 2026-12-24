@@ -1528,6 +1528,65 @@ it was left, facing its last travel or the target it last turned to, and runs fa
 travel whichever way, S included; it turns to its look only for an action, where the zone
 fires.
 
+**A turn is meant** (2026-12-24; `app/facing.rs`). The owner, after the strollers walked: "they
+stutter a bit, erratic micro turning of character is present". A running body was turned to its
+measured travel at once, at 720°/s, and the measure is of places told to a quarter of a unit
+(PROTOCOL.md 7.3): a stroller was drawn turning and turning back 450 times a minute where the
+zone had it turn six times. So:
+
+- **who goes the way it looks is drawn by its look**, which is told to a tenth of a degree:
+  travel within 6° of the look is straight ahead, and further round the body is drawn 6° short of
+  its travel, so that nothing jumps at the line. The travel is read over 180 ms
+  (`ClientState::travel`), not over a tick;
+- **a turn is the calmer the less there is left of it**: 0.35 s for the last degrees, 0.05 s past
+  twelve of them, 720°/s at most as before. An acting stance is turned to its look as quickly as
+  ever: that is where the blow lands;
+- **who has struck, cast or guarded faces on for 0.3 s** before it is turned to a side-step: in a
+  fight a blow follows on a blow, and a duelist was swung to its travel and back between any two;
+- a side-step begins within 100° of the look, as before, and is held to 125°: who circles somebody
+  has its travel a little past square to its look, now over the line and now under it;
+- a runner that covers no ground for a moment (the zone had no frame of its player that tick) goes
+  on as it went instead of turning to its look and back;
+- **a run that breaks off for a moment is drawn running on** (`Facing::stance`): 0.12 s of
+  standing, which a step to the left after one to the right has in it, and 0.25 s of falling, which
+  is a step of a stair (18 u: 0.21 s). The legs were let go and taken up again each time. A jump,
+  which rises, is drawn at once.
+
+- **the own body is drawn going where it is steered** (`facing::Course`), and by its velocity only
+  once the two have been more than 20° apart for 0.4 s, which is a slide along a wall. A touch of
+  a corner or a shoulder turns the velocity for 0.1 to 0.3 s, and the body was swung to the wall
+  and back; and a side-step is one from the frame the key is down.
+
+Rejected: sending the travel's yaw (a byte and a half a body a tick for what the client can read);
+a plain low-pass of the yaw (it trails a fighter's turn); turning the view's own turn and the
+side-step apart (a runner along a wall was drawn wagging as the view swept). How it is measured is
+CLIENT.md 9.2. Before (main 7222bbe, what the owner played, with the instrument) and after
+(42969bc1), on a quiet laptop of four cores and the software GPU at 480 × 270, 24 to 49 frames a
+second:
+
+| Body | seconds | twitches a minute, drawn | as told | stride breaks a minute | stance changes in the seconds at one speed | uneven, % |
+|---|---|---|---|---|---|---|
+| Town strollers | 929, 501 | 609.7 → 0.2 | 0.3 → 0.0 | 0.0 → 0.0 | 25 in 705 s → 0 in 382 s | 23 → 5 |
+| Sellers going to their stalls | 216, 213 | 14.2 → 2.5 | 2.2 → 1.7 | 0.0 → 0.0 | 0 in 4 s → 0 in 2 s | 22 → 7 |
+| Seller at her stall | 464, 251 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
+| Sparring masters at ease | 103, 103 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
+| Arena duelists | 220, 223 | 574.6 → 68.4 | 399.0 → 50.4 | 25.0 → 0.0 | 1 in 44 s → 2 in 30 s | 76 → 45 |
+| Lent companions behind a walking commander | 173, 58 | 225.9 → 40.2 | 114.0 → 73.1 | 0.0 → 0.0 | 2 in 6 s → 0 in 1 s | 88 → 111 |
+| Own body, Action, running a circle | 131, 45 | 37.0 → 2.6 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 92 s → 0 in 37 s | 15 → 15 |
+| Own body, Classic, keys, a circle | 131, 45 | 33.0 → 5.4 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 96 s → 0 in 33 s | 16 → 15 |
+| Own body, Classic, clicks | 62, 21 | 5.8 → 5.8 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 8 s → 0 in 2 s | 12 → 10 |
+| Own body, Action, lines and stops | 19, 19 | 3.1 → 6.3 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 2 s → 0 in 2 s | 17 → 9 |
+| Own body, Classic, lines and stops | 19, 19 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 1 s → 0 in 1 s | 8 → 9 |
+
+The town runs at 20 Hz, the arena and the dungeon, where the squad walks a box, at 64. *As told* are the
+twitches in what the zone said of the body's look: a duelist and a companion do look about, and
+what is drawn cannot be calmer than that by much. Read with care: the squads walk under other
+rules since (COMPANIONS.md, the same day), a squad's speed is hardly ever steady, and the rows of
+the own body count what a run bumped into. Split (`walks.py --own`): in the open 6 twitches in 180
+seconds of circles before and none in 66 after; at 82 touches of a wall or a shoulder 147, and at
+27 touches 6. A walk by clicks and a start from standing are no better than they were (one or two
+twitches in 20 seconds, before and after).
+
 ### 13.10 The gun in the hand (2026-10-07, the director played the gun mode)
 
 "FPS mode, for example when I take musket, musket is oriented wrong and gun has no model
