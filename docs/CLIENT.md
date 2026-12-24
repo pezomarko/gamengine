@@ -998,7 +998,11 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   takes in which weapon (one of a kind, four at most to choose from), what cannot be
   undone, and a box to tick. "Bind this build" is off until it is ticked and never pressed
   by Enter from where the keyboard starts, which is "Not yet"; "Not yet" asks for nothing.
-  A refusal is said on the card and clears the box.
+  A refusal is said on the card and clears the box. The card of one who bound without an
+  Essence and comes to wake it speaks of the weapon alone (its build is fixed: it was
+  asked "I have played this build, and I keep it" again), and one with nothing to wake (a gun)
+  says nothing of a weapon it would stay in. Until then his signature's cell names the altar,
+  not the Rite he has performed.
 
 On the record: the screen's name is `result`, `death` or `rite`, and the ids are
 `result.go`, `.who`, `.journey`, `death.up`, `.build`, `.close`, `rite.bind`, `.not_yet`,
