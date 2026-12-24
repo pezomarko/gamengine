@@ -164,7 +164,12 @@ impl<'a> Reader<'a> {
             passes: u32::from(piece.plays.max(1)),
             engaged: false,
             holy: false,
-            round_from: f64::INFINITY,
+            // A layer read by itself is the round alone (MUSIC.md 8.2, 11): in at once.
+            round_from: if piece.kind == StreamKind::Layer {
+                f64::NEG_INFINITY
+            } else {
+                f64::INFINITY
+            },
             round_until: f64::INFINITY,
             once: false,
             peeked: None,
@@ -650,6 +655,21 @@ mod tests {
         assert_eq!(at("tempo 120", 1), Some(552_000));
         assert_eq!(at("end", 0), Some(624_000));
         assert_eq!(at("again", 0), Some(744_000));
+    }
+
+    #[test]
+    fn a_round_read_by_itself_plays_its_notes_on_its_own_clock() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/built/music/danger-6.gms"
+        );
+        let s = Stream::read(&std::fs::read(path).unwrap()).unwrap();
+        assert_eq!(s.kind, StreamKind::Layer);
+        let mut r = Reader::new(&s, 22_050, 0.0).passes(2);
+        let notes = std::iter::from_fn(|| r.next())
+            .filter(|h| matches!(h, Happening::Note(_)))
+            .count();
+        assert_eq!(notes, 2 * s.notes());
     }
 
     #[test]
