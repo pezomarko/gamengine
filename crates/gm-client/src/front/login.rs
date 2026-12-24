@@ -1,6 +1,10 @@
-use gm_words::{W, w};
+//! The title and the login (CLIENT.md 4.1, mockup 01): the game's name and what it is over
+//! the scene, and one window with two tabs, Log in and New account.
 
 use super::*;
+
+/// The window's width, in dots.
+const WINDOW: f32 = 290.0;
 
 impl Front {
     pub(super) fn login<C: Canvas>(&mut self, ui: &mut Ui<'_, C>) -> Action {
@@ -11,31 +15,69 @@ impl Front {
             return Action::None;
         }
         let s = ui.scale;
-        let gap = 6.0 * s;
-        let (field, line, tick) = (ui.field_height(), ui.line(), ui.line() + 2.0 * s);
-        // Two fields, the box, the notice and the buttons; a new account has a third
-        // field, what a name is made of under the name, and a word about the password.
-        let mut inner =
-            2.0 * (field + gap) + (tick + gap) + (2.0 * line + gap) + ui.button_height();
-        if self.registering {
-            inner += field + gap + line + gap + 2.0 * line + gap;
-        }
-        let panel = Rect::centred(ui.size(), PANEL_UNITS * s, ui.panel_height(inner, true));
-        let inner = ui.panel(
-            panel,
-            if self.registering {
-                "gamengine: a new account"
-            } else {
-                "gamengine"
-            },
+        let (fw, fh) = ui.size();
+        let m = stage::MARGIN * s;
+        // The window is as tall as its form: measured, then drawn.
+        let wide = (WINDOW * s).min(fw - 2.0 * m);
+        let room = Rect::new(0.0, 0.0, wide - 24.0 * s, 0.0);
+        let (_, need) = ui.dry_run(|dry| {
+            self.login_form(dry, room);
+        });
+        let high = (need + 24.0 * s).min(fh - 2.0 * m);
+        // Right of the middle where the frame is wide; the title has the left.
+        let right = (fw * 0.075).max(m).min(72.0 * s);
+        let window = Rect::new(
+            (fw - right - wide).round(),
+            ((fh - high) * 0.45).round().max(m),
+            wide,
+            high,
         );
-        let mut col = Column::new(inner, gap);
+        title(ui, Rect::new(2.0 * m, 0.0, window.x - 4.0 * m, fh));
+        let inner = ui.panel(window, "").inset(4.0 * s);
+        let submit = self.login_form(ui, inner);
+        // (The word of the menu and of the screen for no hub: one thing, one name.)
+        let quit = w(W::UiMenuQuit);
+        let bw = ui.measure(Style::Text, quit) + 28.0 * s;
+        let at = Rect::new(
+            window.x + window.w - bw,
+            fh - m - ui.button_height() - 4.0 * s,
+            bw,
+            ui.button_height(),
+        );
+        // (A frame the window fills has no room under it: the window's manager closes.)
+        if at.y >= window.y + window.h + 4.0 * s && ui.button(id!("login.quit"), at, quit) {
+            return Action::Quit;
+        }
+        if self.tab == 1 && ui.key(Key::Escape) {
+            self.tab = 0;
+            self.notice.clear();
+        }
+        if submit {
+            self.submit();
+        }
+        Action::None
+    }
+
+    /// The two tabs and the form of the one open, from the top of `r` down.
+    fn login_form<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, r: Rect) -> bool {
+        let s = ui.scale;
+        let gap = 6.0 * s;
+        let new = self.tab == 1;
+        let mut col = ui::Column::new(Rect { h: 4096.0 * s, ..r }, gap);
+        let tabs = [
+            ("log_in", w(W::UiLoginLogIn)),
+            ("new_account", w(W::UiLoginNewAccount)),
+        ];
+        if ui.tabs(&id!("login.tab"), col.take(22.0 * s), &tabs, &mut self.tab) {
+            self.again.clear();
+            self.notice.clear();
+        }
         ui.focus_default(&if self.email.is_empty() {
             id!("login.account")
         } else {
             id!("login.password")
         });
-        let email = Field {
+        let account = Field {
             no_spaces: true,
             ..Field::text(254)
         };
@@ -44,10 +86,11 @@ impl Front {
             col.take(ui.field_height()),
             w(W::UiLoginAccount),
             &mut self.email,
-            email,
+            account,
         );
-        if self.registering {
-            ui.paragraph(col.take(line), ui::FAINT, w(W::UiLoginAccountHint));
+        if new {
+            let at = col.take(ui.line_of(Style::Small));
+            ui.text(Style::Small, Ink::Dim, at.x, at.y, w(W::UiLoginAccountHint));
         }
         // A password is whatever the keyboard gives, drawable or not.
         let secret = Field {
@@ -59,72 +102,135 @@ impl Front {
         ui.text_field(
             id!("login.password"),
             col.take(ui.field_height()),
-            "password",
+            w(W::UiLoginPassword),
             &mut self.password,
             secret,
         );
-        if self.registering {
+        if new {
             ui.text_field(
                 id!("login.password_again"),
                 col.take(ui.field_height()),
-                "password again",
+                w(W::UiLoginPasswordAgain),
                 &mut self.again,
                 secret,
-            );
-            ui.paragraph(
-                col.take(2.0 * ui.line()),
-                ui::FAINT,
-                w(W::UiLoginNoRecovery),
             );
         }
         ui.checkbox(
             id!("login.show_password"),
-            col.take(tick),
-            "show the password",
+            col.take(16.0 * s),
+            w(W::UiLoginShowPassword),
             &mut self.show,
         );
-        let notice = col.take(2.0 * line);
-        let free = !self.waiting();
-        let (go, other) = if self.registering {
-            ("Create account", "Back")
+        // Two lines are kept for what the hub may answer, so the button does not jump.
+        let notice = col.take(2.0 * ui.line_of(Style::Text));
+        let go = if new {
+            w(W::UiLoginCreateAccount)
         } else {
-            ("Log in", "New account")
+            w(W::UiLoginLogIn)
         };
-        let row = ui.buttons(col.take(ui.button_height()), &[go, other, "Quit"]);
-        let mut submit = ui.button_if(id!("login.submit"), row[0], go, free);
-        if ui.button_if(id!("login.other"), row[1], other, free) {
-            self.registering = !self.registering;
-            self.again.clear();
-            self.notice.clear();
-        }
-        if ui.button(id!("login.quit"), row[2], "Quit") {
-            return Action::Quit;
-        }
-        submit |= free && ui.key(Key::Enter);
-        if self.registering && ui.key(Key::Escape) {
-            self.registering = false;
-        }
-        if submit {
-            // A new name is held to the hub's own rule here, so that a slip costs neither the
-            // typed passwords nor a try; a login's is only looked up.
-            let fault = gm_hub_proto::names::check_account(&self.email).err();
-            if self.email.trim().is_empty() {
-                self.notice = w(W::UiLoginErrorNoAccount).into();
-            } else if let Some(fault) = fault.filter(|_| self.registering) {
-                self.notice = account_fault(fault);
-            } else if self.password.chars().count() < 8 {
-                self.notice = "a password is 8 characters or more".into();
-            } else if self.registering && self.password != self.again {
-                self.notice = "the two passwords differ".into();
-            } else {
-                self.sign_in(if self.registering {
-                    Step::Register
-                } else {
-                    Step::Login
-                });
-            }
-        }
+        let off = self.busy_reason();
+        let lead = col.take(stage::LEAD_H * s);
+        let mut submit = ui.button_lead(&id!("login.submit"), lead, go, off);
+        stage::para(
+            ui,
+            Style::Small,
+            Ink::Dim,
+            col.rest(),
+            w(W::UiLoginNoRecovery),
+        );
+        // Enter that no button took is the form's own.
+        submit |= off.is_none() && ui.key(Key::Enter);
         self.notice_line(ui, notice);
-        Action::None
+        submit
     }
+
+    /// The form was sent: what it can tell by itself is said before the hub is asked.
+    fn submit(&mut self) {
+        let new = self.tab == 1;
+        // A new name is held to the hub's own rule here, so that a slip costs neither the
+        // typed passwords nor a try; a login's is only looked up.
+        let fault = gm_hub_proto::names::check_account(&self.email).err();
+        if self.email.trim().is_empty() {
+            self.notice = w(W::UiLoginErrorNoAccount).into();
+        } else if let Some(fault) = fault.filter(|_| new) {
+            self.notice = account_fault(fault);
+        } else if self.password.chars().count() < 8 {
+            self.notice = w(W::UiLoginErrorShortPassword).into();
+        } else if new && self.password != self.again {
+            self.notice = w(W::UiLoginErrorPasswordsDiffer).into();
+        } else {
+            self.sign_in(if new { Step::Register } else { Step::Login });
+        }
+    }
+}
+
+/// The game's name and what it is, left of the window: the game speaking, so on paper
+/// (mockup 01 has it on the scene itself; a sky is too bright a ground for words, and
+/// the scene is whatever map stands behind).
+fn title<C: Canvas>(ui: &mut Ui<'_, C>, room: Rect) {
+    let s = ui.scale;
+    let name = w(W::GameName);
+    let pad = 14.0 * s;
+    let wide = room.w.min(300.0 * s);
+    if wide < ui.measure(Style::Display, name) + 2.0 * pad {
+        return;
+    }
+    let text_w = wide - 2.0 * pad;
+    let lines = |style: Style, text: &str| {
+        ui::wrap_measured(text, text_w, |t| ui.measure(style, t)).len() as f32 * ui.line_of(style)
+    };
+    let (head, more) = (
+        lines(Style::Head, w(W::UiLoginPitch)),
+        lines(Style::Text, w(W::UiLoginPitchMore)),
+    );
+    let high = ui.line_of(Style::Display) + 6.0 * s + head + 4.0 * s + more + 2.0 * pad;
+    let card = Rect::new(
+        room.x,
+        ((room.h - high) * 0.45).round().max(stage::MARGIN * s),
+        wide,
+        high,
+    );
+    ui.paper(card);
+    let at = Rect::new(card.x + pad, card.y + pad, text_w, 0.0);
+    // The name stands in the display face as a mark, not as a word of the table's
+    // (WORDS.md 6: the working title is allowed in this one place).
+    wordmark(ui, at, name);
+    let mut y = at.y + ui.line_of(Style::Display) + 6.0 * s;
+    stage::para(
+        ui,
+        Style::Head,
+        Ink::Bone,
+        Rect { y, ..at },
+        w(W::UiLoginPitch),
+    );
+    y += head + 4.0 * s;
+    stage::para(
+        ui,
+        Style::Text,
+        Ink::Dim,
+        Rect { y, ..at },
+        w(W::UiLoginPitchMore),
+    );
+}
+
+/// The game's name as its mark: drawn in the display face, on record as a picture.
+fn wordmark<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, name: &str) {
+    let (face, scale) = ui::face_of(
+        Style::Display,
+        ui.canvas.has_face(ui::FaceId::Text),
+        ui.canvas.has_face(ui::FaceId::Title),
+    );
+    let scale = (ui.scale * scale).max(1.0);
+    let color = ui::ink_of(Ink::Gold, ui::Ground::Paper);
+    ui.canvas.layer(ui::LAYER_INK);
+    ui.canvas.text_in(face, at.x, at.y, scale, color, name);
+    let wide = ui.canvas.width_in(face, scale, name);
+    ui.saw(ui::Seen {
+        kind: ui::SeenKind::Image,
+        text: "wordmark".into(),
+        rect: Rect::new(at.x, at.y, wide, ui.line_of(Style::Display)),
+        style: Style::Display,
+        ground: ui::Ground::Paper,
+        ..ui::Seen::default()
+    });
 }

@@ -90,7 +90,8 @@ impl Gatehouse {
         for s in [-1.0f32, 1.0] {
             let (v, b) = (176.0 * s, 224.0 * s);
             let bracket = [v - 2.0, v + 2.0];
-            m.detail(|m| self.put(m, [-5.0, 0.0], bracket, [80.0, 92.0], surf::WOOD));
+            let wood = super::props::core_texture(surf::WOOD);
+            m.detail(|m| self.put(m, [-5.0, 0.0], bracket, [80.0, 92.0], wood));
             m.fire(&Fire {
                 at: self.at(-8.0, v, 95.0),
                 light: 260,
@@ -99,9 +100,13 @@ impl Gatehouse {
             });
             // The brazier's core: the model stands over it (`props`).
             let (bowl, bed) = ([b - 10.0, b + 10.0], [b - 8.0, b + 8.0]);
+            let (iron, coals) = (
+                super::props::core_texture(surf::IRON),
+                super::props::core_texture(surf::COALS),
+            );
             m.detail(|m| {
-                self.put(m, [-46.0, -26.0], bowl, [0.0, 26.0], surf::IRON);
-                self.put(m, [-44.0, -28.0], bed, [26.0, 30.0], surf::COALS);
+                self.put(m, [-46.0, -26.0], bowl, [0.0, 26.0], iron);
+                self.put(m, [-44.0, -28.0], bed, [26.0, 30.0], coals);
             });
             m.fire(&Fire {
                 at: self.at(-36.0, b, 32.0),

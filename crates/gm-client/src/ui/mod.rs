@@ -33,6 +33,7 @@ mod kit;
 pub use kit::*;
 mod lists;
 mod measure;
+pub use measure::Reach;
 mod tips;
 pub use tips::Side;
 mod widgets;
@@ -96,6 +97,12 @@ pub trait Canvas {
     fn clip(&mut self, r: Option<Rect>) {
         let _ = r;
     }
+    /// A dry run begins (`true`) or ends (`false`): between the two the canvas draws
+    /// nothing and keeps how far right and down it was asked to draw (a `measure::Reach`
+    /// does it: a rect, a picture and a piece reach their far corner, a text its width
+    /// and its face's line; every picture and piece counts as there). Ending gives that
+    /// reach. `Ui::dry_run` is its user.
+    fn measure(&mut self, on: bool) -> (f32, f32);
 }
 
 /// The layers (LOOK.md 2.1): plates, bodies drawn into the screen, ink, what is over it

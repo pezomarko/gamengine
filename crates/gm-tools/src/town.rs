@@ -58,8 +58,8 @@ mod surf {
     /// The market's marked tiles, and the awnings' two stripes of cloth.
     pub const TILE: &str = "market_tile";
     pub const AWNING: [&str; 2] = ["cloth_cream", "cloth_red"];
-    /// Cloth: a plain one, and the band across it. The two teams' colours, on the Arena
-    /// Gate's towers. A target's middle.
+    /// Cloth: a plain one, and the band across it. The two teams' colours, either side
+    /// of the Arena Gate's mouth. A target's middle.
     pub const CLOTH: &str = "cloth_cream";
     pub const BAND: &str = "cloth_red";
     pub const TEAMS: [&str; 2] = ["cloth_red", "cloth_blue"];
