@@ -550,6 +550,21 @@ client fills key caps in what a server said. (The sweep that moves the servers' 
 the table runs after the journey's packages; `refusals` in the table lists, beside each
 sentence, the line it replaces.)
 
+**The sentence travels; the server takes it from the table** (decided 2026-12-24; the other
+way, a key and its parts on the wire, is the job a second language would bring). Every
+carrier of a refusal is a string already, so nothing of the wire changes and no version is
+raised. The key is checked when the server is compiled: `W` is generated from the table, and
+`w(W::SaidStallFarText)` does not build without `[said.stall_far]`. Two nets keep it so:
+
+- `gm_words::say` stops a debug build on a placeholder its caller did not name (`unfilled`;
+  a key cap's `{k.*}` apart): every test that walks a refusal proves its facts.
+- `gm-server/src/zone/words.rs` has the table's doors (`w`, `said`, and `because` and
+  `sentence` for a reason that still comes in somebody else's words) and a test that reads
+  the files the sweep has been through and fails on any string of three words left in them.
+  The list of files only grows: `zone/{market,smithy,social,conduct,step,shrine}.rs` since
+  the first part (2026-12-24); the rest of the zone, the hub, the item words and the
+  client's leftovers follow in their own pull requests (7.4).
+
 ### 5.5 Plurals
 
 An entry may be `{ one = "...", other = "..." }`; a language that needs it adds `few`.
@@ -630,6 +645,10 @@ line) is not the game's word and is not judged.
 3. *(Built, W2.)* What the real client drew: section 6. The capture harness can lint a whole
    journey with it.
 4. **The servers' sweep** (5.4): text-only hunks in `gm-server` and `gm-hub`, no wire change.
+   *(Part 1 built, 2026-12-24: the zone's market, smithy, parties, reports, shrine and the
+   lines of its step. To come: the rest of the zone with its `words.rs` constants, the hub's
+   refusals, the item words the hub makes, the client's leftovers in `app/online.rs`; the
+   client's `goods.rs`, which says the servers' sentences over again, goes with them.)*
 5. *(The module is built, 2026-12-23; no screen calls it yet.)* `describe.rs` has the rules
    line (3.6), the build's rows with their names, formats and baselines (2.3), `seconds`,
    `cooldown` and coin. The screens' packages switch `character::words_of`,
