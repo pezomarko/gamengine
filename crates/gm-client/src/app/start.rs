@@ -132,6 +132,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             punch: (0.0, 0.0),
             eye_height: gm_core::trace::Hull::Player.eye_height(),
             lift: 0.0,
+            rig: crate::camera::Rig::default(),
+            own_drawn: 1.0,
             zoom: 1.0,
             bench_yaw0: sim.yaw,
             last_vp: None,
