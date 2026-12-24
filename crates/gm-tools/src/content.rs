@@ -46,6 +46,10 @@ pub enum ContentCmd {
     Report {
         #[arg(default_value = "assets/content")]
         dir: PathBuf,
+        /// Instead: what each face and the skin's pieces cost in the atlas of each density
+        /// (LOOK.md 2.3: the atlas built again without them, and the difference in bytes).
+        #[arg(long)]
+        atlas: bool,
     },
     /// Write a built atlas as a PNG to look at.
     Atlas {
@@ -119,9 +123,14 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             println!("content: bundle written to {}", out.display());
             Ok(())
         }
-        ContentCmd::Report { dir } => {
+        ContentCmd::Report { dir, atlas } => {
+            ATLAS_COSTS.store(atlas, std::sync::atomic::Ordering::Relaxed);
             let bundle = build(&dir)?;
-            report(&bundle);
+            if atlas {
+                atlas_costs(&bundle);
+            } else {
+                report(&bundle);
+            }
             Ok(())
         }
         ContentCmd::Import {
@@ -284,7 +293,14 @@ pub struct Bundle {
     /// `anims.toml`, and how far each ability's own times stretch the clip it plays.
     pub clips: Option<crate::clips::Built>,
     pub stretches: Vec<crate::clips::Stretch>,
+    /// When asked for (`ATLAS_COSTS`): the bytes each face, and the pieces together, add
+    /// to the atlas of each density: (density, what, bytes).
+    pub atlas_costs: Vec<(u8, String, i64)>,
 }
+
+/// Whether `build` also measures what the faces and the pieces cost (`content report
+/// --atlas`): each atlas is assembled again without one of them.
+pub static ATLAS_COSTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// `skin.toml` (LOOK.md 2.2): the faces to rasterise and the pieces of the skin.
 #[derive(Debug, Default, Deserialize)]
@@ -394,61 +410,176 @@ enum IconSource {
     Overlay(String),
 }
 
-/// The pieces the client's toolkit asks for (LOOK.md 2.2): every one must be in the skin.
+/// The pieces the client's toolkit asks for (LOOK.md 2.2): every one must be in the skin,
+/// and the skin has no other. `scripts/dev/skin-gen.py` draws them all.
 pub const PIECES: &[&str] = &[
-    "panel",
-    "panel_title",
+    // Wood: what holds the player's things.
+    "window",
+    "window_bar",
+    "tab",
+    "tab_on",
+    "plate",
     "well",
+    "tooltip",
+    "tooltip_tip",
+    "tooltip_tip_right",
+    "tooltip_tip_down",
+    "tooltip_tip_left",
+    "toast",
+    "tag",
+    "tag_ally",
+    "chip_good",
+    "chip_bad",
+    "row_on",
+    // Buttons, key caps, choices.
     "button",
     "button_hot",
     "button_down",
     "button_off",
+    "button_lead",
+    "button_lead_hot",
+    "button_lead_down",
+    "button_lead_off",
+    "focus_ring",
+    "seg",
+    "seg_on",
+    "step",
+    "step_on",
+    "step_done",
+    "keycap",
+    "keycap_dark",
     "field",
     "field_focus",
+    "check_off",
+    "check_on",
+    "check_off_paper",
+    "check_on_paper",
+    "pip",
+    "pip_on",
+    "slider_rail",
+    "slider_knob",
+    "scroll_rail",
+    "scroll_knob",
+    // Bars.
+    "bar_track",
+    "bar_track_paper",
+    "bar_fill",
+    "bar_tick",
+    // Cells, slots, portraits.
+    "cell",
+    "cell_locked",
+    "cell_next",
+    "cell_new",
     "slot",
     "slot_hot",
     "slot_picked",
     "slot_worn",
     "slot_off",
-    "bar_frame",
-    "bar_fill",
+    "slot_ghost_weapon",
+    "slot_ghost_off",
+    "slot_ghost_armour",
+    "slot_ghost_head",
+    "slot_ghost_legs",
+    "slot_ghost_accessory",
     "portrait_frame",
-    "hotbar_cell",
-    "hotbar_key",
-    "tooltip",
-    "check_off",
-    "check_on",
-    "slider_rail",
-    "slider_knob",
-    "scroll_rail",
-    "scroll_knob",
-    "cursor",
-    "cursor_drag",
-    "coin_gold",
-    "coin_silver",
+    "portrait_foe",
+    // Paper: the game speaking.
+    "paper",
+    "paper_inset",
+    "stud",
+    "row_on_paper",
+    // Marks.
+    "lock",
+    "mark_done",
+    "mark_here",
     "mark_new",
     "mark_taken",
     "mark_worn",
+    "waypoint",
+    "edge_arrow",
+    "edge_arrow_down",
+    "edge_arrow_left",
+    "edge_arrow_up",
+    "ring_self",
+    "ring_ally",
+    "ring_foe",
+    "coin_gold",
+    "coin_silver",
+    "cursor",
+    "cursor_drag",
 ];
 
-/// The faces (LOOK.md 2.3): their ids in the atlas.
-pub const FACES: &[(&str, u8)] = &[("text", 1), ("title", 2)];
+/// The kinds of thing a cell may hold (LOOK.md 2.5): each has a glyph among the icons,
+/// `kind/<kind>`, drawn where the thing has no picture of its own.
+pub const KINDS: &[&str] = &[
+    "attack",
+    "second",
+    "guard",
+    "skill",
+    "spell",
+    "signature",
+    "item",
+];
 
-/// The characters a face is rasterised for (LOOK.md 2.3): printable ASCII; of the Latin-1
-/// Supplement the signs `¡ § « ° ± · » ¿` and everything from `À` to `ÿ` (the accented
-/// letters of the western tongues, `×` and `÷` among them); Latin Extended-A whole, `Ā`
-/// to `ž` (Gaj's letters, and the Polish, Czech, Slovak, Hungarian, Romanian, Turkish and
-/// the rest); and the typographic marks the game and its players write (`– — ‘ ’ “ ” … ‹
-/// › • − → €`). A character the font has no glyph for is left out of that face rather
-/// than baked as its `.notdef` box (`rasterise`), and the client draws it as `?`.
-fn charset() -> Vec<char> {
-    (0x20u8..=0x7e)
-        .map(char::from)
-        .chain("¡§«°±·»¿".chars())
-        .chain('\u{c0}'..='\u{ff}')
-        .chain('\u{100}'..='\u{17f}')
-        .chain("–—‘’“”…‹›•−→€".chars())
-        .collect()
+/// What a face is rasterised for (LOOK.md 2.3): as few characters as the strings it
+/// carries allow, because a glyph is paid for in every atlas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Chars {
+    /// Whatever a person may type or a tongue may need: the text face alone.
+    All,
+    /// The game's own words and people's names: printable ASCII, Gaj's letters (what a
+    /// name may hold beyond ASCII, gm-hub-proto `names`) and the marks the game writes.
+    /// A tongue with other letters adds them here.
+    Words,
+    /// A title, a name on a banner, a number over a body: letters (Gaj's too), digits
+    /// and the marks such a line holds, `. , ! ? ' - : & ( ) / + % × −`; no other sign.
+    Fixed,
+    /// A headline: letters, digits, and the marks of a sentence.
+    Headline,
+}
+
+/// The faces (LOOK.md 2.3): their names in `skin.toml`, their ids in the atlas (the
+/// client's `FaceId`; 0 is the built-in five-by-seven) and what each is rasterised for.
+pub const FACES: &[(&str, u8, Chars)] = &[
+    ("text", 1, Chars::All),
+    ("title", 2, Chars::Fixed),
+    ("small", 3, Chars::Words),
+    ("head", 4, Chars::Words),
+    ("big", 5, Chars::Fixed),
+    ("display", 6, Chars::Headline),
+];
+
+/// Gaj's letters: what a character's name may hold beyond ASCII.
+const GAJ: &str = "čćđšžČĆĐŠŽ";
+
+/// The characters a face is rasterised for (LOOK.md 2.3). `All`: printable ASCII; of the
+/// Latin-1 Supplement the signs `¡ § « ° ± · » ¿` and everything from `À` to `ÿ` (the
+/// accented letters of the western tongues, `×` and `÷` among them); Latin Extended-A
+/// whole, `Ā` to `ž` (Gaj's letters, and the Polish, Czech, Slovak, Hungarian, Romanian,
+/// Turkish and the rest); and the typographic marks the game and its players write (`– —
+/// ‘ ’ “ ” … ‹ › • − → €`). The shorter sets are parts of it. A character the font has
+/// no glyph for is left out of that face rather than baked as its `.notdef` box
+/// (`rasterise`), and the client draws it as `?`.
+pub(crate) fn charset(chars: Chars) -> Vec<char> {
+    let ascii = (0x20u8..=0x7e).map(char::from);
+    let letters = ('A'..='Z').chain('a'..='z').chain('0'..='9');
+    match chars {
+        Chars::All => ascii
+            .chain("¡§«°±·»¿".chars())
+            .chain('\u{c0}'..='\u{ff}')
+            .chain('\u{100}'..='\u{17f}')
+            .chain("–—‘’“”…‹›•−→€".chars())
+            .collect(),
+        Chars::Words => ascii
+            .chain(GAJ.chars())
+            .chain("°·×–—‘’“”…•−→".chars())
+            .collect(),
+        Chars::Fixed => letters
+            .chain(" .,!?'-:&()/+%×−".chars())
+            .chain(GAJ.chars())
+            .collect(),
+        Chars::Headline => letters.chain(" .,!?'-:".chars()).collect(),
+    }
 }
 
 fn read(path: &Path) -> Result<Vec<u8>> {
@@ -481,6 +612,7 @@ type RasterGlyph = (char, Picture, [i16; 2], u8);
 type RasterFace = (u8, u8, u8, Vec<RasterGlyph>);
 
 /// A picture to pack: its texels and size.
+#[derive(Clone)]
 struct Picture {
     w: u16,
     h: u16,
@@ -842,6 +974,18 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             take_icon(path, &key, "the elements", &mut icons, &mut problems);
         }
     }
+    // The glyphs of kinds (LOOK.md 2.5): `icons/kind_<kind>.png`, what a cell shows of an
+    // ability or a thing that has no picture of its own, by the key `kind/<kind>`.
+    for kind in KINDS {
+        let key = format!("kind/{kind}");
+        take_icon(
+            icon_file(&key),
+            &key,
+            "the kinds",
+            &mut icons,
+            &mut problems,
+        );
+    }
     let mut manifest = Manifest {
         format: MANIFEST_VERSION,
         content_version,
@@ -1106,8 +1250,8 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         }
     }
     // The faces' files and sizes; rasterised once per density below.
-    let mut fonts: Vec<(u8, &str, Vec<u8>, f32)> = Vec::new();
-    for (name, id) in FACES {
+    let mut fonts: Vec<(u8, &str, Vec<u8>, f32, Chars)> = Vec::new();
+    for (name, id, chars) in FACES {
         let Some(f) = skin.font.get(*name) else {
             problems.push(format!("skin.toml: no font `{name}`"));
             continue;
@@ -1124,8 +1268,8 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                 f.file
             ));
         }
-        match read(&path).and_then(|bytes| rasterise(&bytes, f.size, 1).map(|_| bytes)) {
-            Ok(bytes) => fonts.push((*id, name, bytes, f.size)),
+        match read(&path).and_then(|bytes| rasterise(&bytes, f.size, 1, *chars).map(|_| bytes)) {
+            Ok(bytes) => fonts.push((*id, name, bytes, f.size, *chars)),
             Err(e) => problems.push(format!("font `{name}`: {e:#}")),
         }
     }
@@ -1157,6 +1301,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         })
         .collect();
     let mut atlases = Vec::new();
+    let mut atlas_costs = Vec::new();
     for density in DENSITIES {
         let side = atlas::ICON as usize * density as usize;
         let mut dense_pieces: BTreeMap<String, (Picture, [u8; 4])> = BTreeMap::new();
@@ -1166,9 +1311,9 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             dense_pieces.insert(name.clone(), (pic, inset.map(|v| v * density)));
         }
         let mut faces: Vec<RasterFace> = Vec::new();
-        for (id, name, bytes, size) in &fonts {
-            let (line_height, ascent, glyphs) =
-                rasterise(bytes, *size, density).with_context(|| format!("font `{name}`"))?;
+        for (id, name, bytes, size, chars) in &fonts {
+            let (line_height, ascent, glyphs) = rasterise(bytes, *size, density, *chars)
+                .with_context(|| format!("font `{name}`"))?;
             faces.push((*id, line_height, ascent, glyphs));
         }
         let mut dense_icons: BTreeMap<String, Picture> = BTreeMap::new();
@@ -1202,6 +1347,28 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         let atlas = assemble(&dense_pieces, &faces, &dense_icons, density)
             .with_context(|| format!("the atlas at {density} texels a dot"))?;
         let gma = atlas.encode().map_err(|e| anyhow!("the atlas: {e}"))?;
+        if ATLAS_COSTS.load(std::sync::atomic::Ordering::Relaxed) {
+            let bytes = |pieces: &BTreeMap<String, (Picture, [u8; 4])>, faces: &[RasterFace]| {
+                assemble(pieces, faces, &dense_icons, density)
+                    .ok()
+                    .and_then(|a| a.encode().ok())
+                    .map_or(0, |b| gma.len() as i64 - b.len() as i64)
+            };
+            for (i, (_, name, ..)) in fonts.iter().enumerate() {
+                let rest: Vec<RasterFace> = faces
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != i)
+                    .map(|(_, f)| f.clone())
+                    .collect();
+                atlas_costs.push((density, format!("face {name}"), bytes(&dense_pieces, &rest)));
+            }
+            atlas_costs.push((
+                density,
+                "the pieces".to_string(),
+                bytes(&BTreeMap::new(), &faces),
+            ));
+        }
         let file = atlas::file_name(density);
         manifest.atlases.push(gm_model::manifest::AtlasEntry {
             density,
@@ -1237,7 +1404,46 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         facts,
         clips: clip_set,
         stretches,
+        atlas_costs,
     })
+}
+
+/// `content report --atlas`: what each face and the pieces add to each atlas, in bytes.
+fn atlas_costs(b: &Bundle) {
+    let sizes: Vec<String> = b
+        .manifest
+        .atlases
+        .iter()
+        .map(|e| e.bytes.to_string())
+        .collect();
+    println!("{:<14} {}", "atlas", sizes.join(" "));
+    if let Some(thin) = b.atlases.first() {
+        for (name, id, _) in FACES {
+            if let Some(f) = thin.faces.get(id) {
+                println!(
+                    "face {name}: a line of {} dots, capitals of {}, {} characters",
+                    f.line_height,
+                    f.ascent,
+                    f.glyphs.len()
+                );
+            }
+        }
+    }
+    let mut names: Vec<&str> = Vec::new();
+    for (_, what, _) in &b.atlas_costs {
+        if !names.contains(&what.as_str()) {
+            names.push(what);
+        }
+    }
+    for name in names {
+        let row: Vec<String> = b
+            .atlas_costs
+            .iter()
+            .filter(|(_, what, _)| what == name)
+            .map(|(_, _, bytes)| bytes.to_string())
+            .collect();
+        println!("{name:<14} {}", row.join(" "));
+    }
 }
 
 /// The stances of the fitting room: the snapshot's state, the moment it is drawn at, and
@@ -1476,7 +1682,12 @@ fn mannequin_model(frame: gm_core::vocab::ArchetypeFrame, tint: [f32; 3]) -> Mod
 /// the face's capitals (the baseline lies that far under the line's top; an accent stands
 /// over it), the line is that and the descent, and an advance is the outline's own, to the
 /// nearest quarter of a dot. Only the pictures are drawn finer.
-fn rasterise(bytes: &[u8], size: f32, density: u8) -> Result<(u8, u8, Vec<RasterGlyph>)> {
+fn rasterise(
+    bytes: &[u8],
+    size: f32,
+    density: u8,
+    chars: Chars,
+) -> Result<(u8, u8, Vec<RasterGlyph>)> {
     if !(4.0..=64.0).contains(&size) {
         bail!("a face is 4 to 64 dots, not {size}");
     }
@@ -1493,7 +1704,7 @@ fn rasterise(bytes: &[u8], size: f32, density: u8) -> Result<(u8, u8, Vec<Raster
     let k = density.max(1) as f32;
     let fine = font.as_scaled(ab_glyph::PxScale::from(size * k));
     let mut glyphs = Vec::new();
-    for c in charset() {
+    for c in charset(chars) {
         let id = font.glyph_id(c);
         if id.0 == 0 {
             // The font maps it to nothing: left out of the face, not baked as the
@@ -2256,10 +2467,12 @@ mod tests {
         }
     }
 
-    /// LOOK.md 2.3: both faces hold what the game writes beyond ASCII (the `×` of a stack,
-    /// "kit ×3 of 5"; the dashes, quotes and ellipsis; the accented letters of other
-    /// tongues than Gaj's), each a picture and not a blank; and a character the font has
-    /// no glyph for is not in the face at all, so nothing is drawn as the `.notdef` box.
+    /// LOOK.md 2.3: every face holds what it is rasterised for and the font has, each a
+    /// picture and not a blank: the text face what people type and other tongues need (the
+    /// `×` of a stack, the dashes, quotes and ellipsis, the accented letters), the faces
+    /// of the game's own words Gaj's letters and the marks the game writes, a headline its
+    /// letters; and a character the font has no glyph for is not in the face at all, so
+    /// nothing is drawn as the `.notdef` box.
     #[test]
     fn the_faces_hold_the_signs_the_game_writes_and_nothing_the_font_lacks() {
         let bundle = build(&sources()).expect("the content builds");
@@ -2267,14 +2480,24 @@ mod tests {
             &std::fs::read_to_string(sources().join("ui/skin.toml")).expect("skin.toml"),
         )
         .expect("skin.toml parses");
-        let wanted: Vec<char> = charset();
-        for (name, id) in FACES {
+        assert_eq!(charset(Chars::All).len(), 308);
+        assert_eq!(charset(Chars::Words).len(), 118);
+        assert_eq!(charset(Chars::Fixed).len(), 88);
+        assert_eq!(charset(Chars::Headline).len(), 70);
+        for (name, id, chars) in FACES {
+            let wanted: Vec<char> = charset(*chars);
+            let must = match chars {
+                Chars::All => "×÷°±–—…‘’“”«»éñüßčđłşő",
+                Chars::Words => "×°–—…‘’“”·−•čćđšžČĆĐŠŽ",
+                Chars::Fixed => "čćđšžČĆĐŠŽ'-09×−+/%",
+                Chars::Headline => "AZaz09.,!?'-:",
+            };
             let bytes = std::fs::read(sources().join("ui").join(&skin.font[*name].file))
                 .expect("the font file");
             let font = ab_glyph::FontRef::try_from_slice(&bytes).expect("a font");
             for a in &bundle.atlases {
                 let face = &a.faces[id];
-                for c in "×÷°±–—…‘’“”«»éñüßčđłşő".chars() {
+                for c in must.chars() {
                     let g = face.glyphs.get(&c).unwrap_or_else(|| {
                         panic!("face {name}: no {c:?} at density {}", a.density)
                     });
@@ -2300,6 +2523,10 @@ mod tests {
                 }
             }
         }
+        // Every face of the skin is in every atlas, beside the built-in one.
+        for a in &bundle.atlases {
+            assert_eq!(a.faces.len(), FACES.len() + 1);
+        }
     }
 
     /// A piece's finer picture is the piece's own size times the density, or refused; one
@@ -2316,11 +2543,13 @@ mod tests {
         assert_eq!(&big.rgba[..8], &[1, 2, 3, 255, 1, 2, 3, 255]);
         assert_eq!(&big.rgba[24..], &[9, 8, 7, 255, 9, 8, 7, 255]);
         let dir = sources().join("ui");
-        let panel = dir.join("panel.png");
-        assert_eq!(dense_path(&panel, 3), dir.join("panel@3x.png"));
-        // The panel has finer pictures of its own; asked for against a base of another
-        // size they are refused.
-        assert!(dense_picture(&panel, &base, 2).is_err());
+        let lock = dir.join("lock.png");
+        assert_eq!(dense_path(&lock, 3), dir.join("lock@3x.png"));
+        // The padlock has finer pictures of its own (a piece with a curve: LOOK.md 2.2);
+        // asked for against a base of another size they are refused.
+        assert!(dense_picture(&lock, &base, 2).is_err());
+        // A piece of straight lines has the one picture, and is enlarged.
+        assert!(!dense_path(&dir.join("window.png"), 2).is_file());
         let missing = dir.join("no_such_piece.png");
         assert_eq!(dense_picture(&missing, &base, 3).unwrap().w, 6);
     }

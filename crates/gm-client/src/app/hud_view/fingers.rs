@@ -26,7 +26,7 @@ pub(super) fn hud_touch(hud: &mut Hud, touch: &TouchHud<'_>, s: f32, cap: f32) {
         } else {
             [0.0, 0.0, 0.0, 0.35]
         };
-        if !hud.frame(r.x, r.y, r.w, r.h, "hotbar_cell", s, hud::PLAIN) {
+        if !hud.frame(r.x, r.y, r.w, r.h, "cell", s, hud::PLAIN) {
             hud.rect(r.x, r.y, r.w, r.h, [0.1, 0.1, 0.12, 0.6]);
         }
         hud.rect(

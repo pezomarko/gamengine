@@ -124,7 +124,11 @@ K page stops offering them to a player with a body. `PROTOCOL_VERSION` +1 for th
   six, with what each casts and is weak to, from the matrix); then spells.
 - The K page: attributes, elements, spells. The primary, secondary and guard rows go;
   the equipment window says what the hands bring, as it does today for the primary.
-- The trainer respecs all of it but the body (a body is a new character).
+- The trainer respecs all of it but the body (a body is a new character). (No trainer
+  since MATRIX.md 20. Since 2026-12-23, MATRIX.md 25: until the rite binds it a character
+  changes its points, its elements and its mode itself, in the world and out of a fight;
+  the hub's `SetBuild` keeps the body, whatever it is sent, and a team zone's preset is a
+  costume that is never saved, so the body is for keeps there too.)
 
 ### 3.6 The caster weapon's two moves (step 3, a day)
 

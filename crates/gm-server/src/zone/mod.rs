@@ -1,6 +1,7 @@
 //! The zone process: tick loop over `gm_core::sim::Zone`, sessions, snapshots and reports.
 
 mod arrivals;
+mod build;
 mod conduct;
 mod events;
 mod gear;

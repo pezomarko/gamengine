@@ -1,96 +1,169 @@
-# The skin (LOOK.md 2.2): the faces the tool rasterises and the pieces of the toolkit,
-# each a PNG beside this file with its nine-slice insets in dots (left, top, right,
-# bottom). `name.png` is the piece at one texel a dot; `name@2x.png`, `@3x` and `@4x`
-# are the same piece drawn finer, for the atlases of the larger UI scales (a density
-# without a file is the first one enlarged). scripts/dev/skin-gen.py wrote these;
-# replace any file with a better one.
+# The skin (LOOK.md 2): the faces the tool rasterises and the pieces of the toolkit, each a
+# PNG beside this file with its nine-slice insets in dots (left, top, right, bottom).
+# `name.png` is the piece at one texel a dot; a piece with a slope or a curve has
+# `name@2x.png`, `@3x` and `@4x` too, drawn finer for the atlases of the larger UI scales (a
+# piece of straight lines is enlarged without a loss). scripts/dev/skin-gen.py wrote this
+# file and the pictures from palette.toml: change the script or the palette, not these.
+
+[font.small]
+file = "fira_sans_medium.ttf"
+size = 10.8
 
 [font.text]
 file = "fira_sans_medium.ttf"
-size = 15.5
+size = 13.2
+
+[font.head]
+file = "fira_sans_medium.ttf"
+size = 16.8
+
+[font.big]
+file = "fira_sans_medium.ttf"
+size = 24
 
 [font.title]
-file = "medievalsharp.ttf"
+file = "gm_title.ttf"
 size = 20
 
-[piece.panel]
-file = "panel.png"
-inset = [10, 10, 10, 10]
+[font.display]
+file = "gm_title.ttf"
+size = 34
 
-[piece.panel_title]
-file = "panel_title.png"
-inset = [10, 4, 10, 6]
+[piece.window]
+file = "window.png"
+inset = [3, 4, 3, 3]
+
+[piece.window_bar]
+file = "window_bar.png"
+inset = [0, 0, 0, 1]
+
+[piece.tab]
+file = "tab.png"
+inset = [1, 1, 1, 0]
+
+[piece.tab_on]
+file = "tab_on.png"
+inset = [1, 1, 1, 0]
+
+[piece.plate]
+file = "plate.png"
+inset = [2, 2, 2, 2]
 
 [piece.well]
 file = "well.png"
-inset = [3, 3, 3, 3]
-
-[piece.button]
-file = "button.png"
-inset = [6, 6, 6, 6]
-
-[piece.button_hot]
-file = "button_hot.png"
-inset = [6, 6, 6, 6]
-
-[piece.button_down]
-file = "button_down.png"
-inset = [6, 6, 6, 6]
-
-[piece.button_off]
-file = "button_off.png"
-inset = [6, 6, 6, 6]
-
-[piece.field]
-file = "field.png"
-inset = [4, 4, 4, 4]
-
-[piece.field_focus]
-file = "field_focus.png"
-inset = [4, 4, 4, 4]
-
-[piece.slot]
-file = "slot.png"
-inset = [3, 3, 3, 3]
-
-[piece.slot_hot]
-file = "slot_hot.png"
-inset = [3, 3, 3, 3]
-
-[piece.slot_picked]
-file = "slot_picked.png"
-inset = [3, 3, 3, 3]
-
-[piece.slot_worn]
-file = "slot_worn.png"
-inset = [3, 3, 3, 3]
-
-[piece.slot_off]
-file = "slot_off.png"
-inset = [3, 3, 3, 3]
-
-[piece.bar_frame]
-file = "bar_frame.png"
-inset = [3, 3, 3, 3]
-
-[piece.bar_fill]
-file = "bar_fill.png"
-
-[piece.portrait_frame]
-file = "portrait_frame.png"
-inset = [8, 8, 8, 8]
-
-[piece.hotbar_cell]
-file = "hotbar_cell.png"
-inset = [4, 4, 4, 4]
-
-[piece.hotbar_key]
-file = "hotbar_key.png"
-inset = [3, 3, 3, 3]
+inset = [2, 2, 2, 2]
 
 [piece.tooltip]
 file = "tooltip.png"
-inset = [6, 6, 6, 6]
+inset = [2, 2, 2, 2]
+
+[piece.tooltip_tip]
+file = "tooltip_tip.png"
+
+[piece.tooltip_tip_right]
+file = "tooltip_tip_right.png"
+
+[piece.tooltip_tip_down]
+file = "tooltip_tip_down.png"
+
+[piece.tooltip_tip_left]
+file = "tooltip_tip_left.png"
+
+[piece.toast]
+file = "toast.png"
+inset = [2, 0, 0, 0]
+
+[piece.tag]
+file = "tag.png"
+inset = [1, 1, 1, 1]
+
+[piece.tag_ally]
+file = "tag_ally.png"
+inset = [1, 1, 1, 1]
+
+[piece.chip_good]
+file = "chip_good.png"
+inset = [2, 2, 2, 2]
+
+[piece.chip_bad]
+file = "chip_bad.png"
+inset = [2, 2, 2, 2]
+
+[piece.row_on]
+file = "row_on.png"
+inset = [2, 0, 0, 0]
+
+[piece.button]
+file = "button.png"
+inset = [2, 3, 2, 2]
+
+[piece.button_hot]
+file = "button_hot.png"
+inset = [2, 3, 2, 2]
+
+[piece.button_down]
+file = "button_down.png"
+inset = [2, 3, 2, 2]
+
+[piece.button_off]
+file = "button_off.png"
+inset = [2, 2, 2, 2]
+
+[piece.button_lead]
+file = "button_lead.png"
+inset = [2, 2, 2, 4]
+
+[piece.button_lead_hot]
+file = "button_lead_hot.png"
+inset = [2, 2, 2, 4]
+
+[piece.button_lead_down]
+file = "button_lead_down.png"
+inset = [2, 4, 2, 2]
+
+[piece.button_lead_off]
+file = "button_lead_off.png"
+inset = [2, 2, 2, 2]
+
+[piece.focus_ring]
+file = "focus_ring.png"
+inset = [2, 2, 2, 2]
+
+[piece.seg]
+file = "seg.png"
+inset = [1, 1, 1, 1]
+
+[piece.seg_on]
+file = "seg_on.png"
+inset = [1, 1, 1, 1]
+
+[piece.step]
+file = "step.png"
+inset = [1, 1, 1, 1]
+
+[piece.step_on]
+file = "step_on.png"
+inset = [1, 1, 1, 1]
+
+[piece.step_done]
+file = "step_done.png"
+inset = [1, 1, 1, 1]
+
+[piece.keycap]
+file = "keycap.png"
+inset = [2, 2, 2, 3]
+
+[piece.keycap_dark]
+file = "keycap_dark.png"
+inset = [2, 2, 2, 3]
+
+[piece.field]
+file = "field.png"
+inset = [2, 2, 2, 2]
+
+[piece.field_focus]
+file = "field_focus.png"
+inset = [2, 2, 2, 2]
 
 [piece.check_off]
 file = "check_off.png"
@@ -98,33 +171,115 @@ file = "check_off.png"
 [piece.check_on]
 file = "check_on.png"
 
+[piece.check_off_paper]
+file = "check_off_paper.png"
+
+[piece.check_on_paper]
+file = "check_on_paper.png"
+
+[piece.pip]
+file = "pip.png"
+
+[piece.pip_on]
+file = "pip_on.png"
+
 [piece.slider_rail]
 file = "slider_rail.png"
-inset = [3, 3, 3, 3]
+inset = [1, 1, 1, 1]
 
 [piece.slider_knob]
 file = "slider_knob.png"
-inset = [3, 3, 3, 3]
+inset = [2, 3, 2, 2]
 
 [piece.scroll_rail]
 file = "scroll_rail.png"
-inset = [3, 3, 3, 3]
+inset = [1, 1, 1, 1]
 
 [piece.scroll_knob]
 file = "scroll_knob.png"
-inset = [2, 3, 2, 3]
+inset = [2, 2, 2, 2]
 
-[piece.cursor]
-file = "cursor.png"
+[piece.bar_track]
+file = "bar_track.png"
+inset = [1, 1, 1, 1]
 
-[piece.cursor_drag]
-file = "cursor_drag.png"
+[piece.bar_track_paper]
+file = "bar_track_paper.png"
+inset = [1, 1, 1, 1]
 
-[piece.coin_gold]
-file = "coin_gold.png"
+[piece.bar_fill]
+file = "bar_fill.png"
 
-[piece.coin_silver]
-file = "coin_silver.png"
+[piece.bar_tick]
+file = "bar_tick.png"
+
+[piece.cell]
+file = "cell.png"
+inset = [3, 3, 3, 3]
+
+[piece.cell_locked]
+file = "cell_locked.png"
+inset = [3, 3, 3, 3]
+
+[piece.cell_next]
+file = "cell_next.png"
+inset = [3, 3, 3, 3]
+
+[piece.cell_new]
+file = "cell_new.png"
+inset = [3, 3, 3, 3]
+
+[piece.slot]
+file = "slot.png"
+inset = [2, 2, 2, 2]
+
+[piece.slot_hot]
+file = "slot_hot.png"
+inset = [2, 2, 2, 2]
+
+[piece.slot_picked]
+file = "slot_picked.png"
+inset = [2, 2, 2, 2]
+
+[piece.slot_worn]
+file = "slot_worn.png"
+inset = [2, 2, 2, 2]
+
+[piece.slot_off]
+file = "slot_off.png"
+inset = [2, 2, 2, 2]
+
+[piece.portrait_frame]
+file = "portrait_frame.png"
+inset = [3, 3, 3, 3]
+
+[piece.portrait_foe]
+file = "portrait_foe.png"
+inset = [3, 3, 3, 3]
+
+[piece.paper]
+file = "paper.png"
+inset = [3, 3, 3, 3]
+
+[piece.paper_inset]
+file = "paper_inset.png"
+inset = [1, 1, 1, 1]
+
+[piece.stud]
+file = "stud.png"
+
+[piece.row_on_paper]
+file = "row_on_paper.png"
+inset = [2, 0, 0, 0]
+
+[piece.lock]
+file = "lock.png"
+
+[piece.mark_done]
+file = "mark_done.png"
+
+[piece.mark_here]
+file = "mark_here.png"
 
 [piece.mark_new]
 file = "mark_new.png"
@@ -134,3 +289,57 @@ file = "mark_taken.png"
 
 [piece.mark_worn]
 file = "mark_worn.png"
+
+[piece.waypoint]
+file = "waypoint.png"
+
+[piece.edge_arrow]
+file = "edge_arrow.png"
+
+[piece.edge_arrow_down]
+file = "edge_arrow_down.png"
+
+[piece.edge_arrow_left]
+file = "edge_arrow_left.png"
+
+[piece.edge_arrow_up]
+file = "edge_arrow_up.png"
+
+[piece.ring_self]
+file = "ring_self.png"
+
+[piece.ring_ally]
+file = "ring_ally.png"
+
+[piece.ring_foe]
+file = "ring_foe.png"
+
+[piece.coin_gold]
+file = "coin_gold.png"
+
+[piece.coin_silver]
+file = "coin_silver.png"
+
+[piece.cursor]
+file = "cursor.png"
+
+[piece.cursor_drag]
+file = "cursor_drag.png"
+
+[piece.slot_ghost_weapon]
+file = "slot_ghost_weapon.png"
+
+[piece.slot_ghost_off]
+file = "slot_ghost_off.png"
+
+[piece.slot_ghost_armour]
+file = "slot_ghost_armour.png"
+
+[piece.slot_ghost_head]
+file = "slot_ghost_head.png"
+
+[piece.slot_ghost_legs]
+file = "slot_ghost_legs.png"
+
+[piece.slot_ghost_accessory]
+file = "slot_ghost_accessory.png"

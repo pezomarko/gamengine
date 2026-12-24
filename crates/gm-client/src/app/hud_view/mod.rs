@@ -157,12 +157,12 @@ pub(crate) fn build_hud(hud: &mut Hud, online: Option<&Online>, vp: glam::Mat4, 
     hud_touch(hud, &touch, s, cap);
     hud.set_layer(ui::LAYER_PLATES);
     hud_hurt(hud, hurt, w, h);
-    hud_tags(hud, vp, tags, s, cap);
+    hud_tags(hud, vp, tags, s);
     hud_pops(hud, vp, pops, s, first_person);
     hud_aim(hud, w, h, s, combo);
     let Some(o) = online else { return };
     let Some(c) = &o.client else { return };
-    hud_gun(hud, c, s, cap, line, crouched, scoped, zoom);
+    hud_gun(hud, c, s, line, crouched, scoped, zoom);
     let mut y = hud_own(hud, o, c, s, cap, line, skinned, manifest, own_name);
     if skinned {
         hud_hotbar(hud, o, c, s, cap, line, manifest);
@@ -194,10 +194,15 @@ fn next_step(o: &Online) -> Option<String> {
 
 /// As much of `text` as fits in `room` pixels.
 fn fit(hud: &Hud, s: f32, text: &str, room: f32) -> String {
+    fit_in(hud, hud.words(), s, text, room)
+}
+
+/// The same in a face.
+fn fit_in(hud: &Hud, face: hud::FaceId, s: f32, text: &str, room: f32) -> String {
     let mut out = String::new();
     for c in text.chars() {
         out.push(c);
-        if hud.width(s, &out) > room {
+        if hud.width_in(face, s, &out) > room {
             out.pop();
             break;
         }

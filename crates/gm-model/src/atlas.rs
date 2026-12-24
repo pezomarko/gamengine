@@ -21,7 +21,8 @@ pub const MAX_DENSITY: u8 = 4;
 /// A glyph's advance is written in this many parts of a dot.
 pub const ADVANCE_PARTS: f32 = 4.0;
 pub const MAX_PIECES: usize = 512;
-pub const MAX_FACES: usize = 4;
+/// The built-in face and the six of the skin (LOOK.md 2.3), and one to spare.
+pub const MAX_FACES: usize = 8;
 pub const MAX_GLYPHS: usize = 4096;
 pub const MAX_ICONS: usize = 2048;
 /// An icon's side in dots (CONTENT.md 4).
@@ -93,8 +94,9 @@ pub struct Atlas {
     pub w: u16,
     pub h: u16,
     pub pieces: HashMap<u32, Piece>,
-    /// By face id (LOOK.md 2.3: 0 the small five-by-seven face, written into the file
-    /// from the shared table so one texture draws everything; 1 text; 2 title).
+    /// By face id (LOOK.md 2.3: 0 the built-in five-by-seven face, written into the file
+    /// from the shared table so one texture draws everything; 1 text; 2 title; 3 small;
+    /// 4 head; 5 big; 6 display).
     pub faces: HashMap<u8, Face>,
     /// By key hash; every icon is `ICON` dots square (`ICON × density` texels).
     pub icons: HashMap<u32, Cell>,

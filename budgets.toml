@@ -144,6 +144,7 @@ max_steps_db = 35                     # running, and the fight: the loudest 100 
 # share, and of the 2.5 MiB (2 MiB until that day) 3,050 bytes were left (2,618,390 with the BC1
 # files, all four atlases, 354,443 of props and 45,935 of clips) while that share had megabytes.
 # Now 1,149,418 are measured, the same for both tiers; a file that is art goes to a share of [art].
+# With the skin's six faces (LOOK.md 2.3, the same night): 1,242,436.
 max_bundle_bytes = 1441792            # 1.375 MiB
 max_wear_bytes = 16777216             # 16 MiB, from 8 MiB on 2026-12-23 by the director, for the dressed bodies and the cast (measured 6,000,132 that day; what a first session may fetch of it is [art]'s): avatars/ and armour/: what is fetched a file at a time as it is first seen (the browser's model cache is 16 MiB, WEB.md 9); measured 1,340,906 (1 avatar, 8 overlays; 2026-10-14); the cuirass and the trousers are patches (.gmp, CONTENT.md 3.3) since 2026-10-15
 max_prop_gmm_bytes = 131072           # one prop, CONTENT.md 4; measured 2,240-15,830
@@ -153,10 +154,10 @@ max_prop_texture = 256                # per axis
 # times as fine is some seven times the bytes, so one cap for all four gated only the finest.
 # These are what check-look.sh reads; the single max_atlas_bytes is gone. The icon sheets to
 # come (icons*.gma) are art and count in [art], not here.
-max_atlas_bytes_1 = 262144            # ui.gma, before the first screen; measured 130,586
-max_atlas_bytes_2 = 524288            # ui2.gma, 1080p; measured 339,166
-max_atlas_bytes_3 = 917504            # ui3.gma, a phone; measured 606,322
-max_atlas_bytes_4 = 1310720           # ui4.gma, 4K; measured 863,359
+max_atlas_bytes_1 = 262144            # ui.gma, before the first screen; measured 162,438 with the six faces (130,586 before the portraits)
+max_atlas_bytes_2 = 524288            # ui2.gma, 1080p; measured 410,637 (339,166)
+max_atlas_bytes_3 = 917504            # ui3.gma, a phone; measured 731,659 (606,322)
+max_atlas_bytes_4 = 1310720           # ui4.gma, 4K; measured 1,067,461 (863,359)
 
 # The look (docs/LOOK.md 8; scripts/check-look.sh): props in hands and the skin's screens.
 [look]

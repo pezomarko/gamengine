@@ -1595,15 +1595,36 @@ name = "Antechamber"
 the = "the Antechamber"
 line = "The stair before the Warden. Venomers, and a shrine that washes venom off."
 
-[place.chamber]
+[place.threshold]
+name = "Threshold"
+the = "the Threshold"
+line = "The Dungeon's first steps: a campfire, and the squad that goes down with you."
+
+[place.warden]
 name = "Warden's Chamber"
 the = "the Warden's Chamber"
 line = "The last room. The Warden, and behind it the altar."
 
-[place.altar]
-name = "Altar"
-the = "the altar"
-line = "Where the Rite is performed."
+[place.altar_room]
+name = "Altar Room"
+the = "the Altar Room"
+line = "Behind the Warden's Chamber. The Rite is performed here."
+
+# ---------- things a goal of the journey points at (a map's gm_goal keys that are no area) ----------
+[place.shrine]
+name = "Shrine"
+the = "the shrine"
+line = "Washes every harmful effect off you."
+
+[place.well]
+name = "Well"
+the = "the well"
+line = "The middle of the Square."
+
+[place.rack]
+name = "Weapon Rack"
+the = "the weapon rack"
+line = "Take any weapon to try it in the Yard."
 
 # ---------- the stages (data-driven, INTENT 3.4): the journey map and the objective tracker ----------
 #   name      on the journey map (Title Case, with its article where it reads as a place)

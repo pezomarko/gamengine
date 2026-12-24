@@ -18,34 +18,36 @@ pub(super) fn hud_hotbar(
     let rects = hotbar_rects((w, h), s, cells.len(), items);
     let side = 40.0 * s;
     let (x0, y0) = rects.first().map_or((0.0, h - 16.0 - side), |r| (r.x, r.y));
-    // The cells without a picture show their ability's name (LOOK.md 3.4), whole and
-    // all in one size: small print when any of them is wider than a cell.
+    // The cells without a picture show their ability's name (LOOK.md 3.4), all in one
+    // face: the small one, a word a line, when any of them is wider than a cell.
     let name_room = side - 8.0 * s;
-    let name_print = if cells.iter().all(|c| hud.width(s, &c.name) <= name_room) {
-        s
+    let name_face = if cells.iter().all(|c| hud.width(s, &c.name) <= name_room) {
+        hud.words()
     } else {
-        (s * 0.5).max(1.0)
+        hud.small()
     };
+    let small = hud.small();
+    let (_, small_cap) = hud.metrics(small);
     for (i, cell) in cells.iter().enumerate() {
         let x = rects.get(i).map_or(x0, |r| r.x);
-        hud.frame(x, y0, side, side, "hotbar_cell", s, hud::PLAIN);
+        hud.frame(x, y0, side, side, "cell", s, hud::PLAIN);
         if cell.count.is_some() {
-            hud_item_cell(hud, cell, manifest, x, y0, side, s, cap);
+            hud_item_cell(hud, cell, manifest, x, y0, side, s);
         } else {
-            hud_ability_cell(hud, cell, manifest, x, y0, side, s, cap, name_print);
+            hud_ability_cell(hud, cell, manifest, x, y0, side, s, cap, name_face);
         }
-        // The key, in its tab at the top left of the cell.
-        let kw = hud.width(s, cell.key) + 4.0 * s;
-        hud.frame(
-            x - s,
-            y0 - 4.0 * s,
-            kw,
-            (cap + 4.0) * s,
-            "hotbar_key",
+        // The key, drawn as a key, on the cell's upper left corner: ink on its paper.
+        let kw = (hud.width_in(small, s, cell.key) + 8.0 * s).max(16.0 * s);
+        let (kx, ky) = (x - 4.0 * s, y0 - 5.0 * s);
+        hud.frame(kx, ky, kw, 16.0 * s, "keycap", s, hud::PLAIN);
+        hud.text_in(
+            small,
+            kx + (kw - hud.width_in(small, s, cell.key)) * 0.5,
+            ky + ((14.0 - small_cap) * 0.5).round() * s,
             s,
-            hud::PLAIN,
+            ui::palette::INK,
+            cell.key,
         );
-        hud.print(x + s, y0 - 2.0 * s, s, hud::WHITE, cell.key);
     }
     // Why the last press of an item key used nothing (MODES.md 11.3): in yellow over
     // the item cells for a second.
@@ -66,9 +68,47 @@ pub(super) fn hud_hotbar(
     hud_statuses(hud, c, manifest, s, cap, x0, y0 - 30.0 * s);
 }
 
+/// A name in a cell without a picture: in the middle, a word a line (a key's `_` parts
+/// as words), each line cut to the cell.
+fn cell_words(
+    hud: &mut Hud,
+    face: hud::FaceId,
+    at: (f32, f32),
+    side: f32,
+    s: f32,
+    ink: [f32; 4],
+    name: &str,
+) {
+    let room = side - 6.0 * s;
+    let (line, cap) = hud.metrics(face);
+    let mut lines: Vec<String> = Vec::new();
+    for word in name.split(['_', ' ']).filter(|w| !w.is_empty()) {
+        match lines.last_mut() {
+            Some(last) if hud.width_in(face, s, &format!("{last} {word}")) <= room => {
+                last.push(' ');
+                last.push_str(word);
+            }
+            _ => lines.push(word.to_string()),
+        }
+    }
+    lines.truncate(((side - 6.0 * s) / (line * s)).floor().max(1.0) as usize);
+    let top = at.1 + (side - (lines.len() as f32 - 1.0) * line * s - cap * s) * 0.5;
+    for (i, l) in lines.iter().enumerate() {
+        let shown = fit_in(hud, face, s, l, room);
+        let tw = hud.width_in(face, s, &shown);
+        hud.text_in(
+            face,
+            at.0 + (side - tw) * 0.5,
+            (top + i as f32 * line * s).round(),
+            s,
+            ink,
+            &shown,
+        );
+    }
+}
+
 /// An item cell (LOOK.md 3.2): its stack's icon or name and the count; bare when
 /// nothing is set on it or none is carried, and the sweep while it is used.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn hud_item_cell(
     hud: &mut Hud,
     cell: &HotbarCell,
@@ -77,7 +117,6 @@ pub(super) fn hud_item_cell(
     y0: f32,
     side: f32,
     s: f32,
-    cap: f32,
 ) {
     let Some(count) = cell.count else { return };
     if cell.state == "empty" {
@@ -90,38 +129,27 @@ pub(super) fn hud_item_cell(
     let drawn = icon
         .as_deref()
         .is_some_and(|k| hud.icon(x + 4.0 * s, y0 + 4.0 * s, inner, k, hud::PLAIN));
+    let small = hud.small();
     if !drawn {
-        let print = (s * 0.5).max(1.0);
-        let mut short = cell.name.clone();
-        while hud.width(print, &short) > inner && short.pop().is_some() {}
-        let tw = hud.width(print, &short);
-        hud.print(
-            x + (side - tw) * 0.5,
-            y0 + (side - cap * print) * 0.5 - 3.0 * s,
-            print,
+        cell_words(
+            hud,
+            small,
+            (x, y0 - 3.0 * s),
+            side,
+            s,
             hud::WHITE,
-            &short,
+            &cell.name,
         );
     }
     let n = format!("×{count}");
-    let tw = hud.width(s, &n);
-    hud.print(
-        x + side - tw - 3.0 * s + 1.0,
-        y0 + side - (cap + 2.0) * s + 1.0,
-        s,
-        hud::SHADE,
-        &n,
-    );
-    hud.print(
-        x + side - tw - 3.0 * s,
-        y0 + side - (cap + 2.0) * s,
-        s,
-        hud::WHITE,
-        &n,
-    );
+    let (_, small_cap) = hud.metrics(small);
+    let tw = hud.width_in(small, s, &n);
+    let (nx, ny) = (x + side - tw - 4.0 * s, y0 + side - (small_cap + 4.0) * s);
+    hud.text_in(small, nx + s, ny + s, s, ui::palette::OAK_DEEP, &n);
+    hud.text_in(small, nx, ny, s, hud::WHITE, &n);
     if cell.state == "using" {
         let centre = Vec2::new(x + side * 0.5, y0 + side * 0.5);
-        hud.wedge(centre, side * 0.72, cell.ready, 1.0, [0.0, 0.0, 0.0, 0.62]);
+        hud.wedge(centre, side * 0.72, cell.ready, 1.0, ui::SHADE);
     }
 }
 
@@ -138,7 +166,7 @@ pub(super) fn hud_ability_cell(
     side: f32,
     s: f32,
     cap: f32,
-    name_print: f32,
+    name_face: hud::FaceId,
 ) {
     let icon = manifest
         .and_then(|m| m.ability(&cell.ability))
@@ -152,36 +180,19 @@ pub(super) fn hud_ability_cell(
         .as_deref()
         .is_some_and(|k| hud.icon(x + 4.0 * s, y0 + 4.0 * s, inner, k, tint));
     if !drawn {
-        // A name of two words stands on two lines before a letter of it is cut
-        // (WORDS.md 3.3: a hotbar label wraps at the space).
-        let print = name_print;
-        let lines = name_lines(&cell.name, |text| hud.width(print, text) <= inner);
-        let step = (cap + 2.0) * print;
-        let top = y0 + (side - step * lines.len() as f32) * 0.5;
         let ink = if tint == hud::PLAIN {
             hud::WHITE
         } else {
             hud::DIM
         };
-        for (i, text) in lines.iter().enumerate() {
-            let mut short = text.clone();
-            while hud.width(print, &short) > inner && short.pop().is_some() {}
-            let tw = hud.width(print, &short);
-            hud.print(
-                x + (side - tw) * 0.5,
-                top + step * i as f32,
-                print,
-                ink,
-                &short,
-            );
-        }
+        cell_words(hud, name_face, (x, y0), side, s, ink, &cell.name);
     }
     match cell.state {
         "cooling" => {
             // The dark sweep, clockwise from twelve, over what is left; the seconds
             // when more than one.
             let centre = Vec2::new(x + side * 0.5, y0 + side * 0.5);
-            hud.wedge(centre, side * 0.72, cell.ready, 1.0, [0.0, 0.0, 0.0, 0.62]);
+            hud.wedge(centre, side * 0.72, cell.ready, 1.0, ui::SHADE);
             if cell.left_secs >= 1.0 {
                 let t = format!("{:.0}", cell.left_secs.ceil());
                 let tw = hud.width(s, &t);
@@ -204,7 +215,7 @@ pub(super) fn hud_ability_cell(
             );
         }
         "active" => {
-            let rim = [1.0, 0.85, 0.3, 1.0];
+            let rim = hud::YELLOW;
             hud.rect(x, y0, side, s, rim);
             hud.rect(x, y0 + side - s, side, s, rim);
             hud.rect(x, y0, s, side, rim);
@@ -222,21 +233,8 @@ pub(super) fn hud_ability_cell(
             x + side - tw - 3.0 * s,
             y0 + side - (cap + 2.0) * s,
             s,
-            [1.0, 0.85, 0.3, 1.0],
+            hud::YELLOW,
             numeral,
         );
     }
-}
-
-/// A cell's name as the lines it is printed on: whole on one where it fits, else broken
-/// at the space that leaves the two halves most alike ("Seal of" / "Silence").
-pub(super) fn name_lines(name: &str, fits: impl Fn(&str) -> bool) -> Vec<String> {
-    if fits(name) || !name.contains(' ') {
-        return vec![name.to_string()];
-    }
-    let spaces = name.match_indices(' ').map(|(i, _)| i);
-    let at = spaces
-        .min_by_key(|i| (*i as isize - (name.len() - i - 1) as isize).abs())
-        .unwrap_or(0);
-    vec![name[..at].to_string(), name[at + 1..].to_string()]
 }

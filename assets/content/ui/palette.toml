@@ -1,0 +1,72 @@
+# The palette (LOOK.md 2.1): every colour of the interface, once. `scripts/dev/skin-gen.py`
+# draws the skin's pieces from it and a test of the client (`ui::theme`) holds the theme's
+# constants to it and computes the contrast of every ink on every ground it may stand on
+# (4.5 to 1 at the least). `#rrggbb`, or `#rrggbbaa` where it is seen through.
+#
+# The rule: wood holds your things, paper is the game speaking.
+
+# Wood: windows, the HUD's plates, cells, buttons.
+oak = "#241a14"            # a window's body
+oak_deep = "#15100d"       # wells, tracks, a window's bar, the outer line of everything on wood
+oak_rise = "#35271d"       # a raised button, a segment
+oak_line = "#4d3a2b"       # hairlines on wood
+pit = "#0c0907"            # the line inside a well, a pressed button's lip
+plate = "#1b1410f0"        # every plate over the world: 94% (over the brightest sky #1d1e1d)
+tooltip = "#1b1410"        # the same, opaque
+rise_top = "#46352a"       # the lit upper edge of a button
+hot = "#45342a"            # a button under the pointer
+hot_top = "#574236"
+off_fill = "#201812"       # a button that is off
+off_line = "#382b20"       # its line; a locked cell's
+row_on = "#3a2c1f"         # the picked row of a list
+
+# Metal: frames and focus.
+bronze = "#a8853f"
+bronze_hi = "#e3c57a"
+bronze_lo = "#5e4520"
+gold = "#f3cf6a"           # titles on wood, focus, the lead button, the next cell
+gold_hot = "#f8dc8a"       # the lead button under the pointer
+gold_foot = "#c9a13f"      # its foot
+lead_off = "#a38d58"       # the lead button, off (the mockups' #8f7b4c held ink at 3.9 to 1)
+lead_off_line = "#b39d68"
+
+# Words on wood.
+bone = "#f4ecdb"           # 14.5 on oak
+dim = "#c2b49c"            # 8.4
+off = "#a39480"            # 5.8: what is off or locked
+good = "#7cc25e"           # 7.9: a gain
+bad = "#ee7060"            # 5.8: a loss (the mockups' #e5604f was 3.9 on a picked row)
+
+# Paper: cards, banners, the map, the tracker.
+paper = "#eadfc4"
+paper_shade = "#dccfae"    # an inset on a card
+paper_edge = "#b9a57c"     # a card's rule; a key cap's foot
+ink = "#2a2018"            # 12.0 on paper
+ink_dim = "#5a4b39"        # 6.3
+ink_off = "#665743"        # 5.3; 4.5 on the shade
+ink_red = "#9a2a1f"        # 5.8: section heads, warnings, what is picked
+ink_green = "#296427"      # 5.4: done (the mockups' #2c6a2a was 4.2 on the shade)
+bar_paper = "#b9aa88"      # a bar's track on a card
+
+# Signals.
+hp = "#c9372c"
+st = "#e0b83a"
+mp = "#3f86d6"
+foe = "#a8493f"            # a foe's frame
+foe_lo = "#5e2520"
+ally = "#2d5d8f"           # an ally's tag and ring
+good_lo = "#3d6a30"        # the line under `good` on a worn slot
+shine = "#ffffff38"        # the lit upper edge of a bar's fill: 22%
+shade = "#0c080673"        # behind a window: 45%
+shade_deep = "#0c0806b8"   # behind a card, over a cooling cell: 72%
+ghost = "#3d2f24"          # the silhouette in an empty place
+silver = "#c9cdd2"
+silver_lo = "#6c7078"
+
+# The six elements: rims and rings only, always beside the element's picture and name.
+fire = "#e5632a"
+water = "#3f8fd6"
+grass = "#5daa46"
+electric = "#e8cc3a"
+ground = "#a8834f"
+air = "#8fcfc8"

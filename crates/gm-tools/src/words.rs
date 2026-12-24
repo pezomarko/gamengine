@@ -348,6 +348,24 @@ mod tests {
                 } else if let Some(t) = value(line, "text") {
                     sign = Some(t);
                 } else if line.trim() == "}" {
+                    // A goal of the journey points at a place, a stage, somebody of the
+                    // town, or the way to another zone (`to:dungeon`).
+                    if class == "gm_goal" {
+                        let goal = key.take().unwrap_or_default();
+                        named += 1;
+                        let known = match goal.strip_prefix("to:") {
+                            Some(zone) => gm_words::find("place", zone, "name").is_some(),
+                            None => ["place", "stage", "person"]
+                                .iter()
+                                .any(|family| gm_words::find(family, &goal, "name").is_some()),
+                        };
+                        assert!(
+                            known,
+                            "{}: the goal {goal:?} has no word (place, stage or person)",
+                            path.display()
+                        );
+                        continue;
+                    }
                     let place = match class.as_str() {
                         "gm_area" => key.take(),
                         // A zone's signs name places; a tool's demonstration map
@@ -382,6 +400,73 @@ mod tests {
             named >= 8,
             "the town alone names eight areas; found {named}"
         );
+    }
+
+    /// The skin's Title and Big faces hold letters, digits and a few marks
+    /// (`content::Chars::Fixed`), its Display face fewer (`Headline`): a string set in
+    /// them must stay inside. Which screen sets which string in which face the table does
+    /// not know; held here are the keys that are names and titles by their place in the
+    /// table, and the game's own name to the headline's set.
+    #[test]
+    fn names_and_titles_stay_inside_the_title_faces() {
+        use crate::content::{Chars, charset};
+        const TITLES: &[&str] = &[
+            "game.name",
+            "*.title",
+            "*.title_*",
+            "*_title",
+            "ability.*.name",
+            "item.*.name",
+            "material.*.name",
+            "body.*.name",
+            "creature.*.name",
+            "person.*.name",
+            "companion.*.name",
+            "place.*.name",
+            "stage.*.name",
+            "stage.*.done",
+            "status.*.name",
+            "element.*.name",
+            "style.*.name",
+            "trial.*.name",
+            "cell.*.name",
+            "layer.*.name",
+            "attribute.*.name",
+            "attribute.*.short",
+            "stat.*.name",
+            "pool.*",
+        ];
+        let text = std::fs::read_to_string(Path::new(WORDS).join("en.toml")).unwrap();
+        let fixed = charset(Chars::Fixed);
+        let headline = charset(Chars::Headline);
+        let mut judged = 0;
+        for (key, text) in source::flatten(&text).unwrap() {
+            if !TITLES.iter().any(|pattern| lint::glob(pattern, &key)) {
+                continue;
+            }
+            judged += 1;
+            // A placeholder is filled with a name, which is judged under its own key.
+            let mut plain = String::new();
+            let mut rest = text.as_str();
+            while let Some(open) = rest.find('{') {
+                plain.push_str(&rest[..open]);
+                rest = rest[open..]
+                    .find('}')
+                    .map_or("", |close| &rest[open + close + 1..]);
+            }
+            plain.push_str(rest);
+            let set = if key == "game.name" {
+                &headline
+            } else {
+                &fixed
+            };
+            let strange: String = plain.chars().filter(|c| !set.contains(c)).collect();
+            assert!(
+                strange.is_empty(),
+                "{key} = {text:?}: {strange:?} is in no title face"
+            );
+        }
+        assert!(judged > 250, "{judged} names and titles");
     }
 
     #[test]

@@ -200,21 +200,3 @@ fn the_item_cells_follow_the_abilities_a_gap_apart() {
     let plain = hotbar_rects((1280.0, 720.0), s, 7, 0);
     assert_eq!(plain[6].x - plain[5].x, step);
 }
-
-/// A name that does not fit its cell is broken at a space, never cut while it has one.
-#[test]
-fn a_cell_s_name_wraps_at_the_space_that_halves_it() {
-    use super::bar::name_lines;
-    let narrow = |text: &str| text.len() <= 8;
-    assert_eq!(name_lines("Parry", narrow), ["Parry"]);
-    assert_eq!(name_lines("Ember Flick", narrow), ["Ember", "Flick"]);
-    assert_eq!(
-        name_lines("Seal of Silence", narrow),
-        ["Seal of", "Silence"]
-    );
-    assert_eq!(
-        name_lines("Mighty Strike", |t| t.len() <= 20),
-        ["Mighty Strike"]
-    );
-    assert_eq!(name_lines("Thunderclap", narrow), ["Thunderclap"]);
-}
