@@ -14,6 +14,8 @@
 //! - [`manifest`]: what the content bundle holds (`manifest.gmc`, CONTENT.md 5.2).
 //! - [`patch`]: a cloth patch over a body's atlas (`.gmp`, LOOK.md 6.6) and the composite.
 //! - [`worldpack`]: the world's tiles (`.gmt`) and their index (`world.gmw`, CONTENT.md 15).
+//! - [`sound`]: the sound's patches, rendered and pinned (SOUND.md 2), whose names the content
+//!   check knows (FEEL.md 4).
 //!
 //! Small on purpose: the client links this crate, and nothing here parses an upload. Uploads
 //! are `gm-ingest`'s business, in a worker process of the hub.
@@ -36,6 +38,7 @@ pub mod raster;
 pub mod report;
 pub mod rig;
 pub mod smallfont;
+pub mod sound;
 pub mod worldpack;
 
 pub use format::{Model, ModelError, ModelId, Vertex, id_from_hex, id_hex, limits, model_id};

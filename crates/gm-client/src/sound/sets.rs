@@ -1,0 +1,499 @@
+//! The sound sets as the client hears them (SOUND.md 2.1, FEEL.md 4): the manifest's sets,
+//! resolved for the zone's pack (by its abilities' keys) and the own kit (by its slots), and
+//! for each beat the line of the ability a body is acting: its row's own set, else the set of
+//! the verb that makes the beat (`verb/<verb>`, today's sound). A client without a manifest
+//! knows no set and hears no ability's beat (CONTENT.md 1.4).
+
+use gm_core::build::{ContentPack, Kit, script_duration};
+use gm_core::vocab::Verb;
+use gm_model::manifest::Manifest;
+use gm_model::sound::{BEATS, Beat, Cue, RATE, VERBS, samples, verb_index};
+
+/// The verbs, as `gm_model::sound::VERBS` counts them.
+pub const MELEE: u8 = 0;
+pub const PROJECTILE: u8 = 1;
+pub const AREA: u8 = 2;
+pub const MOVE: u8 = 4;
+pub const GUARD: u8 = 5;
+
+/// A line as the client plays it: its pitch is the step to play (a charge's worked out).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Line {
+    pub cue: Cue,
+    pub pitch: f32,
+    charge: bool,
+    pub vary: f32,
+    pub gain: f32,
+    pub most: u8,
+    /// The second patch: its patch, pitch and gain.
+    pub layer: Option<(Cue, f32, f32)>,
+    /// Which set's which beat it is: what `most` counts by (never 0).
+    pub group: u16,
+}
+
+/// What the client knows of an ability of the zone's pack: its row's own set, the verb of
+/// its first step, the ticks its script runs when it is a cast (0 for a blow).
+#[derive(Clone, Copy, Debug)]
+struct Known {
+    set: Option<u16>,
+    verb: u8,
+    cast: u32,
+}
+
+/// Whose a beat is: an ability of the zone's pack (`acting`: its id, from 1), a slot of the
+/// own kit, or nobody known (the wire names no ability with a dash or a parry).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Of {
+    Pack(u16),
+    Kit(u8),
+    Unknown,
+}
+
+impl Of {
+    /// A sample's `acting`: 0 is nobody.
+    pub fn acting(id: u16) -> Of {
+        if id == 0 { Of::Unknown } else { Of::Pack(id) }
+    }
+}
+
+/// The verb a beat is heard by when its ability's row names no set: the verb of the thing
+/// that makes it (a swing, a bolt, an area, a dash, a guard), or the ability's own first
+/// verb (a cast, the word of a hit) and this one when the ability is not known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Maker {
+    Verb(u8),
+    First(u8),
+}
+
+/// The sets a client knows, and what it knows of the pack and its own kit.
+#[derive(Clone, Debug, Default)]
+pub struct Book {
+    /// Every set's lines, by beat.
+    sets: Vec<[Option<Line>; BEATS]>,
+    /// The set of each verb (`verb/<verb>`).
+    verbs: [Option<u16>; VERBS.len()],
+    /// The zone's pack, by `acting - 1`.
+    pack: Vec<Known>,
+    /// The own kit's slots: the pack's id of each.
+    kit: Vec<u16>,
+    /// The own kit's guard (its parry's slot).
+    guard: Option<u8>,
+}
+
+impl Book {
+    /// The manifest's sets, resolved for the zone's pack when there is one. Lines that name a
+    /// beat or a patch this client does not know are left out: it plays what it knows.
+    pub fn new(manifest: Option<&Manifest>, pack: Option<&ContentPack>) -> Book {
+        let mut book = Book::default();
+        let Some(m) = manifest else {
+            return book;
+        };
+        for (i, set) in m.sounds.iter().enumerate() {
+            let mut lines = [None; BEATS];
+            for l in &set.lines {
+                let (Some(beat), Some(cue)) = (Beat::named(&l.beat), Cue::named(&l.patch)) else {
+                    continue;
+                };
+                if cue.is_loop() {
+                    continue;
+                }
+                let layer = l.layer.as_ref().and_then(|y| {
+                    Cue::named(&y.patch)
+                        .filter(|c| !c.is_loop())
+                        .map(|c| (c, y.pitch, y.gain))
+                });
+                lines[beat as usize] = Some(Line {
+                    cue,
+                    pitch: l.pitch,
+                    charge: l.charge,
+                    vary: l.vary,
+                    gain: l.gain,
+                    most: l.most,
+                    layer,
+                    group: (i * BEATS + beat as usize + 1).min(u16::MAX as usize) as u16,
+                });
+            }
+            book.sets.push(lines);
+        }
+        let index = |key: &str| m.sounds.iter().position(|s| s.key == key).map(|i| i as u16);
+        for (v, name) in VERBS.iter().enumerate() {
+            book.verbs[v] = index(&format!("verb/{name}"));
+        }
+        if let Some(pack) = pack {
+            book.pack = pack
+                .abilities
+                .iter()
+                .map(|d| {
+                    let first = d.ability.steps.first().map(|s| &s.verb);
+                    Known {
+                        set: m
+                            .ability(&d.key)
+                            .and_then(|a| a.sound.as_deref())
+                            .and_then(index),
+                        verb: first.map_or(PROJECTILE, |v| verb_index(v) as u8),
+                        cast: match first {
+                            Some(Verb::MeleeArc(_)) => 0,
+                            _ => script_duration(&d.ability),
+                        },
+                    }
+                })
+                .collect();
+        }
+        book
+    }
+
+    /// The own kit, by the pack's ids of its slots; cheap when it has not changed.
+    pub fn kit(&mut self, kit: &Kit) {
+        if !self
+            .kit
+            .iter()
+            .copied()
+            .eq(kit.abilities.iter().map(|a| a.id.0))
+        {
+            self.kit = kit.abilities.iter().map(|a| a.id.0).collect();
+        }
+        self.guard = kit.guard;
+    }
+
+    /// The own kit's guard slot.
+    pub fn guard(&self) -> Option<u8> {
+        self.guard
+    }
+
+    fn known(&self, of: Of) -> Option<&Known> {
+        let id = match of {
+            Of::Pack(id) => id,
+            Of::Kit(slot) => *self.kit.get(slot as usize)?,
+            Of::Unknown => return None,
+        };
+        self.pack.get((id as usize).checked_sub(1)?)
+    }
+
+    /// The verb of an ability's first step, when the client knows the ability.
+    pub fn verb(&self, of: Of) -> Option<u8> {
+        self.known(of).map(|k| k.verb)
+    }
+
+    /// The line `beat` plays for `of`, from its row's set, else from the set of the verb
+    /// that makes it; a charge's pitch is the patch's length over the cast's (`dt` a tick's
+    /// seconds), 1 for what is no cast.
+    pub fn line(&self, of: Of, beat: Beat, maker: Maker, dt: f32) -> Option<Line> {
+        let known = self.known(of);
+        let set = match known.and_then(|k| k.set) {
+            Some(set) => set,
+            None => {
+                let verb = match maker {
+                    Maker::Verb(v) => v,
+                    Maker::First(otherwise) => known.map_or(otherwise, |k| k.verb),
+                };
+                (*self.verbs.get(verb as usize)?)?
+            }
+        };
+        let mut line = (*self.sets.get(set as usize)?.get(beat as usize)?)?;
+        if line.charge {
+            let cast = known.map_or(0, |k| k.cast) as f32 * dt;
+            line.pitch = if cast > 0.0 {
+                samples(&line.cue.patch()) as f32 / RATE as f32 / cast
+            } else {
+                1.0
+            };
+        }
+        Some(line)
+    }
+
+    /// The sets of the committed bundle, for tests: what a client reads at start.
+    #[cfg(test)]
+    pub fn shipped(pack: Option<&ContentPack>) -> Book {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/built/content/manifest.gmc"
+        );
+        let bytes = std::fs::read(path).expect("the committed bundle's manifest");
+        let m = Manifest::decode(&bytes).expect("a manifest this client reads");
+        Book::new(Some(&m), pack)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::Vec3;
+    use gm_core::sim::{Action, anim, test_content};
+    use gm_core::tick::TickRate;
+    use gm_model::manifest::{SoundLayer, SoundLine, SoundSetEntry};
+
+    use super::*;
+    use crate::sound::cues::{Heard, Kind, OwnNow, Sample, Scene};
+    use crate::sound::{Listener, Sound};
+
+    const DT: f32 = 1.0 / 64.0;
+
+    fn line(beat: &str, patch: &str, pitch: f32, gain: f32) -> SoundLine {
+        SoundLine {
+            beat: beat.into(),
+            patch: patch.into(),
+            pitch,
+            gain,
+            ..Default::default()
+        }
+    }
+
+    /// Test content (as the repository's tests make theirs, no real row changed): the
+    /// committed bundle's manifest, with the Sword's row naming a set of its own whose strike
+    /// is the parry's clang at 1.5 and 0.6, the Firebolt's one whose cast is a charge and
+    /// whose release is a chime at 0.75 and 0.4 with a dash under it, and the Hammer's none.
+    fn own_sets() -> Manifest {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/built/content/manifest.gmc"
+        );
+        let mut m = Manifest::decode(&std::fs::read(path).unwrap()).unwrap();
+        m.sounds.push(SoundSetEntry {
+            key: "test/blade".into(),
+            lines: vec![line("strike", "parry", 1.5, 0.6)],
+        });
+        m.sounds.push(SoundSetEntry {
+            key: "test/bolt".into(),
+            lines: vec![
+                SoundLine {
+                    charge: true,
+                    ..line("cast", "cast", 1.0, 0.5)
+                },
+                SoundLine {
+                    layer: Some(SoundLayer {
+                        patch: "dash".into(),
+                        pitch: 1.2,
+                        gain: 0.3,
+                    }),
+                    ..line("release", "chime", 0.75, 0.4)
+                },
+            ],
+        });
+        for (key, set) in [("sword", "test/blade"), ("firebolt", "test/bolt")] {
+            m.abilities
+                .iter_mut()
+                .find(|a| a.key == key)
+                .expect("a row of the content")
+                .sound = Some(set.into());
+        }
+        m
+    }
+
+    fn body(id: u32, tick: u32, x: f32, stance: u8, acting: u16) -> Sample {
+        Sample {
+            id,
+            kind: Kind::Body,
+            tick,
+            pos: Vec3::new(x, 0.0, 24.0),
+            anim: stance,
+            on_ground: true,
+            owner: 0,
+            harmful: false,
+            dir: Vec3::ZERO,
+            shot: 0,
+            acting,
+            def: 0,
+        }
+    }
+
+    fn played(h: &[Heard]) -> Vec<(Cue, f32, f32, f32, bool)> {
+        h.iter()
+            .map(|h| (h.cue, h.pitch, h.vary, h.gain, h.layer))
+            .collect()
+    }
+
+    /// FEEL.md 4, SOUND.md 2.1 (AP5's proof): a row that names a set of its own is heard by
+    /// it. Another body's strike plays that set's patch at that set's pitch and gain, and so
+    /// does the own body's; a cast's charge is the patch's length over the cast's; a bolt's
+    /// release is its set's line with its layer; a row that names none (the Hammer) is heard
+    /// by its verb's set, as before.
+    #[test]
+    fn a_row_that_names_a_set_is_heard_by_it() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).expect("in the test pack") + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&own_sets()), Some(&pack));
+        let o = Vec3::ZERO;
+        // Another body's Sword: its strike is the set's clang, unvaried.
+        s.sample(body(2, 1, 300.0, anim::IDLE, 0));
+        s.sample(body(2, 2, 300.0, anim::WINDUP, id("sword")));
+        s.sample(body(2, 3, 300.0, anim::SWING, id("sword")));
+        assert_eq!(played(&s.take(o)), [(Cue::Parry, 1.5, 0.0, 0.6, false)]);
+        // A Hammer's strike: the melee arc's set, today's swing varied by 8%.
+        s.sample(body(3, 1, 300.0, anim::IDLE, 0));
+        s.sample(body(3, 2, 300.0, anim::WINDUP, id("hammer")));
+        s.sample(body(3, 3, 300.0, anim::SWING, id("hammer")));
+        assert_eq!(played(&s.take(o)), [(Cue::Swing, 1.0, 0.08, 1.0, false)]);
+        // A caster's Firebolt: the cast's charge ends on its release (the cast patch's 0.3 s
+        // over the script's ticks), then its bolt's release, the chime and the dash under it.
+        let ticks = script_duration(&pack.abilities[id("firebolt") as usize - 1].ability);
+        let charge = samples(&Cue::Cast.patch()) as f32 / RATE as f32 / (ticks as f32 * DT);
+        s.sample(body(4, 1, 0.0, anim::IDLE, 0));
+        s.sample(body(4, 2, 0.0, anim::CAST, id("firebolt")));
+        assert_eq!(played(&s.take(o)), [(Cue::Cast, charge, 0.0, 0.5, false)]);
+        assert!(
+            charge > 1.0,
+            "a 300 ms patch over a cast of {ticks} ticks: {charge}"
+        );
+        s.sample(body(4, 2 + ticks, 0.0, anim::IDLE, 0));
+        s.sample(Sample {
+            kind: Kind::Projectile,
+            owner: 4,
+            harmful: true,
+            dir: Vec3::X,
+            ..body(40, 2 + ticks, 300.0, 0, 0)
+        });
+        assert_eq!(
+            played(&s.take(o)),
+            [
+                (Cue::Chime, 0.75, 0.0, 0.4, false),
+                (Cue::Dash, 1.2, 0.0, 0.3, true)
+            ]
+        );
+        // The own body's Sword, at its strike: the same set.
+        let sheet = test_content::phase2_sheet(TickRate::COMBAT);
+        s.book.kit(&sheet.kit);
+        let slot = sheet.kit.primary.expect("a primary");
+        let me = OwnNow {
+            id: 1,
+            pos: Vec3::ZERO,
+            on_ground: true,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        };
+        s.own(0.0, me, &[], &[]);
+        let swing = Action::Swing {
+            ability: slot,
+            step: 0,
+            active_from: 20,
+            active_until: 24,
+        };
+        s.own(0.1, me, &[], &[(10, swing)]);
+        s.predicted(20, Some(slot));
+        assert_eq!(played(&s.take(o)), [(Cue::Parry, 1.5, 0.0, 0.6, false)]);
+    }
+
+    /// The same through the mixer: the voice the trace names is the set's patch at the set's
+    /// pitch, and its gain in each ear the distance's times the set's.
+    #[test]
+    fn a_set_s_pitch_and_gain_reach_the_voice() {
+        let dir = std::env::temp_dir().join(format!("gm-sets-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pack = test_content::pack(TickRate::COMBAT);
+        let sword = pack.find("sword").unwrap() + 1;
+        let mut sound = Sound::new(70, true, Some(dir.join("s.wav")));
+        sound.trace_into(&dir.join("s.tsv")).unwrap();
+        sound.set_rate(DT);
+        sound.know(Some(&own_sets()), Some(&pack));
+        let listener = Listener {
+            pos: Vec3::ZERO,
+            yaw: 0.0,
+        };
+        let at = Vec3::new(256.0, 0.0, 0.0);
+        sound.scene.sample(body(2, 1, at.x, anim::IDLE, 0));
+        sound.scene.sample(body(2, 2, at.x, anim::WINDUP, sword));
+        sound.scene.sample(body(2, 3, at.x, anim::SWING, sword));
+        sound.end_frame(0.016, listener);
+        sound.finish().unwrap();
+        let trace = std::fs::read_to_string(dir.join("s.tsv")).unwrap();
+        let v: Vec<&str> = trace.lines().nth(1).expect("a voice").split('\t').collect();
+        let (left, right) =
+            crate::sound::ears(listener, Some(Vec3::new(at.x, 0.0, 24.0))).expect("in hearing");
+        assert_eq!((v[4], v[5], v[6]), ("stance", "parry", "1.5"), "{trace}");
+        assert_eq!(v[7].parse::<f32>().unwrap(), left * 0.6);
+        assert_eq!(v[8].parse::<f32>().unwrap(), right * 0.6);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A charge over a cast of one tick (Quickening's, 1/64 s) would be a step of 19: it is
+    /// played at the mixer's 4 in both builds, as the trace says.
+    #[test]
+    fn a_step_past_the_mixer_s_is_its_four() {
+        let dir = std::env::temp_dir().join(format!("gm-charge-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pack = test_content::pack(TickRate::COMBAT);
+        let haste = pack.find("haste").unwrap() + 1;
+        let mut m = own_sets();
+        m.sounds.push(SoundSetEntry {
+            key: "test/quick".into(),
+            lines: vec![SoundLine {
+                charge: true,
+                ..line("cast", "cast", 1.0, 1.0)
+            }],
+        });
+        m.abilities
+            .iter_mut()
+            .find(|a| a.key == "haste")
+            .unwrap()
+            .sound = Some("test/quick".into());
+        let book = Book::new(Some(&m), Some(&pack));
+        let line = book
+            .line(Of::Pack(haste), Beat::Cast, Maker::First(PROJECTILE), DT)
+            .unwrap();
+        assert!(line.pitch > 4.0, "{}", line.pitch);
+        let mut sound = Sound::new(70, true, Some(dir.join("c.wav")));
+        sound.trace_into(&dir.join("c.tsv")).unwrap();
+        sound.set_rate(DT);
+        sound.know(Some(&m), Some(&pack));
+        sound.scene.sample(body(2, 1, 100.0, anim::IDLE, 0));
+        sound.scene.sample(body(2, 2, 100.0, anim::CAST, haste));
+        let listener = Listener {
+            pos: Vec3::ZERO,
+            yaw: 0.0,
+        };
+        sound.end_frame(0.016, listener);
+        sound.finish().unwrap();
+        let trace = std::fs::read_to_string(dir.join("c.tsv")).unwrap();
+        let v: Vec<&str> = trace.lines().nth(1).expect("a voice").split('\t').collect();
+        assert_eq!((v[5], v[6]), ("cast", "4"), "{trace}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// SOUND.md 2.1's `most`: of a line that says it, at most that many start in a frame, the
+    /// nearest, each with its layer; other cues are not counted against it.
+    #[test]
+    fn a_line_s_most_keeps_the_nearest() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let sword = pack.find("sword").unwrap() + 1;
+        let mut m = own_sets();
+        m.sounds
+            .iter_mut()
+            .find(|s| s.key == "test/blade")
+            .unwrap()
+            .lines[0] = SoundLine {
+            most: 2,
+            layer: Some(SoundLayer {
+                patch: "blip".into(),
+                pitch: 1.0,
+                gain: 0.5,
+            }),
+            ..line("strike", "parry", 1.5, 0.6)
+        };
+        let mut s = Scene::new(DT);
+        s.book = Book::new(Some(&m), Some(&pack));
+        // Four swordsmen strike in one frame at 100 to 400 units, and a hammer at 500.
+        for (i, x) in [400.0, 100.0, 300.0, 200.0].into_iter().enumerate() {
+            let id = 10 + i as u32;
+            s.sample(body(id, 1, x, anim::WINDUP, sword));
+            s.sample(body(id, 2, x, anim::SWING, sword));
+        }
+        let hammer = pack.find("hammer").unwrap() + 1;
+        s.sample(body(20, 1, 500.0, anim::WINDUP, hammer));
+        s.sample(body(20, 2, 500.0, anim::SWING, hammer));
+        let heard = s.take(Vec3::ZERO);
+        let at: Vec<(Cue, f32)> = heard
+            .iter()
+            .map(|h| (h.cue, h.at.map_or(0.0, |p| p.x)))
+            .collect();
+        assert_eq!(
+            at,
+            [
+                (Cue::Parry, 100.0),
+                (Cue::Blip, 100.0),
+                (Cue::Parry, 200.0),
+                (Cue::Blip, 200.0),
+                (Cue::Swing, 500.0)
+            ]
+        );
+    }
+}

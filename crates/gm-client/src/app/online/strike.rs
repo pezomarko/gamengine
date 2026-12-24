@@ -29,6 +29,14 @@ use crate::sound::cues::{OwnNow, Scene};
 use crate::sound::read_tracks;
 use crate::sound::synth::Cue;
 
+/// A scene that hears as a client with the committed bundle does (SOUND.md 2.1): every
+/// ability's beat by the verbs' sets.
+fn heard_scene(dt: f32) -> Scene {
+    let mut scene = Scene::new(dt);
+    scene.book = crate::sound::sets::Book::shipped(None);
+    scene
+}
+
 /// The frame rates the blow is drawn at.
 const FPS: [f32; 3] = [30.0, 60.0, 144.0];
 /// The update bands (PROTOCOL.md 5), by the body's distance from the eye: every tick to
@@ -265,8 +273,12 @@ fn blow_ticks(ability: &gm_core::vocab::Ability) -> (u32, u32, u32) {
     }
 }
 
+/// The combo counter as the HUD keeps it (`Scene::combo`): blows, and when the last was.
+type Combo = (u32, Option<Instant>);
+
 /// The client's frame step for the zone's words (`App::told`): what is due at the render
-/// tick `t`, shown in its forms and handed to the sound.
+/// tick `t`, shown in its forms (the combo counter among them) and handed to the sound.
+#[allow(clippy::too_many_arguments)]
 fn told_step(
     told: &mut Told,
     t: f32,
@@ -275,11 +287,13 @@ fn told_step(
     own: OwnSpot,
     effects: &mut Effects,
     scene: &mut Scene,
+    combo: &mut Combo,
 ) {
     let hold = gm_net::bands::band_interval(rate, f32::INFINITY);
     let stance = |id: u32| others.iter().find(|e| e.id == id).map(|e| e.anim);
     let due = told.due(t, OWN_ID, hold, stance, |at| effects.inbound(at));
     for w in due {
+        *combo = combo_counted(*combo, &w, OWN_ID, Instant::now());
         if let Some(s) = show_hit(w, OWN_ID, own, others, effects) {
             scene.struck(s);
         }
@@ -322,6 +336,8 @@ struct Found {
     shown: Shown,
     unsampled: bool,
     strike: u32,
+    /// The combo counter at the end: another's blow never counts.
+    counted: u32,
 }
 
 /// One case of another body: its blow sampled in its band with the phase of its id, drawn
@@ -372,11 +388,12 @@ fn other_case(o: &Other) -> Found {
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
     let mut effects = Effects::default();
-    let mut scene = Scene::new(dt);
+    let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
     let mut shown = Shown::default();
+    let mut combo: Combo = (0, None);
     let mut carried = record(id, 2, dist, anim::IDLE, 0);
     let mut carried_target = target_of(1);
     let mut next = 1;
@@ -425,7 +442,16 @@ fn other_case(o: &Other) -> Found {
         let others = c.others_at(t);
         let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
         let own = OwnSpot::of(feet, false);
-        told_step(&mut told, t, rate, &others, own, &mut effects, &mut scene);
+        told_step(
+            &mut told,
+            t,
+            rate,
+            &others,
+            own,
+            &mut effects,
+            &mut scene,
+            &mut combo,
+        );
         for e in &others {
             let acted = (e.acting as usize)
                 .checked_sub(1)
@@ -515,6 +541,7 @@ fn other_case(o: &Other) -> Found {
         shown,
         unsampled,
         strike,
+        counted: combo.0,
     }
 }
 
@@ -532,7 +559,7 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
     let mut effects = Effects::default();
-    let mut scene = Scene::new(dt);
+    let mut scene = heard_scene(dt);
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
     let mut accumulator = phase * dt;
@@ -627,6 +654,9 @@ struct OwnHit {
     word: Option<usize>,
     reaction: Option<usize>,
     shown: Shown,
+    /// The frame the combo counter counted the blow, and how many it counted.
+    counted: Option<usize>,
+    combo: u32,
 }
 
 /// One case of the own hand's blow landing (FEEL.md 3.5, 9): the primary pressed as in
@@ -660,7 +690,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
         .expect("a snapshot");
     assert!(c.synced());
     let mut effects = Effects::default();
-    let mut scene = Scene::new(dt);
+    let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
     let mut found = OwnHit {
@@ -668,7 +698,10 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
         word: None,
         reaction: None,
         shown: Shown::default(),
+        counted: None,
+        combo: 0,
     };
+    let mut combo: Combo = (0, None);
     let mut accumulator = phase * dt;
     let mut active_from: Option<u32> = None;
     let mut next = 2;
@@ -729,7 +762,9 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
             OwnSpot::of(feet, false),
             &mut effects,
             &mut scene,
+            &mut combo,
         );
+        mark(&mut found.counted, frame, combo.0 > 0);
         for e in &others {
             effects.fighter(
                 &Fighter {
@@ -783,6 +818,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
             .mark(frame, &effects, TARGET_ID, &heard, Cue::Hit);
     }
     assert!(hit_tick.is_some(), "the blow became active");
+    found.combo = combo.0;
     found
 }
 
@@ -806,6 +842,11 @@ struct Bolt {
     impact: Option<usize>,
     impacts: u32,
     hit: Option<usize>,
+    /// The frame the zone's word of the hit came, the frame the combo counter counted it, and
+    /// how many it counted.
+    word: Option<usize>,
+    counted: Option<usize>,
+    combo: u32,
 }
 
 /// One case of the own bolt (FEEL.md 3.4): let go from the hand at 1,200 units a second,
@@ -866,7 +907,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         .expect("a snapshot");
     assert!(c.synced());
     let mut effects = Effects::default();
-    let mut scene = Scene::new(dt);
+    let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
     let mut found = Bolt {
@@ -874,7 +915,11 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         impact: None,
         impacts: 0,
         hit: None,
+        word: None,
+        counted: None,
+        combo: 0,
     };
+    let mut combo: Combo = (0, None);
     // The zone's copy: from the tick it spawns, where it is each tick, until it stops.
     let mut zone: Option<(u32, f32)> = None;
     let mut gone = false;
@@ -916,6 +961,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
                 if next > spawned && x(next) >= stop_x && x(next - 1) < stop_x {
                     let at = Vec3::new(stop_x, from.y, from.z);
                     told.push(word_of(&c, OWN_ID, TARGET_ID, at));
+                    mark(&mut found.word, frame, true);
                 }
             }
             let mut s = Snapshot::new(next);
@@ -958,7 +1004,9 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
             OwnSpot::of(feet, false),
             &mut effects,
             &mut scene,
+            &mut combo,
         );
+        mark(&mut found.counted, frame, combo.0 > 0);
         // `App::hear`.
         read_tracks(&mut scene, c.tracks(), t, &hits_world);
         let mut actions = Vec::new();
@@ -1018,6 +1066,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         c.prune(t);
     }
     assert!(fired, "let go");
+    found.combo = combo.0;
     found
 }
 
@@ -1138,7 +1187,10 @@ fn a_hit_is_shown_on_the_drawn_strike_once() {
             every_other_case(Some(Hit { target, before }), |which, found| {
                 counted += 1;
                 let why = found.shown.wrong(target, found.moments.reached);
-                if let Some(why) = why.or(found.moments.wrong()) {
+                // (Another's blow is no link of the own hand's chain: MODES.md 4.6.)
+                let combo = (found.counted != 0)
+                    .then(|| format!("the combo counter counted {}", found.counted));
+                if let Some(why) = why.or(found.moments.wrong()).or(combo) {
                     let word = if before { "before" } else { "after" };
                     wrong.push(format!(
                         "{which}, the word {word} its tick's snapshot; {why}"
@@ -1180,6 +1232,15 @@ fn the_own_hit_is_shown_as_its_word_comes() {
                     (Some(s), Some(w), Some(r)) if s < w && w < r
                 );
                 let why = found.shown.wrong(Target::Known, found.word);
+                // The combo counter is one of the word's forms (FEEL.md 3.5): on its frame.
+                let combo = (found.counted != found.word || found.combo != 1).then(|| {
+                    format!(
+                        "the combo counter counted {} on frame {}",
+                        found.combo,
+                        frame_of(found.counted)
+                    )
+                });
+                let why = why.or(combo);
                 if let Some(why) = why.or((!order).then(|| "out of order".to_string())) {
                     wrong.push(format!(
                         "own hand, {hz} Hz, sword, {fps} fps, phase {p}: strike at frame {}, \
@@ -1211,11 +1272,15 @@ fn the_own_hit_is_shown_as_its_word_comes() {
 /// met the world or a body in this client's picture or where the zone's bolt stopped
 /// before its time was up, and once: the zone's copy of a shot the prediction made is
 /// silent as it goes, as it is when it comes. A flight that runs out in the air is not
-/// heard. The own hand's hit on a body is shown on the same frame (rule 5).
+/// heard. The own hand's hit on a body is shown on the same frame (rule 5), the HUD's combo
+/// counter with it (AP5, 2026-12-24: it was counted as the word came, frames before).
 #[test]
 fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
     let mut wrong = Vec::new();
     let mut counted = 0;
+    // How many frames (and milliseconds) the word of the hit came before the drawn bolt ended
+    // on the body: what the combo counter was early by when it counted on the word's coming.
+    let mut early: Vec<(i64, f32)> = Vec::new();
     for end in [End::Wall, End::Body, End::Unseen, End::Air] {
         for rate in [TickRate::COMBAT, TickRate::TOWN] {
             let hz = rate.hz();
@@ -1224,29 +1289,53 @@ fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
                     let found = own_bolt_case(rate, fps, p as f32 / PHASES as f32, end);
                     counted += 1;
                     let fine = match end {
-                        End::Air => found.impacts == 0,
+                        End::Air => found.impacts == 0 && found.combo == 0,
                         End::Body => {
                             found.impacts == 1
                                 && found.impact == found.ended
                                 && found.hit == found.ended
+                                && found.counted == found.ended
+                                && found.combo == 1
                         }
                         End::Wall | End::Unseen => {
-                            found.impacts == 1 && found.impact == found.ended
+                            found.impacts == 1 && found.impact == found.ended && found.combo == 0
                         }
                     };
+                    if let (End::Body, Some(w), Some(e)) = (end, found.word, found.ended) {
+                        let frames = e as i64 - w as i64;
+                        early.push((frames, frames as f32 * 1000.0 / fps));
+                    }
                     if !fine {
                         wrong.push(format!(
                             "own bolt, {end:?}, {hz} Hz, {fps} fps, phase {p}: drawn to frame \
-                             {}, impact {}, {} impacts, hit {}",
+                             {}, impact {}, {} impacts, hit {}, the word came on {}, the combo \
+                             counted {} on {}",
                             frame_of(found.ended),
                             frame_of(found.impact),
                             found.impacts,
-                            frame_of(found.hit)
+                            frame_of(found.hit),
+                            frame_of(found.word),
+                            found.combo,
+                            frame_of(found.counted)
                         ));
                     }
                 }
             }
         }
     }
+    let before = early.iter().filter(|(f, _)| *f > 0).count();
+    let (lo, hi) = early.iter().fold((i64::MAX, i64::MIN), |(lo, hi), (f, _)| {
+        (lo.min(*f), hi.max(*f))
+    });
+    let (lo_ms, hi_ms) = early
+        .iter()
+        .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), (_, ms)| {
+            (lo.min(*ms), hi.max(*ms))
+        });
+    println!(
+        "own bolt on a body: the word came {lo} to {hi} frames ({lo_ms:.1} to {hi_ms:.1} ms) before \
+         the drawn bolt ended, in {before} of {} cases before it",
+        early.len()
+    );
     verdict("the own bolt", counted, &wrong, "");
 }
