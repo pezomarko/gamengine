@@ -709,7 +709,8 @@ impl Told {
     /// `hold` ticks past its stamp (a far band's interval: the strike's sample comes up to
     /// that much after the swing's tick). The own hand's blow (`me`'s) is due as it comes,
     /// the own swing being drawn in the present (FEEL.md 9), save one whose own bolt is
-    /// drawn still `inbound` to where it landed.
+    /// drawn still `inbound` to where it landed; so is a blow on the own body, whose
+    /// stagger, health and knock-back come with the snapshot (FEEL.md 3.5, review RA1 F2).
     pub fn due(
         &mut self,
         t: f32,
@@ -722,6 +723,7 @@ impl Told {
         self.words.retain(|w| {
             let now = match w.said {
                 Said::Hit { at, .. } if w.by == me => !inbound(at),
+                Said::Hit { on, .. } if on == me => true,
                 _ => {
                     let winding = stance(w.by) == Some(anim::WINDUP)
                         && t < w.stamp.saturating_add(hold) as f32;

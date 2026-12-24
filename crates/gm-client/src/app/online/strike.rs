@@ -172,6 +172,9 @@ enum Target {
 struct Hit {
     target: Target,
     before: bool,
+    /// RA1: the blow staggers the body it lands on (the zone's word on the own body's
+    /// stance, from the blow's tick, for `STAGGER_MS`).
+    staggers: bool,
 }
 
 /// The first frame of each form a hit is shown in, and how many sparks and sounds it made.
@@ -256,6 +259,17 @@ fn record(id: u32, team: u8, x: f32, stance: u8, acting: u16) -> EntityState {
 /// A full snapshot of `tick`: the own body with its health, when the zone says it (without
 /// it the client reconciles nothing), and what else is listed.
 fn snapshot(c: &ClientState, tick: u32, own: Option<u16>, others: &[EntityState]) -> Vec<u8> {
+    snapshot_as(c, tick, own, anim::IDLE, others)
+}
+
+/// RA1: the same, the own body in the stance the zone says.
+fn snapshot_as(
+    c: &ClientState,
+    tick: u32,
+    own: Option<u16>,
+    own_stance: u8,
+    others: &[EntityState],
+) -> Vec<u8> {
     let mut s = Snapshot::new(tick);
     s.own = OwnState {
         stamina: c.sheet.derived.stamina as u16,
@@ -265,7 +279,7 @@ fn snapshot(c: &ClientState, tick: u32, own: Option<u16>, others: &[EntityState]
     s.entities = own
         .map(|health| EntityState {
             health: Some(health),
-            ..record(OWN_ID, 1, 0.0, anim::IDLE, 0)
+            ..record(OWN_ID, 1, 0.0, own_stance, 0)
         })
         .into_iter()
         .chain(others.iter().copied())
@@ -355,6 +369,14 @@ struct Found {
     strike: u32,
     /// The combo counter at the end: another's blow never counts.
     counted: u32,
+    /// RA1: the first frame the own body is drawn staggered, its `stagger` is heard, and
+    /// the own health the HUD's bar reads (`ClientState::own_health`) is down.
+    own_staggered: Option<usize>,
+    own_stagger_heard: Option<usize>,
+    own_bar_down: Option<usize>,
+    /// The frame the zone's word of the hit came in: a blow on the own body is shown then
+    /// (FEEL.md 3.5, review RA1 F2).
+    told_at: Option<usize>,
 }
 
 /// One case of another body: its blow sampled in its band with the phase of its id, drawn
@@ -418,6 +440,9 @@ fn other_case(o: &Other) -> Found {
     let mut carried_target = target_of(1);
     let mut next = 1;
     let mut arrived = 0.0;
+    let (mut own_staggered, mut own_stagger_heard, mut own_bar_down) = (None, None, None);
+    // The frame the zone's word of the hit came in.
+    let mut told_at = None;
     for frame in 0.. {
         let now = o.phase + frame as f32 * frame_dt;
         if now > end as f32 * dt + LATENCY + 0.5 {
@@ -432,6 +457,9 @@ fn other_case(o: &Other) -> Found {
             }
             let said = |c: &ClientState, told: &mut Told| told.push(word_of(c, id, struck, at));
             let word_now = o.hit.filter(|_| next == swing_at);
+            if word_now.is_some() {
+                told_at.get_or_insert(frame);
+            }
             if word_now.is_some_and(|h| h.before) {
                 said(&c, &mut told);
             }
@@ -443,8 +471,19 @@ fn other_case(o: &Other) -> Found {
             } else {
                 100
             };
-            c.on_snapshot(&world, &snapshot(&c, next, Some(own), &others))
-                .expect("a snapshot");
+            let stagger_ticks = rate.ms_to_ticks(gm_core::matrix::STAGGER_MS);
+            let own_stance = if o.hit.is_some_and(|h| h.staggers && h.target == Target::Own)
+                && (swing_at..swing_at + stagger_ticks).contains(&next)
+            {
+                anim::STAGGER
+            } else {
+                anim::IDLE
+            };
+            c.on_snapshot(
+                &world,
+                &snapshot_as(&c, next, Some(own), own_stance, &others),
+            )
+            .expect("a snapshot");
             if word_now.is_some_and(|h| !h.before) {
                 said(&c, &mut told);
             }
@@ -517,6 +556,9 @@ fn other_case(o: &Other) -> Found {
         scene.own(now, me, &anims, &[]);
         let heard: Vec<Cue> = scene.take(Vec3::ZERO).iter().map(|h| h.cue).collect();
         mark(&mut moments.cue, frame, heard.contains(&Cue::Swing));
+        mark(&mut own_stagger_heard, frame, heard.contains(&Cue::Stagger));
+        mark(&mut own_staggered, frame, own_anim_of(&c) == anim::STAGGER);
+        mark(&mut own_bar_down, frame, c.own_health < 100);
         effects.fighter(
             &Fighter {
                 key: OWN,
@@ -567,6 +609,10 @@ fn other_case(o: &Other) -> Found {
         unsampled,
         strike,
         counted: combo.0,
+        own_staggered,
+        own_stagger_heard,
+        own_bar_down,
+        told_at,
     }
 }
 
@@ -1276,9 +1322,22 @@ fn a_hit_is_shown_on_the_drawn_strike_once() {
         let mut wrong = Vec::new();
         let mut counted = 0;
         for before in [true, false] {
-            every_other_case(Some(Hit { target, before }), |which, found| {
+            let hit = Hit {
+                target,
+                before,
+                staggers: false,
+            };
+            every_other_case(Some(hit), |which, found| {
                 counted += 1;
-                let why = found.shown.wrong(target, found.moments.reached);
+                // A blow on the own body is shown as its word comes, with the stagger, the
+                // bar and the knock-back the same snapshot brings (FEEL.md 3.5, RA1 F2);
+                // another body's on its striker's drawn strike.
+                let on = if target == Target::Own {
+                    found.told_at
+                } else {
+                    found.moments.reached
+                };
+                let why = found.shown.wrong(target, on);
                 // (Another's blow is no link of the own hand's chain: MODES.md 4.6.)
                 let combo = (found.counted != 0)
                     .then(|| format!("the combo counter counted {}", found.counted));
@@ -1430,4 +1489,67 @@ fn the_own_bolt_is_heard_where_its_drawn_flight_ends() {
         early.len()
     );
     verdict("the own bolt", counted, &wrong, "");
+}
+
+/// RA1 (review, finding F2): a blow of another body that lands on the own body and
+/// staggers it, as `a_hit_is_shown_on_the_drawn_strike_once` has it, with the zone's word on
+/// the own body's stance and health in the same snapshots. The word's forms (the spark, the
+/// number lost, the red edge, the `hurt`) fall on the striker's drawn strike (FEEL.md 3.5);
+/// the own body is drawn staggered, its `stagger` is heard and its health bar is down as
+/// the snapshot comes, a render delay before. One blow, two moments.
+#[test]
+fn ra1_a_blow_on_the_own_body_is_one_moment() {
+    let mut apart = 0;
+    let mut counted = 0;
+    let mut spans: std::collections::BTreeMap<(u32, &str), (f32, f32)> = Default::default();
+    let hit = Hit {
+        target: Target::Own,
+        before: true,
+        staggers: true,
+    };
+    every_other_case(Some(hit), |which, found| {
+        counted += 1;
+        let fps: f32 = FPS
+            .into_iter()
+            .find(|f| which.contains(&format!("{f} fps")))
+            .expect("a frame rate");
+        let hz = if which.starts_with("64") { 64 } else { 20 };
+        let band = BANDS
+            .into_iter()
+            .map(|b| b.0)
+            .find(|b| which.contains(&format!("{b} band")))
+            .expect("a band");
+        let (Some(stagger), Some(heard), Some(bar), Some(hurt), Some(edge)) = (
+            found.own_staggered,
+            found.own_stagger_heard,
+            found.own_bar_down,
+            found.shown.sound,
+            found.shown.edge,
+        ) else {
+            panic!("{which}: something never came: {:?}", found.shown);
+        };
+        assert_eq!(
+            (stagger, bar),
+            (heard, heard),
+            "{which}: the own body's own moment"
+        );
+        assert_eq!(hurt, edge, "{which}: the word's moment");
+        let ms = (hurt as f32 - heard as f32) * 1000.0 / fps;
+        let span = spans
+            .entry((hz, band))
+            .or_insert((f32::INFINITY, f32::NEG_INFINITY));
+        *span = (span.0.min(ms), span.1.max(ms));
+        apart += (hurt != heard) as usize;
+    });
+    for ((hz, band), (lo, hi)) in &spans {
+        println!(
+            "a blow on the own body, {hz} Hz, striker in the {band} band: staggered, its \
+             stagger heard and its health bar down {lo:.1} to {hi:.1} ms before the spark, \
+             the number, the red edge and the hurt"
+        );
+    }
+    assert_eq!(
+        apart, 0,
+        "{apart} of {counted} blows on the own body shown at two moments"
+    );
 }

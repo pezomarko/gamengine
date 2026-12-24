@@ -100,7 +100,10 @@ A picture and a sound belong together when they are made from the same moment. T
    shows nothing of its own, since every loss of health is told as a `Hit`. Every body
    the blow took health from is lit; its sound is heard where the wire carries the
    body's health, as before. One's own hand's word is shown as it comes (9, 2026-12-24),
-   a bolt's when the drawn bolt gets there.
+   a bolt's when the drawn bolt gets there. So is a word of a blow on one's own body (9,
+   2026-12-24, the architect's on review RA1's F2): its stagger, the health the bar reads
+   and its knock-back come with the snapshot and cannot wait, and the spark, the number
+   lost, the red edge and the `hurt` come with them, not on the striker's drawn strike.
 
 ## 4. Where a look and a sound come from
 
@@ -611,6 +614,20 @@ that is not marked "by design, because".
   lost, would jump a body's pose in one frame); a fade that starts a frame on (a frame's worth
   of an ease that starts flat is still 19 % at 144); the sound a frame later (the tick is the
   sound's moment, and the picture is the one that was late).
+- 2026-12-24. A blow on the own body is one moment (package AP6a, part 0; review RA1, F2,
+  decided by the architect as the reviewer recommended). Since AP4 its word waited for the
+  striker's drawn strike, while what the same blow does to the own body came with the
+  snapshot: the reviewer's test (`ra1_a_blow_on_the_own_body_is_one_moment`, the strike
+  test's blow on the own body staggering it, the zone's word on its stance and health in the
+  same snapshots) found the own body drawn staggered, its `stagger` heard and its bar down
+  66.7 to 100.0 ms before the spark, the number, the red edge and the `hurt` at 64 Hz with
+  the striker near (to 133.3 ms in the half band, 200.0 far), 97.2 to 104.2 ms at 20 Hz (to
+  166.7 far), in 546 of 546 blows. The word of a blow on the own body is now due as it comes
+  (`Told::due`, one line), as the own hand's is: 0 of 546 apart. `a_hit_is_shown_on_the_
+  drawn_strike_once` holds the own body's forms on the frame the word comes, another
+  body's on its striker's drawn strike, as before. Rejected (the architect's): holding the
+  stagger, its sound and the bar to the word's frame (the knock-back cannot be held, so the
+  body would move before it is seen to be struck).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
