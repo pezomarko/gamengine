@@ -313,7 +313,7 @@ runs unchanged.
 
 **As built 2026-12-24 (the start-phase campaign, UI-06; `app/hud_view/`).** The HUD is a frame
 of the toolkit of its own (`Ui` on the HUD's canvas, 2.4's kit), drawn before the screens'
-frame and on one layer (`Flat`): a window's plate covers every word of it. What it says is
+frame and on one layer (`Hud::one_layer`; the same canvas type as the screens', so the toolkit is compiled once): a window's plate covers every word of it. What it says is
 read from the zone's state once a frame into `HudFacts` (`facts.rs`) and drawn from there by
 pieces that know nothing of the connection, so a test lays the same HUD out on a recorder at
 every size of `ui::tests::SIZES`. Everything a player can read is on the frame's record,
@@ -416,7 +416,9 @@ off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word
 
 ### 3.5 Top right: the tracker, and the way
 
-On `paper`, 200 dots wide, as high as its content (`Ui::dry_run`): the stage's name in the
+On `paper`, 200 dots wide, as high as its content (measured by `tracker_height`, which a
+debug build holds to what is drawn; not by `Ui::dry_run`, which compiles the toolkit's
+drawing again for the canvas that draws nothing): the stage's name in the
 title face and "Stage n of N" (counted from `journey.toml`); the task (`stage.<key>.do`, with
 the place before it when it is done elsewhere); during the stage's own fight **the own
 part** (below); "Earns" with the picture and the table's line (`stage.<key>.gives`, the

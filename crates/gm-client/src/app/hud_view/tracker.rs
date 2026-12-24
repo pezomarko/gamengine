@@ -7,7 +7,8 @@ const PAD: (f32, f32, f32) = (9.0, 6.0, 7.0);
 /// The objective tracker, top right, on paper (LOOK.md 3.5): the stage and which of how
 /// many it is, what to do, the own part of the trial under way against what the trial
 /// asks, what the pass earns, where it is and how far, and the journey map's key. As
-/// high as its content: measured by a dry run, then drawn. Returns its bottom edge.
+/// high as its content (`tracker_height`: no dry run, which would compile the toolkit's
+/// drawing a second time for a canvas that draws nothing). Returns its bottom edge.
 pub(super) fn hud_tracker<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     t: &TrackerFacts,
@@ -17,26 +18,71 @@ pub(super) fn hud_tracker<C: HudCanvas>(
     let s = ui.scale;
     let w = layout.tracker.w;
     let touch = layout.touch;
-    let (_, h) = ui.dry_run(|ui| {
-        tracker_body(ui, t, keys, touch, Rect::new(0.0, 0.0, w, 0.0));
-    });
+    let h = tracker_height(ui, t, w);
     let plate = Rect::new(layout.tracker.x, layout.tracker.y, w, h + PAD.2 * s);
     ui.paper(plate);
-    tracker_body(ui, t, keys, touch, plate);
+    let foot = tracker_body(ui, t, keys, touch, plate);
+    debug_assert!(
+        (foot - (plate.y + h)).abs() < 1.0,
+        "the tracker is {} high and was measured {h}",
+        foot - plate.y
+    );
     ui.set_ground(ui::Ground::Wood);
     saw(ui, Id::lit("hud.tracker"), &t.title, plate);
     plate.y + plate.h
 }
 
-/// The tracker's content from the top of `at` (its width is the paper's): the same
-/// drawing measures it and draws it.
+/// How many lines `text` takes in `style` across `room`.
+fn lines_of<C: ui::Canvas>(ui: &Ui<'_, C>, style: Style, room: f32, text: &str) -> f32 {
+    ui::wrap_measured(text, room, |t| ui.measure(style, t)).len() as f32
+}
+
+/// How high the tracker's content is in a paper `w` wide: what `tracker_body` draws, step
+/// for step (a debug build holds the two together).
+fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f32 {
+    let s = ui.scale;
+    let room = w - 2.0 * PAD.0 * s;
+    let small = ui.line_of(Style::Small);
+    let mut y = (PAD.1 + 18.0 + 2.0) * s;
+    y += lines_of(ui, Style::Text, room, &t.task) * ui.line_of(Style::Text) - 2.0 * s;
+    if let Some((_, need)) = t.share {
+        let rule = share_rule(need);
+        y += (3.0 + 12.0 + 1.0) * s + lines_of(ui, Style::Small, room, &rule) * small - 2.0 * s;
+    }
+    if let Some((_, _, words)) = &t.earns {
+        y += 3.0 * s;
+        let side = 16.0 * s;
+        let tx = ui.measure(Style::Small, w_earns()) + 4.0 * s + side + 4.0 * s;
+        let n = lines_of(ui, Style::Small, room - tx, words);
+        let top = if n > 1.0 {
+            y
+        } else {
+            y + ((side - ascent(ui, Style::Small)) * 0.5).round()
+        };
+        y = (y + side).max(top + n * small - 3.0 * s);
+    }
+    y + (4.0 + 4.0 + 16.0) * s
+}
+
+fn w_earns() -> &'static str {
+    w(W::UiHudEarns)
+}
+
+/// The rule of the own part in the table's words, with the trial's number in it.
+fn share_rule(need: u16) -> String {
+    let pct = num::pct(need as f32 / 1000.0);
+    say(W::UiHudShareRule, &[("need", pct.as_str().into())])
+}
+
+/// The tracker's content from the top of `at` (its width is the paper's). Returns where
+/// it ends.
 fn tracker_body<C: ui::Canvas>(
     ui: &mut Ui<'_, C>,
     t: &TrackerFacts,
     keys: (gm_core::vocab::Mode, Platform),
     touch: bool,
     at: Rect,
-) {
+) -> f32 {
     let s = ui.scale;
     ui.set_ground(ui::Ground::Paper);
     let (x, right) = (at.x + PAD.0 * s, at.x + at.w - PAD.0 * s);
@@ -67,7 +113,7 @@ fn tracker_body<C: ui::Canvas>(
     }
     if let Some((icon, kind, words)) = &t.earns {
         y += 3.0 * s;
-        let label = w(W::UiHudEarns);
+        let label = w_earns();
         let side = 16.0 * s;
         let lw = ui.measure(Style::Small, label);
         let tx = x + lw + 4.0 * s + side + 4.0 * s;
@@ -96,6 +142,7 @@ fn tracker_body<C: ui::Canvas>(
     ui.canvas.rect(x, y, room, s, ui::palette::PAPER_EDGE);
     y += 4.0 * s;
     tracker_foot(ui, t, keys, touch, Rect::new(x, y, room, 16.0 * s));
+    y + 16.0 * s
 }
 
 /// `text` in `style`, wrapped to `room` from `(x, y)`; returns where the next thing goes.
@@ -141,7 +188,7 @@ fn tracker_share<C: ui::Canvas>(
             Some(need as f32 / 1000.0),
         );
     }
-    let rule = say(W::UiHudShareRule, &[("need", pct(need).as_str().into())]);
+    let rule = share_rule(need);
     lines(ui, Style::Small, Ink::Dim, (x, y + row_h + s), room, &rule)
 }
 

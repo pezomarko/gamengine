@@ -30,15 +30,23 @@ use tracker::*;
 mod fingers;
 use fingers::*;
 
-/// What the HUD draws beside what the toolkit's canvas has: a disc or a part of one (a
-/// finger's stick and its round buttons). A canvas without it (a test's recorder) draws
-/// none.
+/// What the HUD asks of its canvas beside what the toolkit's has: a disc or a part of
+/// one (a finger's stick and its round buttons), and one layer for everything. A canvas
+/// without them (a test's recorder) draws no disc and has no layers.
 pub(crate) trait HudCanvas: ui::Canvas {
     /// A disc, or the part of one between two turns; `false` from a canvas that draws
     /// none.
     fn wedge(&mut self, centre: Vec2, radius: f32, from: f32, to: f32, color: [f32; 4]) -> bool {
         let _ = (centre, radius, from, to, color);
         false
+    }
+
+    /// Everything goes on the first layer, in call order, while this is on: the HUD lies
+    /// under the screens, and a window's plate (the first layer, drawn after) covers
+    /// every word of it, which words on the ink's layer would show through. (The same
+    /// canvas type as the screens': the toolkit is compiled once.)
+    fn one_layer(&mut self, on: bool) {
+        let _ = on;
     }
 }
 
@@ -50,59 +58,10 @@ impl HudCanvas for Hud {
         Hud::wedge(self, centre, radius, from, to, color);
         true
     }
-}
 
-/// The HUD's canvas: the frame's own, on one layer. The HUD lies under the screens: a
-/// window's plate (the first layer, drawn after) covers every word of it, which words on
-/// the ink's layer would show through.
-pub(crate) struct Flat<'c, C>(pub &'c mut C);
-
-impl<C: ui::Canvas> ui::Canvas for Flat<'_, C> {
-    fn size(&self) -> (f32, f32) {
-        self.0.size()
-    }
-    fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: [f32; 4]) {
-        self.0.rect(x, y, w, h, color);
-    }
-    fn text(&mut self, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
-        ui::Canvas::text(self.0, x, y, scale, color, text);
-    }
-    fn text_in(&mut self, face: FaceId, x: f32, y: f32, scale: f32, color: [f32; 4], text: &str) {
-        ui::Canvas::text_in(self.0, face, x, y, scale, color, text);
-    }
-    fn width_in(&self, face: FaceId, scale: f32, text: &str) -> f32 {
-        ui::Canvas::width_in(self.0, face, scale, text)
-    }
-    fn metrics(&self, face: FaceId) -> (f32, f32) {
-        ui::Canvas::metrics(self.0, face)
-    }
-    fn has_face(&self, face: FaceId) -> bool {
-        ui::Canvas::has_face(self.0, face)
-    }
-    fn image(&mut self, x: f32, y: f32, w: f32, h: f32, piece: &str, color: [f32; 4]) -> bool {
-        ui::Canvas::image(self.0, x, y, w, h, piece, color)
-    }
-    fn frame(
-        &mut self,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        piece: &str,
-        scale: f32,
-        color: [f32; 4],
-    ) -> bool {
-        ui::Canvas::frame(self.0, x, y, w, h, piece, scale, color)
-    }
-    fn icon(&mut self, x: f32, y: f32, side: f32, key: &str, color: [f32; 4]) -> bool {
-        ui::Canvas::icon(self.0, x, y, side, key, color)
-    }
-    // One layer: `layer` is nothing here.
-}
-
-impl<C: HudCanvas> HudCanvas for Flat<'_, C> {
-    fn wedge(&mut self, centre: Vec2, radius: f32, from: f32, to: f32, color: [f32; 4]) -> bool {
-        self.0.wedge(centre, radius, from, to, color)
+    fn one_layer(&mut self, on: bool) {
+        self.set_layer(ui::LAYER_PLATES);
+        self.one_layer = on;
     }
 }
 
@@ -202,11 +161,12 @@ pub(crate) fn build_hud<C: HudCanvas>(
     vp: glam::Mat4,
     view: HudView<'_>,
 ) -> HudPlaces {
-    let mut flat = Flat(canvas);
-    let mut ui = Ui::begin_at(&mut flat, state, input, "hud", PANEL_UNITS, view.chosen);
+    canvas.one_layer(true);
+    let mut ui = Ui::begin_at(canvas, state, input, "hud", PANEL_UNITS, view.chosen);
     ui.touch = view.fingers;
     let layout = draw_hud(&mut ui, facts, vp, &view);
     ui.end();
+    canvas.one_layer(false);
     layout
 }
 

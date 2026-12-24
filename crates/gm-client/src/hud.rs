@@ -106,6 +106,10 @@ pub struct Hud {
     /// Quads by layer.
     layers: [Vec<HudVertex>; LAYERS],
     layer: usize,
+    /// The toolkit's layers are one (LOOK.md 3): while the HUD's own frame is drawn,
+    /// everything goes to the first in call order, so a window's plate, drawn after,
+    /// covers every word of it.
+    pub one_layer: bool,
     /// Where each layer's quads start and end in the uploaded buffer.
     ranges: [(u32, u32); LAYERS],
     /// What the texture holds: pieces, faces, icons, and its size.
@@ -330,6 +334,7 @@ impl Hud {
             capacity,
             layers: Default::default(),
             layer: 0,
+            one_layer: false,
             clip: None,
             ranges: [(0, 0); LAYERS],
             atlas,
@@ -434,6 +439,7 @@ impl Hud {
             l.clear();
         }
         self.layer = 0;
+        self.one_layer = false;
         self.clip = None;
         self.size = (size.0.max(1) as f32, size.1.max(1) as f32);
     }
@@ -847,7 +853,9 @@ impl crate::ui::Canvas for Hud {
     }
 
     fn layer(&mut self, n: usize) {
-        Hud::set_layer(self, n);
+        if !self.one_layer {
+            Hud::set_layer(self, n);
+        }
     }
 
     fn clip(&mut self, r: Option<crate::ui::Rect>) {
