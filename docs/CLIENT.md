@@ -1188,7 +1188,12 @@ is a few units different from run to run (a frame's worth): a place that must be
 `.wasm` files are the size they were to the byte (1,471,360 and 3,464,316 before
 packing, built before and after on one machine; 21 and 26 of their bytes differ, all in
 12 KB of the data near the end, where the line numbers of the panics' places are: lines
-moved in files both builds share).
+moved in files both builds share). The reel's lines (the burst, the trace, the waits, the
+press, the loop: 2026-12-24) left both the size they were to the byte (1,893,870 and
+3,872,876 on main cd0c1f6f, with and without them) and with the same functions; none of
+their words is in either file, and what differs is constants and the panics' line numbers
+(the burst's first build had moved two bytes into the browser's path of `run_script`,
+rewritten as it was).
 A page's pictures are its driver's: `say shot NAME`, and `scripts/web-run.mjs --shots
 DIR` takes one when it reads the line (a `sleep` before and after: the page does not
 wait). Chromium's software GPU paints WebGL into such a picture and leaves a WebGPU

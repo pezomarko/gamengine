@@ -849,8 +849,16 @@ impl App {
                 busy,
             )
         };
+        // (The browser's path as it was, to the byte: WEB.md 9.)
         #[cfg(target_arch = "wasm32")]
-        let events = script.step(&self.screens.ui, Instant::now());
+        let events = match script.step(&self.screens.ui, Instant::now()) {
+            Ok(events) => events,
+            Err(e) => {
+                self.fail(event_loop, &e);
+                return false;
+            }
+        };
+        #[cfg(not(target_arch = "wasm32"))]
         let events = match events {
             Ok(events) => events,
             Err(e) => {
