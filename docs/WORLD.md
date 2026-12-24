@@ -687,7 +687,11 @@ of tiles as the eye moves, the browser builds, a zone server on land.
 
 - **What is read**: every tile whose square lies within the far plane of the start, once,
   at the start, and with them the world a body walks on (`LandWorld::from_parts`). A body
-  that walks further than that from its start comes to the end of what is held.
+  that walks further than that from its start comes to the end of what is held. A start
+  given at the ground's own height (a view's eye less its height, a spawn) is in the
+  ground by a rounding wherever it slopes, and a body that starts in the ground neither
+  falls nor walks (the fork of the roads and North Street halfway were such): the start is
+  raised by quarter units until the standing body is clear (`Land::free_start`).
 - **The depth and the far plane are the world's own** (`render::Depth`): a map keeps near
   at 0, far at 1 and 8,192 units, to the bit; land is drawn with the range reversed (near
   at 1, greater is nearer, cleared to 0) and a far plane of 160,000 units on a GPU and
@@ -798,7 +802,7 @@ browser builds (every `cfg` taken off, a page's assets opening a land; not commi
 adds 112,939 bytes to the WebGPU build and 118,981 to the WebGL2 build, 35,839 and 36,129
 packed: the WebGL2 build would stand at 4,157,461 of its 4,194,304 and at 1,289,162 of
 its 1,310,720 packed, before anything that fetches a tile. The native client grows by
-273,392 bytes to 12,148,352 (on f527c832; 268,400 on 673404b5).
+274,416 bytes to 12,149,376 (on f527c832; 268,400 on 673404b5 before the start's fix).
 
 **What it lacks to the eye** (looked at on 19 captures at 1920x1080,
 `/home/jrakic/Documents/gamengine-teams/captures/WL4a/`): no shadow, so houses stand on
@@ -986,7 +990,7 @@ that every zone's inputs share.
      0.77 to 0.94 ms), the software GPU at 720p (7.0 to 7.4 ms to 3 km), the client's peak
      RSS on land (228 to 312 MB by adapter, against `[art]`'s 320 MiB; `[client]`'s 200 MiB
      is the test room's and land is over it), the seconds to the first frame (0.3).
-  4. The native client is 12,148,352 of 12,582,912 bytes (on main f527c832): 434,560
+  4. The native client is 12,149,376 of 12,582,912 bytes (on main f527c832): 433,536
      left. The WebGL2 build has room for the land's 118,981 bytes today and for nothing
      after it (8): its two caps move before land is drawn in a browser.
 
