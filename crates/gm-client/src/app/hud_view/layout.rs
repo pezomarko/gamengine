@@ -12,6 +12,9 @@ const ITEM_GAP: f32 = 10.0;
 /// A frame under this many dots wide is narrow: no portraits on the squad and the one
 /// fought, no corner plate, cells closer.
 pub(crate) const NARROW_DOTS: f32 = 760.0;
+/// The log beside the bar is no narrower than this many dots: a line of it is then some 25
+/// characters.
+const CHAT_LEAST: f32 = 150.0;
 /// The player's plate.
 const OWN_W: f32 = 218.0;
 const OWN_H: f32 = 68.0;
@@ -142,15 +145,31 @@ impl HudPlaces {
             toasts.y = self.toast.1;
             toasts.h = (foot - toasts.y).max(0.0);
         }
+        let foot = at.teach.y + at.teach.h;
         at.teach.h = (self.teaching.1 - at.teach.y).max(0.0);
+        if at.low {
+            // What shares a low frame's height with the strip rises with it.
+            let up = (foot - self.teaching.1).max(0.0);
+            at.prompt.1 -= up;
+            at.chat.y -= up;
+            if let Some(toasts) = &mut at.toasts {
+                toasts.h = (toasts.h - up).max(0.0);
+            }
+        }
         if self.corner.is_none() {
             at.corner = None;
         }
         if let Some(first) = self.cells.first() {
+            // The bar begins with its first cell's name, up to 8 dots wider than the cell on
+            // each side. The log stands beside it, narrower where it must be; where even
+            // that is no column to read, over the bar.
             let room = first.x - 12.0 * s - at.chat.x;
-            // Beside the bar while there is room for it there; else it stands over it.
             if at.chat.y + at.chat.h > first.y - 8.0 * s && room < at.chat.w {
-                at.chat.h = (first.y - 8.0 * s - at.chat.y).max(0.0);
+                if room >= CHAT_LEAST * s {
+                    at.chat.w = room;
+                } else {
+                    at.chat.h = (first.y - 8.0 * s - at.chat.y).max(0.0);
+                }
             }
         }
     }

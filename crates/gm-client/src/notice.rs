@@ -11,8 +11,8 @@
 //! Everything a player is told while playing goes through `Notices`; nothing else draws a
 //! message. A notice waits for its lane: a higher priority goes first among those waiting,
 //! and nothing cuts what is up. What is shown is written to the chat log as well
-//! (`take_said`). The lanes are drawn by `Notices::frame`, each at the anchor a
-//! `HudLayout` gives it.
+//! (`take_said`), but for a prompt and a lesson, which are no events. The lanes are drawn
+//! by `Notices::frame`, each at the anchor a `HudLayout` gives it.
 
 use crate::keys::Action;
 
@@ -211,9 +211,6 @@ struct Entry {
     left: f32,
     /// How often it was said while it was there.
     count: u32,
-    /// Its line is in the chat log (a lesson's is written when it is first drawn: its key
-    /// caps are known then).
-    logged: bool,
 }
 
 #[derive(Default)]
@@ -285,7 +282,6 @@ impl Notices {
             notice,
             serial: self.serial,
             count: 1,
-            logged: said.is_some(),
         };
         self.said.extend(said);
         let q = &mut self.lanes[lane as usize];
@@ -407,8 +403,7 @@ impl Notices {
 
     /// The lesson to show (its id and its sentence), or none. It stays until `None` is
     /// said or twenty seconds have passed; one that ran out is not shown again by saying
-    /// it again (`teaching` then says `None`: mark it seen).
-    #[allow(dead_code)]
+    /// it again (`ran_out` then names it: `teach.rs` marks it had).
     pub(crate) fn teach(&mut self, lesson: Option<(&str, String)>) {
         let Some((id, text)) = lesson else {
             self.queue(Lane::Teaching).shown.clear();
@@ -428,8 +423,18 @@ impl Notices {
         });
     }
 
+    /// Whether the lesson of that id was up for all its twenty seconds.
+    pub(crate) fn ran_out(&self, id: &str) -> bool {
+        self.spent.as_deref() == Some(id)
+    }
+
+    /// Whether a banner is up or waits to be.
+    pub(crate) fn announcing(&self) -> bool {
+        let q = &self.lanes[Lane::Banner as usize];
+        !q.shown.is_empty() || !q.waiting.is_empty()
+    }
+
     /// The lesson that is up, by its id.
-    #[allow(dead_code)]
     pub(crate) fn teaching(&self) -> Option<&str> {
         self.lanes[Lane::Teaching as usize]
             .shown
@@ -542,7 +547,7 @@ fn said_of(payload: &Payload) -> Option<String> {
     let line = match payload {
         Payload::Card { said } => said.clone(),
         Payload::Banner(b) => b.said(),
-        // (The log shows the sentence; its key caps are filled where it is drawn.)
+        // (A lesson is no event either: beside its strip the log would only repeat it.)
         Payload::Teach(_) | Payload::Prompt(_) => String::new(),
         Payload::Toast(t) => [t.lead.as_str(), t.rest.as_str()]
             .into_iter()

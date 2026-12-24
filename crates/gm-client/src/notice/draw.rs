@@ -21,6 +21,8 @@ pub(crate) struct Frame<'f> {
     pub covered: bool,
     /// The chat line is open: the keys are text, so no prompt and no corner plate.
     pub typing: bool,
+    /// Nobody has touched anything for a while: a lesson waits for whom it is for.
+    pub idle: bool,
     /// The zone played, for the corner plate (empty: not named).
     pub here: &'f str,
 }
@@ -97,9 +99,10 @@ impl Notices {
         let card = self.card_up().filter(|_| !f.typing);
         // A window covers the lanes, and a card stands alone: what is not drawn waits.
         let open = !f.covered && card.is_none();
-        self.tick(dt, |lane| lane == Lane::Card || open);
+        self.tick(dt, |lane| {
+            lane == Lane::Card || (open && !(f.idle && lane == Lane::Teaching))
+        });
         if open {
-            self.log_lessons(f);
             if !f.typing {
                 corner(ui, at, f);
             }
@@ -114,17 +117,6 @@ impl Notices {
             ui.dim();
             (card, at.card)
         })
-    }
-
-    /// A lesson is written to the chat log when it is first drawn: with its key caps as
-    /// the player has them.
-    fn log_lessons(&mut self, f: &Frame<'_>) {
-        for e in &mut self.lanes[Lane::Teaching as usize].shown {
-            if let (false, Payload::Teach(text)) = (e.logged, &e.notice.payload) {
-                e.logged = true;
-                self.said.push(crate::words::caps(text, f.keys, f.platform));
-            }
-        }
     }
 
     fn draw_toasts<C: Canvas>(&self, ui: &mut Ui<'_, C>, at: &HudLayout) {

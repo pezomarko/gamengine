@@ -14,7 +14,12 @@ wait screen game
 expect #game.zone says "Town"
 sleep 1.5
 
+# Somebody who fights is near: the lesson of the guard is up before his first blow, by
+# what the own hands can do about it (CLIENT.md 4.10).
 step the ring
+@action expect #notice.teach says "red shape"
+@rpg expect #notice.teach says "red shape"
+@fps expect #notice.teach says "You have no guard"
 wait frames 3
 shot 35-yard-ring
 
@@ -25,4 +30,86 @@ step the sparring master
 @fps hold W 0.12
 sleep 1
 shot 36-yard-master
+
+step the fight with him
+@action hold X 2.8
+@action hold Mouse1 0.15
+@action sleep 0.5
+@action hold Mouse1 0.15
+@action sleep 0.5
+@action hold Mouse1 0.15
+@action sleep 0.5
+@action hold Mouse1 0.15
+@action sleep 0.5
+@action hold Mouse1 0.15
+@action sleep 0.5
+@action hold Mouse1 0.15
+@action sleep 0.5
+@action hold Mouse1 0.15
+@action sleep 0.5
+@action hold Mouse1 0.15
+@rpg key Tab
+@rpg hold 1 0.1
+@rpg sleep 0.8
+@rpg hold 1 0.1
+@rpg sleep 0.8
+@rpg hold 1 0.1
+@rpg sleep 0.8
+@rpg hold 1 0.1
+@rpg sleep 0.8
+@rpg hold 1 0.1
+@rpg sleep 0.8
+@rpg hold 1 0.1
+@rpg sleep 0.8
+@rpg hold 1 0.1
+@rpg sleep 0.8
+@rpg hold 1 0.1
+@rpg sleep 0.8
+@rpg hold 1 0.1
+@rpg sleep 0.8
+@rpg hold 1 0.1
+@fps hold Mouse1 0.1
+@fps sleep 3.4
+@fps hold Mouse1 0.1
+@fps sleep 3.4
+@fps hold Mouse1 0.1
+@fps sleep 3.4
+@fps hold Mouse1 0.1
+@fps sleep 3.4
+@fps hold Mouse1 0.1
+expect #hud.tracker says "The Gate"
+wait frames 3
+shot 37-yard-won
+
+# What the pass opened, once its banner was read; then what being unbound is.
+step the lesson of the second move
+expect #notice.teach says "your second move"
+wait frames 3
+shot 38-lesson-second
+# (Long enough for the slowest frame: a press between two is lost, and the lesson waits for
+# the hand that never came.)
+@action hold Mouse2 0.3
+@fps hold 2 0.3
+@fps hold Mouse1 0.3
+@rpg hold 2 0.3
+@rpg wait frames 2
+@rpg pointer 860 540
+@rpg wait frames 2
+@rpg hold Mouse1 0.2
+# (She walks to where it was clicked and does it there; a key of walking would call it off.)
+@rpg wait gone "your second move"
+
+# (He stands again after a moment, and fights whoever is still in his ring: out of it. One
+# who is hurt is told first how to rest.)
+step the lesson of the free build
+look 90
+hold W 2.2
+expect #notice.teach says "You are unbound"
+wait frames 3
+shot 39-lesson-build
+key C
+wait screen character
+key Escape
+wait screen game
+wait gone "You are unbound"
 quit

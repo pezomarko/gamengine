@@ -37,6 +37,9 @@ pub(crate) struct HudLayout {
     pub chat: Rect,
     /// The corner plate's lower right corner; `None` where it would touch the hotbar.
     pub corner: Option<(f32, f32)>,
+    /// The frame is low: the lanes share the height over the bar, and the chat plate folds
+    /// away while a lesson is up (`Chat::folds`).
+    pub low: bool,
 }
 
 impl HudLayout {
@@ -127,6 +130,7 @@ impl HudLayout {
             }),
             chat,
             corner: (!low && !touch).then_some((w - margin, h - margin)),
+            low,
         }
     }
 

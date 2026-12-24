@@ -94,6 +94,13 @@ impl Grab {
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|e| format!("poll: {e}"))?;
         rx.recv()??;
+        let (width, height, rgb) = self.rgb()?;
+        save(path, width, height, &rgb)?;
+        Ok(())
+    }
+
+    /// The pixels, red first, once the buffer is mapped; the buffer is let go of.
+    fn rgb(self) -> Result<(u32, u32, Vec<u8>), String> {
         let (w, h) = (self.width as usize, self.height as usize);
         let mut rgb = Vec::with_capacity(w * h * 3);
         {
@@ -112,14 +119,175 @@ impl Grab {
             }
         }
         self.buffer.unmap();
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        Ok((self.width, self.height, rgb))
+    }
+}
+
+/// A picture written beside its name and renamed.
+fn save(path: &Path, width: u32, height: u32, rgb: &[u8]) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    let part = path.with_extension("png.part");
+    std::fs::write(&part, png(width, height, rgb))
+        .map_err(|e| format!("{}: {e}", part.display()))?;
+    std::fs::rename(&part, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The most bytes a burst keeps on the GPU until it is written (CLIENT.md 9.1): 1 GiB, 129
+/// frames of 1920x1080 at four bytes a pixel (a row of 7,680 bytes).
+pub const BURST_MOST_BYTES: u64 = 1 << 30;
+
+/// The bytes `n` frames of `width` x `height` keep while a burst lasts (`grab`'s buffers).
+pub fn burst_bytes(n: u32, width: u32, height: u32) -> u64 {
+    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let row = (width * 4).div_ceil(align) * align;
+    n as u64 * row as u64 * height as u64
+}
+
+/// What the table beside a burst says of one of its frames (CLIENT.md 9.1).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Row {
+    /// The frames presented before this one: the number the sound's trace gives too.
+    pub frame: u64,
+    /// When the frame began, in seconds since the client started.
+    pub secs: f64,
+    /// The tick the other bodies were drawn at, and the own body's predicted tick.
+    pub render_tick: Option<f32>,
+    pub predicted_tick: Option<u32>,
+    /// Where the frame's sound begins in the dumped WAV (`--sound-dump`), in samples.
+    pub wav_sample: Option<u64>,
+    /// Models the frame asked for that were not on the GPU yet: a burst does not wait.
+    pub pending: usize,
+}
+
+/// A burst (`shots N NAME`, CLIENT.md 9.1): N frames in a row as the window presented
+/// them. Each is copied out of the GPU as it is made (`grab`) and left there until the
+/// last; nothing is read back or written while it lasts, so that its frames come at the
+/// pace they would have come at. `T` is what is kept of a frame (a `Grab`; nothing in a
+/// test).
+pub struct Burst<T = Grab> {
+    pub name: String,
+    want: usize,
+    kept: Vec<(Row, T)>,
+}
+
+/// A burst asked for: its frames being kept, or written.
+pub enum Taking {
+    Keeping(Burst),
+    Writing(Writing),
+}
+
+impl<T> Burst<T> {
+    pub fn new(name: String, want: u32) -> Burst<T> {
+        Burst {
+            name,
+            want: want as usize,
+            kept: Vec::with_capacity(want as usize),
         }
-        let part = path.with_extension("png.part");
-        std::fs::write(&part, png(self.width, self.height, &rgb))
-            .map_err(|e| format!("{}: {e}", part.display()))?;
-        std::fs::rename(&part, path).map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(())
+    }
+
+    pub fn full(&self) -> bool {
+        self.kept.len() >= self.want
+    }
+
+    /// A frame presented while the burst lasts.
+    pub fn keep(&mut self, row: Row, frame: T) {
+        if !self.full() {
+            self.kept.push((row, frame));
+        }
+    }
+
+    /// The pictures' names, in order: `NAME-01` and on, with as many digits as the number
+    /// of frames has, two at least.
+    pub fn names(&self) -> Vec<String> {
+        let digits = self.want.to_string().len().max(2);
+        (1..=self.kept.len())
+            .map(|i| format!("{}-{i:0digits$}", self.name))
+            .collect()
+    }
+
+    /// The table beside the pictures (`NAME.frames.tsv`): a line a frame, tabs between.
+    pub fn table(&self) -> String {
+        let rate = crate::sound::synth::RATE as f64;
+        let or = |v: Option<String>| v.unwrap_or_else(|| "-".to_string());
+        let mut out = String::from(
+            "picture\tframe\trun_s\trender_tick\tpredicted_tick\twav_sample\twav_s\tmodels_pending\n",
+        );
+        for (name, (row, _)) in self.names().iter().zip(&self.kept) {
+            out.push_str(&format!(
+                "{name}\t{}\t{:.4}\t{}\t{}\t{}\t{}\t{}\n",
+                row.frame,
+                row.secs,
+                or(row.render_tick.map(|t| format!("{t:.3}"))),
+                or(row.predicted_tick.map(|t| t.to_string())),
+                or(row.wav_sample.map(|s| s.to_string())),
+                or(row.wav_sample.map(|s| format!("{:.6}", s as f64 / rate))),
+                row.pending
+            ));
+        }
+        out
+    }
+}
+
+impl Burst<Grab> {
+    /// The burst is over: its frames are read back (the GPU waited for once, here) and
+    /// written with the table on a thread of their own, so that the frames after it go
+    /// on; the script waits for `Writing::done`.
+    pub fn write(self, gpu: &Gpu, dir: &Path) -> Result<Writing, Error> {
+        let names = self.names();
+        let table = self.table();
+        let (tx, rx) = std::sync::mpsc::channel();
+        for (_, grab) in &self.kept {
+            let tx = tx.clone();
+            grab.buffer.map_async(wgpu::MapMode::Read, .., move |r| {
+                let _ = tx.send(r);
+            });
+        }
+        drop(tx);
+        gpu.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|e| format!("poll: {e}"))?;
+        for _ in &self.kept {
+            rx.recv()
+                .map_err(|_| "a frame of the burst was not read back")??;
+        }
+        let dir = dir.to_path_buf();
+        let frames: Vec<Grab> = self.kept.into_iter().map(|(_, g)| g).collect();
+        let (done, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("burst".into())
+            .spawn(move || {
+                let written = (|| {
+                    for (grab, name) in frames.into_iter().zip(&names) {
+                        let (w, h, rgb) = grab.rgb()?;
+                        save(&dir.join(format!("{name}.png")), w, h, &rgb)?;
+                    }
+                    let path = dir.join(format!("{}.frames.tsv", self.name));
+                    std::fs::write(&path, table).map_err(|e| format!("{}: {e}", path.display()))?;
+                    Ok(names)
+                })();
+                let _ = done.send(written);
+            })?;
+        Ok(Writing { rx })
+    }
+}
+
+/// A burst's pictures on their way to the disk.
+pub struct Writing {
+    rx: std::sync::mpsc::Receiver<Result<Vec<String>, String>>,
+}
+
+impl Writing {
+    /// The pictures' names once all are written; an error is one that could not be.
+    pub fn done(&self) -> Option<Result<Vec<String>, String>> {
+        match self.rx.try_recv() {
+            Ok(written) => Some(written),
+            Err(std::sync::mpsc::TryRecvError::Empty) => None,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Some(Err("the burst's writer ended without a word".into()))
+            }
+        }
     }
 }
 
@@ -286,5 +454,47 @@ mod tests {
             let file = png(w, h, &rgb);
             assert_eq!(unpack(&file), (w, h, rgb));
         }
+    }
+
+    /// CLIENT.md 9.1: a burst keeps the frames given it, no more, names them in order and
+    /// says of each its number, its time, its ticks and where its sound is.
+    #[test]
+    fn a_burst_keeps_its_frames_names_them_and_tables_them() {
+        let mut b: Burst<()> = Burst::new("fb".into(), 3);
+        for frame in 40..45 {
+            b.keep(
+                Row {
+                    frame,
+                    secs: frame as f64 / 60.0,
+                    render_tick: Some(frame as f32 * 0.5),
+                    predicted_tick: Some(frame as u32 + 7),
+                    wav_sample: (frame != 41).then_some(frame * 735),
+                    pending: 0,
+                },
+                (),
+            );
+        }
+        assert!(b.full());
+        assert_eq!(b.names(), ["fb-01", "fb-02", "fb-03"]);
+        let table = b.table();
+        let lines: Vec<&str> = table.lines().collect();
+        assert_eq!(lines.len(), 4, "{table}");
+        assert!(lines[0].starts_with("picture\tframe\trun_s"));
+        assert_eq!(
+            lines[1],
+            "fb-01\t40\t0.6667\t20.000\t47\t29400\t1.333333\t0"
+        );
+        assert_eq!(lines[2], "fb-02\t41\t0.6833\t20.500\t48\t-\t-\t0");
+        let long: Burst<()> = Burst::new("x".into(), 120);
+        assert_eq!(long.names().len(), 0);
+        let mut long = long;
+        long.keep(Row::default(), ());
+        assert_eq!(long.names(), ["x-001"]);
+        // What a burst keeps on the GPU: a row of 1920 pixels is 7,680 bytes, already
+        // aligned; 120 frames of 1920x1080 fit the cap, 120 of 3840x2160 do not.
+        assert_eq!(burst_bytes(1, 1920, 1080), 8_294_400);
+        assert!(burst_bytes(120, 1920, 1080) <= BURST_MOST_BYTES);
+        assert!(burst_bytes(120, 3840, 2160) > BURST_MOST_BYTES);
+        assert_eq!(burst_bytes(1, 1, 1), 256, "a row is aligned to 256 bytes");
     }
 }
