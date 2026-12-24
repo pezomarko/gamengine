@@ -722,7 +722,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         bojan_hand.ask(answer("Cvita", true)).await,
         w(W::SaidPartyInviteGoneText)
     );
-    let joined = "you are in a party: Ana, Bojan";
+    let joined = said(W::SaidPartyNowText, &[("who", "Ana, Bojan".into())]);
     assert_eq!(bojan_hand.ask(answer("ana", true)).await, joined);
     assert_eq!(ana_hand.line().await, joined);
     for hand in [&ana_hand, &bojan_hand] {
@@ -774,7 +774,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     cvita_hand.say(whisper("Ana", "one"));
     cvita_hand.say(FromClient::Chat("two".into()));
     cvita_hand.say(whisper("Ana", "three"));
-    assert_eq!(cvita_hand.line().await, "too many lines; wait a moment");
+    assert_eq!(cvita_hand.line().await, w(W::SaidChatTooFastText));
     assert_eq!(ana_hand.heard_line(CHANNEL_WHISPER).await.1, "one");
     ana_hand
         .hears_no(
@@ -900,10 +900,10 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     // own zone.
     assert_eq!(
         ana_hand.ask(FromClient::PartyLeave).await,
-        "the party is no more"
+        w(W::SaidPartyOverText)
     );
     assert!(ana_hand.party().await.is_empty());
-    assert_eq!(bojan_hand.line().await, "the party is no more");
+    assert_eq!(bojan_hand.line().await, w(W::SaidPartyOverText));
     assert!(bojan_hand.party().await.is_empty());
     assert_eq!(
         ana_hand.ask(FromClient::PartyLeave).await,
@@ -956,7 +956,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         dane_hand.ask(invite("Ema")).await,
         said(W::SaidPartyAskedText, &[("who", "Ema".into())])
     );
-    let joined = "you are in a party: Dane, Ema";
+    let joined = said(W::SaidPartyNowText, &[("who", "Dane, Ema".into())]);
     assert_eq!(ema_hand.ask(answer("Dane", true)).await, joined);
     assert_eq!(dane_hand.line().await, joined);
     for hand in [&dane_hand, &ema_hand] {
@@ -983,7 +983,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     );
     assert_eq!(
         filip_hand.ask(answer("Dane", true)).await,
-        "you are in a party: Dane, Ema, Filip"
+        said(W::SaidPartyNowText, &[("who", "Dane, Ema, Filip".into())])
     );
     assert_eq!(filip_hand.party().await, ["Dane", "Ema", "Filip"]);
     assert_eq!(filip_hand.line().await, w(W::SaidPartyAfterTheirFightText));
@@ -995,7 +995,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         said(W::SaidPartyRemovedText, &[("who", "ema".into())])
     );
     assert_eq!(dane_hand.party().await, ["Dane", "Filip"]);
-    assert_eq!(ema_hand.line().await, "you are out of the party");
+    assert_eq!(ema_hand.line().await, w(W::SaidPartyOutText));
     assert!(ema_hand.party().await.is_empty());
     assert_eq!(ema_hand.line().await, w(W::SaidPartyAfterFightText));
     assert!(
@@ -1055,7 +1055,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         .await;
     assert_eq!(
         again.err().as_deref(),
-        Some("the fight you left here is not over: come back when it is")
+        Some(w(W::SaidEnterFightNotOverText))
     );
     // The pack loses her, the encounter resets, and she is let in.
     let started = Instant::now();
@@ -1066,7 +1066,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         {
             Ok(hand) => break hand,
             Err(why) => {
-                assert!(why.starts_with("the fight you left"), "{why}");
+                assert_eq!(why, w(W::SaidEnterFightNotOverText));
                 assert!(started.elapsed() < Duration::from_secs(60), "never let in");
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }

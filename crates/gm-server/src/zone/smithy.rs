@@ -64,7 +64,7 @@ impl Run {
                     let asked = link.smith_buy(character, &material, price);
                     let result = tokio::time::timeout(HUB_PATIENCE, asked)
                         .await
-                        .unwrap_or_else(|_| Err(HUB_SILENT.to_string()));
+                        .unwrap_or_else(|_| Err(w(W::SaidNoAnswerText).to_string()));
                     let _ = tx
                         .send(ClientEvent::SmithBought {
                             id,
@@ -116,7 +116,7 @@ impl Run {
                 tokio::spawn(async move {
                     let result = tokio::time::timeout(HUB_PATIENCE, link.infuse(character, fee))
                         .await
-                        .unwrap_or_else(|_| Err(HUB_SILENT.to_string()));
+                        .unwrap_or_else(|_| Err(w(W::SaidNoAnswerText).to_string()));
                     let _ = tx
                         .send(ClientEvent::Infused {
                             id,
@@ -208,7 +208,7 @@ impl Run {
                     let asked = link.forge(character, &template, &components, fee);
                     let result = tokio::time::timeout(HUB_PATIENCE, asked)
                         .await
-                        .unwrap_or_else(|_| Err(HUB_SILENT.to_string()));
+                        .unwrap_or_else(|_| Err(w(W::SaidNoAnswerText).to_string()));
                     let _ = tx.send(ClientEvent::Forged { id, result }).await;
                 });
             }
