@@ -38,6 +38,8 @@ pub fn tidy(canvas: &Recorder, state: &UiState, need: f32) {
 /// As `tidy`; `whole` for a screen laid out across the frame (the selector,
 /// CLIENT.md 4.2): then the frame is its panel and the height rule is the frame's.
 pub fn tidy_in(canvas: &Recorder, state: &UiState, need: f32, whole: bool) {
+    // The words of what was drawn (WORDS.md 6): judged in a file of its own.
+    super::words_net::judge(state);
     assert!(
         state.duplicate_ids.is_empty(),
         "{}: more than one widget has the id {:?}",

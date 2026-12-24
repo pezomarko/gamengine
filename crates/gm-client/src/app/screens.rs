@@ -1216,11 +1216,12 @@ impl App {
                     .as_ref()
                     .filter(|_| self.in_zone())
                     .map_or("", |o| o.zone_name.as_str());
-                let hint = if here.is_empty() {
-                    "Esc menu  Enter chat".to_string()
-                } else {
-                    format!("{here}  Esc menu  Enter chat")
-                };
+                let style = self
+                    .online
+                    .as_ref()
+                    .and_then(|o| o.client.as_ref())
+                    .map_or(gm_core::vocab::Mode::Action, |c| c.sheet.kit.mode);
+                let hint = crate::words::corner(here, style, crate::keys::Platform::HERE);
                 // On a plate of their own in the corner: nothing is read off the world.
                 let (w, h) = ui.size();
                 let s = ui.scale;

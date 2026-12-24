@@ -96,7 +96,11 @@ pub(crate) struct HotbarCell {
     pub key: &'static str,
     /// What the cell does: what its key is bound to, and what a finger on it holds.
     pub action: keys::Action,
+    /// The ability's key (an item cell: its template): what the report and the icons are
+    /// found by. Never drawn.
     pub ability: String,
+    /// What the cell says: the ability's or the item's name (WORDS.md 5.6).
+    pub name: String,
     /// `ready`, `cooling`, `unaffordable`, `silenced`, `active`.
     pub state: &'static str,
     /// Of the cooldown, 0 (just used) to 1 (ready).
@@ -170,20 +174,22 @@ pub(crate) fn build_hud(hud: &mut Hud, online: Option<&Online>, vp: glam::Mat4, 
 }
 
 /// What the ladder asks next (SKILLS.md 5), until the Essence wakes.
-fn next_step(o: &Online) -> Option<&'static str> {
+fn next_step(o: &Online) -> Option<String> {
     use gm_core::build::locked;
     let l = o.worn.locked;
-    Some(if l & locked::SECOND != 0 {
-        "Next: beat the sparring master, in the Yard"
+    let (stage, zone) = if l & locked::SECOND != 0 {
+        ("yard", "town")
     } else if l & locked::TRICK != 0 {
-        "Next: break the shield-bearer at the dungeon's gate"
+        ("gate", "dungeon")
     } else if l & locked::SPELL != 0 {
-        "Next: clear the dungeon's hall"
+        ("hall", "dungeon")
     } else if o.worn.essence.is_none() {
-        "Next: the Warden, at the dungeon's end: the rite wakes your Essence"
+        ("warden", "dungeon")
     } else {
         return None;
-    })
+    };
+    // The stage's own line, and where it is done when that is not here (WORDS.md 2.9).
+    crate::words::objective(stage, zone, &o.zone_name)
 }
 
 /// As much of `text` as fits in `room` pixels.

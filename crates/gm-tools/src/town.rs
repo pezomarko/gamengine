@@ -54,12 +54,14 @@ mod surf {
     pub const HEARTH: &str = "soot_stone";
     pub const COALS: &str = "coals";
     pub const CHIMNEY: &str = "wall_brick";
-    /// The market's marked tiles, and the awnings' two stripes.
+    /// The market's marked tiles, and the awnings' two stripes of cloth.
     pub const TILE: &str = "market_tile";
-    pub const AWNING: [&str; 2] = ["roof_tile", "plaster_wall"];
-    /// Banners: the Yard's and the red one, the blue one.
-    pub const RED: &str = "roof_tile";
-    pub const BLUE: &str = "metal_panel";
+    pub const AWNING: [&str; 2] = ["plaster_wall", "trim_dark"];
+    /// Cloth: a plain one, and the dark band across it. (There is no red or blue one yet;
+    /// roof tiles were tried and looked like roof tiles.) A target's middle.
+    pub const CLOTH: &str = "plaster_wall";
+    pub const BAND: &str = "trim_dark";
+    pub const TARGET: &str = "roof_tile";
     /// The altar's top.
     pub const ALTAR: &str = "rune_stone";
     pub const SKY: &str = "sky_day";
@@ -91,6 +93,13 @@ pub const ROWS: u32 = 5;
 pub const TILE: f32 = 128.0;
 pub const PITCH: f32 = 160.0;
 const MARKET: [f32; 2] = [656.0, 304.0];
+
+/// A banner's cloth from its foot (0) to its rod (1): plain, a dark band, plain.
+const BANNER: [(f32, f32, &str); 3] = [
+    (0.0, 0.125, surf::BAND),
+    (0.125, 0.75, surf::CLOTH),
+    (0.75, 1.0, surf::BAND),
+];
 
 /// General spawns in the Square: how many of the lattice's points are used.
 const SPAWNS: usize = 128;

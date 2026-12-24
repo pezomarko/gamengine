@@ -2,9 +2,9 @@
 //! binds a character's build, wakes its Essence in a weapon it carries and opens the
 //! arena (the trial `rite`).
 //!
-//! Not built yet: both answer `words::NOT_BUILT`. Until the bind is, the hub keeps the
-//! rule of before it (`hub::zones::trial`): the Warden's fall is the rite, and the
-//! Essence wakes in the weapon in hand.
+//! Not built yet: both answer `words::NOT_BUILT`, so nobody is bound by play (the
+//! Warden's fall binds nobody: `hub::zones::trial`, HUB.md 3.9). Until the bind is built
+//! the Essence still wakes at the Warden's fall, in the weapon in hand.
 
 use gm_hub_proto::protocol::RiteCard;
 

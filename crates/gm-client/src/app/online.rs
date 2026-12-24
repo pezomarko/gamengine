@@ -1851,12 +1851,13 @@ impl App {
         self.view.facings.insert(e.id, yaw);
         let look = o.looks.get(&e.id).copied().unwrap_or_default();
         let body = o.bodies.get(&e.id).copied();
+        let wearer = wearing_as(&self.content, o.pack.as_ref(), &o.props, look, body);
         let worn = worn_overlay(
             &mut self.content,
             self.active.as_mut(),
             &o.props,
             look,
-            body_key(o.pack.as_ref(), body),
+            wearer.as_deref(),
             frame,
         );
         let anim = Self::npc_anim(o, clock_now, e.id, e.anim);
@@ -1872,6 +1873,7 @@ impl App {
             pitch: e.pitch,
             anim,
             body,
+            named: named_look(&mut self.content, self.active.as_mut(), &o.props, look),
             crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
             frame,
             aspects,
@@ -2032,7 +2034,22 @@ impl App {
                 .any(|b| (b.origin - at).truncate().length() < 40.0)
                 || (o.curr_origin - at).truncate().length() < 40.0;
             if !attended {
-                self.scene.bodies.push(stall_keeper(stall, seen.camera));
+                let mut keeper = stall_keeper(stall, seen.camera);
+                let look = stall.look;
+                let (content, props) = (&mut self.content, &o.props);
+                let wearer = wearing_as(content, o.pack.as_ref(), props, look, stall.body);
+                (keeper.worn, keeper.hide, keeper.patches) = worn_overlay(
+                    content,
+                    self.active.as_mut(),
+                    props,
+                    look,
+                    wearer.as_deref(),
+                    stall.frame,
+                );
+                keeper.named = named_look(content, self.active.as_mut(), props, look);
+                keeper.prop = held_prop(content, self.active.as_mut(), props, look);
+                keeper.off = off_prop(content, self.active.as_mut(), props, look);
+                self.scene.bodies.push(keeper);
             }
         }
     }
@@ -2461,6 +2478,7 @@ impl App {
             pitch: self.sim.pitch,
             anim: own_anim,
             body: build.body,
+            named: None,
             // The own body squats from the first frame of a crouch under way, as its eye
             // begins to sink; others see it stand until it is done, as its hitbox does
             // (MODES.md 12).

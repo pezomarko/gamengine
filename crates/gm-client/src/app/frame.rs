@@ -439,6 +439,7 @@ impl App {
             frame: 1,
             aspects: 0,
             body: None,
+            named: None,
             status: 0,
             model: None,
             distance: 0.0,
