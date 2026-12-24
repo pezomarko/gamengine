@@ -329,7 +329,7 @@ click Close
 wait screen game
 key I
 wait screen inventory
-expect "$2"
+expect #bag.item.$2
 key Escape
 wait screen game
 key P

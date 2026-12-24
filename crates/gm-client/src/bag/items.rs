@@ -7,14 +7,58 @@ pub struct ItemLooks<'a> {
     pub manifest: Option<&'a gm_model::manifest::Manifest>,
 }
 
+/// The atlas's glyph for a thing without a picture of its own (`Ui::icon`'s `kind/item`).
+const KIND_GLYPH: &str = "kind/item";
+
 impl ItemLooks<'_> {
+    /// The key of an item's picture: the bundle's for its template (a part's for its
+    /// material), and where the bundle has none the glyph of its kind, never the first
+    /// letters of its name (the interface plan, 3.5).
     pub fn icon(&self, item: &ItemSummary) -> Option<String> {
-        let m = self.manifest?;
-        if item.place == PLACE_NONE {
-            let (_, material) = item.components.first()?;
-            m.material(material)?.icon.clone()
-        } else {
-            m.template(&item.template)?.icon.clone()
+        let pictured = || {
+            let m = self.manifest?;
+            match item.components.first() {
+                Some((_, material)) if item.place == PLACE_NONE && item.cap == 0 => {
+                    m.material(material)?.icon.clone()
+                }
+                _ => m.template(&item.template)?.icon.clone(),
+            }
+        };
+        pictured().or_else(|| Some(KIND_GLYPH.to_string()))
+    }
+
+    /// The picture of a template nobody carries one of (a cell of the bar whose stack
+    /// ran out).
+    pub fn icon_of(&self, template: &str) -> Option<String> {
+        self.manifest
+            .and_then(|m| m.template(template)?.icon.clone())
+            .or_else(|| Some(KIND_GLYPH.to_string()))
+    }
+
+    /// The thing a grid of the inventory, the storage or a stall shows for an item. What
+    /// its cell says for a script or a test is a row's cells: its name from the words
+    /// table (with how many of a stack), the strongest thing it does, `Worn` when it is.
+    pub fn slot(&self, item: &ItemSummary) -> SlotThing {
+        let mut cells = vec![title(item)];
+        cells.extend(facts(item).into_iter().next());
+        if item.worn {
+            cells.push(gm_words::w(gm_words::W::ItemfactWorn).to_string());
+        }
+        let said = cells.join("  ");
+        SlotThing {
+            id: item.id,
+            key: key(item),
+            name: item_name(item),
+            said,
+            icon: self.icon(item),
+            worn: item.worn,
+            mark: item.worn.then_some(SlotMark::Worn),
+            // A weapon these hands are not for looks it (EQUIPMENT.md 2): dim, with the
+            // warning's rim. It is still picked, dragged (to store, to sell) and read.
+            off: !item.fits,
+            bad: !item.fits,
+            count: (item.cap > 0).then_some(item.quantity),
+            ..Default::default()
         }
     }
 
@@ -88,12 +132,6 @@ pub fn coin_parts(silver: i64) -> Vec<(String, [f32; 4])> {
         parts.push((format!("{rest} s"), SILVER));
     }
     parts
-}
-
-#[cfg(test)]
-pub(super) fn coin_words(silver: i64) -> String {
-    let parts: Vec<String> = coin_parts(silver).into_iter().map(|(t, _)| t).collect();
-    parts.join(" ")
 }
 
 /// A price for a row with room for `room` characters: whole when it fits; otherwise its

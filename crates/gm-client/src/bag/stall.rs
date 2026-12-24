@@ -1,115 +1,185 @@
+use super::pack::{
+    BODY_LINES_MORE, Body, Detail, TIP_CHARS, bar_coin, button_why, button_width, docked,
+};
 use super::*;
+use crate::ui::{Ink, Row, Style};
+
+/// A stall's window: what is for sale as a grid with each price under its picture, the
+/// picked thing in words beside what the buyer wears, its price whole, and **Buy** (at
+/// one's own stall **Take back**).
+struct Wares<'v> {
+    things: &'v [SlotThing],
+    listings: &'v [ListingSummary],
+    worn: Option<&'v [ItemSummary]>,
+    sel: Option<i64>,
+    detail: Detail,
+    /// The picked thing's price, whole: what a purchase is made at.
+    price: Option<i64>,
+    style: gm_core::vocab::Mode,
+    act: &'static str,
+    /// Why the button is off.
+    act_off: Option<&'static str>,
+}
+
+struct WaresEvents {
+    sel: Option<i64>,
+    act: bool,
+}
+
+impl Body for Wares<'_> {
+    type Out = WaresEvents;
+
+    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, area: Rect) -> WaresEvents {
+        let s = ui.scale;
+        let side = ui.slot_side();
+        let under = ui.line();
+        let mut col = Column::new(area, 4.0 * s);
+        let (listings, worn, style) = (self.listings, self.worn, self.style);
+        let tips = |t: &SlotThing| {
+            listings
+                .iter()
+                .find(|l| l.id == t.id)
+                .map(|l| {
+                    let mut lines = tip(&l.item, worn, style, TIP_CHARS);
+                    lines.push((price_of(l.price), ui::ink_of(Ink::Gold, ui::Ground::Wood)));
+                    lines
+                })
+                .unwrap_or_default()
+        };
+        let mut sel = self.sel;
+        ui.grid(
+            id!("stall.item"),
+            col.take(2.0 * (side + under) + 2.0 * s),
+            "for sale",
+            6,
+            STALL_SLOTS,
+            self.things,
+            &mut sel,
+            under,
+            &tips,
+        );
+        self.detail
+            .draw(ui, col.take(Detail::height(ui, BODY_LINES_MORE)));
+        let priced = col.take(ui.line_of(Style::Text));
+        if let Some(price) = self.price {
+            ui.text(Style::Text, Ink::Gold, priced.x, priced.y, &price_of(price));
+        }
+        let mut row = Row::new(col.take(ui.button_height()), 4.0 * s);
+        let at = row.take(button_width(ui, self.act));
+        let act = button_why(ui, id!("stall.act"), at, self.act, self.act_off);
+        WaresEvents { sel, act }
+    }
+}
+
+/// A price for under a picture: short and whole when it fits (`3g 20s`), else its gold and
+/// a `+` that says there is more (the line under the grid has all of it, and that is the
+/// price a purchase is made at), else nothing. Never a number cut in the middle.
+fn under_price(silver: i64, fits: impl Fn(&str) -> bool) -> String {
+    let whole = crate::describe::coin_short(silver);
+    if fits(&whole) {
+        return whole;
+    }
+    let gold = format!(
+        "{}+",
+        crate::describe::coin_short(silver - silver % SILVER_PER_GOLD)
+    );
+    match fits(&gold) {
+        true => gold,
+        false => String::new(),
+    }
+}
+
+/// `Price: 1 gold 20 silver`.
+fn price_of(silver: i64) -> String {
+    let coin = crate::describe::coin(silver);
+    say(W::UiStallPriceOf, &[("coin", (&coin).into())])
+}
 
 impl Bag {
+    /// The stall the body stands at (ITEMS.md 6.4), where the inventory's window stands.
     pub(super) fn stall_page<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
         hub: &dyn HubApi,
         looks: ItemLooks<'_>,
     ) -> BagAction {
-        let ready = self.ready();
+        let held = self.held();
         let free = self.buying.free(self.now);
-        let worn_list = self.items.clone();
+        let said = self.said();
+        let style = self.hands.style;
         let Some(stall) = &mut self.stall else {
             return BagAction::Close;
         };
-        let s = ui.scale;
-        let gap = 5.0 * s;
-        let line = ui.line();
-        let h = ui.button_height();
-        let side = ui.slot_side();
-        let cols = 6usize;
-        let under = line;
-        let grid_h = 2.0 * (side + under) + 2.0 * s;
-        let inner =
-            line + gap + grid_h + gap + 5.0 * line + gap + line + gap + 2.0 * line + gap + h;
-        let panel = Rect::centred(ui.size(), PANEL_UNITS * s, ui.panel_height(inner, true));
-        let title = if stall.mine {
-            "your stall".to_string()
-        } else {
-            format!("{}'s stall", stall.owner)
+        let title = match stall.mine {
+            true => w(W::UiStallTitleYours).to_string(),
+            false => say(W::UiStallTitleTheirs, &[("name", (&stall.owner).into())]),
         };
-        let inner = ui.panel(panel, &title);
-        let mut col = Column::new(inner, gap);
-        Self::purse(ui, col.take(line), "you have", self.coin);
         let known = stall.listings.is_some();
         let listings = stall.listings.clone().unwrap_or_default();
+        let gold = ui::ink_of(Ink::Gold, ui::Ground::Wood);
         let things: Vec<SlotThing> = listings
             .iter()
-            .map(|l| SlotThing {
-                // Picked by the listing's id, not the item's (ITEMS.md 6).
-                id: l.id,
-                said: format!(
-                    "{}  {}  {}",
-                    name(&l.item),
-                    headline(&l.item),
-                    coin_row(l.price, PRICE_CHARS)
-                ),
-                under: coin_row(l.price, 9),
-                under_colour: ui::FOCUS,
-                fixed: true,
-                ..looks.thing(&l.item)
+            .map(|l| {
+                let thing = looks.slot(&l.item);
+                SlotThing {
+                    // Picked by the listing's id, not the item's (ITEMS.md 6).
+                    id: l.id,
+                    said: format!("{}  {}", thing.said, crate::describe::coin(l.price)),
+                    under: under_price(l.price, |t| ui.text_width(t) <= ui.slot_side()),
+                    under_colour: gold,
+                    fixed: true,
+                    ..thing
+                }
             })
             .collect();
-        let area = col.take(grid_h);
-        let mut sel = listings.get(stall.picked).map(|l| l.id);
-        let tip = |t: &SlotThing| {
-            listings
-                .iter()
-                .find(|l| l.id == t.id)
-                .map(|l| {
-                    let mut lines = tooltip_lines(&l.item, worn_list.as_deref());
-                    lines.push((format!("price: {}", coin_row(l.price, 40)), ui::FOCUS));
-                    lines
-                })
-                .unwrap_or_default()
+        let picked = listings.get(stall.picked).cloned();
+        let detail = match &picked {
+            Some(l) => Detail::of(&l.item, looks, "", self.items.as_deref(), style),
+            None => Self::nothing(known, listings.is_empty(), W::UiStallEmpty, W::UiStallPick),
         };
-        ui.grid(
-            id!("stall.item"),
-            area,
-            "for sale",
-            cols,
-            STALL_SLOTS,
-            &things,
-            &mut sel,
-            under,
-            &tip,
-        );
+        let (id, mine) = (stall.id, stall.mine);
+        // The keeper takes a thing back; anybody else buys it.
+        let act = match mine {
+            true => w(W::UiStallTakeBack),
+            false => w(W::UiStallBuy),
+        };
+        let act_off = match &picked {
+            None => Some(w(W::UiStallWhyPick)),
+            Some(_) if held.is_some() => held,
+            Some(_) if !mine && !free => Some(w(W::UiInventoryWhyWait)),
+            Some(_) => None,
+        };
+        let page = Wares {
+            things: &things,
+            listings: &listings,
+            worn: self.items.as_deref(),
+            sel: picked.as_ref().map(|l| l.id),
+            detail: detail.saying(said),
+            price: picked.as_ref().map(|l| l.price),
+            style,
+            act,
+            act_off,
+        };
+        let titled = (Style::Head, title.as_str());
+        let (rect, closed, events) = docked(ui, &id!("stall"), titled, &page);
+        bar_coin(ui, rect, titled, "", self.coin);
         if !listings.is_empty() {
-            stall.picked = sel
+            let before = stall.picked;
+            stall.picked = events
+                .sel
                 .and_then(|id| listings.iter().position(|l| l.id == id))
                 .unwrap_or(NONE);
+            if stall.picked != before {
+                self.notice.clear();
+            }
         }
-        let picked = listings.get(stall.picked).cloned();
-        let nothing = Self::nothing(known, listings.is_empty(), "nothing is for sale here");
-        Self::detail(
-            ui,
-            // Five lines: what it is, what it does, what is worn in its place, and what
-            // it is made of, which may take two (three lines of room laid the last over
-            // the price).
-            col.take(5.0 * line),
-            picked.as_ref().map(|l| &l.item),
-            self.items.as_deref(),
-            nothing,
-        );
-        let priced = col.take(line);
-        if let Some(l) = &picked {
-            Self::purse(ui, priced, "price", Some(l.price));
-        }
-        let (id, mine) = (stall.id, stall.mine);
-        self.notice_lines(ui, col.take(2.0 * line));
-        // The keeper takes a thing back; anybody else buys it.
-        let act = if mine { "Take back" } else { "Buy" };
-        let may = picked.is_some() && ready && (mine || free);
-        let row = ui.buttons(col.take(h), &[act, "Close"]);
-        let pressed = ui.button_if(id!("stall.act"), row[0], act, may);
-        if ui.button(id!("stall.close"), row[1], "Close") || ui.key(Key::Escape) {
+        if closed {
             return BagAction::Close;
         }
-        match (pressed, picked) {
+        match (events.act, picked) {
             (true, Some(l)) if mine => {
                 let op = PlayerEcon::StallUnlist { listing: l.id };
-                self.ask(hub, Ask::Change("it is back in the inventory"), op);
+                self.ask(hub, Ask::Change(w(W::UiStallBackInBag)), op);
                 self.notice.clear();
                 BagAction::None
             }

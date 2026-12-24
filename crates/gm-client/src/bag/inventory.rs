@@ -1,13 +1,37 @@
+use super::pack::{Act, DOCK, Detail, PACK_W, Pack, PackEvents, SELL, STORE, USE, WEAR, bar_name};
 use super::*;
 
+/// How long after a stack was used the inventory is asked for again: the use takes its
+/// time in the zone (MODES.md 11.3) and the hub hears of it after.
+const USED_LOOK: Duration = Duration::from_millis(2500);
+
+/// Where the two panels the character's window is to take stand, and their measures
+/// (EQUIPMENT.md 4): as they were, left of the inventory's window.
+struct OldPanels {
+    equip: Rect,
+    stats_x: f32,
+    stats_w: f32,
+    egap: f32,
+    body_h: f32,
+    /// The taller of the equipment's panel and the inventory's window: the stats' limit.
+    tallest: f32,
+}
+
+/// What the equipment's panel was asked to do.
+struct EquipEvents {
+    dropped_on: Vec<(u8, Option<(String, i64)>)>,
+    take_off: bool,
+    want_bag: bool,
+    close: bool,
+}
+
 impl Bag {
-    /// The inventory (LOOK.md 4, EQUIPMENT.md 4): two panels side by side, each shown or
-    /// hidden on its own. The **equipment**: the body in the open with its places at its
-    /// sides, what is worn in words, **Take off**, **Bag**, **Close**. The **bag**: the
-    /// purse, the 24 slots as a grid, the item bar, the picked thing in full, and the
-    /// buttons. A drag from the bag onto a place wears; a worn thing dragged into the
-    /// grid comes off; the buttons do the same (ITEMS.md 6 and LOOK.md 1.3). A wearable
-    /// thing dragged out of the bag while the equipment is hidden opens it beside the bag.
+    /// The inventory (ITEMS.md 6.1): its own window docked to the right edge (`pack.rs`),
+    /// and left of it, each shown or hidden on its own, the two panels that wait for the
+    /// character's window: the **equipment** (the body with its places at its sides) and
+    /// the **stats**. A drag from the grid onto a place wears; a worn thing dragged into
+    /// the grid comes off; the buttons do the same (LOOK.md 1.3). A wearable thing dragged
+    /// out of the grid while the equipment is hidden opens it.
     pub(super) fn inventory_page<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -17,22 +41,7 @@ impl Bag {
         wearer: Wearer<'_>,
     ) -> BagAction {
         let s = ui.scale;
-        let gap = 5.0 * s;
-        let line = ui.line();
-        let h = ui.button_height();
-        let side = ui.slot_side();
-        let cols = 6usize;
-        let grid_h = 4.0 * side + 3.0 * 2.0 * s;
-        let bar_h = side + line;
         let items: Vec<ItemSummary> = self.items.clone().unwrap_or_default();
-        let worn_list = self.items.clone();
-        let tip = |t: &SlotThing| {
-            items
-                .iter()
-                .find(|i| i.id == t.id)
-                .map(|i| tooltip_lines(i, worn_list.as_deref()))
-                .unwrap_or_default()
-        };
         // A wearable thing on its way out of the bag opens the equipment (EQUIPMENT.md
         // 4.1): whoever never pressed its key finds the places by picking a sword up.
         if !self.show_equip
@@ -43,28 +52,87 @@ impl Bag {
         {
             self.show_equip = true;
         }
-        if !self.shows() {
+        // Escape closes the screen whole, as it does every screen (EQUIPMENT.md 4.3; a
+        // script's Escape must mean one thing); each window's own button closes it
+        // alone, and the last one closes the screen.
+        if !self.shows() || ui.key(Key::Escape) {
             return BagAction::Close;
         }
-        // Where the panels stand: side by side in the middle of the frame (the
-        // equipment, the stats, the bag), or the ones shown there.
-        let (fw, fh) = ui.size();
-        let bag_w = BAG_UNITS * s;
-        let equip_w = EQUIP_UNITS * s;
-        let stats_w = STATS_UNITS * s;
+        // The panels that do not fit beside the inventory's window set it aside
+        // (EQUIPMENT.md 4.6); its key brings it back.
+        let (fw, _) = ui.size();
         let between = 10.0 * s;
-        // Three panels that do not fit across the frame: the sheet wins and the bag's
-        // grid is set aside (EQUIPMENT.md 4.6); `I` brings it back.
-        if self.show_stats
-            && self.show_grid
-            && self.show_equip
-            && equip_w + stats_w + bag_w + 2.0 * between > fw
-        {
+        let old_w = self.old_width(s, between);
+        if self.show_grid && old_w > 0.0 && old_w + between + (PACK_W + DOCK) * s > fw {
             self.show_grid = false;
         }
-        let bag_inner =
-            line + gap + grid_h + gap + bar_h + gap + 3.0 * line + gap + 2.0 * line + gap + h;
-        let bag_h = ui.panel_height(bag_inner, true);
+        let may_change = self.ready() && self.wearing.free(self.now);
+        let picked = items.get(self.picked).cloned();
+        let worn = picked.as_ref().is_some_and(|i| i.worn);
+        let style = self.hands.style;
+        let tips = |t: &SlotThing| {
+            items
+                .iter()
+                .find(|i| i.id == t.id)
+                .map(|i| tip(i, Some(&items), style, pack::TIP_CHARS))
+                .unwrap_or_default()
+        };
+        let mut pack_rect = None;
+        let mut events = PackEvents::default();
+        if self.show_grid {
+            let things: Vec<SlotThing> = items.iter().map(|i| looks.slot(i)).collect();
+            let pack = Pack {
+                things: &things,
+                items: &items,
+                sel: picked.as_ref().map(|i| i.id),
+                detail: self.detail_of(picked.as_ref(), &items, looks),
+                quick: self.bar_things(&items, looks),
+                hands: self.hands,
+                acts: self.acts(picked.as_ref(), keeps_stall, may_change),
+            };
+            let (rect, said) = pack.frame(ui, self.coin);
+            pack_rect = Some(rect);
+            events = said;
+        }
+        let old = self.old_panels(ui, pack_rect, old_w, between);
+        let equip = match self.show_equip {
+            true => self.equip_panel(ui, &old, &items, looks, wearer, &tips, may_change && worn),
+            false => EquipEvents {
+                dropped_on: Vec::new(),
+                take_off: false,
+                want_bag: false,
+                close: false,
+            },
+        };
+        let close_stats = self.show_stats && Self::stats_panel(ui, &old, wearer);
+        self.after_panels(ui, hub, &items, events, equip, close_stats)
+    }
+
+    /// The width the equipment and the stats take, side by side: nothing when neither
+    /// is shown.
+    fn old_width(&self, s: f32, between: f32) -> f32 {
+        match (self.show_equip, self.show_stats) {
+            (true, true) => (EQUIP_UNITS + STATS_UNITS) * s + between,
+            (true, false) => EQUIP_UNITS * s,
+            (false, true) => STATS_UNITS * s,
+            (false, false) => 0.0,
+        }
+    }
+
+    /// Where the equipment and the stats stand: in the middle of what the inventory's
+    /// window leaves of the frame, or of the frame.
+    fn old_panels<C: Canvas>(
+        &self,
+        ui: &Ui<'_, C>,
+        pack: Option<Rect>,
+        old_w: f32,
+        between: f32,
+    ) -> OldPanels {
+        let s = ui.scale;
+        let line = ui.line();
+        let h = ui.button_height();
+        let side = ui.slot_side();
+        let (fw, fh) = ui.size();
         // The equipment's rows sit closer than the bag's, and its slots two dots apart
         // like a grid's cells: six of them with the ribbon, the words, the notice and
         // the buttons fit under `PANEL_HIGH` that way.
@@ -76,48 +144,179 @@ impl Bag {
             equip_inner += 2.0 * line + egap;
         }
         let equip_h = ui.panel_height(equip_inner, true);
-        let widths = [
-            (self.show_equip, equip_w),
-            (self.show_stats, stats_w),
-            (self.show_grid, bag_w),
-        ];
-        let across = |widths: &[(bool, f32)]| {
-            let shown: Vec<f32> = widths
-                .iter()
-                .filter(|(on, _)| *on)
-                .map(|(_, w)| *w)
-                .collect();
-            shown.iter().sum::<f32>() + between * (shown.len() as f32 - 1.0)
+        let room = pack.map_or(fw, |r| r.x - between);
+        let x0 = ((room - old_w) * 0.5).round().max(0.0);
+        let stats_x = match self.show_equip {
+            true => x0 + EQUIP_UNITS * s + between,
+            false => x0,
         };
-        let total = across(&widths);
-        let x0 = ((fw - total) * 0.5).round();
-        let equip_rect = Rect::new(x0, ((fh - equip_h) * 0.5).round(), equip_w, equip_h);
-        let stats_x = if self.show_equip {
-            x0 + equip_w + between
-        } else {
-            x0
-        };
-        let bag_x = if self.show_stats {
-            stats_x + stats_w + between
-        } else {
-            stats_x
-        };
-        let bag_rect = Rect::new(bag_x, ((fh - bag_h) * 0.5).round(), bag_w, bag_h);
-        let may_change = self.ready() && self.wearing.free(self.now);
-        let picked = items.get(self.picked).cloned();
-        let worn = picked.as_ref().is_some_and(|i| i.worn);
+        OldPanels {
+            equip: Rect::new(x0, ((fh - equip_h) * 0.5).round(), EQUIP_UNITS * s, equip_h),
+            stats_x,
+            stats_w: STATS_UNITS * s,
+            egap,
+            body_h,
+            tallest: equip_h.max(pack.map_or(0.0, |r| r.h)),
+        }
+    }
 
-        // The equipment (EQUIPMENT.md 4.1 and 10.8): the body's places down the left in
-        // the order of the body (head, chest, legs), the hands and the accessory down the
-        // right (right hand, left hand, accessory), every other row so that the three
-        // span the body. The body stands between them in the open, turned by a drag.
+    /// What the lines under the grid say: the picked thing, or that there is none.
+    fn detail_of(
+        &self,
+        picked: Option<&ItemSummary>,
+        items: &[ItemSummary],
+        looks: ItemLooks<'_>,
+    ) -> Detail {
+        let Some(item) = picked else {
+            let nothing = Self::nothing(
+                self.items.is_some(),
+                items.is_empty(),
+                W::UiInventoryEmpty,
+                W::UiInventoryPick,
+            );
+            return nothing.saying(self.said());
+        };
+        let on_bar = self.bar_cell(item);
+        let sits = match (item.worn, on_bar) {
+            (true, _) => say(
+                W::UiInventorySitsWorn,
+                &[("slot", slot_name(item.worn_in).into())],
+            ),
+            (false, Some(_)) => w(W::UiInventorySitsBar).to_string(),
+            (false, None) => w(W::UiInventorySitsHere).to_string(),
+        };
+        let mut detail = Detail::of(item, looks, &sits, None, self.hands.style);
+        if let Some(cell) = on_bar.filter(|_| !item.worn) {
+            let action = crate::keys::Action::Item(cell as u8 + 1);
+            detail.cap = crate::keys::cap(action, self.hands.style, self.hands.platform);
+        }
+        detail.saying(self.said())
+    }
+
+    /// The cell of the bar a stack is set on.
+    fn bar_cell(&self, item: &ItemSummary) -> Option<usize> {
+        let cells = self.bar.as_ref()?;
+        cells
+            .iter()
+            .position(|c| item.cap > 0 && c.as_deref() == Some(item.template.as_str()))
+    }
+
+    /// The bar's cells as slots (LOOK.md 3.2): the stack set on each, dim with none
+    /// carried.
+    fn bar_things(&self, items: &[ItemSummary], looks: ItemLooks<'_>) -> Vec<Option<SlotThing>> {
+        let mut cells: Vec<Option<String>> = self.bar.clone().unwrap_or_default();
+        cells.resize(gm_core::sim::BAR_CELLS, None);
+        cells
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let template = t.as_deref()?;
+                let carried = items
+                    .iter()
+                    .find(|it| it.template == template && it.cap > 0);
+                let mut thing = match carried {
+                    Some(it) => looks.slot(it),
+                    None => {
+                        let name = crate::words::item_name(template);
+                        SlotThing {
+                            id: -(i as i64) - 1,
+                            said: name.clone(),
+                            name,
+                            icon: looks.icon_of(template),
+                            off: true,
+                            ..Default::default()
+                        }
+                    }
+                };
+                thing.count = Some(carried.map_or(0, |it| it.quantity));
+                thing.mark = None;
+                Some(thing)
+            })
+            .collect()
+    }
+
+    /// The four buttons under the grid, each on or off with its reason (mockup 15): what
+    /// is worn comes off whatever it is; what is not must have a place to go and fit
+    /// these hands (ITEMS.md 2: the hub said so); what is worn is not for sale or for
+    /// the storage, and there must be a stall to sell at.
+    fn acts(&self, picked: Option<&ItemSummary>, keeps_stall: bool, may_change: bool) -> [Act; 4] {
+        let worn = picked.is_some_and(|i| i.worn);
+        let wear = match worn {
+            true => w(W::UiGearTakeOff),
+            false => w(W::UiInventoryWear),
+        };
+        let mut acts = [
+            (id!("bag.use"), w(W::UiInventoryUse)),
+            (id!("bag.wear"), wear),
+            (id!("bag.sell"), w(W::UiInventorySell)),
+            (id!("bag.store"), w(W::UiInventoryToStorage)),
+        ]
+        .map(|(id, words)| Act {
+            id,
+            words,
+            off: Some(w(W::UiInventoryWhyPick).to_string()),
+        });
+        let Some(item) = picked else { return acts };
+        let name = item_name(item);
+        let named = |key: W| say(key, &[("item", (&name).into())]);
+        let held = self.held().map(str::to_string);
+        let worn_first = worn.then(|| w(W::UiInventoryWornFirst).to_string());
+        acts[USE].off = match (item.cap > 0, item.place) {
+            (true, _) if self.bar_cell(item).is_none() => Some(w(W::UiInventoryUseBar).to_string()),
+            (true, _) => None,
+            (false, PLACE_NONE) => Some(w(W::UiInventoryUsePart).to_string()),
+            (false, _) => Some(named(W::UiInventoryUseWorn)),
+        };
+        acts[WEAR].off = if worn {
+            held.clone()
+                .or_else(|| (!may_change).then(|| w(W::UiInventoryWhyWait).to_string()))
+        } else if item.cap > 0 {
+            Some(named(W::UiInventoryWearSupplies))
+        } else if item.place == PLACE_NONE {
+            Some(w(W::UiInventoryWearPart).to_string())
+        } else {
+            fit(item, self.hands.style)
+                .or_else(|| held.clone())
+                .or_else(|| (!may_change).then(|| w(W::UiInventoryWhyWait).to_string()))
+        };
+        acts[SELL].off = worn_first
+            .clone()
+            .or_else(|| (!keeps_stall).then(|| w(W::UiInventorySellStall).to_string()))
+            .or_else(|| held.clone());
+        acts[STORE].off = worn_first.or(held);
+        acts
+    }
+
+    /// The equipment's panel as it was (EQUIPMENT.md 4.1 and 10.8), for the character's
+    /// window to take: the body's places down the left in the order of the body (head,
+    /// chest, legs), the hands and the accessory down the right (right hand, left hand,
+    /// accessory), every other row so that the three span the body. The body stands
+    /// between them in the open, turned by a drag.
+    #[allow(clippy::too_many_arguments)]
+    fn equip_panel<C: Canvas>(
+        &self,
+        ui: &mut Ui<'_, C>,
+        old: &OldPanels,
+        items: &[ItemSummary],
+        looks: ItemLooks<'_>,
+        wearer: Wearer<'_>,
+        tip: &dyn Fn(&SlotThing) -> Vec<(String, [f32; 4])>,
+        may_take_off: bool,
+    ) -> EquipEvents {
+        let s = ui.scale;
+        let line = ui.line();
+        let h = ui.button_height();
+        let side = ui.slot_side();
+        let slot_gap = 2.0 * s;
+        let (equip_rect, egap, body_h) = (old.equip, old.egap, old.body_h);
+        let (may_change, worn) = (may_take_off, true);
         const LEFT: [u8; 3] = [PLACE_HEAD, PLACE_ARMOUR, PLACE_LEGS];
         const RIGHT: [u8; 3] = [PLACE_WEAPON, PLACE_OFF, PLACE_ACCESSORY];
         let worn_in = |code: u8| items.iter().find(|i| i.worn && i.worn_in == code);
         let mut dropped_on: Vec<(u8, Option<(String, i64)>)> = Vec::new();
-        let (mut take_off, mut want_bag, mut close_equip) = (false, false, false);
+        let (take_off, want_bag, close_equip);
         let weapon = worn_in(PLACE_WEAPON);
-        if self.show_equip {
+        {
             let title = if wearer.name.is_empty() {
                 "equipment"
             } else {
@@ -216,11 +415,26 @@ impl Bag {
             want_bag = ui.button(id!("bag.bag"), row[1], "Bag");
             close_equip = ui.button(id!("bag.equip.close"), row[2], "Close");
         }
+        EquipEvents {
+            dropped_on,
+            take_off,
+            want_bag,
+            close: close_equip,
+        }
+    }
 
-        // The stats (EQUIPMENT.md 4.6): the character sheet's rows, name on the left
-        // and value on the right, as many as the panel holds, and Close.
-        let mut close_stats = false;
-        if self.show_stats {
+    /// The stats (EQUIPMENT.md 4.6), as they were, for the character's window to take:
+    /// the character sheet's rows, name on the left and value on the right, as many as
+    /// the panel holds, and Close. Returns whether it was closed.
+    fn stats_panel<C: Canvas>(ui: &mut Ui<'_, C>, old: &OldPanels, wearer: Wearer<'_>) -> bool {
+        let s = ui.scale;
+        let line = ui.line();
+        let h = ui.button_height();
+        let (_, fh) = ui.size();
+        let (stats_x, stats_w, egap) = (old.stats_x, old.stats_w, old.egap);
+        let (equip_h, bag_h) = (old.tallest, old.tallest);
+        let close_stats;
+        {
             let rows_h = (wearer.stats.len() as f32 * (line + egap)).max(line);
             let want = ui
                 .panel_height(rows_h + egap + h, true)
@@ -248,193 +462,75 @@ impl Bag {
             let buttons = ui.buttons(row, &["Close"]);
             close_stats = ui.button(id!("bag.sheet.close"), buttons[0], "Close");
         }
+        let _ = s;
+        close_stats
+    }
+}
 
-        // The bag (ITEMS.md 6.1, LOOK.md 4).
-        let mut dropped_in_grid = None;
-        let (mut change, mut sell, mut store, mut storage, mut want_equip, mut close_bag) =
-            (false, false, false, false, false, false);
-        if self.show_grid {
-            let inner = ui.panel(bag_rect, "inventory");
-            let mut col = Column::new(inner, gap);
-            Self::purse(ui, col.take(line), "coin", self.coin);
-            let things: Vec<SlotThing> = items.iter().map(|i| looks.thing(i)).collect();
-            let area = col.take(grid_h);
-            let grid_w = cols as f32 * side + (cols - 1) as f32 * 2.0 * s;
-            let grid = Rect::new(area.x, area.y, grid_w, area.h);
-            let mut sel = items.get(self.picked).map(|i| i.id);
-            ui.grid(
-                id!("bag.item"),
-                grid,
-                "items",
-                cols,
-                INVENTORY_SLOTS,
-                &things,
-                &mut sel,
-                0.0,
-                &tip,
-            );
-            // (An empty or unknown list leaves the pick as it was: the first thing is
-            // picked when the list arrives, as a list's first row was.)
-            if !items.is_empty() {
-                self.picked = sel
-                    .and_then(|id| items.iter().position(|i| i.id == id))
-                    .unwrap_or(NONE);
-            }
-            dropped_in_grid = ui.dropped("items");
-            // The item bar (LOOK.md 3.2, ITEMS.md 4): its four cells as slots under the
-            // grid, each with the stack set on it (dim with none carried) and its key
-            // beneath; a stack dragged from the grid onto one sets it, a cell dragged
-            // into the grid empties it, a cell dragged onto another swaps them.
-            let bar_area = col.take(bar_h);
-            let mut cells: Vec<Option<String>> = self.bar.clone().unwrap_or_default();
-            cells.resize(gm_core::sim::BAR_CELLS, None);
-            ui.small(
-                bar_area.x + 14.0 * s,
-                bar_area.y + 2.0 * s,
-                ui::FAINT,
-                "bar",
-            );
-            let mut dropped_on_bar: Vec<Option<(String, i64)>> = Vec::new();
-            let bar_things: Vec<Option<SlotThing>> = cells
-                .iter()
-                .enumerate()
-                .map(|(i, t)| {
-                    let template = t.as_deref()?;
-                    let carried = items
-                        .iter()
-                        .find(|it| it.template == template && it.cap > 0);
-                    let mut thing = match carried {
-                        Some(it) => looks.thing(it),
-                        None => SlotThing {
-                            id: -(i as i64) - 1,
-                            name: template.to_string(),
-                            said: template.to_string(),
-                            off: true,
-                            ..Default::default()
-                        },
-                    };
-                    thing.count = Some(carried.map_or(0, |it| it.quantity));
-                    thing.mark = None;
-                    Some(thing)
-                })
-                .collect();
-            for (i, key) in crate::app::BAR_KEYS.iter().enumerate() {
-                let r = Rect::new(
-                    bar_area.x + 22.0 * s + i as f32 * (side + gap),
-                    bar_area.y,
-                    side,
-                    side,
-                );
-                let name = format!("bar {key}");
-                dropped_on_bar.push(ui.drop_slot(
-                    Id::of("bag.quick", key),
-                    r,
-                    &name,
-                    bar_things[i].as_ref(),
-                    &tip,
-                ));
-                ui.small(r.x + r.w, r.y + r.h + 2.0 * s, ui::FAINT, key);
-            }
-            let mut arranged = cells.clone();
-            let mut changed = false;
-            for (i, dropped) in dropped_on_bar.iter().enumerate() {
-                let Some((from, id)) = dropped else { continue };
-                if from == "items" {
-                    if let Some(it) = items.iter().find(|it| it.id == *id && it.cap > 0) {
-                        // A kind sits on one cell: dragged onto another it moves there.
-                        for cell in arranged.iter_mut() {
-                            if cell.as_deref() == Some(it.template.as_str()) {
-                                *cell = None;
-                            }
-                        }
-                        arranged[i] = Some(it.template.clone());
-                        changed = true;
-                    }
-                } else if let Some(k) = crate::app::BAR_KEYS
-                    .iter()
-                    .position(|key| *from == format!("bar {key}"))
-                    && k != i
-                {
-                    arranged.swap(i, k);
-                    changed = true;
-                }
-            }
-            if let Some((from, _)) = &dropped_in_grid
-                && let Some(k) = crate::app::BAR_KEYS
-                    .iter()
-                    .position(|key| *from == format!("bar {key}"))
-            {
-                arranged[k] = None;
-                changed = true;
-            }
-            if changed && self.ready() {
-                self.bar = Some(arranged.clone());
-                self.ask(
-                    hub,
-                    Ask::Change("the bar is set"),
-                    PlayerEcon::SetBar { cells: arranged },
-                );
-                self.notice.clear();
-            }
-            let nothing =
-                Self::nothing(self.items.is_some(), items.is_empty(), "nothing is carried");
-            Self::detail(
-                ui,
-                col.take(3.0 * line),
-                picked.as_ref(),
-                self.items.as_deref(),
-                nothing,
-            );
-            self.notice_lines(ui, col.take(2.0 * line));
-            // What is worn comes off whatever it is; what is not must have a place to go
-            // and fit this build's hands (ITEMS.md 2: the hub said so, and its words are
-            // in the item's lines above).
-            let wearable = picked
-                .as_ref()
-                .is_some_and(|i| i.worn || (i.place != PLACE_NONE && i.fits));
-            let wear = if worn { "Take off" } else { "Wear" };
-            let row = ui.buttons(
-                col.take(h),
-                &[wear, "Sell", "Store", "Storage", "Equipment", "Close"],
-            );
-            change = ui.button_if(id!("bag.wear"), row[0], wear, may_change && wearable);
-            // What is worn is not for sale, and there must be a stall to sell at.
-            let loose = picked.is_some() && !worn;
-            sell = ui.button_if(
-                id!("bag.sell"),
-                row[1],
-                "Sell",
-                self.ready() && loose && keeps_stall,
-            );
-            store = ui.button_if(id!("bag.store"), row[2], "Store", self.ready() && loose);
-            storage = ui.button(id!("bag.storage"), row[3], "Storage");
-            want_equip = ui.button(id!("bag.equipment"), row[4], "Equipment");
-            close_bag = ui.button(id!("bag.close"), row[5], "Close");
+/// What a frame of the inventory was asked to do, once its windows are drawn.
+impl Bag {
+    fn after_panels<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        hub: &dyn HubApi,
+        items: &[ItemSummary],
+        events: PackEvents,
+        equip: EquipEvents,
+        close_stats: bool,
+    ) -> BagAction {
+        // (An empty or unknown list leaves the pick as it was: the first thing is picked
+        // when the list arrives, as a list's first row was.)
+        let before = self.picked;
+        if self.show_grid && !items.is_empty() {
+            self.picked = events
+                .sel
+                .and_then(|id| items.iter().position(|i| i.id == id))
+                .unwrap_or(NONE);
         }
-
-        // Escape closes the screen whole, as it does every screen (EQUIPMENT.md 4.3; a
-        // script's Escape must mean one thing); each panel's Close closes it alone, and
-        // the last one closes the screen.
-        if ui.key(Key::Escape) {
-            return BagAction::Close;
+        // What was said was said of the thing picked then.
+        if self.picked != before {
+            self.notice.clear();
         }
-        if close_equip {
+        let picked = items.get(self.picked).cloned();
+        let worn = picked.as_ref().is_some_and(|i| i.worn);
+        self.set_bar(hub, items, &events);
+        if equip.close {
             self.show_equip = false;
         }
-        if close_bag {
+        if events.closed {
             self.show_grid = false;
         }
         if close_stats {
             self.show_stats = false;
         }
-        if want_bag {
+        if equip.want_bag {
             self.show_grid = true;
         }
-        if want_equip {
-            self.show_equip = true;
+        if events.gear {
+            self.show_equip = !self.show_equip;
         }
         if !self.shows() {
             return BagAction::Close;
+        }
+        let [used, mut change, sell, store] = events.pressed;
+        // Enter on the picked thing is its lead action (mockup 15): a stack is used, a
+        // thing that can be worn is worn. (The buttons were on: the page said so.)
+        let mut used = used;
+        if events.entered
+            && let Some(item) = &picked
+        {
+            let acts = self.acts(
+                Some(item),
+                false,
+                self.ready() && self.wearing.free(self.now),
+            );
+            used |= item.cap > 0 && acts[USE].off.is_none();
+            change |= item.cap == 0 && !worn && acts[WEAR].off.is_none();
+        }
+        if used && let Some(cell) = picked.as_ref().and_then(|i| self.bar_cell(i)) {
+            self.look_again = Some(self.now + USED_LOOK);
+            self.notice.clear();
+            return BagAction::Use { cell };
         }
         if sell && let Some(item) = &picked {
             self.page = Page::Price;
@@ -445,66 +541,18 @@ impl Bag {
         }
         if store && let Some(item) = &picked {
             let op = PlayerEcon::StorageDeposit { item: item.id };
-            self.ask(hub, Ask::Change("it is in the storage"), op);
+            self.ask(hub, Ask::Change(w(W::UiStorageStored)), op);
             self.notice.clear();
         }
-        if storage {
+        if events.storage {
             self.page = Page::Storage;
             self.notice.clear();
             self.read(hub, List::Storage);
         }
-        // Drops do what the buttons do, through the same gate: an unworn thing onto its
-        // place wears it; a worn thing dragged into the grid comes off.
-        // A thing dropped on a slot must be for that slot (a cuirass on the weapon slot is
-        // nothing; the zone would refuse it, and the screen does not ask).
-        // The left hand takes what goes there by nature (a shield) and what may go there
-        // beside the right hand's (a one-handed weapon, `off`).
-        let for_place = |i: &ItemSummary, code: u8| i.place == code || (code == PLACE_OFF && i.off);
-        let mut dropped_to_wear: Option<(ItemSummary, u8)> = None;
-        let mut refused: Option<String> = None;
-        for (code, dropped) in &dropped_on {
-            let Some((from, id)) = dropped else { continue };
-            if from != "items" {
-                continue;
-            }
-            let Some(i) = items.iter().find(|i| i.id == *id) else {
-                continue;
-            };
-            // A weapon dropped on a hand that is not for it says why, in the hub's words
-            // (EQUIPMENT.md 2): a drop that is silently nothing reads as "can't equip".
-            if !i.fits {
-                refused = i.does.last().cloned();
-            } else if !i.worn && for_place(i, *code) && dropped_to_wear.is_none() {
-                dropped_to_wear = Some((i.clone(), *code));
-            }
+        if let Some(action) = self.dropped(items, &events, &equip) {
+            return action;
         }
-        if let Some(why) = refused {
-            self.say(why, true);
-        }
-        let dropped_to_take_off = dropped_in_grid
-            .filter(|(from, _)| PLACE_NAMES.contains(&from.as_str()))
-            .map(|(_, id)| id)
-            .and_then(|id| items.iter().find(|i| i.id == id))
-            .filter(|i| i.worn)
-            .cloned();
-        if may_change && let Some((item, place)) = dropped_to_wear {
-            self.wearing.begin(item.id, self.now);
-            self.notice.clear();
-            return if place == item.place {
-                BagAction::Wear { item: item.id }
-            } else {
-                BagAction::WearIn {
-                    item: item.id,
-                    place,
-                }
-            };
-        }
-        if may_change && let Some(item) = dropped_to_take_off {
-            self.wearing.begin(item.id, self.now);
-            self.notice.clear();
-            return BagAction::TakeOff { item: item.id };
-        }
-        match (change || take_off, picked) {
+        match (change || equip.take_off, picked) {
             (true, Some(item)) => {
                 self.wearing.begin(item.id, self.now);
                 self.notice.clear();
@@ -516,5 +564,112 @@ impl Bag {
             }
             _ => BagAction::None,
         }
+    }
+
+    /// The bar set by a drag (LOOK.md 3.2, ITEMS.md 4): a stack dragged from the grid onto
+    /// a cell sets it, a cell dragged into the grid empties it, a cell dragged onto
+    /// another swaps them.
+    fn set_bar(&mut self, hub: &dyn HubApi, items: &[ItemSummary], events: &PackEvents) {
+        let mut arranged: Vec<Option<String>> = self.bar.clone().unwrap_or_default();
+        arranged.resize(gm_core::sim::BAR_CELLS, None);
+        let cell_of = |from: &str| (0..gm_core::sim::BAR_CELLS).find(|k| bar_name(*k) == from);
+        let mut changed = false;
+        for (i, dropped) in events.dropped_on_bar.iter().enumerate() {
+            let Some((from, id)) = dropped else { continue };
+            if from == "items" {
+                if let Some(it) = items.iter().find(|it| it.id == *id && it.cap > 0) {
+                    // A kind sits on one cell: dragged onto another it moves there.
+                    for cell in arranged.iter_mut() {
+                        if cell.as_deref() == Some(it.template.as_str()) {
+                            *cell = None;
+                        }
+                    }
+                    arranged[i] = Some(it.template.clone());
+                    changed = true;
+                }
+            } else if let Some(k) = cell_of(from)
+                && k != i
+            {
+                arranged.swap(i, k);
+                changed = true;
+            }
+        }
+        if let Some((from, _)) = &events.dropped_in_grid
+            && let Some(k) = cell_of(from)
+        {
+            arranged[k] = None;
+            changed = true;
+        }
+        if changed && self.ready() {
+            self.bar = Some(arranged.clone());
+            self.ask(
+                hub,
+                Ask::Change(w(W::UiInventoryBarSet)),
+                PlayerEcon::SetBar { cells: arranged },
+            );
+            self.notice.clear();
+        }
+    }
+
+    /// Drops do what the buttons do, through the same gate: an unworn thing onto its
+    /// place wears it; a worn thing dragged into the grid comes off. A thing dropped on a
+    /// slot must be for that slot (a cuirass on the weapon slot is nothing; the zone
+    /// would refuse it, and the screen does not ask). The left hand takes what goes
+    /// there by nature (a shield) and what may go there beside the right hand's (a
+    /// one-handed weapon, `off`).
+    fn dropped(
+        &mut self,
+        items: &[ItemSummary],
+        events: &PackEvents,
+        equip: &EquipEvents,
+    ) -> Option<BagAction> {
+        let may_change = self.ready() && self.wearing.free(self.now);
+        let for_place = |i: &ItemSummary, code: u8| i.place == code || (code == PLACE_OFF && i.off);
+        let mut dropped_to_wear: Option<(ItemSummary, u8)> = None;
+        let mut refused: Option<String> = None;
+        for (code, dropped) in &equip.dropped_on {
+            let Some((from, id)) = dropped else { continue };
+            if from != "items" {
+                continue;
+            }
+            let Some(i) = items.iter().find(|i| i.id == *id) else {
+                continue;
+            };
+            // A weapon dropped on a hand that is not for it says why (EQUIPMENT.md 2): a
+            // drop that is silently nothing reads as "can't equip".
+            if !i.fits {
+                refused = fit(i, self.hands.style);
+            } else if !i.worn && for_place(i, *code) && dropped_to_wear.is_none() {
+                dropped_to_wear = Some((i.clone(), *code));
+            }
+        }
+        if let Some(why) = refused {
+            self.say(why, true);
+        }
+        let dropped_to_take_off = events
+            .dropped_in_grid
+            .as_ref()
+            .filter(|(from, _)| PLACE_NAMES.contains(&from.as_str()))
+            .and_then(|(_, id)| items.iter().find(|i| i.id == *id))
+            .filter(|i| i.worn)
+            .cloned();
+        if may_change && let Some((item, place)) = dropped_to_wear {
+            self.wearing.begin(item.id, self.now);
+            self.notice.clear();
+            return Some(if place == item.place {
+                BagAction::Wear { item: item.id }
+            } else {
+                BagAction::WearIn {
+                    item: item.id,
+                    place,
+                }
+            });
+        }
+        if may_change && let Some(item) = dropped_to_take_off {
+            self.wearing.begin(item.id, self.now);
+            self.notice.clear();
+            return Some(BagAction::TakeOff { item: item.id });
+        }
+        None
     }
 }

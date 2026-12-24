@@ -562,6 +562,16 @@ impl App {
             BagAction::Wear { item } => FromClient::Wear { item },
             BagAction::WearIn { item, place } => FromClient::WearIn { item, place },
             BagAction::TakeOff { item } => FromClient::TakeOff { item },
+            // The inventory's Use is the cell's own key, pressed for a frame: the body
+            // uses the stack as it does in the game (MODES.md 11.3), and says why not.
+            BagAction::Use { cell } => {
+                let action = keys::Action::Item(cell as u8 + 1);
+                let key = keys::first(action, self.style(), self.input.platform());
+                if let Some(keys::Input::Key(code)) = key {
+                    self.input.just_pressed.insert(code);
+                }
+                return;
+            }
         };
         if let Some(o) = &mut self.online {
             o.net.send_control(say);
@@ -1001,6 +1011,10 @@ impl App {
                 (class, ribbon)
             })
             .unwrap_or_default();
+        let hands = crate::bag::Hands {
+            style: self.style(),
+            platform: self.input.platform(),
+        };
         if let (Some(bag), Some(hub)) = (&mut self.screens.bag, &self.session.hub)
             && self.screens.menu.is_none()
         {
@@ -1022,6 +1036,7 @@ impl App {
                 ribbon: &ribbon,
                 class: &class,
                 stats: &stats,
+                hands,
             };
             actions.bag = bag.frame_with(ui, hub, keeps_stall, Instant::now(), looks, wearer);
         }
