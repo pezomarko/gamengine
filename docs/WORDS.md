@@ -638,7 +638,7 @@ line) is not the game's word and is not judged.
 6. *(Built, W7, 2026-12-23.)* The people of the play stack have names on a fresh database
    (`scripts/dev/play.sh` `names`: sellers by trade, "Weapon Seller Mara"; the rest by first
    name; a database with the old bots keeps `Keeper` and `Walker000`, no row is renamed), and
-   the web page says `ui.login` and `ui.web` (a test of `gm-tools` holds the page to the table).
+   the web page takes `ui.login`, `ui.login_error` and `ui.web` by key from a JSON the build writes (`gm-tools web`, WEB.md 5; a test of `gm-tools` holds every key the page names to the table).
 7. The tables lose `name` and `blurb`; the debt file is deleted; the nets are strict.
 
 ## 8. Rejected
