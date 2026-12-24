@@ -84,9 +84,14 @@ pub(super) async fn trial(
         .map_err(super::econ_err)?;
     if let Some(first) = passed.waits_for {
         // An honest player never gets here: the zone holds him before the room.
-        let line = format!("{character} {trial}: {first} comes first");
-        warn!(%zone, "a pass out of its turn: {line}");
-        hub.db.log(&zone, "out_of_turn", &line).await;
+        warn!(%zone, character, trial, first, "a pass out of its turn");
+        hub.db
+            .log(
+                &zone,
+                "out_of_turn",
+                &format!("{character} {trial}: {first} comes first"),
+            )
+            .await;
         // The zone that let him get there has read his journey wrong, or long ago: it is
         // given what the books say.
         let here = hub.db.zone_of(character).await?.as_ref() == Some(&zone);
