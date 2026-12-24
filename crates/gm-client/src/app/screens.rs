@@ -254,13 +254,15 @@ impl App {
         }
     }
 
-    /// `I`: the inventory of the character being played; with it up already, the bag's
-    /// grid shown or hidden beside the equipment (EQUIPMENT.md 4).
+    /// `I`: the inventory of the character being played, in its own window; with it up
+    /// already, shown or hidden. Beside my character's window it stays the keeper of
+    /// what is worn while that is up (CLIENT.md 4.5).
     pub(super) fn open_inventory(&mut self) {
         if let Some(bag) = &mut self.screens.bag
             && bag.page == crate::bag::Page::Inventory
         {
-            if !bag.toggle_grid() {
+            bag.show_grid = !bag.show_grid;
+            if !bag.show_grid && self.screens.character_page.is_none() {
                 self.screens.bag = None;
             }
             return;
@@ -275,47 +277,15 @@ impl App {
         }
     }
 
-    /// `O`: the equipment of the character being played (EQUIPMENT.md 4): what the body
-    /// wears, with the places at its sides; with the inventory up already, shown or
-    /// hidden beside the bag.
+    /// `O`: my character's window on its gear (CLIENT.md 4.5): what the body wears, with
+    /// the places at its sides.
     pub(super) fn open_equipment(&mut self) {
-        if let Some(bag) = &mut self.screens.bag
-            && bag.page == crate::bag::Page::Inventory
-        {
-            if !bag.toggle_equip() {
-                self.screens.bag = None;
-            }
-            return;
-        }
-        match self.owner() {
-            Some((hub, session, character)) => {
-                self.screens.bag = Some(Bag::equipment(hub, session, character, Instant::now()));
-                self.screens.menu = None;
-                self.release_keys();
-            }
-            None => self.note("there is no equipment without a hub"),
-        }
+        self.open_sheet_on(Tab::Gear);
     }
 
-    /// `C`: the character sheet (EQUIPMENT.md 4.6): the equipment with every stat beside
-    /// it; with the inventory up already, the stats shown or hidden beside it.
+    /// `C`: my character's window on its build: points, elements, control style.
     pub(super) fn open_sheet(&mut self) {
-        if let Some(bag) = &mut self.screens.bag
-            && bag.page == crate::bag::Page::Inventory
-        {
-            if !bag.toggle_stats() {
-                self.screens.bag = None;
-            }
-            return;
-        }
-        match self.owner() {
-            Some((hub, session, character)) => {
-                self.screens.bag = Some(Bag::sheet(hub, session, character, Instant::now()));
-                self.screens.menu = None;
-                self.release_keys();
-            }
-            None => self.note("there is no character sheet without a hub"),
-        }
+        self.open_sheet_on(Tab::Me);
     }
 
     /// `P`: the people here and of the party. (Without a hub there are no parties, and
@@ -330,29 +300,13 @@ impl App {
         self.screens.people = Some(People::here(session, character, Instant::now()));
         self.screens.menu = None;
         self.screens.bag = None;
+        self.screens.character_page = None;
         self.release_keys();
     }
 
-    /// `K`: the character's page (CLIENT.md 4.5): the build, read.
+    /// `K`: my character's window on its skills (CLIENT.md 4.5).
     pub(super) fn open_character(&mut self) {
-        let Some(o) = &self.online else { return };
-        if o.client.is_none() {
-            return;
-        }
-        self.screens.character_page = Some(CharacterPage);
-        self.screens.menu = None;
-        self.screens.bag = None;
-        self.screens.people = None;
-        self.screens.close_gm();
-        self.release_keys();
-    }
-
-    /// What the character's page asked for.
-    pub(super) fn character_act(&mut self, action: CharacterAction) {
-        match action {
-            CharacterAction::None => {}
-            CharacterAction::Close => self.screens.character_page = None,
-        }
+        self.open_sheet_on(Tab::Skills);
     }
 
     /// `G`: the game master's page (GM.md 4), for a character the zone granted it to.
@@ -416,6 +370,7 @@ impl App {
             Some((hub, session, character)) => {
                 let now = Instant::now();
                 self.screens.bag = Some(Bag::stall(hub, session, character, id, &owner, now));
+                self.screens.character_page = None;
                 self.screens.menu = None;
                 self.release_keys();
             }
@@ -465,19 +420,23 @@ impl App {
 
     /// A key the screens act on was pressed, by a person or by a script (CLIENT.md 6).
     pub(super) fn ui_key(&mut self, key: Key) {
-        // The inventory's own keys while it is up (EQUIPMENT.md 4.3 and 4.6): `I`, `O`
-        // and `C` show or hide its panels.
-        if matches!(key, Key::Inventory | Key::Equipment | Key::Sheet)
-            && self
-                .screens
-                .bag
-                .as_ref()
-                .is_some_and(|b| b.page == crate::bag::Page::Inventory)
+        // The keys of my character's window and of the inventory while one of them is
+        // up (CLIENT.md 4.5): each shows, turns to or hides its own.
+        let inventory = self
+            .screens
+            .bag
+            .as_ref()
+            .is_some_and(|b| b.page == crate::bag::Page::Inventory);
+        if matches!(
+            key,
+            Key::Inventory | Key::Equipment | Key::Sheet | Key::Character
+        ) && (inventory || self.screens.character_page.is_some())
             && self.screens.menu.is_none()
         {
             match key {
                 Key::Inventory => self.open_inventory(),
                 Key::Equipment => self.open_equipment(),
+                Key::Character => self.open_character(),
                 _ => self.open_sheet(),
             }
             return;
@@ -621,8 +580,22 @@ impl App {
     pub(super) fn bag_act(&mut self, action: BagAction) {
         let say = match action {
             BagAction::None => return,
+            // The inventory's window is closed; the inventory stays, unseen, while my
+            // character's window shows what is worn.
             BagAction::Close => {
-                self.screens.bag = None;
+                let beside = self.screens.character_page.is_some()
+                    && self
+                        .screens
+                        .bag
+                        .as_ref()
+                        .is_some_and(|b| b.page == crate::bag::Page::Inventory);
+                if !beside {
+                    self.screens.bag = None;
+                }
+                return;
+            }
+            BagAction::Gear => {
+                self.open_sheet_on(Tab::Gear);
                 return;
             }
             BagAction::Buy {
@@ -1013,7 +986,10 @@ impl App {
             _ if self.screens.title.is_some() => "title",
             (Some(front), _, _) if self.screens.front_up => front.screen.name(),
             (_, Some(menu), _) => menu.page.name(),
-            (_, _, Some(bag)) => bag.name(),
+            // (The inventory unseen beside my character's window is not the screen.)
+            (_, _, Some(bag)) if bag.show_grid || self.screens.character_page.is_none() => {
+                bag.name()
+            }
             _ if self.screens.smithy.is_some() => {
                 self.screens.smithy.as_ref().map_or("", |s| s.name())
             }
@@ -1045,7 +1021,13 @@ impl App {
     ) {
         let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
         if playing {
-            actions.said = self.screens.chat.frame(ui, &mut self.settings.ignored);
+            let ignored = &mut self.settings.ignored;
+            match Self::chat_under_window(&self.screens, ui) {
+                None => actions.said = self.screens.chat.frame(ui, ignored),
+                Some(Some(room)) => actions.said = self.screens.chat.frame_in(ui, ignored, room),
+                // (Not a row of the log is left in sight: nothing of it is drawn.)
+                Some(None) => {}
+            }
         } else if self.screens.chat.open {
             // Between two zones nothing is drawn of it: nor does it keep the keys.
             self.screens.chat.drop_line();
@@ -1054,6 +1036,7 @@ impl App {
         // stopped playing (a travel, the zone gone) has neither.
         if !playing {
             self.screens.bag = None;
+            self.screens.character_page = None;
             self.screens.smithy = None;
             self.screens.forge = None;
             self.screens.people = None;
@@ -1066,6 +1049,42 @@ impl App {
         self.pages_screen(ui, actions);
         self.menu_screen(ui, actions, playing, returns);
         self.notice_lanes(ui);
+    }
+
+    /// The chat log under my character's window: `None` where the window is not up or
+    /// does not stand over the log's column (the chat's own frame), else the part of the
+    /// log's room (`HudLayout::chat`) left under the window's foot, if a row fits there.
+    /// (The frame's layers are one, all plates and then all ink: a line of the log under
+    /// the window would be read through its plate.) The line being typed keeps the whole
+    /// room: it and the window are never up together.
+    fn chat_under_window<C: ui::Canvas>(
+        screens: &Screens,
+        ui: &Ui<'_, C>,
+    ) -> Option<Option<ui::Rect>> {
+        if screens.character_page.is_none() || screens.chat.open {
+            return None;
+        }
+        let room = HudLayout::of(ui.size(), ui.scale, ui.touch).chat;
+        let s = ui.scale;
+        let (fw, fh) = ui.size();
+        let (w, h) = (
+            crate::character::WIDE * s,
+            (crate::character::HIGH * s).min(fh),
+        );
+        // Beside the inventory the window stands further left: over the log's column.
+        let beside = screens.bag.as_ref().is_some_and(|b| b.show_grid);
+        let left = if beside {
+            0.0
+        } else {
+            ((fw - w) * 0.5).round().max(0.0)
+        };
+        if left >= room.x + room.w {
+            return None;
+        }
+        // What is left under the window's foot; a row of the log with its plate is 20 dots.
+        let top = (((fh - h) * 0.5).round() + h + 4.0 * s).max(room.y);
+        let rest = room.y + room.h - top;
+        Some((rest >= 20.0 * s).then(|| ui::Rect::new(room.x, top, room.w, rest)))
     }
 
     /// What the game says, in its lanes (CLIENT.md 4.7), drawn last: the prompt at the
@@ -1119,8 +1138,9 @@ impl App {
         }
     }
 
-    /// The inventory or a stall (ITEMS.md 6), with who wears it for the equipment's
-    /// ribbon (EQUIPMENT.md 4.1): the class the content names, and the build.
+    /// The inventory or a stall (ITEMS.md 6), and beside the inventory my character's
+    /// window when it is up (CLIENT.md 4.5): the inventory draws first (its window is the
+    /// one on top), then hands the window what it knows of the gear.
     pub(super) fn bag_screen<C: ui::Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -1131,54 +1151,51 @@ impl App {
             .online
             .as_ref()
             .is_some_and(|o| o.stalls.iter().any(|s| s.owner == me));
-        let (class, ribbon) = self
-            .online
-            .as_ref()
-            .and_then(|o| o.client.as_ref().map(|c| (&c.sheet, o.pack.as_ref())))
-            .map(|(sheet, pack)| {
-                let class = crate::front::class_name(pack, &sheet.build);
-                let ribbon = crate::front::short_ribbon(&class, &sheet.build);
-                (class, ribbon)
-            })
-            .unwrap_or_default();
+        let hands = self.hands();
         let alive = self
             .online
             .as_ref()
             .and_then(|o| o.client.as_ref())
             .is_none_or(|c| c.own_alive);
-        let hands = crate::bag::Hands {
-            style: self.style(),
-            platform: self.input.platform(),
+        let (Some(bag), Some(hub), None) =
+            (&mut self.screens.bag, &self.session.hub, &self.screens.menu)
+        else {
+            return;
         };
-        if let (Some(bag), Some(hub)) = (&mut self.screens.bag, &self.session.hub)
-            && self.screens.menu.is_none()
-        {
-            let looks = crate::bag::ItemLooks {
-                manifest: self.content.manifest.as_ref(),
-            };
-            let mut stats = self
-                .online
-                .as_ref()
-                .and_then(|o| o.client.as_ref())
-                .map(|c| crate::character::stat_rows(&c.sheet.build, &c.sheet.derived))
-                .unwrap_or_default();
-            if let Some((name, in_hand)) = self.online.as_ref().and_then(essence_of) {
-                let sits = if in_hand { "in hand" } else { "not in hand" };
-                stats.push(("Essence".into(), format!("{name}, {sits}")));
-            }
-            let wearer = crate::bag::Wearer {
-                name: me,
-                ribbon: &ribbon,
-                class: &class,
-                stats: &stats,
-                hands,
-            };
-            // What a dead body still wanted to put on is not wanted any more.
-            if !alive {
-                bag.drop_unsent();
-            }
-            actions.bag = bag.frame_with(ui, hub, keeps_stall, Instant::now(), looks, wearer);
+        // What a dead body still wanted to put on is not wanted any more.
+        if !alive {
+            bag.drop_unsent();
         }
+        let looks = crate::bag::ItemLooks {
+            manifest: self.content.manifest.as_ref(),
+        };
+        let (mut sheet, mut online) = (self.screens.character_page.as_mut(), self.online.as_mut());
+        if sheet.is_some() {
+            ui.fit_window(crate::character::WIDE, crate::character::HIGH);
+        }
+        let hub_pack = self.screens.front.as_ref().and_then(|f| f.pack());
+        let marks = &self.hud_kept.marks;
+        let mut out = crate::character::SheetOut::default();
+        let mut beside =
+            |ui: &mut Ui<'_, C>, gear: crate::character::GearFacts<'_>, dock: Option<f32>| {
+                let (Some(sheet), Some(o)) = (sheet.as_deref_mut(), online.as_deref_mut()) else {
+                    return crate::character::GearEvents::default();
+                };
+                let facts = sheet_view::SheetFacts {
+                    name: me,
+                    manifest: looks.manifest,
+                    hub_pack,
+                    hands,
+                    gear,
+                    dock,
+                    marks,
+                };
+                out = sheet_view::sheet_frame(sheet, o, ui, facts);
+                std::mem::take(&mut out.gear)
+            };
+        let now = Instant::now();
+        actions.bag = bag.frame_with(ui, hub, keeps_stall, now, looks, hands, &mut beside);
+        actions.character = out;
     }
 
     /// The smith's shop or the forge (ITEMS.md 6.6), when one is open and nothing is over it.
@@ -1291,22 +1308,26 @@ impl App {
             actions.gm = page.frame(ui, &view);
         }
         let gm_up = self.screens.gm_up();
-        if let (Some(page), Some(o), None, None, None, false) = (
+        let hands = self.hands();
+        if let (Some(sheet), Some(o), None, None, None, false) = (
             &mut self.screens.character_page,
-            &self.online,
+            &mut self.online,
             &self.screens.menu,
             &self.screens.bag,
             &self.screens.people,
             gm_up,
-        ) && let (Some(c), Some(pack)) = (&o.client, &o.pack)
-        {
-            let view = CharacterView {
-                pack,
-                own: &c.sheet.build,
-                worn: &o.worn,
-                rate: o.rate,
+        ) {
+            ui.fit_window(crate::character::WIDE, crate::character::HIGH);
+            let facts = sheet_view::SheetFacts {
+                name: &self.opts.name,
+                manifest: self.content.manifest.as_ref(),
+                hub_pack: self.screens.front.as_ref().and_then(|f| f.pack()),
+                hands,
+                gear: Default::default(),
+                dock: None,
+                marks: &self.hud_kept.marks,
             };
-            actions.character = page.frame(ui, &view);
+            actions.character = sheet_view::sheet_frame(sheet, o, ui, facts);
         }
     }
 

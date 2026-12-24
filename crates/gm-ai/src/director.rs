@@ -8,13 +8,15 @@ use std::collections::BTreeMap;
 use glam::Vec3;
 use gm_core::build::{Build, Sheet};
 use gm_core::collide::Aabb;
-use gm_core::encounter::{Ledger, Who};
+use gm_core::encounter::{Ledger, Rules, Who};
 use gm_core::loot;
-use gm_core::sim::{Driver, HitKind, Input, TEAM_WILD, Zone, ZoneEvent, buttons, tick_delta};
+use gm_core::sim::{
+    Driver, GuardState, HitKind, Input, TEAM_WILD, Zone, ZoneEvent, buttons, tick_delta,
+};
 use gm_core::tick::Tick;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_core::trial::{Failure, Standing, judge};
-use gm_core::vocab::EntityId;
+use gm_core::vocab::{EntityId, Status};
 
 use crate::companion::{ARRIVALS, Companion, Order, Squad, beside};
 use crate::creature::Creature;
@@ -146,6 +148,36 @@ pub fn encounter_base(name: &str) -> &str {
     name.split_once('#').map_or(name, |(base, _)| base)
 }
 
+/// A body acts this tick (COMPANIONS.md 11): an ability of its own is running, or its
+/// guard is up (a block held, a parry's window open).
+fn acting(zone: &Zone, id: EntityId) -> bool {
+    zone.player(id).is_some_and(|p| {
+        p.alive
+            && (p.mover.script.is_some()
+                || matches!(p.mover.guard, GuardState::Block | GuardState::Parry { .. }))
+    })
+}
+
+/// What put on a foe is support (COMPANIONS.md 11): the controls and the banes, and a
+/// dispel that takes its boons. (A bleed or a burn is damage, and counted as that.)
+fn hinders(status: Status) -> bool {
+    matches!(
+        status,
+        Status::Slow
+            | Status::Root
+            | Status::Chill
+            | Status::Shock
+            | Status::Silence
+            | Status::Stagger
+            | Status::Weaken
+            | Status::Expose
+            | Status::Knockdown
+            | Status::Launched
+            | Status::Taunt
+            | Status::Dispel
+    )
+}
+
 /// One companion of a squad.
 pub struct Member {
     pub id: EntityId,
@@ -222,6 +254,9 @@ pub struct Director {
     kills: u64,
     seed: u64,
     pub events: Vec<DirectorEvent>,
+    /// The gap and the sustain of holding a fight, in milliseconds
+    /// (`gm_core::encounter::Rules`): the constants, but for the measure that set them.
+    pub hold_ms: (u32, u32),
 }
 
 /// Whether a party faces a boss: one of its people is on the boss's threat table, or the
@@ -296,6 +331,10 @@ impl Director {
             kills: 0,
             seed,
             events: Vec::new(),
+            hold_ms: (
+                gm_core::encounter::HOLD_GAP_MS,
+                gm_core::encounter::HOLD_SUSTAIN_MS,
+            ),
         };
         for sp in spawns {
             let Some((def_index, def)) = zone.content.creature(&sp.creature) else {
@@ -853,6 +892,12 @@ impl Director {
                             self.engage(zone, enc);
                             let e = &mut self.encounters[enc];
                             e.ledger.dealt(&who, target, amount.max(0) as u32, ordered);
+                            // A blow of its own is an act (a poison's pulse is not), and
+                            // whoever was given a boon has now fought with it.
+                            if kind != HitKind::Dot {
+                                e.ledger.acted(&who, now);
+                                e.ledger.fought(attacker, now);
+                            }
                             e.last_damage = now;
                         }
                         // A creature hurt somebody.
@@ -869,13 +914,21 @@ impl Director {
                             self.creatures[slot].mind.alert(target);
                             self.engage(zone, enc);
                             let blow = matches!(kind, HitKind::Melee | HitKind::Projectile);
+                            let acting = acting(zone, target);
                             let e = &mut self.encounters[enc];
+                            if acting {
+                                e.ledger.acted(&who, now);
+                            }
                             e.ledger.struck(
                                 &who,
                                 amount.max(0) as u32,
                                 (amount + absorbed).max(0) as u32,
                                 blow,
+                                now,
                             );
+                            if blow {
+                                e.ledger.fought(target, now);
+                            }
                             e.last_damage = now;
                         }
                         // Bodies that are not creatures: a party remembers who hurt it.
@@ -895,6 +948,31 @@ impl Director {
                         (Some(_), Some(_)) => {}
                     }
                 }
+                // A creature's blow parried: the defender's work in full, as much as a
+                // blow taken (COMPANIONS.md 11), and an act of its own.
+                ZoneEvent::Parried {
+                    defender,
+                    attacker,
+                    raw,
+                } => {
+                    let (Some(&slot), Some(who)) =
+                        (self.creature_ids.get(&attacker), self.who(zone, defender))
+                    else {
+                        continue;
+                    };
+                    let enc = self.creatures[slot].encounter;
+                    self.engage(zone, enc);
+                    let e = &mut self.encounters[enc];
+                    e.ledger.acted(&who, now);
+                    e.ledger.struck(&who, 0, raw.max(0) as u32, true, now);
+                    e.ledger.fought(defender, now);
+                }
+                ZoneEvent::StatusApplied {
+                    target,
+                    status,
+                    source,
+                    fresh,
+                } => self.supported(zone, target, status, source, fresh),
                 ZoneEvent::Healed {
                     target,
                     source,
@@ -911,6 +989,10 @@ impl Director {
                         }
                         let credit = e.ledger.healed(&who, target, amount.max(0) as u32);
                         if credit > 0 {
+                            // Mending oneself is no act of the fight (a kit, one's Regen).
+                            if healer != target {
+                                e.ledger.acted(&who, now);
+                            }
                             for &c in &e.creatures {
                                 if self.creatures[c].mind.knows(target) {
                                     self.creatures[c].mind.healing_by(healer, credit as f32);
@@ -959,11 +1041,95 @@ impl Director {
             }
         }
 
+        self.note_acts(zone);
         self.tell_participants(zone);
         for enc in 0..self.encounters.len() {
             self.run_encounter(zone, enc, now, hz);
         }
         self.raise_companions(zone, world, now);
+    }
+
+    /// Who holds its fight this tick (COMPANIONS.md 11): every body on an engaged
+    /// encounter's ledger that has an ability running or its guard up, and whoever has a
+    /// taunt standing on one of the encounter's creatures. The ledger makes streaks of it.
+    fn note_acts(&mut self, zone: &Zone) {
+        let now = zone.tick;
+        for enc in 0..self.encounters.len() {
+            if self.encounters[enc].phase != Phase::Engaged || self.encounters[enc].quiet {
+                continue;
+            }
+            let mut active: Vec<EntityId> = self.encounters[enc]
+                .ledger
+                .participants()
+                .map(|(id, _)| id)
+                .filter(|&id| acting(zone, id))
+                .collect();
+            for &c in &self.encounters[enc].creatures {
+                let taunter = zone
+                    .player(self.creatures[c].id)
+                    .filter(|p| p.alive)
+                    .and_then(|p| p.mover.statuses.get(Status::Taunt))
+                    .map(|slot| slot.source);
+                if let Some(id) = taunter
+                    && !active.contains(&id)
+                {
+                    active.push(id);
+                }
+            }
+            for id in active {
+                if let Some(who) = self.who(zone, id) {
+                    self.encounters[enc].ledger.acted(&who, now);
+                }
+            }
+        }
+    }
+
+    /// `StatusApplied`: support, when it mattered (COMPANIONS.md 11). A control or a bane
+    /// put new on a creature of an engaged encounter, or a boon taken off it; a cleanse
+    /// that took something off an ally; a boon put new on an ally, counted when the ally
+    /// then fights. One's own boons and one's own cleansing are not support.
+    fn supported(
+        &mut self,
+        zone: &Zone,
+        target: EntityId,
+        status: Status,
+        source: EntityId,
+        fresh: bool,
+    ) {
+        if !fresh || source == 0 || source == target {
+            return;
+        }
+        let Some(who) = self.who(zone, source) else {
+            return;
+        };
+        let now = zone.tick;
+        if let Some(&slot) = self.creature_ids.get(&target) {
+            let e = &mut self.encounters[self.creatures[slot].encounter];
+            if e.phase == Phase::Engaged && hinders(status) {
+                e.ledger.helped(&who);
+                e.ledger.acted(&who, now);
+            }
+            return;
+        }
+        let ally = zone.player(target).is_some_and(|p| p.party == who.party);
+        if !ally {
+            return;
+        }
+        let fight = self.encounters.iter_mut().find(|e| {
+            e.phase == Phase::Engaged
+                && (e.ledger.is_participant(target) || e.ledger.is_participant(source))
+        });
+        let Some(e) = fight else {
+            return;
+        };
+        match status {
+            Status::Cleanse => {
+                e.ledger.helped(&who);
+                e.ledger.acted(&who, now);
+            }
+            Status::Haste | Status::Fortify | Status::Fury => e.ledger.boon(&who, target, now),
+            _ => {}
+        }
     }
 
     /// The humans of every party that got onto an engaged encounter's ledger since it was
@@ -1001,7 +1167,19 @@ impl Director {
             return;
         }
         e.phase = Phase::Engaged;
-        e.ledger = Ledger::new(zone.tick);
+        // What support is worth goes by the size of the fight: the health of its
+        // creatures together (COMPANIONS.md 11).
+        let health: u64 = e
+            .creatures
+            .iter()
+            .filter_map(|&c| zone.player(self.creatures[c].id))
+            .map(|p| p.max_health().max(0) as u64)
+            .sum();
+        let (gap, sustain) = self.hold_ms;
+        e.ledger = Ledger::with_rules(
+            zone.tick,
+            Rules::holding(zone.rate.hz(), health, gap, sustain),
+        );
         e.last_damage = zone.tick;
         e.out_since.clear();
         e.told.clear();
@@ -1359,6 +1537,35 @@ impl Director {
     }
 
     /// The ledger of an engaged encounter.
+    /// The own part of every human on the ledger of an engaged encounter, now (START.md
+    /// 5: a client is told its part while a rule applies to its fight): the encounter's
+    /// name, the standing (`own`, `mix`) and whether the blows aimed at it count this
+    /// tick. Never for an encounter of creatures that only stand.
+    pub fn taking_part(&self, zone: &Zone) -> Vec<(EntityId, &str, Standing, bool)> {
+        let hz = zone.rate.hz().max(1);
+        let mut out = Vec::new();
+        for e in &self.encounters {
+            if e.phase != Phase::Engaged || e.quiet {
+                continue;
+            }
+            let secs = (tick_delta(zone.tick, e.ledger.engaged).max(0) as u32) / hz;
+            for (id, entry) in e.ledger.participants() {
+                if !entry.human {
+                    continue;
+                }
+                if let Some(standing) = e.ledger.standing(id, secs) {
+                    out.push((
+                        id,
+                        e.name.as_str(),
+                        standing,
+                        e.ledger.holding(id, zone.tick),
+                    ));
+                }
+            }
+        }
+        out
+    }
+
     pub fn ledger(&self, name: &str) -> Option<&Ledger> {
         self.encounters
             .iter()

@@ -62,7 +62,9 @@ impl Run {
                     self.tell_death(victim, killer, kind, dtype, heavy, hurt_for);
                 }
                 ZoneEvent::Respawned(id) => self.happened_respawned(id),
-                ZoneEvent::Parried { defender, attacker } => {
+                ZoneEvent::Parried {
+                    defender, attacker, ..
+                } => {
                     self.report.parries += 1;
                     self.tell_moment(defender, MomentKind::Parried, attacker);
                     self.tell_moment(attacker, MomentKind::WasParried, defender);
@@ -77,6 +79,7 @@ impl Run {
                     target,
                     status,
                     source,
+                    ..
                 } => {
                     self.report.statuses_applied += 1;
                     // Not from `Staggered`: that one is a blow's build-up only, and names
