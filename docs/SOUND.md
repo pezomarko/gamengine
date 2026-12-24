@@ -352,7 +352,9 @@ up to a band's interval apart from its strike.
 
 - **At most 8 cues** start in one frame: the nearest to the listener (a crowd of twenty
   bodies landing at once is a few thuds, not twenty); a set's line with `most` first keeps
-  that many of it, the nearest, and a layer is a cue of its own, beside its line.
+  that many of it, the nearest, and a layer is a cue of its own, beside its line, chosen
+  with its line and never heard without it (a line that takes the eighth place keeps it
+  without its layer; since 2026-12-24, review RA1's M1).
 - **The air**: a loop per map, started at the zone's welcome and faded over a second at a
   change: `wind` outdoors (the arena, the test room), `murmur` and `wind` together in the
   town, `drone` in the dungeon. Which, the map says by its name until a map says it

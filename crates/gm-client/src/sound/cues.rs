@@ -856,19 +856,38 @@ impl Scene {
             let mut kept = keep.into_iter();
             heard.retain(|_| kept.next().unwrap_or(true));
         }
-        let mut n = 0;
-        while n < CUES_PER_FRAME && n < heard.len() {
+        // A line and the layer under it go together: chosen by the line, and a layer is
+        // never heard without it (review RA1, M1: the cut of eight fell between them and kept
+        // the layer). A line that takes the eighth place keeps its place, not its layer.
+        let mut units: Vec<(Heard, Option<Heard>)> = Vec::with_capacity(heard.len());
+        for h in heard {
+            match units.last_mut() {
+                Some((_, under @ None)) if h.layer => *under = Some(h),
+                _ if h.layer => {}
+                _ => units.push((h, None)),
+            }
+        }
+        let (mut n, mut cues) = (0, 0);
+        while cues < CUES_PER_FRAME && n < units.len() {
             let mut nearest = n;
-            for i in n + 1..heard.len() {
-                if d(&heard[i]) < d(&heard[nearest]) {
+            for i in n + 1..units.len() {
+                if d(&units[i].0) < d(&units[nearest].0) {
                     nearest = i;
                 }
             }
-            heard.swap(n, nearest);
+            units.swap(n, nearest);
+            cues += 1 + units[n].1.is_some() as usize;
             n += 1;
         }
-        heard.truncate(n);
-        heard
+        units.truncate(n);
+        let mut taken = Vec::with_capacity(CUES_PER_FRAME);
+        for (line, layer) in units {
+            taken.push(line);
+            if let Some(layer) = layer.filter(|_| taken.len() < CUES_PER_FRAME) {
+                taken.push(layer);
+            }
+        }
+        taken
     }
 }
 

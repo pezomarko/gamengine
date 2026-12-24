@@ -571,6 +571,53 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Review RA1, finding M1 (its test `ra1_a_layer_is_heard_without_its_line`, made to
+    /// pass): SOUND.md 3 has eight cues a frame, the nearest, "a layer is a cue of its own,
+    /// beside its line". A swordsman 800 units off strikes, his set's clang with a blip under
+    /// it, and seven hammers nearer by strike in the same frame: nine cues. The frame starts
+    /// the seven and the clang (it took the blip and dropped the clang before); with six
+    /// hammers both of his come.
+    #[test]
+    fn ra1_a_layer_is_never_heard_without_its_line() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let id = |key: &str| pack.find(key).expect("in the test pack") + 1;
+        let mut m = own_sets();
+        m.sounds
+            .iter_mut()
+            .find(|s| s.key == "test/blade")
+            .unwrap()
+            .lines[0] = SoundLine {
+            layer: Some(SoundLayer {
+                patch: "blip".into(),
+                pitch: 1.0,
+                gain: 0.5,
+            }),
+            ..line("strike", "parry", 1.5, 0.6)
+        };
+        for (hammers, want) in [
+            (7, vec![(Cue::Parry, false)]),
+            (6, vec![(Cue::Parry, false), (Cue::Blip, true)]),
+        ] {
+            let mut s = Scene::new(DT);
+            s.book = Book::new(Some(&m), Some(&pack));
+            s.sample(body(2, 1, 800.0, anim::WINDUP, id("sword")));
+            s.sample(body(2, 2, 800.0, anim::SWING, id("sword")));
+            for i in 0..hammers {
+                let x = 100.0 + 50.0 * i as f32;
+                s.sample(body(10 + i, 1, x, anim::WINDUP, id("hammer")));
+                s.sample(body(10 + i, 2, x, anim::SWING, id("hammer")));
+            }
+            let heard = s.take(Vec3::ZERO);
+            let his: Vec<(Cue, bool)> = heard
+                .iter()
+                .filter(|h| h.cue != Cue::Swing)
+                .map(|h| (h.cue, h.layer))
+                .collect();
+            assert_eq!(heard.len(), 8, "{hammers} hammers");
+            assert_eq!(his, want, "{hammers} hammers");
+        }
+    }
+
     /// SOUND.md 2.1's `most`: of a line that says it, at most that many start in a frame, the
     /// nearest, each with its layer; other cues are not counted against it.
     #[test]
