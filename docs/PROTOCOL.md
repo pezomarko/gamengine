@@ -1095,8 +1095,11 @@ Appended to `FromClient`:
 | `Bind { item: Option<i64> }` | at an altar: the rite, the Essence waking in that carried weapon (none: bound without one) | `Bound`, or `Rite(Err)` |
 
 A change of build by an unbound character needs no new message: it is
-`Respec(BuildChoice::Body(..))`, answered by `RespecResult` (refused in the world until it
-is built, as since v29).
+`Respec(BuildChoice::Body(..))`, answered by `RespecResult` (built on 2026-12-23,
+MATRIX.md 25, with no change of the wire: on `Ok` the zone has put the build into the body
+where it stands, and `BuildApplied(build)` follows, then `Worn` when the kit changed and
+`Look` when what it holds did; the mode changes with it, live. In a team zone the same
+message is a costume for the visit, worn at the next respawn and never saved).
 
 Appended to `FromZone`:
 

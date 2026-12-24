@@ -111,11 +111,14 @@ const BAKE: Bake = Bake {
     ..Bake::indoors(18, [170, 185, 220])
 };
 
-/// A clear sky warm at the horizon, and a haze of its colour: 30% of it at 2,900 units.
+/// A clear sky warm at the horizon, and a thin haze a notch darker than it: a seventh of
+/// it from where a new player arrives to the far gate, 2,800 units. (The horizon's own
+/// colour at 0.00012, and this one at 0.0001 in the town as built, lifted every shadow
+/// across a yard to a brown mist: seen in the captures, LOOK.md 14.4.)
 const AIR: Air = Air {
     sky: Some(([58, 112, 190], [232, 200, 160])),
     sun_color: Some([255, 226, 178]),
-    fog: Some((0.00012, [232, 200, 160])),
+    fog: Some((0.00006, [196, 172, 142])),
 };
 
 /// A box of one texture.

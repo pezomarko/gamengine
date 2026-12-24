@@ -37,14 +37,15 @@ impl<'a, C: Canvas> Ui<'a, C> {
         line * self.scale
     }
 
-    /// A line in the title face, in the middle of `r`'s width (a name over a body,
-    /// CLIENT.md 4.2); cut to the width. Returns the line's height.
+    /// A name over a body (CLIENT.md 4.2), in the middle of `r`'s width and cut to it: in
+    /// the head face, because a name is data and the title face is for the game's own
+    /// fixed strings (LOOK.md 2.3). It takes a title line's height, which it returns.
     pub fn heading(&mut self, r: Rect, color: [f32; 4], text: &str) -> f32 {
-        let s = self.scale;
+        let (face, s) = self.face_of(Style::Head);
         let mut shown = String::new();
         for c in text.chars() {
             shown.push(c);
-            if self.canvas.width_in(self.title_face, s, &shown) > r.w {
+            if self.canvas.width_in(face, s, &shown) > r.w {
                 shown.pop();
                 break;
             }
@@ -52,18 +53,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if shown.len() < text.len() {
             self.clipped.push(text.to_string());
         }
-        let tw = self.canvas.width_in(self.title_face, s, &shown);
+        let tw = self.canvas.width_in(face, s, &shown);
         let x = (r.x + (r.w - tw) * 0.5).round();
-        self.canvas.layer(LAYER_INK);
-        self.canvas
-            .text_in(self.title_face, x, r.y, s, color, &shown);
         let h = self.title_line();
-        self.note_in(
-            SeenKind::Label,
-            text,
-            Rect::new(x, r.y, tw, h),
-            Style::Title,
-        );
+        let (line, _) = self.canvas.metrics(face);
+        let y = (r.y + (h - line * s).max(0.0) * 0.5).round();
+        self.canvas.layer(LAYER_INK);
+        self.canvas.text_in(face, x, y, s, color, &shown);
+        self.note_in(SeenKind::Label, text, Rect::new(x, r.y, tw, h), Style::Head);
         h
     }
 
@@ -137,28 +134,25 @@ impl<'a, C: Canvas> Ui<'a, C> {
         at - x
     }
 
-    /// Small print, ending at `right`: a word in a corner, in the screen's face at half
-    /// the scale and never under one.
+    /// Small print, ending at `right`: a word in a corner, in the small face (the least
+    /// there is: 18 px at 1080p).
     pub fn small(&mut self, right: f32, y: f32, color: [f32; 4], text: &str) {
-        let s = (self.scale * 0.5).max(1.0);
-        let tw = self.canvas.width_in(self.face, s, text);
-        self.canvas
-            .text_in(self.face, right - tw, y, s, color, text);
+        let (face, s) = self.face_of(Style::Small);
+        let (tw, h) = self.small_size(text);
+        self.canvas.text_in(face, right - tw, y, s, color, text);
         self.note_in(
             SeenKind::Label,
             text,
-            Rect::new(right - tw, y, tw, self.ascent_dots * s),
+            Rect::new(right - tw, y, tw, h),
             Style::Small,
         );
     }
 
     /// The width and the height of small print.
     pub fn small_size(&self, text: &str) -> (f32, f32) {
-        let s = (self.scale * 0.5).max(1.0);
-        (
-            self.canvas.width_in(self.face, s, text),
-            self.ascent_dots * s,
-        )
+        let (face, s) = self.face_of(Style::Small);
+        let (_, ascent) = self.canvas.metrics(face);
+        (self.canvas.width_in(face, s, text), ascent * s)
     }
 
     /// Text wrapped at words into `r`; returns the height used.
@@ -299,14 +293,14 @@ impl<'a, C: Canvas> Ui<'a, C> {
     }
 
     /// Paper: where the game speaks (a card, a banner, the tracker). Drawn with the
-    /// skin's `paper` piece; until the skin has one, as a panel. What is written after it
+    /// skin's `paper` piece; without a skin, flat. What is written after it
     /// stands on paper until `set_ground` or the next panel. Returns the room inside.
     pub fn paper(&mut self, r: Rect) -> Rect {
-        self.ground_plate(r, "paper", "panel", Ground::Paper)
+        self.ground_plate(r, "paper", "window", Ground::Paper)
     }
 
     /// A plate over the world: the HUD's own ground (wood). Drawn with the skin's `plate`
-    /// piece; until the skin has one, with the tooltip's, else flat.
+    /// piece; without a skin, flat.
     pub fn plate(&mut self, r: Rect) -> Rect {
         self.ground_plate(r, "plate", "tooltip", Ground::Wood)
     }

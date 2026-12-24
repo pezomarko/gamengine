@@ -129,7 +129,8 @@ From the rite on the character is **bound** and nothing is redone, as the owner 
 Rejected: a fee for each change (it taxes the people who know least); a time limit (the commit
 should be an act, not a clock); a trainer (gone since 2026-10-20 and not missed).
 
-This reopens what MATRIX.md 20 closed, for unbound characters only. J2 rewrites that section.
+This reopens what MATRIX.md 20 closed, for unbound characters only: MATRIX.md 20 is amended
+and 25 says how it is built (J2, 2026-12-23).
 
 ### 3.2 The rite
 

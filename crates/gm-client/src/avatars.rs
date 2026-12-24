@@ -168,6 +168,9 @@ pub struct Avatars {
     crowd: Vec<CrowdMember>,
     pinned: Option<ModelId>,
     pub draws: Vec<CharacterDraw>,
+    /// The feet of every body pushed this frame: where the frame lays their shadows
+    /// (LOOK.md 14).
+    pub shadows: Vec<Vec3>,
     /// Bodies drawn with their model (not the mannequin) in the last frame.
     pub with_model: usize,
     /// A prop every member of the offline crowd holds (`--crowd-prop`): the armed town
@@ -344,6 +347,7 @@ impl Avatars {
             crowd,
             pinned: None,
             draws: Vec::new(),
+            shadows: Vec::new(),
             with_model: 0,
             #[cfg(not(target_arch = "wasm32"))]
             crowd_prop: None,
@@ -511,6 +515,7 @@ impl Avatars {
     pub fn begin_frame(&mut self) {
         self.frame += 1;
         self.draws.clear();
+        self.shadows.clear();
         self.with_model = 0;
     }
 
@@ -591,6 +596,7 @@ impl Avatars {
         let feet = body.origin + Vec3::Z * Hull::Player.mins().z;
         let world = Mat4::from_translation(feet) * Mat4::from_rotation_z(body.yaw.to_radians());
         let light = light_at(bsp, body.origin);
+        self.shadows.push(feet);
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
         // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight
         // on its back, at `prop_back` with the sheath's grip (LOOK.md 6.7).
