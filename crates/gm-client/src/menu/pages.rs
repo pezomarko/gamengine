@@ -171,8 +171,15 @@ fn menu_body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, offers: Offers) -> Optio
         }
         left.rest().y.max(right.rest().y)
     } else {
-        let mut col = Column::new(area, 4.0 * s);
-        for entry in entries(offers) {
+        let entries = entries(offers);
+        // (A game master's menu is a row longer than a frame of 360 dots has room for.)
+        let gap = if entries.iter().flatten().count() > 10 {
+            3.0
+        } else {
+            4.0
+        };
+        let mut col = Column::new(area, gap * s);
+        for entry in entries {
             match entry {
                 Some((id, words, cap, what)) => {
                     if menu_row(ui, col.take(ROW * s), (id, words, cap), offers) {

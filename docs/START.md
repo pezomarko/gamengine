@@ -604,7 +604,7 @@ looks and the text for behaviour.
 | Unlock banner, stage result | the ability's icon, name, key and one line; own part and whether it counts | UI-07 |
 | Death card | what killed you, up to three last hits, what to try; "Change my build" while unbound | UI-07 |
 | My character: Me, Gear, Skills, Journey | one window for five (UX-13); on Me, points are changed live and the next point's worth is shown before it is spent | UI-09 |
-| The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" | UI-11 |
+| The journey map | the stages as one descent: done, here, locked, what each gives; "Show me the way" (built 2026-12-24: CLIENT.md 4.5.2) | UI-11 |
 | The bag | docked right; an off button says why | UI-10 |
 | Menu, keys, settings, signpost | a locked place says when it opens and is never picked for the player | UI-12 |
 | The rite card | section 3.2 | UI-07 |
