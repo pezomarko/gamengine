@@ -1,0 +1,870 @@
+# The world (v0: a proposal with a prototype)
+
+One continuous outdoor country of nine zones, each about 3 km across, walked on foot from
+zone to zone with no loading screen, with a walled city as large as a zone in its middle.
+This is the contract for what that land is made of, how it is stored, walked, seen, drawn
+and paid for.
+
+**Status (2026-12-24).** A proposal. Nothing here is decided until Josip, who decides the
+game's rules now, has said so; each section says what is proposed, what was rejected and
+why, and what still has to be measured. Until then the work lives on `world/*` branches
+and behind a switch (`--land DIR`), and today's maps and today's travel are untouched.
+Sections 5, 6 and 9 change rules written elsewhere (PLAN.md 2.2 and 1.2, docs/HUB.md,
+docs/BUILDING.md "Maps", `budgets.toml`); they are listed in section 13.
+
+Code follows this document; a change to either goes in one commit.
+
+## 1. Principles
+
+1. **A country that is walked.** On foot across any line between two outdoor zones there
+   is no screen, card or prompt (the new land's name fading in for a moment is none of
+   these); the land ahead is drawn before the line is reached; input is never taken away;
+   the body is where it walked, facing as it faced, with its velocity; and no frame is
+   longer than 50 ms because of the crossing (section 11 measures it).
+2. **Size, count and shape are data.** How large a zone is, how many there are and where
+   their lines run are rows in a file. No code names nine, 3 km or a rectangle.
+3. **Measured in megabytes** (PLAN.md 0). What a zone costs to commit, to download, to hold
+   in memory and to draw has a number in `budgets.toml` before the zone is built
+   (section 9).
+4. **A generator is the author.** Land, like every map, is written by a generator in
+   `gm-tools` and reproduced byte for byte by CI. Nothing is edited by hand
+   (docs/START.md 8.1).
+5. **One code path for collision.** The zone, the native client and both browser builds
+   compile the same collider and read the same bytes. Agreement is by tolerance, as today
+   (PLAN.md 11.3: f32, 2 units and 16 units a second, docs/PROTOCOL.md 7.2), and is gated by
+   counting corrections nobody can explain.
+6. **Today's maps stay what they are.** The title scene, the arena, the dungeon, and the
+   town until the switch-over, are sealed BSP maps built by ericw-tools and none of their
+   paths change. Land is a second kind of world beside them.
+7. **No invisible walls.** Mountains, a gorge, the sea, a river and a city's wall close the
+   world. Where a body cannot go, something it can see stops it.
+
+## 2. What the land is made of
+
+### 2.1 The grid
+
+A country is one grid of square **tiles**. A tile is 8,192 units a side (256 m). Its
+ground is a **heightfield**: heights 128 units (4 m) apart, 65 by 65 a tile with the edge
+rows shared, stored as whole quarter units over a base of the tile's own, so that every
+height is an exact f32. The tile's side and the spacing are fields of the file, not
+constants of the code. A zone of 96,000 units is about 12 by 12 tiles and its heights are
+1.13 MB raw (0.44 to 0.58 MB packed, on synthetic land); the country's are 10.2 MB raw.
+
+The grid's 4 m is the reference game's too (its corner heights are about 3.8 m apart).
+What is finer than the grid (a terrace's wall, a stair, a kerb, a stream's bank) is a
+solid standing on the land (2.2), not a denser grid.
+
+**As built (2026-12-24, `crates/gm-land`, package WL1).** A tile is `cells` by `cells`
+square cells. Each cell is two triangles, split along the diagonal from its south-west
+corner to its north-east corner, and any cell can be a **hole**, where the land is not (a
+piece stands there). Columns run east, rows north; the tile at column c, row r has its
+south-west corner at (c × side, r × side). Refused with a sentence: a side outside 1 to
+65,536 units or not a whole number of at most 1,024 cells; a height more than 16,777,215
+quarter units from zero, or more than 65,535 steps of the tile's scale over its base (512 m
+in quarter units, 1,024 m in half units: below); a tile reaching farther than 4,194,304
+units from the origin.
+
+The tile's file is a header of 28 bytes in the clear (`GMLT`, version 1, flags, column,
+row, side, spacing, the sections' inflated length), then tagged sections deflated together
+by `miniz_oxide`. The same tile writes the same bytes, and a test pins them. A section is a
+four-letter tag, a length and its bytes. **A tag that begins with a capital is needed**: a
+reader that does not know it refuses the tile with a sentence. **A tag in small letters is
+not**: the reader skips it and lists it. What changes collision (the hole mask, a ground
+kind that slows, a cell of water) is in capitals, so a zone and a client never read one
+tile two ways; a light texture is in small letters, so last month's tools still read this
+month's tiles. Two sections exist:
+
+- `HGHT`: the base, then every corner's rise over it, coded as what is left after the guess
+  west + south − south-west; the low bytes of all corners first, then the high bytes.
+- `HOLE`: one bit a cell, written only when the tile has a hole.
+
+A tile of rolling land (28 m from its lowest corner to its highest, four octaves of noise
+from 256 m down to 32 m) is a file of 3,200 bytes, against 8,450 bytes of raw heights, so a
+zone of 144 such tiles is about 0.46 MB; rough land (40 m, five octaves down to 8 m) is
+4,996 bytes. Generators get integer value noise and its fractal sums (`gm_land::noise`:
+integer arithmetic only, the same land from the same seed on every machine), tiles made
+from a function of the frame (so neighbours agree along their edges by construction), holes,
+and the ground's height at a point.
+
+Rejected, with the heights' own bytes once deflated: rows stored as differences from the
+row before (the study's proposal: 5,152 bytes for the rolling tile against 3,161, and 6,050
+for the rough one against 4,956); the guess without splitting the bytes (3,450 and 5,743;
+better only on very gentle land, by 15%); deflate's levels 6 and 10 (within 0.1% of level
+9 where measured); a stream a section (more bytes, nothing gained); skipping every unknown
+tag (a client could ignore a section the zone collides with) and refusing every one (an old
+tool could not read a tile that only gained light); heights as f32 or i32 (twice the bytes,
+and f32 admits heights that are not quarter units); a diagonal that alternates cell by cell
+(one more rule for every reader to agree on, for a look the 4 m grid does not need).
+
+**The height scale (2026-12-24, package WL2).** The mountain face north of the world rises
+up to 823 m within one tile (study W5 2.14: 33 tiles of the sheet over 512 m), and the
+mountains are not lowered. A tile's heights are in quarter units, or in **half units** where
+the tile rises more than 512 m: then every height is a whole number of half units, its
+base and its rises are stored in half units, and it rises 1,024 m at most; both steps are
+exact in f32. A tile is in quarter units whenever they hold it, so every tile of quarter
+units is written to exactly the bytes it had before (tests pin five, WL1's and four more).
+A tile of half units sets flag 1 of the header (`FLAG_HALF`); its `HGHT` is coded as
+before, in half units. A reader refuses a flag it does not know, so WL1's builds refuse a
+tile of half units with a sentence and never misread it. A half-unit tile's edges are whole
+half units too, and its neighbours share them: a generator rounds every corner of a tile that
+needs the range, its edges included, to half units, and the rest to quarter units.
+Measured on the tests' face (827.5 m from the valley floor to the top, the tile at column
+-3, row 16 beside a valley tile of quarter units): 3,514 bytes; 4,500 boxes dropped on it
+stop within 1.25 steps of the f32 at their height (1/512 unit up there) of the oracle's
+highest ground; gm-core's movement walks the valley across the seam between the two scales
+and up the face's walkable foot until the face holds it, at 64 and 20 ticks a second, never
+in the ground. Rejected: a new version of the file (WL1's first thought: every reader keeps
+two versions for one bit of meaning, and a flag is refused by an old reader just the same);
+a capital section saying the scale (the heights' meaning split across two sections); a u32
+rise (twice the heights' bytes on every tile, for 33 of 1,482); lowering the mountains above
+a knee (W5: the world's edge squashed by a third); clamping a tile (it tears from its uphill
+neighbour, whose edge it must equal).
+
+### 2.2 What stands on it
+
+- **Boxes**: convex solids at any yaw (a house, a length of wall, a tower, a rock, a
+  trunk). They stop bodies, bolts and sight. A blocked-out building is its boxes drawn in
+  one flat colour; a dressed one is a scenery model whose row carries its boxes, as props
+  do today (docs/BUILDING.md "Props").
+- **Pieces**: what one walks through or into and wants baked light on (a gatehouse, the
+  monastery's church, a dungeon's mouth) is a small BSP map built by today's pipeline and
+  placed on the land at a whole-unit offset, without rotation. A piece carries its own
+  floor; the land is flattened to it around the piece and holed under it.
+- **Scenery**: trees, bushes, fences, carts: models drawn in instances, listed by tile.
+
+**As built: solids (2026-12-24, `gm_land::solid` and `gm_land::make`, package WL2).** A
+box of 2.2 is a **solid**: a convex footprint of 3 to 16 corners, walls straight up from
+its base to its top, and a roof over them, flat, a **gable** (two roof planes from two
+opposite sides up to a level ridge over the middle of the other two, on a footprint whose
+opposite sides are parallel and equal) or an **apex** (a pyramid). A roof's wedge alone, a
+spire alone (walls of no height under a roof) and the well's eight-sided curb are solids
+too. A solid can be **clip**: it stops bodies, and bolts and sight lines pass it, as a map's
+`clip` brush (BUILDING.md "Props"). Every coordinate is a whole number of quarter units
+from the solid's own origin, a point of whole units in the land's frame; nothing in it is
+an angle. A generator turns a yaw into corners once, when it makes the solid, with the
+machine's sine (`gm_land::make`: a box as an exact parallelogram, its two half axes rounded
+once each, so that a gable's ridge is level whatever the yaw; a house; a spire; a regular
+prism; a wall), and only the corners are stored. **How the planes are stored so that every
+build reads the same bits:** they are not stored. The server, the native client and both
+browser builds read the same whole numbers and make the same plane list from them, faces and
+bevels (each edge crossed with x, y and z where that plane bounds the solid, then the six
+axes through its farthest corners, which together make a box of any hull swept against it
+exact), by exact integer arithmetic; each plane is then rounded once to f32 and made unit
+with f32 `/` and `sqrt`, which round alike on every machine and in WebAssembly. A test scans
+the code that does it for any other arithmetic (`tests/exact.rs`).
+
+A wall's stretches meet **mitred** (`make::wall`): each stretch's ends are cut along the
+line that halves the turn at its joint, and two stretches share their corners there
+exactly, so nothing is between them and nothing stands out. Measured on a curve of 247
+stretches (the City's count) turning 0.3 to 2.4 degrees at a joint: no joint holds a body
+walking along either side, pressing into it, at 64 or 20 ticks a second, and no body or bolt
+passes a joint. Stretches as boxes overlapping 32 units past each joint (study W5 4.1's
+layout) hide their ends inside a turn, but outside it each box's end stands out of its
+neighbour's face by up to two units: 29 of the 246 joints hold a body there. The generator
+writes the City's wall mitred (section 13).
+
+Rejected: the plane lists stored as f32 (7 to 20 planes of 16 bytes, where a box is eight
+corner numbers and three heights, and a convex solid cannot be checked from rounded
+planes); the yaw
+stored and turned by every reader (a native build and a browser build may round a sine
+differently); boxes alone (the City needs gables, a spire, an eight-sided curb and mitred
+stretches); a box at a yaw as a true rectangle with irrational corners (a gable's ridge and
+the corner two stretches share could not be exact); a roof as a solid of its own on its walls
+(one solid, one plane list, is cheaper to sweep and has no seam at the eaves).
+
+**As built: pieces (2026-12-24, `gm_land::piece`, package WL2).** A piece is a `.bsp`
+built by today's pipeline, with its crouched hull as a zone's map must have, placed at a
+whole-unit offset without rotation, with **inner bounds**: a box in its own coordinates.
+It is traced by today's hull tracer in its own coordinates, reached by subtracting the
+offset (exact near it), and clipped to its bounds: within them the piece is there,
+outside them it is not. The bounds are for a hull's origin, as the hull tracer's clip hulls
+are: a sweep that starts within them is the tracer's as far as it stays within them; one
+that enters them from outside is the tracer's from where it enters, and if the piece is
+solid there the bounds' face stops it. A compiled map's outside is solid, so a piece is
+sealed with sky at least 48 units outside its bounds (a standing or crouched body reaches
+32 up, 24 down and 16 aside) and its solids that reach the bounds go on outside them as
+the land's solids (study W5 5.2: the gate's wall stubs run to the bounds' edge, where the
+land's first wall stretch overlaps them). The land is holed under the bounds' footprint and
+level with the piece's floor around it (its generator's work, study W5 5.3), so within a
+box's reach of the bounds the land and the piece both answer, alike.
+
+Measured on the test room (its bounds 64 units inside its walls and 48 under its ceiling)
+on rolling land 100,032 units out, across the edge between two rows of tiles, the land a
+pad level with its floor 256 units round it and holed under it: 36,000 sweeps of the three
+hulls within the bounds are the room's own, to the bit (the same start in solid, fraction,
+plane and end moved by the offset); gm-core's movement walks from the pad across the hole's
+edge onto the floor and out again, along x, along y and at a slant across a corner of the
+bounds, at 64 and 20 ticks a second, on the ground every tick, at 319 u/s or more after half
+a second, never higher or lower than the floor by more than 0.04; over a sill of 8 units it
+steps up 8 and down 8; outside the bounds the room's walls and its void are not there, and
+a body walking off its platform at the bounds' edge drops onto the land.
+
+Rejected: tracing a piece unclipped (its sealing walls and its solid outside would stand
+in the land); the bounds as the piece's geometry, the solid clipped to them before a
+hull's reach (the hull tracer's clip hulls are made for the origin; clipping them in the
+origin's space is exact for every hull and needs nothing compiled); rotated pieces (WORLD.md
+10).
+
+### 2.3 Water
+
+A water body is a level and an outline, drawn as a flat surface. What a body may do in
+water (wade, be stopped by the bank, swim) is not decided: section 13.
+
+**As built (2026-12-24, `gm_land::regions`, package WL2).** A body of water is a key, a
+level in quarter units and an outline of whole units in the land's frame, in the manifest
+(14). The water over a point is the highest body whose outline holds it, ties to the first
+(`LandWorld::water_at`; the sea under a lake's land is then the lake's). Nothing else reads
+it yet: the collider does not, and water is no contents of the land's.
+
+### 2.4 Zones
+
+A zone is a named region of the grid: an outline in the country's frame, and with it a
+name, a sky, a sun's colour, a fog, an air sound and a piece of music. Nothing but these
+changes at its line, and they change over a stretch of ground (a band either side of the
+line), not at the line. The sun's direction is the country's, because shadows are baked.
+
+**As built (2026-12-24, `gm_land::regions`, package WL2).** A zone is a key (its words are
+`place.<key>.name`), an outline of whole units in the land's frame, and its air: the keys a
+map's worldspawn has today (docs/HANDOVER.md 1.6: `gm_sky_zenith`, `gm_sky_horizon`,
+`_sunlight*`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color`, `gm_ambience`), any key
+kept, so `Zone::worldspawn` hands them to the reader of a map's air
+(`gm_bsp::atmosphere::atmosphere_in`) unchanged. `LandWorld::zone_at` gives the first zone
+whose outline holds a point and the point's distance from that zone's line. Whether a
+point is inside is decided exactly (the point taken to 1/256 of a unit, each crossing of
+the outline by the sign of a product of whole numbers), so a point on the line two zones
+share is in one of them only, the same on every machine; the distance is f64. A blend of
+two zones' air across the band is the drawing's to make, from the distance.
+
+### 2.5 Places
+
+Spawns, creature posts, areas, goals, signs, stalls, forges, shrines, campfires, ways into
+the maps behind doors: the vocabulary of docs/BUILDING.md "Maps", unchanged, as entity
+text in the land's manifest and read by the readers that read a map's entities today.
+
+**As built (2026-12-24, package WL2).** The manifest's `PLAC` section is the places'
+entity text, as a map's entity lump is, read by `gm_bsp::entity::parse_entities`
+(`LandWorld::places`). Every reader of gm-bsp works on any list of entities now: those that
+were the `Bsp`'s methods alone (creature posts, points, forges, stall grids, the player
+start) gained a function over a list, the methods calling it. Measured: the vocabulary map's
+entities, written as a land's places and read back, are the map's own, and every reader
+gives the map's answer from them; study W5's 134 entities (19 areas, 3 goals, 66 props, 13
+signs, 31 spawns, a stall grid, the start) are read and written back unchanged.
+
+### 2.6 Rejected
+
+- **One BSP a zone.** At the town's density a zone is 723 MB of `.bsp` and `.lit` (460
+  times `max_map_bytes`), 18 lightmap atlases and about 8.4 hours of `light` on one
+  thread; BSP29's clip nodes run out at 3.2 times the town's area and its coordinates at
+  2,048 m.
+- **A grid of BSP cells.** The same bytes and hours, divided, and a seam at every cell's
+  edge, because a compiled map's outside is solid.
+- **Brushes for the ground.** About 135 MB a zone at 4 m as prisms.
+
+(Study W1 of 2026-12-24 holds the arithmetic; the numbers above are computed from the
+committed maps and this machine's build times, not measured on built land.)
+
+## 3. Coordinates
+
+A zone server simulates in one f32 frame whose origin is a tile corner of the grid. In the
+first version one process holds the country (section 5) and its origin is the country's
+middle, so no coordinate exceeds about 147,000 units, where an f32 rounds to 1/64 unit.
+That is half of the collider's epsilon (1/32), so:
+
+- every collider does its arithmetic in the tile's or the piece's own coordinates, after an
+  exact subtraction of a whole-unit origin;
+- the client draws relative to the tile the eye is in;
+- positions on the wire stay quarter units, exact in f32 to 4,194,304 units.
+
+If section 11's test (the same sweeps moved by 144,000 units) shows more than rounding, a
+process's region shrinks until it holds: frames are whole tiles apart, so a position moves
+between them by an exact subtraction.
+
+Rejected: a frame per zone inside one process (every blow, bolt and distance across a line
+would convert between frames); f64 in the simulation (all of gm-core).
+
+**As built (2026-12-24).** `gm_land::Ground` holds tiles of one side and one spacing in one
+frame. It refuses a set in which two tiles share a place, or a shared edge differs at any
+corner (a crack would stand as a wall). Every tile corner is a whole number of units, so a
+position near a tile moves into the tile's own coordinates by an exact subtraction.
+
+**Measured (2026-12-24, package WL1).** The same 12,000 sweeps of the three hulls on the
+same hills moved 18 tiles of 8,192 (147,456 units: past 144,000, where an f32 is a multiple
+of 1/64 too) and 30 tiles of 4,800 (144,000 itself), in x, in y and in both: where the
+sweeps' points are the same points there (on a grid of 1/64), the ends differ by at most
+1/128 unit, the end's own last rounding, with the same plane and fraction to the bit.
+Sweeps from any f32 are not the same sweeps once moved, their points rounded to 1/64: 36 to
+119 of 12,000 end more than 1/64 apart, at most 0.48 units, all of them grazing a slope,
+which carries a start's 1/128 far along it; every end is open. A walk of 1,500 ticks there
+drifts up to 30 units from the same walk at the origin (gm-core's movement rounds every
+tick there; at the origin one nudge of 1/128 drifts up to 2.6); it never sinks, and no 32
+ticks of it go under 150 u/s. So the frame of one process holds: no region needs to shrink.
+
+**Measured (2026-12-24, package WL2): not for a face at a slant.** Solids moved 147,456
+units sweep as they do at the origin (on a grid of 1/64 the same plane and fraction to the
+bit, ends within 1/128: section 4). But a body pressing along a wall that is not along an
+axis is held by it, far sooner far from the origin: at 30 degrees after 1.2 to 1.4 s at
+49,152 and at 147,456 units out, after about 25 s at the origin, in four walks of four. At 1
+and 45 degrees and along the axes no walk was held in 30 s at any distance. Why, and what
+it asks for: section 4, "held by rounding".
+
+**Cured (2026-12-24, package WL2b).** On land gm-core's slide steps a body off a face it is
+held on (section 4). The brief's walks along walls turned 0, 1, 15, 30, 45, 60, 75 and 90
+degrees, at the origin, 49,152 and 147,456 units out, pressing at 5, 20, 45 and 70 degrees,
+at both rates, 30 s each, four walks a case: none of the 768 is held (before the step, 70 of
+them were, in 35 of the 192 cases), and none slides slower than 99.85% of the speed its
+slide settles at. So the frame of one process holds for sliding along walls at a slant too.
+
+## 4. Collision: what a land collider keeps
+
+Land answers `gm_core::trace::CollisionWorld`, the one seam every mover, bolt, sight line,
+camera, shadow and nav query already goes through; gm-core does not change, but for the
+one thing land asks of its slide (`slide_steps_off`, "held by rounding" below). A land collider
+keeps the hull tracer's contract to the letter:
+
+1. `Trace` as today: `fraction` in 0..=1; `end` pulled back `DIST_EPSILON` (1/32) along
+   the sweep; a unit `plane_normal` with a consistent `plane_dist`; `start_solid` and
+   `all_solid` as today; a zero-length trace is a point test.
+2. Boxes swept exactly for the `Player`, `Crouch` and `Point` hulls, the crouch on the
+   same feet.
+3. A floor is a normal with z of at least 0.7. At a crease between two triangles the
+   normal reported is one of the two faces', chosen the same way every time.
+4. The 18-unit step works on slopes, at a box's foot and at a piece's sill.
+5. A box swept over a ridge or into a fold neither catches on the edge nor sinks into it.
+6. f32 `+ - * /` and `sqrt` only; no transcendental function, no `mul_add`; cells and
+   triangles visited in one fixed order with ties broken by that order.
+7. At least as cheap as the hull tracer (the zone's tick budget is 8 ms mean).
+
+Pieces are traced by today's hull tracer at their offset, clipped to their inner bounds.
+Boxes are swept as convex brushes with bevels and the same epsilon.
+
+**As built (2026-12-24, `gm_land::trace`, package WL1).** Each cell is two prisms, one of
+its triangles and everything under it. A hull's box is swept against each prism made convex
+with bevels, Quake III's way with our epsilon: the prism's top and upright sides, the box's
+axes (a cap over the highest corner, the axes beside the footprint), and each sloped edge
+crossed with x and with y where that plane bounds the prism, each pushed out by the box's
+reach along its normal. The box overlaps a prism exactly when its origin is behind all of
+them; a brute force in whole numbers finds the same planes for every order of a cell's
+heights. One tracer, one epsilon: the boxes at any yaw of 2.2 are the same sweep.
+
+What the hull tracer does, read on `test_room.bsp` and kept by land: a sweep is stopped
+only by a plane it crosses into the solid, so a start or an end exactly on a face is open;
+the end lies where it is `DIST_EPSILON` in front of the first plane crossed, along the
+sweep (at a slant that is farther back than `DIST_EPSILON`: gm-core's own box sweep pulls
+back `DIST_EPSILON` of length instead, collide.rs:98-103); if that end is in the solid
+after all, it backs up a tenth of the sweep at a time (never, in the 8,306 stopped sweeps
+the tests count it in). A start in the solid gives `start_solid`, `fraction` 1 and the
+requested end, with `all_solid` when that end is in it too, as
+`gm-bsp/src/trace.rs:190-202` gives them; the trait's own comment (`fraction == 0`,
+`end == start`) and gm-core's `BoxWorld` say otherwise (section 13). A side two prisms
+share is the ground's, so nothing passes between them, even exactly along a cell's line; a
+side facing a hole or the end of the land is open, as a face. Arithmetic is f32 `+ - * /`
+and `sqrt` in the cell's own coordinates; whole numbers only pick cells; ties go to the cell
+first in rows from the south and columns from the west, the lower triangle first, then to
+the top, the cap, the bevels, the sides and the axes, in that order.
+
+The seven points, tested in `crates/gm-land/tests` (a test's name says its rule):
+
+1. Holds. On the test room's floor, fold, ramp, ridge and platform built as land, 60,000
+   sweeps of the three hulls agree with the hull tracer on `start_solid` and on hit or
+   miss; of 11,134 stopped, 11,130 name the same plane with ends 0.00017 units apart at
+   most, and 4 at a crease name another face (ends 0.027 apart, every end open in both).
+   26,645 started in the solid; the hull tracer gave fraction 1 and the requested end in
+   25,934 of them (in the rest its tree finds a later hit), and the same `all_solid` in
+   82%.
+2. Holds. Dropped anywhere on hills, a box stops where the highest ground under its
+   footprint meets its bottom, to 0.0005 units, by an oracle that knows no planes. The
+   crouch sweeps as the standing body to the bit: the ground is under the box, so only its
+   feet and footprint meet it.
+3. Holds for faces. At a fold, and for a point on a ridge, the normal is one of the two
+   faces', the same on every asking. A box on a ridge rests on the ridge's line, and the
+   face between the two faces of their sum is what it reports (level for a level ridge, a
+   floor): the hull tracer's clip hull has that face too, as a bevel. At creases the hull
+   tracer itself names faces by its tree, a face it does not touch at times (point 1's
+   four).
+4. Holds on slopes, not for a rise made of ground. gm-core's step carries a body up every
+   walkable slope at the full 320 u/s, at 64 and at 20 ticks a second, and down without a
+   stop. But a rise steeper than a floor and lower than 18 units is climbed only when one
+   tick's move carries the box's front past its top; else the step lands on the rise's
+   face, gm-core keeps the slide and the body stops at the foot (a 16-unit rise 4 units
+   wide: 11 of 40 arrivals climb at 64 ticks a second, all 40 at 20; a map's vertical riser
+   is always climbed). On the 4 m grid every triangle too steep to stand on rises more than
+   130 units across its cell, so the ground makes no such rise; with heights under about 18
+   units apart it can. Steps, kerbs and sills are boxes and pieces (2.1).
+5. Holds. 11,918 sweeps of the three hulls over rough land (faces far too steep to stand
+   on, 40 holes a tile, the seams of four tiles): no end is in the ground (the nearest
+   0.0096 units clear), no sweep is in it before its contact, every contact touches it. In
+   76,320 ticks of gm-core's walking on hills as steep as a floor allows (both grids, 64
+   and 20 ticks a second), no tick put the box in the ground and no 32 ticks went slower
+   than 258 u/s.
+6. Holds by construction; a test scans the collider's source for any other arithmetic or a
+   hashed container, and the answer is the same whatever the order of the tiles.
+7. Not to the letter. Nanoseconds a sweep (the hull tracer on the test room, which gm-bsp's
+   bench uses, and on the town; land level and on hills as steep as a floor allows), all
+   from one run of `cargo bench -p gm-land --bench trace`, Ryzen 9 9950X, load 2.07 to
+   1.72:
+
+   | Player hull | room | town | level land | hills |
+   |---|---|---|---|---|
+   | a tick's step, 5 u across | 27 | 72 | 25 | 46 |
+   | the ground check, 1 u down | 44 | 108 | 67 | 91 |
+   | a step up a slope, 5 u | 48 | 135 | 29 | 118 |
+   | across the room, 450 u | 55 | 64 | 84 | 150 |
+   | a second of walking, a tick | 229 | 252 | 320 | 221 |
+
+   For the player, land is cheaper than the town's tracer for every short sweep and dearer
+   for the long one (to 2.3 times); against the small test room it is dearer for most (to
+   2.7 times). For the point and the crouch on hills the ground check is dearer than the
+   town's too (121 against 87 ns, 91 against 71). A body walking costs 0.9 to 1.3 times its
+   cost in the town: 64 µs a tick for 200 walking bodies, 0.8% of the zone's 8 ms.
+
+   **Measured again with solids (2026-12-24, package WL2).** WL1's commit and this one
+   built and benched alternately on the same machine, twice each, within 16 minutes (load
+   2.7 to 13.4, Ryzen 9 9950X, 53 GB free; the lower of the two runs, nanoseconds for the
+   player hull; `/home/jrakic/.cache/gamengine/logs/WL2/37-bench-after-fix.txt`). `street`
+   is the bench's street of a city of 1,552 houses with gable roofs on level land, the body
+   between the two rows (its `up` a step onto a kerb along the street); `wall` is beside the
+   curved wall of 247 mitred stretches, the body walking along it pressing into it, so its
+   tick makes the slide's extra sweeps every tick:
+
+   | Player hull | room | town | level land | hills | street | wall |
+   |---|---|---|---|---|---|---|
+   | a tick's step, 5 u across | 27 | 73 | 27 (WL1 25) | 54 (46) | 57 | 66 |
+   | the ground check, 1 u down | 43 | 109 | 77 (65) | 107 (91) | 109 | 178 |
+   | a step up a slope, 5 u | 48 | 133 | 29 (28) | 137 (114) | 124 | 65 |
+   | across the room, 450 u | 58 | 63 | 83 (83) | 153 (144) | 178 | 283 |
+   | a tick of walking | 232 | 250 | 341 (315) | 246 (218) | 467 | 930 |
+
+   A sweep in the street costs about twice one on bare level land and the town's; a tick
+   of walking there 1.4 times one on level land and 1.9 times the town's: 93 µs a tick for
+   200 bodies walking in such streets, 1.2% of the zone's 8 ms; pressing along the wall,
+   186 µs, 2.3%. Found on the way: `LandWorld` became a second caller of the ground's sweep,
+   which the compiler then stopped inlining into WL1's world, and a short sweep of bare land
+   cost 45% more (30 against 44 ns); the sweep is now inlined into both and a stop takes one
+   square root, as WL1's did. Level land's sweeps are WL1's again within the noise; its
+   ground check is 12 ns dearer and its tick of walking 8%, the sweeps on hills 6 to 20%
+   dearer and a tick there 13%, which nothing in the prism code (unchanged) explains; a
+   height kept as a whole number instead of a scale's match, and the inside test inlined
+   too, changed nothing measurable. Not cut further.
+
+Rejected: the study's first choice, a box swept against each cell's two triangles as such.
+For a box coming from above it meets the same faces, but triangles are a sheet with nothing
+under it: a start in the ground, the wall at a hole's edge and the end of the land each
+need geometry of their own, which the prism has for nothing, and boxes at any yaw need a
+brush tracer anyway (not built: the comparison is the code it would need, not a test it
+failed). Every side open, as a floor is (a point exactly on a cell's line fell through
+between two prisms, found writing the crease test); prisms overlapped by a small width
+(bumps of that width at every ridge); a sorted list of each piece's prisms (slower than it
+saved, 2 KB written a piece).
+
+**As built: solids and the world (2026-12-24, `gm_land::world`, package WL2).**
+`LandWorld` answers `CollisionWorld` for the ground and the solids standing on it together
+(and the pieces, below). A solid is swept by the ground's own rule against its plane list
+(2.2), every face open, as a brush's are. Which solids a sweep is put to is a grid of
+buckets of 512 units over the land (made larger while there would be more than 4,194,304),
+each listing the solids whose bounds reach into it; a sweep visits the buckets its own
+bounds reach into and each solid once, in the first of them that holds it. Solids are kept
+sorted by their description and each once, so a solid given twice (it is in the files of
+both tiles it crosses) is one solid and the answer is the same whatever order they come in.
+If a sweep starts in the ground or a solid, the answer is the hull tracer's for a start in
+solid (`start_solid`, fraction 1, the requested end, `all_solid` when that end is in
+anything). Else the one that stops the sweep **soonest** wins, ties to the ground, then to
+the solids in their order; its end is `DIST_EPSILON` in front of its plane along the sweep,
+and if it is in anything after all it backs up, as the hull tracer does. Soonest by where
+the sweep stops, not by where it enters, because that is what the hull tracer does with a
+map's planes (where a sweep crosses a ceiling at a slant just after entering a wall, the
+tracer's pull-back from the ceiling stops it first) and what gm-core's `nearer` does; the
+stop is before every entry either way, so the end is in nothing.
+
+Measured, `cargo test -p gm-land` (tests named for their rules): boxes at 14 yaws (0, 1,
+44, 45, 46, 89, 90, 91, 30, 135, 200.5, 271, -1, 359 degrees): 27,072 sweeps of the three
+hulls, 14,638 stopped; gables (ridges along and across, 0 to 146.6 degrees), a roof's wedge
+alone, two spires and an eight-sided curb: 15,221 sweeps, 6,775 stopped; 150 solids of every
+kind, clip fences among them, sunk into rolling land: 9,087 sweeps, 3,374 stopped. By the
+oracle (no planes: each solid's top as triangles from its corners, clipped to the box's
+footprint): no end is in anything, no sweep is in anything before it crosses the plane it
+is stopped by, and there it touches something; a hit ends
+`DIST_EPSILON` in front of its face, head on, at a slant and grazing. A start inside is
+`start_solid`; a zero-length trace is a point test. The same answers with the solids
+reversed, shuffled and each given twice. Moved 147,456 units in x and y (18 tiles), 9,000
+sweeps on a grid of 1/64 name the same plane and fraction to the bit, ends at most 1/128
+apart.
+
+Against the hull tracer: the test room's walls, ceiling, pillars, low wall and platform as
+solids on level ground (its floor; the ramp left out): of 45,945 sweeps of the three hulls,
+`start_solid` agrees in every one (13,856), 21,845 meet nothing in both, and of 10,231
+stopped 10,219 name the same plane with ends at most 0.0004 apart; 13 are at an edge or a
+corner, where the tracer stops 3 sooner at a corner the sweep passes within `DIST_EPSILON`
+of (it goes on past each plane it splits a sweep at from a point `DIST_EPSILON` back on the
+near side) and names another face or another end for 10; there land's answer is judged by
+the oracle alone and holds. `point_contents` agrees on 28,684 points.
+
+Walking (gm-core's movement, every tick checked by the oracle, at 64 and 20 ticks a
+second): along a wall at 7 yaws, pressing into it at 8 and 30 degrees, at least 200 u/s
+along it in every half second (60 degrees into it: 100); into corners of 60, 90 and 120
+degrees, held there, and out at the full speed when it turns away, also along either wall;
+up a 1-in-3 slope into a house at a yaw sunk into it, held on the slope, and along its walls
+and round its corners at 150 u/s at least; onto a kerb of 16 units 40 times of 40 and onto
+one of 20 never, at 0, 1 and 45 degrees, from 40 places a tick can end. The curved wall of
+247 mitred stretches: each of the 246 joints walked past on both sides at both rates near
+the origin, 984 walks: no joint holds a body (the slowest quarter second of the others 323
+u/s); one walk was held mid-face, by rounding.
+
+**Held by rounding (cured on land: the next paragraph).** A body pressing along a face that is not along an
+axis is held by it at times, until it turns away. The hull tracer lets a sweep end anywhere
+in front of a face; a body pressing at 20 degrees steps into the face by about
+`DIST_EPSILON` a tick, so it comes to rest nearer than `DIST_EPSILON` to it, at times a
+hair from it. Every new position is rounded to the f32 grid, which moves the body to and
+from the face by up to half a step of the grid at its place; once the body is within that
+of the face, its next move along the face rounds into it, the sweep stops at once (fraction
+0) and gm-core's slide tries the same move again. Along an axis nothing rounds across the
+face: the clipped velocity runs exactly along it. Measured (four walks a case, pressing at
+20 degrees for up to 30 s along a straight wall, `far_from_the_origin_...`): at 30 degrees
+every walk is held, after 1.2 to 1.4 s at 49,152 and at 147,456 units from the origin, and
+after 25 s near it (where the walk passes 2,048 units and the grid's step doubles); at 1 and
+45 degrees and along the axes none in 30 s; at 17, 45 and 60 degrees far out a walk
+crawls at times (its slowest half second 154 to 194 u/s). Near the origin it is rare (one
+walk of the 984). A cliff of the ground at 30 degrees to the grid (3 in 1) held no walk of
+four at the origin, at 49,152 or at 147,456 units: its faces are not upright. The hull
+tracer keeps the same rule for a map's faces at a slant (not measured: the committed maps'
+walls are along the axes, near their origin). Tried and rejected in the collider: stopping
+a sweep that ends within `DIST_EPSILON` of a face (Quake III's rule) makes bodies rest on
+the very surface that stops them, and a body sliding at 1 degree is held even at the
+origin; every other rule tried leaves a body able to come within a grid's step of a
+stopping surface. What cures it is a push away from the face after a slide, which only the
+mover can give: gm-core's. Tried outside the repository, in a copy of gm-core's mover with
+one change (when a bump of its slide stops at once against a plane, the body steps
+`DIST_EPSILON` off it along the plane's normal, by a trace, so it never enters anything):
+of 96 walks (six yaws, the four distances, four walks), none was held and every one slid
+at the full speed, and on the cliffs the same; without the change the same copy held the
+same 12 walks as gm-core does (`/home/jrakic/.cache/gamengine/logs/WL2/39-nudge-experiment.txt`).
+
+**As built: the slide steps off, where the world asks (2026-12-24, package WL2b).** The
+architect's decision of 2026-12-24: the cure is gm-core's, asked for by the world.
+`CollisionWorld::slide_steps_off` says whether the slide steps a body off a face it is held
+on; it is false unless a world says otherwise, and a world that wraps another answers as the
+other does (the trait's `&W`, `Composite` for the client's prediction, `EntityWorld` for the
+zone). `LandWorld` says yes; the zone, the client's prediction and the bots all walk one. A
+bare `Ground` is a test's world and does not step off (a cliff of ground holds nobody); nor
+does any map. The rule, in gm-core's slide (`fly_move`): when a bump stops at once (fraction
+0) against a plane and the slide goes on along it (the velocity clipped to the face and not
+stopped dead), the body is moved `DIST_EPSILON` off the plane along its normal, if a sweep
+from where it stands to there meets nothing. A body pushed straight at a wall, whose clipped
+velocity is nothing, is not moved: it stands still as before. Measured (`cargo test -p
+gm-land`; logs in `/home/jrakic/.cache/gamengine/logs/WL2b/`, 03 before, 05 after):
+
+- The brief's 768 walks (section 3): none held, before 70. A slide settles where friction (4
+  a second, doubled by gm-core's edge friction, whose trace starts in the floor: 13) meets
+  the acceleration toward a wish the face clips: pressed at 5 degrees 320.9 u/s at 64 ticks
+  a second and 320.2 at 20; at 20 degrees 335.0 and 323.4; at 45 degrees 282.8; at 70
+  degrees 136.8. Every walk's slowest half second from 4 s on is at least 99.85% of it.
+  The step is taken 0.1 to 78 times a second of a walk, by the case (58 to 63 a second at
+  64 ticks a second along the axes, where nothing rounds across the face and a body rests
+  exactly `DIST_EPSILON` from it; 0.1 along a face at 1 degree 147,456 units out), and
+  moves the body 0.027 to 0.035 units: `DIST_EPSILON` along the normal, rounded. No tick
+  ends in anything, by the oracle.
+- Pressed straight into a wall turned 0 to 75 degrees for 60 s, at the origin and 147,456
+  units out, at both rates, four walks a case: from 2 s on the body moves exactly as before
+  the step, to the bit, in all 28 cases. It does not move at all in 27 of them; in one (75
+  degrees, 147,456 units, 20 a second) it moves 0.0017 units along the face in 171 ticks,
+  without a step and as before: under one rounding of its place (half the f32 grid's step,
+  1/128 there).
+- Unchanged: a body walked into a corner of 60, 90 or 120 degrees stays there and walks out
+  at the full speed; a kerb of 16 is stepped 40 times of 40, one of 20 never; the 246 joints
+  of the mitred wall, 984 walks, hold nobody and pass nobody, and now no walk is held
+  mid-face (one was); W5's overlapping boxes still hold 29 walks at the outside of their
+  turns (a notch 2 units deep, which a step of 1/32 does not free). The walks from the land
+  onto the test room's floor and back are the same to the bit with and without the step.
+  Every committed map moves a body to the same bits as before the step existed
+  (`tests/map_movement.rs`, pinned before the change); through a map that asked, every
+  map's walks would move otherwise (296 to 6,082 steps in them).
+- Cost, a tick of walking (`cargo bench -p gm-land --bench trace`, `walk/`, the commits
+  before and after built and run alternately twice, Ryzen 9 9950X, load 11.3 to 4.9, log 10):
+  beside the wall 924 and 933 ns before, 1,060 and 1,090 after (14 to 18% more: a short sweep
+  for each step, and both of the slide's tries in a tick may take one); in the street 459
+  and 462 before, 458 and 481 after, within the noise; the room, the town, level land and
+  hills within the noise.
+
+Rejected: the experiment's rule as it was, the step taken whenever a bump stops at once. A
+body pushed straight at a wall is then stepped off it and walks back about every tick (60 a
+second at 64 ticks a second, 19 at 20, along the axes too): it moves away by 1/32 and creeps
+along the face, 0.0033 units in 58 s at the origin, where one rounding is 0.000004 (log 04).
+The cure in the collider (package WL2: Quake III's rule holds more, not less); a frame per
+tile for the mover (the hold comes at the origin too); the cure for maps in the same step
+(it moves every map's movement: see the pin above; 13).
+
+**The world with pieces (2026-12-24, package WL2).** Pieces join the world's order after
+the solids, by name. A sweep that meets the ground, a solid and a piece stops at the one of
+the three that stops it soonest, each as it stops a sweep alone, to the bit (the test room
+on its pad with a house at a yaw beside it, 24,000 sweeps: 3,168 stopped first by the
+ground, 2,825 by the house, 1,600 by the room, 7,795 starting in one of them and so
+`start_solid` in the world; none backed up). `point_contents` is solid exactly where one of
+the three is, on 60,000 points of every hull where a body can be; a piece's water, slime or
+lava are its contents within its bounds.
+
+## 5. The border between zones (proposed)
+
+**Regions are data; the first version runs the country in one zone process.** A process
+owns one or more regions of the grid and a file says which. With one process a zone's line
+hands nothing over: a blow, a bolt, a pursuit, aggro, a party, a squad and a trade work
+across it with no new rule, and "exactly one place" (docs/HUB.md) is untouched: crossing a
+line is a save of the region the body stands in. The client holds the tiles around the
+body and one connection.
+
+Where two processes meet (a **seam**) is designed (study W2 of 2026-12-24, section 6: a
+second, watch-only connection to the neighbour, the body's state pushed through the hub,
+no hang-up) and is built only when a measured crowd needs it, at the narrowest places: a
+city gate, a pass. It is not part of the first version.
+
+How the City holds more than 64: the cap is a default of the process, each client is sent
+at most K bodies (section 6), and beyond one process's measured ceiling the country runs
+in more than one copy, as zones are sharded today (PLAN.md 2.2).
+
+One tick rate and one content pack for every region a body can walk between.
+
+Rejected: a process a zone with a seam along every line (twelve lines, each kilometres of
+open ground, a second connection and rules at the line wherever a player walks).
+
+To measure before this is decided: section 11, "the ceiling of one process".
+
+## 6. Who sees whom in the open (proposed)
+
+Under an open sky the PVS culls nothing (the town's rows hold 99.6% of its open volume).
+On land a client is sent: its own body, its companions and whatever is within 128 units, as
+today; then at most K = 96 other bodies within `R_far` = 6,144 units (192 m), its party,
+its target and whoever it fought first, then the nearest. The update bands stay.
+
+What answers seeing through a hill or a city's wall is a table the land's build makes, in
+the spirit of the PVS: for each cell of 64 m, which cells within `R_far` can be seen from
+it over the ground and the boxes. The zone sends a body only if its cell is in the
+viewer's row. Inside a piece the piece's own PVS cuts further.
+
+Rejected: a line of sight traced per pair at run time (PLAN.md 1.2 rejected it for its
+cost and its pop-in); distance alone (everything within 192 m through any wall).
+
+## 7. Navigation and minds
+
+The grid of 32-unit cells is kept, in tiles: a tile is 65,536 nodes, 8 to 13 MB and 0.15
+to 0.2 s to flood (computed), built when first needed, shared, and dropped when nothing
+uses it. A flood says when it was cut short. Long ways (a bot across nine zones, a signpost's
+road) go by a coarse graph of tiles and roads. A creature's post, leash and camp are inside
+its tiles.
+
+## 8. Drawing
+
+Land is drawn by tile, distance and frustum, in levels of detail with skirts, with a light
+texture a tile (the sun at run time over a baked shadow, made by our own baker and matched
+to `light`'s look on a piece's floor). The horizon is fog: how far each tier sees (a GPU,
+an integrated GPU, a phone, a CPU adapter) is a number of section 9. Land is drawn with
+reversed depth and the sky as a pass of its own; maps keep their 8,192 and their depth.
+Scenery far away becomes cheaper before it disappears. A landmark that must be seen from
+another zone (the Bell Tower) is drawn beyond the land's horizon as a silhouette.
+
+## 9. Budgets (to be proposed with their measurements)
+
+A `[land]` section of `budgets.toml`: bytes a tile and a zone, committed and downloaded;
+what a first session fetches; memory of the client's window of tiles; scenery instances a
+tile; the horizon a tier; frame time on land per tier; the zone's tick with 64 and with
+200 bodies on land. None is proposed before it is measured.
+
+## 10. Deliberately not done
+
+Time of day and weather. Caves and overhangs in the ground itself (a piece or boxes make
+them). Destructible or changing land. Rotated pieces. A seam between two processes in the
+first version (section 5). Mounts.
+
+## 11. What is measured, and how
+
+The prototype is two zones of full size from the world plan (section 12), Quarry Hills and
+the north of the City, joined at the North Gate. For each number: the command, the commit,
+the machine and its load.
+
+| What | How | Result |
+|---|---|---|
+| Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | |
+| The longest frame at a zone's line and through the gate | the same, walking | |
+| Memory: client, browser, zone | peak RSS, wasm linear memory | |
+| Bytes: a tile, a zone, a first walk | raw and packed | |
+| Collision: native against wasm | a million sweeps hashed in both | |
+| Collision: far from the origin | the same sweeps moved by 144,000 units | |
+| Corrections on land | four bots, ten minutes, native and browser | |
+| Seams between land, boxes and a piece | a walker's stops a kilometre | |
+| Navigation | a tile's flood, a walk across both zones | |
+| The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | |
+| Build | `land build` a zone, twice, the same bytes | |
+
+## 12. The world plan
+
+(Comes with the plan's package: nine zones, the City and its four gates, the starting
+valley, the five closed ways out, each with its character, its landmark, its roads and
+borders, and what closes the world's edge there.)
+
+## 13. Decisions and review log
+
+- 2026-12-24. v0 written from two studies of the engine at `main` 01c8fb99 (W1: the land;
+  W2: the border). Open, for Josip:
+  1. sections 5 and 6 against PLAN.md 2.2 ("each zone is a separate server process") and
+     1.2 (PVS-based culling), docs/HUB.md (a character's place) and docs/BUILDING.md
+     ("nobody walks through a gate");
+  2. water: wading, banks, or swimming;
+  3. the horizon each tier sees, and whether a phone and a CPU adapter are tiers of the
+     first version;
+  4. the `[land]` budget lines;
+  5. how many players at once the first version is built for, in the country and in the
+     City.
+- 2026-12-24, package WL1, the tile (team World, coder seat). The tile, its file and its
+  frame built as 2.1 and 3 say, in `crates/gm-land`, used by nothing yet. Chosen by the
+  coder: the diagonal of every cell runs south-west to north-east; the file's rule for
+  unknown tags (capitals needed, small letters skipped); the guess that codes the heights.
+  Open: whether 512 m of rise over a tile's base is enough (a tile that needs more is
+  refused today; half units would double it, as a new version of the file).
+- 2026-12-24, package WL1, the collider (team World, coder seat). Built as 4 says, the
+  architect's leaning (prisms through a brush tracer) over the study's first choice. The
+  contract holds but for its points 4 and 7 (section 4); far from the origin it holds
+  (section 3). Open, for the architect and Josip:
+  1. Point 7, the cost: land is cheaper than the town's hull tracer for the player's short
+     sweeps, up to 2.3 times dearer for long ones and up to 2.7 times the small test
+     room's; a walking body costs 0.9 to 1.3 times its cost in the town. Accept it, or have
+     it cut (heights kept a block of cells at a time, so a long sweep over open land skips
+     blocks; a cheaper end check). To measure before deciding: the zone's tick with bodies
+     on land.
+  2. Point 4, steps: no rise made of ground is a step the way a map's riser is, only rises
+     a tick's move clears. The 4 m grid makes no such rise; a finer grid can. Proposed: the
+     rule that steps, kerbs and sills are boxes and pieces only (2.1) stands, and the
+     land's check refuses a rise steeper than a floor and lower than a step where bodies
+     walk.
+  3. A start in solid: land gives what the hull tracer gives (`fraction` 1, the requested
+     end); the trait's comment and `BoxWorld` give `fraction` 0 and the start. gm-core's
+     edge friction traces from the feet, so in the floor: on the test room's floor (and
+     wherever the solid goes 58 units under a floor) and on land the friction is doubled
+     while walking, where `BoxWorld`'s tests run with it single. Which is meant is
+     gm-core's to say; this package changes nothing there.
+  4. The pull-back: the hull tracer puts an end `DIST_EPSILON` from the plane, gm-core's
+     box sweep `DIST_EPSILON` back along the sweep. Land follows the hull tracer; boxes at
+     any yaw (the next package) go through land's sweep, so they will too.
+- 2026-12-24, package WL2, the height scale (team World, coder seat), as the architect
+  answered WL1's open point on the rise: built as 2.1 says, quarter units, or half units on
+  a tile that rises more than 512 m, as flag 1 of the header; a new version of the file was
+  rejected.
+- 2026-12-24, package WL2, solids and the world (team World, coder seat). Built as 2.2 and
+  4 say. Chosen by the coder: a solid as whole-number corners and a roof, its planes made by
+  every reader and not stored; a wall's stretches mitred; the world's sweep won by the
+  soonest stop, as the hull tracer and gm-core's `nearer` do. Open, for the architect:
+  1. Held by rounding (4): a body pressing along a face at a slant is held by it at times,
+     after about a second far from the origin (49,152 units out and more), rarely near it.
+     It is gm-core's mover that can cure it; the collider cannot without breaking the hull
+     tracer's contract, as tried. Proposed, for gm-core's owner: when a bump of the slide
+     stops at once (fraction 0) against a plane, step the body `DIST_EPSILON` off it along
+     the plane's normal by a trace (in a copy of the mover outside the repository, 96 walks
+     of 96 then slid at the full speed). It touches every world, maps too, so it goes with
+     gm-core's own tests and the hull tracer's parity on the committed maps. Until it is
+     cured, walls at a slant far from the frame's origin hold bodies, and the frame of one
+     process (3) holds only for the ground.
+  2. The City's wall as mitred stretches (`make::wall`) instead of study W5's boxes that
+     overlap 32 units past each joint, which hold a body outside 29 of 246 joints.
+- 2026-12-24, the architect (under Josip's delegation), on WL2's open point 1: cured in
+  gm-core's slide, asked for by the world (`CollisionWorld::slide_steps_off`, false unless a
+  world says otherwise; land says yes), so that every map's movement keeps its bits. Rejected:
+  the cure in the collider (measured worse); a frame per tile for the mover (the hold comes
+  at the origin too); the cure for maps in the same step (it moves the bits the arena's
+  balance gates, the bots' walks and the dungeon's tests pin). On the coder's two points: a
+  bare `Ground` answers no, `LandWorld` yes; whether the step is taken also by a body that
+  stops is decided by measuring the drift of a body pushed straight at a wall.
+- 2026-12-24, package WL2b, the slide's step off (team World, coder seat). Built as 4 says.
+  Every committed map's movement pinned first, on the branch as it was
+  (`tests/map_movement.rs`), and the same bits after. The step's rule chosen by that
+  measurement: the experiment's rule (a step whenever a bump stops at once) moves a body
+  pushed straight at a wall 1/32 away and back about every tick and lets it creep along the
+  face, so the step is taken only when the slide goes on along the face, and such a body
+  stands still as before, to the bit. Held by rounding is gone on land (3, 4). Open, for the
+  architect:
+  1. Maps keep the old slide. Before a map asks too, measure the hold on a map's faces at a
+     slant (the town's well and posts are such faces near the ground); through a map that
+     asks, its walks take a step 296 to 6,082 times (the test room's), so its pins, the
+     arena's gates, the bots' walks and the dungeon's tests would all move.
+  2. The cost beside a wall, 14 to 18% more a tick of walking (4).
+- 2026-12-24, package WL2, pieces (team World, coder seat). Built as 2.2 and 4 say, the
+  bounds clipping the hull's origin as the hull tracer's clip hulls are made. A piece must
+  have its crouched hull, be sealed 48 units outside its bounds, and continue as the land's
+  solids where its own reach the bounds; the land is holed under it and level with its floor
+  around it.
+- 2026-12-24, package WL2, the land on disk (team World, coder seat). Built as 2.3, 2.4,
+  2.5 and 14 say; gm-bsp's readers over any list of entities. Chosen by the coder: a
+  binary manifest with the tile's sections and rule for unknown tags; the land's hash over
+  the manifest, which holds every file's hash; a solid in the file of every tile it touches,
+  whole. Open, for the architect: the formats hold every solid, entity and outline study W5
+  specifies (2,455 solids made from its tables, none refused), but not a scenery placed by
+  rule (W5's 14,085 trees: a section of its own, with the drawing's package) and not a
+  house's front side (kept for dressing: a small-letter section when dressing needs it).
+
+## 14. The land on disk
+
+**As built (2026-12-24, `gm_land::land` and `gm_land::file`, package WL2).** A land is a
+directory a generator writes and a zone, a client and a bot read:
+
+```text
+<land>/land.gmlm                    the manifest
+<land>/tiles/c<column>_r<row>.gmlt  a tile's file each
+<land>/pieces/<name>.bsp            a piece's map each, its .lit beside it
+```
+
+**The manifest** is a header of 12 bytes in the clear (`GMLM`, version 1, flags, none
+defined, the sections' inflated length), then tagged sections deflated together by
+`miniz_oxide`, with the tile's rule (2.1): a tag in capitals is needed, one in small letters
+is skipped and listed. `GRID`: the tiles' side and spacing, then each tile's column and row
+and its file's length and FNV-1a 64, by row and column. `PIEC`: each piece's name (small
+letters, digits and underscores: the stem of its files), offset, inner bounds, and its
+`.bsp`'s and `.lit`'s length and hash, by name. `ZONE`: each zone's key, outline and air
+(2.4). `WATR`: each body's key, level and outline (2.3). `PLAC`: the places (2.5). `pale`:
+the palette, a key and an sRGB colour a paint, which the tiles' kinds and the solids'
+paints index. Size, count and shape are all data: no code names a tile's side or a
+number of zones.
+
+**A tile's file** (2.1) gains three sections. `SOLD` (needed): every solid whose bounds reach
+into the tile, whole: a solid that crosses a tile's edge is in the files of both tiles, is
+one solid when both are held (the world keeps each solid once) and is whole when only one
+is, so it arrives with either. A solid is its flags (clip, the roof's kind), its number of
+corners, its origin, its base and top, its roof's numbers and its corners: whole numbers,
+as 2.2 says, so every build makes the same planes from them. `kind` (not needed): a byte a
+cell, the ground's kind. `look` (not needed): each solid's two paints, its walls' and its
+roof's. A tile with nothing on it is written as before, to the same bytes.
+
+**One hash of the whole**, as a map's: the FNV-1a 64 of the manifest's bytes. The manifest
+holds every file's length and hash, so the land's hash changes when any byte of any file
+does, and a reader checks each file it fetches against the manifest before it reads it. A
+zone tells its clients the land's hash as it tells a map's (PROTOCOL.md 8).
+
+**Reading** (`LandDir`): the manifest read and checked; a tile's file or a piece's map read
+only when its length and hash are the manifest's, and a tile only when it is the tile and
+of the grid the manifest says; `LandDir::world` and `world_of` (some tiles, all pieces: what
+a client holds about a body) make the `LandWorld`, with the lookups: a point's zone and its
+distance from the line (2.4), the ground's height and kind under a point
+(`LandWorld::ground_at`), the water over it (2.3). Everything refused is refused with a
+sentence.
+
+Measured (`cargo test -p gm-land --test disk`): a land of four tiles of rolling ground with
+the test room holed into their corner, houses, a spire, a wall across the tiles' edge, a
+clip fence, two zones, a lake and the sea, the vocabulary map's places, kinds and paints:
+written and read back, the same, as files and as one world; the same land written twice,
+or given in another order, is the same bytes (the manifest 1,160 bytes, pinned); a manifest
+cut at every length, damaged, of another magic, version or flags, with an unknown section
+in capitals is refused with a sentence, one in small letters is skipped and listed; a tile
+changed, cut or missing, a piece's map changed, a tile's solids cut at every length, a solid
+outside its tile or breaking a rule, paints or kinds that do not match: refused with a
+sentence. The hash changes for each of 16 changes (a height, a hole, a solid moved a quarter
+unit, made clip, a roof's rise, the piece moved, its bounds, its map, its light, a zone's
+line, its air, a lake's level, a place, a ground kind, a paint, the palette). A street of 35
+houses across a tile of 8,192 units is a file of 1,144 bytes (72 bare: 30.6 bytes a house),
+1,160 with their paints. Study W5's tables (houses, wall, landmarks, test edge) make 2,455
+solids, none refused, carried in 164 tiles (3,102 times, counting each tile a solid touches):
+the densest tile holds 32 of them in 1,169 bytes (34.3 bytes a solid); all 164 tiles' solids
+and paints are 114 KB.
+
+Rejected: a text manifest (TOML or entity text for all of it: several times the bytes for
+1,482 tiles' hashes, and its bytes change with a serializer's version, so its hash would);
+the solids in the manifest (a client would fetch every solid of the country to walk one
+street); a solid clipped to each tile it touches (a seam inside every solid on a tile's
+edge, and two halves that must meet exactly); an id a solid (its description is its
+identity: two equal solids in one place are one solid); a hash of all the files run
+together (a client fetching tiles one by one could check none of them); the plane lists
+stored (2.2).
+

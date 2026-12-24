@@ -97,6 +97,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--avatar FILE.gmm` | offline: wear this ingested model (how a creator previews one before uploading) |
 | `--crowd N` | offline: N characters standing and walking around the start (benchmarks, `check-avatars.sh`) |
 | `--crowd-dir DIR` | the crowd wears the `.gmm` files of DIR, one each, fetched through the model cache as if DIR were the hub |
+| `--crowd-fx all\|none\|KIND,KIND,..` | offline, with `--crowd`: the crowd fights and draws these kinds of what a body in a fight draws, through the online frame's own effects (LOOK.md 13.6): `rings`, `shadow`, `wedge`, `slash`, `bolt`, `area`, `hit`. Each member's round of two seconds (the sword's blow, a cast and its bolt, an area under it, a blow landing on it) is a function of the frame's number and its index, so every run draws the same frames, one a sixtieth of a second of the fight. `none` draws the same bodies with none of it: the other half of a measure by difference (`check-look.sh`). A kind may begin at a frame, `area@120`: the first frame it is drawn in comes after the crowd's models are on the GPU, and the `bench:` line says what it took (`fx_first_frame= fx_first_ms= fx_after_ms=`: from its effects made to the next frame's, against the middle of the 30 frames after it). Not with `--crowd-state` |
 | `--cache-dir DIR` | the model cache (default: the platform's cache directory + `gamengine/models`) |
 | `--cache-mb N` | byte cap of the model cache on disk (default 2048, at least 16) |
 | `--vram-mb N` | byte cap of models on the GPU (default 256) |
@@ -122,7 +123,12 @@ timeout) even with the window focused and the monitor awake, while Mailbox and I
 thousands of fps. If Fifo works on your setup, `--present fifo` gives true vsync.
 
 Bench output lines start with `bench:` (and `avatars:` when characters were drawn) and are
-parsed by `scripts/check-perf.sh` and `scripts/check-avatars.sh`. `slowest_frame` is the index
+parsed by `scripts/check-perf.sh` and `scripts/check-avatars.sh`. When characters were drawn,
+`bench: fx_frames= fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max= crowd_fx=` says what
+the frames' effects (the renderer's one draw of them, shadows and rings included) drew and
+uploaded, a frame's mean and its most, and which kinds the crowd fought with (`off` without
+`--crowd-fx`); `--report` has the same `fx_*` since its last line (LOOK.md 13.6, read by
+`scripts/check-look.sh`). `slowest_frame` is the index
 of the frame behind `frame_ms_max`: a hitch at the start is a warm-up, one in the middle a stall.
 With a crowd wearing models, frames count once every model is on the GPU. Frame times
 in windowed mode are CPU-side (submit to submit) and, with vsync off, they track GPU throughput.

@@ -1330,6 +1330,532 @@ pub fn aspect_ring(mesh: &mut FxMesh, feet: Vec3, yaw: f32, aspects: u8) {
     }
 }
 
+/// What one frame's effects came to (LOOK.md 13.6): the triangles of the renderer's one
+/// draw of them and the bytes it uploads for them (all of them, 28 a vertex), over the
+/// frames counted, as the mean and the most. A frame is counted once by its number: a
+/// bench draws its first frame again while its crowd's models load.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Tally {
+    pub frames: u64,
+    verts: u64,
+    most: u64,
+    last: Option<u64>,
+}
+
+impl Tally {
+    /// Frame `n`'s effects, whole, as they go to the renderer.
+    pub fn count(&mut self, n: u64, mesh: &FxMesh) {
+        if self.last == Some(n) {
+            return;
+        }
+        self.last = Some(n);
+        let verts = mesh.verts.len() as u64;
+        self.frames += 1;
+        self.verts += verts;
+        self.most = self.most.max(verts);
+    }
+
+    /// `fx_tris_avg= fx_tris_max= fx_bytes_avg= fx_bytes_max=`: the names the gates read.
+    pub fn fields(&self) -> String {
+        let bytes = std::mem::size_of::<FxVertex>() as u64;
+        let mean = self.verts as f64 / self.frames.max(1) as f64;
+        format!(
+            "fx_tris_avg={:.1} fx_tris_max={} fx_bytes_avg={:.0} fx_bytes_max={}",
+            mean / 3.0,
+            self.most / 3,
+            mean * bytes as f64,
+            self.most * bytes
+        )
+    }
+}
+
+/// The offline crowd in a fight (`--crowd-fx KINDS`, LOOK.md 13.6): the native client's,
+/// for its benches, as the crowd itself is (WEB.md 9).
+#[cfg(not(target_arch = "wasm32"))]
+pub mod crowd {
+    use super::*;
+
+    /// One kind of what a body in a fight draws, as the offline crowd draws it: what every
+    /// body has (the rings at its feet, its shadow), a wind-up's wedge, a blow's slash, a bolt
+    /// in flight, an area and its burst, a hit's spark and light (its number is the HUD's,
+    /// which no bench draws).
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Kind {
+        Rings,
+        Shadow,
+        Wedge,
+        Slash,
+        Bolt,
+        Area,
+        Hit,
+    }
+
+    impl Kind {
+        pub const EVERY: [Kind; 7] = [
+            Kind::Rings,
+            Kind::Shadow,
+            Kind::Wedge,
+            Kind::Slash,
+            Kind::Bolt,
+            Kind::Area,
+            Kind::Hit,
+        ];
+
+        pub fn name(self) -> &'static str {
+            match self {
+                Kind::Rings => "rings",
+                Kind::Shadow => "shadow",
+                Kind::Wedge => "wedge",
+                Kind::Slash => "slash",
+                Kind::Bolt => "bolt",
+                Kind::Area => "area",
+                Kind::Hit => "hit",
+            }
+        }
+    }
+
+    /// The kinds the crowd draws: any of them, one by one, so that each is priced by difference.
+    /// A kind may begin at a frame of the bench (`area@120`), so that the first frame it is
+    /// drawn in comes after everything else is warm and is timed against the frames after it;
+    /// without one it is under way from before the first frame.
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub struct Kinds {
+        set: u8,
+        from: [u64; Kind::EVERY.len()],
+    }
+
+    impl Kinds {
+        pub fn all() -> Kinds {
+            Kinds {
+                set: (1 << Kind::EVERY.len()) - 1,
+                ..Kinds::default()
+            }
+        }
+
+        pub fn has(self, kind: Kind) -> bool {
+            self.set & (1 << kind as u8) != 0
+        }
+
+        /// Whether the kind is drawn at frame `n` of the bench.
+        pub fn at(self, kind: Kind, n: u64) -> bool {
+            self.has(kind) && n >= self.from[kind as usize]
+        }
+
+        /// The first frame of the bench a kind begins at, of those that begin at one.
+        pub fn first(self) -> Option<u64> {
+            Kind::EVERY
+                .into_iter()
+                .filter(|k| self.has(*k))
+                .map(|k| self.from[k as usize])
+                .filter(|from| *from > 0)
+                .min()
+        }
+
+        /// `all`, `none`, or names joined by commas, each with the frame it begins at if any
+        /// (`rings,bolt@120`).
+        pub fn parse(list: &str) -> Result<Kinds, String> {
+            match list.trim() {
+                "all" => return Ok(Kinds::all()),
+                "none" => return Ok(Kinds::default()),
+                _ => {}
+            }
+            let mut kinds = Kinds::default();
+            for word in list.split(',').map(str::trim) {
+                let (name, from) = word.split_once('@').unwrap_or((word, "0"));
+                let kind = Kind::EVERY.into_iter().find(|k| k.name() == name);
+                let Some(kind) = kind else {
+                    let names: Vec<&str> = Kind::EVERY.iter().map(|k| k.name()).collect();
+                    return Err(format!(
+                        "{word:?} is not a kind of effect: all, none, or some of {} (each maybe @FRAME)",
+                        names.join(",")
+                    ));
+                };
+                kinds.set |= 1 << kind as u8;
+                kinds.from[kind as usize] = from
+                    .parse()
+                    .map_err(|_| format!("{word:?}: the frame after @ is not a number"))?;
+            }
+            Ok(kinds)
+        }
+
+        /// As `parse` reads them: `all`, `none`, or the names, with their frames.
+        pub fn names(self) -> String {
+            if self == Kinds::all() {
+                return "all".into();
+            }
+            let names: Vec<String> = Kind::EVERY
+                .into_iter()
+                .filter(|k| self.has(*k))
+                .map(|k| match self.from[k as usize] {
+                    0 => k.name().to_string(),
+                    from => format!("{}@{from}", k.name()),
+                })
+                .collect();
+            if names.is_empty() {
+                "none".into()
+            } else {
+                names.join(",")
+            }
+        }
+    }
+
+    /// A frame of the crowd's fight is this long, whatever the frame rate: a bench's frames are
+    /// the fight's, and a run at 60 frames a second shows it at its pace.
+    const FIGHT_HZ: f32 = 60.0;
+    /// A member's round, in frames (two seconds), and how many frames into it a member is
+    /// ahead of the one before it: prime to the round, so that no two members of a crowd of
+    /// fewer than 120 are at the same moment of it.
+    const ROUND: u64 = 120;
+    const STAGGER: u64 = 37;
+    /// The round, in frames from its start. The sword's blow (`assets/content/abilities.toml`
+    /// `sword`: a wind-up of 150 ms, 60 active, a recovery of 300); a cast of 0.2 s, then its
+    /// bolt for 0.4 s at 1,200 units a second (another's bolt: the fixed colour, radius 3); an
+    /// area of radius 128 under the member for 0.6 s, its first frame a burst (a foe's hurts,
+    /// a friend's helps); a blow landing on it, which lights it.
+    const WINDING: std::ops::Range<u64> = 0..9;
+    const STRIKING: std::ops::Range<u64> = 9..13;
+    const RECOVERING: std::ops::Range<u64> = 13..31;
+    const CASTING: std::ops::Range<u64> = 40..52;
+    const FLYING: std::ops::Range<u64> = 52..76;
+    const STANDING_IN: std::ops::Range<u64> = 70..106;
+    const STRUCK: u64 = 100;
+    /// The crowd's blow, and what its recovery lasts.
+    pub const SWING: Swing = Swing {
+        reach: 72.0,
+        arc_deg: 90.0,
+        windup: 0.15,
+        active: 0.06,
+    };
+    pub const RECOVERY: f32 = 0.3;
+    /// And its cast, to the bolt.
+    pub const CAST: f32 = 0.2;
+    const BOLT_SPEED: f32 = 1200.0;
+    const AREA_RADIUS: f32 = 128.0;
+
+    /// A member of the offline crowd as its fight needs it: its key (its index in the crowd),
+    /// where its feet are, which way it faces, and its elements.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct Member {
+        pub key: u32,
+        pub feet: Vec3,
+        pub yaw: f32,
+        pub aspects: u8,
+    }
+
+    /// The offline crowd in a fight (`--crowd-fx`, LOOK.md 13.6): every member, on a round
+    /// that is a function of the frame's number and its index alone (no clock, nothing
+    /// random), drawn through what the online frame draws a fight with: the zone's word of a
+    /// blow (`seen_hit`: the spark, the light), the body (`fighter`: the wedge, the slash), a
+    /// bolt (`projectile`), an area (`area`: the disc, the burst), the rings at its feet; then
+    /// `draw` and `end`, as `App::marks` does. Its shadow is the frame's (`blobs`).
+    pub struct CrowdFight {
+        pub kinds: Kinds,
+        effects: Effects,
+        mesh: FxMesh,
+        /// The frame `mesh` is of.
+        at: Option<u64>,
+    }
+
+    impl CrowdFight {
+        pub fn new(kinds: Kinds) -> CrowdFight {
+            CrowdFight {
+                kinds,
+                effects: Effects::default(),
+                mesh: FxMesh::default(),
+                at: None,
+            }
+        }
+
+        /// Where member `i` is in its round at frame `n`, and which round of its it is.
+        fn round(n: u64, i: usize) -> (u64, u64) {
+            let t = n + STAGGER * i as u64;
+            (t % ROUND, t / ROUND)
+        }
+
+        /// The stance member `i` is drawn in at frame `n`, whatever the kinds drawn: a bench
+        /// with some of them and one with none draw the same bodies.
+        pub fn stance(n: u64, i: usize) -> u8 {
+            let (q, _) = CrowdFight::round(n, i);
+            if WINDING.contains(&q) {
+                anim::WINDUP
+            } else if STRIKING.contains(&q) {
+                anim::SWING
+            } else if RECOVERING.contains(&q) {
+                anim::RECOVER
+            } else if CASTING.contains(&q) {
+                anim::CAST
+            } else {
+                anim::IDLE
+            }
+        }
+
+        /// Frame `n`: the effects stepped to it from the frame before, or, when it is not the
+        /// next (the first, or a jump), anew from a whole round before it, which is all that
+        /// is still drawn of the past (a number lives 1.1 s, a round 2 s): what is drawn is
+        /// the frame number's alone, and every frame, the first too, is one of a fight under
+        /// way (the first frame bursts no more areas than any other, and a slash struck
+        /// before it is still in the air). The same frame again draws the same.
+        pub fn frame(&mut self, n: u64, members: &[Member], eye: Vec3) {
+            if self.at == Some(n) {
+                return;
+            }
+            // Stepped a round ahead of the frame's number, at the same moment of every
+            // member's round: the round before frame 0 is there to begin from.
+            let t = n + ROUND;
+            let from = match self.at {
+                Some(at) if at + 1 == n => t,
+                _ => {
+                    self.effects = Effects::default();
+                    n
+                }
+            };
+            for k in from..=t {
+                self.mesh.clear();
+                self.step(k, members, eye);
+            }
+            self.at = Some(n);
+        }
+
+        fn step(&mut self, n: u64, members: &[Member], eye: Vec3) {
+            // (A step is a round ahead of the bench's frame: the round before the first frame
+            // is the bench's frame 0, under way for the kinds that begin at none.)
+            let (kinds, bench) = (self.kinds, n.saturating_sub(ROUND));
+            let has = |k: Kind| kinds.at(k, bench);
+            let (fx, mesh) = (&mut self.effects, &mut self.mesh);
+            fx.begin(1.0 / FIGHT_HZ);
+            for (i, m) in members.iter().enumerate() {
+                let (q, round) = CrowdFight::round(n, i);
+                let id = (m.key << 12) | (round as u32 & 0xfff);
+                let (sin, cos) = m.yaw.to_radians().sin_cos();
+                let (forward, right) = (Vec3::new(cos, sin, 0.0), Vec3::new(sin, -cos, 0.0));
+                // A friend every other member, the one fought the first, the squad the next
+                // three friends: one ring of each side a fight has.
+                let friend = i % 2 == 1;
+                // The zone's word of a blow on it, shown before the bodies (FEEL.md 3.5).
+                if has(Kind::Hit) && q == STRUCK {
+                    fx.seen_hit(m.feet + Vec3::Z * chest_of(false) + forward * 8.0, m.key, 7);
+                }
+                if has(Kind::Rings) {
+                    match i {
+                        0 => side_ring(mesh, m.feet, Ring::Foe),
+                        1 | 3 | 5 => side_ring(mesh, m.feet, Ring::Ally),
+                        _ => {}
+                    }
+                    aspect_ring(mesh, m.feet, m.yaw, m.aspects);
+                }
+                if has(Kind::Wedge) || has(Kind::Slash) {
+                    // What the body is told it does: the wind-up only where its wedge is
+                    // drawn, the swing only where its slash is.
+                    let anim = match q {
+                        q if WINDING.contains(&q) && has(Kind::Wedge) => anim::WINDUP,
+                        q if STRIKING.contains(&q) && has(Kind::Slash) => anim::SWING,
+                        q if RECOVERING.contains(&q) && has(Kind::Slash) => anim::RECOVER,
+                        _ => anim::IDLE,
+                    };
+                    let side = if friend { Side::Friend } else { Side::Foe };
+                    let body = Fighter {
+                        key: m.key,
+                        feet: m.feet,
+                        chest: chest_of(false),
+                        yaw: m.yaw,
+                        anim,
+                        swing: Some(SWING),
+                        side,
+                        health: None,
+                    };
+                    fx.fighter(&body, mesh);
+                }
+                if has(Kind::Bolt) && FLYING.contains(&q) {
+                    // Across the crowd, never at the camera it faces.
+                    let aside = if friend { -right } else { right };
+                    let vel = aside * BOLT_SPEED;
+                    let from = m.feet + Vec3::Z * 40.0 + forward * 16.0;
+                    let age = (q - FLYING.start) as f32 / FIGHT_HZ;
+                    fx.projectile(id, from + vel * age, vel, 3.0, BOLT, eye, mesh);
+                }
+                if has(Kind::Area) && STANDING_IN.contains(&q) {
+                    fx.area(id, m.feet, AREA_RADIUS, !friend, mesh);
+                }
+            }
+            fx.draw(eye, mesh);
+            fx.end();
+        }
+
+        /// How brightly the member `key` is lit: the blow that landed on it (`Body::lit`).
+        pub fn lit(&self, key: u32) -> f32 {
+            self.effects.flash(key)
+        }
+
+        /// The frame's triangles, but for the shadows.
+        pub fn mesh(&self) -> &FxMesh {
+            &self.mesh
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// A crowd as `place_crowd` stands it before a camera at the origin looking along
+        /// +x: rows of ten, 48 units apart, the first 160 out, every member facing it.
+        fn crowd(len: usize) -> Vec<Member> {
+            (0..len)
+                .map(|i| Member {
+                    key: i as u32,
+                    feet: Vec3::new(
+                        160.0 + (i / 10) as f32 * 48.0,
+                        (i % 10) as f32 * 48.0 - 216.0,
+                        0.0,
+                    ),
+                    yaw: 180.0,
+                    aspects: 1 << (i % 6),
+                })
+                .collect()
+        }
+
+        const EYE: Vec3 = Vec3::new(0.0, 0.0, 56.0);
+
+        fn drawn(fight: &mut CrowdFight, n: u64, members: &[Member]) -> Vec<FxVertex> {
+            fight.frame(n, members, EYE);
+            fight.mesh().verts.clone()
+        }
+
+        /// LOOK.md 13.6: what the fight draws is the frame's number's alone. Two fights
+        /// draw the same vertices frame by frame and light the same bodies; one begun at
+        /// a frame draws what the first drew there; a frame drawn twice (a bench whose
+        /// crowd's models are still loading) is the same twice, and the next after it too.
+        #[test]
+        fn the_fight_is_the_frames_number_alone() {
+            let members = crowd(16);
+            let mut a = CrowdFight::new(Kinds::all());
+            let mut b = CrowdFight::new(Kinds::all());
+            let light =
+                |f: &CrowdFight| -> Vec<f32> { members.iter().map(|m| f.lit(m.key)).collect() };
+            let mut frames = Vec::new();
+            let mut lit = Vec::new();
+            for n in 0..=300 {
+                let first = drawn(&mut a, n, &members);
+                assert_eq!(first, drawn(&mut b, n, &members), "frame {n}");
+                assert_eq!(light(&a), light(&b), "lit, frame {n}");
+                frames.push(first);
+                lit.push(light(&a));
+            }
+            assert!(frames.iter().all(|f| !f.is_empty()));
+            assert!(
+                lit.iter().flatten().any(|l| *l > 0.5),
+                "a blow lights a body"
+            );
+            // A fight under way from its first frame: every round draws what the one before
+            // drew, the first round too, so a bench's means are a round's whatever its length.
+            for n in 0..=180 {
+                assert_eq!(frames[n], frames[n + 120], "frame {n} and a round on");
+                assert_eq!(lit[n], lit[n + 120], "lit, frame {n} and a round on");
+            }
+            for n in [0, 37, 119, 120, 121, 250, 300] {
+                let mut late = CrowdFight::new(Kinds::all());
+                assert_eq!(
+                    drawn(&mut late, n, &members),
+                    frames[n as usize],
+                    "begun at {n}"
+                );
+                assert_eq!(light(&late), lit[n as usize], "lit, begun at {n}");
+            }
+            let mut again = CrowdFight::new(Kinds::all());
+            for n in 0..=100 {
+                drawn(&mut again, n, &members);
+            }
+            assert_eq!(drawn(&mut again, 100, &members), frames[100]);
+            assert_eq!(drawn(&mut again, 101, &members), frames[101]);
+        }
+
+        /// Each kind draws alone, so that it is priced by difference, and all of them
+        /// together draw what each drew, frame by frame; none draws nothing, and the
+        /// shadows are the frame's (`blobs`). The rings: every member's element (two
+        /// discs, 192 triangles), the one fought's two lines (192), the squad's dashes (72
+        /// each). No bolt flies at the camera the crowd faces.
+        #[test]
+        fn each_kind_draws_alone_and_all_of_them_together() {
+            let members = crowd(16);
+            let tris = |kinds: Kinds| -> Vec<usize> {
+                let mut f = CrowdFight::new(kinds);
+                (0..240)
+                    .map(|n| drawn(&mut f, n, &members).len() / 3)
+                    .collect()
+            };
+            let one = |kind: Kind| Kinds::parse(kind.name()).unwrap();
+            assert!(tris(Kinds::default()).iter().all(|t| *t == 0), "none");
+            assert!(
+                tris(one(Kind::Shadow)).iter().all(|t| *t == 0),
+                "the frame's"
+            );
+            let rings = 16 * 192 + 192 + 3 * 72;
+            assert!(tris(one(Kind::Rings)).iter().all(|t| *t == rings));
+            let mut sum = vec![0; 240];
+            for kind in Kind::EVERY {
+                let alone = tris(one(kind));
+                assert!(
+                    kind == Kind::Shadow || alone.iter().any(|t| *t > 0),
+                    "{kind:?}"
+                );
+                for (s, t) in sum.iter_mut().zip(alone) {
+                    *s += t;
+                }
+            }
+            assert_eq!(sum, tris(Kinds::all()));
+            let mut bolts = CrowdFight::new(one(Kind::Bolt));
+            for n in 0..120 {
+                for v in drawn(&mut bolts, n, &members) {
+                    assert!(v.pos[0] > 120.0, "frame {n}: a bolt at {:?}", v.pos);
+                }
+            }
+        }
+
+        #[test]
+        fn the_kinds_are_read_as_the_flag_names_them() {
+            assert_eq!(Kinds::parse("all"), Ok(Kinds::all()));
+            assert_eq!(Kinds::parse("none"), Ok(Kinds::default()));
+            let two = Kinds::parse("bolt, rings").unwrap();
+            assert!(two.has(Kind::Bolt) && two.has(Kind::Rings) && !two.has(Kind::Area));
+            assert_eq!(two.names(), "rings,bolt");
+            assert_eq!(Kinds::all().names(), "all");
+            assert_eq!(Kinds::default().names(), "none");
+            let every: Vec<&str> = Kind::EVERY.iter().map(|k| k.name()).collect();
+            assert_eq!(Kinds::parse(&every.join(",")), Ok(Kinds::all()));
+            assert!(Kinds::parse("rings,glow").is_err());
+            assert!(Kinds::parse("").is_err());
+            let late = Kinds::parse("shadow,area@120").unwrap();
+            assert!(late.at(Kind::Shadow, 0) && late.at(Kind::Area, 120));
+            assert!(!late.at(Kind::Area, 119) && !late.at(Kind::Bolt, 500));
+            assert_eq!(late.names(), "shadow,area@120");
+            assert_eq!(Kinds::parse(&late.names()), Ok(late));
+            assert!(Kinds::parse("area@soon").is_err());
+        }
+
+        /// A kind that begins at a frame (`area@120`) draws nothing before it; on that frame
+        /// every area then under way appears at once, each with its burst (the first frame a
+        /// bench times against those after it); from a round after it on, the fight is the
+        /// one that had it all along.
+        #[test]
+        fn a_kind_begins_at_its_frame() {
+            let members = crowd(16);
+            let mut late = CrowdFight::new(Kinds::parse("area@120").unwrap());
+            let mut always = CrowdFight::new(Kinds::parse("area").unwrap());
+            for n in 0..360 {
+                let (a, b) = (
+                    drawn(&mut late, n, &members),
+                    drawn(&mut always, n, &members),
+                );
+                match n {
+                    0..120 => assert!(a.is_empty(), "frame {n}"),
+                    120 => assert!(!a.is_empty() && a != b, "frame {n}"),
+                    240.. => assert_eq!(a, b, "frame {n}"),
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
 /// The wedge a swing hits, on the floor at `feet`: its outline, a faint fill, and a
 /// brighter fill out to `filled` of its reach (the windup running out).
 fn wedge_on_the_floor(
@@ -1887,6 +2413,172 @@ mod tests {
             let (was, is) = (pair[0].1[0], pair[1].1[0]);
             assert!((is.y - was.y).abs() < 4.0, "no jump aside: {was} to {is}");
         }
+    }
+
+    /// What the online frame draws through this file for one scripted fight: two bodies
+    /// winding up and swinging (one a swing no frame drew), the own body struck and healed,
+    /// the zone's words, two bolts, two areas, the own bolt, a bullet's mark, the rings of
+    /// every side and the shadows; the frames' vertices in order, by their bits.
+    fn online_fight() -> (usize, u64) {
+        let world = gm_core::collide::BoxWorld::floor();
+        let eye = Vec3::new(0.0, -300.0, 60.0);
+        let hammer = Swing {
+            reach: 76.0,
+            arc_deg: 80.0,
+            windup: 0.3,
+            active: 0.08,
+        };
+        let mut fx = Effects::default();
+        let (mut count, mut hash) = (0, 0xcbf2_9ce4_8422_2325_u64);
+        for n in 0..60u32 {
+            let mut mesh = FxMesh::default();
+            fx.begin(1.0 / 60.0);
+            match n {
+                5 => fx.launch(Shot {
+                    tick: 5,
+                    from: Vec3::new(0.0, -280.0, 40.0),
+                    vel: Vec3::new(0.0, 1200.0, 0.0),
+                    fall: 0.0,
+                    radius: 4.0,
+                    life: 0.4,
+                    pierce: 0,
+                    ink: [1.0, 0.42, 0.10, 1.0],
+                }),
+                12 => fx.impact(Vec3::new(40.0, 200.0, 30.0), Vec3::NEG_Y),
+                17 => fx.seen_hit(Vec3::new(-60.0, 80.0, 32.0), 8, 9),
+                25 => fx.hit(Vec3::new(100.0, 50.0, 30.0), 7, 20, 0, Some(true)),
+                30 => fx.taken(
+                    Vec3::new(0.0, -280.0, 32.0),
+                    Vec3::new(0.0, -280.0, 58.0),
+                    12,
+                ),
+                _ => {}
+            }
+            let struck = Capsule {
+                a: Vec3::new(0.0, 120.0, 16.0),
+                b: Vec3::new(0.0, 120.0, 56.0),
+                radius: 16.0,
+            };
+            fx.fly(&world, &[(9, struck)]);
+            let a = match n {
+                5..15 => anim::WINDUP,
+                15..19 => anim::SWING,
+                19..37 => anim::RECOVER,
+                _ => anim::IDLE,
+            };
+            fx.fighter(&body(a, None), &mut mesh);
+            let b = match n {
+                20..38 => anim::WINDUP,
+                38..51 => anim::RECOVER,
+                _ => anim::IDLE,
+            };
+            let friend = Fighter {
+                key: 8,
+                feet: Vec3::new(-60.0, 80.0, 0.0),
+                yaw: 45.0,
+                anim: b,
+                swing: Some(hammer),
+                side: Side::Friend,
+                ..body(anim::IDLE, None)
+            };
+            fx.fighter(&friend, &mut mesh);
+            let own = Fighter {
+                key: crate::avatars::OWN,
+                feet: Vec3::new(0.0, -280.0, 0.0),
+                side: Side::Own,
+                swing: None,
+                health: Some(match n {
+                    0..30 => 100,
+                    30..40 => 88,
+                    _ => 95,
+                }),
+                ..body(anim::IDLE, None)
+            };
+            fx.fighter(&own, &mut mesh);
+            if (10..30).contains(&n) {
+                let p = Vec3::new(-200.0 + 30.0 * n as f32, 150.0, 40.0);
+                fx.projectile(
+                    50,
+                    p,
+                    Vec3::new(1800.0, 0.0, 0.0),
+                    3.0,
+                    BOLT,
+                    eye,
+                    &mut mesh,
+                );
+            }
+            if (40..46).contains(&n) {
+                fx.projectile(
+                    51,
+                    Vec3::new(30.0, 90.0, 50.0),
+                    Vec3::ZERO,
+                    2.0,
+                    BOLT,
+                    eye,
+                    &mut mesh,
+                );
+            }
+            if (20..51).contains(&n) {
+                fx.area(60, Vec3::new(80.0, 160.0, 0.0), 128.0, true, &mut mesh);
+            }
+            if (45..60).contains(&n) {
+                fx.area(61, Vec3::new(-90.0, 40.0, 0.0), 64.0, false, &mut mesh);
+            }
+            fx.draw(eye, &mut mesh);
+            fx.end();
+            side_ring(&mut mesh, Vec3::new(0.0, -280.0, 0.0), Ring::Own);
+            side_ring(&mut mesh, Vec3::new(-60.0, 80.0, 0.0), Ring::Ally);
+            side_ring(&mut mesh, Vec3::new(100.0, 50.0, 0.0), Ring::Foe);
+            aspect_ring(&mut mesh, Vec3::new(100.0, 50.0, 0.0), 90.0, 0b1);
+            aspect_ring(&mut mesh, Vec3::new(-60.0, 80.0, 0.0), 45.0, 0b10_0100);
+            let feet = [
+                (Vec3::new(0.0, -280.0, 0.0), 1.0),
+                (Vec3::new(100.0, 50.0, 40.0), 1.0),
+                (Vec3::new(0.0, 1800.0, 0.0), 1.3),
+            ];
+            blobs(&world, &feet, eye, &mut mesh);
+            count += mesh.verts.len();
+            for v in &mesh.verts {
+                for x in v.pos.iter().chain(&v.color) {
+                    for byte in x.to_bits().to_le_bytes() {
+                        hash = (hash ^ byte as u64).wrapping_mul(0x0100_0000_01b3);
+                    }
+                }
+            }
+        }
+        (count, hash)
+    }
+
+    /// What an online frame draws through this file is what it drew before the offline
+    /// crowd's fight came (LOOK.md 13.6, 2026-12-24): pinned on the branch's tip before
+    /// that package (f6ceeed1), by the vertices' bits. A package that means to change what
+    /// the online frame draws changes these numbers and says so in LOOK.md 13.
+    #[test]
+    fn the_online_frame_draws_what_it_drew() {
+        assert_eq!(online_fight(), (229_620, 16_761_189_932_606_962_025));
+    }
+
+    /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the
+    /// most a frame, in triangles and in the bytes uploaded for them (28 a vertex).
+    #[test]
+    fn a_frame_is_counted_once() {
+        let mut tally = Tally::default();
+        let mut mesh = FxMesh::default();
+        mesh.sector(Vec3::ZERO, (0.0, 90.0), (0.0, 10.0), [1.0; 4], [1.0; 4]);
+        assert_eq!(mesh.verts.len(), 72);
+        tally.count(0, &mesh);
+        tally.count(0, &mesh);
+        mesh.sector(Vec3::ZERO, (90.0, 180.0), (0.0, 10.0), [1.0; 4], [1.0; 4]);
+        tally.count(1, &mesh);
+        assert_eq!(tally.frames, 2);
+        assert_eq!(
+            tally.fields(),
+            "fx_tris_avg=36.0 fx_tris_max=48 fx_bytes_avg=3024 fx_bytes_max=4032"
+        );
+        assert_eq!(
+            Tally::default().fields(),
+            "fx_tris_avg=0.0 fx_tris_max=0 fx_bytes_avg=0 fx_bytes_max=0"
+        );
     }
 
     #[test]

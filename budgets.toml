@@ -167,6 +167,7 @@ max_atlas_bytes_4 = 1310720           # ui4.gma, 4K; measured 1,067,461 (863,359
 # The look (docs/LOOK.md 8; scripts/check-look.sh): props in hands and the skin's screens.
 [look]
 max_prop_draw_ms = 0.5                # a frame's cost of 48 held props over the same crowd bare, offline
+max_fx_draw_ms = 1.5                  # a frame's cost of the effects of 48 bodies in a fight over the same bodies with none (--crowd-fx all against none), offline, the town at 1920x1080, on the reference iGPU (--gate-fps; on the build machine WGPU_POWER_PREF=low, its default adapter being the GTX 1070 Ti): measured 0.84 there on 2026-12-24, the rest room for the first kit's recipes (LOOK.md 13.6)
 min_fps = 60                          # the armed crowd on the reference iGPU (--gate-fps)
 max_page_ms = 0.8                     # the inventory with its paperdoll, a frame on the iGPU
 max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party frames, a frame on the iGPU
