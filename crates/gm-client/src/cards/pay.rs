@@ -20,8 +20,10 @@ pub(crate) struct Pay {
     pub given: Reward,
     /// The bandage's picture.
     pub kit: Option<String>,
-    /// What came of it that is no thing, and why something did not come: a sentence each.
-    pub says: Vec<String>,
+    /// What came of it beside the things, a sentence each.
+    pub also: Vec<String>,
+    /// Why something did not come, a sentence each.
+    pub why: Vec<String>,
     /// The stage pays coin and this first pass brought none: the zone's sentence on that
     /// comes right after the verdict (`App::on_trial`).
     pub owed: bool,
@@ -42,12 +44,12 @@ impl Pay {
             return pay;
         }
         if !r.first {
-            pay.says.push(w(W::StagecardAgainPays).to_string());
+            pay.why.push(w(W::StagecardAgainPays).to_string());
             return pay;
         }
         pay.given = r.reward;
         if r.reward.ammo {
-            pay.says.push(w(W::StagecardShot).to_string());
+            pay.also.push(w(W::StagecardShot).to_string());
         }
         if stage.reward.kits > 0 && r.reward.kits == 0 {
             // (What finds no room in the inventory is not paid either.)
@@ -57,13 +59,13 @@ impl Pay {
             } else {
                 W::StagecardKitsNone
             };
-            pay.says.push(w(why).to_string());
+            pay.why.push(w(why).to_string());
         }
         if let Some(list) = dropped {
-            pay.says
+            pay.also
                 .push(say(W::StagecardDropped, &[("list", list.into())]));
         } else if stage.reward == Reward::default() {
-            pay.says.push(w(W::StagecardNoCoin).to_string());
+            pay.why.push(w(W::StagecardNoCoin).to_string());
         }
         pay.owed = stage.reward.coin > 0 && r.reward.coin == 0;
         pay
@@ -72,7 +74,7 @@ impl Pay {
     /// The zone's word on a coin that went elsewhere.
     pub(crate) fn told(&mut self, why: &str) {
         self.owed = false;
-        self.says.insert(0, why.to_string());
+        self.why.insert(0, why.to_string());
     }
 
     /// The things, each in words with its number: `2 silver`, `3 bandages`.
@@ -99,7 +101,7 @@ impl Pay {
         };
         list.map(|list| say(W::StagecardGets, &[("list", list.as_str().into())]))
             .into_iter()
-            .chain(self.says.iter().cloned())
+            .chain(self.also.iter().chain(&self.why).cloned())
             .collect()
     }
 
@@ -132,8 +134,10 @@ impl Pay {
             }
             y += row;
         }
-        for text in &self.says {
-            y += ui.words(Style::Text, Ink::Dim, Rect::new(r.x, y, r.w, 0.0), text);
+        for (ink, lines) in [(Ink::Bone, &self.also), (Ink::Dim, &self.why)] {
+            for text in lines {
+                y += ui.words(Style::Text, ink, Rect::new(r.x, y, r.w, 0.0), text);
+            }
         }
         y - r.y
     }
