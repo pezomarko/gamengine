@@ -1,6 +1,7 @@
 //! What the browser is to the client (WEB.md 3.3): its transport, its timers, its files, its
 //! cache and its page.
 
+pub mod art_store;
 pub mod hub;
 pub mod net;
 pub mod store;
