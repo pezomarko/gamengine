@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The icons of abilities, statuses and the things used with a key (CONTENT.md 8): painted by
-an image model from a committed table of prompts and seeds, or drawn flat by this script, and
-written at the four densities the icon sheets are built from.
+"""The icons of abilities, statuses, the things used with a key and the six elements
+(CONTENT.md 8): painted by an image model from a committed table of prompts and seeds, drawn
+flat by this script, or given (the element pictures), and written at the four densities the
+icon sheets and the atlas are built from.
 
     scripts/art/icons-gen.py paint KEY...     ask the model for these rows again (their seed
                                               and words as the table has them) and file the
@@ -19,7 +20,10 @@ written at the four densities the icon sheets are built from.
 The table is `assets/content/icons/PROMPTS.toml`; a master is `assets/content/icons/src/
 <key>.png`, 128 pixels square. To remake one icon: change its `seed` (or its `motif`) in the
 table, `paint KEY`, `build`, look at `contact`, then `gm-tools content build`. To replace one by
-hand: put a 128-pixel PNG at its master's path and `build`.
+hand: put a 128-pixel PNG at its master's path and `build`. A row may also say `place = 0.8`
+(a painted picture drawn at that share of the square in its lower right, for a motif that will
+not keep out of the upper left corner, where a cell writes its key), and a `given` row `fade`
+(how many of the master's pixels at the edge go into the ground's colour, 10 unless said).
 
 `paint` needs a Google AI Studio key ($GEMINI_API_KEY, else ~/google-ai-studio-api-key) and
 sends nothing but the table's style, the reference pictures it names and the row's motif words.
@@ -37,7 +41,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from glyphs import glyph  # noqa: E402  (the path is set above)
@@ -54,7 +58,7 @@ DENSITIES = (1, 2, 3, 4)
 # The ground every icon stands on: the mockups' cell, dark and warm.
 GROUND = (28, 20, 16)
 GROUND_LIT = (74, 58, 44)
-KINDS = ("skill", "attack", "second", "guard", "spell", "signature", "item", "status")
+KINDS = ("element", "skill", "attack", "second", "guard", "spell", "signature", "item", "status")
 
 
 def table():
@@ -67,8 +71,8 @@ def table():
         seen.add(row["key"])
         if row["kind"] not in KINDS:
             sys.exit(f"PROMPTS.toml: `{row['key']}` is of no kind this script knows: {row['kind']}")
-        if ("motif" in row) == ("shapes" in row):
-            sys.exit(f"PROMPTS.toml: `{row['key']}` wants a motif or shapes, one of the two")
+        if sum(k in row for k in ("motif", "shapes", "given")) != 1:
+            sys.exit(f"PROMPTS.toml: `{row['key']}` wants a motif, shapes or `given`, one of the three")
     return doc
 
 
@@ -94,9 +98,9 @@ def api_key():
 
 
 def reference(name):
-    """A reference picture as the model is sent it: its largest file, without the frame its
-    own maker drew round it (a framed reference makes framed icons)."""
-    img = Image.open(ICONS / f"{name}@4x.png").convert("RGB")
+    """A reference picture as the model is sent it: its master, without the frame its own
+    maker drew round it (a framed reference makes framed icons)."""
+    img = Image.open(MASTERS / f"{name}.png").convert("RGB")
     img = trimmed(img) or img
     out = io.BytesIO()
     img.save(out, "PNG")
@@ -135,7 +139,7 @@ def ask(doc, row, tries=4):
     return None, why
 
 
-def trimmed(img):
+def trimmed(img, corners=False):
     """The picture without the frame a model likes to draw: the largest centred square whose
     edge is dark all round. `None` when no such square is found within a fifth of the side
     (a light ground: the row is painted again)."""
@@ -149,7 +153,10 @@ def trimmed(img):
         ring += [px[x, y] for y in range(lo, hi + 1) for x in (lo, lo + 1, hi - 1, hi)]
         lums = sorted(lum(p) for p in ring)
         # Dark all round: the brightest tenth of the edge may be the motif reaching it.
-        if lums[int(len(lums) * 0.9)] < 62 and sum(lums) / len(lums) < 48:
+        # `corners`: the four corners must be dark too (a rounded frame leaves light ones;
+        # asked of a given picture, not of a painted one, whose motif may run off a corner).
+        at = max(lum(px[x, y]) for x in (lo, lo + 1, hi - 1, hi) for y in (lo, lo + 1, hi - 1, hi))
+        if lums[int(len(lums) * 0.9)] < 62 and sum(lums) / len(lums) < 48 and (at < 62 or not corners):
             cut = round(inset / 200 * side)
             return img.crop((cut, cut, side - cut, side - cut))
     return None
@@ -165,12 +172,36 @@ def master_of(img):
     if 0 < lights < 215:
         gain = min(1.5, 215 / lights)
         img = img.point(lambda v: min(255, round(v * gain)))
+    return edged(img)
+
+
+def edged(img, fade=10):
+    """A 128 pixel picture with its edge drawn into the ground's colour."""
     edge = Image.new("L", (MASTER, MASTER), 0)
     d = ImageDraw.Draw(edge)
-    fade = 10
     for i in range(fade):
         d.rectangle([i, i, MASTER - 1 - i, MASTER - 1 - i], outline=round(255 * (1 - i / fade) ** 2 * 0.85))
     return Image.composite(Image.new("RGB", (MASTER, MASTER), GROUND), img, edge)
+
+
+def placed(img, share):
+    """The picture at `share` of its size in the lower right of the square, its upper and
+    left edges feathered into its own ground: for a motif that will not stay out of the upper
+    left corner, where a cell writes its key."""
+    side = img.width
+    small = round(side * share)
+    part = img.resize((small, small), Image.LANCZOS)
+    feather = max(1, small // 6)
+    top = Image.new("L", (small, small), 255)
+    top.paste(Image.linear_gradient("L").resize((small, feather), Image.BILINEAR), (0, 0))
+    mask = ImageChops.darker(top, top.transpose(Image.TRANSPOSE))
+    # The room made is of the picture's own ground: the middle colour of its edge.
+    edge = [img.getpixel((x, y)) for x in range(0, side, 8) for y in (2, side - 3)]
+    edge += [img.getpixel((x, y)) for y in range(0, side, 8) for x in (2, side - 3)]
+    own = tuple(sorted(p[i] for p in edge)[len(edge) // 2] for i in range(3))
+    out = Image.new("RGB", (side, side), own)
+    out.paste(part, (side - small, side - small), mask)
+    return out
 
 
 def paint(args):
@@ -208,6 +239,8 @@ def paint(args):
         if cut is None:
             failed.append(f"{row['key']}: seed {row['seed']} came on a light ground or in a frame too wide to trim")
             continue
+        if "place" in row:
+            cut = placed(cut, row["place"])
         master_of(cut).save(MASTERS / f"{row['key']}.png", optimize=True)
         print(f"painted {row['key']} (seed {row['seed']})", flush=True)
     for f in failed:
@@ -239,13 +272,22 @@ def flat_ground(side):
 def flat(row, k):
     side = ICON * k
     img = flat_ground(side).convert("RGBA")
-    marks = [s for s in row["shapes"] if not s[0].startswith("cut")]
-    cuts = [[s[0].removeprefix("cut") or "fill", *s[1:]] for s in row["shapes"] if s[0].startswith("cut")]
-    # The mark with its cuts taken out of it, then a soft shadow under and to the right.
-    mark = glyph(marks, ICON, k, (255, 255, 255, 255), 5.0).getchannel("A")
-    if cuts:
-        hole = glyph(cuts, ICON, k, (255, 255, 255, 255), 5.0).getchannel("A")
-        mark = Image.composite(Image.new("L", mark.size, 0), mark, hole)
+    # The shapes in the table's order, a run of marks or a run of cuts at a time: marks are
+    # laid on, cuts take away what lies under them (so a mark after a cut stands in the
+    # hole: the eyes in a hood).
+    mark = Image.new("L", (side, side), 0)
+    runs = []
+    for shape in row["shapes"]:
+        cut = shape[0].startswith("cut")
+        one = [shape[0].removeprefix("cut") or "fill", *shape[1:]] if cut else shape
+        if runs and runs[-1][0] == cut:
+            runs[-1][1].append(one)
+        else:
+            runs.append((cut, [one]))
+    for cut, shapes in runs:
+        alpha = glyph(shapes, ICON, k, (255, 255, 255, 255), 5.0).getchannel("A")
+        mark = Image.composite(Image.new("L", mark.size, 0 if cut else 255), mark, alpha)
+    # A soft shadow under and to the right, then the mark in bone.
     shadow = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     shadow.paste((10, 7, 5, 150), (k, k), mark)
     img.alpha_composite(shadow)
@@ -259,13 +301,20 @@ def picture(row, k):
     side = ICON * k
     if "shapes" in row:
         img = flat(row, k)
-        return rim(img, k, palette("bad" if row.get("harm") else "good"))
+        if row["kind"] == "status":
+            return rim(img, k, palette("bad" if row.get("harm") else "good"))
+        return rim(img, k, palette(row["element"])) if "element" in row else img
     path = MASTERS / f"{row['key']}.png"
     if not path.is_file():
         return None
     img = Image.open(path).convert("RGB")
     if img.size != (MASTER, MASTER):
         sys.exit(f"{path}: a master is {MASTER} x {MASTER}, this is {img.width} x {img.height}")
+    if row.get("given"):
+        # A picture made elsewhere and kept as it came, but for the frame its maker drew
+        # round it, which would stand inside a cell's own frame: a hard one is cut off.
+        # Its edge then goes into the ground's colour as a painted master's does.
+        img = edged((trimmed(img, corners=True) or img).resize((MASTER, MASTER), Image.LANCZOS), row.get("fade", 10))
     img = img if side == MASTER else img.resize((side, side), Image.LANCZOS)
     return rim(img, k, palette(row["element"])) if "element" in row else img
 
