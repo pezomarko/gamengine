@@ -21,7 +21,7 @@ use gm_model::{ModelId, Patch, Pose, patch, rig};
 use crate::cache::{CacheStats, ModelCache};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cache::{DirSource, ModelSource, default_cache_dir};
-use crate::characters::{CharacterDraw, Characters};
+use crate::characters::{CharacterDraw, Characters, Veil};
 use crate::render::{EntityDraw, Gpu};
 use crate::{Error, Options};
 use gm_net::control::BODY_PLACES;
@@ -168,6 +168,9 @@ pub struct Avatars {
     crowd: Vec<CrowdMember>,
     pinned: Option<ModelId>,
     pub draws: Vec<CharacterDraw>,
+    /// How the own body and the others give way to a near eye this frame (MODES.md 14.3):
+    /// whole in the first person.
+    pub veils: (Veil, Veil),
     /// The feet of every body pushed this frame: where the frame lays their shadows
     /// (LOOK.md 14).
     pub shadows: Vec<(Vec3, f32)>,
@@ -363,6 +366,7 @@ impl Avatars {
             crowd,
             pinned: None,
             draws: Vec::new(),
+            veils: (Veil::NONE, Veil::NONE),
             shadows: Vec::new(),
             scales: HashMap::new(),
             with_model: 0,
@@ -551,6 +555,7 @@ impl Avatars {
         self.frame += 1;
         self.draws.clear();
         self.shadows.clear();
+        self.veils = (Veil::NONE, Veil::NONE);
         self.with_model = 0;
     }
 
@@ -649,6 +654,11 @@ impl Avatars {
             * Mat4::from_rotation_z(body.yaw.to_radians())
             * Mat4::from_scale(Vec3::splat(size));
         let light = light_at(bsp, body.origin);
+        let veil = if body.key == OWN {
+            self.veils.0
+        } else {
+            self.veils.1
+        };
         self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
         // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight
@@ -683,6 +693,7 @@ impl Avatars {
                     light,
                     attach: Some(attach),
                     hide: 0,
+                    veil,
                 });
             }
         }
@@ -700,6 +711,7 @@ impl Avatars {
             light,
             attach: None,
             hide: if any { body.hide } else { 0 },
+            veil,
         });
         if dressed {
             for overlay in body.worn.iter().flatten() {
@@ -711,6 +723,7 @@ impl Avatars {
                     light,
                     attach: None,
                     hide: 0,
+                    veil,
                 });
             }
         }
@@ -786,6 +799,7 @@ impl Avatars {
             light,
             attach: Some(basis * inward * tip * fit),
             hide: 0,
+            veil: Veil::NONE,
         });
     }
 
@@ -804,6 +818,7 @@ impl Avatars {
         let mut draws = std::mem::replace(&mut self.draws, kept);
         for d in &mut draws {
             d.light = [1.15; 3];
+            d.veil = Veil::NONE;
         }
         draws
     }

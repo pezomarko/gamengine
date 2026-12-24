@@ -482,26 +482,6 @@ impl Rpg {
     }
 }
 
-/// The orbit camera (MODES.md 5.5): `dist` behind the body's centre and `CAMERA_UP` over
-/// it, along the camera's own yaw and pitch, pulled in front of any wall.
-pub fn orbit_camera(
-    world: &dyn CollisionWorld,
-    centre: Vec3,
-    yaw: f32,
-    pitch: f32,
-    dist: f32,
-) -> Vec3 {
-    let fwd = gm_core::sim::view_dir(yaw, pitch);
-    let desired = centre - fwd * dist + Vec3::Z * CAMERA_UP * (dist / DIST_DEFAULT);
-    let tr = world.trace(Hull::Point, centre, desired);
-    if tr.fraction < 1.0 {
-        let back = (centre - tr.end).normalize_or_zero();
-        tr.end + back * 6.0
-    } else {
-        desired
-    }
-}
-
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod reach_tests;
 
