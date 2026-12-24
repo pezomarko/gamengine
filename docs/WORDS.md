@@ -690,3 +690,10 @@ line) is not the game's word and is not judged.
   of Steel and Break Armor (the director's names, borrowed with their spelling); four "two
   sentences in a prompt" (two short sentences read better than one long one for a reader whose
   first language is not English: the rule says so now); "Place every point first" as a blame.
+- **Review by Gemini 3.1 Pro of the hub's and the items' sentences (2026-12-24, findings only,
+  11).** Taken: a full trade told "Make room" to whoever accepted last, who may not be the one
+  without it; "The most one can carry is" became "The limit is"; the overfull storage said more
+  plainly. Not taken: "reserved" for "kept for the game" (the character's name says "kept"
+  too); "cell" for "key" (the banned key is a content key; this one is on the keyboard);
+  "locked to you" (a place is open to one character of an account and not to another); "a
+  parrying dagger is called a shield" (it is called "Off hand": the key was read for the word).

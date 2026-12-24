@@ -1207,7 +1207,7 @@ made_of = "Made of {list}"
 part_on_hit = "On a weapon: one blow in {n} leaves the target {effect} for {secs}"
 part_worn = "Worn: {effect} on you lasts {pct} less"
 part_weapon = "On a weapon: {effect} from your blows lasts {pct} longer"
-part_stone = "The element stone's effect"
+part_stone = "the element stone's effect"
 heals = "Heals {n} health"
 loads = "Goes into the {list} by itself from your inventory"
 loads_nothing = "No gun takes it"
@@ -2392,6 +2392,8 @@ wear_part = "A crafting part is not worn. Take it to the forge."
 wear_style = "{style} has no use for {item}. It takes bows and guns."
 worn_first = "You are wearing it. Take it off first."
 sell_stall = "You sell from your own stall in the Market. Open one there first."
+# (the same where there is a key for it: a finger has none)
+sell_stall_key = "You sell from your own stall. Stand on a free tile in the Market and press {k.stall_open}."
 # an answer that came after its window had moved on
 late_ok = "What you wear has changed."
 late_no = "What you wear did not change. {why}"
@@ -2821,7 +2823,7 @@ text = "Build saved."                                            # online.rs:100
 [said.build_points]
 text = "Place every point first: {n} left."                      # front.rs:1081 "place every point first"
 [said.build_points_over]
-text = "That is {n} points more than you have. Take some back first."   # gm-core BuildError::AttributePoints
+text = { one = "That is {n} point more than you have. Take one back first.", other = "That is {n} points more than you have. Take some back first." }   # gm-core BuildError::AttributePoints
 [said.build_too_low]
 text = "{attribute} cannot go under {body}'s base of {n}."      # gm-core BuildError::AttributeUnderFloor
 [said.build_two_elements]

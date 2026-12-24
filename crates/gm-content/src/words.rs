@@ -8,7 +8,7 @@ use std::path::Path;
 use gm_core::build::{Build, BuildError, ContentPack};
 use gm_core::matrix::Attributes;
 use gm_core::tick::TickRate;
-use gm_words::{W, find, say, w};
+use gm_words::{P, W, count, find, say, w};
 
 use crate::ContentError;
 
@@ -82,7 +82,7 @@ pub fn build_refused(pack: &ContentPack, build: &Build, why: &BuildError) -> Str
     let key = match why {
         BuildError::AttributePoints { spent } => {
             let over = spent.saturating_sub(Attributes::FREE_POINTS);
-            return say(W::SaidBuildPointsOverText, &[("n", over.into())]);
+            return count(P::SaidBuildPointsOverText, over.into(), &[]);
         }
         BuildError::AttributeUnderFloor => {
             const KEYS: [&str; 5] = ["str", "agi", "con", "int", "spr"];
@@ -205,5 +205,50 @@ mod tests {
         // Nothing but words moved: the builds (the squad's presets are asked for by key).
         assert_eq!(raw.builds, named.builds);
         assert_eq!(raw.abilities.len(), named.abilities.len());
+    }
+
+    /// Every reason the rules have against a build is a sentence for the player, with the
+    /// table's names in it, and says more than "not possible" where a page could be wrong.
+    #[test]
+    fn a_build_refused_is_told_why() {
+        use gm_core::matrix::Element;
+        let pack = load_named(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let brute = pack.body("brute").expect("the Brute");
+        let floors = pack.bodies[brute as usize].floors;
+        let mut build = Build::of_body(
+            &pack,
+            brute,
+            gm_core::vocab::Mode::Action,
+            floors,
+            Default::default(),
+            Vec::new(),
+        )
+        .expect("a build of its floors");
+        let firebolt = pack.find("firebolt").expect("Firebolt");
+        build.attributes.con = floors.con - 1;
+        let told = |why: BuildError| build_refused(&pack, &build, &why);
+        assert_eq!(
+            told(BuildError::AttributePoints { spent: 31 }),
+            "That is 1 point more than you have. Take one back first."
+        );
+        assert_eq!(
+            told(BuildError::AttributePoints { spent: 35 }),
+            "That is 5 points more than you have. Take some back first."
+        );
+        assert_eq!(
+            told(BuildError::AttributeUnderFloor),
+            format!(
+                "Constitution cannot go under Brute's base of {}.",
+                floors.con
+            )
+        );
+        assert_eq!(
+            told(BuildError::MissingAspect {
+                index: firebolt,
+                needs: Element::Fire
+            }),
+            "Firebolt needs Fire. Choose Fire as one of your elements."
+        );
+        assert_eq!(told(BuildError::UnknownBody(99)), w(W::SaidNotPossibleText));
     }
 }

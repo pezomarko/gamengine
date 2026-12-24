@@ -490,6 +490,9 @@ fn a_weapon_the_hands_cannot_use_says_why_and_is_not_worn() {
     assert!(run.st.find_id("bag.item.dagger").is_some_and(|s| s.off));
     let tip = run.tip_of(&mut bag, "bag.wear", &hub).expect("a reason");
     assert!(tip.starts_with("Wear / First Person has no use"), "{tip}");
+    // Nothing is sold without a stall: the button says where one is opened, and with what.
+    let tip = run.tip_of(&mut bag, "bag.sell", &hub).expect("a reason");
+    assert!(tip.contains("in the Market and press B."), "{tip}");
     // In another style the hub refuses a gun and nothing else: the sentence is that one.
     run.hands.style = gm_core::vocab::Mode::Action;
     run.look(&mut bag, &hub);
