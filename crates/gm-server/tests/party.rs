@@ -797,7 +797,13 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
         refused += u32::from(over);
     }
     assert!((1..=5).contains(&refused), "{refused} of seven refused");
-    assert_eq!(ana_hand.heard_line(CHANNEL_WHISPER).await.1, "one");
+    // (Among them: seven at once are seven trips through the hub, and come as they come.)
+    ana_hand
+        .hears("the first line", |m| match m {
+            FromZone::Heard { text, .. } if text == "one" => Some(()),
+            _ => None,
+        })
+        .await;
     ana_hand
         .hears_no(
             "the line over the limit",
@@ -862,6 +868,7 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
             .await,
         Ok(EconReply::Done)
     );
+    let changed = Instant::now();
     assert_eq!(
         ana.econ(EconOp::TradeSetCoin { trade, coin: 300 }).await,
         Ok(EconReply::Done)
@@ -873,7 +880,12 @@ async fn people_join_each_other_through_their_zones_and_a_fight_keeps_its_partie
     );
     assert_eq!((mine.coin, theirs.items.len()), (300, 1));
     assert_eq!(theirs.items[0].what, "a weapon, 40 of 250");
-    assert!(wait_ms > 2000 && wait_ms <= 3000, "{wait_ms}");
+    // (Three seconds from the change, however long ago this machine made it.)
+    let since = changed.elapsed().as_millis();
+    assert!(
+        wait_ms <= 3000 && u128::from(wait_ms) + since + 1 >= 3000,
+        "{wait_ms} ms to wait, {since} ms after the change"
+    );
     assert_eq!(
         ana.econ(EconOp::TradeAccept { trade, version }).await,
         Err(HubError::Cooldown)

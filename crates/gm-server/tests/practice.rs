@@ -403,23 +403,30 @@ impl Hand {
         self.shared.lock().unwrap().forward = 0.0;
     }
 
-    /// Walk up to the body `id`, which may be coming too, until it is at arm's length.
-    async fn meet(&self, id: u32) {
+    /// Walk up to the body `id` and stay at arm's length of it, wherever it goes, until
+    /// something heard from `mark` on gives `pick` what it looks for; half a minute at most.
+    async fn stay_by<T>(
+        &self,
+        id: u32,
+        mark: usize,
+        what: &str,
+        pick: impl Fn(&FromZone) -> Option<T>,
+    ) -> T {
         let started = Instant::now();
         loop {
             self.face(id);
             {
                 let mut s = self.shared.lock().unwrap();
                 let at = s.origin;
-                let near = |(other, pos): &(u32, Vec3)| *other == id && pos.distance(at) < 64.0;
-                if s.others.iter().any(near) {
+                if let Some(got) = s.heard[mark..].iter().find_map(&pick) {
                     s.forward = 0.0;
-                    return;
+                    return got;
                 }
-                s.forward = 1.0;
+                let near = |(other, pos): &(u32, Vec3)| *other == id && pos.distance(at) < 56.0;
+                s.forward = if s.others.iter().any(near) { 0.0 } else { 1.0 };
                 assert!(
-                    started.elapsed() < Duration::from_secs(20),
-                    "walked twenty seconds to the body {id} and stand at {at}"
+                    started.elapsed() < Duration::from_secs(30),
+                    "half a minute by the body {id} for {what}, at {at}"
                 );
             }
             tokio::time::sleep(Duration::from_millis(30)).await;
@@ -1572,8 +1579,12 @@ async fn practice_is_refused_outside_a_box_and_in_a_fight() {
     hand.practising(PracticeAsk::Begin).await;
     hand.go(round).await;
     let him = hand.nearest_to(partner.origin).await;
-    hand.meet(him).await;
-    hand.strike().await;
+    // The fight is his first blow, and none of Bran's: he has thirty health, and is dead of
+    // the blows a slow machine lands before the test hears of one.
+    let (mark, me) = (hand.mark(), hand.id());
+    let his =
+        |m: &FromZone| matches!(m, FromZone::Hit { target, .. } if *target == me).then_some(());
+    hand.stay_by(him, mark, "his first blow", his).await;
     let fight = Err::<Option<PracticeState>, String>(w(W::SaidPracticeFightText).to_string());
     assert_eq!(hand.practise(PracticeAsk::Form(true)).await, fight);
     assert_eq!(hand.practise(take("", "")).await, fight);

@@ -345,17 +345,19 @@ async fn login_zone_handoff_logout_round_trip() {
     let rows = db.characters_of(1).await.unwrap();
     let marko = rows.iter().find(|r| r.name == "Marko").unwrap();
     assert_eq!(marko.summary().location, LocationSummary::Offline);
+    // What follows is asked of the hub and the zones, not of a machine that was elsewhere: a
+    // dozen builds beside the test made four seconds of the hub's trip, and four of the
+    // seven played.
+    let kept = kept.share();
     assert!(
-        marko.play_seconds >= 5,
-        "play seconds {}",
-        marko.play_seconds
+        marko.play_seconds as f64 >= 5.0 * (1.0 - kept),
+        "play seconds {}, {:.0}% of the time the machine's",
+        marko.play_seconds,
+        kept * 100.0
     );
     // Budgets (HUB.md 5): the hub's part of the trip, excluding the seconds spent playing.
     let budget = hub_budget("round_trip_ms");
     let hub_ms = report.login_ms + report.enter_ms + report.travel_ms + report.logout_ms;
-    // (Of the hub, not of a machine that was elsewhere: a dozen builds beside the test made
-    // four seconds of it.)
-    let kept = kept.share();
     assert!(
         hub_ms * (1.0 - kept) < budget,
         "hub round trip {hub_ms:.0} ms, {:.0}% of it the machine's, over {budget} ms",
