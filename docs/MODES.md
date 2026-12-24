@@ -1213,7 +1213,8 @@ the simulation, and the FPS style never asks it.
   face, behind. The first with room now, in 0.1 s and in 0.2 s; back to the style's own once
   that has had room for a quarter of a second. The eye goes from one to the next round the
   head and not through it. Where none has room (a cell hardly larger than the body) the eye
-  is in the head and the body is not drawn: no map has such a place.
+  is in the head and the body is not drawn: none of the places tried on the maps (14.4) is
+  such a one.
 - **What is swept is the lens**, the eye and the corners of the near plane, not a point: the
   near plane is 4 u ahead and 7.4 u from the eye at its corners, and a point 6 u from a wall
   let it cut the wall open.
