@@ -374,6 +374,7 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
         bsp.leaves.len()
     );
     let palette = world::load_palette(&opts.palette);
+    crate::art::set_root(&crate::install_root().join(&opts.assets));
     let sim = Sim::at(&bsp, opts.start);
     let personal = personal(&opts);
     let settings_path = match &opts.settings {
@@ -525,6 +526,8 @@ pub(super) async fn fetch_map(
         {
             bsp.attach_lit(&lit).map_err(|e| format!("{url}: {e}"))?;
         }
+        // The tiles the map wears, before it is built (CONTENT.md 15).
+        crate::art::fetch_for(assets, &bsp).await;
         Ok((bsp, fnv1a64(&bytes)))
     };
     crate::web::timeout_ms(FETCH_MS, fetch)
@@ -548,6 +551,16 @@ fn page_options(page: &crate::web::PageOptions) -> Result<Options, String> {
         };
         Ok(Some(WebAddr { url, cert_sha256 }))
     };
+    if let Some(air) = page.string("air") {
+        crate::render::AirChoice::parse(&air)
+            .ok_or_else(|| format!("air: {air} is not auto, full or plain"))?
+            .force();
+    }
+    if let Some(tier) = page.string("texture-tier") {
+        let tier = crate::art::Tier::parse(&tier)
+            .ok_or_else(|| format!("texture-tier: {tier} is not base or hi"))?;
+        crate::art::force_tier(Some(tier));
+    }
     let mut opts = Options {
         name: page.string("name").unwrap_or_else(|| "web".into()),
         build: page.string("build"),

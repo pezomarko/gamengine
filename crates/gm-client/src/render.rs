@@ -7,7 +7,7 @@ use gm_model::format::TextureFormat;
 use crate::Error;
 use crate::characters::{CharacterDraw, Characters};
 use crate::hud::Hud;
-use crate::world::{FaceRange, TEXTURE_SIZE, Vertex, WorldMesh};
+use crate::world::{FaceRange, Surface, TEXTURE_SIZE, Vertex, WorldMesh};
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const FOV_Y_DEG: f32 = 75.0;
@@ -201,6 +201,51 @@ struct Globals {
 
 /// The text every world shader starts with: the block above and the fog.
 pub const GLOBALS_WGSL: &str = include_str!("globals.wgsl");
+
+/// How the world's air is worked out (LOOK.md 14.6): at every pixel, or at every vertex.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AirChoice {
+    /// By pixel on a GPU, by vertex on a CPU adapter.
+    #[default]
+    Auto,
+    Full,
+    Plain,
+}
+
+static AIR_CHOICE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+impl AirChoice {
+    pub fn parse(s: &str) -> Option<AirChoice> {
+        match s {
+            "auto" => Some(AirChoice::Auto),
+            "full" => Some(AirChoice::Full),
+            "plain" => Some(AirChoice::Plain),
+            _ => None,
+        }
+    }
+
+    /// `--air` (and the page's `air`): the choice for every renderer made after it.
+    pub fn force(self) {
+        AIR_CHOICE.store(self as u8, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    fn forced() -> AirChoice {
+        match AIR_CHOICE.load(std::sync::atomic::Ordering::Relaxed) {
+            1 => AirChoice::Full,
+            2 => AirChoice::Plain,
+            _ => AirChoice::Auto,
+        }
+    }
+
+    /// Whether the air is the plain one on this adapter.
+    pub fn plain(cpu_adapter: bool) -> bool {
+        match AirChoice::forced() {
+            AirChoice::Auto => cpu_adapter,
+            AirChoice::Full => false,
+            AirChoice::Plain => true,
+        }
+    }
+}
 
 /// An sRGB colour (0 to 1 a channel) as the shaders reckon with it.
 fn linear(srgb: [f32; 3]) -> [f32; 3] {
@@ -646,6 +691,262 @@ fn array_layers(textures: usize) -> u32 {
     if n.is_multiple_of(6) { n + 1 } else { n }
 }
 
+/// One level of one layer, as its bytes are: RGBA rows, or rows of 4x4 blocks.
+fn write_level(
+    queue: &wgpu::Queue,
+    tex: &wgpu::Texture,
+    layer: u32,
+    level: u32,
+    side: u32,
+    blocks: bool,
+    data: &[u8],
+) {
+    let (bytes_per_row, rows) = if blocks {
+        (side.div_ceil(4) * 8, side.div_ceil(4))
+    } else {
+        (side * 4, side)
+    };
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: tex,
+            mip_level: level,
+            origin: wgpu::Origin3d {
+                x: 0,
+                y: 0,
+                z: layer,
+            },
+            aspect: wgpu::TextureAspect::All,
+        },
+        data,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(bytes_per_row),
+            rows_per_image: Some(rows),
+        },
+        wgpu::Extent3d {
+            width: side,
+            height: side,
+            depth_or_array_layers: 1,
+        },
+    );
+}
+
+/// How a map's texture array is laid out (CONTENT.md 15): a map that wears tiles gets
+/// them at the tier's side in the GPU's own format, or decoded at the base side where it
+/// takes neither; a map of its own pixels alone gets them as before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ArrayPlan {
+    pub side: u32,
+    pub levels: u32,
+    /// The files' format, and whether they go up as they are.
+    pub format: TextureFormat,
+    pub compressed: bool,
+    /// Whether the level above the base chain is used.
+    pub hi: bool,
+    pub tiles: bool,
+}
+
+impl ArrayPlan {
+    pub fn of(
+        surfaces: &[Surface],
+        format: TextureFormat,
+        uploads: bool,
+        tier: crate::art::Tier,
+    ) -> ArrayPlan {
+        if !surfaces.iter().any(|s| matches!(s, Surface::Tile { .. })) {
+            return ArrayPlan {
+                side: TEXTURE_SIZE,
+                levels: TEXTURE_SIZE.ilog2() + 1,
+                format,
+                compressed: false,
+                hi: false,
+                tiles: false,
+            };
+        }
+        let hi = uploads && tier == crate::art::Tier::Hi;
+        let side = if hi {
+            crate::art::Tier::Hi.side()
+        } else {
+            crate::art::Tier::Base.side()
+        };
+        ArrayPlan {
+            side,
+            levels: gm_model::worldpack::levels_down(side as u16) as u32,
+            format,
+            compressed: uploads,
+            hi,
+            tiles: true,
+        }
+    }
+
+    pub fn texture_format(&self) -> wgpu::TextureFormat {
+        match (self.compressed, self.format) {
+            (false, _) => wgpu::TextureFormat::Rgba8UnormSrgb,
+            (true, TextureFormat::Bc1Srgb) => wgpu::TextureFormat::Bc1RgbaUnormSrgb,
+            (true, TextureFormat::Etc2Srgb) => wgpu::TextureFormat::Etc2Rgb8UnormSrgb,
+        }
+    }
+
+    /// A level of one colour, in the array's format.
+    pub fn flat(&self, side: u32, c: [u8; 3]) -> Vec<u8> {
+        let px = [c[0], c[1], c[2], 255];
+        if !self.compressed {
+            return px.repeat((side * side) as usize);
+        }
+        let block: [u8; 8] = match self.format {
+            TextureFormat::Bc1Srgb => {
+                let c565 =
+                    ((c[0] as u16 >> 3) << 11) | ((c[1] as u16 >> 2) << 5) | (c[2] as u16 >> 3);
+                let b = c565.to_le_bytes();
+                [b[0], b[1], b[0], b[1], 0, 0, 0, 0]
+            }
+            TextureFormat::Etc2Srgb => gm_model::etc::encode_block_rgba(&[px; 16]),
+        };
+        block.repeat((side.div_ceil(4) * side.div_ceil(4)) as usize)
+    }
+}
+
+/// The mean colour of RGBA pixels.
+fn mean_colour(rgba: &[u8]) -> [u8; 3] {
+    let n = (rgba.len() / 4).max(1) as u64;
+    let mut sum = [0u64; 3];
+    for px in rgba.chunks_exact(4) {
+        for c in 0..3 {
+            sum[c] += px[c] as u64;
+        }
+    }
+    [(sum[0] / n) as u8, (sum[1] / n) as u8, (sum[2] / n) as u8]
+}
+
+/// The map's texture array, a layer a texture. Every layer of a map that wears tiles is
+/// first its average colour at every level, then each level of its files that is there.
+fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> wgpu::Texture {
+    // What a browser fetches today is the base chain in BC1, whatever its GPU takes.
+    let format = if cfg!(target_arch = "wasm32") {
+        TextureFormat::Bc1Srgb
+    } else {
+        gpu.wanted
+    };
+    let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
+    // A CPU adapter is given the tiles decoded: it has the formats, and samples them a
+    // texel at a time through a decoder (measured on lavapipe at 720p: the town 52.6 ms
+    // a frame from BC1 and 42.2 decoded, where the stand-ins took 41.3; CONTENT.md 15.6).
+    let uploads = gpu.uploads(format) && !cpu;
+    let plan = ArrayPlan::of(&world.surfaces, format, uploads, crate::art::tier(cpu));
+    let tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("diffuse array"),
+        size: wgpu::Extent3d {
+            width: plan.side,
+            height: plan.side,
+            depth_or_array_layers: array_layers(world.surfaces.len()),
+        },
+        mip_level_count: plan.levels,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: plan.texture_format(),
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    if !plan.tiles {
+        for (i, surface) in world.surfaces.iter().enumerate() {
+            let rgba = match surface {
+                Surface::Pixels(rgba) => rgba.clone(),
+                Surface::Flat(c) => plan.flat(TEXTURE_SIZE, *c),
+                Surface::Tile { .. } | Surface::Missing => crate::world::checkerboard(),
+            };
+            upload_layer(
+                &gpu.queue,
+                &tex,
+                i as u32,
+                &mip_chain(&rgba, TEXTURE_SIZE, TEXTURE_SIZE),
+            );
+        }
+        return tex;
+    }
+    let mut drawn = 0;
+    for (i, surface) in world.surfaces.iter().enumerate() {
+        let layer = i as u32;
+        let colour = match surface {
+            Surface::Tile { average, .. } => *average,
+            // A map that wears tiles and carries pixels too: those are drawn as their mean.
+            Surface::Pixels(rgba) => mean_colour(rgba),
+            Surface::Flat(c) => *c,
+            Surface::Missing => [255, 0, 255],
+        };
+        for level in 0..plan.levels {
+            let side = plan.side >> level;
+            write_level(
+                &gpu.queue,
+                &tex,
+                layer,
+                level,
+                side,
+                plan.compressed,
+                &plan.flat(side, colour),
+            );
+        }
+        let Surface::Tile { name, .. } = surface else {
+            continue;
+        };
+        let mut level = 0;
+        if plan.hi {
+            if let Some(file) = crate::art::file(name, true, plan.format)
+                && let Some((side, blocks)) = file.level(0)
+            {
+                write_level(&gpu.queue, &tex, layer, 0, side as u32, true, blocks);
+            }
+            level = 1;
+        }
+        let Some(base) = crate::art::file(name, false, plan.format) else {
+            continue;
+        };
+        drawn += 1;
+        for k in 0..base.levels {
+            if plan.compressed {
+                let Some((side, blocks)) = base.level(k) else {
+                    break;
+                };
+                write_level(
+                    &gpu.queue,
+                    &tex,
+                    layer,
+                    level + k as u32,
+                    side as u32,
+                    true,
+                    blocks,
+                );
+            } else {
+                let Some((side, rgba)) = base.level_rgba(k) else {
+                    break;
+                };
+                write_level(
+                    &gpu.queue,
+                    &tex,
+                    layer,
+                    level + k as u32,
+                    side as u32,
+                    false,
+                    &rgba,
+                );
+            }
+        }
+    }
+    let files = crate::art::progress();
+    log::info!(
+        "world tiles: {drawn} of {} layers from the pack, {} a side, {}; {} of {} files asked for are here",
+        world.surfaces.len(),
+        plan.side,
+        if plan.compressed {
+            plan.format.name()
+        } else {
+            "decoded"
+        },
+        files.arrived,
+        files.wanted
+    );
+    tex
+}
+
 /// Upload one map: its texture array, its lightmap atlas, its vertices and indices.
 fn world_gpu(
     gpu: &Gpu,
@@ -655,31 +956,7 @@ fn world_gpu(
     world: &WorldMesh,
 ) -> WorldGpu {
     let device = &gpu.device;
-    // Diffuse texture array with a full mip chain.
-    let layers = array_layers(world.texture_layers.len());
-    let mip_count = TEXTURE_SIZE.ilog2() + 1;
-    let diffuse = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("diffuse array"),
-        size: wgpu::Extent3d {
-            width: TEXTURE_SIZE,
-            height: TEXTURE_SIZE,
-            depth_or_array_layers: layers,
-        },
-        mip_level_count: mip_count,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba8UnormSrgb,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
-    for (i, layer) in world.texture_layers.iter().enumerate() {
-        upload_layer(
-            &gpu.queue,
-            &diffuse,
-            i as u32,
-            &mip_chain(layer, TEXTURE_SIZE, TEXTURE_SIZE),
-        );
-    }
+    let diffuse = diffuse_array(gpu, world);
     let diffuse_view = diffuse.create_view(&wgpu::TextureViewDescriptor {
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
@@ -883,12 +1160,27 @@ impl Renderer {
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x2, 3 => Uint32],
         };
+        // The air by pixel, or by vertex where the adapter is a CPU (LOOK.md 14.6).
+        let plain_air = AirChoice::plain(gpu.info.device_type == wgpu::DeviceType::Cpu);
+        log::info!(
+            "air: {}",
+            if plain_air {
+                "plain (by vertex)"
+            } else {
+                "full (by pixel)"
+            }
+        );
+        let (world_vs, world_fs) = if plain_air {
+            ("vs_plain", "fs_plain")
+        } else {
+            ("vs_main", "fs_main")
+        };
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("world"),
             layout: Some(&layout),
             vertex: wgpu::VertexState {
                 module: &shader,
-                entry_point: Some("vs_main"),
+                entry_point: Some(world_vs),
                 compilation_options: Default::default(),
                 buffers: &[Some(vertex_layout)],
             },
@@ -911,7 +1203,7 @@ impl Renderer {
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some("fs_main"),
+                entry_point: Some(world_fs),
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: color_format,
@@ -1472,5 +1764,76 @@ mod tests {
         }
         // The arena's seven stay seven; the town's twelve become thirteen.
         assert_eq!((array_layers(7), array_layers(12)), (7, 13));
+    }
+
+    #[test]
+    fn the_array_is_laid_out_by_what_the_map_wears_and_what_the_gpu_takes() {
+        use crate::art::Tier;
+        let tile = Surface::Tile {
+            name: "cobble".to_string(),
+            average: [1, 2, 3],
+        };
+        let own = Surface::Pixels(vec![0; (TEXTURE_SIZE * TEXTURE_SIZE * 4) as usize]);
+        let bc1 = TextureFormat::Bc1Srgb;
+        // A map of its own pixels alone: 64 a side, RGBA, every level, as it always was.
+        let p = ArrayPlan::of(std::slice::from_ref(&own), bc1, true, Tier::Hi);
+        assert_eq!(
+            (p.side, p.levels, p.compressed, p.tiles),
+            (64, 7, false, false)
+        );
+        assert_eq!(p.texture_format(), wgpu::TextureFormat::Rgba8UnormSrgb);
+        // A map that wears a tile, on a GPU that takes the files as they are.
+        let wears = [tile, own];
+        let p = ArrayPlan::of(&wears, bc1, true, Tier::Hi);
+        assert_eq!((p.side, p.levels, p.compressed, p.hi), (512, 8, true, true));
+        assert_eq!(p.texture_format(), wgpu::TextureFormat::Bc1RgbaUnormSrgb);
+        let p = ArrayPlan::of(&wears, TextureFormat::Etc2Srgb, true, Tier::Hi);
+        assert_eq!(p.texture_format(), wgpu::TextureFormat::Etc2Rgb8UnormSrgb);
+        // The base tier (a CPU adapter, a browser today): the base chain alone.
+        let p = ArrayPlan::of(&wears, bc1, true, Tier::Base);
+        assert_eq!(
+            (p.side, p.levels, p.compressed, p.hi),
+            (256, 7, true, false)
+        );
+        // A GPU that takes neither format, or `--texture-format rgba`: the base chain
+        // decoded, whatever the tier.
+        let p = ArrayPlan::of(&wears, bc1, false, Tier::Hi);
+        assert_eq!(
+            (p.side, p.levels, p.compressed, p.hi),
+            (256, 7, false, false)
+        );
+        assert_eq!(p.texture_format(), wgpu::TextureFormat::Rgba8UnormSrgb);
+        assert_eq!(p.flat(4, [9, 8, 7]), [9, 8, 7, 255].repeat(16));
+    }
+
+    #[test]
+    fn a_layer_of_one_colour_is_that_colour_in_either_format() {
+        let colour = [200u8, 100, 48];
+        for format in [TextureFormat::Bc1Srgb, TextureFormat::Etc2Srgb] {
+            let plan = ArrayPlan {
+                side: 256,
+                levels: 7,
+                format,
+                compressed: true,
+                hi: false,
+                tiles: true,
+            };
+            let blocks = plan.flat(8, colour);
+            assert_eq!(blocks.len(), 4 * 8);
+            let rgba = match format {
+                TextureFormat::Bc1Srgb => gm_model::bc1::decode(&blocks, 8, 8),
+                TextureFormat::Etc2Srgb => gm_model::etc::decode(&blocks, 8, 8),
+            };
+            for px in rgba.chunks_exact(4) {
+                for c in 0..3 {
+                    assert!(px[c].abs_diff(colour[c]) <= 8, "{format:?}: {px:?}");
+                }
+                assert_eq!(px[3], 255);
+            }
+        }
+        assert_eq!(
+            mean_colour(&[10, 20, 30, 255, 30, 40, 50, 255]),
+            [20, 30, 40]
+        );
     }
 }

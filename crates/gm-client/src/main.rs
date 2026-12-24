@@ -7,6 +7,7 @@
 #![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 
 mod app;
+mod art;
 mod avatars;
 mod bag;
 mod cache;
@@ -180,13 +181,13 @@ pub struct Options {
 }
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
-[--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--texture-format auto|bc1|etc2|rgba] \
-[--size WxH] [--touch] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] \
+[--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
+[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
-[--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]]\n\
+[--maps-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
        gm-client                         the screens, on the hub the settings name (docs/CLIENT.md); --offline walks the map instead";
 
 impl Default for Options {
@@ -321,6 +322,18 @@ fn parse_args() -> Result<Options, String> {
                 o.texture_format = crate::render::TextureChoice::parse(&v).ok_or_else(|| {
                     format!("--texture-format: {v} is not auto, bc1, etc2 or rgba")
                 })?;
+            }
+            "--air" => {
+                let v = value("--air")?;
+                crate::render::AirChoice::parse(&v)
+                    .ok_or_else(|| format!("--air: {v} is not auto, full or plain"))?
+                    .force();
+            }
+            "--texture-tier" => {
+                let v = value("--texture-tier")?;
+                let tier = crate::art::Tier::parse(&v)
+                    .ok_or_else(|| format!("--texture-tier: {v} is not base or hi"))?;
+                crate::art::force_tier(Some(tier));
             }
             "--screenshot" => o.screenshot = Some(PathBuf::from(value("--screenshot")?)),
             "--seconds" => {
