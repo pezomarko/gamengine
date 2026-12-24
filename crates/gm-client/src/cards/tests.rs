@@ -471,6 +471,12 @@ fn a_stage_that_asks_nothing_shows_no_part_and_no_rule() {
     by_blow.own_part = 0;
     by_blow.last_blow = true;
     assert_eq!(facts(&pack, &by_blow, None).why, w(W::StagecardBlowCounts));
+    // So does the wash where a stage asks for one: poisoned there, one may have no part.
+    let mut washed = result("antechamber", true);
+    washed.own_part = 0;
+    washed.mix = PartMix::default();
+    washed.wash = Wash::Done;
+    assert_eq!(facts(&pack, &washed, None).why, w(W::StagecardWashCounts));
 }
 
 /// Every pass says what it paid, in the zone's numbers, or why it paid nothing: a player is

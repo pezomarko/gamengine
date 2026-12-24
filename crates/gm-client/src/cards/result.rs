@@ -3,7 +3,7 @@
 //! (`TrialResult`).
 
 use gm_core::build::{ContentPack, StageDef};
-use gm_net::control::{ARRIVAL, PartMix, RoleLens, TrialFailure, TrialResult};
+use gm_net::control::{ARRIVAL, PartMix, RoleLens, TrialFailure, TrialResult, Wash};
 use gm_words::{P, W, count, find, num, part, say, w};
 
 use super::pay::Pay;
@@ -208,12 +208,14 @@ impl Facts {
                 .find(|t| t.key == r.key)
                 .map_or(0, |t| t.own as u32);
             let by_blow = r.last_blow && (r.own_part as u32) < need;
-            // The last blow makes it one's own whatever the part; else what most of the part
-            // was made of does.
+            // The last blow makes it one's own whatever the part; the wash is what a stage
+            // that asks for one was about (who was only poisoned there and washed it off has
+            // no part of the fight); else what most of the part was made of does.
             let mix = [r.mix.fought, r.mix.guarded, r.mix.mended, r.mix.helped];
-            self.why = match by_blow {
-                true => w(W::StagecardBlowCounts),
-                false => part::it_counts(mix),
+            self.why = match (r.wash, by_blow) {
+                (Wash::Done, _) => w(W::StagecardWashCounts),
+                (_, true) => w(W::StagecardBlowCounts),
+                _ => part::it_counts(mix),
             }
             .to_string();
         }

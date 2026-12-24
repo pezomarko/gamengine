@@ -869,17 +869,18 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   itself gave (`Loot`) stands there too.
 - **What counted** is said without its threshold, in the sentences the tracker and the zone
   say it in (`gm_words::part`): by what most of the own work was ("This fight counts for you:
-  your blows tell."), or that the last blow was one's own. "Who did what" unfolds who fought
+  your blows tell."), that the last blow was one's own, or that the venom was washed off
+  where the stage asks for that. "Who did what" unfolds who fought
   beside one and what the own work was made of (`PartMix`); it replaces the lower half, so
   nothing moves under the pointer.
 - **Not passed says why and what now**, by the zone's facts: the squad had won it before one
   was in it (`NotThere`) or did the work while one stood by (`OwnShare`), what would have
   counted for this body's role (`TrialResult::role`), and when its keepers stand again
   (`TrialResult::back`, counted down while the card is read; never the creatures' own number
-  of the pack). A part under half a per cent is no number: "0%" read as an insult. **"Try again"** is the
-  gold button when they stand there or are back within a minute, else "Go on". A stage that
-  is won and waits for its wash has no card: the tracker says what is left, and the card
-  comes with the pass, at the shrine.
+  of the pack). A part under half a per cent is no number: "0%" read as an insult. **"Try
+  again"** is the gold button when they stand there or are back within a minute, else "Go
+  on". A stage that is won and waits for its wash has no card: the tracker says what is left,
+  and the card comes with the pass, at the shrine.
 - **The death card**: how one died in a sentence, up to three last blows (a log the client
   keeps itself of the `Hit`s, the ticks of one bleed being one row), what to try (the zone's
   `Advice` by its code, then the creature's own `tip`), where one gets up and when. "Get

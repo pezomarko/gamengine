@@ -1962,6 +1962,7 @@ part_of = "Your part of the fight"
 blow = "The last blow"
 blow_of = "Was yours"
 blow_counts = "It counts: the last blow was yours."
+wash_counts = "It counts: you washed their venom off."
 gets_head = "What you get"
 gets = "You get {list}."
 kits = { one = "{n} bandage", other = "{n} bandages" }
