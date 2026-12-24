@@ -1,5 +1,5 @@
 use super::*;
-use crate::notice::{HudLayout, Prompt, Tone};
+use crate::notice::{HudLayout, Prompt};
 use gm_words::{W, say, w};
 
 impl App {
@@ -113,9 +113,8 @@ impl App {
             let does = w(W::PersonSmithPrompt).to_string();
             return Some(at(w(W::PersonSmithName), does));
         }
-        // A way out (CLIENT.md 4.6): a door's sentence, a signpost's.
         if let Some(way) = self.way_in_reach() {
-            return Some(at("", Self::way_words(way.as_deref()).to_string()));
+            return Some(Self::way_prompt(way.as_deref()));
         }
         // (A stall's sentence names whose it is: it needs no name before it.)
         Self::stall_in_reach(self.online.as_ref())
@@ -141,14 +140,20 @@ impl App {
         }
     }
 
-    /// What `E` does at a way out, as the prompt lane says it (the lane draws the key).
-    fn way_words(to: Option<&str>) -> &'static str {
-        w(match to {
+    /// The prompt at a way out: the key that takes it, and what it does (the sentence
+    /// names where it leads).
+    fn way_prompt(to: Option<&str>) -> Prompt {
+        let does = match to {
             Some("dungeon") => W::UseDoorDungeon,
             Some("arena") => W::UseDoorArena,
             Some("town") => W::UseDoorTown,
             _ => W::UseSignpost,
-        })
+        };
+        Prompt {
+            action: keys::Action::Use,
+            name: String::new(),
+            does: w(does).to_string(),
+        }
     }
 
     /// The card of the ways out (CLIENT.md 4.6), as `E` at a signpost or a door opens it;
@@ -677,9 +682,7 @@ impl App {
             // (`travel_refused`).
             MenuAction::Travel(zone) => {
                 if let Some(o) = &mut self.online {
-                    o.net.send_control(FromClient::Travel(zone.clone()));
-                    let the = [("the", crate::words::place(&zone).1.into())];
-                    self.toast("travel", Tone::Plain, say(W::UiTravelGoing, &the));
+                    o.net.send_control(FromClient::Travel(zone));
                 }
             }
             MenuAction::Leave => self.leave_zone(""),

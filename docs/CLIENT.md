@@ -697,15 +697,19 @@ line); the chat plate stands over the lesson's strip in the left column, two row
 line is closed; the prompt keeps between the chat plate and the toasts' column and never
 under the lesson; the lesson has the frame's width to itself.
 
-**What goes where today.** Toasts: a refusal of the zone's (an order, a travel, a build, a
-report, a wearing), something bought, forged or worn whose window is no longer up, what a
-fight gave (`loot.*`), what is in the hands after a change of gear, the game master's
-grant. A banner: the name of a zone newly come to, and a trial passed (one sentence, until
-its card is built). The prompt: the shrine, the forge, the smith, a stall (`use.*`,
-`person.*`), a campfire with the key that sits. **An encounter's state is not said at
-all** (`yard: engaged` was the most printed line of the old stack and told a player
-nothing). The ledger's own words for a trial (`Standing`'s and `Failure`'s) go to the
-program's log and not to the screen: its card says them in words when it lands.
+**What goes where today.** Toasts: a refusal of the zone's (an order, a build, a report,
+a wearing; a travel only when no card asked for it: 4.6 says it in the card), the zone's
+own lines in the chat, something bought, forged or worn whose window is no longer up, what
+a fight gave (`loot.*`), what is in the hands after a change of gear, an invitation to a
+party and a request to trade (`said.party_invited`, `said.trade_asks`: chat lines with a
+literal `P` until now), the game master's grant. A banner: the name of a zone newly come
+to, and a trial passed (one sentence, until its card is built). The prompt: the shrine,
+the forge, the smith, a signpost or a door (4.6), a stall (`use.*`, `person.*`), a
+campfire with the key that sits. **An encounter's state is not said at all** (`yard:
+engaged` was the most printed line of the old stack and told a player nothing). The
+ledger's own words for a trial (`Standing`'s and `Failure`'s) go to the program's log and
+not to the screen: its card says them in words when it lands. What a window says of its
+own button (the inventory's, the smith's, the people's notes) stays in the window.
 
 On the record (3): `notice.prompt`, `notice.teach`, `notice.banner`, `notice.toast.0` to
 `.2` and `notice.corner`, each with the whole line as its text, and `game.zone`, the name of
