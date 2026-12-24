@@ -35,8 +35,12 @@
 # about the neck (a boy's head is big for his body).
 #
 # Markers are what names a person at a glance: a part of the packs worn as it is (a
-# shoulder plate, bracers, a belt), a cape of ours (cape_mesh: a short cape, a shawl, a
-# mantle, by its numbers), a rigid thing bound whole to a bone (a quiver on the back).
+# shoulder plate, bracers, a belt; a hood, which is pushed out and cleared from the head as
+# the armour's is), a cape of ours (cape_mesh: a short cape, a shawl, a mantle, by its
+# numbers), a rigid thing bound whole to a bone (a quiver on the back), a plate (a
+# flat-coloured .obj of the knight pack fitted to what a bone moves: a helm on the skull,
+# shoulder plates on the chest; its colours go to `palette.json`, a cell each, for the
+# atlas), a crest of ours (a fin along the top of the helm).
 #
 # The budget. Each part is decimated by its ratio; the skin takes what the budget leaves
 # after them and the hair's share, the face spared; the hair takes what is then left.
@@ -233,6 +237,12 @@ for part, ms in clothes:
 for part, ms in clothes + worn:
     for o in ms:
         decimate(o, part['ratio'])
+# A marker of the armour's kind (a hood worn as part of the person) is pushed out as the
+# armour's cut is.
+for part, ms in worn:
+    for o in ms:
+        for by in part.get('inflate', []):
+            inflate(o, by)
 
 
 # -- the skin under the clothes -------------------------------------------------------------
@@ -404,6 +414,10 @@ cut_skin()
 # -- the head's size ------------------------------------------------------------------------
 for o in [body, eyes, brows] + hair + beard:
     scale_head(o, HEAD)
+for part, ms in worn:
+    if part.get('on_head'):
+        for o in ms:
+            scale_head(o, HEAD)
 for name, parts in cuts.items():
     for part, ms in parts:
         if part.get('on_head'):
@@ -516,12 +530,156 @@ def rigid(m):
     return o
 
 
+PALETTE = []          # the plates' flat colours, a cell of the atlas each (palette.json)
+
+
+def cell(colour):
+    """A colour's cell of the palette (four a row, sixteen in all), as the UV of its middle."""
+    colour = tuple(round(max(0.0, min(1.0, c)), 4) for c in colour)
+    if colour not in PALETTE:
+        PALETTE.append(colour)
+    i = min(PALETTE.index(colour), 15)
+    # (Blender's v runs up, the picture's rows down.)
+    return ((i % 4) * 16 + 8) / 64, 1.0 - ((i // 4) * 16 + 8) / 64
+
+
+def bone_box(bone):
+    """The box of what a bone moves (the vertices it weighs more than half), over the skin
+    and the clothes: a skull, a chest in its shirt."""
+    name = PACK.get(bone, bone)
+    lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
+    for o in [body] + cloth:
+        g = o.vertex_groups.get(name)
+        if g is None:
+            continue
+        for v in o.data.vertices:
+            if any(x.group == g.index and x.weight > 0.5 for x in v.groups):
+                w = o.matrix_world @ v.co
+                lo, hi = Vector(map(min, lo, w)), Vector(map(max, hi, w))
+    if lo.x > hi.x:
+        raise RuntimeError(f'nothing is moved by {bone}')
+    return lo, hi
+
+
+def plate(m):
+    """A flat-coloured .obj (the knight pack's helms and shoulder plates: Y up, facing +Z,
+    which the importer turns to the rig's way) bound whole to one bone: `width` times as
+    wide as what the bone moves, centred on it and moved `at` metres (x, y back, z up).
+    Its materials' colours, times `tint` or replaced by name in `paint`, become cells of
+    the palette; every face's UVs sit in its colour's cell, under one material, MI_Iron."""
+    lo, hi = bone_box(m['bone'])
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.obj(filepath=m['obj'])
+    objs = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    decimate(o, float(m.get('ratio', 1.0)))
+    xs = [v.co.copy() for v in o.data.vertices]
+    plo = Vector([min(v[i] for v in xs) for i in range(3)])
+    phi = Vector([max(v[i] for v in xs) for i in range(3)])
+    scale = float(m['width']) * (hi.x - lo.x) / (phi.x - plo.x)
+    move = (lo + hi) / 2 + Vector(m.get('at', [0, 0, 0])) - (plo + phi) / 2 * scale
+    for v in o.data.vertices:
+        v.co = v.co * scale + move
+    tint, paint = m.get('tint', [1, 1, 1]), m.get('paint', {})
+    cells = []
+    for slot in o.material_slots:
+        mat = slot.material
+        c = (0.5, 0.5, 0.5)
+        if mat is not None:
+            c = tuple(mat.diffuse_color[:3])
+            bsdf = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None) if mat.use_nodes else None
+            if bsdf is not None:
+                c = tuple(bsdf.inputs['Base Color'].default_value[:3])
+            name = mat.name.split('.')[0]
+            c = tuple(paint[name]) if name in paint else tuple(x * t for x, t in zip(c, tint))
+        cells.append(cell(c))
+    index = [p.material_index for p in o.data.polygons]
+    for uv in list(o.data.uv_layers):
+        o.data.uv_layers.remove(uv)
+    uv = o.data.uv_layers.new(name='UVMap')
+    for p in o.data.polygons:
+        at = cells[index[p.index]] if cells else cell((0.5, 0.5, 0.5))
+        for li in p.loop_indices:
+            uv.data[li].uv = at
+    iron = bpy.data.materials.get('MI_Iron') or bpy.data.materials.new('MI_Iron')
+    o.data.materials.clear()
+    o.data.materials.append(iron)
+    o.data.update()
+    g = o.vertex_groups.new(name=PACK.get(m['bone'], m['bone']))
+    g.add(list(range(len(o.data.vertices))), 1.0, 'REPLACE')
+    o.modifiers.new('Armature', 'ARMATURE').object = arm
+    o.parent = arm
+    o.matrix_parent_inverse = arm.matrix_world.inverted()
+    o.name = 'Plate_' + m['bone']
+    print('PLATE', m['bone'], 'scale %.4f' % scale, tris(o))
+    return o
+
+
+def crest(m, helm):
+    """A crest of ours: a fin along the middle of the helm's top, front to back over
+    `length` of its depth, `height` metres at its highest, two fingers thick; one colour
+    (MI_Crest, a swatch in the atlas); it rides the head."""
+    xs = [helm.matrix_world @ v.co for v in helm.data.vertices]
+    lo = Vector([min(v[i] for v in xs) for i in range(3)])
+    hi = Vector([max(v[i] for v in xs) for i in range(3)])
+    cx, half = (lo.x + hi.x) / 2, (hi.x - lo.x) * 0.2
+    span = (hi.y - lo.y) * float(m['length'])
+    y0 = (lo.y + hi.y) / 2 - span / 2 + float(m.get('back', 0.0))
+    n, thick, height = 9, 0.018, float(m['height'])
+    verts, faces = [], []
+    for i in range(n):
+        y = y0 + span * i / (n - 1)
+        near = [v.z for v in xs if abs(v.x - cx) < half and abs(v.y - y) < span / (n - 1)]
+        base = (max(near) if near else hi.z) - 0.02
+        up = height * (0.35 + 0.65 * (1.0 - abs(2.0 * i / (n - 1) - 1.0) ** 2))
+        for x in (cx - thick, cx + thick):
+            verts += [(x, y, base), (x, y, base + up)]
+    for i in range(n - 1):
+        a, b = i * 4, (i + 1) * 4
+        faces += [(a, b, b + 1, a + 1), (b + 2, a + 2, a + 3, b + 3), (a + 1, b + 1, b + 3, a + 3)]
+    faces += [(0, 1, 3, 2), ((n - 1) * 4 + 2, (n - 1) * 4 + 3, (n - 1) * 4 + 1, (n - 1) * 4)]
+    me = bpy.data.meshes.new('Crest')
+    me.from_pydata(verts, [], faces)
+    me.update()
+    layer = me.uv_layers.new(name='UVMap')
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            layer.data[li].uv = (0.5, 0.5)
+    mat = bpy.data.materials.get('MI_Crest') or bpy.data.materials.new('MI_Crest')
+    mat.use_backface_culling = False
+    me.materials.append(mat)
+    ob = bpy.data.objects.new('Crest', me)
+    bpy.context.collection.objects.link(ob)
+    ob.parent = arm
+    ob.matrix_parent_inverse = arm.matrix_world.inverted()
+    ob.modifiers.new('Armature', 'ARMATURE').object = arm
+    g = ob.vertex_groups.new(name='Head')
+    g.add(list(range(len(me.vertices))), 1.0, 'REPLACE')
+    return ob
+
+
 made = []
 for m in spec.get('markers', []):
     if m['kind'] == 'cape':
         made.append(cape_mesh(m))
     elif m['kind'] == 'rigid':
         made.append(rigid(m))
+    elif m['kind'] == 'plate':
+        made.append(plate(m))
+for m in spec.get('markers', []):
+    if m['kind'] == 'crest':
+        helm = next(o for o in made if o.name == 'Plate_head')
+        made.append(crest(m, helm))
+if PALETTE:
+    with open(f'{out}/palette.json', 'w') as f:
+        json.dump(PALETTE, f)
 
 # -- the budget -----------------------------------------------------------------------------
 decimate(eyes, spec['ratios']['eyes'])
@@ -534,7 +692,8 @@ for o in beard:
 for part, ms in worn:
     if part.get('clear'):
         for o in ms:
-            for target in [c for _, cs in clothes for c in cs]:
+            # (The head is whole under a hood, as under the armour's.)
+            for target in ([body] + hair if part.get('on_head') else [c for _, cs in clothes for c in cs]):
                 clear(o, target, part['clear'])
 small = sum(tris(o) for o in [eyes, brows] + beard + cloth + made)
 hair_share = min(HAIR_SHARE, int(sum(tris(o) for o in hair) * spec['ratios']['hair']))

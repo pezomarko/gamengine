@@ -131,12 +131,20 @@ pub enum ClientEvent {
         character: CharacterId,
     },
     /// The hub answered a change of build asked for in the world (MATRIX.md 25): the
-    /// build is the character's now, with the reading after it, or why not.
+    /// build is the character's now, with the reading after it (none: the hub saved the
+    /// build and could not read the rest), or why not. `tell`: the client is waiting for
+    /// this answer (one that came after the zone's patience was told then, `BuildLate`).
     BuildSet {
         id: EntityId,
         character: CharacterId,
         build: Build,
-        result: Result<GearReading, String>,
+        result: Result<Option<GearReading>, String>,
+        tell: bool,
+    },
+    /// The hub has not answered a change of build within the zone's patience: the
+    /// player is told so, once, and the answer is waited for still.
+    BuildLate {
+        id: EntityId,
     },
     /// The hub says this character must leave (logout, operator).
     HubKick {
