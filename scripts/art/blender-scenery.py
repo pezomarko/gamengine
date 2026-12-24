@@ -577,4 +577,6 @@ def main():
         sys.exit(1)
 
 
-main()
+# (Run by Blender this is the main module; blender-gen3d.py imports it for its helpers.)
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,85 @@
+# Generated models (CONTENT.md 7.8): one row a piece. `scripts/art/gen3d/` reads this table.
+#
+# A piece is made in three steps, each by one script, and every input of every step is in
+# this file or committed beside it:
+#
+#   concept.py KEY     asks the image model below for the row's concept picture (the style,
+#                      the row's `motif`, its `seed`) and files it, cut out of its ground, at
+#                      512 pixels as `concepts/<key>.png`. To remake one: another seed or
+#                      other words, and `concept.py KEY` again. A hand-made 512-pixel RGBA
+#                      picture at that path replaces it; the next steps do not care.
+#   generate.sh KEY    on a machine with a GPU (setup.sh): the generator turns the concept
+#                      into a raw mesh with vertex colours, `raw/<key>.obj` in the work
+#                      directory (never committed: megabytes, and not the same twice on two
+#                      machines).
+#   finish.py KEY      Blender (scripts/art/blender.sh): the raw mesh cleaned, decimated to
+#                      the row's triangles, flattened to the row's colours, turned, scaled and
+#                      stood on its origin or its grip, written where its kind's pipeline
+#                      reads it (below).
+#
+# kind      "plate":   a flat-coloured .obj for a `plate` marker of people.toml
+#                      (`made/<key>.obj` and `.mtl`), fitted to a bone by the marker's row
+#           "prop":    a thing held in a hand: `assets/content/models/props/<key>.glb`, in
+#                      hand space (the grip at the origin, the length along +Z), a row of
+#                      props.toml with `made = "gen3d"`
+#           "scenery": a thing that stands in a map: `assets/scenery/src/<key>.glb`, a row
+#                      of scenery.toml
+# motif     what the picture shows, after the style
+# seed      the image model's
+# triangles the budget the mesh is decimated to
+# colours   how many flat colours the piece keeps (the kit's pieces have two to eight)
+# height    metres, its tallest side after turning (a prop: its length)
+# turn      degrees about x, y, z applied to the raw mesh before anything else (the
+#           generator stands a thing as the picture shows it)
+# grip      a prop: where the fist closes, as a share of its length from its low end
+# smooth    the angle under which neighbouring faces shade as one surface (degrees)
+
+model = "gemini-3.1-flash-image"
+generator = "TripoSR"
+style = """
+A single game asset pictured alone for a 3D artist to model from: one object, whole and \
+uncropped, centred, filling about two thirds of a square picture, seen from the front at a three \
+quarter angle and slightly from above. The look of a stylised low-poly fantasy game in the manner \
+of hand-painted kits for old role-playing games: chunky, simple, slightly exaggerated solid shapes, \
+thick parts and no thin wires, large flat areas of plain matte colour with a soft painted \
+gradient, no glossy reflections, no specular highlights, no fine surface detail, no texture \
+noise. Flat even studio light from every side, no cast shadow and no ground under it. The \
+background is one plain flat light grey (#c8c8c8) to every edge. No text, no frame, no hands, no \
+person, no second object. The object: """
+
+[[piece]]
+key = "pauldron"
+kind = "plate"
+motif = "one medieval steel plate shoulder guard (a pauldron) for the left shoulder, off the body, lying by itself: a big domed plate over the shoulder with three overlapping curved lames below it running down the upper arm, a raised rim along its edges, and a few large round rivets; dull grey steel with a darker rim."
+seed = 1
+triangles = 400
+colours = 3
+light = 1.0
+votes = 12
+height = 0.30
+turn = [0, 0, 90]
+pair = 0.10
+smooth = 50
+
+[[piece]]
+key = "thorn_staff"
+kind = "prop"
+motif = "a venom cultist's staff, standing upright: a long, gnarled, dark brown wooden shaft, thick as a wrist, slightly crooked, that splits at the top into three thick claw-like branches gripping a rough sickly green crystal the size of a fist; four or five big dark thorns jut from the upper shaft."
+seed = 1
+triangles = 900
+colours = 6
+height = 1.55
+turn = [0, 0, 0]
+grip = 0.42
+smooth = 50
+
+[[piece]]
+key = "bread_basket"
+kind = "scenery"
+motif = "a market trader's wide, shallow wicker basket heaped with bread: five or six big round and long loaves of golden brown crusty bread piled high above the rim, a red and white checked cloth under them hanging over one side; the basket is of thick woven brown wicker with a stout rim."
+seed = 1
+triangles = 1400
+colours = 5
+height = 0.45
+turn = [0, 0, 0]
+smooth = 80
