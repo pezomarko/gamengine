@@ -1,6 +1,8 @@
 //! The music's player, the part without a mixer (MUSIC.md): a piece is a stream of notes
 //! (`GMS2`, [`stream`]), read against a clock of its own ([`clock`]) and played on a bank of
-//! recorded single notes (`GMB1`, [`bank`]); a note becomes a voice ([`voice`]).
+//! recorded single notes (`GMB1`, [`bank`]); a note becomes a voice ([`voice`]) and the voices
+//! are given out from a pool of their own ([`pool`]). [`render`] sums the voices of a piece
+//! into samples, as `gm-tools music render` writes them and as the tests prove them.
 //!
 //! Everything here is the same bits in every build (MUSIC.md 3.6): the arithmetic is IEEE's
 //! four operations, `sqrt` and `floor`, and the few curves are this module's own series
@@ -10,6 +12,8 @@
 pub mod bank;
 pub mod clock;
 pub mod num;
+pub mod pool;
+pub mod render;
 pub mod stream;
 pub mod voice;
 
