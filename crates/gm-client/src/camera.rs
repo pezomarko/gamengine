@@ -26,6 +26,10 @@ pub const RISE: f32 = 12.0;
 /// where there is room for it nowhere else.
 const OVER: f32 = 10.0;
 const AHEAD: f32 = 26.0;
+/// The body's shoulders, to each side of the head and under it: what the boom keeps in
+/// sight, so that no jamb stands before half of the body.
+const SHOULDER: f32 = 9.0;
+const NECK: f32 = 8.0;
 /// The eye keeps this far from what stopped it.
 const SKIN: f32 = 1.0;
 /// A post is taken when the eye clears the body's box by this much, to the side and over
@@ -283,8 +287,9 @@ fn through(from: Vec3, dir: Vec3, (lo, hi): (Vec3, Vec3)) -> Option<(f32, f32)> 
 /// A post as the walls let it stand, and the boom from it.
 struct Stand {
     lens: Lens,
-    /// The head, lowered from a ceiling the lens would touch.
+    /// The head, lowered from a ceiling the lens would touch, and the shoulders.
     head: Vec3,
+    shoulders: [Vec3; 2],
     foot: Vec3,
     dir: Vec3,
     whole: f32,
@@ -339,6 +344,7 @@ impl Stand {
         let mut stand = Stand {
             lens,
             head,
+            shoulders: [SHOULDER, -SHOULDER].map(|s| head + right * s - Vec3::Z * NECK),
             foot,
             dir,
             whole,
@@ -350,10 +356,14 @@ impl Stand {
         Some(stand)
     }
 
-    /// The boom at this length, or as much of it as ends before something thin beside it,
-    /// which hides the head or stands in the lens.
+    /// The boom at this length, or as much of it as ends before something beside it that
+    /// hides the head or a shoulder or stands in the lens.
     fn before(&self, world: &dyn CollisionWorld, far: f32) -> f32 {
-        let good = |far: f32| sees(world, &self.lens, self.head, self.foot + self.dir * far);
+        let good = |far: f32| {
+            let eye = self.foot + self.dir * far;
+            sees(world, &self.lens, self.head, eye)
+                && self.shoulders.iter().all(|s| clear(world, *s, eye))
+        };
         if good(far) {
             return far;
         }

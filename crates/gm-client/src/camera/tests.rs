@@ -343,6 +343,23 @@ fn the_boom_comes_in_before_a_wall_and_goes_out_after_it() {
     }
 }
 
+/// A door's jamb behind the body and to its left: the eye comes in until it hides neither
+/// shoulder (a clear line to the head alone leaves half of the body behind it).
+#[test]
+fn a_jamb_hides_no_half_of_the_body() {
+    let mut world = BoxWorld::floor();
+    world.push(Vec3::new(-60.0, -2.0, 0.0), Vec3::new(-18.0, 200.0, 200.0));
+    let k = seat(ArchetypeFrame::Striker, false, 0.0, 0.0, Follow::Shoulder);
+    let left = k.head + Vec3::new(0.0, SHOULDER, -NECK);
+    let open = k.head + Vec3::new(-BACK, -SIDE, RISE);
+    assert!(clear(&world, k.head, open) && !clear(&world, left, open));
+    let eye = Rig::still(&world, &k).eye;
+    assert!(clear(&world, left, eye), "{eye}");
+    assert_eq!(wrong(&world, &k, eye), None);
+    // No nearer than that asks for.
+    assert!((-60.0..-30.0).contains(&eye.x), "{eye}");
+}
+
 #[test]
 fn the_aim_is_taken_from_the_eye_of_the_frame() {
     for s in rooms() {

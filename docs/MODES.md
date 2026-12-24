@@ -1219,6 +1219,8 @@ the simulation, and the FPS style never asks it.
   let it cut the wall open.
 - **Always**: outside the body's box (the hull's sides, the hitbox's height), a clear line to
   the body's own eyes, nothing before the near plane.
+- **And both shoulders in sight** where the boom's length can give it: a door's jamb or a
+  pillar beside the boom hid half of the body, with the line to the head just clear of it.
 - The aim of the action style (4.1) is taken from the same rig as the frame
   (`Rig::eye`): a shot goes where the middle of the picture is, in a corner too.
 
