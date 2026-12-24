@@ -1314,9 +1314,10 @@ zone had it turn six times. So:
   has its travel a little past square to its look, now over the line and now under it;
 - a runner that covers no ground for a moment (the zone had no frame of its player that tick) goes
   on as it went instead of turning to its look and back;
-- **a run that breaks off for less than 0.12 s is drawn running on** (`Facing::stance`): a step to
-  the left after one to the right stands for a tick, a kerb is a tick of falling, and the legs were
-  let go and taken up again each time. A jump, which rises, is drawn at once.
+- **a run that breaks off for a moment is drawn running on** (`Facing::stance`): 0.12 s of
+  standing, which a step to the left after one to the right has in it, and 0.25 s of falling, which
+  is a step of a stair (18 u: 0.21 s). The legs were let go and taken up again each time. A jump,
+  which rises, is drawn at once.
 
 Rejected: sending the travel's yaw (a byte and a half a body a tick for what the client can read);
 a plain low-pass of the yaw (it trails a fighter's turn); turning the view's own turn and the

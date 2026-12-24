@@ -36,10 +36,12 @@ const EASE_SECS: f32 = 0.35;
 const QUICK_SECS: f32 = 0.05;
 const WIDE_DEG: f32 = 12.0;
 
-/// A runner is drawn stopped, or fallen from an edge, once it has been so for this long: a
-/// step to the left after one to the right stands still for a tick, a kerb is a tick of
-/// falling, and the legs were let go and taken up again each time (a clip's fade is 0.12 s).
-const SETTLE_SECS: f32 = 0.12;
+/// A runner is drawn stopped once it has stood for this long, and fallen from an edge once it
+/// has fallen for that long (a step of a stair, 18 units, is 0.21 s of it): a step to the left
+/// after one to the right stands still for a tick, and the legs were let go and taken up again
+/// each time (a clip's fade is 0.12 s).
+const STOPS_SECS: f32 = 0.12;
+const FALLS_SECS: f32 = 0.25;
 /// But one that rises this fast has jumped.
 const RISES: f32 = 60.0;
 
@@ -103,18 +105,20 @@ impl Facing {
     }
 
     /// The stance to draw one in that the zone has in `anim` and that goes `travel`: its
-    /// own, but for a runner's that breaks off for less than `SETTLE_SECS`.
+    /// own, but for a runner's that breaks off for a moment.
     pub(crate) fn stance(&mut self, anim: u8, travel: Vec3, dt: f32) -> u8 {
-        let breaks_off = match anim {
-            anim::IDLE => true,
-            anim::AIR => travel.z < RISES,
-            _ => false,
+        let runs_on = match anim {
+            anim::IDLE => STOPS_SECS,
+            anim::AIR if travel.z < RISES => FALLS_SECS,
+            _ => 0.0,
         };
-        self.settling = if breaks_off { self.settling + dt } else { 0.0 };
-        let goes_on = self.ran && breaks_off && self.settling < SETTLE_SECS;
-        let drawn = if goes_on { anim::RUN } else { anim };
-        self.ran = drawn == anim::RUN;
-        drawn
+        self.settling = if runs_on > 0.0 {
+            self.settling + dt
+        } else {
+            0.0
+        };
+        self.ran = anim == anim::RUN || (self.ran && self.settling < runs_on);
+        if self.ran { anim::RUN } else { anim }
     }
 
     /// The first frame of a body: turned already.
@@ -340,7 +344,8 @@ mod tests {
         // arms too.
         assert_eq!(after(anim::IDLE, Vec3::ZERO, 0.15), anim::IDLE);
         assert_eq!(after(anim::RUN, on, 0.1), anim::RUN);
-        assert_eq!(after(anim::AIR, on - Vec3::Z * 90.0, 0.15), anim::AIR);
+        assert_eq!(after(anim::AIR, on - Vec3::Z * 90.0, 0.2), anim::RUN);
+        assert_eq!(after(anim::AIR, on - Vec3::Z * 90.0, 0.1), anim::AIR);
         assert_eq!(after(anim::RUN, on, 0.1), anim::RUN);
         assert_eq!(after(anim::AIR, on + Vec3::Z * 200.0, 0.01), anim::AIR);
         assert_eq!(after(anim::RUN, on, 0.1), anim::RUN);
