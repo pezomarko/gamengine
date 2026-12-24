@@ -707,7 +707,16 @@ impl Tiles {
 pub struct TiledNav<'a> {
     pub tiles: &'a Tiles,
     pub land: Land<'a>,
+    /// What a way pays, in units, for each node it passes at an edge (a node that a wall, a
+    /// face or a drop takes a link from), so that it keeps a cell off a drop where the ground
+    /// lets it: 0 is the map's costs, to the bit; [`EDGE_COST`] is what minds on land walk by.
+    pub edges: f32,
 }
+
+/// The cost of passing a node at an edge that minds on land walk by: a walker going at its
+/// full speed along the very top of a face (a pit's bench) leaves the ground at a crest and
+/// lands on the face (`gm-tools land nav`, WORLD.md 7).
+pub const EDGE_COST: f32 = 64.0;
 
 /// The tiles one search has looked at, so it asks the store once for each.
 struct Seen<'a> {
@@ -732,6 +741,16 @@ impl Seen<'_> {
         let at = self.nav.tiles.tile_of_cell(c);
         let index = self.tile(at).find(c, z)?;
         Some(Node { tile: at, index })
+    }
+
+    /// Whether node `n` is at an edge: a link of it is missing (a wall, a face, a rise) or a
+    /// drop. (A link out of its tile counts as a link.)
+    fn at_edge(&mut self, n: Node) -> bool {
+        let tile = self.tile(n.tile);
+        (0..8).any(|d| match tile.link(n.index, d) {
+            None => true,
+            Some(_) => tile.is_drop(n.index, d),
+        })
     }
 
     /// Node `n`'s neighbour by link `d` and whether it is a drop, across a tile's edge too.
@@ -864,6 +883,9 @@ impl<'a> TiledNav<'a> {
                     // A drop is a commitment: take it only when it saves a real detour.
                     step += 96.0;
                 }
+                if self.edges > 0.0 && seen.at_edge(next) {
+                    step += self.edges;
+                }
                 let ng = g + step;
                 if cost.get(&next).is_none_or(|&(old, _)| ng < old - 1e-3) {
                     cost.insert(next, (ng, Some(n)));
@@ -874,9 +896,38 @@ impl<'a> TiledNav<'a> {
         Search::NoWay
     }
 
-    /// The way between two points (snapped to their nearest nodes), ending at `to` itself.
+    /// The floor a body off the grid (on a face too steep to stand on, in the air) comes down
+    /// to: of the floors under it and within four cells round it, up to a body's height above
+    /// and 300 units below, the nearest.
+    pub fn floor_under(&self, p: Vec3) -> Option<Node> {
+        let mut seen = self.seen();
+        let c = cell_of(p);
+        let mut best: Option<(f32, Node)> = None;
+        for dy in -4..=4 {
+            for dx in -4..=4 {
+                let cell = (c.0 + dx, c.1 + dy);
+                let at = seen.nav.tiles.tile_of_cell(cell);
+                let tile = seen.tile(at);
+                for index in tile.floors(cell) {
+                    let q = tile.pos(index);
+                    if q.z - p.z > 56.0 || p.z - q.z > 300.0 {
+                        continue;
+                    }
+                    let d = (q - p).length_squared();
+                    if best.is_none_or(|(bd, _)| d < bd) {
+                        best = Some((d, Node { tile: at, index }));
+                    }
+                }
+            }
+        }
+        best.map(|(_, n)| n)
+    }
+
+    /// The way between two points (snapped to their nearest nodes), ending at `to` itself. A
+    /// body off the grid starts from the floor it comes down to ([`TiledNav::floor_under`]).
     pub fn path_between(&self, from: Vec3, to: Vec3) -> Option<Vec<Vec3>> {
-        let (a, b) = (self.nearest(from)?, self.nearest(to)?);
+        let a = self.nearest(from).or_else(|| self.floor_under(from))?;
+        let b = self.nearest(to)?;
         let mut path = self.search(a, b).way()?;
         path.push(to);
         Some(path)

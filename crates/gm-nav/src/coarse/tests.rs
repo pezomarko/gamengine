@@ -14,6 +14,7 @@ fn graph() -> (Tiles, Coarse, Made) {
         &TiledNav {
             tiles: &tiles,
             land: land(),
+            edges: 0.0,
         },
         &row_by_row(),
         BLOCK,
@@ -46,6 +47,7 @@ fn the_areas_hold_every_node_and_lead_where_the_fine_grid_does() {
     let nav = TiledNav {
         tiles: &tiles,
         land: land(),
+        edges: 0.0,
     };
     let all = nodes(&tiles);
     let held: u32 = g.areas().iter().map(|a| a.nodes).sum();
@@ -80,6 +82,7 @@ fn a_long_way_is_walked_a_tile_at_a_time_and_is_nearly_the_shortest() {
     let nav = TiledNav {
         tiles: &tiles,
         land: land(),
+        edges: 0.0,
     };
     // From the south-west to the north-east and back, through the wall's door, round the
     // house, past the platform; and from the hills to the room's floor.
@@ -138,6 +141,7 @@ fn a_navigator_walks_a_body_along_a_long_way_across_the_tiles() {
     let nav = TiledNav {
         tiles: &tiles,
         land: land(),
+        edges: 0.0,
     };
     let world = crate::testland::world();
     let on = |x: f32, y: f32| Vec3::new(x, y, (land().ground)(x, y).unwrap() + 24.0);

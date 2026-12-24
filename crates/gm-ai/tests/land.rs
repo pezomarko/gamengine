@@ -13,7 +13,7 @@ use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_land::noise::{ONE, ValueNoise};
 use gm_land::{Ground, LandWorld, Tile, make};
-use gm_nav::tiles::{Land, TiledNav, Tiles};
+use gm_nav::tiles::{EDGE_COST, Land, TiledNav, Tiles};
 
 /// What a chase and a return came to.
 #[derive(Debug)]
@@ -44,9 +44,11 @@ fn chase(world: &LandWorld, side: u32, post: Vec3, start: Vec2, away: Vec2, leas
         ground: &ground,
         places: &places,
     };
+    // A mind on land walks by the land's cost of an edge.
     let nav = TiledNav {
         tiles: &tiles,
         land,
+        edges: EDGE_COST,
     };
     // The post's tiles: as far as the leash, and a chase's margin past it.
     let hold = tiles.hold(&land, post, leash + CHASE_MARGIN);

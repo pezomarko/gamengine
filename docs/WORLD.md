@@ -784,6 +784,25 @@ director on land (it builds one whole grid at start and holds `NavGrid` for its 
 bot's walk over the wire, creatures placed on land, the client's click-to-walk on land
 (section 13).
 
+**As built: minds on land keep off an edge (2026-12-24, package WN1).** On land a way pays
+64 units more for each node it passes at an edge, one that a wall, a face or a drop takes a
+link from (`TiledNav::edges`, `EDGE_COST`), so that where the ground is wider than the way
+it keeps a cell off a drop; and a body standing where no floor is within two rings of cells
+(on a face too steep to stand on, in the air) starts its way from the floor it comes down
+to, the nearest within four cells, a body's height above it or 300 units below it
+(`floor_under`). Both are the tiles' alone: a map's grid, and the tiles with `edges` at 0
+(the tests' equal ways), cost what they did. Why (`/home/jrakic/.cache/gamengine/logs/WN1/`
+logs 17 to 19, picture `captures/WN1/tile-3-8-way84.png`): of 100 random ways on the pair one
+was walked for 625 s and not ended; in the benched pit of Quarry Hills' tile (3, 8) its way
+ran along the very top of the pit's face, the walker going up at 320 u/s left the ground at a
+crest and came down on the face (normal 0.50, no floor within two rings), from where the
+navigator had no way and pushed it into the face until it slid back to the pit's floor, and
+again. With both rules it walks that way to its end, and so do all 100 (section 11).
+Rejected: a navigator that slows over a crest (it is a map's too, and steering on maps does
+not change); a rule that a straight line keeps half a body from an edge (the way's nodes hug
+the face already, and a line between them is drawn over floor); the edge's cost on the
+map's grid (a map's ways would move).
+
 ## 8. Drawing
 
 Land is drawn by tile, distance and frustum, in levels of detail with skirts, with a light

@@ -39,6 +39,7 @@ fn the_tiles_are_the_whole_flood_s_nodes_and_links() {
     let nav = TiledNav {
         tiles: &tiles,
         land: land(),
+        edges: 0.0,
     };
     let mut seen = nav.seen();
     // Every node of the whole flood is a node of its tile, over the same centre; and each tile
@@ -136,6 +137,7 @@ fn a_tile_built_before_or_after_its_neighbour_makes_the_same_joins() {
         .map(|tiles| TiledNav {
             tiles,
             land: land(),
+            edges: 0.0,
         })
         .collect();
     let mut seens: Vec<Seen> = navs.iter().map(|n| n.seen()).collect();
@@ -184,6 +186,7 @@ fn a_way_across_the_tiles_is_as_long_as_the_whole_grid_s() {
     let nav = TiledNav {
         tiles: &tiles,
         land: land(),
+        edges: 0.0,
     };
     let n = whole.len() as u32;
     let (mut found, mut none) = (0, 0);
@@ -233,6 +236,7 @@ fn a_tile_is_built_when_asked_for_kept_while_held_and_dropped_after() {
     let nav = TiledNav {
         tiles: &tiles,
         land: land(),
+        edges: 0.0,
     };
     assert_eq!(tiles.in_use().0, 0);
     // A point well inside a tile asks for that tile alone.
