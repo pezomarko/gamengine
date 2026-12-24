@@ -222,7 +222,7 @@ started $town_pid "the town" "$tmp/town.log"
 # (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
 GM_BOT_PASSWORD=walker-password "${hub[@]}" --bot-accounts walker@bots.test > "$tmp/mark.log" 2>&1 \
   || { show "$tmp/mark.log"; echo "FAIL: the walker's account was not made"; exit 1; }
-target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-password --register --character Walker \
+target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-password --character Walker \
   --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold --maps-dir assets/maps/built > "$tmp/walker.log" 2>&1 &
 pids+=("$!")
 # What the operator does for a character made by a client: a place before the smith, facing

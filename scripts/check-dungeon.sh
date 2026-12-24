@@ -195,14 +195,14 @@ for who in "owner owner-000@bots.test,owner-001@bots.test,owner-002@bots.test" "
   GM_BOT_PASSWORD="${who%% *}-password" target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" \
     --bot-accounts "${who#* }" > "$tmp/mark.log" 2>&1 || { tail -5 "$tmp/mark.log"; echo "FAIL: the bots' accounts were not made"; exit 1; }
 done
-target/release/gm-bot "${hub[@]}" --user 'owner-{i}@bots.test' --password owner-password --register \
+target/release/gm-bot "${hub[@]}" --user 'owner-{i}@bots.test' --password owner-password \
   --character 'Avatar{i}' --builds "$RECRUITS" --bots 3 --zone dungeon --list-for-hire "$PRICE" \
   --secs 0 > "$tmp/owners.log" 2>&1 || { tail -5 "$tmp/owners.log"; echo "FAIL: the owners could not list"; exit 1; }
 equal "$(plain "$tmp/owners.log" | sed -n 's/^hub bots=3 completed=\([0-9]*\).*/\1/p')" 3 "avatars listed in the tavern"
 
 leader=("${hub[@]}" --user leader@bots.test --password leader-password --character Leader --builds blade)
 # The keep is locked to a character without the trial.
-if target/release/gm-bot "${leader[@]}" --register --zone keep --secs 2 --behaviour hold > "$tmp/keep-before.log" 2>&1; then
+if target/release/gm-bot "${leader[@]}" --zone keep --secs 2 --behaviour hold > "$tmp/keep-before.log" 2>&1; then
   fail "the keep let in a character that has not felled the Warden"
 elif grep -q "locked: pass one of warden" "$tmp/keep-before.log"; then
   ok "the keep is locked until the Warden has fallen"

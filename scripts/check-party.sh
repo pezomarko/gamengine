@@ -163,7 +163,7 @@ for who in "owner owner-000@bots.test,owner-001@bots.test,owner-002@bots.test" "
 done
 # Three owners list an avatar each in the tavern and stay away.
 HIRE=150
-"${bot[@]}" --bots 3 --user 'owner-{i}@bots.test' --password owner-password --register \
+"${bot[@]}" --bots 3 --user 'owner-{i}@bots.test' --password owner-password \
   --character 'Avatar{i}' --builds "$RECRUITS" --zone town --list-for-hire $HIRE --secs 0 > "$tmp/owners.log" 2>&1 \
   || { show "$tmp/owners.log"; echo "FAIL: the owners could not list"; exit 1; }
 equal "$(plain "$tmp/owners.log" | sed -n 's/^hub bots=3 completed=\([0-9]*\).*/\1/p')" 3 "avatars listed in the tavern"
@@ -193,16 +193,16 @@ books() { # label, coin that moved in trades, hires
 }
 if [[ "${QUICK:-}" == 1 ]]; then
   KILL=0
-  "${bojan[@]}" --register --zone town --secs 2 --behaviour hold > "$tmp/bojan-town.log" 2>&1 \
+  "${bojan[@]}" --zone town --secs 2 --behaviour hold > "$tmp/bojan-town.log" 2>&1 \
     || { show "$tmp/bojan-town.log"; echo "FAIL: the one in the town could not be made"; exit 1; }
 else
   # 3. Two people (bots) in the town: one asks the other into a party, the other joins
   #    (the one who invites asks every five seconds until it is in a party: three
   #    chances in its stay, the first of them a second after the other came).
-  "${bojan[@]}" --register --zone town --secs 18 --behaviour hold --sociable > "$tmp/bojan-town.log" 2>&1 &
+  "${bojan[@]}" --zone town --secs 18 --behaviour hold --sociable > "$tmp/bojan-town.log" 2>&1 &
   bojan_pid=$!; pids+=("$bojan_pid")
   sleep 1
-  "${ana[@]}" --register --zone town --secs 16 --behaviour hold --invite Bojan > "$tmp/ana-town.log" 2>&1 \
+  "${ana[@]}" --zone town --secs 16 --behaviour hold --invite Bojan > "$tmp/ana-town.log" 2>&1 \
     || { show "$tmp/ana-town.log"; fail "the one who invites did not finish its stay in the town"; }
   wait $bojan_pid || { show "$tmp/bojan-town.log"; fail "the one who joins did not finish its stay in the town"; }
   equal "$(party_of "$tmp/ana-town.log" first)" "Ana,Bojan" "the party as the one who invited was told it (it leads)"
