@@ -187,7 +187,9 @@ fn replay_event(ev: &ZoneEvent) -> Option<gm_replay::Event> {
             absorbed,
         },
         ZoneEvent::Killed { victim, killer, .. } => Event::Killed { victim, killer },
-        ZoneEvent::Parried { defender, attacker } => Event::Parried { defender, attacker },
+        ZoneEvent::Parried {
+            defender, attacker, ..
+        } => Event::Parried { defender, attacker },
         ZoneEvent::GuardBroken { defender: id, .. } => Event::GuardBroken(id),
         ZoneEvent::Respawned(id) => Event::Respawned(id),
         ZoneEvent::ProjectileSpawned {

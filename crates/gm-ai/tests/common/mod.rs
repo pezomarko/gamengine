@@ -34,6 +34,8 @@ pub struct Outcome {
     /// Encounters cleared, in order, with the seconds each took.
     pub cleared: Vec<(String, u32)>,
     pub resets: u32,
+    /// Items the commander used up (the bystander's kits).
+    pub kits_used: u32,
     pub party_deaths: u32,
     /// Hits by the party on the party.
     pub friendly_hits: u32,
@@ -41,6 +43,11 @@ pub struct Outcome {
     pub trials: Vec<(String, bool, String)>,
     /// What the ledger said of the commander at each trial judged, by the trial's key.
     pub standings: Vec<(String, Standing)>,
+    /// What it says of the commander in the last fight, when that was still on at the end.
+    pub unfinished: Option<Standing>,
+    /// What it said of the commander in the last fight each time that fight was lost (the
+    /// encounter reset), a quarter of a second before at the most.
+    pub lost: Vec<Standing>,
     /// Health the boss of the last objective had left.
     pub boss_health: i32,
     /// Simulated seconds until the raider was done, or the time ran out.
@@ -88,6 +95,8 @@ pub struct Setup<'a> {
     pub fights: bool,
     /// The commander walks into the fight and does nothing there (`Raider::stands`).
     pub stands: bool,
+    /// A manner of taking part without attacking (`gm_ai::Manner`); `Leads` for none.
+    pub manner: gm_ai::Manner,
     pub seed: u64,
     pub max_secs: u32,
     /// Override the health of the last post's creature (tuning runs).
@@ -198,7 +207,21 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     if let Some(worn) = &worn {
         zone.set_worn(commander, worn.clone());
     }
+    if setup.manner == gm_ai::Manner::Sips {
+        // The bystander who drinks has a full stack of kits on its bar's first cell.
+        // (items.toml `kit`: five to a stack, each heals 30.)
+        zone.set_stacks(
+            commander,
+            &[("kit".to_string(), 5, Some(30))],
+            &[Some("kit".to_string())],
+        );
+    }
     let mut director = Director::new(&mut zone, world, setup.map, &[spawn], &setup.posts, seed);
+    // The measure of the holding rule tries other windows (COMPANIONS.md 11).
+    let ms = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
+    if let (Some(gap), Some(sustain)) = (ms("GM_HOLD_GAP_MS"), ms("GM_HOLD_SUSTAIN_MS")) {
+        director.hold_ms = (gap, sustain);
+    }
     for (i, name) in squad.iter().enumerate() {
         let id = director.add_companion(
             &mut zone,
@@ -233,6 +256,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     );
     raider.fights = setup.fights;
     raider.stands = setup.stands;
+    raider.manner = setup.manner;
     raider.split = setup.split;
     let mut leaders = vec![(commander, raider)];
     if let Some(ally) = setup.ally {
@@ -260,7 +284,8 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             setup.yaw,
             objectives(&director.nav, spawn, &posts),
         );
-        raider.fights = setup.fights;
+        // Beside somebody who takes part without attacking, the second one fights.
+        raider.fights = setup.fights || setup.manner != gm_ai::Manner::Leads;
         raider.stands = setup.stands;
         raider.split = setup.split;
         leaders.push((second, raider));
@@ -274,6 +299,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
     let mut spent = Duration::ZERO;
     let hz = RATE.hz();
     let mut done_at: Option<u32> = None;
+    let mut live: Option<Standing> = None;
     for t in 0..max_secs * hz {
         let now = t as f32 / hz as f32;
         let kind = |id: EntityId| match director.kind_of(id) {
@@ -350,6 +376,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                         "[{now:6.1}s] {attacker} hit {target} for {amount} ({kind:?}, {absorbed} absorbed), {hp} left"
                     );
                 }
+                ZoneEvent::ItemUsed { id, .. } if *id == commander => out.kits_used += 1,
                 ZoneEvent::Killed { victim, killer, .. } => {
                     let who = director.kind_of(*victim);
                     if !matches!(who, BodyKind::Creature { .. }) {
@@ -367,6 +394,11 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
         spent += t0.elapsed();
         if let Some(ledger) = director.ledger(&last.encounter) {
             out.parties = out.parties.max(ledger.parties().len());
+            // The commander's standing in the last fight, as it goes (a fight that is
+            // lost has no verdict: this is what the ledger said when it ended).
+            if t % 16 == 0 {
+                live = ledger.standing(commander, 0);
+            }
         }
         for ev in director.events.drain(..) {
             match ev {
@@ -376,7 +408,12 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     }
                     match state {
                         EncounterState::Cleared { secs } => out.cleared.push((name, secs)),
-                        EncounterState::Reset => out.resets += 1,
+                        EncounterState::Reset => {
+                            out.resets += 1;
+                            if name == last.encounter {
+                                out.lost.extend(live.take());
+                            }
+                        }
                         EncounterState::Engaged => {}
                     }
                 }
@@ -480,6 +517,12 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
             break;
         }
     }
+    // The last fight not won when the time ran out: what the ledger says of the
+    // commander in it now.
+    out.unfinished = director
+        .ledger(&last.encounter)
+        .and_then(|l| l.standing(commander, 0));
+
     out.boss_health = zone.player(boss).map_or(0, |p| p.health);
     out.minds_us = spent.as_secs_f64() * 1e6 / out.ticks.max(1) as f64;
     out
