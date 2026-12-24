@@ -20,6 +20,8 @@ struct VsIn {
     @location(4) row1: vec4<f32>,
     @location(5) row2: vec4<f32>,
     @location(6) light: vec4<f32>,
+    // rgb: what the model's dyed cloth is dyed; w: 1 when it is.
+    @location(7) dye: vec4<f32>,
 };
 
 struct VsOut {
@@ -30,6 +32,7 @@ struct VsOut {
     @location(1) front: vec3<f32>,
     @location(2) back: vec3<f32>,
     @location(3) fog: f32,
+    @location(4) @interpolate(flat) dye: vec4<f32>,
 };
 
 // Half-lambert against the pass's key, the side it does not reach in the fill's colour:
@@ -55,6 +58,7 @@ fn vs_main(in: VsIn) -> VsOut {
     out.front = in.light.rgb * lit(n);
     out.back = in.light.rgb * lit(-n);
     out.fog = fog_at(world, globals.eye.xyz, globals.params.y);
+    out.dye = in.dye;
     return out;
 }
 
@@ -63,5 +67,14 @@ fn fs_main(in: VsOut, @builtin(front_facing) facing: bool) -> @location(0) vec4<
     let albedo = textureSample(atlas, atlas_sampler, in.uv);
     if (albedo.a < 0.5) { discard; }
     let shade = select(in.back, in.front, facing);
-    return vec4<f32>(mix(albedo.rgb * shade, globals.fog_color.rgb, in.fog), 1.0);
+    var paint = albedo.rgb;
+    if (in.dye.w > 0.5) {
+        // A stall's banners are the one pure red of its atlas (in linear light nothing
+        // else of it is past nine tenths red over green): they take the stall's colour,
+        // their folds kept.
+        let red = (albedo.r - albedo.g) / max(albedo.r, 0.001);
+        let cloth = clamp((red - 0.9) * 15.0, 0.0, 1.0);
+        paint = mix(paint, in.dye.rgb * min(albedo.r * 3.0, 1.0), cloth);
+    }
+    return vec4<f32>(mix(paint * shade, globals.fog_color.rgb, in.fog), 1.0);
 }

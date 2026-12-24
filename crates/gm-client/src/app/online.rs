@@ -2047,11 +2047,22 @@ impl App {
     /// While somebody stands behind the counter (the owner, usually), that body is the
     /// keeper; the stand-in is drawn when the tile is empty.
     fn stalls_in_sight(&mut self, seen: &Seen) {
+        let mut stands = Vec::new();
         let Some(o) = self.online.as_ref() else {
+            if let Some(a) = self.active.as_mut() {
+                a.renderer.scenery.extras = stands;
+            }
             return;
         };
         for stall in &o.stalls {
-            stall_boxes(stall, &mut self.scene.entities);
+            // The pack's model where the adapter draws it; else the boxes.
+            let stand = stall_stand(stall);
+            let scenery = self.active.as_ref().map(|a| &a.renderer.scenery);
+            if scenery.is_some_and(|s| s.shows(stand.model, stand.at, stand.scale, seen.camera)) {
+                stands.push(stand);
+            } else {
+                stall_boxes(stall, &mut self.scene.entities);
+            }
             let at = Vec3::from(stall.pos);
             let attended = self
                 .scene
@@ -2077,6 +2088,9 @@ impl App {
                 keeper.off = off_prop(content, self.active.as_mut(), props, look);
                 self.scene.bodies.push(keeper);
             }
+        }
+        if let Some(a) = self.active.as_mut() {
+            a.renderer.scenery.extras = stands;
         }
     }
 

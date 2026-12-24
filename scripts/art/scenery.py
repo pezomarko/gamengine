@@ -191,6 +191,35 @@ def signpost():
     return parts
 
 
+def sign_arm():
+    """One pointed board on edge, reaching along the model's +X from a post at the origin:
+    a town's signpost is a `sign_post` and one of these a place it names, each turned the
+    way its place lies (the board is 40 units by 10, the size the words are drawn at)."""
+    outline = [(0.0, -0.15), (1.03, -0.15), (1.25, 0.0), (1.03, 0.15), (0.0, 0.15)]
+    # (Blender's -Y is the model's +X.)
+    return [prism(outline, -0.025, 0.025, WOOD, turn=(90, 0, -90), move=(0.0, -0.07, 0.15))]
+
+
+def rack_long():
+    """The Yard's long rack: a beam on the ground, three posts and two rails 180 units
+    long, and what a newcomer may try leaning on them: blades, axes and staves."""
+    half = 2.8125
+    parts = [box((-half, -0.125, 0.0), (half, 0.125, 0.375), WOOD_DARK)]
+    for x in (-half, -0.125, half - 0.25):
+        parts.append(box((x, -0.125, 0.375), (x + 0.25, 0.125, 2.625), WOOD_DARK))
+    for z in (1.125, 2.0):
+        parts.append(box((-half, -0.03, z), (half, 0.09, z + 0.19), WOOD))
+    bays = [-2.35, -1.95, -1.55, -1.15, -0.75, -0.35, 0.35, 0.75, 1.15, 1.55, 1.95, 2.35]
+    for i, x in enumerate(bays):
+        if i % 3 == 0:
+            parts.append(kit('fp:Sword_Bronze', turn=(163, 0, 0), move=(x, -0.13, 1.42)))
+        elif i % 3 == 1:
+            parts.append(cylinder(0.045, 0.375, 2.72, WOOD, n=6, at=(x, -0.17), r1=0.035))
+        else:
+            parts.append(kit('fp:Axe_Bronze', scale=1.3, turn=(-17, 0, 0), move=(x, -0.3, 0.9)))
+    return parts
+
+
 def campfire():
     """A ring of stones, a bed of ash and five logs leaning together. The fire is the
     map's (`gm_flame`)."""
@@ -249,6 +278,7 @@ def recipes():
         box((-0.62, -0.26, 0.55), (0.62, 0.26, 1.1), STRAW),
         kit('fp:Shield_Wooden', scale=1.35, move=(0.0, -0.25, 0.62)),
     ])
+    model('rack_long', rack_long(), origin=(0.0, 0.0, 0.0))
     model('bench', 'fp:Bench')
     # Post centres 2 m apart: lengths stand end to end at 64 units, sharing a post.
     model('fence', kit('mv:Prop_WoodenFence_Single', scale=(2.0 / 1.94, 1.0, 1.0)))
@@ -264,6 +294,11 @@ def recipes():
         kit('mv:Roof_RoundTile_2x1', centre=True, scale=(0.56, 1.36, 0.4), turn=(0, 0, 90), move=(0.0, 0.0, 2.16)),
     ], origin=(0.0, 0.0, 0.0), triangles=3000, texture=512, hero=True)
     model('signpost', signpost(), origin=(0.0, 0.0, 0.0))
+    # A signpost of any number of arms, each its own way: the town's (LOOK.md 17).
+    model('sign_post', [box((-0.09, -0.09, 0.0), (0.09, 0.09, 3.0), WOOD_DARK),
+                        cylinder(0.14, 3.0, 3.1, WOOD_DARK, n=4, r1=0.02, turn=(0, 0, 45))],
+          origin=(0.0, 0.0, 0.0))
+    model('sign_arm', sign_arm(), origin=(0.0, 0.0, 0.0))
     model('cart', 'mv:Prop_Wagon', triangles=3000, texture=512, hero=True)
     model('lantern_post', [
         box((-0.07, -0.07, 0.0), (0.07, 0.07, 3.16), WOOD_DARK),

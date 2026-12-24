@@ -246,6 +246,54 @@ boxes = [
   { solid = "shadowed", mins = [-3, -3, 0], maxs = [3, 3, 88] },
 ]
 
+[sign_post]
+source = ["mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the town's signposts: the post alone, a `sign_arm` at it for each place it names"
+triangles = 24
+texture = 256
+bytes = 9053
+etc_bytes = 5958
+cutout = false
+mins = [-4, -4, 0]
+maxs = [4, 4, 100]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-3, -3, 0], maxs = [3, 3, 96] },
+]
+
+[sign_arm]
+source = ["mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a signpost's arm: a board of 40 by 10 on edge, from 2 units off the post's axis along +X, the origin at its foot; a `gm_sign` at the same post with the same angle is its words"
+triangles = 16
+texture = 256
+bytes = 18893
+etc_bytes = 18179
+cutout = false
+mins = [2, -1, 0]
+maxs = [43, 1, 10]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [2, -1, 0], maxs = [42, 1, 10] },
+]
+
+[rack_long]
+source = ["fp:Axe_Bronze", "fp:Sword_Bronze", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "the Yard's practice ground, behind its `gm_rack`; 180 units along Y, the weapons lean on its +X side"
+triangles = 1477
+texture = 256
+bytes = 70631
+etc_bytes = 68244
+cutout = false
+mins = [-6, -90, 0]
+maxs = [15, 90, 88]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-4, -90, 0], maxs = [4, 90, 84] },
+]
+
 [cart]
 source = ["mv:Prop_Wagon"]
 licence = "CC0-1.0"
