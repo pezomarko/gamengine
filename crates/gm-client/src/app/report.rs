@@ -141,6 +141,21 @@ impl App {
             " yaw={:.0} pos={:.0},{:.0},{:.0} touch={} axes={:.2},{:.2}",
             self.sim.yaw, pos.x, pos.y, pos.z, self.pointer.fingers.seen as u8, axes.0, axes.1
         ));
+        // The world's tiles (CONTENT.md 15; in a browser WEB.md 4.1): the files the map
+        // in front asked for and those that are here, the level above the base chain
+        // among them, and what came over the network this session.
+        let art = crate::art::progress();
+        line.push_str(&format!(
+            " art_wanted={} art_here={} art_hi={} art_wanted_bytes={} art_here_bytes={} art_net_bytes={} art_fraction={:.2} art_done={}",
+            art.wanted,
+            art.arrived,
+            art.arrived_hi,
+            art.wanted_bytes,
+            art.arrived_bytes,
+            art.fetched_bytes,
+            art.fraction(),
+            art.done() as u8
+        ));
         #[cfg(target_arch = "wasm32")]
         line.push_str(&format!(
             " wasm_memory_bytes={} first_frame_ms={:.0}",

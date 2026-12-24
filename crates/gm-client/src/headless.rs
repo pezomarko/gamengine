@@ -42,6 +42,14 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     let gpu = Gpu::new(&instance, None, opts.software, opts.texture_format)?;
     let (w, h) = (opts.width.max(1), opts.height.max(1));
     let mut renderer = Renderer::new(&gpu, FORMAT, &mesh, (w, h));
+    let bundle = crate::install_root()
+        .join(&opts.assets)
+        .join(crate::content::DIR);
+    if !opts.no_scenery {
+        renderer
+            .scenery
+            .set_map(&gpu, &bsp, &bundle.to_string_lossy());
+    }
     let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, None)?;
     let mut content = crate::content::Content::load(&crate::install_root().join(&opts.assets));
     content.prefer(gpu.wanted);
@@ -259,6 +267,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     if let Some(line) = parts.line(process_cpu_ms() - process_ms_before) {
         println!("{line}");
     }
+    crate::stats::print_bench_scenery(&renderer);
     print_bench_avatars(&report, &avatars, &renderer);
     Ok(())
 }
@@ -276,6 +285,7 @@ fn clone_for_replay(o: &Options) -> Options {
         bench_frames: o.bench_frames,
         headless: o.headless,
         software: o.software,
+        no_scenery: o.no_scenery,
         width: o.width,
         height: o.height,
         screenshot: o.screenshot.clone(),
