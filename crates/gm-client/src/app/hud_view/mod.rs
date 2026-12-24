@@ -34,7 +34,7 @@ pub(super) fn order_name(order: &Order) -> &'static str {
 }
 
 /// The HUD of one frame (COMPANIONS.md 6): the own bars, the squad panel, the creature
-/// being fought and the messages in every viewport.
+/// being fought in every viewport.
 /// What the HUD draws besides the own bars: the squad's health, the creature being
 /// fought, and the scale it is all drawn at.
 pub(crate) struct HudView<'a> {
@@ -127,8 +127,8 @@ pub(crate) fn project(view_proj: glam::Mat4, size: (f32, f32), point: Vec3) -> O
 /// The HUD of one frame (COMPANIONS.md 6, LOOK.md 3): a finger's controls, the hurt
 /// edge, the names and the numbers over the bodies, the aim and the combo; then, while
 /// a zone is played, the gun's crosshair and magazine, the own portrait and bars, the
-/// hotbar with the statuses over it, the squad and the party, the creature fought and
-/// the messages. All on the first layer, in call order: a screen's plates (the same
+/// hotbar with the statuses over it, the squad and the party and the creature fought.
+/// All on the first layer, in call order: a screen's plates (the same
 /// layer, drawn after) cover it, as they covered the bars before there were layers.
 pub(crate) fn build_hud(hud: &mut Hud, online: Option<&Online>, vp: glam::Mat4, view: HudView<'_>) {
     let HudView {
@@ -170,7 +170,7 @@ pub(crate) fn build_hud(hud: &mut Hud, online: Option<&Online>, vp: glam::Mat4, 
     let _ = time;
     y = hud_squad(hud, o, squad_view, s, line, y);
     hud_party(hud, party, s, line, skinned, y);
-    hud_target_and_messages(hud, o, target, s, line, w);
+    hud_target(hud, o, target, s, line, w);
 }
 
 /// What the ladder asks next (SKILLS.md 5), until the Essence wakes.

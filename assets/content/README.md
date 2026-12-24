@@ -116,7 +116,7 @@ with `gm_creature` entities.
 | Key | Body | Health | Kit | Sight / leash | Back after | Drops |
 |---|---|---|---|---|---|---|
 | sentinel | striker, water | 120 | sword, crossbow, parry; overhead, dash | 700 / 900 | 600 s | nothing |
-| warden (boss) | colossus, ground | 1,500 (stagger 400) | maul, stone_throw; quake, stomp | 900 / 1,100 | 120 s | 3 components (standard: core/iron, frame/ash, catalyst/basalt; top: core/dragonbone, frame/whalebone, catalyst/basalt), 30 silver |
+| warden (boss) | colossus, ground | 1,500 (stagger 400) | maul, stone_throw; quake, stomp | 900 / 1,100 | 120 s | 3 components (standard: core/iron, frame/ash, catalyst/basalt; top: core/dragonbone, frame/whalebone, catalyst/basalt), 2 silver (the party's; 30 until 2026-12-24) |
 | dummy (`still`) | colossus, ground | 500 | nothing it uses | — | 5 s | nothing |
 | yard_master | striker | 30 | drill, kick | 220 / 320 | 5 s | nothing |
 | shieldbearer | striker, ground | 160 | mace, shield_bash, shield_wall | 400 / 700 | 600 s | nothing |
@@ -149,7 +149,10 @@ link, `build` writes `assets/built/content/` (committed), `report` lists it all.
 (ECONOMY.md 4). `gm_content::items` validates it: materials are `layer/name`, only catalysts
 carry an element, every template takes a core and a frame, and the best possible craft of any
 template gives at most 250 per mille over a standard item (PLAN.md 0). The hub refuses crafts
-of templates that are not in this file. Thirty-four templates since content v14 (2026-10-14,
+of templates that are not in this file. Its `[[forge]]` rows are the forge's fee by the made
+thing's tier (ITEMS.md 6.6, since 2026-12-24: 1, 2, 5, 10, 50 and 100 silver for a craft's edge
+up to 20, 40, 60, 90, 140 and 250), and the coin a stage pays and a new character's purse are
+`journey.toml`'s: all of it at the scale of ECONOMY.md 12.1. Thirty-four templates since content v14 (2026-10-14,
 EQUIPMENT.md 10.8: six places): twelve weapons a preset or a custom build swings, the
 crossbow, the musket and the pistol, six armours over three body places (the ranger's
 jerkin, hood and trousers, the peasant's robe, the knight's helm, barbute and great helm),

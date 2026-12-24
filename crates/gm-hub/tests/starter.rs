@@ -23,6 +23,10 @@ use gm_net::transport::{Identity, hub_server_config};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "starter-test-secret";
+/// The purse a new character arrives with, in silver (journey.toml `[start]`): none since
+/// 2026-12-24 (ECONOMY.md 12.1: nothing is given for making a character; an account makes
+/// ten for nothing, and a purse at creation is coin for clicking). It was 20.
+const PURSE: i64 = 0;
 
 /// The tests share one database: one at a time.
 static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -340,7 +344,7 @@ async fn a_new_body_arrives_armed_dressed_and_with_a_purse() {
             .await;
             assert_eq!(
                 owns(&econ, c.id).await,
-                (20, want.clone()),
+                (PURSE, want.clone()),
                 "{body} {mode:?}"
             );
             // The list the player sees and the reading the zone is given say the same.
@@ -404,7 +408,7 @@ async fn the_starter_is_granted_once() {
     assert_eq!(given.iter().filter(|g| **g == both).count(), 1, "{given:?}");
     let rest = given.iter().filter(|g| **g == Granted::default()).count();
     assert_eq!(rest, 7, "{given:?}");
-    let has = (20, all(TABLE[2].2, true));
+    let has = (PURSE, all(TABLE[2].2, true));
     assert_eq!(owns(&econ, id).await, has);
 
     // Made through the hub, then entered again and again.
@@ -413,7 +417,7 @@ async fn the_starter_is_granted_once() {
     let (client, session) = account(&stand, "again").await;
     let pick = choice(&cfg.content, "whelp", Mode::Action);
     let c = create(&client, session, "Wren", BuildChoice::Body(pick)).await;
-    let has = (20, all(TABLE[6].1, false));
+    let has = (PURSE, all(TABLE[6].1, false));
     for _ in 0..3 {
         enter(&client, session, c.id, &town).await;
         assert_eq!(owns(&econ, c.id).await, has);
@@ -453,7 +457,8 @@ async fn the_audit_is_sound_after_a_starter() {
     let supply = econ.supply().await.unwrap();
     assert_eq!(
         (supply.created, supply.circulating, supply.burned),
-        (160, 160, 0)
+        (0, 0, 0),
+        "eight kits and not a silver made"
     );
     let count = |sql: &'static str| {
         let pool = db.pool().clone();
@@ -470,8 +475,9 @@ async fn the_audit_is_sound_after_a_starter() {
         count(moves).await,
         count("select count(*) from items").await
     );
-    let ledger = "select count(*) from coin_ledger where reason = 'starter' and amount = 20";
-    assert_eq!(count(ledger).await, 8);
+    // No coin with a kit: the ledger has no row of it, for any of the eight.
+    assert_eq!(i64::from(cfg.content.start.purse), PURSE);
+    assert_eq!(count("select count(*) from coin_ledger").await, 0);
 
     // A full bag: nothing, and still owed; with room, all of it.
     let id = from_before(&db, &cfg.content, "Full", "elder", Mode::Rpg).await;
@@ -485,7 +491,7 @@ async fn the_audit_is_sound_after_a_starter() {
     econ.storage_deposit(id, held[0]).await.unwrap();
     let given = econ.grant_starter(id, &starter).await.unwrap();
     assert!(given.kit && !given.fps);
-    assert_eq!(econ.inventory(id).await.unwrap().0, 20);
+    assert_eq!(econ.inventory(id).await.unwrap().0, PURSE);
     assert_eq!(econ.audit().await.unwrap(), 0);
 }
 
@@ -575,7 +581,7 @@ async fn a_first_switch_to_fps_brings_the_musket_and_shot_once() {
         let things = econ.inventory(c.id).await.unwrap().1.len();
         assert_eq!(set_mode(&town, c.id, &build, Mode::Fps).await, after);
         let (coin, has) = owns(&econ, c.id).await;
-        assert_eq!((coin, has.len()), (20, things + 2), "{has:?}");
+        assert_eq!((coin, has.len()), (PURSE, things + 2), "{has:?}");
         assert!(has.contains(&"ball x30".to_string()), "{has:?}");
         // The shot gone and the style left and taken again: no more of it.
         let shot = "select i.id from items i join holders h on h.id = i.holder_id \
@@ -626,12 +632,12 @@ async fn the_hub_s_start_serves_the_characters_of_before_once() {
         serve(&db).await;
         assert_eq!(
             owns(&econ, bare).await,
-            (20, all(TABLE[0].1, false)),
+            (PURSE, all(TABLE[0].1, false)),
             "start {start}"
         );
         assert_eq!(
             owns(&econ, gun).await,
-            (20, all(TABLE[7].2, true)),
+            (PURSE, all(TABLE[7].2, true)),
             "start {start}"
         );
         assert_eq!(owns(&econ, bound).await, (0, vec![]), "start {start}");
@@ -639,7 +645,7 @@ async fn the_hub_s_start_serves_the_characters_of_before_once() {
         let has = ["sword (weapon)", "kit x5", "sword", "shield (off)"];
         assert_eq!(
             owns(&econ, rich).await,
-            (27, has.map(String::from).to_vec()),
+            (7, has.map(String::from).to_vec()),
             "start {start}"
         );
         assert_eq!(econ.audit().await.unwrap(), 0);

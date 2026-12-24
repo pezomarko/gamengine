@@ -323,7 +323,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
         .1;
     assert!((45..=300).contains(&warden), "the Warden took {warden} s");
     assert_eq!(b.loot, ["core/iron", "frame/ash", "catalyst/basalt"]);
-    assert_eq!(b.coin, 30);
+    assert_eq!(b.coin, 2);
     assert!(b.trials.iter().any(|t| t.0 == "warden" && t.1));
 
     // The database agrees: the drop is in the leader's inventory (first use of drops through
@@ -332,16 +332,18 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     let mut items = report.items.clone();
     items.sort();
     assert_eq!(items, ["catalyst/basalt", "core/iron", "frame/ash"]);
+    // (The journey's coin at the owner's scale of 2026-12-24, ECONOMY.md 12: the Warden
+    // drops 2 silver and the Hall pays 2; they were 30 and 20.)
     assert_eq!(
-        report.coin, 50,
-        "300 granted, 300 paid for hires, 30 dropped, 20 the Hall's pay (START.md 5)"
+        report.coin, 4,
+        "300 granted, 300 paid for hires, 2 dropped, 2 the Hall's pay (START.md 5)"
     );
     for step in ["antechamber", "gate", "hall", "warden"] {
         assert!(report.trials.iter().any(|t| t == step), "{step}");
     }
     // The drop's three parts and the Hall's kits in one stack.
     let (coin, held) = econ.inventory(leader).await.unwrap();
-    assert_eq!((coin, held.len()), (50, 4));
+    assert_eq!((coin, held.len()), (4, 4));
     assert!(held.iter().any(|i| i.template == "kit"));
     for &avatar in &avatars {
         let (coin, held) = econ.inventory(avatar).await.unwrap();
@@ -350,7 +352,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
     }
     let supply = econ.supply().await.unwrap();
     assert_eq!(supply.burned, 3 * PRICE * HIRE_BURN_PER_CENT / 100);
-    assert_eq!(supply.created, 3 * PRICE + 30 + 20);
+    assert_eq!(supply.created, 3 * PRICE + 2 + 2);
     assert_eq!(econ.audit().await.unwrap(), 0, "the ledger is sound");
     let secs_of = |name: &str| b.cleared.iter().find(|c| c.0 == name).unwrap().1;
     // The steps and the Warden's fall, each with its time, and no `rite` with them
@@ -402,7 +404,8 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
         .collect();
     assert_eq!(left, ["Salve", "Rime"]);
     let (coin, _) = econ.inventory(leader).await.unwrap();
-    assert_eq!(coin, 30, "no refund");
+    // (The 4 it had: this read 30 from before the Hall paid, and had not followed.)
+    assert_eq!(coin, 4, "no refund");
 
     dungeon.abort();
     keep.abort();

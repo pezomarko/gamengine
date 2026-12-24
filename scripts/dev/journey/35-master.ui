@@ -11,7 +11,7 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect "Town · Esc"
+expect #game.zone says "Town"
 sleep 1.5
 
 step the ring

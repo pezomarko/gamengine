@@ -111,7 +111,8 @@ started $town_pid "the town" "$tmp/town.log"
 BY_SMITH="-580,-32,25 180"
 AT_FORGE="-780,64,25 180"
 # (The operator adds to the purse a new character arrives with, journey.toml [start],
-# START.md 4, 2026-12-24.)
+# START.md 4, 2026-12-24: 2 silver at the owner's scale, so nearly all of the 3 gold is
+# the operator's. The smith's prices are the proof of concept's still, ECONOMY.md 12.)
 PURSE=300
 START_PURSE="$(awk '$1 == "purse" { print $3; exit }' assets/content/journey.toml)"
 [[ "$START_PURSE" =~ ^[0-9]+$ ]] || { echo "FAIL: journey.toml names no starter purse"; exit 1; }
@@ -184,7 +185,7 @@ EOS
   # 4. The shop: by the smith, E, iron and oak bought at the prices shown.
   { echo "$login"; cat <<'EOS'
 wait screen game
-expect "Blacksmith  E talk"
+expect #notice.prompt says "Smith"
 say shot by-the-smith
 sleep 2
 key E
@@ -232,7 +233,7 @@ EOS
   place Crafter "$AT_FORGE" || return
   { echo "$login"; cat <<'EOS'
 wait screen game
-expect "Forge  E craft"
+expect #notice.prompt says "Forge"
 say shot at-the-forge
 sleep 2
 key E
@@ -247,12 +248,12 @@ click #forge.part.frame_oak
 expect #forge.slot.frame says "Oak"
 expect "Makes: Sword"
 expect "Quality 40 of 250"
-expect "Fee 20 silver"
+expect "Fee 2 silver"
 say shot forge
 sleep 2
 click #forge.make
 expect "Forged: Sword. It is in your inventory."
-expect "You have 2 gold 60 silver"
+expect "You have 2 gold 78 silver"
 expect #forge.slot.core says "nothing"
 say shot forged
 sleep 2
@@ -270,18 +271,20 @@ EOS
   pid=$!; pids+=("$pid")
   n="$(shots "$tmp/forge.log" $pid at-the-forge forge forged inventory)"
   if wait $pid && /usr/bin/grep -aq '^ui-script: ok' "$tmp/forge.log"; then
-    ok "by script: the forge at the hearth, iron and oak put in by a click each, a sword of 40 for a fee of 20 silver forged, in the inventory ($n captures)"
+    ok "by script: the forge at the hearth, iron and oak put in by a click each, a sword of 40 for a fee of 2 silver forged, in the inventory ($n captures)"
   else
     show "$tmp/forge.log"; fail "the forge by script did not reach its end"; return
   fi
   quiet "$tmp/forge.log" "the desktop client, at the forge"
 
-  # 6. The books: 40 silver burned (15 + 5 + 20), nothing astray.
+  # 6. The books: 22 silver burned (15 + 5 for the parts, 2 the forge's fee: the standard's
+  #    tier, items.toml [[forge]], at the owner's scale of 2026-12-24, ECONOMY.md 12; the
+  #    fee was 20 and the sum 40), nothing astray.
   local line; line="$("${hub[@]}" --audit 2>/dev/null | /usr/bin/grep -a "^audit:" || true)"
   [[ -n "$line" ]] || { fail "the hub's audit said nothing"; return; }
   echo "$line"
   equal "$(echo "$line" | sed -n 's/.* unsound=\([0-9-]*\).*/\1/p')" 0 "balances that disagree with the ledger"
-  equal "$(echo "$line" | sed -n 's/.* burned=\([0-9]*\).*/\1/p')" 40 "silver burned by the smith and the forge"
+  equal "$(echo "$line" | sed -n 's/.* burned=\([0-9]*\).*/\1/p')" 22 "silver burned by the smith and the forge"
 }
 desktop
 echo "captures and logs: $tmp"

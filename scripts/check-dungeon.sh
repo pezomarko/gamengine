@@ -77,7 +77,9 @@ raid_checks() {
   atleast "$warden" "$MIN_CLEAR" "seconds the Warden took"
   atmost "$warden" "$MAX_CLEAR" "seconds the Warden took"
   equal "$(field "$line" loot)" "[$DROP]" "the drop"
-  equal "$(field "$line" coin)" 30 "the coin"
+  # (The Warden's coin: 2 silver, all of it the one leader's, at the owner's scale of
+  # 2026-12-24, ECONOMY.md 12; it was 30.)
+  equal "$(field "$line" coin)" 2 "the coin"
   # The ladder's three steps on the way and the Warden's fall: the leader fights, so each
   # is its own (START.md 5; gm-server/tests/dungeon.rs pins the same). Which role's trial
   # a fighting leader passes with them (the leader's, the striker's, none) is the fight's
@@ -153,7 +155,11 @@ fi
 
 # --online
 : "${GM_TEST_DATABASE_URL:?--online needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
-PRICE=10
+# A hire for a silver: the leader pays three of them out of the 4 silver its first run
+# leaves it (2 the Warden dropped, 2 the Hall's pay). Before the owner's scale of
+# 2026-12-24 (ECONOMY.md 12) a hire here was 10, of 50. (The tavern's burn, 30 per cent
+# rounded down, is nothing on one silver; the hub's own tests hold it at prices that burn.)
+PRICE=1
 hub_port=$((20000 + RANDOM % 20000)); zone_port=$((hub_port + 1)); keep_port=$((hub_port + 2))
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hub_port \
   --cert-out "$tmp/hub.der" --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" \
@@ -198,7 +204,7 @@ target/release/gm-bot "${leader[@]}" --zone dungeon --secs 420 --behaviour raid 
 raid_checks "$(plain "$tmp/run1.log" | grep '^raid ' | tail -1)" 0
 after1="$(plain "$tmp/run1.log" | grep '^character ' | tail -1)"
 echo "$after1"
-equal "$(field "$after1" coin)" 50 "silver in the inventory after the first kill (30 dropped, 20 the Hall's pay)"
+equal "$(field "$after1" coin)" 4 "silver in the inventory after the first kill (2 dropped, 2 the Hall's pay)"
 equal "$(field "$after1" items)" "[$DROP]" "components in the inventory"
 holds "$(field "$after1" trials)" "trials on the character" antechamber gate hall warden
 if [[ ",$(field "$after1" trials | tr -d '[]')," == *",rite,"* ]]; then fail "the Warden's fall wrote the rite"; else ok "no rite with the Warden's fall"; fi
@@ -215,7 +221,7 @@ raid_checks "$(plain "$tmp/run2.log" | grep '^raid ' | tail -1)" 3
 after2="$(plain "$tmp/run2.log" | grep '^character ' | tail -1)"
 echo "$after2"
 equal "$(field "$after2" squad)" "[Avatar000,Avatar001,Avatar002]" "the squad, by name"
-equal "$(field "$after2" coin)" 50 "silver after three hires of $PRICE and a second kill"
+equal "$(field "$after2" coin)" 3 "silver after three hires of $PRICE and a second kill (4 - 3 + 2: the Hall pays once)"
 equal "$(echo "$(field "$after2" items)" | tr ',' '\n' | wc -l)" 6 "components after two kills"
 
 # The trial opens the keep.
