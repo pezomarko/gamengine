@@ -117,7 +117,7 @@ since() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", b - a }'; }
 hp=$((20000 + RANDOM % 20000))
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
-  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --start-zone town \
+  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
   --web-listen 127.0.0.1:$((hp + 1)) --web-info-out "$tmp/hub-web.json" > "$tmp/hub.log" 2>&1 &
 hub_pid=$!; pids+=("$hub_pid")
 for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && break; kill -0 $hub_pid 2>/dev/null || break; sleep 0.1; done
@@ -189,7 +189,8 @@ for i in 1 2 3; do
   "${hub[@]}" --grant-item Keeper kit 2 > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "kits for the keeper"; }
   atleast "$(listings $((3 + i)))" $((3 + i)) "listings with stack $i of kits"
 done
-# What the operator does for a buyer made by a client: coin, and a place at the counter.
+# What the operator does for a buyer made by a client: coin, a place at the counter, and the
+# Yard behind it (nothing leaves a character before that, its coin neither).
 provide() { # character
   local out="" placed=0
   for _ in $(seq 1 50); do
@@ -200,6 +201,7 @@ provide() { # character
     sleep 0.2
   done
   [[ "$placed" == 1 ]] || { echo "$out" | tail -3; fail "$1 was not placed at the counter"; return 1; }
+  past_the_yard "$1" || { fail "$1 may not buy"; return 1; }
   "${hub[@]}" --grant-coin "$1" $((PURSE - START_PURSE)) > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for $1"; return 1; }
 }
 # What a buyer does once it stands in the game: looks, buys a sword and the kits, wears the

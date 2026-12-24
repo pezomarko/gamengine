@@ -1187,6 +1187,10 @@ to the client of the character they are about, and to nobody else.
   and a line of the zone says so in words. A body without a hub is told at once. It comes
   right before the old `Trial { key, name, passed, detail, secs }`, which is still sent
   (its sentence is what the client prints today; it goes when a client draws the result).
+  When a first pass is paid no coin because another character of the account had the
+  stage's (ECONOMY.md 9.2), `reward.coin` is 0 and `detail` is the sentence that names that
+  character (`said.stage_coin_had`), in the place of the shares: a card takes it from there.
+  Until a client draws one the zone says the same in a line of its own (`ChatFrom` from 0).
   `first`: the hub's answer: this report wrote the pass (always false for a failure and
   for a body without a hub). `own_part` (called `own_damage` until 2026-12-24; the same place on the
   wire): the candidate's own part: its own work (the damage it dealt, the healing it is

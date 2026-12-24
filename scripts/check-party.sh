@@ -126,7 +126,7 @@ hp=$((20000 + RANDOM % 20000))
 AWAY=75
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
-  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --start-zone town \
+  --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
   --party-away $AWAY --web-listen 127.0.0.1:$((hp + 1)) --web-info-out "$tmp/hub-web.json" > "$tmp/hub.log" 2>&1 &
 hub_pid=$!; pids+=("$hub_pid")
 for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && break; kill -0 $hub_pid 2>/dev/null || break; sleep 0.1; done
@@ -286,10 +286,11 @@ else
   [[ -n "$thing" ]] || { fail "the one in the town carries nothing from the dungeon"; thing="nothing"; }
 fi
 
-# What the operator does for a character made by a client: coin, and a place beside the
-# other.
+# What the operator does for a character made by a client: coin, a place beside the other,
+# and the Yard behind it (nothing leaves a character before that).
 provide() { # character
   place "$1" "$SPOT" || return 1
+  past_the_yard "$1" || { fail "$1 may not trade"; return 1; }
   "${hub[@]}" --grant-coin "$1" $PURSE > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "coin for $1"; return 1; }
 }
 # What a person does about other people, one line a step: a party, a party's line and a

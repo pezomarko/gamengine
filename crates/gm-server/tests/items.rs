@@ -608,6 +608,7 @@ async fn stand_up_with(
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
@@ -715,6 +716,11 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
     let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
     let buyer = Someone::new(hub_addr, &hub_cert, "Buyer", "blade").await;
     let far = Someone::new(hub_addr, &hub_cert, "Far", "blade").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: these are past it.)
+    for id in [smith.character, buyer.character, far.character] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
     let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
     // A hair above standing: a body exactly on the floor is in it, as far as a zone that
     // asks whether a saved place is still a place to stand can tell.
@@ -2166,6 +2172,13 @@ async fn the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
     let (_, has) = bran.inventory().await;
     let blade = has.iter().find(|i| i.template == "sword").unwrap().id;
     let direct = Economy::new(town.db.pool().clone());
+    // (The starter's own stays with it for good, ECONOMY.md 9.2: here it stands for a sword
+    // that was found, which can go.)
+    sqlx::query("update items set starter = false where id = $1")
+        .bind(blade)
+        .execute(town.db.pool())
+        .await
+        .unwrap();
     direct.storage_deposit(bran.character, blade).await.unwrap();
     assert_eq!(hand.ask_when_calm(ask(Mode::Action)).await, Ok(()));
     hand.until("the line about empty hands", |s| {
@@ -2199,7 +2212,11 @@ async fn a_full_bag_refuses_the_first_switch_in_a_sentence() {
         mode: Mode::Fps,
         ..choice.clone()
     }));
-    assert_eq!(hand.ask(fps).await, Err(w(W::SaidBuildNoRoomText).into()));
+    // The sentence names no number: how many places are wanted is one, two or more (a stack
+    // that is carried already takes the new ones up), and the refusal does not say.
+    let why = hand.ask(fps).await.unwrap_err();
+    assert_eq!(why, w(W::SaidBuildNoRoomText));
+    assert!(!why.contains("two"), "{why}");
     assert_eq!(bran.stored_build(&town.db).await, was);
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(told(&hand), "R", "nothing was applied, worn or shown");
@@ -2320,6 +2337,11 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
     } = stand_up(&url, false).await;
     let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
     let buyer = Someone::new(hub_addr, &hub_cert, "Buyer", "blade").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: these are past it.)
+    for id in [smith.character, buyer.character] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
     let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
     let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
     let (sin, cos) = grid.yaw.to_radians().sin_cos();

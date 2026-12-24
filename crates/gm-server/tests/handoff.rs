@@ -147,6 +147,7 @@ async fn login_zone_handoff_logout_round_trip() {
         key: HubKey::generate(),
         session_secs: 3600,
         auth_per_minute: 100.0,
+        accounts_per_day: 1000,
         econ_per_second: 1000.0,
         party_sweep: std::time::Duration::from_millis(300),
         party_away: std::time::Duration::from_secs(2),

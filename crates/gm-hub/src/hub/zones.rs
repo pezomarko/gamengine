@@ -122,6 +122,7 @@ pub(super) async fn trial(
         first: passed.first,
         paid: passed.paid,
         age_ms: passed.age_ms,
+        coin_went_to: passed.coin_went_to,
         gear,
     }))
 }

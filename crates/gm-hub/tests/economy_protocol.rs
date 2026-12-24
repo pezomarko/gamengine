@@ -151,6 +151,7 @@ async fn the_economy_over_the_wire() {
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 100.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
@@ -172,6 +173,11 @@ async fn the_economy_over_the_wire() {
     let other_zone = zone(addr, &cert, "elsewhere").await;
     let (smith_conn, smith_s, smith) = player(addr, &cert, &town, "town", "Smith").await;
     let (buyer_conn, buyer_s, buyer) = player(addr, &cert, &town, "town", "Buyer").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: both are past it.)
+    for id in [smith, buyer] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
 
     // The zone reports a boss kill: components to the smith, a small purse to the buyer.
     let grants = vec![

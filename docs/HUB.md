@@ -196,6 +196,16 @@ blocking pool behind a semaphore of 8 permits; a ninth concurrent `Register`/`Lo
 `Busy` rather than stalling the executor that carries the zones' heartbeats. `Register` and
 `Login` are rate limited per source address (a token bucket of 10 per minute).
 
+**Accounts a day (2026-12-24, ECONOMY.md 9.2).** Beside that bucket an address may **make** so
+many accounts in any 24 hours: `--accounts-per-day`, 5 unless told otherwise. What the journey
+pays it pays every account, and an account costs nothing. Only an account that was made counts
+(a name that is taken or that cannot be costs nothing), a login never does, and the refusal is
+a sentence (`Invalid`, `said.account_too_many`), not `Busy`: waiting a minute does not help.
+The times are kept in memory, so a hub that starts again counts from nothing; an address is
+the whole address (no stack listens on IPv6, where one house has a whole prefix of them). Peers
+on loopback are left out as they are of the two limiters below. `scripts/dev/play.sh` passes
+1000 on a stack for testing and leaves a public one the default; the gates pass 100000.
+
 **The zone secret and the limiters (2026-12-23).** The secret in `ZoneHello` is compared in a
 time that depends on the lengths only, and wrong ones are counted per source address: after
 five, that address's hellos are answered `Busy` unread, right secret or wrong, and one guess
@@ -461,17 +471,20 @@ it does not know goes on to the next: one stream, one notice.
   whose stage has not passed, or which wait for a fought stage before it; the body skill is
   never locked. `HubRequest::Trial` records the pass and, at the first pass of a stage's
   trial, pays the stage's reward in the same transaction (`Economy::pass_trial`: coin out of
-  the source under the reason `journey`, the stage's place on the journey as the
-  reference; kits onto the `kit` stack up to its cap; the stack of the firearm in hand
-  filled to its cap; a stack that would need a slot the inventory lacks is not paid; the
-  Essence's waking at the Warden's fall, while that lasts, is in it too). The reward is
+  the source under the reason `journey`, once an account (`journey_paid`), the stage's
+  place on the journey as the reference; the `kit` stack filled up to the reward's
+  `kits`; the stack of the firearm in hand filled to its cap; a stack that would need a slot
+  the inventory lacks is not paid; the Essence's waking at the Warden's fall, while that lasts, is in it too). The reward is
   paid only by the statement that inserted the row: a second report of the same pass pays
   nothing and keeps the faster time.
 - **A pass answered** (`HUB_VERSION` 28, 2026-12-24; review finding J-03). `Trial` is
-  answered `Passed(TrialPass { first, paid, gear })`: whether this report wrote the row,
-  what it paid, and, for a stage's trial of a character still playing in the reporting
+  answered `Passed(TrialPass { first, paid, coin_went_to, gear })`: whether this report wrote
+  the row, what it paid, the name of the account's other character that had the stage's coin when
+  this one is paid none for that (`coin_went_to`, `HUB_VERSION` 30, ECONOMY.md 9.2), and,
+  for a stage's trial of a character still playing in the reporting
   zone, the reading after it (the zone takes it from the answer, so its player is told
-  the verdict before what it opened; no separate notice is sent then). A character that
+  the verdict before what it opened; no separate notice is sent then). A second report
+  names it too. A character that
   has gone on to another zone has that zone told instead. The hub takes a `Trial` from
   the zone the character plays in **or was in last** (its place belongs to it, or it is in
   transit out of it): a pass in the moment of a leaving save or a handoff is a pass; any

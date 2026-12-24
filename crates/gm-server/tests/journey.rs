@@ -146,6 +146,7 @@ async fn stand_up() -> Option<Stand> {
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 1000.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: Duration::from_millis(300),
             party_away: Duration::from_secs(2),
@@ -583,6 +584,97 @@ async fn a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_told() {
         b.cleared
     );
     assert!(b.cleared.iter().any(|(name, _)| name == "yard"));
+}
+
+/// ECONOMY.md 9.2, end to end: the account's first character was paid the Yard's coin; its
+/// second beats the master, passes for the first time, has the second move, is paid no coin,
+/// and the verdict's sentence names the one who was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_second_character_passes_the_yard_and_is_told_who_had_its_coin() {
+    use gm_bot::{Behaviour, BotConfig, HubFlowConfig, run_hub_flow};
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let flow = |name: &str, register: bool, play: u64| HubFlowConfig {
+        hub: stand.hub_addr,
+        hub_cert_der: stand.hub_cert.clone(),
+        email: "two@example.test".into(),
+        password: "correct horse battery".into(),
+        register,
+        character: name.into(),
+        preset: "blade".into(),
+        zone: "town".into(),
+        travel_after: None,
+        travel_to: None,
+        maps_dir: Path::new(TOWN).parent().unwrap().into(),
+        bot: BotConfig {
+            name: String::new(),
+            seed: 7,
+            behaviour: Behaviour::Yard,
+            rate: TickRate::COMBAT,
+            run_ticks: 0,
+            build: None,
+            team: 0,
+            counter_pick: false,
+            travel_to: None,
+            travel_after_ticks: 0,
+            stall_tile: None,
+            aim: Default::default(),
+            report_after_ticks: 0,
+            say: None,
+            social: Default::default(),
+        },
+        play: Duration::from_secs(play),
+        list_for_hire: None,
+        sell_at: None,
+        trade_for: None,
+        hire: 0,
+    };
+    // (Presets, so a bot's account: HUB.md 2.1.)
+    bots::mark("two@example.test", "correct horse battery").await;
+    // The first passed as the hub's own books have it: the Yard, and its pay.
+    let first = run_hub_flow(flow("Novak", true, 0))
+        .await
+        .expect("it is made");
+    let econ = gm_hub::economy::Economy::new(stand.db.pool().clone()).with_ladder(&stand.content);
+    let paid = econ
+        .pass_trial(first.character, "yard", "town", 30, |_| None, |_| None)
+        .await
+        .unwrap();
+    assert!(paid.first && paid.paid.coin > 0, "{paid:?}");
+
+    let report = run_hub_flow(flow("Vesna", false, 60))
+        .await
+        .expect("it plays");
+    let b = &report.reports[0];
+    println!("{:.1} s, {:?}, {:?}", b.secs, b.results, b.trials);
+    assert_eq!(report.trials, [ARRIVAL, "yard"]);
+    assert_eq!(report.coin, 0);
+    let verdict = b
+        .results
+        .iter()
+        .find(|r| r.key == "yard")
+        .expect("a verdict");
+    assert!(verdict.passed && verdict.first, "{verdict:?}");
+    assert_eq!(verdict.reward, Default::default());
+    let said: Vec<&str> = b
+        .trials
+        .iter()
+        .filter(|(key, passed, _)| key == "yard" && *passed)
+        .map(|(_, _, detail)| detail.as_str())
+        .collect();
+    let named = "The coin for this went to Novak: a stage pays an account once.";
+    assert_eq!(said[0], named);
+    // And a line of the zone beside it, once, which today's client shows.
+    let lines = b
+        .heard
+        .iter()
+        .filter(|(from, text)| *from == 0 && text == named);
+    assert_eq!(lines.count(), 1, "{:?}", b.heard);
+    // A master beaten again is no first pass, and says nothing of coin.
+    assert!(!said[1..].contains(&named), "{said:?}");
+    assert_eq!(b.unlocked.len(), 1, "what the stage opens is its own");
 }
 
 /// The whole shipped content, the journey in it, is one control message with room to
@@ -1097,6 +1189,7 @@ mod reports {
             first,
             paid: PAID,
             age_ms,
+            coin_went_to: None,
             gear: None,
         }))
     }

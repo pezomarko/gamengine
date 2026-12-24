@@ -10,6 +10,7 @@ use std::time::Duration;
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
 use gm_core::matrix::Gear;
 use gm_hub_proto::protocol::{ESSENCE_FEE, Essence, Journey, PLACE_NAMES};
+use gm_words::{W, w};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
 
@@ -141,6 +142,10 @@ pub(crate) fn internal(e: sqlx::Error) -> EconError {
         // Migration 0009's trigger: a worn item was about to leave its wearer.
         if d.code().as_deref() == Some("GM001") {
             return EconError::State(WORN.into());
+        }
+        // Migration 0027's: a thing of the starter kit was about to leave its character.
+        if d.code().as_deref() == Some("GM002") {
+            return EconError::State(w(W::SaidStarterStaysText).into());
         }
         if matches!(d.code().as_deref(), Some("40P01" | "40001")) {
             return EconError::Busy;
@@ -454,6 +459,9 @@ async fn move_item_stacking(
     let holder: i64 = row.try_get("holder_id").map_err(internal)?;
     if holder != expect_from {
         return Err(EconError::Forbidden);
+    }
+    if expect_from != to && is_starter(tx, item).await? {
+        return Err(EconError::State(w(W::SaidStarterStaysText).into()));
     }
     if is_worn(tx, item).await? {
         return Err(EconError::State(WORN.into()));
@@ -901,6 +909,17 @@ pub(crate) async fn is_worn(tx: &mut Tx<'_>, item: i64) -> Result<bool, EconErro
         .await
         .map_err(internal)?
         .is_some())
+}
+
+/// Whether an item is a made thing of the starter kit, which stays with its character
+/// (ECONOMY.md 9.2). Asked with its holder locked.
+async fn is_starter(tx: &mut Tx<'_>, item: i64) -> Result<bool, EconError> {
+    let marked: Option<bool> = sqlx::query_scalar("select starter from items where id = $1")
+        .bind(item)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(internal)?;
+    Ok(marked == Some(true))
 }
 
 /// What an item may be made of (ECONOMY.md 10): one core and one frame, at most one
@@ -1994,6 +2013,7 @@ impl Economy {
 
     pub async fn storage_deposit(&self, character: i64, item: i64) -> Result<(), EconError> {
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, character).await?;
         let inv = character_holder(&mut tx, character).await?;
         let sto = storage_holder(&mut tx, character).await?;
         self.mv(&mut tx, item, inv, sto, "deposit", 0).await?;
@@ -2011,6 +2031,7 @@ impl Economy {
     /// Drop an item on the ground of a zone; it persists there (PLAN.md 5.1).
     pub async fn drop_item(&self, character: i64, item: i64, zone: &str) -> Result<(), EconError> {
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, character).await?;
         let inv = character_holder(&mut tx, character).await?;
         let ground = ground_holder(&mut tx, zone).await?;
         self.mv(&mut tx, item, inv, ground, "ground", 0).await?;
@@ -2105,6 +2126,7 @@ impl Economy {
         item: i64,
     ) -> Result<(), EconError> {
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, character).await?;
         Self::chest_access(&mut tx, chest, character).await?;
         let inv = character_holder(&mut tx, character).await?;
         self.mv(&mut tx, item, inv, chest, "deposit", 0).await?;
@@ -2357,6 +2379,9 @@ impl Economy {
         if holder != inv {
             return Err(EconError::Forbidden);
         }
+        if is_starter(&mut tx, item).await? {
+            return Err(EconError::State(w(W::SaidStarterSalvageText).into()));
+        }
         if is_worn(&mut tx, item).await? {
             return Err(EconError::State(WORN.into()));
         }
@@ -2521,6 +2546,7 @@ impl Economy {
         item: i64,
     ) -> Result<(), EconError> {
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, character).await?;
         // The holder first (then the trade row, then the item: one lock order everywhere):
         // putting the item on and offering it cannot both go through.
         let inv = character_holder(&mut tx, character).await?;
@@ -2536,6 +2562,9 @@ impl Economy {
             .map_err(internal)?;
         if holder != inv {
             return Err(EconError::Forbidden);
+        }
+        if is_starter(&mut tx, item).await? {
+            return Err(EconError::State(w(W::SaidStarterStaysText).into()));
         }
         if is_worn(&mut tx, item).await? {
             return Err(EconError::State(WORN.into()));
@@ -2586,6 +2615,9 @@ impl Economy {
             return Err(EconError::Invalid("coin".into()));
         }
         let mut tx = self.begin().await?;
+        if coin > 0 {
+            self.past_the_yard(&mut tx, character).await?;
+        }
         let (side, _, _) = Self::trade_side(&mut tx, trade, character).await?;
         let q = if side == 'a' {
             "update trades set a_coin = $2 where id = $1"
@@ -3108,6 +3140,7 @@ impl Economy {
     ) -> Result<i64, EconError> {
         check_price(price)?;
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, character).await?;
         let (stall, holder) = Self::stall_of_owner(&mut tx, character, Some(zone)).await?;
         let inv = character_holder(&mut tx, character).await?;
         self.mv(&mut tx, item, inv, holder, "deposit", stall)
@@ -3184,6 +3217,7 @@ impl Economy {
         expected_price: i64,
     ) -> Result<(), EconError> {
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, buyer).await?;
         // Holders first, then the listing row: the same order as a closing stall.
         let who = sqlx::query(
             "select s.id, s.zone, s.holder_id, s.owner_character from listings l join stalls s on s.id = l.stall_id where l.id = $1",
@@ -3257,6 +3291,7 @@ impl Economy {
             .checked_mul(quantity as i64)
             .ok_or_else(|| EconError::Invalid("order too large".into()))?;
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, character).await?;
         let (stall, holder) = Self::stall_of_owner(&mut tx, character, None).await?;
         let inv = character_holder(&mut tx, character).await?;
         move_coin(&mut tx, inv, holder, total, "buy_order", stall).await?;
@@ -3283,6 +3318,7 @@ impl Economy {
         item: i64,
     ) -> Result<(), EconError> {
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, seller).await?;
         // Holders first, then the order row: the same order as a cancel or a closing stall.
         let who = sqlx::query(
             "select s.holder_id from buy_orders o join stalls s on s.id = o.stall_id where o.id = $1",
@@ -3528,6 +3564,7 @@ impl Economy {
             return Err(EconError::Invalid("contract".into()));
         }
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, buyer).await?;
         character_holder(&mut tx, buyer).await?;
         let id: i64 = sqlx::query("insert into contracts (buyer_character, instance, price, collateral) values ($1, $2, $3, $4) returning id")
             .bind(buyer)
@@ -3572,6 +3609,7 @@ impl Economy {
             ));
         }
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, leader).await?;
         let r = sqlx::query("select buyer_character, price, collateral, state from contracts where id = $1 for update")
             .bind(contract)
             .fetch_optional(&mut *tx)
@@ -3818,7 +3856,8 @@ impl Economy {
         Ok(())
     }
 
-    /// Hire an offline avatar: 30% of the price burns, 70% goes to the avatar. An account
+    /// Hire an offline avatar: 30% of the price burns (rounded up: a silver at least), the
+    /// rest goes to the avatar. An account
     /// cannot hire its own characters (the burn would otherwise be the only cost of moving
     /// coin between alts, and the hire the way to farm with them). `capacity` is the hirer's
     /// squad capacity (COMPANIONS.md 3.3): a hire beyond it, or a second copy of an avatar
@@ -3838,6 +3877,7 @@ impl Economy {
         fit: impl Fn(&serde_json::Value) -> bool,
     ) -> Result<(i64, i64), EconError> {
         let mut tx = self.begin().await?;
+        self.past_the_yard(&mut tx, hirer).await?;
         let r = sqlx::query(
             "select l.price, l.build, c.account_id, c.location_kind from hire_listings l join characters c on c.id = l.character_id \
              where l.character_id = $1 for update of l, c",
@@ -3865,7 +3905,8 @@ impl Economy {
                 "you cannot hire your own character".into(),
             ));
         }
-        let burn = price * HIRE_BURN_PER_CENT / 100;
+        // Rounded up: a share that rounds to nothing is a free transfer (ECONOMY.md 9.2).
+        let burn = (price * HIRE_BURN_PER_CENT + 99) / 100;
         let hirer_h = character_holder(&mut tx, hirer).await?;
         let avatar_h = character_holder(&mut tx, avatar).await?;
         let sink = singleton(&mut tx, "sink").await?;

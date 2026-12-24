@@ -181,12 +181,12 @@ fi
 # A hire for a silver: the leader pays three of them out of the 4 silver its first run
 # leaves it (2 the Warden dropped, 2 the Hall's pay). Before the owner's scale of
 # 2026-12-24 (ECONOMY.md 12) a hire here was 10, of 50. (The tavern's burn, 30 per cent
-# rounded down, is nothing on one silver; the hub's own tests hold it at prices that burn.)
+# rounded up, is the whole of one silver; the hub's own tests hold it at other prices.)
 PRICE=1
 hub_port=$((20000 + RANDOM % 20000)); zone_port=$((hub_port + 1)); keep_port=$((hub_port + 2))
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hub_port \
   --cert-out "$tmp/hub.der" --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" \
-  --auth-per-minute 100000 > "$tmp/hub.log" 2>&1 &
+  --auth-per-minute 100000 --accounts-per-day 100000 > "$tmp/hub.log" 2>&1 &
 pids+=("$!")
 for _ in $(seq 1 50); do [[ -s "$tmp/hub.der" ]] && break; sleep 0.1; done
 sleep 0.5

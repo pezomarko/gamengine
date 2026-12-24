@@ -1679,7 +1679,7 @@ done = "The Gate is open"
 name = "The Hall"
 do = "Kill the cutthroats in the Hall."
 teaches = "Fighting several enemies at once"
-gives = "Bandages, coin and shot"
+gives = "Coin, and your bandages and shot refilled"
 done = "The Hall is clear"
 
 [stage.antechamber]
@@ -2771,6 +2771,8 @@ text = "That account name is too long: {limit} characters at most."
 text = "An account name has no spaces in it. Use . _ or - instead."
 [said.account_character]
 text = "An account name cannot have {text} in it. Use letters a to z, digits and . _ - @"
+[said.account_too_many]
+text = "Too many new accounts were made from here today. Try again tomorrow."   # hub/accounts.rs: --accounts-per-day
 
 # ---------- travel (FromZone::TravelRefused; HubError::Locked; menu.rs:269-273) ----------
 [said.travel_locked_rite]
@@ -2823,7 +2825,7 @@ text = "No answer yet. Your build changes when it comes."        # zone/words.rs
 [said.build_late_refused]
 text = "Your build did not change."                               # zone/words.rs LATE_REFUSED; the reason's own sentence follows it
 [said.build_no_room]
-text = "Your inventory is full. Make room for two things, then change again."   # zone/words.rs NO_ROOM (HubError::Full on SetBuild)
+text = "Your inventory has no room for what comes with this style. Make room, then change again."   # hub_link.rs, HubError::Full on SetBuild: how many places it needs is the hub's to know, and the refusal carries no number
 [said.build_hands_empty]
 text = "Your hands are empty. Wear a weapon from your inventory."    # zone/words.rs HANDS_EMPTY
 [said.build_hands_empty_gun]
@@ -2904,6 +2906,16 @@ text = "That part does not go in that slot."                    # smithy.rs:577
 text = "A part is no longer in your inventory."                  # hub_link.rs:346
 [said.forge_not_made]
 text = "That cannot be made at a forge."                         # economy.rs:2149; hub/mod.rs:1546
+
+# ---------- what stays with a character (ECONOMY.md 9.2; gm-hub economy.rs) ----------
+[said.yard_first]
+text = "That opens after the Yard. Beat the Sparring Master there first."   # any way coin or a thing leaves a character, before its `yard`
+[said.starter_stays]
+text = "That came with your character. It cannot be traded, sold or stored."   # a made thing of the starter kit (items.starter)
+[said.starter_salvage]
+text = "That came with your character. It cannot be taken apart."
+[said.stage_coin_had]
+text = "The coin for this went to {who}: a stage pays an account once."   # the verdict of a stage's first pass by a second character of the account
 
 # ---------- the Essence (smithy.rs:394-402; economy infuse) ----------
 [said.essence_none]

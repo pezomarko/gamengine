@@ -177,7 +177,11 @@ start() {
   }
   # The login limiter: the hub's own (10 a minute an address, HUB.md 2) on a public stack,
   # out of the way on this machine and on a network of friends at one address.
-  local auth=(--auth-per-minute 1000); [[ -z "$name" ]] || auth=()
+  # So with the accounts an address may make in a day (ECONOMY.md 9.2): a public stack has the
+  # hub's own five, since an account costs nothing and every one is paid for its first Yard;
+  # a stack for testing on this machine or network has as good as none. (The stack's own bots
+  # come from this machine and are not counted on a hub that listens beyond it.)
+  local auth=(--auth-per-minute 1000 --accounts-per-day 1000); [[ -z "$name" ]] || auth=()
   web_flags $((P + 1))
   GM_ZONE_SECRET="$(secret zone-secret)" "$B/gm-hub" --database-url "$URL" "${wipe[@]}" --listen "$bind:$P" --cert-out "$D/hub.der" --key "$D/hub.key" \
     --models-dir "$D/models" --start-zone town "${auth[@]}" \

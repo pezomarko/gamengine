@@ -164,10 +164,13 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             key: HubKey::generate(),
             session_secs: 3600,
             auth_per_minute: 100.0,
+            accounts_per_day: 1000,
             econ_per_second: 1000.0,
             party_sweep: std::time::Duration::from_millis(300),
             party_away: std::time::Duration::from_secs(2),
-            items: Default::default(),
+            // (With the shipped items: a hub that knows no stacks pays no kits, and the count
+            // of what the leader carries below could never hold.)
+            items: gm_content::items::load_items(Path::new(CONTENT)).expect("items"),
             looks: gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks"),
             max_coin_grant: 500,
             models_dir: std::env::temp_dir()
@@ -240,6 +243,10 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
         .expect("the leader registers")
         .character;
     econ.grant_coin(leader, 3 * PRICE, 0).await.unwrap();
+    // (Its coin leaves it for a hire only once it is past the Yard, ECONOMY.md 9.2.)
+    db.trial_pass(leader, "yard", &"town".to_string(), 1)
+        .await
+        .unwrap();
 
     // The keep is locked to it, and says which trial opens it.
     let client = HubClient::connect_with_cert(hub_addr, hub_cert.clone())
@@ -275,7 +282,7 @@ async fn a_solo_player_clears_the_dungeon_with_three_hired_avatars() {
             })
             .await
             .unwrap(),
-        HubResponse::Trials(Vec::new())
+        HubResponse::Trials(vec![("yard".to_string(), 1)])
     );
 
     // The run: hire the three, enter, lead them through the steps and the Warden.

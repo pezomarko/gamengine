@@ -13,7 +13,7 @@ use gm_core::build::{Build, ContentPack};
 use gm_core::matrix::Aspects;
 use gm_core::tick::TickRate;
 use gm_core::vocab::Mode;
-use gm_hub::economy::Economy;
+use gm_hub::economy::{EconError, Economy};
 use gm_hub::protocol::{
     BodyChoice, BuildChoice, CharacterId, CharacterSummary, GearReading, HubError, HubRequest,
     HubResponse, SessionId,
@@ -57,6 +57,7 @@ fn config() -> HubConfig {
         key: HubKey::generate(),
         session_secs: 3600,
         auth_per_minute: 1000.0,
+        accounts_per_day: 1000,
         econ_per_second: 1000.0,
         party_sweep: std::time::Duration::from_millis(300),
         party_away: std::time::Duration::from_secs(2),
@@ -886,6 +887,13 @@ async fn a_remembered_weapon_that_is_gone_is_passed_by() {
         item_of(&db, c.id, "sword").await,
         item_of(&db, c.id, "shield").await,
     );
+    // (The starter's own sword stays with it for good, ECONOMY.md 9.2: here it stands for
+    // one that was found, which can go.)
+    sqlx::query("update items set starter = false where id = $1")
+        .bind(sword)
+        .execute(db.pool())
+        .await
+        .unwrap();
     restyle(&town, c.id, &build, Mode::Fps).await.unwrap();
 
     // In storage: owned, and not carried. The right hand ends empty, the shield stays.
@@ -1099,4 +1107,120 @@ async fn every_write_of_a_build_raises_its_number() {
         .await
         .unwrap();
     assert_eq!(ask(&town).await.unwrap().0, seq + 1);
+}
+
+/// A stack that is carried already takes the new ones up and needs no place of its own: a
+/// Soldier with one place free and some balls in the bag takes the first-person style, whose
+/// first grant is one new thing (the musket) and shot onto the shot (E-11: it was counted as
+/// two, and the change refused for a place that was there).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stack_that_is_carried_already_asks_for_no_place() {
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let stand = serve(&db).await;
+    let cfg = config();
+    let econ = economy(&db, &cfg.items);
+    let town = zone(&stand, "town").await;
+    let (client, session) = account(&stand, "balls").await;
+    let pick = choice(&cfg.content, "soldier", Mode::Action);
+    let build = pick.build(&cfg.content).unwrap();
+    let c = create(&client, session, "Bran", BuildChoice::Body(pick)).await;
+    enter(&client, session, c.id, &town).await;
+    econ.grant_stack(c.id, "ball", 10).await.unwrap();
+    let slots = gm_hub::economy::INVENTORY_SLOTS as usize;
+    let parts = |n| vec![(c.id, "gem/quartz".to_string()); n];
+    let room = slots - owns(&econ, c.id).await.1.len() - 1;
+    econ.grant_components("town", &parts(room), 0)
+        .await
+        .unwrap();
+
+    let (_, _, r) = restyle(&town, c.id, &build, Mode::Fps).await.unwrap();
+    assert_eq!(r.templates[..2], ["musket", "shield"]);
+    let has = owns(&econ, c.id).await.1;
+    assert_eq!(has.len(), slots, "the bag is full, and no fuller");
+    let balls: Vec<_> = has.iter().filter(|t| t.starts_with("ball")).collect();
+    assert_eq!(balls, ["ball x30"], "to the stack's cap");
+    assert_eq!(econ.audit().await.unwrap(), 0);
+}
+
+/// The made things of the starter stay with their character (ECONOMY.md 9.2): the weapon, the
+/// off hand and the firearm are worn, taken off and carried, and every way out of the bag is
+/// refused in a sentence, by the hub's own doors and by the database for one nobody thought
+/// of. What it finds or makes afterwards, and its stacks, are marked by nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_starter_s_things_stay_with_their_character() {
+    let _database = DATABASE.lock().await;
+    let Some(db) = wiped().await else { return };
+    let cfg = config();
+    let mut econ = economy(&db, &cfg.items);
+    econ.trades_need_a_zone = false;
+    let id = from_before(&db, &cfg.content, "Bran", "soldier", Mode::Fps).await;
+    let other = from_before(&db, &cfg.content, "Ana", "elder", Mode::Rpg).await;
+    econ.grant_starter(id, &Starter::of(&cfg)).await.unwrap();
+    let before = owns(&econ, id).await;
+    assert_eq!(before.1, all(TABLE[2].2, true));
+
+    // In hand in the town: off, on again, off.
+    let playing =
+        "update characters set location_kind = 'zone', location_zone = 'town' where id = $1";
+    sqlx::query(playing)
+        .bind(id)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    let mut things = Vec::new();
+    for template in ["sword", "shield", "musket"] {
+        things.push(item_of(&db, id, template).await);
+    }
+    for item in &things[1..] {
+        econ.take_off(id, "town", *item, &cfg.items).await.unwrap();
+    }
+
+    let stay = "That came with your character. It cannot be traded, sold or stored.";
+    let salvage = "That came with your character. It cannot be taken apart.";
+    let said = |text: &str| Err(EconError::State(text.into()));
+    let trade = econ.trade_open(id, other).await.unwrap();
+    econ.stall_open(id, "town", 0, 0).await.unwrap();
+    econ.stall_open(other, "town", 9, 9).await.unwrap();
+    econ.grant_coin(other, 5, 0).await.unwrap();
+    let order = econ.buy_order_post(other, "core/tin", 1, 5).await.unwrap();
+    let guild = econ.guild_create("Tin", id).await.unwrap();
+    let chest = econ.chest_create(guild, 0, 8).await.unwrap();
+    for item in things.iter().copied() {
+        assert_eq!(econ.trade_offer_item(trade, id, item).await, said(stay));
+        assert_eq!(
+            econ.stall_list(id, "town", item, 1).await,
+            Err(EconError::State(stay.into()))
+        );
+        assert_eq!(econ.storage_deposit(id, item).await, said(stay));
+        assert_eq!(econ.chest_deposit(id, chest, item).await, said(stay));
+        assert_eq!(econ.drop_item(id, item, "town").await, said(stay));
+        assert!(econ.buy_order_fill(id, order, item).await.is_err());
+        assert_eq!(
+            econ.decompose(id, item).await,
+            Err(EconError::State(salvage.into()))
+        );
+        // The database's own word, for a door nobody thought of.
+        let by_hand = "update items set holder_id = (select id from holders where character_id = $2 \
+                       and kind = 'character') where id = $1";
+        let moved = sqlx::query(by_hand)
+            .bind(item)
+            .bind(other)
+            .execute(db.pool())
+            .await;
+        let code = moved
+            .unwrap_err()
+            .into_database_error()
+            .and_then(|e| e.code().map(String::from));
+        assert_eq!(code.as_deref(), Some("GM002"));
+    }
+    assert_eq!(owns(&econ, id).await.1.len(), before.1.len());
+
+    // A sword of its own finding goes where it likes; so does a stack.
+    let made = ["core/iron".to_string(), "frame/oak".to_string()];
+    let found = econ.grant_item(id, "sword", &made, None).await.unwrap();
+    econ.storage_deposit(id, found).await.unwrap();
+    let kits = item_of(&db, id, "kit").await;
+    econ.trade_offer_item(trade, id, kits).await.unwrap();
+    assert_eq!(econ.audit().await.unwrap(), 0);
 }

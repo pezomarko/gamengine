@@ -421,13 +421,16 @@ Decided by the director on 2026-12-23, on the journey lead's plan:
 | Arrival | `arrival` | nothing: the Attack, the Guard and the Body skill are there from the start | – |
 | The Yard | `yard` | the Second move | 1 silver |
 | The Gate | `gate` | the Weapon skill (the weapon's spell), earned before the Hall's pack | – |
-| The Hall | `hall` | – | 3 kits, 2 silver, the shot filled |
+| The Hall | `hall` | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
 | The Antechamber | `antechamber` | – (the cleanse lesson) | – |
 | The Warden | `warden` | the rite may be performed | the Warden's loot |
 | The Rite | `rite` | the Signature, the arena | – |
 
 Rejected: "the Gate opens the trick" (the trick is the body skill, `locked::TRICK`, and it
 is no longer earned); the spell at the Hall (it would arrive after the fight it is for).
+A stage's `reward` is `{ coin, kits, ammo }`: `coin` is paid once an account; `kits` is **up to
+how many** the character carries after it, not how many are added; `ammo` fills the shot of the
+firearm in hand to its stack's cap (ECONOMY.md 9.2 and 12.1, 2026-12-24).
 The coin is at the owner's scale since 2026-12-24 (ECONOMY.md 12.1: a reward is 1 to 2
 silver); until then the Yard paid 30 silver, the Hall 20, and the purse below was 20.
 

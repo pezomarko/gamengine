@@ -223,8 +223,10 @@ judge_dungeon() {
   local g h; g="$(stage "$body" gate)"; h="$(stage "$body" hall)"
   check "$body" "the Gate opens the Weapon skill" "" "$([[ "$(field "$g" unlocked)" == spell:* && "$(field "$g" opened)" == spell ]] && echo 1 || echo 0)" "opened $(field "$g" opened), said $(field "$g" unlocked)"
   check "$body" "the Hall pays $HALL silver, once" "" "$(is "$(paid "$body" 4)" "$HALL")" "$(paid "$body" 4) silver"
-  check "$body" "the Hall fills the kits" "" "$(is "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")" 5)" \
-    "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") kits, the cap is 5"
+  # (A refill, up to three, ECONOMY.md 12.1: a body that came with the starter's three and
+  # used none is given none. Until 2026-12-24 it was three more, to the stack's five.)
+  check "$body" "the Hall leaves the kits at three" "" "$(is "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")" 3)" \
+    "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") kits"
   # The whole journey's coin: every kill of the Warden paid this body his whole drop, no
   # payment was above the scale's two silver, and the purse is the sum (7 after one kill;
   # a body that needed a second dungeon and felled him twice has his drop twice).
@@ -273,7 +275,7 @@ journey() { # BODY DUNGEON-PORT
 # ---- the stack ----
 "$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --wipe --listen "127.0.0.1:$PORT" \
   --cert-out "$tmp/hub.der" --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" \
-  --start-zone town --auth-per-minute 100000 >"$tmp/hub.log" 2>&1 &
+  --start-zone town --auth-per-minute 100000 --accounts-per-day 100000 >"$tmp/hub.log" 2>&1 &
 echo $! >>"$tmp/pids"
 wait_for "the hub" "$tmp/hub.der"
 zone town town $((PORT + 1)) --hz 20
