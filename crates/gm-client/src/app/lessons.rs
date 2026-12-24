@@ -1,6 +1,7 @@
 use super::*;
 use crate::teach::{Attack, Cell, Facts, Guard, How};
 use gm_core::vocab::{Guard as GuardVerb, Mode, Verb};
+use gm_net::control::MomentKind;
 
 /// The healing kit's template, as the content names it (MODES.md 11.3).
 const KIT: &str = "kit";
@@ -184,6 +185,37 @@ impl App {
             sheet: self.screens.character_page.is_some(),
             map: keys::screen_key(keys::Action::OpenJourney).is_some(),
         })
+    }
+
+    /// What the zone tells that ends a lesson or makes one due: the own parry, a blow on the
+    /// own guard, the own blow's "Weak!". Heard here and not where a hit is shown: that
+    /// waits for the picture of the blow, which no lesson needs.
+    pub(super) fn lessons_heard(&mut self, msg: &FromZone) {
+        let me = self.online.as_ref().and_then(|o| o.client.as_ref());
+        let Some(me) = me.map(|c| c.my_id) else {
+            return;
+        };
+        let lessons = &mut self.screens.lessons;
+        match *msg {
+            FromZone::Moment {
+                kind: MomentKind::Parried,
+                ..
+            } => lessons.parried(),
+            FromZone::Hit {
+                target, absorbed, ..
+            } if target == me => {
+                if absorbed > 0 {
+                    lessons.blocked();
+                }
+            }
+            FromZone::Hit {
+                attacker,
+                amount: 1..,
+                matchup: Some(strong),
+                ..
+            } if attacker == me => lessons.tagged(strong),
+            _ => {}
+        }
     }
 
     /// A frame of the lessons (CLIENT.md 4.10), before the lanes are drawn: for a character

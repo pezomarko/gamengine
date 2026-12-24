@@ -657,6 +657,7 @@ impl App {
 
     /// A message of the zone's on the control stream, by what it is about.
     fn on_zone_message(&mut self, msg: FromZone) {
+        self.lessons_heard(&msg);
         match msg {
             FromZone::Content {
                 pack,
@@ -715,11 +716,6 @@ impl App {
             FromZone::Unlocked { cell, .. } => self.hud_unlocked(cell),
             FromZone::Part(part) => self.hud_part(part),
             FromZone::TrialResult(result) => self.stage_not_passed(&result),
-            FromZone::Moment { kind, .. } => {
-                if kind == gm_net::control::MomentKind::Parried {
-                    self.screens.lessons.parried();
-                }
-            }
             FromZone::Loot {
                 encounter,
                 items,
@@ -1409,9 +1405,6 @@ impl App {
         }
         self.hud_hit(attacker, target, amount);
         if me == Some(target) {
-            if absorbed > 0 {
-                self.screens.lessons.blocked();
-            }
             return;
         }
         if me != Some(attacker) {
@@ -1419,9 +1412,6 @@ impl App {
                 .effects
                 .seen_hit(Vec3::from_array(at), amount as u32);
             return;
-        }
-        if let Some(strong) = matchup {
-            self.screens.lessons.tagged(strong);
         }
         self.scene.effects.hit(
             Vec3::from_array(at),
