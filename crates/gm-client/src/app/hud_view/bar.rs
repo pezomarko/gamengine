@@ -1,225 +1,139 @@
 use super::*;
+use gm_words::{W, w};
 
-/// The hotbar, bottom centre (LOOK.md 3.2): a cell per ability of the kit, its icon or
-/// its glyph, its key, and its state from the predicted mover; the item cells after
-/// them; why the last item key used nothing; the own statuses above it.
-pub(super) fn hud_hotbar(
-    hud: &mut Hud,
-    o: &Online,
-    c: &ClientState,
-    s: f32,
-    cap: f32,
-    line: f32,
-    manifest: Option<&gm_model::manifest::Manifest>,
-) {
-    let (w, h) = hud.size;
-    let cells = hotbar(o);
-    let items = cells.iter().filter(|c| c.count.is_some()).count();
-    let rects = hotbar_rects((w, h), s, cells.len(), items);
-    let side = 40.0 * s;
-    let (x0, y0) = rects.first().map_or((0.0, h - 16.0 - side), |r| (r.x, r.y));
-    // The cells without a picture show their ability's name (LOOK.md 3.4), all in one
-    // face: the small one, a word a line, when any of them is wider than a cell.
-    let name_room = side - 8.0 * s;
-    let name_face = if cells.iter().all(|c| hud.width(s, &c.name) <= name_room) {
-        hud.words()
+/// The id of a cell of the bar: an ability's by its place, counted from one
+/// (`hud.cell.2`); an item's by its key's cap (`hud.item.f`).
+pub(crate) fn cell_id(cell: &HotbarCell, place: usize) -> Id {
+    match cell.count {
+        Some(_) => Id::of("hud.item", cell.key),
+        None => Id::n("hud.cell", place + 1),
+    }
+}
+
+/// The room a cell's plate has for a line of its name, in dots: the kit's own (the box
+/// and six dots either side, less two each side).
+pub(super) const NAME_ROOM: f32 = CELL + 8.0;
+
+/// Whether `name` goes whole under a cell in this frame's small print: two lines at
+/// most, no word wider than the plate (the kit cuts such a word where it stops fitting).
+pub(super) fn name_is_whole<C: ui::Canvas>(ui: &Ui<'_, C>, name: &str) -> bool {
+    let room = NAME_ROOM * ui.scale;
+    let lines = ui::wrap_measured(name, room, |t| ui.measure(Style::Small, t));
+    lines.len() <= 2 && lines.join(" ") == name
+}
+
+/// The words under a cell: the ability's name. A cell not earned yet has one line for
+/// them beside the stage that opens it: the ability's name where that is one line, else
+/// the cell's own (`Signature`), else the table's "Locked"; the tip has the name.
+pub(super) fn cell_words<'c, C: ui::Canvas>(ui: &Ui<'_, C>, cell: &'c HotbarCell) -> &'c str {
+    let room = NAME_ROOM * ui.scale;
+    if !cell.locked() || ui.measure(Style::Small, &cell.name) <= room {
+        return &cell.name;
+    }
+    let own = cell_name(cell.kind);
+    if !own.is_empty() && ui.measure(Style::Small, own) <= room {
+        own
     } else {
-        hud.small()
-    };
-    let small = hud.small();
-    let (_, small_cap) = hud.metrics(small);
-    for (i, cell) in cells.iter().enumerate() {
-        let x = rects.get(i).map_or(x0, |r| r.x);
-        hud.frame(x, y0, side, side, "cell", s, hud::PLAIN);
-        if cell.count.is_some() {
-            hud_item_cell(hud, cell, manifest, x, y0, side, s);
-        } else {
-            hud_ability_cell(hud, cell, manifest, x, y0, side, s, cap, name_face);
-        }
-        // The key, drawn as a key, on the cell's upper left corner: ink on its paper.
-        let kw = (hud.width_in(small, s, cell.key) + 8.0 * s).max(16.0 * s);
-        let (kx, ky) = (x - 4.0 * s, y0 - 5.0 * s);
-        hud.frame(kx, ky, kw, 16.0 * s, "keycap", s, hud::PLAIN);
-        hud.text_in(
-            small,
-            kx + (kw - hud.width_in(small, s, cell.key)) * 0.5,
-            ky + ((14.0 - small_cap) * 0.5).round() * s,
-            s,
-            ui::palette::INK,
-            cell.key,
-        );
+        w(W::CellstateLocked)
     }
-    // Why the last press of an item key used nothing (MODES.md 11.3): in yellow over
-    // the item cells for a second.
-    if let Some(why) = kit_note_of(o.kit_note)
-        && let Some(first) = rects.get(cells.len().saturating_sub(items))
+}
+
+/// The hotbar, bottom centre (LOOK.md 3.2): every cell of the kit with its picture (the
+/// kind's glyph until it has one), the cap of its key, its name whole under it; a cell
+/// not earned yet in its place under a padlock, with where it is earned, the next one
+/// lit; the item cells that hold something after them. (Why an item's key used nothing
+/// is a toast: `App::hud_frame` says it.)
+pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, layout: &HudPlaces) {
+    let s = ui.scale;
+    let side = CELL * s;
+    // Under a finger small print is the text face; where a name of this bar would be cut
+    // in it, the bar's names are all in small print's own face: no name is ever cut.
+    let was_touch = ui.touch;
+    if was_touch
+        && !facts
+            .cells
+            .iter()
+            .all(|c| name_is_whole(ui, cell_words(ui, c)))
     {
-        let last = rects.last().unwrap_or(first);
-        let mid = (first.x + last.x + last.w) * 0.5;
-        let tw = hud.width(s, why);
-        hud.label(
-            (mid - tw * 0.5).round(),
-            y0 - (cap + 4.0) * s - line,
-            s,
-            hud::YELLOW,
-            why,
-        );
+        ui.touch = false;
     }
-    hud_statuses(hud, c, manifest, s, cap, x0, y0 - 30.0 * s);
-}
-
-/// A name in a cell without a picture: in the middle, a word a line (a key's `_` parts
-/// as words), each line cut to the cell.
-fn cell_words(
-    hud: &mut Hud,
-    face: hud::FaceId,
-    at: (f32, f32),
-    side: f32,
-    s: f32,
-    ink: [f32; 4],
-    name: &str,
-) {
-    let room = side - 6.0 * s;
-    let (line, cap) = hud.metrics(face);
-    let mut lines: Vec<String> = Vec::new();
-    for word in name.split(['_', ' ']).filter(|w| !w.is_empty()) {
-        match lines.last_mut() {
-            Some(last) if hud.width_in(face, s, &format!("{last} {word}")) <= room => {
-                last.push(' ');
-                last.push_str(word);
-            }
-            _ => lines.push(word.to_string()),
+    for (i, (cell, r)) in facts.cells.iter().zip(&layout.cells).enumerate() {
+        let id = cell_id(cell, i);
+        let fresh = cell.opened_by != 0 && facts.fresh & cell.opened_by != 0;
+        let state = match cell.state {
+            "locked" => ui::IconState::Locked,
+            _ if fresh => ui::IconState::New,
+            "unaffordable" | "silenced" | "empty" => ui::IconState::Off,
+            _ => ui::IconState::Ready,
+        };
+        let secs = if cell.left_secs >= 1.0 {
+            format!("{:.0}", cell.left_secs.ceil())
+        } else {
+            String::new()
+        };
+        let cooling = match cell.state {
+            "cooling" | "using" => Some((1.0 - cell.ready, secs.as_str())),
+            _ => None,
+        };
+        let note = match (&cell.earned_at, cell.locked()) {
+            (Some(stage), true) => stage_place(stage),
+            (None, true) => w(W::CellstateLocked).to_string(),
+            _ => String::new(),
+        };
+        ui.cell(
+            &id,
+            r.x,
+            r.y,
+            side,
+            &ui::CellView {
+                icon: cell.icon.as_deref(),
+                kind: cell.kind,
+                cap: if layout.touch { "" } else { cell.key },
+                name: cell_words(ui, cell),
+                note: &note,
+                state,
+                next: cell.next,
+                cooling,
+                count: cell.count.map(u32::from),
+            },
+        );
+        cell_marks(ui, cell, *r, !layout.touch);
+        if let Some((at, lines)) = &facts.tip
+            && *at == i
+        {
+            ui.tip_on(&id, *r, ui::Side::Above, || lines.clone());
         }
     }
-    lines.truncate(((side - 6.0 * s) / (line * s)).floor().max(1.0) as usize);
-    let top = at.1 + (side - (lines.len() as f32 - 1.0) * line * s - cap * s) * 0.5;
-    for (i, l) in lines.iter().enumerate() {
-        let shown = fit_in(hud, face, s, l, room);
-        let tw = hud.width_in(face, s, &shown);
-        hud.text_in(
-            face,
-            at.0 + (side - tw) * 0.5,
-            (top + i as f32 * line * s).round(),
-            s,
-            ink,
-            &shown,
-        );
-    }
+    ui.touch = was_touch;
 }
 
-/// An item cell (LOOK.md 3.2): its stack's icon or name and the count; bare when
-/// nothing is set on it or none is carried, and the sweep while it is used.
-pub(super) fn hud_item_cell(
-    hud: &mut Hud,
-    cell: &HotbarCell,
-    manifest: Option<&gm_model::manifest::Manifest>,
-    x: f32,
-    y0: f32,
-    side: f32,
-    s: f32,
-) {
-    let Some(count) = cell.count else { return };
-    if cell.state == "empty" {
-        return;
-    }
-    let icon = manifest
-        .and_then(|m| m.template(&cell.ability))
-        .and_then(|t| t.icon.clone());
-    let inner = side - 8.0 * s;
-    let drawn = icon
-        .as_deref()
-        .is_some_and(|k| hud.icon(x + 4.0 * s, y0 + 4.0 * s, inner, k, hud::PLAIN));
-    let small = hud.small();
-    if !drawn {
-        cell_words(
-            hud,
-            small,
-            (x, y0 - 3.0 * s),
-            side,
-            s,
-            hud::WHITE,
-            &cell.name,
-        );
-    }
-    let n = format!("×{count}");
-    let (_, small_cap) = hud.metrics(small);
-    let tw = hud.width_in(small, s, &n);
-    let (nx, ny) = (x + side - tw - 4.0 * s, y0 + side - (small_cap + 4.0) * s);
-    hud.text_in(small, nx + s, ny + s, s, ui::palette::OAK_DEEP, &n);
-    hud.text_in(small, nx, ny, s, hud::WHITE, &n);
-    if cell.state == "using" {
-        let centre = Vec2::new(x + side * 0.5, y0 + side * 0.5);
-        hud.wedge(centre, side * 0.72, cell.ready, 1.0, ui::SHADE);
-    }
-}
-
-/// An ability's cell: its icon or its name, dim when it cannot be afforded or is
-/// silenced; the cooldown's sweep with the seconds, the silence's bar, the active's
-/// rim; a chain's stage (MODES.md 4.3) bottom right.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn hud_ability_cell(
-    hud: &mut Hud,
-    cell: &HotbarCell,
-    manifest: Option<&gm_model::manifest::Manifest>,
-    x: f32,
-    y0: f32,
-    side: f32,
-    s: f32,
-    cap: f32,
-    name_face: hud::FaceId,
-) {
-    let icon = manifest
-        .and_then(|m| m.ability(&cell.ability))
-        .and_then(|a| a.icon.clone());
-    let inner = side - 8.0 * s;
-    let tint = match cell.state {
-        "unaffordable" | "silenced" => [0.45, 0.45, 0.5, 1.0],
-        _ => hud::PLAIN,
-    };
-    let drawn = icon
-        .as_deref()
-        .is_some_and(|k| hud.icon(x + 4.0 * s, y0 + 4.0 * s, inner, k, tint));
-    if !drawn {
-        let ink = if tint == hud::PLAIN {
-            hud::WHITE
-        } else {
-            hud::DIM
-        };
-        cell_words(hud, name_face, (x, y0), side, s, ink, &cell.name);
-    }
+/// What a cell's state adds over its picture: the rim of one in use, the bar across a
+/// silenced one, a chain's stage (MODES.md 4.3) bottom right.
+fn cell_marks<C: ui::Canvas>(ui: &mut Ui<'_, C>, cell: &HotbarCell, r: Rect, cap: bool) {
+    let s = ui.scale;
     match cell.state {
-        "cooling" => {
-            // The dark sweep, clockwise from twelve, over what is left; the seconds
-            // when more than one.
-            let centre = Vec2::new(x + side * 0.5, y0 + side * 0.5);
-            hud.wedge(centre, side * 0.72, cell.ready, 1.0, ui::SHADE);
-            if cell.left_secs >= 1.0 {
-                let t = format!("{:.0}", cell.left_secs.ceil());
-                let tw = hud.width(s, &t);
-                hud.print(
-                    x + (side - tw) * 0.5,
-                    y0 + (side - cap * s) * 0.5,
-                    s,
-                    hud::WHITE,
-                    &t,
-                );
-            }
+        "active" => {
+            // Round the box, but not over the key's cap on its corner.
+            let rim = ui::FOCUS;
+            let (cx, cy) = if cap {
+                let cw = (ui.measure(Style::Small, cell.key) + 8.0 * s).max(16.0 * s);
+                ((cw - 4.0 * s).min(r.w), 11.0 * s)
+            } else {
+                (0.0, 0.0)
+            };
+            ui.canvas.rect(r.x + cx, r.y, r.w - cx, s, rim);
+            ui.canvas.rect(r.x, r.y + r.h - s, r.w, s, rim);
+            ui.canvas.rect(r.x, r.y + cy, s, r.h - cy, rim);
+            ui.canvas.rect(r.x + r.w - s, r.y, s, r.h, rim);
         }
         "silenced" => {
-            hud.rect(
-                x + 4.0 * s,
-                y0 + side * 0.5 - s,
-                side - 8.0 * s,
+            ui.canvas.rect(
+                r.x + 4.0 * s,
+                r.y + r.h * 0.5 - s,
+                r.w - 8.0 * s,
                 2.0 * s,
-                hud::RED,
+                ui::WARN,
             );
-        }
-        "active" => {
-            let rim = hud::YELLOW;
-            hud.rect(x, y0, side, s, rim);
-            hud.rect(x, y0 + side - s, side, s, rim);
-            hud.rect(x, y0, s, side, rim);
-            hud.rect(x + side - s, y0, s, side, rim);
         }
         _ => {}
     }
@@ -228,13 +142,15 @@ pub(super) fn hud_ability_cell(
             .get(cell.stage as usize)
             .copied()
             .unwrap_or("V+");
-        let tw = hud.width(s, numeral);
-        hud.print(
-            x + side - tw - 3.0 * s,
-            y0 + side - (cap + 2.0) * s,
-            s,
-            hud::YELLOW,
+        let tw = ui.measure(Style::Small, numeral);
+        let was = ui.set_ground(ui::Ground::Wood);
+        ui.text(
+            Style::Small,
+            Ink::Gold,
+            r.x + r.w - tw - 4.0 * s,
+            r.y + r.h - 4.0 * s - ascent(ui, Style::Small),
             numeral,
         );
+        ui.set_ground(was);
     }
 }

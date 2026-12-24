@@ -406,8 +406,48 @@ layers = []
 cap = 5
 heals = 30               # a third of a body of 100 (MATRIX.md: 50 + 4 × con)
 
+# The forge's fee (ITEMS.md 6.6), by the made thing's tier: a craft whose whole edge (the
+# sum of its parts', per mille) is `edge` or less, and above the row before, is forged for
+# `fee` silver, burned. At the owner's scale of 2026-12-24 (ECONOMY.md 12: "20 silver
+# should be a lot in game"): about a tenth of what the made thing is worth. The first four
+# rows are what the first days make and were set then; the last two keep the size the old
+# rule gave them (a silver per two of edge: 20 for iron on oak, 98 for the best) and wait
+# for the owner with the prices below.
+
+# The starter's make: tin on oak.
+[[forge]]
+edge = 20
+fee = 1
+
+# The standard: bronze or iron on oak.
+[[forge]]
+edge = 40
+fee = 2
+
+# The standard on a better mount, or with a plain gem.
+[[forge]]
+edge = 60
+fee = 5
+
+# With an element stone: the Warden's own parts make 85.
+[[forge]]
+edge = 90
+fee = 10
+
+# Steel and ironwood; what a party of people takes from a boss, 135.
+[[forge]]
+edge = 140
+fee = 50
+
+# The best there is (195 today; 250 is the cap on a craft).
+[[forge]]
+edge = 250
+fee = 100
+
 # Every material carries `price`, what the smith sells it for in silver (ITEMS.md 6.6; the
-# ladder of GEAR.md 8: by edge, the bosses' two dear so the test shop has them too).
+# ladder of GEAR.md 8: by edge, the bosses' two dear so the test shop has them too). NOT
+# at the owner's scale of 2026-12-24 yet, by his word ("current NPCs selling stuff is just
+# proof of concept"): ECONOMY.md 12 lists each beside what that scale would make it.
 
 # Cores: weight and physical bias.
 [[material]]
