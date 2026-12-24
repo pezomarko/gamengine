@@ -81,7 +81,7 @@ impl Run {
             && let Some(old) = self.body_of(h.character)
         {
             if self.director.engaged(old) {
-                return Err("your body here is still in a fight: come back when it is over".into());
+                return Err(w(W::SaidEnterFightNotOverText).into());
             }
             self.drop_rejoined(old, h.character);
         }
@@ -92,10 +92,10 @@ impl Run {
         if let Some(h) = hub
             && self.left_fights.contains_key(&h.character)
         {
-            return Err("the fight you left here is not over: come back when it is".into());
+            return Err(w(W::SaidEnterFightNotOverText).into());
         }
         if self.sessions.len() >= self.cfg.max_players {
-            return Err("zone full".into());
+            return Err(w(W::SaidPlaceFullText).into());
         }
         Ok(())
     }
@@ -194,15 +194,13 @@ impl Run {
             });
         let id = match resume.or(first) {
             Some((origin, yaw)) => {
-                build
-                    .validate(&self.zone.content)
-                    .map_err(|e| format!("invalid build: {e}"))?;
+                build.validate(&self.zone.content).map_err(|e| unfit(&e))?;
                 self.zone.add_player_at(build.clone(), team, origin, yaw)
             }
             None => self
                 .zone
                 .add_player(&self.world.bsp, build.clone(), team)
-                .map_err(|e| format!("invalid build: {e}"))?,
+                .map_err(|e| unfit(&e))?,
         };
         Ok((id, build, team))
     }
@@ -433,7 +431,7 @@ impl Run {
             self.director.human_left(&mut self.zone, id);
             self.zone.remove_player(id);
             if let Some(s) = self.sessions.remove(&id) {
-                s.send_control(FromZone::Kick("claimed by another zone".into()));
+                s.send_control(FromZone::Kick(w(W::SaidKickedElsewhereText).into()));
                 s.conn.close(0, b"travelled");
             }
             self.hub_slots.remove(&id);
@@ -509,7 +507,7 @@ impl Run {
                 character,
                 "the hub does not have this character here: it leaves"
             );
-            s.kick("the hub no longer has this character here", 3);
+            s.kick(w(W::SaidKickedElsewhereText), 3);
         }
     }
 
@@ -625,4 +623,11 @@ impl Run {
         }
         self.report.leaves += 1;
     }
+}
+
+/// A build the zone's content does not take: what broke is the log's, the player is told
+/// what to do about it (WORDS.md 5.4).
+fn unfit(e: &impl std::fmt::Display) -> String {
+    warn!("an arriving build is not valid: {e}");
+    w(W::SaidBuildOldText).to_string()
 }
