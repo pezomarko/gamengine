@@ -806,7 +806,8 @@ pack meshes for the maul, the hammer and the greatsword (`Hammer_Double`, `Hamme
 `Sword_Big` are already the warhammer, the mace and the claymore: the same model twice under
 two names), a recoloured pack sword for the waster and a recoloured KayKit staff for the
 venomers (flat swatches; no thorns). Known: the `mace`, which the shield-bearer holds, is
-`Hammer_Small` and looks a hammer.
+`Hammer_Small` and looks a hammer. (2026-12-24: the `maul` and the `thorn_staff` are generated
+models now, 7.8; `made-prop.py` still knows how to make the two it made, and no row asks it to.)
 
 **The spec.** `people.toml` is the whole of what a person is to the pipeline: `[build]`
 (the triangle target, **8,900** since the dressed bodies, 3,450 before: the one number to
@@ -945,6 +946,191 @@ pipeline adds to `sources.toml` is credited by running the script.
   committing the sources (450 MB beside a bundle of megabytes; a mirror as release assets
   is the owner's to decide); making the soldier by the bodies' script now (he would
   come out different, and the dressed bodies' package replaces him anyway).
+
+### 7.8 Generated models: `scripts/art/gen3d/` (2026-12-24)
+
+What the free kits do not have (plate, a venomer's staff that is not a toy, a market's
+goods, a bell) is made by a generator: a concept picture painted by an image model, turned
+into a mesh by an image-to-3D model on a GPU, and brought to the kit's standard in Blender.
+It was tried as an experiment on the owner's PC (a GTX 1060 6 GB) with three pieces, one of
+each kind, judged in the game's renderer beside kit pieces; 7.8.6 is what was found.
+
+#### 7.8.1 The chain, and whose it is
+
+| Step | Made by | Licence of the maker | What is committed |
+|---|---|---|---|
+| the concept picture | Google's `gemini-3.1-flash-image` through the Gemini API, from the style and the row's `motif` and `seed` of `scripts/art/gen3d/pieces.toml` (`concept.py`) | Gemini API Additional Terms (2026-03-23): "Google won't claim ownership over that content"; the key is a paid one | the words, the seed, and the picture cut out of its ground at 512 pixels (`concepts/<key>.png`) |
+| the raw mesh | TripoSR (Stability AI and Tripo AI), commit `107cefdc`, weights `stabilityai/TripoSR` | MIT, code and weights | nothing: megabytes of a GPU's work, made again from the picture (`generate.sh`) |
+| the finished model | `scripts/art/blender-gen3d.py` in the pipelines' Blender (`finish.py`) | ours | the model, where its kind's pipeline reads it |
+
+The models are this project's (CC-BY-SA 4.0 with the content), as the icons are (8).
+
+**Chosen by licence first.** Only a generator whose code and weights both allow commercial
+use of what it makes, without a condition this project cannot meet, was a candidate. Read
+on 2026-12-24 from each repository's licence file and model card:
+
+| Generator | Code / weights | Stated GPU memory | |
+|---|---|---|---|
+| TripoSR | MIT / MIT | about 6 GB | **chosen**; measured here: 3,050 MiB |
+| TripoSG | MIT / MIT | 8 GB or more | geometry only (no colour); not tried |
+| Shap-E | MIT / MIT | not stated | older and blobbier; not tried |
+| InstantMesh | Apache-2.0 / Apache-2.0, but it needs Zero123++, whose weights are CC-BY-NC 4.0 | 16 GB and more reported | out: non-commercial weights |
+| Stable Fast 3D, SPAR3D | Stability AI Community License | 6 to 10 GB | out: free only under a revenue of one million dollars |
+| Hunyuan3D 2, 2mini, 2.1 | Tencent Hunyuan 3D Community License | 6 GB and more | out: "does not apply in the European Union, United Kingdom and South Korea" |
+| TRELLIS, TRELLIS.2 | MIT / MIT, but their export goes through `nvdiffrast` and `diffoctreerast`, both non-commercial | 16 and 24 GB | out twice |
+
+Two of TripoSR's own dependencies are left out on purpose: `rembg` (its default model since
+August 2026 is BRIA's, which is not free for commercial use: `concept.py` cuts the picture
+out of its plain ground itself, by a flood from the edge) and `torchmcubes` (MPL-2.0, built
+with a compiler: PyMCubes, BSD, does its one function). `pc/shim/` stands in for both, so
+the generator's source is used as it is published.
+
+#### 7.8.2 The table: `pieces.toml`
+
+One `[[piece]]` a model; the header of the file is the reference. `key`; `kind`: `plate`
+(a flat-coloured `.obj` for a `plate` marker of `people.toml`), `prop` (held in a hand) or
+`scenery` (stands in a map); `motif` and `seed` (the picture); `triangles`, `colours`,
+`height` (metres), `smooth`; and what a kind needs: a prop's `grip`, `hold` and `girth`, a
+plate's `pair`, a scenery piece's `tilt`; `turn`, `vivid`, `light`, `votes`, `back`,
+`holes` where the defaults do not do.
+
+#### 7.8.3 The commands
+
+```sh
+scripts/art/gen3d/setup.sh user@host        # once: the generator on a machine with an NVIDIA GPU
+scripts/art/gen3d/concept.py KEY            # the picture (a Google AI Studio key)
+GM_GEN3D_HOST=user@host GM_ART_WORK=DIR scripts/art/gen3d/generate.sh KEY ...
+GM_ART_WORK=DIR scripts/art/gen3d/finish.py KEY ...
+```
+
+`setup.sh` puts everything under `~/gm-ai` of that machine and nothing anywhere else: a
+standalone `uv`, a Python 3.11 of its own (the system's may be too new for the wheels),
+torch 2.4.1 for CUDA 12.1 (the last line of builds that still knows a Pascal card),
+TripoSR at its pinned commit, its weights (1.68 GB, with the first run), the caches.
+8.0 GB in all. No sudo, no system package, no service, no line in a shell profile, nothing
+that listens; `rm -r ~/gm-ai` removes it.
+
+`generate.sh` copies the pictures there and runs `pc/gen.py` under `pc/gpu-job.sh`, which
+waits while the card is more than 40 % busy or has less than 4 GB free (the machine is
+somebody's desktop: his use comes first), takes the one lock the campaign's jobs on that
+card share (`flock`), and runs at the lowest priority. The raw meshes come back to
+`$GM_ART_WORK/raw/`.
+
+`finish.py` runs `blender-gen3d.py` (through `blender.sh`) and files the results: a
+plate's `.obj` and `.mtl` in `scripts/art/gen3d/made/`, a prop's `.glb` in
+`models/props/`, a scenery piece's in `assets/scenery/src/`; and for a person to judge,
+`<key>_look_front.png` and `_back.png` in the work directory: the raw mesh, its flattened
+paint and the finished model side by side.
+
+#### 7.8.4 From a raw mesh to the kit's standard
+
+A raw mesh is 25 to 235 thousand triangles of marching cubes with a colour at every
+vertex: lit as the picture was, with crumbs floating beside it, its unseen side guessed
+(and guessed dark), and standing as it was pictured. `blender-gen3d.py`:
+
+1. reads the `.ply` itself and turns it to Blender's axes; drops every island under a
+   fiftieth of the faces;
+2. **flattens the colours**: a palette of the row's `colours` by k-means in Oklab from a
+   fixed start, lightness counting a fifth (`light`), so that the lit and the shaded side
+   of one paint are one colour; a cell's colour is its members' between the median and the
+   upper quartile of lightness, with its chroma times `vivid`; every vertex takes its
+   nearest, then twelve times the majority of its neighbours', so that a colour is an area
+   with an edge;
+3. **paints the unseen side** (`back`): a vertex facing away from the picture's viewer
+   keeps its area if it has a colour of its own and is painted plainly; a grey one, which
+   only its lightness could place, takes the area of the seen vertex at its mirror image
+   that faces as its mirror image does;
+4. **stands a scenery piece level**: the generator takes every picture as seen from
+   straight in front, so a thing pictured from above (a crate must show what is in it)
+   comes out tipped 17 to 38 degrees towards the viewer; it is turned back by the angle
+   that stands it on the most of itself, or by the row's `tilt` (a basket's round foot and
+   a hanging bell fool the search);
+5. makes the low mesh: four rounds of relaxing (the cubes' steps), a collapse to the row's
+   `triangles`; scaled to `height`; a prop's origin at `grip` of its length, taken in
+   across by `girth` (a generator fattens a shaft) and leaned by `hold` (an ability's prop
+   has no `fit`); a plate mirrored to a pair `pair` metres apart;
+6. **a prop or a scenery piece**: unwraps the low mesh (smart projection, 256 texels) and
+   paints the atlas texel by texel from the nearest point of the raw mesh: its area's flat
+   colour, six tenths of the soft gradient its own colour had (smoothed over the surface
+   and held to a narrow band: what a painter leaves, without the picture's highlights),
+   and the raw mesh's ambient occlusion (Cycles, baked to its vertices): the weave of a
+   basket and the gaps between loaves, which 1,400 triangles do not model, are painted in,
+   as they are in a hand-painted kit. The `.glb` is written by the scenery pipeline's own
+   writer (its container, its PNG);
+   **a plate**: every low face takes the colour most of the raw mesh under it has, and the
+   `.obj` has a material a colour: what a `plate` marker reads (7.3), so that it lands in
+   the person's palette cells like the knight pack's.
+
+Nothing in it reads a clock or a random source.
+
+#### 7.8.5 Where a kind enters its pipeline
+
+- **A plate**: `people.toml`'s `[dir]` has `gen3d = "ours:scripts/art/gen3d/made"` (a
+  directory of this repository, no source's) and a `[marker.*]` of `kind = "plate"` names
+  `gen3d/<key>.obj`; `build.py people` then makes the person as ever, and its bytes are
+  reproduced from the committed `.obj`.
+- **A prop**: a row of `props.toml` with `made = "gen3d"`. `build.py props` does not remake
+  it (the raw mesh is not in the repository) and says so; `build.py check` holds it to a
+  row of `pieces.toml`.
+- **A scenery piece**: a row of `scenery.toml` whose `source` is `gen:<key>`, of the kit
+  `gen` whose source is `ours:scripts/art/gen3d`; its licence is the content's.
+  `scenery.py` has no recipe for it and leaves it alone; `gm-tools art build` ingests it
+  and `art check` proves it like any other.
+
+**The same bytes?** The same picture gave the same raw mesh on the owner's PC every time
+it was asked (the pauldron three times, the bread basket twice: one SHA-256 each). That
+another GPU gives it is not proven and not expected. So a generated model is committed as
+made, like a given picture, and is remade only where it was made.
+
+#### 7.8.6 What was found
+
+Judged on 1920x1080 captures of the offline client (the town's sun, the dungeon's
+chamber, a court with the kit's stalls; near, and at about twenty metres), each piece
+beside the kit piece of its kind; the pictures are under the campaign's `shots/chai/`. One
+pair of eyes (the builder's); no second review was made.
+
+| Piece | Kind | Triangles | Bytes (BC1 / ETC2) | Verdict |
+|---|---|---|---|---|
+| `pauldron` | plate, a pair on the chest bone | 788 the pair | in the person: the Ironclad 206,948 / 187,505 (209,149 / 190,030 with the knight pack's plates) | **holds**: three stepped lames read as plate at twenty metres and close; beside the kit's flat wedges it is the better silhouette. Worn by the Ironclad, the shield-bearer (darkened) and the Warden (half as wide again) |
+| `thorn_staff` | prop | 886 | 42,483 / 41,209 (17,612 / 17,635 the one it replaces) | **holds**: gnarled wood and a crystal in three claws beside the kit's staff; its paint is softer than the kit's flat colours |
+| `maul` | prop | 886 | 44,808 / 42,542 (28,030 / 25,877) | **holds**: a block of dark iron on a wrapped haft; it had to be taken in to 0.62 across (as generated the head hid the Warden's face) |
+| `bread_basket` | scenery, detail | 1,378 | 59,877 / 61,109 | **holds from the front**, on a kit stall's counter and beside a kit barrel |
+| `fish_crate`, `cloth_bolts`, `pots`, `cheese` | scenery, detail | 1,378, 1,182, 1,378, 984 | 54,829 / 54,870, 55,910 / 55,204, 57,839 / 57,008, 49,981 / 49,013 | **hold from the front**, the same |
+| `bell` | scenery | 1,180 | 52,568 / 53,226 | holds standing in the court; **not judged hung in the tower** |
+| `breastplate` | plate | 590 | not shipped | **failed**: bound whole to the chest it stands off the coat like a paunch, the coat's straps come through at the collar, and nothing rigid can bend with a spine. Armour that wraps a body is not this method's |
+
+What it is good for: **rigid things seen from one side or held in a hand**: goods, a
+bell, weapons, a plate that sits on a body rather than round it. What it is not good for:
+**anything that must fit a body** (a cuirass, greaves, a robe: those need a mesh cut on the
+body's own skin, as the outfit pack's are), anything thin (a generator fattens a shaft and
+would close a cage or a chain), and anything seen from behind: **the back of every piece
+is a guess** (the mirror rule paints it plausibly, not rightly: the far side of the pots
+carries a patch of its neighbour's glaze), so a good stands with its front to the buyer
+and its back to a seller or a wall. Closer than about two metres the paint is blotchy
+where the kit's is drawn, and the silhouettes are lumpier than the kit's planes.
+
+Measured on the GTX 1060 (2026-12-24, the owner at his desktop with 0.7 to 1.6 GB of the
+card in use): a piece is 2.2 to 3.0 s of the model and 4.3 to 6.4 s of marching cubes at
+256; loading the model 14 to 22 s (164 s the first time, with the download); eight pieces
+in one run 78 s on the clock with the copying. Peak 2,379 MiB allocated, 3,050 MiB
+reserved, in 32-bit floats: it fits beside a desktop. A concept picture is 11 to 22 s.
+The Blender step is 30 to 60 s a piece on the loaded build machine.
+
+The cost in the shares of `[art]`: the five goods are `detail` and no phone fetches them
+(the budget's gate now knows the tier: it charged a phone for every model before, and
+would have failed the phone's world share by 42,979 bytes); the bell adds 53,226 bytes to
+a phone's world (5,871,947 of 6,291,456 with it). The two weapons add 40,239 bytes to a
+phone's characters (5,007,045 of 5,242,880) and 41,649 to a desktop's; the three people
+are 6,607 bytes lighter as a phone fetches them (6,055 on a desktop) than with the knight
+pack's plates.
+
+Decided and rejected. Taken: TripoSR's vertex colours as the only source of colour (no
+texture bake of its own, no second model). Rejected: the generator's colours as they come
+(a photograph's shading and a black back); per-face flat colours for props and scenery (a
+checked cloth cannot be faces); a ray from the low mesh to the raw one (thin parts miss:
+the nearest point never does); painting the back by the first thing the viewer saw along
+the same line (a crate's far wall came out as fish); levelling by the least height (it
+lays an amphora down).
 
 ## 8. Pictures: icons and the skin
 
@@ -1379,7 +1565,8 @@ BC1 file of the three cutouts), **2,223,919 bytes**. The plan's estimate was 2.7
 2.1 MB of a world budget of 12 MiB and 6 MiB. As `gm-tools budget check` counts the world's
 share today (scenery and five maps, no tiles yet): desktop 3,623,628 of 12,582,912 bytes;
 phone 3,465,762 of 6,291,456, where the gate counts all 45 models (2,536,638 bytes: it does
-not know the `detail` tier yet). The sources in the repository: 45 `.glb`,
+not know the `detail` tier yet). (2026-12-24: it does now: `budget check` reads the table and
+charges a phone for no `detail` model, 7.8.6.) The sources in the repository: 45 `.glb`,
 8,153,716 bytes. A file is 21,298 (`signpost`, ETC2) to 183,979 bytes (`weapon_stand`);
 the file cap is 196,608.
 
