@@ -187,7 +187,18 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         ..Default::default()
     };
     match &land {
-        Some(land) => sim.advance(&land.world, &idle, 2.0),
+        Some(land) => {
+            // A view's start may stand anywhere over the land (a height read off a map):
+            // the body falls until it stands, a quarter of a second a step as `advance`
+            // takes them, for as long as a fall from the highest mountain lasts.
+            for _ in 0..64 {
+                sim.advance(&land.world, &idle, 2.0);
+                if sim.curr.on_ground {
+                    break;
+                }
+            }
+            0
+        }
         None => sim.advance(&bsp, &idle, 2.0),
     };
     let yaw0 = sim.yaw;
@@ -338,6 +349,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     print_bench_avatars(&report, &avatars, &renderer);
     if let (Some(land), Some(drawn)) = (&land, &renderer.land) {
         println!("{}", land.bench_line(drawn));
+        let at = sim.origin();
+        println!(
+            "bench: body at={:.1},{:.1},{:.1} on_ground={}",
+            at.x, at.y, at.z, sim.curr.on_ground as u8
+        );
         println!("bench: marks={}", crate::marks::line());
     }
     Ok(())
