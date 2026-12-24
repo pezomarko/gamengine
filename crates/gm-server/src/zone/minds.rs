@@ -103,19 +103,21 @@ impl Run {
                 .iter()
                 .find(|t| t.own > 0 && t.map == self.world.name && t.encounter == base);
             if let Some(trial) = asks {
-                now.insert(
-                    part.human,
-                    control::TakingPart {
-                        key: trial.key.clone(),
-                        part: pm(standing.own),
-                        need: trial.own,
-                        mix: standing.mix.into(),
-                        holding: part.holding,
-                        role: role_of(&self.zone, part.human),
-                        wash: control::Wash::of(trial.wash, standing.washed),
-                        over: part.over,
-                    },
-                );
+                let told = control::TakingPart {
+                    key: trial.key.clone(),
+                    part: pm(standing.own),
+                    need: trial.own,
+                    mix: standing.mix.into(),
+                    holding: part.holding,
+                    role: role_of(&self.zone, part.human),
+                    wash: control::Wash::of(trial.wash, standing.washed),
+                    over: part.over,
+                };
+                // (Who goes on to the next fight with the wash still owed is told of the
+                // debt: that is the stage he stands at.)
+                if part.over || !now.contains_key(&part.human) {
+                    now.insert(part.human, told);
+                }
             }
         }
         for (id, s) in self.sessions.iter_mut() {
