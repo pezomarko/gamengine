@@ -125,10 +125,10 @@ fn locked(trials: &str) -> String {
 
 pub fn frame_name(frame: ArchetypeFrame) -> &'static str {
     match frame {
-        ArchetypeFrame::Colossus => "colossus",
-        ArchetypeFrame::Striker => "striker",
-        ArchetypeFrame::Caster => "caster",
-        ArchetypeFrame::Infiltrator => "infiltrator",
+        ArchetypeFrame::Colossus => w(W::UiGmSizeHuge),
+        ArchetypeFrame::Striker => w(W::UiGmSizeMiddling),
+        ArchetypeFrame::Caster => w(W::UiGmSizeSlight),
+        ArchetypeFrame::Infiltrator => w(W::UiGmSizeSmall),
     }
 }
 

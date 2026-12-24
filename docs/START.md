@@ -403,7 +403,7 @@ After it the map points at what the world offers next: the arena, the smith, hir
     there and did too little; `role`: which sentence says what would have counted; `back`: the
     seconds until the foes stand there again), and the words are one place's
     (`gm_words::part`): "Your squad did the work while you stood by. Strike, or take their
-    blows on your guard: then it is yours. They stand again in 10 min."
+    blows on your guard, and the fight is yours. They stand again in 10 min."
   - **Measured** (2026-12-24, 8 seeds each on the real dungeon with bots that do one thing;
     COMPANIONS.md 11 has the full tables, the window's measure and what the bots do). Passes
     of 8 at the Gate and at the Warden:

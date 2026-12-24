@@ -382,7 +382,7 @@ the bar's line where the bar reaches under them, `Use` above them while somethin
 reach; the cells have no key caps, and `Hot(n)` is the `n`th cell the bar shows: a locked one
 does nothing. The same evening, after the first session was walked at a phone's size: none
 is smaller than a cell, 44 dots (`Menu` and `Sit` were 36); `Sit` stands beside `Menu` where a
-long tracker leaves no room under it; the second button says `Sights` in the gun mode, where
+long tracker leaves no room under it; the second button says `Scope` in the gun mode, where
 it said `2`; they are drawn over the names in the world and not under them; and each is on the
 frame's record, `hud.touch.menu`, `.sit`, `.jump`, `.second`, `.use`, for a script and for a
 layout's test. **In the RPG mode a tap beside an enemy is at it** (`Rpg::near`): within 16 dots

@@ -22,7 +22,7 @@ pub(super) fn name_is_whole<C: ui::Canvas>(ui: &Ui<'_, C>, name: &str) -> bool {
     lines.len() <= 2 && lines.join(" ") == name
 }
 
-/// The words on the foot of a cell not earned yet: where it is earned (`the Yard`), the
+/// The words on the foot of a cell not earned yet: where it is earned (`The Yard`), the
 /// place without its article where that does not fit the box, nothing where neither does
 /// (the padlock stands alone, and the tip says it); "Locked" where no stage earns it.
 pub(super) fn cell_note<C: ui::Canvas>(ui: &Ui<'_, C>, cell: &HotbarCell) -> String {
@@ -32,7 +32,7 @@ pub(super) fn cell_note<C: ui::Canvas>(ui: &Ui<'_, C>, cell: &HotbarCell) -> Str
     let Some(stage) = &cell.earned_at else {
         return w(W::CellstateLocked).to_string();
     };
-    let place = stage_place(stage);
+    let place = gm_words::capital(&stage_place(stage));
     let bare = place.split_once(' ').map_or("", |(_, rest)| rest);
     [place.as_str(), bare]
         .into_iter()

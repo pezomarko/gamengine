@@ -1812,7 +1812,8 @@ chat = "{k.chat} Chat"
 # k.scope k.guard k.item k.sit k.use k.next k.build k.journey; {k.cell} is the key of the cell the
 # lesson is about. A row for a touch screen has none: a finger has no keys.
 # {body_skill} {second} {weapon_skill} {signature} {guard} {item} are the names on the
-# character's own bar, {name} the creature's, {effect} what the body is (Bleeding).
+# character's own bar, {a} the creature in a sentence (a training dummy), {effect} what the
+# body is (Bleeding).
 # Limits: at most 80 characters after everything is filled (a skill's line with its hint
 # too); never more than two short sentences; no stop or comma right after a key cap (it
 # would stand alone). No row names where a thing stands in a map.
@@ -1835,19 +1836,19 @@ text_touch_classic = "Tap the ground to walk there."
 # through the scope of a gun that has one (without it a musket spreads wide). text_missed:
 # a blow was struck and met nobody.
 [teach.attack]
-text = "Walk up to a {name}. {k.attack} to attack it."
-text_classic = "Click a {name} to choose it. Click it again to attack."
-text_missed = "That missed. Go right up to the {name}, then {k.attack} again."
-text_touch = "Walk up to a {name}, then tap the right side to attack."
-text_missed_touch = "That missed. Go right up to the {name}, then tap the right side."
-text_touch_classic = "Tap a {name} to choose it. Tap it again to attack."
+text = "Walk up to {a}. {k.attack} to attack it."
+text_classic = "Click {a} to choose it. Click it again to attack."
+text_missed = "That missed. Go right up to {a}, then {k.attack} again."
+text_touch = "Walk up to {a}, then tap the right side to attack."
+text_missed_touch = "That missed. Go right up to {a}, then tap the right side."
+text_touch_classic = "Tap {a} to choose it. Tap it again to attack."
 
 [teach.shoot]
-text = "Aim at a {name}. {k.attack} to shoot it."
-text_touch = "Aim at a {name}, then tap the right side to shoot."
+text = "Aim at {a}. {k.attack} to shoot it."
+text_touch = "Aim at {a}, then tap the right side to shoot."
 
 [teach.scope]
-text = "{k.scope} for the scope, then {k.attack} to shoot a {name}."
+text = "{k.scope} for the scope, then {k.attack} to shoot {a}."
 text_touch = "The round button by Jump is the scope. Tap the right side to shoot."
 
 [teach.body_skill]
@@ -1857,12 +1858,12 @@ text_touch = "Tap {body_skill} on the bar: your body's skill."
 # How a skill reaches what it is for, after its line.
 [teach.hint]
 close = "Use it up close."
-aimed = "Aim it at a foe."
+aimed = "Aim it at an enemy."
 alone = "It needs no aim."
 chosen = "You walk up by yourself."
-click = "Then click a foe."
+click = "Then click an enemy."
 click_anywhere = "Then click the ground."
-tap = "Then tap a foe."
+tap = "Then tap an enemy."
 tap_anywhere = "Then tap the ground."
 
 [teach.reload]
@@ -1873,7 +1874,7 @@ text = "What to do next is at the top right. The gold marker shows where."
 
 # (The number over the first blow whose element matters says "Weak!" or "Resisted".)
 [teach.weak]
-text = "\"Weak!\" means your element hurts this foe more. The icons at the top say which."
+text = "\"Weak!\": your element hurts this enemy more. The icons at the top say which."
 text_resisted = "\"Resisted\": it takes less from your element. The icons at the top say which."
 
 # ---------- a fight ----------
@@ -1886,7 +1887,7 @@ text = "Tap {k.guard} just before the blow lands to parry, or leave the red shap
 text_touch = "Tap {guard} just before the blow lands, or step out of the red shape."
 
 [teach.dodge]
-text = "You have no guard. Step back when a foe raises a weapon."
+text = "You have no guard. Step back when an enemy raises a weapon."
 
 [teach.kit]
 text = "You are hurt. {k.item} to use a {item}. It gives health (HP) back."
@@ -2027,13 +2028,13 @@ died = { one = "{n} of your side died.", other = "{n} of your side died." }
 # and the card (2026-12-24): what counts, by what the player's own kit makes of him, said while
 # a fight is on and nothing of his counts yet, and again when it was won and did not pass; ...
 counts_strike = "Strike them yourself and the fight is yours."
-counts_tank = "Strike, or take their blows on your guard: then it is yours."
-counts_heal = "Strike, or heal your wounded: then the fight is yours."
+counts_tank = "Strike, or take their blows on your guard, and the fight is yours."
+counts_heal = "Strike, or heal your wounded, and the fight is yours."
 # ... that it counts, by what most of his part is made of; ...
-took_fought = "This fight counts for you: your blows tell."
-took_guarded = "This fight counts for you: you take their blows."
-took_mended = "This fight counts for you: your healing carries it."
-took_helped = "This fight counts for you: your help tells."
+took_fought = "This fight counts for you: you struck them."
+took_guarded = "This fight counts for you: you took their blows."
+took_mended = "This fight counts for you: you healed your side."
+took_helped = "This fight counts for you: you helped your side."
 # ... and why a fight that was won did not pass, and when it can be had again.
 why_not_there = "Your squad won this before you were in it."
 why_too_little = "Your squad did the work while you stood by."
@@ -2065,8 +2066,8 @@ go_on = "Go on"
 
 # ---------- the Warden's trials (trial.rs:68-110 Failure's Display) ----------
 [trialcard]
-passed = "{trial}: passed"
-failed = "{trial}: not this time"
+passed = "{trial}: passed."
+failed = "{trial}: not this time."
 too_slow = "It took {secs}. The limit is {limit}."
 deaths = { one = "{n} of your side died. At most {limit} may.", other = "{n} of your side died. At most {limit} may." }
 humans = "This trial is for one player with a squad."
@@ -2468,7 +2469,7 @@ how = "How"
 where = "Where"
 show = "Show me the way"
 in_place = "{place}, in {the}"
-way_there = "The way there is {dist} from here."
+way_there = "The way there starts {dist} from here."
 by_travel = "Travel, in the menu, takes you there."
 no_mark = "No marker leads there yet."
 follow = "Follow the gold marker to {the}."
@@ -2727,6 +2728,58 @@ quick_skill = "First skill, held"
 gear = "Gear"
 skills_window = "Skills"
 
+# ---------- the game master's page (gm.rs; character/editor.rs, kit.rs): whoever tunes the game
+# reads it, so its times are in milliseconds, as the content has them ----------
+[ui.gm]
+title = "Game master"
+tab_timing = "Timing"
+tab_build = "Build"
+tab_body = "Body"
+close = "Close"
+asked = "Asked."
+retuned = "The numbers have changed."
+as_written = "All as written."
+changed = { one = "Tempo {pct}, {n} skill changed", other = "Tempo {pct}, {n} skills changed" }
+refused = "Refused: {why}"
+tempo = "How long every move takes"
+set_tempo = "Set tempo"
+reset_all = "Reset all tuning"
+skill = "Skill"
+cast = "Cast"
+moves = "Windup/blow/recover"
+windup = "Windup"
+blow = "Blow"
+recovery = "Recovery"
+cooldown = "Cooldown"
+ms = "{n} ms"
+set_skill = "Set this skill"
+forget_skill = "Forget this skill"
+wear = "Wear it now"
+worn = "Back to worn"
+healed = "Full health, stamina and mana. Every cooldown is ready and every effect is gone. The dead stay dead."
+heal_me = "Heal me"
+heal_all = "Heal everyone here"
+heal_sure = "Heal everyone: sure?"
+start_from = "Start from"
+custom = "Custom"
+size_huge = "Huge"                       # the four kinds of body, for a preset without one of the eight
+size_middling = "Middling"
+size_slight = "Slight"
+size_small = "Small"
+who = "{body} · Body skill: {ability}"
+elements = "Elements: none, one or two"
+base = "Base {n} · {text}"
+least = "That is the least there is."
+most = "That is the most there is."
+pick = "Point at a skill to read what it does."
+hands = "Hands and body"
+hands_do = "Your main hand has the attack and the second move, your off hand the guard. Empty-handed: {list}."
+skills = "Skills: {n} at most"
+none = "None"
+have = "It is in the build already."
+shared = "It shares a cooldown with {ability}."
+full = "{n} skills are the most. Take one out first."
+
 # ---------- the HUD (hud_view.rs) ----------
 [ui.hud]
 objective = "{do}"
@@ -2741,7 +2794,7 @@ touch_menu = "Menu"
 touch_jump = "Jump"
 touch_sit = "Sit"
 touch_use = "Use"
-touch_sights = "Sights"
+touch_scope = "Scope"
 view_first = "First person"
 view_third = "Third person"
 # The HUD of the mockups (UI-06, 2026-12-24): the tracker, the target's plate, the waypoint,
@@ -3005,6 +3058,8 @@ text = "Your hands are empty. Wear a bow or a gun from your inventory."   # zone
 # ---------- wearing and using things (Wear/TakeOff results; economy.rs:1262-1270; hub/mod.rs:1224-1246; bag.rs:79-87) ----------
 [said.wear_done]
 text = "Worn."                                                   # bag.rs:619 "what is worn changed"
+[said.in_hand_now]
+text = "In hand now:"                                            # before the names of the attack and the guard (online.rs `on_worn`)
 [said.wear_not_there]
 text = "That item is no longer in your inventory."               # hub_link.rs:393 "there is no such item"; bag.rs:706-719
 [said.wear_wrong_place]
@@ -3164,7 +3219,7 @@ text = "The shrine washes it away."
 [said.shrine_clean]
 text = "Nothing ails you."
 [said.shrine_owed]
-text = "You wash, and the room is yours. Remember the shrine when venom is on you."   # the Antechamber's fight was won and this was left
+text = "The venom is off, and the room is yours. Next time, wash as soon as it is on you."   # the Antechamber's fight was won and this was left
 
 # ---------- the squad (gm-ai director.rs:468-520; FromZone::OrderRefused; online.rs:655 "order refused: {why}") ----------
 [said.order_no_stance]

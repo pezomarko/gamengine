@@ -7,9 +7,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 
-use gm_hub_proto::player::{
-    PLAYER_VERSION, PREAMBLE, PlayerRequest, PlayerResponse,
-};
+use gm_hub_proto::player::{PLAYER_VERSION, PREAMBLE, PlayerRequest, PlayerResponse};
 use gm_hub_proto::protocol::{HubError, MAX_MODEL_BYTES, SessionId};
 use gm_model::ModelId;
 use gm_net::control::{WebAddr, encode_framed_any};

@@ -2,6 +2,8 @@ use super::facing::Facing;
 use super::*;
 use crate::net::Ended;
 use crate::notice::Tone;
+#[cfg(not(target_arch = "wasm32"))]
+use gm_words::{P, count};
 use gm_words::{W, find, say, w};
 
 /// Networked play: the zone connection plus the shared prediction state.
@@ -1242,7 +1244,7 @@ impl App {
             Some(c) => {
                 log::info!("content tuned: {} abilities", pack.abilities.len());
                 c.set_sheet(Sheet::wearing(own, o.worn.clone(), &pack, team));
-                o.gm_note = "tuned".into();
+                o.gm_note = w(W::UiGmRetuned).into();
             }
             None => {
                 log::info!(
@@ -1278,15 +1280,17 @@ impl App {
             }
             GmNews::Tuning(t) => {
                 o.gm_note = if t.is_default() {
-                    "as authored".into()
+                    w(W::UiGmAsWritten).into()
                 } else {
-                    format!("tempo x{:.2}, {} set", t.tempo, t.abilities.len())
+                    let tempo = gm_words::num::signed_pct(t.tempo);
+                    let set = t.abilities.len() as i64;
+                    count(P::UiGmChanged, set, &[("pct", tempo.as_str().into())])
                 };
                 o.tuning = t;
             }
             GmNews::Refused(why) => {
                 log::info!("gm refused: {why}");
-                o.gm_note = format!("refused: {why}");
+                o.gm_note = say(W::UiGmRefused, &[("why", why.as_str().into())]);
             }
         }
     }
@@ -1346,7 +1350,7 @@ impl App {
             log::info!("worn: {now}");
             // (A stage's pass changes the kit and not the hands: its banner says it.)
             if now != before {
-                let lead = w(W::UiControlsWeaponInHand);
+                let lead = w(W::SaidInHandNowText);
                 self.screens
                     .notices
                     .toast_from("worn", Tone::Plain, lead, now);

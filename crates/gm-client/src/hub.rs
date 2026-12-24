@@ -29,9 +29,7 @@ impl std::fmt::Display for RpcError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RpcError::Refused(e) => write!(f, "{e}"),
-            RpcError::Version(hub) => {
-                f.write_str(&gm_hub_proto::player::version_words(*hub))
-            }
+            RpcError::Version(hub) => f.write_str(&gm_hub_proto::player::version_words(*hub)),
             RpcError::Other(e) => write!(f, "{e}"),
         }
     }

@@ -344,7 +344,7 @@ impl App {
             GmAction::Close => self.screens.gm_page = None,
             GmAction::Send(op) => {
                 if let Some(o) = &mut self.online {
-                    o.gm_note = "asked".into();
+                    o.gm_note = w(W::UiGmAsked).into();
                     o.net.send_control(FromClient::Gm(op));
                 }
             }
