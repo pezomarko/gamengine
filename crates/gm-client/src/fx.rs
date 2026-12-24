@@ -483,6 +483,13 @@ impl Tracer {
         (p - self.shot.from).length() / self.shot.vel.length().max(1.0)
     }
 
+    /// How long until it is drawn at `at`, a place on its way that it has not come to yet.
+    fn until(&self, at: Vec3) -> Option<f32> {
+        let there = self.time_to(at);
+        let on_its_way = (at - self.at(there)).length() < 24.0;
+        (!self.over && on_its_way && there > self.age).then(|| there - self.age)
+    }
+
     /// `dt` on: along its way until the first wall or body that stops it, where it is drawn
     /// once more; the frame after that it is over.
     fn fly(&mut self, dt: f32, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) {
@@ -543,7 +550,8 @@ pub enum Blow {
     SeenHealed,
 }
 
-/// A number in the air: what a blow did, where, and for how long now.
+/// A number in the air: what a blow did, where, and for how long now (less than nothing:
+/// the bolt that did it is not there yet).
 struct Number {
     at: Vec3,
     amount: u32,
@@ -676,15 +684,16 @@ impl Effects {
     /// `matchup`: how the blow's element met the body's (`Pop::matchup`).
     pub fn hit(&mut self, at: Vec3, amount: u32, absorbed: u32, matchup: Option<bool>) {
         // Since LOOK.md 13.11 `at` is where the blow landed, not the head: the number
-        // floats from the wound, and a spark marks it.
-        self.sparks.push(Spark { at, age: 0.0 });
-        if amount == 0 && absorbed > 0 {
-            self.number(at, 0, Blow::Blocked);
-        } else {
-            self.number(at, amount, Blow::Dealt);
-            if let Some(n) = self.numbers.last_mut() {
-                n.matchup = matchup;
-            }
+        // floats from the wound, and a spark marks it. The zone says so before the own bolt
+        // is drawn there (13.8): both wait for it.
+        let wait = self.tracers.iter().find_map(|t| t.until(at)).unwrap_or(0.0);
+        self.sparks.push(Spark { at, age: -wait });
+        let blocked = amount == 0 && absorbed > 0;
+        let blow = if blocked { Blow::Blocked } else { Blow::Dealt };
+        self.number(at, amount, blow);
+        if let Some(n) = self.numbers.last_mut() {
+            n.age = -wait;
+            n.matchup = matchup.filter(|_| !blocked);
         }
     }
 
@@ -725,6 +734,7 @@ impl Effects {
     pub fn numbers(&self) -> Vec<Pop> {
         self.numbers
             .iter()
+            .filter(|n| n.age >= 0.0)
             .map(|n| {
                 let t = (n.age / NUMBER_SECS).clamp(0.0, 1.0);
                 let left = ((NUMBER_SECS - n.age) / NUMBER_FADE).clamp(0.0, 1.0);
@@ -998,7 +1008,7 @@ impl Effects {
                 (fade(white, along(u) * 0.9), fade(ink, 0.0))
             });
         }
-        for s in &self.sparks {
+        for s in self.sparks.iter().filter(|s| s.age >= 0.0) {
             let t = s.age / SPARK_SECS;
             let r = 6.0 + 22.0 * t;
             mesh.glint(s.at, 9.0 * (1.0 - t) + 3.0, eye, [1.0, 1.0, 0.9, 1.0 - t]);
@@ -1458,6 +1468,33 @@ mod tests {
             }
         });
         assert!((frames.last().unwrap().1[0].x - 240.0).abs() < 1.0);
+    }
+
+    /// The zone's word of a hit comes before the own bolt is drawn at the wound: the number
+    /// and the spark wait for it. A blow of another kind is said at once.
+    #[test]
+    fn a_hit_is_shown_when_the_own_bolt_arrives() {
+        let world = gm_core::collide::BoxWorld::floor();
+        let mut fx = Effects::default();
+        fx.launch(slash());
+        let mut shown = Vec::new();
+        for n in 1..30 {
+            // (A frame hears the zone before its effects begin.)
+            if n == 6 {
+                fx.hit(Vec3::new(240.0, 3.0, 40.0), 6, 0, None);
+                fx.hit(Vec3::new(0.0, 80.0, 40.0), 9, 0, None);
+            }
+            fx.begin(1.0 / 60.0);
+            fx.fly(&world, &[]);
+            let texts: Vec<_> = fx.numbers().into_iter().map(|p| p.text).collect();
+            shown.push((n as f32 / 60.0, texts));
+        }
+        let first = |text: &str| {
+            let at = shown.iter().find(|(_, t)| t.iter().any(|t| t == text));
+            at.expect("shown").0
+        };
+        assert!((first("9") - 0.1).abs() < 0.001);
+        assert!((first("6") - 0.2).abs() < 0.02, "{}", first("6"));
     }
 
     /// The zone's spread: a shot of three is one bolt until the zone's are heard of, then

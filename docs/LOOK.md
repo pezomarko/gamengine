@@ -1234,9 +1234,9 @@ for the whole of its life, until the first wall or body in its picture that stop
 beside it: it says which way the shot truly went (its spread, or a target seen elsewhere), to
 which the drawn line eases over 0.1 s, and where it ended. One the zone says nothing of for
 0.6 s goes out. Rejected: easing the drawn bolt onto the zone's own time (it would speed up or
-slow down in the middle of its way, by the 98 units the two were apart in that cast). What this
-leaves: the number of a hit comes with the zone's word of it, which can be a tenth of a second
-before the drawn bolt arrives, as it was.
+slow down in the middle of its way, by the 98 units the two were apart in that cast). The zone's
+word of a hit comes before the drawn bolt is there (at 300 units in the town by a tenth of a
+second): the number and its spark wait for the bolt.
 
 Seen on the software GPU at 1920 × 1080 on a private stack (`look.sh` in the session's
 scratchpad: Xvfb, the fight script, two sparring bots): `50` and `67` in gold over
