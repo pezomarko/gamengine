@@ -489,7 +489,7 @@ and no lens. They carry `own` (per mille; 0: not asked) instead: the candidate's
 its own work (`Entry::part`: damage dealt, healing credited and, if it did either, the blows
 the creatures aimed at it) against the same of its whole party, or the blow that felled the
 encounter's last creature. The squad's work is not its commander's; each of a party's people
-is asked the same number. **`own` is 20 at the Yard, the Gate and the Warden, and 0 at the Hall
+is asked the same number. **`own` is 10 at the Yard, the Gate and the Warden, and 0 at the Hall
 and the Antechamber** (decided 2026-12-24). The rule is there so that the journey is not
 cleared for somebody who does nothing; what follows is the measure that decided where it is
 asked and what counts.
@@ -555,19 +555,30 @@ leader who never acts in 8 of 8; let every body through every step in 7 of 8).
 1. The blows aimed at a body count only for a body that also dealt damage or healed in that
    fight (`Entry::part`). An idle body is at nothing wherever it stands; one that holds the
    boss and strikes back keeps its credit. (The loot's split, `Entry::work`, is as it was.)
-2. `own` is 20 at the Yard, the Gate and the Warden and 0 at the Hall and the Antechamber,
+2. `own` is asked at the Yard, the Gate and the Warden and is 0 at the Hall and the Antechamber,
    until those two are measured with people. The Gate (the first room) and the Warden (the
    long fight) are where taking part is asked, and nobody finishes the journey without them:
    the rite asks for all six stages. The two short rooms between ask nothing, because a
    newcomer with a bow who fumbles for fifteen seconds must not be sent back to a room whose
    foes are already dead. The last blow still makes any step one's own.
 
-**The measure again, with the rule as decided** (2026-12-24, the same harness, 8 seeds a
-body, on main `b1e54b4`, which has the squad that no longer blocks its commander:
-`gm-server/tests/squad.rs`). Passes of 8, then the median own part (lowest to highest; how
-often the last blow was its own):
+3. **The number is 10** (decided the same day on the second measure, below). The first
+   number was 20. With the squad that no longer blocks its commander (main `b1e54b4`) the Gate
+   falls sooner (median 23 s; 27 before), and at 20 the Elder passed it in 5 of 8: her three
+   lowest runs were at 1.4, 1.5 and 1.5% of her party's work. Both leaders who never act sit at
+   exactly 0, so any number above nothing keeps them out; the number's only job is to say "you
+   took part", and a wall a new Elder cannot pass is what the start was rebuilt to remove.
 
-| Body | Gate (own 20) | Warden (own 20) |
+**The second measure, at 20** (2026-12-24, main `b1e54b4`, 8 seeds a body). Passes of 8 at the
+Gate / the Warden: Brute 8 / 8, Soldier 8 / 7 of 7, Thief 8 / 8, Whelp 8 / 8, Sorceress 8 / 8,
+Huntress 8 / 7 of 7, Veteran 7 / 8, **Elder 5** / 8. One main earlier (`a9bb3e4`, before that
+squad) the Veteran had 8 and the Elder 7 at the Gate.
+
+**The measure with the rule and the number as decided** (2026-12-24, the same harness, 8
+seeds a body; the crates it runs are as on main `9f68916`). Passes of 8, then the median own
+part (lowest to highest; how often the last blow was its own):
+
+| Body | Gate (own 10) | Warden (own 10) |
 |---|---|---|
 | Brute | 8; 52.0% (38.5–57.7; 4) | 8; 32.2% (16.4–39.6; 0) |
 | Soldier | 8; 55.8% (37.5–62.5; 5) | 7 of 7; 36.6% (32.4–41.9; 0) |
@@ -576,23 +587,14 @@ often the last blow was its own):
 | Sorceress | 8; 13.0% (4.6–23.5; 1) | 8; 20.2% (12.9–22.5; 3) |
 | Huntress | 8; 4.8% (2.2–7.2; 1) | 7 of 7; 7.2% (6.3–9.3; 1) |
 | Veteran | 7; 2.7% (0.0–8.8; 0) | 8; 7.9% (5.2–10.8; 2) |
-| Elder | **5**; 3.1% (1.4–7.0; 0) | 8; 8.3% (6.6–9.8; 1) |
+| Elder | 8; 3.1% (1.4–7.0; 0) | 8; 8.3% (6.5–10.4; 1) |
 
-The Warden passes everybody. At the Gate the parts of two ranged bodies moved with the new
-squad (the same measure one main earlier, `a9bb3e4`, before that squad: the Veteran 8 of 8
-with a median of 7.9%, the Elder 7 of 8 with 4.0%): the squad reaches the shield-bearer
-sooner, the Gate falls in 14 to 57 s (median 23; 27 before), and the Elder's three lowest
-runs are at 1.4, 1.5 and 1.5% of her party's work, under the 2% asked. At `own = 10` the
-same runs pass every body at the Gate and the Warden in at least 7 of 8 (the Veteran's one
-run with no work at all at the Gate fails at any number). The number is the director's (20,
-decided before this measure); the Elder under this bot is a floor (below).
+Every body passes both in at least 7 of 8 (the Veteran's one miss: a Gate at which he did no
+work at all; two runs did not reach the Warden's verdict in 900 s). The Hall and the
+Antechamber ask nothing and passed everybody (no work at all there: the Veteran in 2 of 8
+Antechambers, the Sorceress in 1, the Huntress in 1 Hall).
 
-The Hall and the Antechamber ask nothing and passed everybody. With the new squad the
-bodies do more there than before (no work at all: the Veteran in 2 of 8 Antechambers, the
-Sorceress in 1, the Huntress in 1 Hall; before, the Sorceress in 6 Antechambers and the
-Veteran in 5).
-
-A leader who never acts, with the rule as decided:
+A leader who never acts:
 
 - **Standing back** (the Soldier and the Elder, 8 seeds each): 0.0% at the Gate and at the
   Warden in every run judged (16 and 13): never passed.
@@ -600,10 +602,12 @@ A leader who never acts, with the rule as decided:
   Antechamber in 8 of 8: the blows aimed at it are no part of one who did nothing. It still
   dies and wipes its party (103 deaths in 8 runs) and never reached the Warden.
 
-Clear times in these runs, the leader fighting (64 runs, main `b1e54b4`): the Gate 14 to 57 s
-(median 23), the Hall 9 to 36 (17), the Antechamber 5 to 18 (10), the Warden 106 to 165 (142).
-With the leader standing back (13 runs): the Warden 153 to 180 (161). One main earlier
+Clear times in these runs, the leader fighting (64 runs): the Gate 14 to 57 s (median 23), the
+Hall 9 to 36 (18), the Antechamber 5 to 18 (10), the Warden 106 to 165 (142). With the leader
+standing back (13 runs): the Warden 153 to 180 (161). One main earlier than the new squad
 (`a9bb3e4`), the leader fighting: 16 to 58 (27), 9 to 44 (17), 6 to 31 (11), 101 to 169 (144).
+Party deaths in the 64 fighting runs: 69 (the Huntress 28, the Brute 19, the Whelp 12, the
+Thief 9, the Soldier 1); 32 one main earlier.
 
 **The measure is the bot's play, not a person's.** The raider brain is a melee leader's
 brain: it gives its orders for the first 0.8 s of every fight, plays a kit from range only

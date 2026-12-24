@@ -750,7 +750,7 @@ nothing by name: `down` ends what the slot started, by its recorded pids.
 ```sh
 cargo build --release                                      # once: the stack runs target/release
 scripts/dev/stage.sh up --slot 6 --fresh                   # Postgres, hub, town, arena, dungeon, a few people: 8 s
-scripts/dev/stage.sh journey --slot 6 --out shots/action-soldier                      # today's game, 43 pictures
+scripts/dev/stage.sh journey --slot 6 --out shots/action-soldier                      # today's game, 48 pictures
 scripts/dev/stage.sh journey --slot 6 --out shots/rpg-huntress --mode rpg --body huntress
 scripts/dev/stage.sh sheet shots/action-soldier            # shots/action-soldier/sheet.png, names under the thumbnails
 scripts/dev/stage.sh diff shots/before shots/after         # how much of each frame differs, and where

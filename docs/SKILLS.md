@@ -111,7 +111,7 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   nothing back, so a character from before 2026-12-24 keeps its cells.
 - **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
   `warden` (dungeon). Three of them ask for **the player's own part** (`own` in trials.toml,
-  per mille; 0: not asked): **20 at the Yard, the Gate and the Warden; nothing at the Hall
+  per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; nothing at the Hall
   and the Antechamber** (decided 2026-12-24, START.md 5; the measure is COMPANIONS.md 11).
   The part is the candidate's own work in that fight (`Entry::part`: the damage it dealt,
   the healing it is credited for and, if it did either, the blows the creatures aimed at

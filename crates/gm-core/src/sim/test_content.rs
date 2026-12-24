@@ -4156,7 +4156,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
         max_humans: 0,
         lens: Lens::default(),
         own: match key {
-            "yard" | "gate" | "warden" => 20,
+            "yard" | "gate" | "warden" => 10,
             _ => 0,
         },
     };

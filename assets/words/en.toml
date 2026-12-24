@@ -2330,6 +2330,16 @@ lock_stage = "Opens after {stage}."
 walk_instead = "You can also walk: {route}"
 going = "Travelling to {the}..."
 refused = "You cannot go to {the} yet: {reason}"
+close = "Close"
+next = "Your next stage"
+lock_either = "Opens after {a} or {b}."
+pick = "Pick a place to go to."
+asking = "Reading the sign..."
+no_answer = "The sign could not be read. Close it and try again."
+
+# ---------- the screen of a client with no game server named (menu/title.rs) ----------
+[ui.offline]
+title = "No game server"
 
 # ---------- settings (menu.rs:333-373; ui.rs:1681 prints sliders as {value:.2}) ----------
 [ui.settings]
@@ -2344,6 +2354,15 @@ text_auto = "Fits the window"
 invert = "Invert mouse up and down"
 fullscreen = "Fullscreen"
 back = "Back"
+size_small = "Small"
+size_medium = "Medium"
+size_large = "Large"
+world_detail = "World detail (from the next place)"   # how fine the maps' surfaces are drawn (CONTENT.md 15.2)
+detail_auto = "Fits the device"
+detail_low = "Low"
+detail_high = "High"
+lowest = "This is as low as it goes."
+highest = "This is as high as it goes."
 
 # ---------- controls page: built from the character's style and platform (menu.rs:190-221 is one fixed list) ----------
 [ui.controls]
@@ -2381,6 +2400,10 @@ report = "Report the player you look at"
 stall_open = "Open or close your stall on a market tile"
 menu = "Menu"
 back = "Back"
+walk_slow = "Walk quietly, at half speed"
+quick_skill = "First skill, held"
+gear = "Gear"
+skills_window = "Skills and points"
 
 # ---------- the HUD (hud_view.rs) ----------
 [ui.hud]
@@ -2811,6 +2834,36 @@ text = "You already reported this player."
 text = "You have too many open reports. A moderator will get to them."
 [said.report_no_record]
 text = "Reports cannot be taken here."                           # "this zone keeps no replays"
+[said.report_zone_full]
+text = "Too many reports from this place this hour. Try again later."   # zone/conduct.rs "too many reports in this zone this hour"
+
+# ---------- the zone's own lines, added with the servers' sweep (WORDS.md 7.4) ----------
+[said.not_here]
+text = "That cannot be done here."                                # a place without it: "this zone has no market / smith / forge / parties"
+[said.trade_not_opened]
+text = "The trade did not open."                                  # zone/market.rs "the trade did not open: {why}"; the reason's own sentence follows
+[said.smith_far]
+text = "Walk up to the smith first."
+[said.forge_far]
+text = "Stand at the forge first."
+[said.essence_moved]
+text = "The Essence moves into your weapon."
+[said.party_no_such_name]
+text = "Nobody can be called that."                               # a name the hub's rule refuses before anybody is asked
+[said.party_after_their_fight]
+text = "Your party is in a fight. You join it when the fight is over."   # zone/step.rs; said.party_after_fight is for one's own fight
+[said.party_asked]
+text = "You asked {who} to join."
+[said.party_declined_own]
+text = "You declined."
+[said.party_declined]
+text = "{who} declined."
+[said.party_removed]
+text = "{who} is out of the party."
+[said.chat_crowded]
+text = "Too many are talking. Your line was not heard."
+[said.travel_not_taken]
+text = "The way did not open. You are back where you were."      # zone/step.rs "the other zone never claimed you"
 
 # ---------- game masters only (shown to a game master, still worded) ----------
 [said.gm_not]
