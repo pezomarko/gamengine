@@ -638,15 +638,16 @@ raider brain, for a leader who fights alone (companions and creatures play as th
   Antechamber's post is a gallery: a leader below its edge walked round and round there until
   the creatures came back, in one run of six.
 
-Median own part, and the runs of 100 that reached 20 per mille or the last blow, before and after
+Median own part, and the runs of 100 that did what the Gate and the Warden ask (10 per mille,
+or the last blow), before and after
 (100 seeds a body, main `b1e54b4`; at the Warden, of the runs that felled him in 900 s):
 
 | Body | Gate | Hall | Antechamber | Warden |
 |---|---|---|---|---|
 | Sorceress | 10.4% (87) → 30.9% (100) | 13.9% (95) → 19.4% (97) | 19.4% (83) → 27.4% (91) | 21.2% (96 of 96) → 27.9% (100 of 100) |
-| Huntress | 5.9% (91) → 13.4% (99) | 8.7% (95) → 12.6% (99) | 13.6% (92) → 17.4% (96) | 7.1% (97 of 97) → 8.3% (99 of 99) |
-| Veteran | 5.4% (82) → 9.0% (100) | 6.2% (95) → 9.1% (100) | 12.6% (77) → 15.8% (86) | 7.0% (98 of 98) → 8.8% (99 of 99) |
-| Elder | 4.0% (84) → 11.4% (100) | 6.0% (89) → 13.6% (98) | 5.0% (73) → 9.1% (84) | 8.1% (93 of 93) → 12.5% (98 of 98) |
+| Huntress | 5.9% (94) → 13.4% (99) | 8.7% (95) → 12.6% (100) | 13.6% (92) → 17.4% (96) | 7.1% (97 of 97) → 8.3% (99 of 99) |
+| Veteran | 5.4% (82) → 9.0% (100) | 6.2% (96) → 9.1% (100) | 12.6% (77) → 15.8% (86) | 7.0% (98 of 98) → 8.8% (99 of 99) |
+| Elder | 4.0% (96) → 11.4% (100) | 6.0% (96) → 13.6% (99) | 5.0% (91) → 9.1% (92) | 8.1% (93 of 93) → 12.5% (98 of 98) |
 
 The four that close in play as they did and passed the Gate in 100 of 100. `cargo test --release
 -p gm-ai --test dungeon -- --ignored every_starter` holds the Gate and the Warden at seven of

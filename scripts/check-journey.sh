@@ -177,7 +177,7 @@ judge_town() {
   check "$body" "arrives at a first spawn" "" "$([[ -n "$far" && "$far" != - ]] && awk -v d="$far" 'BEGIN { print (d <= 128) ? 1 : 0 }' || echo 0)" "${far:-nowhere} units from one"
   check "$body" "the first blow" "" "$(some "$(field "$l" blow_s)" -)" "$(field "$l" blow_s) s after it came"
   within "$body" "the first blow in time" "$(field "$l" blow_s)" "$MAX_BLOW"
-  check "$body" "the first blow on the books (arrival)" J4 "$(passed "$body" arrival)" "the hub has $(passed "$body" arrival) row"
+  check "$body" "the first blow on the books (arrival)" "" "$(passed "$body" arrival)" "the hub has $(passed "$body" arrival) row"
   check "$body" "the rack answers" "" "$(some "$(field "$l" practice)" no)" "$(field "$l" practice)"
   check "$body" "the rack's weapon and the open kit" J6 "$(is "$(field "$l" practice) $(field "$l" locked_there)" "done -")" \
     "practice $(field "$l" practice), lent $(field "$l" lent), locked there $(field "$l" locked_there)"
@@ -187,8 +187,8 @@ judge_town() {
   check "$body" "the Yard: a master beaten" "" "$(passed "$body" yard)" "told: $(field "$y" secs) s, $(field "$y" tries) tries, why $(field "$y" why)"
   within "$body" "the Yard in time" "$(field "$y" at)" "$MAX_YARD"
   check "$body" "the Yard opens the second move" "" "$(is "$(field "$y" opened)" second)" "the next reading opened $(field "$y" opened)"
-  check "$body" "the Yard says what it opened" J4 "$([[ "$(field "$y" unlocked)" == second:?* ]] && echo 1 || echo 0)" "$(field "$y" unlocked)"
-  check "$body" "the Yard pays 30 silver, once" J4 "$(is "$(paid "$body" 2)" 30)" "$(paid "$body" 2) silver"
+  check "$body" "the Yard says what it opened" "" "$([[ "$(field "$y" unlocked)" == second:?* ]] && echo 1 || echo 0)" "$(field "$y" unlocked)"
+  check "$body" "the Yard pays 30 silver, once" "" "$(is "$(paid "$body" 2)" 30)" "$(paid "$body" 2) silver"
   check "$body" "travels from the town to the dungeon" "" "$(is "$(plain "$tmp/$body-play1.log" | grep -c 'travel ticket')" 1)" "by the town's ticket"
 }
 
@@ -198,12 +198,12 @@ judge_dungeon() {
     key="${s%|*}"; s="${s#*|}"
     local t; t="$(stage "$body" "$key")"
     check "$body" "$s" "" "$(passed "$body" "$key")" "$(field "$t" secs) s of fight, $(field "$t" tries) verdicts, why $(field "$t" why)"
-    check "$body" "$s is its own (part or last blow)" J4 "$(some "$(field "$t" own)" -)" "own $(field "$t" own) per mille, last blow $(field "$t" last_blow)"
+    check "$body" "$s is its own (part or last blow)" "" "$(some "$(field "$t" own)" -)" "own $(field "$t" own) per mille, last blow $(field "$t" last_blow)"
   done
   local g h; g="$(stage "$body" gate)"; h="$(stage "$body" hall)"
-  check "$body" "the Gate opens the Weapon skill" J4 "$([[ "$(field "$g" unlocked)" == spell:* && "$(field "$g" opened)" == spell ]] && echo 1 || echo 0)" "opened $(field "$g" opened), said $(field "$g" unlocked)"
-  check "$body" "the Hall pays 20 silver, once" J4 "$(is "$(paid "$body" 4)" 20)" "$(paid "$body" 4) silver"
-  check "$body" "the Hall fills the kits" J4 "$(is "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")" 5)" \
+  check "$body" "the Gate opens the Weapon skill" "" "$([[ "$(field "$g" unlocked)" == spell:* && "$(field "$g" opened)" == spell ]] && echo 1 || echo 0)" "opened $(field "$g" opened), said $(field "$g" unlocked)"
+  check "$body" "the Hall pays 20 silver, once" "" "$(is "$(paid "$body" 4)" 20)" "$(paid "$body" 4) silver"
+  check "$body" "the Hall fills the kits" "" "$(is "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")" 5)" \
     "$(holds "$body" "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'") kits, the cap is 5"
   local w; w="$(altar "$body")"
   check "$body" "the altar is reached and answers" "" "$(some "$(field "$w" rite)" no)" "in the $(field "$w" map): $(field "$w" rite)"
