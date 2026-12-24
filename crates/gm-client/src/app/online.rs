@@ -71,6 +71,8 @@ pub(crate) struct Online {
     /// map only once it has arrived.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) awaiting_map: Option<u64>,
+    /// What the HUD keeps of the zone (LOOK.md 3): `app/hud_view/state.rs`.
+    pub(super) hud: HudState,
 }
 
 impl Online {
@@ -140,6 +142,7 @@ pub(super) fn online(
         squad: Vec::new(),
         social: Social::default(),
         stalls: Vec::new(),
+        hud: HudState::default(),
         gm: false,
         #[cfg(not(target_arch = "wasm32"))]
         tuning: Default::default(),
@@ -704,6 +707,8 @@ impl App {
             }
             FromZone::OrderRefused(why) => self.refused("order", &why),
             FromZone::Encounter { name, state } => self.on_encounter(name, state),
+            FromZone::Unlocked { cell, .. } => self.hud_unlocked(cell),
+            FromZone::TrialResult(result) => self.hud_trial_result(&result),
             FromZone::Loot {
                 encounter,
                 items,
@@ -716,7 +721,11 @@ impl App {
                 ..
             } => self.on_trial(name, passed, detail),
             FromZone::ModelRevoked(id) => self.on_model_revoked(id),
-            FromZone::Journey(journey) => self.on_journey(&journey),
+            // What the world shows of it (the arena's gate), then what the HUD does.
+            FromZone::Journey(journey) => {
+                self.on_journey(&journey);
+                self.hud_journey(journey)
+            }
             FromZone::Stalls(stalls) => {
                 if let Some(o) = self.online.as_mut() {
                     o.stalls = stalls;
@@ -1342,6 +1351,7 @@ impl App {
             .as_ref()
             .and_then(|o| o.client.as_ref())
             .map(|c| c.my_id);
+        let matchup = self.hud_hit(attacker, target, amount);
         if me == Some(target) {
             return;
         }
@@ -1351,9 +1361,12 @@ impl App {
                 .seen_hit(Vec3::from_array(at), amount as u32);
             return;
         }
-        self.scene
-            .effects
-            .hit(Vec3::from_array(at), amount as u32, absorbed as u32);
+        self.scene.effects.hit(
+            Vec3::from_array(at),
+            amount as u32,
+            absorbed as u32,
+            matchup,
+        );
         let now = Instant::now();
         self.scene.combo = match self.scene.combo {
             (n, Some(last)) if now.duration_since(last).as_secs_f32() < COMBO_SECS => {
@@ -1738,7 +1751,6 @@ impl App {
         };
         let Some(c) = o.client.as_ref() else { return };
         let others = &seen.others;
-        let centre = seen.centre;
         self.scene.squad_view = o
             .squad
             .iter()
@@ -1769,49 +1781,26 @@ impl App {
                     }
                 })
                 .collect();
-        self.scene.target_view = None;
-        // The RPG mode's target frame (MODES.md 5.2): its name and the health the zone
-        // sends for a targeted body; a stranger's whole is read as the band's top.
-        let rpg = c.sheet.kit.mode == gm_core::vocab::Mode::Rpg;
-        if rpg && let Some(target) = self.rpg.target {
-            if let Some(e) = others.iter().find(|e| e.id == target) {
-                let name = o
-                    .names
-                    .get(&target)
-                    .map_or_else(|| "?".to_string(), |n| n.0.clone());
-                let max = match (o.kinds.get(&target), &o.pack) {
-                    (Some(BodyKind::Creature { def }), Some(pack)) => {
-                        pack.creatures.get(*def as usize).map_or(1500, |d| d.health)
-                    }
-                    _ => 1500,
-                };
-                self.scene.target_view = Some((name, e.health.unwrap_or(0), max));
-            }
-        } else if let Some(pack) = &o.pack {
-            let mut best: Option<(f32, String, u16, u16)> = None;
-            for e in others.iter().filter(|e| e.alive()) {
-                let (Some(BodyKind::Creature { def }), Some(health)) =
-                    (o.kinds.get(&e.id), e.health)
-                else {
-                    continue;
-                };
-                let Some(d) = pack.creatures.get(*def as usize) else {
-                    continue;
-                };
-                let ordered = o
-                    .squad
-                    .iter()
-                    .any(|m| matches!(m.order, Order::Attack(id) if id == e.id));
-                if !ordered && health >= d.health {
-                    continue;
-                }
-                let rank = (e.pos - centre).length() - if ordered { 1.0e6 } else { 0.0 };
-                if best.as_ref().is_none_or(|b| rank < b.0) {
-                    best = Some((rank, d.name.clone(), health, d.health));
-                }
-            }
-            self.scene.target_view = best.map(|(_, name, health, max)| (name, health, max));
-        }
+        // The one whose plate the HUD shows (LOOK.md 3.4): the target the player chose
+        // (the Classic style), else the body the own hand hit or that hit the own body
+        // in the last seconds; never the nearest hurt creature.
+        let chosen = self
+            .rpg
+            .target
+            .filter(|_| c.sheet.kit.mode == gm_core::vocab::Mode::Rpg)
+            .or(o.hud.fought_now());
+        self.scene.target_view = chosen.and_then(|id| {
+            let e = others.iter().find(|e| e.id == id && e.alive())?;
+            let aspects = match e.spawn {
+                SpawnInfo::Player { aspects, .. } => aspects,
+                _ => 0,
+            };
+            Some(TargetSeen {
+                id,
+                health: e.health,
+                aspects,
+            })
+        });
     }
 
     /// Every other entity at the interpolation time: the bodies with their looks and
@@ -1910,11 +1899,12 @@ impl App {
                 self.scene.effects.healed(over_head, amount as u32, own);
                 false
             });
+            let shown = name_of(o, e.id);
             Self::other_tag(
                 bsp,
                 &mut self.scene.tags,
                 &e,
-                name,
+                &shown,
                 (friend, creature, foe),
                 max_health,
                 camera,
@@ -1970,8 +1960,8 @@ impl App {
         });
     }
 
-    /// Its name over its head, when the head is in sight and near: in the colour of
-    /// its side (`friend`, `creature`, `foe`), with its health under it when known.
+    /// Its name over its head, when the head is in sight and near: whose side it is on
+    /// (`friend`, `creature`, `foe`), its element, its health where known.
     fn other_tag(
         bsp: &Bsp,
         tags: &mut Vec<Tag>,
@@ -1983,28 +1973,33 @@ impl App {
     ) {
         let (friend, creature, foe) = side;
         let head = e.pos + Vec3::Z * (40.0 - crouch_drop_of(e));
-        if name.is_empty()
-            || (head - camera).length() >= 900.0
-            || bsp.trace(Hull::Point, camera, head).fraction < 1.0
-        {
+        let dist = (head - camera).length();
+        if name.is_empty() || dist >= 900.0 || bsp.trace(Hull::Point, camera, head).fraction < 1.0 {
             return;
         }
+        let aspects = match e.spawn {
+            SpawnInfo::Player { aspects, .. } => aspects,
+            _ => 0,
+        };
         tags.push(Tag {
             at: head,
             name: name.to_string(),
-            ink: if friend {
-                [0.55, 0.80, 1.0, 1.0]
-            } else if creature {
-                [1.0, 0.62, 0.30, 1.0]
-            } else if foe {
-                [1.0, 0.42, 0.36, 1.0]
+            side: if friend {
+                TagSide::Friend
+            } else if foe || creature {
+                TagSide::Foe
             } else {
-                hud::WHITE
+                TagSide::Other
             },
+            dist,
+            element: gm_core::matrix::Aspects(aspects & gm_core::matrix::Element::MASK)
+                .iter()
+                .next(),
             health: e
                 .health
                 .zip(max_health)
                 .map(|(h, max)| h as f32 / max.max(1) as f32),
+            points: None,
         });
     }
 

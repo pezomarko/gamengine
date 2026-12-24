@@ -1,278 +1,369 @@
 use super::*;
+use gm_words::{W, say, w};
 
-/// The own plate's width in dots: the padding, the portrait, a gap, a bar's label, its
-/// track and its numbers, the padding. What stands in the top middle keeps right of it.
-pub(super) const OWN_PLATE_DOTS: f32 = 5.0 + 48.0 + 6.0 + 17.0 + 80.0 + 40.0 + 5.0;
-
-/// The own body, top left (LOOK.md 3.1): a portrait in its frame, the name, the three
-/// bars; without a skin, the bars alone as before, bottom left. Returns where the
-/// squad's lines begin under it.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn hud_own(
-    hud: &mut Hud,
-    o: &Online,
-    c: &ClientState,
-    s: f32,
-    cap: f32,
-    line: f32,
-    skinned: bool,
-    manifest: Option<&gm_model::manifest::Manifest>,
-    own_name: &str,
-) -> f32 {
-    let (_, h) = hud.size;
-    let max_health = c.sheet.derived.health.max(1) as f32;
-    let mut rows: Vec<(&str, f32, f32, [f32; 4])> = vec![
-        ("HP", c.own_health.max(0) as f32, max_health, ui::HEALTH),
-        (
-            "ST",
-            c.mover.stamina,
-            c.sheet.derived.stamina.max(1.0),
-            ui::STAMINA,
-        ),
-    ];
-    // MP shows from the second move on: the first thing that spends it (SKILLS.md 5).
-    if o.worn.locked & gm_core::build::locked::SECOND == 0 {
-        rows.push((
-            "MP",
-            c.mover.focus,
-            c.sheet.derived.focus.max(1.0),
-            ui::MANA,
-        ));
-    }
-    let mut y = if skinned {
-        16.0
+/// The height of a style's capitals at this frame's scale: what a line of it occupies
+/// under the `y` it is drawn at (a finger's small print is the text face's).
+pub(super) fn ascent<C: ui::Canvas>(ui: &Ui<'_, C>, style: Style) -> f32 {
+    let style = if ui.touch && style == Style::Small {
+        Style::Text
     } else {
-        h - 16.0 - line * rows.len() as f32
+        style
     };
-    if c.mover.commanding(c.tick) {
-        let at = if skinned {
-            h - 16.0 - 60.0 * s
-        } else {
-            y - line
-        };
-        hud.label(16.0, at, s, hud::YELLOW, "command stance");
-    }
-    if !skinned {
-        for (name, have, max, colour) in rows {
-            hud.label(16.0, y, s, hud::WHITE, name);
-            let x = 16.0 + hud.width(s, "HP ") + 4.0 * s;
-            hud.bar(x, y + s, 180.0, cap * s - 2.0 * s, have / max, colour);
-            hud.label(
-                x + 188.0,
-                y,
-                s,
-                hud::DIM,
-                &format!("{:.0}/{:.0}", have, max),
-            );
-            y += line;
-        }
-        return 16.0;
-    }
-    // One plate holds it all (LOOK.md 3.1): the portrait, the name, and each bar with its
-    // label before it and its numbers after it, never on the fill.
-    let side = 48.0 * s;
-    let pad = 5.0 * s;
-    let (label_w, track_w, count_w) = (17.0 * s, 80.0 * s, 40.0 * s);
-    let name_face = if hud.has_face(hud::FaceId::Head) {
-        hud::FaceId::Head
-    } else {
-        hud.words()
-    };
-    let small = hud.small();
-    let (name_line, _) = hud.metrics(name_face);
-    let (_, small_cap) = hud.metrics(small);
-    let row = 13.0 * s;
-    let inner_h = side.max(name_line * s + 2.0 * s + row * rows.len() as f32);
-    let plate_w = OWN_PLATE_DOTS * s;
-    hud.frame(
-        16.0,
-        y,
-        plate_w,
-        inner_h + 2.0 * pad,
-        "plate",
-        s,
-        hud::PLAIN,
+    let (face, part) = ui::face_of(
+        style,
+        ui.canvas.has_face(FaceId::Text),
+        ui.canvas.has_face(FaceId::Title),
     );
-    y += pad;
-    // The face of the look the own body is drawn in (CONTENT.md 5.3).
-    let portrait = manifest.and_then(|m| portrait_key(m, o.pack.as_ref(), &c.sheet.build));
-    hud.frame(16.0 + pad, y, side, side, "portrait_frame", s, hud::PLAIN);
-    if let Some(key) = portrait {
-        hud.icon(
-            16.0 + pad + 3.0 * s,
-            y + 3.0 * s,
-            side - 6.0 * s,
-            key,
-            hud::PLAIN,
-        );
-    }
-    let x = 16.0 + pad + side + 6.0 * s;
-    // The name the zone announced the own body by, else what the command line said.
-    let name = o
-        .names
-        .get(&c.my_id)
-        .map(|n| n.0.as_str())
-        .filter(|n| !n.is_empty())
-        .unwrap_or(own_name);
-    let name = fit_in(hud, name_face, s, name, label_w + track_w + count_w);
-    hud.text_in(name_face, x, y, s, hud::WHITE, &name);
-    let mut by = y + name_line * s + 2.0 * s;
-    let bh = 9.0 * s;
-    for (label, have, max, colour) in rows {
-        let ty = (by + (row - small_cap * s) * 0.5).round();
-        hud.text_in(small, x, ty, s, hud::DIM, label);
-        let (tx, track_y) = (x + label_w, (by + (row - bh) * 0.5).round());
-        hud.frame(tx, track_y, track_w, bh, "bar_track", s, hud::PLAIN);
-        let fill_w = ((track_w - 2.0 * s) * (have / max).clamp(0.0, 1.0)).round();
-        if fill_w > 0.0 {
-            hud.image(
-                tx + s,
-                track_y + s,
-                fill_w,
-                bh - 2.0 * s,
-                "bar_fill",
-                colour,
-            );
-            hud.rect(tx + s, track_y + s, fill_w, 2.0 * s, ui::SHINE);
-        }
-        let text = format!("{:.0} / {:.0}", have, max);
-        let tw = hud.width_in(small, s, &text);
-        hud.text_in(small, tx + track_w + count_w - tw, ty, s, hud::WHITE, &text);
-        by += row;
-    }
-    16.0 + inner_h + 2.0 * pad + 4.0 * s
+    ui.canvas.metrics(face).1 * (ui.scale * part).max(1.0)
 }
 
-/// The statuses (LOOK.md 3.3), above the hotbar: an icon or the status's name, a ring
-/// of the time left as a wedge, the stacks.
-pub(super) fn hud_statuses(
-    hud: &mut Hud,
-    c: &ClientState,
-    manifest: Option<&gm_model::manifest::Manifest>,
-    s: f32,
-    cap: f32,
-    x0: f32,
-    sy: f32,
-) {
-    let now = c.tick;
-    let mut sx = x0;
-    for slot in c.mover.statuses.active() {
-        let Some(status) = slot.status else { continue };
-        let left = gm_core::sim::tick_delta(slot.until, now).max(0) as f32;
-        let side = 24.0 * s;
-        let harmful = !status.is_boon();
-        hud.rect(
-            sx,
-            sy,
-            side,
-            side,
-            if harmful {
-                [0.35, 0.08, 0.06, 0.85]
-            } else {
-                [0.08, 0.3, 0.1, 0.85]
-            },
-        );
-        let icon = manifest.and_then(|m| m.status_icon(status.name()).map(str::to_string));
-        let drawn = icon
-            .as_deref()
-            .is_some_and(|k| hud.icon(sx + 2.0 * s, sy + 2.0 * s, side - 4.0 * s, k, hud::PLAIN));
-        if !drawn {
-            let short = fit(hud, s, status.name(), side - 4.0 * s);
-            hud.print(sx + 2.0 * s, sy + 2.0 * s, s, hud::WHITE, &short);
-        }
-        // The time left, as a sweep that empties: a status of 5 s is nearly whole at 4.
-        let frac = (left / 320.0).clamp(0.0, 1.0);
-        hud.wedge(
-            Vec2::new(sx + side * 0.5, sy + side * 0.5),
-            side * 0.6,
-            frac,
-            1.0,
-            [0.0, 0.0, 0.0, 0.5],
-        );
-        if slot.stacks > 1 {
-            let t = slot.stacks.to_string();
-            let tw = hud.width(s, &t);
-            hud.print(
-                sx + side - tw - s,
-                sy + side - cap * s - s,
-                s,
-                hud::YELLOW,
-                &t,
-            );
-        }
-        sx += side + 3.0 * s;
-    }
-}
-
-/// The squad, top left under the own body: slot, name, role, order, and its health.
-/// Returns where the next line goes.
-pub(super) fn hud_squad(
-    hud: &mut Hud,
-    o: &Online,
-    squad_view: &[(Option<u16>, bool)],
-    s: f32,
-    line: f32,
-    mut y: f32,
+/// A line of `style` with its capitals in the middle of a row from `y`, `h` high.
+pub(super) fn text_mid<C: ui::Canvas>(
+    ui: &mut Ui<'_, C>,
+    style: Style,
+    ink: Ink,
+    x: f32,
+    (y, h): (f32, f32),
+    text: &str,
 ) -> f32 {
-    for (i, m) in o.squad.iter().enumerate() {
-        let (health, alive) = squad_view.get(i).copied().unwrap_or((None, false));
-        let colour = if alive { hud::WHITE } else { hud::RED };
-        let text = format!(
-            "{} {}  {}  {}",
-            i + 1,
-            m.name,
-            role_name(m.role),
-            if alive { order_name(&m.order) } else { "down" }
-        );
-        hud.label(16.0, y, s, colour, &text);
-        y += line;
-        let frac = health.map_or(0.0, |v| v as f32 / m.max_health.max(1) as f32);
-        hud.bar(16.0, y - 2.0 * s, 150.0, 3.0 * s, frac, hud::GREEN);
-        y += 6.0 * s;
-    }
-    y
+    let ty = (y + (h - ascent(ui, style)) * 0.5).round();
+    ui.text(style, ink, x, ty, text)
 }
 
-/// The party, under the squad (PARTY.md 8.2, LOOK.md 3.1): each member's health when
-/// the wire carries it (its body is here, in sight, and of the party in this fight), its
-/// name alone when its body is here and the wire does not, `away` when it is not here;
-/// with a skin, each in a small frame with a bar.
-pub(super) fn hud_party(
-    hud: &mut Hud,
-    party: &[(String, Option<Option<u16>>)],
-    s: f32,
-    line: f32,
-    skinned: bool,
-    mut y: f32,
-) {
-    for (name, here) in party {
-        let (text, colour) = match here {
-            Some(Some(0)) => (format!("{name}  down"), hud::RED),
-            Some(Some(health)) => (format!("{name}  {health}"), hud::WHITE),
-            Some(None) => (name.clone(), hud::WHITE),
-            None => (format!("{name}  away"), hud::DIM),
-        };
-        if skinned {
-            let fw = 150.0 * s;
-            let fh = 22.0 * s;
-            hud.frame(16.0, y, fw, fh, "plate", s, hud::PLAIN);
-            if let Some(Some(health)) = here {
-                let max = 400.0f32;
-                let frac = (*health as f32 / max).clamp(0.0, 1.0);
-                hud.image(
-                    16.0 + 3.0 * s,
-                    y + fh - 7.0 * s,
-                    (fw - 6.0 * s) * frac,
-                    4.0 * s,
-                    "bar_fill",
-                    hud::GREEN,
-                );
-            }
-            hud.print(16.0 + 4.0 * s, y + 3.0 * s, s, colour, &text);
-            y += fh + 3.0 * s;
-        } else {
-            hud.label(16.0, y, s, colour, &text);
-            y += line;
-        }
+/// A face in its frame: the portrait where the bundle has it, the frame alone where not.
+pub(super) fn portrait<C: ui::Canvas>(ui: &mut Ui<'_, C>, r: Rect, key: Option<&str>, foe: bool) {
+    let s = ui.scale;
+    let piece = if foe {
+        "portrait_foe"
+    } else {
+        "portrait_frame"
+    };
+    if !ui.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {
+        ui.canvas.rect(r.x, r.y, r.w, r.h, ui::WELL);
     }
+    if let Some(key) = key {
+        ui.canvas
+            .icon(r.x + 3.0 * s, r.y + 3.0 * s, r.w - 6.0 * s, key, [1.0; 4]);
+    }
+}
+
+/// The own body, top left (LOOK.md 3.1): one plate with the portrait, the name, the
+/// body, whether the build is bound, and each pool as a bar with its label before it and
+/// its numbers after it, never on the fill. Returns where the squad's plate begins.
+pub(super) fn hud_own<C: HudCanvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, layout: &HudPlaces) -> f32 {
+    let s = ui.scale;
+    let r = layout.own;
+    ui.plate(r);
+    let side = 52.0 * s;
+    let at = Rect::new(
+        r.x + 5.0 * s,
+        r.y + ((r.h - side) * 0.5).round(),
+        side,
+        side,
+    );
+    portrait(ui, at, own.portrait.as_deref(), false);
+    let col = Rect::new(
+        at.x + side + 6.0 * s,
+        r.y + 5.0 * s,
+        r.x + r.w - 7.0 * s - (at.x + side + 6.0 * s),
+        r.h - 10.0 * s,
+    );
+    own_name_row(ui, own, Rect::new(col.x, col.y, col.w, 16.0 * s));
+    // Every row's numbers stand in one column, as wide as the widest: the tracks are
+    // all of one length.
+    let words: Vec<String> = own
+        .pools
+        .iter()
+        .map(|(have, max)| {
+            say(
+                W::UiHudTargetHealth,
+                &[
+                    ("n", (have.round() as i64).into()),
+                    ("max", (max.round() as i64).into()),
+                ],
+            )
+        })
+        .collect();
+    let numbers = words
+        .iter()
+        .map(|t| ui.measure(Style::Small, t))
+        .fold(34.0 * s, f32::max);
+    let rows = [
+        ("hud.hp", w(W::PoolHp), ui::HEALTH),
+        ("hud.st", w(W::PoolSt), ui::STAMINA),
+        ("hud.mp", w(W::PoolMp), ui::MANA),
+    ];
+    let row_h = 13.0 * s;
+    let top = col.y + 19.0 * s;
+    for (i, ((id, label, fill), value)) in rows.into_iter().zip(&words).enumerate() {
+        let (have, max) = own.pools[i];
+        let row = Rect::new(col.x, top + i as f32 * row_h, col.w, row_h);
+        let bar = Rect::new(row.x, row.y, row.w - numbers - 4.0 * s, row.h);
+        ui.meter(bar, label, have / max.max(1.0), "", fill, None);
+        let tw = ui.measure(Style::Small, value);
+        text_mid(
+            ui,
+            Style::Small,
+            Ink::Bone,
+            row.x + row.w - tw,
+            (row.y, row.h),
+            value,
+        );
+        saw(ui, Id::lit(id), value, bar);
+    }
+    r.y + r.h
+}
+
+/// The name in the largest of head, text and small print that leaves the binding's mark
+/// its room; the body's name after it where there is room for that too.
+fn own_name_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, own: &OwnFacts, row: Rect) {
+    let s = ui.scale;
+    let mark = match own.bound {
+        Some(true) => w(W::BindingBound),
+        Some(false) => w(W::BindingUnbound),
+        None => "",
+    };
+    let mark_w = if mark.is_empty() {
+        0.0
+    } else {
+        ui.measure(Style::Small, mark) + 8.0 * s
+    };
+    let room = row.w - mark_w - if mark.is_empty() { 0.0 } else { 4.0 * s };
+    let style = [Style::Head, Style::Text, Style::Small]
+        .into_iter()
+        .find(|style| ui.measure(*style, &own.name) <= room)
+        .unwrap_or(Style::Small);
+    let nw = text_mid(ui, style, Ink::Bone, row.x, (row.y, row.h), &own.name);
+    if !own.body.is_empty() && nw + 4.0 * s + ui.measure(Style::Small, &own.body) <= room {
+        // On the name's own line: the two stand on one foot.
+        let foot = row.y + ((row.h + ascent(ui, style)) * 0.5).round();
+        let y = foot - ascent(ui, Style::Small);
+        ui.text(Style::Small, Ink::Dim, row.x + nw + 4.0 * s, y, &own.body);
+    }
+    if mark.is_empty() {
+        return;
+    }
+    let at = Rect::new(
+        row.x + row.w - mark_w,
+        row.y + 2.0 * s,
+        mark_w,
+        row.h - 4.0 * s,
+    );
+    if own.bound == Some(false) {
+        // Unbound is a mark in gold: ink on it, as on paper.
+        ui.canvas.rect(at.x, at.y, at.w, at.h, ui::FOCUS);
+        let was = ui.set_ground(ui::Ground::Paper);
+        text_mid(
+            ui,
+            Style::Small,
+            Ink::Bone,
+            at.x + 4.0 * s,
+            (at.y, at.h),
+            mark,
+        );
+        ui.set_ground(was);
+    } else {
+        text_mid(
+            ui,
+            Style::Small,
+            Ink::Dim,
+            at.x + 4.0 * s,
+            (at.y, at.h),
+            mark,
+        );
+    }
+}
+
+/// The squad and the party, under the own plate (LOOK.md 3.1): a row each in words, its
+/// name, what it is, how it stands, and its health as a thin bar where the wire has it.
+/// No digit stands in a row: a number there read as a key.
+pub(super) fn hud_squad<C: HudCanvas>(
+    ui: &mut Ui<'_, C>,
+    mates: &[MateFacts],
+    layout: &HudPlaces,
+    top: f32,
+) {
+    if mates.is_empty() {
+        return;
+    }
+    let s = ui.scale;
+    let faces = !layout.narrow;
+    let row_h = if faces { 30.0 } else { 23.0 } * s;
+    let plate = Rect::new(
+        layout.squad.x,
+        top,
+        layout.squad.w,
+        row_h * mates.len() as f32 + 8.0 * s,
+    );
+    ui.plate(plate);
+    for (i, mate) in mates.iter().enumerate() {
+        let row = Rect::new(
+            plate.x + 5.0 * s,
+            plate.y + 4.0 * s + i as f32 * row_h,
+            plate.w - 12.0 * s,
+            row_h,
+        );
+        mate_row(ui, mate, row, faces);
+    }
+}
+
+fn mate_row<C: ui::Canvas>(ui: &mut Ui<'_, C>, mate: &MateFacts, row: Rect, faces: bool) {
+    let s = ui.scale;
+    let mut x = row.x;
+    if faces {
+        let side = 28.0 * s;
+        let at = Rect::new(x, row.y + ((row.h - side) * 0.5).round(), side, side);
+        portrait(ui, at, mate.portrait.as_deref(), false);
+        x += side + 4.0 * s;
+    }
+    let right = row.x + row.w;
+    let words = Rect::new(x, row.y + s, right - x, row.h - 9.0 * s);
+    let (state, ink) = match &mate.state {
+        MateState::Here(order) => (order.as_str(), Ink::Dim),
+        MateState::Down => (w(W::UiHudDown), Ink::Bad),
+        MateState::Away => (w(W::UiHudAway), Ink::Dim),
+    };
+    let sw = ui.measure(Style::Small, state);
+    let room = words.w - sw - 6.0 * s;
+    // The name whole, in the text face where it fits there and in small print where not.
+    let style = if ui.measure(Style::Text, &mate.name) <= room {
+        Style::Text
+    } else {
+        Style::Small
+    };
+    let name_ink = if mate.state == MateState::Down {
+        Ink::Dim
+    } else {
+        Ink::Bone
+    };
+    let nw = text_mid(ui, style, name_ink, x, (words.y, words.h), &mate.name);
+    if !mate.role.is_empty() && nw + 4.0 * s + ui.measure(Style::Small, &mate.role) <= room {
+        text_mid(
+            ui,
+            Style::Small,
+            Ink::Dim,
+            x + nw + 4.0 * s,
+            (words.y, words.h),
+            &mate.role,
+        );
+    }
+    if !state.is_empty() {
+        text_mid(ui, Style::Small, ink, right - sw, (words.y, words.h), state);
+    }
+    if let Some(part) = mate.health {
+        let bar = Rect::new(x, row.y + row.h - 8.0 * s, right - x, 5.0 * s);
+        ui.meter(bar, "", part, "", ui::HEALTH, None);
+    }
+    let said = match (&mate.state, mate.role.is_empty()) {
+        (MateState::Down, _) => say(W::SquadDown, &[("name", mate.name.as_str().into())]),
+        (MateState::Away, _) => say(W::SquadAway, &[("name", mate.name.as_str().into())]),
+        (MateState::Here(_), true) => mate.name.clone(),
+        (MateState::Here(order), false) => say(
+            W::SquadRow,
+            &[
+                ("name", mate.name.as_str().into()),
+                ("role", mate.role.as_str().into()),
+                ("order", order.as_str().into()),
+            ],
+        ),
+    };
+    saw(ui, mate.id.clone(), &said, row);
+}
+
+/// The statuses (LOOK.md 3.3), over the bar's left end: a chip each with its picture,
+/// its name and how long it lasts; a harm's in the red line and a boon's in the green.
+/// A row that would pass the bar's right end goes on above.
+pub(super) fn hud_statuses<C: HudCanvas>(
+    ui: &mut Ui<'_, C>,
+    statuses: &[StatusFacts],
+    layout: &HudPlaces,
+) {
+    let s = ui.scale;
+    let (x0, mut y) = layout.statuses;
+    let right = layout
+        .cells
+        .last()
+        .map_or(layout.size.0 - MARGIN * s, |r| r.x + r.w + 4.0 * s);
+    let h = 22.0 * s;
+    let mut x = x0;
+    for status in statuses {
+        let stacks = if status.stacks > 1 {
+            gm_words::num::times(status.stacks as u32)
+        } else {
+            String::new()
+        };
+        let mut w = (2.0 + 18.0 + 4.0) * s + ui.measure(Style::Small, &status.name);
+        w += 4.0 * s + ui.measure(Style::Small, &status.left) + 5.0 * s;
+        if !stacks.is_empty() {
+            w += ui.measure(Style::Small, &stacks) + 4.0 * s;
+        }
+        if x > x0 && x + w > right {
+            x = x0;
+            y -= h + 3.0 * s;
+        }
+        let chip = Rect::new(x.round(), y.round(), w.round(), h);
+        let piece = if status.harm { "chip_bad" } else { "chip_good" };
+        if !ui
+            .canvas
+            .frame(chip.x, chip.y, chip.w, chip.h, piece, s, [1.0; 4])
+        {
+            ui.plate(chip);
+        }
+        ui.set_ground(ui::Ground::Wood);
+        ui.icon(
+            Rect::new(chip.x + 2.0 * s, chip.y + 2.0 * s, 18.0 * s, 18.0 * s),
+            status.icon.as_deref(),
+            "skill",
+            ui::IconState::Ready,
+        );
+        let mut tx = chip.x + 24.0 * s;
+        tx += text_mid(
+            ui,
+            Style::Small,
+            Ink::Bone,
+            tx,
+            (chip.y, chip.h),
+            &status.name,
+        ) + 4.0 * s;
+        tx += text_mid(
+            ui,
+            Style::Small,
+            Ink::Dim,
+            tx,
+            (chip.y, chip.h),
+            &status.left,
+        ) + 4.0 * s;
+        if !stacks.is_empty() {
+            text_mid(ui, Style::Small, Ink::Gold, tx, (chip.y, chip.h), &stacks);
+        }
+        saw(ui, Id::of("hud.status", status.key), &status.name, chip);
+        x += w + 3.0 * s;
+    }
+}
+
+/// The line that says how a squad is commanded, while it is: on a plate in the statuses'
+/// row, which goes on above it (and the lesson's strip with it).
+pub(super) fn hud_command<C: HudCanvas>(ui: &mut Ui<'_, C>, layout: &mut HudPlaces) {
+    let s = ui.scale;
+    let words = w(W::UiHudCommand);
+    let h = 22.0 * s;
+    let (x, y) = layout.statuses;
+    let room = layout.size.0 - x - MARGIN * s - 12.0 * s;
+    let style = if ui.measure(Style::Small, words) <= room {
+        Style::Small
+    } else {
+        return;
+    };
+    let plate = Rect::new(x.round(), y.round(), ui.measure(style, words) + 12.0 * s, h);
+    ui.plate(plate);
+    text_mid(
+        ui,
+        style,
+        Ink::Gold,
+        plate.x + 6.0 * s,
+        (plate.y, plate.h),
+        words,
+    );
+    layout.statuses.1 -= h + 3.0 * s;
+    layout.teaching.1 -= h + 3.0 * s;
 }

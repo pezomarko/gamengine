@@ -77,8 +77,8 @@ round_trip_ms = 2000
 # symmetric: on WebGPU wgpu is a thin binding, for WebGL2 it links its GLES backend and the
 # shader translator. Sizes are of the .wasm after wasm-opt; "packed" is brotli -q 11 (what a
 # static host serves), gzip -9 where brotli is not installed.
-max_webgpu_wasm_bytes = 2097152         # raised from 1 MiB by the director on 2026-10-03 (WEB.md 9); measured 1,249,355 with the fingers (2026-10-08), 1,009,465 after Phase 13 (977,242 in Phase 12, 1,005,086 in Phase 11, 967,052 in Phase 10); measured 1,436,426 after the browser diet (2026-12-23, WEB.md 9)
-max_webgpu_packed_bytes = 786432        # raised with it; measured 421,092 with the fingers (2026-10-08), 345,287 after Phase 13; measured 478,856 after the browser diet (2026-12-23, WEB.md 9)
+max_webgpu_wasm_bytes = 3145728         # 3 MiB, raised from 2 MiB on 2026-12-24 by the director for the start phase's screens (WEB.md 9; measured 1,789,960 with the notices and the HUD, and five screen packages still to come); raised from 1 MiB by the director on 2026-10-03 (WEB.md 9); measured 1,249,355 with the fingers (2026-10-08), 1,009,465 after Phase 13 (977,242 in Phase 12, 1,005,086 in Phase 11, 967,052 in Phase 10); measured 1,436,426 after the browser diet (2026-12-23, WEB.md 9)
+max_webgpu_packed_bytes = 1048576       # 1 MiB, raised from 768 KiB with it on 2026-12-24; raised with it; measured 421,092 with the fingers (2026-10-08), 345,287 after Phase 13; measured 478,856 after the browser diet (2026-12-23, WEB.md 9)
 max_webgl_wasm_bytes = 4194304          # 4 MiB, raised from 3.375 MiB on 2026-12-23 by the director ([client] says why; measured 3,464,316); raised from 3.25 MiB on 2026-10-19 (the bodies, BODIES.md: measured 3,423,171); 3,240,891 (2026-10-08), 3,003,328 after Phase 13; measured 3,429,114 after the browser diet (2026-12-23, WEB.md 9)
 max_webgl_packed_bytes = 1310720        # 1.25 MiB, raised with it (measured 1,062,541); raised from 1 MiB on 2026-10-19 (measured 1,048,455 with the bodies); 991,920 (2026-10-08), 918,847 after Phase 13; measured 1,049,895 after the browser diet (2026-12-23, WEB.md 9)
 max_js_bytes = 262144                   # 256 KiB, raised from 192 KiB with them (measured 185,123, webgl); wasm-bindgen glue + loader + page, per build; measured 184,786 (webgl) with the phone's keyboard (2026-10-08), 170,358 before it
@@ -178,14 +178,14 @@ max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party
 max_session_bytes_desktop = 41943040  # 40 MiB; measured 5,297,268
 max_session_bytes_phone = 15728640    # 15 MiB; measured 4,277,081
 # The shares. The world's is tiles, scenery and maps.
-max_world_bytes_desktop = 12582912    # 12 MiB; measured 10,520,891 (2026-12-24: 33 tiles 5,767,608, scenery 2,694,504, maps 2,053,312; the texture pack's pull request, CONTENT.md 15.6)
-max_world_bytes_phone = 6291456       # 6 MiB; measured 6,037,385 (33 tiles 1,441,968, scenery 2,536,638, maps 2,053,312): a quarter of a megabyte left, which is six tiles
+max_world_bytes_desktop = 12582912    # 12 MiB; measured 11,078,886 (2026-12-24, with the generated goods and bell, CONTENT.md 7.8: 34 tiles 5,942,384, 51 scenery models 3,070,904, maps 2,059,976)
+max_world_bytes_phone = 6291456       # 6 MiB; measured 5,871,947 (2026-12-24, with the generated bell: 34 tiles 1,485,664, the 39 scenery models a phone fetches 2,320,685, maps 2,059,976; a `detail` model is not charged to a phone, which never fetches one: until that day the gate counted them all, 6,037,385)
 # The characters' (the director, 2026-12-23): the bodies and the cast, overlays and patches,
 # props, clips. (Portraits are in the skin's atlases, which [content] caps.) A newcomer meets
 # some of avatars/ and armour/ and never all of it: their own body, the three lent looks and ten
 # people, so the heaviest 14 bodies are charged, and all that the heaviest one can wear.
 max_characters_bytes_desktop = 8388608  # 8 MiB; measured 3,539,744; 6,105,621 with the cast's eight named looks (2026-12-24: 6,000 triangles and a 512 atlas each, CONTENT.md 4)
-max_characters_bytes_phone = 5242880    # 5 MiB; measured 2,519,557; 4,973,413 with the cast (2026-12-24): 269,467 left, so the next body raises this to 6 MiB or goes lighter
+max_characters_bytes_phone = 5242880    # 5 MiB; measured 2,519,557; 4,973,413 with the cast (2026-12-24): 269,467 left, so the next body raises this to 6 MiB or goes lighter; 5,007,045 with the generated staff and maul (CONTENT.md 7.8): 235,835 left
 first_session_bodies = 14
 first_session_wardrobes = 1
 # The icon sheets' share (icons*.gma, CONTENT.md 8; decided by the director on 2026-12-24): a

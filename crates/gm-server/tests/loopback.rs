@@ -273,12 +273,15 @@ async fn chat_is_checked_and_limited() {
     );
     // The flood: its first five lines went out, the next were refused to it alone, and
     // after thirty refusals the zone let it go.
-    assert_eq!(flood.kicked.as_deref(), Some("flooding the chat"));
+    assert_eq!(
+        flood.kicked.as_deref(),
+        Some(gm_words::w(gm_words::W::SaidKickedFloodText))
+    );
     assert!(
         flood
             .heard
             .iter()
-            .any(|(from, text)| *from == 0 && text == "too many lines; wait a moment"),
+            .any(|(from, text)| *from == 0 && text == gm_words::w(gm_words::W::SaidChatTooFastText)),
         "{:?}",
         flood.heard
     );
