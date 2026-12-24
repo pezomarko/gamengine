@@ -137,6 +137,7 @@ impl Scene {
             kind: HitKind::Melee,
             absorbed: 0,
             at: Vec3::ZERO,
+            matchup: None,
         };
         let living = self.director.creatures_of(&self.zone, encounter);
         self.settle(living.iter().map(hit).collect());
