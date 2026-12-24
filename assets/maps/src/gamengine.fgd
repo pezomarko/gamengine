@@ -134,6 +134,7 @@
     name(string) : "View name (unique in the map)" : "title"
     angle(float) : "Yaw" : 0
     pitch(float) : "Pitch (positive looks down)" : 0
+    zoom(float) : "Lens: the game's field of view divided by this" : 1
     to(string) : "Point to drift to: X Y Z"
     secs(float) : "Seconds there" : 40
 ]

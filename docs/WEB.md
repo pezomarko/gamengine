@@ -594,7 +594,10 @@ The zone's map is fetched as `assets/maps/NAME.bsp?v=<the hash the zone told>` (
 `.lit` the same): a browser that cached last build's map under the plain name — the
 director met it on 2026-10-06, the town rebuilt with its trainer and dummy, "this site's
 copy of the zone's map is another build" from the LAN — has nothing under the stamped one.
-The page's first map (the `map` link option, offline) has no hash and is fetched plain.
+The page's first map (the title scene behind the login, CLIENT.md 2; the `map` link option,
+offline) has no hash and is fetched plain. Should its two files be of two builds, or one not
+be read, both are asked for once more under a name nothing has cached (2026-12-24: the title
+scene changes with the art, and a `.lit` of another build stopped the page).
 
 ## 6. Security notes
 

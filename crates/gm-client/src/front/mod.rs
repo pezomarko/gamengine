@@ -76,13 +76,14 @@ pub enum Screen {
 }
 
 impl Screen {
-    /// The backdrop's camera behind it (`gm_camera`'s `name`, BUILDING.md "Maps"): the
-    /// title's road, and the view of the stage a shown body stands on. (The seam with
-    /// the title scene, `app/backdrop.rs`, which reads it once that scene is in.)
-    #[allow(dead_code)]
+    /// The backdrop's camera behind it (`gm_camera`'s `name`, BUILDING.md "The title
+    /// scene"): the title's road; and the views of the stage a shown body stands on, one for
+    /// each place the screens draw it in.
     pub fn view(self) -> &'static str {
         match self {
             Screen::Login => "title",
+            Screen::Create(CreateStep::Style) => "creation_style",
+            Screen::Create(CreateStep::Name) => "creation_name",
             Screen::Characters | Screen::Create(_) | Screen::Entering => "creation",
         }
     }

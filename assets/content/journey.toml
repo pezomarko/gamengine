@@ -11,24 +11,32 @@
 #
 # Decided 2026-12-23 (the director, on the journey lead's plan): the body skill is the
 # character's from the first second, so the ladder has three cells to give: the Yard opens
-# the second move and pays 30 silver; the Gate opens the weapon's spell (earned before the
-# Hall's pack, where it is used); the Hall pays the spoils (3 kits, 20 silver, the shot
+# the second move and pays 1 silver; the Gate opens the weapon's spell (earned before the
+# Hall's pack, where it is used); the Hall pays the spoils (3 kits, 2 silver, the shot
 # filled: used in the Antechamber and at the Warden); the Antechamber is the cleanse
 # lesson; the Warden's fall lets the rite be performed; the rite opens the signature and
 # the arena. Rejected: the Gate opening "the trick" (the trick is the body skill, which is
 # no longer earned) and the spell at the Hall (it would arrive after the fight it is for).
 # The kit's locks still follow the hub's `LADDER` until the ladder's own change lands
 # (SKILLS.md 5); `opens` is what that change will read.
+#
+# The coin is at the owner's scale of 2026-12-24 (ECONOMY.md 12.1: "20 silver should be a
+# lot in game, rewards should be more like 1-2 silver"): no reward here is above 2 silver,
+# and a first journey, creation to the Warden's fall, leaves 5 silver in the purse of one
+# who walked it alone (1 the Yard's, 2 the Hall's, 2 the Warden dropped: creatures.toml).
+# Until then the purse was 20, the Yard paid 30 and the Hall 20.
 
 # What every new character is given beside its body's own things (bodies.toml `start`: a
 # weapon, and what the left hand holds; no armour, a body's clothes being its model's):
 # what the made things are made of (the smith's cheapest, so iron is the first upgrade),
-# the purse in silver (with the Yard's 30: one iron weapon of another family forged at the
-# smith, 15 + 5 + a fee of 20, and change), the kits, and the firearm an FPS character
-# holds with its shot.
+# the purse in silver, the kits, and the firearm an FPS character holds with its shot.
+# The purse is NOTHING, and stays nothing (decided 2026-12-24, ECONOMY.md 12.1): nothing
+# is given in coin for making a character. An account makes ten characters for nothing and
+# accounts are free, so a purse at creation is coin for clicking, and it leaves by the
+# trade window. A newcomer's first silver is the Yard's, won in a fight.
 [start]
 make = ["core/tin", "frame/oak"]
-purse = 20
+purse = 0
 kits = 3
 fps = { weapon = "musket", ammo = "ball", rounds = 30 }
 
@@ -55,7 +63,7 @@ task = "Beat the sparring master."
 lesson = "Guard his swing, then answer."
 trial = "yard"
 opens = ["second"]
-reward = { coin = 30 }
+reward = { coin = 1 }
 
 [[stage]]
 key = "gate"
@@ -75,7 +83,7 @@ zone = "dungeon"
 task = "Clear the pack that holds the hall."
 lesson = "Three at once: use your Weapon skill, and do not stand between them."
 trial = "hall"
-reward = { coin = 20, kits = 3, ammo = true }
+reward = { coin = 2, kits = 3, ammo = true }
 
 [[stage]]
 key = "antechamber"

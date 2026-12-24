@@ -430,10 +430,10 @@ Acceptance:
    participant of every file, exactly the line the zone logged for that file; the costs are
    inside the budgets; and the client renders the fight headless from a program's eyes.
 3. **Through the hub** (`--online`, `crates/gm-server/tests/anticheat.rs`): two hands and
-   two locks play in a recorded arena (skirmishing shades but the reporting hand, a blade),
-   and a third lock travels on to a zone that records nothing after half a minute; their numbers and the replays are in the database (the
+   a lock and a flick play in a recorded arena (skirmishing shades but the reporting hand, a blade),
+   and a second lock travels on to a zone that records nothing after half a minute; their numbers and the replays are in the database (the
    traveller's too: the arena reported them when the other zone claimed the character); the
-   aim report flags the two locks by `lock` and neither hand; the fight's replay comes back
+   aim report flags one of the two at least by its own rule, and neither hand; the fight's replay comes back
    as the bytes the zone wrote and analyses to what the hub was told; a report was filed,
    has its replay, is upheld once and only once, and both reputations move; a ban refuses
    the login with its reason and is lifted; a zone with `--min-trust 1` refuses a new
@@ -578,6 +578,15 @@ protocol's interpolation delay into the freshest view believed (4.2).
   what it is for (both programs' numbers in the hub's report, one of them flagged, no hand
   flagged); that every program is flagged stays the gate's claim, on sixteen players and
   ninety seconds.
+  *2026-12-24:* sixty seconds left a program with 5, 8 and 9 shots at moving targets, or with
+  fewer than ten shots of any kind and so out of the report, and the fast lane failed on it
+  three times in a day. The players play on now, on the same accounts, a minute at a time and
+  five at most, until both programs are in the report and one is flagged; the hub sums the
+  week, so the rule is asked of a larger sample, not of a luckier one, and no hand may be
+  flagged over all of it.
+  One of the two locks is a flick now: on a machine starved to
+  a load of 150 on 16 threads a lock's own aim ran loose, 28 locks in 73 shots after five
+  minutes (a bound of 28%, median error 4°), and more shots do not help that.
 - **Ninety seconds were a thin sample too** (2026-12-24: 150 now). Three runs of the gate on
   GitHub in December failed on one lock program each. Twice it threw too few knives at moving
   bodies for the rule to judge, which asks for ten: 6 locks of 7 and 8 of 8. Once its aim ran

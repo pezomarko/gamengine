@@ -57,6 +57,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             front: start.front,
             menu: None,
             chat: Chat::default(),
+            notices: Default::default(),
             bag: None,
             smithy: None,
             forge: None,
@@ -99,6 +100,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         web: Web {
             pending_gpu: Default::default(),
             pending_fetch: Default::default(),
+            pending_title: Default::default(),
             first_frame_ms: 0.0,
             was_locked: false,
             told: String::new(),
@@ -107,9 +109,14 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         },
         opts,
         window: None,
+        backdrop: Backdrop::of(&bsp),
         forges: bsp.forge_posts(),
         shrines: bsp.points("gm_shrine"),
         campfires: bsp.points("gm_campfire"),
+        hud_kept: HudKept {
+            marks: HudMarks::of(&bsp),
+            ..HudKept::default()
+        },
         bsp,
         active: None,
         view: View {
@@ -364,18 +371,6 @@ fn start_of(
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run(mut opts: Options) -> Result<(), Error> {
     let playback = open_replay(&mut opts)?;
-    let map_bytes =
-        std::fs::read(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
-    let bsp = Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
-    log::info!(
-        "loaded {} ({} faces, {} leaves)",
-        opts.map.display(),
-        bsp.faces.len(),
-        bsp.leaves.len()
-    );
-    let palette = world::load_palette(&opts.palette);
-    crate::art::set_root(&crate::install_root().join(&opts.assets));
-    let sim = Sim::at(&bsp, opts.start);
     let personal = personal(&opts);
     let settings_path = match &opts.settings {
         Some(path) => Some(path.clone()),
@@ -400,6 +395,27 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
         }),
     };
     let hub_at = hub_at.unwrap_or(None);
+    // A person's screens stand in front of the title scene (BUILDING.md, "Maps"); a run that
+    // is measured, or that named a map, keeps the one it has.
+    if personal && !opts.map_named && (hub_at.is_some() || title.is_some()) {
+        let scene = opts.maps_dir.join(format!("{TITLE_MAP}.bsp"));
+        if scene.is_file() {
+            opts.map = scene;
+            opts.title_scene = true;
+        }
+    }
+    let map_bytes =
+        std::fs::read(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
+    let bsp = Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
+    log::info!(
+        "loaded {} ({} faces, {} leaves)",
+        opts.map.display(),
+        bsp.faces.len(),
+        bsp.leaves.len()
+    );
+    let palette = world::load_palette(&opts.palette);
+    crate::art::set_root(&crate::install_root().join(&opts.assets));
+    let sim = Sim::at(&bsp, opts.start);
     // The command line's password has done its work once the screens have it.
     let auto = auto_of(&opts);
     opts.password.clear();
@@ -518,25 +534,38 @@ pub(super) async fn fetch_map(
     /// client's first input).
     const FETCH_MS: u32 = 45_000;
     let stamp = wanted.map_or(String::new(), |h| format!("?v={h:016x}"));
-    let url = format!("{assets}/maps/{name}.bsp{stamp}");
     let fetch = async {
-        let bytes = crate::web::fetch_bytes(&url)
-            .await?
-            .ok_or_else(|| format!("{url}: no such map on this site"))?;
-        let mut bsp = Bsp::parse(&bytes).map_err(|e| format!("{url}: {e}"))?;
-        if let Some(lit) =
-            crate::web::fetch_bytes(&format!("{assets}/maps/{name}.lit{stamp}")).await?
-        {
-            bsp.attach_lit(&lit).map_err(|e| format!("{url}: {e}"))?;
+        match fetch_map_as(assets, name, &stamp).await {
+            // A map nobody told the hash of, half of it kept from another build: both halves
+            // again, under a name the browser cannot have.
+            Err(why) if wanted.is_none() => {
+                log::warn!("{why}; asking for it again");
+                let now = js_sys::Date::now() as u64;
+                fetch_map_as(assets, name, &format!("?v={now:x}")).await
+            }
+            fetched => fetched,
         }
-        // The pack's index, once: which of the map's textures are tiles, and their
-        // colours until their files come in behind the frames (WEB.md 4.1).
-        crate::art::fetch_index(assets).await;
-        Ok((bsp, fnv1a64(&bytes)))
     };
     crate::web::timeout_ms(FETCH_MS, fetch)
         .await
-        .unwrap_or_else(|| Err(format!("{url}: the download took too long")))
+        .unwrap_or_else(|| Err(format!("{name}: the download took too long")))
+}
+
+/// The two files of a map, `stamp` on both names.
+#[cfg(target_arch = "wasm32")]
+async fn fetch_map_as(assets: &str, name: &str, stamp: &str) -> Result<(Bsp, u64), String> {
+    let url = format!("{assets}/maps/{name}.bsp{stamp}");
+    let bytes = crate::web::fetch_bytes(&url)
+        .await?
+        .ok_or_else(|| format!("{url}: no such map on this site"))?;
+    let mut bsp = Bsp::parse(&bytes).map_err(|e| format!("{url}: {e}"))?;
+    if let Some(lit) = crate::web::fetch_bytes(&format!("{assets}/maps/{name}.lit{stamp}")).await? {
+        bsp.attach_lit(&lit).map_err(|e| format!("{url}: {e}"))?;
+    }
+    // The pack's index, once: which of the map's textures are tiles, and their colours
+    // until their files come in behind the frames (WEB.md 4.1).
+    crate::art::fetch_index(assets).await;
+    Ok((bsp, fnv1a64(&bytes)))
 }
 
 /// The page's options (WEB.md 3): what the query and the form said, as the command
@@ -672,7 +701,17 @@ pub async fn run_web() -> Result<(), String> {
 
     let page = PageOptions::read();
     let mut opts = page_options(&page)?;
-    let map = page.string("map").unwrap_or_else(|| "test_room".into());
+    // As natively (`run`): a person's screens stand in front of the title scene.
+    opts.title_scene = page.string("map").is_none()
+        && opts.hub_web.is_some()
+        && opts.connect_web.is_none()
+        && opts.seconds == 0.0;
+    let default = if opts.title_scene {
+        TITLE_MAP
+    } else {
+        "test_room"
+    };
+    let map = page.string("map").unwrap_or_else(|| default.into());
     if !valid_map_name(&map) {
         return Err(format!("not a map name: {map:?}"));
     }

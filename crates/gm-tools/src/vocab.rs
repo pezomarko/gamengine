@@ -187,9 +187,10 @@ fn marks(m: &mut Map) {
         [0.0, -600.0, 60.0],
         90.0,
         -4.0,
+        1.0,
         Some(([0.0, -200.0, 70.0], 40.0)),
     );
-    m.camera("creation", [-300.0, -300.0, 60.0], 150.0, 4.0, None);
+    m.camera("creation", [-300.0, -300.0, 60.0], 150.0, 4.0, 1.0, None);
     m.stage("creation", [-400.0, -200.0, 0.0], 330);
     // A torch on the house's wall: the prop, and the fire that is its light and its flame.
     m.prop(&Prop::new("torch", [-304.0, 392.0, 96.0], 270.0), &[]);
