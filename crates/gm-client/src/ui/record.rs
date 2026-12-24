@@ -144,8 +144,10 @@ impl UiState {
             .any(|s| s.kind == SeenKind::Image && s.text == key)
     }
 
-    /// Every widget the last frame drew, a line each: `#id kind state "words"` (a script's
-    /// `dump`, a gate's failure message).
+    /// Every widget the last frame drew, a line each: `#id kind state "words"`, and
+    /// `key "Esc"` after it where a key cap stands inside the widget (a script's `dump`,
+    /// a gate's failure message). A widget that is off says so, with its reason in its
+    /// words where it gives one (`"Go (off: Opens after the Warden.)"`).
     pub fn dump(&self) -> String {
         let mut out = format!("screen {:?}", self.screen);
         for s in self.seen.iter().filter(|s| s.id.is_some()) {
@@ -156,6 +158,18 @@ impl UiState {
                 _ => "",
             };
             out.push_str(&format!("\n#{id} {:?}{state} {:?}", s.kind, s.text));
+            // The caps drawn inside it: small print without an id of its own, in its
+            // rectangle, that is not its words.
+            for cap in self.seen.iter().filter(|c| {
+                c.id.is_none()
+                    && c.kind == SeenKind::Label
+                    && c.style == Style::Small
+                    && c.text != s.text
+                    && (s.kind != SeenKind::Label || s.off)
+                    && s.rect.meet(c.rect) == Some(c.rect)
+            }) {
+                out.push_str(&format!(" key {:?}", cap.text));
+            }
         }
         out
     }

@@ -1710,3 +1710,31 @@ fn rows_of_ones_own_take_their_ids_from_the_keys_given() {
     assert!(!state.shows("#t.place.0"));
     assert!(state.shows("#t.other.0") && state.shows("#t.other.1"));
 }
+
+#[test]
+fn a_dump_says_a_button_s_words_its_key_and_why_it_is_off() {
+    let mut state = UiState::default();
+    one_frame(&mut state, &UiInput::default(), |ui| {
+        let row = Rect::new(100.0, 100.0, 400.0, 40.0);
+        ui.button_row(&id!("t.settings"), row, "Settings", Some("O"), None);
+        let go = Rect::new(100.0, 160.0, 200.0, 60.0);
+        ui.button_lead_key(
+            &id!("t.go"),
+            go,
+            "Go",
+            "Enter",
+            Some("Opens after the Warden."),
+        );
+        ui.button(id!("t.plain"), Rect::new(100.0, 240.0, 200.0, 40.0), "Back");
+    });
+    let dump = state.dump();
+    assert!(
+        dump.contains("#t.settings Button \"Settings\" key \"O\""),
+        "{dump}"
+    );
+    assert!(
+        dump.contains("#t.go Label off \"Go (off: Opens after the Warden.)\" key \"Enter\""),
+        "{dump}"
+    );
+    assert!(dump.ends_with("#t.plain Button \"Back\""), "{dump}");
+}
