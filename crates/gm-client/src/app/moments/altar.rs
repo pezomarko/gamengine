@@ -126,9 +126,7 @@ impl App {
         let around = rite::Around {
             pack,
             name,
-            portrait: manifest
-                .and_then(|m| portrait_key(m, Some(pack), &card.build))
-                .map(str::to_string),
+            portrait: face_of(o, manifest, c.my_id),
             in_hand,
             key: Some(keys::Action::Skill(taken + 1)),
         };

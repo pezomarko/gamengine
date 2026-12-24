@@ -507,6 +507,9 @@ it does not know goes on to the next: one stream, one notice.
   already: the row's age is the database's, the reporting's length the zone's, and neither
   is compared with the other's time of day).
 
+- **A face for the tavern** (PARTY.md 7; `PLAYER_VERSION` 18, 2026-12-24): `TavernRow` and
+  `HireRow` carry `body` and `frame` of the build listed, which the client finds the portrait
+  by. Nothing between hub and zone changed.
 - **A pass before its turn** (`HUB_VERSION` 31, 2026-12-24; START.md 5, "In order").
   `Passed(TrialPass { waits_for: Some(trial), .. })`: a fought stage before this trial's own is
   not passed, `trial` is the first of them, and nothing was written (no row, no pay, no waking;

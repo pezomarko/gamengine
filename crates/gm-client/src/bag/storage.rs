@@ -173,7 +173,7 @@ impl Bag {
             take_off,
         };
         let title = (Style::Title, w(W::UiStorageTitle));
-        let (_, closed, events) = docked(ui, &id!("storage"), title, &page);
+        let (_, closed, events) = docked(ui, &id!("storage"), None, title, &page);
         if !stored.is_empty() {
             let before = self.stored_picked;
             self.stored_picked = events
@@ -235,7 +235,7 @@ impl Bag {
             list_off,
         };
         let title = (Style::Title, w(W::UiStallPrice));
-        let (_, closed, events) = docked(ui, &id!("price"), title, &page);
+        let (_, closed, events) = docked(ui, &id!("price"), None, title, &page);
         self.price = events.fields;
         if events.back || closed {
             self.page = Page::Inventory;

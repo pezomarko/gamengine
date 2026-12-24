@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 
+use gm_core::vocab::ArchetypeFrame;
 use gm_hub_proto::protocol::{PLACE_NONE, PLACE_WEAPON};
 
 use super::*;
@@ -201,6 +202,8 @@ impl HubApi for Hub {
                         d.hires.push(HireRow {
                             hire: 900 + avatar,
                             name: row.name,
+                            body: row.body,
+                            frame: row.frame,
                             what: row.what,
                             role: row.role,
                             ends_at: 1_000 + 12 * 3600,
@@ -227,6 +230,32 @@ impl HubApi for Hub {
         };
         Pending::ready(reply.map(PlayerResponse::Econ).map_err(RpcError::Refused))
     }
+}
+
+/// The bundle's manifest and the content it was built from: whose face is whose.
+fn looks() -> crate::bag::ItemLooks<'static> {
+    use gm_core::build::ContentPack;
+    use gm_model::manifest::Manifest;
+    static GAME: std::sync::OnceLock<(Manifest, ContentPack)> = std::sync::OnceLock::new();
+    let (manifest, pack) = GAME.get_or_init(|| {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let bytes = std::fs::read(assets.join("built/content/manifest.gmc")).expect("a manifest");
+        let rate = gm_core::tick::TickRate::COMBAT;
+        (
+            Manifest::decode(&bytes).expect("the manifest"),
+            gm_content::load_dir(&assets.join("content"), rate).expect("the pack"),
+        )
+    });
+    crate::bag::ItemLooks {
+        manifest: Some(manifest),
+        pack: Some(pack),
+    }
+}
+
+/// The index of a body in the pack.
+fn body_of(key: &str) -> Option<u16> {
+    let bodies = &looks().pack?.bodies;
+    Some(bodies.iter().position(|b| b.key == key)? as u16)
 }
 
 /// A test's own clock, screen, and what the zone has said of people.
@@ -260,6 +289,7 @@ impl Run {
             name: name.into(),
             near,
             sells: false,
+            face: Some("portrait/brute".into()),
         });
     }
 
@@ -269,7 +299,7 @@ impl Run {
         // A phone's frame is a finger's.
         ui.touch = self.size == (1560.0, 720.0);
         let hub = hub.map(|h| h as &dyn HubApi);
-        let action = p.frame(
+        let action = p.frame_with(
             &mut ui,
             hub,
             "Ana",
@@ -278,6 +308,7 @@ impl Run {
             self.word.as_deref(),
             self.t,
             1_000,
+            looks(),
         );
         ui.end();
         action
@@ -336,6 +367,14 @@ impl Run {
         found.unwrap_or_else(|| panic!("no #{id}: {:?}", self.said()))
     }
 
+    /// The faces the last frame drew, in its order.
+    fn faces(&self) -> Vec<&str> {
+        let drawn = self.st.seen.iter();
+        let drawn = drawn.filter(|s| s.kind == ui::SeenKind::Image);
+        let keys = drawn.map(|s| s.text.as_str());
+        keys.filter(|k| k.starts_with("portrait/")).collect()
+    }
+
     fn has(&self, id: &str) -> bool {
         let is = |s: &Seen| s.id.as_ref().is_some_and(|i| i.as_str() == id);
         self.st.seen.iter().any(is)
@@ -385,6 +424,8 @@ fn the_page_of_people_says_who_is_here_and_asks_the_zone() {
     for name in ["bojan", "cvita", "de_vil"] {
         assert!(run.has(&format!("people.near.{name}")), "{:?}", run.said());
     }
+    // Each row begins with a face.
+    assert_eq!(run.faces(), ["portrait/brute"; 3]);
     // Nothing is picked: nothing acts but what needs no row, and every button says why.
     for off in ["invite", "join", "decline", "whisper"] {
         assert_eq!(
@@ -614,9 +655,12 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
     const TAKEN: &str = "trade.theirs.sword.2";
     const CHANGED: &str = "Bojan changed the offer. Look at what is marked.";
     let mut run = Run::new();
+    run.arrives(5, "Bojan", true);
     let mut p = People::trade(&hub, S, ME, 7, "Bojan".into(), run.t);
     run.look(&mut p, Some(&hub));
+    // With whom, by their face and their name.
     assert!(run.shows("Trade with Bojan"));
+    assert_eq!(run.faces(), ["portrait/brute"]);
     assert!(run.shows("You give") && run.shows("Bojan gives"));
     // A cell says what a thing does; a part, what it is.
     assert_eq!(
@@ -864,6 +908,8 @@ fn the_tavern_hires_at_the_price_shown_and_lists_this_character() {
     let row = |character, name: &str, what: &str, role: &str, price, hires| TavernRow {
         character,
         name: name.into(),
+        body: body_of(if role == "heal" { "elder" } else { "brute" }),
+        frame: ArchetypeFrame::Colossus,
         what: what.into(),
         role: role.into(),
         price,
@@ -891,6 +937,8 @@ fn the_tavern_hires_at_the_price_shown_and_lists_this_character() {
         run.widget("tavern.row.mirela").text,
         "Mirela  Healer  95s  Hired 4 times"
     );
+    // Each row begins with the face of who is for hire, by the body the hub says.
+    assert_eq!(run.faces(), ["portrait/brute", "portrait/elder"]);
     assert!(run.shows("Not for hire. Name a price"));
     assert_eq!(
         run.why("tavern.hire"),
@@ -918,6 +966,10 @@ fn the_tavern_hires_at_the_price_shown_and_lists_this_character() {
     assert_eq!(
         run.widget("tavern.hired.aldric").text,
         "Aldric  Vanguard  12 h left"
+    );
+    assert_eq!(
+        run.faces(),
+        ["portrait/brute", "portrait/elder", "portrait/brute"]
     );
     assert_eq!(
         run.why("tavern.dismiss"),
@@ -1007,6 +1059,8 @@ fn every_page_is_whole_at_every_size() {
             for_hire: vec![TavernRow {
                 character: 11,
                 name: longest_name.into(),
+                body: None,
+                frame: ArchetypeFrame::Infiltrator,
                 what: "Frostweaver".into(),
                 role: "tank".into(),
                 price: dearest,
@@ -1015,6 +1069,8 @@ fn every_page_is_whole_at_every_size() {
             hires: vec![HireRow {
                 hire: 3,
                 name: longest_name.into(),
+                body: None,
+                frame: ArchetypeFrame::Infiltrator,
                 what: "Frostweaver".into(),
                 role: "tank".into(),
                 ends_at: 1_000 + 11 * 3600 + 59 * 60,

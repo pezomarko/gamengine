@@ -2128,24 +2128,19 @@ impl App {
         // its body when that is here (the bodies that are people: a hired copy of
         // somebody bears that name too).
         let me = Some(c.my_id);
-        self.scene.party_view =
-            o.social
-                .party
-                .iter()
-                .filter_map(|member| {
-                    let body = o.names.iter().find(|(id, n)| {
-                        n.0 == *member && o.kinds.get(id) == Some(&BodyKind::Human)
-                    });
-                    match body {
-                        Some((id, _)) if Some(*id) == me => None,
-                        Some((id, _)) => {
-                            let health = others.iter().find(|e| e.id == *id).and_then(|e| e.health);
-                            Some((member.clone(), Some(health)))
-                        }
-                        None => Some((member.clone(), None)),
-                    }
-                })
-                .collect();
+        self.scene.party_view = o
+            .social
+            .party
+            .iter()
+            .filter_map(|member| match person_named(o, member) {
+                id if id.is_some() && id == me => None,
+                Some(id) => {
+                    let health = others.iter().find(|e| e.id == id).and_then(|e| e.health);
+                    Some((member.clone(), Some(health)))
+                }
+                None => Some((member.clone(), None)),
+            })
+            .collect();
         // The one whose plate the HUD shows (LOOK.md 3.4): the target the player chose
         // (the Classic style), else the body the own hand hit or that hit the own body
         // in the last seconds; never the nearest hurt creature, nor one of the own side

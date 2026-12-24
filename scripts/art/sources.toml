@@ -30,7 +30,18 @@ licence = "CC0-1.0"
 unpack = "zip"
 
 # Poly Haven's photographs (the 1k diffuse JPEG of each), which scripts/art/textures.py
-# paints over for the tiles no kit has: bare ground, iron.
+# paints over for the tiles no kit has: bare ground, iron, and the land's grounds (a
+# ploughed field, a cart road, mud, a wood's floor, rock, scree, gravel).
+[[source]]
+key = "polyhaven-brown-mud"
+name = "Brown Mud, by Rob Tuytel (Poly Haven)"
+url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud/brown_mud_diff_1k.jpg"
+file = "brown_mud_diff_1k.jpg"
+bytes = 501955
+sha256 = "df3f135c899f10a3b018738343b222cbc67d13e7c76c5d8da834a3d34c984417"
+licence = "CC0-1.0"
+unpack = ""
+
 [[source]]
 key = "polyhaven-dirt-floor"
 name = "Dirt Floor, by eye-candy.xyz (Poly Haven)"
@@ -42,12 +53,72 @@ licence = "CC0-1.0"
 unpack = ""
 
 [[source]]
+key = "polyhaven-farm-soil"
+name = "Farm Soil, by Amal Kumar (Poly Haven)"
+url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/farm_soil/farm_soil_diff_1k.jpg"
+file = "farm_soil_diff_1k.jpg"
+bytes = 735837
+sha256 = "bfa2850109d1018ecb25342d9f17a5a81e826f7c67edfcaa7c878b60e62cc010"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "polyhaven-forest-leaves-02"
+name = "Forest Leaves 02, by Rob Tuytel (Poly Haven)"
+url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_02/forest_leaves_02_diffuse_1k.jpg"
+file = "forest_leaves_02_diffuse_1k.jpg"
+bytes = 437891
+sha256 = "2bac85cdc76927fa7dc311037bbbc4dfa2633ea56eb0a24c9cabe163a68c9aa5"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "polyhaven-river-small-rocks"
+name = "River Small Rocks, by Rob Tuytel and Rico Cilliers (Poly Haven)"
+url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/river_small_rocks/river_small_rocks_diff_1k.jpg"
+file = "river_small_rocks_diff_1k.jpg"
+bytes = 1028735
+sha256 = "adbcaae1f1445d5b49797c71ea2c3f43ccaf7b109f933a427f0d0993d1dbbc51"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "polyhaven-rock-face"
+name = "Rock Face, by Greg Zaal and Dario Barresi (Poly Haven)"
+url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_diff_1k.jpg"
+file = "rock_face_diff_1k.jpg"
+bytes = 732721
+sha256 = "cce4b50517161264bdef196f5e247e328ca3739083cd6044ad3cc54d88cb82e2"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "polyhaven-rocky-trail"
+name = "Rocky Trail, by Amal Kumar (Poly Haven)"
+url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_trail/rocky_trail_diff_1k.jpg"
+file = "rocky_trail_diff_1k.jpg"
+bytes = 1076180
+sha256 = "7f20d83cd4a67f9c38abf72f39f5a3749a962e90bdc156998be027b1227a5bd6"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
 key = "polyhaven-rusty-metal-02"
 name = "Rusty Metal 02, by Rob Tuytel (Poly Haven)"
 url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_diff_1k.jpg"
 file = "rusty_metal_02_diff_1k.jpg"
 bytes = 564932
 sha256 = "adaf094391518b6afe787a123942110aa88ef521c844f970b124420f5ed5d3d9"
+licence = "CC0-1.0"
+unpack = ""
+
+[[source]]
+key = "polyhaven-stony-dirt-path"
+name = "Stony Dirt Path, by eye-candy.xyz (Poly Haven)"
+url = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stony_dirt_path/stony_dirt_path_diff_1k.jpg"
+file = "stony_dirt_path_diff_1k.jpg"
+bytes = 1234067
+sha256 = "a662000ff3f7f64e23c25d2b8cd5947b9c8fd893510c5ed49c0daa2847004758"
 licence = "CC0-1.0"
 unpack = ""
 
