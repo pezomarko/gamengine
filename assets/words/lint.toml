@@ -83,6 +83,7 @@ also = "×·…→−"
 "stage.after.hire" = 26
 "stage.after.*_do" = 64
 "stage.*.done" = 32
+"stage.*.said" = 80
 "status.*.line" = 80
 "attribute.*.line" = 90
 "stat.*.line" = 90

@@ -7,8 +7,22 @@ use crate::journey_map::{MapView, NEED, Walk, Way};
 use crate::notice::Tone;
 use gm_words::{W, find, say};
 
+/// The trial whose fight is won and whose wash at the shrine is left, as the zone said.
+fn washing(o: &Online) -> Option<&str> {
+    let part = o.hud.part.as_ref()?;
+    part.over.then_some(part.key.as_str())
+}
+
+/// Whether a stage's own place is in this map: its mark (`gm_goal` of its key), or the
+/// shrine it waits at.
+fn in_map(o: &Online, marks: &HudMarks, stage: &gm_core::build::StageDef) -> bool {
+    marks.goals.iter().any(|g| g.key == stage.key)
+        || (washing(o) == Some(&stage.trial) && !marks.shrines.is_empty())
+}
+
 /// The way to each of the pack's stages from the own body, by this map's marks: the
-/// stage's own (`gm_goal` of its key), else the way out to its zone (`to:<zone>`).
+/// stage's own place, else the way out to its zone (`to:<zone>`): the objective's own
+/// reading (`goal_of`).
 fn ways(o: &Online, marks: &HudMarks) -> Vec<Option<Way>> {
     let (Some(c), Some(pack)) = (&o.client, &o.pack) else {
         return Vec::new();
@@ -18,7 +32,7 @@ fn ways(o: &Online, marks: &HudMarks) -> Vec<Option<Way>> {
         .map(|stage| {
             let goal = goal_of(o, c, stage, marks)?;
             Some(Way {
-                in_map: marks.goals.iter().any(|g| g.key == stage.key),
+                in_map: in_map(o, marks, stage),
                 far: (goal.dist > HERE_UNITS).then_some(goal.dist),
             })
         })
@@ -80,6 +94,7 @@ impl App {
             hands,
             zone: &o.zone_name,
             ways: &ways,
+            washing: washing(o),
             manifest: self.content.manifest.as_ref(),
         };
         actions.journey = map.frame(ui, &view);
@@ -125,13 +140,13 @@ impl App {
             // One stands there: what to do is all there is to say.
             Some(far) if far <= HERE_UNITS => find("stage", stage, "do").map(str::to_string),
             Some(_) => {
-                let in_map = marks.goals.iter().any(|g| g.key == stage);
-                let the = match in_map {
-                    true if def.trial == gm_net::control::RITE => find("place", "altar", "the"),
-                    true => find("place", stage, "the"),
-                    false => find("place", &def.zone, "the"),
+                let place = match in_map(o, marks, def) {
+                    true if washing(o) == Some(&def.trial) => "shrine",
+                    true if def.trial == gm_net::control::RITE => "altar",
+                    true => stage,
+                    false => &def.zone,
                 };
-                the.map(|the| say(W::UiMapFollow, &[("the", the.into())]))
+                find("place", place, "the").map(|the| say(W::UiMapFollow, &[("the", the.into())]))
             }
             None => None,
         };

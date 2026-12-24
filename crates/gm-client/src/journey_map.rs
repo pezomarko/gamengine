@@ -47,6 +47,9 @@ pub struct MapView<'a> {
     pub zone: &'a str,
     /// The way to each stage, in the stages' order; `None`: this map has no mark for it.
     pub ways: &'a [Option<Way>],
+    /// The trial whose fight is won and that waits for the wash at the shrine: the way to
+    /// its stage is then the way to the shrine.
+    pub washing: Option<&'a str>,
     /// The bundle's pictures: faces, abilities.
     pub manifest: Option<&'a Manifest>,
 }

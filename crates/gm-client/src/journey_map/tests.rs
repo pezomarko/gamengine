@@ -40,6 +40,7 @@ struct Bench {
     map: JourneyMap,
     scene: Scene,
     ways: Vec<Option<Way>>,
+    washing: Option<&'static str>,
     zone: &'static str,
     manifest: Manifest,
     st: UiState,
@@ -85,6 +86,7 @@ impl Bench {
             map: JourneyMap::on(None),
             scene,
             ways,
+            washing: None,
             zone: "town",
             manifest: manifest(),
             st: UiState::default(),
@@ -112,6 +114,7 @@ impl Bench {
             hands,
             zone: self.zone,
             ways: &self.ways,
+            washing: self.washing,
             manifest: Some(&self.manifest),
         };
         let action = self.map.frame(&mut ui, &view);
@@ -419,6 +422,17 @@ fn where_a_stage_is_is_the_map_s_word() {
     b.look();
     assert!(b.st.shows("The altar \u{b7} 41 m"), "{}", b.st.dump());
     assert_eq!(b.click("journey.way"), MapAction::ShowWay("rite".into()));
+    // The Antechamber's fight is won and the wash is left: that is the task, at the shrine.
+    let mut b = Bench::new("elder", 4);
+    b.zone = "dungeon";
+    b.ways[4] = Some(Way {
+        in_map: true,
+        far: Some(320.0),
+    });
+    b.washing = Some("antechamber");
+    b.look();
+    assert!(b.st.shows("The venomers are dead."));
+    assert!(b.st.shows("The shrine \u{b7} 10 m"), "{}", b.st.dump());
     // The arena has no marks at all.
     let mut b = Bench::new("elder", 2);
     b.zone = "arena";

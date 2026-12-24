@@ -107,20 +107,11 @@ impl MyCharacter {
                 action = SheetAction::ShowWay(stage.key.clone());
             }
         }
-        let own = v
-            .pack
-            .trials
-            .iter()
-            .find(|t| t.key == stage.trial)
-            .map_or(0, |t| t.own);
-        let said = match (walk.now(), own) {
-            (None, _) => w(W::JourneyNothingLeft).to_string(),
-            (_, 0) => String::new(),
-            (_, own) => {
-                // (The tracker's own line: the rule is said one way.)
-                let need = num::pct(own as f32 / 1000.0);
-                say(W::UiHudShareRule, &[("need", need.as_str().into())])
-            }
+        // What makes it one's own, in words: what the trial asks is no number of the
+        // player's (START.md 5).
+        let said = match walk.now() {
+            None => w(W::JourneyNothingLeft),
+            Some(_) => walk.part_rule(stage).unwrap_or(""),
         };
         // What the picked stage asks, with the place when it is elsewhere, and under it
         // how it is won.
@@ -139,7 +130,7 @@ impl MyCharacter {
             Ink::Dim,
             rest.x,
             y + ui.line_of(Style::Small),
-            &said,
+            said,
         );
         action
     }

@@ -43,12 +43,7 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
         // What opens it, said where the eye is and not only by the grey button.
         State::Later => (walk.opens_after(), Ink::Dim),
     };
-    let own = walk
-        .pack
-        .trials
-        .iter()
-        .find(|t| t.key == stage.trial)
-        .is_some_and(|t| t.own > 0);
+    let part = walk.part_rule(stage);
     let opens = walk.opens(stage);
     let gives = Fact {
         label: w(W::UiMapGives),
@@ -65,12 +60,12 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
     };
     let win = Fact {
         // An act (the first blow, the Rite) is done; a fight is won.
-        label: w(if own { W::UiMapWin } else { W::UiMapHow }),
+        label: w(match part {
+            Some(_) => W::UiMapWin,
+            None => W::UiMapHow,
+        }),
         words: find("stage", &stage.key, "win").unwrap_or("").to_string(),
-        small: own
-            .then(|| w(W::StagecardJoinIn).to_string())
-            .into_iter()
-            .collect(),
+        small: part.map(str::to_string).into_iter().collect(),
         icon: None,
     };
     let mut rows = vec![gives, win, place_said(v, i, stage)];
@@ -87,7 +82,10 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
     Said {
         over: ([count, how].join(w(W::RulesJoin)), ink),
         name: find("stage", &stage.key, "name").unwrap_or(""),
-        task: find("stage", &stage.key, "do")
+        // (The fight won and the wash left: that is what to do, as the objective says.)
+        task: washing(v, stage)
+            .and_then(|()| find("stage", &stage.key, "do_2"))
+            .or_else(|| find("stage", &stage.key, "do"))
             .unwrap_or(&stage.task)
             .to_string(),
         rows,
@@ -95,11 +93,17 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
     }
 }
 
+/// Whether a stage's fight is won and only its wash at the shrine is left.
+fn washing(v: &MapView<'_>, stage: &StageDef) -> Option<()> {
+    (v.washing == Some(stage.trial.as_str())).then_some(())
+}
+
 /// Where a stage is: its place and how far, or the place of the world it is in and how one
 /// gets there.
 fn place_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Fact {
     let key = match stage.trial.as_str() {
         gm_net::control::RITE => "altar",
+        _ if washing(v, stage).is_some() => "shrine",
         _ => &stage.key,
     };
     // "The Gate", "The training dummies": the place as a sentence has it, at its head.

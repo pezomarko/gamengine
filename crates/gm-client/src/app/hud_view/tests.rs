@@ -111,7 +111,10 @@ fn fight() -> HudFacts {
             title: "The Gate".to_string(),
             count: Some((3, 7)),
             task: "Kill the Shield-bearer at the Gate.".to_string(),
-            share: Some((310, 20)),
+            share: Some(ShareFacts {
+                line: gm_words::part::it_counts([700, 300, 0, 0]).into(),
+                part: Some(310),
+            }),
             earns: Some((None, "spell", "Weapon skill: Briar Patch".to_string())),
             place: Some(("Gate".to_string(), None)),
         }),
@@ -374,9 +377,12 @@ fn the_cells_say_names_and_where_they_are_earned() {
     }
     assert!(state.shows("Stage 3 of 7"));
     assert!(state.shows("Your part 31%"));
-    // The rule takes the trial's number, and wraps: nothing says "a quarter".
-    assert!(state.shows("2% of your party's work"), "{}", state.dump());
-    assert!(!state.seen.iter().any(|s| s.text.contains("quarter")));
+    // What it is made of, in words, and no number that is not the player's.
+    assert!(
+        state.shows("This fight counts for you: your blows tell."),
+        "{}",
+        state.dump()
+    );
     assert!(state.shows("Weak to"));
     // The target's numbers and the pools' are beside their bars.
     assert!(state.shows("116 / 160") && state.shows("#hud.hp says \"54 / 86\""));
@@ -537,31 +543,70 @@ fn the_top_plates_begin_under_what_the_page_lays_over_them() {
     assert_eq!(under.toast.1, plain.toast.1 + 104.0);
 }
 
-/// START.md 5: the own part on the tracker is the zone's number for the stage's own
-/// trial and nothing the client counted: none before the zone has said one, the last
-/// one said of that trial after, and another trial's is not this one's.
+/// START.md 5: the own part on the tracker is the zone's word for the stage's own trial,
+/// while its fight is on and no longer; what the trial asks is never a number, and nothing
+/// of one's own yet is a sentence of what would count, by one's role, and not "0%".
 #[test]
 fn the_own_part_is_the_zones_word() {
+    use gm_net::control::{PartMix, TakingPart, Wash};
+    let part = |part: u16, role: u8, mix: [u32; 4]| TakingPart {
+        key: "gate".into(),
+        part,
+        need: 10,
+        mix: PartMix::from(mix),
+        holding: false,
+        role,
+        wash: Wash::NotAsked,
+        over: false,
+    };
     let mut hud = HudState::default();
     assert_eq!(hud.part_of("gate"), None);
-    hud.set_part("gate", 4);
-    assert_eq!(hud.part_of("gate"), Some(4));
-    assert_eq!(hud.part_of("yard"), None);
-    hud.set_part("yard", 310);
-    assert_eq!(
-        (hud.part_of("yard"), hud.part_of("gate")),
-        (Some(310), None)
-    );
-    // Drawn with the trial's own number from the data in the table's sentence.
+    hud.part = Some(part(4, 3, [1000, 0, 0, 0]));
+    assert!(hud.part_of("gate").is_some() && hud.part_of("yard").is_none());
     let mut facts = fight();
-    facts.tracker.as_mut().unwrap().share = Some((4, 10));
-    let (_, state, _) = draw((1920.0, 1080.0), &facts, false);
-    assert!(state.shows("Your part 0%"), "{}", state.dump());
-    assert!(state.shows("1% of your party's work"), "{}", state.dump());
-    // A trial that asks for nothing, and a stage nothing was said of: no part, no rule.
-    facts.tracker.as_mut().unwrap().share = None;
-    let (_, state, _) = draw((1920.0, 1080.0), &facts, false);
-    assert!(!state.shows("Your part") && !state.shows("makes it yours"));
+    let said = |facts: &mut HudFacts, share: Option<ShareFacts>| {
+        facts.tracker.as_mut().unwrap().share = share;
+        let (canvas, state, _) = draw((1920.0, 1080.0), facts, false);
+        whole("the tracker", &canvas, &state);
+        // (A sentence that wraps is a line after the other.)
+        let texts: Vec<&str> = state.seen.iter().map(|s| s.text.as_str()).collect();
+        texts.join(" ")
+    };
+    for (role, words) in [
+        (0, "heal your wounded"),
+        (1, "take their blows on your guard"),
+        (3, "Strike them yourself"),
+    ] {
+        for so_far in [0, 4] {
+            let share = ShareFacts::of(&part(so_far, role, [0; 4]));
+            assert!(share.line.contains(words), "{share:?}");
+            assert_eq!(share.part, None);
+            let all = said(&mut facts, Some(share));
+            assert!(all.contains(words), "{all}");
+            assert!(!all.contains("Your part") && !all.contains('%'), "{all}");
+        }
+    }
+    let guards = ShareFacts::of(&part(131, 1, [100, 900, 0, 0]));
+    let all = said(&mut facts, Some(guards));
+    assert!(
+        all.contains("Your part 13%") && all.contains("you take their blows"),
+        "{all}"
+    );
+    // One in a thousand that counts (the Hall asks for any work at all) is not "0%".
+    let hall = TakingPart {
+        need: 1,
+        ..part(1, 3, [1000, 0, 0, 0])
+    };
+    assert!(said(&mut facts, Some(ShareFacts::of(&hall))).contains("Your part 1%"));
+    // Where the lesson is the wash, that is what is left to say.
+    let wash = TakingPart {
+        wash: Wash::Owed,
+        ..part(131, 3, [1000, 0, 0, 0])
+    };
+    assert!(ShareFacts::of(&wash).line.contains("shrine"));
+    // Between fights: no part, no rule.
+    let all = said(&mut facts, None);
+    assert!(!all.contains("Your part") && !all.contains("counts for you"));
 }
 
 /// LOOK.md 3.4: the one fought keeps its plate for eight seconds; a cell a pass opened
