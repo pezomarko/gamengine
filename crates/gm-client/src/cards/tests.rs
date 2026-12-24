@@ -609,6 +609,14 @@ fn a_fight_that_did_not_count_says_why_what_to_do_and_when_it_can_be_had_again()
     let f = facts(&pack, &late, None);
     assert_eq!(f.why, part::why_not(false));
     assert_eq!(f.how, [part::what_counts(0)]);
+    // A pass the hub has not written, because an earlier stage comes first (START.md 5, "In
+    // order"): the card names that stage.
+    let (hall, _) = pack.stage_of("hall").expect("the Hall");
+    let mut early = result("warden", false);
+    early.failure = Some(TrialFailure::OutOfTurn { first: hall as u8 });
+    let f = facts(&pack, &early, None);
+    assert_eq!(f.why, gm_words::order::out_of_turn("hall"));
+    assert!(f.how.is_empty(), "{:?}", f.how);
     // Every way a trial can fail has a sentence a player may read.
     use gm_net::control::RoleLens;
     let mut all = vec![
