@@ -261,7 +261,8 @@ done
 raid_checks "$(plain "$tmp/run2.log" | grep '^raid ' | tail -1)" 3
 after2="$(plain "$tmp/run2.log" | grep '^character ' | tail -1)"
 echo "$after2"
-equal "$(field "$after2" squad)" "[Avatar000,Avatar001,Avatar002]" "the squad, by name"
+# (The tavern lists them in the order they were made: whichever of the three owners was first.)
+equal "$(field "$after2" squad | tr -d '[]' | tr ',' '\n' | sort | paste -sd,)" "Avatar000,Avatar001,Avatar002" "the squad, by name"
 equal "$(field "$after2" coin)" 3 "silver after three hires of $PRICE and a second kill (4 - 3 + 2: the Hall pays once)"
 equal "$(echo "$(field "$after2" items)" | tr ',' '\n' | wc -l)" 6 "components after two kills"
 
