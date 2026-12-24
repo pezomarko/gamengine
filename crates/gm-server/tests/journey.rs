@@ -220,7 +220,7 @@ async fn a_joiner_is_told_its_journey() {
         .request(&HubRequest::CreateCharacter {
             session,
             name: "Vesna".into(),
-            build: BuildChoice::Body(choice),
+            build: BuildChoice::Body(choice.clone()),
         })
         .await
         .unwrap()
@@ -346,6 +346,58 @@ async fn a_joiner_is_told_its_journey() {
     let at = saved.expect("the zone saves a leaver's place");
     let off = glam::Vec2::new(at[0], at[1]).distance(first.origin.truncate());
     assert!(off < 40.0, "arrived {off} units from the first spawn");
+
+    // The first spawn is for who has passed nothing at all. A character with the Yard
+    // behind it and no place of its own in the town (it comes back from another zone,
+    // or was carried: its first blow is not on the books) arrives at an ordinary spawn.
+    // (Until 2026-12-24 the rule was "has not passed `arrival`", which nothing reports
+    // yet: every return to the town landed at the Yard's gateway.)
+    let HubResponse::Character(back) = client
+        .request(&HubRequest::CreateCharacter {
+            session,
+            name: "Mira".into(),
+            build: BuildChoice::Body(choice),
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("create")
+    };
+    db.trial_pass(back.id, "yard", &"town".to_string(), 12)
+        .await
+        .unwrap();
+    let HubResponse::Ticket(ticket) = client
+        .request(&HubRequest::Enter {
+            session,
+            character: back.id,
+            zone: "town".into(),
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("enter")
+    };
+    let mut wire = Wire::join(&ticket, "Mira").await;
+    let journey = wire
+        .next("the journey", |m| match m {
+            FromZone::Journey(j) => Some(j),
+            _ => None,
+        })
+        .await;
+    assert_eq!(journey.passed, ["yard".to_string()]);
+    drop(wire);
+    let mut saved = None;
+    for _ in 0..100 {
+        let row = db.character(back.id).await.unwrap().unwrap();
+        if row.location_kind == "offline" && row.pos_zone.as_deref() == Some("town") {
+            saved = Some(row.position);
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let at = saved.expect("the zone saves a leaver's place");
+    let off = glam::Vec2::new(at[0], at[1]).distance(first.origin.truncate());
+    assert!(off > 60.0, "arrived {off} units from the first spawn");
 }
 
 /// The whole shipped content, the journey in it, is one control message with room to

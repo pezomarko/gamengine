@@ -68,9 +68,10 @@ assets/content/
   icons/<key>.png             32 × 32 pictures that override the baked ones (optional; a
                               key's `/` is `_` in the file name: `status_burn.png`)
   ui/
-    skin.toml                 the atlas's plan: the two faces and their sizes, which picture
-                              is which piece and its nine-slice insets
-    *.png                     the skin's pictures (`scripts/dev/skin-gen.py` drew the first)
+    skin.toml                 the atlas's plan: the six faces and their sizes, which picture
+                              is which piece and its nine-slice insets (LOOK.md 2.5)
+    palette.toml              the interface's colours, once: the script draws from it
+    *.png                     the skin's pictures (`scripts/dev/skin-gen.py` draws them all)
     *.ttf                     the fonts the tool rasterises (OFL or CC0 only; LICENSES.md)
 assets/built/content/         what `gm-tools content build` writes (committed, 5.4)
   manifest.gmc                every entry by key: files, hashes, icon keys, held, fits

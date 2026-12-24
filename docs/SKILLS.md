@@ -149,8 +149,9 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   as built before (a newcomer in the gateway read "yard: engaged" and "yard#2: engaged"
   for other people's fights).
 - HUD: the MP bar after `yard`; one line saying what to do next.
-- The arena runs with `--requires rite`; play.sh grants its bots the pass. (Until the rite
-  is an act of its own, the Warden's fall writes it: START.md 3.2, package J5.)
+- The arena runs with `--requires warden,rite` since 2026-12-24 (any one of a zone's trials
+  opens it): `rite` is being bound, and until the rite is an act a player can perform
+  (START.md 3.2) the Warden's fall opens the arena too. play.sh grants its bots the pass.
 - Town: the Yard, a sparring master in a ring of sand (a slow, telegraphed, parryable
   swing for 1; 30 HP). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`,
   outside the practice ground; a fourth, encounter `spar`, stands inside it and proves
@@ -158,7 +159,8 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
 - Dungeon (`gm-tools map gen-dungeon`): the gate's sentinels become a shield-bearer; a pack
   in the passage (`hall`); bleeding adds before the stair (`antechamber`) with a shrine
   (`gm_shrine`: E cleanses); a campfire (`gm_campfire`: near it the client shows
-  "Insert: sit"); the Warden. Maps and content rebuilt.
+  "Insert: sit"); the Warden was the rite until 2026-12-23 (START.md 3.2). Maps and
+  content rebuilt.
 
 Tests: the kit by passes (`gm-content` `the_ladder_locks_the_cells_not_earned`, `gm-hub`
 `cells_open_in_the_order_of_the_stages`, `the_ladder_opens_its_cells_in_order`,

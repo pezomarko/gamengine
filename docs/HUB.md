@@ -446,9 +446,25 @@ it does not know goes on to the next: one stream, one notice.
   - On the wire and answered `that is not built yet`: `ZoneEconOp::RiteView { character }`
     (answered `EconReply::Rite(RiteCard)`) and `ZoneEconOp::Bind { character, item }`
     (answered `Gear`); `gm-hub/src/rite.rs` holds them.
-  - **Until the bind is built, the Warden's fall is still the rite**: on a pass of
-    `warden` the hub writes `rite` too and wakes the Essence in the weapon in hand, as
-    SKILLS.md 4 has it. The bind takes this away.
+  - **The Warden's fall binds nobody** (2026-12-24, migration 0023; no version moved). A
+    pass of `warden` writes `warden` and nothing else; bound is a `rite` row, and only
+    the rite as an act writes one (the bind, not built yet; an operator's `play.sh rite`
+    and the stack's bots aside). Until the bind is built two things of the rite still
+    happen at the Warden: the Essence wakes in the weapon in hand (SKILLS.md 4), and the
+    arena opens, since its zone asks for `warden` or `rite` (`--requires warden,rite` in
+    play.sh; a zone's gate takes any one of its trials, and a refusal names them joined
+    by "or"). The bind takes both away. Rejected: what stood here from 2026-12-23 to the
+    24th, "the Warden's fall is still the rite" (the hub wrote `rite` beside `warden`):
+    every human on the Warden's ledger was bound for good, unasked, before any client
+    offered a change of build, which broke the promise the unbound state exists for
+    (try, then commit). Nobody but the stacks' bots held such a row when it was shut
+    (both live databases asked, 2026-12-24 02:10).
+  - Migration 0023: a `rite` the interim rule wrote (it stands in the same zone as a
+    `warden` that a zone reported) is deleted, so its character is unbound again; the
+    rite of before 0022 (its `warden` has the zone `journey`) and an operator's (zone
+    `play.sh`) stay. `trials.secs` may be null: the rows migrations 0021 and 0022 gave
+    said 0 seconds, which `least` kept for ever; they have no time now, a real one is
+    recorded at the next pass, and `Trials` answers 0 for none.
   - Migration 0022: whoever passed the rite of before gains `warden`, `antechamber` and
     `arrival`; whoever has played gains `arrival`; `characters.starter_at` and
     `starter_fps` (the starter kit: when it was given, and whether the FPS firearm came

@@ -676,7 +676,8 @@ impl Db {
         .rows_affected())
     }
 
-    /// A character passed a trial (COMPANIONS.md 11): recorded once, the fastest time kept.
+    /// A character passed a trial (COMPANIONS.md 11): recorded once, the fastest time kept
+    /// (a row a migration gave has no time, a null, which `least` passes by).
     pub async fn trial_pass(
         &self,
         character: CharacterId,
@@ -698,7 +699,8 @@ impl Db {
         Ok(())
     }
 
-    /// The trials a character has passed, with its best time in seconds.
+    /// The trials a character has passed, with its best time in seconds (0: none was
+    /// recorded, as for a pass a migration gave).
     pub async fn trials_of(&self, character: CharacterId) -> Result<Vec<(String, u32)>, HubError> {
         let rows =
             sqlx::query("select trial, secs from trials where character_id = $1 order by trial")
@@ -710,7 +712,10 @@ impl Db {
             .map(|r| {
                 Ok((
                     r.try_get("trial").map_err(internal)?,
-                    r.try_get::<i32, _>("secs").map_err(internal)?.max(0) as u32,
+                    r.try_get::<Option<i32>, _>("secs")
+                        .map_err(internal)?
+                        .unwrap_or(0)
+                        .max(0) as u32,
                 ))
             })
             .collect()
