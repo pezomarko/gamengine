@@ -931,6 +931,28 @@ mod tests {
         );
     }
 
+    /// A body that cannot sit at the first press (it still falls) presses again: held, the
+    /// button is one press, and a companion or a raider stood through a whole rest.
+    #[test]
+    fn who_cannot_sit_yet_sits_as_soon_as_it_can() {
+        let rate = TickRate::COMBAT;
+        let world = BoxWorld::floor();
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let me = zone.add_player_at(build, 0, Vec3::new(0.0, 0.0, 200.0), 0.0);
+        let sheet = zone.player(me).unwrap().sheet.clone();
+        let mut fighter = Fighter::new(1, KitPlan::of(&sheet.kit), 0.0);
+        let nav = NavGrid::build(&world, &[Vec3::new(0.0, 0.0, 24.0)]);
+        for t in 1..=96 {
+            let view = ZoneView::of(&zone, &|_| None);
+            let s = view.senses(&zone, me, &world, &nav).unwrap();
+            let input = fighter.sit(&s);
+            zone.queue_input(me, t, input, 0);
+            zone.step(&world);
+        }
+        assert!(zone.player(me).unwrap().mover.seated());
+    }
+
     /// LOOK.md 3.1: what a companion says it does is what it does: it fights whom it goes
     /// for, holds back from whom its commander is to open the fight on, heals a wounded
     /// one, keeps a post; it is with its commander only when none of these is so.
