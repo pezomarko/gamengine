@@ -1,0 +1,59 @@
+# Spears, halberds, scythes, tridents. Long and thin: the generator's weak side.
+[family]
+title = "Spears and polearms"
+kind = "prop"
+triangles = 800
+beside = "spear"
+grip = 0.4
+pose = "standing upright, its head at the top, seen flat from the front, with a thick shaft"
+flat = true
+
+[[piece]]
+key = "spear_iron"
+height = 2.0
+motif = "a war spear: a big broad leaf-shaped grey iron head with a thick socket, a red cloth tied under it, a thick straight brown ash wood shaft with an iron butt cap."
+
+[[piece]]
+key = "spear_bronze"
+of = "spear_iron"
+change = "the head and butt cap of warm golden brown bronze, the cloth under it blue"
+
+[[piece]]
+key = "spear_steel"
+of = "spear_iron"
+change = "the head of bright blue-white polished steel, the shaft of black wood, the cloth under it white"
+
+[[piece]]
+key = "spear_bone"
+height = 1.9
+motif = "a tribal spear: a big jagged ivory-white bone head tied with hide and three feathers to a thick crooked wooden shaft."
+
+[[piece]]
+key = "halberd"
+height = 2.1
+motif = "a guard's halberd: a big steel head with an axe blade on one side, a hook on the other and a broad spike on top, a thick dark wooden shaft with iron bands."
+
+[[piece]]
+key = "halberd_gold"
+of = "halberd"
+change = "a palace guard's: the head of gilded bright metal with a blue enamel sun, a thick white shaft with golden bands, a blue tassel"
+
+[[piece]]
+key = "trident"
+height = 1.9
+motif = "a sea king's trident: three thick barbed prongs of golden bronze green at the edges, a blue pearl at their root, a thick sea-green shaft with golden rings."
+
+[[piece]]
+key = "scythe_reaper"
+height = 1.8
+motif = "a reaper's scythe: a huge thick curved black steel blade with a bright edge reaching out to one side at the top, a thick crooked dark wooden shaft wrapped with grey cloth."
+
+[[piece]]
+key = "pitchfork"
+height = 1.6
+motif = "a farmer's pitchfork: three thick curved iron tines on a thick straight pale wooden shaft."
+
+[[piece]]
+key = "glaive_elven"
+height = 2.0
+motif = "an elven glaive: a long broad curved silver-green blade with a gold leaf at its base, a thick pale wooden shaft with golden rings."

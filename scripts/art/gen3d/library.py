@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""The library of generated pieces (CONTENT.md 7.9): its tables, and the queue that makes it.
+
+    scripts/art/gen3d/library.py check              the tables hold together
+    scripts/art/gen3d/library.py plan [KEY...]      the plan the queue works by, as JSON
+    scripts/art/gen3d/library.py start [KEY...] [--pictures] [--limit N]
+                                                    the queue on the GPU machine: sent there and
+                                                    started, if it is not running already
+    scripts/art/gen3d/library.py status             what is made there
+    scripts/art/gen3d/library.py stop               the queue stopped (it goes on with `start`)
+    scripts/art/gen3d/library.py pull               the results to $GM_ART_LIBRARY
+    scripts/art/gen3d/library.py file [KEY...]      the finished models into the repository
+
+The tables are assets/gen3d/library/<family>/pieces.toml; CONTENT.md 7.9 is the reference of
+a row. $GM_GEN3D_HOST is user@host of the machine with the GPU
+(setup.sh and setup-library.sh have prepared it: all of it under its ~/gm-ai).
+"""
+import json
+import os
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+LIBRARY = ROOT / "assets" / "gen3d" / "library"
+STORE = Path(os.environ.get("GM_ART_LIBRARY", "/mnt/nvme/gm-build/art-library/gen2"))
+
+POSE = "seen from the front at a three quarter angle and slightly from above"
+STYLE = (
+    "A single game asset: {motif} The object is {pose}, whole and uncropped, centred, filling two thirds of the picture. "
+    "Hand-painted stylised low-poly 3D game prop from an old fantasy role-playing game: chunky, simple, slightly exaggerated solid shapes, "
+    "thick parts, large areas of plain matte colour with a soft painted gradient, no fine detail, no glossy highlights. "
+    "Flat even light, no shadow. Plain flat light grey background (#c8c8c8). No text, no letters, no other objects.")
+REPAINT = (
+    "Repaint this game asset: make it {change}. Keep its shape, its outline, its position, its size and the camera exactly as they are: "
+    "only the colours and the materials change. Hand-painted stylised low-poly 3D game prop, large areas of plain matte colour with a soft "
+    "painted gradient, no glossy highlights, flat even light, no shadow. Plain flat light grey background (#c8c8c8). No text.")
+FAMILY = {"kind": "scenery", "triangles": 1200, "steps": 20, "tokens": 1024, "smooth": 40}
+# What a piece has of its own, its base's or its family's, in that order.
+KNOWN = {"key", "of", "motif", "change", "height", "pose", "kind", "beside", "grip", "girth", "triangles", "seed", "shape_seed", "steps",
+         "tokens", "turn", "relax", "smooth", "flat", "views", "ao", "unlit", "vivid", "side", "back", "note", "grade"}
+SHAPING = ("height", "kind", "grip", "girth", "triangles", "turn", "relax", "smooth", "flat", "views", "steps", "tokens", "shape_seed", "beside", "back")
+
+
+def families():
+    """Every family's table: (name, family row, pieces), in the directory's order."""
+    out, seen = [], {}
+    for path in sorted(LIBRARY.glob("*/pieces.toml")):
+        doc = tomllib.loads(path.read_text())
+        name = path.parent.name
+        own = {}
+        for row in doc["piece"]:
+            key = row["key"]
+            if key in seen:
+                sys.exit(f"library: `{key}` is in {seen[key]} and in {name}")
+            strange = set(row) - KNOWN
+            if strange:
+                sys.exit(f"library: {name}/{key} has {', '.join(sorted(strange))}, which means nothing here")
+            if "of" in row:
+                if row["of"] not in own or "of" in own[row["of"]] or "change" not in row or "motif" in row:
+                    sys.exit(f"library: {name}/{key}: a variant names a piece above it (`of`) and its `change`")
+            elif "motif" not in row or "height" not in row:
+                sys.exit(f"library: {name}/{key}: a piece has a `motif` and a `height`")
+            seen[key], own[key] = name, row
+        out.append((name, doc["family"], doc["piece"]))
+    return out
+
+
+def plan(only=()):
+    """The queue's rows: a round of the families at a time, so that every family has its first
+    piece before any has its third."""
+    rounds = []
+    for name, family, pieces in families():
+        base = {}
+        for i, row in enumerate(pieces):
+            whole = dict(FAMILY, **{k: v for k, v in family.items() if k != "title"})
+            if "of" in row:
+                whole.update({k: base[row["of"]][k] for k in SHAPING if k in base[row["of"]]})
+            whole.update(row)
+            if "of" in row:
+                whole["prompt"] = REPAINT.format(change=row["change"])
+            else:
+                motif = row["motif"]
+                whole["prompt"] = STYLE.format(motif=motif, pose=whole.get("pose", POSE))
+            whole.setdefault("seed", 1)
+            whole["family"] = name
+            for k in ("motif", "change", "pose", "note", "grade"):
+                whole.pop(k, None)
+            base[row["key"]] = whole
+            rounds.append((i, whole))
+    rounds.sort(key=lambda r: r[0])
+    rows = [r for _, r in rounds]
+    if only:
+        want = set(only) | {r["of"] for r in rows if r["key"] in only and "of" in r}
+        missing = want - {r["key"] for r in rows}
+        if missing:
+            sys.exit(f"library: no row {', '.join(sorted(missing))}")
+        rows = [r for r in rows if r["key"] in want]
+    return {"pieces": rows}
+
+
+def host():
+    return os.environ.get("GM_GEN3D_HOST") or sys.exit("library: set GM_GEN3D_HOST to user@host of the machine with the GPU")
+
+
+def there(command, **kw):
+    return subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host(), command], **kw)
+
+
+def start(words):
+    flags = [w for w in words if w.startswith("--") or w.isdigit()]
+    only = [w for w in words if w not in flags]
+    STORE.mkdir(parents=True, exist_ok=True)
+    book = STORE / "plan.json"
+    book.write_text(json.dumps(plan(only), indent=1))
+    subprocess.run(["rsync", "-a", "--exclude", "__pycache__", f"{HERE}/pc/", f"{host()}:gm-ai/gen3d/"], check=True)
+    subprocess.run(["rsync", "-a", str(book), f"{host()}:gm-ai/work/plan.json"], check=True)
+    # Detached, and started once: the queue itself holds a lock.
+    there(". ~/gm-ai/env.sh; cd ~/gm-ai; nohup nice -n 19 python3 gen3d/run.py work/plan.json " + " ".join(flags) + " >> work/queue.log 2>&1 < /dev/null & sleep 2; tail -n 2 ~/gm-ai/work/queue.log")
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    what, keys = sys.argv[1], sys.argv[2:]
+    if what == "check":
+        n = sum(len(p) for _, _, p in families())
+        print(f"library: {n} pieces in {len(families())} families")
+    elif what == "plan":
+        print(json.dumps(plan(keys), indent=1))
+    elif what == "start":
+        start(keys)
+    elif what == "status":
+        there("cd ~/gm-ai; python3 gen3d/run.py work/plan.json --status; tail -n 5 work/queue.log")
+    elif what == "stop":
+        # The queue and all it started are one process group; gpu-job.sh ends its job itself.
+        there("g=$(ps -o pgid= -p $(cat ~/gm-ai/work/library/queue.pid) | tr -d ' '); [ -n \"$g\" ] && kill -TERM -- -$g; sleep 4; tail -n 1 ~/gm-ai/work/queue.log")
+    elif what == "pull":
+        for d in ("done", "cut", "pic", "clay", "logs"):
+            subprocess.run(["rsync", "-a", f"{host()}:gm-ai/work/library/{d}/", f"{STORE}/{d}/"], check=True)
+        subprocess.run(["rsync", "-a", "--include", "*.json", "--exclude", "*", f"{host()}:gm-ai/work/library/low/", f"{STORE}/low/"], check=True)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

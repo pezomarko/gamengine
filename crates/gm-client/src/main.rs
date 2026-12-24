@@ -32,6 +32,8 @@ mod net;
 mod notice;
 mod people;
 #[cfg(not(target_arch = "wasm32"))]
+mod pieces;
+#[cfg(not(target_arch = "wasm32"))]
 mod playback;
 mod render;
 mod rpg;
@@ -99,6 +101,9 @@ pub struct Options {
     pub width: u32,
     pub height: u32,
     pub screenshot: Option<PathBuf>,
+    /// `--pieces FILE`: headless, the pictures of loose models the file lists, and no
+    /// other frame (`pieces.rs`, CONTENT.md 7.9).
+    pub pieces: Option<PathBuf>,
     /// Exit after this many seconds (scripted runs); 0 = never.
     pub seconds: f32,
     /// An ingested model (`.gmm`) to wear offline (MODELS.md 12).
@@ -203,7 +208,7 @@ pub struct Options {
 
 const USAGE: &str = "gm-client [--map PATH] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N]] \
 [--third-person] [--bench N] [--no-vsync] [--present fifo|relaxed|mailbox|immediate] [--max-fps N] [--headless] [--software] [--no-scenery] [--texture-tier base|hi] [--air auto|full|plain] [--texture-format auto|bc1|etc2|rgba] \
-[--size WxH] [--screenshot out.ppm] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] [--stalls N] [--stall-boxes] \
+[--size WxH] [--screenshot out.ppm] [--pieces FILE] [--seconds N] [--avatar FILE.gmm] [--prop KEY] [--off KEY] [--worn KEY] [--sheathed] [--crowd N [--crowd-dir DIR] [--crowd-turn DEG] [--crowd-at X,Y,Z,YAW] [--crowd-props KEYS] [--crowd-offs KEYS] [--crowd-state NAME[,LAG]] [--crowd-act W,A,R[,KEY]]] [--no-clips] [--stalls N] [--stall-boxes] \
 [--crowd-looks KEYS] [--crowd-scales S,S,..] \
 [--cache-dir DIR] [--cache-mb N] [--vram-mb N] [--start X,Y,Z,YAW] [--script fight|walk] [--report] [--travel-to ZONE [--travel-after SECS]] \
 [--sound-dump FILE.wav]\n\
@@ -244,6 +249,7 @@ impl Default for Options {
             width: 1280,
             height: 720,
             screenshot: None,
+            pieces: None,
             seconds: 0.0,
             avatar: None,
             prop: None,
@@ -369,6 +375,7 @@ fn parse_args() -> Result<Options, String> {
                 crate::art::force_tier(Some(tier));
             }
             "--screenshot" => o.screenshot = Some(PathBuf::from(value("--screenshot")?)),
+            "--pieces" => o.pieces = Some(PathBuf::from(value("--pieces")?)),
             "--seconds" => {
                 o.seconds = value("--seconds")?
                     .parse()

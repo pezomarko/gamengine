@@ -1,0 +1,81 @@
+# Hammers, mauls, maces, clubs, flails.
+[family]
+title = "Hammers and maces"
+kind = "prop"
+triangles = 800
+beside = "hammer"
+grip = 0.22
+pose = "standing upright, its head at the top, seen from the side"
+flat = true
+
+[[piece]]
+key = "hammer_iron"
+height = 0.80
+motif = "a one-handed war hammer: a heavy square-faced grey iron head with a blunt pick at the back, a thick brown wooden haft with two iron rings and a leather grip."
+
+[[piece]]
+key = "hammer_bronze"
+of = "hammer_iron"
+change = "the head and rings of warm golden brown bronze, the haft of pale wood, the grip of green leather"
+
+[[piece]]
+key = "hammer_steel"
+of = "hammer_iron"
+change = "the head of bright polished blue-white steel with a blue enamel stripe, the haft of black wood"
+
+[[piece]]
+key = "hammer_dragonbone"
+height = 0.85
+motif = "a hammer of dragonbone: a massive knuckle of ivory-white bone for a head, bound with black iron bands to a thick dark wooden haft wrapped with red leather."
+
+[[piece]]
+key = "hammer_smith"
+height = 0.45
+motif = "a blacksmith's hammer: a stout square dark steel head with one round face and one wedge face, a short thick pale wooden handle."
+
+[[piece]]
+key = "hammer_rune"
+height = 0.85
+motif = "a dwarven rune hammer: a big block of blue-grey stone for a head with three glowing light blue runes on its side, gold bands, a short thick haft wrapped in brown leather."
+
+[[piece]]
+key = "great_hammer"
+height = 1.55
+grip = 0.3
+motif = "a giant two-handed hammer: a huge barrel-shaped head of dark iron with bright worn striking faces and two studded bands, a long thick wooden haft with a leather grip and an iron cap."
+
+[[piece]]
+key = "great_hammer_stone"
+height = 1.55
+grip = 0.3
+motif = "a troll's hammer: a huge rough grey boulder with moss tied with thick ropes to a long crooked tree branch."
+
+[[piece]]
+key = "mace_iron"
+height = 0.80
+motif = "a flanged mace: a grey iron head of six thick wedge flanges with a small point on top, a thick dark haft with an iron ring and a leather-wrapped grip."
+
+[[piece]]
+key = "mace_gold"
+of = "mace_iron"
+change = "a priest's: the head, ring and cap of bright gold, the haft white with a blue leather grip"
+
+[[piece]]
+key = "mace_spiked"
+height = 0.85
+motif = "a morning star: a big round black iron ball with thick short pyramid spikes on a thick wooden haft with iron bands."
+
+[[piece]]
+key = "mace_bone"
+height = 0.80
+motif = "a savage's club made of one giant leg bone, its knobbly end set with four black iron spikes, a grip wrapped in hide."
+
+[[piece]]
+key = "club_wood"
+height = 0.80
+motif = "a crude wooden club: a thick knotted piece of brown tree trunk, much thicker at the top, with big iron nails driven through it, a cloth-wrapped grip."
+
+[[piece]]
+key = "mace_crystal"
+height = 0.85
+motif = "a magic mace: a fist-sized cluster of thick violet crystals held in four golden claws on a thick dark wooden haft with golden rings."

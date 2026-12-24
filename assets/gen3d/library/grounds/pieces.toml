@@ -1,0 +1,136 @@
+# Big things that stand about in a town or a camp: wells, carts, tents, a smith's yard.
+[family]
+title = "Wells, carts, camps and yards"
+kind = "scenery"
+triangles = 1500
+beside = "well_roof"
+
+[[piece]]
+key = "well_stone"
+height = 2.2
+motif = "a village well: a round wall of big grey stones, two thick wooden posts, a small red shingled pointed roof, a wooden bucket hanging on a thick rope."
+
+[[piece]]
+key = "well_elven"
+height = 2.2
+motif = "an elven well: a round wall of pale carved stones with moss, two thick twisted living trunks that meet over it in a roof of big green leaves, a silver bucket."
+
+[[piece]]
+key = "cart_hand"
+height = 1.1
+motif = "a two-wheeled wooden hand cart standing level: a deep box of thick planks full of yellow hay, two big solid wooden wheels, two thick handles."
+
+[[piece]]
+key = "cart_goods"
+of = "cart_hand"
+change = "loaded with brown sacks and red apples in the place of the hay"
+
+[[piece]]
+key = "wagon_covered"
+height = 2.3
+motif = "a covered traveller's wagon: a high rounded cream canvas top over a thick wooden box, four big solid wooden wheels."
+
+[[piece]]
+key = "wheelbarrow"
+height = 0.75
+motif = "a wooden wheelbarrow full of brown earth with a shovel stuck in it: thick planks, one big solid wheel in front, two thick handles and legs."
+
+[[piece]]
+key = "tent_small"
+height = 1.7
+motif = "a small traveller's tent: a simple ridge tent of thick tan canvas with patches, its front flap open and dark inside, thick wooden poles."
+
+[[piece]]
+key = "tent_round"
+height = 2.8
+motif = "a round pavilion tent with a pointed roof: broad red and white stripes, a golden ball on top, its door flap open."
+
+[[piece]]
+key = "tent_round_blue"
+of = "tent_round"
+change = "with broad blue and gold stripes"
+
+[[piece]]
+key = "anvil_block"
+height = 0.95
+motif = "a big dark iron anvil with a bright worn top standing on a thick round oak log with iron bands."
+
+[[piece]]
+key = "forge_small"
+height = 1.5
+motif = "a smith's forge: a heavy block of grey stones with glowing orange coals in its open hearth, a brick hood and short chimney above it."
+
+[[piece]]
+key = "grindstone"
+height = 1.1
+motif = "a big round grey grindstone wheel in a thick wooden stand with an iron crank and a small water trough."
+
+[[piece]]
+key = "training_dummy"
+height = 1.8
+motif = "a training dummy: a thick wooden post with a stuffed burlap body and head, a wooden crossbar for arms, an old iron helmet, a red target painted on its chest."
+
+[[piece]]
+key = "target_archery"
+height = 1.5
+motif = "an archery target: a very thick round straw disc with red, white and blue rings and a yellow middle on a thick wooden stand, two arrows stuck in it."
+
+[[piece]]
+key = "hay_bale"
+height = 0.60
+motif = "a big square bale of golden yellow hay tied with two ropes."
+
+[[piece]]
+key = "hay_stack"
+height = 1.6
+motif = "a tall round golden yellow haystack with a pitchfork stuck in its side."
+
+[[piece]]
+key = "scarecrow"
+height = 1.9
+motif = "a scarecrow: a thick wooden post with a stuffed body in a ragged brown coat, a round sackcloth head with button eyes, a big floppy hat, arms spread wide."
+
+[[piece]]
+key = "water_trough"
+height = 0.60
+motif = "a horse trough made of one thick hollowed log full of blue water on two stone blocks."
+
+[[piece]]
+key = "market_stand"
+height = 2.0
+motif = "a small market stand: a closed wooden counter with crates of red apples and green cabbages, a thick green and white striped cloth roof on four thick posts."
+
+[[piece]]
+key = "bridge_wood"
+height = 1.0
+motif = "a short arched wooden footbridge of thick planks with solid low side boards and thick corner posts."
+
+[[piece]]
+key = "gate_dungeon"
+height = 3.2
+motif = "a dungeon entrance: a heavy stone arch with a carved horned skull on its top stone, a closed door of thick dark planks with iron bands inside it."
+
+[[piece]]
+key = "portal_stone"
+height = 3.2
+motif = "a magic portal: a thick round ring of grey stones with glowing runes standing upright on a stone step, filled with a flat swirling light blue glow."
+
+[[piece]]
+key = "cannon_ball_pile"
+height = 0.40
+motif = "a neat pyramid of big black iron cannon balls on a square wooden frame."
+
+[[piece]]
+key = "dog_house"
+height = 0.95
+motif = "a small wooden dog house with a red shingled roof, a round dark door, a white bone lying in front."
+
+[[piece]]
+key = "chicken_coop"
+height = 1.2
+motif = "a small wooden chicken coop on short thick legs with a pointed shingled roof, a round dark door, a little plank ramp and a white hen sitting on it."
+
+[[piece]]
+key = "cage_beast"
+height = 1.6
+motif = "a wooden beast cage on a thick plank floor: very thick square wooden bars close together, a solid wooden roof with iron corners, dark inside."

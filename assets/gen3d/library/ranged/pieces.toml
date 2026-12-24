@@ -1,0 +1,109 @@
+# Bows, crossbows, muskets, pistols, quivers and ammunition.
+[family]
+title = "Bows, crossbows and guns"
+kind = "prop"
+triangles = 900
+beside = "bow"
+grip = 0.5
+
+[[piece]]
+key = "bow_ash"
+height = 1.3
+pose = "standing upright, seen flat from the side, without a string"
+motif = "a hunter's bow without a string: one thick curved limb of pale ash wood shaped like a wide letter D, a leather-wrapped grip in the middle, dark horn tips."
+
+[[piece]]
+key = "bow_yew"
+of = "bow_ash"
+change = "of deep red-brown yew wood with green leather at the grip and golden tips"
+
+[[piece]]
+key = "bow_whalebone"
+height = 1.3
+pose = "standing upright, seen flat from the side, without a string"
+motif = "a recurve bow without a string: thick limbs of ivory-white whalebone bent like a wide letter M on its side, bound with blue cord, a dark leather grip in the middle."
+
+[[piece]]
+key = "bow_elven"
+height = 1.4
+pose = "standing upright, seen flat from the side, without a string"
+motif = "an elven bow without a string: thick graceful double-curved limbs of silver-green wood carved with golden leaves, a white leather grip with a green gem."
+
+[[piece]]
+key = "bow_dragon"
+height = 1.4
+pose = "standing upright, seen flat from the side, without a string"
+motif = "a dragon bow without a string: two thick curved dragon horns, black turning red at the tips, joined by a golden dragon head grip."
+
+[[piece]]
+key = "crossbow_oak"
+height = 0.75
+grip = 0.3
+pose = "seen from straight above, its bow at the top and its stock pointing down"
+motif = "a light crossbow: a thick brown oak stock with an iron trigger, a wide thick dark steel bow across its front end, an iron stirrup, a thick taut cord."
+
+[[piece]]
+key = "crossbow_steel"
+of = "crossbow_oak"
+change = "a master's: the stock of black wood inlaid with silver, the bow of bright polished steel, fittings of brass"
+
+[[piece]]
+key = "musket_flint"
+height = 1.45
+grip = 0.3
+pose = "standing upright on its butt, its muzzle at the top, seen flat from the side"
+motif = "a flintlock musket: a thick reddish-brown wooden stock with a broad butt, a stout dark steel barrel, brass bands and a big brass flintlock hammer."
+
+[[piece]]
+key = "blunderbuss"
+height = 0.95
+grip = 0.35
+pose = "standing upright on its butt, its muzzle at the top, seen flat from the side"
+motif = "a blunderbuss: a short fat brass barrel that opens to a wide trumpet muzzle, a chunky dark wooden stock with a broad butt, a big steel flintlock hammer."
+
+[[piece]]
+key = "pistol_flint"
+height = 0.42
+grip = 0.25
+pose = "standing upright, its muzzle at the top, seen flat from the side"
+motif = "a flintlock pistol: a thick short steel barrel, a chunky curved reddish-brown wooden grip with a round brass cap, a big brass flintlock hammer and trigger guard."
+
+[[piece]]
+key = "pistol_gold"
+of = "pistol_flint"
+change = "a captain's: the barrel and lock of gold with engraved lines, the grip of white bone"
+
+[[piece]]
+key = "quiver"
+height = 0.62
+kind = "scenery"
+beside = "crate"
+motif = "a leather quiver standing upright, full of thick arrows with big red and white feather ends: brown stitched leather with a brass rim and a broad strap."
+
+[[piece]]
+key = "arrow_bundle"
+height = 0.70
+kind = "scenery"
+beside = "crate"
+motif = "a thick bundle of twelve arrows tied together with rope at the middle, standing on their steel points, big white feather ends at the top."
+
+[[piece]]
+key = "bolt_box"
+height = 0.22
+kind = "scenery"
+beside = "crate"
+motif = "a small open wooden box full of short thick crossbow bolts with grey steel points lying side by side."
+
+[[piece]]
+key = "shot_pouch"
+height = 0.20
+kind = "scenery"
+beside = "crate"
+motif = "an open brown leather pouch lying on its side with round grey lead balls spilling out of it, a brass powder horn beside it."
+
+[[piece]]
+key = "cannon"
+height = 0.95
+kind = "scenery"
+beside = "barrel"
+motif = "a ship's cannon: a fat short black iron barrel with raised rings on a low red wooden carriage with four small thick wheels."

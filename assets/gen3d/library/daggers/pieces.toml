@@ -1,0 +1,74 @@
+# Daggers and knives.
+[family]
+title = "Daggers and knives"
+kind = "prop"
+triangles = 700
+beside = "dagger"
+grip = 0.2
+pose = "standing upright, its point straight up, seen flat from the front"
+flat = true
+
+[[piece]]
+key = "dagger_iron"
+height = 0.45
+motif = "a plain dagger: a wide short double-edged grey iron blade, a thick straight iron guard, a brown leather grip, a round pommel."
+
+[[piece]]
+key = "dagger_bronze"
+of = "dagger_iron"
+change = "the blade, guard and pommel of warm golden brown bronze, the grip wrapped in red cord"
+
+[[piece]]
+key = "dagger_steel"
+of = "dagger_iron"
+change = "the blade of bright blue-white polished steel, guard and pommel silver, the grip wrapped in black leather"
+
+[[piece]]
+key = "dagger_dragonbone"
+height = 0.50
+motif = "a dagger made of one big curved ivory-white dragon tooth set in a dark iron ring guard, a grip wrapped in dark red leather, an iron cap."
+
+[[piece]]
+key = "dagger_curved"
+height = 0.45
+motif = "a curved desert dagger: a broad hooked steel blade, a guard and pommel of ornate gold, a white bone grip with a red stone."
+
+[[piece]]
+key = "dagger_poison"
+height = 0.48
+motif = "an assassin's dagger: a wide wavy black blade with glowing green poison along both edges, a guard like bat wings, a dark purple grip, a green stone pommel."
+
+[[piece]]
+key = "dagger_ritual"
+height = 0.50
+motif = "a cultist's ritual dagger: a wide triangular dark steel blade with a red rune, a guard of two small skulls, a twisted black grip, a big red gem pommel."
+
+[[piece]]
+key = "dagger_elven"
+height = 0.48
+motif = "an elven dagger: a wide leaf-shaped silver-green blade with a gold vein, a guard like two curled leaves, a pale wood grip."
+
+[[piece]]
+key = "dagger_crystal"
+height = 0.48
+motif = "a dagger with a thick faceted light blue crystal blade, a silver guard, a dark blue leather grip."
+
+[[piece]]
+key = "knife_hunter"
+height = 0.38
+motif = "a hunter's knife: a broad single-edged steel blade with a clipped point, a chunky deer antler handle with a brass collar."
+
+[[piece]]
+key = "knife_kitchen"
+height = 0.35
+motif = "a kitchen knife: a wide triangular steel blade, a thick dark wooden handle with three brass rivets."
+
+[[piece]]
+key = "throwing_knife"
+height = 0.32
+motif = "a throwing knife made of one thick piece of dark steel: a broad spear-shaped blade with a bright edge, a flat handle with a ring at its end wrapped with red cloth."
+
+[[piece]]
+key = "sickle"
+height = 0.50
+motif = "a farmer's sickle: a thick strongly curved steel blade shaped like a crescent moon, a chunky wooden handle."

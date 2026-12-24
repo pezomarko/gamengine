@@ -1,0 +1,146 @@
+# Barrels, crates, sacks, baskets, jars.
+[family]
+title = "Barrels, crates, sacks, baskets"
+kind = "scenery"
+triangles = 1300
+beside = "barrel"
+
+[[piece]]
+key = "barrel_oak"
+height = 0.95
+motif = "a big closed oak barrel standing upright: warm brown staves bulging in the middle, four wide dark iron hoops, a flat plank lid set a little below the rim."
+
+[[piece]]
+key = "barrel_old"
+of = "barrel_oak"
+change = "old and wet: dark grey-brown staves with green moss patches, hoops rusted orange"
+
+[[piece]]
+key = "barrel_fine"
+of = "barrel_oak"
+change = "a fine wine barrel: rich red-brown polished staves and bright brass hoops, a burnt-in grape mark on the front"
+
+[[piece]]
+key = "powder_keg"
+height = 0.60
+motif = "a small stout gunpowder keg standing upright: dark staves with black iron hoops, a painted red band round its belly with a simple white flame mark, a short thick rope fuse in the lid."
+
+[[piece]]
+key = "ale_keg"
+height = 0.75
+motif = "an ale keg lying on its side on a low sturdy wooden cradle, its round end to the front: warm oak staves, dark iron hoops, a big brass tap in the round end."
+
+[[piece]]
+key = "rain_barrel"
+height = 0.95
+motif = "an open oak barrel standing upright, filled to the brim with still blue water: brown staves, dark iron hoops, a wooden ladle hanging over the rim."
+
+[[piece]]
+key = "apple_barrel"
+height = 1.0
+motif = "an open oak barrel standing upright heaped with big shiny red and green apples above the rim: brown staves, dark iron hoops."
+
+[[piece]]
+key = "crate_plain"
+height = 0.70
+motif = "a closed cubic wooden shipping crate: pale rough planks, thick frame boards along every edge and one diagonal brace on each side, big nail heads."
+
+[[piece]]
+key = "crate_iron"
+of = "crate_plain"
+change = "dark stained planks, the frame boards replaced by black iron straps with studs"
+
+[[piece]]
+key = "crate_broken"
+height = 0.60
+motif = "a smashed wooden crate: half of its planks broken and splintered with jagged ends, one side fallen open, pale straw spilling out of it."
+
+[[piece]]
+key = "crate_straw"
+height = 0.55
+motif = "an open wooden crate without a lid, packed with yellow straw in which six round green glass bottles stand with only their necks and shoulders showing: pale planks, thick corner posts."
+
+[[piece]]
+key = "crate_stack"
+height = 1.35
+motif = "a stack of three closed wooden crates of different sizes, two side by side below and one on top turned a little, one rope tied round them: rough brown planks with thick frame boards."
+
+[[piece]]
+key = "crate_cabbage"
+height = 0.45
+motif = "a shallow open wooden crate of pale planks full of big round green cabbages and orange carrots."
+
+[[piece]]
+key = "sack_grain"
+height = 0.62
+motif = "a full burlap sack standing upright, plump and heavy, its neck tied with thick rope: coarse tan cloth with soft folds and one patch sewn on."
+
+[[piece]]
+key = "sack_flour"
+height = 0.55
+motif = "an open burlap sack, its rim rolled down, full of white flour in a smooth mound with a wooden scoop stuck in it: coarse tan cloth."
+
+[[piece]]
+key = "sack_pile"
+height = 0.75
+motif = "a pile of four full burlap sacks lying on each other, plump and heavy, necks tied with rope: coarse tan and brown cloth."
+
+[[piece]]
+key = "sack_coin"
+height = 0.35
+motif = "a fat leather money sack fallen open, gold coins pouring out of its mouth in a heap in front: brown leather, a red cord."
+
+[[piece]]
+key = "basket_round"
+height = 0.35
+motif = "an empty round wicker basket with a thick braided rim and two stout loop handles: golden brown woven willow."
+
+[[piece]]
+key = "basket_lidded"
+height = 0.50
+motif = "a tall round lidded wicker basket like a big jar: golden brown woven willow in broad bands, a domed lid with a knob, a leather strap round it."
+
+[[piece]]
+key = "basket_mushroom"
+height = 0.35
+motif = "a shallow wicker basket heaped with big forest mushrooms with brown and red caps and thick white stems, a few green leaves under them."
+
+[[piece]]
+key = "basket_fruit"
+height = 0.35
+motif = "a shallow wicker basket heaped with fruit: red apples, yellow pears and one big bunch of purple grapes hanging over the rim."
+
+[[piece]]
+key = "bucket_wood"
+height = 0.38
+motif = "a stout wooden bucket: brown staves, two iron hoops, a thick rope handle lying over the rim, filled with water."
+
+[[piece]]
+key = "washtub"
+height = 0.45
+motif = "a wide low wooden washtub: pale staves, two iron hoops, soapy white foam and a red cloth hanging over its rim."
+
+[[piece]]
+key = "amphora"
+height = 0.95
+motif = "a tall two-handled terracotta amphora with a wide belly and a flat foot, a painted black band with simple white waves round the belly."
+
+[[piece]]
+key = "amphora_blue"
+of = "amphora"
+change = "glazed deep blue all over with a white and gold band round the belly"
+
+[[piece]]
+key = "amphora_broken"
+height = 0.60
+motif = "the lower half of a big broken terracotta jar standing upright with a jagged rim, three thick curved shards lying against its foot."
+
+[[piece]]
+key = "jar_clay"
+height = 0.60
+motif = "a squat clay storage jar with a wide belly, a cloth cover tied over its mouth with thick cord: ochre brown clay, white cloth."
+
+[[piece]]
+key = "urn_stone"
+height = 0.85
+motif = "a carved grey stone urn on a square foot with a domed lid and two thick ring handles, a band of simple leaf carving round it."
