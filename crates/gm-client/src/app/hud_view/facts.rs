@@ -137,7 +137,7 @@ pub(crate) struct ShareFacts {
 }
 
 impl ShareFacts {
-    fn of(part: &gm_net::control::TakingPart) -> ShareFacts {
+    pub(crate) fn of(part: &gm_net::control::TakingPart) -> ShareFacts {
         use gm_net::control::Wash;
         use gm_words::part::{it_counts, what_counts};
         let mix = part.mix;

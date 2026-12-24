@@ -307,7 +307,7 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | The Yard | beat the sparring master | the Second move | 1 silver |
 | The Gate | break the shield-bearer | the Weapon skill | – |
 | The Hall | clear the pack | – | 2 silver, and a refill: the kits up to 3, the shot to a full stack |
-| The Antechamber | kill the venomers, wash the poison off at the shrine | – (the cleanse lesson) | – |
+| The Antechamber | kill the venomers **and** wash at the shrine (or be cleansed): the pass asks for both | – (the cleanse lesson) | – |
 | The Warden | bring him down | the rite may be performed | his own loot: 3 parts and 2 silver a kill, the party's |
 | The Rite | perform it at an altar | the Signature, the arena | – |
 
