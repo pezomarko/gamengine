@@ -351,7 +351,7 @@ impl Fighter {
     /// The way round the target to the nearest place its body can be shot at from past every
     /// friend, when one stands in the line now; `None`: the line is clear, or no better
     /// place is near. The side is kept for a while: whom it walks round is moving too.
-    fn to_clear_line(
+    fn walk_clear(
         &mut self,
         s: &Senses<'_>,
         t: &Body,
@@ -581,7 +581,7 @@ impl Fighter {
             && seen
             && keep_range
             && d >= e.range - 110.0
-            && let Some(way) = self.to_clear_line(s, t, e.ally)
+            && let Some(way) = self.walk_clear(s, t, e.ally)
         {
             f.wish = way;
         }
