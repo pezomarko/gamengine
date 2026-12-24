@@ -493,6 +493,28 @@ What every page shares:
   own in this zone (`You sell from your own stall in the Market. Open one there first.`).
   **Put in storage** (`bag.store`): off while worn.
 
+**What is asked faster than the zone takes it waits its turn** (`bag/wants.rs`,
+2026-12-24). The zone takes one wear or take-off a session at a time and one a second (5),
+and answers any other with "one thing at a time: try again in a moment". Until this day
+the inventory let a second drag made inside that second fall without a word: a helm and
+then a jerkin, and the look gate's dagger and then sword on a runner faster than this
+machine. Now every wear and take-off, by a button, by Enter or by a drop, goes into a line
+of four at most: sent at once when nothing is out and the second has passed, else held in
+the order it was asked and sent when the answer to the one before is in, the lists are
+read again and the second has passed. Between the ask and the answer the thing's cell has
+the gold mark and says `Wearing...` or `Taking off...` (so do the lines under the grid when
+it is picked, and Wear is off for it: `One thing at a time. This is still being done.`),
+and the place it goes to shows it at once with the same words under it. Nothing is asked
+twice (a second drag of a thing on its way is nothing); the zone's "one thing at a time"
+for an ask of ours is sent again by itself after the second, twice at most; a refusal of
+the thing itself (`Not in a fight: wait a moment.`) is said at that thing, which is picked
+for it, and the line goes on; what is not sent yet is dropped when the page is left, the
+window closed or the body dies. The bar's cells go to the hub the same way: shown at once,
+and the last arrangement is what is sent when the hub has answered the one before.
+*Rejected:* sending at once and asking again on "one thing at a time" (two asks for one
+wear, and the zone's second starts over with each); greying every button for the second
+(what the screen did for its buttons, and the drag went round it).
+
 Enter with the keyboard on the grid is the picked thing's lead action: a stack on the bar
 is used, a thing that can be worn is worn. (Until 2026-12-24 a thing was acted on by its
 buttons only, because Enter is the chat's key a moment before the window opens: the
