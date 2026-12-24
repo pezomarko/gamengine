@@ -13,6 +13,7 @@ pub mod bank;
 pub mod clock;
 pub mod num;
 pub mod pool;
+pub mod queue;
 pub mod render;
 pub mod stream;
 pub mod voice;

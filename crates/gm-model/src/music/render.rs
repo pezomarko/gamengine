@@ -7,6 +7,7 @@ use super::MusicError;
 use super::bank::Bank;
 use super::clock::{Happening, READ_AHEAD_SECS, Reader};
 use super::pool::{Given, Pool};
+use super::queue::{Queue, Waiting};
 use super::stream::Stream;
 use super::voice::{VoiceSpec, voice_for};
 
@@ -54,11 +55,13 @@ pub struct Rendered {
     /// The sample the close began on, and the stream's end.
     pub close: Option<i64>,
     pub end: Option<i64>,
-    /// Notes started, voices taken (with their level), notes dropped, the most voices at once.
+    /// Notes started, voices taken (with their level), notes dropped (no voice, or no place
+    /// in the queue of those read ahead), the most voices at once and the most waiting.
     pub notes: u32,
     pub taken: Vec<(i64, f32)>,
     pub dropped: u32,
     pub most: usize,
+    pub most_waiting: usize,
     /// Every voice started, when `trace` was asked.
     pub voices: Vec<VoiceSpec>,
 }
@@ -88,7 +91,7 @@ pub fn render(
     let ahead = (READ_AHEAD_SECS * f64::from(o.rate)).ceil() as i64;
     let mut pool = Pool::new(o.voices, o.rate);
     let mut out = Rendered::default();
-    let mut pending: Vec<VoiceSpec> = Vec::new();
+    let mut pending = Queue::default();
     let mut buf = vec![0.0f32; 2 * BLOCK];
     let (mut pos, mut block, mut read_all) = (0i64, 0u64, false);
     loop {
@@ -98,8 +101,7 @@ pub fn render(
             match h {
                 Happening::Note(n) => {
                     if let Some(spec) = voice_for(bank, &n, o.rate) {
-                        let at = pending.partition_point(|p| p.start <= spec.start);
-                        pending.insert(at, spec);
+                        pending.push(Waiting { spec, bus: 0 });
                     }
                 }
                 Happening::Pass { at, .. } => out.passes.push(at),
@@ -113,8 +115,7 @@ pub fn render(
         let mut cur = pos;
         let stop = pos + BLOCK as i64;
         while cur < stop {
-            while let Some(spec) = pending.first().filter(|s| s.start <= cur).copied() {
-                pending.remove(0);
+            while let Some(Waiting { spec, .. }) = pending.pop_due(cur) {
                 out.notes += 1;
                 if o.trace {
                     out.voices.push(spec);
@@ -128,7 +129,7 @@ pub fn render(
             out.most = out.most.max(pool.sounding());
             let to = pending
                 .first()
-                .map_or(stop, |s| s.start.clamp(cur + 1, stop));
+                .map_or(stop, |w| w.spec.start.clamp(cur + 1, stop));
             let (a, b) = ((cur - pos) as usize * 2, (to - pos) as usize * 2);
             pool.render(bank, &mut buf[a..b]);
             cur = to;
@@ -140,6 +141,8 @@ pub fn render(
             break;
         }
     }
+    out.dropped += pending.dropped;
+    out.most_waiting = pending.most;
     Ok(out)
 }
 
