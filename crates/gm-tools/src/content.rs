@@ -282,7 +282,7 @@ pub struct Bundle {
     pub facts: Vec<(String, gm_ingest::Facts)>,
     /// The clips of the shared animation set (MODELS.md 9.1), when the directory has an
     /// `anims.toml`, and how far each ability's own times stretch the clip it plays.
-    pub clips: Option<gm_model::clips::ClipSet>,
+    pub clips: Option<crate::clips::Built>,
     pub stretches: Vec<crate::clips::Stretch>,
 }
 
@@ -1198,7 +1198,11 @@ pub fn build(dir: &Path) -> Result<Bundle> {
 
     // The clips of the shared animation set (MODELS.md 9.1): `anims.toml` and the files
     // scripts/art/clips.py wrote, packed below as one file the manifest names.
-    let clip_set = crate::clips::build(dir, &props.keys().collect::<Vec<_>>(), &mut problems)?;
+    let clip_set = {
+        let props: Vec<&String> = props.keys().collect();
+        let abilities: Vec<&str> = pack.abilities.iter().map(|a| a.key.as_str()).collect();
+        crate::clips::build(dir, &props, &abilities, &mut problems)?
+    };
 
     if !problems.is_empty() {
         for p in &problems {
@@ -1275,7 +1279,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         atlases.push(atlas);
     }
     let mut stretches = Vec::new();
-    if let Some(set) = &clip_set {
+    if let Some(set) = clip_set.as_ref().map(|c| &c.set) {
         let bytes = set.encode().map_err(|e| anyhow!("clips.gmk: {e}"))?;
         manifest.clips = Some(gm_model::manifest::ClipsEntry {
             file: "clips.gmk".into(),
@@ -1348,10 +1352,11 @@ fn stances() -> Vec<gm_model::Pose> {
 /// Twelve moments of a clip of the bundle's set (MODELS.md 9.1), first frame to last.
 fn clip_moments(bundle: &Bundle, name: &str) -> Result<Vec<gm_model::Pose>> {
     const MOMENTS: usize = 12;
-    let set = bundle
+    let set = &bundle
         .clips
         .as_ref()
-        .context("this content has no anims.toml")?;
+        .context("this content has no anims.toml")?
+        .set;
     let Some(clip) = set.clip(name) else {
         bail!(
             "no clip `{name}`: {}",
@@ -2091,8 +2096,8 @@ fn report(b: &Bundle) {
         b.manifest.statuses.len(),
         b.manifest.portraits.len()
     );
-    if let (Some(set), Some(entry)) = (&b.clips, &b.manifest.clips) {
-        crate::clips::report(set, entry.bytes as usize, &b.stretches);
+    if let (Some(built), Some(entry)) = (&b.clips, &b.manifest.clips) {
+        crate::clips::report(built, entry.bytes as usize, &b.stretches);
     }
     print_summary(b);
 }

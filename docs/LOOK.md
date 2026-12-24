@@ -890,10 +890,15 @@ is the body's look); nothing was measured on the real GPU (13.6).
 **2026-12-23: the stances are clips where the set has one** (MODELS.md 9.1): idle, the
 stride (walk, jog, sprint by the ground covered), the air, a one-handed blade's blow, the
 fists', the cast and the death are authored motion from a CC0 library, stretched to the
-ability's own ticks, so the wedge, the slash and the body's arm tell one time. The poses of
-13.3 remain under every state the set plays no clip for (a heavy weapon's blow, a bow's, a
-gun's, the guard, the parry, the stagger, the dash, sitting) and on a client without the
-bundle's clips.
+ability's own ticks, so the wedge, the slash and the body's arm tell one time. Since CH-13
+(the same day) so are the blows of every starter weapon (a two-hander's smash in two
+hands, the spear's thrust, the dagger's stab, the bow's draw, what is aimed), the quick
+bolt and the wand's, the kick, the shield's bash, the thrown knife, the guard and the
+parry of a weapon and of a shield, the armed idles, and the sparring master's drill and
+the Warden's maul by rows of their own; a body that moves under a blow strides. The poses
+of 13.3 remain under every state the set plays no clip for (the dash, the knockdown, the
+reload, the command, sitting, an empty-handed guard) and on a client without the bundle's
+clips.
 
 ### 13.6 Measured, and found by running it
 

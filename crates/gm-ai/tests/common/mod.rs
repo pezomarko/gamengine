@@ -279,7 +279,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                         "[{now:6.1}s] {attacker} hit {target} for {amount} ({kind:?}, {absorbed} absorbed), {hp} left"
                     );
                 }
-                ZoneEvent::Killed { victim, killer } => {
+                ZoneEvent::Killed { victim, killer, .. } => {
                     let who = director.kind_of(*victim);
                     if !matches!(who, BodyKind::Creature { .. }) {
                         out.party_deaths += 1;

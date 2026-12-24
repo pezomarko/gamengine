@@ -372,8 +372,8 @@ it does not know goes on to the next: one stream, one notice.
   (`SESSION_LIFETIMES`), at its `Logout`, and at a ban; an account has eight at once, and
   a ninth login ends the one used longest ago. Sessions that have run out are forgotten
   once a minute.
-- **Login timing.** An email no account has costs the same password hash as one that has
-  (a fixed decoy), so the time to `Credentials` does not say which emails exist.
+- **Login timing.** A name no account has costs the same password hash as one that has
+  (a fixed decoy), so the time to `Credentials` does not say which accounts exist.
 - **Names** (`gm_hub_proto::names`): trimmed; two characters or more, 24 bytes at most; a
   letter first (ASCII or one of `č ć đ š ž` and their capitals); then letters, digits,
   and single spaces, hyphens and apostrophes between them. Not a reserved word (`zone`,
@@ -624,9 +624,27 @@ ITEMS.md 2 and 3.3); Phase 12 adds `parties`, `party_members`, `party_invites`,
 start in order; the hub refuses to start on an unknown newer schema.
 
 Passwords: argon2id with the crate defaults (19 MiB, 2 iterations, parallelism 1), one hash per
-account, never logged. Emails are stored lowercase and trimmed. A `Register` with an existing
-email answers `Taken`: an address is not a secret here (nothing is ever mailed to it), and
-`Login` no longer tells which exist by its timing (3.8).
+account, never logged.
+
+**An account name is a name** (2026-12-23; `names::check_account`, asked by the hub at a
+`Register` and by the client before it sends one). 3 to 32 characters: the letters a to z, the
+digits, `.`, `_` and `-`. A name with an `@` is held to the rule of before instead (254 bytes at
+most, no spaces, no control characters), so every address that could be registered still can be,
+and no row was rewritten. The column and the messages keep the name `email`: the wire did not
+change.
+
+- **Case.** A name is kept and looked up trimmed and in small letters, as addresses always
+  were: `Pezo` and `pezo` are one account, by the unique index on the stored text.
+- **Refusals** are `Invalid` with a sentence of the words table (`said.account_short`, `_long`,
+  `_space`, `_character`, which names the character), and `Taken`. An account name is not a
+  secret here: `Register` says that one is taken.
+- **A login is held to no rule but the lookup.** A name nobody has, one that could not be
+  registered included, and a wrong password are one answer, `Credentials`, and cost one
+  password hash (3.8). Until now a login with a malformed address was refused before the hash.
+- **Rejected:** a real address, confirmed by mail (nothing is mailed, and there is no
+  recovery to use it for); spaces (two names would differ by what nobody sees); letters beyond
+  a to z in a plain name (look-alikes, and a keyboard without them locks its owner out);
+  cutting names with an `@` to 32 characters (the capture harness makes some of 34).
 
 ## 5. Budgets and acceptance (PLAN.md 11.8 Phase 4)
 

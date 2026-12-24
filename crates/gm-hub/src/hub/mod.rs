@@ -209,7 +209,7 @@ struct Hub {
     conduct: Conduct,
     state: Mutex<State>,
     hashing: Semaphore,
-    /// The hash a login for an email nobody registered is checked against: of a password
+    /// The hash a login for a name nobody registered is checked against: of a password
     /// nobody knows, made when the hub starts.
     decoy_hash: String,
     /// Verifies our own tokens on `Claim` (defence in depth; the zone verified too).
@@ -1039,18 +1039,6 @@ impl Hub {
             let _ = uni.finish();
         }
     }
-}
-
-fn normalize_email(email: &str) -> Result<String, HubError> {
-    let e = email.trim().to_lowercase();
-    if e.len() < 3
-        || e.len() > 254
-        || !e.contains('@')
-        || e.chars().any(|c| c.is_control() || c.is_whitespace())
-    {
-        return Err(HubError::Invalid("email".into()));
-    }
-    Ok(e)
 }
 
 /// One request, answered: every kind is a function of its family (`accounts`,

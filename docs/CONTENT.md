@@ -61,8 +61,9 @@ assets/content/
     armour/<key>_<avatar>.png an armour's patch on that official avatar's atlas (3.3: cuirass_striker_mail)
     armour/<key>_<frame>.glb  an armour's overlay for that frame's body (3.3: cuirass_striker,
                               robe_striker since 2026-10-13)
-  anims.toml                  the shared animation set's clips: which clip, which state and
-                              hold plays it, which props are which hold (MODELS.md 9.1)
+  anims.toml                  the shared animation set's clips: what each is made of, which
+                              state, hold or ability plays it, which props are which hold
+                              (MODELS.md 9.1)
   anims/<key>.gmk             a clip's frames, written by `scripts/art/clips.py` (7)
   icons/<key>.png             32 × 32 pictures that override the baked ones (optional; a
                               key's `/` is `_` in the file name: `status_burn.png`)
@@ -545,10 +546,13 @@ and the client looks everything up **by key**, never by position, so a bundle ol
 than the zone's content resolves what it can and draws nothing for the rest (6).
 
 **The clips** (2026-12-23, MODELS.md 9.1): `anims.toml` is checked (every clip's file, its
-marks inside it, every play's state, hold and clip, every held prop a prop of the bundle)
+marks inside it, every play's state, hold, clip, legs and ability, every held prop a prop
+of the bundle, every named ability one of the pack's)
 and the clips are packed as `clips.gmk`, named in the manifest with its hash
 (`Manifest.clips`, manifest format 7). A client reads it once, after its first frame; a
 bundle without it, or a client that cannot read its version, plays the procedural poses.
+So its bytes are streamed art: of the characters' share of `[art]` (4), not of
+`[content].max_bundle_bytes`, the interface's part.
 `gm-tools content report` prints the clips, the play table, and every ability whose own
 times stretch the clip it plays past a third or three times its speed.
 
@@ -779,10 +783,14 @@ scripts/art/clips.py [KEY ...]        every [[clip]] of assets/content/anims.tom
 
 It runs `scripts/art/blender-clips.py` through `blender.sh` once a library (and once more
 on the library's root-motion twin, for the strides), retargets each sampled clip to the
-standard rig and writes `assets/content/anims/<key>.gmk`; it prints, per clip, the frame
-where the right hand is fastest, which is where a blow's `strike` mark is set from. Twelve
-clips: about a minute. Run twice on 2026-12-23, through `blender.sh` and before it existed,
-it wrote the same twelve files to the byte.
+standard rig, applies what the clip's row asks for (`cut`, `mirror`, `turn`, `pose`,
+`point`, `left_hand`: MODELS.md 9.1; the kick and the bow's draw are keys on the library's
+idle) and writes `assets/content/anims/<key>.gmk`; it prints, per clip, the frame where the
+right hand is fastest, which is where a blow's `strike` mark is set from. Twelve clips:
+about a minute. Run twice on 2026-12-23, through `blender.sh` and before it existed, it
+wrote the same twelve files to the byte; the 32 of CH-13 the same, twice. While a row is
+tuned, `GM_CLIPS_REUSE=1` with a kept `GM_ART_WORK` reuses Blender's samples of the last
+run, so a change of keys is seconds; the committed files are made without it.
 
 ### 7.4 The same bytes
 
@@ -904,11 +912,14 @@ Phase 15's, with the editor.
 x.png` draws the same mannequin in twelve moments of a clip instead of the stances: how a
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
-one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `cast`, `guard`, `parry`, `hit`,
-`dead`, `sit`), each member `LAG` seconds further into it than the one on its left, so one screenshot
+one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,
+`parry`, `hit`, `dash`, `use`, `dead`, `sit`), each member `LAG` seconds further into it than the one on its left, so one screenshot
 is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same
 moments. A blow and a cast are stretched to a sword's and a bolt's times, as a zone's
-would be.
+would be, or to `--crowd-act W,A,R[,KEY]`: an ability's own wind-up, active and recovery
+seconds and its key, so that its own row is what is seen (`--crowd-act 0.7,0.08,0.5,drill`;
+for a cast, the seconds to the bolt, nothing, and how long the stance lasts after it).
+`--prop KEY` and `--off KEY` put a weapon and a shield in the crowd's hands.
 
 ## 10. Why the editor is a text file (deliberately absent)
 

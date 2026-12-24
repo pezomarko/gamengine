@@ -241,7 +241,7 @@ fn a_person_logs_in_picks_a_character_and_gets_a_ticket() {
     );
     run.frame(&UiInput::default());
     assert_eq!(run.front.screen, Screen::Login);
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     assert_eq!(run.click("Log in"), Action::None);
     let actions = run.settle();
@@ -301,8 +301,8 @@ fn what_the_form_can_tell_is_said_before_the_hub_is_asked() {
     let mut run = Run::new(None, vec![]);
     run.frame(&UiInput::default());
     run.click("Log in");
-    assert!(run.says("an email address, please"));
-    run.field("email", "someone@example.com");
+    assert!(run.says("Type your account name first."));
+    run.field("Account name", "someone@example.com");
     run.field("password", "short");
     run.click("Log in");
     assert!(run.says("a password is 8 characters or more"));
@@ -310,6 +310,23 @@ fn what_the_form_can_tell_is_said_before_the_hub_is_asked() {
     assert!(run.says("password again"), "{:?}", run.said());
     run.field("password", "er and longer");
     run.field("password again", "something else");
+    // A new name is held to the hub's rule; a login's is not (it may be an old one).
+    for (more, says) in [
+        ("+", "An account name cannot have + in it."),
+        (
+            &*"x".repeat(33),
+            "That account name is too long: 32 characters at most.",
+        ),
+    ] {
+        let typed = std::mem::replace(&mut run.front.email, format!("someone{more}"));
+        run.click("Create account");
+        assert!(run.says(says), "{says:?} not in {:?}", run.said());
+        run.front.email = typed;
+    }
+    run.front.email = "ab".into();
+    run.click("Create account");
+    assert!(run.says("An account name needs at least 3 characters."));
+    run.front.email = "someone".into();
     run.click("Create account");
     assert!(run.says("the two passwords differ"));
     assert!(run.hub.asked().is_empty(), "nothing was sent");
@@ -320,7 +337,10 @@ fn what_the_form_can_tell_is_said_before_the_hub_is_asked() {
 #[test]
 fn every_refusal_of_the_login_is_said_in_words() {
     let cases: Vec<(Answer, &str)> = vec![
-        (refused(HubError::Credentials), "wrong email or password"),
+        (
+            refused(HubError::Credentials),
+            "Wrong account name or password.",
+        ),
         (refused(HubError::Busy), "too many attempts; wait a minute"),
         (
             refused(HubError::Banned {
@@ -341,7 +361,7 @@ fn every_refusal_of_the_login_is_said_in_words() {
     for (answer, says) in cases {
         let mut run = Run::new(None, vec![answer]);
         run.frame(&UiInput::default());
-        run.field("email", "someone@example.com");
+        run.field("Account name", "someone@example.com");
         run.field("password", "a long password");
         run.click("Log in");
         assert_eq!(run.settle(), []);
@@ -353,12 +373,20 @@ fn every_refusal_of_the_login_is_said_in_words() {
     let mut run = Run::new(None, vec![refused(HubError::Taken)]);
     run.frame(&UiInput::default());
     run.click("New account");
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.field("password again", "a long password");
     run.click("Create account");
     run.settle();
-    assert!(run.says("there is an account with this email already"));
+    assert!(run.says("That account name is taken. Log in instead, or choose another."));
+    assert_eq!(
+        super::words::WRONG,
+        gm_words::w(gm_words::W::UiLoginErrorWrong)
+    );
+    assert_eq!(
+        super::words::TAKEN,
+        gm_words::w(gm_words::W::UiLoginErrorTaken)
+    );
     // A ban with no end in sight.
     assert_eq!(day(u64::MAX / 2), "for good");
     assert_eq!(day(0), "until 1970-01-01");
@@ -378,7 +406,7 @@ fn an_account_without_characters_makes_one() {
         ],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.click("Log in");
     run.settle();
@@ -505,7 +533,7 @@ fn a_zone_that_refuses_and_a_session_that_ended_lead_back() {
         ],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.click("Log in");
     run.settle();
@@ -540,7 +568,7 @@ fn a_zone_that_refuses_and_a_session_that_ended_lead_back() {
         ],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.click("Log in");
     run.settle();
@@ -573,7 +601,7 @@ fn an_entry_is_tried_again_while_the_zone_left_is_still_saving() {
         ],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.click("Log in");
     run.settle();
@@ -628,7 +656,7 @@ fn an_entry_is_tried_again_while_the_zone_left_is_still_saving() {
         ],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.click("Log in");
     run.settle();
@@ -655,7 +683,7 @@ fn the_list_asked_for_again_behind_the_screen_gets_in_nobodys_way() {
         vec![session(), list(&character(5, "Aldric", None)), content()],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.click("Log in");
     run.settle();
@@ -758,7 +786,7 @@ fn enter_presses_the_button_that_has_the_keyboard() {
         ],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.click("Log in");
     run.settle();
@@ -800,7 +828,7 @@ fn the_archetypes_are_asked_for_again_and_an_empty_account_can_log_out() {
         ],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.click("Log in");
     run.settle();
@@ -849,7 +877,7 @@ fn a_session_that_ended_takes_what_was_queued_under_it_along() {
         ],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     run.field("password", "a long password");
     run.click("Log in");
     run.settle();
@@ -906,7 +934,7 @@ fn an_account_has_room_for_ten_and_a_password_can_be_shown() {
         vec![session(), Ok(PlayerResponse::Characters(ten)), content()],
     );
     run.frame(&UiInput::default());
-    run.field("email", "someone@example.com");
+    run.field("Account name", "someone@example.com");
     // A password is whatever the keyboard gives; shown only when asked.
     run.field("password", "pa\u{df}w\u{f6}rt \u{20ac}1");
     assert!(!run.says("w\u{f6}rt"));
@@ -964,7 +992,7 @@ fn every_screen_is_whole_at_every_size() {
         run.click("Create account");
         run.tidy();
         run.click("Back");
-        run.field("email", &format!("{}@example.com", "m".repeat(60)));
+        run.field("Account name", &format!("{}@example.com", "m".repeat(60)));
         run.field("password", "a long password");
         run.click("show the password");
         run.click("Log in");
@@ -1044,7 +1072,7 @@ fn the_command_line_is_the_screens_with_nobody_clicking() {
     );
     assert_eq!(
         run.settle(),
-        [Action::Failed("wrong email or password".into())]
+        [Action::Failed("Wrong account name or password.".into())]
     );
     // Somebody cancels while the zone is being entered: from there they choose, and
     // the program goes on.

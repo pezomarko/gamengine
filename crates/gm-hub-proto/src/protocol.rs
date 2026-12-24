@@ -1253,7 +1253,7 @@ pub enum HubError {
 impl std::fmt::Display for HubError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            HubError::Credentials => write!(f, "wrong email or password"),
+            HubError::Credentials => write!(f, "wrong account name or password"),
             HubError::Taken => write!(f, "already taken"),
             HubError::NotFound => write!(f, "not found"),
             HubError::Busy => write!(f, "busy, try again"),

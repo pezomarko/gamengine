@@ -216,7 +216,11 @@ pub struct Avatars {
     /// The times of the ability a body is acting this frame, by the body's key: told while
     /// the scene is built (the zone's `acting`, the own prediction), forgotten when the
     /// frame ends. A clip's parts are stretched to them.
-    pub acts: HashMap<u32, Act>,
+    /// With them the ability's key: a row of its own in the set wins over the hold's.
+    pub acts: HashMap<u32, (Act, Option<String>)>,
+    /// `--crowd-act W,A,R[,KEY]`: the times (and the ability) of the blow or the cast the
+    /// shown crowd acts, in place of a sword's.
+    pub crowd_act: Option<(Act, Option<String>)>,
     /// `--crowd-state NAME[,LAG]`: what the offline crowd plays instead of its round of
     /// stances, each member `LAG` seconds ahead of the one before it (CONTENT.md 9).
     pub crowd_show: Option<(String, f32)>,
@@ -363,14 +367,15 @@ impl Avatars {
             clips: None,
             prop_keys: HashMap::new(),
             acts: HashMap::new(),
+            crowd_act: opts.crowd_act.clone(),
             crowd_show: opts.crowd_state.clone(),
         })
     }
 
     /// What a body's right hand holds, as motion reads it (MODELS.md 9.1): nothing when
     /// the hand is empty or the weapon rests on the back.
-    fn hold_of(&self, body: &Body) -> u8 {
-        match (body.prop, body.sheathed, &self.clips) {
+    fn hold_of(&self, prop: Option<usize>, sheathed: bool) -> u8 {
+        match (prop, sheathed, &self.clips) {
             (Some(slot), false, Some(set)) => self
                 .prop_keys
                 .get(&slot)
@@ -378,6 +383,12 @@ impl Avatars {
             (Some(_), false, None) => hold::OTHER,
             _ => hold::EMPTY,
         }
+    }
+
+    /// A body acts an ability this frame (MODELS.md 9.1): its times, as the server's
+    /// ticks give them, and its key.
+    pub fn acting(&mut self, body: u32, act: Act, ability: Option<&str>) {
+        self.acts.insert(body, (act, ability.map(str::to_string)));
     }
 
     /// An official avatar's atlas, kept on the CPU under its slot (LOOK.md 6.6): the
@@ -550,9 +561,10 @@ impl Avatars {
         let hips_z = characters.info(slot).map_or(29.0, |i| i.hips_z());
         let motion = Motion {
             clips: self.clips.as_ref(),
-            hold: self.hold_of(body),
-            off: body.off.is_some() && !body.sheathed,
-            act: self.acts.get(&body.key).copied(),
+            hold: self.hold_of(body.prop, body.sheathed),
+            off: self.hold_of(body.off, body.sheathed),
+            act: self.acts.get(&body.key).map(|a| a.0),
+            ability: self.acts.get(&body.key).and_then(|a| a.1.as_deref()),
         };
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
             animator: Animator::new(body.anim),
@@ -764,7 +776,8 @@ impl Avatars {
                 // The last member began first: the row reads left to right in time.
                 Some((name, lag)) => {
                     let behind = (self.crowd.len() - 1 - i) as f32 * lag;
-                    shown(name, time - 1.0 - behind)
+                    let times = self.crowd_act.as_ref().map(|a| a.0);
+                    shown(name, time - 1.0 - behind, times)
                 }
                 None => (
                     STATES[(i + (time / 3.0) as usize) % STATES.len()],
@@ -773,7 +786,8 @@ impl Avatars {
                 ),
             };
             if let Some(act) = act {
-                self.acts.insert(i as u32, act);
+                let ability = self.crowd_act.as_ref().and_then(|a| a.1.clone());
+                self.acts.insert(i as u32, (act, ability));
             }
             let body = Body {
                 key: i as u32,
@@ -817,7 +831,7 @@ impl Avatars {
             };
             self.push(&body, dt, bsp, characters, boxes);
             // Running on the spot: feed the stride the animator would have seen.
-            if state == anim::RUN
+            if speed > 0.0
                 && let Some(t) = self.tracks.get_mut(&(i as u32))
             {
                 let (sin, cos) = yaw.to_radians().sin_cos();
@@ -879,17 +893,17 @@ impl Avatars {
 /// CONTENT.md 9): the stance, the ground speed it runs at, and the times of the blow or
 /// the cast it acts (a sword's, a bolt's, rounded), so that a row of members each a moment
 /// behind the last is one motion laid out to look at.
-fn shown(name: &str, t: f32) -> (u8, f32, Option<Act>) {
-    const BLOW: Act = Act {
+fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
+    let blow = times.unwrap_or(Act {
         windup: 0.25,
         active: 0.08,
         recover: 0.45,
-    };
-    const SPELL: Act = Act {
+    });
+    let spell = times.unwrap_or(Act {
         windup: 0.5,
         active: 0.0,
         recover: 0.0,
-    };
+    });
     if t < 0.0 {
         return (anim::IDLE, 0.0, None);
     }
@@ -902,11 +916,27 @@ fn shown(name: &str, t: f32) -> (u8, f32, Option<Act>) {
         "parry" => (anim::PARRY, 0.0, None),
         "sit" => (anim::SIT, 0.0, None),
         "dead" => (anim::DEAD, 0.0, None),
-        "hit" if t < 0.4 => (anim::STAGGER, 0.0, None),
-        "blow" if t < BLOW.windup => (anim::WINDUP, 0.0, Some(BLOW)),
-        "blow" if t < BLOW.windup + BLOW.active => (anim::SWING, 0.0, Some(BLOW)),
-        "blow" if t < BLOW.windup + BLOW.active + BLOW.recover => (anim::RECOVER, 0.0, Some(BLOW)),
-        "cast" if t < 1.2 => (anim::CAST, 0.0, Some(SPELL)),
+        "hit" if t < 0.6 => (anim::STAGGER, 0.0, None),
+        "blow" | "blow-running" => {
+            let speed = if name == "blow" { 0.0 } else { 290.0 };
+            let state = if t < blow.windup {
+                anim::WINDUP
+            } else if t < blow.windup + blow.active {
+                anim::SWING
+            } else if t < blow.windup + blow.active + blow.recover {
+                anim::RECOVER
+            } else {
+                return (anim::IDLE, 0.0, None);
+            };
+            (state, speed, Some(blow))
+        }
+        // A cast's stance lasts as long as its script: with times given, to the bolt and
+        // the `recover` after it (a projectile's script ends at the bolt).
+        "cast" if t < spell.windup + times.map_or(0.7, |a| a.recover) => {
+            (anim::CAST, 0.0, Some(spell))
+        }
+        "dash" if t < 0.4 => (anim::DASH, 0.0, times),
+        "use" if t < 1.2 => (anim::USE, 0.0, None),
         _ => (anim::IDLE, 0.0, None),
     }
 }
