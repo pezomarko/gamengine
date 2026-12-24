@@ -318,6 +318,13 @@ the content's looks beside the pack
     disagree with the ledger or worn items are astray (0: sound; -1: the coin created is
     not the coin there and destroyed; the exit status says whether it is sound), how many
     items are worn, and the coin that moved under each reason.
+- **A new character arrives wearing its weapon** (2026-12-24, START.md 4, ECONOMY.md 9.1):
+  the hub makes the starter kit's things of tin and oak and puts them in the hands by the
+  rules of 2: a weapon the mode does not hold (`fits`) is left in the bag, and in FPS the
+  musket is worn in its place. No armour is given. The pistol is not part of the kit and its
+  template is still `held = "right"`: with `either`, `Wear` would still take the musket out of the
+  right hand for it (only beside a weapon that is itself `either` does a second one go
+  left), and the left hand of the Soldier and the Elder is taken.
 - A craft is refused before the hub looks at anything when it names more parts than an
   item has places for (six): each part costs statements, and a frame holds thirty thousand
   ids.
