@@ -772,12 +772,13 @@ around whom it follows. Measured (`cargo test -p gm-ai --test land`, `cargo test
 gm-nav`): a creature of the test content, leashed at a post in a wood of trunks 12 units
 across and about 64 apart (four by four tiles of 1,024 units), hurt by a body that runs out
 of the wood, chases it through the trunks to its tether (645 units, the tether 644) and holds
-there; with the body gone it walks back to its post in 3.7 s, never a whole second without
-coming on (its slowest second 46 units: a trunk held it until the navigator stepped it
+there; with the body gone it walks back to its post in 4.2 s, never a whole second without
+coming on (its slowest second 23 units: a trunk held it until the navigator stepped it
 aside), and no tile is built but its post's 16. On the built pair (the same test with
 `GM_LAND`, in its densest wood, eight trunks to a square of 600 units there): out to 845 of
-a tether of 844 and back in 2.7 s, its slowest second 294 units, one tile held, none built
-besides (`/home/jrakic/.cache/gamengine/logs/WN1/` log 13). A navigator walking a body with
+a tether of 844 and back in 2.8 s, its slowest second 280 units, one tile held, none built
+besides (`/home/jrakic/.cache/gamengine/logs/WN1/` logs 25 and 26, with the edge's cost
+below). A navigator walking a body with
 gm-core's movement along a long way across the tests' small land, leg by leg, takes 12.20 s
 where the fine grid's shortest way is 12.24 s at 320 u/s. Not in this package: the zone's
 director on land (it builds one whole grid at start and holds `NavGrid` for its orders), a
@@ -842,7 +843,7 @@ the machine and its load.
 | Collision: far from the origin | the same sweeps moved by 144,000 units | |
 | Corrections on land | four bots, ten minutes, native and browser | |
 | Seams between land, boxes and a piece | a walker's stops a kilometre | |
-| Navigation | `gm-tools land nav DIR` on the pair (WN1, log 20); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 198 to 248 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 67 s on one thread (224 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s, walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (193 ms at the median, 660 ms at most), 100 walked to their end. Ryzen 9 9950X, load 13 to 23 (section 7) |
+| Navigation | `gm-tools land nav DIR` on the pair (WN1, log 24, branch `world/nav-on-land` on `main` c957f651); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 196 to 240 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 66 s on one thread (219 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s, walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (181 ms at the median, 599 ms at most), 100 walked to their end. Ryzen 9 9950X, load 10 (section 7) |
 | The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | |
 | Build | `land build` a zone, twice, the same bytes | |
 
@@ -975,7 +976,7 @@ that every zone's inputs share.
   cell (on land a floor is walkable wherever a body can come to it); the entries and the
   store that remembers them; 20 bytes a node; areas of 32-cell blocks; the cost of an edge.
   Open, for the architect:
-  1. Where the coarse graph is made. Every tile the zones touch is flooded once for it: 67 s
+  1. Where the coarse graph is made. Every tile the zones touch is flooded once for it: 66 s
      on one thread for the pair's 301 tiles, so about 5 minutes for a country of nine zones
      (some 1,300 tiles), 2.4 MB kept for the pair. Proposed: made by the land's build as a
      file of the land beside its tiles, its hash in the manifest (the generator's track and
