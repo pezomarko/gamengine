@@ -41,6 +41,19 @@ overlay_atlas = 512
 # Decimation of what every person has (the Blender step's names).
 ratios = { skin = 0.7, eyes = 0.3, brows = 0.15, beard = 0.4, hair = 0.6 }
 
+# The cast (a row with `cast = true`): the people the zone drives, the Yard's and the
+# town's and the Warden's. They are met at fighting distance and never on the creation
+# screen, and the characters' share of the art budget (budgets.toml [art], CONTENT.md 4)
+# charges a first session for the heaviest fourteen bodies, so they are cut lighter than
+# the eight a player may be: fewer triangles, and an atlas a quarter the texels (the
+# layout of [atlas] at half the scale). Their models are written to models/creatures/, and
+# who is drawn as one is a `model =` of creatures.toml or builds.toml (CONTENT.md 3.2).
+[cast]
+triangles = 6000
+hair_share = 500
+atlas = 512
+parts = 0.55          # every part's ratio times this: the clothes give way, the face and the hands do not
+
 # Directories inside the unpacked sources, by a short name: "<key of sources.toml>:<path>".
 # Every file below is "<short name>/<file>". Nothing is copied out of a pack by hand: the
 # pipeline reads each file where the pack has it.
@@ -76,6 +89,8 @@ MI_Hair_2     = { image = "skins/T_Hair_2_BaseColor.png", tint = "hair", at = [7
 MI_Cape       = { swatch = true, at = [896, 768, 128, 128] }
 skin_scalp    = { skin = true, crop = true, tint = "hair", at = [640, 896, 128, 128] }   # the head under the hair, in its colour
 rogue_texture = { image = "kaykit/rogue_texture.png", crop = true, tint = [0.62, 0.50, 0.40], at = [512, 896, 128, 128] }   # the quiver, its leather browned
+MI_Iron       = { palette = true, at = [768, 896, 128, 128] }               # the plates' flat colours (a helm, shoulder plates), a cell each
+MI_Crest      = { crest = true, at = [896, 896, 128, 128] }                 # a crest's one colour
 
 # The clothes' colourways: the pack's two paintings of the peasant's set.
 [cloth.P1]
@@ -163,6 +178,27 @@ ratio = 0.25
 man = "parts/Male_Ranger_Acc_Pauldron.gltf"
 woman = "parts/Female_Ranger_Acc_Pauldrons.gltf"
 ratio = 0.25
+
+# The ranger's set worn as clothes (the cast's: a padded jerkin, close trousers), not as
+# armour over a shirt: what [part.jerkin] and [part.ranger_legs] are cut from, unpushed.
+[part.coat]
+man = "parts/Male_Ranger_Body.gltf"
+woman = "parts/Female_Ranger_Body.gltf"
+objects = ["Ranger_Body"]
+ratio = 0.3
+
+[part.hose]
+man = "parts/Male_Ranger_Legs.gltf"
+woman = "parts/Female_Ranger_Legs.gltf"
+ratio = 0.4
+
+[part.hood_up]        # the ranger's hood, up, as part of a person: whoever hides a face
+man = "parts/Male_Ranger_Head_Hood.gltf"
+woman = "parts/Female_Ranger_Head_Hood.gltf"
+ratio = 0.35
+inflate = [0.012, 0.012]
+clear = 0.012
+on_head = true
 
 # The armour's parts.
 [part.hood]
@@ -275,6 +311,93 @@ scale = 0.66
 turn = [0, -24, 0]
 at = [-0.02, 0.165, 1.30]
 
+# The cast's markers. A plate is a flat-coloured .obj of the knight pack fitted to what a
+# bone moves: `width` times as wide, moved `at` metres (x, y back, z up); its colours times
+# `tint`, or one replaced by its material's name in `paint`. A crest is ours.
+[marker.hood_up]
+kind = "part"
+part = "hood_up"
+
+[marker.barbute]          # the Warden's men: a face behind cheek guards
+kind = "plate"
+obj = "helms/Helmet1.obj"
+bone = "head"
+width = 1.45
+at = [0.0, 0.0, 0.03]
+tint = [0.55, 0.56, 0.62]
+
+[marker.great_helm]       # the closed helm with the cross slit, black
+kind = "plate"
+obj = "helms/Helmet3.obj"
+bone = "head"
+width = 1.42
+at = [0.0, 0.0, 0.03]
+tint = [0.50, 0.50, 0.56]
+paint = { Golden = [0.42, 0.17, 0.10] }     # its trim rusted
+
+[marker.open_helm]        # a friend's: the face shown
+kind = "plate"
+obj = "helms/Helmet2.obj"
+bone = "head"
+width = 1.4
+at = [0.0, 0.0, 0.03]
+
+[marker.plates]           # the knight's shoulder plates, on the chest's width
+kind = "plate"
+obj = "helms/ShoulderPads.obj"
+bone = "chest"
+width = 2.3
+at = [0.0, 0.0, 0.30]
+tint = [0.55, 0.56, 0.62]
+
+[marker.great_plates]     # the Warden's: half as wide again
+kind = "plate"
+obj = "helms/ShoulderPads.obj"
+bone = "chest"
+width = 2.9
+at = [0.0, 0.0, 0.31]
+tint = [0.50, 0.50, 0.56]
+paint = { Golden = [0.42, 0.17, 0.10] }
+
+[marker.bright_plates]    # the Ironclad's, as the pack painted them
+kind = "plate"
+obj = "helms/ShoulderPads.obj"
+bone = "chest"
+width = 2.3
+at = [0.0, 0.0, 0.30]
+
+[marker.crest]            # the Warden's: a rust-red fin over the great helm
+kind = "crest"
+height = 0.09
+length = 0.8
+colour = [128, 34, 22]
+
+[marker.warden_cape]      # rust red, to the heels
+kind = "cape"
+bottom = 1.42
+width = 0.95
+flare = 1.25
+wrap = 0.10
+colour = [112, 30, 22]
+hem = [40, 36, 38]
+
+[marker.venom_mantle]     # the venomer's: sick green, to the calves
+kind = "cape"
+bottom = 1.25
+width = 0.82
+wrap = 0.08
+colour = [70, 96, 40]
+hem = [22, 30, 20]
+
+[marker.apron_shawl]      # the keeper's: warm wool over the shoulders
+kind = "cape"
+bottom = 0.27
+width = 1.12
+flare = 1.05
+wrap = 0.17
+colour = [150, 96, 60]
+hem = [96, 60, 40]
+
 # ---------------------------------------------------------------------------------------
 # The armour cut for a person (items.toml names the piece; CONTENT.md 3.3). A row's
 # `armour` lists the pieces it gets. `file` is the piece's name in its file's (the
@@ -382,6 +505,12 @@ hem = [176, 138, 58]
 #   holds     the prop in its hand in a rendered portrait: none is rendered (the bundle
 #             bakes a person's face from its model, CONTENT.md 5.3), and build.py refuses
 #             a row that names one
+#   cast      true for one of the cast ([cast]): lighter, written to models/creatures/, no
+#             armour cut for it
+#   tints     more colours, by the [atlas] region: { MI_Ranger = [r, g, b] } dyes the
+#             leather, { skin_face = [..] } puts a face in a hood's shadow
+#   greys     a region taken towards its own grey first (0 as painted, 1 grey): iron
+#   images    another picture for a region: { MI_Ranger = "cloth/Ranger/T_Ranger_3_BaseColor.png" }
 
 [[person]]
 key = "soldier"           # a plain fighting man: muster red, sleeves to the elbow, boots, a belt
@@ -536,3 +665,215 @@ markers = ["belts"]
 ratios = {}
 armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
 holds = ""
+
+# ---------------------------------------------------------------------------------------
+# The cast (CONTENT.md 3.2; START.md 6). The Warden's people hide their faces and wear
+# black iron and rust; friends show theirs.
+
+[[person]]
+key = "yard_master"       # the sparring master: grey, buzzed, bearded, a padded brown jerkin, one shoulder plate; a friend who hits you
+cast = true
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.08
+head = 1.0
+hair = "Hair_Buzzed"
+beard = true
+hair_tint = [0.62, 0.62, 0.60]
+scale = [1.03, 1.0, 1.03]
+clothes = ["coat", "long_sleeves", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.70, 0.62, 0.52]
+markers = ["pauldron", "bracers", "belt"]
+ratios = {}
+armour = []
+holds = ""
+images = { MI_Ranger = "cloth/Ranger/T_Ranger_3_BaseColor.png" }
+
+[[person]]
+key = "smith"             # the blacksmith: broad, bald, bearded, bare arms, a sooty shirt, a thick belt, bracers
+cast = true
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = ""
+beard = true
+hair_tint = [0.16, 0.12, 0.10]
+scale = [1.12, 1.0, 1.10]
+clothes = ["shirt", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.42, 0.38, 0.36]
+markers = ["bracers", "belts"]
+ratios = {}
+armour = []
+holds = ""
+tints = { MI_Ranger = [0.55, 0.50, 0.48] }
+
+[[person]]
+key = "keeper"            # the stall's keeper: a woman in warm colours, brown hair in buns, a shawl
+cast = true
+frame = "striker"
+base = "woman"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_Buns"
+beard = false
+hair_tint = [0.40, 0.26, 0.16]
+scale = [1.0, 1.0, 1.0]
+clothes = ["shirt", "sleeves", "legs", "shoes"]
+cloth = "P1"
+cloth_tint = [1.0, 0.82, 0.62]
+markers = ["apron_shawl"]
+ratios = {}
+armour = []
+holds = ""
+
+[[person]]
+key = "quartermaster"     # a tidy man of the stores: parted hair, a green jerkin, two belts, a shoulder plate
+cast = true
+frame = "striker"
+base = "man"
+skin = "dark"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_SimpleParted"
+beard = false
+hair_tint = [0.12, 0.10, 0.09]
+scale = [1.0, 1.0, 1.0]
+clothes = ["coat", "long_sleeves", "legs", "boots"]
+cloth = "P2"
+cloth_tint = [0.75, 0.80, 0.70]
+markers = ["pauldron", "belts"]
+ratios = {}
+armour = []
+holds = ""
+
+[[person]]
+key = "ironclad"          # the lent Ironclad: the brute's size, an open helm (a friend's face), bright shoulder plates, an iron-grey jerkin
+cast = true
+frame = "colossus"
+base = "man"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = ""
+beard = true
+hair_tint = [0.30, 0.20, 0.12]
+scale = [1.22, 1.07, 1.20]
+clothes = ["coat", "long_sleeves", "hose", "boots"]
+cloth = "P1"
+cloth_tint = [0.70, 0.72, 0.78]
+markers = ["open_helm", "bright_plates", "bracers", "belt"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.95 }
+tints = { MI_Ranger = [1.05, 1.08, 1.18] }
+
+[[person]]
+key = "shieldbearer"      # the Gate's keeper: a barbute over a face in shadow, black iron, shoulder plates, rust-red sleeves
+cast = true
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.2
+head = 1.0
+hair = ""
+beard = false
+hair_tint = [0.10, 0.10, 0.10]
+scale = [1.06, 1.03, 1.06]
+clothes = ["coat", "sleeves", "hose", "boots"]
+cloth = "P1"
+cloth_tint = [0.95, 0.42, 0.30]
+markers = ["barbute", "plates", "bracers", "belt"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.85 }
+tints = { MI_Ranger = [0.42, 0.43, 0.50], skin_face = [0.42, 0.38, 0.36], skin_head = [0.42, 0.38, 0.36] }
+
+[[person]]
+key = "cutthroat"         # one of the pack: a lean man, the hood up over a face in shadow, charcoal, two belts
+cast = true
+frame = "infiltrator"
+base = "man"
+skin = "light"
+skin_grey = 0.2
+head = 1.0
+hair = ""
+beard = false
+hair_tint = [0.10, 0.10, 0.10]
+scale = [0.88, 0.90, 0.88]
+clothes = ["coat", "long_sleeves", "hose", "boots"]
+cloth = "P2"
+cloth_tint = [0.45, 0.45, 0.50]
+markers = ["hood_up", "belts"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.8 }
+tints = { MI_Ranger = [0.40, 0.40, 0.46], skin_face = [0.34, 0.30, 0.30], skin_head = [0.34, 0.30, 0.30] }
+
+[[person]]
+key = "venomer"           # a poisoner: a woman, the hood up, long sleeves, a sick-green mantle to the calves over black
+cast = true
+frame = "caster"
+base = "woman"
+skin = "light"
+skin_grey = 0.35
+head = 1.0
+hair = ""
+beard = false
+hair_tint = [0.10, 0.10, 0.10]
+scale = [0.97, 1.0, 0.97]
+clothes = ["coat", "long_sleeves", "hose", "boots"]
+cloth = "P2"
+cloth_tint = [0.35, 0.40, 0.32]
+markers = ["hood_up", "venom_mantle"]
+ratios = {}
+armour = []
+holds = ""
+tints = { MI_Ranger = [0.48, 0.66, 0.36], skin_face = [0.50, 0.58, 0.44], skin_head = [0.50, 0.58, 0.44] }
+
+[[person]]
+key = "warden"            # the Warden: the top of the colossus band, a black great helm with a rust crest, great shoulder plates, black iron, a rust-red cape to the heels
+cast = true
+frame = "colossus"
+base = "man"
+skin = "light"
+skin_grey = 0.2
+head = 1.0
+hair = ""
+beard = false
+hair_tint = [0.10, 0.10, 0.10]
+scale = [1.30, 1.08, 1.25]
+clothes = ["coat", "long_sleeves", "hose", "boots"]
+cloth = "P1"
+cloth_tint = [0.40, 0.40, 0.44]
+markers = ["great_helm", "crest", "great_plates", "bracers", "belts", "warden_cape"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.9 }
+tints = { MI_Ranger = [0.34, 0.34, 0.40], skin_face = [0.3, 0.28, 0.28], skin_head = [0.3, 0.28, 0.28] }
+
+# ---------------------------------------------------------------------------------------
+# The things: what the zone drives that is no person. A model the repository already has
+# (the scenery's, baked by scripts/art/scenery.py from its kit) bound whole to bones of a
+# person's skeleton in bands of its height, so that it is a model like any other and
+# moves as wood does (blender-thing.py). `bands`: a bone, and up to which share of its
+# height it holds the thing.
+
+[[thing]]
+key = "dummy"             # the Yard's straw dummy on its post: the post is the hips', the straw body and the head the chest's
+frame = "colossus"
+base = "man"
+file = "assets/scenery/src/dummy.glb"
+height = 1.86
+bands = [["hips", 0.44], ["chest", 1.0]]
+credit = "`Dummy.gltf` of *Fantasy Props MegaKit (Standard)* (Quaternius), as `scripts/art/scenery.py` baked it for the range (`assets/scenery/src/dummy.glb`)"
+licence = "CC0-1.0"
