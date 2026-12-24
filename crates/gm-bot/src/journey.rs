@@ -292,9 +292,10 @@ impl Newcomer {
             kit: Vec::new(),
             seed,
             // (As a newcomer plays: he has no key to order his squad with.)
-            raid: raids.then(|| Raid {
-                silent: true,
-                ..Raid::new(world, seed)
+            raid: raids.then(|| {
+                let mut raid = Raid::new(world, seed);
+                raid.silent = true;
+                raid
             }),
             kinds: HashMap::new(),
             dummies: of("dummy"),

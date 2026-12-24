@@ -369,4 +369,15 @@ fn a_master_felled_for_somebody_else_is_back_soon() {
         )
     };
     assert!(s.told.iter().any(cleared));
+    // Nor has one whose fight proves nothing, because somebody practised in it (3.3): the
+    // master is back at once for the next try, and goes for him at sight.
+    let mut s = Scene::new("town", "yard_master", "yard", &["arrival"], false);
+    s.director.spoil("yard");
+    s.event(hit(s.me, s.foe, 29));
+    s.fell(s.me);
+    assert_eq!(s.director.returns_in(&s.zone, "yard"), Some(5));
+    s.run(6_000, 0);
+    s.put(s.me, POST - Vec3::X * 60.0);
+    s.run(5_000, 0);
+    assert!(s.struck(s.foe, s.me));
 }

@@ -387,16 +387,9 @@ impl Run {
 
     /// `DirectorEvent::Owes`: the fight is won and its stage waits for the wash. The live
     /// part stands on (`tell_parts`: `over`) and one line says what is left; the verdict
-    /// comes with the wash. (A fight somebody practised in passes nobody: no debt.)
+    /// comes with the wash.
     fn directed_owes(&mut self, human: EntityId, encounter: &str, trial: &str) {
         info!(human, encounter, trial, "won; the wash is owed");
-        if self.practised.marked(encounter).is_some() {
-            self.director.forgive(human, encounter);
-            if let Some(s) = self.sessions.get(&human) {
-                zone_line(s, words::w(words::W::SaidPracticeHelpedText));
-            }
-            return;
-        }
         let stage = self.pack.stages.iter().find(|s| s.trial == trial);
         let left = stage.and_then(|s| gm_words::find("stage", &s.key, "do_2"));
         if let (Some(s), Some(left)) = (self.sessions.get(&human), left) {

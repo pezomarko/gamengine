@@ -306,6 +306,8 @@ struct Encounter {
     beaten_by: Vec<EntityId>,
     /// Who has won this fight and owes the wash.
     owed: Vec<Owed>,
+    /// It proves nothing (`Director::spoil`), until it is cleared or reset.
+    spoiled: bool,
 }
 
 impl Encounter {
@@ -459,6 +461,7 @@ impl Director {
                         noticed: Vec::new(),
                         beaten_by: Vec::new(),
                         owed: Vec::new(),
+                        spoiled: false,
                     });
                     d.encounters.len() - 1
                 }
@@ -695,7 +698,8 @@ impl Director {
 
     /// Whether a commander's squad waits for it in this encounter (COMPANIONS.md 9.2): it
     /// is a stage's fight, the commander has not passed that stage, and neither it nor one
-    /// of its squad has struck or been struck there yet.
+    /// of its squad has struck or been struck there yet, nobody was sent in by an order, and
+    /// no creature has been after the commander for long (`HEAD_START_MS`).
     fn held_back(&self, enc: usize, commander: EntityId) -> bool {
         let e = &self.encounters[enc];
         let passed = self.passed.get(&commander);
@@ -723,10 +727,12 @@ impl Director {
             .any(|e| e.name == encounter && e.owed.iter().any(|o| o.human == human))
     }
 
-    /// A debt that is not to be paid: the fight proves nothing (somebody practised in it).
-    pub fn forgive(&mut self, human: EntityId, encounter: &str) {
+    /// The fight that is on, or beginning, at this post proves nothing (START.md 3.3:
+    /// somebody practises in it): its clearing leaves nobody a debt, and a sparring partner
+    /// is back after his creature's own time.
+    pub fn spoil(&mut self, encounter: &str) {
         for e in self.encounters.iter_mut().filter(|e| e.name == encounter) {
-            e.owed.retain(|o| o.human != human);
+            e.spoiled = true;
         }
     }
 
@@ -850,6 +856,10 @@ impl Director {
                     && visible(target);
                 if !ok {
                     return Err("no such target in sight".into());
+                }
+                // Who sends his squad at a creature has opened that fight (9.2).
+                if let Some(&slot) = self.creature_ids.get(&target) {
+                    self.encounters[self.creatures[slot].encounter].open(commander);
                 }
             }
             Order::Follow | Order::Hold => {}
@@ -1337,11 +1347,14 @@ impl Director {
             |d: &Director, id| d.creature_ids.get(&id).map(|&c| d.creatures[c].encounter);
         if let Some(enc) = encounter_of(self, source) {
             if washes_off(status)
-                && self.encounters[enc].phase == Phase::Engaged
                 && let Some(who) = self.who(zone, target)
             {
-                self.encounters[enc].open(who.owner);
-                self.encounters[enc].ledger.afflicted(&who);
+                self.engage(zone, enc);
+                let e = &mut self.encounters[enc];
+                if e.phase == Phase::Engaged {
+                    e.open(who.owner);
+                    e.ledger.afflicted(&who);
+                }
             }
         } else if let Some(enc) = encounter_of(self, target) {
             if let Some(who) = self.who(zone, source) {
@@ -1662,6 +1675,7 @@ impl Director {
         e.out_since.clear();
         e.opened.clear();
         e.noticed.clear();
+        e.spoiled = false;
         self.events.push(DirectorEvent::Encounter {
             name: e.name.clone(),
             state: EncounterState::Reset,
@@ -1741,6 +1755,7 @@ impl Director {
             .map(|(id, _)| id)
             .collect();
         // (Those of this fight who won it before and still owed the wash: this one counts.)
+        let spoiled = self.encounters[enc].spoiled;
         let mut owed: Vec<Owed> = Vec::new();
         let (mut rest, mut winners): (u16, Vec<EntityId>) = (0, Vec::new());
         for (index, trial) in zone
@@ -1756,7 +1771,7 @@ impl Director {
                 };
                 let (verdict, helpers) = (judge(trial, &standing), ledger.helpers(human));
                 // All but the wash: its verdict waits for that (START.md 5).
-                if owes_the_wash(trial, &standing) {
+                if owes_the_wash(trial, &standing) && !spoiled {
                     owed.push(Owed {
                         human,
                         trial: index,
@@ -1771,7 +1786,7 @@ impl Director {
                     });
                     continue;
                 }
-                if trial.rest_s > 0 && verdict.is_ok() {
+                if trial.rest_s > 0 && verdict.is_ok() && !spoiled {
                     rest = rest.max(trial.rest_s);
                     winners.push(human);
                 }
@@ -1803,6 +1818,7 @@ impl Director {
         e.out_since.clear();
         e.opened.clear();
         e.noticed.clear();
+        e.spoiled = false;
         e.owed.retain(|o| !humans.contains(&o.human));
         e.owed.extend(owed);
         e.beaten_by.retain(|h| !winners.contains(h));
