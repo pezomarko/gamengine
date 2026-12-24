@@ -809,17 +809,18 @@ def as_strong(new, old):
     return new
 
 
-def drawn_out(pos, nrm, piece):
+def drawn_out(pos, nrm, full, piece):
     """A long shaft from a short one. The shape generator cannot see a thing ten times as long
     as it is thick (a spear's shaft is five pixels of its picture and comes out in pieces), so a
     staff is pictured stout, its shaft three times as long as its head, and made slender here:
     the shaft made `shaft` metres thick and drawn out until the length is the row's `height`;
     the head, which would be a pinhead to such a shaft, is left `head` times as large. Its
-    rings and its foot keep their shape."""
-    lo, hi = pos[:, 2].min(), pos[:, 2].max()
-    z = (pos[:, 2] - lo) / (hi - lo)
+    rings and its foot keep their shape. It is measured on the `full` shape: a cut one has too
+    few points on its shaft to tell where the shaft ends."""
+    lo, hi = full[:, 2].min(), full[:, 2].max()
+    at = (full[:, 2] - lo) / (hi - lo)
     levels = np.linspace(0.04, 0.96, 93)
-    width = np.array([np.ptp(pos[np.abs(z - t) < 0.02][:, :2], axis=0).max() if (np.abs(z - t) < 0.02).sum() > 2 else np.nan for t in levels])
+    width = np.array([np.ptp(full[np.abs(at - t) < 0.02][:, :2], axis=0).max() if (np.abs(at - t) < 0.02).sum() > 2 else np.nan for t in levels])
     ok = np.isfinite(width)
     width = np.interp(levels, levels[ok], width[ok])
     shaft = float(np.median(width[(levels > 0.08) & (levels < 0.5)]))
@@ -829,10 +830,10 @@ def drawn_out(pos, nrm, piece):
     foot = 0.1
     big = piece.get("head", 1.4)
     scale = piece["shaft"] * big / shaft
+    z = (pos[:, 2] - lo) / (hi - lo)
     pos = pos * scale
     # Round the shaft's own axis, thinner up to a little below the neck.
-    low = z < neck
-    axis = np.median(pos[low][:, :2], axis=0) if low.any() else np.zeros(2)
+    axis = np.median(full[at < neck][:, :2], axis=0) * scale if (at < neck).any() else np.zeros(2)
     thin = 1 / big + (1 - 1 / big) * np.clip((z - neck + 0.02) / 0.06, 0, 1)
     pos[:, :2] = axis + (pos[:, :2] - axis) * thin[:, None]
     lo, size = lo * scale, (hi - lo) * scale
@@ -934,7 +935,7 @@ def bake(work, piece):
     one, index = np.unique(np.round(corner, 5), axis=0, return_inverse=True)
     pos, nrm, tex = one[:, :3], one[:, 3:6], one[:, 6:]
     if piece.get("shaft"):
-        pos, nrm, much = drawn_out(pos, nrm, piece)
+        pos, nrm, much = drawn_out(pos, nrm, d["hv"].astype(np.float64), piece)
         say(f"bake: {key} shaft drawn out {much:.2f} times")
     if piece["kind"] == "scenery":
         # glTF's axes: +Y up, the front (-Y here) along +Z.

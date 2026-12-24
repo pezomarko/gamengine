@@ -1296,8 +1296,7 @@ never nearer than two metres; a weapon is seen in a hand (`CLASSES` in `model.py
 
 The first step is taken that keeps the outline: from eight sides, the share both the cut and
 the full shape cover of what either covers, the worst side. That test is a second of rays, and
-on the sixteen pieces it was set by it says what the game's renderer says to within 0.02 (one
-sword at 200: 0.02 the other way).
+on the sixteen pieces it was set by it says what the game's renderer says to within 0.025.
 
 **How the numbers were found**: four pieces a class cut in five steps, each in two or three
 atlas sides, 153 models, pictured by the game from two metres and laid side by side.
@@ -1315,7 +1314,7 @@ atlas sides, 153 models, pictured by the game from two metres and laid side by s
 - **The atlas**: 64² is blurred on everything (a book's corners are gone). 128² cannot be told
   from 256² on the tiny ones, a weapon or a stump; a chest's lock and a shield's lion smear in
   it. 512², which thirty large pieces had, cannot be told from 256² at two metres.
-- **The bytes are the atlas's**: 256² is about 22 KB of 45, 128² about 5 KB of 14.
+- **The bytes are mostly the atlas's**: 256² is about 28 KB of a file of 40, 128² about 7 of 14.
 
 A first-person view stands nearer than two metres to the weapon in one's own hand. Nothing of
 the library is a view model; one that becomes one takes its own `triangles` and `texture`.

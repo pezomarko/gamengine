@@ -200,7 +200,7 @@ def finish(p):
 
 # The words of a row that shape the mesh; and the finisher itself: a changed one makes all again.
 SHAPING = ("kind", "triangles", "texture", "height", "turn", "grip", "girth", "relax", "smooth", "flat", "views")
-FINISHER = "11"
+FINISHER = "12"
 
 
 def finishing(every, turn, stop):

@@ -43,7 +43,8 @@ motif = "an archer's bow curved like a crescent moon, standing upright: one gent
 key = "crossbow_oak"
 height = 0.75
 grip = 0.3
-pose = "seen from straight above, its bow at the top and its stock pointing down"
+pose = "standing upright on the end of its stock, the bow at the top, seen from the front and a little from the left"
+seed = 2
 motif = "a light crossbow: a thick brown oak stock with an iron trigger, a wide thick dark steel bow across its front end, an iron stirrup, a thick taut cord."
 
 [[piece]]
