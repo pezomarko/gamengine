@@ -1559,9 +1559,32 @@ zone had it turn six times. So:
 Rejected: sending the travel's yaw (a byte and a half a body a tick for what the client can read);
 a plain low-pass of the yaw (it trails a fighter's turn); turning the view's own turn and the
 side-step apart (a runner along a wall was drawn wagging as the view swept). How it is measured is
-CLIENT.md 9.2; before and after, at the machine's GPU, 1 to 2 minutes a row:
+CLIENT.md 9.2. Before (main 7222bbe, what the owner played, with the instrument) and after
+(42969bc1), on a quiet laptop of four cores and the software GPU at 480 × 270, 28 to 49 frames a
+second:
 
-TABLE
+| Body | seconds | twitches a minute, drawn | as told | stride breaks a minute | stance changes in the seconds at one speed | uneven, % |
+|---|---|---|---|---|---|---|
+| Town strollers | 929, 501 | 609.7 → 0.2 | 0.3 → 0.0 | 0.0 → 0.0 | 25 in 705 s → 0 in 382 s | 23 → 5 |
+| Sellers going to their stalls | 216, 213 | 14.2 → 2.5 | 2.2 → 1.7 | 0.0 → 0.0 | 0 in 4 s → 0 in 2 s | 22 → 7 |
+| Seller at her stall | 464, 251 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
+| Sparring masters at ease | 103, 103 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
+| Arena duelists | 220, 223 | 574.6 → 68.4 | 399.0 → 50.4 | 25.0 → 0.0 | 1 in 44 s → 2 in 30 s | 76 → 45 |
+| Lent companions behind a walking commander | 173, 58 | 225.9 → 40.2 | 114.0 → 73.1 | 0.0 → 0.0 | 2 in 6 s → 0 in 1 s | 88 → 111 |
+| Own body, Action, running a circle | 131, 45 | 37.0 → 2.6 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 92 s → 0 in 37 s | 15 → 15 |
+| Own body, Classic, keys, a circle | 131, 45 | 33.0 → 5.4 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 96 s → 0 in 33 s | 16 → 15 |
+| Own body, Classic, clicks | 62, 21 | 5.8 → 5.8 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 8 s → 0 in 2 s | 12 → 10 |
+| Own body, Action, lines and stops | 19, 19 | 3.1 → 6.3 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 2 s → 0 in 2 s | 17 → 9 |
+| Own body, Classic, lines and stops | 19, 19 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 1 s → 0 in 1 s | 8 → 9 |
+
+The town runs at 20 Hz, the arena and the squad's walk (a practice) at 64. *As told* are the
+twitches in what the zone said of the body's look: a duelist and a companion do look about, and
+what is drawn cannot be calmer than that by much. Read with care: the squads walk under other
+rules since (COMPANIONS.md, the same day), a squad's speed is hardly ever steady, and the rows of
+the own body count what a run bumped into. Split (`walks.py --own`): in the open 6 twitches in 180
+seconds of circles before and none in 66 after; at 82 touches of a wall or a shoulder 147, and at
+27 touches 6. A walk by clicks and a start from standing are no better than they were (one or two
+twitches in 20 seconds, before and after).
 
 ### 13.10 The gun in the hand (2026-10-07, the director played the gun mode)
 

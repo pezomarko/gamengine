@@ -185,8 +185,33 @@ that is not marked "by design, because".
   frame too. 118 failed before (9).
 - **The reel**: for every ability a contact sheet of 1920x1080 frames (wind-up, strike,
   impact) and a line in a script that plays all of them in order for a person.
+
+  As built (2026-12-24, package AP1; CLIENT.md 9.1): a desktop client's UI script keeps a
+  burst (`shots N NAME`: N frames presented in a row, the first the one in which the line
+  before took effect, and a table of each frame's number, time, render tick, own predicted
+  tick and WAV sample beside them), presses a key without blocking (`press`, `release`),
+  waits on the game (`wait stance|status|bolt`), repeats lines (`repeat N` ... `end`), and
+  `dump` says every body drawn. The proof: Firebolt from a Sorceress in Classic at a training
+  dummy 200 u away (stage slot 31, the software GPU at 1920×1080, load average 2; the
+  pictures, the WAV and the trace in the team's `captures/AP1/` and `audio/AP1/`, with
+  `PROOF.md`). The press's frame and the 39 after it came 10.6 ms apart. The first tick read
+  the press 40.9 ms (4 frames) after it. The release's frame, 241.7 ms after the press, is
+  the frame the cast's sound starts in, and it draws the bolt at the hand (the frame before
+  it has the glow and no bolt). 13 frames (138.6 ms) later one frame draws the bolt at its end
+  on the dummy with its number, and starts the impact's sound and the hit's at one sample:
+  the zone's word of the hit is shown on the drawn bolt's end, as the strike test says, also
+  with the control stream read beside the snapshots (main, 2026-12-24). The HUD's combo
+  counter ("2 hits") is drawn 3 frames (32 ms) before that frame: the HUD keeps the word as it
+  comes (9, AP4).
 - **The kit's WAV**: one sound file per body's kit, rendered by the game
   (`--sound-dump`), with its onsets traced to the frames that show them.
+
+  As built (2026-12-24, AP1): `--sound-trace FILE` beside `--sound-dump` names every voice the
+  mixer starts: its frame, the sample of the WAV it begins at, the rule that made it, its
+  patch, pitch and gains, whose it is and where, and `quiet` where every voice stops
+  (CLIENT.md 9.1). A test finds every traced patch in a rendered dump to the sample; on the
+  proof's own files the trace rendered again through the mixer is the dump to the bit (8
+  voices, 1 quiet, 119,895 samples), a voice that begins under another's tail too.
 - **The effects' cost**: a bench that draws a crowd with its effects on and off, on an
   integrated GPU and on the software GPU, against a line in `budgets.toml`.
 
@@ -389,6 +414,31 @@ that is not marked "by design, because".
   software GPU 23 ms with Mesa's shader cache empty and 3 ms with it warm (llvmpipe compiles
   a pipeline's shader at its first draw), the buffer's growth past 6,144 vertices 0.1 ms on
   the 1070 Ti. The stage's frames were not reproduced; nothing was changed for them.
+- 2026-12-24. The reel's tools (package AP1, coder seat; CLIENT.md 9.1). Decided by the
+  coder, confirmed by the architect the same day:
+  1. No rest around the game's own lines: `press`, `release` and `shots` run in the frame
+     in which the line before them ended, and the line after `press`, `release` or a wait on
+     the game runs in the frame that one ended in; every older line rests two frames as
+     before.
+  2. No key up before a step of the game has read it (a tick of the zone's prediction, a step
+     of the offline walk), or 30 s past its time when nothing reads keys. Every journey hold
+     is 0.12 s or more, which a 20 Hz tick always reads.
+  3. A burst of 1 to 120 frames and at most 1 GiB kept on the GPU (a 1080p frame keeps
+     8,294,400 bytes), not waiting for models (its table counts what was still loading),
+     read back once and written on a thread when it is over; no `.seen.tsv` beside it.
+  4. `front` is the target chosen in Classic, else the nearest body within 30 degrees of the
+     view and 2,000 units; a name is a body's as a player reads it, the nearest of it.
+  5. `wait bolt` reads the effects' own count of the bolts drawn (`Effects::bolts_drawn`).
+
+  Rejected: writing the pictures during a burst (it would slow the frames it keeps) or on the
+  frame thread after it (seconds of a frozen game after every burst); the trace's place from
+  the WAV's time in seconds (a float; the dump's count of rendered samples is exact); the
+  counter of `repeat` filled in as the lines run (a nonsense line would fail late, not when
+  the script is read). Found by the proof run: two clicks sent before the dump rendered were
+  stopped by the zone's entry and never sounded, so the trace says `quiet` where every voice
+  stops. Not built, for a later package (A1 10.3): a camera free of the body, a click on a
+  point of the world or on a body by name, a fixed clock for a frame-by-frame reel of an
+  online fight.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

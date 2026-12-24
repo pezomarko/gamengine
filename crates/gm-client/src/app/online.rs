@@ -548,7 +548,77 @@ impl App {
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.script_seen(&seen, own_anim);
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
+    }
+
+    /// What a UI script reads of this frame (CLIENT.md 9.1, `script::stage::Game`): the
+    /// ticks it was drawn at, the own body's drawn stance and statuses, every other body
+    /// drawn (its stance at the render tick, its statuses, how far), the one in front (the
+    /// target chosen, else the nearest within 30 degrees of the view and 2,000 units), and
+    /// the own bolts in the air.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn script_seen(&mut self, seen: &Seen, own_anim: u8) {
+        use crate::script::stage::Body as Drawn;
+        let Some(o) = self.online.as_ref() else {
+            return;
+        };
+        let Some(c) = o.client.as_ref() else {
+            return;
+        };
+        let mut others: Vec<Drawn> = seen
+            .others
+            .iter()
+            .filter(|e| e.kind == EntityKind::Player)
+            .map(|e| Drawn {
+                id: e.id,
+                name: name_of(o, e.id),
+                stance: e.anim,
+                statuses: e.status,
+                distance: (e.pos - seen.centre).length(),
+            })
+            .collect();
+        others.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+        let ahead = gm_core::sim::view_dir(self.sim.yaw, 0.0);
+        let chosen = self
+            .rpg
+            .target
+            .filter(|_| c.sheet.kit.mode == gm_core::vocab::Mode::Rpg);
+        let front = chosen.or_else(|| {
+            seen.others
+                .iter()
+                .filter(|e| e.kind == EntityKind::Player && e.alive())
+                .filter(|e| {
+                    let to = (e.pos - seen.centre).truncate();
+                    to.length() <= 2000.0
+                        && to
+                            .normalize_or_zero()
+                            .dot(ahead.truncate().normalize_or_zero())
+                            >= 30f32.to_radians().cos()
+                })
+                .min_by(|a, b| {
+                    (a.pos - seen.centre)
+                        .length_squared()
+                        .total_cmp(&(b.pos - seen.centre).length_squared())
+                })
+                .map(|e| e.id)
+        });
+        self.scene.script_seen = crate::script::stage::Game {
+            render_tick: Some(seen.t),
+            predicted_tick: Some(c.tick),
+            own: Some(Drawn {
+                id: c.my_id,
+                name: name_of(o, c.my_id),
+                stance: own_anim,
+                statuses: c.mover.statuses.mask(),
+                distance: 0.0,
+            }),
+            others,
+            front,
+            bolts: self.scene.effects.bolts_drawn() as u32,
+            reads: self.scene.script_seen.reads,
+        };
     }
 
     /// Whether the own body stands in the zone being played: its first snapshot is here and
@@ -1819,6 +1889,11 @@ impl App {
         }
         if steps == MAX_STEPS_PER_FRAME {
             o.accumulator = 0.0;
+        }
+        // The ticks that read the keys: a script's key is let go only after one did.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.scene.script_seen.reads += steps as u64;
         }
         // An action let go because no path leads near enough is said, by its name.
         let named = no_way
