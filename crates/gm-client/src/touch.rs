@@ -6,6 +6,8 @@
 
 use web_time::Instant;
 
+use crate::ui::Rect;
+
 /// A press held this long without moving is a long press (the secondary, MODES.md 5.6).
 pub const LONG_PRESS_SECS: f32 = 0.45;
 /// A finger that moves less than this (in dots: scaled by the app) is still a tap.
@@ -21,6 +23,29 @@ pub const TAP_HOLD_SECS: f32 = 0.12;
 /// A finger's drag turns the camera by this many mouse counts a CSS pixel: a swipe across
 /// a phone's width (about 900) is half a turn at the default sensitivity.
 pub const LOOK_GAIN: f32 = 3.0;
+
+/// How far beside a thing to press a finger may land and still press it, in dots: a
+/// screen's buttons are 19 to 30 dots high, and a finger is 40 to 50 wide.
+pub const REACH_DOTS: f32 = 12.0;
+
+/// Where a finger that landed at `at` on a screen presses: there, when it landed on
+/// something (`things`: what can be pressed, and what is off and says why), else on the
+/// nearest of them within `reach`, just inside its edge.
+pub fn aimed(at: (f32, f32), things: &[Rect], reach: f32) -> (f32, f32) {
+    if things.iter().any(|r| r.contains(at)) {
+        return at;
+    }
+    let inside = |r: &Rect| {
+        let far = |v: f32, from: f32, long: f32| v.clamp(from + 1.0, from + (long - 1.0).max(1.0));
+        (far(at.0, r.x, r.w), far(at.1, r.y, r.h))
+    };
+    things
+        .iter()
+        .map(|r| (dist(at, inside(r)), inside(r)))
+        .filter(|(d, _)| *d <= reach)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(at, |(_, p)| p)
+}
 
 /// What a finger does from where it landed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -311,6 +336,25 @@ mod tests {
             vec![Event::Drag(30.0, 0.0), Event::Drag(10.0, -10.0)]
         );
         assert!(!f.turning());
+    }
+
+    #[test]
+    fn a_finger_beside_a_button_presses_it_and_the_nearer_of_two() {
+        let back = Rect::new(100.0, 100.0, 60.0, 20.0);
+        let next = Rect::new(180.0, 100.0, 60.0, 20.0);
+        let things = [back, next];
+        // On one: where it landed, to the pixel (a slider reads the place).
+        assert_eq!(aimed((130.0, 110.0), &things, 12.0), (130.0, 110.0));
+        // Under it, over it, beside it: just inside its edge.
+        assert_eq!(aimed((130.0, 128.0), &things, 12.0), (130.0, 119.0));
+        assert_eq!(aimed((130.0, 90.0), &things, 12.0), (130.0, 101.0));
+        assert!(back.contains(aimed((92.0, 95.0), &things, 12.0)));
+        // Between the two: the nearer.
+        assert!(back.contains(aimed((168.0, 110.0), &things, 12.0)));
+        assert!(next.contains(aimed((173.0, 110.0), &things, 12.0)));
+        // Out of reach: the finger is where it is, and presses nothing.
+        assert_eq!(aimed((130.0, 140.0), &things, 12.0), (130.0, 140.0));
+        assert_eq!(aimed((10.0, 10.0), &[], 12.0), (10.0, 10.0));
     }
 
     #[test]

@@ -200,10 +200,13 @@ impl MyCharacter {
             + 6.0 * s;
         // The rows as far apart as the column allows (the mockup's 29 dots, a little more
         // where there is room), the note and the two presses right under them.
-        let under = ui.line_of(Style::Small) + 8.0 * s + ui.button_height();
+        let said = say(W::UiMeBaseNote, &[("body", v.body_name().into())]);
+        let lines = ui::wrap_measured(&said, col.rest().w, |t| ui.measure(Style::Small, t)).len();
+        let note_h = lines.max(1) as f32 * ui.line_of(Style::Small) + 8.0 * s;
+        let under = note_h + ui.button_height();
         let pitch = ((col.rest().h - under) / 5.0).floor().min(32.0 * s);
         let rows = col.take(5.0 * pitch);
-        let note = col.take(ui.line_of(Style::Small) + 8.0 * s);
+        let note = col.take(note_h);
         let buttons = col.take(ui.button_height());
         for (i, name) in names.iter().enumerate() {
             let at = Rect::new(rows.x, rows.y + i as f32 * pitch, rows.w, pitch);
@@ -218,14 +221,8 @@ impl MyCharacter {
             cells.draw(ui, at, v, choice, &numbers, &mut pressed);
         }
         weigh(ui, v, choice, &mut pressed);
-        let body = v.body_name();
-        ui.text(
-            Style::Small,
-            Ink::Dim,
-            note.x,
-            note.y + 3.0 * s,
-            &say(W::UiMeBaseNote, &[("body", body.into())]),
-        );
+        let at = Rect::new(note.x, note.y + 3.0 * s, note.w, 0.0);
+        ui.words(Style::Small, Ink::Dim, at, &said);
         if !v.bound() {
             let to = spreads(ui, buttons, v, choice, off);
             pressed.to = pressed.to.or(to);
@@ -668,11 +665,7 @@ fn style<C: Canvas>(
         }
         col.take(2.0 * s);
     }
-    let like = w(match choice.mode {
-        Mode::Action => W::StyleActionLine,
-        Mode::Rpg => W::StyleRpgLine,
-        Mode::Fps => W::StyleFpsLine,
-    });
+    let like = crate::words::style_line(choice.mode, ui.touch);
     let rest = col.rest();
     let used = ui.words(
         Style::Small,
@@ -682,7 +675,11 @@ fn style<C: Canvas>(
     );
     if !v.bound() {
         let at = Rect::new(rest.x, rest.y + used, rest.w, 0.0);
-        ui.words(Style::Small, Ink::Dim, at, w(W::UiMeStyleNote));
+        let note = match ui.touch {
+            true => W::UiMeStyleNoteTouch,
+            false => W::UiMeStyleNote,
+        };
+        ui.words(Style::Small, Ink::Dim, at, w(note));
     }
     to
 }

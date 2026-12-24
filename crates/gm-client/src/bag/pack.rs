@@ -453,10 +453,14 @@ impl Pack<'_> {
             }
             // Each key's cap over its cell, clear of the picture in it (a cap's plate
             // would lie under the picture).
-            let action = Action::Item(cell as u8 + 1);
-            ui.keycap_for(at.x, r.y, action, self.hands.style, self.hands.platform);
+            if self.hands.platform != Platform::Touch {
+                let action = Action::Item(cell as u8 + 1);
+                ui.keycap_for(at.x, r.y, action, self.hands.style, self.hands.platform);
+            }
         }
-        let h = ui.button_height();
+        // Two on top of each other; under fingers, whose buttons are higher, as high as
+        // the row lets them be.
+        let h = ui.button_height().min((r.h - 3.0 * s) * 0.5);
         let storage = w(W::UiInventoryOpenStorage);
         let gear = w(W::UiGearTitle);
         let cap = keys::cap(Action::OpenGear, self.hands.style, self.hands.platform);

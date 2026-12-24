@@ -180,7 +180,13 @@ fn detail<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cell: &SkillCell, v: &Sheet
     let mut col = Column::new(area, 0.0);
     let (own, source) = cell_words(cell.kind);
     let side = 48.0 * s;
-    let top = col.take(side + 6.0 * s);
+    // As high as the picture, or as the words beside it where they need more (a finger's
+    // small print is larger).
+    let x = area.x + side + 9.0 * s;
+    let room = area.x + area.w - x;
+    let from = crate::ui::wrap_measured(source, room, |t| ui.measure(Style::Small, t)).len();
+    let beside = 2.0 * s + ui.line_of(Style::Head) + (1 + from) as f32 * ui.line_of(Style::Small);
+    let top = col.take(side.max(beside) + 6.0 * s);
     let state = match cell.locked {
         true => IconState::Locked,
         false => IconState::Ready,
@@ -191,12 +197,11 @@ fn detail<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cell: &SkillCell, v: &Sheet
         cell.kind,
         state,
     );
-    let x = top.x + side + 9.0 * s;
     ui.text(Style::Head, Ink::Bone, x, top.y + 2.0 * s, &cell.name);
     let y = top.y + 2.0 * s + ui.line_of(Style::Head);
     ui.text(Style::Small, Ink::Gold, x, y, own);
-    let room = Rect::new(x, y + ui.line_of(Style::Small), top.x + top.w - x, 0.0);
-    ui.words(Style::Small, Ink::Dim, room, source);
+    let under = Rect::new(x, y + ui.line_of(Style::Small), room, 0.0);
+    ui.words(Style::Small, Ink::Dim, under, source);
     let words = |ui: &mut Ui<'_, C>, col: &mut Column, style, ink, text: &str| {
         if text.is_empty() {
             return;

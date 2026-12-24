@@ -26,11 +26,12 @@ impl<'a, C: Canvas> Ui<'a, C> {
     }
 
     /// The tip of the widget `id` standing at `subject`: shown while the widget has the
-    /// keyboard, and once the pointer (or a finger held down) has rested on it for 150 ms.
+    /// keyboard (not under fingers, which have none: a tap gives it the focus), and once
+    /// the pointer (or a finger held down) has rested on it for 150 ms.
     /// `lines` is only asked for when the tip shows.
     pub fn tip_on(&mut self, id: &Id, subject: Rect, side: Side, lines: impl FnOnce() -> TipLines) {
         let key = id.as_str();
-        let focused = self.state.focus.as_deref() == Some(key);
+        let focused = !self.touch && self.state.focus.as_deref() == Some(key);
         let mut rested = false;
         if self.over(subject) {
             let time = self.input.time;

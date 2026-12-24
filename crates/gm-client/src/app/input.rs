@@ -441,6 +441,56 @@ impl App {
         }
     }
 
+    /// Where a finger that landed at `at` on a screen presses: on the thing to press that
+    /// is nearest, where it landed beside one (`touch::aimed`), by what the last frame drew.
+    fn finger_on(&self, at: (f32, f32)) -> (f32, f32) {
+        let things: Vec<ui::Rect> = self
+            .screens
+            .ui
+            .seen
+            .iter()
+            .filter(|s| s.off || !matches!(s.kind, ui::SeenKind::Label | ui::SeenKind::Image))
+            // (The HUD under a window is in the record, and takes no press there.)
+            .filter(|s| {
+                s.id.as_ref()
+                    .is_some_and(|i| !i.as_str().starts_with("hud."))
+            })
+            .map(|s| s.rect)
+            .collect();
+        touch::aimed(at, &things, touch::REACH_DOTS * self.ui_scale())
+    }
+
+    /// Where the finger on a screen is now: where its press counts, until it has moved
+    /// further than a tap moves; a drag is where the finger is.
+    fn finger_at(&mut self, at: (f32, f32)) -> (f32, f32) {
+        let slop = touch::SLOP_DOTS * self.ui_scale();
+        match self.pointer.aimed {
+            Some((landed, on))
+                if (at.0 - landed.0).abs() <= slop && (at.1 - landed.1).abs() <= slop =>
+            {
+                on
+            }
+            _ => {
+                self.pointer.aimed = None;
+                at
+            }
+        }
+    }
+
+    /// The frame after a finger lifted from a screen: nothing is under it any more, so no
+    /// tip stays over what stands beside. On a thing that is off it stays until the next
+    /// touch: the tip there is why (CLIENT.md 3).
+    fn lift_pointer(&mut self, up: bool) {
+        if !std::mem::take(&mut self.pointer.lifted) || !up {
+            return;
+        }
+        let at = self.pointer.cursor;
+        let off = self.screens.ui.seen.iter();
+        if !off.into_iter().any(|s| s.off && s.rect.contains(at)) {
+            self.pointer.cursor = (-1.0e6, -1.0e6);
+        }
+    }
+
     /// What the fingers did since the last frame (MODES.md 5.6), as the mouse and the
     /// keys would have done it: before the look, which turns by a finger's drag.
     pub(super) fn fingers_frame(&mut self, up: bool) {
@@ -458,6 +508,7 @@ impl App {
             .as_ref()
             .map_or(1.0, |a| a.window.scale_factor() as f32)
             .max(0.5);
+        self.lift_pointer(up);
         let reach = touch::STICK_DOTS * self.ui_scale();
         self.input.stick = self.pointer.fingers.stick(reach);
         for event in self.pointer.fingers.drain() {
@@ -470,11 +521,16 @@ impl App {
                             && (where_.1 - at.1).abs() < DOUBLE_CLICK_PIXELS * dpr
                     });
                     self.pointer.last_press = (!double).then_some((now, at));
-                    self.ui_press(at, double);
+                    let on = self.finger_on(at);
+                    self.pointer.aimed = Some((at, on));
+                    self.pointer.lifted = false;
+                    self.ui_press(on, double);
                 }
-                TouchEvent::Move(Zone::Ui, at) => self.pointer.cursor = at,
+                TouchEvent::Move(Zone::Ui, at) => self.pointer.cursor = self.finger_at(at),
                 TouchEvent::Release(Zone::Ui, at) => {
-                    self.pointer.cursor = at;
+                    self.pointer.cursor = self.finger_at(at);
+                    self.pointer.aimed = None;
+                    self.pointer.lifted = true;
                     if self.screens.ui_input.down {
                         self.ui_release();
                     }
