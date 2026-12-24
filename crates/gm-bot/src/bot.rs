@@ -422,7 +422,8 @@ impl BotRun {
                     // to itself waits for its commander's first blow, COMPANIONS.md 9.2.)
                     (raid.fights, raid.stands) = (false, true);
                     if cfg.behaviour == Behaviour::Sips {
-                        raid.manner = gm_ai::Manner::Sips;
+                        // (But one who is to drink has to be hurt first: it goes in alone.)
+                        (raid.manner, raid.silent) = (gm_ai::Manner::Sips, true);
                     }
                 }
                 Some(raid)

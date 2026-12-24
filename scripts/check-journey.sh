@@ -392,7 +392,7 @@ dasher() { # DUNGEON-PORT
 # ---- two who must not pass ----
 # START.md 5: a step is not cleared for somebody who does nothing. One walks into the Gate's
 # fight and stands there; one stands there and drinks its kits (until 2026-12-24 two kits
-# made a tank of it). Somebody of its party fights beside it, and wins: the Gate is his, and
+# made a tank of it). Somebody else fights beside it, and wins: the Gate is his, and
 # not the other's, who is told why. (A squad alone with a commander who stands in its way loses
 # that fight for minutes on end, which says nothing of whose it is.)
 # (Offline the same is measured for four manners and all the rooms: gm-ai dungeon.rs.)
@@ -401,8 +401,10 @@ bystander() { # stands | sips, DUNGEON-PORT
   : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
   dungeon "$body" "$2" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
   made "$friend" soldier "$body" && made "$body" soldier "$body" || { closed "$body"; return; }
-  # (It sends its squad in, which is no part of the fight, and leaves when it is judged.)
-  enter "$friend" gate --zone "dungeon-$body" --secs "$BYSTANDER_LIMIT" --behaviour first --seed "$SEED" --invite "New$body" &
+  # (It leaves when it is judged. One that is to drink has to be hurt first: the other comes
+  # six seconds after it, as somebody who happens by.)
+  { [[ "$body" == stands ]] || sleep 6
+    enter "$friend" gate --zone "dungeon-$body" --secs "$BYSTANDER_LIMIT" --behaviour first --seed "$SEED" --invite "New$body"; } &
   enter "$body" gate --zone "dungeon-$body" --secs "$BYSTANDER_LIMIT" --behaviour "$body" --seed "$SEED" --sociable || true
   wait "$!" || true
   check "$body" "the Gate's fight is won beside it" "" "$(among gate "$(field "$(raid "$body" gate)" cleared)")" "cleared $(field "$(raid "$body" gate)" cleared)"
