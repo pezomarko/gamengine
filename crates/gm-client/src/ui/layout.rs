@@ -51,6 +51,16 @@ impl Rect {
         )
     }
 
+    /// What this and `o` share; `None` when they do not meet.
+    pub fn meet(&self, o: Rect) -> Option<Rect> {
+        let (x0, y0) = (self.x.max(o.x), self.y.max(o.y));
+        let (x1, y1) = (
+            (self.x + self.w).min(o.x + o.w),
+            (self.y + self.h).min(o.y + o.h),
+        );
+        (x1 > x0 && y1 > y0).then(|| Rect::new(x0, y0, x1 - x0, y1 - y0))
+    }
+
     pub fn contains(&self, p: (f32, f32)) -> bool {
         p.0 >= self.x && p.0 < self.x + self.w && p.1 >= self.y && p.1 < self.y + self.h
     }
