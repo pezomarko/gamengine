@@ -17,8 +17,8 @@ use gm_net::transport::SERVER_NAME;
 /// The most snapshots a client may miss in a row (94 ms of them, what the interpolation
 /// delay covers). How many the wire takes in a row is its luck and not the game's doing: with
 /// 3% lost and 1% overtaken, five in one run of this test in 1,000, six in one of 27,000 and
-/// seven in one of some 700,000. The bar was four until 2026-12-24 and failed one run in 200
-/// (PROTOCOL.md 9).
+/// seven in one of some 700,000. The bar was four until 2026-12-24, and 2 of 556 runs went over
+/// it by luck (PROTOCOL.md 9).
 const MAX_GAP: u32 = 6;
 
 #[test]

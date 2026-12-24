@@ -3,11 +3,11 @@
 //! datagram loss, so the socket drops on send with its own seeded generator.
 //!
 //! The seed says which of a socket's datagrams are lost, by their number, not what is in
-//! them: QUIC puts its own among the game's, never as many twice, so two runs of one seed are
-//! two runs. A test may hold the game to what it does about a loss (`sent` and `dropped` are
-//! there for the account), never to how many the wire takes in a row: a zone's socket sends
-//! every client its snapshot in the same order each tick, and losses as far apart in its
-//! stream as a tick has datagrams all fall on one client.
+//! them: QUIC puts datagrams of its own among the game's, not as many in one run as in the
+//! next, so two runs of one seed are two runs. A test may hold the game to what it does
+//! about a loss (`sent` and `dropped` are there for the account), never to how many the wire
+//! takes in a row: a zone's socket sends every client its snapshot in the same order each
+//! tick, and losses as far apart in its stream as a tick has datagrams all fall on one client.
 
 use std::future::Future;
 use std::io::{self, IoSliceMut};
