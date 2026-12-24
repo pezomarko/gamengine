@@ -242,7 +242,7 @@ journey() { # BODY DUNGEON-PORT
 # ---- the stack ----
 "$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --wipe --listen "127.0.0.1:$PORT" \
   --cert-out "$tmp/hub.der" --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" \
-  --start-zone town --auth-per-minute 100000 >"$tmp/hub.log" 2>&1 &
+  --start-zone town --auth-per-minute 100000 --accounts-per-day 100000 >"$tmp/hub.log" 2>&1 &
 echo $! >>"$tmp/pids"
 wait_for "the hub" "$tmp/hub.der"
 zone town town $((PORT + 1)) --hz 20

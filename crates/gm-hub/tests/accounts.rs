@@ -45,6 +45,7 @@ async fn stand_up(auth_per_minute: f64) -> Option<Stand> {
         key: HubKey::generate(),
         session_secs: 3600,
         auth_per_minute,
+        accounts_per_day: 5,
         econ_per_second: 1000.0,
         party_sweep: std::time::Duration::from_millis(300),
         party_away: std::time::Duration::from_secs(2),
@@ -221,4 +222,37 @@ async fn a_name_that_cannot_be_is_a_try_like_any_other() {
     }
     assert_eq!(answers[0], Err(HubError::Credentials));
     assert_eq!(answers[3], Err(HubError::Busy), "{answers:?}");
+}
+
+/// An address makes so many accounts a day and no more, however slowly it asks (ECONOMY.md
+/// 9.2: whatever an account is given is given again to the next one). Only an account that
+/// was made counts: not a name that is taken, nor one that cannot be; and whoever has one
+/// logs in as ever.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_address_makes_so_many_accounts_a_day() {
+    let _one = DATABASE.lock().await;
+    let Some(stand) = stand_up(1000.0).await else {
+        return;
+    };
+    let client = connect(&stand).await;
+    assert!(register(&client, "walker1").await.is_ok());
+    for n in 2..=5 {
+        assert_eq!(register(&client, "walker1").await, Err(HubError::Taken));
+        assert!(register(&client, "a name").await.is_err());
+        assert!(
+            register(&client, &format!("walker{n}")).await.is_ok(),
+            "{n}"
+        );
+    }
+    let more = "Too many new accounts were made from here today. Try again tomorrow.";
+    let more = Err(HubError::Invalid(more.into()));
+    // From another connection as well: it is the address that is counted.
+    assert_eq!(register(&client, "walker6").await, more);
+    assert_eq!(register(&connect(&stand).await, "walker6").await, more);
+    assert!(login(&client, "walker1", PASSWORD).await.is_ok());
+    let made: i64 = sqlx::query_scalar("select count(*) from accounts")
+        .fetch_one(stand.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(made, 5);
 }

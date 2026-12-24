@@ -133,7 +133,7 @@ HZ="${HZ:-20}"; STALLS="${STALLS:-12}"; BOT_SECS=60
 hub_port=$((20000 + RANDOM % 20000)); zone_port=$((hub_port + 1))
 target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --wipe --listen 127.0.0.1:$hub_port \
   --cert-out "$tmp/hub.der" --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" \
-  --auth-per-minute 100000 > "$tmp/hub.log" 2>&1 &
+  --auth-per-minute 100000 --accounts-per-day 100000 > "$tmp/hub.log" 2>&1 &
 pids+=("$!")
 for _ in $(seq 1 50); do [[ -s "$tmp/hub.der" ]] && break; sleep 0.1; done
 sleep 0.5

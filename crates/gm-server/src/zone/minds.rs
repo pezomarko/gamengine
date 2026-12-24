@@ -335,6 +335,11 @@ impl Run {
         if let (Some(mut card), Some(s)) = (card, self.sessions.get(&body)) {
             card.0.first = pass.first;
             card.0.reward = pass.paid;
+            // A stage's coin is an account's, once (ECONOMY.md 9.2): the sentence of a
+            // pass that is paid none says whose it was.
+            if let Some(who) = pass.coin_went_to.as_deref().filter(|_| pass.first) {
+                card.2 = words::said(words::W::SaidStageCoinHadText, &[("who", who.into())]);
+            }
             tell_verdict(s, *card);
         }
         if let Some(reading) = &pass.gear

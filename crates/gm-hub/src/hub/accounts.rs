@@ -22,6 +22,28 @@ pub(super) async fn register(
         ));
     }
     let _permit = hub.hashing.try_acquire().map_err(|_| HubError::Busy)?;
+    if !hub.account_allowed(remote.ip()) {
+        info!(%remote, "an address made its accounts for today");
+        return Err(HubError::Invalid(
+            gm_words::w(gm_words::W::SaidAccountTooManyText).into(),
+        ));
+    }
+    let made = make_account(hub, &email, password).await;
+    if made.is_err() {
+        hub.account_not_made(remote.ip());
+    }
+    let account = made?;
+    let session = hub.new_session(account);
+    info!(%email, account, "registered");
+    Ok(HubResponse::Session { session, account })
+}
+
+/// The account `email` with the hash of `password`.
+async fn make_account(
+    hub: &Arc<Hub>,
+    email: &str,
+    password: String,
+) -> Result<AccountId, HubError> {
     let hash = tokio::task::spawn_blocking(move || {
         let mut salt = [0u8; 16];
         rand::fill(&mut salt);
@@ -32,10 +54,7 @@ pub(super) async fn register(
     .await
     .map_err(|_| HubError::Internal)?
     .map_err(|_| HubError::Internal)?;
-    let account = hub.db.create_account(&email, &hash).await?;
-    let session = hub.new_session(account);
-    info!(%email, account, "registered");
-    Ok(HubResponse::Session { session, account })
+    hub.db.create_account(email, &hash).await
 }
 
 /// `HubRequest::Login`.

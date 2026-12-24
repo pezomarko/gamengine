@@ -1457,6 +1457,9 @@ pub struct TrialPass {
     /// What the pass paid: a stage's reward at its first pass, less what found no room
     /// (kits over the stack's cap, shot with no firearm in hand); else nothing.
     pub paid: gm_core::build::Reward,
+    /// A stage's coin is paid once an account: the name of the account's other character
+    /// that had this one's. `None`: the stage pays no coin, or it was this character's.
+    pub coin_went_to: Option<String>,
     /// The character's reading after the pass, when it still plays in the reporting
     /// zone and the trial is a stage's (the cells it opened, the journey, the coin and
     /// the stacks). `None`: nothing changed for the zone, or the character plays

@@ -17,6 +17,7 @@ use tokio::sync::mpsc;
 use tracing::{info, warn};
 
 use crate::net::ClientEvent;
+use crate::zone::words::{W, w};
 
 /// A kill is reported this many times at most, a quarter of a second apart at first and
 /// twice as long each time (eight seconds in all).
@@ -205,7 +206,7 @@ impl HubLink {
             }),
             Err(HubClientError::Refused(e)) => Err(match e {
                 HubError::Bound => crate::zone::words::BOUND.to_string(),
-                HubError::Full => crate::zone::words::NO_ROOM.to_string(),
+                HubError::Full => w(W::SaidBuildNoRoomText).to_string(),
                 HubError::Invalid(why) => why,
                 other => Self::words(&other, "build"),
             }),

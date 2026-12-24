@@ -28,9 +28,6 @@ pub const BUSY: &str = "one thing at a time: try again in a moment";
 pub const LATE: &str = "no answer yet: your build changes when it comes";
 /// The late answer was a refusal: a line of the zone, with the refusal's own words after.
 pub const LATE_REFUSED: &str = "your build did not change";
-/// The first switch to the first-person style brings its firearm and shot, and the bag
-/// has no room for them (`HubError::Full`): nothing was changed.
-pub const NO_ROOM: &str = "your inventory is full: make room for two things and change again";
 /// After a change of style the weapon hand holds nothing the style uses (nothing was
 /// remembered for it and the character carries no weapon of its own for it): a line of
 /// the zone after the change, by the style.

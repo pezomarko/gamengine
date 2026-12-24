@@ -3,7 +3,8 @@
 //! FPS mode, a firearm with its shot (`journey.toml`), out of the source under the reason
 //! `starter`. One transaction gives whatever is owed and marks it given on the
 //! character's row, which it holds from its first statement: asked twice, at once or
-//! years apart, it gives once. A preset's character (every bot) and one the rite has bound
+//! years apart, it gives once. The made things are marked (`items.starter`) and stay with
+//! the character; the stacks are not. A preset's character (every bot) and one the rite has bound
 //! are owed nothing.
 
 use gm_content::items::{ItemContent, Place};
@@ -240,12 +241,32 @@ impl Economy {
         let source = singleton(tx, "source").await?;
         let inv = character_holder(tx, character).await?;
         lock_holders(tx, &[inv]).await?;
-        if !has_room(tx, inv, (pieces.len() + stacks.len()) as i64).await? {
+        // A place for each made thing, and for a stack only where none of its kind is
+        // carried: one that is takes the new ones up (`stack_up`).
+        let mut places = pieces.len() as i64;
+        for (template, _) in &stacks {
+            let carried: bool = sqlx::query_scalar(
+                "select exists (select 1 from items where holder_id = $1 and template = $2)",
+            )
+            .bind(inv)
+            .bind(template)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(internal)?;
+            places += i64::from(!carried);
+        }
+        if !has_room(tx, inv, places).await? {
             return Err(EconError::Full);
         }
         for p in &pieces {
             check_parts(&parts, p.template, starter.items.layers(p.template))?;
             let item = create_item_n(tx, inv, p.template, &parts, 1).await?;
+            // It stays with its character (ECONOMY.md 9.2; migration 0027).
+            sqlx::query("update items set starter = true where id = $1")
+                .bind(item)
+                .execute(&mut **tx)
+                .await
+                .map_err(internal)?;
             moved(tx, item, source, inv, 0).await?;
             put_on(tx, character, starter, build.mode, p, item).await?;
         }

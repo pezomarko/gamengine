@@ -121,6 +121,7 @@ pub(super) async fn trial(
     Ok(HubResponse::Passed(TrialPass {
         first: passed.first,
         paid: passed.paid,
+        coin_went_to: passed.coin_went_to,
         gear,
     }))
 }

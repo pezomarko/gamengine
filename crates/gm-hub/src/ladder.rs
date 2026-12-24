@@ -4,6 +4,7 @@
 //! data, and the hub holds no list of its own.
 
 use gm_core::build::{ContentPack, Reward, locked};
+use gm_words::{W, w};
 use sqlx::Row;
 
 use crate::economy::{
@@ -17,6 +18,10 @@ pub const KIT: &str = "kit";
 /// The reason of a stage's pay in the coin ledger and the item log; the reference is the
 /// stage's place on the journey, from 1.
 pub const JOURNEY: &str = "journey";
+
+/// The trial of the Yard, the first fight a character wins with its own hand: before it
+/// nothing leaves a character (`Economy::past_the_yard`).
+pub const YARD: &str = "yard";
 
 /// One stage of the journey, as the hub reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,6 +79,9 @@ pub struct Passed {
     pub paid: Reward,
     /// The form the Essence woke in with this pass, if it did.
     pub woke: Option<String>,
+    /// The name of the account's other character that was paid this stage's coin: this
+    /// one then is paid none.
+    pub coin_went_to: Option<String>,
 }
 
 pub(crate) async fn locked_in(
@@ -150,6 +158,41 @@ async fn top_up(
     Ok(added)
 }
 
+/// The coin of a stage is an account's, once (ECONOMY.md 9.2): claimed here for `character`
+/// at its first pass of the stage's trial, by a row of `journey_paid` that lives or dies with
+/// this transaction, as the row of `trials` does. `None`: it is `character`'s. Else the name
+/// of the account's character that has it (another pass of the account in this very moment is
+/// waited for).
+async fn coin_claimed(
+    tx: &mut Tx<'_>,
+    character: i64,
+    trial: &str,
+    first: bool,
+) -> Result<Option<String>, EconError> {
+    if first {
+        sqlx::query(
+            "insert into journey_paid (account_id, stage, character_id) \
+             select account_id, $2, id from characters where id = $1 \
+             on conflict (account_id, stage) do nothing",
+        )
+        .bind(character)
+        .bind(trial)
+        .execute(&mut **tx)
+        .await
+        .map_err(internal)?;
+    }
+    sqlx::query_scalar(
+        "select o.name from characters c join journey_paid p on p.account_id = c.account_id \
+         join characters o on o.id = p.character_id \
+         where c.id = $1 and p.stage = $2 and p.character_id <> c.id",
+    )
+    .bind(character)
+    .bind(trial)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(internal)
+}
+
 impl Economy {
     /// Learn the journey's stages from the content (START.md 5).
     pub fn with_ladder(mut self, pack: &ContentPack) -> Economy {
@@ -157,10 +200,38 @@ impl Economy {
         self
     }
 
+    /// Before the Yard nothing leaves a character (ECONOMY.md 9.2): an account costs nothing
+    /// and holds ten, so what a new one is handed would be anybody's for clicking. Asked
+    /// first by every operation that gives a character's coin or things to somebody else, or
+    /// puts them where another can take them; the smith and the forge are nobody. (A pass is
+    /// never taken back, so nothing is locked.) An economy that knows no Yard asks nothing.
+    pub(crate) async fn past_the_yard(
+        &self,
+        tx: &mut Tx<'_>,
+        character: i64,
+    ) -> Result<(), EconError> {
+        if !self.ladder.iter().any(|s| s.trial == YARD) {
+            return Ok(());
+        }
+        let passed: bool = sqlx::query_scalar(
+            "select exists (select 1 from trials where character_id = $1 and trial = $2)",
+        )
+        .bind(character)
+        .bind(YARD)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(internal)?;
+        if !passed {
+            return Err(EconError::State(w(W::SaidYardFirstText).into()));
+        }
+        Ok(())
+    }
+
     /// A character passed a trial (COMPANIONS.md 11): recorded once, the fastest time
     /// kept; and at the first pass of a stage's trial the stage's reward is paid (START.md
     /// 5), in the same transaction, in which the insert was the first or nothing is
-    /// paid: a pass reported twice pays once. `ammo_of`: the stack a weapon template's
+    /// paid: a pass reported twice pays once. Its coin is paid once an account
+    /// (`coin_claimed`). `ammo_of`: the stack a weapon template's
     /// firearm is loaded from, if it is one. `form_of`: the form the Essence wakes in,
     /// in a weapon of that template, when this pass wakes it (in the weapon in hand,
     /// once: a character that has one keeps it); the same transaction again.
@@ -221,9 +292,17 @@ impl Economy {
             .rows_affected();
             woke = (done == 1).then_some(form);
         }
+        let stage = self.ladder.iter().position(|s| s.trial == trial);
+        let mut coin_went_to = None;
+        if stage.is_some_and(|at| self.ladder[at].reward.coin > 0) {
+            coin_went_to = coin_claimed(&mut tx, character, trial, first).await?;
+        }
         let mut paid = Reward::default();
-        if first && let Some(at) = self.ladder.iter().position(|s| s.trial == trial) {
-            let reward = self.ladder[at].reward;
+        if first && let Some(at) = stage {
+            let mut reward = self.ladder[at].reward;
+            if coin_went_to.is_some() {
+                reward.coin = 0;
+            }
             let reference = at as i64 + 1;
             if reward.coin > 0 {
                 let source = singleton(&mut tx, "source").await?;
@@ -242,7 +321,12 @@ impl Economy {
             }
         }
         tx.commit().await.map_err(internal)?;
-        Ok(Passed { first, paid, woke })
+        Ok(Passed {
+            first,
+            paid,
+            woke,
+            coin_went_to,
+        })
     }
 }
 

@@ -30,6 +30,8 @@ struct Args {
     /// Say whether the books are sound, and what moved, and exit.
     audit: bool,
     auth_per_minute: f64,
+    /// Accounts one address may make in a day (HUB.md 2).
+    accounts_per_day: u32,
     econ_per_second: f64,
     /// Seconds a character that left the game is still of its party (PARTY.md 2).
     party_away: u64,
@@ -45,7 +47,7 @@ struct Args {
 }
 
 const USAGE: &str = "gm-hub --database-url URL [--listen ADDR] [--cert-out PATH] [--key PATH] [--content DIR] \
-[--zone-secret S] [--models-dir DIR] [--start-zone ID] [--auth-per-minute N] [--econ-per-second N] [--party-away SECS] [--migrate-only] [--wipe] \
+[--zone-secret S] [--models-dir DIR] [--start-zone ID] [--auth-per-minute N] [--accounts-per-day N] [--econ-per-second N] [--party-away SECS] [--migrate-only] [--wipe] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... [--web-info-out PATH]]   \
 (env: DATABASE_URL, GM_ZONE_SECRET)\n\
        gm-hub --database-url URL --grant-moderator EMAIL     make an existing account a moderator, then exit\n\
@@ -73,6 +75,7 @@ fn parse_args() -> Result<Args, String> {
         place: None,
         audit: false,
         auth_per_minute: 10.0,
+        accounts_per_day: 5,
         econ_per_second: 5.0,
         party_away: gm_hub::party::AWAY.as_secs(),
         web_listen: None,
@@ -142,6 +145,11 @@ fn parse_args() -> Result<Args, String> {
                 a.auth_per_minute = value("--auth-per-minute")?
                     .parse()
                     .map_err(|e| format!("--auth-per-minute: {e}"))?
+            }
+            "--accounts-per-day" => {
+                a.accounts_per_day = value("--accounts-per-day")?
+                    .parse()
+                    .map_err(|e| format!("--accounts-per-day: {e}"))?
             }
             "--party-away" => {
                 a.party_away = value("--party-away")?
@@ -354,6 +362,7 @@ async fn run() -> anyhow::Result<()> {
         key,
         session_secs: gm_hub::protocol::SESSION_SECS,
         auth_per_minute: args.auth_per_minute,
+        accounts_per_day: args.accounts_per_day,
         econ_per_second: args.econ_per_second,
         party_sweep: gm_hub::party::SWEEP,
         party_away: std::time::Duration::from_secs(args.party_away),

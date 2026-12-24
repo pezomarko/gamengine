@@ -230,6 +230,7 @@ fn config(
         key: HubKey::generate(),
         session_secs: 3600,
         auth_per_minute: 100.0,
+        accounts_per_day: 1000,
         econ_per_second: 1000.0,
         party_sweep: std::time::Duration::from_millis(300),
         party_away: std::time::Duration::from_secs(2),
@@ -280,6 +281,11 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     let (smith_conn, smith_s, smith, smith_state) =
         player(addr, &cert, &town, "town", "Smith").await;
     let (other_conn, other_s, other, _) = player(addr, &cert, &town, "town", "Other").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: both are past it.)
+    for id in [smith, other] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
 
     // An operator's hand (ITEMS.md 4): the best sword and the best cuirass the content
     // allows, a plain sword, and a sword for somebody else. A grant obeys a craft's rule
@@ -1187,6 +1193,11 @@ async fn stacks_merge_to_the_cap_and_are_spent_through_the_zone() {
     let town = zone(addr, &cert, "town").await;
     let (smith_conn, smith_s, smith, _) = player(addr, &cert, &town, "town", "Smith").await;
     let (other_conn, other_s, other, _) = player(addr, &cert, &town, "town", "Other").await;
+    // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: both are past it.)
+    for id in [smith, other] {
+        let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
+        assert!(passed.is_ok(), "{passed:?}");
+    }
 
     // A grant lands on the stack carried, up to the cap of 30 balls.
     let balls = direct.grant_stack(smith, "ball", 10).await.unwrap();
