@@ -1592,7 +1592,10 @@ dependencies = [
 name = "gm-land"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "glam",
+ "gm-bsp",
+ "gm-core",
  "miniz_oxide 0.9.1",
  "thiserror 2.0.21",
 ]

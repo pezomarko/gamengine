@@ -5,9 +5,19 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license = "GPL-3.0-or-later"
-description = "gamengine land: heightfield tiles, their file, and tiles in one frame (docs/WORLD.md)."
+description = "gamengine land: heightfield tiles, their file, and the collider that walks them (docs/WORLD.md)."
 
 [dependencies]
 glam = { workspace = true }
+gm-core = { workspace = true }
 miniz_oxide = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+# The hull tracer the collider keeps the contract of: the parity tests and the bench.
+gm-bsp = { workspace = true }
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "trace"
+harness = false

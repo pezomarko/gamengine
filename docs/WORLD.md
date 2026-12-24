@@ -162,6 +162,18 @@ frame. It refuses a set in which two tiles share a place, or a shared edge diffe
 corner (a crack would stand as a wall). Every tile corner is a whole number of units, so a
 position near a tile moves into the tile's own coordinates by an exact subtraction.
 
+**Measured (2026-12-24, package WL1).** The same 12,000 sweeps of the three hulls on the
+same hills moved 18 tiles of 8,192 (147,456 units: past 144,000, where an f32 is a multiple
+of 1/64 too) and 30 tiles of 4,800 (144,000 itself), in x, in y and in both: where the
+sweeps' points are the same points there (on a grid of 1/64), the ends differ by at most
+1/128 unit, the end's own last rounding, with the same plane and fraction to the bit.
+Sweeps from any f32 are not the same sweeps once moved, their points rounded to 1/64: 36 to
+119 of 12,000 end more than 1/64 apart, at most 0.48 units, all of them grazing a slope,
+which carries a start's 1/128 far along it; every end is open. A walk of 1,500 ticks there
+drifts up to 30 units from the same walk at the origin (gm-core's movement rounds every
+tick there; at the origin one nudge of 1/128 drifts up to 2.6); it never sinks, and no 32
+ticks of it go under 150 u/s. So the frame of one process holds: no region needs to shrink.
+
 ## 4. Collision: what a land collider keeps
 
 Land answers `gm_core::trace::CollisionWorld`, the one seam every mover, bolt, sight line,
@@ -183,6 +195,96 @@ keeps the hull tracer's contract to the letter:
 
 Pieces are traced by today's hull tracer at their offset, clipped to their inner bounds.
 Boxes are swept as convex brushes with bevels and the same epsilon.
+
+**As built (2026-12-24, `gm_land::trace`, package WL1).** Each cell is two prisms, one of
+its triangles and everything under it. A hull's box is swept against each prism made convex
+with bevels, Quake III's way with our epsilon: the prism's top and upright sides, the box's
+axes (a cap over the highest corner, the axes beside the footprint), and each sloped edge
+crossed with x and with y where that plane bounds the prism, each pushed out by the box's
+reach along its normal. The box overlaps a prism exactly when its origin is behind all of
+them; a brute force in whole numbers finds the same planes for every order of a cell's
+heights. One tracer, one epsilon: the boxes at any yaw of 2.2 are the same sweep.
+
+What the hull tracer does, read on `test_room.bsp` and kept by land: a sweep is stopped
+only by a plane it crosses into the solid, so a start or an end exactly on a face is open;
+the end lies where it is `DIST_EPSILON` in front of the first plane crossed, along the
+sweep (at a slant that is farther back than `DIST_EPSILON`: gm-core's own box sweep pulls
+back `DIST_EPSILON` of length instead, collide.rs:98-103); if that end is in the solid
+after all, it backs up a tenth of the sweep at a time (never, in the 8,306 stopped sweeps
+the tests count it in). A start in the solid gives `start_solid`, `fraction` 1 and the
+requested end, with `all_solid` when that end is in it too, as
+`gm-bsp/src/trace.rs:190-202` gives them; the trait's own comment (`fraction == 0`,
+`end == start`) and gm-core's `BoxWorld` say otherwise (section 13). A side two prisms
+share is the ground's, so nothing passes between them, even exactly along a cell's line; a
+side facing a hole or the end of the land is open, as a face. Arithmetic is f32 `+ - * /`
+and `sqrt` in the cell's own coordinates; whole numbers only pick cells; ties go to the cell
+first in rows from the south and columns from the west, the lower triangle first, then to
+the top, the cap, the bevels, the sides and the axes, in that order.
+
+The seven points, tested in `crates/gm-land/tests` (a test's name says its rule):
+
+1. Holds. On the test room's floor, fold, ramp, ridge and platform built as land, 60,000
+   sweeps of the three hulls agree with the hull tracer on `start_solid` and on hit or
+   miss; of 11,134 stopped, 11,130 name the same plane with ends 0.00017 units apart at
+   most, and 4 at a crease name another face (ends 0.027 apart, every end open in both).
+   26,645 started in the solid; the hull tracer gave fraction 1 and the requested end in
+   25,934 of them (in the rest its tree finds a later hit), and the same `all_solid` in
+   82%.
+2. Holds. Dropped anywhere on hills, a box stops where the highest ground under its
+   footprint meets its bottom, to 0.0005 units, by an oracle that knows no planes. The
+   crouch sweeps as the standing body to the bit: the ground is under the box, so only its
+   feet and footprint meet it.
+3. Holds for faces. At a fold, and for a point on a ridge, the normal is one of the two
+   faces', the same on every asking. A box on a ridge rests on the ridge's line, and the
+   face between the two faces of their sum is what it reports (level for a level ridge, a
+   floor): the hull tracer's clip hull has that face too, as a bevel. At creases the hull
+   tracer itself names faces by its tree, a face it does not touch at times (point 1's
+   four).
+4. Holds on slopes, not for a rise made of ground. gm-core's step carries a body up every
+   walkable slope at the full 320 u/s, at 64 and at 20 ticks a second, and down without a
+   stop. But a rise steeper than a floor and lower than 18 units is climbed only when one
+   tick's move carries the box's front past its top; else the step lands on the rise's
+   face, gm-core keeps the slide and the body stops at the foot (a 16-unit rise 4 units
+   wide: 11 of 40 arrivals climb at 64 ticks a second, all 40 at 20; a map's vertical riser
+   is always climbed). On the 4 m grid every triangle too steep to stand on rises more than
+   130 units across its cell, so the ground makes no such rise; with heights under about 18
+   units apart it can. Steps, kerbs and sills are boxes and pieces (2.1).
+5. Holds. 11,918 sweeps of the three hulls over rough land (faces far too steep to stand
+   on, 40 holes a tile, the seams of four tiles): no end is in the ground (the nearest
+   0.0096 units clear), no sweep is in it before its contact, every contact touches it. In
+   76,320 ticks of gm-core's walking on hills as steep as a floor allows (both grids, 64
+   and 20 ticks a second), no tick put the box in the ground and no 32 ticks went slower
+   than 258 u/s.
+6. Holds by construction; a test scans the collider's source for any other arithmetic or a
+   hashed container, and the answer is the same whatever the order of the tiles.
+7. Not to the letter. Nanoseconds a sweep (the hull tracer on the test room, which gm-bsp's
+   bench uses, and on the town; land level and on hills as steep as a floor allows), all
+   from one run of `cargo bench -p gm-land --bench trace`, Ryzen 9 9950X, load 2.07 to
+   1.72:
+
+   | Player hull | room | town | level land | hills |
+   |---|---|---|---|---|
+   | a tick's step, 5 u across | 27 | 72 | 25 | 46 |
+   | the ground check, 1 u down | 44 | 108 | 67 | 91 |
+   | a step up a slope, 5 u | 48 | 135 | 29 | 118 |
+   | across the room, 450 u | 55 | 64 | 84 | 150 |
+   | a second of walking, a tick | 229 | 252 | 320 | 221 |
+
+   For the player, land is cheaper than the town's tracer for every short sweep and dearer
+   for the long one (to 2.3 times); against the small test room it is dearer for most (to
+   2.7 times). For the point and the crouch on hills the ground check is dearer than the
+   town's too (121 against 87 ns, 91 against 71). A body walking costs 0.9 to 1.3 times its
+   cost in the town: 64 µs a tick for 200 walking bodies, 0.8% of the zone's 8 ms.
+
+Rejected: the study's first choice, a box swept against each cell's two triangles as such.
+For a box coming from above it meets the same faces, but triangles are a sheet with nothing
+under it: a start in the ground, the wall at a hole's edge and the end of the land each
+need geometry of their own, which the prism has for nothing, and boxes at any yaw need a
+brush tracer anyway (not built: the comparison is the code it would need, not a test it
+failed). Every side open, as a floor is (a point exactly on a cell's line fell through
+between two prisms, found writing the crease test); prisms overlapped by a small width
+(bumps of that width at every ridge); a sorted list of each piece's prisms (slower than it
+saved, 2 KB written a piece).
 
 ## 5. The border between zones (proposed)
 
@@ -300,3 +402,27 @@ borders, and what closes the world's edge there.)
   unknown tags (capitals needed, small letters skipped); the guess that codes the heights.
   Open: whether 512 m of rise over a tile's base is enough (a tile that needs more is
   refused today; half units would double it, as a new version of the file).
+- 2026-12-24, package WL1, the collider (team World, coder seat). Built as 4 says, the
+  architect's leaning (prisms through a brush tracer) over the study's first choice. The
+  contract holds but for its points 4 and 7 (section 4); far from the origin it holds
+  (section 3). Open, for the architect and Josip:
+  1. Point 7, the cost: land is cheaper than the town's hull tracer for the player's short
+     sweeps, up to 2.3 times dearer for long ones and up to 2.7 times the small test
+     room's; a walking body costs 0.9 to 1.3 times its cost in the town. Accept it, or have
+     it cut (heights kept a block of cells at a time, so a long sweep over open land skips
+     blocks; a cheaper end check). To measure before deciding: the zone's tick with bodies
+     on land.
+  2. Point 4, steps: no rise made of ground is a step the way a map's riser is, only rises
+     a tick's move clears. The 4 m grid makes no such rise; a finer grid can. Proposed: the
+     rule that steps, kerbs and sills are boxes and pieces only (2.1) stands, and the
+     land's check refuses a rise steeper than a floor and lower than a step where bodies
+     walk.
+  3. A start in solid: land gives what the hull tracer gives (`fraction` 1, the requested
+     end); the trait's comment and `BoxWorld` give `fraction` 0 and the start. gm-core's
+     edge friction traces from the feet, so in the floor: on the test room's floor (and
+     wherever the solid goes 58 units under a floor) and on land the friction is doubled
+     while walking, where `BoxWorld`'s tests run with it single. Which is meant is
+     gm-core's to say; this package changes nothing there.
+  4. The pull-back: the hull tracer puts an end `DIST_EPSILON` from the plane, gm-core's
+     box sweep `DIST_EPSILON` back along the sweep. Land follows the hull tracer; boxes at
+     any yaw (the next package) go through land's sweep, so they will too.
