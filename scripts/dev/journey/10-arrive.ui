@@ -24,11 +24,12 @@ click #login.submit
 # it by): the same lines in the same order, with the pictures between them. A change
 # there is a change here. (Pictures 15 and 17 of the journeys before 2026-12-24 were the
 # points' screen and the list of characters: creation asks for neither now, and Begin
-# leads into the world.)
+# leads into the world.) Each step has its own view of the stage and the eye travels to it
+# for 1.8 s: hence the sleeps.
 step creation: who are you?
 wait screen create body
 expect #create.next on
-wait frames 3
+sleep 2
 shot 12-create-first-body
 click #create.body.{BODY}
 expect #create.body.{BODY} picked
@@ -43,7 +44,7 @@ wait screen create style
 click #create.style.{MODE}
 expect #create.style.{MODE} picked
 pointer 4 4
-wait frames 3
+sleep 2
 shot 14-create-style
 click #create.next
 
@@ -53,7 +54,7 @@ field #create.name
 type {NAME}
 expect "{NAME} is free."
 pointer 4 4
-wait frames 3
+sleep 2
 shot 16-create-name
 click #create.begin
 

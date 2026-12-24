@@ -94,13 +94,13 @@ jobs:
         run: scripts/fetch-ericw-tools.sh
       - name: The generated maps are their generators' output (BUILDING.md, "Maps")
         run: |
-          for m in arena town dungeon vocab; do
+          for m in arena town dungeon title vocab; do
             cargo run -q -p gm-tools --locked -- map "gen-$m" --check
           done
       - name: Rebuild the maps with the pinned compiler; the committed ones are the same but for another machine's light
         run: |
           status=0
-          for m in test_room arena town dungeon vocab; do
+          for m in test_room arena town dungeon title vocab; do
             cargo run -q -p gm-tools --locked -- map build "assets/maps/src/$m.map" --out target/ci-maps
             cargo run -q -p gm-tools --locked -- map same --light-drift "assets/maps/built/$m.bsp" "target/ci-maps/$m.bsp" || status=1
           done

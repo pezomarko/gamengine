@@ -198,7 +198,7 @@ max_icons_bytes_phone = 1572864         # 1.5 MiB
 max_title_bytes_desktop = 1572864
 max_title_bytes_phone = 786432
 # Every map of assets/maps/built is in a first session but these.
-maps_not_in_first_session = ["arena", "test_room"]
+maps_not_in_first_session = ["arena", "test_room", "vocab"]  # (vocab is the tests' court: nobody is ever sent it)
 # The world's textures.
 max_textures = 48                     # names in the pack
 max_zone_textures = 32                # one map's array; the pack's build
