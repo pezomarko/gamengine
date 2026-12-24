@@ -27,10 +27,17 @@ struct StoredEvents {
 impl Body for Stored<'_> {
     type Out = StoredEvents;
 
-    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, area: Rect) -> StoredEvents {
+    fn rows<C: Canvas>(&self, ui: &Ui<'_, C>) -> Vec<f32> {
+        vec![
+            4.0 * ui.slot_side() + 3.0 * 2.0 * ui.scale,
+            Detail::height(ui, BODY_LINES_MORE),
+            ui.button_height(),
+        ]
+    }
+
+    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, rows: &[Rect]) -> StoredEvents {
         let s = ui.scale;
-        let side = ui.slot_side();
-        let mut col = Column::new(area, 4.0 * s);
+        let [grid, detail, buttons] = [rows[0], rows[1], rows[2]];
         let (stored, worn, style) = (self.stored, self.worn, self.style);
         let tips = |t: &SlotThing| {
             stored
@@ -42,7 +49,7 @@ impl Body for Stored<'_> {
         let mut sel = self.sel;
         ui.grid(
             id!("storage.item"),
-            col.take(4.0 * side + 3.0 * 2.0 * s),
+            grid,
             "stored",
             6,
             STORAGE_SLOTS,
@@ -51,9 +58,8 @@ impl Body for Stored<'_> {
             0.0,
             &tips,
         );
-        self.detail
-            .draw(ui, col.take(Detail::height(ui, BODY_LINES_MORE)));
-        let mut row = Row::new(col.take(ui.button_height()), 4.0 * s);
+        self.detail.draw(ui, detail);
+        let mut row = Row::new(buttons, 4.0 * s);
         let (take, back) = (w(W::UiStorageTake), w(W::UiStorageBack));
         let at = row.take(button_width(ui, take));
         let take = button_why(ui, id!("storage.take"), at, take, self.take_off);
@@ -82,15 +88,23 @@ struct PricingEvents {
 impl Body for Pricing<'_> {
     type Out = PricingEvents;
 
-    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, area: Rect) -> PricingEvents {
+    fn rows<C: Canvas>(&self, ui: &Ui<'_, C>) -> Vec<f32> {
+        vec![
+            Detail::height(ui, BODY_LINES),
+            ui.field_height(),
+            ui.line_of(Style::Text),
+            ui.button_height(),
+        ]
+    }
+
+    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, rows: &[Rect]) -> PricingEvents {
         let s = ui.scale;
-        let mut col = Column::new(area, 5.0 * s);
-        self.detail
-            .draw(ui, col.take(Detail::height(ui, BODY_LINES)));
+        let [detail, fields_row, shown, buttons] = [rows[0], rows[1], rows[2], rows[3]];
+        self.detail.draw(ui, detail);
         // Gold and silver apart, and the whole said back in words before it is sent: a
         // price is never a row of digits to miscount.
         let mut fields = self.fields.clone();
-        let halves = Row::new(col.take(ui.field_height()), 5.0 * s).split(2);
+        let halves = Row::new(fields_row, 5.0 * s).split(2);
         let units = [
             (id!("price.gold"), w(W::UiStallGold), 10),
             (id!("price.silver"), w(W::UiStallSilver), 2),
@@ -98,7 +112,6 @@ impl Body for Pricing<'_> {
         for (i, (id, label, digits)) in units.into_iter().enumerate() {
             ui.text_field(id, halves[i], label, &mut fields[i], Field::number(digits));
         }
-        let shown = col.take(ui.line_of(Style::Text));
         match self.price {
             Some(silver) => {
                 let coin = crate::describe::coin(silver);
@@ -115,7 +128,7 @@ impl Body for Pricing<'_> {
                 );
             }
         }
-        let mut row = Row::new(col.take(ui.button_height()), 4.0 * s);
+        let mut row = Row::new(buttons, 4.0 * s);
         let (list, back) = (w(W::UiStallList), w(W::UiStallBack));
         let at = row.take(button_width(ui, list));
         let list = button_why(ui, id!("price.list_it"), at, list, self.list_off);

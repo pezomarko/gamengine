@@ -1340,6 +1340,24 @@ fn every_page_is_whole_at_every_size() {
                 bag.frame_with(&mut ui, &hub, true, t, ItemLooks::default(), wearer);
                 ui.end();
                 tidy(&canvas, &st, PANEL_UNITS);
+                // Every window fits 620 by 352 dots (the interface plan, 3.1), and a
+                // redone page's stands ten dots from the frame's right edge.
+                if *redone {
+                    let scale = ui::scale_for(size, PANEL_UNITS, 0);
+                    let window = canvas.grounds.first().expect("a window");
+                    assert!(
+                        window.h <= 352.0 * scale && window.w <= 620.0 * scale,
+                        "{} at {size:?}: a window of {} by {} dots",
+                        bag.name(),
+                        window.w / scale,
+                        window.h / scale
+                    );
+                    assert_eq!(window.x + window.w, size.0 - 10.0 * scale);
+                    if std::env::var_os("GM_PRINT_WINDOWS").is_some() && round == 1 {
+                        let dots = (window.w / scale, window.h / scale);
+                        eprintln!("{} at {size:?}: {dots:?} dots", bag.name());
+                    }
+                }
                 assert!(
                     st.clipped.is_empty() && st.cut_cells.is_empty(),
                     "{} at {size:?}, round {round}: cut {:?} {:?}",

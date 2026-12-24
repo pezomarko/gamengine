@@ -4,8 +4,8 @@
 //!
 //! The window is docked to the frame's right edge at one place and is one size whatever is
 //! in it: nothing moves under the pointer when another thing is picked or another window
-//! opens. It is drawn from a `Pack`, made once a frame from the bag's state, so the same
-//! drawing is run dry first to size the window (`Ui::dry_run`).
+//! opens. It is drawn from a `Pack`, made once a frame from the bag's state, in rows whose
+//! heights size the window before anything is drawn (`Body`, `docked`).
 
 use gm_core::vocab::Mode;
 use gm_words::{W, w};
@@ -292,16 +292,24 @@ pub(super) fn bar_name(cell: usize) -> String {
     format!("bar {}", crate::app::BAR_KEYS[cell])
 }
 
-/// What a docked window is filled with: drawn twice a frame, dry to size the window and
-/// then for good.
+/// What a docked window is filled with: rows from the top down. `rows` says how tall each
+/// is, the window is sized by them, and `body` draws into the rectangles they then are: one
+/// list is read by the sizing and by the drawing, so there is no height to keep in step.
+/// (Not a dry run of the whole body: `Ui::dry_run` builds every widget of a page a second
+/// time, for the canvas that measures.)
 pub(super) trait Body {
     type Out;
-    /// Draw from the top of `area` down and say what was asked.
-    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, area: Rect) -> Self::Out;
+    /// How tall each row is, top to bottom.
+    fn rows<C: Canvas>(&self, ui: &Ui<'_, C>) -> Vec<f32>;
+    /// Draw into the rows and say what was asked.
+    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, rows: &[Rect]) -> Self::Out;
 }
 
-/// A window at the inventory's place: `PACK_W` wide, as tall as a dry run of what is in
-/// it, docked to the right edge in the middle of the frame's height. Returns where it
+/// The room between two rows of a docked window, in dots.
+const ROW_GAP: f32 = 4.0;
+
+/// A window at the inventory's place: `PACK_W` wide, as tall as its rows and its own
+/// frame, docked to the right edge in the middle of the frame's height. Returns where it
 /// stands, whether it was closed (its button, or Escape), and what its body was asked.
 pub(super) fn docked<C: Canvas, B: Body>(
     ui: &mut Ui<'_, C>,
@@ -312,19 +320,21 @@ pub(super) fn docked<C: Canvas, B: Body>(
     let s = ui.scale;
     let (fw, fh) = ui.size();
     let w = PACK_W * s;
-    // The room the window's frame takes round what is in it, and how tall that is.
+    let gap = ROW_GAP * s;
+    let heights = body.rows(ui);
+    let inside = heights.iter().sum::<f32>() + gap * heights.len().saturating_sub(1) as f32;
+    // The room the window's own frame and bar take round what is in it.
     let mut inner = Rect::new(0.0, 0.0, 0.0, 0.0);
     ui.dry_run(|ui| {
         let far = Rect::new(0.0, 0.0, w, fh);
         inner = ui.window(id, far, title, &[], &mut 0).inner;
     });
-    let (_, body_h) = ui.dry_run(|ui| {
-        body.body(ui, Rect::new(0.0, 0.0, inner.w, fh));
-    });
-    let h = (inner.y + body_h + inner.x).min(fh);
+    let h = (inner.y + inside + inner.x).min(fh);
     let rect = Rect::new(fw - w - DOCK * s, ((fh - h) * 0.5).round(), w, h);
     let win = ui.window(id, rect, title, &[], &mut 0);
-    let out = body.body(ui, win.inner);
+    let mut col = Column::new(win.inner, gap);
+    let rows: Vec<Rect> = heights.iter().map(|h| col.take(*h)).collect();
+    let out = body.body(ui, &rows);
     (rect, win.closed, out)
 }
 
@@ -342,16 +352,26 @@ impl Pack<'_> {
 impl Body for Pack<'_> {
     type Out = PackEvents;
 
-    /// Everything under the bar, from the top of `area` down.
-    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, area: Rect) -> PackEvents {
+    /// The grid's four rows of cells, the picked thing in words, the bar's cells under
+    /// their key caps, the buttons.
+    fn rows<C: Canvas>(&self, ui: &Ui<'_, C>) -> Vec<f32> {
         let s = ui.scale;
         let side = ui.slot_side();
+        vec![
+            4.0 * side + 3.0 * 2.0 * s,
+            Detail::height(ui, BODY_LINES),
+            side + 5.0 * s,
+            ui.button_height(),
+        ]
+    }
+
+    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, rows: &[Rect]) -> PackEvents {
+        let s = ui.scale;
         let mut events = PackEvents {
             sel: self.sel,
             ..PackEvents::default()
         };
-        let mut col = Column::new(area, 4.0 * s);
-        let grid = col.take(4.0 * side + 3.0 * 2.0 * s);
+        let [grid, detail, bar, buttons] = [rows[0], rows[1], rows[2], rows[3]];
         let (items, style) = (self.items, self.hands.style);
         let tips = |t: &SlotThing| {
             items
@@ -373,12 +393,10 @@ impl Body for Pack<'_> {
         );
         events.entered = event == ListEvent::Activated;
         events.dropped_in_grid = ui.dropped("items");
-        self.detail
-            .draw(ui, col.take(Detail::height(ui, BODY_LINES)));
-        let bar = col.take(side + 5.0 * s);
+        self.detail.draw(ui, detail);
         ui.rule(Rect::new(bar.x, bar.y - 3.0 * s, bar.w, s));
         self.bar_row(ui, bar, &tips, &mut events);
-        let mut row = Row::new(col.take(ui.button_height()), 4.0 * s);
+        let mut row = Row::new(buttons, 4.0 * s);
         for (i, act) in self.acts.iter().enumerate() {
             let at = row.take(button_width(ui, act.words));
             events.pressed[i] = button_why(ui, act.id.clone(), at, act.words, act.off.as_deref());

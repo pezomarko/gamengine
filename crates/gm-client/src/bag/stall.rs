@@ -29,11 +29,21 @@ struct WaresEvents {
 impl Body for Wares<'_> {
     type Out = WaresEvents;
 
-    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, area: Rect) -> WaresEvents {
+    /// Two rows of cells with a line for the price under each, the picked thing in
+    /// words, its price, the button.
+    fn rows<C: Canvas>(&self, ui: &Ui<'_, C>) -> Vec<f32> {
+        vec![
+            2.0 * (ui.slot_side() + ui.line()) + 2.0 * ui.scale,
+            Detail::height(ui, BODY_LINES_MORE),
+            ui.line_of(Style::Text),
+            ui.button_height(),
+        ]
+    }
+
+    fn body<C: Canvas>(&self, ui: &mut Ui<'_, C>, rows: &[Rect]) -> WaresEvents {
         let s = ui.scale;
-        let side = ui.slot_side();
         let under = ui.line();
-        let mut col = Column::new(area, 4.0 * s);
+        let [grid, detail, priced, buttons] = [rows[0], rows[1], rows[2], rows[3]];
         let (listings, worn, style) = (self.listings, self.worn, self.style);
         let tips = |t: &SlotThing| {
             listings
@@ -49,7 +59,7 @@ impl Body for Wares<'_> {
         let mut sel = self.sel;
         ui.grid(
             id!("stall.item"),
-            col.take(2.0 * (side + under) + 2.0 * s),
+            grid,
             "for sale",
             6,
             STALL_SLOTS,
@@ -58,13 +68,11 @@ impl Body for Wares<'_> {
             under,
             &tips,
         );
-        self.detail
-            .draw(ui, col.take(Detail::height(ui, BODY_LINES_MORE)));
-        let priced = col.take(ui.line_of(Style::Text));
+        self.detail.draw(ui, detail);
         if let Some(price) = self.price {
             ui.text(Style::Text, Ink::Gold, priced.x, priced.y, &price_of(price));
         }
-        let mut row = Row::new(col.take(ui.button_height()), 4.0 * s);
+        let mut row = Row::new(buttons, 4.0 * s);
         let at = row.take(button_width(ui, self.act));
         let act = button_why(ui, id!("stall.act"), at, self.act, self.act_off);
         WaresEvents { sel, act }
