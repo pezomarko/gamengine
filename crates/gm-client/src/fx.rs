@@ -1136,6 +1136,9 @@ const WARD_REACH: f32 = 192.0;
 const WARD_HEIGHT: f32 = 128.0;
 /// The side of the squares it is made of.
 const WARD_CELL: f32 = 16.0;
+/// How much of it there is at its brightest: seen, and seen through (at 0.55 the room
+/// behind it was a fog, on a capture of 2026-12-24).
+const WARD_INK: f32 = 0.32;
 
 /// The edge of a room that is shut to the own body (START.md 5, "In order"): a pale sheet
 /// on the faces of its box the body stands before, brightest where the body would meet it
@@ -1163,7 +1166,7 @@ pub fn ward(mesh: &mut FxMesh, room: &gm_core::collide::Aabb, feet: Vec3, time: 
                 let off = (a - feet[along]).hypot((z - feet.z - 40.0) * 1.5) / WARD_REACH;
                 let wave = 0.75 + 0.25 * (z * 0.09 - time * 2.4 + (a * 0.05).sin() * 1.6).sin();
                 let light = (1.0 - off).max(0.0) * near * near * wave;
-                [0.62, 0.80, 1.0, 0.55 * light]
+                [0.62, 0.80, 1.0, WARD_INK * light]
             };
             let (a0, a1) = (
                 lo[along].max(feet[along] - WARD_REACH),
@@ -1300,11 +1303,8 @@ mod tests {
         assert!(!near.is_empty() && near.iter().all(|v| v.pos[0] == 100.0));
         assert!(near.iter().all(|v| (0.0..=128.0).contains(&v.pos[2])));
         let brightest = |verts: &[FxVertex]| verts.iter().map(|v| v.color[3]).fold(0.0, f32::max);
-        assert!(
-            (0.3..0.6).contains(&brightest(&near)),
-            "{}",
-            brightest(&near)
-        );
+        let light = brightest(&near);
+        assert!((WARD_INK * 0.5..=WARD_INK).contains(&light), "{light}");
         assert!(brightest(&drawn(-100.0, 0.0)) < brightest(&near) * 0.3);
         for (x, y) in [(-400.0, 0.0), (84.0, 700.0), (500.0, 0.0)] {
             assert!(drawn(x, y).is_empty(), "from {x} {y}");

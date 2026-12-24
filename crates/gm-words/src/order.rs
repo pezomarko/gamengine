@@ -54,12 +54,11 @@ pub fn bare_fight(room: &str) -> String {
     say(W::SaidRoomBareFightText, &[("place", the(room).into())])
 }
 
-/// The tracker's countdown: the enemies of a room are back in `ms`.
-pub fn back_in(room: &str, ms: u32) -> String {
+/// The tracker's countdown under a stage's task: its enemies are back in `ms`.
+pub fn back_in(ms: u32) -> String {
     // (Whole seconds, and the last one is a second, not nothing.)
     let secs = crate::num::secs(ms.div_ceil(1000).max(1) * 1000);
-    let args = [("place", the(room).into()), ("secs", secs.as_str().into())];
-    say(W::SaidRoomBackInText, &args)
+    say(W::SaidRoomBackInText, &[("secs", secs.as_str().into())])
 }
 
 #[cfg(test)]
@@ -93,10 +92,10 @@ mod tests {
             "The enemies of the Warden's Chamber came back early. They carry nothing this time."
         );
         assert_eq!(
-            [back_in("hall", 4_200), back_in("hall", 1)],
+            [back_in(4_200), back_in(1)],
             [
-                "The enemies of the Hall are back in 5 s.",
-                "The enemies of the Hall are back in 1 s."
+                "Its enemies are back in 5 s.",
+                "Its enemies are back in 1 s."
             ]
         );
     }

@@ -111,7 +111,7 @@ fn fight() -> HudFacts {
             title: "The Gate".to_string(),
             count: Some((3, 7)),
             task: "Kill the Shield-bearer at the Gate.".to_string(),
-            note: None,
+            notes: Vec::new(),
             share: Some((310, 20)),
             earns: Some((None, "spell", "Weapon skill: Briar Patch".to_string())),
             place: Some(("Gate".to_string(), None)),
@@ -142,7 +142,7 @@ fn arrival() -> HudFacts {
         title: "The Yard".to_string(),
         count: Some((2, 7)),
         task: "Beat the Sparring Master.".to_string(),
-        note: None,
+        notes: Vec::new(),
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
         place: Some(("Training Yard".to_string(), Some(1024.0))),
@@ -164,11 +164,7 @@ fn held() -> HudFacts {
     let tracker = facts.tracker.as_mut().expect("a tracker");
     tracker.title = "The Hall".to_string();
     tracker.task = "Kill the cutthroats in the Hall.".to_string();
-    let note = [
-        order::shut("antechamber", "hall"),
-        order::back_in("hall", 4_000),
-    ];
-    tracker.note = Some(note.join(" "));
+    tracker.notes = vec![order::back_in(4_000), order::shut("antechamber", "hall")];
     facts
 }
 

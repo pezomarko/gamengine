@@ -118,8 +118,8 @@ pub(crate) struct TrackerFacts {
     /// Which stage of how many, counted from one.
     pub count: Option<(usize, usize)>,
     pub task: String,
-    /// What stands in the way of it here and now (`OrderState::note`).
-    pub note: Option<String>,
+    /// What stands in the way of it here and now, a line each (`OrderState::notes`).
+    pub notes: Vec<String>,
     /// The own part of the fight under way and what the trial asks, per mille.
     pub share: Option<(u16, u16)>,
     /// What the pass gives: the picture's key, its kind, and the line.
@@ -538,7 +538,7 @@ fn tracker_facts(
         count: Some((index + 1, pack.stages.len())),
         task: crate::words::objective(&stage.key, &stage.zone, &o.zone_name)
             .unwrap_or_else(|| stage.task.clone()),
-        note: o.client.as_ref().and_then(|c| o.hud.order.note(c)),
+        notes: (o.client.as_ref()).map_or_else(Vec::new, |c| o.hud.order.notes(c)),
         share,
         earns: earns(o, pack, stage),
         place: goal.map(|g| (g.name.clone(), (g.dist > HERE_UNITS).then_some(g.dist))),

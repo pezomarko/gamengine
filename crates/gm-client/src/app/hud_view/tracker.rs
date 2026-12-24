@@ -45,7 +45,7 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
     let small = ui.line_of(Style::Small);
     let mut y = (PAD.1 + 18.0 + 2.0) * s;
     y += lines_of(ui, Style::Text, room, &t.task) * ui.line_of(Style::Text) - 2.0 * s;
-    if let Some(note) = &t.note {
+    for note in &t.notes {
         y += 3.0 * s + lines_of(ui, Style::Small, room, note) * small - 2.0 * s;
     }
     if let Some((_, need)) = t.share {
@@ -110,7 +110,7 @@ fn tracker_body<C: ui::Canvas>(
     }
     y += title_h + 2.0 * s;
     y = lines(ui, Style::Text, Ink::Bone, (x, y), room, &t.task);
-    if let Some(note) = &t.note {
+    for note in &t.notes {
         y = lines(ui, Style::Small, Ink::Bad, (x, y + 3.0 * s), room, note);
     }
     if let Some((part, need)) = t.share {

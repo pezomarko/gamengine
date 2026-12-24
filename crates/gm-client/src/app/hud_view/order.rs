@@ -36,22 +36,19 @@ pub(crate) struct OrderState {
 }
 
 impl OrderState {
-    /// What the tracker says under the task: that the way on is shut and what opens it, that
-    /// the room's enemies are coming back and when, or both.
-    pub(super) fn note(&self, c: &ClientState) -> Option<String> {
+    /// What the tracker says under the task: when the enemies of the stage's room are back,
+    /// and that the way on is shut and what opens it.
+    pub(super) fn notes(&self, c: &ClientState) -> Vec<String> {
+        let own = self.returning.as_ref().filter(|(r, _)| r.who.is_empty());
+        let back = own.map(|(r, since)| {
+            let gone = since.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
+            order::back_in(r.in_ms.saturating_sub(gone))
+        });
         let door = c.nearest_ward().filter(|(_, gap)| *gap <= BEFORE_THE_DOOR);
         let shut = door
             .and_then(|(i, _)| self.shut.get(i))
             .map(|room| order::shut(&room.place, &room.opens));
-        let own = self.returning.as_ref().filter(|(r, _)| r.who.is_empty());
-        let back = own.map(|(r, since)| {
-            let gone = since.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
-            order::back_in(&r.stage, r.in_ms.saturating_sub(gone))
-        });
-        match (shut, back) {
-            (Some(shut), Some(back)) => Some(format!("{shut} {back}")),
-            (shut, back) => shut.or(back),
-        }
+        back.into_iter().chain(shut).collect()
     }
 }
 

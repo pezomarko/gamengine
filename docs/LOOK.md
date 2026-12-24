@@ -458,11 +458,10 @@ the part nor the rule. (A count of the client's own from `Hit` and `Healed` was 
 those two messages tell.)
 
 **What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
-task, in the red ink, one line while it is true: within 3 m of a room that is shut to this
-character, "The Hall is shut to you until the Gate is yours."; in the room of its own stage while
-that room's enemies are on their way back for it, "The enemies of the Hall are back in 4 s.",
-counted down here from the zone's one word (`Returning`); both, one after the other, for one who
-ran through the empty room to its door. Both are said once as a toast as well: the first when
+task, in the red ink, a line each while it is true: in the room of its own stage while that room's
+enemies are on their way back for it, "Its enemies are back in 4 s.", counted down here from the
+zone's one word (`Returning`); within 3 m of a room that is shut to this character, "The Hall is
+shut to you until the Gate is yours.". One who ran through the empty room to its door reads both. Both are said once as a toast as well: the first when
 the body comes up against the edge, the second when it begins ("The Hall is empty. Its enemies come
 back for you."; to the others in the room "The enemies of the Hall come back for Ana.").
 **The edge itself is drawn** (`fx::ward`): a pale blue sheet on the faces of the shut room's box
