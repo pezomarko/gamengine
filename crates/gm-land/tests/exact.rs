@@ -65,6 +65,7 @@ fn the_collider_computes_only_with_arithmetic_that_rounds_alike_everywhere() {
         ("tile.rs", include_str!("../src/tile.rs")),
         ("solid.rs", include_str!("../src/solid.rs")),
         ("world.rs", include_str!("../src/world.rs")),
+        ("piece.rs", include_str!("../src/piece.rs")),
     ] {
         let words = identifiers(source);
         assert!(words.len() > 300, "{name}: {} identifiers", words.len());

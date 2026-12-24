@@ -1,23 +1,27 @@
-//! The land as one world (docs/WORLD.md 4): the ground and the solids standing on it answer
-//! [`CollisionWorld`] together, as one map's hull tracer answers for all its brushes.
+//! The land as one world (docs/WORLD.md 4): the ground, the solids standing on it and the
+//! pieces placed on it answer [`CollisionWorld`] together, as one map's hull tracer answers
+//! for all its brushes.
 //!
-//! A sweep is put to the ground (its prisms, `crate::trace`) and to every solid near it (a
-//! grid of buckets over the land says which, `Grid`). If the start is in any of them the
-//! answer is the hull tracer's for a start in solid. Else the one that stops the sweep
-//! soonest wins (where the sweep ends `DIST_EPSILON` in front of the plane it crosses, as the
-//! hull tracer orders the planes of a map), ties to the ground, then to the solids in their
-//! order (the order of their descriptions, sorted, so the answer is the same whatever order
-//! they are given in). Its end is made as the ground's are (`crate::trace::stopped`), and if
-//! that end is in anything solid after all it backs up, as the hull tracer does.
+//! A sweep is put to the ground (its prisms, `crate::trace`), to every solid near it (a grid
+//! of buckets over the land says which, `Grid`) and to every piece whose bounds it reaches
+//! (`crate::piece`: the hull tracer, clipped to the piece's inner bounds). If the start is in
+//! any of them the answer is the hull tracer's for a start in solid. Else the one that stops
+//! the sweep soonest wins (where the sweep ends `DIST_EPSILON` in front of the plane it
+//! crosses, as the hull tracer orders the planes of a map), ties to the ground, then to the
+//! solids in their order (the order of their descriptions, sorted, so the answer is the same
+//! whatever order they are given in), then to the pieces in theirs. Its end is made as the
+//! ground's are (`crate::trace::stopped`), or is the piece's own; if that end is in anything
+//! solid after all it backs up, as the hull tracer does.
 
 use glam::Vec3;
 use gm_core::trace::{CollisionWorld, Contents, Hull, Trace};
 use thiserror::Error;
 
 use crate::ground::Ground;
+use crate::piece::{Piece, PieceContact};
 use crate::solid::{Brush, Solid, SolidError};
 use crate::trace::{
-    Contact, Found, Hit, PAD, Reach, floor, inside_planes, started_inside, stopped, sub,
+    Contact, Found, Hit, PAD, Reach, backed_up, floor, inside_planes, started_inside, stopped, sub,
     sweep_planes,
 };
 
@@ -25,6 +29,8 @@ use crate::trace::{
 pub enum WorldError {
     #[error("The land's solid {index} cannot be made. {error}")]
     Solid { index: usize, error: SolidError },
+    #[error("Two pieces of the land are called {0}.")]
+    Piece(String),
 }
 
 /// The ground and what stands on it, as one world.
@@ -35,13 +41,45 @@ pub struct LandWorld {
     solids: Vec<Solid>,
     brushes: Vec<Brush>,
     grid: Grid,
+    /// In their order: by name.
+    pieces: Vec<Piece>,
+}
+
+/// The first stop a sweep meets: sooner by where the sweep stops, not by where it enters, as
+/// the hull tracer orders the planes of a map (its pull-back from a plane the sweep crosses at
+/// a slant can stop it before it reaches another plane it would enter first) and as gm-core's
+/// `nearer` does; the stop is before every entry either way. A tie goes to the first in the
+/// order: the ground, the solids, the pieces.
+enum Best {
+    /// In the ground or a solid: made into a trace by `stopped`.
+    Hit(Hit),
+    /// In a piece: its own trace, and its place in the order.
+    Piece(Trace, u64),
+}
+
+impl Best {
+    fn key(&self) -> (f32, u64) {
+        match self {
+            Best::Hit(h) => (h.fraction(), h.rank),
+            Best::Piece(t, rank) => (t.fraction, *rank),
+        }
+    }
 }
 
 impl LandWorld {
     /// The ground with the solids standing on it. A solid given twice (it is in the files of
     /// both tiles it crosses) is one solid; a solid that breaks a rule is refused with a
     /// sentence.
-    pub fn new(ground: Ground, mut solids: Vec<Solid>) -> Result<LandWorld, WorldError> {
+    pub fn new(ground: Ground, solids: Vec<Solid>) -> Result<LandWorld, WorldError> {
+        LandWorld::with(ground, solids, Vec::new())
+    }
+
+    /// The ground with its solids and its pieces (each piece's name once).
+    pub fn with(
+        ground: Ground,
+        mut solids: Vec<Solid>,
+        mut pieces: Vec<Piece>,
+    ) -> Result<LandWorld, WorldError> {
         for (index, s) in solids.iter().enumerate() {
             s.check()
                 .map_err(|error| WorldError::Solid { index, error })?;
@@ -50,11 +88,16 @@ impl LandWorld {
         solids.dedup();
         let brushes: Vec<Brush> = solids.iter().map(Solid::brush).collect();
         let grid = Grid::new(&brushes);
+        pieces.sort_by(|a, b| a.name.cmp(&b.name));
+        if let Some(w) = pieces.windows(2).find(|w| w[0].name == w[1].name) {
+            return Err(WorldError::Piece(w[0].name.clone()));
+        }
         Ok(LandWorld {
             ground,
             solids,
             brushes,
             grid,
+            pieces,
         })
     }
 
@@ -67,9 +110,14 @@ impl LandWorld {
         &self.solids
     }
 
-    /// Whether the box of `hull` at `p` is in the ground or in a solid.
+    /// The pieces, in their order (by name).
+    pub fn pieces(&self) -> &[Piece] {
+        &self.pieces
+    }
+
+    /// Whether the box of `hull` at `p` is in the ground, a solid or a piece.
     fn inside(&self, hull: Hull, reach: &Reach, p: Vec3) -> bool {
-        if self.ground.inside(reach, p) {
+        if self.ground.inside(reach, p) || self.pieces.iter().any(|q| q.contains(hull, p)) {
             return true;
         }
         let (lo, hi) = (
@@ -100,11 +148,11 @@ fn near(b: &Brush, reach: &Reach, q1: [f32; 3], q2: [f32; 3]) -> bool {
 impl CollisionWorld for LandWorld {
     fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
         let reach = Reach::of(hull);
-        let mut best: Option<Hit> = match self.ground.first_contact(&reach, start, end) {
+        let mut best: Option<Best> = match self.ground.first_contact(&reach, start, end) {
             Found::StartInside => {
                 return started_inside(start, end, self.inside(hull, &reach, end));
             }
-            Found::Hit(first) => Some(self.ground.hit_of(&first)),
+            Found::Hit(first) => Some(Best::Hit(self.ground.hit_of(&first))),
             Found::Nothing => None,
         };
         let (lo, hi) = (
@@ -117,6 +165,11 @@ impl CollisionWorld for LandWorld {
                 start.y.max(end.y) + reach.maxs[1] + PAD,
             ],
         );
+        let keep = |candidate: Best, best: &mut Option<Best>| {
+            if best.as_ref().is_none_or(|b| candidate.key() < b.key()) {
+                *best = Some(candidate);
+            }
+        };
         let mut start_inside = false;
         self.grid.each(lo, hi, |k| {
             let b = &self.brushes[k];
@@ -142,18 +195,44 @@ impl CollisionWorld for LandWorld {
                         origin: b.origin,
                         frame: b.origin,
                     };
-                    if best.as_ref().is_none_or(|h| hit.before(h)) {
-                        best = Some(hit);
-                    }
+                    keep(Best::Hit(hit), &mut best);
                 }
             }
         });
+        let first_piece = 1 + self.brushes.len() as u64;
+        for (k, piece) in self.pieces.iter().enumerate() {
+            if start_inside || !piece.near(lo, hi) {
+                continue;
+            }
+            match piece.sweep(hull, start, end) {
+                PieceContact::Miss => {}
+                PieceContact::StartInside => start_inside = true,
+                PieceContact::Hit(t) => keep(Best::Piece(t, first_piece + k as u64), &mut best),
+            }
+        }
         if start_inside {
             return started_inside(start, end, self.inside(hull, &reach, end));
         }
         match best {
-            None => Trace::clear(start, end),
-            Some(hit) => stopped(start, end, &hit, |p| self.inside(hull, &reach, p)),
+            None => Trace {
+                contents: self.liquid(hull, end),
+                ..Trace::clear(start, end)
+            },
+            Some(Best::Hit(hit)) => stopped(start, end, &hit, |p| self.inside(hull, &reach, p)),
+            Some(Best::Piece(t, _)) => {
+                if !self.inside(hull, &reach, t.end) {
+                    return t;
+                }
+                // In another part after all: back up from the piece's end, as the hull tracer.
+                let (fraction, stop) = backed_up(start, end, t.fraction, [0.0; 3], |p| {
+                    self.inside(hull, &reach, p)
+                });
+                Trace {
+                    fraction,
+                    end: stop,
+                    ..t
+                }
+            }
         }
     }
 
@@ -161,8 +240,18 @@ impl CollisionWorld for LandWorld {
         if self.inside(hull, &Reach::of(hull), point) {
             Contents::Solid
         } else {
-            Contents::Empty
+            self.liquid(hull, point)
         }
+    }
+}
+
+impl LandWorld {
+    /// What a piece holds at `p` that is not solid (its water, slime or lava), or empty.
+    fn liquid(&self, hull: Hull, p: Vec3) -> Contents {
+        self.pieces
+            .iter()
+            .find_map(|q| q.contents(hull, p).filter(|c| c.is_liquid()))
+            .unwrap_or(Contents::Empty)
     }
 }
 

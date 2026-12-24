@@ -172,6 +172,39 @@ stretches); a box at a yaw as a true rectangle with irrational corners (a gable'
 the corner two stretches share could not be exact); a roof as a solid of its own on its walls
 (one solid, one plane list, is cheaper to sweep and has no seam at the eaves).
 
+**As built: pieces (2026-12-24, `gm_land::piece`, package WL2).** A piece is a `.bsp`
+built by today's pipeline, with its crouched hull as a zone's map must have, placed at a
+whole-unit offset without rotation, with **inner bounds**: a box in its own coordinates.
+It is traced by today's hull tracer in its own coordinates, reached by subtracting the
+offset (exact near it), and clipped to its bounds: within them the piece is there,
+outside them it is not. The bounds are for a hull's origin, as the hull tracer's clip hulls
+are: a sweep that starts within them is the tracer's as far as it stays within them; one
+that enters them from outside is the tracer's from where it enters, and if the piece is
+solid there the bounds' face stops it. A compiled map's outside is solid, so a piece is
+sealed with sky at least 48 units outside its bounds (a standing or crouched body reaches
+32 up, 24 down and 16 aside) and its solids that reach the bounds go on outside them as
+the land's solids (study W5 5.2: the gate's wall stubs run to the bounds' edge, where the
+land's first wall stretch overlaps them). The land is holed under the bounds' footprint and
+level with the piece's floor around it (its generator's work, study W5 5.3), so within a
+box's reach of the bounds the land and the piece both answer, alike.
+
+Measured on the test room (its bounds 64 units inside its walls and 48 under its ceiling)
+on rolling land 100,032 units out, across the edge between two rows of tiles, the land a
+pad level with its floor 256 units round it and holed under it: 36,000 sweeps of the three
+hulls within the bounds are the room's own, to the bit (the same start in solid, fraction,
+plane and end moved by the offset); gm-core's movement walks from the pad across the hole's
+edge onto the floor and out again, along x, along y and at a slant across a corner of the
+bounds, at 64 and 20 ticks a second, on the ground every tick, at 319 u/s or more after half
+a second, never higher or lower than the floor by more than 0.04; over a sill of 8 units it
+steps up 8 and down 8; outside the bounds the room's walls and its void are not there, and
+a body walking off its platform at the bounds' edge drops onto the land.
+
+Rejected: tracing a piece unclipped (its sealing walls and its solid outside would stand
+in the land); the bounds as the piece's geometry, the solid clipped to them before a
+hull's reach (the hull tracer's clip hulls are made for the origin; clipping them in the
+origin's space is exact for every hull and needs nothing compiled); rotated pieces (WORLD.md
+10).
+
 ### 2.3 Water
 
 A water body is a level and an outline, drawn as a flat surface. What a body may do in
@@ -433,6 +466,15 @@ them, and a body sliding at 1 degree is held even at the origin; every other rul
 leaves a body able to come within a grid's step of a stopping surface. What cures it is a
 push away from the face after a slide, which only the mover can give: gm-core's.
 
+**The world with pieces (2026-12-24, package WL2).** Pieces join the world's order after
+the solids, by name. A sweep that meets the ground, a solid and a piece stops at the one of
+the three that stops it soonest, each as it stops a sweep alone, to the bit (the test room
+on its pad with a house at a yaw beside it, 24,000 sweeps: 3,168 stopped first by the
+ground, 2,825 by the house, 1,600 by the room, 7,795 starting in one of them and so
+`start_solid` in the world; none backed up). `point_contents` is solid exactly where one of
+the three is, on 60,000 points of every hull where a body can be; a piece's water, slime or
+lava are its contents within its bounds.
+
 ## 5. The border between zones (proposed)
 
 **Regions are data; the first version runs the country in one zone process.** A process
@@ -590,3 +632,8 @@ borders, and what closes the world's edge there.)
      frame of one process (3) holds only for the ground.
   2. The City's wall as mitred stretches (`make::wall`) instead of study W5's boxes that
      overlap 32 units past each joint, which hold a body outside 29 of 246 joints.
+- 2026-12-24, package WL2, pieces (team World, coder seat). Built as 2.2 and 4 say, the
+  bounds clipping the hull's origin as the hull tracer's clip hulls are made. A piece must
+  have its crouched hull, be sealed 48 units outside its bounds, and continue as the land's
+  solids where its own reach the bounds; the land is holed under it and level with its floor
+  around it.

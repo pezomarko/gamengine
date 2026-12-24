@@ -477,15 +477,6 @@ impl Hit {
         let (t1, t2) = (self.d1 / len, self.d2 / len);
         ((t1 - DIST_EPSILON) / (t1 - t2)).clamp(0.0, 1.0)
     }
-
-    /// Whether this hit stops the sweep before `other`: sooner, or as soon and first in
-    /// order. Sooner by where the sweep stops, not by where it enters: so the hull tracer
-    /// orders the planes of a map (its pull-back from a plane the sweep crosses at a slant
-    /// can stop it before it reaches another plane it would enter first), and so does
-    /// gm-core's `nearer`. The stop is before every entry either way.
-    pub(crate) fn before(&self, other: &Hit) -> bool {
-        (self.fraction(), self.rank) < (other.fraction(), other.rank)
-    }
 }
 
 impl Ground {
@@ -772,8 +763,30 @@ impl Ground {
 pub(crate) fn stopped(start: Vec3, end: Vec3, hit: &Hit, inside: impl Fn(Vec3) -> bool) -> Trace {
     let n = hit.plane.n;
     let len = dot(n, n).sqrt();
-    let mut fraction = hit.fraction();
-    let frame = Vec3::from_array(hit.frame);
+    let (fraction, stop) = backed_up(start, end, hit.fraction(), hit.frame, inside);
+    let unit = [n[0] / len, n[1] / len, n[2] / len];
+    Trace {
+        fraction,
+        end: stop,
+        plane_normal: Vec3::from_array(unit),
+        plane_dist: hit.plane.d / len + dot(unit, hit.origin),
+        start_solid: false,
+        all_solid: false,
+        contents: Contents::Empty,
+    }
+}
+
+/// The end of a sweep stopped at `fraction`, made in `frame` (a whole-unit point near the
+/// sweep, so the arithmetic is exact near it); backed up a tenth of the sweep at a time while
+/// it is in anything solid, as the hull tracer backs up.
+pub(crate) fn backed_up(
+    start: Vec3,
+    end: Vec3,
+    mut fraction: f32,
+    frame: [f32; 3],
+    inside: impl Fn(Vec3) -> bool,
+) -> (f32, Vec3) {
+    let frame = Vec3::from_array(frame);
     let (p1, p2) = (start - frame, end - frame);
     let at = |f: f32| {
         if f > 0.0 {
@@ -787,16 +800,7 @@ pub(crate) fn stopped(start: Vec3, end: Vec3, hit: &Hit, inside: impl Fn(Vec3) -
         fraction = (fraction - 0.1).max(0.0);
         stop = at(fraction);
     }
-    let unit = [n[0] / len, n[1] / len, n[2] / len];
-    Trace {
-        fraction,
-        end: stop,
-        plane_normal: Vec3::from_array(unit),
-        plane_dist: hit.plane.d / len + dot(unit, hit.origin),
-        start_solid: false,
-        all_solid: false,
-        contents: Contents::Empty,
-    }
+    (fraction, stop)
 }
 
 /// The trace of a sweep whose start is in something solid, as the hull tracer gives it:
