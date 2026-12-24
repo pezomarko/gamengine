@@ -649,7 +649,7 @@ fn the_journey_is_a_record_of_its_stages() {
     // The Yard is where the character stands: its trial asks 20 per mille.
     assert!(bench.st.shows("#sheet.stage.1 picked"));
     assert!(
-        bench.st.shows("when 2% of the damage"),
+        bench.st.shows("when you do 2% of your party"),
         "{}",
         bench.st.dump()
     );
@@ -660,7 +660,7 @@ fn the_journey_is_a_record_of_its_stages() {
     // The Hall asks no part: nothing is said of one. A stage that is done has no way.
     bench.click("sheet.stage.3");
     bench.look();
-    assert!(!bench.st.shows("of the damage"));
+    assert!(!bench.st.shows("of your party"));
     bench.click("sheet.stage.0");
     bench.look();
     assert!(bench.st.shows("#sheet.way off"));
