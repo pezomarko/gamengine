@@ -143,16 +143,15 @@ pub fn ink_of(ink: Ink, ground: Ground) -> [f32; 4] {
 #[allow(dead_code)]
 pub fn ground_on(piece: &str) -> Option<Ground> {
     match piece {
-        "keycap" | "tab_on" | "seg_on" | "paper" | "paper_inset" | "row_on_paper" => {
+        "keycap" | "tab_on" | "seg_on" | "seg_paper" | "paper" | "paper_inset" | "row_on_paper" => {
             Some(Ground::Paper)
         }
         "button_lead" | "button_lead_hot" | "button_lead_down" | "button_lead_off" => {
             Some(Ground::Paper)
         }
         "keycap_dark" | "button" | "button_hot" | "button_down" | "button_off" | "tab" | "seg"
-        | "plate" | "tooltip" | "window" | "well" | "row_on" | "toast" | "tag" | "cell" => {
-            Some(Ground::Wood)
-        }
+        | "plate" | "tooltip" | "window" | "well" | "row_on" | "toast" | "tag" | "cell"
+        | "seg_on_paper" | "chip_good" | "chip_bad" => Some(Ground::Wood),
         _ => None,
     }
 }
