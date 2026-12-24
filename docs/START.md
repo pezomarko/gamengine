@@ -153,6 +153,13 @@ weapon, the Signature joins the bar, the arena opens.
 Rejected: binding at the Warden's death, as before (SN-03: the one story beat of the game landed
 as a toast). SKILLS.md 4 is updated by J5.
 
+**Until the rite is built (as of 2026-12-24).** The altar still answers "that is not built yet",
+so nobody can be bound by play: a character that fells the Warden stays unbound and may go on
+changing its build. Two things of the rite still happen at the Warden's fall meanwhile: the
+Essence wakes in the weapon in hand, and the arena opens (its zone asks for `warden` or `rite`).
+J5 moves both to the altar. For one day (2026-12-23 to 24) the hub also wrote `rite` at the
+Warden's fall, which bound a character unasked; migration 0023 took those rows back (HUB.md 3.9).
+
 ### 3.3 The Yard, the practice ground
 
 Inside the practice ground a character tries what it has not earned: every weapon family from a

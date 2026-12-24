@@ -66,9 +66,6 @@ const SPAR_LEASH: f32 = 260.0;
 /// How long a sparring partner keeps fighting after the last blow or windup aimed at it.
 const SPAR_SECS: u32 = 8;
 
-/// How far a strolling bot goes from where it arrived before it turns back.
-const STROLL_LEASH: f32 = 420.0;
-
 /// What the brain sees this tick.
 pub struct View<'a> {
     pub me: &'a Mover,
@@ -191,8 +188,8 @@ pub struct Brain {
     home: Option<Vec3>,
     /// A place to walk to and stay at, whatever the behaviour (a vendor's tile).
     pub goal: Option<Vec3>,
-    /// The next point of the way to the goal (the nav grid's, `bot.rs`): none walks
-    /// straight at it.
+    /// The next point of the way (the nav grid's, `bot.rs`): to the goal, where none walks
+    /// straight at it, or of a stroller's leg, where none stands.
     pub toward: Option<Vec3>,
     /// Progress towards the goal: where it stood a second ago, and a sidestep while stuck.
     goal_check: (u32, Vec3),
@@ -340,28 +337,14 @@ impl Brain {
                     }
                 }
             }
+            // Where to, or to stand, is `stroll::Stroll`'s to say.
             Behaviour::Stroll => {
-                // Home is where the bot first stood alive (before the first snapshot the
-                // mover is still at the origin).
-                if !v.alive {
-                    return self.input(buttons, forward, side, ability);
-                }
-                let home = *self.home.get_or_insert(me);
-                if tick >= self.next_turn {
+                if let Some(to) = self.toward.filter(|_| v.alive) {
+                    let to = to - me;
+                    self.yaw = to.y.atan2(to.x).to_degrees().rem_euclid(360.0);
                     self.pitch = 0.0;
-                    let away = me - home;
-                    self.yaw = if away.truncate().length() > STROLL_LEASH {
-                        // Too far: head back, roughly.
-                        (-away.y).atan2(-away.x).to_degrees() + self.rng.range_f32(-30.0, 30.0)
-                    } else {
-                        self.rng.range_f32(0.0, 360.0)
-                    }
-                    .rem_euclid(360.0);
-                    // One leg in three is a pause.
-                    self.strafe = if self.rng.below(3) == 0 { 0.0 } else { 1.0 };
-                    self.next_turn = tick + self.hz * 2 + self.rng.below(self.hz * 5);
+                    forward = 0.6;
                 }
-                forward = 0.6 * self.strafe;
             }
             Behaviour::Wander => {
                 if tick >= self.next_turn {

@@ -1,7 +1,7 @@
 //! The journey over the hub protocol (START.md 5): what a summary and a zone's reading say
 //! of where a character stands, the rite as a trial no zone reports, the Warden's fall
-//! that is still the rite until the bind is built, the requests that are not built yet,
-//! and what migration 0022 made of the characters of before. Needs
+//! that binds nobody, the requests that are not built yet, and what migrations 0022 and
+//! 0023 made of the characters of before. Needs
 //! `GM_TEST_DATABASE_URL`; without it the tests are skipped.
 
 use std::path::Path;
@@ -84,6 +84,11 @@ async fn stand_up() -> Option<Stand> {
 
 /// A zone of `map`, registered under its map's name.
 async fn zone(stand: &Stand, map: &str) -> HubClient {
+    zone_asking(stand, map, &[]).await
+}
+
+/// The same, open to who passed any one of `requires` (COMPANIONS.md 11).
+async fn zone_asking(stand: &Stand, map: &str, requires: &[&str]) -> HubClient {
     let client = HubClient::connect_with_cert(stand.addr, stand.cert.clone())
         .await
         .unwrap();
@@ -97,13 +102,32 @@ async fn zone(stand: &Stand, map: &str) -> HubClient {
             cert_der: vec![1, 2, 3],
             web: None,
             min_trust: 0,
-            requires: Vec::new(),
+            requires: requires.iter().map(|r| r.to_string()).collect(),
             max_players: 64,
         })
         .await
         .unwrap();
     assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
     client
+}
+
+/// What the hub answers a character that asks to enter `zone_id`: a ticket, or why not.
+async fn knock(
+    client: &HubClient,
+    session: SessionId,
+    character: CharacterId,
+    zone_id: &str,
+) -> Result<(), HubError> {
+    let enter = HubRequest::Enter {
+        session,
+        character,
+        zone: zone_id.into(),
+    };
+    match client.request(&enter).await {
+        Ok(HubResponse::Ticket(_)) => Ok(()),
+        Err(HubClientError::Refused(e)) => Err(e),
+        other => panic!("unexpected {other:?}"),
+    }
 }
 
 /// An account and a character of the body `body`, made as the creation screen will make
@@ -282,8 +306,10 @@ async fn a_summary_carries_the_journey() {
     assert!(!summary(&client, session, vesna.id).await.journey.bound);
 }
 
-/// START.md 5: the reading a zone is given carries the journey; and, until the bind is
-/// built, the Warden's fall is the rite: the character is bound by it.
+/// START.md 5: the reading a zone is given carries the journey. START.md 3.2: the
+/// Warden's fall binds nobody (it did for a day, unasked): the character that felled him
+/// is not bound, the rite is pending, its build is still its own to change, and until
+/// the rite is an act the arena opens to it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_reading_carries_the_journey() {
     let _database = DATABASE.lock().await;
@@ -292,10 +318,16 @@ async fn a_reading_carries_the_journey() {
     };
     let town = zone(&stand, "town").await;
     let dungeon = zone(&stand, "dungeon").await;
+    // The arena as the stack runs it until the rite is an act (play.sh).
+    let _arena = zone_asking(&stand, "arena", &["warden", RITE]).await;
     let (client, session, c) = newcomer(&stand, "Bran", "soldier").await;
     let (state, _) = enter(&client, session, c.id, &town, "town").await;
     pass(&town, c.id, "yard").await.unwrap();
     leave(&town, c.id, &state).await;
+    assert_eq!(
+        knock(&client, session, c.id, "arena").await,
+        Err(HubError::Locked("warden or rite".into()))
+    );
     let (state, reading) = enter(&client, session, c.id, &dungeon, "dungeon").await;
     assert_eq!(reading.journey.passed, keys(&["yard"]));
     assert!(!reading.journey.bound && !reading.journey.rite_pending());
@@ -308,15 +340,152 @@ async fn a_reading_carries_the_journey() {
         pass(&dungeon, c.id, step).await.unwrap();
     }
     pass(&dungeon, c.id, WARDEN).await.unwrap();
+    // Still its own to change, there and then (MATRIX.md 25).
+    let mut wanted = state.build.clone();
+    wanted.attributes.str_ -= 1;
+    wanted.attributes.spr += 1;
+    let after = set_build(&dungeon, c.id, &wanted).await.unwrap();
+    assert!(!after.journey.bound && after.journey.rite_pending());
+    let state = CharacterState {
+        build: wanted.clone(),
+        ..state
+    };
     leave(&dungeon, c.id, &state).await;
-    let (_, reading) = enter(&client, session, c.id, &dungeon, "dungeon").await;
+    let (state, reading) = enter(&client, session, c.id, &dungeon, "dungeon").await;
     assert_eq!(
         reading.journey.passed,
-        keys(&["antechamber", "gate", "hall", RITE, WARDEN, "yard"])
+        keys(&["antechamber", "gate", "hall", WARDEN, "yard"])
     );
-    assert!(reading.journey.bound, "the Warden's fall is still the rite");
+    assert!(!reading.journey.bound, "the Warden's fall binds nobody");
+    assert!(reading.journey.rite_pending());
     assert_eq!(reading.locked, 0);
-    assert!(summary(&client, session, c.id).await.journey.bound);
+    assert_eq!(state.build.attributes, wanted.attributes);
+    let listed = summary(&client, session, c.id).await;
+    assert!(!listed.journey.bound && listed.journey.rite_pending());
+    // The arena's gate lets it through; a newcomer still waits.
+    leave(&dungeon, c.id, &state).await;
+    assert_eq!(knock(&client, session, c.id, "arena").await, Ok(()));
+    let (other, other_session, d) = newcomer(&stand, "Dara", "thief").await;
+    assert!(matches!(
+        knock(&other, other_session, d.id, "arena").await,
+        Err(HubError::Locked(_))
+    ));
+}
+
+/// Migration 0023 (HUB.md 3.9): a `rite` the interim rule of 2026-12-23 wrote beside a
+/// zone's `warden` goes, and its character is unbound; the rite of before 0022 (whose
+/// `warden` is the migration's own row), the stack's bots' and an operator's stay. The
+/// rows the migrations gave have no time, so a real one can be recorded.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_migration_unbinds_who_the_warden_s_fall_bound() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let (client, session, old) = newcomer(&stand, "Oldtimer", "brute").await;
+    let (_, _, caught) = newcomer(&stand, "Caught", "soldier").await;
+    let (_, _, bot) = newcomer(&stand, "Duelist", "thief").await;
+    let (_, _, tried) = newcomer(&stand, "Tried", "elder").await;
+    let pool = stand.db.pool();
+    let rows: [(CharacterId, &str, &str, i32); 14] = [
+        // The rite of before 0022, taken in the dungeon; 0021's and 0022's own rows.
+        (old.id, RITE, "dungeon", 131),
+        (old.id, WARDEN, "journey", 0),
+        (old.id, "antechamber", "journey", 0),
+        (old.id, ARRIVAL, "journey", 0),
+        (old.id, "yard", "ladder", 0),
+        // The interim pair: the Warden reported by a zone, and the `rite` beside it.
+        (caught.id, "yard", "town", 12),
+        (caught.id, WARDEN, "dungeon", 140),
+        (caught.id, RITE, "dungeon", 140),
+        // A bot of the stack: the ladder and the rite by play.sh, no Warden.
+        (bot.id, "yard", "play.sh", 0),
+        (bot.id, RITE, "play.sh", 0),
+        // An operator's `play.sh rite NAME FORM`, and the Warden felled afterwards; and
+        // one more zone's report that is not the rite's.
+        (tried.id, RITE, "play.sh", 0),
+        (tried.id, WARDEN, "dungeon", 99),
+        (tried.id, "gate", "dungeon", 30),
+        (tried.id, "yard", "ladder", 0),
+    ];
+    for (character, trial, zone, secs) in rows {
+        sqlx::query("insert into trials (character_id, trial, zone, secs) values ($1, $2, $3, $4)")
+            .bind(character)
+            .bind(trial)
+            .bind(zone)
+            .bind(secs)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+    // The migration's statements again (all of them can be run twice).
+    let sql = include_str!("../migrations/0023_no_silent_bind.sql");
+    let statements: Vec<String> = sql
+        .split(';')
+        .map(|s| {
+            s.lines()
+                .filter(|l| !l.trim_start().starts_with("--"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .filter(|s| !s.trim().is_empty())
+        .collect();
+    assert_eq!(statements.len(), 3, "{statements:?}");
+    for s in &statements {
+        sqlx::query(sqlx::AssertSqlSafe(s.clone()))
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+    let trials = |id: CharacterId| {
+        let db = stand.db.clone();
+        async move { db.trials_of(id).await.unwrap() }
+    };
+    let times = |rows: &[(&str, u32)]| -> Vec<(String, u32)> {
+        rows.iter().map(|(t, s)| (t.to_string(), *s)).collect()
+    };
+    // Only the interim row went.
+    assert_eq!(
+        trials(caught.id).await,
+        times(&[(WARDEN, 140), ("yard", 12)])
+    );
+    assert_eq!(
+        trials(old.id).await,
+        times(&[
+            ("antechamber", 0),
+            (ARRIVAL, 0),
+            (RITE, 131),
+            (WARDEN, 0),
+            ("yard", 0)
+        ])
+    );
+    assert_eq!(trials(bot.id).await, times(&[(RITE, 0), ("yard", 0)]));
+    assert_eq!(
+        trials(tried.id).await,
+        times(&[("gate", 30), (RITE, 0), (WARDEN, 99), ("yard", 0)])
+    );
+    assert!(summary(&client, session, old.id).await.journey.bound);
+    // A row a migration gave takes a real time now; one a zone timed keeps the faster.
+    let dungeon = "dungeon".to_string();
+    stand
+        .db
+        .trial_pass(old.id, WARDEN, &dungeon, 88)
+        .await
+        .unwrap();
+    stand
+        .db
+        .trial_pass(old.id, RITE, &dungeon, 500)
+        .await
+        .unwrap();
+    let old_times = trials(old.id).await;
+    assert!(
+        old_times.contains(&(WARDEN.to_string(), 88)),
+        "{old_times:?}"
+    );
+    assert!(
+        old_times.contains(&(RITE.to_string(), 131)),
+        "{old_times:?}"
+    );
 }
 
 /// The requests of the journey that are on the wire and not built yet are refused in
