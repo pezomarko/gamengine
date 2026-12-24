@@ -136,7 +136,7 @@ key = "ab_bow"
 kind = "attack"
 motif = "a drawn longbow of pale golden wood, large and bold, a bright arrow on the string pointing to the right"
 seed = 2
-place = 0.8
+place = 0.9
 
 [[icon]]
 key = "ab_volley"

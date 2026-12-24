@@ -920,7 +920,7 @@ retired backstab and the creatures' four.
   nothing else. What comes back is cut to the largest square whose edge is dark all round
   (a picture on a light ground is refused and the row is painted again with another seed),
   its edge is drawn into the ground's colour, and it is filed as a **master** of 128 pixels,
-  `icons/src/<key>.png`. `place = 0.8` on such a row draws what came back at that share
+  `icons/src/<key>.png`. `place = 0.9` on such a row draws what came back at that share
   of the square in its lower right, on its own ground (the bow, whose string would not
   keep out of the upper left corner, where a cell writes its key);
 - `shapes`: **flat**, drawn by the script from SVG paths in a 24-unit square
@@ -965,7 +965,7 @@ and two statuses drawn again, each judged at 38 dots beside its neighbours.
   burning fist (fire), a cupped hand under a wave (water), a hand flicking a looped vine
   (grass), a pointing finger with a bolt (electric), a rock held overhead (ground), an open
   palm pushing three crescents (air). Before, all six were one open hand throwing a ball.
-- The bow is the picture of the first pass at four fifths of the square, lower right
+- The bow is the picture of the first pass at nine tenths of the square, lower right
   (`place`). *Rejected*: two more tries of the painter for a bow that keeps out of the
   upper left corner (one came small and dim, one with its limb in that very corner), and a
   flat bow, which beside seven painted attacks reads as a picture missing.

@@ -20,7 +20,7 @@ icon sheets and the atlas are built from.
 The table is `assets/content/icons/PROMPTS.toml`; a master is `assets/content/icons/src/
 <key>.png`, 128 pixels square. To remake one icon: change its `seed` (or its `motif`) in the
 table, `paint KEY`, `build`, look at `contact`, then `gm-tools content build`. To replace one by
-hand: put a 128-pixel PNG at its master's path and `build`. A row may also say `place = 0.8`
+hand: put a 128-pixel PNG at its master's path and `build`. A row may also say `place = 0.9`
 (a painted picture drawn at that share of the square in its lower right, for a motif that will
 not keep out of the upper left corner, where a cell writes its key), and a `given` row `fade`
 (how many of the master's pixels at the edge go into the ground's colour, 10 unless said).
