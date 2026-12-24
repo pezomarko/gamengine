@@ -1,0 +1,607 @@
+//! The third-person eye (MODES.md 14): where it stands about the own body, so that it is
+//! never inside the body, never behind a wall, a floor or a ceiling, and moves there
+//! without a jump.
+//!
+//! The eye hangs on a boom. The boom starts at a **post** beside the head (over the right
+//! shoulder in the action style, over the crown in the RPG one) and runs back from there.
+//! In the open it is as long as its style says and the eye is where it always was. In a
+//! narrow place the boom is shorter, down to nothing, and the eye is then at the post,
+//! which is outside the body: a wall at the back brings the eye beside the head and not
+//! into the back. When the post itself has no room, another one is taken.
+//!
+//! What is swept through the world is the lens, not a point: the eye and the corners of the
+//! near plane, so the frame never cuts a wall open.
+
+use glam::{Vec2, Vec3};
+use gm_core::movement::yaw_vectors;
+use gm_core::sim::view_dir;
+use gm_core::trace::{CollisionWorld, Hull};
+
+/// The action style's boom and post (VOCABULARY.md 9): behind, to the right of the eyes
+/// and over them.
+pub const BACK: f32 = 110.0;
+pub const SIDE: f32 = 24.0;
+pub const RISE: f32 = 12.0;
+/// How far over the crown the eye passes a body, and how far before the face it stands
+/// where there is room for it nowhere else.
+const OVER: f32 = 10.0;
+const AHEAD: f32 = 26.0;
+/// The body's shoulders, to each side of the head and under it: what the boom keeps in
+/// sight, so that no jamb stands before half of the body.
+const SHOULDER: f32 = 9.0;
+const NECK: f32 = 8.0;
+/// The eye keeps this far from what stopped it.
+const SKIN: f32 = 1.0;
+/// A post is taken when the eye clears the body's box by this much, to the side and over
+/// the top: the eye may pass nearer on its way from one post to another.
+const CLEAR_SIDE: f32 = 0.8;
+const CLEAR_TOP: f32 = 5.0;
+/// The whole boom is drawn in within this many seconds of a wall that is coming, and let
+/// out again at the slower pace.
+const IN_SECS: f32 = 0.2;
+const OUT_SECS: f32 = 0.22;
+/// How far ahead the eye looks along its own turn and the body's walk, seconds.
+const AHEAD_SECS: [f32; 4] = [0.05, 0.10, 0.15, 0.20];
+/// The post moves over to its new place at this pace (a time constant), and goes back to
+/// the style's own once that has had room for `BACK_SECS`.
+const POST_SECS: f32 = 0.06;
+const BACK_SECS: f32 = 0.25;
+/// A turn and a walk are told from noise by the last frames together (a time constant).
+const RATE_SECS: f32 = 0.05;
+/// Moved further than this between two frames, the body was put there: the eye goes along.
+const PUT: f32 = 96.0;
+/// The own body is seen through when the eye is nearer to it than `WHOLE`, all but gone
+/// at `GONE` (units from the eye to the line from its feet to its crown).
+const WHOLE: f32 = 46.0;
+const GONE: f32 = 22.0;
+const FAINT: f32 = 0.12;
+/// Nothing of any body is drawn nearer to the third person's eye than this (units of
+/// depth), and all of it from twice that. It is over the near plane, which so never cuts a
+/// body open.
+pub const DISSOLVE: f32 = 8.0;
+
+/// How the eye follows (MODES.md 2).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Follow {
+    /// Over the shoulder, the action style.
+    Shoulder,
+    /// Round the body at this distance, the RPG style (MODES.md 5.5).
+    Orbit(f32),
+}
+
+/// The eye as a thing with a size, its points from the eye's own.
+#[derive(Clone, Copy, Debug)]
+struct Lens {
+    /// The middle and the corners of the near plane: what nothing may stand before.
+    frame: [Vec3; 5],
+    /// The eye and corners a little wider: what is swept through the world.
+    swept: [Vec3; 5],
+}
+
+/// The body this frame, and the way one looks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Seat {
+    /// The hull's origin as drawn.
+    pub centre: Vec3,
+    /// The body's own eye, straight over the origin.
+    pub head: Vec3,
+    /// How far the body reaches over its eye.
+    pub crown: f32,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub follow: Follow,
+    /// Half the near plane, across and up (`render::near_half`).
+    pub lens: Vec2,
+}
+
+/// Where the eye is, and how much of the own body is drawn (1: all of it, 0: none).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shot {
+    pub eye: Vec3,
+    pub body: f32,
+}
+
+/// A post beside the head.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Post {
+    Right,
+    Over,
+    Left,
+    Front,
+    Behind,
+}
+
+impl Post {
+    /// From the head: ahead, to the right, up.
+    fn at(self, crown: f32) -> Vec3 {
+        // Over the shoulder, and over the crown of the tall: the eye may pass there.
+        let rise = RISE.max(crown + 2.0);
+        match self {
+            Post::Right => Vec3::new(0.0, SIDE, rise),
+            Post::Left => Vec3::new(0.0, -SIDE, rise),
+            Post::Over => Vec3::new(0.0, 0.0, crown + OVER),
+            Post::Front => Vec3::new(AHEAD, 0.0, 4.0),
+            Post::Behind => Vec3::new(-AHEAD, 0.0, 4.0),
+        }
+    }
+}
+
+impl Follow {
+    /// The posts in the order they are tried.
+    fn posts(self) -> [Post; 5] {
+        let (first, second) = match self {
+            Follow::Shoulder => (Post::Right, Post::Over),
+            Follow::Orbit(_) => (Post::Over, Post::Right),
+        };
+        [first, second, Post::Left, Post::Front, Post::Behind]
+    }
+}
+
+impl Seat {
+    /// The boom from the post at `at`, whole: back along the view, and in the orbit up as
+    /// far as its distance raises it (`rpg::CAMERA_UP`), less the further the post is to a
+    /// side.
+    fn boom(&self, at: Vec3) -> Vec3 {
+        let back = -view_dir(self.yaw, self.pitch);
+        match self.follow {
+            Follow::Shoulder => back * BACK,
+            Follow::Orbit(dist) => {
+                let up = crate::rpg::CAMERA_UP * (dist / crate::rpg::DIST_DEFAULT)
+                    - (self.head.z - self.centre.z)
+                    - Post::Over.at(self.crown).z;
+                let over = 1.0 - (at.truncate().length() / SIDE).min(1.0);
+                back * dist + Vec3::Z * up * over
+            }
+        }
+    }
+
+    fn lens(&self) -> Lens {
+        let ahead = view_dir(self.yaw, self.pitch);
+        let (_, right) = yaw_vectors(self.yaw);
+        let (x, y) = (right * self.lens.x, right.cross(ahead) * self.lens.y);
+        let mid = ahead * crate::render::NEAR;
+        let corners = [x + y, y - x, x - y, -x - y];
+        Lens {
+            frame: [
+                mid,
+                mid + corners[0],
+                mid + corners[1],
+                mid + corners[2],
+                mid + corners[3],
+            ],
+            // A little more than the frame shows, so that a wall alongside is not touched.
+            swept: [
+                Vec3::ZERO,
+                mid + corners[0] * 1.08,
+                mid + corners[1] * 1.08,
+                mid + corners[2] * 1.08,
+                mid + corners[3] * 1.08,
+            ],
+        }
+    }
+
+    /// The body's box: the hull's sides and feet, the body's own top.
+    fn body(&self, side: f32, top: f32) -> (Vec3, Vec3) {
+        let (lo, hi) = (Hull::Player.mins(), Hull::Player.maxs());
+        let grown = Vec3::new(side, side, 0.0);
+        let mut max = self.centre + hi + grown;
+        max.z = self.head.z + self.crown + top;
+        (self.centre + lo - grown, max)
+    }
+
+    fn in_body(&self, p: Vec3) -> bool {
+        let (lo, hi) = self.body(0.0, 0.0);
+        p.cmpgt(lo).all() && p.cmplt(hi).all()
+    }
+
+    /// The seat in `secs` seconds, should the turn and the walk go on: no further than the
+    /// body can walk.
+    fn then(&self, world: &dyn CollisionWorld, rates: &Rates, secs: f32) -> Seat {
+        let to = self.centre + rates.walk * secs;
+        let walked = world.trace(Hull::Crouch, self.centre, to).end - self.centre;
+        Seat {
+            centre: self.centre + walked,
+            head: self.head + walked,
+            yaw: self.yaw + rates.turn.x * secs,
+            pitch: (self.pitch + rates.turn.y * secs).clamp(-89.0, 89.0),
+            ..*self
+        }
+    }
+}
+
+/// How the view turns (degrees a second, yaw and pitch) and the body walks.
+#[derive(Clone, Copy, Debug, Default)]
+struct Rates {
+    turn: Vec2,
+    walk: Vec3,
+}
+
+impl Rates {
+    /// Nothing moves that a wall could come nearer by.
+    fn still(&self) -> bool {
+        self.turn.length() < 2.0 && self.walk.length() < 4.0
+    }
+}
+
+/// The free length of `by` for the lens swept along it from `from`, and the face that
+/// ends it.
+fn sweep(world: &dyn CollisionWorld, lens: &Lens, from: Vec3, by: Vec3) -> (f32, Vec3) {
+    let whole = by.length();
+    let (mut free, mut face) = (1.0f32, Vec3::ZERO);
+    for p in &lens.swept {
+        let tr = world.trace(Hull::Point, from + *p, from + *p + by);
+        if tr.start_solid {
+            return (0.0, Vec3::ZERO);
+        }
+        if tr.fraction < free {
+            (free, face) = (tr.fraction, tr.plane_normal);
+        }
+    }
+    if free < 1.0 {
+        ((free * whole - SKIN).max(0.0), face)
+    } else {
+        (whole, face)
+    }
+}
+
+/// Where the lens gets to from `from` by `by`, along a wall it meets and not only to it.
+fn slide(world: &dyn CollisionWorld, lens: &Lens, from: Vec3, by: Vec3) -> Vec3 {
+    let dir = by.normalize_or_zero();
+    let (far, face) = sweep(world, lens, from, by);
+    let at = from + dir * far;
+    let rest = by - dir * far;
+    let along = rest - face * rest.dot(face);
+    if face == Vec3::ZERO || along.length_squared() < 0.01 {
+        return at;
+    }
+    at + along.normalize_or_zero() * sweep(world, lens, at, along).0
+}
+
+fn clear(world: &dyn CollisionWorld, from: Vec3, to: Vec3) -> bool {
+    let tr = world.trace(Hull::Point, from, to);
+    tr.fraction >= 1.0 && !tr.start_solid
+}
+
+/// Whether an eye there has a clear line to the head, and nothing before its near plane.
+fn sees(world: &dyn CollisionWorld, lens: &Lens, head: Vec3, eye: Vec3) -> bool {
+    clear(world, head, eye) && lens.frame.iter().all(|p| clear(world, eye, eye + *p))
+}
+
+/// Where a line enters and leaves a box, as lengths along `dir` from `from`.
+fn through(from: Vec3, dir: Vec3, (lo, hi): (Vec3, Vec3)) -> Option<(f32, f32)> {
+    let (mut enter, mut leave) = (f32::NEG_INFINITY, f32::INFINITY);
+    for a in 0..3 {
+        if dir[a].abs() < 1e-6 {
+            if from[a] <= lo[a] || from[a] >= hi[a] {
+                return None;
+            }
+            continue;
+        }
+        let (p, q) = ((lo[a] - from[a]) / dir[a], (hi[a] - from[a]) / dir[a]);
+        enter = enter.max(p.min(q));
+        leave = leave.min(p.max(q));
+    }
+    (enter < leave && leave > 0.0).then_some((enter, leave))
+}
+
+/// A post as the walls let it stand, and the boom from it.
+struct Stand {
+    lens: Lens,
+    /// The head, lowered from a ceiling the lens would touch, and the shoulders.
+    head: Vec3,
+    shoulders: [Vec3; 2],
+    foot: Vec3,
+    dir: Vec3,
+    whole: f32,
+    /// How long the boom may be here, and between which lengths it would end in the body.
+    free: f32,
+    body: Option<(f32, f32)>,
+    /// The eye may stand at the post itself.
+    good: bool,
+}
+
+impl Stand {
+    /// The post `at` (from the head: ahead, right, up) and the longest boom from it that
+    /// leaves the eye outside the body's box grown by `side` and `top`, with a clear line
+    /// to the head. `None` when there is no such place.
+    fn new(
+        world: &dyn CollisionWorld,
+        seat: &Seat,
+        at: Vec3,
+        (side, top): (f32, f32),
+    ) -> Option<Stand> {
+        let lens = seat.lens();
+        // The head under a ceiling lower than the lens is high: from a little lower.
+        let reach = lens.swept.iter().fold(0.0f32, |a, p| a.max(p.z)) + SKIN;
+        let over = world.trace(Hull::Point, seat.head, seat.head + Vec3::Z * reach);
+        let head = seat.head - Vec3::Z * (reach * (1.0 - over.fraction));
+        // Out to the side, then up: a low ceiling costs height and not the side.
+        let (ahead, right) = yaw_vectors(seat.yaw);
+        let out = ahead * at.x + right * at.y;
+        let mut foot = slide(world, &lens, head, out);
+        foot.z += sweep(world, &lens, foot, Vec3::Z * at.z).0;
+        // At the very edge of a wall the lens may still hang over it: a little nearer.
+        let mut good = sees(world, &lens, head, foot);
+        for _ in 0..4 {
+            if good {
+                break;
+            }
+            foot = head + (foot - head) * 0.75;
+            good = sees(world, &lens, head, foot);
+        }
+        let boom = seat.boom(at);
+        let (whole, dir) = (boom.length(), boom.normalize_or_zero());
+        let mut free = sweep(world, &lens, foot, boom).0;
+        let body = through(foot, dir, seat.body(side, top));
+        if let Some((enter, leave)) = body
+            && free < leave
+        {
+            if enter < 0.0 {
+                return None;
+            }
+            free = free.min(enter);
+        }
+        let mut stand = Stand {
+            lens,
+            head,
+            shoulders: [SHOULDER, -SHOULDER].map(|s| head + right * s - Vec3::Z * NECK),
+            foot,
+            dir,
+            whole,
+            free,
+            body,
+            good,
+        };
+        stand.free = stand.before(world, free);
+        Some(stand)
+    }
+
+    /// The boom at this length, or as much of it as ends before something beside it that
+    /// hides the head or a shoulder or stands in the lens.
+    fn before(&self, world: &dyn CollisionWorld, far: f32) -> f32 {
+        let good = |far: f32| {
+            let eye = self.foot + self.dir * far;
+            sees(world, &self.lens, self.head, eye)
+                && self.shoulders.iter().all(|s| clear(world, *s, eye))
+        };
+        if good(far) {
+            return far;
+        }
+        let (mut near, mut far) = (0.0, far);
+        for _ in 0..7 {
+            let mid = (near + far) * 0.5;
+            if good(mid) {
+                near = mid;
+            } else {
+                far = mid;
+            }
+        }
+        near
+    }
+
+    /// The share of the whole boom that is free.
+    fn share(&self) -> f32 {
+        self.free / self.whole.max(1.0)
+    }
+
+    /// The eye with this share of the boom out: before the body or behind it, whichever is
+    /// nearer, where that would be in it. `None` where it may not be after all.
+    fn eye(&self, world: &dyn CollisionWorld, seat: &Seat, share: f32) -> Option<Vec3> {
+        let mut far = (share * self.whole).min(self.free);
+        if let Some((enter, leave)) = self.body
+            && far > enter
+            && far < leave
+        {
+            let before = enter > 0.0 && (far - enter < leave - far || self.free < leave);
+            far = if before { enter } else { leave };
+        }
+        let eye = self.foot + self.dir * self.before(world, far);
+        (!seat.in_body(eye) && sees(world, &self.lens, self.head, eye)).then_some(eye)
+    }
+}
+
+/// The eye of the third person: what it keeps from one frame to the next.
+#[derive(Clone, Copy, Debug)]
+pub struct Rig {
+    /// The post it is at or on its way to, and where it is now (ahead, right, up).
+    post: Post,
+    at: Vec3,
+    /// The share of the boom that is out.
+    out: f32,
+    /// How long the style's own post has had room, while another is in use.
+    room: f32,
+    rates: Rates,
+    last: Option<Seat>,
+}
+
+impl Default for Rig {
+    fn default() -> Rig {
+        Rig {
+            post: Post::Right,
+            at: Vec3::ZERO,
+            out: 1.0,
+            room: 0.0,
+            rates: Rates::default(),
+            last: None,
+        }
+    }
+}
+
+const GROWN: (f32, f32) = (CLEAR_SIDE, CLEAR_TOP);
+
+impl Rig {
+    /// The eye at rest: what a view with no yesterday is drawn from.
+    pub fn still(world: &dyn CollisionWorld, seat: &Seat) -> Shot {
+        Rig::default().frame(world, seat, 0.0)
+    }
+
+    /// The view is taken up anew at the next frame (another style, another zone).
+    pub fn forget(&mut self) {
+        self.last = None;
+    }
+
+    /// One frame: the eye's place for this seat, `dt` seconds after the last.
+    pub fn frame(&mut self, world: &dyn CollisionWorld, seat: &Seat, dt: f32) -> Shot {
+        let fresh = self.last.is_none_or(|l| {
+            l.centre.distance(seat.centre) > PUT
+                || std::mem::discriminant(&l.follow) != std::mem::discriminant(&seat.follow)
+        });
+        self.measure(seat, dt, fresh);
+        self.choose(world, seat, dt, fresh);
+        let stand = self.reach(world, seat, dt, fresh);
+        self.last = Some(*seat);
+        let eye = self.place(world, seat, stand);
+        Shot {
+            eye,
+            body: body_seen(seat, eye),
+        }
+    }
+
+    /// The eye for `seat` as the rig stands, moving nothing on: what the aim of a tick is
+    /// taken from, so that it goes where the frame's middle shows.
+    pub fn eye(&self, world: &dyn CollisionWorld, seat: &Seat) -> Vec3 {
+        if self.last.is_none() {
+            return Rig::still(world, seat).eye;
+        }
+        self.place(world, seat, self.stand(world, seat))
+    }
+
+    /// The post as it is now, for a seat.
+    fn stand(&self, world: &dyn CollisionWorld, seat: &Seat) -> Option<Stand> {
+        Stand::new(world, seat, self.at, (0.0, 0.0))
+    }
+
+    /// How the view turns and the body walks, from the last frame to this.
+    fn measure(&mut self, seat: &Seat, dt: f32, fresh: bool) {
+        let Some(last) = self.last.filter(|_| !fresh && dt > 0.0) else {
+            self.rates = Rates::default();
+            return;
+        };
+        let turned = (seat.yaw - last.yaw + 180.0).rem_euclid(360.0) - 180.0;
+        let turn = Vec2::new(turned, seat.pitch - last.pitch) / dt;
+        let walk = (seat.centre - last.centre) / dt;
+        let part = 1.0 - (-dt / RATE_SECS).exp();
+        self.rates.turn += (turn - self.rates.turn) * part;
+        self.rates.walk += (walk - self.rates.walk) * part;
+    }
+
+    /// The post: the first of the style's with room now and a moment from now. One that is
+    /// in use stays until a better one has had room for a while.
+    fn choose(&mut self, world: &dyn CollisionWorld, seat: &Seat, dt: f32, fresh: bool) {
+        let moves = !self.rates.still();
+        let soon = [AHEAD_SECS[1], AHEAD_SECS[3]].map(|s| seat.then(world, &self.rates, s));
+        let has = |s: &Seat, p: Post| {
+            Stand::new(world, s, p.at(s.crown), GROWN).is_some_and(|stand| stand.good)
+        };
+        let posts = seat.follow.posts();
+        let first = posts
+            .into_iter()
+            .find(|p| has(seat, *p) && (!moves || soon.iter().all(|s| has(s, *p))))
+            .or_else(|| posts.into_iter().find(|p| has(seat, *p)));
+        let first = first.unwrap_or(Post::Front);
+        let place = |p: Post| posts.iter().position(|q| *q == p);
+        if fresh || place(first) > place(self.post) {
+            self.post = first;
+            self.room = 0.0;
+        } else if first != self.post {
+            self.room += dt;
+            if self.room >= BACK_SECS {
+                self.post = first;
+                self.room = 0.0;
+            }
+        } else {
+            self.room = 0.0;
+        }
+        let to = self.post.at(seat.crown);
+        if fresh {
+            self.at = to;
+            return;
+        }
+        self.at += (to - self.at) * (1.0 - (-dt / POST_SECS).exp());
+        // Round the head and not through it.
+        let shape = Vec3::new(AHEAD, AHEAD, seat.crown + OVER);
+        let share = (self.at / shape).length();
+        if share < 1.0 {
+            self.at = if share > 0.01 {
+                self.at / share
+            } else {
+                Vec3::Z * shape.z
+            };
+        }
+    }
+
+    /// The boom: in before a wall that the turn or the walk is bringing, out when it has
+    /// gone. What is so now is `place`'s to hold; the post as it is now goes with it.
+    fn reach(
+        &mut self,
+        world: &dyn CollisionWorld,
+        seat: &Seat,
+        dt: f32,
+        fresh: bool,
+    ) -> Option<Stand> {
+        let stand = self.stand(world, seat);
+        let now = stand.as_ref().map_or(0.0, Stand::share);
+        if fresh {
+            self.out = now;
+            return stand;
+        }
+        let mut most = 1.0f32;
+        if !self.rates.still() {
+            // Seen that far ahead, the wall is there no earlier than the step before.
+            let mut from = 0.0;
+            for secs in AHEAD_SECS {
+                let then = self.stand(world, &seat.then(world, &self.rates, secs));
+                let share = then.map_or(0.0, |s| s.share());
+                most = most.min(share + from / IN_SECS);
+                from = secs;
+            }
+        }
+        if self.out > most {
+            self.out = most.max(self.out - dt / IN_SECS);
+        } else {
+            let goal = most.min(now);
+            if goal > self.out {
+                self.out += (goal - self.out) * (1.0 - (-dt / OUT_SECS).exp());
+            }
+        }
+        self.out = self.out.min(now);
+        stand
+    }
+
+    /// The eye where the rig has it, held to what is so for this seat: outside the body,
+    /// before every wall. Where the way between two posts has no room, at the post; where
+    /// no post has any, in the head (the body is then not drawn).
+    fn place(&self, world: &dyn CollisionWorld, seat: &Seat, stand: Option<Stand>) -> Vec3 {
+        stand
+            .and_then(|s| s.eye(world, seat, self.out))
+            .or_else(|| {
+                let posts = seat.follow.posts().into_iter();
+                posts
+                    .filter_map(|p| Stand::new(world, seat, p.at(seat.crown), GROWN))
+                    .find_map(|s| s.eye(world, seat, self.out))
+            })
+            .unwrap_or(seat.head)
+    }
+}
+
+/// How far a body of this frame reaches over its eye, standing or crouched (its hitbox's
+/// top, 24 units of it under the hull's origin and the eye 22 over that).
+pub fn crown(frame: gm_core::vocab::ArchetypeFrame) -> f32 {
+    frame.capsule().1 + Hull::Player.mins().z - Hull::Player.eye_height()
+}
+
+/// How much of the own body is drawn for an eye there: all of it from `WHOLE` on, next to
+/// nothing at `GONE`, and nothing from within.
+fn body_seen(seat: &Seat, eye: Vec3) -> f32 {
+    if seat.in_body(eye) {
+        return 0.0;
+    }
+    let feet = seat.centre.z + Hull::Player.mins().z;
+    let crown = seat.head.z + seat.crown;
+    let nearest = Vec3::new(seat.centre.x, seat.centre.y, eye.z.clamp(feet, crown));
+    let t = ((eye.distance(nearest) - GONE) / (WHOLE - GONE)).clamp(0.0, 1.0);
+    FAINT + (1.0 - FAINT) * t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(test)]
+mod tests;
