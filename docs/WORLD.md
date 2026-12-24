@@ -842,7 +842,7 @@ the machine and its load.
 | Collision: far from the origin | the same sweeps moved by 144,000 units | |
 | Corrections on land | four bots, ten minutes, native and browser | |
 | Seams between land, boxes and a piece | a walker's stops a kilometre | |
-| Navigation | a tile's flood, a walk across both zones | |
+| Navigation | `gm-tools land nav DIR` on the pair (WN1, log 20); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 198 to 248 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 67 s on one thread (224 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s, walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (193 ms at the median, 660 ms at most), 100 walked to their end. Ryzen 9 9950X, load 13 to 23 (section 7) |
 | The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | |
 | Build | `land build` a zone, twice, the same bytes | |
 
@@ -965,6 +965,37 @@ that every zone's inputs share.
   `inst` and the manifest's `modl`; section lengths that no damaged file can make overflow.
   The scenery section comes with the generator (the architect's answer to WL2's point 5),
   not with the drawing's package.
+- 2026-12-24, package WN1, navigation on land (team World, coder seat). Built as 7 says:
+  a map's grid says when its flood or a search was cut; the grid in tiles of the land's
+  tiles, joined at their edges, with entries for the floors only a neighbour leads to; a
+  coarse graph of areas and the long way, walked tile by tile; a mind asks any grid
+  (`gm_nav::Nav`); minds on land keep a cell off an edge. On a map nothing changes: every
+  map's grid and ways hash the same, every test of gm-nav and gm-ai and `map check` on the
+  seven built maps are as before. Chosen by the coder: a tile seeded at the ground of every
+  cell (on land a floor is walkable wherever a body can come to it); the entries and the
+  store that remembers them; 20 bytes a node; areas of 32-cell blocks; the cost of an edge.
+  Open, for the architect:
+  1. Where the coarse graph is made. Every tile the zones touch is flooded once for it: 67 s
+     on one thread for the pair's 301 tiles, so about 5 minutes for a country of nine zones
+     (some 1,300 tiles), 2.4 MB kept for the pair. Proposed: made by the land's build as a
+     file of the land beside its tiles, its hash in the manifest (the generator's track and
+     the pin); until then a process that walks long ways makes it at start, in threads.
+  2. The memory of the tiles in use: 1.1 to 1.3 MB a tile of the pair. A creature's post
+     holds one to four (one on the pair), a walker two to four (5.0 MB at most on the
+     designer's walk), a browser's click-to-walk would hold one to four (not built); a zone
+     of 64 bodies spread over nine zones, four tiles each, would hold 256 (330 MB, computed),
+     and a store that never drops held 234 tiles (269 MB) for the 100 ways. Proposed: the zone holds the tiles of its posts and of every body with a mind
+     about it and drops the rest each second; a `[land]` budget line of the tiles held.
+  3. Roads. The land's places name none, so a long way is the shortest and leaves the roads:
+     the designer's walk by up to 642 m, 3,007 m of its 3,692 more than 20 m off them. If
+     long ways should keep to roads (a signpost's road, a bot's walk that looks like a
+     traveller's), the land must say where roads are: a ground kind the palette marks as a
+     road, which the ways would pay less on, or roads as places.
+  4. The City's streets need nothing the grid does not give: 50 random ways through them,
+     every one found and walked to its end, none slower than 32 u in any second.
+  5. Two tiles of the pair (columns and rows -2, 13 and 6, 11) gained an entry after their
+     areas were taken while the coarse graph was made: what those entries reach is not in
+     the coarse graph (the fine grid has it). A second pass over those tiles would add it.
 
 ## 14. The land on disk
 

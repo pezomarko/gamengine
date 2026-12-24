@@ -8,6 +8,7 @@ mod ground;
 mod heights;
 mod inputs;
 mod kinds;
+mod nav;
 mod picture;
 mod pin;
 mod surface;
@@ -80,6 +81,38 @@ pub enum LandCmd {
         #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
         tiles: Option<Vec<i32>>,
     },
+    /// The land's navigation grid in tiles (docs/WORLD.md 7): what a tile costs, the long way
+    /// and a mind walking it.
+    Nav {
+        dir: PathBuf,
+        /// Tiles to measure, column and row after column and row (default: the densest street,
+        /// the densest wood, open ground and the gate's piece).
+        #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+        tiles: Option<Vec<i32>>,
+        /// The land's inputs: the roads of the designer's walk.
+        #[arg(long, default_value = "assets/land/pair")]
+        inputs: PathBuf,
+        /// Ways between random places to find and walk, half in the City, half in Quarry Hills.
+        #[arg(long, default_value_t = 100)]
+        ways: usize,
+        /// The random places' seed.
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// What to show: `tiles`, `walk`, `ways` (the coarse graph is made for all of them).
+        #[arg(long, value_delimiter = ',', default_value = "tiles,walk,ways")]
+        parts: Vec<String>,
+        /// Walk only these of the random ways, by number (as a run lists them).
+        #[arg(long, value_delimiter = ',')]
+        only: Option<Vec<usize>>,
+        /// Say every second of a walk where the walker is and where it steers, and every time it
+        /// leaves the ground.
+        #[arg(long)]
+        trace: bool,
+        /// Instead of the rest: two points, `x,y,z;x,y,z`: the floors round them and the search
+        /// between them.
+        #[arg(long)]
+        probe: Option<String>,
+    },
 }
 
 pub fn run(cmd: LandCmd) -> Result<()> {
@@ -138,6 +171,29 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             Ok(())
         }
         LandCmd::Check { dir, inputs } => check::run(&dir, &inputs),
+        LandCmd::Nav {
+            dir,
+            tiles,
+            inputs,
+            ways,
+            seed,
+            parts,
+            only,
+            trace,
+            probe,
+        } => nav::run(
+            &dir,
+            &inputs,
+            &nav::Options {
+                tiles: tiles.unwrap_or_default(),
+                ways,
+                seed,
+                parts,
+                only,
+                trace,
+                probe,
+            },
+        ),
         LandCmd::Picture {
             dir,
             out,
