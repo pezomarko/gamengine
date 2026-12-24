@@ -18,8 +18,9 @@ pub(super) const WANTS: usize = 4;
 /// said. (The zone's second and this screen's are two clocks.)
 const AGAIN: u8 = 2;
 /// The zone's words for an ask that came while another was out or inside its second
-/// (`gm-server` `zone/words.rs` `BUSY`): not a refusal of the thing, only of the moment.
-const TOO_SOON: &str = "one thing at a time: try again in a moment";
+/// (`gm-server` `zone/words.rs` `BUSY`, and the table's `said.one_at_a_time` once the zone
+/// says it from there): not a refusal of the thing, only of the moment. They begin so.
+const TOO_SOON: &str = "one thing at a time";
 
 /// A thing to put on or take off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,7 +119,8 @@ impl Wants {
     /// waits again at the head of the line to be sent once more; nothing is to be said.
     fn answered(&mut self, result: &Result<(), String>) -> bool {
         let out = self.out.take();
-        let too_soon = matches!(result, Err(why) if why == TOO_SOON);
+        let too_soon =
+            matches!(result, Err(why) if why.trim().to_lowercase().starts_with(TOO_SOON));
         match out {
             Some(want) if too_soon && self.again < AGAIN => {
                 self.again += 1;
