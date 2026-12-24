@@ -189,6 +189,21 @@ that is not marked "by design, because".
   (`--sound-dump`), with its onsets traced to the frames that show them.
 - **The effects' cost**: a bench that draws a crowd with its effects on and off, on an
   integrated GPU and on the software GPU, against a line in `budgets.toml`.
+
+  As built (2026-12-24, LOOK.md 13.6): `gm-client --crowd N --crowd-fx KINDS` makes the
+  offline crowd fight through the online frame's own effects, each member on a round of two
+  seconds that is a function of the frame's number and its index (a blow, a cast and its
+  bolt, an area, a blow landing on it), drawing the kinds asked for (`rings`, `shadow`,
+  `wedge`, `slash`, `bolt`, `area`, `hit`, `all`, `none`) over the same bodies; the
+  `bench:` line and `--report` count what a frame's effects drew and uploaded (`fx_tris_*`,
+  `fx_bytes_*`). Its tests: the fight draws the same vertices for the same frame number
+  twice, begun at any frame (a round of it behind every frame), and a frame drawn again,
+  every round what the one before drew from the first; each kind alone, all of them the sum;
+  without the flag the crowd plays what it played; an online frame draws through `fx.rs`
+  the vertices it drew before (`the_online_frame_draws_what_it_drew`). The line:
+  `[look] max_fx_draw_ms` 1.5 for 48 bodies in a fight at 1920×1080 on the reference iGPU,
+  held by `check-look.sh --gate-fps` (today 0.84 ms; LOOK.md 8 and 13.6). A kind may begin at
+  a frame (`area@120`), and the bench says what its first frame cost.
 - `scripts/check-sound.sh`, `scripts/check-look.sh` and the fast lane stay green.
 
 ## 9. Decisions and review log
@@ -323,6 +338,57 @@ that is not marked "by design, because".
   state at its own tick as the client does (`gm-replay`'s `render`): its stances, flags,
   statuses and health turned at the nearer frame, half a tick early, and its new test
   failed at half a tick (it showed the later frame's swing, crouch and health).
+- 2026-12-24. The effects' bench (package AP2, coder seat; LOOK.md 13.6). Decided by the
+  coder, for the architect to confirm:
+  1. The crowd fights by the frame's number, a sixtieth of a second a frame, never by the
+     clock, so that a bench's frames are the same in every run and a frame drawn again (a
+     bench's first, while its crowd's models load) is the same frame. A run at 60 frames a
+     second shows it at its pace; an uncapped one, faster.
+  2. With the flag the bodies take the fight's stances whichever kinds are drawn, so that
+     `none` and any kind differ by the effects alone; without it the crowd's round by the
+     clock is what it was, and the pair the gate runs is `none` against `all`, not the
+     flagless crowd (whose shadows are effects too).
+  3. One round for everybody, two seconds long, that every kind keeps to its share of: a
+     blow, a cast and its bolt, an area under the body, a blow landing on it. At any moment
+     one body in thirteen winds up, one in six has a slash in the air, one in five a bolt,
+     three in ten stand in an area (one in six in its burst), one in nine is struck: in a
+     crowd of sixteen, 1.2 wedges, 2.7 slashes, 3.2 bolts, 4.8 areas, 2.8 bursts and 1.7
+     sparks, about the busiest fight the designer of the first kit counted for sixteen
+     bodies (a draft nobody has reviewed: 2 blows, 3 bolts, 5 shapes on the floor, 2
+     impacts). The sword's blow and times, an area of radius 128 (the commonest size in
+     `abilities.toml`), bolts across the crowd and never at the camera it faces.
+  4. What is counted is the whole of the effects' one draw (the shadows, the rings, the
+     own body's and the fires in a windowed run), where it goes to the renderer, once a
+     frame number; the bytes are the vertices uploaded (28 each), not the buffer, which
+     only grows.
+  5. The gate's offline runs go through `headless.rs`'s own loop, not `app/frame.rs`, and
+     every `bench:` line is printed by `stats.rs`: the windowed frame's call is made there
+     too, and the line printed there, though neither file was this package's to change.
+
+  Rejected: the crowd's stances by the clock with the effects by the frame (the bodies of
+  `none` and `all` would differ by the clock's drift between runs); a round of the worst
+  moment for every body at once (a stress no fight reaches, which would set the line
+  where nothing holds it); a member's kinds at once, every body casting while it swings
+  (the shares above are a fight's); the number over a struck body (the HUD's, gated by
+  `max_hud_ms`, and no bench draws the HUD); counting in the renderer (`render.rs`, not this
+  package's), which would also count the paperdoll's shadows.
+- 2026-12-24. The effects' line, measured (AP2; LOOK.md 13.6). For 48 bodies in a fight at
+  1920×1080 in the town the effects cost 0.84 ms a frame on the reference iGPU (ten pairs of
+  6,000 frames), 0.49 on the GTX 1070 Ti, 3.7 on the software GPU; on every GPU the GPU's
+  part is fill (the same triangles far off cost a fifth of it, the software GPU a
+  twenty-fourth), and on the GPUs 0.21 to 0.32 ms of it is the processor building the
+  vertices. Proposed by the coder for the architect: `[look] max_fx_draw_ms` 1.5 on the
+  reference iGPU, today's cost and the first kit's recipes by its designer's count (some 60 %
+  more on the floor, 40 % more triangles in small pieces: about 1.2 ms), the gate's noise
+  between. Rejected: 1.0, which the first kit would not fit; 2.0, two kits' worth; a cap of
+  triangles. The gate's effects' pairs take 1,200 frames on a GPU (240 on the software GPU):
+  at 240 a GPU frame of 2 ms leaves the median of five pairs too unsteady to hold a line.
+  First frames (the tester's 150 to 220 ms when an area first appeared on a stage): in the
+  bench an area's, a slash's or a bolt's first frame costs nothing over the frames after it
+  once any effect has been drawn; the first draw with the effects' pipeline costs the
+  software GPU 23 ms with Mesa's shader cache empty and 3 ms with it warm (llvmpipe compiles
+  a pipeline's shader at its first draw), the buffer's growth past 6,144 vertices 0.1 ms on
+  the 1070 Ti. The stage's frames were not reproduced; nothing was changed for them.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from
@@ -335,7 +401,8 @@ that is not marked "by design, because".
   1. what "a sound of its own" means: families of patches by kind with each ability its
      own pitch, gain and layers (fits the 2 MiB of patches) or a patch an ability (about
      5 MB, does not);
-  2. a budget line for the effects' frame cost, with the number the bench measures;
+  2. a budget line for the effects' frame cost, with the number the bench measures
+     (proposed 2026-12-24: `[look] max_fx_draw_ms` 1.5 on the reference iGPU, above);
   3. bytes on the wire, each optional: the ability on a hit, the ability on a bolt or an
      area, the ability with a dash (docs/SOUND.md 1.3 says the zone sends nothing for a
      sound);
