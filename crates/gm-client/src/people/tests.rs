@@ -869,8 +869,8 @@ fn the_tavern_hires_at_the_price_shown_and_lists_this_character() {
     };
     let hub = Hub(RefCell::new(Desk {
         for_hire: vec![
-            row(11, "Aldric", "ironclad: colossus", "tank", 120, 0),
-            row(12, "Mirela", "mender: caster", "heal", 95, 4),
+            row(11, "Aldric", "Ironclad", "tank", 120, 0),
+            row(12, "Mirela", "Mender", "heal", 95, 4),
         ],
         ..Desk::default()
     }));
@@ -1005,7 +1005,7 @@ fn every_page_is_whole_at_every_size() {
             for_hire: vec![TavernRow {
                 character: 11,
                 name: longest_name.into(),
-                what: "frostweaver: infiltrator".into(),
+                what: "Frostweaver".into(),
                 role: "tank".into(),
                 price: dearest,
                 hires: 12,
@@ -1013,7 +1013,7 @@ fn every_page_is_whole_at_every_size() {
             hires: vec![HireRow {
                 hire: 3,
                 name: longest_name.into(),
-                what: "frostweaver: infiltrator".into(),
+                what: "Frostweaver".into(),
                 role: "tank".into(),
                 ends_at: 1_000 + 11 * 3600 + 59 * 60,
             }],

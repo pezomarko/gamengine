@@ -177,9 +177,14 @@ mod tests {
         ];
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let sql = [
-            "select ", "insert ", "update ", "delete ", "with ", "lock ", "from ", "and ", "or ",
-            "order ", "where ",
+            "select ",
+            "insert ",
+            "update ",
+            "delete ",
+            "with ",
+            "truncate ",
         ];
+        let mut own = Vec::new();
         for file in [
             "party.rs",
             "economy.rs",
@@ -207,11 +212,11 @@ mod tests {
                 let asked_of_the_database = sql.iter().any(|verb| quoted.starts_with(verb))
                     || quoted.contains("$1")
                     || quoted.contains(" = ");
-                assert!(
-                    words < 3 || asked_of_the_database || TO_A_ZONE.contains(&quoted),
-                    "{file} still says {quoted:?} itself"
-                );
+                if words >= 3 && !asked_of_the_database && !TO_A_ZONE.contains(&quoted) {
+                    own.push(format!("{file} still says {quoted:?} itself"));
+                }
             }
         }
+        assert!(own.is_empty(), "{own:#?}");
     }
 }

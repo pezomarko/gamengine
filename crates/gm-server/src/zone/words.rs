@@ -116,7 +116,7 @@ mod tests {
         let mut out = String::new();
         let mut rest = code.as_str();
         let quiet = [
-            "info!(", "warn!(", "debug!(", "error!(", "trace!(", ".expect(",
+            "info!(", "warn!(", "debug!(", "error!(", "trace!(", "bail!(", ".expect(",
         ];
         while let Some((at, mark)) = quiet
             .iter()

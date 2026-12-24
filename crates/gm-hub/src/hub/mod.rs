@@ -1238,28 +1238,25 @@ fn econ_err(e: EconError) -> HubError {
     }
 }
 
-/// A build as a person is told it (PARTY.md 7): the content's name for it with its frame,
-/// and the role a mind plays it in (the same reading the zone's minds make). The hub says
-/// both, so that no client works them out. Nothing for a build the content no longer has
+/// A build as a person is told it (PARTY.md 7): the name of its body (`Huntress`), or of
+/// the companion a preset is, and the key of the role a mind plays it in (`role.*` in the
+/// words table; the same reading the zone's minds make). The hub says both, so that no
+/// client works them out. Nothing for a build the content no longer has
 /// (a sheet is made of it, and a sheet is made of what the content says). The armour class
 /// left the line on 2026-10-16: it is the chest piece's (GEAR.md 3), not the build's.
 fn build_words(content: &ContentPack, build: &Build) -> Option<(String, String)> {
-    use gm_core::vocab::ArchetypeFrame;
     build.validate(content).ok()?;
-    let name = content
-        .builds
-        .iter()
-        .find(|b| &b.build == build)
-        .map_or("its own build", |b| b.name.as_str());
-    let frame = match build.frame {
-        ArchetypeFrame::Colossus => "colossus",
-        ArchetypeFrame::Striker => "striker",
-        ArchetypeFrame::Caster => "caster",
-        ArchetypeFrame::Infiltrator => "infiltrator",
+    let companion = || {
+        let preset = content.builds.iter().find(|b| &b.build == build)?;
+        gm_words::find("companion", &preset.name, "name")
+    };
+    let name = match build.body_def(content) {
+        Some(body) => body.name.as_str(),
+        None => companion().unwrap_or_default(),
     };
     let sheet = gm_core::build::Sheet::new(build.clone(), content, 1);
     let role = gm_ai::Role::of(&sheet).name();
-    Some((format!("{name}: {frame}"), role.to_string()))
+    Some((name.to_string(), role.to_string()))
 }
 
 /// What a build's hands hold (ITEMS.md 2): the props of its slotted abilities, in kit

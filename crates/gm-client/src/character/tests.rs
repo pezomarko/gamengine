@@ -546,7 +546,7 @@ fn a_refusal_is_said_under_the_strip() {
     assert!(!bench.st.shows(w(W::UiMeToBind)));
     bench.click("sheet.points.str.minus");
     bench.look();
-    assert!(!bench.st.shows(&said));
+    assert!(!bench.st.shows(said));
 }
 
 /// The tabs turn by a press; the window's own button and Escape close it; the strip says
