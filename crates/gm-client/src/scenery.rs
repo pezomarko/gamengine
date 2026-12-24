@@ -617,8 +617,8 @@ impl Scenery {
             let dir = std::path::Path::new(&self.base).join(DIR);
             // The ETC2 variant where the GPU samples it and the pack has one (a cutout
             // has none: its BC1 file is decoded).
-            let bytes = Some(format!("{key}.etc.gmm"))
-                .filter(|_| etc)
+            let bytes = etc
+                .then(|| format!("{key}.etc.gmm"))
                 .and_then(|f| std::fs::read(dir.join(f)).ok())
                 .or_else(|| std::fs::read(dir.join(format!("{key}.gmm"))).ok());
             self.arrived(gpu, key, bytes.as_deref());

@@ -1531,3 +1531,102 @@ pack's) is where that belongs.
 `--no-scenery` draws none (what the props cost is measured by difference); a bench ends
 with `scenery: props= models= instances= triangles= draws=` (the map's props, the pack's
 models on the GPU, and what the last frame drew).
+
+### 15.5 The maps
+
+Both generators wrote, while nothing drew a prop, a seen brush where a solid model stood
+(the dungeon its row's own boxes in a texture; the town a core in each solid model) and
+small brushes for what has no box (a torch's arm, a bowl's coals, a bedroll). With the
+models drawn these showed through every open thing, a rack's frame, a table's legs, a
+cart's bed, so both have `SCENERY_IS_DRAWN` on now and the town and the dungeon were
+generated and compiled again (the pinned tools, one thread): the boxes and the cores are
+the same brushes in `trigger`, solid and shadowing as before and unseen; the dungeon's
+small stand-ins, which were to see and never to stop anybody, are gone. `map check`
+finds the same nav graph in each as in main's map (the town 3,916 nodes from 137 spawns,
+the dungeon 2,819 from 10) and `gm-ai`'s map tests pass on them. The town is 967,808 +
+418,988 bytes (main's 969,836 + 424,712), the dungeon 376,876 + 273,476 (442,160 +
+282,800).
+
+What is still made of brushes in the town is the town's own choice and stays so until
+its generator places the models: the well and its roof, the signposts, the market's
+stalls, the anvil, the long rack, the fence of the range, the lanterns (BUILDING.md,
+"The town"). The pack has `well_roof`, `signpost`, `stall`, `anvil_log`, `fence`,
+`lantern` and `lantern_post` for them (CONTENT.md 14.5).
+
+`gm-tools map gen-props` writes a court with every model of the table in rows, each
+with its row's colliders, the hanging ones on a wall and the altar's cloth on its
+block: not a game map and not committed; `map build` it to look at the whole pack in
+the client or to bench it.
+
+### 15.6 Looked at, and measured (2026-12-24)
+
+Looked at on 1080p captures of the release client, offline, main's maps without props
+beside this (`/mnt/nvme/gm-build/campaign/shots/wld5/`: `before/`, `after/`, `pairs/`;
+with a crowd, `after-crowd/`; on the software GPU, `after-software/`; the court,
+`props/`): the town from the Yard's arrival, the racks, the Yard's north side, the
+Square, the tavern's table, the market, the lane with the cart, the smithy, both gates
+and the altar; the dungeon's camp, gate, Hall from both ends, shrine, the Warden's
+Chamber and its altar.
+
+- The racks' weapon stands were wooden blocks and are stands with two swords and an
+  axe leaning in them; the cart was a floating slab and is a cart on its shafts; the
+  Hall's cover was two plain boxes and is two tables on their sides; the Arena Gate's
+  mouth was open and dark and is barred, chained and locked; the Dungeon Gate has its
+  portcullis up in its mouth and its braziers. The camp has barrels, a stack of crates,
+  sacks, bedrolls and a ring of stones; both altars their cloth, chalice and candles.
+- **Lit**: a prop in the Hall is as dim as the Hall, the camp's by the fire warm, the
+  Yard's in the sun bright, the tree in the tavern's corner in the house's shade. Pale
+  things (the rubble at a pillar's foot, a sack) stand out of a dark floor more than the
+  floor's own stones do: their paint is pale, and their light is the mean of a ring 56
+  units wide, not their own spot's.
+- **Nothing floats or sinks** in either map; nothing faces away from where a body comes
+  from, as far as the captures go. A pine stands in the air seen from a place no body
+  reaches (behind the houses, where there is no ground to see).
+- **Shadows**: the solid props' baked shadows lie where they did (the boxes are the
+  same); a body's disc beside a barrel's baked shadow is the darker and the sharper of
+  the two. Props of the `detail` tier and the hanging ones cast none.
+- **The bare tree** from close by was shards and black slivers; it was baked again
+  (CONTENT.md 14.6a).
+
+Counted (the `scenery:` line), on a GPU and, after the comma, on the software GPU:
+
+| View | Props drawn of the map's | Their triangles |
+|---|---|---|
+| town, the Yard's arrival | 35 of 44, 5 | 44,723, 14,775 |
+| town, the Square | 18, 2 | 20,801, 4,449 |
+| town, the Dungeon Gate | 9, 9 | 8,503, 8,503 |
+| dungeon, the Hall | 14 of 55, 5 | 15,158, 4,694 |
+| dungeon, the Hall from its far end | 35 | 33,563 |
+| dungeon, the camp | 14, 8 | 12,962, 8,986 |
+| the court of all 45 | 41 to 44, 14 to 16 | 46,148 to 50,074, 15,328 to 18,413 |
+
+The town's world is 13,113 triangles; its 44 props are 48,538 in all, of 19 models; the
+dungeon's 55 are 56,599, of 15.
+
+Measured headless with the release client, turn about, "main" being this client with
+`--no-scenery` on main's maps (their boxes drawn as brushes: what main draws): the
+median of each run's median frame, 600 frames a run on the iGPU with the camera sweeping
+200 degrees from the view named, 150 on the software GPU.
+
+| Median frame, ms | Main | This |
+|---|---|---|
+| iGPU (RADV Renoir), 1920×1080, quiet machine (load 3), 7 runs: town | 0.510 | 0.571 |
+| dungeon | 0.422 | 0.474 |
+| town with 48 bodies | 1.762 | 1.913 |
+| the court of all 45 (against the court without) | 0.428 | 0.651 |
+| the same under load 55 to 90, 5 runs, the first reach: town | 1.267 | 1.446 |
+| dungeon | 1.217 | 1.620 |
+| town with 48 bodies | 3.858 | 4.231 |
+| Software GPU (lavapipe), 1280×720, quiet (load 3 to 14), 3 to 4 runs: town | 11.3 to 17.2 | 14.4 to 15.2 |
+| dungeon | 8.3 to 8.8 | 9.5 to 10.1 |
+| the court | 7.0 to 7.3 | 11.3 to 12.1 |
+
+Read: on the iGPU the props of a view cost 0.05 to 0.06 ms in either map, 0.15 ms with
+a crowd of 48 in the town, and all 45 models at once 0.22 ms. On the software GPU the
+town's frame is about 3 ms dearer by the runs paired (15.0 against 12.0; `[art]`'s
+`max_software_frame_ms_720p` is 40), the dungeon's 1.2 ms, the court's 4.6 ms. With 48
+bodies the software frame is 100 to 120 ms either way and the props are not seen in it.
+A first reach for the processor (16 radii, at least 1,024 units) measured the town at
+40.3 against 53.0 under load 55 to 90: that sitting says little of either number, and
+the reach was halved on the count of triangles alone (20,080 from the arrival, now
+14,775).
