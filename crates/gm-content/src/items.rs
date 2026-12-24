@@ -27,11 +27,17 @@ pub const GEM_EDGE: u8 = 150;
 pub const WARD_FLOOR: u8 = 25;
 /// The ceiling of what a weapon's gems stack to, percent.
 pub const EDGE_CEILING: u8 = 200;
-/// The forge's fee (ITEMS.md 6.6, ECONOMY.md 10): silver per two per mille of the craft's
-/// whole edge (a plain iron sword on oak, 40, costs 20 silver to forge; the best craft,
-/// 195, 98), and never under `CRAFT_FEE_FLOOR`. The fee is burned.
-pub const CRAFT_FEE_EDGE_PER_SILVER: u32 = 2;
-pub const CRAFT_FEE_FLOOR: i64 = 5;
+/// A tier of the forge's fee (ITEMS.md 6.6, ECONOMY.md 12): a `[[forge]]` row of
+/// items.toml. A craft whose whole edge is `edge` per mille or less, and above the row
+/// before, is forged for `fee` silver, which is burned. (Until 2026-12-24 the fee was a
+/// rule of this file, a silver per two per mille and five at least: 20 silver for a plain
+/// iron sword on oak, three hours of a newcomer's coin at the owner's scale.)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeeTier {
+    pub edge: u32,
+    pub fee: i64,
+}
 
 /// What a craft's layers do besides its edge (GEAR.md 6; `ItemContent::jobs`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -571,6 +577,10 @@ pub struct ItemContent {
     pub templates: Vec<ItemTemplate>,
     #[serde(default, rename = "material")]
     pub materials: Vec<Material>,
+    /// The forge's fee by the made thing's tier, the lowest first. Content without a row
+    /// has no forge: nothing is a craft there.
+    #[serde(default, rename = "forge")]
+    pub fees: Vec<FeeTier>,
 }
 
 impl ItemContent {
@@ -888,17 +898,18 @@ impl ItemContent {
         }
     }
 
-    /// What the forge charges to make `template` of `materials` (ITEMS.md 6.6): by the
-    /// craft's whole edge, `CRAFT_FEE_EDGE_PER_SILVER`; `None` for a template that is no
-    /// craft.
+    /// What the forge charges to make `template` of `materials` (ITEMS.md 6.6): the fee
+    /// of the tier the craft's whole edge falls in (`fees`; a craft above every row pays
+    /// the last one's); `None` for a template that is no craft, and where the content has
+    /// no forge.
     pub fn craft_fee<'a>(
         &self,
         template: &str,
         materials: impl IntoIterator<Item = &'a str>,
     ) -> Option<i64> {
         let (_, _, whole) = self.edges(template, materials)?;
-        let per = CRAFT_FEE_EDGE_PER_SILVER as i64;
-        Some(((whole as i64 + per - 1) / per).max(CRAFT_FEE_FLOOR))
+        let tier = self.fees.iter().find(|t| u32::from(whole) <= t.edge);
+        tier.or(self.fees.last()).map(|t| t.fee)
     }
 
     /// What a material does in a craft, in words (ITEMS.md 6.6: the smith's wares say it
@@ -955,8 +966,37 @@ impl ItemContent {
             .map(|t| &t.layers[..])
     }
 
+    /// The forge's tiers stand lowest first, each dearer than none before it, a silver
+    /// at least, and the last one reaches the cap on a craft's edge: every craft the
+    /// content allows has its row.
+    fn validate_fees(&self) -> Result<(), ContentError> {
+        let bad = |s: String| Err(ContentError::Invalid(s));
+        for pair in self.fees.windows(2) {
+            if pair[1].edge <= pair[0].edge || pair[1].fee < pair[0].fee {
+                return bad(format!(
+                    "forge: the row of edge {} must stand above the row of edge {} and cost no less",
+                    pair[1].edge, pair[0].edge
+                ));
+            }
+        }
+        if self.fees.first().is_some_and(|t| t.fee < 1) {
+            return bad("forge: a fee is a silver at least".into());
+        }
+        if self
+            .fees
+            .last()
+            .is_some_and(|t| t.edge < MAX_EDGE_PER_MILLE)
+        {
+            return bad(format!(
+                "forge: the last row must reach the cap on a craft's edge, {MAX_EDGE_PER_MILLE}"
+            ));
+        }
+        Ok(())
+    }
+
     fn validate(&self) -> Result<(), ContentError> {
         let bad = |s: String| Err(ContentError::Invalid(s));
+        self.validate_fees()?;
         for (i, m) in self.materials.iter().enumerate() {
             let Some((layer, name)) = m.id.split_once('/') else {
                 return bad(format!("material {:?} is not layer/name", m.id));
@@ -1250,6 +1290,59 @@ mod tests {
         // The best sword: dragonbone 60 + catalyst 30 + whalebone 45 + two opals (the shard's
         // 55 went with the layer, GEAR.md 6).
         assert_eq!(best, 195);
+    }
+
+    /// ECONOMY.md 12, the owner's scale of 2026-12-24: the forge's fee is the content's,
+    /// by the made thing's tier. The starter's make is forged for a silver and the
+    /// standard for two; the tiers above the first days keep the size they had.
+    #[test]
+    fn the_forge_s_fee_is_the_content_s_by_the_made_thing_s_tier() {
+        let items = load_items(Path::new(DIR)).expect("items load");
+        let fee = |template: &str, parts: &[&str]| items.craft_fee(template, parts.iter().copied());
+        let whole = |parts: &[&str]| items.edges("sword", parts.iter().copied()).unwrap().2;
+        // The starter's make: tin on oak, 20.
+        assert_eq!(whole(&["core/tin", "frame/oak"]), 20);
+        assert_eq!(fee("dagger", &["core/tin", "frame/oak"]), Some(1));
+        // The standard: bronze or iron on oak, 30 and 40.
+        assert_eq!(fee("sword", &["core/bronze", "frame/oak"]), Some(2));
+        assert_eq!(fee("sword", &["core/iron", "frame/oak"]), Some(2));
+        // A better mount, 48 and 55; then an element stone: the Warden's own parts, 85.
+        assert_eq!(fee("sword", &["core/iron", "frame/yew"]), Some(5));
+        assert_eq!(fee("sword", &["core/iron", "frame/ash"]), Some(5));
+        let wardens = ["core/iron", "frame/ash", "catalyst/basalt"];
+        assert_eq!((whole(&wardens), fee("sword", &wardens)), (85, Some(10)));
+        // What a party of people takes from him, 135, and the best there is, 195.
+        let top = ["core/dragonbone", "frame/whalebone", "catalyst/basalt"];
+        assert_eq!((whole(&top), fee("sword", &top)), (135, Some(50)));
+        let best = [
+            "core/dragonbone",
+            "catalyst/ember",
+            "frame/whalebone",
+            "gem/opal",
+            "gem/opal",
+        ];
+        assert_eq!((whole(&best), fee("sword", &best)), (195, Some(100)));
+        // No fee for what is no craft; and every craft under the cap has a row.
+        assert_eq!(fee("component", &["core/iron"]), None);
+        assert!(items.fees.last().unwrap().edge >= MAX_EDGE_PER_MILLE);
+        // The rows are checked: out of order, a fee of nothing, a ladder that stops short.
+        let text = std::fs::read_to_string(Path::new(DIR).join("items.toml")).unwrap();
+        assert!(load_items_str(&text).is_ok());
+        for (from, to) in [
+            ("edge = 40\nfee = 2", "edge = 20\nfee = 2"),
+            ("edge = 20\nfee = 1", "edge = 20\nfee = 0"),
+            ("edge = 250\nfee = 100", "edge = 249\nfee = 100"),
+            ("edge = 250\nfee = 100", "edge = 250\nfee = 49"),
+        ] {
+            assert!(text.contains(from), "{from}");
+            assert!(load_items_str(&text.replace(from, to)).is_err(), "{to}");
+        }
+        // Content without a row has no forge.
+        let none = ItemContent {
+            fees: Vec::new(),
+            ..items.clone()
+        };
+        assert_eq!(none.craft_fee("sword", ["core/iron", "frame/oak"]), None);
     }
 
     #[test]
