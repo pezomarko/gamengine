@@ -124,7 +124,7 @@ const GLANCE_DEG: f32 = 40.0;
 /// passage. (The dungeon's are 160 and 192 wide, its narrowest room 512.)
 const DOORWAY: f32 = 224.0;
 /// The client's cameras behind the body, `(back, right)`: the action mode's and the RPG
-/// mode's (gm-client `CAMERA_BACK`, `rpg::DIST_DEFAULT`).
+/// mode's (gm-client `camera::BACK`, `rpg::DIST_DEFAULT`).
 const CAMERAS: [(f32, f32); 2] = [(110.0, 24.0), (240.0, 0.0)];
 /// Half the width of the picture at a distance of one (75 degrees high, 16 to 9).
 const HALF_VIEW: f32 = 1.365;
