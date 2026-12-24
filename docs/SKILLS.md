@@ -113,10 +113,10 @@ refusals; the kit; rearm.
 
 Tests: the kit by passes; the arena's refusal; the gm-ai map tests moved with the rooms.
 
-As built: the shield-bearer keeps the passage's first leg and the pack of three stands in the
-hall, leashed to it, so the steps come in their order on the walk; `antechamber` passes a
-trial and opens nothing. Venom Thorn bleeds 1 a second for 12 s, three deep; the shrine's altar stands at the
-stair's foot out of the venomers' sight; the campfire is in the entry hall, its fire drawn by
+As built (the rooms as rebuilt on 2026-12-23, COMPANIONS.md 12): the shield-bearer stands in
+the gate's portal and the pack of three in the hall, leashed to it, so the steps come in their order on the walk; `antechamber` passes a
+trial and opens nothing. Venom Thorn bleeds 1 a second for 12 s, three deep; the shrine stands
+in an alcove of the antechamber out of the venomers' sight; the campfire is in the threshold, its fire drawn by
 the client as a forge's is. The arena's refusal is the zone gate the companions test proves
 (`requires`); play.sh passes its bots (`pass_bots`) and has `rite NAME FORM` for trying a
 signature. Minds: a shield that waits for an opening swings after 2 s; the raider counts a
