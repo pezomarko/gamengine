@@ -287,11 +287,20 @@ people() {
 # zone puts a character away a moment after it left: hence the tries.)
 in_the_square() { # CHARACTER X,Y,Z YAW
   local n
+  # (`revive` moves nobody: who plays stays, who died is where it was.)
+  [[ -z "${REVIVE:-}" ]] || return 0
   for n in 1 2 3 4 5; do
     hubctl --place "$1" town "$2" "$3" >>"$D/log/places.log" 2>&1 && return 0
     sleep 0.2
   done
   echo "note: $1 was not placed in the Square: it plays already, or is not there ($D/log/places.log)"
+}
+
+# A seller made and stood in the Square before it first plays: from the Yard's gateway its
+# way to the market led through a sparring master's sight.
+seller_arrives() { # LOG CHARACTER X,Y,Z
+  bot "$1-reg" --bots 1 --user "$1@bots.test" --register --character "$2" --builds ironclad --zone town --secs 0
+  in_the_square "$2" "$3" 0
 }
 
 keeper() {
@@ -301,6 +310,7 @@ keeper() {
   # and one fine of each, twelve for the stall's twelve slots. Handed once: a keeper that still carries
   # anything (its stall is open, or the stall closed and its stock came back) is not handed
   # more (--fresh forgets everything).
+  seller_arrives keeper "$KEEPER" 384,32,40
   spawn keeper --bots 1 --user keeper@bots.test --register --character "$KEEPER" --builds ironclad --zone town \
     --stalls 1 --sell-at 120 --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/keeper.log" 2>/dev/null && break; sleep 0.2; done
@@ -326,6 +336,7 @@ quartermaster() {
   # nothing (sold out, or the stall closed and its stock came back and went). Handed in
   # three rounds, one stack of each kind a round, waiting for the bot to list them: two
   # stacks of one kind in one inventory merge into one (the cap is the buyer's too).
+  seller_arrives quartermaster "$QUARTERMASTER" 384,96,40
   spawn quartermaster --bots 1 --user quartermaster@bots.test --register --character "$QUARTERMASTER" \
     --builds ironclad --zone town --stalls 1 --sell-at 100 --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/quartermaster.log" 2>/dev/null && break; sleep 0.2; done
@@ -374,6 +385,7 @@ seller() { # NAME LOG STOCK...
   local name=$1 log=$2; shift 2
   # (This stack's seller: a second stack's bot of the same name is not this one's.)
   if pgrep -f -- "--hub $HUB .*--character $name " >/dev/null; then echo "$name is in the town already"; else
+  seller_arrives "$log" "$name" 384,160,40
   spawn "$log" --bots 1 --user "$log@bots.test" --register --character "$name" --builds ironclad --zone town \
     --stalls 1 --sell-at 120 --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/$log.log" 2>/dev/null && break; sleep 0.2; done
