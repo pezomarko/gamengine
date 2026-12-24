@@ -131,6 +131,14 @@ impl Notices {
         let mut y = room.y;
         for (n, (notice, count)) in self.shown(Lane::Toast).enumerate() {
             if let Payload::Toast(t) = &notice.payload {
+                // One that would pass the lane's foot is not drawn (a low frame has
+                // the prompt and the lesson there): the chat plate has its line.
+                let high = ui.dry_run(|ui| {
+                    toast(ui, room, 0.0, n, t, count);
+                });
+                if y + high.1 > room.y + room.h {
+                    break;
+                }
                 y += toast(ui, room, y, n, t, count) + 2.0 * ui.scale;
             }
         }
@@ -254,7 +262,7 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
         wide += ui.measure(Style::Text, text) + gap;
     }
     let (cx, top) = at.prompt;
-    let r = held(cx, top, wide - gap, h, 10.0 * s, at.prompt_right);
+    let r = held(cx, top, wide - gap, h, at.prompt_room.0, at.prompt_room.1);
     ui.plate(r);
     let mut x = r.x + pad;
     if let Some(cap) = cap {
@@ -420,12 +428,13 @@ struct BannerPlan {
     foot: Vec<Vec<(Ink, String)>>,
 }
 
-fn plan<C: Canvas>(ui: &Ui<'_, C>, b: &Banner, inner: f32, f: &Frame<'_>) -> BannerPlan {
+/// `low`: the lane's room is the low frames' (a smaller picture).
+fn plan<C: Canvas>(ui: &Ui<'_, C>, b: &Banner, inner: f32, low: bool, f: &Frame<'_>) -> BannerPlan {
     let s = ui.scale;
     let rich = b.icon.is_some() || b.cap.is_some() || !b.done.is_empty() || !b.next.is_empty();
     let name = if b.fixed { Style::Title } else { Style::Head };
     let icon = match &b.icon {
-        Some(_) if inner < 400.0 * s => 48.0 * s,
+        Some(_) if low => 48.0 * s,
         Some(_) => 64.0 * s,
         None => 0.0,
     };
@@ -500,7 +509,7 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
     let s = ui.scale;
     let (pad_x, pad_y, gap) = (14.0 * s, 9.0 * s, 12.0 * s);
     let room = at.banner;
-    let p = plan(ui, b, room.w - 2.0 * pad_x, f);
+    let p = plan(ui, b, room.w - 2.0 * pad_x, room.h < 120.0 * s, f);
     let text_line = ui.line_of(Style::Text);
     let name_line = ui.line_of(p.name);
     let over_h = if b.over.is_empty() { 0.0 } else { text_line };

@@ -228,6 +228,17 @@ impl Chat {
                     last.push_str("...");
                 }
             }
+            // A message is shown whole or not at all: its first row says whose it is.
+            // (The newest alone, where even it has no room: as much of it as there is.)
+            if lines.len() + rows.len() > show {
+                if !lines.is_empty() {
+                    break;
+                }
+                rows.truncate(show);
+                if let Some(last) = rows.last_mut() {
+                    last.push_str("...");
+                }
+            }
             // The newest at the bottom, each message's rows in order.
             for (i, part) in rows.into_iter().enumerate().rev() {
                 let part = if i == 0 { part } else { format!("  {part}") };
@@ -272,10 +283,11 @@ impl Chat {
         } else {
             CHAT_SHOWN
         };
-        // No more rows than the room holds over the line.
-        let most = (((room.h - field_h - 2.0 * pad) / row).floor().max(1.0)) as usize;
-        let lines = self.rows(ui, room.w - 2.0 * pad, show.min(most));
+        // No more rows than the room holds; with the line open, than the frame holds.
         let foot = room.y + room.h;
+        let high = if self.open { foot - 10.0 * s } else { room.h };
+        let most = (((high - field_h - 2.0 * pad) / row).floor().max(1.0)) as usize;
+        let lines = self.rows(ui, room.w - 2.0 * pad, show.min(most));
         if !lines.is_empty() {
             let high = lines.len() as f32 * row + 2.0 * pad - 3.0 * s;
             ui.plate(Rect::new(room.x, foot - field_h - high, room.w, high));
