@@ -149,10 +149,14 @@ fn effect(word: &str) -> Option<&'static str> {
     find("status", status, "name")
 }
 
-/// `90%` as the change it is: `−10%`.
-fn against_whole(percent: &str) -> Option<String> {
-    let n: f32 = percent.strip_suffix('%')?.parse().ok()?;
-    Some(num::signed_pct(n / 100.0))
+/// The `90` of `90% of their stamina`.
+fn percent(text: &str) -> Option<f32> {
+    text.split(' ').next()?.strip_suffix('%')?.parse().ok()
+}
+
+/// `90%` of a cost as the change it is: `−10%`.
+fn against_whole(text: &str) -> Option<String> {
+    Some(num::signed_pct(percent(text)? / 100.0))
 }
 
 /// `one blow in five for 2.0 s` after its verb: how many blows to one, and how long.
@@ -171,8 +175,10 @@ fn seconds(text: &str) -> Option<String> {
     Some(num::secs((secs * 1000.0).round() as u32))
 }
 
-fn lasts(key: W, effect: &str, pct: &str) -> String {
-    say(key, &[("effect", effect.into()), ("pct", pct.into())])
+/// How much less or longer an effect lasts, `60%` of its time being 40% less.
+fn lasts(key: W, effect: &str, percent: f32) -> String {
+    let pct = num::pct((percent / 100.0 - 1.0).abs());
+    say(key, &[("effect", effect.into()), ("pct", (&pct).into())])
 }
 
 fn on_hit(effect: &str, n: i64, secs: &str) -> String {
@@ -214,40 +220,37 @@ fn of_material(text: &str) -> Option<Vec<String>> {
         return Some(vec![say(W::ItemfactAdds, &[("n", Arg::Int(n))])]);
     }
     if let Some(rest) = text.strip_prefix("blows and blocks cost ") {
-        let part = rest.split(' ').next()?;
         // (All of it is nothing to tell.)
-        if part == "100%" {
+        if percent(rest)? == 100.0 {
             return Some(Vec::new());
         }
-        let pct = against_whole(part)?;
+        let pct = against_whole(rest)?;
         return Some(vec![say(W::ItemfactWorkStamina, &[("pct", (&pct).into())])]);
     }
     if let Some(rest) = text.strip_prefix("wards ") {
-        let (less, more) = (num::signed_pct(0.5), num::signed_pct(1.5));
-        let element = rest.split(':').next()?;
-        return Some(match effect(element) {
-            Some(e) => vec![
-                lasts(W::ItemfactEffectOnYou, e, &less),
-                lasts(W::ItemfactEffectOnThem, e, &more),
-            ],
-            None => vec![
-                say(W::ItemfactStoneOnYou, &[("pct", (&less).into())]),
-                say(W::ItemfactStoneOnThem, &[("pct", (&more).into())]),
-            ],
-        });
+        // (An opal wards whatever the item's own stone is.)
+        let of = effect(rest.split(':').next()?).unwrap_or(w(W::ItemfactPartStone));
+        return Some(vec![
+            lasts(W::ItemfactPartWorn, of, 50.0),
+            lasts(W::ItemfactPartWeapon, of, 150.0),
+        ]);
     }
     // `fire: a landing blow burns 20% of the time for 2.0 s; worn, that lasts 60% as long
     // on you`
     let (_, rest) = text.split_once(": a landing blow ")?;
     let (blow, worn) = rest.split_once("; worn, that lasts ")?;
     let (verb, rest) = blow.split_once(' ')?;
-    let (chance, secs) = rest.split_once(" of the time for ")?;
-    let chance: i64 = chance.strip_suffix('%')?.parse().ok()?;
+    let (_, secs) = rest.split_once(" of the time for ")?;
+    let (chance, secs) = (percent(rest)?, seconds(secs)?);
     let e = effect(verb)?;
-    let worn = against_whole(worn.split(' ').next()?)?;
+    let args = [
+        ("n", Arg::Int((100.0 / chance.max(1.0)).round() as i64)),
+        ("effect", e.into()),
+        ("secs", (&secs).into()),
+    ];
     Some(vec![
-        on_hit(e, (100 + chance / 2) / chance.max(1), &seconds(secs)?),
-        lasts(W::ItemfactEffectOnYou, e, &worn),
+        say(W::ItemfactPartOnHit, &args),
+        lasts(W::ItemfactPartWorn, e, percent(worn)?),
     ])
 }
 
@@ -262,20 +265,21 @@ fn of_craft(text: &str) -> Option<String> {
         ("blocks cost ", W::ItemfactBlockStamina),
     ] {
         if let Some(rest) = text.strip_prefix(start) {
-            let pct = against_whole(rest.split(' ').next()?)?;
+            let pct = against_whole(rest)?;
             return Some(say(key, &[("pct", (&pct).into())]));
         }
     }
     let (first, rest) = text.split_once(' ')?;
     if first == "its" {
         let (noun, rest) = rest.split_once(" last ")?;
-        let pct = against_whole(rest.split(' ').next()?)?;
-        return Some(lasts(W::ItemfactEffectOnThem, effect(noun)?, &pct));
+        // (Only what a stone or a gem does: longer on whom one strikes, less on oneself.)
+        let part = percent(rest).filter(|p| *p > 100.0)?;
+        return Some(lasts(W::ItemfactEffectOnThem, effect(noun)?, part));
     }
     let e = effect(first)?;
     if let Some(rest) = rest.strip_prefix("last ") {
-        let pct = against_whole(rest.split(' ').next()?)?;
-        return Some(lasts(W::ItemfactEffectOnYou, e, &pct));
+        let part = percent(rest).filter(|p| *p < 100.0)?;
+        return Some(lasts(W::ItemfactEffectOnYou, e, part));
     }
     if let Some(secs) = rest.strip_prefix("every blow for ") {
         return Some(on_hit(e, 1, &seconds(secs)?));
@@ -330,7 +334,11 @@ pub fn thing(looks: &ItemLooks<'_>, item: &ItemSummary, note: &str) -> SlotThing
         key: key(item),
         name: item_name(item),
         said: said(item, note),
-        icon: looks.icon(item),
+        // (A stack is worn nowhere and made of nothing: its picture is its template's.)
+        icon: looks.icon(item).or_else(|| {
+            let template = looks.manifest?.template(&item.template);
+            template?.icon.clone()
+        }),
         count: (item.cap > 0).then_some(item.quantity),
         ..Default::default()
     }
@@ -358,7 +366,11 @@ pub fn tip(item: &ItemSummary) -> TipLines {
             .iter()
             .map(|(_, m)| material_name(m))
             .collect();
-        add(&of.join(", "), ui::FAINT);
+        let list = of.join(", ");
+        add(
+            &say(W::ItemfactMadeOf, &[("list", (&list).into())]),
+            ui::FAINT,
+        );
     }
     lines
 }
@@ -499,8 +511,8 @@ mod tests {
             facts(&sword),
             [
                 "Slash damage +4%",
-                "Burning one blow in 5 for 2 s",
-                "Your Burning lasts +50% on your target",
+                "One blow in 5 leaves the target Burning for 2 s",
+                "Burning from your blows lasts 50% longer",
                 "Blows cost \u{2212}10% stamina",
                 "Quality 40 of 250",
             ]
@@ -510,7 +522,7 @@ mod tests {
         assert_eq!(kind(&part("frame/oak", &[])), "Mount");
         assert_eq!(
             of_craft("chills last 60% as long on you").as_deref(),
-            Some("Chilled lasts \u{2212}40% on you")
+            Some("Chilled on you lasts 40% less")
         );
         assert_eq!(
             damage("physical -1.8%").unwrap(),

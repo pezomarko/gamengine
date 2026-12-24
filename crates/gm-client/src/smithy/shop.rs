@@ -280,8 +280,10 @@ impl Smithy {
         }
         let v = self.view(&looks, essence.as_ref(), now);
         let wares = self.wares.as_deref().unwrap_or_default();
+        // (The picked one is told beside the shelves: a tip would say it twice.)
         let tip = |t: &SlotThing| {
-            let ware = wares.get(t.id as usize);
+            let at = Some(t.id as usize).filter(|i| self.picked != Some(*i));
+            let ware = at.and_then(|i| wares.get(i));
             ware.map(|w| goods::tip(&w.item)).unwrap_or_default()
         };
         let mut picked = self.picked.map(|i| i as i64);

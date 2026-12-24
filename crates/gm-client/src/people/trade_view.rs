@@ -1,6 +1,7 @@
 //! How a trade is drawn (PARTY.md 8.3): the two offers one above the other on the left,
 //! what is carried on the right, the coin to give, what is said, the buttons.
 
+use super::trade::Since;
 use super::*;
 
 /// Six slots across: an offer's row and the inventory's four.
@@ -55,7 +56,12 @@ impl View {
         };
         let mut lines = goods::tip(item);
         if !word.is_empty() {
-            lines.insert(1, (word.to_string(), ui::WARN));
+            // What was swapped or taken back is a warning; the rest is a word.
+            let alarm = [Since::Changed, Since::Taken]
+                .iter()
+                .any(|s| s.word() == *word);
+            let colour = if alarm { ui::WARN } else { ui::GOOD };
+            lines.insert(1, (word.to_string(), colour));
         }
         lines
     }

@@ -34,6 +34,8 @@ struct Names {
 struct View {
     party: Names,
     near: Names,
+    /// This player leads the party.
+    lead: bool,
     said: (String, [f32; 4]),
     /// Why each button is off, if it is.
     off: Vec<(Do, Option<String>)>,
@@ -172,7 +174,13 @@ fn draw<C: Canvas>(
     let top = col.take(line + gap + ui.list_height(NEAR_ROWS));
     let mut cols = Row::new(top, 14.0 * s);
     let mut left = Column::new(cols.take(PARTY_WIDE * s), gap);
-    heading(ui, left.take(line), w(W::UiPeopleInParty));
+    let head = left.take(line);
+    heading(ui, head, w(W::UiPeopleInParty));
+    if v.lead {
+        let words = w(W::UiPeopleYouLead);
+        let x = head.x + head.w - ui.measure(Style::Text, words);
+        ui.text(Style::Text, Ink::Dim, x, head.y, words);
+    }
     let place = left.take(ui.list_height(PARTY_ROWS));
     if v.party.who.is_empty() {
         let inner = ui.inset(place);
@@ -295,6 +303,7 @@ impl People {
         View {
             party: listed(party),
             near: listed(near),
+            lead: social.leads(known.me),
             said,
             off: off.into(),
         }

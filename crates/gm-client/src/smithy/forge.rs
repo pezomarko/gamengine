@@ -274,7 +274,12 @@ impl Forge {
             return (makes, goods::facts(item).join(w(W::RulesJoin)), false);
         }
         if let Some(why) = &self.why_not {
-            return (String::new(), why.clone(), true);
+            // (Parts still to be put in are a hint, not a refusal.)
+            let more = [W::SaidForgeNeedsText, W::SaidForgeRingNeedsText];
+            return match more.iter().any(|k| w(*k) == why) {
+                true => (why.clone(), String::new(), false),
+                false => (String::new(), why.clone(), true),
+            };
         }
         match self.picked_template() {
             None if self.templates.is_none() => Default::default(),
