@@ -447,7 +447,7 @@ mod tests {
             radius: 8.0,
             life: 1.0,
             pierce: 0,
-            ink: [1.0, 1.0, 1.0, 1.0],
+            ink: crate::fx::BOLT,
         };
         let body = |x: f32, y: f32| Capsule {
             a: Vec3::new(x, y, 16.0),

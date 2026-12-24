@@ -411,8 +411,26 @@ impl Avatars {
             acts: HashMap::new(),
             crowd_act: opts.crowd_act.clone(),
             crowd_show: opts.crowd_state.clone(),
+            // The crowd's fight draws by the bundle's recipes, as an online frame does
+            // (LOOK.md 13.6, 13.14): the manifest is read here, the fight being the offline
+            // client's own.
             #[cfg(not(target_arch = "wasm32"))]
-            fight: opts.crowd_fx.map(crate::fx::crowd::CrowdFight::new),
+            fight: opts.crowd_fx.clone().map(|kinds| {
+                let dir = crate::install_root()
+                    .join(&opts.assets)
+                    .join(crate::content::DIR);
+                let manifest = std::fs::read(dir.join("manifest.gmc"))
+                    .ok()
+                    .and_then(|bytes| gm_model::manifest::Manifest::decode(&bytes).ok());
+                if manifest.is_none() {
+                    log::warn!(
+                        "--crowd-fx: no manifest in {}: no recipe, no effect",
+                        dir.display()
+                    );
+                }
+                let book = crate::fx::recipes::Book::new(manifest.as_ref(), None);
+                crate::fx::crowd::CrowdFight::new(kinds, book)
+            }),
             #[cfg(not(target_arch = "wasm32"))]
             made_at: Vec::new(),
             fx_drawn: Default::default(),

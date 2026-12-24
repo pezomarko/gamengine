@@ -1176,6 +1176,11 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 
 ### 13.2 What is drawn (`fx::Effects`)
 
+(Since 2026-12-24 the rows of this table that are an ability's, the wedge, the slash, the
+bolt, the area with its burst and the spark, are drawn by the recipes of the verbs, 13.14:
+the table is what those recipes draw, unchanged to the bit. The light on a struck body, the
+numbers, the bullet's mark and the rings stay code.)
+
 | When | What |
 |---|---|
 | a body winds up a swing | **the wedge on the floor** at its feet: outline, a faint fill, and a brighter fill running out to the reach as the windup runs out |
@@ -1760,6 +1765,52 @@ effects blend in linear light: written as they stood, the colours of 13.2 drew p
 bytes are the same everywhere). `light = "linear"` says the numbers are what a vertex takes
 already: the colours of 13.2 are written so (`side/*`, `intent/*`, `aspect/*`, `spark`), and
 stay what they were until a kit's recipe names the identity's inks instead.
+
+**How it is drawn** (`fx/recipes.rs`). The client reads the manifest's recipes once (`Book`),
+with the reader the check read them with, leaves out a layer it cannot read (a newer table's
+shape or field, an ink the manifest has not) and draws the rest; a client without a manifest
+knows no recipe and draws no ability's beat, as it draws no prop (CONTENT.md 1.4). The frame
+tells the effects what each body acts (`Effects::acting`: the pack's ability of its sample's
+`acting`, the own kit's slot of its predicted script, with its cast's seconds) before it hands
+the body over (`fighter`), so that a wind-up, a strike and a cast are drawn by that row's
+recipe; a bolt and an area say whose they are (`By`, `area`'s `of`): the own kit's slot the
+zone names, and for another body's **what its owner was last told to act, where that row names
+a recipe of its own** (`Effects::bolt_of`, `acted`; the wire names no ability with a bolt or
+an area, PROTOCOL.md 5, and the sound infers the same, SOUND.md 3). So everybody's bolts and
+areas are drawn in their element where a recipe says so; a bolt of a row that names none is
+the amber one of 13.2 at 3 units, as before, whoever shot it but oneself. The word of a hit is
+drawn by the `hit` of what its striker last acted (`hit_of`). The interpreter (`Book::draw`)
+is the code it replaced, operation for operation, with a term where a number stood. The
+vertices keep their order: a lasting beat is drawn when the frame hands its thing over, as
+before; the moments are drawn after them by what they stand on, a body's (the slashes), a
+hit's (the sparks), a place's (the bursts), each in the order they were made. A lasting beat
+of a body faces the eye of the frame before where a layer of it faces the eye at all (none of
+the verbs' does): the frame's eye is told with `draw`, after the bodies.
+
+**What holds it.** `fx/pin.rs`, committed before the effects were touched: for each effect of
+13.2 (the wedge of each side and of every shape of blow, crouched and at a boss's size; the
+slash through its life, one no frame drew, two at once; another body's bolt and one's own of
+every kind of damage and size, from the hand, bent by the zone's word, ended on a body; areas
+of every size of rim with their bursts; the spark; the light; the rings, the marks, the
+shadows, a room's edge, the numbers) the vertices over its life at even and uneven frame
+times, 854,502 in all, hashed by their bits on `main` 673404b5; the stage it asks through
+follows the effects' interface and its fifteen cases did not move. The bench's own pin of an
+online frame (13.6, `the_online_frame_draws_what_it_drew`) holds too. `gm_model::fx`'s test
+evaluates every expression of 13.2 as the code had it and as a term, and compares the bits.
+`a_row_that_names_a_recipe_is_drawn_by_it` (test content: a Sword and a Firebolt with recipes
+of their own beside a Hammer with none): another body's blow and one's own, a cast from its
+first frame, its bolt in fire's ink at the row's size by its owner's last cast, the word of
+its hit, each drawn by its recipe and nothing of the verb's; the Hammer as before.
+
+**The bench draws by the recipes** (13.6; review RA1, B2). The offline crowd's fight reads the
+bundle's manifest and acts through the same entry points, so what `--crowd-fx` draws, and
+what `[look] max_fx_draw_ms` prices, is what the interpreter draws: the verbs' recipes, the
+same picture as before to the byte (13.6's captures, base and tip). A kind may name the
+recipe it is drawn by, `--crowd-fx all,slash=KEY,bolt=KEY,area=KEY,hit=KEY` (`wedge` and
+`slash` are one blow's): the crowd then acts that recipe's beats, and a kit's recipes are
+priced by the gate's own pair. Without a manifest the fight draws its rings alone. The set of
+kinds is sixteen bits wide and says so when it is outgrown (it was eight: an eighth kind
+would have made `all` none in a release build).
 
 **What the check refuses** (`gm_content::fx`, CONTENT.md 5.1), each in a sentence that names
 its recipe, its beat and its layer: an unknown recipe (a row's `fx`, a `like`), shape, ink,

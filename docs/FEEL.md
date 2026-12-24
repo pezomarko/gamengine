@@ -121,6 +121,19 @@ none of this needs the wire; what would is in section 9.
 element and physical kind; what is seen and heard for each status, a hit, a block, a
 parry, a miss and a heal.)
 
+Three rules of it are decided and built into the recipes' format (2026-12-24, the architect's
+answers to the first two kits; LOOK.md 13.14):
+
+1. **An ink is three tones, written in sRGB and converted once to linear light before a
+   vertex.** The frame is an sRGB surface and the effects blend in linear light; written as
+   they stood, the colours of before the identity drew pale. A colour of before that a recipe
+   replaces goes with it; one that no recipe replaces yet keeps what it is drawn in today
+   (the table writes those `light = "linear"`).
+2. **An ability whose point is a status is drawn in the status's ink**, not its damage's.
+3. **Whose a thing is (one's own, an ally's, a foe's) is the pattern of a rim** (whole,
+   dashed, in teeth), never its colour: a layer says the sides it is drawn `for`. The fill and
+   the rim take the ink of what the ability is, whoever uses it.
+
 ## 6. First Person and Classic
 
 (Comes with the first kit: what a first-person blow and cast show without arms; what
@@ -581,6 +594,43 @@ that is not marked "by design, because".
        (2,114 packed) to the WebGPU build and 4,053 raw (2,620 packed) to the WebGL build,
        whose packed line has 85,883 bytes left (88,503 on 681b6f0c); the seventeen patches'
        tables are most of it (3,851 raw).
+- 2026-12-24. Effect recipes as content (package AP8, coder seat; 4, LOOK.md 13.14,
+  CONTENT.md 3 and 5). `fx.toml` holds the inks and the recipes; a row's `fx` is read and
+  checked; the manifest carries them (format 11, 3,294 bytes for today's look); the client's
+  effects are drawn by an interpreter over the shapes of `fx.rs`, and the verbs' recipes draw
+  what the code drew, to the bit (the pin of 854,502 vertices, committed before the code was
+  touched, and the crowd's captures on the commit before and after: the same bytes). Decided
+  by the coder, for the architect to confirm:
+  1. The beats are the sound's eighteen and one more, `stands`: an area on the floor while it
+     is there. A telegraph has no beat: it is the floor's layers of `windup` and `cast`. A
+     wind-up, a recovery, a cast, a flight, a mark, a guard and `stands` last as long as what
+     they dress; the others are moments with a time of their own (`lasts`). Rejected: a
+     `telegraph` beat (two names for one span); the area's standing as its `travel` (a row
+     that is a bolt and its area, the Fireball, would have one beat for two things).
+  2. A term is the kits' own notation, with the arithmetic fixed to the order the code had,
+     so that today's look is data to the bit; three of its words exist for that alone (`C +`,
+     `least`, `limit`). Rejected: an expression language (nothing to check a range against,
+     and slower); ramps as `from + (to − from) · p` (it is not the code's `k · (1 − p)` to the
+     bit).
+  3. One reader, in `gm-model`, for the check and for the client; the manifest carries a
+     layer as its fields in text. Rejected: records of numbers (larger in the manifest and in
+     both browser builds, and a client could not skip what it does not know).
+  4. A beat a recipe has no layers for draws nothing, as a set's beat without a line is
+     silent; `like` names the recipe whose beats it has where it names none.
+  5. Where the wire names no ability: another's bolt and area by what its owner was last
+     told to act, **and only where that row names a recipe of its own**; a row that names none
+     keeps the amber bolt at 3 units for everybody but its shooter, as before, so that nothing
+     changes its look by this package. The word of a hit by what its striker last acted.
+  6. No code stands in for a missing table: a client without a manifest draws no ability's
+     beat. The rings, the shadows, the light on a struck body, the numbers and a bullet's
+     mark stay code.
+  7. The inks of before the identity are written as a vertex takes them (`light = "linear"`),
+     so that they stay what they were; `side`, `intent` and `aspect` choose among them, and go
+     when no recipe names them. The identity's inks are written in sRGB (5).
+  8. The crowd's fight draws by the recipes (review RA1, B2), and a kind may name one.
+  Files beyond the brief's list: `crates/gm-model/src/fx.rs` (new) and one line of its
+  `lib.rs`; `crates/gm-client/src/fx/` (new: `recipes.rs`, `pin.rs`); one directory line of
+  CONTENT.md 2.
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. an area is drawn from the snapshot that brings it (`others_at` shows an entity from

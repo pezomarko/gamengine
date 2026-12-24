@@ -220,6 +220,8 @@ fn show_hit(
         return None;
     };
     let heard = amount > 0 && !killed;
+    // (Its spark is its striker's ability's: the own body is `OWN` to the effects.)
+    effects.hit_of(if w.by == me { OWN } else { w.by });
     if on == me {
         effects.taken(own.chest, own.head, amount);
         return heard.then_some(Struck::Own { tick: w.stamp });
@@ -1299,6 +1301,10 @@ impl App {
         // What each of the pack's abilities sounds like (SOUND.md 2.1): the bundle's sets.
         self.sound
             .know(self.content.manifest.as_ref(), o.pack.as_ref());
+        // And what each draws (LOOK.md 13.14): the bundle's recipes.
+        self.scene
+            .effects
+            .know(self.content.manifest.as_ref(), o.pack.as_ref());
     }
 
     /// What the zone says to its game master (GM.md).
@@ -2277,6 +2283,12 @@ impl App {
                 let act = gm_model::anim::Act::of(&d.ability, predicted.dt);
                 a.avatars.acting(e.id, act, Some(&d.key));
             }
+            // And the recipe its beats are drawn by (LOOK.md 13.14).
+            if let Some(d) = acted {
+                let of = crate::fx::Of::acting(e.acting);
+                let cast = cast_of(&d.ability, predicted.dt);
+                self.scene.effects.acting(e.id, of, cast);
+            }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: e.id,
@@ -2427,20 +2439,40 @@ impl App {
             color: [1.0, 0.95, 0.6, 1.0],
         });
         let c = self.online.as_ref().and_then(|o| o.client.as_ref());
-        let known = match (e.spawn, c) {
-            (SpawnInfo::Projectile { owner, def, .. }, Some(c)) if owner == c.my_id => {
-                c.sheet.kit.abilities.get(def as usize).and_then(|a| {
+        // The own one by its ability (the kit's slot the zone names); another's by what its
+        // owner last acted, where that row names a recipe of its own (LOOK.md 13.14).
+        let own = crate::fx::Side::Own;
+        let (radius, ink) = match (e.spawn, c) {
+            (SpawnInfo::Projectile { owner, def, .. }, Some(c)) if owner == c.my_id => c
+                .sheet
+                .kit
+                .abilities
+                .get(def as usize)
+                .and_then(|a| {
                     a.steps.iter().find_map(|s| match &s.verb {
-                        gm_core::vocab::Verb::Projectile(p) => {
-                            Some((p.radius, damage_ink(&p.damage)))
-                        }
+                        gm_core::vocab::Verb::Projectile(p) => Some((
+                            p.radius,
+                            crate::fx::By {
+                                of: crate::fx::Of::Kit(def as u8),
+                                damage: Some(p.damage.dtype),
+                                side: own,
+                            },
+                        )),
                         _ => None,
                     })
                 })
+                .unwrap_or((
+                    3.0,
+                    crate::fx::By {
+                        side: own,
+                        ..crate::fx::BOLT
+                    },
+                )),
+            (SpawnInfo::Projectile { owner, .. }, _) => {
+                self.scene.effects.bolt_of(owner, crate::fx::Side::Foe)
             }
-            _ => None,
+            _ => (3.0, crate::fx::BOLT),
         };
-        let (radius, ink) = known.unwrap_or((3.0, crate::fx::BOLT));
         self.scene.effects.projectile(
             e.id,
             e.pos,
@@ -2455,15 +2487,26 @@ impl App {
     /// An area: a disc of its own size on the floor, and a burst when it appears. What
     /// hurts is orange, what helps is green (PROTOCOL.md 5).
     fn other_area(&mut self, e: gm_net::client::RenderEntity) {
-        let (r, harmful) = match e.spawn {
+        let me = self.online.as_ref().and_then(|o| o.client.as_ref());
+        // Its ability: the own kit's slot the zone names, or what its owner last acted.
+        let (r, harmful, of) = match e.spawn {
             SpawnInfo::Area {
-                radius, harmful, ..
-            } => (radius as f32, harmful),
-            _ => (32.0, true),
+                owner,
+                def,
+                radius,
+                harmful,
+            } => {
+                let of = match me {
+                    Some(c) if owner == c.my_id => crate::fx::Of::Kit(def as u8),
+                    _ => self.scene.effects.acted(owner),
+                };
+                (radius as f32, harmful, of)
+            }
+            _ => (32.0, true, crate::fx::Of::Unknown),
         };
         self.scene
             .effects
-            .area(e.id, e.pos, r, harmful, &mut self.scene.fx);
+            .area(e.id, e.pos, r, harmful, of, &mut self.scene.fx);
     }
 
     /// Heard (SOUND.md 3): every new sample of every entity up to the render tick, the
@@ -2585,6 +2628,13 @@ impl App {
         let own_script = own_script_of(c);
         let own_anim = own_anim_of(c);
         if c.synced() {
+            // The recipe its beats are drawn by: its running script's ability's.
+            self.scene.effects.kit(&c.sheet.kit);
+            if let (Some(s), Some((ability, _))) = (c.mover.script, own_script) {
+                let of = crate::fx::Of::Kit(s.ability);
+                let cast = cast_of(ability, predicted.dt);
+                self.scene.effects.acting(OWN, of, cast);
+            }
             self.scene.effects.fighter(
                 &crate::fx::Fighter {
                     key: OWN,
@@ -2689,7 +2739,11 @@ impl App {
                     radius: p.radius,
                     life: p.lifetime as f32 * predicted.dt,
                     pierce: p.pierce,
-                    ink: damage_ink(&p.damage),
+                    ink: crate::fx::By {
+                        of: crate::fx::Of::Kit(*ability),
+                        damage: Some(p.damage.dtype),
+                        side: crate::fx::Side::Own,
+                    },
                 });
             }
         }

@@ -7,7 +7,8 @@
 //! recipe is drawn to them.
 //!
 //! Two parts. The stage is how a case asks the effects for a frame; it follows the effects'
-//! own interface. The cases and their numbers do not move.
+//! own interface (since the recipes: the committed bundle's, a bolt's ink by its damage's
+//! kind, an area's ability). The cases and their numbers do not move.
 
 use glam::Vec3;
 use gm_core::geom::Capsule;
@@ -33,22 +34,20 @@ enum Bolt {
     Own(f32, DamageType),
 }
 
-/// The colour of what deals a damage, as the frame asked for it before the recipes
-/// (`app::view::damage_ink`): its element's (the aspects' colours), or steel's for a blow.
-fn ink_of(dtype: DamageType) -> Rgba {
-    match dtype.element() {
-        Some(e) => {
-            let c = crate::avatars::ASPECT_COLOURS[e as usize];
-            [c[0], c[1], c[2], 1.0]
-        }
-        None => [0.92, 0.94, 1.0, 1.0],
+/// What a bolt of a kind of damage is drawn by, as the frame tells it: the projectile's own
+/// recipe (no row of the pin names one), in that damage's ink.
+fn ink_of(dtype: DamageType) -> By {
+    By {
+        of: Of::Unknown,
+        damage: Some(dtype),
+        side: Side::Own,
     }
 }
 
 impl Stage {
     fn new(eye: Vec3) -> Stage {
         Stage {
-            fx: Effects::default(),
+            fx: Effects::shipped(),
             mesh: FxMesh::default(),
             eye,
             out: Vec::new(),
@@ -127,7 +126,8 @@ impl Stage {
 
     /// An area of the zone's snapshot.
     fn area(&mut self, id: u32, pos: Vec3, radius: f32, harmful: bool) {
-        self.fx.area(id, pos, radius, harmful, &mut self.mesh);
+        self.fx
+            .area(id, pos, radius, harmful, Of::Unknown, &mut self.mesh);
     }
 
     /// The frame ends: what is in the air is drawn, and the frame's vertices are kept.
