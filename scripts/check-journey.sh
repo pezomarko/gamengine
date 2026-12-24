@@ -291,7 +291,12 @@ dasher() { # DUNGEON-PORT
   for at in "yard hall" "gate antechamber"; do
     q "insert into trials (character_id, trial, zone, secs) select id, '${at% *}', 'gate', 0 from characters where name = 'New$body' on conflict do nothing"
     trials="$(passes "$body")"
-    bot "$body" "after-${at% *}" --zone "dungeon-$body" --secs 40 --behaviour dash --seed "$SEED" || true
+    # (Its squad may still be in the fight it ran away from, and nobody comes back into one.)
+    for _ in $(seq 1 30); do
+      bot "$body" "after-${at% *}" --zone "dungeon-$body" --secs 40 --behaviour dash --seed "$SEED" && break
+      grep -q "is not over" "$tmp/$body-after-${at% *}.log" || break
+      sleep 3
+    done
     line="$(plain "$tmp/$body-after-${at% *}.log" | grep '^raid ' | tail -1 || true)"
     held="$(field "$line" held_at)"
     check "$body" "with the ${at% *} behind it, held at the ${at#* }" "" "$([[ ",$(tr -d '[]' <<<"$held")," == *",${at#* },"* ]] && echo 1 || echo 0)" "held at ${held:-nothing}"
@@ -335,7 +340,7 @@ for body in "${BODY[@]}" dasher; do
   first="$(awk -F'\t' '$1 == "FAIL" { print $2; exit }' "$tmp/$body.steps")"
   if [[ -n "$first" ]]; then
     status=1; echo "BROKE at: $first"
-    plain "$tmp/$body"-play*.log | grep "^journey New$body:" | tail -2 || true
+    plain "$tmp/$body"-play*.log 2>/dev/null | grep "^journey New$body:" | tail -2 || true
   fi
 done
 echo

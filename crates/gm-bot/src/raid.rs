@@ -391,3 +391,77 @@ impl Raid {
         (input, control)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_core::build::Sheet;
+    use gm_core::sim::test_content;
+    use gm_core::tick::TickRate;
+    use gm_net::control::EncounterState;
+
+    /// A raid on a corridor of four posts, its raider on the objective `at`.
+    fn raid(at: usize) -> Raid {
+        let names = ["gate", "hall", "antechamber", "warden"];
+        let posts: Vec<(String, Vec3)> = names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| (name.to_string(), Vec3::X * (i as f32 * 500.0)))
+            .collect();
+        let pack = test_content::pack(TickRate::COMBAT);
+        let sheet = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 1);
+        let objectives = posts.iter().map(|p| p.1).collect();
+        let mut raider = Raider::new(1, &sheet, 0.0, objectives);
+        raider.turn_to(at);
+        Raid {
+            order: Order::default(),
+            stays: None,
+            nav: NavGrid::default(),
+            raider: Some(raider),
+            posts,
+            kinds: HashMap::new(),
+            squad: Vec::new(),
+            bodies: Vec::new(),
+            areas: Vec::new(),
+            seed: 1,
+            only: None,
+            fights: true,
+        }
+    }
+
+    fn first(raid: &Raid) -> Option<usize> {
+        raid.first(raid.raider.as_ref().unwrap())
+    }
+
+    /// START.md 5, "In order", as a player has to do it: a room that is shut sends the bot
+    /// back to the stage that opens it (the people gate of 2026-12-24: one of two partners
+    /// missed the Hall and ran on to the Warden), and one that comes back for a partner
+    /// keeps it there until it has fallen again.
+    #[test]
+    fn a_bot_goes_back_for_a_stage_it_missed_and_stays_for_a_partner() {
+        let shut = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
+        // Before the antechamber with the Hall not passed: back to the Hall.
+        let mut r = raid(2);
+        assert_eq!(first(&r), None, "nothing is shut to it");
+        r.order.shut = shut(&["antechamber", "warden"]);
+        r.order.needs = Some("hall".into());
+        assert_eq!(first(&r), Some(1));
+        // At the Hall itself nothing comes first.
+        assert_eq!(first(&raid(1)), None);
+        // The Yard is on no post of this map: nowhere to go back to.
+        r.order.needs = None;
+        assert_eq!(first(&r), None);
+
+        // Past the Hall, which comes back for a partner: it stays till it has fallen.
+        let mut r = raid(2);
+        r.called(Some("hall".into()), 100);
+        assert_eq!(first(&r), Some(1));
+        r.called(None, 400);
+        r.news("hall", EncounterState::Engaged);
+        assert_eq!(first(&r), Some(1));
+        r.news("gate", EncounterState::Cleared { secs: 9 });
+        assert_eq!(first(&r), Some(1), "another room's news");
+        r.news("hall", EncounterState::Cleared { secs: 9 });
+        assert_eq!(first(&r), None);
+    }
+}
