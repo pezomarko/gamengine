@@ -80,6 +80,21 @@ pub(super) enum Cmd {
     WaitStance(Who, u8, f32),
     WaitStatus(Who, gm_core::vocab::Status, f32),
     WaitBolt(f32),
+    /// A key of the game put down now, and let go after so many seconds or by a later
+    /// `release` (`None`), while the script goes on.
+    Press(Held, Option<f32>),
+    Release(Held),
+}
+
+/// The keys a `press` holds (and the hold under way): when each was put down, by the
+/// game's steps, and when it is to go up. None goes up before a step of the game has read
+/// it (a tick of the zone's prediction, a step of the offline walk), or before `PATIENCE`
+/// past its time when nothing reads the keys (a screen is up).
+#[derive(Clone, Debug, Default)]
+pub struct Keys {
+    pressed: Vec<(Held, Option<Instant>, u64)>,
+    /// The steps that had read the keys when the `hold` under way put its key down.
+    hold_read: u64,
 }
 
 /// The body a line waits on: the own body, the one in front (the target chosen, else the
@@ -219,6 +234,9 @@ pub struct Game {
     pub front: Option<u32>,
     /// The own bolts drawn in the air.
     pub bolts: u32,
+    /// The steps of the game that read the keys so far (the zone's prediction's ticks, the
+    /// offline walk's): a key a script holds is let go only once one has read it.
+    pub reads: u64,
 }
 
 /// A body as the frame drew it: its stance, its statuses (a bit each, `Status` order) and
@@ -260,7 +278,10 @@ impl Body {
 impl Game {
     /// A frame begins: what the last one showed is no more.
     pub fn new_frame(&mut self) {
-        *self = Game::default();
+        *self = Game {
+            reads: self.reads,
+            ..Game::default()
+        };
     }
 
     fn find(&self, who: &Who) -> Option<&Body> {
@@ -350,6 +371,16 @@ pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>>
             Some(&[yaw, pitch]) => Ok(Cmd::Look(yaw, pitch)),
             _ => Err("look needs a yaw, and may have a pitch, in degrees"),
         },
+        ("press", _) => match (Held::parse(first), numbers(more).as_deref()) {
+            (None, _) => Err("no such key of the game"),
+            (Some(held), Some(&[])) => Ok(Cmd::Press(held, None)),
+            (Some(held), Some(&[secs])) if secs >= 0.0 => Ok(Cmd::Press(held, Some(secs))),
+            _ => Err("press needs a key, and may have a number of seconds"),
+        },
+        ("release", _) => match Held::parse(first) {
+            Some(held) if more.trim().is_empty() => Ok(Cmd::Release(held)),
+            _ => Err("release needs a key of the game"),
+        },
         ("hold", _) => match (Held::parse(first), numbers(more).as_deref()) {
             (None, _) => Err("no such key of the game"),
             (Some(held), Some(&[secs])) if secs >= 0.0 => Ok(Cmd::Hold(held, secs)),
@@ -377,6 +408,7 @@ impl UiScript {
         &mut self,
         cmd: Cmd,
         waited: Duration,
+        now: Instant,
         ui: &UiState,
     ) -> Result<Vec<Event>, String> {
         let events = match cmd {
@@ -406,12 +438,20 @@ impl UiScript {
                 self.next();
                 vec![Event::Look(yaw, pitch)]
             }
-            // Down on the first frame, up when the time is over (counted from the press).
+            // Down on the first frame, up when the time is over (counted from the press) and
+            // a step of the game has read it.
             Cmd::Hold(held, _) if self.phase == 0 => {
                 self.phase = 1;
+                self.keys.hold_read = self.game.reads;
                 vec![Event::Hold(held, true)]
             }
-            Cmd::Hold(_, secs) if waited.as_secs_f32() < secs => Vec::new(),
+            Cmd::Hold(_, secs)
+                if waited.as_secs_f32() < secs
+                    || (self.game.reads <= self.keys.hold_read
+                        && waited.as_secs_f32() < secs + PATIENCE.as_secs_f32()) =>
+            {
+                Vec::new()
+            }
             Cmd::Hold(held, _) => {
                 self.next();
                 vec![Event::Hold(held, false)]
@@ -451,6 +491,23 @@ impl UiScript {
                 }
                 Vec::new()
             }
+            Cmd::Press(held, secs) => {
+                if self.keys.pressed.iter().any(|p| p.0 == held) {
+                    return Err("that key is pressed already: release it first".into());
+                }
+                let until = secs.map(|s| now + Duration::from_secs_f32(s));
+                self.keys.pressed.push((held, until, self.game.reads));
+                self.next();
+                vec![Event::Hold(held, true)]
+            }
+            Cmd::Release(held) => {
+                let Some(p) = self.keys.pressed.iter_mut().find(|p| p.0 == held) else {
+                    return Err("that key was not pressed (`press` it first)".into());
+                };
+                p.1 = Some(now);
+                self.next();
+                self.let_go(now)
+            }
             Cmd::WaitBolt(patience) => {
                 if self.game.bolts > 0 {
                     self.next();
@@ -478,7 +535,7 @@ impl UiScript {
         busy: bool,
     ) -> Result<Vec<Event>, String> {
         self.game = game.clone();
-        let mut events = Vec::new();
+        let mut events = self.let_go(now);
         if busy {
             return Ok(events);
         }
@@ -492,6 +549,23 @@ impl UiScript {
         }
     }
 
+    /// The keys a `press` holds whose time is over, let go once a step of the game has
+    /// read them: every frame, whatever the lines wait for (a burst runs during a hold).
+    fn let_go(&mut self, now: Instant) -> Vec<Event> {
+        let reads = self.game.reads;
+        let mut up = Vec::new();
+        self.keys.pressed.retain(|&(held, until, read)| {
+            let due = until.is_some_and(|u| now >= u);
+            let stale = until.is_some_and(|u| now >= u + PATIENCE);
+            let go = due && (reads > read || stale);
+            if go {
+                up.push(Event::Hold(held, false));
+            }
+            !go
+        });
+        up
+    }
+
     /// Whether the line after the one at `ended` (which ended this frame) runs in the same
     /// frame.
     fn chained(&self, ended: usize) -> bool {
@@ -500,11 +574,19 @@ impl UiScript {
             _ => None,
         };
         ended < self.at
-            && (matches!(stage(self.at), Some(Cmd::Burst(..)))
-                || matches!(
-                    stage(ended),
-                    Some(Cmd::WaitStance(..) | Cmd::WaitStatus(..) | Cmd::WaitBolt(..))
-                ))
+            && (matches!(
+                stage(self.at),
+                Some(Cmd::Burst(..) | Cmd::Press(..) | Cmd::Release(..))
+            ) || matches!(
+                stage(ended),
+                Some(
+                    Cmd::WaitStance(..)
+                        | Cmd::WaitStatus(..)
+                        | Cmd::WaitBolt(..)
+                        | Cmd::Press(..)
+                        | Cmd::Release(..)
+                )
+            ))
     }
 }
 
@@ -685,5 +767,66 @@ mod tests {
             .run(&ui, &Game::default(), late + Duration::from_secs(2), false)
             .unwrap_err();
         assert!(e.contains("no zone was being played"), "{e}");
+    }
+
+    /// CLIENT.md 9.1: a press does not block (a burst runs during it), and neither it nor a
+    /// hold goes up before a step of the game has read the key.
+    #[test]
+    fn a_press_does_not_block_and_no_key_goes_up_unread() {
+        for bad in [
+            "press",
+            "press Q",
+            "press W -1",
+            "press W 1 2",
+            "release",
+            "release W 1",
+        ] {
+            assert!(UiScript::parse(bad).is_err(), "{bad:?} was accepted");
+        }
+        let ui = UiState::default();
+        let t0 = Instant::now();
+        let one = Held::Key(KeyCode::Digit1);
+        let mut s = UiScript::parse("press 1 0\nshots 3 fb\nquit").unwrap();
+        let mut game = Game::default();
+        let f = s.run(&ui, &game, t0, false).unwrap();
+        assert_eq!(f, [Event::Hold(one, true), Event::Burst(3, "fb".into())]);
+        // Its time is over, but no tick has read it: down still, through the burst.
+        assert_eq!(s.run(&ui, &game, t0, true), Ok(vec![]));
+        game.reads += 1;
+        assert_eq!(
+            s.run(&ui, &game, t0, true),
+            Ok(vec![Event::Hold(one, false)])
+        );
+        // A hold of no time lasts until a tick has read its key.
+        let z = Held::Key(KeyCode::KeyZ);
+        let mut s = UiScript::parse("hold Z 0\npress Shift\nrelease Shift").unwrap();
+        let mut game = Game::default();
+        assert_eq!(s.run(&ui, &game, t0, false), Ok(vec![Event::Hold(z, true)]));
+        assert_eq!(s.run(&ui, &game, t0, false), Ok(vec![]), "unread");
+        game.reads = 1;
+        let shift = Held::Key(KeyCode::ShiftLeft);
+        assert_eq!(
+            s.run(&ui, &game, t0, false),
+            Ok(vec![Event::Hold(z, false), Event::Hold(shift, true)]),
+            "the press runs in the frame the hold ended, and its release too"
+        );
+        for _ in 0..3 {
+            assert_eq!(
+                s.run(&ui, &game, t0, false),
+                Ok(vec![]),
+                "a release waits for a read"
+            );
+        }
+        game.reads = 2;
+        assert_eq!(
+            s.run(&ui, &game, t0, false),
+            Ok(vec![Event::Hold(shift, false)])
+        );
+        let mut s = UiScript::parse("release W").unwrap();
+        assert!(
+            s.run(&ui, &game, t0, false)
+                .unwrap_err()
+                .contains("not pressed")
+        );
     }
 }

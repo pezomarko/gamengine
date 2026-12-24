@@ -611,6 +611,7 @@ impl App {
             others,
             front,
             bolts: self.scene.bolts_out.len() as u32,
+            reads: self.scene.script_seen.reads,
         };
     }
 
@@ -1877,6 +1878,11 @@ impl App {
         }
         if steps == MAX_STEPS_PER_FRAME {
             o.accumulator = 0.0;
+        }
+        // The ticks that read the keys: a script's key is let go only after one did.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.scene.script_seen.reads += steps as u64;
         }
         // An action let go because no path leads near enough is said, by its name.
         let named = no_way

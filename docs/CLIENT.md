@@ -1072,6 +1072,9 @@ wait stance "Sparring Partner" windup   until that body (`front`, `me`, or the n
                               drawn in that stance (VOCABULARY.md 14's names; `recovery` is `recover`)
 wait status front burn 5      until it has that status (MATRIX.md 8's names); given up on after 5 s
 wait bolt                     until an own bolt is drawn in the air (each gives up after 30 s by default)
+press 1 0                     a key of the game put down now and let go after so long, while the script
+                              goes on (`press W`: until `release W`); a burst can run during it
+release W                     let go
 wait frames 3                 so many drawn frames
 wait gone "entering"          until nothing on the screen says it (gives up like expect)
 pointer 4 4                   the pointer there, in pixels: off whatever it lit up
@@ -1158,6 +1161,13 @@ wait that gives up says where its body stood (its stance, its statuses, how far)
 bodies drawn. Natively `dump` also says the own body (`dump own STANCE statuses=...
 bolts=N tick=T`) and every body drawn (`dump body ID "NAME" STANCE statuses=... 208u`,
 `front` after the one in front).
+
+**No key of the game goes up unread** (2026-12-24): a key a `hold` or a `press` put down is
+let go only once a step of the game has read it (a tick of the zone's prediction, a step
+of the offline walk), or 30 s past its time when nothing reads the keys: a hold of no time
+was missed by a button read as held at 20 ticks a second. `press` and `release` run in the
+frame the line before them ended, and the line after them in theirs; a press's key goes up
+on time whatever the lines wait for (a burst, a picture).
 
 **`look` and `hold`** are the game's side of a script: rule 3 of section 6, which the
 screens' commands never reached (`key` is a screen's key). `hold` puts the key into the

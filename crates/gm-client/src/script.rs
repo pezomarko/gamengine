@@ -121,6 +121,9 @@ pub struct UiScript {
     /// What the game showed in the last frame (`stage::Game`), for the lines that read it.
     #[cfg(not(target_arch = "wasm32"))]
     game: stage::Game,
+    /// The keys of the game a `press` put down, and when they go up (`stage::Keys`).
+    #[cfg(not(target_arch = "wasm32"))]
+    keys: stage::Keys,
 }
 
 /// The text of a line's argument: in double quotes or bare.
@@ -222,6 +225,8 @@ impl UiScript {
             step: None,
             #[cfg(not(target_arch = "wasm32"))]
             game: stage::Game::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            keys: stage::Keys::default(),
         })
     }
 
@@ -254,7 +259,7 @@ impl UiScript {
         let line = stage::Line(line, self.step.clone());
         #[cfg(not(target_arch = "wasm32"))]
         if let Cmd::Stage(cmd) = &cmd {
-            return match self.stage(cmd.clone(), waited, ui) {
+            return match self.stage(cmd.clone(), waited, now, ui) {
                 Ok(events) => Ok(events),
                 Err(what) => {
                     // A line that asked by an id is told the ids there are.
@@ -712,6 +717,8 @@ mod tests {
         let mut s = UiScript::parse("hold W 2\nlook 90 10").unwrap();
         let w = stage::Held::Key(KeyCode::KeyW);
         assert_eq!(s.step(&list, t0), Ok(vec![Event::Hold(w, true)]));
+        // (A tick of the game reads the key: a hold goes up only after one has, 2026-12-24.)
+        s.game.reads += 1;
         assert_eq!(s.step(&list, t0 + Duration::from_secs(1)), Ok(vec![]));
         assert_eq!(
             s.step(&list, t0 + Duration::from_secs(2)),

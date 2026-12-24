@@ -353,7 +353,14 @@ impl App {
             self.input.move_input(self.sim.yaw)
         };
         self.input.just_pressed.clear();
-        self.sim.advance(&self.bsp, &input, frame_dt);
+        let steps = self.sim.advance(&self.bsp, &input, frame_dt);
+        // The steps that read the keys: a script's key is let go only after one did.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.scene.script_seen.reads += steps as u64;
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = steps;
         self.offline_sound(frame_dt);
         self.scene.entities.clear();
         self.scene.bodies.clear();
