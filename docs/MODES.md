@@ -636,7 +636,7 @@ Built as section 5 says, with these readings:
   with the nearby bodies); until 2026-10-08 it was drawn at the camera's yaw, so the
   frostweaver cast its shard facing away from the dummy while everyone else saw it turn. The tracer the client lets fly
   from the hand at the launch (the zone's bolt shows a round trip later) is led to the
-  target as the zone leads its bolt, within the ability's range and in sight; it flew
+  target as the zone leads its bolt, in sight and (since 2026-12-24) at any distance; it flew
   the look's way, the camera's in this mode, and the director saw the shard leave for
   the horizon. The zone's lead is taken from where the target was at the tick the
   attacker saw (the history's), as the forward step of PROTOCOL.md 7.4 spawns the bolt
