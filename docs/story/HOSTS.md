@@ -1,0 +1,284 @@
+# The hosts (story chapter 2, v0)
+
+Who lives in the world besides the people. STORY.md 8 is the list; this is each host with its
+reason to be here, what it wants, its seven ranks and its great names. It is the bridge
+between "the whole fantasy repertoire" (Josip, 2026-12-24) and this land: every archetype of
+the genre has a place in a host, and every host has a root in the land's history or folklore.
+
+Status (2026-12-24): v0, the director's. Names marked * are provisional until the research
+dossier (`research/03-myth-and-folk.md`, `research/04-archetypes.md`) has checked them.
+Croatian words are given with their marks; the words table gets the plain-letter form
+(Škrat is Skrat there).
+
+## 1. The rules of a host
+
+1. **Ranks, not levels.** A host has seven ranks, as the strategy games' armies do. A rank
+   says what it takes to fight one, never what number a character must have (PLAN.md 0).
+
+   | Rank | What it is | What it takes |
+   |---|---|---|
+   | I | one of a pack | Met three or more at a time. A newcomer with a squad wins. |
+   | II | a soldier | A fair fight, one against one, for a sworn character. |
+   | III | a soldier with an answer to find | A shield, a poison, a hiding place, wings: the wrong approach loses. |
+   | IV | a champion | A squad that works together. |
+   | V | a keeper | The lord of a camp or a small dungeon. The Warden is one. |
+   | VI | a lord | A dungeon's master: several people with their squads. |
+   | VII | an apex | A world's event: many parties. One or two exist of each. |
+
+2. **Nothing stands about.** A creature is at a post for a reason the land gives it: a camp,
+   a nest, a guard, a hunt. No rank I creature is scenery to be mown (PLAN.md 0, "no trash
+   mobs"); a pack is an encounter (COMPANIONS.md 9).
+3. **A creature is a body.** It is built as CONTENT.md 3.2 builds creatures: one of the four
+   frames, one or two elements, abilities from the table, a look of its own. A boss may be
+   drawn larger. What a rank means in health and might is the content's to set and measure.
+4. **A name says what one sees** (WORDS.md 2.13.8): the ordinary word for the archetype.
+   The land's own word for it is its lore, used by the people who live beside it.
+5. **Nobody else's names** (STORY.md 3, law 4). An orc is an orc because the word is a
+   thousand years old; no host, hero or place takes a name another game or book invented.
+
+## 2. The Crown's people (friendly)
+
+The kingdom. Chapter 5 (the realm) has its offices, kindreds and clergy.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | levy spearman | *kopljanik*: a free man with his own spear |
+| II | archer | *strijelac* |
+| III | swordsman | a man of a lord's *družina*, with a Frankish blade |
+| IV | monk, priest | a Latin monk or a Glagolite priest: the healers |
+| V | horseman | *konjanik*: the kingdom's pride |
+| VI | griffin rider | the cliff griffins of the north, flown by a few |
+| VII | the king's banner | the king, his standard and the men sworn to die round it |
+
+## 3. The Faithless
+
+*Nevjerni.* The men who killed the king, those who stood by, and everyone who has since
+found it easier to follow them than to swear. The oath turned on them: yellow as gold, their
+own Essence against them, and the earth will not take them. They hide their faces, and they
+take the stones so that nobody else can swear either. **Want:** that nobody be bound, so
+that nobody can judge them. **Where:** under Pomer, and a camp in every land.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | cutthroat | in the game |
+| II | sentinel | in the game |
+| III | shield-bearer; venomer | in the game |
+| IV | renegade captain | a **Gilded**: an oathbreaker who has stopped hiding it |
+| V | keeper | **the Warden**, in the game |
+| VI | traitor lord | one of **the Five Hands**: five men struck the king, one at each church's door |
+| VII | arch-traitor | **Nemir**\*, the First Hand. His name is the unmaking of the king's: *mir* is peace. |
+
+## 4. The Khagan's Horde
+
+*Obri.* The Avars held this land before the Coming and are remembered in the Slavic tongues
+as giants. Here they are that: a steppe horde of orcs and goblins under ogre lords, beaten by
+the Seven, broken by the Franks, never ended. **Want:** the land back. **Where:** the high
+ground of the north and a ruined ring-fort; raiding parties everywhere.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | goblin | *škrat*: thrall, thief, wolf-keeper |
+| II | orc | *ork*: the rank and file. The coast still frightens children with the Orko. |
+| III | wolf rider | an orc on a steppe wolf |
+| IV | shaman; troll | a *kam* who drums the storm; a troll kept for sieges |
+| V | ogre | an *Obar*, one of the true Obri |
+| VI | cyclops; warlord | a one-eyed stone-thrower; a *tudun*, the khagan's governor |
+| VII | behemoth; the khagan | the horde's great beast; **the Khagan**\* himself, asleep under the Ring |
+
+## 5. Nav, the Unresting
+
+The land's own dead since Nav was shut, and those who learned to command them. The Black
+School was a rumour before 1089: twelve go in, eleven come out. Now it has a field full of
+soldiers who cannot lie down. **Want:** the Knot undone altogether: a land with no oath has
+no dead and no living, only what its masters hold. **Where:** the Five Churches; every
+graveyard; the dead city.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | skeleton; the drowned | *kostur* |
+| II | walking dead | a *nemirnik*, one of the restless |
+| III | barrow-dead | the old kings of the hill-forts, older than the empire |
+| IV | vampire, werewolf | the *vukodlak*, who is both, as the word always meant |
+| V | wraith; dread rider | a *mora* that sits on sleepers; a dead horseman of the royal guard |
+| VI | lich | a master of the Black School, his name scraped out of the book of the living |
+| VII | bone dragon; the Dead Host | a dragon's bones made to fly; the army that musters on the field at night |
+
+## 6. The Pit
+
+*Bjesovi.* What the Black School called through the abyss to do what the dead could not.
+The school thinks it holds them. **Want:** out, all of them. **Where:** the Ponor's depths;
+wherever a master of the school has worked.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | imp | *bjes* |
+| II | hell-hound | *pakleni pas* |
+| III | horned demon | *rogati* |
+| IV | fire fiend | an *ognjeni*, a smith of the Pit |
+| V | demon knight | a tormentor in iron |
+| VI | pit lord | a prince of the abyss |
+| VII | arch-devil | **the Lame One**\* (*Hromi*): he limps since the fall, and he bargains |
+
+## 7. Dragonkind
+
+*Zmajevi.* The Deep One's own shape is a serpent, and the dragons are his kin. They keep
+accounts: every broken oath is a debt, and since 1089 a whole people is in debt. They are
+not the Black School's and they despise it. **Want:** what is owed. **Where:** the caves of
+the Ponor, the peaks, a lair in most lands.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | dragon-spawn | the blind white cave-newt: every shepherd knows it is a dragon's young |
+| II | drake | *zmajče* |
+| III | basilisk | *bazilisk*: hatched by a cock, kills with a look |
+| IV | wyvern | *pozoj* |
+| V | hydra | *aždaja*: many heads |
+| VI | dragon | *zmaj* |
+| VII | great dragon | six, one for each element: **Žeravac**\* (fire), **Studen**\* (frost), **Trnovita**\* (thorn), **Grmalj**\* (thunder), **Kamenjar**\* (stone), **Vihor**\* (wind) |
+
+## 8. The Green Court
+
+*Vile.* The fairy ladies of mountain, wood, water and cloud, and their people: the land's
+elves, who were here before any empire. They heal heroes, build towns in a night, and kill a
+man for seeing them dance. **Want:** to see whether men keep their word. Until then they
+help and harm by their own lights: the quest-givers a player trusts least and needs most.
+**Where:** Perun's Brow; a grove, a spring or a ring of stones in every land.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | sprite; wolf | a *vilinčić*; the wolves of the Wolf Shepherd |
+| II | satyr | a *silvan*, of the horned god the old empire prayed to here |
+| III | elf | a *vilenjak*: archer, tracker |
+| IV | centaur | *kentaur* |
+| V | unicorn; winged horse; tree-warden | *jednorog*; *krilati konj*; a walking oak |
+| VI | fairy lady | a *vila* |
+| VII | the fairy queen; the Old Oak | **the Vila of the Brow**\*; Perun's own tree, which walks when it must |
+
+## 9. The Stonefolk
+
+Dwarves under Quarry Hills, and their small kin. They cut the first stone for the Seven and
+were paid in a promise. They trade, they judge workmanship, and they make the thunder
+weapons that men can buy and cannot copy. **Want:** their price, and to be left alone.
+Mostly traders and quest-givers; their own outcasts, and what they dug into, are enemies.
+**Where:** Quarry Hills.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | kobold | a mine sprite that knocks before a fall |
+| II | gnome | a *malik*: red cap, clever hands |
+| III | dwarf | *patuljak*: miner, mason, shot with a thunder-pipe |
+| IV | dwarf smith | a rune-cutter of the forge |
+| V | gargoyle | a carved guard that wakes |
+| VI | golem | a stone giant with a word in its mouth |
+| VII | the Mountain King | **Tvrdan**\*, king under the hills |
+
+## 10. The Tower and the East
+
+Three kinds of learned stranger. The wandering wizards who finished the thirteenth school and
+ride dragons to drive the hail. The eastern emperor's artificers, whose throne room has
+bronze lions that roar. The Saracen binders of the south sea, who keep genies in brass.
+**Want:** knowledge, the old empire's secrets in Mirine, and, for the emperor, his province
+back. **Where:** Mirine; the Unsworn Shore; a tower.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | gremlin | a tower's vermin, good with locks |
+| II | apprentice | a *dijak*, a wandering scholar |
+| III | automaton | a bronze soldier of the eastern court |
+| IV | wizard | a *grabancijaš*: storm-driver, wyvern rider |
+| V | genie; efreet | bound in brass by a Saracen master |
+| VI | naga | a serpent-bodied guardian of an eastern treasury |
+| VII | titan | a bronze colossus of the old empire, still on its feet in Mirine |
+
+## 11. The Deep
+
+Under the karst there are more caves than anyone has walked. Their lords have always raided
+upward. **Want:** slaves, sun-things, and to be feared. **Where:** a way down in every land;
+the Ponor is their gate.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | cave-folk | *špiljar*: blind, many |
+| II | harpy | a cliff hag with wings |
+| III | evil eye | *urok*: the look that harms, grown a body |
+| IV | medusa | a snake-haired daughter of the old serpent-kings of this coast |
+| V | minotaur | *bikoglav* |
+| VI | manticore; dark elf lord | a *mrak*, of the vile who went under |
+| VII | the Lord of the Maze | the first bull-head, at the middle of the labyrinth |
+
+## 12. The Marsh-kin
+
+The tribes of the reeds, who were raiders when the Seven came and are raiders now. **Want:**
+cattle, captives, iron. **Where:** the Saltmarsh.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | great dragonfly | the "fairy's horse", grown to a hound's size |
+| II | dog-headed raider | a *psoglav*: one eye, iron teeth |
+| III | lizard-folk | a *gušter* with a bow |
+| IV | pack-lord | a psoglav chief |
+| V | marsh wyvern | |
+| VI | marsh hydra | the *aždaja* of the lagoon |
+| VII | the Bukavac | six legs, crooked horns, a voice like a storm: it comes out of the water at night |
+
+## 13. The Elements
+
+*Stihije.* Where a power's element runs wild, it walks: at a defiled stone, a burnt village, a
+lightning-struck oak. They serve nobody in the Trunk. **Where:** anywhere, briefly.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | sprite | a spark, a drop, a gust |
+| II–V | elemental | six kinds: ember, rime, thorn, storm, stone, wind |
+| VI | firebird | the *žar-ptica*: it burns and comes back |
+| VII | an element's prince | whatever answers when a great stone is broken |
+
+## 14. The Tide
+
+What the sea sends: its own creatures, and the men who live off it. The corsairs of the
+Unsworn Shore are people of the same tongue who never took the oath or the baptism.
+**Want:** ships, cargo, captives. **Where:** the Unsworn Shore, the Saltmarsh's sea side.
+
+| Rank | Archetype | Here |
+|---|---|---|
+| I | fish-folk | *glavoči*, "gobies": small, loud, many |
+| II | corsair | *gusar* |
+| III | siren | a sea-vila |
+| IV | drowned captain; sea-witch | |
+| V | sea serpent | |
+| VI | sea giant | |
+| VII | the kraken | *neman*: nobody has seen all of it |
+
+## 15. Beasts
+
+Wolf, bear, boar, lynx, the horned viper, the aurochs, the griffon vulture, the eagle, the
+bat and the spider of the caves, the shark. They belong to no host. A beast is met as a pack,
+a lair or a hunt, never as a field of them.
+
+## 16. How the hosts stand to each other
+
+| | Against | With |
+|---|---|---|
+| The Faithless | the Crown's people | Nav's masters, uneasily |
+| The Horde | everyone in the land | none; it hires marsh-kin |
+| Nav | the living | the Pit, which it thinks it owns |
+| The Pit | everything | nobody |
+| Dragonkind | oathbreakers first; Nav; the Pit | nobody; a dragon can be bargained with |
+| The Green Court | the Horde, Nav, the Pit, careless men | men who keep their word |
+| The Stonefolk | the Deep; whoever cheats them | whoever pays |
+| The Tower and the East | each other | whoever has what they want |
+| The Deep | the Stonefolk, the surface | none |
+| The Tide | ships | the corsairs trade with anyone |
+
+A player is therefore seldom the only one fighting a host. Where two meet, there is a third
+thing to do: watch, pick a side for an hour, or take what both are fighting over.
+
+## 17. Rejected
+
+- **Croatian folklore only.** It was the director's first plan; Josip widened it the same
+  day. The folklore stays as the local face and as creatures of its own.
+- **The neighbours as monster races.** Franks, Venetians, Greeks, Magyars and Saracens are
+  people, and their kings and envoys are met as people. Only the Avars became a host,
+  because the Slavic tongues themselves remember them as giants.
+- **Levels on creatures.** Ranks say what a fight asks for, and a rank I pack kills a
+  careless veteran.
