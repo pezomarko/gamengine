@@ -1,7 +1,8 @@
-//! The character's page (CLIENT.md 4.5): the body, its thirty points, its elements and
-//! what its hands bring, read, not edited (MATRIX.md 20, 2026-10-20: a build is set at
-//! creation and there is no trainer). The build editor here is the creation screen's
-//! (BODIES.md 6.7) and the game master's (GM.md 4), which wears any build at once.
+//! My character (CLIENT.md 4.5): one window of four tabs (`window`: the build, the gear,
+//! the skills, the journey), where an unbound character changes its points, its elements
+//! and its control style live (`link`, START.md 3.1). The build editor here is the
+//! creation screen's (BODIES.md 6.7) and the game master's (GM.md 4), which wears any
+//! build at once.
 
 use crate::id;
 #[cfg(not(target_arch = "wasm32"))]
@@ -12,7 +13,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::{ArchetypeFrame, Guard, Mode, MoveKind, Origin, Shape, Trigger, Verb};
 
 use crate::showcase;
-use crate::ui::{self, Canvas, Column, Id, Key, Rect, Ui};
+use crate::ui::{self, Canvas, Column, Id, Rect, Ui};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::ui::{ListEvent, RowMark};
 
@@ -25,8 +26,17 @@ mod kit;
 use kit::*;
 mod describe;
 pub use describe::*;
-mod page;
-pub use page::*;
+mod gear;
+mod journey;
+mod link;
+pub use link::BuildLink;
+mod me;
+mod skills;
+pub use skills::SkillCell;
+mod window;
+pub use window::{
+    GearEvents, GearFacts, HIGH, MyCharacter, SheetAction, SheetOut, SheetView, Tab, WIDE,
+};
 
 /// The editor's panel, in units: as wide as this where the frame allows (two columns:
 /// the body on the left, the kit's lists on the right, every ability in sight), else
@@ -45,4 +55,4 @@ const ATTR_ROW_EXTRA: f32 = 2.0;
 const ATTR_GAP: f32 = 2.0;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

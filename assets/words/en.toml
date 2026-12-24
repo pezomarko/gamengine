@@ -2210,7 +2210,7 @@ wait = "Wait for the answer to your last change."
 dead = "Not while you are dead."
 # the Journey tab (character/journey.rs)
 journey_done = "{n} of {max} done"
-journey_rule = "A stage is yours when a quarter of the damage, or the last blow, was yours."
+journey_rule = "This stage is yours when {pct} of the damage, or the last blow, is yours."
 show_way = "Show the way"
 map = "Journey map"
 

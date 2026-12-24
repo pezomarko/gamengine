@@ -315,7 +315,9 @@ mod tests {
         let first = more(Choice::of(&zone));
         link.change(first, &zone);
         assert_eq!(link.shown(&zone), first);
-        let sent = link.poll("brute", t0).expect("the first press is asked at once");
+        let sent = link
+            .poll("brute", t0)
+            .expect("the first press is asked at once");
         let BuildChoice::Body(choice) = &sent else {
             panic!("{sent:?}")
         };
@@ -382,7 +384,10 @@ mod tests {
         let late = Err("no answer yet: your build changes when it comes".to_string());
         assert!(link.answered(&late, &zone, t0 + Duration::from_secs(10)));
         assert_eq!(link.shown(&zone), wish);
-        assert_eq!(link.why_off(t0 + Duration::from_secs(11)), Some(w(W::UiMeWait)));
+        assert_eq!(
+            link.why_off(t0 + Duration::from_secs(11)),
+            Some(w(W::UiMeWait))
+        );
         assert_eq!(link.said(), Some((w(W::SaidBuildLateText), false)));
         link.change(more(wish), &zone);
         assert_eq!(link.poll("brute", t0 + Duration::from_secs(12)), None);
@@ -390,6 +395,7 @@ mod tests {
         link.applied();
         assert_eq!(link.why_off(t0 + Duration::from_secs(13)), None);
         assert!(link.poll("brute", t0 + Duration::from_secs(13)).is_some());
+        assert_eq!(link.shown(&zone), more(wish));
     }
 
     /// An answer to nothing this page asked (the arena's keys) is not its to say; a body
@@ -413,11 +419,15 @@ mod tests {
         link.applied();
         assert_eq!(link.shown(&zone), Choice::of(&zone));
         link.fought(t0);
-        assert_eq!(link.why_off(t0 + Duration::from_secs(14)), Some(w(W::BuildInFight)));
+        assert_eq!(
+            link.why_off(t0 + Duration::from_secs(14)),
+            Some(w(W::BuildInFight))
+        );
         assert_eq!(link.why_off(t0 + Duration::from_secs(16)), None);
         // An ask nobody answers is given up and said.
         link.change(wish, &zone);
-        link.poll("brute", t0 + Duration::from_secs(20)).expect("asked");
+        link.poll("brute", t0 + Duration::from_secs(20))
+            .expect("asked");
         link.tick(t0 + Duration::from_secs(36));
         assert_eq!(link.said(), Some((w(W::SaidNoAnswerText), true)));
         assert_eq!(link.shown(&zone), Choice::of(&zone));

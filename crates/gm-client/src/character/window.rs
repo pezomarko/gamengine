@@ -70,8 +70,6 @@ pub struct GearFacts<'a> {
     /// What the inventory last said (an answer, a refusal), and whether it is a refusal.
     pub said: Option<(&'a str, bool)>,
     pub looks: ItemLooks<'a>,
-    /// The inventory's window is up beside this one.
-    pub inventory_up: bool,
     /// There is an inventory to open (a hub's character).
     pub inventory: bool,
 }
@@ -98,11 +96,12 @@ pub struct SheetView<'a> {
     pub hands: Hands,
     pub cells: &'a [SkillCell],
     pub gear: GearFacts<'a>,
-    pub manifest: Option<&'a gm_model::manifest::Manifest>,
     /// The zone this is, by its key, and the stage the waypoint leads to with how far it
     /// is, in units, when the HUD knows.
     pub zone: &'a str,
     pub goal: Option<(&'a str, f32)>,
+    /// The HUD can lead to a stage ("Show the way").
+    pub ways: bool,
     /// The left edge of the inventory's window when it is up: this window stands beside
     /// it where the frame is wide enough, and under it where not.
     pub dock: Option<f32>,
@@ -116,11 +115,9 @@ impl SheetView<'_> {
 
     /// The body's name, as the table has it.
     pub(super) fn body_name(&self) -> &str {
-        self.build
-            .body_def(self.pack)
-            .map_or("", |body| {
-                gm_words::find("body", &body.key, "name").unwrap_or(body.name.as_str())
-            })
+        self.build.body_def(self.pack).map_or("", |body| {
+            gm_words::find("body", &body.key, "name").unwrap_or(body.name.as_str())
+        })
     }
 }
 
@@ -157,7 +154,7 @@ pub struct SheetOut {
 
 /// The window's own memory: the tab, and what is picked on each.
 #[derive(Default)]
-pub struct Sheet {
+pub struct MyCharacter {
     pub tab: Tab,
     /// The element whose words the Build tab shows (the last one pointed at).
     pub(super) element: Option<gm_core::matrix::Element>,
@@ -167,11 +164,11 @@ pub struct Sheet {
     pub(super) stage: Option<usize>,
 }
 
-impl Sheet {
-    pub fn on(tab: Tab) -> Sheet {
-        Sheet {
+impl MyCharacter {
+    pub fn on(tab: Tab) -> MyCharacter {
+        MyCharacter {
             tab,
-            ..Sheet::default()
+            ..MyCharacter::default()
         }
     }
 
@@ -205,7 +202,7 @@ impl Sheet {
         link: &mut BuildLink,
     ) -> SheetOut {
         link.tick(v.now);
-        let (rect, sight) = Sheet::place(ui, v.dock);
+        let (rect, sight) = MyCharacter::place(ui, v.dock);
         let mut out = SheetOut::default();
         match sight {
             Some(sight) => ui.clipped(sight, |ui| out = self.window(ui, rect, v, link)),
