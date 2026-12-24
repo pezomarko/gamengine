@@ -365,17 +365,15 @@ pub struct Scene {
     /// whose copies from the zone are not heard again (a row that names a set: SOUND.md 3).
     own_cast: Option<(u8, bool)>,
     own_areas: Vec<u8>,
-    /// The frame clock (`own`'s `now`), and when an own bolt's drawn flight last ended.
+    /// The frame clock (`own`'s `now`).
     now: f32,
-    landed_at: f32,
     /// The own body's statuses, as its prediction had them last frame.
     own_mask: Option<u32>,
-    /// When each body's area last landed (its first sample's tick, the zone's clock), and
-    /// the own body's (the frame clock: its words come as they come): a word of a hit that
-    /// near it is a body the area caught; later, a pulse of what it left (a Burn's, which is
-    /// P12's: heard by the row's `hit`, and none of her sets has one).
+    /// When each body's area last landed (its first sample's tick, the zone's clock; the own
+    /// body's copy too, which is not heard again): a word of a hit that near it is a body the
+    /// area caught; later, a pulse of what it left (a Burn's, which is P12's: heard by the
+    /// row's `hit`, and none of her sets has one).
     area_tick: HashMap<u32, u32>,
-    own_area_at: f32,
     /// Another body's words of a catching ability's hits that came before its area was read
     /// (a word is stamped a tick or a band before its tick's sample): held until the area
     /// lands within `CAUGHT_SECS` (`caught`) or that time is past (`hit`); and the newest
@@ -426,10 +424,8 @@ impl Scene {
             own_cast: None,
             own_areas: Vec::new(),
             now: 0.0,
-            landed_at: f32::NEG_INFINITY,
             own_mask: None,
             area_tick: HashMap::new(),
-            own_area_at: f32::NEG_INFINITY,
             held_words: Vec::new(),
             newest: 0,
             heard: Vec::new(),
@@ -456,7 +452,6 @@ impl Scene {
         self.own_areas.clear();
         self.own_mask = None;
         self.area_tick.clear();
-        self.own_area_at = f32::NEG_INFINITY;
         self.held_words.clear();
         self.heard.clear();
         self.kept.clear();
@@ -683,7 +678,7 @@ impl Scene {
             return false;
         }
         if self.book.verb(of) == Some(PROJECTILE) {
-            return self.now - self.landed_at < 1.0;
+            return true;
         }
         let Of::Kit(slot) = of else { return false };
         match self.own_areas.iter().position(|&a| a == slot) {
@@ -953,7 +948,6 @@ impl Scene {
                 }
                 Action::Area { ability, .. } => {
                     self.acted = Some(ability);
-                    self.own_area_at = now;
                     let beat = self.own_release(ability);
                     if beat == Beat::Release {
                         if self.own_areas.len() == SHOTS_KEPT {
@@ -1143,8 +1137,6 @@ impl Scene {
     /// which `Effects::fly` hands with each end); by the last shot's when that tick is no
     /// longer remembered.
     pub fn landed(&mut self, (at, shot): (Vec3, u32)) {
-        self.landed_at = self.now;
-        self.own_area_at = self.now;
         let beat = if self.beside_a_body(at) {
             Beat::ImpactBody
         } else {
@@ -1205,33 +1197,32 @@ impl Scene {
         };
         // A body an area caught (a row that names a set): its `caught`, at most as many as its
         // line says, the nearest (SOUND.md 3).
-        let landed = if self.own_id == Some(by) {
-            self.now - self.own_area_at < CAUGHT_SECS + 0.25
-        } else {
-            self.area_tick.get(&by).is_some_and(|&a| {
-                gm_core::sim::tick_delta(tick, a).abs() as f32 * self.dt <= CAUGHT_SECS
-            })
-        };
         let catches = self.book.named(of) && self.book.catches(of);
-        if catches && !landed && self.own_id != Some(by) {
-            // (Its area's sample may come a frame or three after the word: `caught_by`.)
+        if catches {
+            // Held until its area's sample is read (a word is stamped a tick or a band before
+            // its tick's sample; the own hand's comes as it comes, its area's copy a render
+            // delay later): `caught_by`, or a `hit` once that time is past.
             self.held_words.push((by, of, key, at, tick));
+            if let Some(&a) = self.area_tick.get(&by) {
+                self.caught_by(by, a);
+            }
             return;
         }
-        let beat = if landed && catches {
-            Beat::Caught
-        } else {
-            Beat::Hit
-        };
-        self.beat(rule, beat, of, Maker::First(MELEE), at, key, by);
+        self.beat(rule, Beat::Hit, of, Maker::First(MELEE), at, key, by);
     }
 
-    /// Another body's area landed at `tick`: the words held for it are the bodies it caught.
+    /// A body's area landed at `tick`: the words held for it are the bodies it caught. A
+    /// word of a bolt that bursts, stamped with its landing (within a band of two ticks), is
+    /// the bolt's own hit on the body it met, heard as its impact: none of its own.
     fn caught_by(&mut self, by: u32, tick: u32) {
         let window = (CAUGHT_SECS / self.dt) as i32;
         let words = std::mem::take(&mut self.held_words);
         for w in words {
-            if w.0 == by && gm_core::sim::tick_delta(w.4, tick).abs() <= window {
+            let apart = gm_core::sim::tick_delta(w.4, tick).abs();
+            if w.0 == by && apart <= 2 && self.book.bursts(w.1) {
+                continue;
+            }
+            if w.0 == by && apart <= window {
                 self.beat(
                     Rule::WordHit,
                     Beat::Caught,
