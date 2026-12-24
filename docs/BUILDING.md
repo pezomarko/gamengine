@@ -355,13 +355,13 @@ top of the script lists them, and whoever merges one takes its word out. A budge
 desk with more than two runnable threads a core is printed as LATE and fails nothing; on
 GitHub's runners (`GITHUB_ACTIONS` says so), or with `STRICT=1`, nothing excuses it.
 
-Since 2026-12-24 (GATE-2, after a review of what the gate could not see) four more play beside the
-three, each for something that three who play alone and pass never show:
+Since 2026-12-24 (GATE-2, after a review of what the gate could not see) others play beside the
+three (`--cases`, and `--bodies none --cases pair` plays one alone), each for something that three who play alone and pass never show:
 
 | Who | What it asks |
 |---|---|
 | `dasher` | somebody in a hurry is held at the room after its own stage, and nothing is on the books (START.md 5, "In order") |
-| `bystanders` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). The squad wins it, the Gate is not theirs, and the zone says why |
+| `stands`, `sips` | two who must not pass: one stands in the Gate's fight, one stands there and drinks its kits (`--behaviour stands`, `sips`). The squad wins it, the Gate is not theirs, and the zone says why |
 | `tester` | "test, then commit": a point, the element and the style changed at the rack (`--behaviour test`, `gm-bot/src/tester.rs`), on the hub's books, and worn again at the next login |
 | `pair` | two new characters in one dungeon, one a stage ahead: each held at its own stage, the Gate standing again for the one behind, both with all four at the end |
 

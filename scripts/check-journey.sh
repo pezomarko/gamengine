@@ -5,16 +5,17 @@
 # the bot, and the first one that broke is named.
 #
 #   scripts/check-journey.sh [--bodies soldier,huntress,elder | --bodies all] [--mode action|rpg|fps]
-#                            [--port P] [--seed N]
+#                            [--port P] [--seed N] [--cases "dasher stands sips tester pair"]
 #       --bodies: body keys of assets/content/bodies.toml (default soldier,huntress,elder: a melee
 #       body, one with a bow, and the weakest). They play side by side: a town for all, a dungeon each.
 #       --port: the first of the ports used (hub, town, arena, a dungeon a body and one each for
-#       the three below); default random. --mode: the control style (default: what each body is offered first).
+#       the others below); default random. --mode: the control style (default: what each body is offered first).
 #   Beside them, for what three who play alone and pass cannot show (the review of 2026-12-24, S-12):
 #     dasher      somebody in a hurry, who must get nowhere (START.md 5, "In order")
-#     bystanders  two who must not pass: one does nothing in the Gate's fight, one drinks its kits there
+#     stands, sips  two who must not pass: one does nothing in the Gate's fight, one drinks its kits there
 #     tester      "test, then commit" (START.md 3.1): a point, the element and the style changed at the rack
 #     pair        two new characters in ONE dungeon, one a stage behind the other: both end with all of it
+#   (--cases: these alone; with --bodies none a case plays by itself, for whoever works on it.)
 #   Needs GM_TEST_DATABASE_URL (a Postgres this run WIPES) and psql.
 #   Before it, offline (SKIP_TESTS=1 leaves it out): a starter of each of the eight bodies
 #   passes what the Gate and the Warden ask of its own hand in seven runs of eight.
@@ -32,20 +33,25 @@ WAITS="${WAITS-J5}"
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-BODIES=soldier,huntress,elder; MODE=(); PORT=$((20000 + RANDOM % 19000)); SEED=1
+BODIES=soldier,huntress,elder; CASES="dasher stands sips tester pair"; MODE=(); PORT=$((20000 + RANDOM % 19000)); SEED=1
 usage() { sed -n '2,20p' "$0"; exit 2; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --bodies) BODIES="${2:?--bodies needs body keys}"; shift ;;
     --mode) MODE=(--mode "${2:?--mode needs action, rpg or fps}"); shift ;;
     --port) PORT="${2:?--port needs a number}"; shift ;;
+    --cases) CASES="${2?--cases needs their names, or nothing}"; shift ;;
     --seed) SEED="${2:?--seed needs a number}"; shift ;;
     *) usage ;;
   esac
   shift
 done
 [[ "$BODIES" == all ]] && BODIES="$(sed -n '/^\[\[body\]\]/,/^$/s/^key = "\(.*\)"/\1/p' assets/content/bodies.toml | paste -sd,)"
+[[ "$BODIES" == none ]] && BODIES=""
 IFS=, read -ra BODY <<<"$BODIES"
+for case in $CASES; do
+  [[ " dasher stands sips tester pair " == *" $case "* ]] || { echo "check-journey: no case $case"; usage; }
+done
 : "${GM_TEST_DATABASE_URL:?needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
 command -v psql >/dev/null || { echo "check-journey: psql is needed (postgresql-client)"; exit 1; }
 BIN="${BIN:-target/release}"
@@ -53,6 +59,7 @@ budget() { awk -v key="$1" '/^\[/{s=$1} s=="[journey]" && $1==key {print $3; exi
 MAX_BLOW="$(budget max_first_blow_s)"; MAX_YARD="$(budget max_yard_s)"
 MAX_WARDEN="$(awk '/^\[/{s=$1} s=="[companions]" && $1=="max_clear_s" {print $3; exit}' budgets.toml)"
 TRIES="${TRIES:-$(budget dungeon_tries)}"; MAX_GOES="$(budget max_goes)"
+BYSTANDER_LIMIT="$(budget bystander_limit_s)"
 # A machine that is this run's alone: GitHub says so of its runners (GITHUB_ACTIONS, always
 # set there and nowhere else); on another quiet one say STRICT=1.
 STRICT="${STRICT:-${GITHUB_ACTIONS:+1}}"
@@ -378,25 +385,25 @@ dasher() { # DUNGEON-PORT
 # ---- two who must not pass ----
 # START.md 5: a step is not cleared for somebody who does nothing. One walks into the Gate's
 # fight and stands there; one stands there and drinks its kits (until 2026-12-24 two kits
-# made a tank of it). The squad wins the fight; the Gate is not theirs, and they are told why.
+# made a tank of it). The squad wins the fight; the Gate is not its, and it is told why.
 # (Offline the same is measured for four manners and all the rooms: gm-ai dungeon.rs.)
-bystanders() { # DUNGEON-PORT
-  local book=bystanders who line why kits
-  : >"$tmp/$book.steps"; echo 1 >"$tmp/$book.tries"
-  dungeon "$book" "$1" || { check "$book" "their dungeon comes up" "" 0 "it did not"; closed "$book"; return; }
-  for who in stands sips; do
-    made "$who" soldier "$book" || continue
-    enter "$who" gate --zone "dungeon-$book" --secs 180 --behaviour "$who" --seed "$SEED" || true
-    line="$(raid "$who" gate)"
-    check "$book" "one who $who: its squad wins the Gate's fight" "" "$(among gate "$(field "$line" cleared)")" "cleared $(field "$line" cleared)"
-    check "$book" "one who $who: the Gate is not its" "" "$(is "$(passes "$who")" yard)" "on the books: $(passes "$who")"
-    why="$(plain "$tmp/$who-gate.log" | sed -n 's/.* trial=gate passed=false .* detail=\(.*\)$/\1/p' | sed -n 1p)"
-    check "$book" "one who $who: is told why" "" "$(some "$why" "")" "${why:-nothing}"
-    check "$book" "one who $who: is paid nothing" "" "$(is "$(coin "$who")" 0)" "$(coin "$who") silver"
-  done
-  kits="$(holds sips "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")"
-  check "$book" "one who sips: did drink" "" "$([[ "$kits" -lt 3 ]] && echo 1 || echo 0)" "$kits kits left of 3"
-  closed "$book"
+bystander() { # stands | sips, DUNGEON-PORT
+  local body=$1 why kits
+  : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
+  dungeon "$body" "$2" || { check "$body" "its dungeon comes up" "" 0 "it did not"; closed "$body"; return; }
+  made "$body" soldier "$body" || { closed "$body"; return; }
+  # (It leaves when it is judged. A squad alone loses that fight now and then, and begins it again.)
+  enter "$body" gate --zone "dungeon-$body" --secs "$BYSTANDER_LIMIT" --behaviour "$body" --seed "$SEED" || true
+  check "$body" "its squad wins the Gate's fight" "" "$(among gate "$(field "$(raid "$body" gate)" cleared)")" "cleared $(field "$(raid "$body" gate)" cleared)"
+  check "$body" "the Gate is not its" "" "$(is "$(passes "$body")" yard)" "on the books: $(passes "$body")"
+  why="$(plain "$tmp/$body-gate.log" | sed -n 's/.* trial=gate passed=false .* detail=\(.*\)$/\1/p' | sed -n 1p)"
+  check "$body" "it is told why" "" "$(some "$why" "")" "${why:-nothing}"
+  check "$body" "it is paid nothing" "" "$(is "$(coin "$body")" 0)" "$(coin "$body") silver"
+  if [[ "$body" == sips ]]; then
+    kits="$(holds sips "coalesce(sum(i.quantity), 0)" "and i.template = 'kit'")"
+    check "$body" "it did drink" "" "$([[ "$kits" -lt 3 ]] && echo 1 || echo 0)" "$kits kits left of 3"
+  fi
+  closed "$body"
 }
 
 # ---- test, then commit ----
@@ -494,14 +501,18 @@ for i in "${!BODY[@]}"; do
   plays+=("$!")
 done
 next=$((PORT + 3 + ${#BODY[@]}))
-(set +e; dasher "$next") & plays+=("$!")
-(set +e; bystanders $((next + 1))) & plays+=("$!")
-(set +e; pair $((next + 2))) & plays+=("$!")
-(set +e; tester) & plays+=("$!")
+for case in $CASES; do
+  case "$case" in
+    dasher | pair) (set +e; "$case" "$next") & ;;
+    stands | sips) (set +e; bystander "$case" "$next") & ;;
+    tester) (set +e; tester) & ;;
+  esac
+  plays+=("$!"); next=$((next + 1))
+done
 for p in "${plays[@]}"; do wait "$p" || true; done
 
 # ---- what came of it ----
-for body in "${BODY[@]}" dasher bystanders tester pair; do
+for body in "${BODY[@]}" $CASES; do
   # A book nobody wrote, or that ends before its last step, is a failure and not a silence.
   [[ -f "$tmp/$body.steps" ]] || : >"$tmp/$body.steps"
   ended="$(grep -c '^END' "$tmp/$body.steps" || true)"; steps="$(grep -vc '^END' "$tmp/$body.steps" || true)"
