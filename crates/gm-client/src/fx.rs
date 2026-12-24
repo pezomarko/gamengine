@@ -458,6 +458,10 @@ struct Tracer {
     /// Bodies it went through.
     through: Vec<u32>,
     over: bool,
+    /// Its end is where it met something: a wall or a body in this picture, or what the
+    /// zone's bolt met before its time was up (`heard`); and whether that was heard yet.
+    met: bool,
+    sounded: bool,
 }
 
 impl Tracer {
@@ -471,8 +475,18 @@ impl Tracer {
             bent: 0.0,
             through: Vec::new(),
             over: false,
+            met: false,
+            sounded: false,
             shot,
         }
+    }
+
+    /// Where its drawn flight ended on something, the first time this is asked after it
+    /// did: its impact (FEEL.md 3.4).
+    fn landed(&mut self) -> Option<Vec3> {
+        let first = self.met && !self.sounded;
+        self.sounded |= first;
+        first.then_some(self.pos)
     }
 
     fn at(&self, age: f32) -> Vec3 {
@@ -493,15 +507,23 @@ impl Tracer {
     }
 
     /// `dt` on: along its way until the first wall or body that stops it, where it is drawn
-    /// once more; the frame after that it is over.
-    fn fly(&mut self, dt: f32, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) {
+    /// once more; the frame after that it is over. Returns where its drawn flight ended
+    /// this frame, when it ended on something (`landed`): the frame it is drawn at its end,
+    /// or, when the zone's word of its end came after the drawn bolt had passed that place,
+    /// the frame it is no longer drawn.
+    fn fly(
+        &mut self,
+        dt: f32,
+        world: &dyn CollisionWorld,
+        bodies: &[(u32, Capsule)],
+    ) -> Option<Vec3> {
         if self.id.is_none() && self.age > UNHEARD_SECS {
             self.end = self.end.min(self.age);
         }
         self.over |= self.age >= self.end;
         self.age += dt;
         if self.over {
-            return;
+            return self.landed();
         }
         if self.id.is_some() {
             self.bent = (self.bent + dt / BEND_SECS).min(1.0);
@@ -529,6 +551,12 @@ impl Tracer {
         self.pos = was.lerp(next, stop);
         if stop < 1.0 {
             self.end = self.age;
+            self.met = true;
+        }
+        if self.age >= self.end {
+            self.landed()
+        } else {
+            None
         }
     }
 }
@@ -552,8 +580,7 @@ pub enum Blow {
     SeenHealed,
 }
 
-/// A number in the air: what a blow did, where, and for how long now (less than nothing:
-/// the bolt that did it is not there yet).
+/// A number in the air: what a blow did, where, and for how long now.
 struct Number {
     at: Vec3,
     amount: u32,
@@ -612,6 +639,104 @@ pub const BOLT: Rgba = [1.0, 0.72, 0.25, 1.0];
 const HARM: Rgba = [1.0, 0.5, 0.12, 1.0];
 const HELP: Rgba = [0.25, 0.9, 0.45, 1.0];
 
+/// A word of the zone's about a blow (FEEL.md 3.5), kept from its arrival until it is
+/// shown: what it says, whose hand or Regen it was (0: the world's), and its stamp, the
+/// newest snapshot tick when it came (`Told::due` says when it is shown).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Word {
+    pub stamp: u32,
+    pub by: u32,
+    pub said: Said,
+}
+
+/// What a word of the zone's says.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Said {
+    /// A blow took `amount` off `on`'s health where it landed (`at`), after its block took
+    /// `absorbed`; `matchup` as `Pop::matchup`; `killed`: it was the death blow.
+    Hit {
+        on: u32,
+        at: Vec3,
+        amount: u32,
+        absorbed: u32,
+        matchup: Option<bool>,
+        killed: bool,
+    },
+    /// A Regen gave `on` back `amount`.
+    Healed { on: u32, amount: u32 },
+    /// The own parry turned `by`'s blow (`MomentKind::Parried`).
+    Parried,
+}
+
+/// The words told and not shown yet, in the order they came.
+#[derive(Default)]
+pub struct Told {
+    words: Vec<Word>,
+}
+
+/// The most words kept: many times a render delay's worth of a crowded arena's blows.
+const TOLD_MAX: usize = 256;
+
+impl Told {
+    pub fn push(&mut self, word: Word) {
+        if self.words.len() == TOLD_MAX {
+            self.words.remove(0);
+        }
+        self.words.push(word);
+    }
+
+    /// The zone says `victim` died: the last hit told on it was its death blow, whose sound
+    /// is the death's (SOUND.md 3).
+    pub fn killed(&mut self, victim: u32) {
+        let last = self.words.iter_mut().rev().find_map(|w| match &mut w.said {
+            Said::Hit { on, killed, .. } if *on == victim => Some(killed),
+            _ => None,
+        });
+        if let Some(killed) = last {
+            *killed = true;
+        }
+    }
+
+    /// Nothing told is shown any more (a zone left).
+    pub fn clear(&mut self) {
+        self.words.clear();
+    }
+
+    /// The words due at render tick `t`, taken out in the order they came (FEEL.md 3.5):
+    /// a word is due when the render tick has reached its stamp, and a blow of another's
+    /// hand no sooner than its striker's drawn strike: while `stance` (the drawn stance
+    /// of a body in the frame, by its id) has its striker winding up, it waits, at most
+    /// `hold` ticks past its stamp (a far band's interval: the strike's sample comes up to
+    /// that much after the swing's tick). The own hand's blow (`me`'s) is due as it comes,
+    /// the own swing being drawn in the present (FEEL.md 9), save one whose own bolt is
+    /// drawn still `inbound` to where it landed.
+    pub fn due(
+        &mut self,
+        t: f32,
+        me: u32,
+        hold: u32,
+        stance: impl Fn(u32) -> Option<u8>,
+        inbound: impl Fn(Vec3) -> bool,
+    ) -> Vec<Word> {
+        let mut due = Vec::new();
+        self.words.retain(|w| {
+            let now = match w.said {
+                Said::Hit { at, .. } if w.by == me => !inbound(at),
+                _ => {
+                    let winding = stance(w.by) == Some(anim::WINDUP)
+                        && t < w.stamp.saturating_add(hold) as f32;
+                    t >= w.stamp as f32 && !winding
+                }
+            };
+            if now {
+                due.push(*w);
+            }
+            !now
+        });
+        due
+    }
+}
+
 /// The fight's effects between frames: what was seen of each body, and what is still in
 /// the air.
 #[derive(Default)]
@@ -632,6 +757,11 @@ pub struct Effects {
     dt: f32,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
     pub own_hurt: f32,
+    /// Sparks and slashes made so far: what the strike test counts.
+    #[cfg(test)]
+    pub(crate) sparked: u32,
+    #[cfg(test)]
+    pub(crate) slashed: u32,
 }
 
 impl Effects {
@@ -669,8 +799,18 @@ impl Effects {
         self.own_hurt = (self.own_hurt - dt * 3.0).max(0.0);
     }
 
-    /// A number over a body's head: the own hurts and healings come from the own health
-    /// (`fighter`), what the own hand dealt from the zone's word of it (`hit`).
+    /// A spark where a blow landed, for `SPARK_SECS`: one a blow (FEEL.md 3.5).
+    fn spark(&mut self, at: Vec3) {
+        self.sparks.push(Spark { at, age: 0.0 });
+        #[cfg(test)]
+        {
+            self.sparked += 1;
+        }
+    }
+
+    /// A number over a body's head: the own healings come from the own health
+    /// (`fighter`), every blow's number from the zone's word of it (`hit`, `seen_hit`,
+    /// `taken`).
     fn number(&mut self, at: Vec3, amount: u32, blow: Blow) {
         self.numbers.push(Number {
             at,
@@ -681,22 +821,36 @@ impl Effects {
         });
     }
 
-    /// The zone says the own hand landed a blow on the body whose head is at `head`:
-    /// `amount` came off its health after its block took `absorbed`.
-    /// `matchup`: how the blow's element met the body's (`Pop::matchup`).
-    pub fn hit(&mut self, at: Vec3, amount: u32, absorbed: u32, matchup: Option<bool>) {
-        // Since LOOK.md 13.11 `at` is where the blow landed, not the head: the number
-        // floats from the wound, and a spark marks it. The zone says so before the own bolt
-        // is drawn there (13.8): both wait for it.
-        let wait = self.tracers.iter().find_map(|t| t.until(at)).unwrap_or(0.0);
-        self.sparks.push(Spark { at, age: -wait });
+    /// The zone's word that the own hand landed a blow on the body `key`, now due
+    /// (FEEL.md 3.5): `amount` came off its health where it landed (`at`) after its
+    /// block took `absorbed`. The spark there, the body lit when it lost health, the number
+    /// from the wound (LOOK.md 13.11) in gold, or "Blocked". `matchup`: how the blow's
+    /// element met the body's (`Pop::matchup`).
+    pub fn hit(&mut self, at: Vec3, key: u32, amount: u32, absorbed: u32, matchup: Option<bool>) {
+        self.spark(at);
+        if amount > 0 {
+            self.flashes.insert(key, 1.0);
+        }
         let blocked = amount == 0 && absorbed > 0;
         let blow = if blocked { Blow::Blocked } else { Blow::Dealt };
         self.number(at, amount, blow);
         if let Some(n) = self.numbers.last_mut() {
-            n.age = -wait;
             n.matchup = matchup.filter(|_| !blocked);
         }
+    }
+
+    /// The zone's word of a blow on the own body, now due (FEEL.md 3.5): `amount` off its
+    /// health. The spark at its chest, the body lit, the frame's edge red for a third of a
+    /// second, the number lost over its head (LOOK.md 13.8). A blow all blocked shows
+    /// nothing, as the health that did not fall showed nothing.
+    pub fn taken(&mut self, chest: Vec3, head: Vec3, amount: u32) {
+        if amount == 0 {
+            return;
+        }
+        self.spark(chest);
+        self.flashes.insert(crate::avatars::OWN, 1.0);
+        self.own_hurt = 1.0;
+        self.number(head, amount, Blow::Taken);
     }
 
     /// The zone says a bullet met the world at `at`, a surface facing `normal`: a dark
@@ -712,12 +866,15 @@ impl Effects {
         });
     }
 
-    /// The zone says another's hand landed on another body at `at`, `amount` off its
-    /// health: a small number there (LOOK.md 13.13), and the spark. A blow all blocked
-    /// says nothing; the fight is somebody else's.
-    pub fn seen_hit(&mut self, at: Vec3, amount: u32) {
-        self.sparks.push(Spark { at, age: 0.0 });
+    /// The zone's word that another's hand landed on another body, `key`, now due
+    /// (FEEL.md 3.5): `amount` off its health at `at`. The spark there, the body lit when
+    /// it lost health, whether or not this client knows its health, and a small number
+    /// (LOOK.md 13.13). A blow all blocked has its spark alone; the fight is somebody
+    /// else's.
+    pub fn seen_hit(&mut self, at: Vec3, key: u32, amount: u32) {
+        self.spark(at);
         if amount > 0 {
+            self.flashes.insert(key, 1.0);
             self.number(at, amount, Blow::Seen);
         }
     }
@@ -736,7 +893,6 @@ impl Effects {
     pub fn numbers(&self) -> Vec<Pop> {
         self.numbers
             .iter()
-            .filter(|n| n.age >= 0.0)
             .map(|n| {
                 let t = (n.age / NUMBER_SECS).clamp(0.0, 1.0);
                 let left = ((NUMBER_SECS - n.age) / NUMBER_FADE).clamp(0.0, 1.0);
@@ -766,7 +922,10 @@ impl Effects {
     }
 
     /// One body of the frame: its windup is drawn on the floor as it fills, a swing that
-    /// begins leaves its slash, a drop of its health a spark.
+    /// begins leaves its slash, the own health going up its number. A fall of its health
+    /// shows nothing of its own: every loss of health is told as a `Hit`, and the zone's
+    /// word of it shows it, on the drawn blow, once (FEEL.md 3.5: `hit`, `seen_hit`,
+    /// `taken`).
     pub fn fighter(&mut self, f: &Fighter, mesh: &mut FxMesh) {
         let (frame, dt) = (self.frame, self.dt);
         let seen = self.seen.entry(f.key).or_insert(Seen {
@@ -776,6 +935,12 @@ impl Effects {
             frame,
         });
         let entered = seen.anim != f.anim || seen.frame + 1 < frame;
+        // Drawn in its wind-up the frame before and in its recovery now, a blow struck in
+        // between: its swing was shorter than a frame, or than its band's interval, so no
+        // frame drew it. It is a swing that begins, as the sound hears it (SOUND.md 3): its
+        // slash is made on the frame its clip passes the strike (FEEL.md 3.2).
+        let unseen_swing =
+            seen.frame + 1 == frame && seen.anim == anim::WINDUP && f.anim == anim::RECOVER;
         if entered {
             seen.anim = f.anim;
             seen.since = 0.0;
@@ -783,30 +948,8 @@ impl Effects {
             seen.since += dt;
         }
         seen.frame = frame;
-        // Hit: the health the frame knows went down. The own body says by how much; a
-        // body hit by the own hand has the zone's word (`hit`), and a body hit by
-        // another's shows the spark alone.
         // (The own body has no name over its head to clear; its numbers start lower.)
         let over_head = f.feet + Vec3::Z * (f.chest + 26.0);
-        if let (Some(was), Some(now)) = (seen.health, f.health)
-            && now < was
-        {
-            self.sparks.push(Spark {
-                at: f.feet + Vec3::Z * f.chest,
-                age: 0.0,
-            });
-            self.flashes.insert(f.key, 1.0);
-            if f.side == Side::Own {
-                self.own_hurt = 1.0;
-                self.numbers.push(Number {
-                    at: over_head,
-                    amount: (was - now) as u32,
-                    blow: Blow::Taken,
-                    age: 0.0,
-                    matchup: None,
-                });
-            }
-        }
         // Healed: the own health went up, from a body that was alive (a respawn is not a
         // healing).
         if let (Some(was), Some(now)) = (seen.health, f.health)
@@ -829,14 +972,20 @@ impl Effects {
                 let filled = (seen.since / swing.windup.max(0.02)).clamp(0.0, 1.0);
                 wedge_on_the_floor(mesh, f.feet, f.yaw, &swing, f.side, filled, 1.0);
             }
-            anim::SWING if entered => self.slashes.push(Slash {
-                centre: f.feet,
-                chest: f.chest,
-                yaw: f.yaw,
-                swing,
-                side: f.side,
-                age: 0.0,
-            }),
+            _ if (f.anim == anim::SWING && entered) || unseen_swing => {
+                self.slashes.push(Slash {
+                    centre: f.feet,
+                    chest: f.chest,
+                    yaw: f.yaw,
+                    swing,
+                    side: f.side,
+                    age: 0.0,
+                });
+                #[cfg(test)]
+                {
+                    self.slashed += 1;
+                }
+            }
             _ => {}
         }
     }
@@ -868,15 +1017,31 @@ impl Effects {
     }
 
     /// The own bolts in the air fly on by this frame's time, among the bodies as drawn.
-    pub fn fly(&mut self, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) {
-        for t in &mut self.tracers {
-            t.fly(self.dt, world, bodies);
-        }
+    /// Returns where the drawn flights that ended on the world or on a body this frame
+    /// ended: the own bolts' impacts, heard there and then (FEEL.md 3.4).
+    pub fn fly(&mut self, world: &dyn CollisionWorld, bodies: &[(u32, Capsule)]) -> Vec<Vec3> {
+        let dt = self.dt;
+        self.tracers
+            .iter_mut()
+            .filter_map(|t| t.fly(dt, world, bodies))
+            .collect()
     }
 
     /// Whether an own bolt is in the air, or was a moment ago.
     pub fn flying(&self) -> bool {
         !self.tracers.is_empty()
+    }
+
+    /// The own bolts this frame draws: what the strike test asks of the drawn flight.
+    #[cfg(test)]
+    pub(crate) fn bolts_drawn(&self) -> usize {
+        self.tracers.iter().filter(|t| !t.over).count()
+    }
+
+    /// Whether an own bolt drawn from the hand is still on its way to `at` (LOOK.md 13.8:
+    /// the zone's word of a bolt's hit comes before the drawn bolt is there).
+    pub fn inbound(&self, at: Vec3) -> bool {
+        self.tracers.iter().any(|t| t.until(at).is_some())
     }
 
     /// Whether the own bolt let go at client tick `tick` is drawn from the hand (or was).
@@ -912,8 +1077,15 @@ impl Effects {
                 t.bend = aside - aside.project_onto(t.shot.vel);
             }
         }
+        // Gone short of its time (half a tick of slack: the zone's bolt flies its lifetime
+        // whole, its forward step included): it met something there, which this client's
+        // picture may not have.
         if let Some((last, more)) = gone {
-            t.end = t.end.min(t.time_to(last) + more);
+            let stopped = t.time_to(last) + more;
+            if stopped < t.end {
+                t.end = stopped;
+                t.met |= stopped < t.shot.life - more * 0.5;
+            }
         }
     }
 
@@ -1010,7 +1182,7 @@ impl Effects {
                 (fade(white, along(u) * 0.9), fade(ink, 0.0))
             });
         }
-        for s in self.sparks.iter().filter(|s| s.age >= 0.0) {
+        for s in &self.sparks {
             let t = s.age / SPARK_SECS;
             let r = 6.0 + 22.0 * t;
             mesh.glint(s.at, 9.0 * (1.0 - t) + 3.0, eye, [1.0, 1.0, 0.9, 1.0 - t]);
@@ -1302,23 +1474,138 @@ mod tests {
         assert_eq!(fx.slashes.len(), 1);
     }
 
+    /// FEEL.md 3.5: a blow's word lights the body it took health from, whether or not its
+    /// health is known, with one spark where it landed; the fall of a known health shows
+    /// nothing of its own, the own body's neither; a blow all blocked lights nothing.
     #[test]
-    fn a_body_whose_health_drops_sparks_and_is_lit() {
+    fn a_struck_body_is_lit_by_the_word_and_its_health_shows_nothing_more() {
         let mut fx = Effects::default();
         frame(&mut fx, &body(anim::IDLE, Some(100)), 0.016);
-        assert_eq!(fx.flash(7), 0.0);
-        let drawn = frame(&mut fx, &body(anim::IDLE, Some(80)), 0.016);
-        assert!(!drawn.is_empty());
-        assert_eq!(fx.flash(7), 1.0);
-        assert_eq!(fx.own_hurt, 0.0, "it was not the own body");
-        // Healing is no hit; neither is a health that stops being told.
-        frame(&mut fx, &body(anim::IDLE, Some(95)), 0.5);
-        frame(&mut fx, &body(anim::IDLE, None), 0.5);
-        assert!(frame(&mut fx, &body(anim::IDLE, Some(60)), 0.5).is_empty());
+        assert!(frame(&mut fx, &body(anim::IDLE, Some(80)), 0.016).is_empty());
+        assert_eq!((fx.flash(7), fx.sparked), (0.0, 0), "the health alone");
         let mut own = body(anim::IDLE, Some(50));
         own.side = Side::Own;
         frame(&mut fx, &own, 0.016);
-        assert_eq!(fx.own_hurt, 1.0);
+        frame(
+            &mut fx,
+            &Fighter {
+                health: Some(30),
+                ..own
+            },
+            0.016,
+        );
+        assert_eq!((fx.own_hurt, fx.sparked), (0.0, 0), "the own health alone");
+        // The words: another's blow on a stranger, the own hand's, a blow on the own body.
+        fx.begin(0.016);
+        fx.seen_hit(Vec3::new(100.0, 50.0, 30.0), 8, 12);
+        fx.hit(Vec3::new(100.0, 50.0, 30.0), 7, 20, 0, None);
+        fx.taken(Vec3::ZERO, Vec3::Z * 26.0, 5);
+        assert_eq!((fx.flash(8), fx.flash(7)), (1.0, 1.0));
+        assert_eq!((fx.flash(crate::avatars::OWN), fx.own_hurt), (1.0, 1.0));
+        assert_eq!(fx.sparked, 3, "one a blow");
+        // All blocked: the spark (and the own hand's "Blocked"), nobody lit.
+        fx.begin(0.5);
+        fx.seen_hit(Vec3::ZERO, 9, 0);
+        fx.hit(Vec3::ZERO, 10, 0, 14, None);
+        fx.taken(Vec3::ZERO, Vec3::Z * 26.0, 0);
+        assert_eq!((fx.flash(9), fx.flash(10), fx.sparked), (0.0, 0.0, 5));
+    }
+
+    /// FEEL.md 3.5: when the zone's words are due. Another's blow: when the render tick has
+    /// reached its stamp, and not while its striker is drawn winding up, for at most a band
+    /// interval past the stamp; the own hand's as it comes, unless the own bolt is drawn on
+    /// its way there; a healing and a parry at their stamps.
+    #[test]
+    fn the_words_are_due_on_the_drawn_blow() {
+        let me = 1;
+        let hit = |stamp: u32, by: u32| Word {
+            stamp,
+            by,
+            said: Said::Hit {
+                on: 5,
+                at: Vec3::ZERO,
+                amount: 3,
+                absorbed: 0,
+                matchup: None,
+                killed: false,
+            },
+        };
+        let due = |told: &mut Told, t: f32, winding: bool, inbound: bool| {
+            let stance =
+                |id: u32| (id == 4).then_some(if winding { anim::WINDUP } else { anim::SWING });
+            told.due(t, me, 6, stance, |_| inbound).len()
+        };
+        let mut told = Told::default();
+        told.push(hit(100, 4));
+        assert_eq!(
+            due(&mut told, 99.9, false, false),
+            0,
+            "not before the stamp"
+        );
+        assert_eq!(
+            due(&mut told, 100.0, true, false),
+            0,
+            "its striker winds up"
+        );
+        assert_eq!(due(&mut told, 105.9, true, false), 0);
+        assert_eq!(
+            due(&mut told, 106.0, true, false),
+            1,
+            "a band interval at most"
+        );
+        told.push(hit(100, 4));
+        assert_eq!(
+            due(&mut told, 101.0, false, false),
+            1,
+            "the strike is drawn"
+        );
+        // A striker not in the frame (or the world) holds nothing.
+        told.push(hit(100, 3));
+        assert_eq!(due(&mut told, 100.0, true, false), 1);
+        // The own hand's: as it comes, and once the own bolt is there.
+        told.push(hit(100, me));
+        assert_eq!(
+            due(&mut told, 94.0, false, true),
+            0,
+            "the bolt is on its way"
+        );
+        assert_eq!(due(&mut told, 94.0, false, false), 1);
+        // A healing and a parry: at their stamps, in the order they came.
+        told.push(Word {
+            stamp: 100,
+            by: me,
+            said: Said::Healed { on: 5, amount: 4 },
+        });
+        told.push(Word {
+            stamp: 101,
+            by: 4,
+            said: Said::Parried,
+        });
+        assert_eq!(due(&mut told, 99.0, false, false), 0);
+        let both = told.due(101.0, me, 6, |_| None, |_| false);
+        assert!(matches!(
+            both[..],
+            [
+                Word {
+                    said: Said::Healed { .. },
+                    ..
+                },
+                Word {
+                    said: Said::Parried,
+                    ..
+                }
+            ]
+        ));
+        // The death blow is the last hit told on the body.
+        told.push(hit(110, 4));
+        told.push(hit(111, 4));
+        told.killed(5);
+        let killed: Vec<bool> = told
+            .due(120.0, me, 6, |_| None, |_| false)
+            .iter()
+            .map(|w| matches!(w.said, Said::Hit { killed: true, .. }))
+            .collect();
+        assert_eq!(killed, [false, true]);
     }
 
     #[test]
@@ -1478,22 +1765,93 @@ mod tests {
         assert!((frames.last().unwrap().1[0].x - 240.0).abs() < 1.0);
     }
 
-    /// The zone's word of a hit comes before the own bolt is drawn at the wound: the number
-    /// and the spark wait for it. A blow of another kind is said at once.
+    /// FEEL.md 3.4: the drawn bolt says where its flight ended on something, on the frame
+    /// it is drawn there, once: a body (or a wall) in this picture, or where the zone's bolt
+    /// stopped short of its time though nothing is there here; not where its time ran out.
+    #[test]
+    fn the_own_bolt_says_where_it_landed() {
+        let body = Capsule {
+            a: Vec3::new(300.0, 0.0, 16.0),
+            b: Vec3::new(300.0, 0.0, 56.0),
+            radius: 16.0,
+        };
+        let ends = |bodies: &[(u32, Capsule)], told: &dyn Fn(&mut Effects, f32)| {
+            let world = gm_core::collide::BoxWorld::floor();
+            let mut fx = Effects::default();
+            fx.launch(Shot {
+                pierce: 0,
+                ..slash()
+            });
+            let mut ends = Vec::new();
+            for n in 1..120 {
+                fx.begin(1.0 / 60.0);
+                told(&mut fx, n as f32 / 60.0);
+                for at in fx.fly(&world, bodies) {
+                    ends.push((at, fx.bolts_drawn()));
+                }
+            }
+            ends
+        };
+        // A body: once, at its near side, its own size before it, drawn there that frame.
+        let e = ends(&[(3, body)], &|_, _| {});
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!((e[0].0.x - 272.0).abs() < 1.0 && e[0].1 == 1, "{e:?}");
+        // Its time up in the air: nothing.
+        assert!(ends(&[], &|_, _| {}).is_empty());
+        // The zone's bolt stopped at 240, short of its time: there.
+        let last = Vec3::new(240.0, 0.0, 40.0);
+        let e = ends(&[], &|fx, now| {
+            if now > 0.1 {
+                fx.heard(7, 31, last, Some((last, 0.0)));
+            }
+        });
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!((e[0].0.x - 240.0).abs() < 1.0 && e[0].1 == 1, "{e:?}");
+        // The zone's bolt flew its whole time: nothing.
+        let whole = Vec3::new(480.0, 0.0, 40.0);
+        let e = ends(&[], &|fx, now| {
+            if now > 0.1 {
+                fx.heard(7, 31, whole, Some((whole, 0.0)));
+            }
+        });
+        assert!(e.is_empty(), "{e:?}");
+    }
+
+    /// The zone's word of a hit comes before the own bolt is drawn at the wound: the word
+    /// waits for it (`Told::due`, `Effects::inbound`), and its number and its spark with it.
+    /// A blow of another kind is shown at once.
     #[test]
     fn a_hit_is_shown_when_the_own_bolt_arrives() {
         let world = gm_core::collide::BoxWorld::floor();
         let mut fx = Effects::default();
+        let mut told = Told::default();
         fx.launch(slash());
+        let word = |at: Vec3, amount: u32| Word {
+            stamp: 0,
+            by: 1,
+            said: Said::Hit {
+                on: 5,
+                at,
+                amount,
+                absorbed: 0,
+                matchup: None,
+                killed: false,
+            },
+        };
         let mut shown = Vec::new();
         for n in 1..30 {
             // (A frame hears the zone before its effects begin.)
             if n == 6 {
-                fx.hit(Vec3::new(240.0, 3.0, 40.0), 6, 0, None);
-                fx.hit(Vec3::new(0.0, 80.0, 40.0), 9, 0, None);
+                told.push(word(Vec3::new(240.0, 3.0, 40.0), 6));
+                told.push(word(Vec3::new(0.0, 80.0, 40.0), 9));
             }
             fx.begin(1.0 / 60.0);
             fx.fly(&world, &[]);
+            for w in told.due(0.0, 1, 6, |_| None, |at| fx.inbound(at)) {
+                if let Said::Hit { at, amount, .. } = w.said {
+                    fx.hit(at, 5, amount, 0, None);
+                }
+            }
             let texts: Vec<_> = fx.numbers().into_iter().map(|p| p.text).collect();
             shown.push((n as f32 / 60.0, texts));
         }
@@ -1542,8 +1900,8 @@ mod tests {
         let me = own(100);
         fx.begin(0.016);
         fx.fighter(&me, &mut mesh);
-        // The own body loses 30: "-30" in red. Another's hand on another body says
-        // nothing of itself; the zone's word of the own hand's blow is gold.
+        // The zone's word of a blow on the own body: "-30" in red, the health's fall alone
+        // saying nothing (FEEL.md 3.5). The zone's word of the own hand's blow is gold.
         fx.begin(0.016);
         fx.fighter(&own(70), &mut mesh);
         let other = Fighter {
@@ -1560,8 +1918,10 @@ mod tests {
             },
             &mut mesh,
         );
-        fx.hit(Vec3::new(100.0, 0.0, 70.0), 30, 0, None);
-        fx.hit(Vec3::new(100.0, 0.0, 70.0), 0, 12, None);
+        assert!(fx.numbers().is_empty());
+        fx.taken(Vec3::ZERO, Vec3::Z * 58.0, 30);
+        fx.hit(Vec3::new(100.0, 0.0, 70.0), 2, 30, 0, None);
+        fx.hit(Vec3::new(100.0, 0.0, 70.0), 2, 0, 12, None);
         let pops = fx.numbers();
         let texts: Vec<&str> = pops.iter().map(|p| p.text.as_str()).collect();
         assert_eq!(texts, ["\u{2212}30", "30", "Blocked"]);
@@ -1576,7 +1936,7 @@ mod tests {
         fx.fighter(&own(0), &mut mesh);
         fx.begin(0.016);
         fx.fighter(&own(100), &mut mesh);
-        assert_eq!(fx.numbers().len(), 5, "-90 and no +100");
+        assert_eq!(fx.numbers().len(), 4, "no -90 of the health, and no +100");
         // Half way it has floated most of its way; at the end it is faded and gone.
         // (A frame is at most a quarter of a second to the effects.)
         fx.begin(0.25);
@@ -1592,8 +1952,8 @@ mod tests {
         // Somebody else's fight (13.13): small, pale, no word for a block; another's
         // Regen on another body is a small "+", the own hand's the large one.
         fx.begin(0.016);
-        fx.seen_hit(Vec3::new(100.0, 0.0, 70.0), 17);
-        fx.seen_hit(Vec3::new(100.0, 0.0, 70.0), 0);
+        fx.seen_hit(Vec3::new(100.0, 0.0, 70.0), 2, 17);
+        fx.seen_hit(Vec3::new(100.0, 0.0, 70.0), 2, 0);
         fx.healed(Vec3::new(100.0, 0.0, 90.0), 8, false);
         fx.healed(Vec3::new(100.0, 0.0, 90.0), 9, true);
         let pops = fx.numbers();

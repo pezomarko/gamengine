@@ -36,8 +36,9 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev
       - name: Format
         run: cargo fmt --all -- --check
+      # (And a test that is ignored says why, and which lane runs it: BUILDING.md.)
       - name: Clippy, native (warnings are errors)
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings -D clippy::ignore_without_reason
       - name: Clippy, the browser target, both builds
         run: |
           cargo clippy -p gm-client --target wasm32-unknown-unknown --locked -- -D warnings

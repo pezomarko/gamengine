@@ -4,6 +4,7 @@
 
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -104,6 +105,10 @@ pub struct Outcome {
     pub bots: Vec<BotReport>,
     /// One report per report window, in order.
     pub windows: Vec<ZoneReport>,
+    /// What the zone's socket put on the simulated wire, and how much of it the wire lost:
+    /// UDP datagrams, the snapshots and QUIC's own.
+    pub wire_sent: u64,
+    pub wire_lost: u64,
 }
 
 /// The zone's side of a simulated match, as the harness reads it afterwards.
@@ -112,6 +117,7 @@ pub struct ZoneSide {
     pub bsp: Arc<Bsp>,
     report: Arc<Mutex<Option<ZoneReport>>>,
     windows: Arc<Mutex<Vec<ZoneReport>>>,
+    socket: Arc<Mutex<Option<Arc<TurmoilSocket>>>>,
 }
 
 /// The simulated network of a match.
@@ -153,24 +159,30 @@ pub fn zone(sim: &mut turmoil::Sim<'static>, m: &Match) -> ZoneSide {
         bsp,
         report: Arc::default(),
         windows: Arc::default(),
+        socket: Arc::default(),
     };
     let content = gm_content::load_dir(Path::new(CONTENT), TickRate::COMBAT).expect("content");
     let ticks = m.seconds * TickRate::COMBAT.hz() as u64 + TickRate::COMBAT.hz() as u64 * 2;
-    let (report, windows) = (side.report.clone(), side.windows.clone());
+    let (report, windows, socket) = (
+        side.report.clone(),
+        side.windows.clone(),
+        side.socket.clone(),
+    );
     let (loss, seed, report_every, squads) = (m.loss, m.seed, m.report_every, m.squads);
     let recruits = m.recruits.clone();
     sim.host("server", move || {
         let identity = identity.clone();
         let world = world.clone();
-        let (report, windows) = (report.clone(), windows.clone());
+        let (report, windows, socket) = (report.clone(), windows.clone(), socket.clone());
         let content = content.clone();
         let recruits = recruits.clone();
         async move {
-            let socket = TurmoilSocket::bind(("0.0.0.0", PORT), loss, seed ^ 0x5eed).await?;
+            let wire = TurmoilSocket::bind(("0.0.0.0", PORT), loss, seed ^ 0x5eed).await?;
+            *socket.lock().unwrap() = Some(wire.clone());
             let endpoint = Endpoint::new_with_abstract_socket(
                 EndpointConfig::default(),
                 Some(server_config(&identity)?),
-                socket,
+                wire,
                 Arc::new(TokioRuntime),
             )?;
             let (tx, mut rx) = tokio::sync::watch::channel(ZoneReport::default());
@@ -304,10 +316,14 @@ pub fn play(m: Match) -> Outcome {
     };
     let bots = std::mem::take(&mut *bot_reports.lock().unwrap());
     let windows = std::mem::take(&mut *side.windows.lock().unwrap());
+    let wire = side.socket.lock().unwrap().take();
+    let wire = wire.expect("the zone's socket");
     Outcome {
         server,
         bots,
         windows,
+        wire_sent: wire.sent.load(Ordering::Relaxed),
+        wire_lost: wire.dropped.load(Ordering::Relaxed),
     }
 }
 
@@ -322,10 +338,15 @@ pub fn summarize(o: &Outcome) -> String {
         o.server.tx_bytes_per_player_s, o.server.rx_bytes_per_player_s,
         o.server.max_tx_bytes_per_player_s, o.server.max_rx_bytes_per_player_s
     ));
+    let arrived: u64 = o.bots.iter().map(|b| b.snapshots_arrived).sum();
+    s.push_str(&format!(
+        "snapshots: built {} left {} arrived {} | the zone's wire: {} datagrams, {} lost\n",
+        o.server.snapshots_built, o.server.snapshots_left, arrived, o.wire_sent, o.wire_lost
+    ));
     for b in &o.bots {
         s.push_str(&format!(
-            "{}: team {} build {} ticks {} secs {:.1} snaps {} gaps {} maxgap {} corrections {} (unexplained {}) maxcorr {:.1} unknown {} decode_err {} tx {:.0} B/s rx {:.0} B/s rtt {:.0} ms hp {} kills {} deaths {} respecs {} others_max {}\n",
-            b.name, b.team, b.final_build, b.ticks, b.secs, b.client.snapshots, b.client.gaps, b.client.max_gap,
+            "{}: team {} build {} ticks {} secs {:.1} snaps {} (arrived {} late {}) gaps {} maxgap {} corrections {} (unexplained {}) maxcorr {:.1} unknown {} decode_err {} tx {:.0} B/s rx {:.0} B/s rtt {:.0} ms hp {} kills {} deaths {} respecs {} others_max {}\n",
+            b.name, b.team, b.final_build, b.ticks, b.secs, b.client.snapshots, b.snapshots_arrived, b.client.stale_snapshots, b.client.gaps, b.client.max_gap,
             b.client.corrections, b.client.corrections_unexplained, b.client.max_correction, b.client.unknown_baseline,
             b.client.decode_errors, b.tx_bytes_per_s(), b.rx_bytes_per_s(), b.rtt_ms,
             b.final_health, b.own_kills, b.own_deaths, b.respecs, b.others_seen_max

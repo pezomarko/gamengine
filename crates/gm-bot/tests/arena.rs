@@ -277,7 +277,7 @@ fn mirror_match_is_even() {
 /// the share of kills each build took against each other; run on demand:
 /// `ARENA_ROUND_ROBIN=1 cargo test -p gm-bot --release --test arena round_robin -- --ignored --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "a measurement that prints a table and judges nothing: run by hand"]
 fn round_robin() {
     let bsp = Arc::new(Bsp::load(Path::new(MAP)).expect("arena built"));
     let pack = gm_content::load_dir(Path::new(CONTENT), RATE).expect("content");
@@ -365,7 +365,7 @@ fn round_robin() {
 /// run on demand:
 /// `cargo test -p gm-bot --release --test arena open_hands -- --ignored --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "a measurement that prints a table and judges nothing: run by hand"]
 fn open_hands() {
     let bsp = Arc::new(Bsp::load(Path::new(MAP)).expect("arena built"));
     let pack = gm_content::load_dir(Path::new(CONTENT), RATE).expect("content");

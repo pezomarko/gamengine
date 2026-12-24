@@ -1148,7 +1148,7 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 | the swing lands (the stance turns to `swing`) | **the slash**: the wedge lit, and at chest height a band standing at the reach and a flat ribbon inside it, sweeping from the right edge of the arc to the left in the active time (never under 0.10 s: a sword's 45 ms would be three frames), bright at its leading edge, gone 0.24 s after |
 | a bolt in flight | a streak along its way, never longer than it has flown (13.8), and a bright head in a halo five times its radius (seen end-on by whoever shot it); the own bolts in their damage's colour (the aspects' colours; steel for a blow), from the hand at once and to the end of the flight (13.8), the zone's alone for everybody else's |
 | an area | a disc of its radius on the floor with a rim and a ring running outward, orange if it hurts and green if it helps; **a burst** when it appears: a wall rising on its edge and a flash, 0.35 s |
-| a body's health drops (where the frame knows it: the own, the party's, the squad's, a creature's) | a spark at its chest, the body lit for 0.14 s; the own: the frame's edge red for a third of a second, and the number lost (13.8) |
+| the zone says a blow took health from a body (any body since 2026-12-24; until then a body whose health the frame knew, the own, the party's, the squad's, a creature's, as its health dropped) | the body lit for 0.14 s; the own: a spark at its chest, the frame's edge red for a third of a second, and the number lost (13.8) |
 | the zone says the own hand landed | the number dealt, in gold over the body hit (13.8) |
 | the zone says the own hand's Regen gave another body health back | the number, in green over the body healed (13.8) |
 | the zone says another's hand landed on another body, or another's Regen gave one health back (since v32) | a small, pale number where it landed or over the head, and the spark (13.13); nothing for a block |
@@ -1157,6 +1157,15 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 | always | **the ring of its aspects** at a body's feet (one colour, or a half each) instead of v1's square plate |
 
 Colours: the own swing warm white, a friend's blue, anybody else's orange-red.
+
+**When the zone's words are shown** (2026-12-24, FEEL.md 3.5). What the zone says of a blow
+or a healing is kept with the newest snapshot tick at its arrival and shown, spark, light
+and number together, by the first frame whose render tick has reached that tick, a blow
+of another's hand no sooner than its striker's drawn strike: on the drawn blow, once. The
+own hand's is shown as its word comes, a bolt's when the drawn bolt gets there (13.8). A
+body's health dropping shows nothing of its own: every loss is told as a word. Until then
+every word was shown as it came, a render delay before its drawn blow, and a body whose
+health the frame knew showed a second spark and its light when its health dropped.
 
 ### 13.3 Stances and the view model
 
@@ -1285,7 +1294,7 @@ units of screen), gone over the last 0.35 s, a shade behind for any wall.
 | Which | Where it is known | Colour, size |
 |---|---|---|
 | what the own hand dealt | the zone's word of it: `FromZone::Hit { target, amount, absorbed }` to the attacker (PROTOCOL.md 22) | gold, the largest (1.4 × the UI scale) |
-| what the own body lost | the own health, which every snapshot carries | red `-n`, the scale |
+| what the own body lost | the zone's `Hit` on the own body, on the drawn blow (since 2026-12-24, FEEL.md 3.5; until then the own health, which every snapshot carries) | red `-n`, the scale |
 | what the own body got back | the own health going up from a living body (a respawn is not a healing) | green `+n`, the scale |
 | what the own hand gave another body back (a Regen's pulse) | the zone's word of it: `FromZone::Healed { target, amount }` to the healer (PROTOCOL.md 22) | green `+n`, the largest |
 | a blow of the own hand all taken by a block | `amount` 0 with `absorbed` over 0 | grey `blocked`, small |
@@ -1300,8 +1309,10 @@ enemy team, a sparring bot) is not on the wire at all (13.5): without it, no num
 ever show over the body one is fighting. A healing was told the same way and for the same
 reason: a mender's dart lands on a teammate who is in no party, whose health the wire does
 not carry; the number is one a pulse (four a second) for the Regen's time. Since v32 both
-messages go to everyone in the zone (13.13). The own hurts come from the own health and not
-from a message, so that what is lost to a burn or a fall shows the same as a blow.
+messages go to everyone in the zone (13.13). The own hurts came from the own health and not
+from a message, so that what is lost to a burn or a fall shows the same as a blow; since
+2026-12-24 they come from the message, on the drawn blow (FEEL.md 3.5), and still show the
+same, since every loss of health is told as a `Hit`, a burn's pulse too.
 
 In the first person the own head is not in the frame: the own numbers rise from under the
 aim instead (100 scale units under the dot, up 40). In the third person the own numbers
@@ -1464,13 +1475,14 @@ The zone tells **everyone in the zone** each `Hit` and each `Healed`, with whose
 | Whose | Shown as |
 |---|---|
 | the own hand's | as before: gold, the largest, where it landed; green `+n` the largest over the head; grey `blocked` |
-| on the own body | nothing from the message: the own health draws the red `-n` and the green `+n` already |
+| on the own body | the red `-n`, the frame's red edge and the body lit, on the drawn blow (since 2026-12-24, FEEL.md 3.5; the own health drew them until then); the green `+n` is the own health's |
 | another's on another | `Blow::Seen`: the number alone in a pale gold at 0.7 alpha, 0.7 × the scale, where it landed, with the spark; a blow all blocked says nothing. `Blow::SeenHealed`: pale green `+n`, the same size, over the head |
 
 A number a hit for everyone in the zone: an arena of ten bodies at some blows a second
 each is some tens of small reliable messages a second a client, of no account beside the
 snapshots. The spark of a stranger's hit, which was never seen (its health is not on the
-wire), comes with the message now.
+wire), comes with the message now; since 2026-12-24 the stranger is lit by it too, and
+every one of these is shown on the drawn blow, not as the message comes (FEEL.md 3.5).
 
 ### 13.12 The font's character set (2026-10-08, the co-owner played in the browser)
 
