@@ -1427,6 +1427,42 @@ definitions `assets/maps/src/gamengine.fgd`, texture collection `assets/textures
 its palette is ours, `assets/textures/palette.lmp`, so the editor's colours are slightly
 off). Hand edits to a generated map are lost at the next `gen-`, and CI fails on them.
 
+## Land (2026-12-24)
+
+Land is the second kind of world beside maps (docs/WORLD.md): tiles of ground with solids
+on them and BSP pieces placed on them, written by a generator. The test pair, Quarry Hills
+and the City, is generated from its inputs in `assets/land/pair/` (WORLD.md 15); the land
+itself is not committed.
+
+```sh
+# the pair's land's directory: 1,482 tiles, 16,832 solids, 14,085 trees, about 8 s
+cargo run --release -p gm-tools -- land build pair --out target/land/pair
+```
+
+The trees' trunks are the boxes of `bo_pine` and `bo_tree` in `assets/scenery/scenery.toml`
+(`--scenery DIR` names another table's directory). The land's one piece, the North Gate, is a
+map of its own, generated and built as every map is, and read from `assets/maps/built`
+(`--maps DIR`):
+
+```sh
+cargo run -p gm-tools -- map gen-north-gate          # assets/maps/src/north_gate.map
+cargo run -p gm-tools -- map build assets/maps/src/north_gate.map
+```
+
+```sh
+# the land as a plan, from its files alone, at 2 m a pixel over W5's window
+cargo run --release -p gm-tools -- land picture target/land/pair --out pair.png --tiles=-8,6,-6,17
+# W5's own checks on what was written: seams, no way out, places reached, grades, counts
+cargo run --release -p gm-tools -- land check target/land/pair
+# the land is not committed, its pin is: rebuild and compare, or (after a change, looked at) pin
+cargo run --release -p gm-tools -- land build pair --check
+cargo run --release -p gm-tools -- land build pair --pin
+```
+
+The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
+the reference's check heights, the designer's tables, its own checks (on the pair and on a
+pair with a planted fault of each kind), W5's walk and its pin (WORLD.md 15).
+
 ## Development helper: independent reviews
 
 `scripts/dev/gemini-review.py --prompt "..." --file docs/PROTOCOL.md --file crates/...` sends a

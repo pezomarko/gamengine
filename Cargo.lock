@@ -1698,6 +1698,7 @@ dependencies = [
  "gm-core",
  "gm-hub-proto",
  "gm-ingest",
+ "gm-land",
  "gm-model",
  "gm-nav",
  "gm-replay",
