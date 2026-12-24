@@ -421,7 +421,8 @@ Acceptance:
    by program (2 locks, 2 flicks, all shades that keep knife range, `--behaviour
    skirmisher`: the knife is the one bolt an action build throws by the client's hand, and
    a lock shows at range, not at a dagger's; a frostweaver's shards are the zone's, section
-   4, and the locks that played it from 2026-10-07 to 2026-10-13 were never judged), 90 s,
+   4, and the locks that played it from 2026-10-07 to 2026-10-13 were never judged), 150 s
+   (90 until 2026-12-24, 12.3; the fight is cut at two minutes and makes two files),
    one bot reporting another.
    Passes when all four programs are flagged by the rule made for them (a lock by `lock`, a
    flick by `flick`) and none of the twelve hands by any; a fight and a report were written;
@@ -577,6 +578,17 @@ protocol's interpolation delay into the freshest view believed (4.2).
   what it is for (both programs' numbers in the hub's report, one of them flagged, no hand
   flagged); that every program is flagged stays the gate's claim, on sixteen players and
   ninety seconds.
+- **Ninety seconds were a thin sample too** (2026-12-24: 150 now). Three runs of the gate on
+  GitHub in December failed on one lock program each. Twice it threw too few knives at moving
+  bodies for the rule to judge, which asks for ten: 6 locks of 7 and 8 of 8. Once its aim ran
+  loose: 9 of 16, a bound of 33.2% against the rule's 35%. All three had a median error of
+  0.9°, the error of a zone starved of frames (above); that the runner was busy is likely and
+  not shown by its log. In eight passing runs of 2026-12-23 the two programs had 11 to 29
+  such shots and bounds of 52% to 85%. At the same rates 150 s give the loose aim some 15 of
+  27, a bound of 37%, and the thin samples 12 and 13 shots: expected, not measured, since one
+  failure in eighteen runs is not shown gone by a few that pass. The first run at the new
+  length (locally, on a busy machine): 35 locks of 44 and 33 of 39, bounds of 65% and 70%,
+  no hand flagged. Rejected: a lower threshold, which is the one people are judged by.
 
 ### 12.4 Review by Gemini 3.1 Pro, after the fact (2026-10-03)
 

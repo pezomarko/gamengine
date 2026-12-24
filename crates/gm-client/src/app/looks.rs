@@ -74,9 +74,18 @@ pub(super) fn named_look(
         &mut active.renderer.characters,
         &mut active.avatars,
     );
+    // A look some creature's row calls a thing (`rigid`) is one whoever wears it.
+    let rigid = content.manifest.as_ref().is_some_and(|m| {
+        m.creatures
+            .iter()
+            .any(|c| c.rigid && c.model.as_deref() == Some(key.as_str()))
+    });
     content.avatar_by_key(key, |model| {
         let slot = characters.add_model(gpu, model);
         avatars.keep_body(slot, key, model);
+        if rigid {
+            avatars.keep_rigid(slot);
+        }
         Some(slot)
     })
 }

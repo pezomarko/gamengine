@@ -14,6 +14,7 @@
 
 [[build]]
 name = "ironclad"
+model = "ironclad"        # lent: an open helm and shoulder plates (the cast, CONTENT.md 7.3)
 off = "tower_shield"
 mode = "action"
 body = "brute"
