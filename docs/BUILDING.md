@@ -1439,7 +1439,14 @@ cargo run --release -p gm-tools -- land build pair --out target/land/pair
 ```
 
 The trees' trunks are the boxes of `bo_pine` and `bo_tree` in `assets/scenery/scenery.toml`
-(`--scenery DIR` names another table's directory).
+(`--scenery DIR` names another table's directory). The land's one piece, the North Gate, is a
+map of its own, generated and built as every map is, and read from `assets/maps/built`
+(`--maps DIR`):
+
+```sh
+cargo run -p gm-tools -- map gen-north-gate          # assets/maps/src/north_gate.map
+cargo run -p gm-tools -- map build assets/maps/src/north_gate.map
+```
 
 The generator's tests (`cargo test -p gm-tools land`) build the pair once and hold it to
 the reference's check heights (WORLD.md 15).

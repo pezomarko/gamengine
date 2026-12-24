@@ -1037,3 +1037,28 @@ its, after the first chord of a run whose rule decides the other way; given the 
 samples, all 247 are the reference's, their feet and walks to the unit (WL3 log 12). The 26
 places' words are in `assets/words/en.toml` (W5's `words-proposed.toml`): the English blob
 the native client compiles in and the browser builds fetch grows from 82,555 to 87,277 bytes.
+
+**The gate piece** (W5 5). The North Gate is a map like the others: written by `gm-tools map
+gen-north-gate` (`crates/gm-tools/src/northgate.rs`) into `assets/maps/src/north_gate.map`,
+built by `gm-tools map build` into `assets/maps/built/north_gate.bsp` and `.lit` (with its
+crouched hull, as every zone's map), and committed as maps are; the land's build reads the
+built files and places them as the piece `north_gate` at land (0, 47,552, 1,088), inner
+bounds x -1,024 to 1,024, y -448 to 576, z -128 to 800, and holes the 128 cells under its
+footprint; round the hole the ground is the pad at 1,088 units, the floor's height. The
+piece is W5 5.2 brush for brush (the floor, the two towers and their parapets, the block and
+its parapets, the sixteen voussoirs, the open leaves and their bands; the four portcullis
+bays raised, six torches with their lights and flames, two banners; the one sun's keys), but
+for two things: W5's two wall stubs are the land's wall (its stretch from 2 m inside each
+tower to the gap's end, above), so the wall's faces are one solid's across the bounds' edge,
+where a body pressing along a stub and a land stretch side by side would meet a step the
+size of their rounding (a piece's solid standing out of a land's face by more than 1/32
+stops a body at the bounds' face); and one `gm_spawn` on the passage's floor, because `map
+check` (CI runs it on every built map) asks every map for one: nothing on land reads a
+piece's spawns, the land's are its places. It is sealed with sky 64 units outside its bounds.
+Measured: 100,744 bytes of `.bsp` and 120,320 of `.lit`, built in 5 s; `map check` passes
+(3,185 nav nodes from its spawn); within `max_map_bytes`. `scripts/build-web.sh` copies
+every built map into the browser build's directory, so it holds these 221,064 bytes more;
+a browser fetches a map only for a zone it goes to, so no download grows today. CI's two
+loops of maps (`ci.yml`, "the generated maps are their generators' output" and "rebuild the
+maps") do not name `north_gate` yet: until they do, CI checks the piece with `map check`
+only (a file this package may not touch).

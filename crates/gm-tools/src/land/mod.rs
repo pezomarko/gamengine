@@ -21,7 +21,7 @@ use clap::Subcommand;
 use gm_bsp::Entity;
 use gm_land::Tile;
 use gm_land::file::TileData;
-use gm_land::land::{Paint, Source, places_text};
+use gm_land::land::{Paint, PieceSource, Source, places_text};
 use gm_land::regions::{Water, Zone};
 
 use crate::scenery;
@@ -48,6 +48,9 @@ pub enum LandCmd {
         /// The scenery table's directory: the boxes of the models the land places.
         #[arg(long, default_value = "assets/scenery")]
         scenery: PathBuf,
+        /// The built maps' directory: the pieces the land places (`north_gate.bsp`, `.lit`).
+        #[arg(long, default_value = "assets/maps/built")]
+        maps: PathBuf,
     },
 }
 
@@ -58,10 +61,11 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             out,
             inputs,
             scenery: table,
+            maps,
         } => {
             let dir = inputs.unwrap_or_else(|| Path::new("assets/land").join(&name));
             let t0 = Instant::now();
-            let built = build(&dir, &scenery::load(&table)?)?;
+            let built = build(&dir, &scenery::load(&table)?, &maps)?;
             let hash = built.source.write(&out)?;
             println!(
                 "land build {name}: {} tiles ({} of half units) into {}, hash {hash:#018x}, {:.1} s",
@@ -93,8 +97,48 @@ fn read_places(inp: &Inputs) -> Result<Vec<Entity>> {
     gm_bsp::entity::parse_entities(&text).map_err(|e| anyhow!("{}: {e}", path.display()))
 }
 
-/// Build the land whose inputs are in `dir`, its models' boxes from the scenery `table`.
-pub fn build(dir: &Path, table: &scenery::Table) -> Result<Built> {
+/// The North Gate as the land's piece (W5 5): its map built from `maps`, its offset and bounds.
+fn north_gate(maps: &Path) -> Result<PieceSource> {
+    use crate::northgate::{MAXS, MINS, NAME, OFFSET};
+    let read = |ext: &str| {
+        let path = maps.join(format!("{NAME}.{ext}"));
+        std::fs::read(&path).with_context(|| format!("reading {}", path.display()))
+    };
+    Ok(PieceSource {
+        name: NAME.to_string(),
+        offset: OFFSET,
+        mins: MINS,
+        maxs: MAXS,
+        bsp: read("bsp")?,
+        lit: Some(read("lit")?),
+    })
+}
+
+/// Hole every cell under a piece's footprint (W5 5.3): the piece's floor covers it.
+fn hole_under(tile: &mut Tile, p: &PieceSource) {
+    let (x0, x1) = (
+        i64::from(p.offset[0] + p.mins[0]),
+        i64::from(p.offset[0] + p.maxs[0]),
+    );
+    let (y0, y1) = (
+        i64::from(p.offset[1] + p.mins[1]),
+        i64::from(p.offset[1] + p.maxs[1]),
+    );
+    let [cx, cy] = tile.corner();
+    let s = i64::from(tile.spacing());
+    for j in 0..tile.cells() {
+        for i in 0..tile.cells() {
+            let (a, b) = (cx + i64::from(i) * s, cy + i64::from(j) * s);
+            if a >= x0 && a + s <= x1 && b >= y0 && b + s <= y1 {
+                tile.set_hole(i, j, true);
+            }
+        }
+    }
+}
+
+/// Build the land whose inputs are in `dir`, its models' boxes from the scenery `table`, its
+/// pieces' maps from `maps`.
+pub fn build(dir: &Path, table: &scenery::Table, maps: &Path) -> Result<Built> {
     let inputs = Inputs::load(dir)?;
     let ground = Ground::build(&inputs).context("the ground")?;
     let heights = heights::round(&ground)?;
@@ -103,6 +147,7 @@ pub fn build(dir: &Path, table: &scenery::Table) -> Result<Built> {
     let side = (sheet.tile * 32.0).round() as u32;
     let spacing = (sheet.step * 32.0).round() as u32;
     let per = sheet.per_tile();
+    let gate = north_gate(maps)?;
     let mut tiles = Vec::new();
     for at in heights::tiles(&sheet) {
         let (i0, j0) = heights::tile_nodes(&sheet, at);
@@ -112,8 +157,9 @@ pub fn build(dir: &Path, table: &scenery::Table) -> Result<Built> {
                 quarters.push(heights.q[sheet.idx(i, j)]);
             }
         }
-        let tile = Tile::new(at, side, spacing, &quarters)
+        let mut tile = Tile::new(at, side, spacing, &quarters)
             .with_context(|| format!("the tile at column {}, row {}", at[0], at[1]))?;
+        hole_under(&mut tile, &gate);
         let mut cells = Vec::with_capacity(per * per);
         for j in j0..j0 + per {
             for i in i0..i0 + per {
@@ -172,7 +218,7 @@ pub fn build(dir: &Path, table: &scenery::Table) -> Result<Built> {
         waters: waters(&inputs, &ground)?,
         places: places_text(&places)?,
         palette,
-        ..Source::default()
+        pieces: vec![gate],
     };
     Ok(Built {
         inputs,

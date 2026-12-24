@@ -9,6 +9,11 @@ pub fn pair_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/land/pair")
 }
 
+/// The built maps (the North Gate's piece).
+pub fn maps_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/maps/built")
+}
+
 /// The two rows of pull request 201 (`origin/main` e5fffd85), the trees the pair places,
 /// for as long as this branch's scenery table lacks them: the table on `main` is this
 /// branch's with these two rows, so with them the land is the one `main` builds.
@@ -64,7 +69,7 @@ pub fn table() -> &'static scenery::Table {
 /// The pair, built once for all the tests that read it.
 pub fn pair() -> &'static Built {
     static PAIR: OnceLock<Built> = OnceLock::new();
-    PAIR.get_or_init(|| build(&pair_dir(), table()).expect("the pair builds"))
+    PAIR.get_or_init(|| build(&pair_dir(), table(), &maps_dir()).expect("the pair builds"))
 }
 
 /// The check heights the generator does not meet within a quarter unit, each with its
@@ -575,4 +580,46 @@ fn the_pair_is_written_and_read_back_as_one_world_with_its_places() {
     assert_eq!(gm_bsp::scenery::props_in(places).len(), 66);
     assert_eq!(w.zones().len(), 2);
     assert_eq!(w.waters().len(), 15);
+    assert_eq!(w.pieces().len(), 1);
+}
+
+#[test]
+fn the_north_gate_stands_in_a_hole_of_its_footprint_on_a_pad_flush_with_its_floor() {
+    // W5 5.3: the 128 cells under the piece are holes, the land round them is the pad at
+    // 1,088 units, the piece's floor's height, so nothing steps at the hole's edge.
+    let b = pair();
+    let holes: usize = b
+        .source
+        .tiles
+        .iter()
+        .map(|(t, _)| {
+            (0..t.cells())
+                .flat_map(|j| (0..t.cells()).map(move |i| (i, j)))
+                .filter(|&(i, j)| t.is_hole(i, j))
+                .count()
+        })
+        .sum();
+    assert_eq!(holes, 128);
+    let s = &b.ground.sheet;
+    for x in (-1024..=1024).step_by(128) {
+        for y in [47104, 48128] {
+            let (i, j) = s.node(f64::from(x) / 32.0, f64::from(y) / 32.0).unwrap();
+            assert_eq!(b.heights.q[s.idx(i, j)], 1088 * 4, "{x} {y}");
+        }
+    }
+    for y in (47104..=48128).step_by(128) {
+        for x in [-1024, 1024] {
+            let (i, j) = s.node(f64::from(x) / 32.0, f64::from(y) / 32.0).unwrap();
+            assert_eq!(b.heights.q[s.idx(i, j)], 1088 * 4, "{x} {y}");
+        }
+    }
+    let gate = &b.source.pieces[0];
+    assert_eq!(
+        (gate.offset, gate.mins, gate.maxs),
+        (
+            crate::northgate::OFFSET,
+            crate::northgate::MINS,
+            crate::northgate::MAXS
+        )
+    );
 }
