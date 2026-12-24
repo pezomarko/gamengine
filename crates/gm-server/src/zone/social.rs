@@ -71,7 +71,7 @@ impl Run {
                             // again, and what the hub did in the end is
                             // still what the party is (this zone is not
                             // told of its own change in any other way).
-                            let silent = Err(HUB_SILENT.to_string());
+                            let silent = Err(w(W::SaidNoAnswerText).to_string());
                             let _ = tx.send(answered(silent, true)).await;
                             let late = asked.await;
                             if late.is_ok() {
@@ -227,7 +227,7 @@ impl Run {
                 Ok(Ok(PartyReply::Said { to })) => Ok(to),
                 Ok(Ok(_)) => Err(w(W::SaidNoAnswerText).to_string()),
                 Ok(Err(why)) => Err(why),
-                Err(_) => Err(HUB_SILENT.to_string()),
+                Err(_) => Err(w(W::SaidNoAnswerText).to_string()),
             };
             let said = ClientEvent::Said {
                 id,
