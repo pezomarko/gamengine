@@ -1082,3 +1082,200 @@ letter of another tongue (`the_faces_hold_the_signs_the_game_writes_and_nothing_
 The atlases grew with the glyphs, 82,847 / 207,092 / 332,624 / 470,976 bytes at one to
 four texels a dot, and `max_atlas_bytes` was 512 KiB (8 has the caps of today). The five-by-seven face
 (CLIENT.md 3) is unchanged: it is what is drawn before the bundle loads, and keeps its `?`.
+
+## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
+
+Until now a map was drawn as its textures times its lightmap and nothing else: a sky that
+was one flat colour, no distance, bodies that stood on nothing and were lit from a
+direction the map knew nothing of. This section is the first of the new world's look that
+a player sees. The direction it serves (decided by the director, 2026-12-23): **painted
+low-poly from one family; sky, fog and baked light carry the mood; silhouettes before
+detail.** The textures and the props of that direction come after this (WLD-2a, WLD-4,
+WLD-5); the air comes first because it is the largest surface of every frame.
+
+### 14.1 What is drawn
+
+- **Sky.** A face whose texture's name begins `sky` is drawn by the map's air and not by
+  its texture: the horizon's colour rising to the zenith's (`pow(up, 0.45)`: most of the
+  change is low, where the eye is), the sun as a disc in a glow where the bake put it, and
+  a grain of less than one step of the screen's eight bits, so the slow gradient shows no
+  bands. The sky's brushes may be any shape: a face is shaded by the direction it is seen
+  in, not by where it is. A map without the sky keys draws its sky faces as before.
+- **Fog.** `1 - exp(-density * distance)` towards the fog's colour: per fragment on the
+  world, per vertex on bodies, props in hands, boxes and effects (a shadow far off fades
+  with the ground it lies on). Not on sky faces.
+- **The sun on bodies.** The character shader's key light, fixed at "high, a little front
+  and left" since MODELS.md 9, is the pass's: in the world, the direction of the sun the
+  lightmap was baked with (never lower than half way up: a body lit from the horizon is a
+  black shape from the other side), and the side it does not reach takes a fifth of
+  the sky's hue. Its brightness and colour stay what they were, the baked light under the
+  body's feet (`light_at`): that already has the sun's colour in the sun and the dome's
+  in the shade. The paperdoll's pass has its own light (`Renderer::doll_light`: a key, its
+  colour, a fill, a rim with its exponent), which is today's unchanged until whoever
+  draws the doll sets it.
+- **Shadows.** Under every body that is drawn (players, creatures, companions, the
+  offline crowd) a soft dark disc on the ground below its feet: 32 units to its rim, 0.66
+  dark in the middle and 0.85 of that out to 16 units (a first version fell off evenly from
+  the middle and was not seen beside a foot), fainter the higher the body is over the ground and gone at
+  96 units (a jump is read by its shadow). Its rim follows the ground within a step (20
+  units up or down), so on a stair it lies over the treads and neither floats past an edge
+  nor sinks into a riser; where the ground under a point of the rim is further off than
+  that (a ledge, a wall) the shadow ends there. Beyond 1,400 units from the eye it lies
+  flat (one trace a body instead of nine). The paperdoll's bodies have a flat one at their
+  feet. It is drawn first among the effects: the ring of a body's aspects lies over it.
+- **Fires.** A `gm_flame` burns as a forge and a campfire do (13.1: glints and embers,
+  nothing kept): a torch's (size 1) a third of a campfire's across and a tongue, not a bed
+  of coals. The glow on the walls is the `light` entity the generator writes beside it.
+  Offline the map's fires burn too.
+- **Anisotropy.** The world's textures are sampled with 8 taps of it on a GPU and 1 on a
+  CPU adapter.
+
+### 14.2 What a map says (`worldspawn`; `gm_bsp::Atmosphere`, BUILDING.md "Maps")
+
+| Key | Value | What it does | Without it |
+|---|---|---|---|
+| `gm_sky_zenith`, `gm_sky_horizon` | `"r g b"`, sRGB bytes | the sky's two colours; both or neither | sky faces are drawn by their texture |
+| `_sunlight`, `_sunlight_mangle` | ericw-tools' own | the baked sun; its direction is the drawn sun's and the bodies' key | no sun drawn; bodies keep the old key |
+| `gm_sun_color` | `"r g b"` | the drawn sun's disc and glow | `_sunlight_color`, else white |
+| `gm_fog_density` | per world unit | the fog; 0.00006 is a seventh at 2,800 units, 0.0011 is half at 630 | no fog |
+| `gm_fog_color` | `"r g b"` | its colour; under a sky, a notch darker than the horizon | mid grey |
+
+The colour script of the maps there are (the generators' `Air`): the town, a clear
+afternoon, zenith 58 112 190, horizon 232 200 160, sun 255 226 178, a haze of 196 172 142
+at 0.00006; the dungeon, no sky, fog 5 5 8 at 0.0011, so that a far wall is a glow and not a
+surface; the arena, no sky, a little dark dust, 96 86 72 at 0.00008. Two rules came out of
+looking at the first values (14.4): under a sky the fog is a notch darker than the horizon,
+not the horizon's own colour (a pale fog doubles the light of every dark wall a street
+away); and a hall people fight in gets little fog and a dark one. A room's own fog
+(`gm_area`'s `fog_density`, `fog_color`) is not read yet: `Renderer::air` is public for the
+change that will ease it in when the eye enters the room.
+
+### 14.3 The code, and the backends
+
+Every pass that draws into the world shares one uniform block (`globals.wgsl`, compiled
+before the world's, the characters' and the entities' shaders; `render.rs` `Globals`, 240
+bytes): the view-projection, the lightmap's scale, the fog, the eye, the sun, the sky's two
+colours and the bodies' key, fill and rim. The eye is not passed in: it is the point the
+view-projection's clip-space `(0, 0, 1, 0)` comes from, so `Renderer::render` kept its
+signature. The air rides on the map's mesh (`WorldMesh::air`, from `Bsp::atmosphere()`), so
+`Renderer::new` and `set_world` kept theirs. A sky face is marked in the high bit of its
+vertices' `layer` (`world::SKY_FLAG`), which the array's layer index never reaches.
+
+The sky's two colours are blended as the screen stores them (their square roots, nearly),
+not as light: half way between a blue and a warm white is then a pale blue, as a painter
+mixes them. Blended as light they pass through mauve (seen in the first capture).
+
+Nothing here is a backend's own: one uniform block, no new texture, no new pass, no
+feature beyond `downlevel_webgl2_defaults`. What differs by backend is what was there
+before: anisotropy is the sampler's `anisotropy_clamp`, which wgpu drops where a WebGL2
+context has no `EXT_texture_filter_anisotropic`; a CPU adapter (lavapipe, a browser's
+software GPU when it reports one) gets 1 by the client's own choice.
+
+### 14.4 Looked at, and measured (2026-12-23)
+
+Looked at on 1080p captures of the release client, main beside this, the same maps: the
+town from its arrival corner and at the smithy, the dungeon's entry and the Warden's hall,
+the arena, the test room, a crowd in the town and in the dungeon, one at 1280×720, the
+vocabulary's court; and by UI script in the windowed client on the software GPU, the own
+body on a flight of steps, at the top and in the air, and a torch's flame. What the first
+captures showed, and what was changed for it:
+
+- The town's sky was mauve half way up. The two colours are blended as the screen stores
+  them now (14.3). The bodies were lavender: the fill takes a fifth of the sky's hue as
+  the eye sees it, not three tenths of its light.
+- The shadows were drawn and not seen: a quarter of the light beside a foot. They hold
+  0.85 of their middle out to half their radius now, and are 0.66 dark there.
+- The arena was mist: pale dust at 0.0003 made half the far wall's colour fog. And in the
+  town every dark wall a street away was washed out, because fog of the horizon's own pale
+  colour doubles the light of a dark surface long before it tints a bright one. The two
+  rules of 14.2 came of that, and the values there.
+- Then the town was built to its plan, with longer views, and 0.0001 was too much in
+  it: the shadow at the foot of the Yard's wall, 42 of 255 without fog, was 83 from where
+  a new player arrives, and the smithy's dark inside, 28, was 63 from the square. At
+  0.00006 they are 71 and 53, and the far gate still stands in a haze. Any fog lifts a
+  dark thing seen across a sunny yard; a map that wants its far shadows deep goes lower.
+- On a flight of steps the shadow lies over the treads; it does not float past the edge
+  of the platform, and it fades as the body jumps. It is still a modest thing seen from
+  eye height across a square: it grounds a body, it does not announce it.
+- No bands in the town's sky at 1080p with the contrast stretched.
+- A torch's flame is a small yellow tongue: there, and no more than that.
+
+Measured, headless, on the development machine while a dozen other builds ran on it (load
+average 20 to 65, so every figure is two or three times a quiet machine's and the
+differences are what to read). "Main" is the client built from main as this branch last
+merged it (0a64916), in the same tree, on the same map files; the two were run turn about,
+five or seven times each, and the figure is the median of a run's median frames. Two
+sittings each.
+
+| Median frame, ms | Main | This |
+|---|---|---|
+| iGPU (RADV Renoir), 1920×1080, town | 0.81, 0.93 | 0.85, 0.99 |
+| dungeon | 0.82, 0.88 | 0.84, 0.86 |
+| arena | 1.14, 0.98 | 1.16, 1.02 |
+| test room (no air keys) | 1.14, 1.01 | 1.37, 0.96 |
+| town with 48 bodies | 6.96, 5.01 | 8.01, 5.33 |
+| dungeon with 16 bodies | 2.31, 2.33 | 2.76, 2.68 |
+| Software GPU (lavapipe), 1280×720, town | 33.7, 32.5 | 38.2, 37.2 |
+| dungeon | 18.3, 27.8 | 17.5, 28.7 |
+| arena | 15.8, 30.5 | 17.0, 31.9 |
+| test room (what the gate renders) | 7.5, 27.2 | 8.1, 27.3 |
+| town with 48 bodies | 117.6, 159.3 | 115.0, 162.0 |
+| dungeon with 16 bodies | 78.6, 48.9 | 84.8, 48.2 |
+
+Read: on a GPU the bare maps cost what they did, within the noise; the town on the software
+GPU is about an eighth dearer (the sky's and the fog's arithmetic on every pixel of an open
+square; anisotropy is 1 there); bodies cost 0.3 to 1 ms more on the iGPU for a crowd of 48
+and about 0.4 ms for 16 in the dungeon, which is the shadows' traces on a busy processor.
+On a quieter hour (load 8 to 15) this client alone drew the town in 0.79 ms on the iGPU
+and 9.0 ms on the software GPU, the test room in 6.5 ms there.
+
+A third sitting after the town built to its plan merged, against main's client of that
+hour (2d34e37) on the new town, load 22 to 34: on the iGPU the town 0.60 → 0.64 ms, the
+dungeon 0.36 → 0.42, the arena 0.40 → 0.45, the test room 0.38 → 0.39, the town with 48
+bodies 4.14 → 4.86, the dungeon with 16 bodies 1.21 → 1.39; on the software GPU the town
+32.8 → 40.0 ms, the dungeon 27.0 → 27.2, the arena 28.8 → 30.1. `[art]`'s
+`max_software_frame_ms_720p` is 40 for the town without bodies: this machine was never
+quiet enough to say what the new town costs against it (the old one took 9.0 ms on its
+quietest hour), and the sky and the fog are an eighth to a fifth of whatever it is.
+
+The shadows alone, the same client with and without the call that lays them (built for
+the measurement, on that quieter hour, the crowd then drawn as mannequins): on the iGPU the town
+with 48 bodies 1.85 → 1.99 ms, with 100 bodies 3.79 → 3.80, the dungeon with 16 bodies
+0.67 → 0.85; on the software GPU the town with 48 bodies 25.1 → 26.7 ms, the dungeon with
+16 the same (21.3). Nine traces and 72 vertices a body within 1,400 units.
+
+Peak RSS, one run each: the town at 1080p on the iGPU 123.6 MB on main and 123.7 MB on
+this; on the software GPU at 720p 180.0 and 184.0 MB (runs of one client differ by more);
+`scripts/check-perf.sh --software` 168.6 and 171.4 MB of the 200 MiB it allows, and
+180.1 MB once main's later work was merged (main's own client of that hour: 178.9 to 179.5
+MB by the gate's command, this 180.0 to 180.2). Size (CI's
+`sizes` job, this against main): the native client +17,904 bytes, the WebGPU wasm +13,506,
+the WebGL2 wasm +11,461.
+
+Both browser builds draw it (`scripts/build-web.sh`, the page's offline walk in headless
+Chromium, the town at 1920×1080): WebGL2 on Chromium's software GPU (ANGLE on SwiftShader,
+which reports a CPU adapter, so anisotropy 1) at 192 ms a frame; WebGPU on the iGPU at the
+display's 60 with a 99th percentile of 32 ms. Main's browser frames were not measured
+beside them; the browser gates' own budgets run on GitHub.
+
+Through a zone (`scripts/dev/stage.sh journey`, the arrival, the panels and the dungeon):
+the player and the squad of three stand on their shadows inside their rings; the doll
+on the equipment panel has a flat one under it. On the creation screen the body stands on
+a floor too dark to show one.
+
+### 14.5 Not done, and rejected
+
+- **A sun shadow map** (bodies into a depth map, four taps in the world shader, applied
+  where the lightmap is sunlit). Built as an experiment before this section and measured:
+  nothing on the iGPU, the software GPU's frame times two to three with a crowd. The disc
+  under the feet and the props' baked shadows (BUILDING.md, "Props") carry the grounding.
+  Decided by the director, 2026-12-23: not in this campaign.
+- **A room's own fog** (`gm_area`): the keys are written by the generators' vocabulary and
+  read by nobody yet (14.2).
+- **Fires behind the front screens**: the backdrop branch of the frame draws no effects;
+  the title scene's camera (WLD-9) brings them.
+- **Textured flames, smoke, clouds**: effects are still coloured triangles (13.1). A torch's
+  flame reads as a small yellow tongue and no more.
+- **A dither on the fog**: the grain is on the sky alone. The dungeon's dark fog over dark
+  walls showed no bands at 1080p; if a map with a long pale gradient on walls does, the
+  same grain goes into the world's fragment.
