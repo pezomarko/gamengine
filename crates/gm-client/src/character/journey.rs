@@ -83,6 +83,8 @@ impl MyCharacter {
         let mut row = Row::new(line, 6.0 * s);
         let mut action = SheetAction::None;
         let (style, platform) = (v.hands.style, v.hands.platform);
+        // Half a button under the inventory's window is no button.
+        let cut = |r: Rect| v.dock.is_some_and(|x| r.x < x && r.x + r.w > x);
         if keys::screen_key(Action::OpenJourney).is_some() {
             let words = w(W::UiMeMap);
             let cap = keys::cap(Action::OpenJourney, style, platform);
@@ -92,7 +94,7 @@ impl MyCharacter {
             };
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s + cap_w);
             let r = r.centre_in(r.w, ui.button_height());
-            if ui.button_key(&id!("sheet.map"), r, words, cap, None) {
+            if !cut(r) && ui.button_key(&id!("sheet.map"), r, words, cap, None) {
                 action = SheetAction::Open(Action::OpenJourney);
             }
         }
@@ -101,7 +103,7 @@ impl MyCharacter {
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s);
             let r = r.centre_in(r.w, ui.button_height());
             let off = walk.way_off(index);
-            if ui.button_or(id!("sheet.way"), r, words, off.as_deref()) {
+            if !cut(r) && ui.button_or(id!("sheet.way"), r, words, off.as_deref()) {
                 action = SheetAction::ShowWay(stage.key.clone());
             }
         }

@@ -290,13 +290,16 @@ fn it_opens_where_the_character_stands() {
             "{}",
             b.st.dump()
         );
-        // One plate says where one stands, and none once the way is walked.
-        let here =
-            b.st.seen
-                .iter()
-                .filter(|s| s.text == "You are here")
-                .count();
-        assert_eq!(here, usize::from(passed < 7), "{passed} passed");
+        // One plate says where one stands (in the town), or where to go next (the rest
+        // is in the dungeon), and none is there once the way is walked.
+        let says = |words: &str| b.st.seen.iter().filter(|s| s.text == words).count();
+        let want = match passed {
+            0 | 1 => (1, 0),
+            7 => (0, 0),
+            _ => (0, 1),
+        };
+        let have = (says("You are here"), says("Your next stage"));
+        assert_eq!(have, want, "{passed} passed");
     }
     let mut b = Bench::new("elder", 2);
     b.map = JourneyMap::on(Some("hall"));
@@ -332,9 +335,9 @@ fn the_keyboard_walks_it() {
             b.press(Key::Up);
             assert_eq!(b.picked(), format!("journey.{}", order[want]), "{size:?}");
         }
-        for want in 1..order.len() {
+        for want in &order[1..] {
             b.press(Key::Down);
-            assert_eq!(b.picked(), format!("journey.{}", order[want]), "{size:?}");
+            assert_eq!(b.picked(), format!("journey.{want}"), "{size:?}");
         }
         b.press(Key::Down);
         assert_eq!(b.picked(), "journey.after", "the end is the end");
@@ -348,8 +351,15 @@ fn the_keyboard_walks_it() {
         assert_eq!(b.press(Key::Enter), MapAction::ShowWay("gate".into()));
         assert_eq!(b.press(Key::Escape), MapAction::Close);
     }
-    // Along the rows of the small frame the arrows go where they point: at the end of
-    // the first row down and then left, the way it turns.
+    // Across the one descent right goes on and left goes back. Along the rows of the
+    // small frame they go where they point: at the end of the first row down and then
+    // left, the way it turns.
+    let mut b = Bench::new("elder", 3);
+    b.look();
+    b.press(Key::Right);
+    assert_eq!(b.picked(), "journey.stage.antechamber");
+    b.press(Key::Left);
+    assert_eq!(b.picked(), "journey.stage.hall");
     let mut b = Bench::new("elder", 3);
     b.size = (1280.0, 720.0);
     b.look();
@@ -396,18 +406,18 @@ fn the_way_is_to_the_stage_that_comes_next() {
 fn where_a_stage_is_is_the_map_s_word() {
     let mut b = Bench::new("elder", 1);
     b.look();
-    assert!(b.st.shows("Training Yard \u{b7} 41 m"), "{}", b.st.dump());
+    assert!(b.st.shows("The Yard \u{b7} 41 m"), "{}", b.st.dump());
     let mut b = Bench::new("elder", 0);
     b.look();
-    assert!(b.st.shows("Training Dummies \u{b7} Here"));
+    assert!(b.st.shows("The training dummies \u{b7} Here"));
     let mut b = Bench::new("elder", 2);
     b.look();
-    assert!(b.st.shows("Gate, in the Dungeon"));
+    assert!(b.st.shows("The Gate, in the Dungeon"));
     assert!(b.st.shows("The way there is 41 m from here."));
     // An altar of this very map is where the Rite is, whatever place the pack names.
     let mut b = Bench::new("elder", 6);
     b.look();
-    assert!(b.st.shows("Altar \u{b7} 41 m"), "{}", b.st.dump());
+    assert!(b.st.shows("The altar \u{b7} 41 m"), "{}", b.st.dump());
     assert_eq!(b.click("journey.way"), MapAction::ShowWay("rite".into()));
     // The arena has no marks at all.
     let mut b = Bench::new("elder", 2);
