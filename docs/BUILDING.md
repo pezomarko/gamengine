@@ -935,8 +935,8 @@ field; the cache's cap is checked before it is sent as an argument. Answered ano
 "emptying the cache at the end races another run" by `run.lock`, since the cache is emptied
 for the next scene too.
 
-**Reading the numbers.** He works on that machine (builds, a camera's stream, a browser), so
-its four threads are seldom free, and at `nice 19` the client is the first to be put aside:
+**Reading the numbers.** He works on that machine (his own builds and programs), so its
+four threads are seldom free, and at `nice 19` the client is the first to be put aside:
 the table's last column but one says what the GPU held and what the load was when the scene
 began. A median frame survives that; a 99th percentile and a maximum are upper bounds, and
 the lowest of the runs is the nearest to the machine alone. `process_cpu_ms_avg` is the
@@ -1045,10 +1045,9 @@ to submit 2.16 ms with either set of bodies, the processor time 2.19 against 2.2
 frame, the GPU's wait 0.64 against 0.92 ms. The triangles are the GPU's to pay (0.3 ms for
 a hundred bodies); the processor's part does not know how many triangles a body has.
 
-**While he works on it.** Most of the day the machine is not quiet: Maven builds, a
-camera's stream through ffmpeg, a browser, load 3 to 9.6 on four threads, and at times a
-third of the GPU and 2.3 GB of its memory for his desktop. Measured in that
-state the same morning (three runs a scene, main `9f689165` and `aa2c79c8`): the bare
+**While he works on it.** Most of the day the machine is not quiet: his own builds and
+programs, load 3 to 9.6 on four threads, and at times a third of the GPU and 2.3 GB of its
+memory for his desktop. Measured in that state the same morning (three runs a scene, main `9f689165` and `aa2c79c8`): the bare
 scenes' median frames 0.38 to 0.71 ms with 99th percentiles of 0.7 to 7 ms; a hundred bodies
 2.9 to 3.5 ms in the median, 3.3 to 4.5 in the mean, and a 99th percentile anywhere from 5
 to 33 ms, with single frames of 76 ms. That is the benches' `nice 19` standing behind his
@@ -1057,15 +1056,16 @@ plays runs at his own priority and shares the four threads as an equal; what tha
 a fight is not measured by a bench (see what is not measured, below).
 
 **Not measured**, and what would measure it: the frame of the game as played (the HUD and
-the screens, a zone's effects, the wire, the sound thread, presentation to his 60 Hz
-screens): a bench with a window needs his display. A recorded fight replayed without one
-(`--replay FILE.gmr --headless` draws the bodies, the effects and the replay's HUD) is the
+the screens, a zone's effects, the wire, the sound thread, presentation to his screens): a
+bench with a window needs his display. A recorded fight replayed without one (`--replay
+FILE.gmr --headless` draws its bodies, its projectiles and the replay's own HUD) is the
 next scene to add to the set. The old ceiling with a hundred *distinct* models (the gate's
 generator makes only today's 8,364 triangles; the comparison above cycles eight bodies).
 The browser builds on that GPU. Loading: the time from the program's start to the first
 frame, which is where a slow processor shows.
 
-**A nightly run** needs: the PC on at that hour and reachable (nothing wakes it); a timer on
+**A nightly run** needs: the PC on at that hour and reachable (whether anything can wake
+it was not looked at); a timer on
 the build machine or a self-hosted runner there, since GitHub's runners cannot reach the
 PC (`MAX_LOAD=1.5 scripts/dev/reference-pc.sh run --bin … --tree … --wait 120 --gate`,
 with the shared release client of main); a place outside the repository where each night's
