@@ -323,6 +323,14 @@ impl Notices {
         });
     }
 
+    /// A toast for a line the chat log already has (the zone's own, as it said it): it is
+    /// not written there again.
+    pub(crate) fn echo(&mut self, id: &str, tone: Tone, text: impl Into<String>) {
+        let logged = self.said.len();
+        self.toast(id, tone, text);
+        self.said.truncate(logged);
+    }
+
     /// A banner for five seconds (a place's name: `place`).
     pub(crate) fn banner(&mut self, id: &str, banner: Banner) {
         self.put(Notice {

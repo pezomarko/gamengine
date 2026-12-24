@@ -30,12 +30,26 @@ pub(crate) fn lanes_on(
     frame: &Frame<'_>,
     touch: bool,
 ) -> (UiState, Option<(Card, Rect)>) {
+    lanes_and_chat(canvas, notices, frame, touch, None)
+}
+
+/// The same with the chat's log drawn first on its plate, as the game draws it.
+pub(crate) fn lanes_and_chat(
+    canvas: &mut Recorder,
+    notices: &mut Notices,
+    frame: &Frame<'_>,
+    touch: bool,
+    chat: Option<&mut crate::menu::Chat>,
+) -> (UiState, Option<(Card, Rect)>) {
     let mut state = UiState::default();
     let input = UiInput::default();
     let size = canvas.size;
     let mut ui = Ui::begin(canvas, &mut state, &input, "game", PANEL_HIGH);
     ui.touch = touch;
     let at = HudLayout::of(size, ui.scale, touch);
+    if let Some(chat) = chat {
+        chat.frame_in(&mut ui, &mut Vec::new(), at.chat);
+    }
     let card = notices.frame(&mut ui, &at, frame);
     ui.end();
     (state, card)
@@ -360,36 +374,47 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
         let mut n = Notices::default();
         sample(&mut n);
         let mut canvas = Recorder::with_bundle(size.0, size.1);
-        let (state, _) = lanes_on(&mut canvas, &mut n, &open(0.0), touch);
+        // The log full of the game's own lines, on its plate.
+        let mut chat = crate::menu::Chat::default();
+        for _ in 0..8 {
+            chat.heard(None, w(W::SaidBagFullText).to_string(), &[]);
+        }
+        let (state, _) = lanes_and_chat(&mut canvas, &mut n, &open(0.0), touch, Some(&mut chat));
         tidy_in(&canvas, &state, PANEL_HIGH, true);
         assert_contrast(&canvas, "notices", 4.5, &[]);
         let s = scale_for(size, PANEL_HIGH, 0);
-        let lanes: Vec<_> = state.seen.iter().filter(|seen| seen.id.is_some()).collect();
+        // Each lane by its id and its plate; the chat's is the room the layout gives it.
+        let mut lanes: Vec<(String, Rect)> = state
+            .seen
+            .iter()
+            .filter_map(|seen| Some((seen.id.as_ref()?.as_str().to_string(), seen.rect)))
+            .collect();
+        lanes.push((
+            "the chat plate".to_string(),
+            HudLayout::of(size, s, touch).chat,
+        ));
         let plates = hud_plates(size, s);
-        for (i, lane) in lanes.iter().enumerate() {
-            let id = lane.id.as_ref().expect("an id");
-            for other in &lanes[..i] {
-                let b = other.id.as_ref().expect("an id");
-                assert!(apart(&lane.rect, &other.rect), "{size:?}: {id} is over {b}");
+        // (A frame of fewer than 640 by 360 dots, 1024 by 600 pixels at two a dot, holds
+        // no HUD of the mockups: there the lanes only fit the frame.)
+        let whole = size.0 >= 640.0 * s && size.1 >= 360.0 * s;
+        for (i, (id, rect)) in lanes.iter().enumerate() {
+            for (other, there) in &lanes[..i] {
+                assert!(
+                    !whole || apart(rect, there),
+                    "{size:?}: {id} at {rect:?} is over {other} at {there:?}"
+                );
             }
             for (name, plate) in &plates {
-                // (A frame of fewer than 640 by 360 dots, 1024 by 600 pixels at two a
-                // dot, holds no HUD of the mockups: there the lanes only fit the frame.)
-                let whole = size.0 >= 640.0 * s && size.1 >= 360.0 * s;
-                if whole {
-                    assert!(
-                        apart(&lane.rect, plate),
-                        "{size:?}: {id} at {:?} is over {name} at {plate:?}",
-                        lane.rect
-                    );
-                }
+                assert!(
+                    !whole || apart(rect, plate),
+                    "{size:?}: {id} at {rect:?} is over {name} at {plate:?}"
+                );
             }
         }
         // Every word and key of a lane stands on the lane's own plate.
         for words in state.seen.iter().filter(|seen| seen.id.is_none()) {
             let r = &words.rect;
-            let held = lanes.iter().any(|lane| {
-                let l = &lane.rect;
+            let held = lanes.iter().any(|(_, l)| {
                 r.x >= l.x && r.y >= l.y && r.x + r.w <= l.x + l.w && r.y + r.h <= l.y + l.h
             });
             assert!(held, "{size:?}: {:?} at {r:?} is on no lane", words.text);
@@ -397,12 +422,13 @@ fn the_lanes_fit_every_frame_and_keep_clear_of_the_hud_and_of_each_other() {
         // A phone has its buttons at the right edge: no toasts there, and no corner plate.
         let toasts = lanes
             .iter()
-            .filter(|l| {
-                l.id.as_ref()
-                    .is_some_and(|id| id.as_str().starts_with("notice.toast"))
-            })
+            .filter(|(id, _)| id.starts_with("notice.toast"))
             .count();
-        assert_eq!(toasts, if touch { 0 } else { 3 }, "{size:?}");
+        if touch {
+            assert_eq!(toasts, 0, "{size:?}");
+        } else if whole {
+            assert_eq!(toasts, 3, "{size:?}");
+        }
         assert_eq!(
             state.find_id("notice.corner").is_some(),
             !touch && size.0 >= 760.0 * s && size.1 >= 440.0 * s
@@ -457,4 +483,25 @@ fn a_zone_newly_come_to_is_named_once() {
     n.arrive("dungeon");
     n.tick(0.0, all);
     assert_eq!(ids(&n, Lane::Banner).len(), 1);
+}
+
+#[test]
+fn the_zone_s_own_line_is_a_toast_too_and_is_in_the_log_once() {
+    let mut n = Notices::default();
+    n.echo("full", Tone::Plain, w(W::SaidBagFullText));
+    n.tick(0.0, all);
+    assert_eq!(ids(&n, Lane::Toast), [("full".to_string(), 1)]);
+    assert!(
+        n.take_said().is_empty(),
+        "the log has it as the zone said it"
+    );
+    // What the lanes showed is the game's own line in the log, not the zone's word: a
+    // page that shows the zone's answer to its button does not take it for one.
+    let mut chat = crate::menu::Chat::default();
+    let within = std::time::Duration::from_secs(8);
+    chat.told(say(W::NoticeArrive, &[("the", "the Town".into())]));
+    assert_eq!(chat.zone_said(within), None);
+    chat.heard(None, "not now".into(), &[]);
+    chat.told(w(W::UiStallBought).to_string());
+    assert_eq!(chat.zone_said(within), Some("not now"));
 }

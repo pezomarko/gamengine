@@ -519,21 +519,34 @@ The rules, each held by a test of `notice/tests.rs`:
 - **A lane's clock runs only while the lane is drawn.** With a window up (the menu, the
   bag, a page) only a card is drawn; under a card, only the card; before the body is in the
   world (4.4: the first snapshot) nothing. What was not drawn has its whole time when it is.
-- **Everything shown is in the chat log too** (5), once, as the game's own line: a toast
-  and a banner when they are said, a lesson when it is first drawn (with the keys of who
-  plays), a card by the line its owner gives it. A prompt is of the moment and is not.
-- **Words.** A notice is a sentence of the words table or a server's own; `{k.action}` in
-  either is filled from the action map for the style played and what the hands are on
-  (`App::toast`, the lesson's lane), and a lesson's and the corner's keys are drawn as key
-  caps.
+- **Everything shown is in the chat log too** (5), once, as the game's own line
+  (`Chat::told`): a toast and a banner when they are said, a lesson when it is first drawn
+  (with the keys of who plays), a card by the line its owner gives it. A prompt is of the
+  moment and is not. The other way round, a line the zone itself says in the chat (an
+  answer, a refusal: `ChatFrom` from nobody) is a toast as well (`Notices::echo`: the log
+  has it already, as the zone said it).
+- **Words.** A notice is a sentence of the words table or a server's own, the latter in
+  the table's words where the table has them (`goods::heard`); `{k.action}` in either is
+  filled from the action map for the style played and what the hands are on (`App::toast`,
+  the lesson's lane), and a lesson's and the corner's keys are drawn as key caps.
 
 Where the lanes stand is a `HudLayout`, in pixels: `HudLayout::of(size, scale, touch)`
 places them as the mockups do (the banner 75 dots from the top between the own plate and
-the tracker; in a frame under 760 dots wide, where there is no room between them, 30% down;
-toasts 150 dots down, 160 in a narrow frame; the lesson standing 98 dots over the foot; the
-prompt at 61% across and 59% down, 50% across in first person), and the HUD moves an anchor
-by writing its field. A phone has its buttons at the right edge: no toasts there (the chat
-plate has the line) and no corner plate.
+the tracker; toasts 150 dots down against the right edge, at most 300 wide; the lesson
+standing 98 dots over the foot; the prompt at 61% across and 59% down, 50% across in first
+person), and the HUD moves an anchor by writing its field. A phone has its buttons at the
+right edge: no toasts there (the chat plate has the line) and no corner plate.
+
+**A low frame** (under 760 dots wide or 440 high: 1280×720 is 640 by 360) has no room for
+the mockup's places once everything speaks at once (its 720p proofs have the prompt over
+the lesson), so there the lanes share the frame by rule, and a test holds them clear of
+each other and of the mockups' plates at all seven sizes: the banner hangs under the own
+plate and left of the tracker's column (no room between the two plates under 930 dots),
+with a smaller picture; toasts keep to the tracker's column (190 dots) from 152 dots down
+to the lesson's top, and one that would pass that foot is not drawn (the chat plate has its
+line); the chat plate stands over the lesson's strip in the left column, two rows while its
+line is closed; the prompt keeps between the chat plate and the toasts' column and never
+under the lesson; the lesson has the frame's width to itself.
 
 **What goes where today.** Toasts: a refusal of the zone's (an order, a travel, a build, a
 report, a wearing), something bought, forged or worn whose window is no longer up, what a
@@ -561,18 +574,21 @@ wall's time (a banner would run out behind the bag).
 
 `Enter` opens a line at the bottom left; `Enter` sends it, `Escape` drops it. The log stands
 on a plate of its own there (since 2026-12-24, mockup 05: 10 dots from the left and 12 from
-the foot, 215 wide; over the hotbar, 90 dots up and 200 wide, in a frame under 760 dots wide
-or 440 high), in the small face. While the
+the foot, 215 wide; in a frame under 760 dots wide or 440 high over the lesson's strip, 128
+dots up and 200 wide, two rows while the line is closed: 4.7), in the small face. A message
+is shown whole or not at all (its first row says whose it is); the newest alone, where even
+it has no room, as far as it goes. While the
 line is open the keys are text and the body stands. A line is 1 to 200 characters after
 trimming. The field takes what the font can draw; whatever else another client sends is
 drawn as `?`, and the zone relays nothing that cannot be seen (a control character, a
 zero-width or a directional mark).
 
 The log shows `name: text` for 12 seconds per line, the last 8 rows, and the last 30 while
-the line is open (fewer where the frame has no room for them). A line of the game itself (a
-refusal, a notice: everything the lanes of 4.7 show) is marked `* ` and drawn in another
-colour (the dim ink since 2026-12-24; the warning's red until then, when every such line
-was a refusal): no name can begin with a star (7), and a long line's later rows are
+the line is open (fewer where the frame has no room for them). A line of the zone itself (a
+refusal, a notice) and one of the game on this side of the wire (everything the lanes of
+4.7 show: `Voice::Game`, which is not "the zone's last word" a page may show beside its
+button) are marked `* ` and drawn in another colour (the dim ink since 2026-12-24; the
+warning's red until then, when every such line was a refusal): no name can begin with a star (7), and a long line's later rows are
 indented, so nothing a person types can look like a line of the zone or of somebody else.
 One message takes four rows at most.
 

@@ -385,7 +385,7 @@ fn the_chat_shows_what_was_said_and_sends_what_is_typed() {
         ignored: &mut Vec<String>,
         input: &UiInput,
     ) -> Option<Said> {
-        let mut canvas = Recorder::new(1280.0, 720.0);
+        let mut canvas = Recorder::new(1920.0, 1080.0);
         let name = if chat.open { "chat" } else { "game" };
         let mut ui = Ui::begin(&mut canvas, st, input, name, 240.0);
         let sent = chat.frame(&mut ui, ignored);

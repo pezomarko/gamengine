@@ -14,6 +14,8 @@ pub(super) const CHAT_ROWS: usize = 4;
 pub(super) enum Voice {
     /// The zone itself: a refusal, a notice.
     Zone,
+    /// The game on this side of the wire: what its lanes showed (CLIENT.md 4.7).
+    Game,
     /// Somebody, to everybody in the zone.
     Say,
     /// A member of the party, to the party.
@@ -82,6 +84,12 @@ impl Chat {
                 true
             }
         }
+    }
+
+    /// What the game itself showed in its lanes (CLIENT.md 4.7), kept as the game's own
+    /// line: marked as the zone's are, and not the zone's word (`zone_said`).
+    pub fn told(&mut self, text: String) {
+        self.keep(Voice::Game, String::new(), text);
     }
 
     /// A line that came through the hub (PARTY.md 5): the party's, a whisper, or this
@@ -211,7 +219,7 @@ impl Chat {
             // name can begin with (a star, a bracket), and drawn in colours of their own:
             // nothing somebody says aloud can look like one of them.
             let (said, ink) = match voice {
-                Voice::Zone => (format!("* {text}"), ui::FAINT),
+                Voice::Zone | Voice::Game => (format!("* {text}"), ui::FAINT),
                 Voice::Say => (format!("{who}: {text}"), ui::TEXT),
                 Voice::Party => (format!("[party] {who}: {text}"), PARTY_INK),
                 Voice::Whisper => (format!("[whisper] {who}: {text}"), WHISPER_INK),
@@ -224,6 +232,17 @@ impl Chat {
             let mut rows = ui::wrap_measured(&said, width - indent, |t| ui.small_size(t).0);
             if rows.len() > CHAT_ROWS {
                 rows.truncate(CHAT_ROWS);
+                if let Some(last) = rows.last_mut() {
+                    last.push_str("...");
+                }
+            }
+            // A message is shown whole or not at all: its first row says whose it is.
+            // (The newest alone, where even it has no room: as much of it as there is.)
+            if lines.len() + rows.len() > show {
+                if !lines.is_empty() {
+                    break;
+                }
+                rows.truncate(show);
                 if let Some(last) = rows.last_mut() {
                     last.push_str("...");
                 }
@@ -272,10 +291,11 @@ impl Chat {
         } else {
             CHAT_SHOWN
         };
-        // No more rows than the room holds over the line.
-        let most = (((room.h - field_h - 2.0 * pad) / row).floor().max(1.0)) as usize;
-        let lines = self.rows(ui, room.w - 2.0 * pad, show.min(most));
+        // No more rows than the room holds; with the line open, than the frame holds.
         let foot = room.y + room.h;
+        let high = if self.open { foot - 10.0 * s } else { room.h };
+        let most = (((high - field_h - 2.0 * pad) / row).floor().max(1.0)) as usize;
+        let lines = self.rows(ui, room.w - 2.0 * pad, show.min(most));
         if !lines.is_empty() {
             let high = lines.len() as f32 * row + 2.0 * pad - 3.0 * s;
             ui.plate(Rect::new(room.x, foot - field_h - high, room.w, high));
