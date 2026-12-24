@@ -98,8 +98,11 @@ class Run:
         pp, base = self.pp, self.p['base']
         t = pp.part[name]
         ratio = self.p['ratios'].get(name, t['ratio'])
+        ratio = ratio[base] if isinstance(ratio, dict) else ratio
+        if self.p['cast'] and name not in self.p['ratios']:
+            ratio *= pp.cast.get('parts', 1.0)      # the cast's clothes are cut coarser
         part = {'role': name, 'file': pp.path(t[base]), 'objects': t.get('objects'), 'material': t.get('material'),
-                'ratio': ratio[base] if isinstance(ratio, dict) else ratio, 'widen': widen}
+                'ratio': ratio, 'widen': widen}
         for field in ('inflate', 'clear', 'raise', 'on_head', 'under'):
             if field in t:
                 part[field] = t[field]
@@ -112,6 +115,8 @@ class Run:
             return dict(self.part(m['part']), kind='part')
         if m['kind'] == 'rigid':
             m['file'] = pp.path(m['file'])
+        if m['kind'] == 'plate':
+            m['obj'] = pp.path(m['obj'])
         return m
 
     def cuts(self):
@@ -128,8 +133,9 @@ class Run:
     def blender_spec(self):
         pp, p = self.pp, self.p
         base = pp.base[p['base']]
-        spec = {'base': pp.path(base['file']), 'out': self.out, 'budget': pp.build['triangles'],
-                'hair_share': p.get('hair_share', pp.build['hair_share']), 'head': p['head'],
+        numbers = pp.numbers(p)
+        spec = {'base': pp.path(base['file']), 'out': self.out, 'budget': numbers['triangles'],
+                'hair_share': p.get('hair_share', numbers['hair_share']), 'head': p['head'],
                 'hair': pp.path(f'hair/{p["hair"]}.gltf') if p['hair'] else None,
                 'beard': pp.path(base['beard']) if p['beard'] else None,
                 'clothes': [self.part(name, widen) for name, widen in pp.worn(p)],
@@ -140,9 +146,9 @@ class Run:
             json.dump(spec, f, indent=1)
         return self.f('spec.json')
 
-    def cape_of(self):
-        """The row's cape marker, if it has one."""
-        return next((self.pp.marker[m] for m in self.p['markers'] if self.pp.marker[m]['kind'] == 'cape'), None)
+    def cape_of(self, kind='cape'):
+        """The row's cape marker (or its crest), if it has one."""
+        return next((self.pp.marker[m] for m in self.p['markers'] if self.pp.marker[m]['kind'] == kind), None)
 
     def swatch(self, name, c):
         self.py('cape-swatch.py', self.f(name), *c['colour'], *c['hem'])
@@ -152,28 +158,47 @@ class Run:
         """The person's one texture: every region of [atlas], the row's skin, cloth and cape in theirs."""
         pp, p = self.pp, self.p
         base = pp.base[p['base']]
-        args = [src, dst, '--size', pp.build['atlas']]
+        side = pp.numbers(p)['atlas']
+        args = [src, dst, '--size', side]
         for material, r in pp.atlas.items():
+            tint = p['tints'].get(material)
             if r.get('skin'):
                 image = pp.path(base['skin'][p['skin']])
                 if p['skin_grey']:
                     args += ['--grey', f'{material}={p["skin_grey"]}']
             elif r.get('cloth'):
                 image = pp.path(pp.cloth[p['cloth']]['image'])
-                args += ['--tint', f'{material}=' + ','.join(str(x) for x in p['cloth_tint'])]
+                tint = tint or p['cloth_tint']
             elif r.get('swatch'):
                 if self.cape_of() is None:
                     continue
                 image = self.swatch('T_Cape_own.png', self.cape_of())
+            elif r.get('palette'):
+                # The plates' flat colours, as the Blender step listed them.
+                if not os.path.exists(self.f('palette.json')):
+                    continue
+                self.py('palette.py', self.f('palette.json'), self.f('T_Palette.png'))
+                image = self.f('T_Palette.png')
+            elif r.get('crest'):
+                crest = self.cape_of('crest')
+                if crest is None:
+                    continue
+                image = self.swatch('T_Crest.png', {'colour': crest['colour'], 'hem': crest['colour']})
             else:
-                image = pp.path(r['image'])
-            args += ['--region', f'{material}={image}:' + ','.join(str(x) for x in r['at'])]
+                image = pp.path(p['images'].get(material, r['image']))
+            if material in p['greys']:
+                args += ['--grey', f'{material}={p["greys"][material]}']
+            # (The table's rectangles are of a 1024 atlas; a smaller one keeps the layout.)
+            at = [x * side // 1024 for x in r['at']]
+            args += ['--region', f'{material}={image}:' + ','.join(str(x) for x in at)]
             if r.get('crop'):
                 args += ['--crop', material]
             if r.get('tint') == 'hair':
-                args += ['--tint', f'{material}=' + ','.join(str(x) for x in p['hair_tint'])]
+                tint = p['hair_tint']
             elif 'tint' in r:
-                args += ['--tint', f'{material}=' + ','.join(str(x) for x in r['tint'])]
+                tint = tint or r['tint']
+            if tint:
+                args += ['--tint', f'{material}=' + ','.join(str(x) for x in tint)]
         self.py('gltf-atlas.py', *args, keep=('bytes',))
 
     def scaled(self, src, dst):
@@ -221,15 +246,40 @@ class Run:
                      0, 0, a['lift'], 1.0, keep=('TRIS',))
         return final
 
+    def thing(self):
+        """A [[thing]]: the repository's own model bound to a person's skeleton in bands."""
+        pp, t = self.pp, self.p
+        # (Blender sees the cache and the work directory, not the repository: blender.sh.)
+        shutil.copyfile(os.path.join(ROOT, t['file']), self.f('thing.glb'))
+        spec = {'base': pp.path(pp.base[t['base']]['file']), 'file': self.f('thing.glb'),
+                'height': t['height'], 'bands': t['bands'], 'out': self.out}
+        with open(self.f('spec.json'), 'w') as f:
+            json.dump(spec, f, indent=1)
+        self.blender('blender-thing.py', self.f('spec.json'), keep=('TRIS',))
+        body = self.f(f'{t["key"]}_final.glb')
+        self.scaled(self.f('body.glb'), body)
+        if self.look:
+            self.blender('blender-preview.py', self.f('look.png'), 900, body)
+        try:
+            self.ingest(body)
+        except RuntimeError as e:
+            if not self.look:
+                raise
+            self.say('NOT ACCEPTED: ' + ' | '.join(str(e).splitlines()[1:8]))
+        self.log.close()
+        return {f'creatures/{t["key"]}.glb': body}
+
     def make(self, previews):
         """Every file of the row, as {path under models/: the file made}."""
         pp, p = self.pp, self.p
+        if p.get('thing'):
+            return self.thing()
         spec = self.blender_spec()
         self.blender('blender-body.py', spec, keep=('SKIN', 'HAIR ratio', 'PART', 'TRIS'))
         self.atlas(self.f('body.glb'), self.f('body_atlas.glb'))
         body = self.f(f'{p["model"]}_final.glb')
         self.scaled(self.f('body_atlas.glb'), body)
-        made = {f'avatars/{p["model"]}.glb': body}
+        made = {f'{pp.home(p)}/{p["model"]}.glb': body}
         if self.look:
             # The picture first, and a refusal is a line to read, not the end: a row is
             # being shaped.
@@ -314,11 +364,12 @@ def one(pp, p, work, python, tools, previews, look):
 
 def people(args):
     pp = artspec.People()
-    known = [p['key'] for p in pp.rows]
+    everybody = pp.rows + pp.things
+    known = [p['key'] for p in everybody]
     for k in args.keys:
         if k not in known:
             sys.exit(f'build: no row {k!r} in people.toml (the rows: {", ".join(known)})')
-    rows = [p for p in pp.rows if not args.keys or p['key'] in args.keys]
+    rows = [p for p in everybody if not args.keys or p['key'] in args.keys]
     bad = artspec.problems()
     if bad and not args.verify:
         # A new row's files are not committed yet: that is what this run is for.
@@ -337,7 +388,7 @@ def people(args):
         fetch(pp.needs())
     work = work_dir()
     python, tools = venv(cache), gm_tools()
-    print(f'build: {len(rows)} of {len(pp.rows)} rows, work in {work}, Blender {blender_image()}')
+    print(f'build: {len(rows)} of {len(everybody)} rows, work in {work}, Blender {blender_image()}')
     start, table, failed = time.time(), [], []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         jobs = [pool.submit(one, pp, p, work, python, tools, args.previews, args.look) for p in rows]
@@ -370,7 +421,8 @@ def people(args):
 
 def report(table, verify):
     """Compare what was made with what is committed; write what differs unless verifying."""
-    order = {p['key']: i for i, p in enumerate(artspec.People().rows)}
+    pp = artspec.People()
+    order = {p['key']: i for i, p in enumerate(pp.rows + pp.things)}
     changed = 0
     print(f'{"row":<10} {"file":<38} {"bytes":>8}  {"sha256":<12}  against the repository')
     for key, path, f in sorted(table, key=lambda r: (order[r[0]], r[1])):
@@ -479,7 +531,7 @@ def self_test():
     """The check must fail when it should: a row without its file, a file without a row, a
     licence the intent does not allow, a credit that is not the tables'."""
     pp, bad = artspec.People(), []
-    ghost = dict(pp.rows[-1], key='nobody', model='nobody', armour_as='nobody')
+    ghost = dict(pp.row('elder'), key='nobody', model='nobody', armour_as='nobody')
     pp.rows.append(ghost)
     artspec.check_files(pp, bad)
     assert any('avatars/nobody.glb is named by a row' in b for b in bad), bad
@@ -498,7 +550,15 @@ def self_test():
     bad = []
     artspec.check_row(artspec.People(), row, bad)
     assert any('no portrait is rendered' in b for b in bad) and any('without `legs`' in b for b in bad), bad
-    print('art check: self-test OK (5 faults, each caught)')
+    # The cast: a model in creatures/ that is no row's, and one of the cast with armour cut for it.
+    pp, bad = artspec.People(), []
+    pp.rows[:] = [p for p in pp.rows if p['key'] != 'warden']
+    artspec.check_files(pp, bad)
+    assert any('creatures/warden.glb is no row' in b for b in bad), bad
+    row, bad = dict(artspec.People().row('warden'), armour=['hood']), []
+    artspec.check_row(artspec.People(), row, bad)
+    assert any('no armour is cut for it' in b for b in bad), bad
+    print('art check: self-test OK (7 faults, each caught)')
 
 
 def check(args):

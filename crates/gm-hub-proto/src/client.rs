@@ -245,4 +245,10 @@ impl HubClient {
     pub fn close(&self) {
         self.conn.close(0u32.into(), b"bye");
     }
+
+    /// Resolves when the connection has ended, however it did (closed by either end,
+    /// timed out, reset): the reason, in the transport's words.
+    pub async fn closed(&self) -> String {
+        self.conn.closed().await.to_string()
+    }
 }

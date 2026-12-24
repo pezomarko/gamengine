@@ -282,6 +282,7 @@ pub(super) async fn claim(
             gear,
             party,
             gm,
+            build_seq: row.build_seq,
         }),
         Err(e) => {
             let _ = hub.db.release(row.id, &zone).await;

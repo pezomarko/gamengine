@@ -346,6 +346,10 @@ pub struct Motion<'a> {
     pub act: Option<Act>,
     /// The key of the ability being acted: a row of its own wins over the hold's.
     pub ability: Option<&'a str>,
+    /// A thing and no person (a creature's `rigid`, CONTENT.md 3.2: the straw dummy): it
+    /// stands as it was made, neither breathing nor striding, and is moved only by what
+    /// is done to it: a blow rocks it, and what kills a body lays it down.
+    pub rigid: bool,
 }
 
 impl Motion<'_> {
@@ -356,6 +360,7 @@ impl Motion<'_> {
         off: hold::EMPTY,
         act: None,
         ability: None,
+        rigid: false,
     };
 }
 
@@ -666,6 +671,14 @@ impl Animator {
     /// procedural pose; the stride's legs under it when the body covers ground in a
     /// stance of the arms; the crouch and the look over it.
     fn target(&mut self, i: &AnimInput, distance: f32, motion: &Motion<'_>) -> Pose {
+        if motion.rigid {
+            // No clip, no look, no crouch: the procedural reel and fall on what it is
+            // bound to, and its rest otherwise.
+            return match i.state {
+                anim::STAGGER | anim::DEAD | anim::DOWN => stance(i),
+                _ => Pose::REST,
+            };
+        }
         let set = motion.clips;
         let strides = i.state == anim::RUN || (walks_under(i.state) && self.speed > STRIDE_UNDER.0);
         let stride = match set {
@@ -1266,6 +1279,29 @@ mod tests {
             "the stride's thigh {thigh} for {want}"
         );
         assert!((blow_frame(&running) - blow_frame(&still)).abs() < 0.2);
+        // A thing stands as it was made, whatever its stance, and reels when it is hit.
+        let thing = Motion {
+            clips: Some(&set),
+            rigid: true,
+            ..Motion::NONE
+        };
+        for state in [anim::IDLE, anim::RUN, anim::WINDUP, anim::GUARD] {
+            let mut a = Animator::new(state);
+            let p = a.advance_motion(state, false, 0.3, Vec3::X * 30.0, 20.0, hips, 0.0, &thing);
+            assert_eq!(p, Pose::REST, "state {state}");
+        }
+        let mut a = Animator::new(anim::STAGGER);
+        let reel = a.advance_motion(
+            anim::STAGGER,
+            false,
+            0.2,
+            Vec3::ZERO,
+            0.0,
+            hips,
+            0.0,
+            &thing,
+        );
+        assert_ne!(reel, Pose::REST);
         // A hold whose idle is carried keeps that idle's arms over the stride (0.4 s into
         // the made-up clip: frame twelve); another hold's arms are the stride's own.
         let (carried, _) = settle(anim::RUN, STAFF, 2.6);

@@ -11,6 +11,7 @@
 [[ability]]
 key = "sword"
 name = "Sword"
+icon = "ab_sword"
 slot = "primary"
 prop = "sword"
 cooldown_ms = 600
@@ -38,6 +39,7 @@ melee_arc = { reach = 76, arc = 80, half_height = 40, windup_ms = 300, active_ms
 [[ability]]
 key = "staff"
 name = "Staff"
+icon = "ab_staff"
 slot = "primary"
 prop = "staff"
 cooldown_ms = 600
@@ -50,6 +52,7 @@ melee_arc = { reach = 64, arc = 70, half_height = 40, windup_ms = 150, active_ms
 [[ability]]
 key = "dagger"
 name = "Dagger"
+icon = "ab_dagger"
 slot = "primary"
 prop = "dagger"
 cooldown_ms = 400
@@ -65,6 +68,7 @@ melee_arc = { reach = 56, arc = 70, half_height = 40, windup_ms = 100, active_ms
 [[ability]]
 key = "crossbow"
 name = "Crossbow"
+icon = "ab_crossbow"
 slot = "primary"
 prop = "crossbow"
 cooldown_ms = 1800
@@ -78,6 +82,7 @@ projectile = { speed = 1800, gravity = 0.3, radius = 2, lifetime_ms = 3000, dama
 [[ability]]
 key = "firebolt"
 name = "Firebolt"
+icon = "ab_firebolt"
 slot = "primary"
 prop = "staff"
 aspect = "fire"
@@ -99,6 +104,7 @@ on_hit = [ { status = { status = "burn", duration_ms = 6000, magnitude = 1, max_
 [[ability]]
 key = "ice_shard"
 name = "Ice Shard"
+icon = "ab_ice_shard"
 slot = "primary"
 prop = "staff"
 aspect = "water"
@@ -120,6 +126,7 @@ on_hit = [ { status = { status = "chill", duration_ms = 6000, magnitude = 0, max
 [[ability]]
 key = "stone_throw"
 name = "Stone Throw"
+icon = "ab_stone_throw"
 slot = "primary"
 prop = "staff"
 aspect = "ground"
@@ -133,6 +140,7 @@ projectile = { speed = 1100, gravity = 0.6, radius = 6, lifetime_ms = 3000, dama
 [[ability]]
 key = "shadow_dart"
 name = "Shadow Dart"
+icon = "ab_shadow_dart"
 slot = "primary"
 prop = "staff"
 aspect = "air"
@@ -146,6 +154,7 @@ projectile = { speed = 2000, gravity = 0.05, radius = 2, lifetime_ms = 3000, dam
 [[ability]]
 key = "spark"
 name = "Spark"
+icon = "ab_spark"
 slot = "primary"
 prop = "staff"
 aspect = "electric"
@@ -169,6 +178,7 @@ on_hit = [ { status = { status = "shock", duration_ms = 16, magnitude = 1, max_s
 [[ability]]
 key = "shield_wall"
 name = "Shield wall"
+icon = "ab_shield_wall"
 slot = "guard"
 prop = "shield"            # in the off hand (LOOK.md 6.5)
 [[ability.step]]
@@ -177,6 +187,7 @@ guard = { block = { arc = 150, mitigation = 0.8, stamina_per_hit = 1, stops_proj
 [[ability]]
 key = "parry"
 name = "Parry"
+icon = "ab_parry"
 slot = "guard"
 cooldown_ms = 1000
 stamina = 1
@@ -193,6 +204,7 @@ on_success = [
 [[ability]]
 key = "brace"
 name = "Block"
+icon = "ab_brace"
 slot = "guard"
 [[ability.step]]
 guard = { block = { arc = 120, mitigation = 0.5, stamina_per_hit = 1, stops_projectiles = false, move_speed_scale = 0.7 } }
@@ -202,6 +214,7 @@ guard = { block = { arc = 120, mitigation = 0.5, stamina_per_hit = 1, stops_proj
 [[ability]]
 key = "dash"
 name = "Dash"
+icon = "ab_dash"
 slot = "active"
 cooldown_ms = 1000
 stamina = 2
@@ -212,6 +225,7 @@ move_self = { dash = { speed = 900, duration_ms = 150 }, iframes_ms = 150, cance
 [[ability]]
 key = "leap"
 name = "Leap"
+icon = "ab_leap"
 slot = "active"
 cooldown_ms = 1500
 stamina = 2
@@ -221,6 +235,7 @@ move_self = { leap = { forward = 400, up = 320 }, iframes_ms = 100 }
 [[ability]]
 key = "charge"
 name = "Bull Rush"
+icon = "ab_charge"
 slot = "active"
 cooldown_ms = 6000
 stamina = 3
@@ -237,6 +252,7 @@ apply_status = { status = "knockdown", duration_ms = 1000, magnitude = 1, target
 [[ability]]
 key = "blink"
 name = "Blink"
+icon = "ab_blink"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "air"
@@ -248,6 +264,7 @@ move_self = { blink = { distance = 256 } }
 [[ability]]
 key = "overhead"
 name = "Mighty Strike"
+icon = "ab_overhead"
 slot = "active"
 cooldown_ms = 6000
 stamina = 2
@@ -261,6 +278,7 @@ melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 350, active_ms
 [[ability]]
 key = "stomp"
 name = "Stomp"
+icon = "ab_stomp"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "ground"
@@ -283,6 +301,7 @@ exclude_actor = true
 [[ability]]
 key = "fortify"
 name = "Harden"
+icon = "ab_fortify"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "ground"
@@ -296,6 +315,7 @@ apply_status = { status = "fortify", duration_ms = 12000, magnitude = 0.3, max_s
 [[ability]]
 key = "frost_nova"
 name = "Frost Nova"
+icon = "ab_frost_nova"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "water"
@@ -321,6 +341,7 @@ exclude_actor = true
 [[ability]]
 key = "haste"
 name = "Quickening"
+icon = "ab_haste"
 slot = "active"
 cooldown_ms = 20000
 focus = 3
@@ -332,6 +353,7 @@ apply_status = { status = "haste", duration_ms = 10000, magnitude = 0.25, max_st
 [[ability]]
 key = "thunderclap"
 name = "Thunderclap"
+icon = "ab_thunderclap"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "electric"
@@ -354,6 +376,7 @@ exclude_actor = true
 [[ability]]
 key = "vanish"
 name = "Stealth"
+icon = "ab_vanish"
 slot = "active"
 spell_of = ["dagger"]
 aspect = "air"
@@ -367,6 +390,7 @@ apply_status = { status = "stealth", duration_ms = 10000, magnitude = 256, max_s
 [[ability]]
 key = "slip"
 name = "Fade"
+icon = "ab_slip"
 slot = "active"
 cooldown_ms = 12000
 stamina = 2
@@ -376,6 +400,7 @@ apply_status = { status = "stealth", duration_ms = 4000, magnitude = 256, max_st
 [[ability]]
 key = "poison_cloud"
 name = "Venom Cloud"
+icon = "ab_poison_cloud"
 slot = "active"
 spell_of = ["bow"]
 aspect = "air"
@@ -398,6 +423,7 @@ exclude_actor = false
 [[ability]]
 key = "fireball"
 name = "Fireball"
+icon = "ab_fireball"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "fire"
@@ -432,6 +458,7 @@ exclude_actor = false
 [[ability]]
 key = "mend"
 name = "Mend"
+icon = "ab_mend"
 slot = "secondary"
 cooldown_ms = 2000
 focus = 1
@@ -454,6 +481,7 @@ on_hit = [ { status = { status = "regen", duration_ms = 8000, magnitude = 5, max
 [[ability]]
 key = "sanctuary"
 name = "Healing Spring"
+icon = "ab_sanctuary"
 slot = "active"
 essence_of = ["wand"]
 cooldown_ms = 40000
@@ -479,6 +507,7 @@ exclude_actor = false
 [[ability]]
 key = "war_standard"
 name = "War Standard"
+icon = "ab_war_standard"
 slot = "active"
 spell_of = ["spear"]
 squad = 2
@@ -538,6 +567,7 @@ exclude_actor = true
 [[ability]]
 key = "musket"
 name = "Musket"
+icon = "ab_musket"
 slot = "primary"
 move_scale = 0.5
 interrupt = "never"
@@ -554,6 +584,7 @@ projectile = { speed = 20000, gravity = 0.02, radius = 2, lifetime_ms = 400, dam
 [[ability]]
 key = "kick"
 name = "Kick"
+icon = "ab_kick"
 slot = "secondary"
 cooldown_ms = 1500
 stamina = 1
@@ -566,6 +597,7 @@ melee_arc = { reach = 64, arc = 60, half_height = 40, windup_ms = 120, active_ms
 [[ability]]
 key = "shield_bash"
 name = "Shield Bash"
+icon = "ab_shield_bash"
 slot = "secondary"
 cooldown_ms = 4000
 stamina = 2
@@ -578,6 +610,7 @@ melee_arc = { reach = 60, arc = 60, half_height = 40, windup_ms = 150, active_ms
 [[ability]]
 key = "throwing_knife"
 name = "Throwing Knife"
+icon = "ab_throwing_knife"
 slot = "secondary"
 secondary_of = ["dagger"]
 cooldown_ms = 2000
@@ -596,6 +629,7 @@ projectile = { speed = 1200, gravity = 0.2, radius = 2, lifetime_ms = 250, damag
 [[ability]]
 key = "sword_2"
 name = "Sword II"
+icon = "ab_sword"
 slot = "extra"
 prop = "sword"
 cooldown_ms = 600
@@ -610,6 +644,7 @@ melee_arc = { reach = 76, arc = 110, half_height = 40, windup_ms = 120, active_m
 [[ability]]
 key = "sword_3"
 name = "Sword III"
+icon = "ab_sword"
 slot = "extra"
 prop = "sword"
 cooldown_ms = 900
@@ -626,6 +661,7 @@ apply_status = { status = "knockdown", duration_ms = 1500, magnitude = 1, target
 [[ability]]
 key = "dagger_2"
 name = "Dagger II"
+icon = "ab_dagger"
 slot = "extra"
 prop = "dagger"
 cooldown_ms = 400
@@ -639,6 +675,7 @@ melee_arc = { reach = 58, arc = 80, half_height = 40, windup_ms = 80, active_ms 
 [[ability]]
 key = "dagger_3"
 name = "Dagger III"
+icon = "ab_dagger"
 slot = "extra"
 prop = "dagger"
 cooldown_ms = 800
@@ -656,6 +693,7 @@ apply_status = { status = "launched", duration_ms = 900, magnitude = 300, target
 [[ability]]
 key = "knife"
 name = "Knife"
+icon = "ab_dagger"
 slot = "extra"
 prop = "dagger"
 cooldown_ms = 400
@@ -685,6 +723,7 @@ projectile = { speed = 20000, gravity = 0.02, radius = 2, lifetime_ms = 400, dam
 [[ability]]
 key = "carbine"
 name = "Carbine"
+icon = "ab_carbine"
 slot = "primary"
 move_scale = 0.7
 interrupt = "never"
@@ -723,6 +762,7 @@ melee_arc = { reach = 96, arc = 120, half_height = 44, windup_ms = 320, active_m
 [[ability]]
 key = "bellow"
 name = "Bellow"
+icon = "ab_bellow"
 slot = "active"
 cooldown_ms = 15000
 stamina = 3
@@ -777,6 +817,7 @@ exclude_actor = true
 [[ability]]
 key = "briar"
 name = "Briar Patch"
+icon = "ab_briar"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "grass"
@@ -846,6 +887,7 @@ melee_arc = { reach = 70, arc = 80, half_height = 40, windup_ms = 200, active_ms
 [[ability]]
 key = "spear"
 name = "Spear"
+icon = "ab_spear"
 slot = "primary"
 prop = "spear"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup
@@ -863,6 +905,7 @@ melee_arc = { reach = 100, arc = 24, half_height = 40, windup_ms = 220, active_m
 [[ability]]
 key = "bow"
 name = "Bow"
+icon = "ab_bow"
 slot = "primary"
 prop = "bow"
 cooldown_ms = 1100
@@ -879,6 +922,7 @@ projectile = { speed = 1600, gravity = 0.4, radius = 2, lifetime_ms = 3000, dama
 [[ability]]
 key = "wand"
 name = "Wand"
+icon = "ab_wand"
 slot = "primary"
 prop = "wand"
 cooldown_ms = 700
@@ -939,6 +983,7 @@ melee_arc = { reach = 90, arc = 110, half_height = 40, windup_ms = 280, active_m
 [[ability]]
 key = "greataxe"
 name = "Greataxe"
+icon = "ab_greataxe"
 slot = "primary"
 prop = "greataxe"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup
@@ -985,6 +1030,7 @@ melee_arc = { reach = 85, arc = 150, half_height = 40, windup_ms = 300, active_m
 [[ability]]
 key = "thorn"
 name = "Thorn"
+icon = "ab_thorn"
 slot = "primary"
 prop = "staff"
 aspect = "grass"
@@ -1007,6 +1053,7 @@ on_hit = [ { status = { status = "bleed", duration_ms = 6000, magnitude = 1, max
 [[ability]]
 key = "flame_burst"
 name = "Flame Burst"
+icon = "ab_flame_burst"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "fire"
@@ -1030,6 +1077,7 @@ exclude_actor = true
 [[ability]]
 key = "briar_burst"
 name = "Thorn Ring"
+icon = "ab_briar_burst"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "grass"
@@ -1053,6 +1101,7 @@ exclude_actor = true
 [[ability]]
 key = "gust"
 name = "Gust"
+icon = "ab_gust"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "air"
@@ -1075,6 +1124,7 @@ exclude_actor = true
 [[ability]]
 key = "staff_sweep"
 name = "Sweep"
+icon = "ab_staff_sweep"
 slot = "secondary"
 secondary_of = ["staff"]
 cooldown_ms = 2000
@@ -1089,6 +1139,7 @@ melee_arc = { reach = 72, arc = 140, half_height = 40, windup_ms = 150, active_m
 [[ability]]
 key = "pommel"
 name = "Pommel Strike"
+icon = "ab_pommel"
 slot = "secondary"
 secondary_of = ["sword", "katana", "axe"]
 cooldown_ms = 1500
@@ -1107,6 +1158,7 @@ melee_arc = { reach = 56, arc = 60, half_height = 40, windup_ms = 100, active_ms
 [[ability]]
 key = "thrust"
 name = "Thrust"
+icon = "ab_thrust"
 slot = "primary"
 prop = "sword"
 cooldown_ms = 700
@@ -1133,6 +1185,7 @@ melee_arc = { reach = 76, arc = 140, half_height = 40, windup_ms = 300, active_m
 [[ability]]
 key = "volley"
 name = "Volley"
+icon = "ab_volley"
 slot = "primary"
 prop = "bow"
 cooldown_ms = 1300
@@ -1166,6 +1219,7 @@ melee_arc = { reach = 56, arc = 40, half_height = 40, windup_ms = 150, active_ms
 [[ability]]
 key = "fists"
 name = "Fists"
+icon = "ab_fists"
 slot = "primary"
 gun_melee = true
 cooldown_ms = 450
@@ -1179,6 +1233,7 @@ melee_arc = { reach = 48, arc = 60, half_height = 40, windup_ms = 90, active_ms 
 [[ability]]
 key = "fists_2"
 name = "Fists"
+icon = "ab_fists"
 slot = "extra"
 cooldown_ms = 450
 move_scale = 0.9
@@ -1190,6 +1245,7 @@ melee_arc = { reach = 48, arc = 60, half_height = 40, windup_ms = 80, active_ms 
 [[ability]]
 key = "knife_hands"
 name = "Knife"
+icon = "ab_knife_hands"
 slot = "primary"
 prop = "dagger"
 gun_melee = true
@@ -1209,6 +1265,7 @@ melee_arc = { reach = 56, arc = 70, half_height = 40, windup_ms = 100, active_ms
 [[ability]]
 key = "force_blow"
 name = "Force Bolt"
+icon = "ab_force_blow"
 slot = "primary"
 gun_melee = true
 cooldown_ms = 600
@@ -1221,6 +1278,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 [[ability]]
 key = "fire_blow"
 name = "Fire blow"
+icon = "ab_fire_blow"
 slot = "primary"
 gun_melee = true
 aspect = "fire"
@@ -1234,6 +1292,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 [[ability]]
 key = "water_blow"
 name = "Water blow"
+icon = "ab_water_blow"
 slot = "primary"
 gun_melee = true
 aspect = "water"
@@ -1247,6 +1306,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 [[ability]]
 key = "grass_blow"
 name = "Grass blow"
+icon = "ab_grass_blow"
 slot = "primary"
 gun_melee = true
 aspect = "grass"
@@ -1260,6 +1320,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 [[ability]]
 key = "electric_blow"
 name = "Electric blow"
+icon = "ab_electric_blow"
 slot = "primary"
 gun_melee = true
 aspect = "electric"
@@ -1273,6 +1334,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 [[ability]]
 key = "ground_blow"
 name = "Ground blow"
+icon = "ab_ground_blow"
 slot = "primary"
 gun_melee = true
 aspect = "ground"
@@ -1286,6 +1348,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 [[ability]]
 key = "air_blow"
 name = "Air blow"
+icon = "ab_air_blow"
 slot = "primary"
 gun_melee = true
 aspect = "air"
@@ -1303,6 +1366,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 [[ability]]
 key = "chill_wave"
 name = "Frost Breath"
+icon = "ab_chill_wave"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "water"
@@ -1324,6 +1388,7 @@ exclude_actor = true
 [[ability]]
 key = "static"
 name = "Static Shock"
+icon = "ab_static"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "electric"
@@ -1347,6 +1412,7 @@ exclude_actor = true
 [[ability]]
 key = "illusion_slash"
 name = "Illusion Slash"
+icon = "ab_illusion_slash"
 slot = "active"
 spell_of = ["sword", "katana"]
 cooldown_ms = 6000
@@ -1360,6 +1426,7 @@ projectile = { speed = 1200, gravity = 0, radius = 12, lifetime_ms = 375, damage
 [[ability]]
 key = "tiger_roar"
 name = "Tiger Roar"
+icon = "ab_tiger_roar"
 slot = "active"
 spell_of = ["axe", "greataxe"]
 cooldown_ms = 15000
@@ -1397,6 +1464,7 @@ melee_arc = { reach = 96, arc = 360, half_height = 44, windup_ms = 250, active_m
 [[ability]]
 key = "deadeye"
 name = "Deadeye"
+icon = "ab_deadeye"
 slot = "active"
 spell_of = ["crossbow"]
 cooldown_ms = 15000
@@ -1419,6 +1487,7 @@ on_hit = [ { status = { status = "expose", duration_ms = 8000, magnitude = 1, ma
 [[ability]]
 key = "dispel"
 name = "Dispel"
+icon = "ab_dispel"
 slot = "secondary"
 secondary_of = ["wand"]
 cooldown_ms = 8000
@@ -1432,6 +1501,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 4, lifetime_ms = 1500, dam
 [[ability]]
 key = "purify"
 name = "Purify"
+icon = "ab_purify"
 slot = "active"
 cooldown_ms = 10000
 focus = 3
@@ -1456,6 +1526,7 @@ exclude_actor = false
 [[ability]]
 key = "break_armor"
 name = "Break Armor"
+icon = "ab_break_armor"
 slot = "active"
 essence_of = ["sword", "katana"]
 cooldown_ms = 30000
@@ -1475,6 +1546,7 @@ apply_status = { status = "weaken", duration_ms = 12000, magnitude = 0.2, target
 [[ability]]
 key = "primal_rage"
 name = "Primal Rage"
+icon = "ab_primal_rage"
 slot = "active"
 essence_of = ["axe", "greataxe"]
 cooldown_ms = 40000
@@ -1523,6 +1595,7 @@ exclude_actor = true
 [[ability]]
 key = "tail_wind"
 name = "Tail Wind"
+icon = "ab_tail_wind"
 slot = "active"
 essence_of = ["spear"]
 cooldown_ms = 35000
@@ -1541,6 +1614,7 @@ exclude_actor = false
 [[ability]]
 key = "shadow_slash"
 name = "Shadow Slash"
+icon = "ab_shadow_slash"
 slot = "active"
 essence_of = ["dagger"]
 cooldown_ms = 30000
@@ -1560,6 +1634,7 @@ apply_status = { status = "bleed", duration_ms = 10000, magnitude = 2, target = 
 [[ability]]
 key = "arrow_rain"
 name = "Arrow Rain"
+icon = "ab_arrow_rain"
 slot = "active"
 essence_of = ["bow"]
 cooldown_ms = 35000
@@ -1583,6 +1658,7 @@ exclude_actor = true
 [[ability]]
 key = "venom_bolt"
 name = "Venom Bolt"
+icon = "ab_venom_bolt"
 slot = "active"
 essence_of = ["crossbow"]
 cooldown_ms = 30000
@@ -1607,6 +1683,7 @@ on_hit = [
 [[ability]]
 key = "seal_of_silence"
 name = "Seal of Silence"
+icon = "ab_seal_of_silence"
 slot = "active"
 essence_of = ["staff"]
 cooldown_ms = 35000

@@ -60,7 +60,11 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     }
     // `--prop KEY` and `--off KEY` (CONTENT.md 9): the crowd armed from the bundle, as the
     // windowed client arms it, so a screenshot shows a prop in each hand.
-    if opts.prop.is_some() || opts.off.is_some() {
+    if opts.prop.is_some()
+        || opts.off.is_some()
+        || !opts.crowd_props.is_empty()
+        || !opts.crowd_offs.is_empty()
+    {
         let mut slot_of = |key: &Option<String>| {
             let key = key.as_ref()?;
             let slot = content.prop(key, |model| {
@@ -79,6 +83,20 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         };
         avatars.crowd_prop = slot_of(&opts.prop);
         avatars.crowd_off = slot_of(&opts.off);
+        // `--crowd-props`, `--crowd-offs`: a member's own, an empty entry nothing.
+        let mut each = |keys: &[String]| -> Vec<Option<Option<usize>>> {
+            keys.iter()
+                .map(|k| {
+                    Some(if k.is_empty() {
+                        None
+                    } else {
+                        slot_of(&Some(k.clone()))
+                    })
+                })
+                .collect()
+        };
+        avatars.crowd_props = each(&opts.crowd_props);
+        avatars.crowd_offs = each(&opts.crowd_offs);
     }
     // `--worn KEY[,KEY...]`: the crowd's strikers wear the overlays (LOOK.md 6.6,
     // EQUIPMENT.md 5.2).
