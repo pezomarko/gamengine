@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use gm_core::build::Build;
+use gm_words::{W, w};
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::{AssertSqlSafe, Postgres, Row, Transaction};
 
@@ -394,9 +395,7 @@ impl Db {
             .try_get(0)
             .map_err(internal)?;
         if count >= MAX_CHARACTERS_PER_ACCOUNT {
-            return Err(HubError::Invalid(format!(
-                "at most {MAX_CHARACTERS_PER_ACCOUNT} characters per account"
-            )));
+            return Err(HubError::Invalid(w(W::UiCharactersRoom).into()));
         }
         let build_json = serde_json::to_value(build).map_err(|_| HubError::Internal)?;
         let inserted = sqlx::query(AssertSqlSafe(format!(

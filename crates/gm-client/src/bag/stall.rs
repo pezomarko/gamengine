@@ -47,7 +47,7 @@ impl Body for Wares<'_> {
         let under = ui.line();
         let [purse, grid, detail, priced, buttons] = [rows[0], rows[1], rows[2], rows[3], rows[4]];
         if let Some(coin) = self.coin {
-            let coin = crate::describe::coin(coin);
+            let coin = gm_words::num::coin_in(coin);
             let said = say(W::UiStallYouHave, &[("coin", (&coin).into())]);
             ui.text(Style::Text, Ink::Dim, purse.x, purse.y, &said);
         }

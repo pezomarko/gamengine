@@ -167,7 +167,7 @@ impl Smithy {
         }
         match result {
             Ok(()) => self.notice.say(with_item(W::UiSmithBought, &item), false),
-            Err(why) => self.notice.say(goods::heard(&why), true),
+            Err(why) => self.notice.say(why, true),
         }
         self.hub.ask(hub, Ask::Inventory, PlayerEcon::Inventory);
         None
@@ -224,7 +224,7 @@ impl Smithy {
                 let item = &ware.item;
                 let mut lines = vec![(goods::kind(item).to_string(), ui::FAINT)];
                 lines.extend(goods::line(item).map(|l| (l.to_string(), ui::TEXT)));
-                lines.extend(goods::facts(item).into_iter().map(|f| (f, ui::TEXT)));
+                lines.extend(goods::facts(item).iter().map(|f| (f.clone(), ui::TEXT)));
                 let price = num::coin(ware.price);
                 lines.push((
                     say(W::ItemfactPrice, &[("coin", (&price).into())]),
@@ -259,7 +259,7 @@ impl Smithy {
         View {
             shelves: shelves.into(),
             have: self.coin.map_or(String::new(), |coin| {
-                say(W::UiSmithYouHave, &[("coin", (&num::coin(coin)).into())])
+                say(W::UiSmithYouHave, &[("coin", (&num::coin_in(coin)).into())])
             }),
             told,
             essence: say(W::UiSmithEssenceLine, &[("coin", (&num::coin(fee)).into())]),

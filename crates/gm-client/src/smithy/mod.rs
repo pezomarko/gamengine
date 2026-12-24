@@ -150,13 +150,13 @@ fn with_item(key: W, item: &str) -> String {
 }
 
 fn not_done(key: W, why: &str) -> String {
-    say(key, &[("why", (&goods::heard(why)).into())])
+    say(key, &[("why", why.into())])
 }
 
 /// The price of a thing against the purse, when it is too dear: why the button is off.
 fn too_dear(key: W, price: i64, have: Option<i64>) -> Option<String> {
     let have = have.filter(|have| *have < price)?;
-    let (price, have) = (num::coin(price), num::coin(have));
+    let (price, have) = (num::coin(price), num::coin_in(have));
     Some(say(
         key,
         &[("coin", (&price).into()), ("have", (&have).into())],

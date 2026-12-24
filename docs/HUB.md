@@ -63,11 +63,13 @@ What the mark means, and what is asked for it:
 
 - **A marked account logs in from the hub's own machine only** (a peer on loopback, which the
   stack's bots are on every stack), and a name in the bots' domain is **registered** there
-  only. Any other peer is answered `Credentials`: at the login with the right password as
-  with a wrong one, and after the same work; at the registration for a name that is taken
-  as for one that is not.
+  only. Any other peer is answered `Credentials` at the login, with the right password as
+  with a wrong one, and after the same work. At the registration it is told that the name is
+  kept for the game (`said.account_kept`), a name that is taken as one that is not: the whole
+  domain has one answer. (Until 2026-12-24, 16:00, that was `Credentials` too, and a person who
+  asked for such a name read "Wrong account name or password." in the form for a new account.)
 - **A preset at creation is a marked account's.** Anybody else who names one is told what
-  buying an ability is told (`nothing is bought: ...`): a preset is a body with up to three
+  buying an ability is told (`said.build_nothing_bought`): a preset is a body with up to three
   abilities that no stage of the journey locks.
 - Its characters are given the journey by the stack that runs them (`pass_bots` in play.sh)
   and are owed no starter kit (START.md 4).
@@ -577,7 +579,8 @@ it does not know goes on to the next: one stream, one notice.
     `Taken` (a character has the name or one of its skeleton, 3.8) or
     `Invalid(NameFault)`, the rule broken as a fact (`TooShort`, `TooLong`,
     `FirstLetter`, `Characters`, `DoubleJoiner`, `EndsWithJoiner`, `Reserved`;
-    `gm_hub_proto::names::check_name`, whose sentences `character_name` still gives). An
+    `gm_hub_proto::names::check_name`; the hub's and the client's `words.rs` say each from
+    `ui.name_error.*`). An
     account asks about one name a second, eight at once (`NAMES_PER_SEC`, `NAMES_BURST`),
     and is answered `Busy` past that: the request lists nobody's names.
 

@@ -50,31 +50,10 @@ pub enum NameFault {
     Reserved,
 }
 
-impl NameFault {
-    /// What is wrong, for the screen that asked.
-    pub const fn words(self) -> &'static str {
-        match self {
-            NameFault::TooShort => "a name is two letters or more",
-            NameFault::TooLong => "a name is 24 letters at most (a marked letter counts for two)",
-            NameFault::FirstLetter => "a name begins with a letter",
-            NameFault::Characters => {
-                "a name is made of letters, digits, spaces, hyphens and apostrophes"
-            }
-            NameFault::DoubleJoiner => "a name has no two spaces or hyphens in a row",
-            NameFault::EndsWithJoiner => "a name ends with a letter or a digit",
-            NameFault::Reserved => "that name is the game's own",
-        }
-    }
-}
-
 /// A character's name as the hub takes it: trimmed, two characters or more and 24 bytes
 /// at most, beginning with a letter, made of letters, digits and single spaces, hyphens
-/// and apostrophes between them. The error says what is wrong, for the screen that asked.
-pub fn character_name(name: &str) -> Result<String, &'static str> {
-    check_name(name).map_err(NameFault::words)
-}
-
-/// `character_name`, with what is wrong as a fact.
+/// and apostrophes between them. The error is what is wrong, as a fact: whoever tells a
+/// player words it from the table (`ui.name_error.*`).
 pub fn check_name(name: &str) -> Result<String, NameFault> {
     // (The bytes first: what a client sends may be as long as a frame, and this is asked
     // on a zone's tick thread.)
@@ -255,9 +234,9 @@ mod tests {
             "Zoner",
             "Gmitar",
         ] {
-            assert_eq!(character_name(good).as_deref(), Ok(good), "{good}");
+            assert_eq!(check_name(good).as_deref(), Ok(good), "{good}");
         }
-        assert_eq!(character_name("  Aldric  ").as_deref(), Ok("Aldric"));
+        assert_eq!(check_name("  Aldric  ").as_deref(), Ok("Aldric"));
         for bad in [
             "",
             "A",
@@ -276,7 +255,7 @@ mod tests {
             "č",
             "Đ",
         ] {
-            assert!(character_name(bad).is_err(), "{bad:?} was taken for a name");
+            assert!(check_name(bad).is_err(), "{bad:?} was taken for a name");
         }
     }
 
@@ -318,11 +297,7 @@ mod tests {
             "Staff",
             "Official-Zone",
         ] {
-            assert_eq!(
-                character_name(staff),
-                Err("that name is the game's own"),
-                "{staff}"
-            );
+            assert_eq!(check_name(staff), Err(NameFault::Reserved), "{staff}");
         }
         // Every reserved word is stored as its own skeleton.
         for word in RESERVED {
