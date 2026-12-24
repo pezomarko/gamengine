@@ -29,6 +29,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
     };
     let bsp = Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?;
     let palette = world::load_palette(&opts.palette);
+    crate::art::set_root(&crate::install_root().join(&opts.assets));
     let mesh = world::build(&bsp, &palette);
     let faces_total = mesh
         .face_ranges

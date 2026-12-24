@@ -4,7 +4,7 @@
 //! A solid model's own box is its `core`: a brush inside the model, in the place of the
 //! row's `shadowed` box. While no client drew scenery (until 2026-12-24) a core wore a
 //! texture, so that nobody walked into a thing nobody saw; now that the models are drawn
-//! (LOOK.md 15) it is unseen, as a row's box is: an open thing (a rack, a table, a cart)
+//! (LOOK.md 16) it is unseen, as a row's box is: an open thing (a rack, a table, a cart)
 //! would show its core between its legs. The brush is the same either way, and so is what
 //! a body walks into.
 

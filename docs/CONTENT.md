@@ -1377,7 +1377,7 @@ the file cap is 196,608.
 
 ### 14.6a The bare tree, again (2026-12-24)
 
-Seen from close by in the town once the client drew scenery (LOOK.md 15), `tree_bare` at
+Seen from close by in the town once the client drew scenery (LOOK.md 16), `tree_bare` at
 1,477 triangles was shards: a collapse turns thin limbs into slivers. It is a `hero`
 model now (2,955 triangles, a 256 atlas, 127,011 bytes), its bark a notch lighter and
 warmer than the kit's charcoal. Its bake found a fault of the pipeline that thin limbs
@@ -1402,3 +1402,174 @@ atlas is linearised twice and comes out too dark": the bake targets are 8-bit sR
 whose `pixels` are the stored values; measured on `crate`, the atlas's mean is
 (108, 73, 39) against the source band's (145, 99, 56), the occlusion's darkening and not a
 second curve, which would give (72, 32, 10) before any occlusion.
+
+## 15. The world's tiles (2026-12-24, the start-phase campaign, WLD-2a)
+
+What the faces of a map wear. Until this section a map's textures were twenty-one patterns
+drawn by `gm-tools wad make`, 64 texels a side in a 256-colour palette, carried inside the
+`.bsp` and stretched over 64 units each: half a texel a centimetre under bodies with
+1024-texel atlases. Now a face names a **tile**, and the client draws the tile from a pack
+it reads beside the bundle. Like scenery (14) this is official art a map names by key, not
+content: no row of the game's tables names a tile and the hub never sees one.
+
+### 15.1 The files
+
+| What | Where | Made by |
+|---|---|---|
+| a tile's picture: 512×512 PNG, the source of everything below | `assets/textures/src/<name>.png` | `scripts/art/build.py textures` (15.3) |
+| the table: a row a tile (`name`, `span`, `source`, `from`, `licence`, `pixels_sha256`), then `[[alias]]` rows | `assets/textures/textures.toml` | the same script; never edited by hand |
+| the stand-ins and the palette | `assets/textures/base.wad`, `palette.lmp` | `gm-tools wad make` |
+| the pack: four files a tile and the index | `assets/built/content/world/<name>.gmt`, `.hi.gmt`, `.etc.gmt`, `.hi.etc.gmt`, `world.gmw` | `gm-tools art build` |
+
+- **A name** is a BSP texture name: 1 to 15 of `a-z`, `0-9`, `_`; `sky*`, `clip`, `skip`
+  and `trigger` are the compilers' and no tile takes one.
+- **The span** is the world units one repeat covers: 64, 128, 192 or 256. It is also the
+  side of the tile's stand-in in the WAD, which is how the compilers and the editor know
+  it: a texture drawn at scale 1 covers a unit a texel of its stand-in, so `uv = s /
+  miptex.width` stays the client's whole rule and a lightmap's luxel stays 16 units.
+- **An alias** is a name maps used before there were tiles, with the tile it wears
+  (`wall_brick` is `brick_red`). The WAD has a stand-in under the old name and the pack's
+  index maps it, so a map that still says `wall_brick` compiles and is dressed. New maps
+  use tiles' own names; the generators' surface tables (`town.rs` `surf`, `dungeon.rs`
+  `tex`) are the one place each map's choices are written.
+
+`.gmt` (`gm_model::worldpack::Tile`): `GMT1`, the format (1 BC1, 2 ETC2, as models'), the
+number of levels, the first level's side, then the levels' 4×4 blocks, largest first, each
+half the side of the one before, down to one block. `<name>.gmt` is the **base chain**, 256
+a side down to 4 (43,696 bytes); `<name>.hi.gmt` is the one level above it, 512 a side
+(131,080 bytes). The `.etc.` files are the same in ETC2. The mips are made in linear light
+and encoded by the code that makes models' atlases (`gm_ingest::texture`).
+
+`world.gmw` (`worldpack::Pack`): `GMW1`, the tiles sorted by name, each with its span, its
+average colour (sRGB) and the size and SHA-256 of its four files; then the aliases.
+
+### 15.2 What a client draws
+
+A map's texture is drawn from (`gm-client` `world::surface`), in this order:
+
+1. **the map's own pixels**, where the `.bsp` carries them: a map that embeds its textures
+   is drawn as it was made, whatever the pack holds. The array is 64 a side, RGBA, as it
+   always was. Only `test_room` is such a map (15.4);
+2. **a tile of the pack**, by the name or by an alias;
+3. a plain blue, for a `sky*` name of a map that says nothing of its air;
+4. the magenta checkerboard, with a warning in the log.
+
+A map that wears tiles gets its texture array at the **tier's** side in the **GPU's own
+format** (`render::ArrayPlan`):
+
+| Client | Side | Format | Reads |
+|---|---|---|---|
+| a GPU with BC | 512 | BC1 | `<name>.hi.gmt` over `<name>.gmt` |
+| a GPU with ETC2 and no BC | 512 | ETC2 | the `.etc.` pair |
+| a GPU with neither, or `--texture-format rgba` | 256 | RGBA8, decoded on the CPU | `<name>.gmt` |
+| a CPU adapter (the gates' software GPU, a browser's) | 256 | RGBA8, decoded on the CPU (it samples a compressed texel through a decoder: 15.6) | the base chain alone |
+| a browser, today | 256 | BC1 where the GPU takes it, else decoded | `<name>.gmt`, fetched after the map and before it is built |
+
+Every layer is first its tile's average colour at every level, then each level of its
+files that is there: a file that is missing leaves a flat colour, not a hole.
+`--texture-tier base|hi` forces the side. The browser's row is the whole of its path
+today: fetching by the GPU's format, the level above the base, streaming behind the first
+frame, a store and a tier setting are the package after this one (WEB.md will say; the
+seam is `gm-client` `art.rs`: `fetch_for`, `tier`, `progress`).
+
+### 15.3 Where the pictures come from
+
+`scripts/art/textures.py`, run as `scripts/art/build.py textures` (with `--verify` in the
+on-demand `art` workflow): a recipe a tile, from a base-colour sheet of the village kit
+(cut, graded, low frequencies flattened so that it repeats without blotches across a
+square), from a photograph of Poly Haven's painted over (a median, a mode, an unsharp mask,
+fuller colour: grain gone, shapes kept), or drawn by the script. The archives are rows of
+`scripts/art/sources.toml`; the credits are `assets/content/LICENSES.md`, "The world's
+tiles"; everything is CC0. `--verify` compares pixels, not file bytes (a PNG's bytes
+depend on the zlib that wrote it), and the table's `pixels_sha256` is what `gm-tools art
+check` holds each committed picture to.
+
+The direction (LOOK.md 15): one painted family. The kit's own sheets are what its props
+are textured with, so the ground, the wall and the barrel on it belong together, and they
+sit with the bodies. A photograph goes through the paint filter or is not used.
+
+### 15.4 Maps
+
+`gm-tools map build` compiles a game map with `qbsp -notex`: the `.bsp` carries each
+texture's name and size and no pixels. A map whose `worldspawn` says `"gm_embed_textures"
+"1"` keeps the stand-ins inside it and is drawn from them: `test_room`, the fixture every
+renderer test and `scripts/check-perf.sh` load by itself. `light` reads a texture's colour
+for its bounce from the pixels when they are there.
+
+### 15.5 What checks it
+
+- `gm-tools art check` (every pull request, CI's `assets` job, with `--built`): the table
+  (names, spans, licences, aliases), every picture against its hash, no picture without a
+  row, every source credited; with `--built`, the pack built again from the pictures and
+  compared with the committed files byte for byte.
+- `gm-tools` tests: the committed `base.wad` is what `wad make` writes.
+- `gm-tools budget check`: the pack's files in the world's share of each tier (4), the
+  number of tiles against `[art] max_textures`.
+- `scripts/art/build.py textures --verify` (the `art` workflow, on demand): the pictures
+  are what the archives make.
+
+### 15.6 Measured, decided, rejected
+
+**The pack as built** (2026-12-24): 33 tiles. A tile's four files are 43,696 bytes (the
+base chain) and 131,080 (the level above it), in each format: 349,552 bytes a tile and
+11.5 MB in the repository, beside 5.9 MB of pictures and a 1.7 MB WAD. A desktop is
+charged 5,767,608 bytes of it (33 × 174,776: BC1, both files) and a phone 1,441,968
+(33 × 43,696: ETC2, the base chain); the index is 5.4 KB. `gm-tools budget check` after
+it: the world's share is 10,520,891 bytes of a desktop's 12,582,912 and 6,037,385 of a
+phone's 6,291,456 (the maps 2,053,312 and the scenery the rest): a quarter of a megabyte
+is left on the phone, which is six tiles. The town wears 23 tiles: 4.0 MB of texture
+memory on a GPU with BC1 against `[art] max_zone_texture_vram_desktop`'s 8 MiB.
+
+**Frames and memory, by difference** (the development machine under a dozen builders,
+load 28 to 36 for these rows: every figure is two or three times a quiet machine's, so
+each is two clients run turn about, five times, the median of a run's median frames, and
+the differences are what to read; main is 258ffa2 on its own maps, headless):
+
+| | Main | This | Peak RSS, main → this |
+|---|---|---|---|
+| iGPU, 1920×1080, town | 1.00 ms | 1.12 | 126.8 → 130.5 MB |
+| dungeon | 1.01 | 0.77 | 124.5 → 127.3 |
+| arena | 0.69 | 0.67 | 123.6 → 124.8 |
+| town with 48 bodies | 2.73 | 2.86 | |
+| software GPU, 1280×720, town (`[art] max_software_frame_ms_720p` is 40) | 24.8 | 23.4 | 191.7 → 218.7 MB |
+| dungeon | 21.7 | 22.1 | 184.7 → 201.4 |
+| arena | 9.6 | 9.5 | 182.6 → 189.8 |
+| test room (what `check-perf.sh` renders) | 10.6 | 10.4 | 180.2 → 180.6 |
+
+On a GPU the tiles cost a tenth of a millisecond in the town or nothing, and 3 to 4 MB.
+On the software GPU a frame costs what it did, because of the two things below (the
+tiles decoded, and the air by vertex there: LOOK.md 14.6); with the air by pixel the
+town's frame was 30.1 ms in the same sitting.
+
+**A CPU adapter is given the tiles decoded.** lavapipe has BC1 and samples it a texel at
+a time through a decoder: at 720p the town took 52.6 ms a frame from BC1 at 256 a side,
+42.2 from the same levels decoded to RGBA8 (the stand-ins of main: 41.3), and the dungeon
+56.9 and 45.3. So `render::diffuse_array` uploads RGBA8 where the adapter is a CPU, at the
+cost of memory (the town's peak RSS on the software GPU 194 MB from BC1, 224 MB decoded;
+`[art] max_rss_bytes_desktop` is 320 MiB). The tier there is the base chain: the level
+above it cost another 2 to 5 ms and nobody looks at a software GPU's picture.
+
+**Decided otherwise than planned** (the plan: `campaign/leads/world.md` 3.2):
+
+- **33 tiles, not 34**, and not the same ones: no grass, doors, windows or grate (nothing
+  in a map wears one yet); three cloths (the town's banners and awnings needed them).
+- **The dungeon's rough rock is the kit's**, the courses at the foot of its trim sheet,
+  and not a photograph: the painted slates of Poly Haven read as a photograph beside the
+  kit's flagstones. Two photographs remain (bare ground, iron).
+- **The palette is not recomputed.** It was to be a median cut of the tiles; the stand-ins
+  are for the editor and the compilers, and a new palette would have changed `palette.lmp`
+  under the one map that is drawn through it.
+- **The pixels are taken out of a map after `light`**, not by `qbsp -notex`: `light`
+  reads each texture's colour for the light it bounces, and without them it warned of
+  every texture and bounced grey.
+- **A map's own pixels win over the pack** (15.2), where the plan had the pack first. A
+  map that embeds its textures is then a whole thing by itself: the test room is drawn
+  exactly as before this section (64 a side, through the palette), and
+  `scripts/check-perf.sh`'s memory did not move (180.3 MB against main's 180.5).
+- **The level above the base chain is a file of its own** holding that level alone, so a
+  desktop reads two files a tile and a phone one, and nothing is stored twice.
+
+**Not done**: the browser's streaming, formats and tiers (the package after this one);
+a second, larger-scale layer over the big ground planes against repetition (LOOK.md
+15.4: not needed at these spans); normal maps (the kit has them; the renderer has no
+light to use them with); the arena's own choice of tiles (its package's).

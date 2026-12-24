@@ -12,32 +12,32 @@
 use crate::mapgen::{Air, Bake, Collider, Fire, Map, Prop, Solid};
 use crate::scenery::{self, Tier};
 
-/// What each surface wears. The textures are today's (`assets/textures/base.wad`): the
-/// true-colour tiles replace them here and nowhere else. The director's art direction for
-/// that remap (2026-12-23): worn flagstones through the whole descent; cracked, glowing
-/// ground around the Warden's dais (`CRACKED`) and nowhere else.
+/// What each surface wears: tiles of `assets/textures/textures.toml` (CONTENT.md 15), put
+/// in here and nowhere else. The director's art direction (2026-12-23): worn flagstones
+/// through the whole descent; cracked, glowing ground around the Warden's dais (`CRACKED`)
+/// and nowhere else.
 mod tex {
     /// Worn flagstones: every floor and every tread.
-    pub const FLAGS: &str = "dungeon_floor";
+    pub const FLAGS: &str = "dng_floor";
     /// The cracked, glowing ground: the dais and the ring round it.
     pub const CRACKED: &str = "rune_stone";
     /// Walls: the rough rock of the camp and the Chamber, the gate's dressed blocks, the
     /// Hall's pale ashlar, the black damp stone of the Antechamber and the altar room.
-    pub const ROUGH: &str = "dungeon_wall";
-    pub const BLOCKS: &str = "cobble";
-    pub const ASHLAR: &str = "floor_stone";
-    pub const DAMP: &str = "soot_stone";
-    pub const CEILING: &str = "dungeon_wall";
+    pub const ROUGH: &str = "dng_wall";
+    pub const BLOCKS: &str = "dng_block";
+    pub const ASHLAR: &str = "dng_ashlar";
+    pub const DAMP: &str = "dng_wall_damp";
+    pub const CEILING: &str = "dng_wall";
     /// Pillars: the Hall's, and the Warden's Chamber's.
-    pub const PILLAR: &str = "dungeon_wall";
+    pub const PILLAR: &str = "dng_pillar";
     pub const GREAT_PILLAR: &str = "soot_stone";
     /// The shrine, the altar and the frame of the way to it.
-    pub const CARVED: &str = "floor_stone";
+    pub const CARVED: &str = "altar_stone";
     /// Door frames, bases, cornices, risers.
-    pub const TRIM: &str = "trim_dark";
-    pub const IRON: &str = "metal_panel";
-    pub const WOOD: &str = "ramp_wood";
-    pub const CLOTH: &str = "roof_tile";
+    pub const TRIM: &str = "dng_trim";
+    pub const IRON: &str = "metal_iron";
+    pub const WOOD: &str = "wood_dark";
+    pub const CLOTH: &str = "cloth_red";
     pub const COALS: &str = "coals";
     /// What glows behind a grate: daylight, or the pale light over the altar.
     pub const GLOW: &str = "light_panel";
@@ -242,11 +242,13 @@ const GOALS: [(&str, f32, f32, f32); 7] = [
 
 const BAKE: Bake = Bake::indoors(11, [150, 160, 200]);
 
-/// No sky; a near-black fog, so a far wall is a glow and not a surface.
+/// No sky; a near-black fog, so a far wall is a glow and not a surface: 0.0007, which
+/// leaves what is seen through an arch into the next room (0.0011, tuned on the first
+/// boxes, took three fifths of it: LOOK.md 14.4).
 const AIR: Air = Air {
     sky: None,
     sun_color: None,
-    fog: Some((0.0011, [5, 5, 8])),
+    fog: Some((0.0007, [5, 5, 8])),
 };
 /// The Antechamber's own air: a green haze.
 const HAZE: (f32, [u8; 3]) = (0.002, [14, 30, 12]);
@@ -290,7 +292,7 @@ fn faces(x: i32, y: i32) -> Option<usize> {
 /// The scenery table, as this program was built with it: a prop's boxes and tier.
 const SCENERY: &str = include_str!("../../../assets/scenery/scenery.toml");
 
-/// Whether the client draws `gm_prop`s. It does since 2026-12-24 (LOOK.md 15): a prop's
+/// Whether the client draws `gm_prop`s. It does since 2026-12-24 (LOOK.md 16): a prop's
 /// collider boxes are the unseen brushes of its row (`Map::prop`). While it did not, they
 /// were written with a texture instead, and a few small brushes stood for what has no box
 /// (the torches, the beds, the fire), so that nobody walked into a thing nobody saw. The

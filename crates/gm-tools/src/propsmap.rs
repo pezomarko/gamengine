@@ -1,4 +1,4 @@
-//! The props' showing ground (LOOK.md 15): a sunlit court with every model of the scenery
+//! The props' showing ground (LOOK.md 16): a sunlit court with every model of the scenery
 //! table standing in rows, each with the colliders its row gives; the ones that hang, on
 //! the north wall; the one that lies over a block, on its block. Written by `gm-tools map
 //! gen-props` for whoever wants to look at the whole pack in the client or bench it; it is

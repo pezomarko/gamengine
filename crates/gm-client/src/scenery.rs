@@ -1,4 +1,4 @@
-//! Scenery drawn (LOOK.md 15): the `gm_prop`s of a map, each a model of the world's pack
+//! Scenery drawn (LOOK.md 16): the `gm_prop`s of a map, each a model of the world's pack
 //! (`<assets>/built/content/world/scenery/<key>.gmm`, CONTENT.md 14). One draw a model, an
 //! instance a prop: 64 bytes a prop in a vertex buffer, no uniform block and no draw call
 //! of its own. What is drawn each frame is what the eye's leaf can see, what stands in
@@ -43,7 +43,7 @@ pub struct Instance {
 
 const INSTANCE_BYTES: u64 = std::mem::size_of::<Instance>() as u64;
 
-/// How far things are drawn from, by what draws them (LOOK.md 15.3).
+/// How far things are drawn from, by what draws them (LOOK.md 16.3).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reach {
     /// No prop is drawn from further than this.

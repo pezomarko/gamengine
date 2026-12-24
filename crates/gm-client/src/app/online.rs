@@ -787,7 +787,7 @@ impl App {
     }
 
     /// Where the character stands on its journey, as the zone says on arrival and after
-    /// each change (START.md 5). What the world shows of it (LOOK.md 15: a prop's `when`):
+    /// each change (START.md 5). What the world shows of it (LOOK.md 16: a prop's `when`):
     /// the arena asks for the rite, so its gate stands open to the bound and chained to
     /// everybody else.
     fn on_journey(&mut self, journey: &gm_net::control::Journey) {

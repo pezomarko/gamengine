@@ -1428,14 +1428,138 @@ a floor too dark to show one.
   walls showed no bands at 1080p; if a map with a long pale gradient on walls does, the
   same grain goes into the world's fragment.
 
-## 15. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
+### 14.6 The plain air: an adapter that is a CPU (2026-12-24)
+
+On a GPU the air costs nothing that can be measured (14.4). On a rasteriser that runs on
+the processor every pixel of every wall pays for a distance, an exponent and a third
+interpolated vector, and every pixel of sky for a sine and three powers. (The night the
+air merged the nightly lane's browser gate read 161 ms a frame where it had read 92, and
+the phone page lost a swipe between frames; the next night's run, with the air in it, read
+92 again: most of that was the runner. What is the air's is measured below, in one tree.)
+
+So the air has two ways of being worked out, chosen when the renderer is made
+(`render::AirChoice`; `--air auto|full|plain`, the page's `air`; the default is by the
+adapter):
+
+| | Full: a GPU | Plain: a CPU adapter |
+|---|---|---|
+| fog on the world | by pixel, from its place | by vertex, blended between (the compiler cuts a face to 240 units at most) |
+| the sky | by pixel: the gradient, a grain against bands, the sun's disc and glow | by pixel: the two colours by height, two roots; no sun, no grain |
+| fog on bodies, props, boxes, effects | by vertex | the same |
+| the bodies' key from the sun, the fill from the sky | yes | the same (by vertex already) |
+| shadows under bodies | yes | the same |
+| anisotropy | 8 | 1 |
+| tiles (CONTENT.md 15) | 512 a side, in the GPU's format | 256 a side, decoded |
+
+A phone has a GPU and gets the full air: it is the adapter's kind that decides, not the
+size of the screen. Measured:
+
+One client, the two ways turn about (`--air full`, `--air plain`; the page's `air`), the
+machine under a dozen other builds, so the differences are what to read:
+
+| | By pixel | By vertex | |
+|---|---|---|---|
+| Chromium's software GL (WebGL2 build, the offline walk, 1280×720), town | 99, 49, 59 ms | 82, 43, 52 | 11 to 17 % less |
+| arena | 79, 59, 42, 43 | 57, 49, 36, 36 | 14 to 28 % |
+| dungeon | 48, 45, 45 | 46, 40, 35 | 4 to 23 % |
+| lavapipe (native, headless, 1280×720), town | 35.8 | 31.7 | 12 % |
+| dungeon, arena, test room | 33.8, 30.0, 15.1 | 33.0, 30.8, 13.5 | nothing |
+| the iGPU, 1920×1080, town | 1.31 | 1.22 | nothing a run does not vary by |
+
+(Each figure a run's mean frame in the browser and its median natively; the browser's
+runs are three sittings at different loads, read across.) About a seventh of a software
+frame in the browser, an eighth on lavapipe in the town: at the edge of what is worth a
+second path, and it is kept because it costs a CPU adapter's picture only the sun's disc
+and the grain.
+
+## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
+
+The faces of the maps wear tiles (CONTENT.md 15 is the contract: the files, the pack, what
+a client draws and how it is checked). This section is the look.
+
+### 15.1 One painted family
+
+The bodies are Quaternius's and so are the things that stand in the maps (CONTENT.md 14),
+and the village kit those come from has base-colour sheets of its own: stone courses,
+uneven stones, red brick, plaster, round roof tiles, wood, a trim sheet. They are painted
+with soft strokes, pale edges and flat values, and the kit's props are textured with them.
+So the ground, the wall and the barrel against it are one hand, and they sit with the
+bodies. Twenty-four of the thirty-three tiles are cut from those sheets: graded (cooled
+and darkened for the dungeon, warmed for the town), turned, their low frequencies taken
+out where a tile covers a square and would blotch, or composed (a half-timbered panel is
+the kit's dark wood over its plaster; planks are its grain cut into four boards).
+
+What the kit has no sheet for is bare ground and iron. Those are two photographs of Poly
+Haven's put through a paint filter (a median and a mode filter to lose the grain, an
+unsharp mask to keep the shapes, the colour fuller and then graded): a photograph as it
+is, under painted bodies, was looked at in the plan's experiment and rejected. Five tiles
+are drawn by the script: coals, three cloths, a pane of warm glass.
+
+### 15.2 Size
+
+A tile is 512 texels a side on a GPU and covers 64 to 256 units (1.6 to 6.5 m): 2 to 8
+texels a unit, where the patterns it replaces had one texel a unit from 64-texel squares.
+At 1080p a wall three metres off shows about six pixels a unit, so the tile is magnified
+by one and a half to three there and is one to one from six to eleven metres, where the
+raised camera looks. Cobbles and their worn way are 128 units a repeat (a stone is a
+foot's length to a forearm's); courses of stone and brick 192; plaster, earth and sand 256.
+
+### 15.3 The maps' choices
+
+The town (`town.rs` `surf`) and the dungeon (`dungeon.rs` `tex`) each have one table of
+which surface wears which tile, and nothing else in a generator names one.
+
+- **The town**: cobbled roads with a worn way down the middle, the Square paved in
+  dressed stone, the Yard packed earth with pale sand in the masters' rings; the Yard's
+  wall and the Bell Tower in the kit's stone with a dressed coping; houses in warm
+  plaster and half-timber on stone plinths with red brick here and there and round red
+  tiles over all; the Dungeon Gate in cooled blocks (the dungeon's own stone, so that it
+  is read as its mouth) and the Arena Gate in brick; cloth cream with a red band.
+- **The dungeon**, by the director's word (2026-12-23): worn flagstones on every floor
+  and tread through the whole descent, and the cracked ground with fire in its joints
+  round the Warden's dais and nowhere else. The rooms differ by their walls: rough
+  courses in the camp and the Chamber, dressed blocks at the Gate, pale ashlar in the
+  Hall, dark green-black courses in the Antechamber and the altar's room.
+- The arena, the vocabulary's court and the test room still say the old names and wear
+  what those stand for (CONTENT.md 15.1, aliases); the arena's own table is its package's.
+
+### 15.4 Looked at (2026-12-24)
+
+On 1080p captures of the release client, main beside this, with the sky and the fog of
+section 14 (`campaign/shots/wld2a/contact-sheet.jpg` on the build machine), and from the
+raised camera in the windowed client:
+
+- **The Yard from where a newcomer arrives**: packed earth, the masters' rings pale on it,
+  the wall in courses of stone with its coping, the gate's banners cream and red, round
+  tiles on the roofs behind. The first version of the earth was a strong brown with dark
+  holes that repeated every 256 units; it was flattened, paled and dulled until the
+  ground is a ground and not a pattern. From the raised camera a few specks still repeat.
+- **The Square**: dressed paving that reads as paving from eye height and from above;
+  the tower's stone and the half-timbered houses round it are one family.
+- **A market street**: the same, with the Arena Gate in brick at its end. Brick and roof
+  tiles are both orange-red and sit close together there: the brick was dulled once and
+  could take more.
+- **The Dungeon Gate**: cooled blocks in a warm town; it reads as the mouth of another
+  place. The road's cobbles were a body's width a stone at 192 units a repeat and are 128.
+- **The Hall**: flagstones, pale ashlar, the pillars in darker courses. Nothing is a
+  checkerboard of 64-unit squares any more, which is most of the difference.
+- **The Warden's Chamber**: rough courses under red light, the far door a glow, and the
+  ground round the dais burning in its joints: an accent, as asked. It is strong; if it
+  fights the Warden for the eye it is the tile's `where` threshold to lower.
+- **Repetition** on the big planes was the known risk. At these spans and with the low
+  frequencies taken out, the paving and the cobbles show none from either camera; the
+  earth shows its specks from above. A second, larger layer is not needed yet.
+- **On the software GPU and in a browser today** the tiles are 256 a side: softer at the
+  feet, the same from three metres.
+
+## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 
 The maps have stood their props since the town and the dungeon were built to their plans
 (`gm_prop`, BUILDING.md "Props"; the models and their table, CONTENT.md 14), and no client
 drew one: a player saw the boxes that make a crate solid, in a plain texture. This section
 is the client drawing them.
 
-### 15.1 What is drawn
+### 16.1 What is drawn
 
 - **Every `gm_prop` of the map**, as its model of the world's pack
   (`<assets>/built/content/world/scenery/<key>.gmm`), where the map stands it: its foot at
@@ -1450,11 +1574,11 @@ is the client drawing them.
   zone has said, nothing is open: offline, behind the front screens and for a new
   character the gate is chained.
 - **`tier "detail"`** (dressing a place reads without: sacks, rubble, a bucket): from
-  3,072 units on a GPU, 384 on a processor, never on a phone (15.3).
+  3,072 units on a GPU, 384 on a processor, never on a phone (16.3).
 - **Signs.** A signpost's boards are part of the map or of its model; the words on them
   are the interface's (`gm_sign`), not drawn here.
 
-### 15.2 How a prop is lit
+### 16.2 How a prop is lit
 
 A prop takes **the map's own baked light where it stands, read once when the map is
 loaded**, under **the pass's key light**, the bodies' own arithmetic:
@@ -1486,7 +1610,7 @@ texel); a light grid (ericw-tools writes one into a BSPX lump the crouched hull'
 refuses, BUILDING.md); a light that follows the frame (nothing moves a prop, and the
 lightmap does not change).
 
-### 15.3 How it is culled
+### 16.3 How it is culled
 
 Every frame, for every prop, in this order (a few hundred tests of a few numbers each):
 
@@ -1495,7 +1619,7 @@ Every frame, for every prop, in this order (a few hundred tests of a few numbers
    its foot up to 240 units, and a ring at the lowest: a pine shows over a roof though
    its foot is behind the house). The eye's leaf is found in the client's own copy of
    the world's tree. From the rock (leaf 0) everything is seen, as the world is.
-2. **`when`** (15.1).
+2. **`when`** (16.1).
 3. **Reach**: how far the adapter is asked to draw it from.
 
    | Adapter | A prop | A `detail` prop |
@@ -1508,13 +1632,13 @@ Every frame, for every prop, in this order (a few hundred tests of a few numbers
    processor's cost is triangles and a thing's worth is its silhouette: a barrel is gone
    at 24 m, a tree stays across a square. (A first setting, 16 radii and at least 1,024,
    drew 20,080 triangles of props from the Yard's arrival, against the world's own 13,113;
-   15.6.)
+   16.6.)
 4. **The view**: the ball that holds the model against the six planes.
 
 What is left is written to the instance buffer (when it differs from the last frame's)
 in the order of the map's models, so each model is one run of it.
 
-### 15.4 The code, and the backends
+### 16.4 The code, and the backends
 
 `scenery.rs`, `scenery.wgsl` (after `globals.wgsl`, as every world shader). One pipeline
 (and its two-sided twin: the kits' models are all two-sided), two vertex buffers: the
@@ -1540,7 +1664,7 @@ pack's) is where that belongs.
 with `scenery: props= models= instances= triangles= draws=` (the map's props, the pack's
 models on the GPU, and what the last frame drew).
 
-### 15.5 The maps
+### 16.5 The maps
 
 Both generators wrote, while nothing drew a prop, a seen brush where a solid model stood
 (the dungeon its row's own boxes in a texture; the town a core in each solid model) and
@@ -1566,7 +1690,7 @@ with its row's colliders, the hanging ones on a wall and the altar's cloth on it
 block: not a game map and not committed; `map build` it to look at the whole pack in
 the client or to bench it.
 
-### 15.6 Looked at, and measured (2026-12-24)
+### 16.6 Looked at, and measured (2026-12-24)
 
 Looked at on 1080p captures of the release client, offline, main's maps without props
 beside this (`/mnt/nvme/gm-build/campaign/shots/wld5/`: `before/`, `after/`, `pairs/`;
@@ -1638,3 +1762,29 @@ A first reach for the processor (16 radii, at least 1,024 units) measured the to
 40.3 against 53.0 under load 55 to 90: that sitting says little of either number, and
 the reach was halved on the count of triangles alone (20,080 from the arrival, now
 14,775).
+
+### 16.7 Not done, and rejected
+
+- **A prop's own shadow.** A solid prop shadows by its collision boxes, baked into the
+  lightmap: a box's shadow under a cart, none under a `detail` prop or a hanging one. A
+  disc under each, as the bodies have, was not drawn: under a crate it would lie on the
+  baked shadow, and a bench against a wall wants none.
+- **Light across a prop.** One colour a prop: a fence half in a house's shade is all the
+  mean of both. A second sample for the far end of a long one, or the light by vertex,
+  when one is seen to be wrong; the lightmap is read once at load and never again, so a
+  light that changes (there is none in a map yet) would not reach a prop.
+- **Levels of detail and impostors.** 1,500 triangles a prop and the reach are the whole
+  of it; the software reach is cut by triangles counted, not by a second mesh.
+- **The gate's other zones.** `when "open:<zone>"` is honoured for any zone, and the only
+  zone the client knows open is the arena (`Journey::bound`, START.md 5). Offline, in a
+  replay and before the zone has said, the locked state is drawn.
+- **A sign's words.** A `gm_sign` is an entity of the interface (its `text` a key of the
+  words) and draws nothing here; the town's signposts are brushes, and when its
+  generator places `signpost` and `sign_hanging` they are props like the rest.
+- **The models' hash.** A fetched model is held to the strict reader and its size, not
+  to a hash: the files are not in the bundle's manifest (16.4).
+- **Sorting by depth** was rejected: cutouts discard, nothing blends, and the draw order
+  is the pack's key order so the instance buffer is written once a frame in one pass.
+- **One buffer for every model's vertices** (a single bind, base vertices) was rejected:
+  WebGL2 has no base vertex without an extension, and 19 binds a frame cost nothing
+  measurable (16.6).

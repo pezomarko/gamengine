@@ -144,7 +144,7 @@ pub fn print_bench(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-/// The scenery line of a run (LOOK.md 15): the props of the map, the pack's models on the
+/// The scenery line of a run (LOOK.md 16): the props of the map, the pack's models on the
 /// GPU, and what the last frame drew of them. Printed when the map has props.
 pub fn print_bench_scenery(renderer: &Renderer) {
     let s = &renderer.scenery;

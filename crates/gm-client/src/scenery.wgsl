@@ -1,4 +1,4 @@
-// Scenery (LOOK.md 15): the models that stand in a map, drawn instanced: one draw a model,
+// Scenery (LOOK.md 16): the models that stand in a map, drawn instanced: one draw a model,
 // an instance a prop. A prop is lit by the map's own light where it stands (sampled once
 // when the map is loaded: the instance's `light`) under the pass's key, the same wrap the
 // bodies take, so a barrel sits in its street and a crate in the dungeon's dark is dark.
