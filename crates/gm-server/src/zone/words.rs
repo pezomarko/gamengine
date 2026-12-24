@@ -5,9 +5,6 @@
 //! client words them and nothing is said here; these are for the messages that carry a
 //! sentence (a `RespecResult`, a refusal of `Practice` or `Rite`, a line of the zone).
 
-/// An ask of the journey this build of the zone does not do yet.
-pub const NOT_BUILT: &str = "that is not built yet";
-
 /// A pass the hub could not be given (START.md 5): the fight was won and is not on the
 /// books. `name`: the trial's.
 pub fn pass_not_recorded(name: &str) -> String {
@@ -17,8 +14,7 @@ pub fn pass_not_recorded(name: &str) -> String {
 // ---------- the words table (WORDS.md 7.4) ----------
 //
 // The zone's sentences come from the table the client draws from: `w(W::Said…)` for one
-// that stands as it is, `said` for one with facts in it. `NOT_BUILT` above is the last of
-// the zone's own words: the rite's and the practice's builders replace its two users.
+// that stands as it is, `said` for one with facts in it.
 
 use gm_hub_proto::protocol::HubError;
 

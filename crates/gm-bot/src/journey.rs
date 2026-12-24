@@ -5,10 +5,9 @@
 //! it asks at the altar there). It knows what a client knows, and it keeps
 //! what it was told of every stage (`JourneyReport`): `scripts/check-journey.sh` reads that.
 //!
-//! What the zone answers "that is not built yet" (the practice ground) is written down as
-//! refused and walked past: the day it is built, the same bot does it. At the altar it asks
-//! for the card, again in a moment when the altar refuses (as somebody would who came from
-//! the fight too fast), and binds with the weapon in hand.
+//! What the zone refuses at the practice ground is written down and walked past. At the altar
+//! it asks for the card, again in a moment when the altar refuses (as somebody would who came
+//! from the fight too fast), and binds with the weapon in hand.
 
 use std::collections::HashMap;
 
@@ -953,10 +952,10 @@ mod tests {
     }
 
     #[test]
-    fn what_is_not_built_is_written_down_and_walked_past() {
+    fn what_is_refused_is_written_down_and_walked_past() {
         let (mut n, _) = newcomer("town");
         n.step = Step::Begin(0);
-        n.on_practice(&Err("that is not built yet".into()));
+        n.on_practice(&Err("Not right now.".into()));
         assert_eq!(n.step, Step::Master);
         // The altar is asked again, as a person would, and then no more.
         n.step = Step::Card(0);
@@ -965,10 +964,10 @@ mod tests {
         assert!(matches!(n.step, Step::Again(_)));
         n.step = Step::Card(0);
         n.asked = ALTAR_ASKS;
-        n.on_card(&Err("that is not built yet".into()));
+        n.on_card(&Err("Walk up first.".into()));
         assert!(n.done());
         let line = &n.finish().lines("Nova")[0];
-        assert!(line.contains(" practice=refused:that_is_not_built_yet "));
-        assert!(line.contains(" rite=refused:that_is_not_built_yet "));
+        assert!(line.contains(" practice=refused:Not_right_now. "));
+        assert!(line.contains(" rite=refused:Walk_up_first. "));
     }
 }

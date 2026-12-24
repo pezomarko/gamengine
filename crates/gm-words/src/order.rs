@@ -33,12 +33,15 @@ pub fn out_of_turn(stage: &str) -> String {
 }
 
 /// The altar, to one who comes before the journey is walked (3.2): `stage` is the first that
-/// is missing. The hub refuses a bind with it, and the client says it in place of a card.
+/// is missing, by its key. The hub refuses a bind with it, and the client says it in place of
+/// a card. (The stage by its own name: the place of the first is the training dummies, and
+/// nobody finishes those.)
 pub fn rite_waits(stage: &str) -> String {
-    match stage {
-        "warden" => w(W::SaidRiteWardenStandsText).to_string(),
-        _ => say(W::SaidRiteNotReadyText, &[("stage", the(stage).into())]),
+    if stage == "warden" {
+        return w(W::SaidRiteWardenStandsText).to_string();
     }
+    let name = crate::in_sentence(find("stage", stage, "name").unwrap_or(stage));
+    say(W::SaidRiteNotReadyText, &[("stage", name.as_str().into())])
 }
 
 /// A room's creatures are on their way back: for whoever is told (`who` empty), or for

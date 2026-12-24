@@ -893,6 +893,8 @@ async fn the_warden_s_fall_wakes_nothing() {
     let dungeon = zone(&stand, "dungeon", &[]).await;
     let _arena = zone(&stand, "arena", &[RITE]).await;
     let p = newcomer(&stand, "Bran", "soldier").await;
+    // (He is the last of them: a pass out of its turn would not be written at all.)
+    passes(&stand, p.id, &SIX[..5]).await;
     let (state, _) = enter(&p, &dungeon, "dungeon").await;
     let fall = HubRequest::Trial {
         character: p.id,
