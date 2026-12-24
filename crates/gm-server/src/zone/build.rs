@@ -338,6 +338,7 @@ mod tests {
         run.hub_slots.insert(
             id,
             HubSlot {
+                arrival_reported: false,
                 character: WHO,
                 joined: Instant::now(),
                 play_seconds_before: 0,
