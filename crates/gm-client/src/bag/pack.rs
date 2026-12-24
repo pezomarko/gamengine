@@ -438,6 +438,19 @@ impl Pack<'_> {
                 self.quick.get(cell).and_then(Option::as_ref),
                 tip,
             ));
+            // How many of the stack are carried, as the hotbar's own cell says it (`×3`).
+            if let Some(n) = self
+                .quick
+                .get(cell)
+                .and_then(Option::as_ref)
+                .and_then(|t| t.count)
+            {
+                let said = gm_words::num::times(n);
+                let wide = ui.measure(Style::Small, &said);
+                let line = ui.line_of(Style::Small);
+                let (x, y) = (at.x + side - wide - 2.0 * s, at.y + side - line);
+                ui.text(Style::Small, Ink::Bone, x.round(), y.round(), &said);
+            }
             // Each key's cap over its cell, clear of the picture in it (a cap's plate
             // would lie under the picture).
             let action = Action::Item(cell as u8 + 1);
