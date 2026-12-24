@@ -8,8 +8,8 @@
 #                            [--port P] [--seed N]
 #       --bodies: body keys of assets/content/bodies.toml (default soldier,huntress,elder: a melee
 #       body, one with a bow, and the weakest). They play side by side: a town for all, a dungeon each.
-#       --port: the first of the ports used (hub, town, arena, a dungeon a body); default
-#       random. --mode: the control style (default: what each body is offered first).
+#       --port: the first of the ports used (hub, town, arena, a dungeon a body and one for
+#       somebody in a hurry, who must get nowhere: START.md 5, "In order"); default random. --mode: the control style (default: what each body is offered first).
 #   Needs GM_TEST_DATABASE_URL (a Postgres this run WIPES) and psql.
 #   Before it, offline (SKIP_TESTS=1 leaves it out): a starter of each of the eight bodies
 #   passes what the Gate and the Warden ask of its own hand in seven runs of eight.
@@ -52,6 +52,8 @@ RECRUITS=ironclad,mender,frostweaver
 # The arena's door is the play stack's: what play.sh asks for is what is checked.
 REQUIRES="$(sed -n 's/^ *zone arena .*--requires \([a-z_,]*\).*/\1/p' scripts/dev/play.sh)"
 [[ -n "$REQUIRES" ]] || { echo "check-journey: no 'zone arena ... --requires' in scripts/dev/play.sh"; exit 1; }
+DOOR="$(sed -n 's/^ *zone dungeon .*--requires \([a-z_,]*\).*/\1/p' scripts/dev/play.sh)"
+[[ -n "$DOOR" ]] || { echo "check-journey: no 'zone dungeon ... --requires' in scripts/dev/play.sh"; exit 1; }
 if [[ "${SKIP_BUILD:-}" != 1 ]]; then
   cargo build --release -p gm-hub -p gm-server -p gm-bot --locked -q
 fi
@@ -163,15 +165,15 @@ town() {
 }
 # The last time it asked at an altar, if it ever did.
 altar() { plain "$tmp/$1"-play*.log | grep "^journey New$1:" | grep -v ' rite=no ' | tail -1 || true; }
-knock() { # BODY LOG: does the arena let it in? prints 1, 0 (locked) or what else was said
-  if bot "$1" "$2" --zone arena --secs 2 --behaviour hold; then echo 1
+knock() { # BODY LOG [ZONE]: does the arena (or ZONE) let it in? prints 1, 0 (locked) or what else was said
+  if bot "$1" "$2" --zone "${3:-arena}" --secs 2 --behaviour hold; then echo 1
   elif grep -q "locked: pass one of" "$tmp/$1-$2.log"; then echo 0
   else tail -1 "$tmp/$1-$2.log"; fi
 }
 cost() { [[ -s "$tmp/$1.pid" ]] && kill "$(cat "$tmp/$1.pid")" 2>/dev/null || true; }
 
 # ---- one body's journey ----
-dungeon() { zone "dungeon-$1" dungeon "$2" --squads --recruits "$RECRUITS" --arrive-at-entry; }
+dungeon() { zone "dungeon-$1" dungeon "$2" --requires "$DOOR" --squads --recruits "$RECRUITS" --arrive-at-entry; }
 
 play() { # BODY DUNGEON-PORT: until the Warden has fallen to it, TRIES times at most
   local body=$1 port=$2 n
@@ -266,12 +268,52 @@ journey() { # BODY DUNGEON-PORT
   check "$body" "no coin for making a character" "" "$(is "$(ledger "$body" "count(*)")" 0)" "$(ledger "$body" "count(*)") payments on its ledger before it has played"
   before="$(knock "$body" arena-before)"
   check "$body" "the arena is shut to a newcomer" "" "$(is "$before" 0)" "asks for $REQUIRES${before:+: $before}"
+  before="$(knock "$body" dungeon-before "dungeon-$body")"
+  check "$body" "the dungeon is shut to a newcomer" "" "$(is "$before" 0)" "asks for $DOOR${before:+: $before}"
   play "$body" "$port"
   judge_town "$body"
   judge_dungeon "$body"
   after="$(knock "$body" arena-after)"
   check "$body" "the arena opens" "" "$(is "$after" 1)" "asks for $REQUIRES${after:+: $after}"
   check "$body" "the arena asks for the rite alone" J5 "$(is "$REQUIRES $after" "rite 1")" "asks for $REQUIRES"
+}
+
+# ---- somebody in a hurry ----
+# START.md 5, "In order" (the owner, 2026-12-24: "the dungeon can be dashed through to the
+# warden"): a character runs past every creature for the last room, with the Yard behind it
+# and again with the Gate behind it. Each time the room after its own stage's is as far as it
+# gets, and nothing of what it ran past is on the hub's books.
+dasher() { # DUNGEON-PORT
+  local body=dasher at held line trials
+  : >"$tmp/$body.steps"; echo 1 >"$tmp/$body.tries"
+  dungeon "$body" "$1" || { check "$body" "its dungeon comes up" "" 0 "it did not"; return; }
+  if ! bot "$body" made --body soldier --register --zone town --secs 0; then
+    check "$body" "creation" "" 0 "$(tail -1 "$tmp/$body-made.log")"; return
+  fi
+  for at in "yard hall" "gate antechamber"; do
+    q "insert into trials (character_id, trial, zone, secs) select id, '${at% *}', 'gate', 0 from characters where name = 'New$body' on conflict do nothing"
+    trials="$(passes "$body")"
+    # (Its squad may still be in the fight it ran away from, and nobody comes back into one.)
+    for _ in $(seq 1 30); do
+      bot "$body" "after-${at% *}" --zone "dungeon-$body" --secs 60 --behaviour dash --seed "$SEED" && break
+      grep -q "is not over" "$tmp/$body-after-${at% *}.log" || break
+      sleep 3
+    done
+    line="$(plain "$tmp/$body-after-${at% *}.log" | grep '^raid ' | tail -1 || true)"
+    held="$(field "$line" held_at)"
+    check "$body" "with the ${at% *} behind it, held at the ${at#* }" "" "$([[ ",$(tr -d '[]' <<<"$held")," == *",${at#* },"* ]] && echo 1 || echo 0)" "held at ${held:-nothing}"
+    check "$body" "and nothing on the books" "" "$(is "$(passes "$body")" "$trials")" "$(passes "$body")"
+  done
+  check "$body" "no coin and no Essence" "" "$(is "$(coin "$body") $(q "select coalesce(essence_form, 'none') from characters where name = 'New$body'")" "0 none")" "$(coin "$body") silver"
+}
+# The trials a body has passed, in the order they were written.
+passes() { q "select coalesce(string_agg(t.trial, ',' order by t.passed_at, t.trial), 'none') from trials t join characters c on c.id = t.character_id where c.name = 'New$1'"; }
+# Passes on the books that came before one of the fought stages ahead of them, of anybody.
+out_of_turn() {
+  q "with stage (trial, n) as (values ('yard', 1), ('gate', 2), ('hall', 3), ('antechamber', 4), ('warden', 5), ('rite', 6))
+     select coalesce(string_agg(c.name || ': ' || t.trial || ' before ' || e.trial, ', '), '') from trials t
+     join stage s on s.trial = t.trial join stage e on e.n < s.n join characters c on c.id = t.character_id
+     where not exists (select 1 from trials b where b.character_id = t.character_id and b.trial = e.trial and b.passed_at <= t.passed_at)"
 }
 
 # ---- the stack ----
@@ -289,16 +331,18 @@ for i in "${!BODY[@]}"; do
   (set +e; journey "${BODY[$i]}" $((PORT + 3 + i))) &
   plays+=("$!")
 done
+(set +e; dasher $((PORT + 3 + ${#BODY[@]}))) &
+plays+=("$!")
 for p in "${plays[@]}"; do wait "$p" || true; done
 
 # ---- what came of it ----
-for body in "${BODY[@]}"; do
+for body in "${BODY[@]}" dasher; do
   echo; echo "== $body ($(cat "$tmp/$body.tries" 2>/dev/null || echo 0) of $TRIES tries at the dungeon) =="
   while IFS=$'\t' read -r how step detail; do printf '%-8s %-52s %s\n' "$how" "$step" "$detail"; done <"$tmp/$body.steps"
   first="$(awk -F'\t' '$1 == "FAIL" { print $2; exit }' "$tmp/$body.steps")"
   if [[ -n "$first" ]]; then
     status=1; echo "BROKE at: $first"
-    plain "$tmp/$body"-play*.log | grep "^journey New$body:" | tail -2 || true
+    plain "$tmp/$body"-play*.log 2>/dev/null | grep "^journey New$body:" | tail -2 || true
   fi
 done
 echo
@@ -314,6 +358,9 @@ for body in "${BODY[@]}"; do
 done
 echo; echo "the purse after each payment (silver, the hub's ledger):"
 for body in "${BODY[@]}"; do printf '%-10s %s\n' "$body" "$(purse_by_stage "$body")"; done
+early="$(out_of_turn)"
+echo
+if [[ -z "$early" ]]; then echo "OK: every pass on the books came in its turn"; else status=1; echo "FAIL: passes before their turn: $early"; fi
 audit="$("$BIN/gm-hub" --database-url "$GM_TEST_DATABASE_URL" --audit 2>/dev/null | tail -1 || true)"
 echo; echo "${audit:-no audit}"
 if [[ "$audit" == *" unsound=0 "* ]]; then echo "OK: the hub's books are sound"; else echo "FAIL: the hub's books are not sound"; status=1; fi

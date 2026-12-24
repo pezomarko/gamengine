@@ -1660,6 +1660,7 @@ mod reports {
             age_ms,
             coin_went_to: None,
             gear: None,
+            waits_for: None,
         }))
     }
 

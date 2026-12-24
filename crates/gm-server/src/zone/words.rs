@@ -160,6 +160,7 @@ mod tests {
             "shrine",
             "build",
             "arrivals",
+            "order",
             "travel",
             "practice",
             "rite",

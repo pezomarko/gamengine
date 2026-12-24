@@ -885,7 +885,7 @@ pub enum ZoneEconOp {
     /// the character's row. `build_seq`: the number of the build the card showed
     /// (`EconReply::Rite`): a character whose build has another number by now is not
     /// bound (the card showed one build and the rite would fix another). Answered
-    /// `Bound`. v25; `build_seq` and the answer since v31.
+    /// `Bound`. v25; `build_seq` and the answer since v32.
     Bind {
         character: CharacterId,
         item: Option<ItemId>,
@@ -1237,7 +1237,7 @@ pub enum EconReply {
     },
     /// The rite's card (START.md 3.2), and the number of the build it shows
     /// (`characters.build_seq`, MATRIX.md 25.2): what a `Bind` names. v25; the number
-    /// since v31.
+    /// since v32.
     Rite {
         card: RiteCard,
         build_seq: u64,
@@ -1245,7 +1245,7 @@ pub enum EconReply {
     /// The rite is done (the answer to `Bind`): the form of the character's Essence
     /// after it (an ability key; none: bound without one), and the reading made after
     /// the commit (none when it could not be read: the character is bound all the
-    /// same, and the zone asks for a reading). v31.
+    /// same, and the zone asks for a reading). v32.
     Bound {
         form: Option<String>,
         reading: Option<GearReading>,
@@ -1489,13 +1489,17 @@ pub struct TrialPass {
     /// the stacks). `None`: nothing changed for the zone, or the character plays
     /// elsewhere by now, and that zone was told.
     pub gear: Option<GearReading>,
+    /// The pass came before its turn (START.md 5, "In order"): nothing of it was written,
+    /// and this is the trial of the stage that comes first (`gear` is then the reading as
+    /// it is). `None`: it is on the books. v31.
+    pub waits_for: Option<String>,
 }
 
 /// The version of the hub's messages (HUB.md 3: `HubRequest`, `HubResponse` and what they
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 31;
+pub const HUB_VERSION: u8 = 32;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

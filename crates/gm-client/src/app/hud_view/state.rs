@@ -25,6 +25,9 @@ pub(crate) struct HudState {
     /// The own hand has landed a blow in this zone: the journey's first stage is done
     /// by that (START.md 5), whether or not the zone has said so yet.
     pub struck: bool,
+    /// The rooms shut to the own character, and the ones filling again (START.md 5, "In
+    /// order").
+    pub order: OrderState,
 }
 
 impl HudState {
@@ -71,6 +74,7 @@ impl App {
             }
             o.hud.journey = Some(journey);
         }
+        self.keep_order();
     }
 
     /// `FromZone::Unlocked`: a pass opened cells of the kit: lit for a moment.

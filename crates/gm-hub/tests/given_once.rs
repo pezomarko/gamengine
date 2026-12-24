@@ -265,6 +265,9 @@ async fn a_stage_s_coin_is_paid_once_an_account() {
 
     // The Hall's kits are each one's: only the coin is the account's.
     let kits = |r: Reward| Reward { coin: 0, ..r };
+    for who in [first, second] {
+        assert_eq!(pass(&econ, who, "gate").await.paid, nothing);
+    }
     assert_eq!(pass(&econ, first, "hall").await.paid, hall_of(hall));
     assert_eq!(pass(&econ, second, "hall").await.paid, kits(hall_of(hall)));
     let had = carries(&econ, second).await;
@@ -358,6 +361,9 @@ async fn the_hall_refills_and_adds_nothing_beyond() {
             .execute(econ.pool())
             .await
             .unwrap();
+        for before in ["yard", "gate"] {
+            pass(&econ, id, before).await;
+        }
         let passed = econ
             .pass_trial(id, "hall", "dungeon", 60, ammo_of)
             .await

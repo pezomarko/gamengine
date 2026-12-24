@@ -1,5 +1,6 @@
 # Sourced by the gates that make a character through the client's screens (check-screens.sh,
-# check-items.sh, check-party.sh, check-look.sh, check-smithy.sh): the one place that knows the way through
+# check-items.sh, check-party.sh, check-look.sh, check-smithy.sh) or walk one through the
+# dungeon (check-dungeon.sh, check-journey.sh): the one place that knows the way through
 # creation (docs/START.md 3, docs/CLIENT.md 4.3; crates/gm-client/src/front/). A change to
 # those screens changes the lines here, and every gate with them.
 
@@ -32,7 +33,8 @@ EOS
 
 # A character has passed the Yard (by its name; the hub's database, GM_TEST_DATABASE_URL):
 # before it nothing leaves a character, and a stall, a trade and the tavern refuse it
-# (docs/ECONOMY.md 9.2). For a gate whose business is the stall and not the Yard.
+# (docs/ECONOMY.md 9.2), and the dungeon's first room is shut to it (docs/START.md 5, "In
+# order"). For a gate whose business is the stall, or the dungeon, and not the Yard.
 past_the_yard() { # name
   local made
   made="$(psql "$GM_TEST_DATABASE_URL" -qAtc "insert into trials (character_id, trial, zone, secs) \

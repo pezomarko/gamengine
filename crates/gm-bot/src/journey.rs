@@ -455,6 +455,11 @@ impl Newcomer {
         }
     }
 
+    /// The raid it leads in a dungeon.
+    pub fn raid_mut(&mut self) -> Option<&mut Raid> {
+        self.raid.as_mut()
+    }
+
     fn tell_raid(&mut self) {
         if let Some(raid) = self.raid.as_mut() {
             raid.kinds.clone_from(&self.kinds);

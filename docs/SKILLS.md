@@ -117,7 +117,7 @@ Warden's until 2026-12-23, and its waking stayed there one day longer).
   character whose Essence sits in a weapon in its bag has no signature until it holds
   that weapon (`Unlocked` for the signature then carries no ability).
 - Client: the smith's screen moves it; the C sheet names it; the rite's card is UI-07's.
-- HUB_VERSION 23, PROTOCOL 35, content; the rite as an act: HUB_VERSION 31, no protocol
+- HUB_VERSION 23, PROTOCOL 35, content; the rite as an act: HUB_VERSION 32, no protocol
   byte and no migration.
 
 Tests: the rite wakes the chosen form once (`gm-hub` `tests/rite.rs`:
@@ -141,10 +141,15 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   constant `LADDER` is gone) and sends what is still locked in the gear reading; it rides
   in `Worn` (the zone and the client compile the same kit), and `Build::kit_slots_in` drops
   what is not earned. The signature needs the Essence.
-- **In order.** A cell opens once its stage's trial and the trial of every *fought* stage
-  before it have passed: a character carried through the Gate has no Weapon skill until
-  it has beaten the Yard. A stage no fight passes (the first blow, the rite) holds
-  nothing back, so a character from before 2026-12-24 keeps its cells.
+- **In order.** A pass is written once every *fought* stage before it is behind the
+  character, and not before (START.md 5, "In order"; since the afternoon of 2026-12-24:
+  until then the hub took any pass at any time and only the cells waited). One that comes
+  early opens nothing, pays nothing and wakes nothing (`gm_hub::ladder::first_comes`,
+  `Passed::waits_for`); the role trials of a fight wait with its stage. The cells' own
+  rule stands under it (`locked_by`): a cell opens once its stage's trial and that of
+  every fought stage before it have passed, whatever an operator's hand has written. A
+  stage no fight passes (the first blow, the rite) holds nothing back. The rooms of the
+  dungeon are shut the same way (`gm_bsp::shut_rooms`), so the hub's word is the backstop.
 - **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
   `warden` (dungeon). They ask for **the player's own part** (`own` in trials.toml,
   per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; 1 at the Hall
@@ -222,7 +227,7 @@ the gate's portal and the pack of three in the hall, leashed to it, so the steps
 trial and opens nothing. Venom Thorn bleeds 1 a second for 12 s, three deep; the shrine stands
 in an alcove of the antechamber out of the venomers' sight; the campfire is in the threshold, its fire drawn by
 the client as a forge's is. The arena's refusal is the zone gate the companions test proves
-(`requires`); play.sh passes its bots (`pass_bots`: the characters of the accounts it marked, HUB.md 2.1) and has `rite NAME FORM` for trying a
+(`requires`); play.sh passes its bots (`pass_bots`: the characters of the accounts it marked, HUB.md 2.1) and has `pass NAME STAGE` for standing at a stage and `rite NAME FORM` for trying a
 signature. Minds: a shield that waits for an opening swings after 2 s; the raider counts a
 creature at the post nearest to it; after a post the raider sits 15–60 s, and a companion
 sits when its commander does (MATRIX.md 24).
@@ -242,6 +247,13 @@ converted at once; `gear_in`'s doc comment back on `gear_in`; `Bsp::points` not 
 creature posts' limit; the seat's eye drop named; the rest tests on one helper. Left as it
 is: `test_content.rs` mirrors every new row (the fixture test asks it to); `Mover.away` (four
 places suffice, a kit has one signature); the `away`/`rearm` and the ladder's SQL.
+
+Gemini 3.1 Pro on the code of "In order" (START.md 5), 2026-12-24. Nothing taken; three
+findings, each read against the code: "a body at a corner of a shut room slides in along the
+other face" (it is within a unit of the nearer face all the way, which is along the outside);
+"the client is not sent the journey after a pass" (`take_reading` sends it, from the reading
+in the hub's answer); "a pass the hub could not be given leaves the client waiting" (it is told
+in words, `said.pass_not_recorded`, and the room comes back for it).
 
 Gemini 3.1 Pro on the plan with the code it touches, 2026-10-22. Taken:
 - `rearm` must move cooldowns by `AbilityId`, not by kit index (step 4 says so).

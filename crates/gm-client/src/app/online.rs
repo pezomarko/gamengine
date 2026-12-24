@@ -408,6 +408,7 @@ impl App {
         self.own_bolts(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.marks(&predicted, &seen);
+        self.at_the_door();
         Some(self.own_view(frame_dt, &predicted, &seen, own_anim))
     }
 
@@ -568,6 +569,10 @@ impl App {
         };
         o.rate = TickRate::new(hz as u32);
         o.welcome = Some((entity, hz));
+        o.hud.order = OrderState {
+            map: map.clone(),
+            ..OrderState::default()
+        };
         log::info!("joined as entity {entity} on {map} at {hz} Hz");
         // The air of the map, and nothing read from the last zone's frame. A map already
         // loaded says its own air now; another map says it as it is switched to
@@ -715,6 +720,7 @@ impl App {
             FromZone::Unlocked { cell, .. } => self.hud_unlocked(cell),
             FromZone::Part(part) => self.hud_part(part),
             FromZone::TrialResult(result) => self.stage_not_passed(&result),
+            FromZone::Returning(news) => self.on_returning(news),
             FromZone::Loot {
                 encounter,
                 items,

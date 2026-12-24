@@ -12,9 +12,10 @@
 //! eight bytes, without leaning on a build's equality through two encodings, and it is
 //! what a zone already knows its body by).
 //!
-//! **The order of the journey is asked for here, once** (START.md 5): the rite is for a
-//! character that has passed every stage before it, as the pack lists them. The passes
-//! themselves are taken in any order (`hub::zones::trial`).
+//! **Every stage before it** (START.md 5): the rite is for a character that has passed all
+//! of them, as the pack lists them, the first blow too ([`first_missing`]). It is asked for
+//! once more here, under the lock, though the passes themselves are written in their order
+//! (`ladder::first_comes`): this is the act that cannot be undone, and it leans on nothing.
 //!
 //! **The Essence wakes in the weapon chosen**, not in whatever is in hand: a weapon the
 //! character carries (its own inventory: not at its stall, not in storage), offered in
@@ -31,7 +32,7 @@ use sqlx::Row;
 use tracing::error;
 
 use crate::economy::{EconError, Economy, Tx, character_holder, internal, lock_holders, weapon_in};
-use crate::ladder::Step;
+use crate::ladder::{Step, passes_of};
 
 /// The rite's card, and the number of the build it shows: what the bind must name.
 #[derive(Clone, Debug, PartialEq)]
@@ -97,14 +98,6 @@ pub fn first_missing<'a>(ladder: &'a [Step], passed: &[String]) -> Option<&'a st
         .take_while(|s| s.trial != RITE)
         .find(|s| !passed.contains(&s.trial))
         .map(|s| s.trial.as_str())
-}
-
-async fn passed_in(tx: &mut Tx<'_>, character: i64) -> Result<Vec<String>, EconError> {
-    sqlx::query_scalar("select trial from trials where character_id = $1")
-        .bind(character)
-        .fetch_all(&mut **tx)
-        .await
-        .map_err(internal)
 }
 
 /// The form the Essence would take in `item`, which must be a weapon `character` may
@@ -175,7 +168,7 @@ impl Economy {
             })?;
         let build_seq: i64 = row.try_get("build_seq").map_err(internal)?;
         let essence: Option<String> = row.try_get("essence_form").map_err(internal)?;
-        let passed = passed_in(&mut tx, character).await?;
+        let passed = passes_of(&mut tx, character).await?;
         let bound = passed.iter().any(|t| t == RITE);
         let in_hand = weapon_in(&mut tx, character).await?;
         let mut forms = Vec::new();
@@ -262,7 +255,7 @@ impl Economy {
         let inv = character_holder(&mut tx, character).await?;
         lock_holders(&mut tx, &[inv]).await?;
         // (A statement of its own, after the lock: it reads what was committed by then.)
-        let passed = passed_in(&mut tx, character).await?;
+        let passed = passes_of(&mut tx, character).await?;
         if passed.iter().any(|t| t == RITE) {
             // The one late waking of a character bound without an Essence (a firearm
             // takes no form). Its build is fixed: no number is asked.
@@ -363,6 +356,7 @@ mod tests {
     fn the_first_stage_missing_is_named() {
         let step = |trial: &str| Step {
             trial: trial.into(),
+            beside: Vec::new(),
             opens: 0,
             blocks: true,
             reward: Reward::default(),

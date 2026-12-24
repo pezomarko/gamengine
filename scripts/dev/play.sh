@@ -12,6 +12,8 @@
 #   scripts/dev/play.sh gm EMAIL          make an account's characters game masters (G in the game: GM.md)
 #   scripts/dev/play.sh rite NAME FORM    the journey and the rite for an offline character: its Essence in the
 #                                         weapon in its hand, in FORM (break_armor, primal_rage, ... sanctuary)
+#   scripts/dev/play.sh pass NAME STAGE   the journey up to and with STAGE (yard, gate, hall, antechamber, warden) behind
+#                                         an offline character of yours, in its order and paid nothing
 #   scripts/dev/play.sh people            respawn the town's people and the arena's duelists (they live 23 h)
 #   scripts/dev/play.sh hub ARGS...       gm-hub on this stack's database (--place NAME ZONE X,Y,Z YAW, --grant-item, --audit)
 #   scripts/dev/play.sh psql ARGS...      psql on this stack's database
@@ -209,10 +211,12 @@ start() {
     --keeper-look "$ARMOURER=armourer" --keeper-look "$WEAPONSMITH=weaponsmith" --keeper-look "$OUTFITTER=outfitter"
   # The arena is for the bound (the trial `rite`: the rite at an altar, START.md 3.2).
   zone arena $((P + 4)) --replay-dir "$D/replays" --requires rite
+  # The dungeon is for who has beaten the Yard's master (START.md 5, "In order"): its first
+  # room would be shut to anybody else, and the travel list says so before the walk.
   # (GM_PLAY_DUNGEON_ENTRY set empty: a saved place in the dungeon stands, for a stage that
   # puts a character before the Warden for a picture. Nobody's play stack sets it.)
   # shellcheck disable=SC2086
-  zone dungeon $((P + 6)) --squads --recruits ironclad,mender,frostweaver ${GM_PLAY_DUNGEON_ENTRY---arrive-at-entry}
+  zone dungeon $((P + 6)) --requires yard --squads --recruits ironclad,mender,frostweaver ${GM_PLAY_DUNGEON_ENTRY---arrive-at-entry}
   # The zones are up when each has written its certificate and ticks (a loaded machine
   # takes longer than the second and a half this used to sleep: the people then found
   # no town to enter).
@@ -527,6 +531,18 @@ pass_bots() {
     where a.bot on conflict do nothing" >/dev/null
 }
 
+# The journey up to and with a stage behind a character of yours, to stand at the next one
+# (a hub takes a pass in its turn alone: START.md 5, "In order").
+pass() {
+  local who=${1:?the name of a character} stage=${2:?the stage: yard gate hall antechamber warden}
+  [[ "$JOURNEY" == *"('$stage')"* ]] || { echo "no stage $stage: yard gate hall antechamber warden"; return 1; }
+  local upto="${JOURNEY%%"('$stage')"*}('$stage')"
+  psql "$URL" -qc "insert into trials (character_id, trial, zone, secs) select c.id, t.trial, 'play.sh', 0 \
+    from characters c cross join (values $upto) as t (trial) \
+    where c.name = '$who' on conflict do nothing" >/dev/null \
+    && echo "$who: the journey up to $stage is behind it, from the next entry"
+}
+
 # The journey and the rite for a character of yours, to try a signature without the dungeon
 # (SKILLS.md 4, 5): its steps passed and its Essence awake in the weapon in its hand, in FORM.
 rite() {
@@ -707,6 +723,7 @@ case "${1:-}" in
   give) shift; give "$@" ;;
   gm) shift; gm "$@" ;;
   rite) shift; rite "$@" ;;
+  pass) shift; pass "$@" ;;
   people) people ;;
   hub) shift; need; cd "$R" && hubctl "$@" ;;
   psql) shift; psql "$URL" "$@" ;;

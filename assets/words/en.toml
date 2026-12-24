@@ -2977,6 +2977,23 @@ text = "That came with your character. It cannot be taken apart."
 [said.stage_coin_had]
 text = "The coin for this went to {who}: a stage pays an account once."   # the verdict of a stage's first pass by a second character of the account
 
+# ---------- the dungeon is walked in order (START.md 5, "In order"; gm-words order.rs says them) ----------
+# {place} begins the sentence and {stage} stands inside it: a place's `the`.
+[said.room_shut]
+text = "{place} is shut to you until {stage} is yours."            # at the edge of a room behind one's own stage's
+[said.out_of_turn]
+text = "{stage} comes first. This fight counts for you once that is yours."   # the hub's refusal of a pass that came too early
+[said.room_empty]
+text = "{place} is empty. Its enemies come back for you."          # a cleared room somebody needs, as it enters
+[said.room_returns_for]
+text = "The enemies of {place} come back for {who}."               # the same, to everybody else who stands there
+[said.room_bare]
+text = "So soon they carry nothing."                              # after either of the two, for the Warden
+[said.room_back_in]
+text = "Its enemies are back in {secs}."                          # the tracker's countdown, right under the stage's task
+[said.room_bare_fight]
+text = "The enemies of {place} came back early. They carry nothing this time."   # as a fight with the called-back Warden begins
+
 # ---------- the Essence (smithy.rs:394-402; economy infuse) ----------
 [said.essence_none]
 text = "You have no Essence yet. It wakes at the Rite."

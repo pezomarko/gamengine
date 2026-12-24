@@ -258,6 +258,8 @@ impl Run {
         self.refit(id, &templates);
         // Then the stacks: a gun's reserve is the stack of the gun it holds.
         self.zone.set_stacks(id, &stacks_of(&reading), &reading.bar);
+        // The rooms its journey has not opened are shut to it from its first step.
+        self.keep_order(id);
         // Its build, when the claim's is not the hub's any more (MATRIX.md 25.2): one
         // this zone was given for the character while it had no body here, or the one
         // the reading's number says the hub has by now.

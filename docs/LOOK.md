@@ -503,6 +503,19 @@ it yours") under the part of the *last* verdict, which stood there until the zon
 the review build's player read it through the whole of the Warden's fight. The client had no
 arm for `FromZone::Part` at all.
 
+**What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
+task, in the red ink, a line each while it is true: in the room of its own stage while that room's
+enemies are on their way back for it, "Its enemies are back in 4 s.", counted down here from the
+zone's one word (`Returning`); within 3 m of a room that is shut to this character, "The Hall is
+shut to you until the Gate is yours.". One who ran through the empty room to its door reads both. Both are said once as a toast as well: the first when
+the body comes up against the edge, the second when it begins ("The Hall is empty. Its enemies come
+back for you."; to the others in the room "The enemies of the Hall come back for Ana.").
+**The edge itself is drawn** (`fx::ward`): a pale blue sheet on the faces of the shut room's box
+the body stands before, from 8 m off, brightest where the body would meet it, 6 m to either side
+and 4 m up, faintly moving. It is depth-tested, so of a box as wide as its room only the opening
+shows. Nobody else sees it. Rejected: the wall unseen (the owner's first question would be what
+stopped him); a door model (the map's, and one state for everybody).
+
 **The way.** The objective's place is the map's `gm_goal` of the stage's key, else `to:<the
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
 skin's `waypoint` over it and a plate with the place and the metres. While it is not: a

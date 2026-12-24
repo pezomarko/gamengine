@@ -209,6 +209,11 @@ pub enum TrialFailure {
     Unwashed,
     /// Its squad won it without it: it neither acted there nor was struck at. v41.
     NotThere,
+    /// The hub has not written the pass (START.md 5, "In order"): a stage before this one
+    /// comes first, the pack's at this index. v43.
+    OutOfTurn {
+        first: u8,
+    },
 }
 
 /// The act a stage asks for beside its fight (START.md 5, the Antechamber): something
@@ -231,6 +236,20 @@ impl Wash {
             (true, true) => Wash::Done,
         }
     }
+}
+
+/// The creatures of a room of the journey, on their way back before their time because
+/// somebody who needs its stage stands in it (START.md 5, "In order"). v43.
+#[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct Returning {
+    /// The stage the room is, by its key.
+    pub stage: String,
+    /// Milliseconds until they stand there, from when this was sent.
+    pub in_ms: u32,
+    /// Whom they come back for; empty: the one this is told.
+    pub who: String,
+    /// They would have carried something, and this time they do not.
+    pub bare: bool,
 }
 
 impl From<gm_core::trial::Failure> for TrialFailure {
@@ -1030,6 +1049,11 @@ pub enum FromZone {
     /// asks nothing, never at a dummy. Since v41 it stands on after a clear while the
     /// stage waits for the wash (`over`), and `TrialResult` comes with that.
     Part(Option<TakingPart>),
+    // v43 (START.md 5, "In order").
+    /// To everybody who stands in a room of the journey whose creatures are on their way
+    /// back before their time: once, and again when it changes; `None` when they stand
+    /// there, nobody is coming after all, or this body has left the room.
+    Returning(Option<Returning>),
 }
 
 pub const MAX_MESSAGE_BYTES: usize = u16::MAX as usize;

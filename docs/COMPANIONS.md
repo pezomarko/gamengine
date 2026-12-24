@@ -390,18 +390,20 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   dead are released to respawn. This is PLAN.md 5.2's stasis, per party: nobody finishes a
   boss another party softened, and a party that throws itself away undoes only its own work,
   never anyone else's. A released party that comes back starts from nothing.
-- **A boss is opened by a commander** (9.1, 2026-12-24). On the owner's stack the Warden was
-  already fighting the squad in the Antechamber when the player got there. A boss does not
-  notice a companion by sight, and the companion does not go for the boss, until its party faces
-  him: its commander and the boss are in each other's view within 900 u, or one of the party's
-  people is on the boss's threat table. A companion under an `Attack` order naming the boss opens
-  the fight as before; so does one that is struck, and a boss within 350 u of one of a squad is
-  fought whoever has seen him. Offline, 8 starter bodies and 100 seeds each, a leader who gives no
-  orders (as a player, who has none to give): the Warden woke before the Antechamber was cleared in
-  6.9% of the first tries (34 of 55 won, against 87 of 100) and in 3.5% with the rule. The rest is he and the
-  commander seeing each other up and down the stair: the map's. Tried and left out, for no gain in
-  800 runs each: a revived squad that waits by its commander until it stands together, or is healed
-  as well; the tank sent, or walking, ahead of the commander at the sight of a foe.
+- **A boss is opened by a commander** (9.1, 2026-12-24). On the owner's stack the Warden was already
+  fighting the squad in the Antechamber when the player got there. A boss does not notice a
+  companion by sight, and the companion does not go for the boss, until its party faces him: its
+  commander and the boss are in each other's view within 900 u, or one of the party's people is on
+  the boss's threat table. A companion under an `Attack` order naming the boss opens the fight as
+  before; so does one that is struck, and a boss within 350 u of one of a squad is fought whoever
+  has seen him. Offline, 8 starter bodies and 100 seeds each, a leader who gives no orders (as a
+  player, who has none to give): the Warden woke before the Antechamber was cleared in 6.9% of the
+  first tries (34 of 55 won, against 87 of 100) and in 3.5% with the rule. The rest is he and the
+  commander seeing each other up and down the stair: the map's, and gone since the evening of the
+  same day, because a room that is shut to him does not see him (START.md 5, "In order": 0 of 96
+  first tries). Tried and left out, for no gain in 800 runs each: a revived squad that waits by its
+  commander until it stands together, or is healed as well; the tank sent, or walking, ahead of the
+  commander at the sight of a foe.
 - **A stage's fight is its commander's to open** (9.2, 2026-12-24, package J17). The owner's
   review build: the lent squad killed the venomers in 12 to 22 seconds while the player was
   still turning towards them, and he read "not this time". So, in the fight of a stage of the
@@ -435,7 +437,31 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   cooldowns, threat); the ledger is discarded; the dead are released.
 - **Cleared**: loot (section 10), trial verdicts (section 11), the dead are released.
   Creatures with `respawn_s` return to their posts that much later (not onto a body: a post
-  that is stood on waits) and the encounter is idle again.
+  that is stood on waits) and the encounter is idle again. Sooner, for somebody who needs
+  them:
+- **Walked in order** (9.3, 2026-12-24; START.md 5 has the rule and why;
+  `gm-ai/src/director/order.rs`). `Director::set_rooms` is told which encounter is fought in which
+  room of the journey, `set_order` which rooms are shut to a human and which one it needs.
+  - A creature and a human (or a companion of one) its room is shut to are nothing to each other:
+    no sight, no threat, no blow and no status either way (`gm_core::sim::Player::apart`; a blow
+    that lands for nothing is `ZoneEvent::Shut`), no `Told`; an `Attack` order on it is refused;
+    healing or a boon given to somebody who fights in there puts nobody on the ledger; and a squad
+    does not go to a fight its commander is shut out of, its party's or not.
+  - **Called back**: a cleared encounter whose ordinary return is 60 s or more is called by a human
+    who needs its stage and stands in its room, or within 3 m of a door that is shut to him, alive
+    and in person: its creatures stand on their posts 5 s after that began, and no sooner than 20 s
+    after the clearing. Who has won the fight and owes only the wash (9.2) does not need it: nobody
+    is raised over his head. The call ends when nobody who needs it is left within 16 m of the room.
+    Who is told that he has not passed is told these seconds (`Director::returns_for`), not the ten
+    minutes of the ordinary return. A post that is stood on waits 10 s at most; its creature then
+    comes up beside whoever is on it and walks there (so does one that a reset puts back: found
+    2026-12-24, half a unit in each other two bodies held each other for good, and a Hall took 400
+    s).
+  - What stands before its time is **lent**: its clearing drops nothing, and does not move the
+    ordinary return, which stays where the last kill that paid had put it. Once that time has come
+    and nobody fights them, they are the ordinary ones.
+  - Bots do as a player has to: the raider turns back to the stage that opens the room before it,
+    and stays in a room that is coming back for one of its party (`gm-bot/src/raid.rs`).
 
 Clients are told `Encounter { name, state }` (engaged, reset, cleared with the time) so the
 HUD can say so; only participants and bodies in sight of a creature of the encounter are told.
@@ -893,6 +919,9 @@ back a body at a time, walks into him again within seconds, and seldom recovers.
 (`crates/gm-tools/src/dungeon.rs`). Since 2026-12-23 a staged descent: five
 rooms from west to east, each 2 to 4 m lower than the last, joined by stairs, and a sixth for
 the rite. The keys are the `gm_area`s'; every step has a `gm_goal` of its stage's key.
+Since 2026-12-24 a room's area is also where a character whose stage it is not yet is held
+(START.md 5, "In order"); the stairs between two rooms belong to none, so he is stopped at the foot
+of the stair and sees into the room.
 
 | Room | Floor | What it is |
 |---|---|---|
