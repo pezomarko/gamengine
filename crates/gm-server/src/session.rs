@@ -500,7 +500,14 @@ impl Session {
         snap.baseline_tick = baseline_tick;
         snap.last_input_tick = me.last_input_tick;
         snap.own = own_state(me);
-        snap.entities.reserve(table.entries.len());
+        // Room for what it is sent: every entry on a map (the PVS of an open map sends nearly
+        // all), what the open sky chose on land (some 97 of 600 in a crowd). The history keeps
+        // 64 of these a client: reserved for every body, 600 clients held 1.6 GB of it.
+        snap.entities.reserve(if land {
+            self.sky_sent.iter().filter(|&&s| s).count()
+        } else {
+            table.entries.len()
+        });
         // (id, distance) of droppable (other player) records for the size budget.
         let mut droppable: Vec<(EntityId, f32)> = Vec::new();
 
