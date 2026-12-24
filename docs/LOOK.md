@@ -1050,7 +1050,7 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 |---|---|
 | a body winds up a swing | **the wedge on the floor** at its feet: outline, a faint fill, and a brighter fill running out to the reach as the windup runs out |
 | the swing lands (the stance turns to `swing`) | **the slash**: the wedge lit, and at chest height a band standing at the reach and a flat ribbon inside it, sweeping from the right edge of the arc to the left in the active time (never under 0.10 s: a sword's 45 ms would be three frames), bright at its leading edge, gone 0.24 s after |
-| a bolt in flight | a streak along its way, never longer than it has flown (13.8), and a bright head in a halo five times its radius (seen end-on by whoever shot it); the own bolts in their damage's colour (the aspects' colours; steel for a blow), from the hand at once for 0.16 s, then the zone's |
+| a bolt in flight | a streak along its way, never longer than it has flown (13.8), and a bright head in a halo five times its radius (seen end-on by whoever shot it); the own bolts in their damage's colour (the aspects' colours; steel for a blow), from the hand at once and to the end of the flight (13.8), the zone's alone for everybody else's |
 | an area | a disc of its radius on the floor with a rim and a ring running outward, orange if it hurts and green if it helps; **a burst** when it appears: a wall rising on its edge and a flash, 0.35 s |
 | a body's health drops (where the frame knows it: the own, the party's, the squad's, a creature's) | a spark at its chest, the body lit for 0.14 s; the own: the frame's edge red for a third of a second, and the number lost (13.8) |
 | the zone says the own hand landed | the number dealt, in gold over the body hit (13.8) |
@@ -1220,6 +1220,23 @@ first seen (`Effects::bolts`, by the entity's id; the own tracer from where it w
 go), so it starts as a head at the hand and grows a tail. The own tracer also leaves from
 where the zone will spawn the bolt (`Origin::Weapon`'s offset in the body's yaw frame, as
 `resolve_origin`), not from a point in front of the eye.
+
+**The own bolt is one bolt** (2026-12-24). Until then the own tracer flew for 0.16 s and the
+zone's bolt took over. The two were on one line to a fifth of a unit, and not in one time: the
+zone steps a new bolt forward by what its shooter's view was behind (PROTOCOL.md 7.4), and the
+client draws the world a delay in the past. The owner threw Illusion Slash in the town (20
+ticks a second, 480 units in 0.4 s): the tracer flew 190 units and went out; at 0.11 s a second
+bolt stood at 360, hung there for 0.1 s, flew to 480 and hung again. With 125 ms of round trip
+nothing was drawn for a tenth of a second, then a bolt that hung at 480 for 0.28 s. "It doesn't
+move linearly", he said. Now the client draws its own bolt alone, from the hand at its own pace
+for the whole of its life, until the first wall or body in its picture that stops it
+(`fx::Tracer`). The zone's bolt of the same shot (the client tick on its record) is not drawn
+beside it: it says which way the shot truly went (its spread, or a target seen elsewhere), to
+which the drawn line eases over 0.1 s, and where it ended. One the zone says nothing of for
+0.6 s goes out. Rejected: easing the drawn bolt onto the zone's own time (it would speed up or
+slow down in the middle of its way, by the 98 units the two were apart in that cast). The zone's
+word of a hit comes before the drawn bolt is there (at 300 units in the town by a tenth of a
+second): the number and its spark wait for the bolt.
 
 Seen on the software GPU at 1920 × 1080 on a private stack (`look.sh` in the session's
 scratchpad: Xvfb, the fight script, two sparring bots): `50` and `67` in gold over

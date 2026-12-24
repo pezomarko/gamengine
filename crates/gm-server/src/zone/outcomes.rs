@@ -294,12 +294,22 @@ impl Run {
         // nothing behind its guns until the hub's next reading, and a build worn at the
         // respawn may hold other guns.
         self.restock(id);
+        // A practising body's client is told its state again: what the rack lends
+        // follows the style (START.md 3.3).
+        self.practice_after_build(id);
     }
 
     /// Rounds loaded and kits used (MODES.md 11.2, 11.3): the simulation spent
     /// them; the hub's books follow, and its reading after is adopted as any.
     /// `ZoneEvent::RoundsLoaded`.
     pub(super) fn happened_rounds_loaded(&mut self, id: EntityId, hand: u8, rounds: u16) {
+        // Shot is free in the practice ground (START.md 3.3), a rack's gun's and the
+        // body's own: nothing is taken from the hub's stack, and the reserve is whole
+        // again.
+        if self.hub_slots.get(&id).is_some_and(|s| s.practising()) {
+            self.practice_reserve(id);
+            return;
+        }
         let spent = self.zone.player(id).and_then(|p| {
             let kit = &p.sheet.kit;
             let slot = if hand == 0 {
@@ -325,6 +335,12 @@ impl Run {
 
     /// `ZoneEvent::ItemUsed`.
     pub(super) fn happened_item_used(&mut self, id: EntityId, cell: u8) {
+        // Nothing costs anything in the practice ground (START.md 3.3): a kit used
+        // there heals and is not spent; the bar counts what the hub holds again.
+        if self.hub_slots.get(&id).is_some_and(|s| s.practising()) {
+            self.restock(id);
+            return;
+        }
         // One of the cell's stack (LOOK.md 3.2), by the bar the slot holds.
         // Said in the log (MODES.md 11.3): a reload is not, an item is rarer
         // and what a player asks about.
