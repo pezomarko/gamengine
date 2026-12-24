@@ -276,6 +276,110 @@ from = "drawn by the script"
 licence = "CC0-1.0"
 pixels_sha256 = "1f4ef0a84c79ac6ca45236828312a8160689b25ea158c0d01f8669f7c5241300"
 
+[[tile]]
+name = "meadow"
+span = 256
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "f6ebb81f4268f0a28679d1ec6015110284c9cd70ab2e1480240adc97acfbc188"
+
+[[tile]]
+name = "field_soil"
+span = 256
+source = "Farm Soil, by Amal Kumar (Poly Haven)"
+from = "farm_soil, painted, furrows drawn"
+licence = "CC0-1.0"
+pixels_sha256 = "c1662f25fbc528bc86c340074ffc158651e159c0bffec222332d7a7847b28c01"
+
+[[tile]]
+name = "field_crop"
+span = 256
+source = "Farm Soil, by Amal Kumar (Poly Haven)"
+from = "farm_soil, painted, furrows and rows of a crop drawn"
+licence = "CC0-1.0"
+pixels_sha256 = "71af04d0c4e9fd3c1805b2c854e80cce72b0cd46912455d8f4f70e05032c9924"
+
+[[tile]]
+name = "earth_road"
+span = 128
+source = "Stony Dirt Path, by eye-candy.xyz (Poly Haven)"
+from = "stony_dirt_path, painted, two ruts and a grassy crown drawn"
+licence = "CC0-1.0"
+pixels_sha256 = "c917c489ac5be880b33df8b034bcbcf63be44488c1adeb04b092a2f9f0fc71d7"
+
+[[tile]]
+name = "mud"
+span = 256
+source = "Brown Mud, by Rob Tuytel (Poly Haven)"
+from = "brown_mud, painted, dark"
+licence = "CC0-1.0"
+pixels_sha256 = "43b7d1938ab8f8ad4ed0320271db86ef750ba73f7bd980ba0d2c473c6cfc4c4a"
+
+[[tile]]
+name = "forest_floor"
+span = 256
+source = "Forest Leaves 02, by Rob Tuytel (Poly Haven)"
+from = "forest_leaves_02, painted, flattened"
+licence = "CC0-1.0"
+pixels_sha256 = "d15282a130faa87c96bfabe977de109466cf4d346f04e8f38dda4c7e760ff29f"
+
+[[tile]]
+name = "rock"
+span = 256
+source = "Rock Face, by Greg Zaal and Dario Barresi (Poly Haven)"
+from = "rock_face, painted, flattened, grey"
+licence = "CC0-1.0"
+pixels_sha256 = "9a66884ab903cfd87d17f11afefadc1a30e03dad09dca08d992c8fe02f7f106c"
+
+[[tile]]
+name = "scree"
+span = 256
+source = "Rocky Trail, by Amal Kumar (Poly Haven)"
+from = "rocky_trail, painted, greyed"
+licence = "CC0-1.0"
+pixels_sha256 = "e1e5dd3672c9bf885eb0ce81f482902df32e8de12d3a80339fae4a9163b75daa"
+
+[[tile]]
+name = "gravel"
+span = 192
+source = "River Small Rocks, by Rob Tuytel and Rico Cilliers (Poly Haven)"
+from = "river_small_rocks, painted"
+licence = "CC0-1.0"
+pixels_sha256 = "8d436cf90ef69fedbc1113e668507933a03bcf63983c24e55095a37502013763"
+
+[[tile]]
+name = "stone_rough"
+span = 192
+source = "Medieval Village MegaKit (Standard), by Quaternius"
+from = "T_RockTrim, the rock courses, warm"
+licence = "CC0-1.0"
+pixels_sha256 = "b842edb5fac941f208ecfdecdfdbaa5302dc6b6186ec7ae93b2121b9a688063f"
+
+[[tile]]
+name = "thatch"
+span = 192
+source = "Fantasy Props MegaKit (Standard), by Quaternius"
+from = "T_Trim_Props, the straw strip, in courses, straws drawn"
+licence = "CC0-1.0"
+pixels_sha256 = "47c7936093362c42078f724e307726ffbaccb58fd6d96552d56e357d6ebf5f5b"
+
+[[tile]]
+name = "bark"
+span = 128
+source = "Stylized Nature MegaKit (Standard), by Quaternius"
+from = "Bark_NormalTree, a notch duller"
+licence = "CC0-1.0"
+pixels_sha256 = "44bbd5e8f64fcf3d036a564cc1a1570464c42d5d2d71e17b193eba2ecb0508b9"
+
+[[tile]]
+name = "leaves"
+span = 256
+source = "Stylized Nature MegaKit (Standard), by Quaternius"
+from = "Leaves_NormalTree_C, clusters packed opaque"
+licence = "CC0-1.0"
+pixels_sha256 = "2cab4395160adc3430d0e0007fe2ab0b10ef19ae6e60c3c3f19e0844d507a69d"
+
 # Names maps used before there were tiles, and the tile each wears.
 [[alias]]
 name = "floor_stone"

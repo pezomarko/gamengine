@@ -28,10 +28,21 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 
 VILLAGE = "quaternius-medieval-village"
 VILLAGE_DIR = "unpacked/Medieval Village MegaKit[Standard]/Textures"
+NATURE_DIR = "quaternius-stylized-nature/unpacked/Textures"
+PROPS_DIR = "quaternius-fantasy-props/unpacked/Textures"
 SOURCES = {
     "village": "Medieval Village MegaKit (Standard), by Quaternius",
+    "nature": "Stylized Nature MegaKit (Standard), by Quaternius",
+    "props": "Fantasy Props MegaKit (Standard), by Quaternius",
     "ph_dirt": "Dirt Floor, by eye-candy.xyz (Poly Haven)",
     "ph_metal": "Rusty Metal 02, by Rob Tuytel (Poly Haven)",
+    "ph_farm_soil": "Farm Soil, by Amal Kumar (Poly Haven)",
+    "ph_dirt_path": "Stony Dirt Path, by eye-candy.xyz (Poly Haven)",
+    "ph_mud": "Brown Mud, by Rob Tuytel (Poly Haven)",
+    "ph_leaves": "Forest Leaves 02, by Rob Tuytel (Poly Haven)",
+    "ph_scree": "Rocky Trail, by Amal Kumar (Poly Haven)",
+    "ph_pebbles": "River Small Rocks, by Rob Tuytel and Rico Cilliers (Poly Haven)",
+    "ph_rock": "Rock Face, by Greg Zaal and Dario Barresi (Poly Haven)",
     "ours": "Drawn by scripts/art/textures.py, by the game's authors",
 }
 
@@ -44,14 +55,33 @@ def village(name):
     return Image.open(path).convert("RGB")
 
 
-def polyhaven(name):
-    """A 1k diffuse photograph of Poly Haven's."""
-    path = os.path.join(CACHE, f"polyhaven-{name.replace('_', '-')}", f"{name}_diff_1k.jpg")
+def nature(name, mode="RGB"):
+    """A sheet of the stylized nature kit (what its trees and rocks wear)."""
+    return Image.open(os.path.join(CACHE, NATURE_DIR, f"{name}.png")).convert(mode)
+
+
+def props(name):
+    """A trim sheet of the fantasy props kit, 2048 a side."""
+    return Image.open(os.path.join(CACHE, PROPS_DIR, f"T_{name}_BaseColor.png")).convert("RGB")
+
+
+def polyhaven(name, file=None):
+    """A 1k diffuse photograph of Poly Haven's (most are <name>_diff_1k.jpg; a few say diffuse)."""
+    path = os.path.join(CACHE, f"polyhaven-{name.replace('_', '-')}", file or f"{name}_diff_1k.jpg")
     return Image.open(path).convert("RGB")
 
 
 def fit(im, side=SIDE):
     return im.resize((side, side), Image.LANCZOS)
+
+
+def fit_wrapped(im, side=SIDE):
+    """`fit` of a picture that tiles: its edges resampled from the other side, not clamped."""
+    w, h = im.size
+    pad_w, pad_h = w // 8, h // 8
+    big = wrap3(im).crop((w - pad_w, h - pad_h, 2 * w + pad_w, 2 * h + pad_h))
+    pad = side // 8
+    return big.resize((side + 2 * pad, side + 2 * pad), Image.LANCZOS).crop((pad, pad, side + pad, side + pad))
 
 
 def wrap3(im):
@@ -237,6 +267,18 @@ def market_tile():
 
 def ground(mul, bright, keep, sat, contrast=1.0):
     return grade(paint(flatten(fit(polyhaven("dirt_floor")), 90, keep=keep)), mul, bright, sat=sat, contrast=contrast)
+
+
+def earth(photo, mul, bright, keep, sat, contrast=1.0, radius=90, file=None, stones=False):
+    """`ground` for another of Poly Haven's photographs, fitted so that it wraps. With
+    `stones` it is flattened and painted at the photograph's own 1024 and fitted after,
+    so that pebbles keep their shapes (at 512 the paint's median takes them)."""
+    if stones:
+        im = polyhaven(photo, file)
+        painted = paint(flatten(im, radius * im.size[0] // SIDE, keep=keep))
+        return grade(fit_wrapped(painted), mul, bright, sat=sat, contrast=contrast)
+    flat = flatten(fit_wrapped(polyhaven(photo, file)), radius, keep=keep)
+    return grade(paint(flat), mul, bright, sat=sat, contrast=contrast)
 
 
 def yard_sand():
@@ -426,27 +468,256 @@ def altar_stone():
     return Image.composite(grade(out, bright=1.12), out, ImageChops.subtract(lit, cut))
 
 
-def grass():
-    """Rough grass: short blades leaning every way, painted over dark earth in tufts."""
-    base = overlay(Image.new("RGB", (SIDE, SIDE), (74, 80, 44)), speckle(81, cell=64), 0.5)
-    r = rng(82)
-    for tone, count in (((58, 66, 36), 1500), ((92, 100, 52), 1700), ((120, 124, 66), 700)):
+def blades(base, seed, layers, lean=22, reach=(8, 14), width=(5, 3), place=None):
+    """Short blades leaning every way, painted over `base` a layer a tone: `layers` is
+    ((tone, count), ...); `place(r)` says where a blade stands (anywhere by default)."""
+    r = rng(seed)
+    for tone, count in layers:
         layer = Image.new("RGB", (SIDE, SIDE), (0, 0, 0))
         mask = Image.new("L", (SIDE, SIDE), 0)
         inks, marks = ImageDraw.Draw(layer), ImageDraw.Draw(mask)
         for _ in range(count):
-            x, y = r() * SIDE, r() * SIDE
-            dx, dy = (r() - 0.5) * 22, -(8 + r() * 14)
+            x, y = place(r) if place else (r() * SIDE, r() * SIDE)
+            dx, dy = (r() - 0.5) * lean, -(reach[0] + r() * reach[1])
             shade = 0.85 + 0.3 * r()
             ink = tuple(min(255, int(c * shade)) for c in tone)
             # Drawn at its place and one tile over each way, so that it wraps.
             for ox in (-SIDE, 0, SIDE):
                 for oy in (-SIDE, 0, SIDE):
                     line = [(x + ox, y + oy), (x + dx + ox, y + dy + oy)]
-                    inks.line(line, fill=ink, width=5)
-                    marks.line(line, fill=255, width=3)
+                    inks.line(line, fill=ink, width=width[0])
+                    marks.line(line, fill=255, width=width[1])
         base = Image.composite(layer, base, blur(mask.convert("RGB"), 0.8).convert("L"))
     return base
+
+
+def grass():
+    """Rough grass: short blades leaning every way, painted over dark earth in tufts."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (74, 80, 44)), speckle(81, cell=64), 0.5)
+    return blades(base, 82, (((58, 66, 36), 1500), ((92, 100, 52), 1700), ((120, 124, 66), 700)))
+
+
+# --- the land (the valley's grounds and its building surfaces) -----------------------------
+
+def stamp(im, mark, x, y, mask=None):
+    """Paste `mark` with its middle at (x, y), and again one tile over where it crosses an
+    edge, so that the picture still wraps."""
+    w, h = mark.size
+    for ox in (-SIDE, 0, SIDE):
+        for oy in (-SIDE, 0, SIDE):
+            at = (int(x - w / 2) + ox, int(y - h / 2) + oy)
+            if -w < at[0] < SIDE and -h < at[1] < SIDE:
+                im.paste(mark, at, mask if mask is not None else mark)
+
+
+def knots(r, count, amount):
+    """A wobble that comes back to itself across the picture: `count` random knots, joined
+    straight, as an offset at every texel along x."""
+    k = [(r() - 0.5) * 2 * amount for _ in range(count)]
+    step = SIDE / count
+    out = []
+    for x in range(SIDE):
+        i, f = int(x // step), (x % step) / step
+        out.append(k[i] * (1 - f) + k[(i + 1) % count] * f)
+    return out
+
+
+def bands(pitch, width, seed, wobble=3.0, soft=2.0, at=0.0):
+    """Lines along x every `pitch` texels from `at`, each `width` wide and wobbling a
+    little, as a grey mask (255 on the line)."""
+    r = rng(seed)
+    mask = Image.new("L", (SIDE, SIDE), 0)
+    d = ImageDraw.Draw(mask)
+    y = at
+    while y < SIDE:
+        off = knots(r, 8, wobble)
+        for oy in (-SIDE, 0, SIDE):
+            pts = [(x, y + oy + off[x]) for x in range(0, SIDE, 8)] + [(SIDE, y + oy + off[0])]
+            d.line(pts, fill=255, width=width)
+        y += pitch
+    return blur(mask.convert("RGB"), soft).convert("L")
+
+
+def flowers(im, seed, kinds):
+    """Small flowers dotted over the grass: `kinds` is ((colour, count, size), ...)."""
+    r = rng(seed)
+    for colour, count, size in kinds:
+        for _ in range(count):
+            x, y = r() * SIDE, r() * SIDE
+            s = size + int(r() * 2)
+            mark = Image.new("RGB", (s * 2 + 2, s * 2 + 2), colour)
+            m = Image.new("L", mark.size, 0)
+            ImageDraw.Draw(m).ellipse([1, 1, 2 * s, 2 * s], fill=255)
+            stamp(im, grade(mark, bright=0.9 + 0.2 * r()), x, y, m.filter(ImageFilter.GaussianBlur(0.6)))
+    return im
+
+
+def meadow():
+    """Pasture: `grass` in fresher tones over a greener ground, lighter, with clover and
+    buttercups here and there."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (98, 118, 60)), speckle(83, cell=64), 0.35)
+    out = blades(base, 84, (((88, 114, 52), 1500), ((116, 146, 64), 1900), ((152, 168, 84), 800)))
+    return flowers(out, 85, (((236, 232, 214), 60, 2), ((232, 200, 52), 40, 2)))
+
+
+def field_soil():
+    """Ploughed ground: Poly Haven's farm soil, painted, with a furrow every 32 texels along
+    x (half a metre at 256 units a repeat): a dark trough, a lit crest."""
+    soil = earth("farm_soil", (1.0, 0.92, 0.82), 1.3, 0.15, 0.8, 0.9)
+    trough = bands(32, 9, 91, soft=3.5)
+    crest = bands(32, 7, 91, soft=3.0, at=16)
+    out = Image.composite(grade(soil, bright=0.68), soil, trough)
+    return Image.composite(grade(out, bright=1.14, sat=0.9), out, crest.point(lambda v: v * 3 // 4))
+
+
+def field_crop():
+    """A growing strip: `field_soil` under a row of short green-gold strokes every 64
+    texels (a metre), on every other crest."""
+    soil = field_soil()
+
+    def row(r):
+        return r() * SIDE, 16 + 64 * int(r() * 8) + (r() + r() + r() - 1.5) * 13
+
+    return blades(soil, 95, (((92, 110, 42), 3000), ((134, 144, 56), 3000), ((178, 170, 84), 1100)),
+                  lean=16, reach=(7, 11), place=row)
+
+
+def smooth(im, size):
+    """A harder paint: the grit gone and the shapes kept (a median of `size`)."""
+    return wrapped(im, lambda c: c.filter(ImageFilter.MedianFilter(size)), pad=size * 2)
+
+
+def earth_road():
+    """A cart road, laid along the road: Poly Haven's stony dirt path, painted pale, two worn
+    ruts along x a quarter and three quarters across (a cart's wheels are 2 m apart and the
+    tile is 4 m), packed smooth and darker, and a grassy crown between them."""
+    road = earth("stony_dirt_path", (1.06, 1.0, 0.88), 3.2, 0.1, 0.5, 0.7, stones=True)
+    packed = grade(smooth(road, 7), (0.98, 0.96, 0.92), 0.9)
+    track = grade(smooth(road, 9), (0.97, 0.94, 0.9), 0.84)
+    lips = grade(road, bright=1.06)
+    out = road
+    for y in (128, 384):
+        out = Image.composite(lips, out, bands(SIDE, 64, 101 + y, wobble=4.0, soft=6.0, at=y))
+        out = Image.composite(packed, out, bands(SIDE, 46, 101 + y, wobble=4.0, soft=4.0, at=y))
+        out = Image.composite(track, out, bands(SIDE, 16, 101 + y, wobble=4.0, soft=4.0, at=y))
+
+    def crown(r):
+        return r() * SIDE, 256 + (r() + r() + r() - 1.5) * 50
+
+    out = blades(out, 103, (((96, 110, 54), 650), ((124, 136, 66), 650), ((150, 156, 82), 200)),
+                 lean=14, reach=(5, 8), place=crown)
+
+    def verge(r):
+        return r() * SIDE, (r() + r() - 1.0) * 26
+
+    return blades(out, 104, (((100, 112, 56), 110), ((128, 136, 68), 90)), lean=14, reach=(4, 7), place=verge)
+
+
+def mud():
+    """Farmyard mud: Poly Haven's brown mud, painted, darker and fuller than `dirt`, with
+    wetter patches."""
+    wet = blur(speckle(111, cell=32).point(lambda v: 255 if v > 150 else 0).convert("RGB"), 6).convert("L")
+    base = earth("brown_mud", (1.0, 0.84, 0.66), 0.84, 0.3, 1.15, 0.95)
+    return Image.composite(grade(blur(base, 1.5), (0.95, 0.95, 1.0), 0.8, sat=1.1), base, wet)
+
+
+def forest_floor():
+    """The floor of a wood: Poly Haven's leaf litter and twigs, painted, flattened until it
+    is a ground and not a pattern, dulled toward the wood's olive."""
+    return earth("forest_leaves_02", (0.80, 0.90, 0.78), 0.86, 0.04, 0.72, 0.9, radius=60,
+                 file="forest_leaves_02_diffuse_1k.jpg")
+
+
+def rock():
+    """Crags and quarry faces: Poly Haven's rock face, painted with its cracks kept,
+    flattened hard (its dark marks laid a lattice over a crag of 4 by 4 repeats), a cool
+    grey. The nature kit's rock sheet is an atlas of facets that does not tile: rejected."""
+    return earth("rock_face", (0.92, 0.97, 1.06), 1.85, 0.04, 0.15, 0.85, radius=14, stones=True)
+
+
+def scree():
+    """Loose stone under crags and on spoil: Poly Haven's rocky trail, painted with its
+    stones kept, greyed toward `rock`."""
+    return earth("rocky_trail", (0.97, 0.97, 1.0), 1.14, 0.1, 0.35, 1.05, stones=True)
+
+
+def gravel():
+    """Fords and stream beds: Poly Haven's river stones, painted with their shapes kept,
+    browner and finer than `scree`."""
+    return earth("river_small_rocks", (1.02, 0.98, 0.92), 1.12, 0.1, 0.6, 1.1, stones=True)
+
+
+def stone_rough():
+    """Dry-stone and rubble walls: the dungeon's rough courses, in a warm grey for the open."""
+    return grade(rock_rows(), (1.0, 0.99, 0.96), 0.98, sat=0.5)
+
+
+def thatch():
+    """Thatch: the fantasy props kit's straw strip stood on end as the ground of each
+    course, fine straws drawn over it in its own tones, a shadow under each course and the
+    butts of the course above it pale."""
+    # The strip is 2048 by 100 with its straw along x (and its twine binding at 1100 to 1300,
+    # left out): on end and a quarter the size it is a column 25 wide with the straw
+    # upright; columns from random heights side by side make a field of straw.
+    sheet = props("Trim_Props")
+    strip = Image.new("RGB", (1500, 100))
+    strip.paste(sheet.crop((350, 8, 1100, 108)), (0, 0))
+    strip.paste(sheet.crop((1300, 8, 2048, 108)), (750, 0))
+    column = strip.transpose(Image.ROTATE_90).resize((25, 375), Image.LANCZOS)
+    r = rng(121)
+    field = Image.new("RGB", (SIDE + 25, SIDE))
+    for k in range(SIDE // 25 + 1):
+        piece = ImageChops.offset(column, 0, int(r() * 375))
+        for y in range(0, SIDE, 375):
+            field.paste(piece, (k * 25, y))
+    field = grade(blur(field.crop((0, 0, SIDE, SIDE)), 2.5), (0.94, 0.86, 0.70), 0.86, sat=0.85)
+    # Straws: thin strokes nearly upright, dark, mid and pale, each course's own.
+    course = SIDE // 8
+    strands = Image.new("RGB", (SIDE, SIDE))
+    for k in range(8):
+        piece = ImageChops.offset(field, int(r() * SIDE), int(r() * SIDE)).crop((0, 0, SIDE, course))
+        strands.paste(grade(piece, bright=0.9 + 0.14 * r()), (0, k * course))
+    ink = ImageDraw.Draw(strands)
+    for tone, count in (((96, 74, 38), 2000), ((150, 122, 66), 3000), ((196, 168, 104), 1200)):
+        for _ in range(count):
+            x, y = r() * SIDE, r() * SIDE
+            dx, dy = (r() - 0.5) * 6, 24 + r() * 30
+            shade = 0.85 + 0.3 * r()
+            c = tuple(min(255, int(v * shade)) for v in tone)
+            for ox in (-SIDE, 0, SIDE):
+                for oy in (-SIDE, 0, SIDE):
+                    ink.line([(x + ox, y + oy), (x + dx + ox, y + dy + oy)], fill=c, width=1 + int(r() * 1.6))
+    out = blur(strands, 0.6)
+    butts = bands(course, 10, 122, wobble=4.0, soft=3.0, at=course - 7)
+    shadow = bands(course, 12, 122, wobble=4.0, soft=5.0, at=6)
+    out = Image.composite(grade(out, bright=1.12), out, butts.point(lambda v: v * 2 // 3))
+    return Image.composite(grade(out, bright=0.5), out, shadow)
+
+
+def bark():
+    """Logs, a palisade: the nature kit's tree bark, a notch duller and browner, so that a
+    log and a tree agree."""
+    return grade(fit(nature("Bark_NormalTree")), (0.92, 0.96, 1.0), 0.86, sat=0.72)
+
+
+def leaves():
+    """Opaque foliage (a hedge, a far crown): the nature kit's leaf cluster stamped at random
+    turns and sizes over a dark green ground until no gap shows, the deeper the darker,
+    in the greens of a summer crown."""
+    card = nature("Leaves_NormalTree_C", "RGBA")
+    green = ImageOps.colorize(ImageOps.grayscale(card), (12, 24, 10), (132, 162, 80), (58, 88, 38),
+                              blackpoint=40, whitepoint=170, midpoint=100)
+    card = Image.merge("RGBA", (*green.split(), card.getchannel("A")))
+    out = Image.new("RGB", (SIDE, SIDE), (18, 30, 14))
+    r = rng(131)
+    count = 460
+    for i in range(count):
+        size = int(70 + r() * 50)
+        mark = card.resize((size, size), Image.LANCZOS).rotate(r() * 360, Image.BICUBIC)
+        rgb = grade(mark.convert("RGB"), bright=0.5 + 0.6 * i / count + 0.1 * r())
+        stamp(out, rgb, r() * SIDE, r() * SIDE, mark.getchannel("A"))
+    # The stamps' order leaves darker streaks that repeat across a big face: flattened out.
+    return flatten(out, 24, keep=0.2)
 
 
 # name, span, source key, what of the source, recipe
@@ -485,6 +756,19 @@ TILES = [
     ("rune_stone", 128, "village", "T_UnevenBrick, dark, fire drawn in its joints", rune_stone),
     ("altar_stone", 128, "village", "T_Brick, pale, a band drawn across it", altar_stone),
     ("grass", 256, "ours", "drawn by the script", grass),
+    ("meadow", 256, "ours", "drawn by the script", meadow),
+    ("field_soil", 256, "ph_farm_soil", "farm_soil, painted, furrows drawn", field_soil),
+    ("field_crop", 256, "ph_farm_soil", "farm_soil, painted, furrows and rows of a crop drawn", field_crop),
+    ("earth_road", 128, "ph_dirt_path", "stony_dirt_path, painted, two ruts and a grassy crown drawn", earth_road),
+    ("mud", 256, "ph_mud", "brown_mud, painted, dark", mud),
+    ("forest_floor", 256, "ph_leaves", "forest_leaves_02, painted, flattened", forest_floor),
+    ("rock", 256, "ph_rock", "rock_face, painted, flattened, grey", rock),
+    ("scree", 256, "ph_scree", "rocky_trail, painted, greyed", scree),
+    ("gravel", 192, "ph_pebbles", "river_small_rocks, painted", gravel),
+    ("stone_rough", 192, "village", "T_RockTrim, the rock courses, warm", stone_rough),
+    ("thatch", 192, "props", "T_Trim_Props, the straw strip, in courses, straws drawn", thatch),
+    ("bark", 128, "nature", "Bark_NormalTree, a notch duller", bark),
+    ("leaves", 256, "nature", "Leaves_NormalTree_C, clusters packed opaque", leaves),
 ]
 
 # The names the maps used before there were tiles, and what each wears now. The stand-in

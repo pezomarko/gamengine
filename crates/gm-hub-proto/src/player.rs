@@ -12,6 +12,7 @@
 
 use bitcode::{Decode, Encode};
 use gm_core::build::ContentPack;
+use gm_core::vocab::ArchetypeFrame;
 
 use crate::protocol::{
     BuildChoice, CharacterId, CharacterSummary, CraftTemplate, EconOp, EconReply, HubError,
@@ -21,7 +22,7 @@ use crate::protocol::{
 
 /// The version of the players' messages; any change to them, or to a type they carry, is
 /// a new one.
-pub const PLAYER_VERSION: u8 = 17;
+pub const PLAYER_VERSION: u8 = 18;
 
 /// What a stream that speaks the players' messages begins with: the empty frame, then
 /// the version in a frame of its own.
@@ -174,11 +175,14 @@ pub enum PlayerEcon {
     },
 }
 
-/// Somebody for hire, as the tavern page shows it: in the hub's words.
+/// Somebody for hire, as the tavern page shows it: in the hub's words, and the body and the
+/// frame their face is found by (v18).
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
 pub struct TavernRow {
     pub character: CharacterId,
     pub name: String,
+    pub body: Option<u16>,
+    pub frame: ArchetypeFrame,
     /// What it is (`ironclad: colossus in plate`), and the role a mind plays it in.
     pub what: String,
     pub role: String,
@@ -187,11 +191,14 @@ pub struct TavernRow {
     pub hires: i64,
 }
 
-/// One of the character's hires: until when it runs, in unix seconds.
+/// One of the character's hires: until when it runs, in unix seconds; and as a
+/// `TavernRow`, whose face it has.
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
 pub struct HireRow {
     pub hire: i64,
     pub name: String,
+    pub body: Option<u16>,
+    pub frame: ArchetypeFrame,
     pub what: String,
     pub role: String,
     pub ends_at: u64,
@@ -359,13 +366,15 @@ impl TryFrom<EconReply> for PlayerEconReply {
                 theirs,
             },
             EconReply::Trade { committed } => PlayerEconReply::Trade { committed },
-            // What a screen shows of somebody for hire is the hub's words: the build
-            // itself is the zone's to have.
+            // What a screen shows of somebody for hire is the hub's words and a face: the
+            // build itself is the zone's to have.
             EconReply::Tavern(list) => PlayerEconReply::Tavern(
                 list.into_iter()
                     .map(|t| TavernRow {
                         character: t.character,
                         name: t.name,
+                        body: t.build.body,
+                        frame: t.build.frame,
                         what: t.what,
                         role: t.role,
                         price: t.price,
@@ -378,6 +387,8 @@ impl TryFrom<EconReply> for PlayerEconReply {
                     .map(|h| HireRow {
                         hire: h.hire,
                         name: h.name,
+                        body: h.build.body,
+                        frame: h.build.frame,
                         what: h.what,
                         role: h.role,
                         ends_at: h.expires_at,
