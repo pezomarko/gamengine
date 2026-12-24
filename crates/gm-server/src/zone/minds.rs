@@ -335,12 +335,19 @@ impl Run {
         if let (Some(mut card), Some(s)) = (card, self.sessions.get(&body)) {
             card.0.first = pass.first;
             card.0.reward = pass.paid;
-            // A stage's coin is an account's, once (ECONOMY.md 9.2): the sentence of a
-            // pass that is paid none says whose it was.
-            if let Some(who) = pass.coin_went_to.as_deref().filter(|_| pass.first) {
-                card.2 = words::said(words::W::SaidStageCoinHadText, &[("who", who.into())]);
+            // A stage's coin is an account's, once (ECONOMY.md 9.2): a pass that is paid
+            // none for that says whose it was, in the verdict's sentence for the client
+            // that draws the result, and in a line of the zone until one does.
+            let had = pass.coin_went_to.as_deref().filter(|_| pass.first);
+            let had =
+                had.map(|who| words::said(words::W::SaidStageCoinHadText, &[("who", who.into())]));
+            if let Some(why) = &had {
+                card.2.clone_from(why);
             }
             tell_verdict(s, *card);
+            if let Some(why) = had {
+                zone_line(s, why);
+            }
         }
         if let Some(reading) = &pass.gear
             && self

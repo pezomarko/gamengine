@@ -288,8 +288,8 @@ An account costs nothing and holds ten characters, and nothing deletes one. So w
 character is handed for existing is coin for clicking, and whatever it wins in its first
 minute is won ten times an account. The review of the coin code of that day (its finding
 E-01) showed the way out of a new purse: a tavern hire, asked for by a character that had
-entered no zone. These rules bound it. A first character of a new account is given all it
-was given before, but the purse.
+entered no zone. These rules bound it. The first character of a new account loses nothing by
+them but that purse and what the Hall gave beyond a third kit.
 
 1. **Nothing is given for making a character but what it needs to play.** No coin (12.1).
 2. **A stage's coin is paid once an account.** `journey_paid (account_id, stage)`, `stage`
@@ -339,13 +339,12 @@ in half an hour.
   has to want them; at the Quartermaster's 10 silver a kit they are the best that is left to
   a farmer by far, at a silver a kit they are 3 silver a character.
 - *The bag.* A marked thing cannot be sold, stored, dropped or broken down, so a character
-  carries its starter's two or three things for good, in two or three of its 24 places. A way
+  carries its starter's one to three things for good, in as many of its 24 places. A way
   to throw one away does not exist (no client asks for `drop_item` or `decompose`).
 - *The count is in memory* and by address: a hub that starts again counts from nothing, and
   whoever has many addresses has five accounts for each.
 
-*Rejected.* No coin on the ladder (a newcomer's first silver is won in a fight: the owner's
-scale); asking for the rite instead of the Yard before anything leaves a character (a newcomer
+*Rejected.* No coin on the ladder (a newcomer's first silver should be won in a fight); asking for the rite instead of the Yard before anything leaves a character (a newcomer
 stores and buys minutes after it arrived, and an evening is not minutes); marking the stacks
 (a marked kit would mark every kit bought after it).
 
