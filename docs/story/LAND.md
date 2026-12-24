@@ -32,9 +32,15 @@ when.
 
 ## 2. Pomer
 
-**Look.** White stone and red tile inside a wall on the old empire's sacred furrow, the
-*pomerium*, from which the people's tongue made the city's name; it also hears *po more* in
-it, "by the sea". The empire's straight streets, the people's wooden halls built into them.
+**Look.** White stone and red tile inside a wall on the old empire's sacred furrow. The
+empire's straight streets, the people's wooden halls built into them.
+
+**Name.** Three stories, each somebody's. The learned say *pomerium*: the furrow ploughed
+round a new city by a bull and a cow, the plough lifted where the gates would be. The
+sailors say *po more*, by the sea. The gardeners say it is only the old word for an apple
+tree. (The real Pomer is a village in Istria beside the quarry that built the Pula Arena,
+and its name is most likely the orchard's: `research/02-realm.md` 1.8. It was never a
+royal seat. This one is the city of the game's map and stands for all of them.)
 
 **Landmark.** The Bell Tower, the tallest thing in the country. Zvonimir raised it; the bell
 has not rung since he died.

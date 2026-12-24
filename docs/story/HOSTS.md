@@ -203,7 +203,7 @@ the Ponor is their gate.
 | III | evil eye | *urok*: the look that harms, grown a body |
 | IV | medusa | a snake-haired daughter of the old serpent-kings of this coast |
 | V | minotaur | *bikoglav* |
-| VI | manticore; dark elf lord | a *mrak*, of the vile who went under |
+| VI | manticore; dark elf lord | a *mrak*\*, of the vile who went under |
 | VII | the Lord of the Maze | the first bull-head, at the middle of the labyrinth |
 
 ## 12. The Marsh-kin
