@@ -120,6 +120,10 @@ pub const TURN_DOTS: f32 = 240.0;
 /// The tallest panel any screen draws, in units (the trade window with its three grids;
 /// the inventory with its grid and equip panel is 335, the new character's 283).
 pub const PANEL_HIGH: f32 = 360.0;
+/// A row of people (`Ui::row_faces`) in dots: a head of 16, half the picture's own size, and
+/// a dot over it. (The tavern has six such rows and the least room: at 18 a row its window
+/// was two dots taller than the 352 every window fits.)
+const FACE_ROW: f32 = 17.0;
 
 /// A key the screens act on (text arrives as characters, not as keys).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -439,8 +443,9 @@ pub struct Ui<'a, C: Canvas> {
     ids: Vec<String>,
     /// The frame's text fields: id and label.
     fields: Vec<(String, String)>,
-    /// The keys of the next list's rows (`Ui::row_keys`).
+    /// The keys of the next list's rows (`Ui::row_keys`), and their faces (`Ui::row_faces`).
     keys: Vec<String>,
+    faces: Vec<Option<String>>,
     /// The tip to draw beside its subject at the end of the frame (`Ui::tip_for`).
     tip: Option<(Rect, Side, TipLines)>,
     /// What is drawn is cut to this and the pointer counts only inside it (`Ui::clipped`).
@@ -533,6 +538,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             ids: Vec::new(),
             fields: Vec::new(),
             keys: Vec::new(),
+            faces: Vec::new(),
             tip: None,
             clip: None,
             touch: false,
@@ -574,6 +580,16 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// The height of a list that shows `rows` rows.
     pub fn list_height(&self, rows: usize) -> f32 {
         rows as f32 * (self.line() + 2.0 * self.scale) + 2.0 * self.scale
+    }
+
+    /// The height of a list of people that shows `rows` rows, each with a face.
+    pub fn face_list_height(&self, rows: usize) -> f32 {
+        rows as f32 * self.face_row() + 2.0 * self.scale
+    }
+
+    /// The height of a row that begins with a face (`row_faces`).
+    fn face_row(&self) -> f32 {
+        (self.line() + 2.0 * self.scale).max(FACE_ROW * self.scale)
     }
 
     /// The height of a panel whose inside is `inner` high (see `panel`).
@@ -737,6 +753,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// without keys it is `<list>.<n>`.
     pub fn row_keys<'k>(&mut self, keys: impl IntoIterator<Item = &'k str>) {
         self.keys = keys.into_iter().map(str::to_string).collect();
+    }
+
+    /// Whose faces the rows of the next list begin with, in its order (the icons' keys; the
+    /// first letter of a row's name where there is none): people are told apart by their
+    /// faces. Such a list is `face_list_height` high.
+    pub fn row_faces(&mut self, faces: impl IntoIterator<Item = Option<String>>) {
+        self.faces = faces.into_iter().collect();
     }
 
     /// The ids of `len` things under `base`: by key where there is one, else by number.

@@ -311,6 +311,7 @@ const ROW_GAP: f32 = 3.0;
 pub(super) fn docked<C: Canvas, B: Body>(
     ui: &mut Ui<'_, C>,
     id: &Id,
+    face: Option<&str>,
     title: (Style, &str),
     body: &B,
 ) -> (Rect, bool, B::Out) {
@@ -328,7 +329,7 @@ pub(super) fn docked<C: Canvas, B: Body>(
     });
     let h = (inner.y + inside + inner.x).min(fh);
     let rect = Rect::new(fw - w - DOCK * s, ((fh - h) * 0.5).round(), w, h);
-    let win = ui.window(id, rect, title, &[], &mut 0);
+    let win = ui.window_of(id, rect, face, title, &[], &mut 0);
     let mut col = Column::new(win.inner, gap);
     let rows: Vec<Rect> = heights.iter().map(|h| col.take(*h)).collect();
     let out = body.body(ui, &rows);
@@ -339,7 +340,7 @@ impl Pack<'_> {
     /// The window where it stands, with the purse in its bar.
     pub fn frame<C: Canvas>(&self, ui: &mut Ui<'_, C>, coin: Option<i64>) -> (Rect, PackEvents) {
         let title = (Style::Title, w(W::UiInventoryTitle));
-        let (rect, closed, mut events) = docked(ui, &id!("bag"), title, self);
+        let (rect, closed, mut events) = docked(ui, &id!("bag"), None, title, self);
         bar_coin(ui, rect, title, coin);
         events.closed = closed;
         (rect, events)

@@ -65,7 +65,7 @@ async fn alone(econ: &Economy, name: &str) -> i64 {
 }
 
 async fn pass(econ: &Economy, character: i64, trial: &str) -> gm_hub::ladder::Passed {
-    econ.pass_trial(character, trial, "town", 30, |_| None, |_| None)
+    econ.pass_trial(character, trial, "town", 30, |_| None)
         .await
         .unwrap()
 }
@@ -365,7 +365,7 @@ async fn the_hall_refills_and_adds_nothing_beyond() {
             pass(&econ, id, before).await;
         }
         let passed = econ
-            .pass_trial(id, "hall", "dungeon", 60, ammo_of, |_| None)
+            .pass_trial(id, "hall", "dungeon", 60, ammo_of)
             .await
             .unwrap();
         let (kits, ammo) = given;

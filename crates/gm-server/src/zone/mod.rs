@@ -413,6 +413,7 @@ fn rests(looks: &gm_content::looks::Looks, pack: &ContentPack, kind: gm_ai::Body
 /// creature's row, or the preset a companion's build is, says who it is drawn as and what
 /// its hands hold; without a word there it holds the prop of its primary. One that rests
 /// (`rests`) is announced at ease, its weapon on its back: the sheath pass draws it.
+#[cfg(test)]
 fn directed_look(
     looks: &gm_content::looks::Looks,
     pack: &ContentPack,
@@ -420,16 +421,19 @@ fn directed_look(
     body: u32,
     kind: gm_ai::BodyKind,
 ) -> Look {
-    directed_look_as(looks, pack, zone, body, kind, None)
+    directed_look_as(looks, pack, zone, body, (kind, false), None)
 }
 
-/// `directed_look`, with what the sheath pass knows of it (`sheaths`).
+/// `directed_look`, with whether it is somebody hired and what the sheath pass knows of it
+/// (`sheaths`). One hired is a character and has a face of their own (PARTY.md 7): they are
+/// drawn as the body they are, not as the preset their build may be, whose `model` is for
+/// the companions the zone lends (CONTENT.md 3.2).
 fn directed_look_as(
     looks: &gm_content::looks::Looks,
     pack: &ContentPack,
     zone: &Zone,
     body: u32,
-    kind: gm_ai::BodyKind,
+    (kind, hired): (gm_ai::BodyKind, bool),
     sheaths: Option<&HashMap<EntityId, bool>>,
 ) -> Look {
     let Some(p) = zone.player(body) else {
@@ -460,6 +464,7 @@ fn directed_look_as(
         sheathed: rests(looks, pack, kind)
             && sheaths.and_then(|s| s.get(&body)).copied().unwrap_or(true),
         body: named
+            .filter(|_| !hired)
             .and_then(|n| n.model.as_deref())
             .map_or(Look::NONE, |m| looks.prop_index(m)),
     }
@@ -582,6 +587,10 @@ struct HubSlot {
     /// Its first blow was reported to the hub from here (the trial `arrival`): the
     /// reading that carries the pass is on its way.
     arrival_reported: bool,
+    /// The number of the build the rite's card last showed this body (START.md 3.2):
+    /// what its bind names, so that the hub fixes the build that was shown or nothing.
+    /// None: no card was shown to it here.
+    rite_card: Option<u64>,
     /// The rounds in each firearm this body had in a hand when its build changed, by
     /// ability (`AbilityId`), as the last change found them (`zone/build.rs`): a gun that
     /// a change of mode takes out of the hands and another brings back has no more rounds

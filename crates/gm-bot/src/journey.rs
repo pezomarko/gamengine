@@ -5,8 +5,9 @@
 //! it asks at the altar there). It knows what a client knows, and it keeps
 //! what it was told of every stage (`JourneyReport`): `scripts/check-journey.sh` reads that.
 //!
-//! What the zone answers "that is not built yet" (the practice ground, the rite) is written
-//! down as refused and walked past: the day it is built, the same bot does it.
+//! What the zone refuses at the practice ground is written down and walked past. At the altar
+//! it asks for the card, again in a moment when the altar refuses (as somebody would who came
+//! from the fight too fast), and binds with the weapon in hand.
 
 use std::collections::HashMap;
 
@@ -33,6 +34,13 @@ const TAKEN: f32 = 240.0;
 const RANGE: f32 = 190.0;
 /// The zone's answer to an ask is waited for this long, then the step is given up.
 const ANSWER_S: u32 = 6;
+/// The bind's answer: the zone itself waits ten seconds for the hub's before it says that it
+/// is late (`FromZone::RiteLate`), and then the wait begins again.
+const BIND_S: u32 = 15;
+/// The altar is asked for its card this often at most, this far apart, when it refuses
+/// (a blow dealt or taken within ten seconds is "not during a fight").
+const ALTAR_ASKS: u8 = 6;
+const AGAIN_S: u32 = 3;
 /// The hub's word on a pass is waited for this long after the zone's.
 const BOOKS_S: u32 = 8;
 
@@ -235,6 +243,9 @@ enum Step {
     Raid,
     Altar,
     Card(u32),
+    /// The altar refused the card (a blow too lately, another ask in the way): it
+    /// asks again in a moment, as a person presses the key again.
+    Again(u32),
     Bind(u32),
     Done,
 }
@@ -248,7 +259,7 @@ impl Step {
             Step::Master => "master",
             Step::Books(_) => "books",
             Step::Raid => "raid",
-            Step::Altar | Step::Card(_) | Step::Bind(_) => "altar",
+            Step::Altar | Step::Card(_) | Step::Again(_) | Step::Bind(_) => "altar",
             Step::Done => "done",
         }
     }
@@ -270,6 +281,8 @@ pub struct Newcomer {
     first_spawns: Vec<Vec3>,
     rack: Option<Vec3>,
     altar: Option<Vec3>,
+    /// How often it has asked the altar for the card.
+    asked: u8,
     /// The master's post it is on its way to or fighting at.
     post: Option<Vec3>,
     /// Whom it last exchanged a blow with, and when.
@@ -338,6 +351,7 @@ impl Newcomer {
                 .collect(),
             rack: goal("rack"),
             altar: goal(RITE),
+            asked: 0,
             post: None,
             fighting: None,
             locked,
@@ -472,6 +486,9 @@ impl Newcomer {
             }
             FromZone::Practice(answer) => self.on_practice(answer),
             FromZone::Rite(answer) => self.on_card(answer),
+            FromZone::RiteLate if matches!(self.step, Step::Bind(_)) => {
+                self.step = Step::Bind(self.tick);
+            }
             FromZone::Bound { form } => {
                 self.report.form = form
                     .and_then(|f| pack.abilities.get(f as usize))
@@ -639,9 +656,14 @@ impl Newcomer {
         match answer {
             Err(why) => {
                 self.report.rite = Asked::Refused(why.clone());
-                if matches!(self.step, Step::Card(_) | Step::Bind(_)) {
-                    self.step = Step::Done;
-                }
+                // A card that is refused is asked for again, a few times (the fight
+                // with the Warden is ten seconds behind it at most); a bind that is
+                // refused is written down.
+                self.step = match self.step {
+                    Step::Card(_) if self.asked < ALTAR_ASKS => Step::Again(self.tick),
+                    Step::Card(_) | Step::Bind(_) => Step::Done,
+                    other => other,
+                };
             }
             Ok(card) => {
                 self.report.card = Some(card.clone());
@@ -740,10 +762,15 @@ impl Newcomer {
                 self.say.push(FromClient::Practice(PracticeAsk::End));
                 self.step = Step::End(self.tick);
             }
-            Step::Card(since) | Step::Bind(since) if self.waited(since, ANSWER_S) => {
+            Step::Card(since) if self.waited(since, ANSWER_S) => {
                 self.report.rite = nobody();
                 self.step = Step::Done;
             }
+            Step::Bind(since) if self.waited(since, BIND_S) => {
+                self.report.rite = nobody();
+                self.step = Step::Done;
+            }
+            Step::Again(since) if self.waited(since, AGAIN_S) => self.step = Step::Altar,
             Step::Books(since) => {
                 let told = self.report.stages.iter().all(|s| s.booked || !s.passed);
                 // (Two seconds at least: a kill's loot and the kit the pass opened are
@@ -843,6 +870,7 @@ impl Newcomer {
             self.step = Step::Begin(self.tick);
         } else if there && self.step == Step::Altar {
             self.say.push(FromClient::Altar);
+            self.asked += 1;
             self.step = Step::Card(self.tick);
         }
         Some(input)
@@ -1002,16 +1030,22 @@ mod tests {
     }
 
     #[test]
-    fn what_is_not_built_is_written_down_and_walked_past() {
+    fn what_is_refused_is_written_down_and_walked_past() {
         let (mut n, _) = newcomer("town");
         n.step = Step::Begin(0);
-        n.on_practice(&Err("that is not built yet".into()));
+        n.on_practice(&Err("Not right now.".into()));
         assert_eq!(n.step, Step::Master);
+        // The altar is asked again, as a person would, and then no more.
         n.step = Step::Card(0);
-        n.on_card(&Err("that is not built yet".into()));
+        n.asked = 1;
+        n.on_card(&Err("Not during a fight. Wait until it is over.".into()));
+        assert!(matches!(n.step, Step::Again(_)));
+        n.step = Step::Card(0);
+        n.asked = ALTAR_ASKS;
+        n.on_card(&Err("Walk up first.".into()));
         assert!(n.done());
         let line = &n.finish().lines("Nova")[0];
-        assert!(line.contains(" practice=refused:that_is_not_built_yet "));
-        assert!(line.contains(" rite=refused:that_is_not_built_yet "));
+        assert!(line.contains(" practice=refused:Not_right_now. "));
+        assert!(line.contains(" rite=refused:Walk_up_first. "));
     }
 }

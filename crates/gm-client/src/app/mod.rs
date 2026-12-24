@@ -71,6 +71,7 @@ use gm_net::control::NPC_REACH;
 
 mod backdrop;
 mod doll;
+mod faces;
 mod facing;
 mod frame;
 mod hud_view;
@@ -91,6 +92,7 @@ mod window;
 
 use backdrop::*;
 use doll::*;
+use faces::*;
 use frame::*;
 use hud_view::*;
 pub(crate) use input::BAR_KEYS;
