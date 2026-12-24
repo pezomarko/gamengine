@@ -421,7 +421,10 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   - **Called back**: a cleared encounter whose ordinary return is 60 s or more is called by a human
     who needs its stage and stands in its room, or within 3 m of a door that is shut to him, alive
     and in person: its creatures stand on their posts 5 s after that began, and no sooner than 20 s
-    after the clearing. The call ends when nobody who needs it is left within 16 m of the room. A post that is stood on waits 10 s at most.
+    after the clearing. The call ends when nobody who needs it is left within 16 m of the room. A post that is
+    stood on waits 10 s at most; its creature then comes up beside whoever is on it and walks there
+    (so does one that a reset puts back: found 2026-12-24, half a unit in each other two bodies
+    held each other for good, and a Hall took 400 s).
   - What stands before its time is **lent**: its clearing drops nothing, and does not move the
     ordinary return, which stays where the last kill that paid had put it. Once that time has come
     and nobody fights them, they are the ordinary ones.

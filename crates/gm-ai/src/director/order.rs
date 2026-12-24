@@ -252,7 +252,8 @@ impl Director {
         e.call.is_some_and(|c| tick_delta(now, c.at) >= 0)
     }
 
-    /// A post that is stood on does not keep a called encounter waiting for ever.
+    /// A post that is stood on does not keep a called encounter waiting for ever: its
+    /// creature then stands beside whoever is on it.
     pub(super) fn waited_enough(&self, enc: usize, now: Tick, hz: u32) -> bool {
         let patience = (POST_WAITS_MS as u64 * hz as u64 / 1000) as i32;
         let call = self.encounters[enc].call;

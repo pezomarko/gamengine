@@ -762,7 +762,8 @@ impl Zone {
     pub fn put(&mut self, world: &dyn CollisionWorld, id: EntityId, origin: Option<Vec3>) {
         let team = self.players.get(&id).map_or(0, |p| p.team());
         let to = match origin {
-            Some(origin) => origin,
+            // (Somebody else may stand there by now.)
+            Some(origin) => self.spot_near(world, origin, Hull::Player),
             None if self.spawns.is_empty() => return,
             None => self.free_spawn(world, Hull::Player, team).0,
         };

@@ -1091,7 +1091,7 @@ impl Director {
         self.note_acts(zone);
         self.tell_participants(zone);
         for enc in 0..self.encounters.len() {
-            self.run_encounter(zone, enc, now, hz);
+            self.run_encounter(zone, world, enc, now, hz);
         }
         self.raise_companions(zone, world, now);
     }
@@ -1241,7 +1241,14 @@ impl Director {
         });
     }
 
-    fn run_encounter(&mut self, zone: &mut Zone, enc: usize, now: Tick, hz: u32) {
+    fn run_encounter(
+        &mut self,
+        zone: &mut Zone,
+        world: &dyn CollisionWorld,
+        enc: usize,
+        now: Tick,
+        hz: u32,
+    ) {
         let ticks = |ms: u32| -> Tick { (ms as u64 * hz as u64).div_ceil(1000) as Tick };
         match self.encounters[enc].phase {
             Phase::Idle => {
@@ -1314,7 +1321,7 @@ impl Director {
                         .iter()
                         .all(|&c| !self.creatures[c].mind.engaged());
                 if quiet || long || nobody {
-                    self.reset(zone, enc, now, hz);
+                    self.reset(zone, world, enc, now, hz);
                 }
             }
             Phase::Cleared => {
@@ -1333,18 +1340,33 @@ impl Director {
                         .any(|p| p.alive && (p.mover.mv.origin - home).length() < 64.0)
                 });
                 if free || self.waited_enough(enc, now, hz) {
-                    self.restore(zone, enc);
+                    self.restore(zone, world, enc);
                     self.stands_again(enc, !due);
                 }
             }
         }
     }
 
-    /// Put every creature of an encounter back on its post, whole.
-    fn restore(&mut self, zone: &mut Zone, enc: usize) {
-        for &c in &self.encounters[enc].creatures.clone() {
+    /// Put every creature of an encounter back on its post, whole. One whose post somebody
+    /// stands on is put beside it and walks there when it can: two bodies a hair's breadth
+    /// in each other hold each other for good (`gm_core::collide::sweep_bodies`).
+    fn restore(&mut self, zone: &mut Zone, world: &dyn CollisionWorld, enc: usize) {
+        let creatures = self.encounters[enc].creatures.clone();
+        let own: Vec<EntityId> = creatures.iter().map(|&c| self.creatures[c].id).collect();
+        let stood_on = |&c: &usize| {
+            let post = Aabb::around(self.creatures[c].home, Hull::Player);
+            let mut others = zone.players().filter(|p| p.alive && !own.contains(&p.id));
+            others.any(|p| p.aabb().overlaps(&post))
+        };
+        let (beside, on): (Vec<usize>, Vec<usize>) = creatures.into_iter().partition(stood_on);
+        for &c in on.iter().chain(&beside) {
             let slot = &mut self.creatures[c];
-            zone.revive(slot.id, slot.home, slot.yaw, true);
+            let at = if beside.contains(&c) {
+                zone.spot_near(world, slot.home, Hull::Player)
+            } else {
+                slot.home
+            };
+            zone.revive(slot.id, at, slot.yaw, true);
             slot.mind.reset();
         }
     }
@@ -1417,9 +1439,16 @@ impl Director {
         self.release(zone, enc, Some(party), now, hz);
     }
 
-    fn reset(&mut self, zone: &mut Zone, enc: usize, now: Tick, hz: u32) {
+    fn reset(
+        &mut self,
+        zone: &mut Zone,
+        world: &dyn CollisionWorld,
+        enc: usize,
+        now: Tick,
+        hz: u32,
+    ) {
         let tell = std::mem::take(&mut self.encounters[enc].told);
-        self.restore(zone, enc);
+        self.restore(zone, world, enc);
         self.release(zone, enc, None, now, hz);
         let e = &mut self.encounters[enc];
         e.phase = Phase::Idle;

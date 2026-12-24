@@ -393,11 +393,21 @@ fn a_room_that_is_down_stands_again_for_one_who_needs_it() {
     s.fell(done, "hall");
     let secs = s.back_after("hall", 60.0).expect("they come back");
     assert!((secs - DOWN_MS as f32 / 1000.0).abs() < 0.1, "{secs} s");
-    // A body on the post keeps them waiting, but not for ever.
-    s.fell(done, "hall");
-    s.stand(done, 1700.0);
-    let secs = s.back_after("hall", 60.0).expect("they come back");
-    assert!((29.0..=31.0).contains(&secs), "{secs} s");
+    // A body on the post keeps them waiting, but not for ever; and what comes stands beside
+    // it, not in it (half a unit in each other, both were held there until one of them died).
+    for on in [1700.0, 1700.0 - 31.5] {
+        s.fell(done, "hall");
+        s.stand(done, on);
+        let secs = s.back_after("hall", 60.0).expect("they come back");
+        assert!((29.0..=31.0).contains(&secs), "{secs} s");
+        let foe = s.director.creatures_of(&s.zone, "hall")[0].0;
+        let own = |id: EntityId| s.zone.player(id).unwrap().aabb();
+        let off = own(foe).gap(&own(done));
+        assert!(
+            (0.0..=64.0).contains(&off),
+            "{off} from whoever is on its post"
+        );
+    }
 }
 
 /// "No farm" (START.md 5): an hour of somebody who fells the Warden whenever he stands, and
